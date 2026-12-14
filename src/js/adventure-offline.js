@@ -21,13 +21,15 @@
   let g = null, loading = null, rosterKeys = new Set();
   const load = () => loading ||= Promise.all([
     import('/adventure/data.js'), import('/adventure/world.js'), import('/adventure/side.js'), import('/adventure/hooks.js'),
-    import('/adventure/rematch.js'), import('/adventure/maps.js'),
+    import('/adventure/rematch.js'), import('/adventure/maps.js'), import('/gmax.js'),
     fetch('/roster.json').then(r => r.json()), fetch('/adventure/species.json').then(r => r.json()),
-  ]).then(([D, W0, S, HK, RM, MP, roster, species]) => {
+  ]).then(([D, W0, S, HK, RM, MP, GM, roster, species]) => {
     D.addEarlyMoves(species);
     const SP = { ...species }; for (const r of roster) SP[r.key] = r;
     rosterKeys = new Set(roster.map(r => r.key));
-    g = { D, S, HK, RM, MAPS: MP.MAPS, SP, W: { ...W0, ITEMS: { ...W0.ITEMS, ...S.ITEMS, ...HK.ITEMS }, NPCS: { ...W0.NPCS, ...S.NPCS, ...HK.NPCS } } };
+    const bst = r => Object.values(r.stats).reduce((a, b) => a + b, 0);
+    g = { D, S, HK, RM, MAPS: MP.MAPS, SP, GMAX: GM.GMAX, W: { ...W0, ITEMS: { ...W0.ITEMS, ...S.ITEMS, ...HK.ITEMS }, NPCS: { ...W0.NPCS, ...S.NPCS, ...HK.NPCS } },
+      FE: roster.filter(r => !r.nfe).sort((a, b) => bst(a) - bst(b)) };   // (the Frontier's Pokémon: the ranked roster's fully evolved, weakest first)
   });
 
   // ---- saves: three files, as the site
@@ -66,18 +68,22 @@
   const rivalKey = n => g.D.rivalLine(save.starter, have)[n - 1];
 
   // ---- battles
-  function mine() {
-    const P = save.party.filter(p => p.hp > 0);
-    return { name: save.hero?.name || 'Trainer', trainer: save.hero?.trainer || 'red', mons: P.map(p => p.key), moves: P.map(movesFor),
-      monBoons: P.map(p => ['lv:' + p.level]), monHp: P.map(p => p.hp), monIds: P.map(p => p.id), shiny: P.map(p => !!p.shiny), items: P.map(p => p.item || null) };
+  // the player's side: the party, or the Frontier's three (lv: all at that level). One gimmick a battle (world.js): with the Key
+  // Stone the first holding its own Mega Stone, else with the Dynamax Band the first with the G-Max Factor (Max Soup)
+  function mine(P = save.party.filter(p => p.hp > 0), lv = null) {
+    const I = g.W.ITEMS, mega = save.bag.keystone > 0 ? P.findIndex(p => I[p.item]?.mega === p.key) : -1;
+    const gmax = mega < 0 && save.bag.dynamaxband > 0 ? P.findIndex(p => p.gmax && g.GMAX[p.key]) : -1;
+    const gimmick = mega >= 0 ? { kind: 'mega', mon: mega, ...(I[P[mega].item].form === 'alt' ? { form: 'alt' } : {}) } : gmax >= 0 ? { kind: 'mega', mon: gmax, form: 'gmax' } : null;
+    return { name: save.hero?.name || 'Trainer', trainer: save.hero?.trainer || 'red', mons: P.map(p => p.key), moves: P.map(movesFor), gimmick,
+      monBoons: P.map(p => ['lv:' + (lv || p.level)]), monHp: P.map(p => p.hp), monIds: P.map(p => p.id), shiny: P.map(p => !!p.shiny), items: P.map(p => p.item || null) };
   }
   const foeTeam = (name, trainer, list, more) => ({ name, trainer, mons: list.map(e => e.key), moves: list.map(e => e.moves || g.D.movesAt(pool(e.key), e.level)),
     monBoons: list.map(e => ['lv:' + e.level]), items: list.map(e => e.item || null), bot: true, ...more });
-  function startFight(f, foe, arena) {
+  function startFight(f, foe, arena, me = mine()) {
     fight = { ...f, id: 'adv' + Date.now().toString(36) };
     for (const e of f.foes) seen(e.key);
     persist();
-    emit({ t: 'advBattle', id: fight.id, format: '3v3', arena, seed: Math.floor(Math.random() * 2 ** 31), teams: [mine(), foe], wild: f.wild || null, trainer: f.trainer || null });
+    emit({ t: 'advBattle', id: fight.id, format: '3v3', arena, seed: Math.floor(Math.random() * 2 ** 31), teams: [me, foe], wild: f.wild || null, trainer: f.trainer || null });
   }
   function wildFight(key, level, area, kind, map, more = {}, arena = null) {
     const shiny = Math.random() < g.D.SHINY_ODDS, wild = { key, level, area, shiny, kind, ...more };
@@ -165,6 +171,7 @@
     advResult(m) {
       const f = fight; if (!f || f.id !== m.id) return reply();
       fight = null;
+      if (f.tower) return towerResult(f, m);   // (the Frontier: the party is as it was, no XP or money)
       const won = !!m.won && !m.ran, notes = [], L = { id: 'L' + Date.now().toString(36), kind: f.trainer ? 'trainer' : 'wild', won, ran: !!m.ran, caught: !!f.caught, notes };
       for (const p of save.party) if (m.hp && p.id in m.hp) p.hp = +m.hp[p.id] || 0;
       if (f.wild) { L.wild = f.wild; if (!f.caught && f.nz === 'mark') save.nz.areas[f.wild.area] = 'missed'; }
@@ -339,7 +346,35 @@
       if (n?.jump) armed = evOf(m.id);
       reply(n ? { kind: 'hook', id: m.id, ...n } : null);
     },
-    advTower() { reply('Battle Frontier chưa có trong bản demo.'); },   // shortcut: the Frontier (server/frontier.mjs, not public) is not made; so no symbol and no Key Stone
+    // the Battle Frontier on Farwind Isle (ow.js towerDesk / towerAfter): start a run, the next battle, retire; the Rental Hall's
+    // six to rent and its swap after a win; the Long Road's one berry between battles
+    advTower(m) {
+      const h = m.fac, F = save.frontier ||= { bp: 0 }, T = HALLS[h] && (F[h] ||= {});
+      if (!T) return reply();
+      if (m.op === 'rent') { if (!T.ids && !T.offer6) T.offer6 = frontierMons(6, 8); return reply(); }   // (the six wait until picked)
+      if (m.op === 'swap') { if (T.offer?.[m.take] && T.team?.[m.give]) T.team[m.give] = T.offer[m.take]; delete T.offer; return reply(); }
+      if (m.op === 'retire') { endRun(T); return reply(); }
+      if (m.op === 'berry') {
+        const hp = (T.hp ||= {}), v = hp[m.id] ?? 1;
+        if (h !== 'longroad' || !T.ids?.includes(m.id) || T.berry || !(T.streak % 5)) return reply();
+        if (m.berry === 'sitrus' && v > 0 && v < 1) hp[m.id] = Math.min(1, v + 0.5); else if (m.berry === 'revive' && v === 0) hp[m.id] = 1 / 3; else return reply();
+        T.berry = true; return reply();
+      }
+      if (m.op === 'start') {
+        if (h === 'rental') {
+          const six = T.offer6 || [], picks = [...new Set(m.picks || [])].filter(i => six[i]);
+          if (picks.length !== 3) return reply();
+          T.team = picks.map(i => six[i]); T.ids = ['r0', 'r1', 'r2']; delete T.offer6;
+        } else {
+          const ids = [...new Set(m.ids || [])].filter(id => save.party.some(p => p.id === id));
+          if (ids.length !== 3) return reply();
+          T.ids = ids; T.hp = {};
+        }
+        T.streak = 0;
+      }
+      if (!T.ids || (m.op !== 'start' && m.op !== 'next')) return reply();
+      frontierFight(h, T);
+    },
     // the post-game: the legendary Pokémon on the map (an NPC with legend: { key }), and Prof. Alden's other first partners
     advLegend(m) {
       const n = Object.values(g.MAPS).flatMap(M => M.npcs || []).find(n => n.id === m.id && n.legend), key = n && real(n.legend);
@@ -366,6 +401,72 @@
   const FIELD_BADGE = { cut: 1, smash: 2, surf: 3, flash: 4, dive: 5, fly: 7 };
   const LEAGUE = ['elite_petra', 'elite_morrow', 'elite_bryn', 'elite_ottilie', 'champion_calder'];   // (ow.js)
   const LEGEND_LEVEL = 70;   // (the server's level is not public: the Champion's ace)
+
+  // ---- the Battle Frontier. server/frontier.mjs is not public: this is the demo's own take on what the page shows and says.
+  // Everyone fights at Lv. 50 with ranked movesets (roster.json defaults); the foes step up every set of seven; a Brain at the
+  // battles the fans name (world.js), a silver symbol and then a gold one; the Gold Tower Symbol brings the Dynamax Band.
+  const HALLS = { tower: { set: 7 }, rental: { set: 7 }, longroad: { set: 5 }, mirror: { set: 7 } };
+  const BRAINS = {   // (names from the fans' lines; the Tower Brain has none there, so Zephyr is the demo's)
+    tower: { name: 'Zephyr', cls: 'Tower Brain', sprite: 'steven', at: [21, 49] }, rental: { name: 'Quill', cls: 'Rental Brain', sprite: 'wolfe', at: [14, 35] },
+    longroad: { name: 'Harrow', cls: 'Road Brain', sprite: 'brandon', at: [15, 35] }, mirror: { name: 'Lumen', cls: 'Mirror Brain', sprite: 'maskedman', at: [14, 35] } };
+  const HELD = ['choiceband', 'choicespecs', 'choicescarf', 'lifeorb', 'assaultvest', 'expertbelt', 'lumberry', 'whiteherb'];
+  const NAMES = ['Ari', 'Bea', 'Cole', 'Dana', 'Eli', 'Fern', 'Gus', 'Hana', 'Ivo', 'Jun', 'Kit', 'Lena', 'Milo', 'Nia', 'Otto', 'Pia', 'Quinn', 'Rhea', 'Sam', 'Tess', 'Uma', 'Vera', 'Wes', 'Yara', 'Zane'];
+  // shortcut: the Mirror Hall's "real ranked teams" are made up here (no ladder data offline): invented names, ranked movesets
+  const HANDLES = ['AceKai', 'Mirabelle', 'JaxOnFire', 'SoraSkies', 'LumiLuxe', 'RookSolid', 'NovaBloom', 'PipSqueak', 'Zyra', 'Bramblejack', 'Coral99', 'Hexley', 'Wisp', 'MossyRock', 'TideTurner', 'Emberly'];
+  const PLAYER_SPRITES = ['red', 'blue', 'may', 'dawn', 'lucas', 'hilbert', 'brendan', 'gold', 'lillie', 'silver', 'yellow', 'ash', 'paul', 'gary', 'joey', 'jaiden'];
+  const oneEach = () => { const seen = new Set(); return r => !seen.has(r.num) && seen.add(r.num); };   // (one of each species: no two Articuno, whatever the form)
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const frontierMon = (key, item = null) => {
+    const pl = pool(key), mv = (g.SP[key].defaults || []).filter(id => pl.some(x => x.id === id));
+    return { key, level: 50, moves: mv.length ? mv : g.D.movesAt(pl, 50), item };
+  };
+  function frontierMons(k, n) {   // k Pokémon for battle n: a window on the roster (weakest first) that slides up a fifth each set of seven
+    const t = Math.min(3, Math.floor((n - 1) / 7)), L = g.FE.length;
+    return shuffle(g.FE.slice(Math.floor(L * 0.2 * t), Math.ceil(L * (0.6 + 0.2 * t)))).filter(oneEach()).slice(0, k).map(r => frontierMon(r.key, n > 14 ? pickOne(HELD) : null));
+  }
+  function brainMons(h, gold) {   // Zephyr: the strongest flyers; Harrow: the bulkiest. Silver: the next three; gold: the top three, holding items
+    const score = h === 'tower' ? r => (r.types.includes('flying') ? 1e4 : 0) + Object.values(r.stats).reduce((a, b) => a + b, 0) : r => r.stats.hp + r.stats.def + r.stats.spd;
+    return [...g.FE].sort((a, b) => score(b) - score(a)).filter(oneEach()).slice(gold ? 0 : 3, gold ? 3 : 6).map(r => frontierMon(r.key, gold ? pickOne(HELD) : null));
+  }
+  function frontierFight(h, T) {
+    const n = T.streak + 1, B = BRAINS[h], brain = B.at.indexOf(n);
+    const P = h === 'rental' ? T.team.map((r, i) => ({ ...r, id: 'r' + i, hp: 1 }))
+      : T.ids.map(id => save.party.find(p => p.id === id)).filter(Boolean).map(p => ({ ...p, hp: h === 'longroad' ? T.hp?.[p.id] ?? 1 : 1 }));
+    let who, foes;
+    if (brain >= 0) {
+      who = { id: 'brain_' + h, ...B };
+      foes = h === 'mirror' ? P.map(p => ({ key: p.key, level: 50, moves: movesFor(p), item: p.item || null }))   // (Lumen: a copy of your three)
+        : h === 'rental' ? frontierMons(3, 99) : brainMons(h, brain === 1);
+    } else if (h === 'mirror') who = { id: 'mirror_' + n, name: pickOne(HANDLES), cls: 'Ranked Player', sprite: pickOne(PLAYER_SPRITES) };
+    else {
+      const t = pickOne(Object.entries(g.W.TRAINERS).filter(([id, t]) => /^npc_(?!harness)/.test(t.sprite) && t.cls && !/^(leader_|elite_|champion_|rival_|calm_)/.test(id)))[1];
+      who = { id: 'frontier_' + n, name: pickOne(NAMES), cls: t.cls, sprite: t.sprite };
+    }
+    foes ||= frontierMons(3, n);
+    startFight({ trainer: { id: who.id, name: who.name, cls: who.cls }, tower: { hall: h, n, brain }, foes },
+      foeTeam(who.name, who.sprite, foes, { level: brain >= 0 ? 5 : n <= 7 ? 3 : n <= 21 ? 4 : 5 }), arenaOf(save.map), mine(P.filter(p => p.hp > 0), 50));
+  }
+  function endRun(T) { T.best = Math.max(T.best || 0, T.streak || 0); T.streak = 0; for (const k of ['ids', 'team', 'offer', 'hp', 'berry']) delete T[k]; }
+  function towerResult(f, m) {   // what ow.js towerAfter reads in save.last.tower
+    const { hall: h, n, brain } = f.tower, F = save.frontier, T = F[h], won = !!m.won && !m.ran;
+    const L = { id: 'L' + Date.now().toString(36), kind: 'tower', won, ran: !!m.ran, notes: [] };
+    if (!won) { L.tower = { hall: h, streak: T.streak, best: Math.max(T.best || 0, T.streak) }; endRun(T); }
+    else {
+      T.streak = n; T.best = Math.max(T.best || 0, n);
+      const R = (L.tower = { hall: h, n, streak: n, best: T.best, bp: Math.min(8, 1 + Math.ceil(n / 7)) });
+      if (brain >= 0) {
+        R.symbol = brain ? 'gold' : 'silver'; R.bp += brain ? 20 : 10;
+        if (save.flags['symbol:' + h] !== 'gold') save.flags['symbol:' + h] = R.symbol;
+        if (h === 'tower' && brain && !(save.bag.dynamaxband > 0)) { bag('dynamaxband', 1); R.band = true; }
+      }
+      F.bp = (F.bp || 0) + R.bp; R.purse = F.bp;
+      if (n % HALLS[h].set === 0) R.setDone = true;
+      if (BRAINS[h].at.includes(n + 1)) R.nextBrain = true;
+      if (h === 'longroad') { T.hp = R.setDone ? {} : { ...T.hp, ...m.hp }; T.berry = false; }   // (a road cleared heals; m.hp: by party id)
+      if (h === 'rental') T.offer = f.foes.map(({ key, level, moves, item }) => ({ key, level, moves, item }));
+    }
+    save.last = L; reply();
+  }
   function teach(p, move, forget) {   // a TM or a tutor: the move as the Pokémon's own pool has it, by name
     if (!p) return false;
     const id = pool(p.key).find(x => x.id === move || x.name === nm(move))?.id || move;
