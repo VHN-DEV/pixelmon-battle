@@ -4,7 +4,7 @@
   <uses-permission android:name="android.permission.INTERNET" />
 
   <application
-      android:label="PB Ranked Demo"
+      android:label="Pixelmon Battle Demo"
       android:icon="@mipmap/ic_launcher"
       android:hardwareAccelerated="true"
       android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">

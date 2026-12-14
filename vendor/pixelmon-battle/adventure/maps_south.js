@@ -1214,4 +1214,5 @@ export default function southMaps({ build, center, mart, gym }) {
       { x: 43, y: 8, to: 'thornwick_gym', tx: 36, ty: 21, face: 'down', ladder: true, beaten: 'thornwick_gym_dale', lines: ['A rope ladder, pulled up and tied off out of reach.', 'Dale\'s, by the look of it. Beat him and he\'ll let it down.'] }],
     items: [{ id: 'thornwick_gym_nook', x: 23, y: 19, item: 'hyperpotion' }, { id: 'thornwick_gym_shelf', x: 4, y: 3, item: 'fullheal' }],
     npcs: [T_('thornwick_gym_dale', 29, 5, 'left')] });
-  
+  return M;
+}

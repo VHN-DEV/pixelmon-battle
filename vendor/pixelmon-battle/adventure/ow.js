@@ -2588,4 +2588,7 @@ function addStyle() {
   @media (pointer: coarse) { .hl-pad { display: flex; } #adventure.hl-talk .hl-pad { visibility: hidden; } }
   .hl-rotate { display: none; position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(11,13,22,.86); color: #fff; font: 800 15px Nunito, sans-serif; white-space: nowrap; pointer-events: none; }
   @media (pointer: coarse) and (orientation: portrait) { .hl-rotate { display: block; } }
-  @media (max-width: 700px) { .hl-p
+  @media (max-width: 700px) { .hl-party { display: none; } }
+  `;
+  document.head.append(s);
+}

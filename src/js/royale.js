@@ -258,4 +258,4 @@ function frame(now) {
 }
 if (!net) $('loading').hidden = true;
 window.royale = b;   // (tests: the battle)
-requestAnimationFr
+requestAnimationFrame(frame);

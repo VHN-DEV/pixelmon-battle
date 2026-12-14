@@ -560,4 +560,4 @@ button.mon { background: var(--slab); clip-path: var(--cut-sm); box-shadow: inse
 @media (max-width: 380px) { .roster { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } }
 
 /* motion stays opt-in: the base sheet already stops it under reduced motion; the foil shimmer stops too */
-@media (prefers-reduced-motion: reduce) { .champ, .endcard.won::before { animation: none !important
+@media (prefers-reduced-motion: reduce) { .champ, .endcard.won::before { animation: none !important; } }

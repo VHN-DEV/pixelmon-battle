@@ -404,4 +404,5 @@ export const DEX_ENTRIES = {
   moltresRG: { cat: "Flame", text: "Old songs speak of a bird whose wings scatter warm embers. When it passes, cold valleys are said to bloom with spring." },
   annihilape: { cat: 'Rage Monkey', text: "Its anger burned so long it turned into something calm and fearsome. It still remembers every slight, but now it waits." },
   electivireAP: { cat: 'Thunderbolt', text: "It grips the twin cables on its back and sparks leap between them. On stormy nights at Ironvale it hums like a power line." },
-  grimmsnarl: { cat: 'Bulk Up', text: "Its long hair wraps its body like muscle. It plays rough pranks, but it lets small Pokémon ride on its shoulders." 
+  grimmsnarl: { cat: 'Bulk Up', text: "Its long hair wraps its body like muscle. It plays rough pranks, but it lets small Pokémon ride on its shoulders." },
+};

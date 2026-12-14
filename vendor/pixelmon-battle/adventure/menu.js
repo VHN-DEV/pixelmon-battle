@@ -1397,4 +1397,5 @@ function addStyle() {
     .hl-menu .am-sum-a > .am-sum-name { grid-column: 2; grid-row: 1; align-self: end; } .hl-menu .am-sum-a > .am-tys { grid-column: 2; grid-row: 2; align-self: start; }
   }
   `;
-  document.head.append(
+  document.head.append(s);
+}

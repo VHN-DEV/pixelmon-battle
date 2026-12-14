@@ -633,4 +633,4 @@ for (const sp of HOOKS.SPOTS) { const m = MAPS[sp.map]; if (m) (m.hookSpots ||= 
 for (const m of Object.values(MAPS)) { const props = HOOKS.propsOn(m.id); if (!props.length) continue; m.hookProps = props;   // (the threads' pylons, stones and caravan: solid where they stand, while they are there)
   const at = new Map(); for (const p of props) if (!p.pass) for (let i = 0; i < p.w; i++) if (!p.holes?.includes(i)) at.set((p.x + i) + ',' + p.y, p);   // (holes: a door's tiles)
   const s0 = m.solid; m.solid = (x, y) => s0(x, y) || (at.has(x + ',' + y) && HOOKS.propHere(at.get(x + ',' + y))); }
-mapPeople(MAPS);   // (Hollen Maker: the people Sondre moved, changed, removed or a
+mapPeople(MAPS);   // (Hollen Maker: the people Sondre moved, changed, removed or added)

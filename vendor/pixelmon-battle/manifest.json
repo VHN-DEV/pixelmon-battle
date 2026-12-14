@@ -7,4 +7,5 @@
   "display": "fullscreen",
   "background_color": "#0b0a15",
   "theme_color": "#0b0a15",
-  "icons": [{ "src": "/branding/logo_160.png", "sizes": "160x160", "type": "imag
+  "icons": [{ "src": "/branding/logo_160.png", "sizes": "160x160", "type": "image/png" }]
+}

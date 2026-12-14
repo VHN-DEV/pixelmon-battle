@@ -427,4 +427,5 @@ html #cupForm #crBanIn, html #cupForm #cupCodeIn { flex: 1 1 auto; min-width: 0;
   html #vote #voteGrid .vcard :is(img, canvas) { width: 52px; height: 52px; margin: 0 auto; }
   html #vote #voteGrid .vcard b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
   html #vote #voteGrid .vcard .muted.small { display: none; }
-  html #vote #voteGrid .vcard button { width: 100%; min-height: 30px; margin-top: 4px; padding: 4px; font-size
+  html #vote #voteGrid .vcard button { width: 100%; min-height: 30px; margin-top: 4px; padding: 4px; font-size: 12px; }
+}
