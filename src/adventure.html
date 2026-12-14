@@ -40,8 +40,6 @@
   <!-- the newest Pokémon scrolling by; app.js renderNewStrip fills it (wide screens; phones keep the strip in the builder) -->
   <div id="newTicker" class="newticker" hidden aria-label="New fighters"></div>
   <span class="grow"></span>
-  <a id="ytBtn" class="ytbtn" href="/yt?from=header" target="_blank" rel="noopener noreferrer" aria-label="Subscribe on YouTube" title="Pixelmon Battle on YouTube"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="4" fill="currentColor"/><path d="M10 9.2v5.6l4.8-2.8z" fill="#e3262f"/></svg><span>YouTube</span></a>   <!-- back beside Discord (Sondre 2026-12-06) -->
-  <a id="discordBtn" class="discordbtn" href="https://discord.gg/pdhKHF9mxd" target="_blank" rel="noopener noreferrer" aria-label="Join the PB Discord" title="Join the PB Discord: battle friends, report bugs, see what is coming"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.44.86-.61 1.25a18.3 18.3 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .09-.03c.46-.63.87-1.3 1.22-1.99a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1-.01-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.64-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.36 1.22 1.99a.08.08 0 0 0 .09.03 19.8 19.8 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.09-2.15-2.42s.95-2.42 2.15-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.95 2.42-2.16 2.42z"/></svg><span>Discord</span></a>
   <button id="reportBtn" class="ghost icon" aria-label="Report a problem" title="Report a problem"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
   <button id="helpBtn" class="ghost icon" aria-label="How battles work" title="How battles work (?)">?</button>
   <button id="controlsBtn" class="ghost icon" aria-label="Keys and controller" title="Keys and controller"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 2.9a2.3 2.3 0 0 1-4 1L15.5 16h-7l-1.8 1.9a2.3 2.3 0 0 1-4-1L2.1 14A5 5 0 0 1 7 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 10.5v3M6 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15.5" cy="11" r="1.1" fill="currentColor"/><circle cx="17.5" cy="13" r="1.1" fill="currentColor"/></svg></button>
@@ -394,7 +392,6 @@
     <button id="menuBtn">Main menu</button>
   </div>
   <p id="rematchNote" class="rematchnote" hidden role="status"></p>
-  <a class="yt small dc" href="https://discord.gg/pdhKHF9mxd" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.44.86-.61 1.25a18.3 18.3 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .09-.03c.46-.63.87-1.3 1.22-1.99a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1-.01-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.64-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.36 1.22 1.99a.08.08 0 0 0 .09.03 19.8 19.8 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.09-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.09-2.15-2.42s.95-2.42 2.15-2.42c1.21 0 2.18 1.1 2.16 2.42 0 1.33-.95 2.42-2.16 2.42z"/></svg><span>Join the <b>Discord</b></span></a>
 </div>
 
 <!-- a player's public card (app.js public profiles): opened from the leaderboard, the friends list, the end card or /p/<name> -->
@@ -456,7 +453,6 @@
         <button type="button" class="pl ig" data-url="https://www.instagram.com/">Instagram</button>
         <button type="button" class="pl fb" data-url="https://www.facebook.com/reels/create">Facebook</button>
         <button type="button" class="pl xx" data-url="">X</button>
-        <button type="button" class="pl dc" data-url="https://discord.com/channels/1562531374622056540/1562531732450705498">Discord</button>
       </div>
       <div class="row center-row wrap"><button type="button" id="shShare" class="primary">Share…</button><a id="shDownload" class="btn" download>Download</a><button type="button" id="shCopy" class="ghost">Copy caption</button></div>
       <div class="row center-row"><button type="button" id="shClose" class="ghost">Close</button></div>
@@ -638,24 +634,6 @@
 </div>
 
 <!-- a friend's challenge -->
-<!-- after a player's 5th battle, once (app.js maybeAskDiscord) -->
-<div id="discordModal" class="modal" hidden role="dialog" aria-labelledby="discordTitle">
-  <div class="sheet invite">
-    <h1 id="discordTitle">Join our Discord!</h1>
-    <p>You've played 5 battles. Come say hi on the PB Discord: we talk about the game there and work on new features every day, and your ideas and bug reports go straight into the next update.</p>
-    <div class="row center-row"><button type="button" id="discordYes" class="primary big">Join the Discord</button><button type="button" id="discordNo" class="ghost">Not now</button></div>
-  </div>
-</div>
-
-<!-- after a player's 10th battle, once, never on the same visit as the Discord one (app.js maybeAskDiscord) -->
-<div id="ytModal" class="modal" hidden role="dialog" aria-labelledby="ytTitle">
-  <div class="sheet invite">
-    <h1 id="ytTitle">Subscribe on YouTube!</h1>
-    <p>You've played 10 battles. Subscribe to Pixelmon Battle on YouTube for new fights, new Pokémon and updates as they come out.</p>
-    <div class="row center-row"><button type="button" id="ytYes" class="primary big">Subscribe</button><button type="button" id="ytNo" class="ghost">Not now</button></div>
-  </div>
-</div>
-
 <div id="inviteModal" class="modal" hidden role="dialog" aria-labelledby="inviteTitle">
   <div class="sheet invite">
     <h1 id="inviteTitle">Challenge!</h1>

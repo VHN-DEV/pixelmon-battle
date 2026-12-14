@@ -14,7 +14,6 @@ npm install        # cài esbuild (công cụ nén JS/CSS)
 npm run dev        # chạy demo từ src/ (mã dễ đọc)       → http://localhost:8765
 npm run build      # nén src/ ra dist/ (.min.js, .min.css)
 npm run preview    # build rồi chạy bản nén từ dist/      → http://localhost:8765
-npm run patch-vendor # sửa mã của web trong vendor/: đổi tên → Pixelmon Battle, joystick Adventure (sau khi chép bản web mới vào)
 npm run animations # cập nhật mục "Hoạt ảnh của các loài" bên dưới
 npm run pages      # dựng bản GitHub Pages vào _site/ (giống bản tự deploy)
 ```
@@ -54,14 +53,13 @@ gradlew assembleDebug    # → android/app/build/outputs/apk/debug/app-debug.apk
 │   ├── adventure/         species.json, anims.json (của web + loài từ pmd-sprites) và tài nguyên Adventure
 │   └── assets/ audio/ baked2/ models3d/ bundles/ fonts/ …   Tài nguyên game (ảnh, âm thanh, mô hình 3D…)
 │
-├── vendor/pixelmon-battle/  Mã của web game (engine.bundle.js, roster.js, app.js…): không sửa tay
+├── vendor/pixelmon-battle/  Mã của web game (engine.bundle.js, roster.js, app.js…)
 ├── scripts/
 │   ├── dev-server.js      Server phát triển (cổng 8765)
 │   ├── build.js           Nén src/ → dist/
 │   ├── make-logo.js       Vẽ logo pixel 32×32 → public/branding/logo_160.png và icon app Android
 │   ├── animations-report.js  Liệt kê loài đủ / thiếu hoạt ảnh vào README
-│   ├── build-pages.js     Dựng bản GitHub Pages → _site/
-│   └── patch-vendor.js    Mọi chỗ demo sửa trong mã của web ở vendor/
+│   └── build-pages.js     Dựng bản GitHub Pages → _site/
 ├── android/               App Android (WebView, đọc web từ assets của APK)
 ├── .github/workflows/pages.yml  Tự deploy GitHub Pages khi push lên main
 ├── dist/                  Kết quả build (tự sinh, không lên git)
@@ -83,7 +81,6 @@ Không thấy ở đâu thì trả về 404: demo chạy hoàn toàn offline, kh
 ### Quy ước
 
 - Chỉ sửa trong `src/`, không sửa `dist/`, vì thư mục này bị xoá và tạo lại mỗi lần build.
-- Không sửa tay `vendor/pixelmon-battle/`. Khi web cập nhật: chép lại mã nguồn web (trừ `index.html`), rồi chạy `npm run patch-vendor`. Mọi chỗ sửa trong vendor nằm ở `scripts/patch-vendor.js`; nếu web đổi code, script sẽ báo chỗ không tìm thấy.
 - Engine nạp file theo đường dẫn của web (`/assets/…`, `/audio/…`), nên các thư mục con trong `public/` phải giữ đúng tên như trên web.
 - Trang của demo dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
 

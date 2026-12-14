@@ -2313,7 +2313,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // role, server/adventure.mjs gated): what is missing, Join (the channel's membership page), Link Discord, and how members get the role
   // (Sondre 2026-12-02: "change it all to be referencing joining discord to find out how to become a playtester": no YouTube members
   // wording; who gets in is still the server's call, server/adventure.mjs gated)
-  const INVITE = 'https://discord.gg/pdhKHF9mxd';
+  
   function lockedScreen(why) {
     document.getElementById('advLocked')?.remove();
     // (Teffsman 2026-12-06, "discord linked, youtube linked, subs paid, no access": Discord was linked on his other account. The
@@ -2330,7 +2330,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       <div class="lk-row" style="display:flex;flex-wrap:wrap;gap:12px"></div></div>`;
     box.querySelector('.why').textContent = WHY[why] || WHY.notmember;
     const row = box.querySelector('.lk-row'), btn = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;border:3px solid transparent;background:${primary ? '#d6f531' : '#2a3044'};color:${primary ? '#151a06' : '#fff'};font:800 16px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 ${primary ? '#7f930f' : 'rgba(0,0,0,.35)'};cursor:pointer;text-align:center`; b.onclick = fn; row.append(b); };   // (Hollen's own buttons: this box sits over the site's page, whose buttons are slanted)
-    btn('Join the Discord', true, () => window.open(INVITE, '_blank', 'noopener'));
+    
     if (why === 'nolink' || !me()?.discord?.linked) btn('Link Discord', false, () => { box.remove(); linkDiscord?.(); });
     btn('Close', false, () => box.remove());
     document.body.append(box);
