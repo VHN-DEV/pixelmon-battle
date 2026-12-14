@@ -80,6 +80,8 @@ function stones(k) {
 const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
 // the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
 const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
+// a bot's: each member that has a stone holds one (of two or three, one at random); the engine's bot uses it (H51 megaAfter: sooner by level)
+const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1)[0]; return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; });
 // Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
@@ -602,7 +604,7 @@ async function startBattle() {
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
-  const bot = (i, mons, more) => ({ name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, bot: true, level: set.level, ...more });
+  const bot = (i, mons, more) => ({ name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more });
   let mons = [...team.mons], foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
   if (fmt === 'pick4') {   // (both bring six and see the other's; four go in: you choose yours, the bot picks at random)
     const four = await pickFour(foe);
@@ -619,19 +621,23 @@ async function startBattle() {
     : [me, bot(0, foe)];
   const arena = pick(E.ARENAS, 1)[0].key;
   // the cards turn over while the battle loads
-  // (a member that changes form: the other forms load too; not one holding a stone)
-  const formsOf = mons.map((k, i) => !(k in team.stone) && FORM_OF[wear[i]] || null), formKeys = formsOf.flatMap((f, i) => f ? f.filter(k => k !== wear[i]) : []);
+  // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
+  const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
+  const formKeys = teams.flatMap(t => t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []));
   const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
-  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), wantForm: null };
-  // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves: fighter → { specs, labels, at, last }
-  const fighters = g.multi ? b.rk.players?.[0]?.list : b.teams[0].mons;
-  formsOf.forEach((f, i) => {
-    const ft = fighters?.[i];
-    if (!f || !ft) return;
-    const specs = f.map(k => k === wear[i] ? ft.spec : { ...b.speciesTable[E.rankedKey(k, me.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
-    if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(wear[i]), last: -1e9 });
+  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map() };
+  // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
+  // fighter → { specs, labels, at, last, want (the form asked for), bot, level, next (a bot's next look) }
+  teams.forEach((t, ti) => {
+    const fighters = g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons;
+    t.mons.forEach((k, i) => {
+      const f = formsAt(t, i), ft = fighters?.[i];
+      if (!f || !ft) return;
+      const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
+      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0 });
+    });
   });
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
@@ -649,7 +655,7 @@ async function startBattle() {
     if (game !== g) return;
     acc += Math.min(250, now - last) * 60 / 1000; last = now;
     for (; acc >= 1; acc--) {
-      if (g.wantForm && !b.done) changeForm(g);
+      if (g.forms.size && !b.done) formTick(g);
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -787,20 +793,38 @@ $('viewBtn').onclick = () => {
 };
 
 const send = input => game && !game.b.done && game.queue.push(input);
-// the fighter out at your place, when it changes form and holds no stone: { f, seat, fm }
+// the fighter out at your place, when it changes form and holds no stone: { f, fm }
 const formHere = g => {
   const seat = seatOf(g), f = g.b.fighters[seat], side = g.multi ? g.b.rk.seats[seat] : g.b.rk.sides[0], fm = f && g.forms.get(f);
-  return fm && !side?.gimmick && !f.fainted ? { f, seat, fm } : null;
+  return fm && !side?.gimmick && !f.fainted ? { f, fm } : null;
 };
-// A form change asked for, once the fighter can (out, not mid-move or mid-Mega, the wait over): megaEvolve, the engine's own change of
-// spec (sprite, stats, types, size, HP in proportion), keeping its move timers and Mega state
-function changeForm(g) {
-  const { b } = g, { f, seat, to } = g.wantForm, fm = g.forms.get(f);
-  if (!fm || b.fighters[seat] !== f || f.fainted) { g.wantForm = null; return; }
-  if (f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < FORM_CD) return;
+// Each tick: the bots pick their forms, then a change asked for happens once the fighter can (out, not mid-move or mid-Mega, the wait
+// over): megaEvolve, the engine's own change of spec (sprite, stats, types, size, HP in proportion), keeping its move timers and Mega state
+function formTick(g) {
+  const { b } = g;
+  for (const [f, fm] of g.forms) {
+    if (f.fainted || !b.fighters.includes(f)) { fm.want = null; continue; }
+    if (fm.bot && b.tick >= fm.next) botForm(b, f, fm);
+    if (fm.want == null || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < FORM_CD) continue;
+    changeForm(b, f, fm, fm.want);
+  }
+}
+// A bot's pick, as a trainer in the anime would: against the foe out, its best hit over the foe's best on it (type matchups, STAB,
+// attack over defense), a little speed and a little luck; it changes when one form is clearly better. A look every 7 s at level 1 … 3 s at 5
+function botForm(b, f, fm) {
+  fm.next = b.tick + 60 * (8 - fm.level);
+  const o = f.foe && !f.foe.fainted && !f.foe.hidden ? f.foe : b.fighters.find(x => x && x.side !== f.side && !x.fainted && !x.hidden);
+  if (!o || f.hidden) return;
+  const hit = (ms, a, d) => Math.max(1, ...ms.filter(m => m.power > 0 && (m.cat === 'phys' || m.cat === 'spec')).map(m =>
+    m.power * b.typeEff(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * (m.cat === 'phys' ? a.base.atk / d.base.def : a.base.spa / d.base.spd)));
+  const sc = fm.specs.map(s => hit(s.moves, s, o.spec) / Math.sqrt(hit(o.moves, o.spec, s)) * (s.base.spe / 100) ** .25 * (.9 + .2 * Math.random()));
+  const best = sc.indexOf(Math.max(...sc));
+  if (best !== fm.at && sc[best] > sc[fm.at] * 1.2) fm.want = best;
+}
+function changeForm(b, f, fm, to) {
   const used = f.lastUsed, mega = f.mega;
   f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega;
-  fm.at = to; fm.last = b.tick; g.wantForm = null;
+  fm.at = to; fm.last = b.tick; fm.want = null;
   b.flash?.([215, 195, 255], .45, 8);
   b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, [170, 120, 255], 0]], shape: 'ring', width: 3 });
   b.text?.(f.x, f.y - (f.bodyH || 30) - 12, `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
@@ -935,9 +959,9 @@ function drawControls(g) {
   }
   const fh = formHere(g);
   if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
-    const btn = $('megaBtn'), want = g.wantForm?.f === fh.f;
+    const btn = $('megaBtn'), want = fh.fm.want != null;
     btn.hidden = false;
-    btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? g.wantForm.to : (fh.fm.at + 1) % fh.fm.labels.length]}`;
+    btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? fh.fm.want : (fh.fm.at + 1) % fh.fm.labels.length]}`;
     btn.disabled = b.done; btn.classList.toggle('done', false); btn.classList.toggle('want', want);
     btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < FORM_CD);
   }
@@ -1020,7 +1044,7 @@ $('leaveBtn').onclick = showBuilder;
 $('megaBtn').onclick = () => {
   const fh = game && formHere(game);
   if (!fh) return send({ kind: 'mega' });
-  game.wantForm = game.wantForm?.f === fh.f ? null : { f: fh.f, seat: fh.seat, to: (fh.fm.at + 1) % fh.fm.specs.length };   // (pressed again while waiting: cancel)
+  fh.fm.want = fh.fm.want != null ? null : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel)
 };
 $('guardBtn').onclick = () => send({ kind: 'guard' });
 $('dodgeBtn').onclick = () => send({ kind: 'dodge' });
