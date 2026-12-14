@@ -140,6 +140,10 @@
     },
     advEncounter(m) {
       const A = g.W.AREAS[m.area] || {}, rod = g.S.RODS.find(r => save.bag[r] > 0);
+      if (m.kind === 'grass' && !m.want && save.flags.hallOfFame && Math.random() < ROAM_ODDS) {   // the three beasts that run across Hollen (ow.js), until caught
+        const left = ROAM.filter(k => have(k) && !save.flags['legend:roam_' + k]);
+        if (left.length) { const k = left[rnd(0, left.length - 1)]; return wildFight(k, LEGEND_LEVEL - 20, m.area, 'roam', m.map, { legend: 'roam_' + k }); }
+      }
       let list = m.kind === 'fish' ? (rod ? g.S.FISH[rod][g.S.fishWater(A.biome)] : []) : [...(A[m.kind] || []), ...g.W.postWild(A, m.kind, save)];
       if (m.want) list = list.filter(e => e.key === m.want || e.alt === m.want);
       list = list.filter(real);
@@ -401,6 +405,7 @@
   const FIELD_BADGE = { cut: 1, smash: 2, surf: 3, flash: 4, dive: 5, fly: 7 };
   const LEAGUE = ['elite_petra', 'elite_morrow', 'elite_bryn', 'elite_ottilie', 'champion_calder'];   // (ow.js)
   const LEGEND_LEVEL = 70;   // (the server's level is not public: the Champion's ace)
+  const ROAM = ['raikou', 'entei', 'suicune'], ROAM_ODDS = 1 / 40;   // (a roamer flees after 15 s: app.js; level and odds are the demo's)
 
   // ---- the Battle Frontier. server/frontier.mjs is not public: this is the demo's own take on what the page shows and says.
   // Everyone fights at Lv. 50 with ranked movesets (roster.json defaults); the foes step up every set of seven; a Brain at the
@@ -499,7 +504,7 @@
     save.levelCap = T ? Math.max(...T.team.map(e => e.level)) : 100;
   }
 
-  // ---- the area hooks: what each act checks and gives (those up to Gym 3; for the rest the page's own fallback lines answer)
+  // ---- the area hooks: what each act checks and gives (hooks.js data, hookrun.js the page's side; server/hooks.mjs is not public)
   let armed = null;
   const HOURQ = /[?&]advhour=([\d.]+)/.exec(location.search);   // (the page's own test clock, so both agree)
   const hourNow = tz => (HOURQ ? +HOURQ[1] : g.HK.gameHour(Date.now(), tz ?? 0));
@@ -578,7 +583,51 @@
     if (/^bottle_route5_/.test(id) && act === 'read') return HK.bottleAt(day) === i && daily('hook:bottle') ? { n: HK.digOf(day) } : null;
     if (/^dig_/.test(id) && act === 'dig') return HK.digOf(day) === i && F['hook:bottle'] === day && daily('hook:dig') ? give(pickOne(HK.BOTTLE.finds)) : null;
     if (id === 'hook_cat' && act === 'follow') { F['hook:cat'] = true; return { open: true }; }
-    return null;   // shortcut: the hooks past Gym 3 (well, vault, shrine, forge, bazaar, bells, buoy race) are not answered; add them from hooks.js if wanted
+    if (id === 'well_thornwick' && act === 'throw') {   // a coin a day; with a Water type along, sometimes a Pokémon jumps out
+      if (F['hook:well'] === day || save.money < HK.WELL.price) return null;
+      save.money -= HK.WELL.price; F['hook:well'] = day;
+      return hasType('water') && Math.random() < HK.WELL.waterJump ? { jump: true } : give(pickOne(HK.WELL.gifts));
+    }
+    if (id === 'vault_stormcrest' && act === 'open') {   // every pylon dark: the gift once, then its guardian until beaten or caught
+      if (HK.pylonsOff(F) < HK.PYLON_ROUTES.length || F['hookev:vault_stormcrest']) return null;
+      const first = !F['thread:vault']; F['thread:vault'] = true;
+      return { ...(first ? give(HK.VAULT.gift) : {}), ...(healthy() ? { jump: true } : {}) };
+    }
+    if (id === 'shrine_crownspire' && act === 'touch')
+      return HK.stonesLit(F) >= Object.keys(HK.STONES).length && save.beaten[HK.MYTHIC.champion] && !F['hookev:mythic_crownspire'] && healthy() ? { jump: true } : null;
+    if (id === 'forge_ironvale' && act === 'light') {
+      if (F['hook:forge'] || !hasType('fire')) return null;
+      F['hook:forge'] = true; return !F['hookev:forge_ironvale'] && healthy() ? { jump: true } : {};
+    }
+    if (id === 'forge_ironvale' && act === 'smith') {
+      const R = HK.FORGE.recipes[m.recipe]; if (!F['hook:forge'] || !R || (save.bag.ironore || 0) < R.ore) return null;
+      bag('ironore', -R.ore); return give(R.make);
+    }
+    if ((id === 'hook_bazaar' || id === 'bazaar_thornwick') && act === 'buy') {   // the day's one treasure: money, or a barter
+      const o = HK.bazaarOffer(day); if (F['hook:bazaar'] === day) return null;
+      if (o.trade) { if ((save.bag[o.trade[0]] || 0) < o.trade[1]) return null; bag(o.trade[0], -o.trade[1]); }
+      else { if (save.money < o.price) return null; save.money -= o.price; }
+      F['hook:bazaar'] = day; return give(o.jar ? pickOne(o.jar) : [o.item, o.n]);
+    }
+    if (/^chime_mistral_/.test(id) && act === 'ring') {   // the day's tune back, chime by chime; a wrong one starts it again
+      if (F['hook:bellgift'] === day) return null;
+      const n = HK.bellRung(F, day); if (HK.bellTune(day)[n] !== i) { F['hook:bell'] = `${day}:0`; return { wrong: true }; }
+      F['hook:bell'] = `${day}:${n + 1}`; if (n + 1 < HK.BELLS.len) return { step: n + 1 };
+      const first = !F['hook:bellfirst']; F['hook:bellfirst'] = true; F['hook:bellgift'] = day;
+      return { done: true, first, ...give(first ? HK.BELLS.first : pickOne(HK.BELLS.daily)) };
+    }
+    if (id === 'hook_buoy_marshal' && act === 'start') { F['hook:buoystart'] = true; return { go: true }; }
+    if (id === 'hook_buoy_marshal' && act === 'finish') {   // each tier's prize once a day, a better tier beats today's; the first gold ever adds a gift
+      const B = HK.BUOYS, fr = Math.floor(+m.frames), was = +F['hook:buoybest'] || 0;
+      if (!F['hook:buoystart'] || !(fr >= HK.buoyMinFrames() && fr <= B.limit)) return null;   // (no start, or faster than the course allows)
+      delete F['hook:buoystart'];
+      const tier = HK.buoyTier(fr), out = { frames: fr, tier, best: !was || fr < was };
+      if (out.best) F['hook:buoybest'] = fr;
+      if (tier >= 0 && tier < HK.buoyToday(F, day)) { F['hook:buoy'] = `${day}:${tier}`; Object.assign(out, give(B.tiers[tier].prize)); }
+      if (tier === 0 && !F['hook:buoygold']) { F['hook:buoygold'] = true; bag(...B.firstGold); Object.assign(out, { item2: B.firstGold[0], n2: B.firstGold[1] }); }
+      return out;
+    }
+    return null;
   }
   const evOf = id => (id === 'cave_route2' ? 'bats_route2' : /^fire_/.test(id) ? 'caravan_fire' : /^lantern_fenmoor/.test(id) ? 'lanterns_fenmoor'
     : /^gen_sparkfield/.test(id) ? 'grid_sparkfield' : id === 'shrine_crownspire' ? 'mythic_crownspire' : id);   // (a spot's event: hooks.js EVENTS)
