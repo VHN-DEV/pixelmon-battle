@@ -1,7 +1,7 @@
-// The adventure's world data: the region of Hollen (docs/adventure/REGION.md explains it in words, with the maps).
+// The adventure's world data: the region of Asterra (docs/adventure/REGION.md explains it in words, with the maps).
 // Plain data, no imports: read by the page AND the server (shapes: docs/adventure/CONTRACT.md).
 // Names are proposals for Sondre; he renames later.
-// (One import: web/adventure/editlayer.js lays Hollen Maker's edits over this data at the end of the file.)
+// (One import: web/adventure/editlayer.js lays Asterra Maker's edits over this data at the end of the file.)
 //
 // Species keys: ranked fighters use their roster keys (web/roster.json, e.g. 'feraligatrD'); the new first/middle stages use
 // Showdown ids ('pidgey', 'nidoranf'). A new species not in the game yet carries `alt`: a roster key used in its place until it
@@ -16,7 +16,7 @@
 import { worldData } from './editlayer.js';
 
 export const REGION = {
-  name: 'Hollen',
+  name: 'Asterra',
   towns: ['brackwater', 'corriden', 'fenmoor', 'saltreach', 'pearlcove', 'thornwick', 'emberfall', 'ironvale', 'mistral', 'frostmere', 'crownspire'],
 };
 
@@ -140,7 +140,7 @@ export const ITEMS = {
   divemask:    { name: 'Dive Mask', kind: 'key', price: 0, desc: 'Dive at dark water with a Water-type in your party. Needs the Cinder Badge.' },
   skysaddle:   { name: 'Sky Saddle', kind: 'key', price: 0, desc: 'Fly on a Flying-type: the Cloudway and towns you have seen. Needs the Mist Badge.' },
   bicycle:     { name: 'Bicycle', kind: 'key', price: 0, desc: 'A folding bike. Use it in the Bag to get on and off: twice as fast as running, outdoors.' },
-  townmap:     { name: 'Town Map', kind: 'key', price: 0, desc: 'A map of Hollen. Shows where you are.' },
+  townmap:     { name: 'Town Map', kind: 'key', price: 0, desc: 'A map of Asterra. Shows where you are.' },
   letter:      { name: 'Letter', kind: 'key', price: 0, desc: 'A letter for the bike shop in Saltreach City.' },
   dynamaxband: { name: 'Dynamax Band', kind: 'key', price: 0, desc: 'From the Tower Brain, for the Gold Tower Symbol. A Pokémon with the G-Max Factor can Gigantamax once a battle.' },
   keystone:    { name: 'Key Stone', kind: 'key', price: 0, desc: 'A gift from Calder. A Pokémon holding its own Mega Stone can Mega Evolve once a battle.' },
@@ -753,7 +753,7 @@ export const TRAINERS = {
     team: [{ key: 'koffing', level: 12, alt: 'weezingH' }, { key: 'poochyena', level: 12, alt: 'mightyenaH' }],
     before: ["The Harness Clamp locks the wheel. No turning, unless Corriden pays us."],
     lose: ["Fine! Take the windmill. We have bigger plans anyway."],
-    after: ["Director Corran will put every Pokémon in Hollen to work. You'll see."] },
+    after: ["Director Corran will put every Pokémon in Asterra to work. You'll see."] },
 
   // ---- the type homes (2026-11-27) ----
   spark_engineer_ohm: { name: 'Ohm', cls: 'Engineer', sprite: 'npc_artist', money: 700, sight: 3,
@@ -802,7 +802,7 @@ export const TRAINERS = {
     team: [{ key: 'togepi', level: 15, alt: 'togetic' }, { key: 'kirlia', level: 16 }],
     before: ["I come here every afternoon for the light. And, apparently, for a battle."],
     lose: ["Splendid! The glade approves of you."],
-    after: ["They say every type of Pokémon has a home somewhere in Hollen. This is the fairies'."] },
+    after: ["They say every type of Pokémon has a home somewhere in Asterra. This is the fairies'."] },
   // ---- Mossgrove Woods ----
   mossgrove_bugcatcher_ned: { name: 'Ned', cls: 'Bug Catcher', sprite: 'npc_school_kid_m', money: 260, sight: 3,
     team: [{ key: 'caterpie', level: 12, alt: 'butterfree' }, { key: 'metapod', level: 12, alt: 'butterfree' }, { key: 'burmy', level: 13, alt: 'wormadam' }],
@@ -1029,7 +1029,7 @@ export const TRAINERS = {
     team: [{ key: 'yamask', level: 32, alt: 'cofagrigus' }, { key: 'baltoy', level: 32, alt: 'claydol' }, { key: 'claydol', level: 34 }],
     before: ["The ruins whisper. They say your name. They say 'lose'."],
     lose: ["The whispers were wrong. Rude of them."],
-    after: ["The old kings of Hollen built these halls to watch the wind."] },
+    after: ["The old kings of Asterra built these halls to watch the wind."] },
   duneruins_ruinmaniac_ezra: { name: 'Ezra', cls: 'Ruin Maniac', sprite: 'npc_collector', money: 680, sight: 3,
     team: [{ key: 'golett', level: 33, alt: 'golurk' }, { key: 'onix', level: 33 }],
     before: ["Golett was built to guard these ruins. It guards ME now!"],
@@ -1083,7 +1083,7 @@ export const TRAINERS = {
     after: ["Emberfall's springs heal Pokémon too. Ask the lady by the steam."] },
   route8_ace_marisol: { name: 'Marisol', cls: 'Ace Trainer', sprite: 'npc_ace_trainer_f', money: 780, sight: 4,
     team: [{ key: 'magby', level: 35, alt: 'magmar' }, { key: 'charcadet', level: 36, alt: 'ceruledge' }, { key: 'fletchinder', level: 36, alt: 'talonflame' }],
-    before: ["I came to train on the hottest road in Hollen. You're my warm-up!"],
+    before: ["I came to train on the hottest road in Asterra. You're my warm-up!"],
     lose: ["I'm the one who got warmed up."],
     after: ["Charcadet wear their fire like armour. Brave little things."] },
   route8_clown_pepper: { name: 'Pepper', cls: 'Clown', sprite: 'npc_clown', money: 720, sight: 3,
@@ -1113,7 +1113,7 @@ export const TRAINERS = {
     before: ["Slugma, Numel, Torkoal... a whole mountain of free heat.",
       "The Engine needs it, and I won't let a kid ruin a plan this big."],
     lose: ["Tch. The crates got knocked open while we were fighting.", "No matter. The Director already has what he needs from Ironvale."],
-    after: ["One day all of Hollen will run on our Engine. You'll see."] },
+    after: ["One day all of Asterra will run on our Engine. You'll see."] },
 
   // ---- Emberfall Gym (Fire) ----
   emberfall_gym_cole: { name: 'Cole', cls: 'Kindler', sprite: 'npc_guitarist', money: 720, sight: 3,
@@ -1128,7 +1128,7 @@ export const TRAINERS = {
     after: ["Water, Ground and Rock moves cool Ashby down."] },
   emberfall_gym_brann: { name: 'Brann', cls: 'Ace Trainer', sprite: 'npc_ace_trainer_m', money: 780, sight: 3,
     team: [{ key: 'growlithe', level: 36, alt: 'arcanine' }, { key: 'numel', level: 36, alt: 'cameruptH' }, { key: 'magmar', level: 37 }],
-    before: ["Ashby's the hottest leader in Hollen! And I'm the hottest trainer here!"],
+    before: ["Ashby's the hottest leader in Asterra! And I'm the hottest trainer here!"],
     lose: ["Second hottest. Fine."],
     after: ["His Arcanine is the last one out. It's huge. Like, a sofa."] },
   leader_ashby: { name: 'Ashby', cls: 'Gym Leader', sprite: 'npc_guitarist', money: 3900, sight: 1,
@@ -1280,7 +1280,7 @@ export const TRAINERS = {
     after: ["The Engine is on the top terrace. With all the crates."] },
   calm_grunt_s2: { name: 'Grunt', cls: 'Team Harness', sprite: 'npc_harness_grunt', money: 1000, sight: 3,
     team: [{ key: 'honchkrowSP', level: 49 }, { key: 'drapionAP', level: 50 }],
-    before: ["Every crate full! Hollen will run on Team Harness power!"],
+    before: ["Every crate full! Asterra will run on Team Harness power!"],
     lose: ["Maybe they weren't ours to crate."],
     after: ["I joined for the free coat. This got out of hand."] },
   calm_grunt_s3: { name: 'Grunt', cls: 'Team Harness', sprite: 'npc_harness_grunt', money: 1000, sight: 3,
@@ -1299,7 +1299,7 @@ export const TRAINERS = {
     team: [{ key: 'klinklang', level: 52 }, { key: 'honchkrowSP', level: 53 }, { key: 'drapionAP', level: 53 }, { key: 'weezingH', level: 54 },
       { key: 'toxtricity', level: 54 }, { key: 'kingambitJJ', level: 56 }],
     before: ["When I was your age, the Ironvale foundry closed. The whole city went cold and hungry.",
-      "So I built a better engine. Every wild Pokémon in Hollen, put to work. No town will ever be poor again.",
+      "So I built a better engine. Every wild Pokémon in Asterra, put to work. No town will ever be poor again.",
       "Step aside, child. Or get to work."],
     lose: ["...Listen to them. They're calling for home.", "Partners, not engines... Perhaps I forgot what they are."],
     after: ["Open the crates. Then go. I have a lot to think about."] },
@@ -1421,10 +1421,10 @@ export const TRAINERS = {
   champion_calder: { name: 'Calder', cls: 'Champion', sprite: 'victor', money: 14000, sight: 1,
     team: [{ key: 'corviknightM', level: 66 }, { key: 'milotic', level: 66 }, { key: 'volcarona', level: 67 }, { key: 'excadrillM8I', level: 67 },
       { key: 'togekiss', level: 68 }, { key: 'hydreigon', level: 70 }],
-    before: ["So you're the one who stopped Team Harness. All of Hollen's talking about you.",
+    before: ["So you're the one who stopped Team Harness. All of Asterra's talking about you.",
       "I'm Calder, the Champion. I've waited a long time for a battle like this one.",
       "Let's make it one the wind will tell stories about!"],
-    lose: ["...Ha! Incredible. You're the new Champion of Hollen!", "The whole region will hear about this. The wind will make sure of it."],
+    lose: ["...Ha! Incredible. You're the new Champion of Asterra!", "The whole region will hear about this. The wind will make sure of it."],
     after: ["Come back any time. I'll be training for our rematch."] },
 };
 
@@ -1496,14 +1496,14 @@ export const GYMS = {
 export const NPCS = {
   // ---- Brackwater ----
   brackwater_mom: { name: 'Mom', sprite: 'npc_lady', walk: 'still', heal: true,
-    give: { item: 'townmap', n: 1, flag: 'got_townmap' }, gift: ["Oh! Before you go anywhere: take your father's old Town Map.", "It shows the whole of Hollen. Look at it from your Bag whenever you're lost!"],   // (REGION step 1: Mom gives the Town Map)
+    give: { item: 'townmap', n: 1, flag: 'got_townmap' }, gift: ["Oh! Before you go anywhere: take your father's old Town Map.", "It shows the whole of Asterra. Look at it from your Bag whenever you're lost!"],   // (REGION step 1: Mom gives the Town Map)
     lines: ["Oh, you look tired, sweetie. Have a rest and some soup.", "...There! All better. You and your Pokémon."],
     says: [{ if: { beaten: 'calm_grunt_w2' }, lines: ["Corriden's windmills are turning again? Everyone says it was a kid from Brackwater!", "...Have some soup. You're a hero, but you're still my hero who skips lunch."] },
       { if: { badges: 3 }, lines: ["Three badges! I keep them all in the newspaper clippings box. Okay, I keep the newspaper clippings. In a box.", "Rest up, sweetie. ...There! All better."] },
       { if: { badges: 5 }, lines: ["Your father would have loved to see this. He made it to four badges, you know. Then he met me.", "...There! All better."] },
       { if: { badges: 8 }, lines: ["Eight badges. I framed the newspaper. It's over the stove. It might be a little bit sooty.", "Go on. The League is waiting. ...There! All better."] },
-      { if: { beaten: 'champion_calder' }, lines: ["The Champion of Hollen, eating soup at my table. I still can't believe it.", "...There! All better. You and your Pokémon. Always."] },
-      { if: { flag: 'hallOfFame' }, lines: ["The Champion, eating soup at my table. Your father would have cried. I did. Twice.", "...You've still got that look, though. The one from before your first badge. Hollen isn't done with you yet, is it?", "There! All better. Go on, then."] }   // (a rumour, the post-game's quiet signs: web/adventure/secrets.js)
+      { if: { beaten: 'champion_calder' }, lines: ["The Champion of Asterra, eating soup at my table. I still can't believe it.", "...There! All better. You and your Pokémon. Always."] },
+      { if: { flag: 'hallOfFame' }, lines: ["The Champion, eating soup at my table. Your father would have cried. I did. Twice.", "...You've still got that look, though. The one from before your first badge. Asterra isn't done with you yet, is it?", "There! All better. Go on, then."] }   // (a rumour, the post-game's quiet signs: web/adventure/secrets.js)
     ] },
   brackwater_alden: { name: 'Professor Alden', sprite: 'turo', walk: 'still',
     lines: ["Ah, there you are! The wind told me you'd come.", "Every trainer's journey starts with one friend. Come and choose yours!"] },
@@ -1526,7 +1526,7 @@ export const NPCS = {
       { if: { flag: 'hallOfFame', undone: 'stones' }, lines: ["There's an old stone by the road that GLOWS if the right Pokémon stands next to it! I saw it!", "My sister says stones can't glow. She's never even been past Route 1."] }   // (a rumour, the post-game's quiet signs: web/adventure/secrets.js)
     ] },
   brackwater_grandma: { name: 'Granny Reed', sprite: 'npc_parasol_lady', walk: 'still',
-    lines: ["Hollen was built by people and Pokémon side by side, they say. The windmills, the harbour, the mines...",
+    lines: ["Asterra was built by people and Pokémon side by side, they say. The windmills, the harbour, the mines...",
       "...every one of them raised by partners, not by masters.",
       "When the wild Pokémon go quiet, child, something is wrong."] },
 
@@ -1589,7 +1589,7 @@ export const NPCS = {
     lines: ["See that tall tower far to the north, over the cliffs? That's Crown Spire.", "Only trainers with eight badges reach it. The road goes around the whole region!"],
     says: [{ if: { badges: 8 }, lines: ["Eight badges... I can see it in how you stand.", "Crown Spire is waiting. Go and show them what Corriden's wind taught you."] }] },
   corriden_reporter: { name: 'Reporter', sprite: 'npc_reporter', walk: 'turn',
-    lines: ["Breaking news: the breeze is getting weaker all over Hollen!", "Scientists are baffled. Windmills are worried. Film at eleven!"],
+    lines: ["Breaking news: the breeze is getting weaker all over Asterra!", "Scientists are baffled. Windmills are worried. Film at eleven!"],
     says: [{ if: { flag: 'calmWindmill' }, lines: ["Breaking news: Corriden's great wheel turns again! A young trainer chased off men in grey coats!", "...Wait. Was that you? Can I get a quote? No? Film at eleven!"] },
       { if: { badges: 8 }, lines: ["Breaking news: a trainer with eight badges is headed for the League!", "I've followed this story since Corriden. I'm basically your biographer now."] },
       { if: { flag: 'hallOfFame', undone: 'pylons' }, lines: ["Breaking news: viewers report machines still humming on some routes. Old Harness gear, left running!", "Our camera crew won't go near them. I'd go myself, but I'm the face of the station."] }   // (a rumour, the post-game's quiet signs: web/adventure/secrets.js)
@@ -1661,7 +1661,7 @@ export const NPCS = {
     lines: ["I come here every week to count Croagunk. This week: zero.", "My big sister says grey coats were carrying crates into the old weather tower..."],
     says: [{ if: { beaten: 'calm_dree_1' }, lines: ["Croagunk count: ELEVEN! And a Tympole sat on my shoe!", "Was it you? It was you, wasn't it."] }] },
   route4_ferryman: { name: 'Old Ferryman', sprite: 'npc_pokefan_m', walk: 'still',
-    lines: ["South of here the reeds give way to sand. That's Gullwing Coast, then Saltreach.", "The harbour city! They've got a bike shop there. Fastest wheels in Hollen, they say."],
+    lines: ["South of here the reeds give way to sand. That's Gullwing Coast, then Saltreach.", "The harbour city! They've got a bike shop there. Fastest wheels in Asterra, they say."],
     says: [{ if: { has: 'bicycle' }, lines: ["Got yourself a Bicycle, eh? Mind the boardwalks. They're slippery when it rains.", "Which is always."] }] },
   route4_scientist: { name: 'Weather Scientist', sprite: 'npc_reporter', walk: 'still',
     give: { item: 'thunderstone', n: 1, flag: 'got_thunderstone_tower', need: { beaten: 'calm_dree_1' } },
@@ -1679,7 +1679,7 @@ export const NPCS = {
       "Ice-types are the clever ones. They freeze a path as they go and skate right across."],
     says: [{ if: { badges: 3 }, lines: ["The boats are out of Saltreach again! Means the fish are moving.", "Means my Tentacool has friends now, too."] }] },
   route5_cyclist: { name: 'Cyclist', sprite: 'npc_youngster', walk: 'turn',
-    lines: ["Saltreach has the best harbour in Hollen! Ships, the fish market, the lighthouse...", "And Wave Wheels! The bike shop by the old town. I've wanted one of their bikes for years. They won't sell them!"],
+    lines: ["Saltreach has the best harbour in Asterra! Ships, the fish market, the lighthouse...", "And Wave Wheels! The bike shop by the old town. I've wanted one of their bikes for years. They won't sell them!"],
     says: [{ if: { flag: 'got_bicycle' }, lines: ["Is that a Wave Wheels bike?! They GAVE you one?", "...I'm going to go and write their owner a very nice letter."] }] },
 
   // ---- Saltreach City ----
@@ -1697,12 +1697,12 @@ export const NPCS = {
       "Two rafts that can't reach each other? Wait. The current brings them together in the end."] },
   saltreach_bikeshop: { name: 'Bike Shop Owner', sprite: 'npc_rich_boy', walk: 'still',
     give: { item: 'bicycle', n: 1, flag: 'got_bicycle', need: { item: 'letter' }, take: 'letter' },
-    lines: ["Welcome to Wave Wheels! Our bikes are the fastest in Hollen.", "Sadly they're not for sale. My sister in Corriden still owes me the plans for the new model..."],
+    lines: ["Welcome to Wave Wheels! Our bikes are the fastest in Asterra.", "Sadly they're not for sale. My sister in Corriden still owes me the plans for the new model..."],
     says: [{ if: { has: 'letter' }, lines: ["A letter from Corriden? From my sister! Oh, this made my day!", "Here, take a Bicycle. On the house! It goes twice as fast as running."] }],
     after: ["Ring ring! That's the bike bell. It's the best part."] },
   saltreach_tutor: { name: 'Old Sailor', sprite: 'npc_pokefan_m', walk: 'still',
     tutor: { moves: ['squirtle:Bubble Beam', 'gyarados:Waterfall', 'dewgong:Aurora Beam', 'laprasM8:Whirlpool'], price: 2500 },
-    lines: ["I sailed every sea in Hollen. Want to learn the moves of the waves?"] },
+    lines: ["I sailed every sea in Asterra. Want to learn the moves of the waves?"] },
   saltreach_lighthouse: { name: 'Lighthouse Keeper', sprite: 'npc_gentleman', walk: 'still',
     says: [{ if: { beaten: 'champion_calder' }, lines: ["I put your name on the lighthouse log. 'Champion passed this way.'", "Ships will read it for a hundred years. Or until the ink runs."] }],   // (after Gym 3: the world reacts to the pylon, the crater, the climax and the Champion; POST_GYM3.md)
     lines: ["My light guides the ships home through storms.", "Team Harness wanted my Lanturn for their Engine. I said no. Twice."] },
@@ -1788,7 +1788,7 @@ export const NPCS = {
   thornwick_archaeologist: { name: 'Dr. Sefa', sprite: 'npc_artist', walk: 'still',
     give: { item: 'glowlantern', n: 1, flag: 'got_glowlantern' },
     lines: ["You beat Thorne? Then take my Glow Lantern. I have spares!", "With the Dune Badge, it lights up the Dune Ruins and the old mines."],
-    after: ["The ruin murals show the first people of Hollen working beside their Pokémon. Fascinating!"] },
+    after: ["The ruin murals show the first people of Asterra working beside their Pokémon. Fascinating!"] },
   thornwick_water_seller: { name: 'Water Seller', sprite: 'npc_waitress', walk: 'still',
     afterSays: [{ if: { flag: 'pylonOff' }, lines: ["Business is terrible! The oasis is full again and everyone drinks for free.", "...I'm happy about it. Don't tell anyone."] }],   // (after Gym 3: the world reacts to the pylon, the crater, the climax and the Champion; POST_GYM3.md)
     give: { item: 'freshwater', n: 2, flag: 'got_water_thornwick' },
@@ -1834,7 +1834,7 @@ export const NPCS = {
     lines: ["You. ...I owe you more than I can say.", "I'm opening the foundry again. Not with crates. With partners, working beside us because they want to.",
       "The first pour came out this morning. Take this: a piece of it. Ironvale's, not Team Harness's."],
     after: ["Steelix carry the ore and Magnezone keep the furnace even. We stop when they're tired.", "Funny. It runs better this way."],
-    afterSays: [{ if: { flag: 'hallOfFame' }, lines: ["The Champion of Hollen, in my foundry! The workers will talk about this for years.", "We're hiring Pokémon who like warm work. Paid in berries. They insist."] }] },
+    afterSays: [{ if: { flag: 'hallOfFame' }, lines: ["The Champion of Asterra, in my foundry! The workers will talk about this for years.", "We're hiring Pokémon who like warm work. Paid in berries. They insist."] }] },
   ironvale_nurse: { name: 'Nurse', sprite: 'npc_maid', walk: 'still', heal: true,
     lines: ["Welcome to Ironvale's Pokémon Center! Sorry about the clanging.", "...All healed! Shiny as a new bolt."] },
   ironvale_clerk: { name: 'Clerk', sprite: 'npc_waitress', walk: 'still',
@@ -2121,7 +2121,7 @@ export const STONES = {
 };
 
 // ---- DEX and CATCH (generated) ----
-// The regional Pokédex (Hollen order: the 22 starter lines, then each family where it is first met on the journey,
+// The regional Pokédex (Asterra order: the 22 starter lines, then each family where it is first met on the journey,
 // then the three legendary birds (post-game); only Pokémon you can get: met in the wild, evolved from one, or a starter). Built from AREAS/TRAINERS/EVOLVE + the stone evolutions.
 export const DEX = [
   'bulbasaur', 'ivysaur', 'venusaur', 'charmander', 'charmeleon', 'charizard', 'squirtle', 'wartortle', 'blastoise',
@@ -2240,4 +2240,4 @@ Object.assign(NPCS, {
   route3_miller_worried: { name: 'Miller Hobb', sprite: NPCS.route3_miller?.sprite || 'npc_gentleman', walk: 'turn',
     lines: ['My windmill! The sails stopped this morning, all at once.', 'Some folk in grey coats went inside and locked themselves in. They said it was "for the quiet".', 'Please, trainer. Could you see what they\'re doing in there?'] },
 });
-worldData({ AREAS, TRAINERS, NPCS });   // (Hollen Maker: Sondre's edits, web/adventure/edits.js)
+worldData({ AREAS, TRAINERS, NPCS });   // (Asterra Maker: Sondre's edits, web/adventure/edits.js)

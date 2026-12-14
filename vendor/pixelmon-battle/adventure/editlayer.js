@@ -1,4 +1,4 @@
-// The Hollen Maker layer (tools/maker): Sondre's edits from web/adventure/edits.js laid over the built-in maps and data.
+// The Asterra Maker layer (tools/maker): Sondre's edits from web/adventure/edits.js laid over the built-in maps and data.
 //   maps[id]: { objects: [...] (the map's whole object list, in its final tiles), tiles: { 'x,y': ch }, warps: [...] (a moved door's), npcs: { id: { x, y, face,
 //     walk, sprite, name, lines, gone } }, add: [npc, ...] (new people, as maps.js npcs),
 //     signs: { 'x,y' (where it stood): { x, y, text, gone } }, items: { id: { x, y, item, gone } } }

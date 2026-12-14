@@ -3,7 +3,7 @@ import northMaps from './maps_north.js';
 import * as SIDE from './side.js';   // side content placed below: rod givers, the Day-Care, berry trees, hidden items   // the north and east (Route 8 to the League)
 import * as HOOKS from './hooks.js';   // the area hooks (docs/adventure/HOOKS.md): their people, finds and spots, placed below in final tiles
 import { BRAND } from './brand.js';   // (which main-game designs this build shows)
-import { mapDef, paintTiles, mapPeople } from './editlayer.js';   // (Hollen Maker: Sondre's edits from tools/maker, web/adventure/edits.js)
+import { mapDef, paintTiles, mapPeople } from './editlayer.js';   // (Asterra Maker: Sondre's edits from tools/maker, web/adventure/edits.js)
 const LAB_TABLE = BRAND.pokeBalls ? ['Three Poké Balls on the table, a Pokémon inside each. One of them will be yours!'] : ['Three glass jars on the table, a seed glowing in each. One of them will be yours!'];   // (the lab table's sign, as brand.js says)
 // The adventure's maps (docs/ADVENTURE.md "Release 1 map list"). A map is a grid of 16 px tiles, built here from filled
 // rectangles (easier to read and change than rows of letters), plus objects (houses, furniture), warps, signs and NPC lines.
@@ -15,7 +15,7 @@ const SOLID = new Set(['T', 'f', 'S', 'M', 'W', 'b', 'P', 'k', 'R', 't', 'x', 'l
 
 // how many rows behind a tall structure its sprite covers you (tools/advwalkbehind.mjs: standing there, half of you or more was
 // behind it, and it turned see-through over you: as if you walked through it. Discord 2026-12-01, "can go through house")
-const BEHIND = { lighthouse: 2, windmill: 1, stall: 1, stallflowers: 1, tank: 2, bigpylon: 2, pylon: 2, forge: 1, mistraltower: 2, gym: 1, center: 1, bighouse: 1 };   // (center, bighouse: the Hollen kit's healing house and big houses, their roofs over the row behind them, 2026-12-03)
+const BEHIND = { lighthouse: 2, windmill: 1, stall: 1, stallflowers: 1, tank: 2, bigpylon: 2, pylon: 2, forge: 1, mistraltower: 2, gym: 1, center: 1, bighouse: 1 };   // (center, bighouse: the Asterra kit's healing house and big houses, their roofs over the row behind them, 2026-12-03)
 const HOUSES = new Set(['house', 'bighouse', 'center', 'mart', 'gym', 'lab']);
 function tidy(def, g) {
   const H = def.h, Wd = def.w, at = (x, y) => g[y]?.[x], set = (x, y, c) => { if (g[y]?.[x] !== undefined) g[y][x] = c; };
@@ -92,7 +92,7 @@ function fitRoom(o, def) { const F = ROOM_FIT[o.kind]; if (!F || o.flat) return 
   return { ...o, x, y, w: nw, h: nh }; }
 export function build(def) {
   if (def.scale && def.scale !== 1 && !def.scaledBy) def = scaleDef(def, def.scale);
-  def = mapDef(def);   // (Hollen Maker: the objects and tiles Sondre placed, in the map's final tiles)
+  def = mapDef(def);   // (Asterra Maker: the objects and tiles Sondre placed, in the map's final tiles)
   if (def.indoor && def.room && def.objects) def = { ...def, objects: def.objects.map(o => fitRoom(o, def)) };   // (a room's furniture stands on a footprint as big as its picture, roomart.js)
   // a room with no style of its own gets a wallpaper from its name (houses, so no two look the same)
   if (def.indoor && !def.wall && !def.floor) { let h = 0; for (const ch of def.id) h = (h * 31 + ch.charCodeAt(0)) | 0; def = { ...def, wall: ['paper', 'stripe', 'wood', 'paper'][Math.abs(h) % 4] }; }
@@ -120,7 +120,7 @@ export function build(def) {
   const onto = (ch, x, y, w, h, only = 'w') => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j]?.[i] === only) g[j][i] = ch; };   // (a bridge: only over the water)
   def.paint(rect, { blob, line, ring, onto });
   for (const [ch, x, y, w, h] of def.carve || []) rect(ch, x, y, w, h);   // (openings cut after the paint: the type homes' side trails, 2026-11-27)
-  paintTiles(def, g);   // (Hollen Maker: tiles painted by hand)
+  paintTiles(def, g);   // (Asterra Maker: tiles painted by hand)
   if (def.tidy !== false && !def.indoor && (def.objects || []).some(o => HOUSES.has(o.kind))) tidy(def, g);
   // no open ground running off the map where there is no way on (Sondre 2026-11-30: "We should not have open areas like this unless
   // it means that you can walk that direction into a new area. If you cant go to a new area then it should be blocked by something"):
@@ -292,7 +292,7 @@ export const MAPS = {
       { id: 'brackwater_hidden_reeds', x: 53, y: 26, item: 'antidote', hidden: true }, { id: 'brackwater_hidden_pearl', x: 52, y: 32, item: 'pearl', hidden: true }],
     signs: [
       { x: 30, y: 6, text: ['BRACKWATER', 'Where the reeds meet the sea.'] },
-      { x: 37, y: 17, text: ['PROFESSOR ALDEN\'S LAB', 'Pokémon research for the whole Hollen region.'] },
+      { x: 37, y: 17, text: ['PROFESSOR ALDEN\'S LAB', 'Pokémon research for the whole Asterra region.'] },
       { x: 31, y: 31, text: ['BRACKWATER HARBOUR', 'Fresh fish every morning. Mind the gulls.'] },
       { x: 16, y: 12, text: ['Your family\'s mailbox. Nothing today.'] },
       { x: 24, y: 12, text: ['The neighbours\' mailbox. "WREN" is painted on it.'] },
@@ -317,7 +317,7 @@ export const MAPS = {
     npcs: [{ id: 'brackwater_wrens_dad', x: 6, y: 5, face: 'right' }],
     signs: [
       ...[[7, 2], [8, 2]].map(([x, y]) => ({ x, y, text: ['Wren\'s shelf. Every Pokémon magazine since forever, in order.', 'One cover has "MY RIVAL??" scribbled on it. Hm.'] })),
-      ...[[4, 2], [5, 2]].map(([x, y]) => ({ x, y, text: ['A battle is on TV. The Champion of Hollen is winning.', 'A sticky note on the screen says: "ME, ONE DAY. -W"'] })),
+      ...[[4, 2], [5, 2]].map(([x, y]) => ({ x, y, text: ['A battle is on TV. The Champion of Asterra is winning.', 'A sticky note on the screen says: "ME, ONE DAY. -W"'] })),
       ...[[0, 2], [1, 2], [0, 3], [1, 3]].map(([x, y]) => ({ x, y, text: ['Wren\'s bed. It hasn\'t been made. Ever, by the look of it.'] })),
     ],
   }),
@@ -355,7 +355,7 @@ export const MAPS = {
     warps: [{ x: 5, y: 10, to: 'brackwater', tx: 40, ty: 16, face: 'down' }],
     signs: [{ x: 4, y: 4, text: LAB_TABLE }, { x: 5, y: 4, text: LAB_TABLE },
       { x: 8, y: 6, text: ['A big machine. It hums happily.'] }, { x: 9, y: 6, text: ['A big machine. It hums happily.'] },
-      { x: 0, y: 2, text: ['"Field notes: Pokémon of Hollen, volume 1."'] }, { x: 9, y: 2, text: ['"How to raise Pokémon: start with love. Then berries."'] }],
+      { x: 0, y: 2, text: ['"Field notes: Pokémon of Asterra, volume 1."'] }, { x: 9, y: 2, text: ['"How to raise Pokémon: start with love. Then berries."'] }],
   }),
 
 
@@ -447,7 +447,7 @@ export const MAPS = {
       r('S', 6, 20); r('S', 53, 12); r('S', 16, 31); r('S', 50, 35); r('S', 33, 21);
     },
     objects: [
-      { kind: 'center', x: 18, y: 17, w: 6, h: 5, door: 3 },               // door (21,21): under the kit sprite's drawn door (it was at 22, the building's bottom-right: Hollen Maker, Sondre 2026-12-03)
+      { kind: 'center', x: 18, y: 17, w: 6, h: 5, door: 3 },               // door (21,21): under the kit sprite's drawn door (it was at 22, the building's bottom-right: Asterra Maker, Sondre 2026-12-03)
       { kind: 'mart', x: 28, y: 20, w: 4, h: 4, door: 1 },                 // door (29,23)
       { kind: 'gym', style: 'wind', x: 46, y: 2, w: 9, h: 8, door: 4 },    // door (50,9)
       { kind: 'house', x: 8, y: 34, w: 5, h: 4, door: 2, roof: 'orange', glass: true, boxes: 'green', mossy: 0.76 },     // door (10,37)   (Gemini replica: every Corriden house has glass windows, plain green planters, shutters in the roof's colour and a stone chimney; a little moss on the old town's roofs)
@@ -633,4 +633,4 @@ for (const sp of HOOKS.SPOTS) { const m = MAPS[sp.map]; if (m) (m.hookSpots ||= 
 for (const m of Object.values(MAPS)) { const props = HOOKS.propsOn(m.id); if (!props.length) continue; m.hookProps = props;   // (the threads' pylons, stones and caravan: solid where they stand, while they are there)
   const at = new Map(); for (const p of props) if (!p.pass) for (let i = 0; i < p.w; i++) if (!p.holes?.includes(i)) at.set((p.x + i) + ',' + p.y, p);   // (holes: a door's tiles)
   const s0 = m.solid; m.solid = (x, y) => s0(x, y) || (at.has(x + ',' + y) && HOOKS.propHere(at.get(x + ',' + y))); }
-mapPeople(MAPS);   // (Hollen Maker: the people Sondre moved, changed, removed or added)
+mapPeople(MAPS);   // (Asterra Maker: the people Sondre moved, changed, removed or added)

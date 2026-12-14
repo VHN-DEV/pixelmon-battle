@@ -1140,7 +1140,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       if (D) { await camTo(tileOf(D.px), tileOf(D.py) + 1, 45); await emote(D, '...', 50); }
       await sayP(['Forty crates full. The marsh is almost empty. The Engine will be pleased.', 'Hm? Who let a child into my weather tower?'], 'Admin Sable');
       if (D) { D.face = 'down'; await emote(D, 'anger', 35); }
-      await sayP(['I am Sable, of Team Harness. Wild Pokémon waste their strength. We put it to work for all of Hollen.', 'You won\'t stop that. Not you, not anyone.'], 'Admin Sable');
+      await sayP(['I am Sable, of Team Harness. Wild Pokémon waste their strength. We put it to work for all of Asterra.', 'You won\'t stop that. Not you, not anyone.'], 'Admin Sable');
       await camBack(40); });
     if (name === 'calmCrater') await calmOnce('calmCrater', 'calm_hale_1', async () => {
       const H = personById('calm_hale_1'); shake(45); cue('boom'); flash(10); await wait(30);
@@ -1152,11 +1152,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       shake(70); cue('boom'); await wait(40);
       await sayP(['The floor shakes. Through the open roof, a huge grey machine lifts into the sky on roaring fans.', 'It turns east, towards the clouds over Highcrest Spire.']);
       const G = personById('calm_grunt_i2'); if (G) { await camTo(tileOf(G.px), tileOf(G.py) + 1, 40); await emote(G, '♪', 40); }
-      await sayP(['There it goes! The Harness Engine! Built with Ironvale\'s own steel. Ha!', 'Director Corran will switch it on at the top of the spire, and all of Hollen will run on Team Harness power.'], 'Team Harness Grunt');
+      await sayP(['There it goes! The Harness Engine! Built with Ironvale\'s own steel. Ha!', 'Director Corran will switch it on at the top of the spire, and all of Asterra will run on Team Harness power.'], 'Team Harness Grunt');
       await camBack(40); });
     if (name === 'calmSpire') await calmOnce('calmSpire', 'calm_vesk', async () => {
       await camTo(19, 6, 90); cue('thunder'); flash(12); shake(30); await wait(30);
-      await sayP(['At the top of the spire, a giant machine hums. Around it, crates from every corner of Hollen, stacked high and rattling.']);
+      await sayP(['At the top of the spire, a giant machine hums. Around it, crates from every corner of Asterra, stacked high and rattling.']);
       await camBack(60);
       const sp = W.TRAINERS?.rival_1?.sprite || 'npc_youngster'; stripOf(sp); await wait(20);
       const wren = { id: 'scene_wren', sprite: sp, D: { name: 'Wren' }, walk: 'still', px: P.x - 40, py: P.y, face: 'right', home: [0, 0], t: 0 }; people.push(wren);
@@ -1182,7 +1182,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         const at = path[path.length - 1]; n.face = R[0] > at[0] ? 'right' : R[0] < at[0] ? 'left' : R[1] > at[1] ? 'down' : 'up';
         await emote(n, '!', 25); shake(18); try { playSfx('og11_thud', 0.9); } catch {} await wait(8);
         const key = `${map.id}:${R[0]},${R[1]}`; cleared.add(key); art.items = art.items.filter(o => o.tile !== key); await wait(30);
-        await sayP(['Hah! Still got it.', 'Cracked rocks like that block paths all over Hollen. Rainmere Marsh, south of here, has a few on its dry path.', 'Your turn now. Walk up to one and give it a whack!'], 'Hiker Moss');
+        await sayP(['Hah! Still got it.', 'Cracked rocks like that block paths all over Asterra. Rainmere Marsh, south of here, has a few on its dry path.', 'Your turn now. Walk up to one and give it a whack!'], 'Hiker Moss');
         for (const [x, y] of path.slice(0, -1).reverse()) await walkPerson(n, x, y, 1.3);
         n.face = 'down'; n.walk = was.walk; await camBack(45);
       } else await sayP(n.D.after || [], 'Hiker Moss');
@@ -1190,17 +1190,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     if (name === 'hof') {   // the Hall of Fame (POST_GYM3.md): Alden, the team that won, the credits' word, then home to Mom
       busy = { kind: 'wait' };
-      await sayP(['{player}! You did it. You are the Champion of Hollen!', 'Come. The Hall of Fame keeps the names of every Champion, and of the Pokémon who stood beside them.'], 'Prof. Alden');
+      await sayP(['{player}! You did it. You are the Champion of Asterra!', 'Come. The Hall of Fame keeps the names of every Champion, and of the Pokémon who stood beside them.'], 'Prof. Alden');
       const team = (save.party || []).map(p => `${p.nick || nameOf(p.key)}, Lv. ${p.level}`);
       // (the Hall of Fame has a screen of its own: web/adventure/halloffame.js; the old lines are the fallback)
       let shown = false; try { const { playHallOfFame } = await import('/adventure/halloffame.js'), ms = Math.max(0, save.playMs || 0);
         await playHallOfFame({ host: $('advText').parentNode, name: heroName(), hero: c => heroFace(c), icon: fitIcon, party: (save.party || []).map(p => ({ key: p.key, name: monName(p), level: p.level })),
           time: `${Math.floor(ms / 3600000)}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`, badges: (save.badges || []).length, sfx: () => areaJingle('badge'), blip: () => { try { uiBlip(); } catch {} },
-          lines: ['HOLLEN ADVENTURE', '', '#CHAMPION', heroName(), '', '#THE TEAM', ...team, '', 'Partners, never engines.', '', 'Thank you for playing this look at Hollen.', 'More of the region is on its way!'] });
+          lines: ['ASTERRA ADVENTURE', '', '#CHAMPION', heroName(), '', '#THE TEAM', ...team, '', 'Partners, never engines.', '', 'Thank you for playing this look at Asterra.', 'More of the region is on its way!'] });
         shown = true; } catch {}
       if (!shown) { flash(20); areaJingle('badge'); await wait(40); await sayP(['HALL OF FAME', `Champion: {player}`, ...team.map((t, i) => `${i + 1}. ${t}`), 'Partners, never engines.']); }
       setFlag('hallOfFame'); persist();
-      await sayP(['Your Mom will want to hear all about it. Let\'s get you home.', 'Thank you for playing this look at Hollen. More of the region is on its way!'], 'Prof. Alden');
+      await sayP(['Your Mom will want to hear all about it. Let\'s get you home.', 'Thank you for playing this look at Asterra. More of the region is on its way!'], 'Prof. Alden');
       busy = null; warpTo('home', 4, 6, 'up'); return;
     }
     if (name === 'mom') { busy = { kind: 'wait' };
@@ -1223,7 +1223,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       await camTo(19, 6, 70); shake(40); cue('boom'); flash(10); await wait(30); await emote(P, '!', 40);
       await sayP(['Every crate bursts open at once!', 'Pokémon pour out across the terrace: marsh Pokémon, desert Pokémon, Fire types from the crater. They leap, glide and fly for home.']);
       if (A) { await camTo(tileOf(A.px), tileOf(A.py) + 1, 45); await emote(A, '!', 30);
-        await sayP(['{player}! Are you all right?', 'I came as fast as I could. Look at them all, going home!', 'The marsh will sing again, and the windmills will turn. You and your partners did that, together.', 'That is what Hollen was built on, you know. Partners. Never engines.'], 'Prof. Alden'); }
+        await sayP(['{player}! Are you all right?', 'I came as fast as I could. Look at them all, going home!', 'The marsh will sing again, and the windmills will turn. You and your partners did that, together.', 'That is what Asterra was built on, you know. Partners. Never engines.'], 'Prof. Alden'); }
       await camBack(50); cue('calm');
     } finally { busy = null; }
   }
@@ -1979,8 +1979,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!beat('champion_calder')) return 'Go west from Frostmere through Victory Road to the Crown Spire. The League awaits!';
     const wings = ['legend_ember', 'legend_storm', 'legend_frost'].filter(k => !save.flags['legend:' + k]);
     if (wings.length) return 'You are the Champion! Rumour says rare Pokémon wait in Cinderhorn, Highcrest and Hoarfrost.';
-    if (!save.flags['legend:legend_sky']) return 'They say the sky over Highcrest Spire answers whoever has caught all three birds. And three beasts are said to run across Hollen\'s routes.';
-    return ['roam_raikou', 'roam_entei', 'roam_suicune'].some(k => !save.flags['legend:' + k]) ? 'Three beasts still run across Hollen\'s routes. Keep walking the grass!' : 'You are the Champion of Hollen. Try to fill the Pokédex!';
+    if (!save.flags['legend:legend_sky']) return 'They say the sky over Highcrest Spire answers whoever has caught all three birds. And three beasts are said to run across Asterra\'s routes.';
+    return ['roam_raikou', 'roam_entei', 'roam_suicune'].some(k => !save.flags['legend:' + k]) ? 'Three beasts still run across Asterra\'s routes. Keep walking the grass!' : 'You are the Champion of Asterra. Try to fill the Pokédex!';
   }
   const hintsOn = () => { try { return JSON.parse(localStorage.getItem('pbr.advHints')) === true; } catch { return false; } };   // (Options: "Where to go next", off by default, Sondre 2026-11-30)
   const showGoal = () => { const g = goal(), el = $('advGoal'); el.textContent = g; el.hidden = !g || !hintsOn() || map?.indoor && !map.id.startsWith('lab');
@@ -2262,7 +2262,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // the end of the playtest (web/adventure/cap.js): after the cap's leader, a few lines and a card; the game goes on inside the cap
   async function toBeContinued() {
     busy = { kind: 'wait' };
-    await sayP(['The Tide Badge shines in the sea breeze.', 'Beyond Saltreach, the roads wind on: to the desert, the volcano, the cities in the clouds...', '...but that part of Hollen is still being built.']);
+    await sayP(['The Tide Badge shines in the sea breeze.', 'Beyond Saltreach, the roads wind on: to the desert, the volcano, the cities in the clouds...', '...but that part of Asterra is still being built.']);
     const box = document.createElement('div'); box.id = 'advTbc';
     box.style.cssText = 'position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(5,7,14,.62)';
     box.innerHTML = `<div class="hl-panel" style="max-width:560px;margin:16px;padding:28px 30px;color:#fff;text-align:center;font:17px/1.5 Nunito,system-ui,sans-serif">
@@ -2288,7 +2288,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       <div class="kind" style="display:flex;gap:8px"><button type="button" data-k="bug" class="primary">Bug</button><button type="button" data-k="idea" class="ghost">Idea</button></div>
       <input name="t" maxlength="90" placeholder="Short title (what went wrong?)" style="font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #444;background:#0c0f17;color:#fff">
        <textarea name="x" maxlength="1500" rows="4" placeholder="What happened? What did you expect?" style="font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #444;background:#0c0f17;color:#fff;resize:vertical"></textarea>
-      <small style="opacity:.7">Sends this screenshot, your text and where you are in the game to the Pixelmon Battle Discord (#hollen-adventure-bugs).</small>
+      <small style="opacity:.7">Sends this screenshot, your text and where you are in the game to the Pixelmon Battle Discord (#asterra-adventure-bugs).</small>
       <div class="msg" style="min-height:1.2em"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="ghost">Cancel</button><button type="submit" class="primary">Send report</button></div></form>`;
     const f = box.querySelector('form'), msg = box.querySelector('.msg'), [cancel, sendB] = box.querySelectorAll('form > div:last-child button'); let kind = 'bug';
@@ -2324,12 +2324,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const box = document.createElement('div'); box.id = 'advLocked';
     box.style.cssText = 'position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(5,7,14,.62)';
     box.innerHTML = `<div class="hl-panel" style="max-width:520px;margin:16px;padding:24px 26px;color:#fff;font:16px/1.45 Nunito,system-ui,sans-serif">
-      <div class="hl-gold" style="font:900 24px Nunito,system-ui,sans-serif;margin-bottom:8px;display:inline-block">Hollen Adventure playtest</div>
+      <div class="hl-gold" style="font:900 24px Nunito,system-ui,sans-serif;margin-bottom:8px;display:inline-block">Asterra Adventure playtest</div>
       <p class="why" style="margin:0 0 10px"></p>
       <p style="margin:0 0 16px;opacity:.8;font-size:14px">Want to become a playtester? Join the Pixelmon Battle Discord to find out how. Already a playtester there? Link your Discord account here and press Play again.</p>
       <div class="lk-row" style="display:flex;flex-wrap:wrap;gap:12px"></div></div>`;
     box.querySelector('.why').textContent = WHY[why] || WHY.notmember;
-    const row = box.querySelector('.lk-row'), btn = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;border:3px solid transparent;background:${primary ? '#d6f531' : '#2a3044'};color:${primary ? '#151a06' : '#fff'};font:800 16px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 ${primary ? '#7f930f' : 'rgba(0,0,0,.35)'};cursor:pointer;text-align:center`; b.onclick = fn; row.append(b); };   // (Hollen's own buttons: this box sits over the site's page, whose buttons are slanted)
+    const row = box.querySelector('.lk-row'), btn = (label, primary, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;border:3px solid transparent;background:${primary ? '#d6f531' : '#2a3044'};color:${primary ? '#151a06' : '#fff'};font:800 16px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 ${primary ? '#7f930f' : 'rgba(0,0,0,.35)'};cursor:pointer;text-align:center`; b.onclick = fn; row.append(b); };   // (Asterra's own buttons: this box sits over the site's page, whose buttons are slanted)
     
     if (why === 'nolink' || !me()?.discord?.linked) btn('Link Discord', false, () => { box.remove(); linkDiscord?.(); });
     btn('Close', false, () => box.remove());
@@ -2370,7 +2370,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const at = Math.max(0, L.slots.findIndex(sl => sl.active && !sl.empty));
     let i;
     if (TV) { choice = { key: k => TV.key(k) }; i = await TV.files(L.slots.map(sl => (sl.empty ? sl : { ...sl, name: sl.name || me()?.name || 'Trainer' })), at); choice = null; if (i == null) { titleSeen = false; return title(); } }   // (B: back to the logo)
-    else { i = await choose(opts, 'Hollen Adventure', at); if (i == null) return title(); }
+    else { i = await choose(opts, 'Asterra Adventure', at); if (i == null) return title(); }
     const sl = L.slots[i];
     if (!sl.empty) {
       TV?.dim(true); const j = await choose([{ label: 'Continue', sub: opts[i].sub }, { label: 'New Game', sub: 'Erase this file and start again', danger: true }, { label: 'Back' }], `File ${sl.slot}`);
@@ -2451,10 +2451,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     busy = { kind: 'wait' };
     const own = me()?.trainer || 'red', ownName = me()?.name || 'Trainer';
     await stage('turo', true);   // (the Professor as he walks about his lab: the portrait on file is another man, grey and bearded, and the two stood side by side. The blind judges, round 4)
-    await sayP(['Ah, there you are! Welcome to Hollen.', 'My name is Alden. Around here, people call me the Professor.',
-      'Hollen is a land of reed marshes and windy fields, deserts and volcanoes, and cities up in the clouds.',
+    await sayP(['Ah, there you are! Welcome to Asterra.', 'My name is Alden. Around here, people call me the Professor.',
+      'Asterra is a land of reed marshes and windy fields, deserts and volcanoes, and cities up in the clouds.',
       'People and Pokémon live side by side here. Some of them battle together, faster than you can blink!',
-      'Battles in Hollen are fought in real time, as in the Pixelmon Battle arenas: your partners move the moment you call.',
+      'Battles in Asterra are fought in real time, as in the Pixelmon Battle arenas: your partners move the moment you call.',
       'Eight Gym Leaders guard their badges, and the Pokémon League waits for whoever earns all eight.',
       'But first, tell me a little about yourself.'], 'Prof. Alden');
     let tr = null;

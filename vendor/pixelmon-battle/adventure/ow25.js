@@ -1,4 +1,4 @@
-// Hollen's overworld in 2.5D (Sondre 2026-12-11: "Yes, do it here", a fresh look test of Brackwater and Route 1 on today's art; the
+// Asterra's overworld in 2.5D (Sondre 2026-12-11: "Yes, do it here", a fresh look test of Brackwater and Route 1 on today's art; the
 // 2026-11-29 3D look test on claude/adv-3d-slice rebuilt everything in code geometry and came before the 2D asset kit).
 // It only DRAWS. Walking, collision, warps, encounters stay in ow.js on the same 16 px tiles: a step, a save or a battle is the same.
 //

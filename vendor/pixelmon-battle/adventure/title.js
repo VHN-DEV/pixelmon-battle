@@ -1,4 +1,4 @@
-// The title screen (the blind visual review, 2026-12-06: "there is no title screen"): the Hollen logo over the living town
+// The title screen (the blind visual review, 2026-12-06: "there is no title screen"): the Asterra logo over the living town
 // (web/adventure/ow.js vistaOn: the camera drifts over Brackwater), "press start", then the three save files as cards that show
 // the run: who, where, the party, the badges, the time. ow.js owns the flow (what a file does once chosen); this is the view.
 import { logoCanvas } from '/adventure/logo.js';

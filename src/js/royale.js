@@ -6,7 +6,7 @@ let N = Math.max(2, Math.min(64, +(Q.get('n') || 16)));
 const K = +(Q.get('k') || 4), ARENA = ONLINE ? 'island' : Q.get('arena') || 'stadium', SPEED = ONLINE ? 1 : Math.max(1, Math.min(16, +(Q.get('speed') || 1)));   // (?speed: a faster clock, for watching tests)
 // your team: ?team=a,b,c, else the 3v3 team in the builder (this browser), else a default
 const savedT = (() => { try { const t = JSON.parse(localStorage.getItem('pbr.teams') || 'null'); return t?.['3'] || t?.['3v3'] || null; } catch { return null; } })();
-// (demo copy of the site's royale.html: the demo's team from sessionStorage pbrdemo.royale - its moves, held items, gimmick and Hollen
+// (demo copy of the site's royale.html: the demo's team from sessionStorage pbrdemo.royale - its moves, held items, gimmick and Asterra
 // species, as the online run sends them - and its bot level; everything else is the site's page)
 const demoT = (() => { try { return JSON.parse(sessionStorage.getItem('pbrdemo.royale') || 'null'); } catch { return null; } })();
 const mine = demoT?.mons?.slice(0, 3) || (Q.get('team')?.split(',') || savedT?.mons || ['charizard', 'snorlax', 'lapras']).filter(k => INFO[k]).slice(0, 3);

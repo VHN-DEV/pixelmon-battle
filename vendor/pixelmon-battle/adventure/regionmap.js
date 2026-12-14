@@ -1,4 +1,4 @@
-// The region map's picture and its places, made from the game's own maps (so it is always the real Hollen): every outdoor map
+// The region map's picture and its places, made from the game's own maps (so it is always the real Asterra): every outdoor map
 // is set where its edges put it (walking off one lands on the next), drawn small from its real tiles (two tiles to a pixel:
 // paths, water, woods, sand, rock, roofs), and the land between is filled in: woods, hills, dunes, snow, cloud, the sea round it.
 // Plain arithmetic, no canvas: it also runs in Node, to look at the map without a browser.

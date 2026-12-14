@@ -4,7 +4,7 @@ if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần ch
 
 const [R, H, { itemIconURL }, { abilityText }, A] = await Promise.all(['/roster.js', '/helditems.js', '/itemicons.js', '/abilities.js', '/audio.js'].map(u => import(u)));
 const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, megaAllowed, gimmickTaker, blocksGimmick, legalMoves, movesWanted, moveName, extraGimmicks } = R;
-// Hollen Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
+// Asterra Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
 const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
 // flat: no 3D model, so a battle with it stays 2D. No models at all (the GitHub Pages build leaves them out): 2D only
@@ -687,7 +687,7 @@ function bodyArt(k, size = 96, shiny = false) {
 
 // Battle Royale is the site's own page (royale.html, a copy of it: you and 15 bots, offline)
 function openRoyale() {
-  // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Hollen species, the bots' level
+  // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
   const mons = team.mons.slice(0, 3), items = mons.map(k => team.items[k] || null);
   sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmick: team.gimmick, ...items.some(Boolean) ? { items } : {}, level: set.level }));
   location.href = '/royale.html';

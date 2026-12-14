@@ -1,6 +1,6 @@
-// Hollen's own battle arenas (Sondre 2026-12-06: "we need to create custom arenas for each place a battle can happen ... the
+// Asterra's own battle arenas (Sondre 2026-12-06: "we need to create custom arenas for each place a battle can happen ... the
 // arena should reflect the place the interaction happened in the overworld"). Data only: what each place looks like and which
-// look a battle gets. The picture is painted by web/hollenarena.js (draw-only, over the engine's Cerulean court, as the
+// look a battle gets. The picture is painted by web/asterraarena.js (draw-only, over the engine's Cerulean court, as the
 // Mewtwo encounter's cave is); the server picks the key (server/adventure.mjs startBattle), tools/advrules.mjs checks that
 // every map with a battle, every trainer, gym, hook and legend resolves to a scene here.
 //
@@ -180,4 +180,4 @@ export function sceneOf(key) {
   if (m[2] === 'sky' && P.ground !== 'air') P = { ...P, ground: 'air', pal: 'sky', court: 'none', props: ['cloudpuffs'], sig: (P.sig || []).filter(g => /spire|floatrocks|moon/.test(g)), back: /sky|void/.test(P.back) ? P.back : 'sky', roofs: null };
   return { key, place: m[1], kind: m[2], ...P, palName: P.pal || 'meadow', pal: PAL[P.pal] || PAL.meadow, room: P.room ? ROOM[P.room] : null, roomKey: P.room || null, waterPal: PAL[P.water] || PAL.sea, seabed: PAL.seabed };
 }
-export const isHollenArena = key => typeof key === 'string' && key.startsWith('hl:');
+export const isAsterraArena = key => typeof key === 'string' && key.startsWith('hl:');

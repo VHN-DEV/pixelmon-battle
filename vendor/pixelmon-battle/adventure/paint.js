@@ -1,6 +1,6 @@
 import { BRAND } from './brand.js';   // (which main-game designs this build shows: web/adventure/brand.js)
 import { kitFor } from './kit.js';
-import { roomPixels, toneRGB, TOWN_TONE } from './roomart.js';   // (room furniture in the hand of the badges and item pictures: web/adventure/roomart.js)   // (the Hollen asset kit Sondre accepted 2026-12-02: single-object sprites, web/adventure/kit.js)
+import { roomPixels, toneRGB, TOWN_TONE } from './roomart.js';   // (room furniture in the hand of the badges and item pictures: web/adventure/roomart.js)   // (the Asterra asset kit Sondre accepted 2026-12-02: single-object sprites, web/adventure/kit.js)
 import { isletPixels, farCloudPixels } from './skyart.js';   // (the sky route's islands and far clouds, pixel by pixel: web/adventure/skyart.js)
 // The adventure's map art (docs/ADVENTURE.md "Camera and art"), in the ARENA STYLE (Sondre 2026-11-26, after the first slice:
 // "THe art looks great ... Lets make it more like the arena style"). The arenas' standard (Route 30, Route 103: DS-era
@@ -1623,7 +1623,7 @@ function houseSprite(o) {
 // ---------------------------------------------------------------- the whole map
 // the story's state the painted pieces read (ow.js sets it each frame): the windmills' sails stop while Team Harness's clamp holds
 export const WORLD_STATE = { sailsStill: false };
-// the overworld's tree sprites, for the 2.5D battles' backdrop (web/view3d/index.js hollenBack)
+// the overworld's tree sprites, for the 2.5D battles' backdrop (web/view3d/index.js asterraBack)
 export const owTrees = () => { const S = sprites(); return { trees: S.treesR1.map(t => t.cv), pines: S.pines }; };   // (canvases; Route 1's Gemini crowns)
 export function paintMap(map) {
   const W = map.w * T, H = map.h * T, SP = sprites(), items = [];
@@ -2199,10 +2199,10 @@ export function paintMap(map) {
   }
 
   // ---- houses (and the house's furniture inside), hedges, fences, signs, mailboxes
-  // (Hollen Maker, tools/maker: each object's sprites carry its index oi; o.scale draws it bigger or smaller about its foot, o.flip mirrors it)
+  // (Asterra Maker, tools/maker: each object's sprites carry its index oi; o.scale draws it bigger or smaller about its foot, o.flip mirrors it)
   for (const [oi, o] of (map.objects || []).entries()) { const n0 = items.length; (() => {
     const RK = map.room && !o.grow && !o.flat ? roomSprite(o.kind + '_' + map.room, map) || roomSprite(o.kind, map) : null;   // (roomart.js: a room's furniture at the size of the people who use it goes before the kit's, Sondre 2026-12-06)
-    const K = RK ? null : kitFor(map, o);   // (the Hollen kit: the accepted sprite stands bottom-centre on the footprint; else the code drawing below)
+    const K = RK ? null : kitFor(map, o);   // (the Asterra kit: the accepted sprite stands bottom-centre on the footprint; else the code drawing below)
     const kby = (o.y + (o.h || 1)) * T;   // (indoors a kit piece taller than the room's back wall would stick out above the room: the old drawing stays)
     if (K && !(map.indoor && !K.flat && kby - K.h < 0)) { const fx0 = (o.x + (o.w || 1) / 2) * T, by = kby, inRoom = map.room && K.w <= map.w * T;
       // (in a room a piece wider than its footprint stays inside the walls: beds, shelves, plants and the Mart's counter used to

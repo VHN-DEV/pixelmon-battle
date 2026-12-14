@@ -1,4 +1,4 @@
-// Hollen's trainer rematches (the post-game plan's r_rematch; Sondre 2026-12-09, his own design, and 2026-12-11 "Yes, all of part 2"):
+// Asterra's trainer rematches (the post-game plan's r_rematch; Sondre 2026-12-09, his own design, and 2026-12-11 "Yes, all of part 2"):
 //   - EVERY trainer you have beaten can be fought again, as often as you like: leave the area, come back, talk to them
 //     (the page keeps who you have fought on this visit; the server only checks the trainer was beaten and the tier)
 //   - their power steps up at Gym 3 (tier 1), Gym 5 (tier 2), Gym 7 (tier 3) and the Champion (tier 4): the same team, grown up

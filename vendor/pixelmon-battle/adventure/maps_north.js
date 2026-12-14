@@ -719,7 +719,7 @@ export default function northMaps({ build, center, mart, gym }) {
     npcs: [{ id: 'crownspire_nurse', x: 6, y: 4, face: 'down', walk: 'still' }, { id: 'crownspire_clerk', x: 22, y: 4, face: 'down', walk: 'still' },
       { id: 'crownspire_guard', x: 14, y: 3, face: 'down', walk: 'still' }, { id: 'crownspire_tutor', x: 4, y: 12, face: 'right', walk: 'still' },
       { id: 'crownspire_fan', x: 24, y: 12, face: 'left', walk: 'turn' }, { id: 'crownspire_mom', x: 10, y: 22, face: 'right', walk: 'still' }],
-    signs: [{ x: 26, y: 2, pc: true }, { x: 12, y: 3, text: ['"Those who climb the Crown Spire carry the hopes of all Hollen."'] }, { x: 18, y: 3, text: ['"Those who climb the Crown Spire carry the hopes of all Hollen."'] }],
+    signs: [{ x: 26, y: 2, pc: true }, { x: 12, y: 3, text: ['"Those who climb the Crown Spire carry the hopes of all Asterra."'] }, { x: 18, y: 3, text: ['"Those who climb the Crown Spire carry the hopes of all Asterra."'] }],
     warps: [{ x: 15, y: 29, to: 'victoryroad', tx: 10, ty: 1, face: 'down' }, { x: 15, y: 1, to: 'league_petra', tx: 9, ty: 19, face: 'up' }],
   });
   // the five rooms: grand halls, one battle each, the door on to the next behind the trainer, no way back. Each in its member's

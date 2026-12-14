@@ -1,4 +1,4 @@
-// The quiet signs that Hollen isn't finished (the post-game plan, part 3; Sondre 2026-12-10 "Yes, start"). No list of tasks:
+// The quiet signs that Asterra isn't finished (the post-game plan, part 3; Sondre 2026-12-10 "Yes, start"). No list of tasks:
 // empty slots, counts with a total, faint marks on the Town Map and people talking. What each sign reads, in one place:
 //   the three threads (web/adventure/hooks.js): every Harness pylon off, every partner stone lit, the caravan's secret camp
 //   the three legendary birds (maps: an npc with `legend`, gone once met: flag legend:<id>)
@@ -26,9 +26,9 @@ export const symbolWon = (flags = {}, id) => !!flags['symbol:' + id];
 export function stars(save = {}, dexTotal = 0) {
   const f = save.flags || {}, caught = Object.keys(save.dex?.caught || {}).length;
   return [
-    [!!f.hallOfFame, 'Champion of Hollen'],
+    [!!f.hallOfFame, 'Champion of Asterra'],
     [!!dexTotal && caught >= dexTotal, 'Every Pokémon caught'],
-    [THREADS.every(([k]) => !undone(f, k)), 'Hollen\'s old stories, all of them'],
+    [THREADS.every(([k]) => !undone(f, k)), 'Asterra\'s old stories, all of them'],
     [LEGENDS.every(([id]) => legendMet(f, id)), 'The three birds met'],
     [SYMBOLS.every(([id]) => symbolWon(f, id)), 'All four Frontier symbols'],
   ];

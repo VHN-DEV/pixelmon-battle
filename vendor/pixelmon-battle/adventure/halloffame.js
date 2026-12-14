@@ -47,7 +47,7 @@ export function playHallOfFame({ host, name, hero, party = [], icon, time, badge
     const k = Math.max(1, Math.min(4, Math.floor(Math.min((vw * 0.9 - n * 50) / n, vh * (short ? 0.26 : 0.22)) / 32)));   // the team's pictures: a whole number of pixels
     const wrap = el('div', 'hf'); wrap.style.setProperty('--px', 32 * k + 'px'); wrap.style.setProperty('--hp', 32 * Math.min(k, short ? 1 : 2) + 'px'); wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Hall of Fame');
     for (let i = 0; i < 14; i++) { const s = el('i', 'hf-star'); s.style.left = `${(i * 37 + 11) % 97}%`; s.style.top = `${(i * 23 + 5) % 62}%`; s.style.animationDelay = `${(i * 0.41) % 2.6}s`; wrap.append(s); }
-    const head = el('div', 'hf-head'); head.append(el('div', 'hf-kick', 'POKÉMON LEAGUE OF HOLLEN'), el('div', 'hf-title', 'HALL OF FAME'));
+    const head = el('div', 'hf-head'); head.append(el('div', 'hf-kick', 'POKÉMON LEAGUE OF ASTERRA'), el('div', 'hf-title', 'HALL OF FAME'));
     const team = el('div', 'hf-team'), mons = party.map(p => { const m = el('div', 'hf-mon'), pl = el('div', 'hf-plinth'); pl.append(pic(c => icon?.(c, p.key))); m.append(pl, el('b', '', p.name), el('span', '', `Lv. ${p.level}`)); team.append(m); return m; });
     const champ = el('div', 'hf-champ'), tx = el('div'); tx.append(el('i', '', 'CHAMPION'), el('b', '', name || 'Trainer'), el('span', '', [time ? `Time ${time}` : '', badges != null ? `${badges} badge${badges === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')));
     champ.append(pic(c => hero?.(c)), tx);

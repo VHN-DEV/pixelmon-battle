@@ -1,4 +1,4 @@
-// Hollen's one UI look (the blind judges, 2026-12-06: three dialects on screen at once). Every panel is the same dark box in a thin
+// Asterra's one UI look (the blind judges, 2026-12-06: three dialects on screen at once). Every panel is the same dark box in a thin
 // pixel frame: a dark line, then a bevel that is light on the top and left and dark on the bottom and right, stepped corners, a solid
 // fill and a hard shadow under it. The frame is one small picture drawn here and laid on as a border image, so a panel only has to be
 // named in FRAMED below. The chosen thing wears the lime ring (the same frame with a lime line); red is kept for choices that destroy.

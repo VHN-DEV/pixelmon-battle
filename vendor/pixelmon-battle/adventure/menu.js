@@ -590,7 +590,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         else t.append(h('div', 'am-sub', 'Seen in the wild. Catch one to learn more.'));
         top_.append(t); p.append(top_);
         if (caught && E?.text) p.append(h('div', 'am-de-text', E.text));
-        p.append(h('div', 'am-de-where', where.length ? `Lives in: ${where.slice(0, 6).join(', ')}${where.length > 6 ? ', ...' : ''}` : 'Lives in: not found in the wild in Hollen.'));
+        p.append(h('div', 'am-de-where', where.length ? `Lives in: ${where.slice(0, 6).join(', ')}${where.length > 6 ? ', ...' : ''}` : 'Lives in: not found in the wild in Asterra.'));
         const bt = h('div', 'am-btns'); bt.append(ui.item(h('div', 'am-btn', 'OK'), () => pop())); p.append(bt);
         return p;
       },
@@ -629,10 +629,10 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       build(ui) {
         const p = h('div', 'am-panel am-screen am-narrow'); p.append(ui.head('Journey'));
         if (S().flags?.hallOfFame) {   // after the League: no more steps, only the quiet signs (the post-game plan, part 3)
-          const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'Champion of Hollen'), h('div', 'am-jtext', 'Hollen still has secrets.')); p.append(now);
+          const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'Champion of Asterra'), h('div', 'am-jtext', 'Asterra still has secrets.')); p.append(now);
           const body = h('div', 'am-body'); body.append(secretsPanel(S())); p.append(body); return p;
         }
-        const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'What\'s next'), h('div', 'am-jtext', J.now || 'Explore Hollen!')); p.append(now);
+        const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'What\'s next'), h('div', 'am-jtext', J.now || 'Explore Asterra!')); p.append(now);
         const body = h('div', 'am-body'), list = h('div', 'am-list am-jlist');
         J.steps.forEach((st, i) => {
           const r = h('div', 'am-row am-jstep' + (st.done ? ' done' : st.next ? ' next' : '')), mark = h('div', 'am-jmark');
@@ -642,7 +642,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         });
         body.append(list); p.append(body);
         const foot = h('div', 'am-foot am-desc'); p.append(foot);
-        L.onSel = i => { const st = J.steps[i], t = !st ? '' : st.done ? 'Done.' : st.closed ? 'This part of Hollen is not open in the playtest yet.' : st.way || st.sub; foot.textContent = t === J.now ? 'This is your next step.' : t; foot.hidden = t === J.now; };   // (the next step's way is the card at the top already: the foot does not say it twice)
+        L.onSel = i => { const st = J.steps[i], t = !st ? '' : st.done ? 'Done.' : st.closed ? 'This part of Asterra is not open in the playtest yet.' : st.way || st.sub; foot.textContent = t === J.now ? 'This is your next step.' : t; foot.hidden = t === J.now; };   // (the next step's way is the card at the top already: the foot does not say it twice)
         return p;
       },
     };

@@ -56,9 +56,9 @@ export function makeHookRun(A) {
     },
     async harnessVault(sp) {   // T1 end: Highcrest Spire's sealed vault
       const f = A.save().flags, off = H.pylonsOff(f), all = H.PYLON_ROUTES.length;
-      if (off < all) return A.sayP(['A heavy Harness vault door, sealed tight.', 'Cables run out of it into the wall... and on toward every route in Hollen.', `The lock\'s lights: ${off} of ${all} dark.`]);
+      if (off < all) return A.sayP(['A heavy Harness vault door, sealed tight.', 'Cables run out of it into the wall... and on toward every route in Asterra.', `The lock\'s lights: ${off} of ${all} dark.`]);
       if (f['thread:vault'] && f['hookev:vault_stormcrest']) return A.sayP(['The vault stands open and empty. Team Harness\'s secret is out.']);
-      if (!f['thread:vault']) await A.sayP(['Every relay in Hollen is dark. The vault\'s last light flickers out...', 'CLUNK. The door swings open!']);
+      if (!f['thread:vault']) await A.sayP(['Every relay in Asterra is dark. The vault\'s last light flickers out...', 'CLUNK. The door swings open!']);
       const n = await ask(sp.id, 'open'); if (!n) return;
       if (n.item) { await A.sayP(['Inside: crates of stolen parts, and a sealed case.']); await got(n); }
       if (n.jump) { A.cue?.('tension'); A.shake(20); await A.sayP(['The vault\'s guardian machine whirs awake. It was a Pokémon all along!']); return fight(sp.id); }
@@ -74,9 +74,9 @@ export function makeHookRun(A) {
     },
     async mythicStone(sp) {   // T2 end: Crown Spire's great stone
       const f = A.save().flags, lit = H.stonesLit(f), all = Object.keys(H.STONES).length;
-      if (lit < all) return A.sayP(['A great partner stone, older than the League itself.', `Small stones answer it across Hollen: ${lit} of ${all} are lit.`]);
+      if (lit < all) return A.sayP(['A great partner stone, older than the League itself.', `Small stones answer it across Asterra: ${lit} of ${all} are lit.`]);
       if (f['hookev:mythic_crownspire']) return A.sayP(['The great stone glows. You feel watched over.']);
-      await A.sayP(['Every partner stone in Hollen is shining. The great stone hums.']);
+      await A.sayP(['Every partner stone in Asterra is shining. The great stone hums.']);
       const n = await ask(sp.id, 'touch'); if (!n?.jump) return A.sayP(['A voice, like wind through a bell: "First, become Champion. Then come back."']);
       A.flash(14); A.cue?.('tension'); await A.sayP(['Light pours out of the carving... and takes shape!']); return fight(sp.id);
     },
@@ -91,7 +91,7 @@ export function makeHookRun(A) {
     async caravanStall(sp, who) {   // T3: the stall
       const [item, num, price] = H.caravanStall(), f = A.save().flags;
       if (f['hook:stall'] === H.today()) return A.sayP(['Sold out for today! We\'ll have something new wherever we camp next.'], who);
-      await A.sayP(['Wares from every road in Hollen! Only one of each, mind.', `Today: ${itemName(item)}${num > 1 ? ` ×${num}` : ''}, for ₽${price}.`], who);
+      await A.sayP(['Wares from every road in Asterra! Only one of each, mind.', `Today: ${itemName(item)}${num > 1 ? ` ×${num}` : ''}, for ₽${price}.`], who);
       if (!(await A.yesNo('Buy it?'))) return;
       const n = await ask(sp.id, 'buy'); if (!n) return A.sayP(['You don\'t have enough money.'], who);
       await A.sayP(['A fine choice!'], who); await got(n);

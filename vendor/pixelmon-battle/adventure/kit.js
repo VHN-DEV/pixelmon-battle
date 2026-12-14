@@ -1,4 +1,4 @@
-// web/adventure/kit.js (made by PokeArena/research/hollen-assets/kit/gen/export_game.py; do not edit by hand): the Hollen
+// web/adventure/kit.js (made by PokeArena/research/asterra-assets/kit/gen/export_game.py; do not edit by hand): the Asterra
 // asset kit, single-object sprites Sondre accepted (2026-12-02: "I've looked over all the assets ... they look all good").
 // kitFor(map, o, i) -> { img, w, h, flip, flat } for a map object that has a kit sprite, else null (the code drawing stays).
 // Same rules as the review mock-ups (kit/gen/area_mock.py resolve()). Original art only: no branded looks.

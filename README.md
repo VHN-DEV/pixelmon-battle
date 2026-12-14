@@ -1,6 +1,6 @@
 # pixelmon-battle
 
-Bản demo chơi offline: đấu với bot, Battle Royale và Hollen Adventure, chạy trên chính engine của game (`engine.bundle.js`). Có bản web (chạy bằng Node) và bản app Android (WebView).
+Bản demo chơi offline: đấu với bot, Battle Royale và Asterra Adventure, chạy trên chính engine của game (`engine.bundle.js`). Có bản web (chạy bằng Node) và bản app Android (WebView).
 
 ## Yêu cầu
 
@@ -42,7 +42,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 ├── src/                   Mã của demo: sửa ở đây
 │   ├── index.html         Trang chính: chọn đội, chọn chế độ, vào trận
 │   ├── royale.html        Battle Royale (bản chép trang của web, đọc đội từ demo)
-│   ├── adventure.html     Hollen Adventure (bản chép trang chủ của web)
+│   ├── adventure.html     Asterra Adventure (bản chép trang chủ của web)
 │   ├── css/
 │   │   ├── main.css       Giao diện riêng của trang chính
 │   │   ├── royale.css
@@ -51,7 +51,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │       ├── main.js        Logic trang chính: builder, đội bot, trận đấu, màn lật thẻ, thống kê
 │       ├── royale.js      Logic Battle Royale
 │       ├── adventure.js   Mở Adventure ngay khi vào trang
-│       └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Hollen (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, mọi sự kiện phụ)
+│       └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, mọi sự kiện phụ)
 │
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder

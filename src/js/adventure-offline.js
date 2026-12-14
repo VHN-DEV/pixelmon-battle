@@ -5,7 +5,7 @@
 // side.js, hooks.js, rematch.js), so levels, XP, learnsets, catching and evolutions follow the game.
 // shortcut: trusts the page (no anti-cheat checks), fine for a single-player local copy.
 (() => {
-  const Real = window.WebSocket, PFX = 'pbrdemo.adv.';   // (no playtest cap, adventure/cap.js: all of Hollen is open)
+  const Real = window.WebSocket, PFX = 'pbrdemo.adv.';   // (no playtest cap, adventure/cap.js: all of Asterra is open)
   let sock = null, chain = Promise.resolve();
   const emit = m => { const data = JSON.stringify(m); setTimeout(() => sock?.onmessage?.({ data }), 0); };   // (as it is now, delivered later: ow.js waits after it sends)
   class Local {
@@ -140,7 +140,7 @@
     },
     advEncounter(m) {
       const A = g.W.AREAS[m.area] || {}, rod = g.S.RODS.find(r => save.bag[r] > 0);
-      if (m.kind === 'grass' && !m.want && save.flags.hallOfFame && Math.random() < ROAM_ODDS) {   // the three beasts that run across Hollen (ow.js), until caught
+      if (m.kind === 'grass' && !m.want && save.flags.hallOfFame && Math.random() < ROAM_ODDS) {   // the three beasts that run across Asterra (ow.js), until caught
         const left = ROAM.filter(k => have(k) && !save.flags['legend:roam_' + k]);
         if (left.length) { const k = left[rnd(0, left.length - 1)]; return wildFight(k, LEGEND_LEVEL - 20, m.area, 'roam', m.map, { legend: 'roam_' + k }); }
       }

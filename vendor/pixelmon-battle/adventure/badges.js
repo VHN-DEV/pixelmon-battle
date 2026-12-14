@@ -1,4 +1,4 @@
-// Hollen's eight gym badges, drawn in code as pixel art (original designs; no picture files): one emblem per gym, each its own
+// Asterra's eight gym badges, drawn in code as pixel art (original designs; no picture files): one emblem per gym, each its own
 // shape and metal, inked, lit from the top left. The blind visual review, 2026-12-06: "badges are identical coloured marbles".
 // badgePixels(gymId) is plain arithmetic (it also runs in Node, to look at them without a browser); badgeCanvas() is for the page.
 export const BADGE_SIZE = 24;

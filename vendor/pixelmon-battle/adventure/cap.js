@@ -4,7 +4,7 @@
 // leader plays "to be continued". Read by web/adventure/ow.js and server/adventure.mjs.
 export const CAPS = {
   gym3: { leader: 'leader_maris', badges: 3, shut: [['saltreach', 'route6'], ['saltreach', 'route7']],
-    closed: ['The road beyond Saltreach is closed for the playtest.', 'More of Hollen is coming soon!'] },
+    closed: ['The road beyond Saltreach is closed for the playtest.', 'More of Asterra is coming soon!'] },
 };
 // the open maps: everything reached from home by edges and warps, never through a shut exit (a map's own rooms come with it)
 export function capMaps(MAPS, name) {

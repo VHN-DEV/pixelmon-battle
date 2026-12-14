@@ -1,4 +1,4 @@
-// The Town Map (key item, from Mom) and the Fly map: Hollen drawn small from its own maps (web/adventure/regionmap.js), a cursor
+// The Town Map (key item, from Mom) and the Fly map: Asterra drawn small from its own maps (web/adventure/regionmap.js), a cursor
 // that steps from place to place, and a panel that says what the place is, whether you are there, a Nuzlocke run's mark for
 // it, and "Fly here" for a town you have visited (with Fly). The blind visual review, 2026-12-06: "a real region map: drawn,
 // labelled, with a cursor, in the main menu; Fly chosen on it" (it was a paste-up of every map, and Fly a text list).
@@ -23,7 +23,7 @@ const CSS = `
   .tm-line { font-weight: 700; font-size: 15px; color: #c3c9e0; }
   .tm-line b { color: #fff; font-weight: 800; } .tm-line.here { color: #ffd24a; font-weight: 800; } .tm-line.ok { color: #6fe08f; font-weight: 800; } .tm-line.bad { color: #ff8a7a; font-weight: 800; }
   .tm-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-  html .tm .tm-btn.tm-btn { clip-path: none !important; border-radius: 10px !important; transform: none; font-style: normal !important; text-transform: none !important; letter-spacing: 0 !important; }   /* (the site's look slants its buttons: not Hollen's, the blind judges 2026-12-06) */
+  html .tm .tm-btn.tm-btn { clip-path: none !important; border-radius: 10px !important; transform: none; font-style: normal !important; text-transform: none !important; letter-spacing: 0 !important; }   /* (the site's look slants its buttons: not Asterra's, the blind judges 2026-12-06) */
   .tm .tm-btn { all: unset; box-sizing: border-box; min-height: 44px; padding: 8px 20px; border-radius: 10px; border: 3px solid transparent; background: #2a3044; color: #fff; font: 800 16px Nunito, system-ui, sans-serif; box-shadow: 0 3px 0 rgba(0,0,0,.35); cursor: pointer; text-align: center; }
   .tm .tm-btn.go { background: #d6f531; color: #151a06; box-shadow: 0 3px 0 #7f930f; flex: 1; } .tm .tm-btn[disabled] { background: #1c2136; color: #7d86a6; box-shadow: none; cursor: default; } .tm .tm-btn[hidden] { display: none; }   /* (the town you stand in: plainly off, not a muddy lime. Round 4) */
   .tm-title { font-weight: 900; font-size: 13px; letter-spacing: .16em; color: #ffe27a; text-transform: uppercase; }
@@ -46,7 +46,7 @@ export async function openTownMap({ mapId, tile, outside = null, nz = null, mark
     const g = cv.getContext('2d'); box.append(cv);
     const labels = G.nodes.filter(n => n.kind === 'town' || n.kind === 'league').map(n => { const l = el('div', 'tm-lab' + (n.y > G.h - 24 ? ' up' : '') + (visited(n.id) ? '' : ' off'), n.name.replace(/ (City|Heights)$/, '')); l.style.left = n.x / G.w * 100 + '%'; l.style.top = n.y / G.h * 100 + '%'; box.append(l); return l; });
     const hint = el('div', 'tm-hint', fly ? 'Arrows: choose a town · Enter: fly · Esc: back' : 'Arrows: look around · Esc: close'), btns = el('div', 'tm-btns'), goB = el('button', 'tm-btn go', 'Fly here'), closeB = el('button', 'tm-btn', fly ? 'Cancel' : 'Close');
-    btns.append(goB, closeB); side.append(el('div', 'tm-title', fly ? 'Fly: where to?' : 'Town Map · Hollen'), card, btns, hint); wrap.append(box, side); document.body.append(wrap);
+    btns.append(goB, closeB); side.append(el('div', 'tm-title', fly ? 'Fly: where to?' : 'Town Map · Asterra'), card, btns, hint); wrap.append(box, side); document.body.append(wrap);
     // the map's pixels stay whole on the screen's own pixels, as big as the window allows beside the panel
     const size = () => { const D = devicePixelRatio || 1, port = innerHeight > innerWidth, aw = (port ? innerWidth - 40 : innerWidth - side.offsetWidth - 80) * D, ah = (port ? innerHeight * 0.58 : innerHeight - 44) * D;
       const k = Math.max(1, Math.floor(Math.min(aw / G.w, ah / G.h))); cv.style.width = G.w * k / D + 'px'; cv.style.height = G.h * k / D + 'px'; wrap.classList.toggle('small', G.w * k / D < 560); };

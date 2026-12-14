@@ -446,7 +446,7 @@ export default function southMaps({ build, center, mart, gym }) {
       O('wyrmfir', 0, 4), O('wyrmfir', 3, 1), O('traineer', 13, 6), O('cairn', 12, 16), O('stone', 27, 16), O('stone', 30, 12), O('stone', 25, 12), O('wyrmfir', 23, 9), O('wyrmfir', 32, 0), O('wyrmfir', 25, 1), O('trainee', 19, 4), O('stone', 23, 13), O('brkfir', 12, 18), O('brkfir', 19, 19), O('brkboulder', 28, 18), O('brkboulder', 25, 17), O('wyrmfir', 33, 18)],
     npcs: [T_('break_blackbelt_kano', 16, 12, 'right'), T_('break_battlegirl_rin', 18, 12, 'left')],
     items: [{ id: 'break_protein', x: 32, y: 14, item: 'fullheal' }],
-    signs: [{ x: 15, y: 9, text: ['BREAKSTONE QUARRY', 'Ironvale stone, and the toughest Pokémon in Hollen.'] }, { x: 16, y: 4, text: ['BREAKSTONE DOJO', 'Train hard. Break stone. Bow before you enter the ring.'] }, locked(11, 5, 'The dojo doors are barred. Someone inside is shouting through their kata.')],
+    signs: [{ x: 15, y: 9, text: ['BREAKSTONE QUARRY', 'Ironvale stone, and the toughest Pokémon in Asterra.'] }, { x: 16, y: 4, text: ['BREAKSTONE DOJO', 'Train hard. Break stone. Bow before you enter the ring.'] }, locked(11, 5, 'The dojo doors are barred. Someone inside is shouting through their kata.')],
     upper: [[0, 0, 23, 8], [30, 0, 4, 5]],   // (the raised levels, for the painter)
     north: { to: 'ironvale', dx: 4 },
   });
@@ -1055,7 +1055,7 @@ export default function southMaps({ build, center, mart, gym }) {
       O('pillar', 16, 3), O('pillar', 23, 3), O('ruinwall', 5, 12, 3, 1), O('ruinwall', 32, 13, 3, 1), O('stalagmite', 12, 18), O('stalagmite', 28, 18), O('crystal', 18, 8)],
     npcs: [T_('duneruins_psychic_mara', 26, 30, 'left'), T_('duneruins_ruinmaniac_ezra', 10, 17, 'right'), T_('duneruins_hexmaniac_vada', 28, 13, 'down')],
     items: [{ id: 'duskball', x: 5, y: 19, item: 'duskball' }, { id: 'rarecandy', x: 33, y: 19, item: 'rarecandy' }, { id: 'tm_shadowball', x: 20, y: 3, item: 'tm_shadowball' }],
-    signs: [{ x: 17, y: 25, text: ['Old letters carved in the stone:', '"Partners, not masters. So Hollen was built."'] },
+    signs: [{ x: 17, y: 25, text: ['Old letters carved in the stone:', '"Partners, not masters. So Asterra was built."'] },
       ...[8, 9, 10].map(x => ({ x, y: 25, text: ['A mural: people and Machop raising a windmill, side by side.'] })),
       ...[12, 13, 14].map(x => ({ x, y: 25, text: ['A mural: fishers and Wingull guiding boats into a harbour.'] })),
       ...[25, 26, 27].map(x => ({ x, y: 25, text: ['A mural: miners and Drilbur digging deep under a mountain.'] })),

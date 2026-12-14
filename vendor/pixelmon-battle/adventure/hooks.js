@@ -1,7 +1,7 @@
 // web/adventure/hooks.js: the area hooks (docs/adventure/HOOKS.md), the region's small events and secrets. Shared by the page
 // (web/adventure/hookrun.js plays them) and the server (server/hooks.mjs checks them and hands out what they give).
 // Here: the clock (time of day), the daily roll (weather, rotations), the hook spots on the maps, their special wild Pokémon,
-// and the few items they add. Spots, people and finds use the maps' FINAL tiles (as the map objects and Hollen Maker do), never converted.
+// and the few items they add. Spots, people and finds use the maps' FINAL tiles (as the map objects and Asterra Maker do), never converted.
 
 // ---- the clock (F1). Sondre chose 'fast' (2026-12-04): one game day every CLOCK.dayMin real minutes, the same for everyone.
 // ('real', the player's own clock, is kept as an option.)
@@ -79,7 +79,7 @@ export const HIDDEN = [
   ['sourmire', 6, 8, 'bogcap'], ['sourmire', 47, 23, 'bogcap'], ['sourmire', 7, 1, 'oddroot'], ['sourmire', 48, 30, 'oddroot'],
 ].map(([map, x, y, item]) => ({ map, id: `hook_${item}_${x}_${y}`, x, y, item, hidden: true, daily: true }));
 
-// ---- the hooks' own sprites (web/adventure/kit/hooks/<name>.png, Hollen kit pipeline gen_hooks; slice approved by Sondre 2026-12-04).
+// ---- the hooks' own sprites (web/adventure/kit/hooks/<name>.png, Asterra kit pipeline gen_hooks; slice approved by Sondre 2026-12-04).
 // [w, h] in pixels, drawn bottom-centred on their tile. Glows and the lighthouse beam are drawn in code.
 export const HOOK_SPRITES = { caravan_wagon: [64, 41], harness_pylon_off: [11, 62], harness_pylon_on: [11, 62], lantern_lit: [11, 32],
   lantern_unlit: [11, 32], lighthouse_lit: [32, 80], partner_stone_dark: [26, 44], partner_stone_lit: [26, 44], scarecrow: [30, 36],
@@ -145,7 +145,7 @@ export const tale = n => TALE[Math.min(TALE.length, Math.max(1, n)) - 1];
 
 // people the threads add (merged with world.js NPCS like the ones above)
 Object.assign(NPCS, {
-  hook_caravan_trader: { name: 'Pell', cls: 'Caravan Trader', sprite: 'npc_collector', walk: 'still', hook: 'caravanStall', lines: ['Wares from every road in Hollen!'] },
+  hook_caravan_trader: { name: 'Pell', cls: 'Caravan Trader', sprite: 'npc_collector', walk: 'still', hook: 'caravanStall', lines: ['Wares from every road in Asterra!'] },
   hook_caravan_teller: { name: 'Old Brannoc', cls: 'Storyteller', sprite: 'npc_guitarist', walk: 'still', hook: 'caravanTale', lines: ['Every night, a story.'] },
   hook_caravan_secret: { name: 'Mira', cls: 'Caravan Leader', sprite: 'npc_clown', walk: 'still', hook: 'caravanSecret', lines: ['The fire sent you? Then welcome home.'] },
 });
@@ -263,7 +263,7 @@ export const mirrorOn = (flags, mapId, now = Date.now()) => mapId === RING.map &
 SPOTS.push({ id: 'ring_glimmerglade', map: RING.map, x: RING.x, y: RING.y, run: 'mushroomRing', step: true });   // (step: stepping onto it runs it too)
 EVENTS.ring_glimmerglade = { keys: ['impidimp', 'impidimp', 'tinkatink', 'tinkatink', 'mawile', 'comfey', 'mimikyu', 'sylveon'], level: [15, 18], repeat: 'daily', when: { night: true }, arena: 'ilexshrine', biome: 'woods' };
 // Route 5 A: messages in bottles. Each day a bottle washes up somewhere on Route 5's shore; its note is a clue to something
-// buried on a beach in Hollen. Read it and that day's dig spot shows; dig there (once a day) for the find. 'hook:bottle' = the
+// buried on a beach in Asterra. Read it and that day's dig spot shows; dig there (once a day) for the find. 'hook:bottle' = the
 // day the bottle was read, 'hook:dig' = the day you dug.
 export const BOTTLE = { map: 'route5', shore: [[5, 26], [35, 27], [66, 26]],
   digs: [

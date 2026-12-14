@@ -1,4 +1,4 @@
-// Hollen Pokédex entries: original text written for the Pixelmon Battle solo Adventure.
+// Asterra Pokédex entries: original text written for the Pixelmon Battle solo Adventure.
 // One entry per key in DEX (web/adventure/world.js). cat is the "___ Pokémon" category word.
 export const DEX_ENTRIES = {
   bulbasaur: { cat: "Seed", text: "It naps in sunny patches with its bulb tilted to the light. A partner who lets it sunbathe after battle will find it twice as cheerful." },
@@ -74,7 +74,7 @@ export const DEX_ENTRIES = {
   pelipperNM: { cat: "Water Bird", text: "Its huge bill can hold a whole lunch, a pebble, and a lost glove all at once. Sailors at Saltreach call it the harbour mail." },
   lotad: { cat: "Water Weed", text: "It floats on the ponds near Brackwater with its leaf like a little parasol. Bird Pokémon sometimes rest on its head." },
   lombre: { cat: "Jolly", text: "A mischief-maker in Rainmere Marsh, it tugs on fishing lines just to watch anglers jump. It laughs at its own jokes." },
-  ludicoloNM: { cat: "Carefree", text: "When it hears music it starts to dance and cannot stop. Festivals in Hollen often have one bouncing near the drums." },
+  ludicoloNM: { cat: "Carefree", text: "When it hears music it starts to dance and cannot stop. Festivals in Asterra often have one bouncing near the drums." },
   feebas: { cat: "Fish", text: "Plain and a little scruffy, it hides in weedy water. Those who take the time to care for it are in for a surprise." },
   milotic: { cat: "Tender", text: "Its scales shimmer in rainbow colours. It is said to appear where people have stopped quarrelling, as if to reward them." },
   magikarpNM: { cat: "Fish", text: "It flops with great enthusiasm and very little result. Children in Brackwater cheer for it anyway, and it seems to appreciate that." },
@@ -109,7 +109,7 @@ export const DEX_ENTRIES = {
   kirlia: { cat: "Emotion", text: "It dances on sunny mornings when its partner is happy. In Glimmer Glade, groups of them twirl among the sparkling flowers." },
   gardevoir: { cat: "Embrace", text: "It will bend space itself to shield its partner. Its bond with the one it trusts is said to be deeper than words." },
   galladeSP: { cat: "Blade", text: "It extends the blades on its elbows to protect others. It has a strong sense of fairness and helps anyone who asks." },
-  eevee: { cat: "Evolution", text: "Its genes are unstable, letting it change in many ways. In Hollen people say it becomes whatever its partner helps it to be." },
+  eevee: { cat: "Evolution", text: "Its genes are unstable, letting it change in many ways. In Asterra people say it becomes whatever its partner helps it to be." },
   jolteon: { cat: "Lightning", text: "Its fur bristles into needles when it is charged up. It is jumpy, quick, and gives a little static shock with every hug." },
   espeon: { cat: "Sun", text: "Its fine coat senses changes in the air. It knows what its partner wants to do next, sometimes before they do." },
   umbreon: { cat: "Moonlight", text: "The rings on its body glow faintly in the dark. It keeps watch through the night while its partner sleeps." },
@@ -399,8 +399,8 @@ export const DEX_ENTRIES = {
   primeape: { cat: "Pig Monkey", text: "Once it starts chasing something, it will follow it across Breakstone Quarry and beyond. A good partner teaches it to rest." },
   inkay: { cat: "Revolving", text: "Its spots blink in shifting colours. It floats near Mirrormere's still water and blinks at its own reflection all day." },
   malamar: { cat: "Overturning", text: "It flips upside down to think. Mirrormere's people say its swirling lights help them notice things they had missed." },
-  articunoRG: { cat: "Freeze", text: "Hollen's tales speak of a pale bird whose wingbeats bring the first snow. Some say it watches over travellers lost in the cold." },
-  zapdosRG: { cat: "Electric", text: "Stories in Hollen tell of a bird that crackles across stormy skies. Its cry is said to wake sleepy fields after winter." },
+  articunoRG: { cat: "Freeze", text: "Asterra's tales speak of a pale bird whose wingbeats bring the first snow. Some say it watches over travellers lost in the cold." },
+  zapdosRG: { cat: "Electric", text: "Stories in Asterra tell of a bird that crackles across stormy skies. Its cry is said to wake sleepy fields after winter." },
   moltresRG: { cat: "Flame", text: "Old songs speak of a bird whose wings scatter warm embers. When it passes, cold valleys are said to bloom with spring." },
   annihilape: { cat: 'Rage Monkey', text: "Its anger burned so long it turned into something calm and fearsome. It still remembers every slight, but now it waits." },
   electivireAP: { cat: 'Thunderbolt', text: "It grips the twin cables on its back and sparks leap between them. On stormy nights at Ironvale it hums like a power line." },

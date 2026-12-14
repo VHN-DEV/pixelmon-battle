@@ -1,4 +1,4 @@
-// The Hollen logo, drawn in code as pixel art (original; no font, no picture file): six chunky gold letters with an inked edge
+// The Asterra logo, drawn in code as pixel art (original; no font, no picture file): six chunky gold letters with an inked edge
 // and a thick lower lip, the first and last a little taller, over a red ribbon that says ADVENTURE.
 // logoPixels() is plain arithmetic (it also runs in Node, to look at the logo without a browser); logoCanvas() is for the page.
 const CAP = 28, TALL = 34, ST = 6;   // cap height, the bookend letters' height, a stem's width
@@ -28,7 +28,7 @@ const SMALL = { A: ['.XXX.', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X
 const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
 export function logoPixels() {
-  const word = 'HOLLEN', GAP = 3, PAD = 6, top = PAD + 3;
+  const word = 'ASTERRA', GAP = 3, PAD = 6, top = PAD + 3;
   const widths = [22, 22, 17, 17, 18, 22], WW = widths.reduce((a, b) => a + b, 0) + GAP * (word.length - 1), W = WW + PAD * 2, H = top + TALL + 3 + 6 + 19;
   const m = grid(W, H);
   { let x = PAD; [...word].forEach((ch, i) => { const tall = i === 0 || i === word.length - 1, h = tall ? TALL : CAP, y = tall ? top - 3 : top; x += LETTER[ch](m, x, y, h) + GAP; }); }
