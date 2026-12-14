@@ -55,7 +55,7 @@ if (ONLINE) await new Promise((res, rej) => { const connect = () => {
     const m = JSON.parse(ev.data);
     // not signed in (the live site needs a sign-in), banned, or playing in another tab: said plainly, with the way back
     const stop = html => { $('loading').innerHTML = html; $('loading').hidden = false; ws.onclose = null; };
-    if (m.t === 'welcome' && m.needSignIn) return stop('<div style="text-align:center">Sign in to play Battle Royale.<br><a href="/" style="color:#d6f04a">Go to Pixelmon Battle and sign in</a></div>');
+    if (m.t === 'welcome' && m.needSignIn) return stop('<div style="text-align:center">Sign in to play Battle Royale.<br><a href="./" style="color:#d6f04a">Go to Pixelmon Battle and sign in</a></div>');
     if (m.t === 'banned') return stop('This account cannot play.');
     if (m.t === 'elsewhere') return stop('<div style="text-align:center">You opened Pixelmon Battle somewhere else.<br><a href="" style="color:#d6f04a">Play here instead</a></div>');
     if (m.t === 'welcome' && solo) { if (solo.done && !solo.checking && !solo.end) wsSend(solo.done); return; }   // (back after a lost connection: the finish again, unless the server had it)

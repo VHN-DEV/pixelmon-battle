@@ -1,5 +1,6 @@
-// Renames the site's code in vendor/pixelmon-battle/ from PB Ranked (pbranked.com) to Pixelmon Battle.
-// Run it after copying a new version of the site's files in: npm run rebrand. Running it twice changes nothing.
+// Every change the demo makes to the site's code in vendor/pixelmon-battle/: the name (PB Ranked, pbranked.com → Pixelmon Battle)
+// and fixes (the Adventure's touch stick). Run it after copying a new version of the site's files in: npm run patch-vendor.
+// Running it twice changes nothing.
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '..', 'vendor', 'pixelmon-battle');
 
@@ -32,6 +33,21 @@ const EDITS = {
   // the 3D stadium's banner is a 512 px canvas: a smaller font and a width limit keep the longer name inside it
   'view3d/arenas/stadium.js': [['i.font="900 italic 84px Rubik, sans-serif",i.textAlign="center",i.textBaseline="middle",i.fillText("PB RANKED",256,78)',
     'i.font="900 italic 64px Rubik, sans-serif",i.textAlign="center",i.textBaseline="middle",i.fillText("PIXELMON BATTLE",256,78,470)']],
+  // The Adventure's touch stick (the user, 2026-12-14: "it does not go where I mean"). It was centred on the pad, so a thumb that
+  // landed off-centre already walked; it gave any angle, so a slightly crooked push drifted and lost the arrow keys' slide around
+  // corners and into doors; and a short push crawled. Now: the centre is where the thumb lands (and follows it past the edge, so
+  // turning back is instant), a dead zone, full speed past it, and 8 directions with the straight ones favoured (±30°).
+  'adventure/ow.js': [
+    [`const move = e => { const dx = e.clientX - c0.x, dy = e.clientY - c0.y, R = el.offsetWidth / 2, n = Math.hypot(dx, dy), k = Math.min(1, n / R);
+      stick = n < 8 ? null : { x: dx / n * k, y: dy / n * k, run: n > R * 0.95 }; knob.style.transform = \`translate(\${dx / Math.max(1, n) * Math.min(n, R)}px, \${dy / Math.max(1, n) * Math.min(n, R)}px)\`; };`,
+    `const move = e => { let dx = e.clientX - c0.x, dy = e.clientY - c0.y; const R = el.offsetWidth / 2, n = Math.hypot(dx, dy);
+      if (n > R) { c0.x += dx - dx / n * R; c0.y += dy - dy / n * R; dx = dx / n * R; dy = dy / n * R; }
+      const ax = Math.abs(dx), ay = Math.abs(dy), run = n > R * 0.95, diag = Math.min(ax, ay) > Math.max(ax, ay) * Math.tan(Math.PI / 6);
+      stick = Math.hypot(dx, dy) < R * 0.2 ? null : diag ? { x: Math.sign(dx) * Math.SQRT1_2, y: Math.sign(dy) * Math.SQRT1_2, run } : ax > ay ? { x: Math.sign(dx), y: 0, run } : { x: 0, y: Math.sign(dy), run };
+      knob.style.transform = \`translate(\${dx}px, \${dy}px)\`; };`],
+    ['el.setPointerCapture(id); const r = el.getBoundingClientRect(); c0 = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; move(e); });',
+      'el.setPointerCapture(id); c0 = { x: e.clientX, y: e.clientY }; move(e); });'],
+  ],
 };
 // then the name everywhere else (text, titles, comments)
 const NAMES = [[/PB RANKED/g, 'PIXELMON BATTLE'], [/PB Ranked/g, 'Pixelmon Battle'], [/pb ranked/g, 'pixelmon battle']];

@@ -7,7 +7,8 @@ const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, megaAllowed, gimmickTaker
 // Hollen Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
 const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
-// flat: no 3D model, so a battle with it stays 2D
+// flat: no 3D model, so a battle with it stays 2D. No models at all (the GitHub Pages build leaves them out): 2D only
+const NO3D = !M3;
 for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf]) (SKINS[p.skinOf] ||= []).push(p.key);
@@ -37,7 +38,7 @@ function portrait(k) {
   const c = el('canvas'), s = Math.min(56 / p.icon.w, 56 / p.icon.h), img = new Image(); // no portrait: first frame of its idle sheet
   c.width = c.height = 56;
   img.onload = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, p.icon.w, p.icon.h, (56 - p.icon.w * s) / 2, (56 - p.icon.h * s) / 2, p.icon.w * s, p.icon.h * s); };
-  img.src = '/' + p.icon.file;
+  img.src = p.icon.file;
   return c;
 }
 
@@ -443,6 +444,7 @@ function drawSettings() {
     b.onclick = () => { set.view = v; drawSettings(); };
     return b;
   }));
+  $('viewcol').hidden = NO3D;
   $('botcol').hidden = set.format === 'royale';   // (Battle Royale: the site's page brings its own bots)
   $('botmode').replaceChildren(...[[false, 'Ngẫu nhiên'], [true, 'Tự chọn']].map(([v, name]) => {
     const b = el('button', '', name);
@@ -678,8 +680,8 @@ function bodyArt(k, size = 96, shiny = false) {
     const w = x1 - x0 + 1, h = y1 - y0 + 1, m = Math.max(w, h), s = m > size ? size / m : Math.floor(size / m), x = c.getContext('2d');
     x.imageSmoothingEnabled = false; x.drawImage(t, x0, y0, w, h, (size - w * s) >> 1, size - h * s, w * s, h * s);   // (standing on the card's floor)
   };
-  img.onerror = () => { if (shiny) { shiny = false; img.src = '/' + p.icon.file; } };
-  img.src = shiny ? `/baked2/shiny/${p.dex}/${p.icon.file.split('/').pop().replace('-Anim.png', '')}.png` : '/' + p.icon.file;
+  img.onerror = () => { if (shiny) { shiny = false; img.src = p.icon.file; } };
+  img.src = shiny ? `/baked2/shiny/${p.dex}/${p.icon.file.split('/').pop().replace('-Anim.png', '')}.png` : p.icon.file;
   return c;
 }
 
@@ -697,11 +699,11 @@ async function makeRender(g) {
   g.render?.dispose?.();
   const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
-  const flat = g.teams.some(t => t.mons.some(k => INFO[k]?.flat)), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
+  const flat = NO3D || g.teams.some(t => t.mons.some(k => INFO[k]?.flat)), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
   const view = flat || places ? '2d' : set.view;
   $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
   $('viewBtn').disabled = flat || places;
-  $('viewBtn').title = places ? 'Doubles và Tag team chỉ có 2D, như trên web' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
+  $('viewBtn').title = NO3D ? 'Bản web này không có 3D' : places ? 'Doubles và Tag team chỉ có 2D, như trên web' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
   if (view === '2d' || !g.E.makeBridge3D) return;
   try {
     const V = await (v3 ||= import('/view3d/index.js'));

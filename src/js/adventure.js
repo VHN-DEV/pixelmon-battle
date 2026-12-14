@@ -6,7 +6,7 @@
   new MutationObserver(function () {
     var s = document.body.dataset.screen;
     if (s === 'adventure' || s === 'battle') { seen = true; if (cover) { cover.remove(); cover = null; } }
-    else if (seen && s === 'builder') location.href = '/';
+    else if (seen && s === 'builder') location.href = './';
   }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
   var tries = 0, t = setInterval(function () {
     var b = document.getElementById('advBtn');

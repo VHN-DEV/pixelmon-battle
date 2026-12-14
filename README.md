@@ -14,9 +14,15 @@ npm install        # cài esbuild (công cụ nén JS/CSS)
 npm run dev        # chạy demo từ src/ (mã dễ đọc)       → http://localhost:8765
 npm run build      # nén src/ ra dist/ (.min.js, .min.css)
 npm run preview    # build rồi chạy bản nén từ dist/      → http://localhost:8765
-npm run rebrand    # đổi tên PB Ranked → Pixelmon Battle trong vendor/ (sau khi chép bản web mới vào)
+npm run patch-vendor # sửa mã của web trong vendor/: đổi tên → Pixelmon Battle, joystick Adventure (sau khi chép bản web mới vào)
 npm run animations # cập nhật mục "Hoạt ảnh của các loài" bên dưới
+npm run pages      # dựng bản GitHub Pages vào _site/ (giống bản tự deploy)
 ```
+
+Bản web: https://vhn-dev.github.io/pixelmon-battle/. Mỗi lần push lên `main`, `.github/workflows/pages.yml` tự dựng lại và deploy (Settings → Pages → Source: GitHub Actions). GitHub Pages chỉ cho mỗi trang 1 GB, nên bản này:
+
+- bỏ sprite shiny (`baked2/shiny/`, ~509 MB) và mô hình 3D (`models3d/`, ~221 MB): không có nút ✨, trận chỉ chạy 2D;
+- đưa mọi đường dẫn gốc (`/assets/…`) vào thư mục con `/pixelmon-battle/`, chỉ trong `_site/`; mã trong repo vẫn giữ đường dẫn gốc.
 
 Build APK (tự chạy `npm run build` trước khi đóng gói web):
 
@@ -54,9 +60,12 @@ gradlew assembleDebug    # → android/app/build/outputs/apk/debug/app-debug.apk
 │   ├── build.js           Nén src/ → dist/
 │   ├── make-logo.js       Vẽ logo pixel 32×32 → public/branding/logo_160.png và icon app Android
 │   ├── animations-report.js  Liệt kê loài đủ / thiếu hoạt ảnh vào README
-│   └── rebrand-vendor.js  Đổi tên trong mã của web ở vendor/
+│   ├── build-pages.js     Dựng bản GitHub Pages → _site/
+│   └── patch-vendor.js    Mọi chỗ demo sửa trong mã của web ở vendor/
 ├── android/               App Android (WebView, đọc web từ assets của APK)
+├── .github/workflows/pages.yml  Tự deploy GitHub Pages khi push lên main
 ├── dist/                  Kết quả build (tự sinh, không lên git)
+├── _site/                 Bản GitHub Pages (tự sinh, không lên git)
 └── docs/                  Tài liệu tham khảo, không lên git: my-web/ (mã nguồn web), pmd-sprites/
 ```
 
@@ -74,7 +83,7 @@ Không thấy ở đâu thì trả về 404: demo chạy hoàn toàn offline, kh
 ### Quy ước
 
 - Chỉ sửa trong `src/`, không sửa `dist/`, vì thư mục này bị xoá và tạo lại mỗi lần build.
-- Không sửa tay `vendor/pixelmon-battle/`. Khi web cập nhật: chép lại mã nguồn web (trừ `index.html`), rồi chạy `npm run rebrand`. Mọi chỗ sửa trong vendor nằm ở `scripts/rebrand-vendor.js`; nếu web đổi code, script sẽ báo chỗ không tìm thấy.
+- Không sửa tay `vendor/pixelmon-battle/`. Khi web cập nhật: chép lại mã nguồn web (trừ `index.html`), rồi chạy `npm run patch-vendor`. Mọi chỗ sửa trong vendor nằm ở `scripts/patch-vendor.js`; nếu web đổi code, script sẽ báo chỗ không tìm thấy.
 - Engine nạp file theo đường dẫn của web (`/assets/…`, `/audio/…`), nên các thư mục con trong `public/` phải giữ đúng tên như trên web.
 - Trang của demo dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
 

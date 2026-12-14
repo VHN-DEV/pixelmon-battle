@@ -2025,9 +2025,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   addEventListener('keyup', e => { const acts = CTL.actionsOf(e.code), k = heldOf(acts); if (k) held.delete(k); if (acts.includes('b')) held.delete('run'); });
   addEventListener('blur', () => held.clear());
   { const el = $('advStick'), knob = el.firstChild; let id = null, c0 = null;
-    const move = e => { const dx = e.clientX - c0.x, dy = e.clientY - c0.y, R = el.offsetWidth / 2, n = Math.hypot(dx, dy), k = Math.min(1, n / R);
-      stick = n < 8 ? null : { x: dx / n * k, y: dy / n * k, run: n > R * 0.95 }; knob.style.transform = `translate(${dx / Math.max(1, n) * Math.min(n, R)}px, ${dy / Math.max(1, n) * Math.min(n, R)}px)`; };
-    el.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); c0 = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; move(e); });
+    const move = e => { let dx = e.clientX - c0.x, dy = e.clientY - c0.y; const R = el.offsetWidth / 2, n = Math.hypot(dx, dy);
+      if (n > R) { c0.x += dx - dx / n * R; c0.y += dy - dy / n * R; dx = dx / n * R; dy = dy / n * R; }
+      const ax = Math.abs(dx), ay = Math.abs(dy), run = n > R * 0.95, diag = Math.min(ax, ay) > Math.max(ax, ay) * Math.tan(Math.PI / 6);
+      stick = Math.hypot(dx, dy) < R * 0.2 ? null : diag ? { x: Math.sign(dx) * Math.SQRT1_2, y: Math.sign(dy) * Math.SQRT1_2, run } : ax > ay ? { x: Math.sign(dx), y: 0, run } : { x: 0, y: Math.sign(dy), run };
+      knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); c0 = { x: e.clientX, y: e.clientY }; move(e); });
     el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
     const end = e => { if (e.pointerId !== id) return; id = null; stick = null; knob.style.transform = ''; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end); }
