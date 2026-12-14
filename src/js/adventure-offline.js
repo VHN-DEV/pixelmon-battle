@@ -5,7 +5,7 @@
 // side.js, hooks.js, rematch.js), so levels, XP, learnsets, catching and evolutions follow the game.
 // shortcut: trusts the page (no anti-cheat checks), fine for a single-player local copy.
 (() => {
-  const Real = window.WebSocket, PFX = 'pbrdemo.adv.', CAP = 'gym3';   // (the site's members playtest: up to Gym 3)
+  const Real = window.WebSocket, PFX = 'pbrdemo.adv.';   // (no playtest cap, adventure/cap.js: all of Hollen is open)
   let sock = null, chain = Promise.resolve();
   const emit = m => { const data = JSON.stringify(m); setTimeout(() => sock?.onmessage?.({ data }), 0); };   // (as it is now, delivered later: ow.js waits after it sends)
   class Local {
@@ -39,7 +39,7 @@
     if (!save) save = { ...g.D.newSave(), fresh: true };   // (no file yet: the title screen shows over this one)
     persist();
     const out = { ...save }; delete out.fresh;
-    emit({ t: 'adv', on: true, save: out, cap: CAP, nz: { defaults: NZ_DEFAULTS }, ...(note != null ? { note } : {}) });
+    emit({ t: 'adv', on: true, save: out, nz: { defaults: NZ_DEFAULTS }, ...(note != null ? { note } : {}) });
   }
 
   // ---- small tools
@@ -87,6 +87,7 @@
   const aiOf = (id, T) => (T.vet || /^(elite_|champion_)/.test(id) ? 5 : /^(leader_|brain_|calm_(vesk|admins))/.test(id) ? 4 : /^(rival_|calm_)|_gym_/.test(id) ? 3 : 2);
   function trainerFight(id, map, rematch, T = g.W.TRAINERS[id]) {
     let list = T.team.map(e => ({ ...e, key: /^\$rivalStarter\d$/.test(e.key) ? rivalKey(+e.key.slice(-1)) : e.key })).map(e => ({ ...e, key: real(e) })).filter(e => e.key), gimmick = null;
+    if (rematch && LEAGUE.includes(id)) list = list.map(e => ({ ...e, level: Math.min(100, e.level + 10) }));   // (the League again: ten levels up, ow.js)
     if (rematch) ({ team: list, gimmick } = g.RM.rematchTeam(id, list, g.RM.tierOf(save), g.W.GYMS[gymOf(id)]?.order || 0,
       { EVOLVE: g.W.EVOLVE, STONES: g.W.STONES, have, canMega: k => (g.SP[k]?.mega ? 'mega' : g.SP[k]?.altMega ? 'alt' : null), canGmax: () => false }));
     const gym = gymOf(id), trainer = { id, name: T.name, cls: T.cls, ...(gym ? { gym } : {}) };
@@ -171,10 +172,14 @@
       if (E && won) { if (E.repeat === 'once') save.flags['hookev:' + f.wild.hook] = true; if (E.sets) save.flags[E.sets] = true; }
       if (f.trainer) L.trainer = f.trainer;
       if (f.caught) Object.assign(L, { where: f.caught.where, dexNew: f.caught.dexNew });
+      if (f.caught && f.wild.legend) save.flags['legend:' + f.wild.legend] = true;   // (caught, it leaves its spot; beaten or fled from, it waits there)
       if (won) giveXp(f, m.used || [], notes);
       if (won && f.trainer) {
         const id = f.trainer.id, T = g.W.TRAINERS[id], gym = gymOf(id);
         L.money = T.money || 0; save.money += L.money; save.beaten[id] = (save.beaten[id] || 0) + 1;
+        if (f.rematch && LEAGUE.includes(id)) {   // the League again after the Hall of Fame, in order (ow.js); beating the Champion starts a new round
+          if (id === LEAGUE[4]) for (const k of LEAGUE) delete save.flags['league2:' + k]; else save.flags['league2:' + id] = true;
+        }
         if (gym && !save.badges.includes(gym)) {
           const G = g.W.GYMS[gym]; save.badges.push(gym); L.badge = { gym, name: G.badge };
           if (G.reward?.item) { bag(G.reward.item, 1); L.reward = G.reward.item; }
@@ -334,7 +339,21 @@
       if (n?.jump) armed = evOf(m.id);
       reply(n ? { kind: 'hook', id: m.id, ...n } : null);
     },
-    advTower() { reply('Battle Frontier chưa có trong bản demo.'); },   // shortcut: the Frontier is post-game, past the playtest cap
+    advTower() { reply('Battle Frontier chưa có trong bản demo.'); },   // shortcut: the Frontier (server/frontier.mjs, not public) is not made; so no symbol and no Key Stone
+    // the post-game: the legendary Pokémon on the map (an NPC with legend: { key }), and Prof. Alden's other first partners
+    advLegend(m) {
+      const n = Object.values(g.MAPS).flatMap(M => M.npcs || []).find(n => n.id === m.id && n.legend), key = n && real(n.legend);
+      if (!key || save.flags['legend:' + m.id] || !save.beaten.champion_calder) return reply();
+      wildFight(key, n.legend.level || LEGEND_LEVEL, save.map, 'legend', save.map, { legend: m.id });
+    },
+    advStarterGift(m) {
+      const day = g.S.berryDay();
+      if (!save.flags.hallOfFame || save.flags.aldenDay === day || m.key === save.starter || save.flags['aldengift:' + m.key]
+        || !g.D.STARTER_LINES.some(L => L[0] === m.key) || !have(m.key) || (save.party.length >= g.D.PARTY_MAX && save.box.length >= g.D.BOX_MAX)) return reply();
+      (save.party.length < g.D.PARTY_MAX ? save.party : save.box).push(newMon(m.key, 5)); caught(m.key);
+      save.flags['aldengift:' + m.key] = true; save.flags.aldenDay = day;
+      reply();
+    },
     advField(m) {
       if (!(save.bag[m.item] > 0)) return reply();
       const REPEL = { repel: 100, superrepel: 200, maxrepel: 250 };
@@ -345,6 +364,8 @@
   };
   const FIELD_ITEM = { surf: 'surfsaddle', dive: 'divemask', fly: 'skysaddle', cut: 'leafcutter', smash: 'smashglove', flash: 'glowlantern' };   // (ow.js)
   const FIELD_BADGE = { cut: 1, smash: 2, surf: 3, flash: 4, dive: 5, fly: 7 };
+  const LEAGUE = ['elite_petra', 'elite_morrow', 'elite_bryn', 'elite_ottilie', 'champion_calder'];   // (ow.js)
+  const LEGEND_LEVEL = 70;   // (the server's level is not public: the Champion's ace)
   function teach(p, move, forget) {   // a TM or a tutor: the move as the Pokémon's own pool has it, by name
     if (!p) return false;
     const id = pool(p.key).find(x => x.id === move || x.name === nm(move))?.id || move;
@@ -377,7 +398,7 @@
     save.levelCap = T ? Math.max(...T.team.map(e => e.level)) : 100;
   }
 
-  // ---- the area hooks: what each act checks and gives (the in-cap ones; past the cap the page's own fallback lines answer)
+  // ---- the area hooks: what each act checks and gives (those up to Gym 3; for the rest the page's own fallback lines answer)
   let armed = null;
   const HOURQ = /[?&]advhour=([\d.]+)/.exec(location.search);   // (the page's own test clock, so both agree)
   const hourNow = tz => (HOURQ ? +HOURQ[1] : g.HK.gameHour(Date.now(), tz ?? 0));
@@ -456,7 +477,7 @@
     if (/^bottle_route5_/.test(id) && act === 'read') return HK.bottleAt(day) === i && daily('hook:bottle') ? { n: HK.digOf(day) } : null;
     if (/^dig_/.test(id) && act === 'dig') return HK.digOf(day) === i && F['hook:bottle'] === day && daily('hook:dig') ? give(pickOne(HK.BOTTLE.finds)) : null;
     if (id === 'hook_cat' && act === 'follow') { F['hook:cat'] = true; return { open: true }; }
-    return null;   // shortcut: the post-cap hooks (well, vault, shrine, forge, bazaar, bells, buoy race) are not answered
+    return null;   // shortcut: the hooks past Gym 3 (well, vault, shrine, forge, bazaar, bells, buoy race) are not answered; add them from hooks.js if wanted
   }
   const evOf = id => (id === 'cave_route2' ? 'bats_route2' : /^fire_/.test(id) ? 'caravan_fire' : /^lantern_fenmoor/.test(id) ? 'lanterns_fenmoor'
     : /^gen_sparkfield/.test(id) ? 'grid_sparkfield' : id === 'shrine_crownspire' ? 'mythic_crownspire' : id);   // (a spot's event: hooks.js EVENTS)
