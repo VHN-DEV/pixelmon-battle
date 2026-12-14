@@ -16,6 +16,7 @@ npm run build      # nén src/ ra dist/ (.min.js, .min.css)
 npm run preview    # build rồi chạy bản nén từ dist/      → http://localhost:8765
 npm run animations # cập nhật mục "Hoạt ảnh của các loài" bên dưới
 npm run pages      # dựng bản GitHub Pages vào _site/ (giống bản tự deploy)
+npm run apk        # build APK Android → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Bản web: https://vhn-dev.github.io/pixelmon-battle/. Mỗi lần push lên `main`, `.github/workflows/pages.yml` tự dựng lại và deploy (Settings → Pages → Source: GitHub Actions). GitHub Pages chỉ cho mỗi trang 1 GB, nên bản này:
@@ -25,41 +26,15 @@ Bản web: https://vhn-dev.github.io/pixelmon-battle/. Mỗi lần push lên `ma
 
 ## Build APK
 
-App Android chỉ là một WebView đọc web từ assets của APK. Gradle tự chạy `node scripts/build.js`, rồi chép `dist/` → `public/` → `vendor/pixelmon-battle/` vào APK, nên không cần build web trước.
-
-### Cài đặt (làm một lần)
-
-1. Chạy `npm install` ở thư mục gốc: Gradle cần esbuild để nén web.
-2. Cài Android Studio. Trong **SDK Manager**, cài **Android SDK Platform 36** và **Android SDK Build-Tools** bản 36 trở lên.
-3. Cài JDK 17 trở lên, rồi đặt `JAVA_HOME` trỏ tới nó. Có thể dùng luôn JDK đi kèm Android Studio, ví dụ `C:\Program Files\Android\Android Studio\jbr`.
-4. Chỉ cho Gradle biết SDK nằm ở đâu, bằng một trong hai cách:
-   - đặt biến môi trường `ANDROID_HOME` = `C:\Users\<tên>\AppData\Local\Android\Sdk`;
-   - hoặc tạo file `android/local.properties` (file này không lên git) chứa đúng một dòng `sdk.dir=C:/Users/<tên>/AppData/Local/Android/Sdk`. Mở thư mục `android/` bằng Android Studio một lần cũng tự tạo file này.
-
-### Build
-
-```powershell
-cd android
-.\gradlew.bat assembleDebug    # Windows PowerShell (trong cmd: gradlew assembleDebug)
-./gradlew assembleDebug        # macOS / Linux
+```bash
+npm run apk    # → android/app/build/outputs/apk/debug/app-debug.apk (~500 MB)
 ```
 
-Lần đầu, Gradle phải tải Gradle 8.14.3 và Android Gradle Plugin, nên cần có mạng và mất vài phút. Kết quả nằm ở `android/app/build/outputs/apk/debug/app-debug.apk`. File nặng khoảng 500 MB vì chứa toàn bộ tài nguyên game, kể cả sprite shiny và mô hình 3D.
+Lệnh này tự nén web rồi đóng gói vào APK, không cần build trước. Lệnh dành cho Windows; trên macOS/Linux thì chạy `cd android && ./gradlew assembleDebug`.
 
-Bản build là bản debug, được ký bằng khoá debug của máy build (`~/.android/debug.keystore`). Chưa có cấu hình ký bản release.
+Máy mới cần cài một lần: `npm install`, Android Studio (cài thêm SDK Platform 36), JDK 17 trở lên, và đặt biến `ANDROID_HOME` trỏ tới thư mục SDK.
 
-### Cài lên điện thoại
-
-- Bật **Gỡ lỗi USB** (USB debugging) trên điện thoại, cắm cáp, rồi chạy `adb install -r app/build/outputs/apk/debug/app-debug.apk` trong thư mục `android/` (`adb` nằm trong `<SDK>/platform-tools`);
-- hoặc chép file APK vào điện thoại rồi mở nó, và cho phép cài ứng dụng từ nguồn không xác định.
-
-Nếu báo lỗi chữ ký không khớp (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), tức là bản cũ được build trên máy khác, với khoá debug khác. Khi đó phải gỡ app cũ trước, và **gỡ app sẽ xoá luôn save của Adventure**, vì save được lưu trong localStorage của WebView.
-
-### Khi build lỗi
-
-- APK vẫn ra bản cũ hoặc lỗi lạ: chạy `.\gradlew.bat clean assembleDebug` để build lại từ đầu.
-- `OutOfMemoryError`: tăng `-Xmx4g` trong `android/gradle.properties`.
-- `SDK location not found`: xem lại bước 4 ở trên.
+Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK được build trên máy khác (khoá ký khác), nó sẽ không cài đè được bản cũ. Khi đó phải gỡ app cũ trước, và **gỡ app sẽ xoá save Adventure**.
 
 ## Cấu trúc thư mục
 
