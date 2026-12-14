@@ -1,0 +1,11 @@
+# reference material, kept on this machine only: docs/my-web (the site's source), docs/pmd-sprites (SpriteCollab)
+/docs/
+
+# dependencies and build output (npm install, npm run build)
+/node_modules/
+/dist/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

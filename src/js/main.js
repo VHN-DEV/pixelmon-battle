@@ -1,0 +1,971 @@
+// Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
+const $ = id => document.getElementById(id);
+if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
+
+const [R, H, { itemIconURL }, { abilityText }, A] = await Promise.all(['/roster.js', '/helditems.js', '/itemicons.js', '/abilities.js', '/audio.js'].map(u => import(u)));
+const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, megaAllowed, gimmickTaker, blocksGimmick, legalMoves, movesWanted, moveName, extraGimmicks } = R;
+// Hollen Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
+// The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
+const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
+// flat: no 3D model, so a battle with it stays 2D
+for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
+// skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
+const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf]) (SKINS[p.skinOf] ||= []).push(p.key);
+const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));
+// shiny: the dexes /shiny.json has sheets for (the site's, and the demo's copy adds the pmd-sprites ones)
+const SHINY = new Set(Object.entries(SHJ?.dex || {}).filter(([, v]) => v.how !== 'none').map(([d]) => d)), hasShiny = k => SHINY.has(INFO[k]?.dex);   // (an adventure species fights with the moves picked, as in the adventure)
+const enginePromise = import('/engine.bundle.js');
+const usagePromise = fetch('/api/usage').then(r => r.json()).then(u => Object.fromEntries((u.formats?.['3v3']?.list || []).map(m => [m.key, m.tier]))).catch(() => ({}));
+
+// ---------- small helpers, same as app.js ----------
+const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const TC = { fire: '#f08030', water: '#4a8cf0', flying: '#9a86e8', ice: '#5cc8d8', dragon: '#6a3cf0', normal: '#a8a878', electric: '#e8c020', grass: '#5ab848', poison: '#a040a0', psychic: '#f85888', fighting: '#c03028', ground: '#e0c068', rock: '#b8a038', bug: '#a8b820', ghost: '#705898', dark: '#705848', steel: '#b8b8d0', fairy: '#ee99ac' };
+const LIGHT = new Set(['electric', 'ground', 'steel', 'normal', 'ice', 'fairy', 'bug', 'rock', 'flying']);
+const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
+const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
+const REACH = { close: 'Close', mid: 'Mid range', long: 'Long range' };
+const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+const LEVELS = ['Dễ', 'Thường', 'Vừa', 'Khó', 'Rất khó'];
+const megaLabel = (p, alt) => (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega');
+const pick = (list, n) => [...list].sort(() => Math.random() - 0.5).slice(0, n);
+let toastT;
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); };
+const shake = e => { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); };
+function portrait(k) {
+  const p = INFO[k];
+  if (p.faces?.includes('Normal') || !p.icon) { const img = new Image(); img.src = `/assets/portraits/${p.dex}_Normal.png`; img.alt = ''; img.onerror = () => img.style.visibility = 'hidden'; return img; }
+  const c = el('canvas'), s = Math.min(56 / p.icon.w, 56 / p.icon.h), img = new Image(); // no portrait: first frame of its idle sheet
+  c.width = c.height = 56;
+  img.onload = () => { const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, p.icon.w, p.icon.h, (56 - p.icon.w * s) / 2, (56 - p.icon.h * s) / 2, p.icon.w * s, p.icon.h * s); };
+  img.src = '/' + p.icon.file;
+  return c;
+}
+
+// ---------- team state (same shape as the site's team) ----------
+// the site's formats (roster.js FORMATS: team size); Battle Royale is the site's own page, royale.html, with its bots
+const SIZES = { ...R.FORMATS, royale: 3 };
+const FMT_NOTE = { '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc, bạn điều khiển cả hai.',
+  tag: 'Tag team: bạn và 1 bot đồng minh đấu 2 bot, mỗi người 3 con.', pick4: 'Pick 4: mang 6 con, xem đội đối thủ rồi chọn 4 con để đấu.',
+  mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con.',
+  royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };
+let SIZE = 3;
+const team = { mons: [], moves: {}, items: {}, gimmick: null, shiny: {}, skin: {} };
+// what a team member fights as: its skin, unless it is the one taking the Mega / G-Max (that form comes from the base species)
+const worn = k => (team.skin[k] && !(team.gimmick && team.mons[team.gimmick.mon] === k) ? team.skin[k] : k);
+const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
+let editing = null, peeking = null, genTab = 0, usage = {};
+const movesOf = k => team.moves[k] ||= legalMoves(k, []);
+
+// ---------- builder ----------
+function drawBuilder() {
+  $('teamCount').textContent = `(${team.mons.length}/${SIZE})`;
+  $('team').replaceChildren(...Array.from({ length: SIZE }, (_, i) => {
+    const li = el('li'), k = team.mons[i], b = el('button');
+    if (k) {
+      const mv = movesOf(k), short = mv.length < movesWanted(k);
+      li.className = 'filled' + (editing === k ? ' editing' : '') + (short ? ' incomplete' : '');
+      b.setAttribute('aria-label', `${INFO[k].name}: chọn chiêu`);
+      b.append(portrait(worn(k)), el('div', 'nm', INFO[k].name));
+      if (i === 0) b.append(el('div', 'lead', 'Lead'));
+      if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
+      if (team.items[k]) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
+      const ml = el('div', 'mlist');
+      for (const id of mv) ml.append(el('span', '', moveName(id)));
+      if (short) ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`));
+      b.append(ml);
+      b.onclick = () => { editing = editing === k ? null : k; peeking = null; drawBuilder(); };
+    } else {
+      b.append(el('span', 'add', '+'), el('span', 'empty', i === 0 ? 'Thêm con dẫn đầu' : 'Thêm Pokémon'));
+      b.onclick = () => $('search').focus();
+    }
+    li.append(b);
+    return li;
+  }));
+  drawGimmick();
+  drawEditor();
+  drawRoster();
+  drawStatus();
+}
+
+function drawGimmick() {
+  const taker = gimmickTaker(team.mons), ok = (k, i) => canMega(k) && megaAllowed(team.mons, i), any = taker && team.mons.some(ok);
+  const opts = [new Option(taker && !any ? `${INFO[taker].name} là gimmick của đội này` : 'Không', '')];
+  team.mons.forEach((k, i) => {
+    if (!ok(k, i)) return;
+    const p = INFO[k];
+    if (p.mega) opts.push(new Option(`${p.bond ? 'Battle Bond' : megaLabel(p).replace(/^Mega\b/, 'Mega Evolution')}: ${p.name}`, String(i)));
+    if (p.altMega) opts.push(new Option(`${megaLabel(p, true).replace(/^Mega\b/, 'Mega Evolution')}: ${p.name}`, `${i}:alt`));
+    if (p.gmax) opts.push(new Option(`G-Max: ${p.name}`, `${i}:gmax`));
+  });
+  const g = team.gimmick;
+  if (g && !opts.some(o => o.value === `${g.mon}${g.form ? ':' + g.form : ''}`)) team.gimmick = null;
+  $('gimmick').replaceChildren(...opts);
+  $('gimmick').value = team.gimmick ? `${team.gimmick.mon}${team.gimmick.form ? ':' + team.gimmick.form : ''}` : '';
+  $('gimmick').disabled = !!taker && !any;
+  $('gimmickNote').hidden = !taker;
+  $('gimmickNote').textContent = taker ? `${INFO[taker].name} là huyền thoại 600+: chỉ nó được dùng gimmick.` : '';
+}
+$('gimmick').onchange = () => {
+  const v = $('gimmick').value, [i, form] = v.split(':');
+  team.gimmick = v === '' ? null : { kind: 'mega', mon: +i, ...form ? { form } : {} };
+  const k = team.gimmick && team.mons[team.gimmick.mon];
+  if (k && team.items[k]) { toast(`${INFO[k].name} dùng gimmick nên bỏ ${H.HELD[team.items[k]].name}.`); delete team.items[k]; }
+  drawBuilder();
+};
+
+function addMon(k, btn) {
+  if (team.mons.includes(k)) { editing = k; peeking = null; drawBuilder(); return; }
+  if (team.mons.length >= SIZE) { toast(`Đội đã đủ (${SIZE}/${SIZE}). Bỏ bớt một con trước.`); shake(btn); return; }
+  const blocker = blocksGimmick(team.mons, k);
+  if (blocker) { toast(`Mỗi đội chỉ 1 huyền thoại 600+: ${INFO[blocker].name} đã ở trong đội.`); shake(btn); return; }
+  team.mons.push(k); movesOf(k); editing = k; peeking = null;
+  toast(`${INFO[k].name} đã vào đội${team.mons.length < SIZE ? ` (${team.mons.length}/${SIZE})` : ''}. Chọn chiêu ở bên dưới.`);
+  drawBuilder();
+}
+function removeMon(k) {
+  const i = team.mons.indexOf(k);
+  team.mons.splice(i, 1);
+  delete team.items[k]; delete team.shiny[k]; delete team.skin[k];
+  if (team.gimmick) team.gimmick = team.gimmick.mon === i ? null : { ...team.gimmick, mon: team.gimmick.mon - (team.gimmick.mon > i) };
+  editing = null; drawBuilder();
+}
+
+// The site's move editor: header, abilities, held item, stats, move pool with Preview
+function drawEditor() {
+  stopPreview();
+  const k = editing || peeking, ed = $('editor');
+  ed.hidden = !k;
+  if (!k) return;
+  ed.classList.toggle('peek', !editing);
+  const p = INFO[k], mine = !!editing, mv = movesOf(k), want = movesWanted(k);
+  const head = el('div', 'row wrap'), types = el('span', 'types');
+  p.types.forEach(t => types.append(typeChip(t)));
+  head.append(el('b', '', p.name), types, el('span', 'muted', `Chiêu: ${mine ? mv.length : 0} / ${want} đã chọn`), el('span', 'grow'));
+  if (mine) {
+    const lead = el('button', 'ghost small', 'Cho dẫn đầu'), rm = el('button', 'ghost small', 'Bỏ khỏi đội');
+    lead.disabled = team.mons[0] === k;
+    lead.onclick = () => {
+      const i = team.mons.indexOf(k); team.mons.splice(i, 1); team.mons.unshift(k);
+      if (team.gimmick) team.gimmick = { ...team.gimmick, mon: team.gimmick.mon === i ? 0 : team.gimmick.mon < i ? team.gimmick.mon + 1 : team.gimmick.mon };
+      drawBuilder();
+    };
+    rm.onclick = () => removeMon(k);
+    if (SKINS[k]) {
+      const sk = el('button', 'ghost small skinopen'), cur = team.skin[k];
+      sk.append(bodyArt(cur || k, 32), el('span', '', `Skin: ${cur ? INFO[cur].skin : 'Gốc'} · ${SKINS[k].length + 1} kiểu ▸`));
+      sk.onclick = () => pickSkin(k);
+      head.append(sk);
+    }
+    if (hasShiny(worn(k))) {
+      const sh = el('button', 'ghost small shinybtn', '✨ Shiny');
+      sh.setAttribute('aria-pressed', String(!!team.shiny[k])); sh.title = team.shiny[k] ? 'Đang dùng bản shiny: bấm để bỏ' : 'Dùng bản shiny trong trận';
+      sh.onclick = () => { team.shiny[k] ? delete team.shiny[k] : team.shiny[k] = true; drawBuilder(); };
+      head.append(sh);
+    }
+    head.append(lead, rm);
+  } else {
+    const add = el('button', 'small', team.mons.length >= SIZE ? `Đội đã đủ (${SIZE}/${SIZE})` : 'Thêm vào đội'), close = el('button', 'ghost small', 'Đóng');
+    add.onclick = () => addMon(k, add);
+    close.onclick = () => { peeking = null; drawBuilder(); };
+    head.append(add, close);
+  }
+  const abil = el('div', 'abilities');
+  const ab = (label, name, desc) => { if (!name) return; const d = el('div', 'abil'), t = abilityText(name) || desc; d.append(el('b', '', `${label}: ${name}`), el('span', t ? '' : 'muted', t || 'Chưa có tác dụng trong ranked.')); abil.append(d); };
+  ab('Ability', p.ability, p.abilityDesc);
+  if (p.mega) ab(`${megaLabel(p)} ability`, p.megaAbility, p.megaAbilityDesc);
+  if (p.altMega) ab(`${megaLabel(p, true)} ability`, p.altMegaAbility, p.altMegaAbilityDesc);
+  if (p.gmax) ab('G-Max', p.gmaxMove, 'Gimmick G-Max: hoá khổng lồ, +50% HP, mọi chiêu thành Max move trong vài đòn.');
+  if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
+  const statbox = el('div', 'statbox'), stats = el('div', 'stats');
+  for (const [s, label] of Object.entries(STATS)) {
+    const v = p.stats?.[s] ?? 0, row = el('div', 'stat'), bar = el('div', 'sbar'), fill = el('i');
+    fill.style.width = `${Math.min(100, v / 1.6)}%`;
+    fill.style.background = v >= 110 ? 'var(--good)' : v >= 75 ? 'var(--accent)' : 'var(--bad)';
+    bar.append(fill); row.append(el('b', '', label), document.createTextNode(String(v)), bar); stats.append(row);
+  }
+  stats.append(el('div', 'stattot muted', `Tổng ${Object.values(p.stats || {}).reduce((a, b) => a + b, 0)}`));
+  statbox.append(stats);
+  // category filter + order, like the site
+  const cat = m => m.cat === 'phys' || m.cat === 'spec' ? m.cat : 'status';
+  const seg = (items, cur, onPick, count) => {
+    const s = el('div', 'seg movesort'); s.setAttribute('role', 'tablist');
+    for (const [v, label] of items) {
+      const n = count?.(v), b = el('button', '', n == null ? label : `${label} ${n}`);
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(v === cur)); b.disabled = n === 0;
+      b.onclick = () => onPick(v); s.append(b);
+    }
+    return s;
+  };
+  const sorts = el('div', 'row wrap movesorts');
+  sorts.append(seg([['', 'Tất cả'], ['phys', 'Vật lý'], ['spec', 'Đặc biệt'], ['status', 'Trạng thái']], drawEditor.cat || '', v => { drawEditor.cat = v; drawEditor(); }, v => v ? p.pool.filter(m => cat(m) === v).length : null),
+    seg([['', 'Thứ tự gốc'], ['pow', 'Mạnh nhất trước']], drawEditor.order || '', v => { drawEditor.order = v; drawEditor(); }));
+  let list = p.pool.filter(m => !drawEditor.cat || cat(m) === drawEditor.cat || (mine && mv.includes(m.id)));
+  if (drawEditor.order === 'pow') list = list.slice().sort((a, b) => (b.power || 0) - (a.power || 0));
+  const pool = el('div', 'pool');
+  for (const m of list) {
+    const on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
+    b.style.setProperty('--tc', TC[m.type] || '#888');
+    b.setAttribute('aria-pressed', String(on));
+    const meta = el('span', 'meta');
+    meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
+    if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
+    if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = 'Hồi chiêu'; meta.append(c); }
+    if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
+    b.append(el('span', 'nm', m.name), meta);
+    if (m.desc) b.append(el('span', 'desc', m.desc));
+    const pv = el('span', 'pvbtn', '▶ Preview');
+    pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
+    const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
+    pv.onclick = go; pv.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && go(e);
+    b.append(pv);
+    b.onclick = () => {
+      if (!mine) { toast(`Thêm ${p.name} vào đội để chọn chiêu.`); return; }
+      if (mv.includes(m.id)) mv.splice(mv.indexOf(m.id), 1);
+      else if (mv.length < want) mv.push(m.id);
+      else { toast(`${p.name} đã có ${want} chiêu. Bấm một chiêu đang chọn để bỏ trước.`); shake(b); return; }
+      drawBuilder();
+    };
+    pool.append(b);
+  }
+  ed.replaceChildren(head, abil, ...mine ? [heldPick(k)] : [], statbox, sorts, pool,
+    el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', SKINS[k] && team.gimmick && team.mons[team.gimmick.mon] === k ? 'Con này dùng gimmick nên vào trận bằng hình gốc.' : ''].filter(Boolean).join(' ')
+      : `Đang xem thử: ${p.name} chưa ở trong đội.${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
+}
+
+// The skin dialog: the base and its skins as pictures (shiny ones when the member is shiny); Esc, ✕ or a click outside closes it
+function pickSkin(k) {
+  const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), back = document.activeElement;
+  wrap.id = 'skins'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', `Skin của ${INFO[k].name}`);
+  x.setAttribute('aria-label', 'Đóng');
+  const close = () => { wrap.remove(); removeEventListener('keydown', key); drawBuilder(); ($('editor').querySelector('.skinopen') || back)?.focus(); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  top.append(el('b', '', `Skin · ${INFO[k].name}`), el('span', 'muted small', `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`), el('span', 'grow'), x);
+  for (const s of [null, ...SKINS[k]]) {
+    const on = (team.skin[k] || null) === s, b = el('button', 'flat');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    b.append(bodyArt(s || k, 64, !!team.shiny[k] && hasShiny(s || k)), el('span', '', s ? INFO[s].skin : 'Gốc'));
+    b.onclick = () => { s ? (team.skin[k] = s) : delete team.skin[k]; close(); };
+    grid.append(b);
+  }
+  x.onclick = close; wrap.onclick = e => e.target === wrap && close(); addEventListener('keydown', key);
+  box.append(top, grid); wrap.append(box); document.body.append(wrap);
+  (grid.querySelector('[aria-pressed=true]') || grid.firstChild).focus();
+}
+
+// The site's held item grid (rules from helditems.js)
+function heldPick(k) {
+  const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), gm = team.gimmick?.mon ?? null;
+  const why = H.cantHold(k, i, gm, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội · không cho con dùng gimmick`));
+  const note = el('p', 'small heldnote' + (why ? ' muted' : ''), why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  const grid = el('div', 'heldgrid');
+  for (const id of H.HELD_KEYS.filter(id => !H.RETIRED.has(id))) {
+    const on = cur === id, b = el('button', 'heldbtn' + (on ? ' on' : ''));
+    const dup = !on && team.mons.find(m => m !== k && team.items[m] === id);
+    const no = H.cantUse(k, id, INFO) || (dup ? `${INFO[dup].name} đã cầm ${H.HELD[id].name}: mỗi món chỉ một.` : null);
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    b.title = no || `${H.HELD[id].name}: ${H.HELD[id].text}`;
+    b.disabled = !!why || !!no || (full && !on);
+    const img = new Image(); img.src = itemIconURL(id); img.alt = '';
+    b.append(img, el('span', '', H.HELD[id].name));
+    b.onmouseenter = b.onfocus = () => { if (!why) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
+    b.onclick = () => { on ? delete team.items[k] : team.items[k] = id; drawBuilder(); };
+    grid.append(b);
+  }
+  box.append(grid, note);
+  return box;
+}
+
+// Move preview, as the site's: the fighter against a training dummy on a loop
+const COUNTERS = new Set(['Counter', 'Mirror Coat', 'Metal Burst', 'Sucker Punch', 'Payback', 'Avalanche', 'Revenge', 'Comeuppance', 'Bide', 'Destiny Bond', 'Protect', 'Detect', 'Spiky Shield', "King's Shield", 'Baneful Bunker', 'Obstruct', 'Silk Trap', 'Burning Bulwark', 'Endure', 'Mirror Move', 'Copycat', 'Me First', 'Upper Hand', 'Thunderclap']);
+const DUMMY = { key: 'snorlax', phys: 'bruteBonnet:Crunch', spec: 'kyogre:Ice Beam', every: 100 }, PV_LEN = 60 * 30, PV_HP = 3000;
+let pv = null;
+function stopPreview() { pv?.stop(); pv = null; }
+async function preview(card, k, id, name, cd) {
+  if (pv?.card === card) return stopPreview();
+  stopPreview();
+  const st = pv = { card, speed: 1, dead: false };
+  const box = el('div', 'pvbox'), cv = el('canvas', 'pvcv'), bar = el('div', 'pvbar'), note = el('span', 'pvnote', 'Đang tải preview…');
+  for (const ev of ['click', 'pointerdown', 'keydown']) box.addEventListener(ev, e => e.stopPropagation());
+  const ctl = (t, title, fn) => { const c = el('span', 'pvctl', t); c.setAttribute('role', 'button'); c.tabIndex = 0; c.title = title; c.onclick = e => { e.stopPropagation(); fn(c); }; return c; };
+  bar.append(note, el('span', 'grow'), ctl('↺', 'Chạy lại', () => st.restart?.()), ctl('0.5×', 'Chậm', c => { st.speed = st.speed === 1 ? .5 : 1; c.classList.toggle('on', st.speed < 1); }), ctl('✕', 'Đóng', () => stopPreview()));
+  box.append(cv, bar); card.append(box); card.classList.add('pvopen');
+  st.stop = () => { st.dead = true; box.remove(); card.classList.remove('pvopen'); };
+  const hits = COUNTERS.has(name) && !!INFO[DUMMY.key] && k !== DUMMY.key, dmove = name === 'Mirror Coat' ? DUMMY.spec : DUMMY.phys;
+  const dummy = hits ? DUMMY.key : INFO.magikarpNM ? 'magikarpNM' : ROSTER.find(r => r !== k);
+  const inputs = new Map(), at = (f, x) => (inputs.get(f) || inputs.set(f, []).get(f)).push(x);
+  for (let f = 0; f < PV_LEN; f += 30) {
+    at(f, { side: 0, kind: 'autoatk', on: false }); at(f, { side: 1, kind: 'manual', on: true }); at(f, { side: 1, kind: 'autoatk', on: false }); at(f, { side: 1, kind: 'autoguard', on: false });
+    if (f >= 60) at(f, { side: 0, kind: 'move', name });
+    if (hits && f >= 90 && f % DUMMY.every < 30) at(f + 15, { side: 1, kind: 'move', name: moveName(dmove) });
+  }
+  const mine = [id, ...(INFO[k].defaults || []), ...INFO[k].pool.map(m => m.id)].filter((x, i, a) => a.indexOf(x) === i).slice(0, 4);
+  const dmoves = hits ? [dmove, DUMMY.phys, DUMMY.spec, ...INFO[dummy].defaults || []].filter((x, i, a) => a.indexOf(x) === i).slice(0, 4) : INFO[dummy].defaults?.length ? INFO[dummy].defaults.slice(0, 4) : [INFO[dummy].pool[0].id];
+  const teams = [{ name: 'Bạn', trainer: 'red', mons: [k], moves: [mine], monBoons: own([k]), gimmick: null, bot: false }, { name: 'Training dummy', trainer: 'red', mons: [dummy], moves: [dmoves], gimmick: null, bot: false }];
+  const arena = R.ARENAS[0]?.key || null;
+  let E, assets;
+  try {
+    E = await enginePromise;
+    await Promise.all([E.loadRankedAssets(E.battleKeys(teams)), E.loadTrainers(['red']), E.loadArena(arena)]);
+    assets = await E.loadRankedAssets([]);
+  } catch { note.textContent = 'Không tải được preview.'; return; }
+  if (st.dead) return;
+  const len = Math.round(60 * Math.min(20, Math.max(8, (cd || 180) / 60 * 1.3 + 4)));
+  let b, draw, end, acc = 0;
+  // keeps both sides alive and the dummy close, and lets it answer counter moves (app.js ya)
+  const keep = (list = []) => {
+    const d = b.fighters?.find(f => f && f.side === 1), me = b.fighters?.find(f => f && f.side === 0);
+    if (!d || d.fainted) return list;
+    if (d.maxHp < PV_HP) { d.maxHp = PV_HP; d.hp = PV_HP; }
+    if (d.hp < d.maxHp * .5) d.hp = d.maxHp;
+    if (!me || me.fainted) return list;
+    if (me.hp < me.maxHp * .5) me.hp = me.maxHp;
+    if (d.rkKey === DUMMY.key && !d.action && !d.hidden && Math.hypot(d.x - me.x, d.y - me.y) > 60) { const a = Math.atan2(d.y - me.y, d.x - me.x); d.x = me.x + Math.cos(a) * 50; d.y = me.y + Math.sin(a) * 50; }
+    if (d.rkKey !== DUMMY.key || !me.action || me.action === b.rkPvSeen || d.action || d.hidden) return list;
+    b.rkPvSeen = me.action;
+    return [...list, { at: b.frame, side: 1, kind: 'move', name: d.moves?.[0]?.name }];
+  };
+  st.restart = () => {
+    b = E.createBattle(assets, 7, teams, arena);
+    for (let i = 0; b.frame < b.fightStart && !b.done && i < 2000; i++) E.stepRanked(b, (inputs.get(b.frame) || []).map(x => ({ ...x, at: b.frame })));
+    end = b.frame + len; acc = 0;
+    draw = E.makeView(cv, b, { scale: .4, plates: () => false, viewer: () => -1 });
+  };
+  try { st.restart(); } catch { note.textContent = 'Không tải được preview.'; return; }
+  note.textContent = `${name} · lặp lại`;
+  const loop = () => {
+    if (st.dead || !cv.isConnected) return;
+    try {
+      for (acc += st.speed; acc >= 1; acc--) {
+        if (b.done || b.frame >= end) { st.restart(); break; }
+        E.stepRanked(b, keep((inputs.get(b.frame) || []).map(x => ({ ...x, at: b.frame }))));
+      }
+      draw();
+    } catch { note.textContent = 'Preview bị dừng.'; return; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// The site's roster: one section per generation, cards with portrait, tier, NEW and Mega badges
+function badge(p) {
+  const two = [megaLabel(p), megaLabel(p, true)].map(n => n.replace(/^Mega ?/, ''));
+  return [p.mega && (p.altMega ? (p.bond ? 'Battle Bond or Mega' : two.every(Boolean) ? `Can Mega Evolve (${two.join(' or ')})` : 'Can Mega Evolve (two forms)') : p.bond ? 'Battle Bond' : 'Can Mega Evolve'),
+    p.gmax && (p.mega ? 'G-Max' : 'Can G-Max')].filter(Boolean).join(' or ');
+}
+const ALL = [...ROSTER, ...LEGENDS].filter((k, i, a) => INFO[k] && a.indexOf(k) === i);
+const GENS = [...new Set(ALL.map(k => INFO[k].gen))].sort((a, b) => a - b);
+function matches(k, q) {
+  const p = INFO[k];
+  return q.split(/[\s,]+/).filter(Boolean).every(w => p.name.toLowerCase().includes(w) || p.types.includes(w)) ||
+    p.pool.some(m => m.name.toLowerCase() === q) || p.pool.some(m => q.length > 3 && m.name.toLowerCase().includes(q));
+}
+function drawRoster() {
+  $('gens').replaceChildren(...[0, ...GENS].map(g => {
+    const b = el('button', '', g ? `Gen ${GEN[g]}` : 'Tất cả');
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === genTab));
+    b.onclick = () => { genTab = g; drawRoster(); };
+    return b;
+  }));
+  const q = $('search').value.trim().toLowerCase();
+  const sections = [];
+  for (const g of GENS) {
+    if (genTab && g !== genTab) continue;
+    const list = ALL.filter(k => INFO[k].gen === g && (!q || matches(k, q))).sort((a, b) => INFO[a].num - INFO[b].num);
+    if (!list.length) continue;
+    const sec = el('section', 'gen'), grid = el('div', 'roster');
+    sec.append(el('h3', '', `Generation ${GEN[g]} · ${REGION[g]}`));
+    for (const k of list) {
+      const p = INFO[k], on = team.mons.includes(k), c = el('button', 'card' + (on ? ' on' : '') + (peeking === k ? ' peeking' : ''));
+      c.setAttribute('aria-pressed', String(on));
+      const types = el('div', 'types'); p.types.forEach(t => types.append(typeChip(t)));
+      c.append(el('span', 'num', `#${String(p.num).padStart(3, '0')}`), portrait(k), el('div', 'nm', p.name), types);
+      const tier = usage[k]; if (tier && tier !== 'NU') c.append(el('span', `tiertag t-${tier}`, tier));
+      if (k in NEW) c.append(el('span', 'newtag', 'NEW'));
+      if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
+      if (SKINS[k]) c.append(el('span', 'skintag', `${SKINS[k].length} skin`));
+      if (canMega(k)) c.append(el('div', 'badge', badge(p)));
+      if (!on) {
+        const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
+        info.setAttribute('role', 'button'); info.tabIndex = 0; info.setAttribute('aria-label', `Xem ${p.name}: chiêu, chỉ số, ability`);
+        const open = e => { e.stopPropagation(); e.preventDefault(); peeking = peeking === k ? null : k; editing = null; drawBuilder(); if (peeking) $('editor').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
+        c.append(info);
+      }
+      c.onclick = () => on ? (editing = k, peeking = null, drawBuilder(), $('editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' })) : addMon(k, c);
+      grid.append(c);
+    }
+    sec.append(grid); sections.push(sec);
+  }
+  $('roster').replaceChildren(...sections);
+}
+$('search').oninput = () => drawRoster();
+
+// Same checks the site makes before "Find battle"
+function teamProblem() {
+  if (team.mons.length < SIZE) return `Chọn thêm ${SIZE - team.mons.length} Pokémon`;
+  const short = team.mons.find(k => movesOf(k).length < movesWanted(k));
+  if (short) return `${INFO[short].name} cần ${movesWanted(short)} chiêu (mới chọn ${movesOf(short).length})`;
+  if (set.format === 'mono' && !R.sharedTypes(team.mons).length) return 'Monotype: cả 6 con phải cùng một hệ';
+  const legends = extraGimmicks(team.mons);
+  if (legends) return `Mỗi đội chỉ 1 huyền thoại 600+: ${legends.map(k => INFO[k].name).join(' và ')}`;
+  return H.cleanItems(team.mons.map(k => team.items[k] || null), team.mons, team.gimmick?.mon ?? null, INFO).error || null;
+}
+function drawStatus() {
+  const why = teamProblem();
+  $('teamStatus').textContent = why || 'Đội đã sẵn sàng';
+  enginePromise.then(() => { $('findBtn').disabled = !!teamProblem(); }, () => { $('teamStatus').textContent = 'Không tải được engine'; });
+  $('findBtn').disabled = true;
+}
+
+function setFormat(f) {
+  set.format = f; SIZE = SIZES[f];
+  while (team.mons.length > SIZE) removeMon(team.mons[team.mons.length - 1]);
+  drawSettings(); drawBuilder();
+}
+function drawSettings() {
+  $('formats').replaceChildren(...Object.keys(SIZES).map(f => {
+    const b = el('button', '', R.FORMAT_NAME[f] || f);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.format === f));
+    b.onclick = () => setFormat(f);
+    return b;
+  }));
+  $('fmtNote').textContent = FMT_NOTE[set.format] || '';
+  $('levels').replaceChildren(...LEVELS.map((name, i) => {
+    const b = el('button', '', `${i + 1} · ${name}`);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.level === i + 1));
+    b.onclick = () => { set.level = i + 1; drawSettings(); };
+    return b;
+  }));
+  $('views').replaceChildren(...[['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']].map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
+    b.onclick = () => { set.view = v; drawSettings(); };
+    return b;
+  }));
+  $('botcol').hidden = set.format === 'royale';   // (Battle Royale: the site's page brings its own bots)
+  $('botmode').replaceChildren(...[[false, 'Ngẫu nhiên'], [true, 'Tự chọn']].map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.botPick === v));
+    b.onclick = () => { set.botPick = v; drawSettings(); };
+    return b;
+  }));
+  drawBots();
+}
+
+// Custom bot teams, by bot as startBattle numbers them (Tag team: bot 0 is your ally)
+const botNames = f => f === 'tag' ? ['Đồng đội', 'Đối thủ 1', 'Đối thủ 2'] : f === 'ffa' ? ['Đối thủ 1', 'Đối thủ 2', 'Đối thủ 3'] : ['Đối thủ'];
+function drawBots() {
+  const box = $('botTeams');
+  box.hidden = !set.botPick || set.format === 'royale';
+  if (box.hidden) return;
+  box.replaceChildren(...botNames(set.format).map((name, i) => {
+    const bt = set.bots[i], row = el('div', 'botrow'), sel = el('select'), ol = el('ol', 'botmons');
+    sel.setAttribute('aria-label', `Trainer của ${name}`);
+    sel.append(new Option('Trainer ngẫu nhiên', ''), ...TRAINERS.filter(t => t.key !== 'red').map(t => new Option(t.name, t.key, false, t.key === bt.trainer)));
+    sel.onchange = () => { bt.trainer = sel.value; };
+    for (let j = 0; j < SIZE; j++) {
+      const k = bt.mons[j], li = el('li'), b = el('button', 'flat');
+      b.type = 'button'; b.dataset.slot = `${i}-${j}`; b.title = k ? INFO[k].name : 'Ngẫu nhiên';
+      b.setAttribute('aria-label', k ? `${name}, ô ${j + 1}: ${INFO[k].name}, bấm để đổi` : `${name}, ô ${j + 1}: ngẫu nhiên, bấm để chọn`);
+      b.append(k ? portrait(k) : '+');
+      b.onclick = () => pickBotMon(i, j);
+      li.append(b);
+      if (k) { const x = el('button', 'flat botx', '✕'); x.type = 'button'; x.setAttribute('aria-label', `Bỏ ${INFO[k].name}`); x.onclick = () => { bt.mons.splice(j, 1); drawBots(); }; li.append(x); }
+      ol.append(li);
+    }
+    row.append(el('b', '', name), sel, ol);
+    return row;
+  }), el('p', 'muted small', 'Ô trống: bot chọn ngẫu nhiên. Bot dùng bộ chiêu mặc định.'));
+}
+
+// A bot's Pokémon, picked in a dialog like the skins: everyone the builder lists, by dex number (pictures load as they scroll in);
+// no one twice in a battle, one gimmick taker a team (as the random bots)
+function pickBotMon(i, j) {
+  const bt = set.bots[i], name = botNames(set.format)[i], mates = bt.mons.filter((_, y) => y !== j);
+  const taken = new Set(set.bots.flatMap((b, x) => b.mons.filter((_, y) => x !== i || y !== j)));
+  const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), q = el('input');
+  wrap.id = 'botpick'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', `Chọn Pokémon cho ${name}`);
+  x.setAttribute('aria-label', 'Đóng'); q.type = 'search'; q.placeholder = 'Tìm tên hoặc hệ'; q.setAttribute('aria-label', 'Tìm Pokémon');
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.prepend(portrait(e.target.dataset.k)); } }, { root: grid });
+  const close = at => { io.disconnect(); wrap.remove(); removeEventListener('keydown', key); drawBots(); $('botTeams').querySelector(`[data-slot="${i}-${at}"]`)?.focus(); };
+  const key = e => { if (e.key === 'Escape') close(j); };
+  top.append(el('b', '', `${name} · ô ${j + 1}`), q, x);
+  for (const k of [...ALL].sort((a, b) => (parseInt(INFO[a].dex) || 9999) - (parseInt(INFO[b].dex) || 9999))) {
+    const g = blocksGimmick(mates, k), b = el('button', 'flat');
+    const no = team.mons.includes(k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : g ? `Đội này đã có ${INFO[g].name}: mỗi đội một con dùng gimmick` : '';
+    b.type = 'button'; b.dataset.k = k; b.disabled = !!no; b.title = no || INFO[k].name;
+    b.setAttribute('aria-pressed', String(k === bt.mons[j]));
+    b.append(el('span', '', INFO[k].name));
+    b.onclick = () => { const at = Math.min(j, bt.mons.length); bt.mons[at] = k; close(at); };
+    grid.append(b); io.observe(b);
+  }
+  q.oninput = () => { const t = q.value.trim().toLowerCase(); for (const b of grid.children) { const p = INFO[b.dataset.k]; b.hidden = !!t && !p.name.toLowerCase().includes(t) && !p.types.includes(t); } };
+  x.onclick = () => close(j); wrap.onclick = e => e.target === wrap && close(j); addEventListener('keydown', key);
+  box.append(top, grid); wrap.append(box); document.body.append(wrap);
+  q.focus();
+}
+// the music pick is the same setting the site's audio.js reads
+let track = A.BATTLE_DEFAULT;
+try { track = JSON.parse(localStorage.getItem('pbr.battleMusic')) || A.BATTLE_DEFAULT; } catch {}
+$('music').replaceChildren(...A.BATTLE_TRACKS.map(([k, name]) => new Option(name, k)));
+$('music').value = track;
+$('music').onchange = () => localStorage.setItem('pbr.battleMusic', JSON.stringify($('music').value));
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => A.unlockAudio());
+
+usagePromise.then(u => { usage = u; drawRoster(); });
+// the live bot battle behind the menus, as on the site
+enginePromise.then(E => import('/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game, trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
+drawSettings();
+drawBuilder();
+$('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast('Không tải được trận đấu: ' + e.message); showBuilder(); });
+
+// ---------- battle ----------
+let game = null, v3 = null;
+function showBuilder() {
+  game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove();
+  document.body.dataset.screen = 'builder';
+  $('battle').hidden = true; $('builder').hidden = false;
+  $('findBtn').textContent = 'Vào trận';
+  drawBuilder();
+}
+
+async function startBattle() {
+  const why = teamProblem();
+  if (why) return toast(why);
+  stopPreview();
+  const fmt = set.format;
+  if (fmt === 'royale') return openRoyale();
+  $('findBtn').disabled = true; $('findBtn').textContent = 'Đang tải trận…';
+  const E = await enginePromise;
+  // the bots bring ranked fighters, as on the site; no one twice in a battle
+  // custom bot teams: their picks go in first (none of yours), the empty places at random; Monotype fills with a type the picks share
+  const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.includes(k)) : [];
+  const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)]), p0 = picks(fmt === 'tag' ? 1 : 0);
+  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => ALL.filter(k => !INFO[k].adv && INFO[k].types.includes(t)).length >= 9), 1)[0] : null;
+  const take = (n, have = []) => { const out = [...have]; for (const k of pick(ALL.filter(k => !used.has(k) && !INFO[k].adv && (!monoType || INFO[k].types.includes(monoType))), ALL.length)) if (out.length < n && !blocksGimmick(out, k)) { out.push(k); used.add(k); } return out; };
+  const fill = (i, n) => take(n, picks(i).slice(0, n));
+  const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
+  const trainers = mine.map(t => t || rest.shift());
+  const bot = (i, mons, more) => ({ name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, bot: true, level: set.level, ...more });
+  let mons = [...team.mons], foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
+  if (fmt === 'pick4') {   // (both bring six and see the other's; four go in: you choose yours, the bot picks at random)
+    const four = await pickFour(foe);
+    if (!four) return showBuilder();
+    mons = four; foe = pick(foe, 4);
+  }
+  const gi = team.gimmick ? mons.indexOf(team.mons[team.gimmick.mon]) : -1, items = mons.map(k => team.items[k] || null);
+  const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
+  const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: gi >= 0 ? { ...team.gimmick, mon: gi } : null, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
+  // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both yours), ffa = everyone on their own
+  const teams = fmt === 'dbl' ? [{ ...me, side: 0, slots: [0, 1] }, bot(0, foe, { side: 1, slots: [0, 1] })]
+    : fmt === 'tag' ? [{ ...me, side: 0, slots: [0] }, bot(0, fill(0, 3), { side: 0, slots: [1] }), bot(1, foe, { side: 1, slots: [0] }), bot(2, fill(2, 3), { side: 1, slots: [1] })]
+    : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, fill(1, 3), { ffa: true }), bot(2, fill(2, 3), { ffa: true })]
+    : [me, bot(0, foe)];
+  const arena = pick(E.ARENAS, 1)[0].key;
+  // the cards turn over while the battle loads
+  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets(E.battleKeys(teams)), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
+  // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
+  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null };
+  if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
+  try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
+  document.body.dataset.screen = 'battle';
+  $('builder').hidden = true; $('battle').hidden = false; $('result').hidden = true;
+  setManual(false);
+  buildBench(g);
+  await makeRender(g);
+  shown.remove();
+  g.audio.startMusic();
+  let last = performance.now(), acc = 0;
+  const loop = now => {
+    if (game !== g) return;
+    acc += Math.min(250, now - last) * 60 / 1000; last = now;
+    for (; acc >= 1; acc--) {
+      if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
+      else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
+    }
+    g.audio.update();
+    g.render();
+    drawControls(g);
+    const out = fmt === 'ffa' && !b.done && b.royale?.out?.includes(0);   // (Free-for-all: your last fighter down, the others play on)
+    if ((b.done && g.post > 150 || out) && $('result').hidden) showResult(b.done && won(g));
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// your side: your team, and your Tag team ally
+const onMySide = (teams, t) => t === teams[0] || (t.side === 0 && !!t.slots);
+// Free-for-all: you are player 0; else your side is 0
+const won = g => g.fmt === 'ffa' ? !g.b.royale?.out?.includes(0) && g.E.winnerSide(g.b) === 0 : g.E.winnerSide(g.b) === 0;
+
+// Pick 4: your six and the bot's six; four of yours go in, in the order picked
+function pickFour(foe) {
+  return new Promise(done => {
+    const box = el('div', 'box'), mineRow = el('div', 'row'), go = el('button', 'primary', 'Vào trận'), back = el('button', 'ghost', 'Huỷ'), chosen = [];
+    const wrap = el('div'); wrap.id = 'pick4'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Pick 4');
+    const card = (k, tag = 'span') => { const c = el(tag); c.append(portrait(k), el('span', '', INFO[k].name)); return c; };
+    const draw = () => { go.disabled = chosen.length !== 4; go.textContent = `Vào trận (${chosen.length}/4)`;
+      [...mineRow.children].forEach((b, i) => { const n = chosen.indexOf(team.mons[i]); b.setAttribute('aria-pressed', String(n >= 0)); b.lastChild.textContent = (n >= 0 ? `${n + 1}. ` : '') + INFO[team.mons[i]].name; }); };
+    for (const k of team.mons) { const b = card(k, 'button'); b.type = 'button'; b.onclick = () => { const n = chosen.indexOf(k); n >= 0 ? chosen.splice(n, 1) : chosen.length < 4 && chosen.push(k); draw(); }; mineRow.append(b); }
+    const end = v => { wrap.remove(); done(v); };
+    go.onclick = () => end([...chosen]); back.onclick = () => end(null);
+    const foeRow = el('div', 'row'); foeRow.append(...foe.map(k => card(k)));
+    const btns = el('div', 'row'); btns.append(go, back);
+    box.append(el('b', '', 'Đội của đối thủ'), foeRow, el('b', '', 'Chọn 4 con của bạn (con đầu tiên ra trước)'), mineRow, btns);
+    wrap.append(box); document.body.append(wrap); draw(); mineRow.firstChild?.focus();
+  });
+}
+
+// Before a battle: every team's cards dealt face down, turned over one at a time, a side each in turn, under a VS. A click or a
+// key turns the rest at once. Your team on top (with your Tag team ally), the others below. Resolves with the screen, which stays
+// until the battle shows
+function revealTeams(teams) {
+  const mine = t => onMySide(teams, t);
+  const box = el('div'), stat = el('div', 'rstat', 'Đang lật thẻ…');
+  box.id = 'reveal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Hai đội'); box.tabIndex = -1; stat.setAttribute('aria-live', 'polite');
+  box.append(el('div', 'rline'));
+  for (let i = 0; i < 16; i++) { const s = el('i', 'spark'); s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;--t:${3 + Math.random() * 3}s;--d:${-Math.random() * 6}s`; box.append(s); }
+  const sides = [teams.filter(mine), teams.filter(t => !mine(t))].map((ts, side) => {
+    const ks = ts.flatMap(t => t.mons), shiny = ts.flatMap(t => t.mons.map((k, i) => !!t.shiny?.[i])), wrap = el('div', 'rside' + (side ? ' foe' : '')), head = el('div', 'rhead'), row = el('div', 'rcards');
+    head.append(el('b', '', side ? (teams[0].ffa ? 'ĐỐI THỦ' : 'ĐỘI 2') : 'ĐỘI 1'), el('span', '', `${ks.length} Pokémon`));
+    wrap.append(head, row);
+    // nine cards at most: past that, the ninth says how many more (null below)
+    const cards = (ks.length > 9 ? [...ks.slice(0, 8), null] : ks).map((k, i) => {
+      const c = el('div', 'rcard' + (k ? '' : ' rmore')), inner = el('div', 'rin'), front = el('div', 'rface rfront');
+      c.style.setProperty('--d', `${0.1 + side * 0.12 + i * 0.05}s`);
+      if (k) {
+        const p = INFO[k], types = el('div', 'types'), name = el('b', '', p.name);
+        name.style.setProperty('--n', p.name.length); p.types.forEach(t => types.append(typeChip(t))); front.style.setProperty('--tc', TC[p.types[0]]);
+        front.append(bodyArt(k, 96, shiny[i]), name, types);
+        if (shiny[i]) front.append(el('i', 'rshiny', '✨'));
+      } else { front.style.setProperty('--tc', side ? '#c8324a' : '#2a7fd4'); front.append(el('strong', '', `+${ks.length - 8}`), el('span', '', 'Pokémon')); }
+      inner.append(el('div', 'rface rback'), front); c.append(inner); row.append(c);
+      return c;
+    });
+    return { wrap, row, cards };
+  });
+  // the grids: 3 across, full rows, the same number of places on both sides (six at least, nine at most), an empty card where a
+  // team has no Pokémon. Both sides stacked on an upright screen, side by side on a wide one; the card size comes from the rows that have to fit
+  const places = Math.max(6, ...sides.map(s => Math.ceil(s.cards.length / 3) * 3));
+  for (const s of sides) for (let i = s.cards.length; i < places; i++) {
+    const e = el('div', 'rcard rempty'), inner = el('div', 'rin');
+    e.style.setProperty('--d', s.cards.at(-1)?.style.getPropertyValue('--d') || '0s'); inner.append(el('div', 'rface rback')); e.append(inner); s.row.append(e);
+  }
+  box.style.cssText = `--rows:${(places / 3) * 2};--lrows:${places / 3}`;
+  box.append(sides[0].wrap, el('div', 'vsmark', 'VS'), sides[1].wrap, stat); document.body.append(box); box.focus();
+  const order = [];
+  for (let i = 0; i < Math.max(sides[0].cards.length, sides[1].cards.length); i++) for (const s of sides) if (s.cards[i]) order.push(s.cards[i]);
+  return new Promise(done => {
+    let i = 0, tick;
+    const end = () => { clearTimeout(start); clearInterval(tick); box.onclick = box.onkeydown = null; order.forEach(c => c.classList.add('open')); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!'; setTimeout(() => done(box), 1100); };
+    const start = setTimeout(() => { tick = setInterval(() => (i < order.length ? order[i++].classList.add('open') : end()), 330); }, 750);   // (after the deal)
+    box.onclick = box.onkeydown = end;
+  });
+}
+// a card's picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
+function bodyArt(k, size = 96, shiny = false) {
+  const p = INFO[k];
+  if (!p.icon) return portrait(k);
+  const c = el('canvas'), img = new Image();
+  c.width = c.height = size;
+  img.onload = () => {
+    const t = el('canvas'), tx = t.getContext('2d', { willReadFrequently: true }); t.width = p.icon.w; t.height = p.icon.h; tx.drawImage(img, 0, 0);
+    const d = tx.getImageData(0, 0, t.width, t.height).data; let x0 = t.width, y0 = t.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) if (d[(y * t.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; }
+    if (x1 < 0) return;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, m = Math.max(w, h), s = m > size ? size / m : Math.floor(size / m), x = c.getContext('2d');
+    x.imageSmoothingEnabled = false; x.drawImage(t, x0, y0, w, h, (size - w * s) >> 1, size - h * s, w * s, h * s);   // (standing on the card's floor)
+  };
+  img.onerror = () => { if (shiny) { shiny = false; img.src = '/' + p.icon.file; } };
+  img.src = shiny ? `/baked2/shiny/${p.dex}/${p.icon.file.split('/').pop().replace('-Anim.png', '')}.png` : '/' + p.icon.file;
+  return c;
+}
+
+// Battle Royale is the site's own page (royale.html, a copy of it: you and 15 bots, offline)
+function openRoyale() {
+  // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Hollen species, the bots' level
+  const mons = team.mons.slice(0, 3), items = mons.map(k => team.items[k] || null);
+  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmick: team.gimmick, ...items.some(Boolean) ? { items } : {}, level: set.level }));
+  location.href = '/royale.html';
+}
+
+// 2D, or the site's 3D view on top of it (app.js on() + Wc())
+async function makeRender(g) {
+  const tok = g.tok = (g.tok || 0) + 1;
+  g.render?.dispose?.();
+  const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
+  g.render = g.E.makeView($('c'), g.b, opts);
+  const flat = g.teams.some(t => t.mons.some(k => INFO[k]?.flat)), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
+  const view = flat || places ? '2d' : set.view;
+  $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
+  $('viewBtn').disabled = flat || places;
+  $('viewBtn').title = places ? 'Doubles và Tag team chỉ có 2D, như trên web' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
+  if (view === '2d' || !g.E.makeBridge3D) return;
+  try {
+    const V = await (v3 ||= import('/view3d/index.js'));
+    if (!V.supported()) { toast('Trình duyệt này không hỗ trợ 3D, dùng 2D.'); return; }
+    const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: set.view, cardsOnly: false });
+    if (game !== g || g.tok !== tok) return r3.dispose();
+    g.render = r3;
+  } catch (e) { console.warn('[3d] back to 2D:', e); toast('Không bật được 3D, dùng 2D.'); }
+}
+$('viewBtn').onclick = () => {
+  if (!game) return;
+  set.view = { '2d': 'chase', chase: 'broadcast', broadcast: '2d' }[set.view];
+  drawSettings();
+  makeRender(game);
+};
+
+const send = input => game && !game.b.done && game.queue.push(input);
+
+// bench buttons, as the site builds them
+function buildBench(g) {
+  const t = g.teams[0];
+  $('bench').style.setProperty('--bench-cols', String(t.mons.length));
+  $('bench').replaceChildren(...t.mons.map((k, i) => {
+    const b = el('button', 'mon'), hp = el('div', 'hp'), st = el('em', 'bst');
+    hp.append(el('i')); st.hidden = true;
+    b.append(portrait(k), el('span', '', INFO[k].name), hp, st);
+    if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
+    b.setAttribute('aria-label', `Đổi sang ${INFO[k].name}`);
+    b.onclick = () => { g.wantSwitch = g.wantSwitch === i ? null : i; };
+    return b;
+  }));
+  $('megaBtn').hidden = t.gimmick?.kind !== 'mega';
+  $('moves').dataset.key = '';
+  $('moves').classList.toggle('dbl', g.multi);
+  $('note').textContent = g.slots.length > 1 ? 'Phím 1–4 / 5–8: chiêu của con trái / phải · Tab: đổi con đang chọn (đổi Pokémon, Guard, Manual) · Shift: Guard' : NOTE;
+}
+const NOTE = $('note').textContent;
+const seatOf = (g, slot = g.spot) => (g.multi ? slot * 2 : 0);   // (your seat: slot * 2 + side, side 0)
+function setSpot(g, s) {
+  if (s === g.spot || !g.slots.includes(s)) return;
+  if (g.manual) { send({ kind: 'manual', on: false }); g.spot = s; g.dir = 0; send({ kind: 'manual', on: true }); } else g.spot = s;
+  g.wantSwitch = null;
+}
+
+const EFF = [[0, 'No effect'], [.5, 'Not very effective'], [1, 'Effective'], [99, 'Super effective']];
+function moveButton(m) {
+  const b = el('button', 'move' + (LIGHT.has(m.type) ? ' light' : '')), tx = el('span', 'tx');
+  b.style.setProperty('--tc', TC[m.type] || '#888');
+  tx.append(el('span', 'nm', m.name), el('span', 'meta'));
+  b.append(el('i', 'cd'), el('span', 'ty', m.type.slice(0, 3)), tx, el('span', 'pw', m.power ? String(m.power) : '—'));
+  b.setAttribute('aria-label', `Dùng ${m.name}`);
+  return b;
+}
+function paintMove(btn, m) {
+  const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
+  btn.querySelector('.cd').style.width = ready ? '0%' : `${(1 - m.charge) * 100}%`;
+  btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called);
+  btn.disabled = !ready && !m.called;
+  btn.querySelector('.meta').textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
+  btn.dataset.eff = m.eff == null ? '' : m.eff > 1 ? 'super' : m.eff === 0 ? 'none' : m.eff < 1 ? 'weak' : '';
+}
+// Aim, as the site's (app.js Kr): auto (the nearest foe) → one foe → the other → auto; Free-for-all: each foe in turn
+const AIM_COL = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a'];
+function cycleAim(g, s) {
+  const st = g.E.moveStatusDbl(g.b, 0, s), a = g.aim[s];
+  if (!st.moves.length) return;
+  if (g.fmt === 'ffa') { const fis = st.foes.filter(Boolean).map(f => f.fi), i = fis.indexOf(a); g.aim[s] = a == null ? fis[0] ?? null : i >= 0 && i < fis.length - 1 ? fis[i + 1] : null; }
+  else g.aim[s] = a == null ? 0 : a === 0 ? 1 : null;
+}
+// the site's bar for places (app.js Jo): a row a place you hold, its name, its aim, its four moves
+function drawMovesMulti(g) {
+  const { E, b } = g, rows = g.slots.map(s => { const ms = E.moveStatusDbl(b, 0, s); return { s, ms, st: ms.moves }; }), box = $('moves');
+  const key = rows.map(r => r.s + ':' + r.st.map(m => m.name).join('|')).join('/');
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren(...rows.map(({ s, st }) => {
+      const row = el('div', 'spotrow'), head = el('div', 'spothead'), name = el('button', 'spotname'), aim = el('button', 'aim small'), grid = el('div', 'moves');
+      name.onclick = () => setSpot(g, s); name.title = 'Chọn con này (đổi Pokémon, Guard, Manual)';
+      aim.onclick = () => cycleAim(g, s); aim.title = 'Chọn đối thủ để nhắm chiêu'; head.append(name, aim);
+      grid.append(...(st.length ? st : [null, null, null, null]).map(m => {
+        if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
+        const btn = moveButton(m);
+        btn.onclick = () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} });
+        return btn;
+      }));
+      row.append(head, grid); return row;
+    }));
+  }
+  rows.forEach(({ s, ms, st }, r) => {
+    const row = box.children[r], f = b.fighters[seatOf(g, s)], up = f && !f.hidden && !f.fainted;
+    row.classList.toggle('picked', g.slots.length > 1 && g.spot === s);
+    row.querySelector('.spotname').textContent = `${g.slots.length > 1 ? (s === 0 ? '◀ ' : '▶ ') : ''}${up ? f.name : '—'}`;
+    if (g.fmt === 'ffa' && g.aim[s] != null && !ms.foes[g.aim[s]]) g.aim[s] = null;   // (that foe is out)
+    const aim = row.querySelector('.aim'), a = g.aim[s], foe = a != null ? ms.foes[a] : ms.foes[ms.target] || ms.foes.find(Boolean);
+    const text = st.length ? (a == null ? `auto${foe ? ` (${foe.name})` : ''}` : foe ? foe.name : 'con kia') : 'auto';
+    if (aim.dataset.t !== text) { aim.dataset.t = text; aim.replaceChildren(el('span', 'aimlbl', 'Aim: '), text); }
+    aim.classList.toggle('set', a != null); aim.disabled = !st.length;
+    const seatHit = foe ? foe.fi ?? foe.slot * 2 + 1 : null;
+    aim.style.boxShadow = seatHit != null ? `inset 4px 0 0 ${AIM_COL[seatHit]}` : '';
+    st.forEach((m, i) => paintMove(row.querySelector('.moves').children[i], m));
+  });
+}
+function drawControls(g) {
+  const { E, b } = g;
+  if (g.multi) { const ch = g.slots.find(s => b.rk.seats[seatOf(g, s)]?.choosing); if (ch != null) g.spot = ch; }   // (a place to fill after a KO gets the bench, as on the site)
+  const seat = seatOf(g), side = g.multi ? b.rk.seats[seat] : b.rk.sides[0], out = b.fighters[seat];
+  const t = { mons: g.multi ? side.list : b.teams[0].mons }, mine = g.slots.map(s => b.fighters[seatOf(g, s)]);
+  if (g.multi) drawMovesMulti(g);
+  const st = g.st = g.multi ? [] : E.moveStatus(b, 0) || [];
+  const key = st.map(m => m.name).join('|') || 'none';
+  if (!g.multi && $('moves').dataset.key !== key) {
+    $('moves').dataset.key = key;
+    // pressing a move that is already called cancels it, as on the site
+    $('moves').replaceChildren(...st.length ? st.map(m => { const btn = moveButton(m); btn.onclick = () => send({ kind: 'move', name: m.name, ...game?.st?.find(x => x.name === m.name)?.called ? { cancel: true } : {} }); return btn; })
+      : Array.from({ length: 4 }, () => { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }));
+  }
+  st.forEach((m, i) => paintMove($('moves').children[i], m));
+  // Same rule as the site: no switching mid-action or before the switch cooldown, so hold the request until then
+  if (g.wantSwitch != null && (g.multi ? !out || out.hidden || out.fainted || side.choosing || (!out.action && (E.switchReady(b, 0, g.spot) ?? 1) >= 1)
+    : out && !out.action && (E.switchReady(b, 0) ?? 1) >= 1)) { send({ kind: 'switch', to: g.wantSwitch }); g.wantSwitch = null; }
+  $('bench').classList.toggle('choosing', !!side?.choosing);
+  [...$('bench').children].forEach((btn, i) => {
+    const mon = t.mons[i], isOut = mine.includes(mon) && !mon.hidden && !mon.fainted, hp = Math.max(0, mon.hp / mon.maxHp), s = mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status;
+    btn.classList.toggle('out', isOut); btn.classList.toggle('want', g.wantSwitch === i);
+    btn.disabled = mon.fainted || isOut || b.done;
+    const bar = btn.querySelector('.hp i');
+    bar.style.width = `${hp * 100}%`; bar.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
+    const bst = btn.querySelector('.bst');
+    if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
+    btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);
+  });
+  $('megaBtn').hidden = !side?.gimmick;
+  if (side?.gimmick) {   // (places: { mon: the fighter, done, want } - one for the player; else { mon: index, form } with megaDone / wantMega)
+    const gk = g.teams[0].gimmick, mon = g.multi ? side.gimmick.mon : t.mons[side.gimmick.mon], name = INFO[g.teams[0].mons[gk.mon]].name, gmax = gk.form === 'gmax';
+    const done = g.multi ? side.gimmick.done : side.megaDone, want = g.multi ? side.gimmick.want : side.wantMega;
+    const state = done ? 'done' : mon.fainted ? 'gone' : 'ready';
+    const btn = $('megaBtn');
+    btn.textContent = state === 'done' ? (gmax ? 'G-Max ✓' : 'Mega Evolved ✓') : state === 'gone' ? `${gmax ? 'G-Max' : 'Mega'}: ${name} fainted` : `${gmax ? 'G-Max' : 'Mega Evolve'} ${name}`;
+    btn.disabled = state !== 'ready' || b.done;
+    btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && !mine.includes(mon)); btn.classList.toggle('want', state === 'ready' && !!want);
+  }
+  const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
+  $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
+  $('dodgeBtn').hidden = !g.manual; $('dodgeBtn').classList.toggle('cooling', dodge > 0); $('dodgeBtn').style.setProperty('--cd', `${Math.min(1, dodge / 90) * 100}%`);
+}
+
+// After a battle: what each Pokémon did, by the engine's own count (b.monStats, by fighter name: a Mega or G-Max form fights under
+// a longer name, counted with its base), and the MVP: the most damage dealt, then the most knock-outs
+function battleStats(g) {
+  const S = g.b.monStats || {}, rows = [];
+  g.teams.forEach((t, ti) => t.mons.forEach(k => rows.push({ k, ti, base: INFO[k].name.toUpperCase(), dealt: 0, taken: 0, kos: 0, faints: 0 })));
+  for (const [name, v] of Object.entries(S)) {
+    const r = rows.find(r => r.base === name) || rows.filter(r => name.includes(r.base)).sort((a, b) => b.base.length - a.base.length)[0];
+    if (r) for (const f of ['dealt', 'taken', 'kos', 'faints']) r[f] += v[f] || 0;
+  }
+  return rows;
+}
+const countUp = (node, to, fmt) => { const t0 = performance.now(), step = () => { const k = Math.min(1, (performance.now() - t0) / 1000); node.textContent = fmt(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+// an award card: MVP (the best of the winners), SVP (the best of the losers), or TOP (your best, when neither is yours)
+function awardCard(g, x, title) {
+  const p = INFO[x.k], card = el('div', 'mvp' + (title === 'MVP' ? '' : ' svp')), pills = el('div', 'pills'), num = v => Math.round(v).toLocaleString('vi-VN');
+  card.style.setProperty('--tc', TC[p.types[0]]);
+  pills.append(el('span', '', `${num(x.dealt)} sát thương`), el('span', '', `${x.kos} hạ gục`));
+  const t = g.teams[x.ti];
+  card.append(el('div', 'tag', `★ ${title} ★`), bodyArt(x.k, 128, !!t.shiny?.[t.mons.indexOf(x.k)]), el('div', 'nm', p.name), el('div', 'who', t.name), pills);
+  return card;
+}
+function showResult(won) {
+  const r = $('result'), g = game, num = v => Math.round(v).toLocaleString('vi-VN');
+  r.innerHTML = `<span class="sr" role="status">${won ? 'Bạn thắng!' : 'Bạn thua.'}</span>`; r.hidden = false;   // (the engine drew its own banner first)
+  const rows = battleStats(g), top = Math.max(1, ...rows.map(x => x.dealt)), ffa = !!g.teams[0].ffa, idx = g.teams.map((t, i) => i);
+  const mine = idx.filter(i => (ffa ? i === 0 : onMySide(g.teams, g.teams[i])));
+  // the winners: the side (Free-for-all: the trainer) the engine names; before that (out early in Free-for-all), the others
+  const ws = g.b.done ? g.E.winnerSide(g.b) : null;
+  const winners = ws != null && ws >= 0 ? idx.filter(i => (ffa ? i === ws : (mine.includes(i) ? 0 : 1) === ws)) : won ? mine : idx.filter(i => !mine.includes(i));
+  const best = list => list.filter(x => x.dealt > 0).sort((a, b) => b.dealt - a.dealt || b.kos - a.kos)[0] || null;
+  const mvp = best(rows.filter(x => winners.includes(x.ti))), svp = best(rows.filter(x => !winners.includes(x.ti))), myBest = best(rows.filter(x => mine.includes(x.ti)));
+  const titleOf = x => (x === mvp ? 'MVP' : x === svp ? 'SVP' : 'TOP');
+  const groups = ffa ? idx.map(i => ({ label: g.teams[i].name, ts: [i] })) : [{ label: 'ĐỘI 1', ts: mine }, { label: 'ĐỘI 2', ts: idx.filter(i => !mine.includes(i)) }];
+  // a face of the board: award cards, then a table per side; its bars fill and its numbers count up the first time it shows
+  const face = (cls, sets, awards) => {
+    const f = el('div', 'sface ' + cls + (awards.length ? '' : ' one')), aw = el('div', 'awards'), tables = el('div', 'sgroups'), plays = [];
+    let d = 0, played = false;
+    if (awards.length) { awards.forEach(x => aw.append(awardCard(g, x, titleOf(x)))); f.append(aw); }
+    for (const set of sets) {
+      const grp = el('div', 'sgroup' + (set.ts.some(i => mine.includes(i)) ? '' : ' foe')), h = el('h3');
+      h.append(el('b', '', set.label), el('span', '', 'Gây ra'), el('span', '', 'Hạ gục'), el('span', '', 'Nhận')); grp.append(h);
+      for (const x of rows.filter(x => set.ts.includes(x.ti)).sort((a, b) => b.dealt - a.dealt)) {
+        const row = el('div', 'srow' + (x === mvp ? ' is-mvp' : x === svp ? ' is-svp' : '') + (x.faints ? ' down' : '')), who = el('div', 'who'), bar = el('div', 'sbar'), fill = el('i'), dealt = el('span', 'v', '0');
+        row.style.setProperty('--d', `${0.3 + d++ * 0.06}s`); bar.append(fill); who.append(el('span', 'nm', INFO[x.k].name), bar);
+        row.append(portrait(x.k), who, dealt, el('span', 'v', String(x.kos)), el('span', 'v dim', num(x.taken))); grp.append(row);
+        plays.push(() => { fill.style.width = `${(100 * x.dealt) / top}%`; countUp(dealt, x.dealt, num); });
+      }
+      tables.append(grp);
+    }
+    f.append(tables);
+    return { f, play: () => { if (!played) { played = true; requestAnimationFrame(() => requestAnimationFrame(() => plays.forEach(p => p()))); } } };
+  };
+  const front = face('front', groups.filter(s => s.ts.some(i => mine.includes(i))), myBest ? [myBest] : []);
+  const back = face('back', groups, [mvp, svp].filter(Boolean));
+  const box = el('div'), sb = el('div', 'sbox'), title = el('div', 'stitle'), btns = el('div', 'sbtns'), flipWrap = el('div', 'sflip'), inner = el('div', 'sinner');
+  const all = ffa ? 'Lật xem tất cả' : 'Lật xem cả 2 đội', flip = el('button', 'ghost', all), again = el('button', 'primary', 'Chơi lại');
+  box.id = 'stats'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Kết quả trận');
+  box.style.setProperty('--glow', won ? 'rgba(255,210,58,.75)' : 'rgba(255,90,110,.65)');
+  back.f.inert = true; flip.setAttribute('aria-pressed', 'false');
+  flip.onclick = () => {
+    const on = flipWrap.classList.toggle('flipped');
+    flip.textContent = on ? 'Lật về đội mình' : all; flip.setAttribute('aria-pressed', String(on)); front.f.inert = on; back.f.inert = !on;
+    if (on) back.play();
+  };
+  again.onclick = () => { box.remove(); showBuilder(); };
+  btns.append(flip, again); title.append(el('b', '', won ? 'BẠN THẮNG!' : 'BẠN THUA'), btns);
+  inner.append(front.f, back.f); flipWrap.append(inner); sb.append(title, flipWrap); box.append(sb); document.body.append(box);
+  front.play(); again.focus();
+}
+
+$('leaveBtn').onclick = showBuilder;
+$('megaBtn').onclick = () => send({ kind: 'mega' });
+$('guardBtn').onclick = () => send({ kind: 'guard' });
+$('dodgeBtn').onclick = () => send({ kind: 'dodge' });
+let muted = false;
+$('muteBtn2').onclick = () => { muted = !muted; A.setMuted(muted); $('muteBtn2').textContent = muted ? '🔇' : '🔊'; $('muteBtn2').setAttribute('aria-pressed', String(muted)); };
+function setManual(on) {
+  if (game) { game.manual = on; game.dir = 0; send({ kind: 'manual', on }); }
+  $('manualBtn').setAttribute('aria-pressed', String(on)); $('manualBtn').classList.toggle('on', on);
+  $('manualBtn').textContent = on ? 'Manual' : 'Auto';
+  $('stage').classList.toggle('steering', on);
+}
+$('manualBtn').onclick = () => game && setManual(!game.manual);
+
+// Steering: 0 = stop, 1–8 = eight directions; the 3D camera turns the screen direction (app.js da/Yr)
+function steer(dx, dy) {
+  if (!game?.manual) return;
+  const s = game.render?.steerDir?.(dx, dy);
+  if (s) ({ x: dx, y: dy } = s);
+  const dir = Math.hypot(dx, dy) < 14 ? 0 : 1 + (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
+  if (dir !== game.dir) { game.dir = dir; send({ kind: 'steer', dir }); }
+}
+const held = new Set();
+const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+const keySteer = () => { let x = 0, y = 0; for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; } steer(x * 99, y * 99); };
+addEventListener('keydown', e => {
+  if (!game || $('battle').hidden || e.target.matches?.('input, select')) return;
+  if (KEYS[e.code]) { held.add(e.code); keySteer(); e.preventDefault(); }
+  else if (/^Digit[1-8]$/.test(e.code)) $('moves').querySelectorAll('.move')[+e.code.slice(5) - 1]?.click();
+  else if (e.code === 'Tab' && game.slots.length > 1) { setSpot(game, game.slots.find(s => s !== game.spot)); e.preventDefault(); }
+  else if (e.key === 'Shift') send({ kind: 'guard' });
+  else if (e.code === 'Space' && game.manual) { send({ kind: 'dodge' }); e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (held.delete(e.code)) keySteer(); });
+// Phone: drag anywhere on the arena in Manual, with the site's stick under the finger
+let stick = null;
+$('stage').addEventListener('pointerdown', e => {
+  if (!game?.manual || e.target.closest('button')) return;
+  const r = $('stage').getBoundingClientRect();
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  $('stage').setPointerCapture(e.pointerId);
+  Object.assign($('stick').style, { left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px` });
+  $('stick').firstChild.style.transform = ''; $('stick').hidden = false;
+});
+$('stage').addEventListener('pointermove', e => {
+  if (stick?.id !== e.pointerId) return;
+  const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy), k = d > 30 ? 30 / d : 1;
+  $('stick').firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  steer(dx, dy);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, e => { if (stick?.id !== e.pointerId) return; stick = null; $('stick').hidden = true; steer(0, 0); });

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi" data-look="broadcast">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Pixelmon Battle – Demo</title>
+  <!-- the site's own stylesheets and its default look (the site's index.html picks "broadcast") -->
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/looks/broadcast.css">
+  <link rel="stylesheet" href="/phone.css">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body data-screen="builder">
+<canvas id="backdrop" aria-hidden="true"></canvas><div class="backshade" aria-hidden="true"></div>
+<header class="bar">
+  <img src="/branding/logo_160.png" alt="" class="logo">
+  <b class="brand">Pixelmon Battle</b>
+  <span class="grow"></span>
+  <span class="muted small">Demo · đấu với bot</span>
+  <a class="primary" href="/adventure.html" style="margin-left:12px;padding:6px 14px;border-radius:8px;text-decoration:none">Hollen Adventure</a>
+</header>
+<main>
+  <section id="builder" class="screen">
+    <div class="setup demosetup">
+      <div class="row wrap setuprow">
+        <div class="setcol setfmt"><span class="setcap">Chế độ</span><div class="seg" id="formats" role="tablist" aria-label="Chế độ"></div></div>
+        <div class="setcol"><span class="setcap">Độ khó bot</span><div class="seg" id="levels" role="tablist" aria-label="Độ khó bot"></div></div>
+        <div class="setcol" id="botcol"><span class="setcap">Đội đối thủ</span><div class="seg" id="botmode" role="tablist" aria-label="Đội đối thủ"></div></div>
+        <div class="setcol" id="viewcol"><span class="setcap">Góc nhìn</span><div class="seg" id="views" role="tablist" aria-label="Góc nhìn"></div></div>
+        <div class="setcol"><span class="setcap">Nhạc trận</span><select id="music" aria-label="Nhạc trận"></select></div>
+      </div>
+      <p id="fmtNote" class="muted small"></p>
+      <div id="botTeams" hidden></div>
+    </div>
+
+    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2>
+      <div class="row gimmickrow"><label for="gimmick">Gimmick</label> <select id="gimmick" title="Một lần mỗi trận" aria-describedby="gimmickNote"></select></div></div>
+    <p id="gimmickNote" class="muted gimmicknote" hidden></p>
+    <ol id="team" class="team"></ol>
+    <div id="editor" class="editor" hidden></div>
+
+    <div class="row wrap rosterhead"><h2>Pokémon <span class="muted">chọn 3 con, bấm ⓘ để xem chiêu</span></h2><span class="grow"></span>
+      <input id="search" type="search" placeholder="Tìm theo tên, hệ hoặc chiêu, vd: dragon flying, ice shard" autocomplete="off" aria-label="Tìm Pokémon"></div>
+    <div id="gens" class="seg gens" role="tablist" aria-label="Thế hệ"></div>
+    <div id="roster"></div>
+
+    <div class="actionbar">
+      <span id="teamStatus" class="status"></span>
+      <button id="findBtn" class="primary big">Vào trận</button>
+    </div>
+  </section>
+
+  <section id="battle" class="screen" hidden>
+    <div class="stagebar"><span class="grow"></span>
+      <button id="viewBtn" class="ghost small" title="Đổi góc nhìn 2D / 3D">2D</button>
+      <button id="muteBtn2" class="ghost icon small" aria-pressed="false" aria-label="Tắt tiếng">🔊</button>
+      <button id="leaveBtn" class="ghost small">Rời trận</button></div>
+    <div class="stage" id="stage"><canvas id="c" aria-label="Trận đấu"></canvas><div id="stick" class="stick" hidden><i></i></div><div id="result" hidden></div></div>
+    <div id="controls">
+      <div id="moves" class="moves"></div>
+      <div class="controls">
+        <div id="bench" class="bench"></div>
+        <button id="megaBtn" class="mega" hidden></button>
+        <button id="dodgeBtn" class="dodge" hidden title="Dodge: lướt theo hướng đang đi (phím Space)">Dodge</button>
+        <button id="guardBtn" class="dodge guard" title="Guard: chặn đòn nửa giây, đòn trúng lúc đó giảm 65% sát thương (phím Shift)">Guard</button>
+        <button id="manualBtn" class="manual" aria-pressed="false" title="Tự điều khiển (điện thoại: kéo trên sân; bàn phím: WASD hoặc mũi tên)">Auto</button>
+      </div>
+      <p id="note" class="muted note">Phím 1–4: chiêu · Shift: Guard · Manual: WASD/mũi tên hoặc kéo trên sân, Space: Dodge</p>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="/js/main.js"></script>
+</body

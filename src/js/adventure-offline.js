@@ -1,0 +1,481 @@
+// The adventure's server, inside the page: a stand-in for the game's server/adventure.mjs (not public).
+// app.js opens a WebSocket to its own host; this swaps that one socket for an object that answers the way the server does for
+// the adventure (hello -> welcome, adv* -> adv / advBattle / advCatchResult / advSlots). Saves live in localStorage.
+// Loaded by adventure.html before /app.js. Rules and data are the game's own shared files (adventure/data.js, world.js,
+// side.js, hooks.js, rematch.js), so levels, XP, learnsets, catching and evolutions follow the game.
+// shortcut: trusts the page (no anti-cheat checks), fine for a single-player local copy.
+(() => {
+  const Real = window.WebSocket, PFX = 'pbrdemo.adv.', CAP = 'gym3';   // (the site's members playtest: up to Gym 3)
+  let sock = null, chain = Promise.resolve();
+  const emit = m => { const data = JSON.stringify(m); setTimeout(() => sock?.onmessage?.({ data }), 0); };   // (as it is now, delivered later: ow.js waits after it sends)
+  class Local {
+    constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 0); }
+    send(s) { let m; try { m = JSON.parse(s); } catch { return; } chain = chain.then(() => handle(m)).catch(e => { console.error('[adventure-offline]', m?.t, e); if (g && /^adv/.test(m?.t)) reply(); }); }
+    close() { this.readyState = 3; }
+  }
+  window.WebSocket = Object.assign(function (url, p) { return new URL(url, location.href).host === location.host ? (sock = new Local()) : new Real(url, p); }, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+  const realFetch = window.fetch.bind(window);   // (the bug report posts to Discord on the site: not from here)
+  window.fetch = (u, o) => String(u).startsWith('/api/advbug') ? Promise.resolve(new Response('{"ok":false,"error":"Bản demo không gửi báo lỗi."}', { headers: { 'content-type': 'application/json' } })) : realFetch(u, o);
+
+  // ---- the game's data
+  let g = null, loading = null, rosterKeys = new Set();
+  const load = () => loading ||= Promise.all([
+    import('/adventure/data.js'), import('/adventure/world.js'), import('/adventure/side.js'), import('/adventure/hooks.js'),
+    import('/adventure/rematch.js'), import('/adventure/maps.js'),
+    fetch('/roster.json').then(r => r.json()), fetch('/adventure/species.json').then(r => r.json()),
+  ]).then(([D, W0, S, HK, RM, MP, roster, species]) => {
+    D.addEarlyMoves(species);
+    const SP = { ...species }; for (const r of roster) SP[r.key] = r;
+    rosterKeys = new Set(roster.map(r => r.key));
+    g = { D, S, HK, RM, MAPS: MP.MAPS, SP, W: { ...W0, ITEMS: { ...W0.ITEMS, ...S.ITEMS, ...HK.ITEMS }, NPCS: { ...W0.NPCS, ...S.NPCS, ...HK.NPCS } } };
+  });
+
+  // ---- saves: three files, as the site
+  const get = k => { try { return JSON.parse(localStorage.getItem(PFX + k)); } catch { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} };
+  let slot = String(get('cur') || '1'), save = get('slot' + slot), fight = null;
+  const persist = () => { if (save && !save.fresh) { save.slot = slot; put('slot' + slot, save); put('cur', slot); } };
+  function reply(note) {
+    if (!save) save = { ...g.D.newSave(), fresh: true };   // (no file yet: the title screen shows over this one)
+    persist();
+    const out = { ...save }; delete out.fresh;
+    emit({ t: 'adv', on: true, save: out, cap: CAP, nz: { defaults: NZ_DEFAULTS }, ...(note != null ? { note } : {}) });
+  }
+
+  // ---- small tools
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const weighted = list => { let r = Math.random() * list.reduce((s, e) => s + (e.w || 1), 0); for (const e of list) if ((r -= e.w || 1) < 0) return e; return list[0]; };
+  const have = k => !!g.SP[k];
+  const real = e => (have(e.key) ? e.key : e.alt && have(e.alt) ? e.alt : null);   // (a species not in the game yet fights as its alt)
+  const pool = k => g.SP[k]?.pool || [];
+  const nm = id => id.slice(id.indexOf(':') + 1);
+  const bag = (id, n) => { save.bag[id] = (save.bag[id] || 0) + n; if (save.bag[id] <= 0) delete save.bag[id]; };
+  const seen = k => { save.dex.seen[k] = 1; };
+  const caught = k => { const fresh = !save.dex.caught[k]; save.dex.seen[k] = save.dex.caught[k] = 1; return fresh; };
+  const monById = id => save.party.find(p => p.id === id) || save.box.find(p => p.id === id);
+  const heal = () => { for (const p of save.party) p.hp = 1; };
+  const newMon = (key, level, more = {}) => ({ id: save.nextId++, key, level, xp: g.D.xpForLevel(level), hp: 1, moves: g.D.movesAt(pool(key), level), ...more });
+  // a ranked species fights only with moves from its own pool: the same move by name, or its level moves if none fit
+  function movesFor(p) {
+    const pl = pool(p.key); if (!pl.length || !rosterKeys.has(p.key)) return p.moves;
+    const ok = p.moves.map(id => (pl.some(x => x.id === id) ? id : pl.find(x => x.name === nm(id))?.id)).filter(Boolean);
+    return ok.length ? ok : g.D.movesAt(pl, p.level);
+  }
+  const arenaOf = map => g.MAPS[map]?.arena || g.W.AREAS[map]?.arena || g.W.AREAS[g.MAPS[map]?.area]?.arena || (/_gym/.test(map) ? 'viridiangym' : 'route30');
+  const gymOf = id => Object.keys(g.W.GYMS).find(k => g.W.GYMS[k].leader === id);
+  const rivalKey = n => g.D.rivalLine(save.starter, have)[n - 1];
+
+  // ---- battles
+  function mine() {
+    const P = save.party.filter(p => p.hp > 0);
+    return { name: save.hero?.name || 'Trainer', trainer: save.hero?.trainer || 'red', mons: P.map(p => p.key), moves: P.map(movesFor),
+      monBoons: P.map(p => ['lv:' + p.level]), monHp: P.map(p => p.hp), monIds: P.map(p => p.id), shiny: P.map(p => !!p.shiny), items: P.map(p => p.item || null) };
+  }
+  const foeTeam = (name, trainer, list, more) => ({ name, trainer, mons: list.map(e => e.key), moves: list.map(e => e.moves || g.D.movesAt(pool(e.key), e.level)),
+    monBoons: list.map(e => ['lv:' + e.level]), items: list.map(e => e.item || null), bot: true, ...more });
+  function startFight(f, foe, arena) {
+    fight = { ...f, id: 'adv' + Date.now().toString(36) };
+    for (const e of f.foes) seen(e.key);
+    persist();
+    emit({ t: 'advBattle', id: fight.id, format: '3v3', arena, seed: Math.floor(Math.random() * 2 ** 31), teams: [mine(), foe], wild: f.wild || null, trainer: f.trainer || null });
+  }
+  function wildFight(key, level, area, kind, map, more = {}, arena = null) {
+    const shiny = Math.random() < g.D.SHINY_ODDS, wild = { key, level, area, shiny, kind, ...more };
+    startFight({ wild, nz: nzRule(area, key, shiny), foes: [{ key, level }] }, foeTeam(g.SP[key].name, null, [{ key, level }], { boons: ['wild'], level: 1, shiny: [shiny] }), arena || g.W.AREAS[area]?.arena || arenaOf(map));
+  }
+  // the battle AI's level (1-5): the site's bots; gentle early on, as the region's trainers grow
+  const aiOf = (id, T) => (T.vet || /^(elite_|champion_)/.test(id) ? 5 : /^(leader_|brain_|calm_(vesk|admins))/.test(id) ? 4 : /^(rival_|calm_)|_gym_/.test(id) ? 3 : 2);
+  function trainerFight(id, map, rematch, T = g.W.TRAINERS[id]) {
+    let list = T.team.map(e => ({ ...e, key: /^\$rivalStarter\d$/.test(e.key) ? rivalKey(+e.key.slice(-1)) : e.key })).map(e => ({ ...e, key: real(e) })).filter(e => e.key), gimmick = null;
+    if (rematch) ({ team: list, gimmick } = g.RM.rematchTeam(id, list, g.RM.tierOf(save), g.W.GYMS[gymOf(id)]?.order || 0,
+      { EVOLVE: g.W.EVOLVE, STONES: g.W.STONES, have, canMega: k => (g.SP[k]?.mega ? 'mega' : g.SP[k]?.altMega ? 'alt' : null), canGmax: () => false }));
+    const gym = gymOf(id), trainer = { id, name: T.name, cls: T.cls, ...(gym ? { gym } : {}) };
+    startFight({ trainer, rematch: !!rematch, foes: list }, foeTeam(T.name, T.sprite, list, { level: aiOf(id, T), gimmick }), arenaOf(map));
+  }
+
+  // ---- after a battle: XP, levels, moves, evolutions
+  function learn(p, mv, notes) {
+    if (p.moves.includes(mv)) return;
+    if (p.moves.length < 4) { p.moves.push(mv); notes.push({ kind: 'learn', id: p.id, move: mv }); } else (save.learn ||= []).push({ id: p.id, move: mv });
+  }
+  function evolveTo(p, to, notes) {
+    const pl = pool(to);
+    notes.push({ kind: 'evolve', id: p.id, from: p.key, to });
+    p.key = to; p.moves = p.moves.map(id => (pl.some(x => x.id === id) ? id : pl.find(x => x.name === nm(id))?.id || id));
+    caught(to);
+  }
+  function levelTo(p, to, notes) {
+    const from = p.level; p.level = to; p.xp = Math.max(p.xp || 0, g.D.xpForLevel(to));
+    for (const mv of g.D.newMovesAt(pool(p.key), from, to)) learn(p, mv, notes);
+    const ev = g.W.EVOLVE[p.key]; if (ev?.level && to >= ev.level && have(ev.to)) evolveTo(p, ev.to, notes);
+  }
+  function grow(p, xp, notes) {
+    const D = g.D, cap = save.levelCap || 100, from = p.level;
+    p.xp = Math.min((p.xp ?? D.xpForLevel(from)) + xp, D.xpForLevel(cap));
+    const to = Math.max(from, Math.min(cap, D.levelOf(p.xp)));
+    notes.push({ kind: 'xp', id: p.id, xp, from, to });
+    if (to > from) levelTo(p, to, notes);
+  }
+  function giveXp(f, used, notes) {   // those who fought get it all, the rest half (data.js)
+    const D = g.D, total = f.foes.reduce((s, e) => s + D.xpYield(e.level, D.stageOf(e.key, g.W.EVOLVE), !!f.trainer), 0);
+    for (const p of save.party) if (p.hp > 0 && p.level < 100 && p.id !== f.caught?.id) grow(p, used.includes(p.id) ? total : Math.max(1, Math.floor(total / 2)), notes);
+  }
+
+  // ---- what the page asks
+  const H = {
+    advLoad() { reply(); },
+    advSave(m) {
+      const s = m.save || {};
+      for (const k of ['map', 'x', 'y', 'face', 'steps', 'playMs']) if (s[k] != null) save[k] = s[k];
+      if (s.flags) save.flags = { ...s.flags, ...Object.fromEntries(Object.entries(save.flags).filter(([k]) => OWN.test(k))) };
+      if ('repel' in s) save.repel = s.repel;
+      reply();
+    },
+    advEncounter(m) {
+      const A = g.W.AREAS[m.area] || {}, rod = g.S.RODS.find(r => save.bag[r] > 0);
+      let list = m.kind === 'fish' ? (rod ? g.S.FISH[rod][g.S.fishWater(A.biome)] : []) : [...(A[m.kind] || []), ...g.W.postWild(A, m.kind, save)];
+      if (m.want) list = list.filter(e => e.key === m.want || e.alt === m.want);
+      list = list.filter(real);
+      if (!list.length) return reply();
+      const e = weighted(list), key = real(e);
+      wildFight(key, rnd(e.min ?? 2, e.max ?? e.min ?? 5), m.area, m.kind, m.map);
+    },
+    advTrainer(m) { if (!g.W.TRAINERS[m.id]) return reply('?'); trainerFight(m.id, m.map, m.rematch); },
+    advCatch(m) {
+      const f = fight, no = extra => emit({ t: 'advCatchResult', id: m.id, shakes: 0, caught: false, ...extra });
+      if (!f?.wild || f.id !== m.id || f.caught) return no();
+      if (!(save.bag[m.ball] > 0)) return no({ save });
+      if (f.nz === 'no') { no({ save }); return reply('Nuzlocke: one catch per area. This area is used up.'); }
+      bag(m.ball, -1);
+      const D = g.D, W = g.W, w = f.wild;
+      const rate = W.CATCH[w.key] || g.SP[w.key]?.catchRate || D.catchRateOf(w.key, W.CATCH, W.EVOLVE);
+      const ball = D.ballMult({ ...W.ITEMS[m.ball], id: m.ball }, { types: g.SP[w.key]?.types || [], biome: w.biome || W.AREAS[w.area]?.biome || '', frame: m.frame || 0, caughtBefore: !!save.dex.caught[w.key], map: w.area });
+      const r = D.catchRoll({ rate, hp: m.hp, ball, status: m.status }, Math.random);
+      if (r.caught) {
+        const mon = newMon(w.key, w.level, { hp: Math.max(0.01, Math.min(1, +m.hp || 1)), ball: m.ball, caughtAt: w.area, ...(w.shiny ? { shiny: true } : {}) });
+        const where = save.party.length < D.PARTY_MAX ? 'party' : 'box'; save[where].push(mon);
+        f.caught = { id: mon.id, where, dexNew: caught(w.key) };
+        if (f.nz === 'mark') save.nz.areas[w.area] = 'caught';
+      }
+      persist();
+      emit({ t: 'advCatchResult', id: m.id, shakes: r.shakes, caught: r.caught, save });
+    },
+    advBattleItem(m) { if (save.bag[m.item] > 0) bag(m.item, -1); reply(); },
+    advResult(m) {
+      const f = fight; if (!f || f.id !== m.id) return reply();
+      fight = null;
+      const won = !!m.won && !m.ran, notes = [], L = { id: 'L' + Date.now().toString(36), kind: f.trainer ? 'trainer' : 'wild', won, ran: !!m.ran, caught: !!f.caught, notes };
+      for (const p of save.party) if (m.hp && p.id in m.hp) p.hp = +m.hp[p.id] || 0;
+      if (f.wild) { L.wild = f.wild; if (!f.caught && f.nz === 'mark') save.nz.areas[f.wild.area] = 'missed'; }
+      const E = f.wild?.hook && g.HK.EVENTS[f.wild.hook];
+      if (E && won) { if (E.repeat === 'once') save.flags['hookev:' + f.wild.hook] = true; if (E.sets) save.flags[E.sets] = true; }
+      if (f.trainer) L.trainer = f.trainer;
+      if (f.caught) Object.assign(L, { where: f.caught.where, dexNew: f.caught.dexNew });
+      if (won) giveXp(f, m.used || [], notes);
+      if (won && f.trainer) {
+        const id = f.trainer.id, T = g.W.TRAINERS[id], gym = gymOf(id);
+        L.money = T.money || 0; save.money += L.money; save.beaten[id] = (save.beaten[id] || 0) + 1;
+        if (gym && !save.badges.includes(gym)) {
+          const G = g.W.GYMS[gym]; save.badges.push(gym); L.badge = { gym, name: G.badge };
+          if (G.reward?.item) { bag(G.reward.item, 1); L.reward = G.reward.item; }
+          const tools = Object.keys(FIELD_BADGE).filter(k => FIELD_BADGE[k] === G.order && !save.bag[FIELD_ITEM[k]]).map(k => FIELD_ITEM[k]);
+          for (const t of tools) bag(t, 1); if (tools.length) L.tools = tools;
+        }
+      }
+      const lost = !won && !m.ran && !f.caught;
+      if (lost && f.trainer?.id === 'rival_1') { L.firstLoss = true; save.beaten.rival_1 = 1; heal(); }   // (the first battle goes on either way)
+      else {
+        const N = nz();
+        if (N) for (const p of save.party.filter(p => p.hp <= 0)) {   // (Nuzlocke: a fainted Pokémon is gone)
+          save.party.splice(save.party.indexOf(p), 1); N.fallen.push({ key: p.key, nick: p.nick, level: p.level, fell: f.wild?.area || save.map });
+          notes.push({ kind: 'fallen', id: p.id, key: p.key, nick: p.nick });
+        }
+        if (lost) {
+          let boxed = 0;
+          if (N && !save.party.length) { boxed = Math.min(g.D.PARTY_MAX, save.box.length); save.party.push(...save.box.splice(0, boxed)); }
+          if (N && !save.party.length) { N.over = true; L.nzOver = true; }
+          else {
+            const cash = Math.floor(save.money / 2), C = save.lastCenter || { map: 'home', x: 6, y: 6 };
+            save.money -= cash; heal(); Object.assign(save, { map: C.map, x: C.x, y: C.y, face: 'down' }); L.blackout = { lost: cash, boxed };
+          }
+        }
+      }
+      nzCap();
+      save.last = L; reply();
+    },
+    advHeal(m) { heal(); if (m.at) save.lastCenter = { map: m.at.map, x: m.at.x, y: m.at.y }; reply(); },
+    advLearn(m) {
+      save.learn = (save.learn || []).filter(q => !(q.id === m.id && q.move === m.move));
+      const p = monById(m.id); if (p && m.forget != null && p.moves[m.forget] != null) p.moves[m.forget] = m.move;
+      reply();
+    },
+    advNick(m) { const p = monById(m.id); if (p) p.nick = String(m.nick || '').replace(/[^\p{L}\p{N} '.-]/gu, '').trim().slice(0, 12) || undefined; reply(); },
+    advPickup(m) {
+      const daily = g.HK.HIDDEN.some(h => h.daily && `${h.map}:${h.id || `${h.x},${h.y}`}` === m.id);
+      if (!save.flags['pick:' + m.id] || daily) { save.flags['pick:' + m.id] = daily ? g.HK.today() : true; bag(m.item, Math.max(1, +m.n || 1)); }
+      reply();
+    },
+    // the menu (menu.js): the party, the box, the bag
+    advParty(m) { const by = new Map(save.party.map(p => [p.id, p])); if (m.order?.length === save.party.length && m.order.every(id => by.has(id))) save.party = m.order.map(id => by.get(id)); reply(); },
+    advBox(m) {
+      if (m.op === 'deposit') { const i = save.party.findIndex(p => p.id === m.id); if (i >= 0 && save.party.filter(p => p.hp > 0 && p.id !== m.id).length && save.box.length < g.D.BOX_MAX) save.box.push(...save.party.splice(i, 1)); }
+      if (m.op === 'withdraw') { const i = save.box.findIndex(p => p.id === m.id); if (i >= 0 && save.party.length < g.D.PARTY_MAX) save.party.push(...save.box.splice(i, 1)); }
+      reply();
+    },
+    advToss(m) { bag(m.item, -Math.min(save.bag[m.item] || 0, Math.max(1, +m.n || 1))); reply(); },
+    advHold(m) {
+      const p = monById(m.id); if (!p) return reply();
+      if (m.item == null) { if (p.item) { bag(p.item, 1); delete p.item; } return reply(); }
+      if (!(save.bag[m.item] > 0) || !g.W.ITEMS[m.item]?.hold) return reply('That item cannot be held.');
+      bag(m.item, -1); if (p.item) bag(p.item, 1); p.item = m.item; reply();
+    },
+    advUseItem(m) {
+      const p = monById(m.id), it = g.W.ITEMS[m.item]; if (!p || !it || !(save.bag[m.item] > 0)) return reply();
+      const notes = [];
+      if (it.revive || /revive/i.test(m.item)) { if (p.hp > 0) return reply(); p.hp = it.heal || 0.5; bag(m.item, -1); return reply(); }
+      if (it.kind === 'heal' && it.heal) { if (!(p.hp > 0 && p.hp < 1)) return reply(); p.hp = Math.min(1, p.hp + it.heal); bag(m.item, -1); return reply(); }
+      if (it.kind === 'evo') { const to = g.W.STONES[p.key]?.[m.item]; if (!to || p.hp <= 0 || !have(to)) return reply(); bag(m.item, -1); evolveTo(p, to, notes); }
+      else if (m.item === 'rarecandy') {
+        const cap = save.levelCap || 100; if (p.hp <= 0 || p.level >= cap) return reply();
+        const to = save.levelCap ? cap : p.level + 1; if (!save.levelCap) bag(m.item, -1);
+        notes.push({ kind: 'xp', id: p.id, xp: g.D.xpForLevel(to) - (p.xp || 0), from: p.level, to }); levelTo(p, to, notes); p.xp = g.D.xpForLevel(to);
+      } else if (m.item === 'maxsoup' || m.item === 'gmaxsoup') { if (p.gmax) return reply(); p.gmax = true; bag(m.item, -1); return reply(); }
+      else return reply();
+      save.last = { id: 'L' + Date.now().toString(36), notes }; reply();
+    },
+    advTM(m) { const it = g.W.ITEMS[m.item]; if (!it?.move || !(save.bag[m.item] > 0)) return reply(); teach(monById(m.id), it.move, m.forget); reply(); },
+    advTutor(m) {
+      const T = g.W.NPCS[m.npc]?.tutor, price = T?.price || 0;
+      if (!T) return reply();
+      if (save.money < price) return reply(`You need ₽${price}.`);
+      if (teach(monById(m.id), m.move, m.forget)) save.money -= price;
+      reply();
+    },
+    advBuy(m) {
+      const it = g.W.ITEMS[m.item], price = m.bp ? it?.bp : it?.price, n = Math.max(1, Math.min(99, +m.n || 1));
+      if (!it || !price) return reply();
+      if (m.bp) { const F = save.frontier ||= { bp: 0 }; if ((F.bp || 0) < price * n) return reply('Not enough BP.'); F.bp -= price * n; }
+      else { if (save.money < price * n) return reply('You don\'t have enough money.'); save.money -= price * n; }
+      bag(m.item, n); if (!m.bp && it.kind === 'ball' && n >= 10) bag('premierball', 1);
+      reply();
+    },
+    advSell(m) {
+      const it = g.W.ITEMS[m.item], n = Math.min(save.bag[m.item] || 0, Math.max(1, +m.n || 1));
+      if (!it || it.kind === 'key' || !(it.price > 0) || !n) return reply();
+      save.money += Math.floor(it.price / 2) * n; bag(m.item, -n); reply();
+    },
+    // the title screen: three files, a new game, the hero, the starter
+    advSlots() {
+      const slots = ['1', '2', '3'].map(s => {
+        const v = s === slot && save && !save.fresh ? save : get('slot' + s);
+        if (!v) return { slot: s, empty: true, active: s === slot };
+        return { slot: s, empty: false, active: s === slot, name: v.hero?.name, trainer: v.hero?.trainer, mode: v.mode || 'adventure', lost: !!v.nz?.over, over: !!v.nz?.over,
+          map: v.map, badges: v.badges.length, badgeIds: v.badges, playMs: v.playMs, fallen: v.nz?.fallen?.length || 0, party: v.party.map(p => ({ key: p.key })) };
+      });
+      emit({ t: 'advSlots', slots, defaults: NZ_DEFAULTS });
+    },
+    advSlot(m) {
+      const s = String(m.slot || '1'); if (!['1', '2', '3'].includes(s)) return reply();
+      slot = s; fight = null;
+      if (m.fresh) {
+        save = { ...g.D.newSave(), slot: s, mode: m.mode === 'nuzlocke' ? 'nuzlocke' : 'adventure' };
+        if (save.mode === 'nuzlocke') save.nz = { rules: { ...NZ_DEFAULTS, ...(m.rules || {}), cap: true }, areas: {}, fallen: [], over: false };
+        nzCap();
+      } else save = get('slot' + s) || { ...g.D.newSave(), slot: s, mode: 'adventure' };
+      reply();
+    },
+    advMode(m) { if (m.mode === 'casual') { save.mode = 'casual'; delete save.levelCap; } reply(); },
+    advHero(m) {
+      const clean = (v, d) => String(v || '').replace(/[^\p{L}\p{N} '.-]/gu, '').trim().slice(0, 12) || d;
+      save.hero = { name: clean(m.name, 'Trainer'), trainer: m.trainer || 'red' }; save.rival = clean(m.rival, 'Wren');
+      reply();
+    },
+    advStarter(m) {
+      if (save.starter || !g.D.STARTER_LINES.some(L => L[0] === m.key) || !have(m.key)) return reply();
+      save.starter = m.key; save.flags.starter = true;
+      save.party.push(newMon(m.key, 5)); caught(m.key); bag('pokeball', 5);
+      reply();
+    },
+    // people: a one-time gift, the berry trees, the Day-Care
+    advTalk(m) {
+      const G = g.W.NPCS[m.npc]?.give, flag = 'gift:' + (G?.flag || m.npc);
+      if (!G || save.flags[flag]) return reply();
+      if (G.take) bag(G.take, -1);
+      if (G.item) bag(G.item, G.n || 1);
+      if (G.money) save.money += G.money;
+      if (G.mon && have(G.mon.key)) { const p = newMon(G.mon.key, G.mon.level || 5); (save.party.length < g.D.PARTY_MAX ? save.party : save.box).push(p); caught(p.key); }
+      save.flags[flag] = true; if (G.flag) save.flags[G.flag] = true;
+      reply();
+    },
+    advBerry(m) {
+      const M = g.MAPS[m.map], B = g.S.BERRY_TREES.find(b => { if (b.map !== m.map) return false; const [x, y] = M?.pt ? M.pt(b.x, b.y) : [b.x, b.y]; return x === m.x && y === m.y; });
+      const flag = `berry:${m.map}:${B ? B.x : m.x}:${B ? B.y : m.y}`, day = g.S.berryDay();
+      if (B && save.flags[flag] !== day) { save.flags[flag] = day; bag(B.berry, rnd(2, 3)); }
+      reply();
+    },
+    advDaycare(m) {
+      const DC = g.S.DAYCARE;
+      if (m.op === 'leave') { const i = save.party.findIndex(p => p.id === m.id); if (i >= 0 && save.party.length >= 2 && !save.daycare) save.daycare = { mon: save.party.splice(i, 1)[0], steps: save.steps || 0 }; return reply(); }
+      if (m.op === 'take' && save.daycare) {
+        const D = save.daycare, p = D.mon, cap = save.levelCap || 100;
+        p.xp = Math.min((p.xp ?? g.D.xpForLevel(p.level)) + Math.max(0, (save.steps || 0) - D.steps) * DC.xpPerStep, g.D.xpForLevel(cap));
+        const to = Math.max(p.level, Math.min(cap, g.D.levelOf(p.xp))), cost = DC.base + DC.perLevel * (to - p.level);
+        if (save.money < cost) return reply(`You need ₽${cost}.`);
+        if (save.party.length >= g.D.PARTY_MAX && save.box.length >= g.D.BOX_MAX) return reply('There is no room for it.');
+        save.money -= cost; if (to > p.level) levelTo(p, to, []);
+        (save.party.length < g.D.PARTY_MAX ? save.party : save.box).push(p); delete save.daycare;
+      }
+      reply();
+    },
+    // the area hooks (hooks.js): the small events and secrets
+    advHook(m) {
+      if (m.act === 'battle') return hookBattle(m);
+      const n = hook(m.id, m.act, m);
+      if (n?.jump) armed = evOf(m.id);
+      reply(n ? { kind: 'hook', id: m.id, ...n } : null);
+    },
+    advTower() { reply('Battle Frontier chưa có trong bản demo.'); },   // shortcut: the Frontier is post-game, past the playtest cap
+    advField(m) {
+      if (!(save.bag[m.item] > 0)) return reply();
+      const REPEL = { repel: 100, superrepel: 200, maxrepel: 250 };
+      if (m.item in REPEL) { if (save.repel > 0) return reply(); save.repel = REPEL[m.item]; bag(m.item, -1); }
+      else if (m.item === 'escaperope') bag(m.item, -1);
+      reply();
+    },
+  };
+  const FIELD_ITEM = { surf: 'surfsaddle', dive: 'divemask', fly: 'skysaddle', cut: 'leafcutter', smash: 'smashglove', flash: 'glowlantern' };   // (ow.js)
+  const FIELD_BADGE = { cut: 1, smash: 2, surf: 3, flash: 4, dive: 5, fly: 7 };
+  function teach(p, move, forget) {   // a TM or a tutor: the move as the Pokémon's own pool has it, by name
+    if (!p) return false;
+    const id = pool(p.key).find(x => x.id === move || x.name === nm(move))?.id || move;
+    if (p.moves.includes(id)) return false;
+    if (forget == null) { if (p.moves.length >= 4) return false; p.moves.push(id); } else p.moves[forget] = id;
+    return true;
+  }
+  // flags the page may not set back (the page sends its whole flags object with each advSave)
+  const OWN = /^(starter$|gift:|aldengift:|aldenDay$|legend:|league2:|symbol:|hook:|hookev:|thread:|berry:|pick:|field:)/;
+
+  // ---- Nuzlocke (docs/adventure/NUZLOCKE.md): one catch per area, fainted is gone, a level cap at the next leader's ace
+  const NZ_DEFAULTS = { dupes: true, shiny: true, cap: true };
+  const nz = () => (save.mode === 'nuzlocke' && save.nz && !save.nz.over ? save.nz : null);
+  function baseOf(k) {
+    for (let i = 0; i < 3; i++) { const p = Object.keys(g.W.EVOLVE).find(x => g.W.EVOLVE[x]?.to === k) || Object.keys(g.W.STONES).find(x => Object.values(g.W.STONES[x]).includes(k)); if (!p) break; k = p; }
+    return k;
+  }
+  function nzRule(area, key, shiny) {   // 'free': catch it, the area stays; 'mark': the area's one try; 'no': not catchable here
+    const N = nz(); if (!N) return 'free';
+    if (shiny && N.rules?.shiny) return 'free';
+    if (N.areas[area]) return 'no';
+    const b = baseOf(key);
+    if (N.rules?.dupes && [...save.party, ...save.box, ...N.fallen].some(p => baseOf(p.key) === b)) return 'no';
+    return 'mark';
+  }
+  function nzCap() {
+    if (save.mode !== 'nuzlocke') return;
+    const next = Object.entries(g.W.GYMS).sort((a, b) => a[1].order - b[1].order).find(([id]) => !save.badges.includes(id));
+    const T = next && g.W.TRAINERS[next[1].leader];
+    save.levelCap = T ? Math.max(...T.team.map(e => e.level)) : 100;
+  }
+
+  // ---- the area hooks: what each act checks and gives (the in-cap ones; past the cap the page's own fallback lines answer)
+  let armed = null;
+  const HOURQ = /[?&]advhour=([\d.]+)/.exec(location.search);   // (the page's own test clock, so both agree)
+  const hourNow = tz => (HOURQ ? +HOURQ[1] : g.HK.gameHour(Date.now(), tz ?? 0));
+  const night = tz => g.HK.isNight(g.HK.phaseOf(hourNow(tz)));
+  const healthy = () => save.party.some(p => p.hp > 0);
+  const typesOf = p => (g.SP[p.key]?.types || []).map(x => String(x).toLowerCase());
+  const hasType = t => save.party.some(p => p.hp > 0 && typesOf(p).includes(t));
+  const pickOne = l => l[Math.floor(Math.random() * l.length)];
+  function hook(id, act, m) {
+    const HK = g.HK, F = save.flags, day = HK.today(), give = ([it, n]) => { bag(it, n); return { item: it, n }; }, i = +id.slice(id.lastIndexOf('_') + 1);
+    const daily = k => F[k] !== day && (F[k] = day);
+    if (id === 'cave_route2' && act === 'shout') return night(m.tz) && daily('hook:bats') ? { jump: true } : null;
+    if ((id === 'cauldron_sourmire' || id === 'hook_bog_witch') && act === 'brew') {
+      if (F['hook:brew'] === day || !Object.entries(HK.BREW.needs).every(([k, n]) => (save.bag[k] || 0) >= n)) return null;
+      for (const [k, n] of Object.entries(HK.BREW.needs)) bag(k, -n);
+      F['hook:brew'] = day; return give(HK.brewOf(day));
+    }
+    if (/^pylon_/.test(id) && act === 'unplug') return healthy() ? { jump: true } : null;
+    if (/^stone_/.test(id) && act === 'touch') {
+      const r = id.slice(6), S = HK.STONES[r]; if (!S || F['thread:stone:' + r] || !hasType(S.type)) return null;
+      F['thread:stone:' + r] = true; return { ...give(S.gift), lit: HK.stonesLit(F) };
+    }
+    if (/^fire_route/.test(id) && act === 'wake') return HK.caravanRoute(day) === id.slice(5) && healthy() && daily('hook:carfire') ? { jump: true } : null;
+    if (id === 'hook_caravan_trader' && act === 'buy') {
+      const [it, n, price] = HK.caravanStall(day); if (F['hook:stall'] === day || save.money < price) return null;
+      save.money -= price; F['hook:stall'] = day; return give([it, n]);
+    }
+    if (id === 'hook_caravan_teller' && act === 'listen') {
+      if (F['thread:caravan:day'] !== day) { F['thread:caravan:day'] = day; F['thread:caravan:visits'] = (+F['thread:caravan:visits'] || 0) + 1; }
+      const v = +F['thread:caravan:visits']; if (v >= HK.CARAVAN.visitsForSecret) F['thread:caravan:secret'] = true;
+      return { n: v };
+    }
+    if (id === 'hook_caravan_secret' && act === 'gift') {
+      const key = pickOne(HK.CARAVAN.secret.gift.filter(have));
+      if (!F['thread:caravan:secret'] || F['thread:caravan:gift'] || !key || (save.party.length >= g.D.PARTY_MAX && save.box.length >= g.D.BOX_MAX)) return null;
+      (save.party.length < g.D.PARTY_MAX ? save.party : save.box).push(newMon(key, HK.CARAVAN.secret.level, { shiny: true })); caught(key);
+      F['thread:caravan:gift'] = true; return { mon: key };
+    }
+    if (id === 'scarecrow_route3' && act === 'poke') return night(m.tz) && healthy() && daily('hook:scarecrow') ? { jump: true } : null;
+    if (/^lantern_fenmoor_/.test(id) && act === 'light') {
+      if (!night(m.tz) || !hasType('fire')) return null;
+      const bits = HK.lanternBits(F, day) | (1 << i), lit = [0, 1, 2, 3].filter(k => bits & (1 << k)).length;
+      F['hook:lanterns'] = `${day}:${bits}`; return { n: lit, ...(lit === 4 && healthy() ? { jump: true } : {}) };
+    }
+    if (id === 'moon_duskhollow' && act === 'place') {
+      if (!night(m.tz) || !(save.bag.moonstone > 0) || F['hook:moon']) return null;
+      bag('moonstone', -1); F['hook:moon'] = true; return { placed: true, ...(healthy() ? { jump: true } : {}) };
+    }
+    if (id === 'moon_duskhollow' && act === 'dance') return night(m.tz) && F['hook:moon'] && !F['hookev:moon_duskhollow'] && healthy() ? { jump: true } : null;
+    if (id === 'tanks_route4' && act === 'valve') return !F['hook:rainstop'] && healthy() ? { jump: true } : null;
+    if (id === 'tide_brackwater' && act === 'search') {
+      if (!HK.lowTide(hourNow(m.tz)) || !daily('hook:tide')) return null;
+      return Math.random() < HK.TIDE.jump && healthy() ? { jump: true } : give(pickOne(HK.TIDE.finds));
+    }
+    if (id === 'den_echohollow' && act === 'look') { if (F['hook:wrenden']) return null; F['hook:wrenden'] = true; return give(['wrendrawing', 1]); }
+    if (id === 'hook_kite_maker' && act === 'show') {
+      const want = HK.KITE.types[HK.windOf(day)];
+      if (F['hook:kite'] === day || !save.party.some(p => p.hp > 0 && typesOf(p).includes('flying') && typesOf(p).includes(want))) return null;
+      save.money += HK.KITE.pay; F['hook:kite'] = day; return { n: HK.KITE.pay };
+    }
+    if (/^carve_mossgrove_/.test(id) && act === 'read') { const c = +F['hook:carve'] || 0; if (i !== c) return { n: c }; F['hook:carve'] = c + 1; return { next: true, n: c + 1 }; }
+    if (id === 'clearing_mossgrove' && act === 'enter') return (+F['hook:carve'] || 0) >= 3 && !F['hookev:clearing_mossgrove'] && healthy() ? { jump: true } : null;
+    if (/^gen_sparkfield_/.test(id) && act === 'switch') {
+      const c = +F['hook:grid'] || 0; if (HK.GRID.order[c] !== i) { F['hook:grid'] = 0; return { tripped: true }; }
+      F['hook:grid'] = c + 1; if (c + 1 < 3) return { n: c + 1 };
+      F['hook:gridon'] = true; return { n: 3, ...(healthy() && !F['hookev:grid_sparkfield'] ? { jump: true } : {}) };
+    }
+    if (id === 'ring_glimmerglade' && act === 'step') { if (!night(m.tz) || !daily('hook:ring')) return null; F['hook:mirror'] = Date.now() + HK.RING.ms; return { on: true }; }
+    if (id === 'ring_glimmerglade' && act === 'fairy') return +F['hook:mirror'] > Date.now() && healthy() ? { jump: true } : null;
+    if (/^lily_sourmire_/.test(id) && act === 'sing') {
+      const n = HK.frogSung(F, day); if (HK.frogSong(day)[n] !== i) { F['hook:frog'] = `${day}:0`; return { wrong: true }; }
+      F['hook:frog'] = `${day}:${n + 1}`; if (n + 1 < HK.FROGS.len) return { n: n + 1 };
+      F['hook:frogpath'] = true; return { up: true, n: n + 1 };
+    }
+    if (id === 'king_sourmire' && act === 'meet') return F['hook:frogpath'] && !F['hookev:king_sourmire'] && healthy() ? { jump: true } : null;
+    if (/^bottle_route5_/.test(id) && act === 'read') return HK.bottleAt(day) === i && daily('hook:bottle') ? { n: HK.digOf(day) } : null;
+    if (/^dig_/.test(id) && act === 'dig') return HK.digOf(day) === i && F['hook:bottle'] === day && daily('hook:dig') ? give(pickOne(HK.BOTTLE.finds)) : null;
+    if (id === 'hook_cat' && act === 'follow') { F['hook:cat'] = true; return { open: true }; }
+    return null;   // shortcut: the post-cap hooks (well, vault, shrine, forge, bazaar, bells, buoy race) are not answered
+  }
+  const evOf = id => (id === 'cave_route2' ? 'bats_route2' : /^fire_/.test(id) ? 'caravan_fire' : /^lantern_fenmoor/.test(id) ? 'lanterns_fenmoor'
+    : /^gen_sparkfield/.test(id) ? 'grid_sparkfield' : id === 'shrine_crownspire' ? 'mythic_crownspire' : id);   // (a spot's event: hooks.js EVENTS)
+  function hookBattle(m) {   // a hook's armed Pokémon (hooks.js EVENTS)
+    const HK = g.HK, day = HK.today(), id = m.id;
+    const ev = evOf(id), E = HK.EVENTS[ev]; if (!E || armed !== ev || (E.when?.night && !night(m.tz))) return reply();
+    armed = null;
+    const route = HK.caravanRoute(day), ks = E.keys.filter(have);
+    const key = E.rare ? HK.caravanRare(day, have) : E.first ? ks[0] : pickOne(ks), level = E.rare ? HK.CARAVAN.level[route] || 10 : rnd(E.level[0], E.level[1]);
+    if (!key) return reply();
+    const area = HK.spotById(id)?.map || save.map;
+    wildFight(key, level, area, 'hook', area, { hook: ev, ...(E.biome ? { biome: E.biome } : {}) }, E.arena);
+  }
+
+  async function handle(m) {
+    if (m.t === 'hello') return emit({ t: 'welcome', adventure: true, token: 'demo', name: m.name || 'Trainer', trainer: m.trainer || 'red', teams: null, ladder: {}, links: [] });
+    if (!/^adv/.test(m.t)) return;
+    await load();
+    const h = H[m.t];
+    if (h) await h(m); else reply();   // (anything not handled yet: the save as it is, so the page never waits)
+  }
+})();

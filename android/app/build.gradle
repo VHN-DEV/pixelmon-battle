@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+// The web root, merged the way scripts/dev-server.js --dist serves it: dist/ (src/ minified by scripts/build.js) first,
+// then public/, then vendor/pixelmon-battle/
+def root = file('../..')
+def webDir = layout.buildDirectory.dir('web').get().asFile
+def buildWeb = tasks.register('buildWeb', Exec) {
+  workingDir root
+  commandLine 'node', 'scripts/build.js'
+}
+def syncWeb = tasks.register('syncWeb', Sync) {
+  dependsOn buildWeb
+  from(new File(root, 'dist'))
+  from(new File(root, 'public'))
+  from(new File(root, 'vendor/pixelmon-battle'))
+  into webDir
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE   // the first copy wins: the demo's files replace the site's of the same name
+}
+
+android {
+  namespace 'com.pixelmonbattle.demo'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'com.pixelmonbattle.demo'
+    minSdk 24
+    targetSdk 36
+    versionCode 1
+    versionName '1.0'
+  }
+  sourceSets { main { assets.srcDirs += webDir } }
+  // the default pattern drops folders that start with "_"; keep everything but VCS/OS clutter
+  androidResources { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~' }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+tasks.named('preBuild') { dependsOn syncWeb }

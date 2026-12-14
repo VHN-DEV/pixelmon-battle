@@ -1,0 +1,6 @@
+/* the demo's Adventure page: covers the site's menu until the adventure has opened (js/adventure.js removes it) */
+#advDemoCover {
+  position: fixed; inset: 0; z-index: 5000;
+  display: flex; align-items: center; justify-content: center;
+  background: #0b0d16; color: #fff; font: 700 20px Nunito, system-ui, sans-serif;
+}

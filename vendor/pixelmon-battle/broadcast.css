@@ -1,0 +1,103 @@
+/* The championship's broadcast page (web/broadcast.js): a fixed 1920 x 1080 stage for OBS, no game menus. */
+body.broadcast { overflow: hidden; margin: 0; background: #07090f; }
+body.broadcast > :not(#bc) { display: none !important; }
+#bc { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; color: #f3f5fb;
+  font-family: 'Nunito', system-ui, sans-serif; background: radial-gradient(1200px 700px at 35% 40%, #1b2440 0%, #0b0f1c 60%, #06080f 100%); }
+#bc h3 { margin: 0 0 10px; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 900; }
+.bc-small { font-size: 18px; color: #aab3c8; margin: 4px 0; }
+.bc-how { font-size: 18px; color: #d8dcea; margin: 8px 0 0; font-family: ui-monospace, Menlo, monospace; }
+
+/* top bar */
+.bc-top { position: absolute; left: 0; top: 0; width: 1920px; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; box-sizing: border-box;
+  background: linear-gradient(90deg, #e8341c22, #0000 30%, #0000 70%, #3a6ae822); border-bottom: 2px solid #ffffff14; font-size: 24px; }
+.bc-title { font-size: 30px; letter-spacing: .12em; font-weight: 1000; color: var(--accent); text-shadow: 0 2px 0 #000; }
+.bc-round, .bc-left { min-width: 520px; font-weight: 800; color: #e3e7f3; } .bc-left { text-align: right; }
+
+/* the battle: 1408 x 792 */
+.bc-battle { position: absolute; left: 24px; top: 80px; width: 1408px; height: 792px; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 2px #ffffff1c, 0 12px 40px #0008; }
+#bc #multi { position: absolute; inset: 0; display: block; padding: 0; margin: 0; }
+#bc #multi[hidden] { display: none; }
+#bc #multi .mwbar, #bc #multi .mwempty { display: none !important; }
+#bc #mwGrid { position: absolute; inset: 0; width: 1408px; height: 792px; padding: 0; margin: 0; }
+#bc .stbar, #bc .stcard { display: none !important; }   /* (the site's own stream overlay: the broadcast draws its own) */
+#bc .mwtile .mwhud { display: none; }                  /* (names and HP: in the bottom strip) */
+#bc .mwtile .mwresult { display: none; }               /* (the result: the broadcast's winner card, the server's result) */
+
+/* the card over the battle: the winner, the next match */
+.bc-card { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(800px 500px at 50% 45%, #182448, #070a14); animation: bcIn .45s ease-out; }
+.bc-card.win.red { background: radial-gradient(800px 500px at 50% 45%, #6a1a10, #12070a); }
+.bc-card.win.blue { background: radial-gradient(800px 500px at 50% 45%, #14286a, #070a18); }
+.bc-cardlabel { font-size: 30px; font-weight: 1000; letter-spacing: .2em; color: var(--accent); }
+.bc-winner { font-size: 84px; font-weight: 1000; text-shadow: 0 4px 0 #000; }
+.bc-face { width: 150px; height: 150px; object-fit: contain; image-rendering: pixelated; }
+@keyframes bcIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+/* right column */
+.bc-side { position: absolute; left: 1452px; top: 80px; width: 444px; height: 792px; display: flex; flex-direction: column; gap: 14px; }
+.bc-panel { background: #0f1528e6; border: 2px solid #ffffff14; border-radius: 14px; padding: 16px 18px; box-sizing: border-box; overflow: hidden; }
+.bc-bet { flex: 0 0 auto; min-height: 330px; }
+.bc-group { flex: 0 0 auto; max-height: 200px; }
+.bc-results { flex: 1 1 auto; }
+.bc-betstate { font-size: 26px; font-weight: 1000; padding: 6px 12px; border-radius: 10px; margin-bottom: 12px; text-align: center; }
+.bc-betstate.open { background: var(--good); color: #04140a; animation: bcPulse 1.6s infinite; } .bc-betstate.shut { background: #39405a; } .bc-betstate.done { background: var(--accent); color: #1a1400; }
+@keyframes bcPulse { 50% { filter: brightness(1.25); } }
+.bc-betline { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; font-size: 20px; margin: 6px 0; }
+.bc-betline b { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bc-betline.red b { color: #ff7a66; } .bc-betline.blue b { color: #7da2ff; }
+.bc-betline span { grid-column: 1; color: #aab3c8; font-size: 17px; } .bc-betline em { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; font-size: 34px; font-weight: 1000; color: var(--accent); }
+.bc-meter { height: 12px; background: var(--blue); border-radius: 6px; overflow: hidden; } .bc-meter i { display: block; height: 100%; background: var(--red); transition: width .6s; }
+.bc-feed { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-size: 16px; color: #c7cde0; }
+.bc-line { display: flex; gap: 8px; align-items: baseline; font-size: 19px; margin: 5px 0; white-space: nowrap; overflow: hidden; }
+.bc-line i { color: #7d869e; font-size: 15px; } .bc-line em { margin-left: auto; color: var(--accent); font-style: normal; }
+.bc-line.res b { color: #9fe8b6; }
+
+/* bottom strip */
+.bc-bottom { position: absolute; left: 24px; top: 888px; width: 1872px; height: 168px; display: grid; grid-template-columns: 1fr 220px 1fr; gap: 16px; }
+.bc-player { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-radius: 14px; box-sizing: border-box; border: 2px solid #ffffff14; }
+.bc-player.red { background: linear-gradient(90deg, #8a1f12cc, #2a0d0ccc); } .bc-player.blue { background: linear-gradient(270deg, #1d3a9acc, #0c1430cc); justify-content: flex-end; text-align: right; }
+.bc-player .bc-face { width: 130px; height: 130px; }
+.bc-who { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; } .bc-player.blue .bc-who { align-items: flex-end; }
+.bc-name { display: flex; gap: 12px; align-items: baseline; } .bc-player.blue .bc-name { flex-direction: row-reverse; }
+.bc-name b { font-size: 38px; font-weight: 1000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
+.bc-seed { font-size: 22px; color: var(--accent); font-weight: 900; }
+.bc-team { display: flex; gap: 6px; }
+.bc-mon { width: 58px; height: 58px; border-radius: 10px; background: #ffffff14; display: grid; place-items: center; }
+.bc-mon img { width: 54px; height: 54px; object-fit: contain; image-rendering: pixelated; }
+.bc-mon.down { opacity: .28; filter: grayscale(1); } .bc-mon.mega { box-shadow: 0 0 0 2px var(--accent) inset; }
+.bc-hp { height: 10px; width: 100%; max-width: 420px; background: #0007; border-radius: 5px; overflow: hidden; }
+.bc-hp i { display: block; height: 100%; background: var(--good); transition: width .3s; } .bc-hp i.mid { background: var(--accent); } .bc-hp i.bad { background: var(--bad); }
+.bc-score { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f1528e6; border-radius: 14px; border: 2px solid #ffffff14; }
+.bc-vs { font-size: 54px; font-weight: 1000; color: var(--accent); } .bc-series { font-size: 58px; font-weight: 1000; }
+.bc-clock { font-size: 30px; font-weight: 800; font-family: ui-monospace, Menlo, monospace; color: #d8dcea; }
+
+/* full-stage cards: up next, starting soon, break, final */
+.bc-over { position: absolute; z-index: 10; left: 0; top: 64px; width: 1920px; height: 1016px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(1200px 700px at 50% 40%, #1b2650, #070a14); }
+.bc-over.call { background: radial-gradient(1200px 700px at 50% 40%, #1d2a58, #070a14); }
+.bc-bigtitle { font-size: 110px; font-weight: 1000; letter-spacing: .06em; color: var(--accent); text-shadow: 0 6px 0 #000; }
+.bc-sub { font-size: 38px; font-weight: 800; color: #e3e7f3; } .bc-sub2 { font-size: 26px; color: #aab3c8; }
+.bc-vsbox { display: flex; align-items: center; gap: 50px; }
+.bc-vsside { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 34px; border-radius: 18px; min-width: 560px; }
+.bc-vsside.red { background: linear-gradient(180deg, #8a1f12d0, #2a0d0cd0); } .bc-vsside.blue { background: linear-gradient(180deg, #1d3a9ad0, #0c1430d0); }
+.bc-vsside b { font-size: 48px; font-weight: 1000; } .bc-x { font-size: 80px; font-weight: 1000; color: var(--accent); }
+.bc-countdown { font-size: 44px; font-weight: 1000; color: #9fe8b6; }
+.bc-calllist { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 30px; max-width: 1600px; font-size: 22px; color: #c7cde0; }
+.bc-bracket { width: 1840px; height: 620px; overflow: hidden; border-radius: 14px; background: #0b1020cc; }
+.bc-bracket .bk-tools { display: none; } .bc-bracket .bk-view { width: 100%; height: 100%; overflow: hidden; }
+.bc-card .bc-vsside { min-width: 460px; padding: 18px 24px; } .bc-card .bc-vsside b { font-size: 40px; }
+
+/* the group recap: every match of the group that just finished */
+.bc-over.recap { justify-content: flex-start; padding-top: 34px; gap: 22px; }
+.bc-rcgrid { display: grid; gap: 16px; width: 1840px; grid-template-columns: repeat(4, 1fr); }
+.bc-rcgrid.n2 { grid-template-columns: repeat(2, 600px); justify-content: center; } .bc-rcgrid.n3 { grid-template-columns: repeat(3, 560px); justify-content: center; }
+.bc-rc { background: #0f1528; border: 2px solid #ffffff1c; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 330px; box-sizing: border-box; overflow: hidden; }
+.bc-rcgrid.n2 .bc-rc, .bc-rcgrid.n3 .bc-rc, .bc-rcgrid.n4 .bc-rc { min-height: 560px; }
+.bc-rc.main { border-color: var(--accent); }
+.bc-rchead { display: flex; justify-content: space-between; font-size: 17px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #aab3c8; }
+.bc-rchead em { font-style: normal; color: #1a1400; background: var(--accent); border-radius: 6px; padding: 0 8px; }
+.bc-rcwin { display: flex; align-items: center; gap: 12px; } .bc-rcwin .bc-face { width: 86px; height: 86px; }
+.bc-rcname { display: flex; flex-direction: column; min-width: 0; } .bc-rcname b { font-size: 30px; font-weight: 1000; color: #9fe8b6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-rcbeat { font-size: 18px; color: #c7cde0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-rc .bc-mon { width: 50px; height: 50px; } .bc-rc .bc-mon img { width: 46px; height: 46px; }
+.bc-rcline { font-size: 18px; color: #e3e7f3; } .bc-rcfate { margin-top: auto; font-size: 19px; font-weight: 900; } .bc-rcfate.out { color: #ff7a66; } .bc-rcfate.losers { color: #ffcb3d; }
+.bc-countdown.held { color: var(--accent); }

@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Royale · Pixelmon Battle</title>
+<!-- PB Royale, the bots demo (Sondre 2026-11-02; design: the PB Royale doc). The player's team of 3 against 15 bots on a world
+     twice an arena's size, free-for-all, last trainer standing. Runs only in this page (rk.js createRoyale). Desktop for now:
+     WASD / arrows steer, 1-4 moves, Z X C switch, Space dodge. ?n=<players> ?k=<world size> ?arena=<key> ?team=a,b,c -->
+<link rel="stylesheet" href="/css/royale.css">
+<canvas id="c"></canvas>
+<div id="top" class="panel"><span>Trainers left <b id="alive">-</b></span><span>KOs <b id="kos">0</b></span><span id="ring">-</span></div>
+<div id="warn" class="panel" hidden>Outside the ring: get back in!</div>
+<canvas id="mini" class="panel" width="220" height="150"></canvas>
+<div id="feed" class="panel"></div>
+<div id="bar" class="panel"><div id="moves" style="display:flex;gap:8px"></div><div id="bench" style="display:flex;gap:8px"></div></div>
+<div id="help" class="panel">WASD / arrows: move · 1-4: moves · Z X C: switch · Space: dodge</div>
+<div id="touch"><div id="stick" hidden><i></i></div><div id="tbench"></div><div id="tmoves"></div><button id="tdodge" class="tb">Dodge</button></div>
+<div id="loading">Loading the island…</div>
+<div id="drop" hidden><div><h1>Choose where to land</h1><p>Tap the map. Towns have the most loot, and the most trainers. <b id="dropClock">15</b><br><small id="dropLoad"></small></p><canvas id="dropMap" width="640" height="640"></canvas></div></div>
+<div id="end" hidden><div><h1 id="endTitle"></h1><p id="endSub"></p><div id="endStats"></div><button id="spectate" hidden>Spectate</button> <button id="again">Play again</button></div></div>
+<div id="spec" class="panel" hidden></div>
+<div id="rotate"><div><i>📱</i>Turn your phone sideways to play</div></div>
+<script type="module" src="/js/royale.js"></sc
