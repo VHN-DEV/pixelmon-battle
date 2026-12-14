@@ -595,12 +595,14 @@ async function startBattle() {
   if (fmt === 'royale') return openRoyale();
   $('findBtn').disabled = true; $('findBtn').textContent = 'Đang tải trận…';
   const E = await enginePromise;
-  // the bots bring ranked fighters, as on the site; no one twice in a battle
+  // the bots pick from everyone the builder lists, Asterra / PMD species too, though not one of those that can still evolve (a ranked
+  // bot brings fully evolved ones); no one twice in a battle. A 3D view picked: not one without a 3D model (flat), which would turn it 2D
   // custom bot teams: their picks go in first (none of yours), the empty places at random; Monotype fills with a type the picks share
   const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.includes(k)) : [];
   const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)]), p0 = picks(fmt === 'tag' ? 1 : 0);
-  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => ALL.filter(k => !INFO[k].adv && INFO[k].types.includes(t)).length >= 9), 1)[0] : null;
-  const take = (n, have = []) => { const out = [...have]; for (const k of pick(ALL.filter(k => !used.has(k) && !INFO[k].adv && (!monoType || INFO[k].types.includes(monoType))), ALL.length)) if (out.length < n) { out.push(k); used.add(k); } return out; };
+  const view3d = !NO3D && set.view !== '2d' && fmt !== 'dbl' && fmt !== 'tag', POOL = ALL.filter(k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat));
+  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => POOL.filter(k => INFO[k].types.includes(t)).length >= 9), 1)[0] : null;
+  const take = (n, have = []) => { const out = [...have]; for (const k of pick(POOL.filter(k => !used.has(k) && (!monoType || INFO[k].types.includes(monoType))), POOL.length)) if (out.length < n) { out.push(k); used.add(k); } return out; };
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
