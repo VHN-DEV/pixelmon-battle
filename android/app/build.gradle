@@ -8,6 +8,11 @@ def buildWeb = tasks.register('buildWeb', Exec) {
   workingDir root
   commandLine 'node', 'scripts/build.js'
 }
+// An APK holds at most 65,535 files and these folders alone have ~100k: they go into one asset, pack.bin, which
+// MainActivity reads by the offsets in pack.idx ("path<TAB>offset<TAB>length" per line)
+def packed = ['assets/sprites', 'baked2']
+def roots = ['dist', 'public', 'vendor/pixelmon-battle'].collect { new File(root, it) }
+def packDir = layout.buildDirectory.dir('pack').get().asFile
 def syncWeb = tasks.register('syncWeb', Sync) {
   dependsOn buildWeb
   from(new File(root, 'dist'))
@@ -15,6 +20,26 @@ def syncWeb = tasks.register('syncWeb', Sync) {
   from(new File(root, 'vendor/pixelmon-battle'))
   into webDir
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE   // the first copy wins: the demo's files replace the site's of the same name
+  exclude packed.collect { it + '/**' }
+}
+def packWeb = tasks.register('packWeb') {
+  dependsOn buildWeb
+  inputs.files roots.collectMany { r -> packed.collect { new File(r, it) } }
+  outputs.dir packDir
+  doLast {
+    packDir.mkdirs()
+    def seen = [] as Set
+    long off = 0
+    new File(packDir, 'pack.bin').withOutputStream { bin -> new File(packDir, 'pack.idx').withWriter('UTF-8') { idx ->
+      roots.each { r -> packed.each { p -> fileTree(new File(r, p)).each { f ->
+        def rel = r.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+        if (!seen.add(rel)) return   // the first copy wins, as in syncWeb
+        idx << "$rel\t$off\t${f.length()}\n"
+        f.withInputStream { bin << it }
+        off += f.length()
+      } } }
+    } }
+  }
 }
 
 android {
@@ -27,13 +52,16 @@ android {
     versionCode 1
     versionName '1.0'
   }
-  sourceSets { main { assets.srcDirs += webDir } }
-  // the default pattern drops folders that start with "_"; keep everything but VCS/OS clutter
-  androidResources { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~' }
+  sourceSets { main { assets.srcDirs += [webDir, packDir] } }
+  androidResources {
+    // the default pattern drops folders that start with "_"; keep everything but VCS/OS clutter
+    ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    noCompress 'bin'   // openFd only works on a stored (uncompressed) asset
+  }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17
   }
 }
 
-tasks.named('preBuild') { dependsOn syncWeb }
+tasks.named('preBuild') { dependsOn syncWeb, packWeb }

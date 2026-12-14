@@ -2,6 +2,7 @@ package com.pixelmonbattle.demo;
 
 import android.app.Activity;
 import android.content.pm.ApplicationInfo;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
@@ -10,7 +11,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,9 +32,19 @@ public class MainActivity extends Activity {
     for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
   }
   WebView web;
+  final Map<String, long[]> packed = new HashMap<>();   // path -> { offset in the APK file, length }: the files build.gradle packs
+  FileChannel pack;                                     // the APK file, read at those offsets (pread: safe across request threads)
 
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
+    try (BufferedReader idx = new BufferedReader(new InputStreamReader(getAssets().open("pack.idx"), "UTF-8"))) {
+      AssetFileDescriptor fd = getAssets().openFd("pack.bin");
+      pack = fd.createInputStream().getChannel();
+      for (String l; (l = idx.readLine()) != null; ) {
+        String[] f = l.split("\t");
+        packed.put(f[0], new long[] { fd.getStartOffset() + Long.parseLong(f[1]), Long.parseLong(f[2]) });
+      }
+    } catch (IOException e) { throw new RuntimeException(e); }
     WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
     web = new WebView(this);
     setContentView(web);
@@ -50,7 +66,13 @@ public class MainActivity extends Activity {
     String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
     String mime = TYPES.getOrDefault(ext, "application/octet-stream");
     String enc = mime.startsWith("text/") || mime.endsWith("json") || mime.endsWith("svg+xml") ? "utf-8" : null;
-    try { return new WebResourceResponse(mime, enc, getAssets().open(path.substring(1))); } catch (IOException ignored) {}
+    try {
+      long[] p = packed.get(path.substring(1));
+      if (p == null) return new WebResourceResponse(mime, enc, getAssets().open(path.substring(1)));
+      ByteBuffer b = ByteBuffer.allocate((int) p[1]);
+      while (b.hasRemaining() && pack.read(b, p[0] + b.position()) > 0) {}
+      return new WebResourceResponse(mime, enc, new ByteArrayInputStream(b.array()));
+    } catch (IOException ignored) {}
     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
   }
 
