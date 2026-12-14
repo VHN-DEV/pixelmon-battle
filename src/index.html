@@ -22,6 +22,8 @@
 </header>
 <main>
   <section id="builder" class="screen">
+    <div class="bcols"><div class="bleft">
+    <details id="setbox" class="setbox"><summary><span class="setcap">Trận</span><span id="setsum" class="setsum"></span></summary>
     <div class="setup demosetup">
       <div class="row wrap setuprow">
         <div class="setcol setfmt"><span class="setcap">Chế độ</span><div class="seg" id="formats" role="tablist" aria-label="Chế độ"></div></div>
@@ -33,17 +35,27 @@
       <p id="fmtNote" class="muted small"></p>
       <div id="botTeams" hidden></div>
     </div>
+    </details>
 
-    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2>
-      <div class="row gimmickrow"><label for="gimmick">Gimmick</label> <select id="gimmick" title="Một lần mỗi trận" aria-describedby="gimmickNote"></select></div></div>
-    <p id="gimmickNote" class="muted gimmicknote" hidden></p>
+    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2></div>
     <ol id="team" class="team"></ol>
     <div id="editor" class="editor" hidden></div>
+    </div>
 
-    <div class="row wrap rosterhead"><h2>Pokémon <span class="muted">chọn 3 con, bấm ⓘ để xem chiêu</span></h2><span class="grow"></span>
-      <input id="search" type="search" placeholder="Tìm theo tên, hệ hoặc chiêu, vd: dragon flying, ice shard" autocomplete="off" aria-label="Tìm Pokémon"></div>
-    <div id="gens" class="seg gens" role="tablist" aria-label="Thế hệ"></div>
-    <div id="roster"></div>
+    <div class="bright">
+      <div class="rostertop">
+        <div class="row rosterhead"><h2><span class="rtitle">Pokémon</span> <span class="muted" id="rosterCount"></span></h2>
+          <input id="search" type="search" placeholder="Tìm tên, hệ, chiêu: dragon flying, ice shard" autocomplete="off" aria-label="Tìm Pokémon">
+          <select id="sort" aria-label="Sắp xếp"></select>
+          <button id="filterBtn" class="ghost small filterbtn" aria-expanded="false" aria-controls="filters">Bộ lọc<span id="filterCount" class="badgecount" hidden></span></button></div>
+        <div id="filters" class="filterbox" hidden>
+          <span class="flbl">Thế hệ</span><div id="gens" class="seg gens" role="tablist" aria-label="Thế hệ"></div>
+          <span class="flbl">Hệ</span><div id="types" class="typefilters" role="group" aria-label="Hệ (chọn nhiều)"></div>
+          <span class="flbl">Loại</span><div class="row wrap kindrow"><div id="kinds" class="seg" role="tablist" aria-label="Loại"></div><span class="grow"></span><button id="clearFilters" class="ghost small">Xoá lọc</button></div>
+        </div>
+      </div>
+      <div id="roster"></div>
+    </div></div>
 
     <div class="actionbar">
       <span id="teamStatus" class="status"></span>

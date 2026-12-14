@@ -61,7 +61,7 @@ if (ONLINE) await new Promise((res, rej) => { const connect = () => {
     if (m.t === 'welcome' && solo) { if (solo.done && !solo.checking && !solo.end) wsSend(solo.done); return; }   // (back after a lost connection: the finish again, unless the server had it)
     if (m.t === 'welcome') { if (m.token) localStorage.setItem('pbr.token', JSON.stringify(m.token));
       const moves = mine.map(k => { const m = savedT?.moves?.[k]; return Array.isArray(m) && m.length === Math.min(4, INFO[k].pool.length) ? m : INFO[k].defaults.slice(0, 4); });   // (the saved set, else the Pokémon's default four)
-      const g = savedT?.gimmick || null, held = mine.map((k, i) => (g?.mon === i ? null : savedT?.items?.[k] || null)), team = { mons: mine, moves, gimmick: g, ...(held.some(Boolean) ? { items: held } : {}) };   // (the 3v3 team's held item: 1 on three, server validTeam)
+      const g = savedT?.gimmicks?.[0] || null, held = mine.map((k, i) => (g?.mon === i ? null : savedT?.items?.[k] || null)), team = { mons: mine, moves, gimmick: g, ...(held.some(Boolean) ? { items: held } : {}) };   // (the 3v3 team's held item: 1 on three, server validTeam)
       if (MULTI) { wsSend({ t: 'royaleQueue', team }); $('loading').textContent = 'Looking for players…'; } else { wsSend({ t: 'royaleSolo', team }); $('loading').textContent = 'Getting the island ready…'; } }
     if (m.t === 'royaleRun' && !solo) { solo = { m, log: [], done: null, end: null }; res(); }   // (solo: your run - seed, the bots, the world)
     if (m.t === 'royaleChecking' && solo) { solo.checking = true; if (!$('end').hidden) showEnd(); }
@@ -85,7 +85,7 @@ const pick3 = () => { const out = new Set(); while (out.size < 3) out.add(ROSTER
 let players;
 if (net) { players = net.m.teams; ME = net.m.me; N = players.length; }
 else if (solo) { players = solo.m.teams.map(t => ({ ...t })); ME = 0; N = players.length; }
-else { players = [{ name: 'You', mons: mine, bot: false, trainer: 'red', ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, gimmick: demoT.gimmick, ...demoT.items ? { items: demoT.items } : {} } : {} }]; for (let i = 1; i < N; i++) players.push({ name: `Bot ${i}`, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); }
+else { players = [{ name: 'You', mons: mine, bot: false, trainer: 'red', ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, gimmicks: demoT.gimmicks, ...demoT.items ? { items: demoT.items } : {} } : {} }]; for (let i = 1; i < N; i++) players.push({ name: `Bot ${i}`, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); }
 const SIDE = ME % 2, SLOT = ME >> 1;   // (your seat: player i is side i % 2, slot i >> 1 - rk.js createRoyale)
 // (solo: where to land first, the Pokémon loading meanwhile; the landing goes in your team, as the server's check sets it)
 if (solo) { preload = loadMons(battleKeys(players)).catch(() => {}); const d = await pickDrop(solo.m.world, 15); players[0].drop = solo.drop = { x: Math.round(d.x), y: Math.round(d.y) }; }   // (whole numbers, as the server keeps it: half a pixel at the landing and the check plays a different match)

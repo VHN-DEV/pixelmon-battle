@@ -2,8 +2,8 @@
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
-const [R, H, { itemIconURL }, { abilityText }, A] = await Promise.all(['/roster.js', '/helditems.js', '/itemicons.js', '/abilities.js', '/audio.js'].map(u => import(u)));
-const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, megaAllowed, gimmickTaker, blocksGimmick, legalMoves, movesWanted, moveName, extraGimmicks } = R;
+const [R, H, { itemIconURL }, { abilityText }, A, { isLegend }] = await Promise.all(['/roster.js', '/helditems.js', '/itemicons.js', '/abilities.js', '/audio.js', '/balance.js'].map(u => import(u)));
+const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, legalMoves, movesWanted, moveName } = R;
 // Asterra Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
 const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
@@ -50,11 +50,51 @@ const FMT_NOTE = { '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn
   mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con.',
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };
 let SIZE = 3;
-const team = { mons: [], moves: {}, items: {}, gimmick: null, shiny: {}, skin: {} };
-// what a team member fights as: its skin, unless it is the one taking the Mega / G-Max (that form comes from the base species)
-const worn = k => (team.skin[k] && !(team.gimmick && team.mons[team.gimmick.mon] === k) ? team.skin[k] : k);
+// stone: the members holding a Mega Stone, an Orb or Max Soup (key → the form it takes: '' its Mega, 'alt' its other one, 'gmax')
+const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
+// what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species)
+const worn = k => (team.skin[k] && !(k in team.stone) ? team.skin[k] : k);
+// The items that turn a Pokémon in battle, as in the games: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), Max
+// Soup (G-Max); Ash-Greninja's Battle Bond as one too. A member holds one in its item place; a team brings any number of them, apart
+// from the other items' limit; in battle a button turns the one out, once each
+const orb = (c, l) => `<circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="4.5" fill="${l}" opacity=".55"/><circle cx="9" cy="8.5" r="1.8" fill="#fff" opacity=".85"/>`;
+const STONE_ART = {
+  mega: '<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff5c8a"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="url(#m)" stroke="#1d1d28"/><path d="M9 6.5c4.5 2 1.5 9 6 11" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M10.6 9.5l2.4-.6M11 14.6l2.4-.6" stroke="#fff" stroke-width="1.2" opacity=".8"/><circle cx="8.6" cy="8.6" r="1.3" fill="#fff" opacity=".9"/>',
+  red: orb('#e8483c', '#ffb08a'), blue: orb('#2f6bff', '#8fd0ff'),
+  gmax: '<path d="M3.5 11h17c0 5-3.8 8.5-8.5 8.5S3.5 16 3.5 11z" fill="#c8323a" stroke="#1d1d28"/><path d="M5 11c1.5-1.6 12.5-1.6 14 0" stroke="#ff8a6a" stroke-width="1.4" fill="none"/><path d="M9 8c-1-1.5 1-2.5 0-4M13 8c-1-1.5 1-2.5 0-4M16.5 8c-1-1.5 1-2.5 0-4" stroke="#ff5a7a" stroke-width="1.3" fill="none"/>',
+  bond: '<path d="M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z" fill="#4a8cf0" stroke="#1d1d28"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" stroke="#fff" stroke-width="1.4" fill="none"/>',
+};
+const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">${STONE_ART[art]}</svg>`)}`;
+// 'Mega X' → Mega Charizard X, as the games name them
+const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name}${label.slice(4)}` : `${label} ${p.name}`;
+// a Pokémon's stones: { form, name, art, act (the button's word in battle), into (what it turns into) }
+function stones(k) {
+  const p = INFO[k], out = [], primal = megaLabel(p) === 'Primal', red = p.types.includes('ground');
+  if (p.mega) out.push(p.bond ? { form: '', name: 'Battle Bond', art: 'bond', act: 'Battle Bond', into: 'Ash-Greninja' }
+    : primal ? { form: '', name: red ? 'Red Orb' : 'Blue Orb', art: red ? 'red' : 'blue', act: 'Primal Reversion', into: `Primal ${p.name}` }
+    : { form: '', name: megaLabel(p).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
+  if (p.altMega) out.push({ form: 'alt', name: megaLabel(p, true).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
+  if (p.gmax) out.push({ form: 'gmax', name: 'Max Soup', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
+  return out;
+}
+const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
+// the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
+const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
+// Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves, HP kept
+// in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
+const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
+  ['meloetta', 'meloettapirouette'], ['aegislash', 'aegislashblade'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
+  ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
+  ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete']];
+const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
+  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%' };
+const FORM_OF = {};
+for (const f of FORMS) { const g = f.filter(k => INFO[k]); if (g.length > 1) for (const k of g) FORM_OF[k] = g; }
+const formLabel = k => FORM_BASE[k] || INFO[k].name.match(/\((.+)\)/)?.[1] || 'Normal';
+const FORM_CD = 120;   // (ticks between two changes: 2 s)
+const formsText = k => `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
-let editing = null, peeking = null, genTab = 0, usage = {};
+let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, []);
 
 // ---------- builder ----------
@@ -70,6 +110,7 @@ function drawBuilder() {
       if (i === 0) b.append(el('div', 'lead', 'Lead'));
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
       if (team.items[k]) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
+      if (stoneOf(k)) { const s = stoneOf(k), img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
       const ml = el('div', 'mlist');
       for (const id of mv) ml.append(el('span', '', moveName(id)));
       if (short) ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`));
@@ -82,52 +123,22 @@ function drawBuilder() {
     li.append(b);
     return li;
   }));
-  drawGimmick();
   drawEditor();
   drawRoster();
   drawStatus();
 }
 
-function drawGimmick() {
-  const taker = gimmickTaker(team.mons), ok = (k, i) => canMega(k) && megaAllowed(team.mons, i), any = taker && team.mons.some(ok);
-  const opts = [new Option(taker && !any ? `${INFO[taker].name} là gimmick của đội này` : 'Không', '')];
-  team.mons.forEach((k, i) => {
-    if (!ok(k, i)) return;
-    const p = INFO[k];
-    if (p.mega) opts.push(new Option(`${p.bond ? 'Battle Bond' : megaLabel(p).replace(/^Mega\b/, 'Mega Evolution')}: ${p.name}`, String(i)));
-    if (p.altMega) opts.push(new Option(`${megaLabel(p, true).replace(/^Mega\b/, 'Mega Evolution')}: ${p.name}`, `${i}:alt`));
-    if (p.gmax) opts.push(new Option(`G-Max: ${p.name}`, `${i}:gmax`));
-  });
-  const g = team.gimmick;
-  if (g && !opts.some(o => o.value === `${g.mon}${g.form ? ':' + g.form : ''}`)) team.gimmick = null;
-  $('gimmick').replaceChildren(...opts);
-  $('gimmick').value = team.gimmick ? `${team.gimmick.mon}${team.gimmick.form ? ':' + team.gimmick.form : ''}` : '';
-  $('gimmick').disabled = !!taker && !any;
-  $('gimmickNote').hidden = !taker;
-  $('gimmickNote').textContent = taker ? `${INFO[taker].name} là huyền thoại 600+: chỉ nó được dùng gimmick.` : '';
-}
-$('gimmick').onchange = () => {
-  const v = $('gimmick').value, [i, form] = v.split(':');
-  team.gimmick = v === '' ? null : { kind: 'mega', mon: +i, ...form ? { form } : {} };
-  const k = team.gimmick && team.mons[team.gimmick.mon];
-  if (k && team.items[k]) { toast(`${INFO[k].name} dùng gimmick nên bỏ ${H.HELD[team.items[k]].name}.`); delete team.items[k]; }
-  drawBuilder();
-};
-
 function addMon(k, btn) {
   if (team.mons.includes(k)) { editing = k; peeking = null; drawBuilder(); return; }
   if (team.mons.length >= SIZE) { toast(`Đội đã đủ (${SIZE}/${SIZE}). Bỏ bớt một con trước.`); shake(btn); return; }
-  const blocker = blocksGimmick(team.mons, k);
-  if (blocker) { toast(`Mỗi đội chỉ 1 huyền thoại 600+: ${INFO[blocker].name} đã ở trong đội.`); shake(btn); return; }
   team.mons.push(k); movesOf(k); editing = k; peeking = null;
-  toast(`${INFO[k].name} đã vào đội${team.mons.length < SIZE ? ` (${team.mons.length}/${SIZE})` : ''}. Chọn chiêu ở bên dưới.`);
+  toast(`${INFO[k].name} đã vào đội${team.mons.length < SIZE ? ` (${team.mons.length}/${SIZE})` : ''}.`);
   drawBuilder();
 }
 function removeMon(k) {
   const i = team.mons.indexOf(k);
   team.mons.splice(i, 1);
-  delete team.items[k]; delete team.shiny[k]; delete team.skin[k];
-  if (team.gimmick) team.gimmick = team.gimmick.mon === i ? null : { ...team.gimmick, mon: team.gimmick.mon - (team.gimmick.mon > i) };
+  delete team.items[k]; delete team.shiny[k]; delete team.skin[k]; delete team.stone[k];
   editing = null; drawBuilder();
 }
 
@@ -147,7 +158,6 @@ function drawEditor() {
     lead.disabled = team.mons[0] === k;
     lead.onclick = () => {
       const i = team.mons.indexOf(k); team.mons.splice(i, 1); team.mons.unshift(k);
-      if (team.gimmick) team.gimmick = { ...team.gimmick, mon: team.gimmick.mon === i ? 0 : team.gimmick.mon < i ? team.gimmick.mon + 1 : team.gimmick.mon };
       drawBuilder();
     };
     rm.onclick = () => removeMon(k);
@@ -229,7 +239,7 @@ function drawEditor() {
     pool.append(b);
   }
   ed.replaceChildren(head, abil, ...mine ? [heldPick(k)] : [], statbox, sorts, pool,
-    el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', SKINS[k] && team.gimmick && team.mons[team.gimmick.mon] === k ? 'Con này dùng gimmick nên vào trận bằng hình gốc.' : ''].filter(Boolean).join(' ')
+    el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', SKINS[k] && k in team.stone ? 'Con này cầm đá nên vào trận bằng hình gốc.' : '', FORM_OF[k] && !(k in team.stone) ? formsText(k) : ''].filter(Boolean).join(' ')
       : `Đang xem thử: ${p.name} chưa ở trong đội.${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
@@ -253,13 +263,23 @@ function pickSkin(k) {
   (grid.querySelector('[aria-pressed=true]') || grid.firstChild).focus();
 }
 
-// The site's held item grid (rules from helditems.js)
+// The site's held item grid (rules from helditems.js), its stones first: one thing in its hand, a stone or an item
 function heldPick(k) {
-  const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), gm = team.gimmick?.mon ?? null;
-  const why = H.cantHold(k, i, gm, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
-  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội · không cho con dùng gimmick`));
-  const note = el('p', 'small heldnote' + (why ? ' muted' : ''), why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
+  const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
+  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong vài đòn)' : ''}. Một lần mỗi trận; chiếm chỗ đồ cầm.`;
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : ''}`));
+  const note = el('p', 'small heldnote' + (why && !stones(k).length ? ' muted' : ''), st ? stoneText(st) : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
   const grid = el('div', 'heldgrid');
+  for (const s of stones(k)) {
+    const on = st?.form === s.form, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.title = stoneText(s);
+    const img = new Image(); img.src = stoneURL(s.art); img.alt = '';
+    b.append(img, el('span', '', s.name));
+    b.onmouseenter = b.onfocus = () => { note.textContent = stoneText(s); };
+    b.onclick = () => { if (on) delete team.stone[k]; else { team.stone[k] = s.form; delete team.items[k]; } drawBuilder(); };
+    grid.append(b);
+  }
   for (const id of H.HELD_KEYS.filter(id => !H.RETIRED.has(id))) {
     const on = cur === id, b = el('button', 'heldbtn' + (on ? ' on' : ''));
     const dup = !on && team.mons.find(m => m !== k && team.items[m] === id);
@@ -270,7 +290,7 @@ function heldPick(k) {
     const img = new Image(); img.src = itemIconURL(id); img.alt = '';
     b.append(img, el('span', '', H.HELD[id].name));
     b.onmouseenter = b.onfocus = () => { if (!why) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
-    b.onclick = () => { on ? delete team.items[k] : team.items[k] = id; drawBuilder(); };
+    b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; delete team.stone[k]; } drawBuilder(); };
     grid.append(b);
   }
   box.append(grid, note);
@@ -361,46 +381,72 @@ function matches(k, q) {
   return q.split(/[\s,]+/).filter(Boolean).every(w => p.name.toLowerCase().includes(w) || p.types.includes(w)) ||
     p.pool.some(m => m.name.toLowerCase() === q) || p.pool.some(m => q.length > 3 && m.name.toLowerCase().includes(q));
 }
+// The list's filters: generation, types (a Pokémon with all of those picked), kind; and its order (by dex: a section a generation)
+const KINDS = { '': 'Tất cả', legend: 'Huyền thoại', mega: 'Mega / Primal', gmax: 'G-Max', forms: 'Đổi dạng' }, KIND = { legend: isLegend, mega: p => !!p.mega, gmax: p => !!p.gmax, forms: (p, k) => !!FORM_OF[k] };
+const SORTS = { num: 'Số Pokédex', name: 'Tên A–Z', bst: 'Tổng chỉ số', ...STATS };
+const flt = { gen: 0, types: new Set(), kind: '', sort: 'num' };
+const stat = (p, s) => s === 'bst' ? Object.values(p.stats || {}).reduce((a, b) => a + b, 0) : p.stats?.[s] ?? 0;
+function card(k) {
+  const p = INFO[k], on = team.mons.includes(k), c = el('button', 'card' + (on ? ' on' : '') + (peeking === k ? ' peeking' : ''));
+  c.setAttribute('aria-pressed', String(on)); c.title = p.name;
+  const types = el('div', 'types'); p.types.forEach(t => types.append(typeChip(t)));
+  c.append(el('span', 'num', `#${String(p.num).padStart(3, '0')}`), portrait(k), el('div', 'nm', p.name), types);
+  const tier = usage[k]; if (tier && tier !== 'NU') c.append(el('span', `tiertag t-${tier}`, tier));
+  if (k in NEW) c.append(el('span', 'newtag', 'NEW'));
+  if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
+  if (SKINS[k]) c.append(el('span', 'skintag', `${SKINS[k].length} skin`));
+  if (canMega(k) || FORM_OF[k]) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && 'Đổi dạng'].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), FORM_OF[k] && formsText(k)].filter(Boolean).join(' '); c.append(b); }
+  if (flt.sort in STATS || flt.sort === 'bst') c.append(el('span', 'stattag', `${STATS[flt.sort] || 'Tổng'} ${stat(p, flt.sort)}`));
+  if (!on) {
+    const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
+    info.setAttribute('role', 'button'); info.tabIndex = 0; info.setAttribute('aria-label', `Xem ${p.name}: chiêu, chỉ số, ability`);
+    const open = e => { e.stopPropagation(); e.preventDefault(); peeking = peeking === k ? null : k; editing = null; drawBuilder(); if (peeking) $('editor').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
+    c.append(info);
+  }
+  c.onclick = () => on ? (editing = k, peeking = null, drawBuilder(), $('editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' })) : addMon(k, c);
+  return c;
+}
 function drawRoster() {
-  $('gens').replaceChildren(...[0, ...GENS].map(g => {
-    const b = el('button', '', g ? `Gen ${GEN[g]}` : 'Tất cả');
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(g === genTab));
-    b.onclick = () => { genTab = g; drawRoster(); };
+  const tabs = (id, items, cur, pick) => $(id).replaceChildren(...items.map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(v === cur));
+    b.onclick = () => { pick(v); refilter(); };
     return b;
   }));
-  const q = $('search').value.trim().toLowerCase();
-  const sections = [];
-  for (const g of GENS) {
-    if (genTab && g !== genTab) continue;
-    const list = ALL.filter(k => INFO[k].gen === g && (!q || matches(k, q))).sort((a, b) => INFO[a].num - INFO[b].num);
-    if (!list.length) continue;
+  tabs('gens', [[0, 'Tất cả'], ...GENS.map(g => [g, `Gen ${GEN[g]}`])], flt.gen, v => flt.gen = v);
+  tabs('kinds', Object.entries(KINDS), flt.kind, v => flt.kind = v);
+  $('types').replaceChildren(...Object.keys(TC).map(t => {
+    const on = flt.types.has(t), b = el('button', 'flat tf' + (LIGHT.has(t) ? ' light' : ''), t);
+    b.style.setProperty('--tc', TC[t]); b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => { on ? flt.types.delete(t) : flt.types.add(t); refilter(); };
+    return b;
+  }));
+  const n = !!flt.gen + flt.types.size + !!flt.kind;
+  $('filterCount').hidden = !n; $('filterCount').textContent = n;
+  const q = $('search').value.trim().toLowerCase(), by = flt.sort;
+  const list = ALL.filter(k => { const p = INFO[k]; return (!flt.gen || p.gen === flt.gen) && [...flt.types].every(t => p.types.includes(t)) && (!flt.kind || KIND[flt.kind](p, k)) && (!q || matches(k, q)); })
+    .sort(by === 'num' ? (a, b) => INFO[a].num - INFO[b].num : by === 'name' ? (a, b) => INFO[a].name.localeCompare(INFO[b].name) : (a, b) => stat(INFO[b], by) - stat(INFO[a], by));
+  $('rosterCount').textContent = String(list.length);
+  const groups = by === 'num' ? GENS.map(g => [`Generation ${GEN[g]} · ${REGION[g]}`, list.filter(k => INFO[k].gen === g)]).filter(([, ks]) => ks.length) : [[null, list]];
+  $('roster').replaceChildren(...groups.map(([title, ks]) => {
     const sec = el('section', 'gen'), grid = el('div', 'roster');
-    sec.append(el('h3', '', `Generation ${GEN[g]} · ${REGION[g]}`));
-    for (const k of list) {
-      const p = INFO[k], on = team.mons.includes(k), c = el('button', 'card' + (on ? ' on' : '') + (peeking === k ? ' peeking' : ''));
-      c.setAttribute('aria-pressed', String(on));
-      const types = el('div', 'types'); p.types.forEach(t => types.append(typeChip(t)));
-      c.append(el('span', 'num', `#${String(p.num).padStart(3, '0')}`), portrait(k), el('div', 'nm', p.name), types);
-      const tier = usage[k]; if (tier && tier !== 'NU') c.append(el('span', `tiertag t-${tier}`, tier));
-      if (k in NEW) c.append(el('span', 'newtag', 'NEW'));
-      if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
-      if (SKINS[k]) c.append(el('span', 'skintag', `${SKINS[k].length} skin`));
-      if (canMega(k)) c.append(el('div', 'badge', badge(p)));
-      if (!on) {
-        const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
-        info.setAttribute('role', 'button'); info.tabIndex = 0; info.setAttribute('aria-label', `Xem ${p.name}: chiêu, chỉ số, ability`);
-        const open = e => { e.stopPropagation(); e.preventDefault(); peeking = peeking === k ? null : k; editing = null; drawBuilder(); if (peeking) $('editor').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-        info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
-        c.append(info);
-      }
-      c.onclick = () => on ? (editing = k, peeking = null, drawBuilder(), $('editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' })) : addMon(k, c);
-      grid.append(c);
-    }
-    sec.append(grid); sections.push(sec);
-  }
-  $('roster').replaceChildren(...sections);
+    if (title) sec.append(el('h3', '', title));
+    grid.append(...ks.map(card)); sec.append(grid);
+    return sec;
+  }), ...list.length ? [] : [el('p', 'muted rempty', 'Không có Pokémon nào khớp tìm kiếm và bộ lọc.')]);
 }
-$('search').oninput = () => drawRoster();
+// a new search or filter: the list from its top (wide screen: the list scrolls; narrow: the page, up to the list under its search)
+const refilter = () => {
+  drawRoster(); $('roster').scrollTop = 0;
+  const d = $('roster').getBoundingClientRect().top - document.querySelector('#builder .rostertop').getBoundingClientRect().bottom;
+  if (d < 0) scrollBy(0, d);
+};
+$('search').oninput = refilter;
+$('sort').replaceChildren(...Object.entries(SORTS).map(([v, name]) => new Option(`Xếp: ${name}`, v)));
+$('sort').onchange = () => { flt.sort = $('sort').value; refilter(); };
+$('filterBtn').onclick = () => { const open = $('filters').hidden; $('filters').hidden = !open; $('filterBtn').setAttribute('aria-expanded', String(open)); };
+$('clearFilters').onclick = () => { Object.assign(flt, { gen: 0, kind: '' }); flt.types.clear(); $('search').value = ''; refilter(); };
 
 // Same checks the site makes before "Find battle"
 function teamProblem() {
@@ -408,9 +454,7 @@ function teamProblem() {
   const short = team.mons.find(k => movesOf(k).length < movesWanted(k));
   if (short) return `${INFO[short].name} cần ${movesWanted(short)} chiêu (mới chọn ${movesOf(short).length})`;
   if (set.format === 'mono' && !R.sharedTypes(team.mons).length) return 'Monotype: cả 6 con phải cùng một hệ';
-  const legends = extraGimmicks(team.mons);
-  if (legends) return `Mỗi đội chỉ 1 huyền thoại 600+: ${legends.map(k => INFO[k].name).join(' và ')}`;
-  return H.cleanItems(team.mons.map(k => team.items[k] || null), team.mons, team.gimmick?.mon ?? null, INFO).error || null;
+  return H.cleanItems(team.mons.map(k => team.items[k] || null), team.mons, null, INFO).error || null;
 }
 function drawStatus() {
   const why = teamProblem();
@@ -438,7 +482,10 @@ function drawSettings() {
     b.onclick = () => { set.level = i + 1; drawSettings(); };
     return b;
   }));
-  $('views').replaceChildren(...[['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']].map(([v, name]) => {
+  const views = [['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']];
+  // the folded settings' line: what is picked
+  $('setsum').textContent = [R.FORMAT_NAME[set.format] || set.format, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
+  $('views').replaceChildren(...views.map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
     b.onclick = () => { set.view = v; drawSettings(); };
@@ -482,9 +529,9 @@ function drawBots() {
 }
 
 // A bot's Pokémon, picked in a dialog like the skins: everyone the builder lists, by dex number (pictures load as they scroll in);
-// no one twice in a battle, one gimmick taker a team (as the random bots)
+// no one twice in a battle
 function pickBotMon(i, j) {
-  const bt = set.bots[i], name = botNames(set.format)[i], mates = bt.mons.filter((_, y) => y !== j);
+  const bt = set.bots[i], name = botNames(set.format)[i];
   const taken = new Set(set.bots.flatMap((b, x) => b.mons.filter((_, y) => x !== i || y !== j)));
   const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), q = el('input');
   wrap.id = 'botpick'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', `Chọn Pokémon cho ${name}`);
@@ -494,8 +541,8 @@ function pickBotMon(i, j) {
   const key = e => { if (e.key === 'Escape') close(j); };
   top.append(el('b', '', `${name} · ô ${j + 1}`), q, x);
   for (const k of [...ALL].sort((a, b) => (parseInt(INFO[a].dex) || 9999) - (parseInt(INFO[b].dex) || 9999))) {
-    const g = blocksGimmick(mates, k), b = el('button', 'flat');
-    const no = team.mons.includes(k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : g ? `Đội này đã có ${INFO[g].name}: mỗi đội một con dùng gimmick` : '';
+    const b = el('button', 'flat');
+    const no = team.mons.includes(k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : '';
     b.type = 'button'; b.dataset.k = k; b.disabled = !!no; b.title = no || INFO[k].name;
     b.setAttribute('aria-pressed', String(k === bt.mons[j]));
     b.append(el('span', '', INFO[k].name));
@@ -520,6 +567,11 @@ usagePromise.then(u => { usage = u; drawRoster(); });
 enginePromise.then(E => import('/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game, trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
 drawSettings();
 drawBuilder();
+// the bars' heights for main.css: the list's search sticks under the top bar; on a wide screen the two columns end above the bottom one
+const bars = [document.querySelector('header.bar'), document.querySelector('#builder .actionbar')], barsRO = new ResizeObserver(() => bars.forEach((b, i) => document.documentElement.style.setProperty(i ? '--act' : '--hdr', `${b.offsetHeight}px`)));
+bars.forEach(b => barsRO.observe(b));
+// on a wide screen the open settings lie over the columns: a press anywhere else folds them (the bot picker is theirs)
+addEventListener('pointerdown', e => { if ($('setbox').open && innerWidth >= 760 && !e.target.closest('#setbox, #botpick')) $('setbox').open = false; });
 $('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast('Không tải được trận đấu: ' + e.message); showBuilder(); });
 
 // ---------- battle ----------
@@ -527,6 +579,7 @@ let game = null, v3 = null;
 function showBuilder() {
   game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove();
   document.body.dataset.screen = 'builder';
+  document.body.classList.remove('myfight', 'manualon', 'pair');
   $('battle').hidden = true; $('builder').hidden = false;
   $('findBtn').textContent = 'Vào trận';
   drawBuilder();
@@ -545,7 +598,7 @@ async function startBattle() {
   const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.includes(k)) : [];
   const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)]), p0 = picks(fmt === 'tag' ? 1 : 0);
   const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => ALL.filter(k => !INFO[k].adv && INFO[k].types.includes(t)).length >= 9), 1)[0] : null;
-  const take = (n, have = []) => { const out = [...have]; for (const k of pick(ALL.filter(k => !used.has(k) && !INFO[k].adv && (!monoType || INFO[k].types.includes(monoType))), ALL.length)) if (out.length < n && !blocksGimmick(out, k)) { out.push(k); used.add(k); } return out; };
+  const take = (n, have = []) => { const out = [...have]; for (const k of pick(ALL.filter(k => !used.has(k) && !INFO[k].adv && (!monoType || INFO[k].types.includes(monoType))), ALL.length)) if (out.length < n) { out.push(k); used.add(k); } return out; };
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
@@ -556,9 +609,9 @@ async function startBattle() {
     if (!four) return showBuilder();
     mons = four; foe = pick(foe, 4);
   }
-  const gi = team.gimmick ? mons.indexOf(team.mons[team.gimmick.mon]) : -1, items = mons.map(k => team.items[k] || null);
+  const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
-  const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: gi >= 0 ? { ...team.gimmick, mon: gi } : null, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
+  const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
   // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both yours), ffa = everyone on their own
   const teams = fmt === 'dbl' ? [{ ...me, side: 0, slots: [0, 1] }, bot(0, foe, { side: 1, slots: [0, 1] })]
     : fmt === 'tag' ? [{ ...me, side: 0, slots: [0] }, bot(0, fill(0, 3), { side: 0, slots: [1] }), bot(1, foe, { side: 1, slots: [0] }), bot(2, fill(2, 3), { side: 1, slots: [1] })]
@@ -566,13 +619,25 @@ async function startBattle() {
     : [me, bot(0, foe)];
   const arena = pick(E.ARENAS, 1)[0].key;
   // the cards turn over while the battle loads
-  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets(E.battleKeys(teams)), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  // (a member that changes form: the other forms load too; not one holding a stone)
+  const formsOf = mons.map((k, i) => !(k in team.stone) && FORM_OF[wear[i]] || null), formKeys = formsOf.flatMap((f, i) => f ? f.filter(k => k !== wear[i]) : []);
+  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
-  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null };
+  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), wantForm: null };
+  // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves: fighter → { specs, labels, at, last }
+  const fighters = g.multi ? b.rk.players?.[0]?.list : b.teams[0].mons;
+  formsOf.forEach((f, i) => {
+    const ft = fighters?.[i];
+    if (!f || !ft) return;
+    const specs = f.map(k => k === wear[i] ? ft.spec : { ...b.speciesTable[E.rankedKey(k, me.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
+    if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(wear[i]), last: -1e9 });
+  });
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
+  // the site's classes for a battle you play (app.js): phone.css lays the controls out around the arena by them
+  document.body.classList.toggle('myfight', fmt !== 'ffa'); document.body.classList.toggle('pair', g.slots.length > 1);
   $('builder').hidden = true; $('battle').hidden = false; $('result').hidden = true;
   setManual(false);
   buildBench(g);
@@ -584,6 +649,7 @@ async function startBattle() {
     if (game !== g) return;
     acc += Math.min(250, now - last) * 60 / 1000; last = now;
     for (; acc >= 1; acc--) {
+      if (g.wantForm && !b.done) changeForm(g);
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -689,7 +755,7 @@ function bodyArt(k, size = 96, shiny = false) {
 function openRoyale() {
   // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
   const mons = team.mons.slice(0, 3), items = mons.map(k => team.items[k] || null);
-  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmick: team.gimmick, ...items.some(Boolean) ? { items } : {}, level: set.level }));
+  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks: stoneList(mons), ...items.some(Boolean) ? { items } : {}, level: set.level }));
   location.href = '/royale.html';
 }
 
@@ -721,6 +787,25 @@ $('viewBtn').onclick = () => {
 };
 
 const send = input => game && !game.b.done && game.queue.push(input);
+// the fighter out at your place, when it changes form and holds no stone: { f, seat, fm }
+const formHere = g => {
+  const seat = seatOf(g), f = g.b.fighters[seat], side = g.multi ? g.b.rk.seats[seat] : g.b.rk.sides[0], fm = f && g.forms.get(f);
+  return fm && !side?.gimmick && !f.fainted ? { f, seat, fm } : null;
+};
+// A form change asked for, once the fighter can (out, not mid-move or mid-Mega, the wait over): megaEvolve, the engine's own change of
+// spec (sprite, stats, types, size, HP in proportion), keeping its move timers and Mega state
+function changeForm(g) {
+  const { b } = g, { f, seat, to } = g.wantForm, fm = g.forms.get(f);
+  if (!fm || b.fighters[seat] !== f || f.fainted) { g.wantForm = null; return; }
+  if (f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < FORM_CD) return;
+  const used = f.lastUsed, mega = f.mega;
+  f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega;
+  fm.at = to; fm.last = b.tick; g.wantForm = null;
+  b.flash?.([215, 195, 255], .45, 8);
+  b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, [170, 120, 255], 0]], shape: 'ring', width: 3 });
+  b.text?.(f.x, f.y - (f.bodyH || 30) - 12, `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
+  b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
+}
 
 // bench buttons, as the site builds them
 function buildBench(g) {
@@ -731,11 +816,13 @@ function buildBench(g) {
     hp.append(el('i')); st.hidden = true;
     b.append(portrait(k), el('span', '', INFO[k].name), hp, st);
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
+    const gm = t.gimmicks?.find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
+    if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
     b.setAttribute('aria-label', `Đổi sang ${INFO[k].name}`);
     b.onclick = () => { g.wantSwitch = g.wantSwitch === i ? null : i; };
     return b;
   }));
-  $('megaBtn').hidden = t.gimmick?.kind !== 'mega';
+  $('megaBtn').hidden = !t.gimmicks?.length;
   $('moves').dataset.key = '';
   $('moves').classList.toggle('dbl', g.multi);
   $('note').textContent = g.slots.length > 1 ? 'Phím 1–4 / 5–8: chiêu của con trái / phải · Tab: đổi con đang chọn (đổi Pokémon, Guard, Manual) · Shift: Guard' : NOTE;
@@ -836,14 +923,23 @@ function drawControls(g) {
     btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);
   });
   $('megaBtn').hidden = !side?.gimmick;
-  if (side?.gimmick) {   // (places: { mon: the fighter, done, want } - one for the player; else { mon: index, form } with megaDone / wantMega)
-    const gk = g.teams[0].gimmick, mon = g.multi ? side.gimmick.mon : t.mons[side.gimmick.mon], name = INFO[g.teams[0].mons[gk.mon]].name, gmax = gk.form === 'gmax';
+  if (side?.gimmick) {   // (the one out, when it holds a stone - places: { mon: the fighter, done, want }; else { mon: index, form } with megaDone / wantMega)
+    const gi = g.multi ? t.mons.indexOf(side.gimmick.mon) : side.gimmick.mon, mon = t.mons[gi], k = g.teams[0].mons[gi], name = INFO[k].name;
+    const s = stoneOf(k, g.teams[0].gimmicks?.find(m => m.mon === gi)?.form || '') || { act: 'Mega Evolve' };
     const done = g.multi ? side.gimmick.done : side.megaDone, want = g.multi ? side.gimmick.want : side.wantMega;
     const state = done ? 'done' : mon.fainted ? 'gone' : 'ready';
     const btn = $('megaBtn');
-    btn.textContent = state === 'done' ? (gmax ? 'G-Max ✓' : 'Mega Evolved ✓') : state === 'gone' ? `${gmax ? 'G-Max' : 'Mega'}: ${name} fainted` : `${gmax ? 'G-Max' : 'Mega Evolve'} ${name}`;
+    btn.textContent = state === 'done' ? `${s.act === 'Mega Evolve' ? 'Mega Evolved' : s.act} ✓` : state === 'gone' ? `${s.act}: ${name} fainted` : `${s.act} ${name}`;
     btn.disabled = state !== 'ready' || b.done;
     btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && !mine.includes(mon)); btn.classList.toggle('want', state === 'ready' && !!want);
+  }
+  const fh = formHere(g);
+  if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
+    const btn = $('megaBtn'), want = g.wantForm?.f === fh.f;
+    btn.hidden = false;
+    btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? g.wantForm.to : (fh.fm.at + 1) % fh.fm.labels.length]}`;
+    btn.disabled = b.done; btn.classList.toggle('done', false); btn.classList.toggle('want', want);
+    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < FORM_CD);
   }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
@@ -921,14 +1017,18 @@ function showResult(won) {
 }
 
 $('leaveBtn').onclick = showBuilder;
-$('megaBtn').onclick = () => send({ kind: 'mega' });
+$('megaBtn').onclick = () => {
+  const fh = game && formHere(game);
+  if (!fh) return send({ kind: 'mega' });
+  game.wantForm = game.wantForm?.f === fh.f ? null : { f: fh.f, seat: fh.seat, to: (fh.fm.at + 1) % fh.fm.specs.length };   // (pressed again while waiting: cancel)
+};
 $('guardBtn').onclick = () => send({ kind: 'guard' });
 $('dodgeBtn').onclick = () => send({ kind: 'dodge' });
 let muted = false;
 $('muteBtn2').onclick = () => { muted = !muted; A.setMuted(muted); $('muteBtn2').textContent = muted ? '🔇' : '🔊'; $('muteBtn2').setAttribute('aria-pressed', String(muted)); };
 function setManual(on) {
   if (game) { game.manual = on; game.dir = 0; send({ kind: 'manual', on }); }
-  $('manualBtn').setAttribute('aria-pressed', String(on)); $('manualBtn').classList.toggle('on', on);
+  $('manualBtn').setAttribute('aria-pressed', String(on)); $('manualBtn').classList.toggle('on', on); document.body.classList.toggle('manualon', on);
   $('manualBtn').textContent = on ? 'Manual' : 'Auto';
   $('stage').classList.toggle('steering', on);
 }

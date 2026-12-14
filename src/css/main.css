@@ -178,3 +178,84 @@ html #botpick .grid button:disabled { opacity: .35; }
 @media (max-width: 640px) { #stats .sface { grid-template-columns: minmax(0, 1fr); } #stats .awards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   #stats .srow, #stats .sgroup h3 { grid-template-columns: 36px minmax(0, 1fr) 52px 40px 46px; gap: 4px 6px; } #stats .srow > img, #stats .srow > canvas { width: 36px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { #stats, #stats * { animation: none !important; transition: none !important; } }
+/* Doubles held sideways on a short screen (a browser's bars take the height): the two rows of moves stay beside the arena
+   instead of running up over the top bar */
+@media (orientation: landscape) and (max-height: 300px) {
+  body.myfight.pair[data-screen=battle] #moves.dbl .move { min-height: 22px; }
+  body.myfight.pair[data-screen=battle] #moves.dbl .spothead :is(.spotname, .aim) { min-height: 16px; }
+}
+/* ---- the team builder. The settings fold into one line (open, they lie over the columns on a wide screen). A wide screen
+   (a phone held sideways too) has two columns that scroll on their own, the page itself staying put: the team and its editor,
+   and the list with its search and filters; a narrow one has one column, the list's search staying on top as it scrolls */
+.setbox { margin-bottom: 10px; }
+.setbox > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); cursor: pointer; list-style: none; }
+.setbox > summary::-webkit-details-marker { display: none; }
+.setbox > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: rotate .2s; }
+.setbox[open] > summary::after { rotate: 180deg; }
+.setbox .setsum { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setbox > .setup { margin-top: 8px; }
+#builder .bright { container-type: inline-size; }
+#builder .rosterhead { margin-top: 0; flex-wrap: nowrap; gap: 8px; }
+#builder .rosterhead h2 { white-space: nowrap; }
+#builder .rosterhead #search { flex: 1 1 0; width: auto; min-width: 0; }
+#builder .rosterhead #sort { flex: none; width: auto; min-width: 0; }
+#builder .filterbtn { flex: none; white-space: nowrap; }
+@container (max-width: 560px) { #builder .rosterhead .rtitle { display: none; } }
+#builder .filterbox { margin: 8px 0 0; }
+#types { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+html #types button.tf { min-height: 28px; padding: 2px 9px; border-radius: 6px; font: 800 11px/1 system-ui, 'Segoe UI', Roboto, sans-serif; letter-spacing: .03em; text-transform: uppercase; font-style: normal; color: #fff; background: transparent; box-shadow: inset 0 0 0 2px var(--tc); }
+html #types button.tf::before { content: none; }
+html #types button.tf[aria-pressed=true] { background: var(--tc); text-shadow: 0 1px 1px rgba(0,0,0,.5); }
+html #types button.tf.light[aria-pressed=true] { color: #1a1400; text-shadow: none; }
+.kindrow { gap: 8px; }
+#roster .rempty { padding: 28px 12px; text-align: center; }
+/* compact cards: more of them in view */
+#roster .roster { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+#roster .card { padding: 24px 4px 6px; gap: 2px; justify-content: flex-start; }
+#roster .card :is(img, canvas) { width: 48px; height: 48px; }
+html[data-look] #roster .card .nm { font-size: 12px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#roster .card .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+#roster .card .type { font-size: 8.5px; padding: 1px 4px; }
+html[data-look] #roster .card .badge { font-size: 9px; letter-spacing: .03em; }
+#roster .card .stattag { font: 800 11px/1 system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--accent); font-variant-numeric: tabular-nums; }
+@media (min-width: 760px) {
+  body[data-screen=builder] { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  body[data-screen=builder] > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+  #builder:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; padding-bottom: var(--act, 80px); }
+  #builder .bcols { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(300px, 36%, 430px) minmax(0, 1fr); gap: 16px; }
+  #builder :is(.bleft, #roster) { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 4px 12px 0; }
+  #builder .bright { min-height: 0; display: flex; flex-direction: column; }
+  #builder #roster { flex: 1; margin-top: 8px; }
+  #builder .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html #setbox[open] > .setup { position: absolute; left: 0; right: 0; z-index: 30; max-height: calc(100% - var(--act, 80px) - 54px); overflow: auto; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0,0,0,.7); }
+}
+@media (max-width: 759px) {
+  #builder .bright { margin-top: 14px; }
+  #builder .rostertop { position: sticky; top: var(--hdr, 0px); z-index: 10; margin: 0 -10px; padding: 8px 10px; background: rgba(11,13,22,.95); backdrop-filter: blur(6px); }
+  #builder .filterbox { max-height: 55vh; overflow: auto; }
+}
+#roster .card .skintag { position: static; order: 1; }
+.setbox .setcap { flex: none; white-space: nowrap; }
+html #filters .seg button { min-height: 32px; padding: 2px 12px; font-size: 13px; }
+html #filters .seg { flex-wrap: wrap; }
+#builder .teamhead h2 { white-space: nowrap; }
+/* a narrow list (a phone held upright): the search on its own line above the order and the filters */
+@container (max-width: 440px) { #builder .rosterhead { flex-wrap: wrap; } #builder .rosterhead #search { flex-basis: 100%; order: -1; } #builder .rosterhead h2 { margin-right: auto; } }
+/* a phone held sideways: slimmer bars, so the columns keep the height */
+@media (min-width: 760px) and (max-height: 500px) {
+  body[data-screen=builder] .bar { padding-block: 2px; }
+  body[data-screen=builder] > main { padding-top: 6px; }
+  #builder .actionbar { padding-block: 4px; }
+  html #builder .actionbar #findBtn { min-height: 36px; padding-block: 5px; font-size: 17px; }
+  .setbox { margin-bottom: 6px; } .setbox > summary { min-height: 36px; padding-block: 3px; }
+  #builder .teamhead h2 { margin: 0; font-size: 18px; }
+}
+#roster .card :is(.newtag, .tiertag) { font-size: 8.5px; padding: 0 4px; }
+#roster .card .num { font-size: 9.5px; }
+@media (min-width: 760px) and (max-height: 500px) {
+  #roster .card { padding-top: 20px; }
+  #roster .card :is(img, canvas) { width: 40px; height: 40px; }
+  #roster .card .skintag { display: none; }
+}
+#roster .card .infobtn { width: 18px; height: 18px; font-size: 11px; }
+#roster .card:has(.infobtn) .num { left: 26px; top: 6px; }
