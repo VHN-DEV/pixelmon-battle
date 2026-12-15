@@ -2,6 +2,7 @@
 import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
 import { installDayNight, timeSetterOf } from '/js/day-night.js';
+import { COMMANDER_DESC, installCommander } from '/js/commander.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -116,7 +117,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // Cơ chế đặc trưng (signature mechanics): a family's own form change, fixed, on the form button in battle and not one of the four moves,
 // as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates);
 // botPick: a bot's, when not pick; once: one use a battle, no way back; auto: it happens by itself (the button only shows it); engine: the engine's own (Aegislash)
-// engine: the engine runs it, as the species' ability (ability), the card and the info panel only tell of it
+// engine: run outside the form system - by the engine, as the species' ability (ability), or by a module of ours (keys: its species);
+// the card and the info panel only tell of it
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: used by itself as it comes out (Ditto's Imposter), the button for later
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
@@ -161,6 +163,8 @@ const SIGS = {
   zoroark: ILLUSION, zorua: ILLUSION,
   mimikyu: { name: 'Disguise', engine: true, ability: 'Disguise',
     desc: 'Disguise: bộ đồ hoá trang Pikachu đỡ trọn đòn đầu tiên rồi gục xuống, Mimikyu lộ mặt thật như trong anime; từ đòn thứ hai mới mất máu. Tự động.' },
+  tatsugiri: { name: 'Commander', engine: true, ability: 'Commander', desc: COMMANDER_DESC },
+  dondozo: { name: 'Commander', engine: true, keys: ['dondozo'], desc: COMMANDER_DESC },
   shedinja: { name: 'Wonder Guard', engine: true, ability: 'Wonder Guard',
     desc: 'Wonder Guard: chỉ đòn siêu hiệu quả mới làm Shedinja mất máu; độc, bỏng, thời tiết, bẫy và phản lực không làm gì được. Đổi lại Shedinja chỉ có 1 HP. Tự động.' },
   aegislash: { name: 'Stance Change', engine: true, ability: 'Stance Change',
@@ -170,7 +174,7 @@ const SIGS = {
 const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#ff7ad9', '#7ab8ff', '#ffe07a'],
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
-const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability : s.solo || FORM_OF[k]) ? s : null; };
+const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability || s.keys?.includes(k) : s.solo || FORM_OF[k]) ? s : null; };
 // an engine-run mechanic's ability the engine's data leaves off a species (Zorua's Illusion: an Asterra / pmd species); given to its spec
 const ENGINE_SIG_ABILITIES = new Set(['Illusion', 'Disguise', 'Wonder Guard']);
 const grantSigAbility = (spec, ability) => { if (spec && !spec.rkAbility && ENGINE_SIG_ABILITIES.has(ability)) Object.assign(spec, { rkAbility: ability, abilityName: ability.toUpperCase() }); };
@@ -765,7 +769,9 @@ async function startBattle() {
   const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]);
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
-  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
+  const reveal = revealTeams(teams);
+  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
@@ -805,6 +811,7 @@ async function startBattle() {
   };
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
   g.dayNight = installDayNight(b);
+  g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
@@ -814,7 +821,7 @@ async function startBattle() {
   setManual(false);
   buildBench(g);
   await makeRender(g);
-  shown.remove();
+  (await reveal).remove();
   g.audio.startMusic();
   let last = performance.now(), acc = 0;
   const loop = now => {
@@ -823,7 +830,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -863,6 +870,7 @@ function pickFour(foe) {
 // Before a battle: every team's cards dealt face down, turned over one at a time, a side each in turn, under a VS. A click or a
 // key turns the rest at once. Your team on top (with your Tag team ally), the others below. Resolves with the screen, which stays
 // until the battle shows
+const REVEAL_FLIP_MS = 800;   // (a card's turn: main.css #reveal .rcard.open .rin, rflip .8s)
 function revealTeams(teams) {
   const mine = t => onMySide(teams, t);
   const box = el('div'), stat = el('div', 'rstat', 'Đang lật thẻ…');
@@ -901,8 +909,9 @@ function revealTeams(teams) {
   for (let i = 0; i < Math.max(sides[0].cards.length, sides[1].cards.length); i++) for (const s of sides) if (s.cards[i]) order.push(s.cards[i]);
   return new Promise(done => {
     let i = 0, tick;
-    const end = () => { clearTimeout(start); clearInterval(tick); box.onclick = box.onkeydown = null; order.forEach(c => c.classList.add('open')); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!'; setTimeout(() => done(box), 1100); };
-    const start = setTimeout(() => { tick = setInterval(() => (i < order.length ? order[i++].classList.add('open') : end()), 330); }, 750);   // (after the deal)
+    // (done as the last card turns: held only for its flip, REVEAL_FLIP_MS, then the battle)
+    const end = () => { clearTimeout(start); clearInterval(tick); box.onclick = box.onkeydown = null; order.forEach(c => c.classList.add('open')); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!'; setTimeout(() => done(box), REVEAL_FLIP_MS + 100); };
+    const start = setTimeout(() => { tick = setInterval(() => { order[i++].classList.add('open'); if (i >= order.length) end(); }, 330); }, 750);   // (after the deal)
     box.onclick = box.onkeydown = end;
   });
 }
