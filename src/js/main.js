@@ -6,6 +6,7 @@ import { COMMANDER_DESC, installCommander } from '/js/commander.js';
 import { TERA_DESC, installTera, stellarSpec } from '/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/js/shields-down.js';
+import { installHover } from '/js/hover.js';
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/js/hunger-switch.js';
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/js/gulp-missile.js';
 import { installDancer } from '/js/dancer.js';
@@ -869,6 +870,7 @@ async function startBattle() {
   g.dancer = installDancer(b);
   g.gulp = installGulpMissile(b, Object.fromEntries(preyKeys.map(k => [k, b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])]]).filter(([, s]) => s?.dex && b.assets.species[s.dex])));
   g.shieldsDown = installShieldsDown(b);
+  g.hover = installHover(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
@@ -888,7 +890,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
