@@ -87,9 +87,10 @@ const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1
 // Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
-  ['meloetta', 'meloettapirouette'], ['aegislash', 'aegislashblade'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
+  ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
-  ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete']];
+  ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
   giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%' };
 // (Arceus: its 18 types; Deoxys's other colours)
@@ -104,15 +105,33 @@ for (const f of FORMS) {
 const formLabel = k => FORM_BASE[k] || INFO[k].name.match(/\((.+)\)/)?.[1] || 'Normal';
 const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // Cơ chế đặc trưng (signature mechanics): a family's own form change, fixed, on the form button in battle and not one of the four moves,
-// as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates)
+// as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates);
+// botPick: a bot's, when not pick; once: one use a battle, no way back; auto: it happens by itself (the button only shows it); engine: the engine's own (Aegislash)
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
     desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Hồi 8 giây.' },
   deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
+  giratina: { name: 'Griseous Core', cd: 420, pick: other, botPick: shift, cols: ['#e8c050', '#d23030', '#40305e'],
+    desc: 'Giratina đổi qua lại giữa Altered và Origin như trong phim (Thế giới Đảo ngược): Origin để tấn công (Atk/SpA 120), Altered để chịu đòn (Def/SpD 120). Hồi 7 giây.' },
+  shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
+    desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
+  hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
+    desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim. Hồi 8 giây.' },
+  meloetta: { name: 'Relic Song', cd: 360, pick: other, botPick: shift, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
+    desc: 'Meloetta hát Relic Song để đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong anime: Pirouette hợp với chiêu vật lý. Hồi 6 giây.' },
+  zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
+    desc: 'Power Construct: khi máu xuống dưới 50%, các Cell tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
+  necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
+    desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
+  kyurem: { name: 'DNA Splicers', once: true, pick: powerUp, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
+    desc: 'DNA Splicers: Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170), dạng nào hợp với đối thủ hơn, như trong phim. Một lần mỗi trận.' },
+  aegislash: { name: 'Stance Change', engine: true,
+    desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
-const sigOf = k => FORM_OF[k] ? SIGS[k.match(/^(arceus|deoxys)/)?.[1]] || null : null;
-const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu.`
+const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
+const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? k === 'aegislash' : FORM_OF[k]) ? s : null; };
+const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
   : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
 let editing = null, peeking = null, usage = {};
@@ -441,7 +460,7 @@ for (const ks of Object.values(byDex)) {
   for (const k of forms) BASE[k] = base;
 }
 const BASES = Object.keys(FAM);
-const famLabel = k => FORM_OF[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
+const famLabel = k => FORM_OF[k] || FORM_BASE[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
 const GENS = [...new Set(ALL.map(k => INFO[k].gen))].sort((a, b) => a - b);
 function matches(k, q) {
   const p = INFO[k];
@@ -449,7 +468,7 @@ function matches(k, q) {
     p.pool.some(m => m.name.toLowerCase() === q) || p.pool.some(m => q.length > 3 && m.name.toLowerCase().includes(q));
 }
 // The list's filters: generation, types (a Pokémon with all of those picked), kind; and its order (by dex: a section a generation)
-const KINDS = { '': 'Tất cả', legend: 'Huyền thoại', mega: 'Mega / Primal', gmax: 'G-Max', forms: 'Đổi dạng' }, KIND = { legend: isLegend, mega: p => !!p.mega, gmax: p => !!p.gmax, forms: (p, k) => !!FORM_OF[k] };
+const KINDS = { '': 'Tất cả', legend: 'Huyền thoại', mega: 'Mega / Primal', gmax: 'G-Max', forms: 'Đổi dạng' }, KIND = { legend: isLegend, mega: p => !!p.mega, gmax: p => !!p.gmax, forms: (p, k) => !!(FORM_OF[k] || sigOf(k)) };
 const SORTS = { num: 'Số Pokédex', name: 'Tên A–Z', bst: 'Tổng chỉ số', ...STATS };
 const flt = { gen: 0, types: new Set(), kind: '', sort: 'num' };
 const stat = (p, s) => s === 'bst' ? Object.values(p.stats || {}).reduce((a, b) => a + b, 0) : p.stats?.[s] ?? 0;
@@ -463,7 +482,7 @@ function card(k) {
   if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
   const forms = FAM[BASE[k]]?.length || 1;
   if (SKINS[k] || forms > 1) c.append(el('span', 'skintag', [forms > 1 && `${forms} dạng`, SKINS[k] && `${SKINS[k].length} skin`].filter(Boolean).join(' · ')));
-  if (canMega(k) || FORM_OF[k]) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && (sigOf(k)?.name || 'Đổi dạng')].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), FORM_OF[k] && formsText(k)].filter(Boolean).join(' '); c.append(b); }
+  if (canMega(k) || FORM_OF[k] || sigOf(k)) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && (sigOf(k)?.name || 'Đổi dạng')].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), (FORM_OF[k] || sigOf(k)) && formsText(k)].filter(Boolean).join(' '); c.append(b); }
   if (flt.sort in STATS || flt.sort === 'bst') c.append(el('span', 'stattag', `${STATS[flt.sort] || 'Tổng'} ${stat(p, flt.sort)}`));
   if (!on) {
     const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
@@ -877,8 +896,9 @@ function formTick(g) {
   for (const [f, fm] of g.forms) {
     if (f.fainted || !b.fighters.includes(f)) { fm.want = fm.go = null; continue; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
-    if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
-    if (fm.want == null || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig?.cd ?? FORM_CD)) continue;
+    if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
+    else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
+    if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
     fm.sig ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
 }
@@ -888,6 +908,7 @@ function useSig(b, f, fm) {
   const to = fm.sig.pick(b, f, fm), H = f.bodyH || 30;
   fm.want = null;
   if (to < 0 || to === fm.at) return;
+  if (fm.sig.once) fm.done = true;
   const cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   const run = (function* () {
     for (let i = 0; i < 26; i++) {
@@ -930,21 +951,48 @@ function formeChange(b, f, fm) {
   const want = h.now || f.hp / f.maxHp < .3 ? 'Defense' : h.o.spec.base.spe > 150 || Math.hypot(h.o.x - f.x, h.o.y - f.y) > 260 ? 'Speed' : 'Attack';
   return fm.labels.findIndex(l => l.startsWith(want));
 }
-// a bot's: a look every 1 s at level 1 … 0.2 s at 5, and it uses it whenever that would change its form
+// a bot's for Giratina, Shaymin, Hoopa, Meloetta: against a hit coming (or worn down) the form that takes it best (its type, then its
+// bulk), otherwise the one with the best matchup on the foe
+function shift(b, f, fm) {
+  const h = foeHit(b, f);
+  if (!h) return -1;
+  const sc = h.now || f.hp / f.maxHp < .3 ? fm.specs.map(s => (h.m ? b.typeEff(h.m.type, s.types) : 1) * 1e3 - s.base.hp - s.base.def - s.base.spd)
+    : formScores(b, fm, h.o).map(v => -v);
+  return sc.indexOf(Math.min(...sc));
+}
+// Ultra Burst, DNA Splicers: once, to the other form (not the first) with the best matchup on the foe
+function powerUp(b, f, fm) {
+  const o = foeOf(b, f), sc = o ? formScores(b, fm, o) : fm.specs.map(() => 1);
+  sc[0] = sc[fm.at] = -1;
+  const best = Math.max(...sc);
+  return fm.done || best < 0 ? -1 : sc.indexOf(best);
+}
+// a press of Giratina's, Shaymin's, Hoopa's, Meloetta's: the other form (the player decides when)
+function other(b, f, fm) { return 1 - fm.at; }
+// Power Construct: below half its HP, to Complete
+function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
+// a bot's: a look every 1 s at level 1 … 0.2 s at 5, and it uses it whenever that would change its form (a once-a-battle one once the
+// fight is under way: 4 s in at level 5 … 8 s at 1)
 function botSig(b, f, fm) {
   fm.next = b.tick + 12 * (6 - fm.level);
-  const to = fm.sig.pick(b, f, fm);
+  if (fm.sig.once && b.frame < b.fightStart + 60 * (9 - fm.level)) return;
+  const to = (fm.sig.botPick || fm.sig.pick)(b, f, fm);
   if (to >= 0 && to !== fm.at) fm.want = to;
 }
-// A bot's pick, as a trainer in the anime would: against the foe out, its best hit over the foe's best on it (type matchups, STAB,
-// attack over defense), a little speed and a little luck; it changes when one form is clearly better. A look every 7 s at level 1 … 3 s at 5
+// each form's matchup on the foe o, as a trainer in the anime would see it: its best hit over the foe's best on it (type matchups, STAB,
+// attack over defense) and a little speed
+function formScores(b, fm, o) {
+  const hit = (ms, a, d) => Math.max(1, ...ms.filter(m => m.power > 0 && (m.cat === 'phys' || m.cat === 'spec')).map(m =>
+    m.power * b.typeEff(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * (m.cat === 'phys' ? a.base.atk / d.base.def : a.base.spa / d.base.spd)));
+  return fm.specs.map(s => hit(s.moves, s, o.spec) / Math.sqrt(hit(o.moves, o.spec, s)) * (s.base.spe / 100) ** .25);
+}
+// A bot's pick: the best matchup on the foe out, with a little luck; it changes when one form is clearly better. A look every 7 s at
+// level 1 … 3 s at 5
 function botForm(b, f, fm) {
   fm.next = b.tick + 60 * (8 - fm.level);
   const o = foeOf(b, f);
   if (!o || f.hidden) return;
-  const hit = (ms, a, d) => Math.max(1, ...ms.filter(m => m.power > 0 && (m.cat === 'phys' || m.cat === 'spec')).map(m =>
-    m.power * b.typeEff(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * (m.cat === 'phys' ? a.base.atk / d.base.def : a.base.spa / d.base.spd)));
-  const sc = fm.specs.map(s => hit(s.moves, s, o.spec) / Math.sqrt(hit(o.moves, o.spec, s)) * (s.base.spe / 100) ** .25 * (.9 + .2 * Math.random()));
+  const sc = formScores(b, fm, o).map(v => v * (.9 + .2 * Math.random()));
   const best = sc.indexOf(Math.max(...sc));
   if (best !== fm.at && sc[best] > sc[fm.at] * 1.2) fm.want = best;
 }
@@ -1093,17 +1141,17 @@ function drawControls(g) {
   if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
     const btn = $('megaBtn'), want = fh.fm.want != null, sig = fh.fm.sig;
     btn.hidden = false;
-    if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press)
-      const to = sig.pick(b, fh.f, fh.fm), none = to < 0 || to === fh.fm.at;
-      btn.textContent = none ? `${sig.name}: ${fh.fm.labels[fh.fm.at]}` : `${sig.name} ▸ ${fh.fm.labels[to]}`;
+    if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press; an ability's: shown only)
+      const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
+      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? `${sig.name}: ${fm.labels[fm.at]}` : `${sig.name} ▸ ${fm.labels[to]}`;
       btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
-      btn.disabled = b.done || (none && !want);
+      btn.disabled = b.done || fm.done || sig.auto || (none && !want);
     } else {
       btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? fh.fm.want : (fh.fm.at + 1) % fh.fm.labels.length]}`;
       btn.disabled = b.done;
     }
-    btn.classList.toggle('done', false); btn.classList.toggle('want', want);
-    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig?.cd ?? FORM_CD));
+    btn.classList.toggle('done', !!fh.fm.done); btn.classList.toggle('want', want);
+    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig ? sig.cd || 0 : FORM_CD));
   }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
