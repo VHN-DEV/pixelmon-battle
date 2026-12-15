@@ -91,6 +91,11 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 - Engine nạp file theo đường dẫn của web (`/assets/…`, `/audio/…`), nên các thư mục con trong `public/` phải giữ đúng tên như trên web.
 - Trang của game dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
 
+### Ghi công hình
+
+- Phần lớn hình Pokémon bổ sung lấy từ [PMD SpriteCollab](https://sprites.pmdcollab.org) (tác giả ghi trong `tracker.json` của kho đó).
+- Tornadus và Thundurus dạng Therian (`public/assets/sprites/0641-0001`, `0642-0001`): cắt từ bộ "PMD custom sprites" của [PowerCristal](https://www.deviantart.com/powercristal). Tác giả để "No License" trên DeviantArt.
+
 ### Tham số hữu ích khi thử
 
 - `/?debug=1`: mở `window.__game` cho test

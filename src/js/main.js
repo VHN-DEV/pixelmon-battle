@@ -106,11 +106,11 @@ const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
-  ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
+  ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
   ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill']];   // (Aegislash: the engine's own Stance Change, SIGS)
-const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
+const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
   giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
   cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill' };
 // (Arceus: its 18 types; Deoxys's other colours)
@@ -164,6 +164,10 @@ const SIGS = {
     desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
   landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
     desc: 'Gương Reveal Glass đổi Landorus qua lại giữa Incarnate và Therian (Atk 145, Intimidate) như trong anime. Hồi 7 giây.' },
+  tornadus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#6ad04a', '#a070e0', '#ffffff'],
+    desc: 'Gương Reveal Glass đổi Tornadus qua lại giữa Incarnate (Atk 115, Prankster) và Therian (chim khổng lồ, hệ Flying, Spe 121, Regenerator) như trong anime. Hình dạng Therian: PowerCristal. Hồi 7 giây.' },
+  thundurus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#4a8cf0', '#ffd23a', '#ffffff'],
+    desc: 'Gương Reveal Glass đổi Thundurus qua lại giữa Incarnate (Atk 115, Prankster) và Therian (SpA 145, Volt Absorb) như trong anime. Hình dạng Therian: PowerCristal. Hồi 7 giây.' },
   enamorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#ff8ac8', '#ffd0e8', '#c04a8a'],
     desc: 'Gương Reveal Glass đổi Enamorus qua lại giữa Incarnate (nhanh) và Therian (chịu đòn tốt hơn: Def 110 / Sp. Def 100) như trong Legends: Arceus. Hồi 7 giây.' },
   palafin: { name: 'Zero to Hero', auto: true, once: true, when: 'rút về rồi ra lại', pick: zeroToHero, cols: ['#5ac8ff', '#2a6ad8', '#ffffff'],
