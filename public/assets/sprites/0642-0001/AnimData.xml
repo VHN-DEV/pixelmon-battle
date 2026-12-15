@@ -51,11 +51,7 @@
     </Anim>
     <Anim>
       <Name>Idle</Name>
-      <FrameWidth>80</FrameWidth>
-      <FrameHeight>96</FrameHeight>
-      <Durations>
-        <Duration>40</Duration>
-      </Durations>
+      <CopyOf>Walk</CopyOf>
     </Anim>
   </Anims>
 </AnimData>
