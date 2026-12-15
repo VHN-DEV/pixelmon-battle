@@ -829,6 +829,18 @@
       "to": "src/dragochamber.js",
       "check": "ast",
       "vendorSha256": "9138ae7b46e384eecb042974cbd93c1d514bd76e04f222457f5a767185db1a04"
+    },
+    {
+      "from": "vendor/pixelmon-battle/gigaschamber.js",
+      "to": "src/gigaschamber.js",
+      "check": "ast",
+      "vendorSha256": "809f97d49a0235298c62fe9769341cc438c8c00b376f2b35f90fef03b42edbeb"
+    },
+    {
+      "from": "vendor/pixelmon-battle/lroom.js",
+      "to": "src/lroom.js",
+      "check": "ast",
+      "vendorSha256": "38c6ca12f90edf5438024025b321effcdebcf1cf49ec90fe66719ff840641c7e"
     }
   ]
 }
