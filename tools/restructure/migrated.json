@@ -359,7 +359,7 @@
     {
       "from": "vendor/pixelmon-battle/assets/sprites/anims.json",
       "to": "public/assets/sprites/anims.json",
-      "check": "bytes",
+      "check": "changed",
       "vendorSha256": "35281b0dded9a2c6bbee6b56563d9550884b40791450597d1f80978239897c19"
     },
     {
@@ -781,6 +781,18 @@
       "to": "src/view3d/moves/kit.js",
       "check": "ast",
       "vendorSha256": "2b8a23a661fdeefa5e7cab5af99f6f1d5451f68dee5a538314fa4e943185ba29"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/mons.js",
+      "to": "src/view3d/mons.js",
+      "check": "ast",
+      "vendorSha256": "a7d4b7f8a68fffb3f070abb89cfaa7b5f26ee969f9b74459227c3e507eddf0e0"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/moves/custom/rend.js",
+      "to": "src/view3d/moves/custom/rend.js",
+      "check": "ast",
+      "vendorSha256": "42e6080a38be06c4232131d92ba67fa59d8b6dc9229db00916508a349fdd8fa2"
     }
   ]
 }
