@@ -205,7 +205,7 @@ function drawBuilder() {
       b.onclick = () => { editing = editing === k ? null : k; peeking = null; drawBuilder(); };
     } else {
       b.append(el('span', 'add', '+'), el('span', 'empty', i === 0 ? 'Thêm con dẫn đầu' : 'Thêm Pokémon'));
-      b.onclick = () => $('search').focus();
+      b.onclick = () => $('roster').scrollIntoView({ behavior: 'smooth', block: 'start' });   // (not the search box: on a phone its keyboard would pop up)
     }
     li.append(b);
     return li;
@@ -692,7 +692,7 @@ function pickBotMon(i, j) {
   q.oninput = () => { const t = q.value.trim().toLowerCase(); for (const b of grid.children) { const p = INFO[b.dataset.k]; b.hidden = !!t && !p.name.toLowerCase().includes(t) && !p.types.includes(t); } };
   x.onclick = () => close(j); wrap.onclick = e => e.target === wrap && close(j); addEventListener('keydown', key);
   box.append(top, grid); wrap.append(box); document.body.append(wrap);
-  q.focus();
+  grid.firstChild?.focus();   // (into the dialog, but not its search box: on a phone the keyboard would pop up)
 }
 // the music pick is the same setting the site's audio.js reads
 let track = A.BATTLE_DEFAULT;

@@ -65,6 +65,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── build.js           Nén src/ → dist/
 │   ├── make-logo.js       Vẽ logo pixel 32×32 → public/branding/logo_160.png và icon app Android
 │   ├── animations-report.js  Liệt kê loài đủ / thiếu hoạt ảnh vào README
+│   ├── import-pmd-variants.js  Nhập biến thể (đổi màu, giới tính…) từ SpriteCollab thành skin của loài đã có
 │   └── build-pages.js     Dựng bản GitHub Pages → _site/
 ├── android/               App Android (WebView, đọc web từ assets của APK)
 ├── .github/workflows/pages.yml  Tự deploy GitHub Pages khi push lên main
