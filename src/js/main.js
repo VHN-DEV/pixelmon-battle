@@ -4,6 +4,8 @@ import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } 
 import { installDayNight, timeSetterOf } from '/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/js/commander.js';
 import { TERA_DESC, installTera, stellarSpec } from '/js/tera.js';
+import { COLOR_CHANGE_DESC, installColorChange } from '/js/color-change.js';
+import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/js/shields-down.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -169,6 +171,10 @@ const SIGS = {
   mimikyu: { name: 'Disguise', engine: true, ability: 'Disguise',
     desc: 'Disguise: bộ đồ hoá trang Pikachu đỡ trọn đòn đầu tiên rồi gục xuống, Mimikyu lộ mặt thật như trong anime; từ đòn thứ hai mới mất máu. Tự động.' },
   tatsugiri: { name: 'Commander', engine: true, ability: 'Commander', desc: COMMANDER_DESC },
+  kecleon: { name: 'Color Change', engine: true, keys: ['kecleon'], desc: COLOR_CHANGE_DESC },
+  wishiwashi: { name: 'Schooling', engine: true, ability: 'Schooling',
+    desc: 'Schooling: Wishiwashi đánh trong hình dạng cả đàn cá khổng lồ (chỉ số rất cao), như trong anime. Máu còn 25% trở xuống thì đàn cá tan, chỉ còn một con cá nhỏ. Tự động.' },
+  minior: { name: 'Shields Down', solo: true, auto: true, cd: 30, when: 'máu ≤ 50%', pick: shieldsDown, cols: ['#c8a070', '#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#a070f0'], desc: SHIELDS_DOWN_DESC },
   dondozo: { name: 'Commander', engine: true, keys: ['dondozo'], desc: COMMANDER_DESC },
   shedinja: { name: 'Wonder Guard', engine: true, ability: 'Wonder Guard',
     desc: 'Wonder Guard: chỉ đòn siêu hiệu quả mới làm Shedinja mất máu; độc, bỏng, thời tiết, bẫy và phản lực không làm gì được. Đổi lại Shedinja chỉ có 1 HP. Tự động.' },
@@ -771,7 +777,12 @@ async function startBattle() {
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
-  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]);
+  const miniorKeys = teams.flatMap(t => t.mons.flatMap((k, i) => {
+    if (sigOf(k) !== SIGS.minior) return [];
+    const core = (t.miniorCores ||= {})[i] = CORE_KEYS.includes(k) ? k : pick(CORE_KEYS.filter(c => INFO[c]), 1)[0];
+    return ['minior', core];
+  }));
+  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]).concat(miniorKeys);
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
@@ -794,6 +805,14 @@ async function startBattle() {
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
+    t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
+      const ft = fighters?.[i], fm = ft && g.forms.get(ft);
+      if (fm?.sig !== SIGS.minior) return;
+      const specOf = key => b.speciesTable[E.rankedKey(key, t.moves[i], ['ownmoves'])], meteor = specOf('minior'), core = specOf(t.miniorCores[i]);
+      if (!meteor?.dex || !core?.dex || !b.assets.species[meteor.dex] || !b.assets.species[core.dex]) return g.forms.delete(ft);
+      Object.assign(fm, { specs: [meteorSpec(meteor), core], labels: ['Meteor', 'Core'], at: 0 });
+      const mega = ft.mega; ft.megaEvolve(fm.specs[0]); ft.mega = mega;
+    });
     for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
       const ft = fighters?.[m.mon], key = m.form.slice(4), spec = ft && { ...b.speciesTable[E.rankedKey(key, t.moves[m.mon], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
       if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: MEGA_SIG });
@@ -818,6 +837,8 @@ async function startBattle() {
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
   g.dayNight = installDayNight(b);
   g.tera = installTera(b);
+  g.colorChange = installColorChange(b, TC);
+  g.shieldsDown = installShieldsDown(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
@@ -837,7 +858,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1108,6 +1129,8 @@ function sketch(b, f, fm) {
   }
   b.sfx?.('og11ma_glint', .5, f.x, 1.4);
 }
+// Shields Down: a Meteor above half its HP, its Core at half or less
+function shieldsDown(b, f, fm) { return f.hp / f.maxHp <= .5 ? 1 : 0; }
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
 // Forecast: the form of the weather out
