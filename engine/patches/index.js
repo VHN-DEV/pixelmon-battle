@@ -42,4 +42,12 @@ module.exports = [
     summary: 'Beam-looking moves fire real beams against a beam, and beams that meet clash in a longer back-and-forth struggle.',
     edits: require('./04-beam-clash/edits'),
   },
+  {
+    // Rayquaza's Dragon Ascent as in the anime: it climbs, an aura runs down its body, it turns and dives straight as a spear with a
+    // comet streak, passes through and curves to a stop. Its rules and numbers are the engine's own. See prelude.js.
+    name: '05-dragon-ascent',
+    summary: "Rayquaza's Dragon Ascent: climb, aura, a spear-straight comet dive through the target, a curving stop.",
+    prelude: [fileOf('05-dragon-ascent', 'prelude.js')],
+    edits: require('./05-dragon-ascent/edits'),
+  },
 ];

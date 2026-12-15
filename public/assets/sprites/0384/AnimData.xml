@@ -313,5 +313,19 @@
 				<Duration>6</Duration>
 			</Durations>
 		</Anim>
+		<Anim>
+			<Name>Dive</Name>
+			<Index>17</Index>
+			<FrameWidth>192</FrameWidth>
+			<FrameHeight>192</FrameHeight>
+			<Durations>
+				<Duration>3</Duration>
+				<Duration>3</Duration>
+				<Duration>3</Duration>
+				<Duration>3</Duration>
+				<Duration>3</Duration>
+				<Duration>3</Duration>
+			</Durations>
+		</Anim>
 	</Anims>
 </AnimData>
