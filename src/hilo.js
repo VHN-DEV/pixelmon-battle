@@ -120,8 +120,8 @@ function createHiLo({ host: host, el: el, img: img, INFO: INFO, ROSTER: ROSTER, 
         ));
     } else
       for (const [isHigher, label] of [
-        [true, '\u25B2 Higher'],
-        [false, '\u25BC Lower'],
+        [true, '▲ Higher'],
+        [false, '▼ Lower'],
       ]) {
         const button = el('button', isHigher ? 'primary hlhi' : 'hllo', label);
         ((button.type = 'button'), (button.disabled = phase !== 'ask'), (button.onclick = () => answer(isHigher)), buttons.append(button));

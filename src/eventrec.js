@@ -85,7 +85,7 @@ function showRecMark(isOn) {
   isOn && !recMark
     ? ((recMark = document.createElement('div')),
       (recMark.className = 'recmark'),
-      (recMark.textContent = '\u25CF REC'),
+      (recMark.textContent = '● REC'),
       (recMark.title = 'Recorded for the event video while you are in the event voice channel'),
       (recMark.style.cssText =
         'position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;font:700 10px/1 sans-serif;letter-spacing:1px;color:#ff5a5a;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:3px;pointer-events:none'),

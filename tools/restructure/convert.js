@@ -24,8 +24,13 @@ const VENDOR = 'vendor/pixelmon-battle';
 const MIGRATED = path.join(__dirname, 'migrated.json');
 const PARSE_OPTIONS = { sourceType: 'module', allowAwaitOutsideFunction: true };
 
-/** Prettier with the project's settings (.prettierrc). */
-async function layOut(code) {
+/**
+ * Prints a parsed module with Prettier's layout (the project's .prettierrc). Strings are written with their characters, not the
+ * minifier's escapes ('Pok\xE9mon' becomes 'Pokémon'): the same values, so the same canonical form.
+ */
+async function print(ast) {
+  traverse(ast, { StringLiteral: (nodePath) => void delete nodePath.node.extra });
+  const { code } = generate(ast, { jsescOption: { minimal: true } });
   const options = await prettier.resolveConfig(path.join(ROOT, 'src', 'any.js'));
   return prettier.format(code, { ...options, parser: 'babel' });
 }
@@ -41,7 +46,7 @@ async function formatModule(code) {
       }
     },
   });
-  return layOut(generate(ast).code);
+  return print(ast);
 }
 
 /**
@@ -82,7 +87,7 @@ async function renameBindings(code, renames) {
     if (programScope.globals[newName]) throw new Error(`"${key}" → ${newName}: the module uses the global ${newName}`);
     binding.scope.rename(binding.identifier.name, newName);
   }
-  return layOut(generate(ast).code);
+  return print(ast);
 }
 
 /** Where two canonical forms first differ, with some context, or null when they are the same. */

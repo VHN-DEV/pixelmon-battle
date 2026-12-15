@@ -12,6 +12,14 @@ test('format lays the module out and spells !0 / !1 as true / false', async () =
   assert.strictEqual(canonicalize(formatted), canonicalize(minified));
 });
 
+test('format writes strings with their characters, keeping the escapes a string needs', async () => {
+  const minified = "export const a='Pok\\xE9mon \\u25B2',b='line\\nbreak';";
+  const formatted = await formatModule(minified);
+  assert.match(formatted, /a = 'Pokémon ▲'/);
+  assert.match(formatted, /b = 'line\\nbreak'/);
+  assert.strictEqual(canonicalize(formatted), canonicalize(minified));
+});
+
 test('rename follows every reference, by name or by line', async () => {
   const code = 'function f(e) {\n  return e + 1;\n}\nfunction g(e) {\n  return e * 2;\n}\nexport { f, g };\n';
   const renamed = await renameBindings(code, { '1:e': 'count', '4:e': 'size', f: 'addOne' });

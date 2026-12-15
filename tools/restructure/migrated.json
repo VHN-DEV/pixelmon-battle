@@ -517,6 +517,78 @@
       "to": "src/dragorules.js",
       "check": "ast",
       "vendorSha256": "ec0ff54bf111ccebb6cf714e25e93f505c6b32bb470f406221e057ddb7c34d46"
+    },
+    {
+      "from": "vendor/pixelmon-battle/balance.js",
+      "to": "src/balance.js",
+      "check": "ast",
+      "vendorSha256": "bbaed814681f6600258fef8a3c1bae0771a38b0ec92f61b17a1b4f35b10a0237"
+    },
+    {
+      "from": "vendor/pixelmon-battle/grid.js",
+      "to": "src/grid.js",
+      "check": "ast",
+      "vendorSha256": "4548ced821c7a097a836ca5defe46fd48d587d04e4e0dce4b0a9097089667509"
+    },
+    {
+      "from": "vendor/pixelmon-battle/helditems.js",
+      "to": "src/helditems.js",
+      "check": "ast",
+      "vendorSha256": "483790015aae8e7769d4c43bcd9489e280db3cd6e2f5b60b59ce90e4ed663433"
+    },
+    {
+      "from": "vendor/pixelmon-battle/mirrorrules.js",
+      "to": "src/mirrorrules.js",
+      "check": "ast",
+      "vendorSha256": "88f8303e3adfe10ef95d7af1a56832df5835d20ad5a6b2099e0e4816cbabcd2e"
+    },
+    {
+      "from": "vendor/pixelmon-battle/achievements.js",
+      "to": "src/achievements.js",
+      "check": "ast",
+      "vendorSha256": "d2ce3a4e688dec1ebc250b888df8ac9c242d7c8e664bd4193e04aff09e15efb1"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/colour.js",
+      "to": "src/view3d/colour.js",
+      "check": "ast",
+      "vendorSha256": "6c66a15cd5968939c8c84bf8297eb5933dd1f939275fafe02fc00f2232098845"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/attackstyles.js",
+      "to": "src/view3d/attackstyles.js",
+      "check": "ast",
+      "vendorSha256": "412c7e8ec86cf5bc1ade41144efadd42492d0f569d9fa8b8f217936d21eed3cd"
+    },
+    {
+      "from": "vendor/pixelmon-battle/promo.js",
+      "to": "src/promo.js",
+      "check": "ast",
+      "vendorSha256": "49de4405e2812cfee282d2df7889cef6334276ace0ff12979caf75aaf9f7c22b"
+    },
+    {
+      "from": "vendor/pixelmon-battle/ranks.js",
+      "to": "src/ranks.js",
+      "check": "ast",
+      "vendorSha256": "c7edbc667f11b939c32276db2e66efe84eb00a1f4162999903124bfbdc17f914"
+    },
+    {
+      "from": "vendor/pixelmon-battle/move.js",
+      "to": "src/move.js",
+      "check": "ast",
+      "vendorSha256": "483f6eb4c53b7003a9f20fedfe62a733c49ad108525b2ab52c6073012946b770"
+    },
+    {
+      "from": "vendor/pixelmon-battle/buff1206.js",
+      "to": "src/buff1206.js",
+      "check": "ast",
+      "vendorSha256": "d5302ac710b62a4f9a98d52599717a5997ba0bb2ba1692f1452a68a4dc4b76a0"
+    },
+    {
+      "from": "vendor/pixelmon-battle/cuprules.js",
+      "to": "src/cuprules.js",
+      "check": "ast",
+      "vendorSha256": "bb47b8248b6c1c61cdaa36c14d8a41e0a167660bdb1490a3f578add978ce6512"
     }
   ]
 }
