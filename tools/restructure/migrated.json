@@ -841,6 +841,18 @@
       "to": "src/lroom.js",
       "check": "ast",
       "vendorSha256": "38c6ca12f90edf5438024025b321effcdebcf1cf49ec90fe66719ff840641c7e"
+    },
+    {
+      "from": "vendor/pixelmon-battle/doll.js",
+      "to": "src/doll.js",
+      "check": "ast",
+      "vendorSha256": "6d39f78fc17702a17e9cf9ea74a3c5d8fea53453091edd3af3b90fd7f0cc3346"
+    },
+    {
+      "from": "vendor/pixelmon-battle/dolledit.js",
+      "to": "src/dolledit.js",
+      "check": "ast",
+      "vendorSha256": "58b64c0593d6d7a6714615b3e9ab453b8ffa849347efff62c8387885c84b0106"
     }
   ]
 }
