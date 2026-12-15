@@ -1,0 +1,4 @@
+{
+  "about": "Files moved out of vendor/pixelmon-battle (docs/restructure-plan.md). check: bytes = same bytes; ast = same canonical form (tests/equivalence/canonicalize.js). vendorSha256: the vendor file when it moved; it must not change after (vendor is frozen for moved files).",
+  "files": []
+}
