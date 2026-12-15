@@ -259,3 +259,19 @@ html #filters .seg { flex-wrap: wrap; }
 }
 #roster .card .infobtn { width: 18px; height: 18px; font-size: 11px; }
 #roster .card:has(.infobtn) .num { left: 26px; top: 6px; }
+/* the signature buttons: Mega / form, and Hoopa's Hyperspace Hole beside it. A computer: as if not wrapped. A phone: they share
+   the site's one place for the Mega button (phone.css "mega"), one over the other */
+.sigbtns { display: contents; }
+@media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 700px) {
+  body.myfight[data-screen=battle] .sigbtns { grid-area: mega; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; }
+  body.myfight[data-screen=battle] #ringBtn { width: 100%; min-width: 0; margin: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body.myfight[data-screen=battle] #ringBtn { min-height: 32px; height: 32px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  body.myfight[data-screen=battle] #ringBtn { min-height: 28px; height: 28px; font-size: 11px; }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  body.myfight[data-screen=battle] .sigbtns:has(#ringBtn:not([hidden])) > .mega { min-height: 40px; height: 40px; font-size: 12px; }
+}

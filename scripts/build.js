@@ -9,7 +9,11 @@ fs.rmSync(DIST, { recursive: true, force: true });
 for (const dir of ['js', 'css']) {
   fs.mkdirSync(path.join(DIST, dir), { recursive: true });
   for (const f of fs.readdirSync(path.join(SRC, dir))) {
-    const src = fs.readFileSync(path.join(SRC, dir, f), 'utf8'), out = f.replace(/\.(js|css)$/, '.min.$1');
+    // a module of ours imported from another ('/js/name.js') is pointed at its .min file too, as the pages are below
+    const src = fs.readFileSync(path.join(SRC, dir, f), 'utf8').replace(/(['"])\/js\/([\w-]+)\.js\1/g, (spec, q, name) => {
+      if (!fs.existsSync(path.join(SRC, 'js', `${name}.js`))) throw new Error(`${f}: ${spec} has no file in src/js`);
+      return `${q}/js/${name}.min.js${q}`;
+    }), out = f.replace(/\.(js|css)$/, '.min.$1');
     // no bundling and no format: imports stay as they are (the site's modules load at run time), top-level names are kept
     const { code } = transformSync(src, { loader: dir, minify: true, sourcefile: f });
     fs.writeFileSync(path.join(DIST, dir, out), code);

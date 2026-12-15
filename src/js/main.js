@@ -1,4 +1,5 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
+import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '/js/hyperspace-hole.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -258,6 +259,7 @@ function drawEditor() {
   if (p.gmax) ab('G-Max', p.gmaxMove, 'Gimmick G-Max: hoá khổng lồ, +50% HP, mọi chiêu thành Max move trong vài đòn.');
   if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
   if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
+  if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${HYPERSPACE_HOLE.name}`), el('span', '', HYPERSPACE_HOLE.desc)); abil.append(d); }
   const statbox = el('div', 'statbox'), stats = el('div', 'stats');
   for (const [s, label] of Object.entries(STATS)) {
     const v = p.stats?.[s] ?? 0, row = el('div', 'stat'), bar = el('div', 'sbar'), fill = el('i');
@@ -731,10 +733,15 @@ async function startBattle() {
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
   const formKeys = teams.flatMap(t => t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []));
-  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
+  const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
+  const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
-  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map() };
+  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
+  // Hyperspace Hole: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
+  // fighter → { last (the tick of its last summon), want, bot, level, summon (the one out), lastKey }
+  g.summons = summonKeys.map(k => ({ k, spec: b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])] })).filter(s => s.spec?.dex && b.assets.species[s.spec.dex]);
   // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
   // fighter → { specs, labels, at, last, want (the form asked for), bot, level, next (a bot's next look) }
   teams.forEach((t, ti) => {
@@ -745,6 +752,7 @@ async function startBattle() {
       const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
+    t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
   });
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
@@ -777,6 +785,7 @@ async function startBattle() {
     acc += Math.min(250, now - last) * 60 / 1000; last = now;
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
+      if (g.rings.size && !b.done) ringTick(g);
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1057,6 +1066,28 @@ function changeForm(b, f, fm, to) {
   b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
 
+// Hyperspace Hole (hyperspace-hole.js): any form of Hoopa, a skin too
+const isHoopa = k => /^hoopa/.test(k);
+// the Hoopa out at your place: { f, rg }
+const ringHere = g => { const f = g.b.fighters[seatOf(g)], rg = f && g.rings.get(f); return rg && !f.fainted ? { f, rg } : null; };
+// Each tick: a summon asked for (your press, or a bot's once its rings are ready: at once at level 5 … 4 s later at 1) opens once
+// Hoopa can act and the rings have cooled down. The legendary: at random, not one out, not the last one called
+function ringTick(g) {
+  const { b } = g;
+  for (const [f, rg] of g.rings) {
+    if (rg.summon?.done) rg.summon = null;
+    if (f.fainted || !b.fighters.includes(f)) { rg.want = false; continue; }
+    if (rg.bot && b.tick - rg.last >= RING_COOLDOWN_TICKS + 60 * (5 - rg.level)) rg.want = true;
+    if (!rg.want || rg.summon || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - rg.last < RING_COOLDOWN_TICKS) continue;
+    const foe = foeOf(b, f), out = new Set(b.fighters.map(x => x?.spec?.dex));
+    const pool = g.summons.filter(s => !out.has(s.spec.dex) && s.k !== rg.lastKey);
+    if (!foe || !pool.length) continue;
+    const { k, spec } = pick(pool, 1)[0];
+    rg.want = false; rg.last = b.tick; rg.lastKey = k;
+    rg.summon = startSummon(b, f, foe, spec);
+  }
+}
+
 // bench buttons, as the site builds them
 function buildBench(g) {
   const t = g.teams[0];
@@ -1199,6 +1230,15 @@ function drawControls(g) {
     btn.classList.toggle('done', !!fh.fm.done); btn.classList.toggle('want', want);
     btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig ? sig.cd || 0 : FORM_CD));
   }
+  const rh = ringHere(g);   // (Hyperspace Hole: a button of its own next to Prison Bottle, naming the legendary while it is out)
+  $('ringBtn').hidden = !rh;
+  if (rh) {
+    const btn = $('ringBtn'), { rg } = rh;
+    btn.textContent = rg.summon ? `${HYPERSPACE_HOLE.name} · ${rg.summon.ally.name}` : HYPERSPACE_HOLE.name;
+    btn.title = `Cơ chế đặc trưng: ${HYPERSPACE_HOLE.desc}`;
+    btn.disabled = b.done || !!rg.summon;
+    btn.classList.toggle('want', rg.want); btn.classList.toggle('waiting', !rg.want && !rg.summon && b.tick - rg.last < RING_COOLDOWN_TICKS);
+  }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
   $('dodgeBtn').hidden = !g.manual; $('dodgeBtn').classList.toggle('cooling', dodge > 0); $('dodgeBtn').style.setProperty('--cd', `${Math.min(1, dodge / 90) * 100}%`);
@@ -1280,6 +1320,7 @@ $('megaBtn').onclick = () => {
   if (!fh) return send({ kind: 'mega' });
   fh.fm.want = fh.fm.want != null ? null : fh.fm.sig ? 0 : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel; a mechanic picks its form when used)
 };
+$('ringBtn').onclick = () => { const rh = game && ringHere(game); if (rh) rh.rg.want = !rh.rg.want; };   // (pressed again while waiting: cancel)
 $('guardBtn').onclick = () => send({ kind: 'guard' });
 $('dodgeBtn').onclick = () => send({ kind: 'dodge' });
 let muted = false;
