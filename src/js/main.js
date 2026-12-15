@@ -111,10 +111,11 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
   ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
-  ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
   giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
-  cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill' };
+  cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill',
+  keldeo: 'Ordinary' };
 // (Arceus: its 18 types; Deoxys's other colours)
 FORMS.push(['arceus', ...Object.keys(INFO).filter(k => /^arceus./.test(k) && !INFO[k].skinOf)], ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
 const FORM_OF = {};
@@ -152,6 +153,8 @@ const SIGS = {
     desc: 'Meloetta hát Relic Song để đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong anime: Pirouette hợp với chiêu vật lý. Hồi 6 giây.' },
   zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
     desc: 'Power Construct: khi máu xuống dưới 50%, các Cell tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
+  keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
+    desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
     desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
   kyurem: { name: 'DNA Splicers', once: true, pick: powerUp, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
@@ -1179,6 +1182,8 @@ function hungerSwitch(b, f, fm) { return 1 - fm.at; }
 function shieldsDown(b, f, fm) { return f.hp / f.maxHp <= .5 ? 1 : 0; }
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
+// Resolute Form: below half its HP Keldeo finds its resolve, as in the movie
+function resolute(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Resolute'); }
 // Forecast: the form of the weather out
 function forecast(b, f, fm) { return fm.labels.indexOf({ sun: 'Sunny', rain: 'Rainy', hail: 'Snowy' }[weatherOf(b)] || 'Normal'); }
 // Zen Mode: below half its HP Zen, above it Standard

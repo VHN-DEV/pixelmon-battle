@@ -97,7 +97,8 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 - Tornadus và Thundurus dạng Therian (`public/assets/sprites/0641-0001`, `0642-0001`): cắt từ bộ "PMD custom sprites" của [PowerCristal](https://www.deviantart.com/powercristal). Tác giả để "No License" trên DeviantArt.
 - Cũng từ bộ của PowerCristal, cắt bằng `tools/sprites/powercristal.js`:
   - các hoạt ảnh của Stunfisk (`0618`), trừ Rotate (của SpriteCollab);
-  - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`), Frillish (`0592`), Bouffalant (`0626`) và Zebstrika (`0523`).
+  - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`), Frillish (`0592`), Bouffalant (`0626`) và Zebstrika (`0523`);
+  - Keldeo dạng Resolute (`0647-0001`) và hai skin của Mewtwo: Armored (`0150-0006`) và khoác áo choàng (`0150-0007`).
 
 ### Tham số hữu ích khi thử
 

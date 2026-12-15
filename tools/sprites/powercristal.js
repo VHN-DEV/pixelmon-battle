@@ -4,7 +4,7 @@
 // ("Idle/Movement/Attack", "Special Attack", "Hurt", "Asleep"), on a flat background, with a portrait in a corner. The plan,
 // tools/sprites/powercristal.json, says per Pokémon where each group is and which directions its rows are; this tool:
 //   - finds the sprites of a group (the connected shapes in its region, read top to bottom, left to right: direction by direction,
-//     frame by frame within a direction);
+//     frame by frame within a direction; where two touch on the sheet, the plan cuts them apart: "cuts");
 //   - lines every frame of a direction up with the first idle frame by matching their pixels, so the body stays still while the
 //     tail or the arms move, and the animations do not jump when the game switches between them;
 //   - builds the game's sheet per animation: a column per frame, 8 rows (Down, DownRight, Right, UpRight, Up, UpLeft, Left,
@@ -28,8 +28,15 @@ const SMALL_SHAPE = 40;    // (pixels: fewer, a shape is a spark or a star of a 
 const SEARCH = 12;         // (how far, in pixels, a frame may be shifted to match the reference)
 const PAD = 4;             // (empty pixels round the widest sprite of a cell)
 
-/** The sprites of a sheet region, in reading order: [{ x0, y0, x1, y1, pixels: [{ x, y, rgb }] }] (x1 / y1 inclusive). */
-function findSprites(img, isInk, [rx0, ry0, rx1, ry1], gap = MERGE_GAP) {
+/**
+ * The sprites of a sheet region, in reading order: [{ x0, y0, x1, y1, pixels: [{ x, y, rgb }] }] (x1 / y1 inclusive).
+ * cuts: lines no shape crosses, for two sprites drawn touching: ['x', at, from, to] between columns at - 1 and at, over rows
+ * from..to; ['y', at, from, to] between rows at - 1 and at, over columns from..to.
+ */
+function findSprites(img, isInk, [rx0, ry0, rx1, ry1], gap = MERGE_GAP, cuts = []) {
+  const crosses = (px, py, nx, ny) => cuts.some(([axis, at, from, to]) => (axis === 'x'
+    ? (px < at) !== (nx < at) && Math.max(py, ny) >= from && Math.min(py, ny) <= to
+    : (py < at) !== (ny < at) && Math.max(px, nx) >= from && Math.min(px, nx) <= to));
   const seen = new Uint8Array(img.width * img.height), shapes = [];
   for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) {
     if (seen[y * img.width + x] || !isInk(x, y)) continue;
@@ -41,7 +48,7 @@ function findSprites(img, isInk, [rx0, ry0, rx1, ry1], gap = MERGE_GAP) {
       shape.x0 = Math.min(shape.x0, px); shape.x1 = Math.max(shape.x1, px); shape.y0 = Math.min(shape.y0, py); shape.y1 = Math.max(shape.y1, py);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = px + dx, ny = py + dy;
-        if (nx < rx0 || nx > rx1 || ny < ry0 || ny > ry1 || seen[ny * img.width + nx] || !isInk(nx, ny)) continue;
+        if (nx < rx0 || nx > rx1 || ny < ry0 || ny > ry1 || seen[ny * img.width + nx] || !isInk(nx, ny) || crosses(px, py, nx, ny)) continue;
         seen[ny * img.width + nx] = 1;
         stack.push([nx, ny]);
       }
@@ -112,7 +119,8 @@ function build(key) {
   // each group's sprites: group.frames[frame][sheet direction] (a group drawn once for every direction: [frame][0])
   const groups = {};
   for (const [name, g] of Object.entries(plan.groups)) {
-    const sprites = findSprites(img, inkOn(g.region), g.region, g.gap), dirs = g.oneDirection ? 1 : plan.dirs.length;
+    const isInk = inkOn(g.region), dirs = g.oneDirection ? 1 : plan.dirs.length;
+    const sprites = findSprites(img, isInk, g.region, g.gap, g.cuts);
     if (sprites.length !== g.frames * dirs)
       throw new Error(`${key} ${name}: ${sprites.length} sprites in the region, expected ${g.frames} frames x ${dirs} directions: ` +
         sprites.map((s) => `[${s.x0},${s.y0},${s.x1},${s.y1}]`).join(' '));
@@ -120,8 +128,9 @@ function build(key) {
   }
 
   // the reference of each sheet direction: the first frame the idle uses; every other frame's ground point lined up with it
-  const idle = plan.anims.Idle, refs = plan.dirs.map((_, d) => {
-    const sprite = groups[idle.group][idle.use[0]][d];
+  const idle = plan.anims.Idle, [idleGroup, idleFrame] = Array.isArray(idle.use[0]) ? idle.use[0] : [idle.group, idle.use[0]];
+  const refs = plan.dirs.map((_, d) => {
+    const sprite = groups[idleGroup][idleFrame][d];
     return { sprite, ground: groundPoint(sprite, null) };
   });
   const grounds = new Map();
@@ -132,15 +141,15 @@ function build(key) {
   const dir = path.join(ROOT, 'public/assets/sprites', plan.dex), anims = {}, xml = [];
   fs.mkdirSync(dir, { recursive: true });
   for (const [anim, a] of Object.entries(plan.anims)) {
-    const group = groups[a.group], oneDirection = plan.groups[a.group].oneDirection;
     if (a.use.length !== a.durations.length) throw new Error(`${key} ${anim}: ${a.use.length} frames, ${a.durations.length} durations`);
-    // cells[frame][game row]: the sprite's pixels round its ground point
-    const cells = a.use.map((f) => GAME_ROWS.map((row) => {
-      if (oneDirection) return placed(group[f][0], grounds.get(group[f][0]), false);
+    // cells[frame][game row]: the sprite's pixels round its ground point. A frame: its number in the animation's group, or
+    // [group, number] for one of another group (an idle drawn with one frame borrows a movement one)
+    const cells = a.use.map((u) => GAME_ROWS.map((row) => {
+      const [name, f] = Array.isArray(u) ? u : [a.group, u], frame = groups[name][f];
+      if (plan.groups[name].oneDirection) return placed(frame[0], grounds.get(frame[0]), false);
       const drawn = plan.dirs.indexOf(row), d = drawn >= 0 ? drawn : plan.dirs.indexOf(MIRROR[row]);
       if (d < 0) throw new Error(`${key}: no ${row} or ${MIRROR[row]} row in the sheet`);
-      const sprite = group[f][d];
-      return placed(sprite, grounds.get(sprite), drawn < 0);
+      return placed(frame[d], grounds.get(frame[d]), drawn < 0);
     }));
     const all = cells.flat(2);
     const left = Math.max(...all.map((p) => -p.x)), right = Math.max(...all.map((p) => p.x + 1));
