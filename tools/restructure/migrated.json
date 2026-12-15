@@ -679,6 +679,24 @@
       "to": "src/dojo.js",
       "check": "ast",
       "vendorSha256": "3476b37b2c3ccd63097c8bd98658a154cd04f657ee6110eadede9d4a13c85909"
+    },
+    {
+      "from": "vendor/pixelmon-battle/broadcast.js",
+      "to": "src/broadcast.js",
+      "check": "ast",
+      "vendorSha256": "84de6797a5b16463da7f1d81932137bdedd7ecd51244476a0659d3a76413e53b"
+    },
+    {
+      "from": "vendor/pixelmon-battle/tickets.js",
+      "to": "src/tickets.js",
+      "check": "ast",
+      "vendorSha256": "b25b42f2d7565ca97a3388c4138d068225b794844c33634db8ba66184db9aafc"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/arenas/kit.js",
+      "to": "src/view3d/arenas/kit.js",
+      "check": "ast",
+      "vendorSha256": "50d23d86daadfebde7c3e1d94047def34a1a07ffbecac3d35c07fb460fdcc80d"
     }
   ]
 }
