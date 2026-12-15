@@ -116,8 +116,11 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // Cơ chế đặc trưng (signature mechanics): a family's own form change, fixed, on the form button in battle and not one of the four moves,
 // as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates);
 // botPick: a bot's, when not pick; once: one use a battle, no way back; auto: it happens by itself (the button only shows it); engine: the engine's own (Aegislash)
+// engine: the engine runs it, as the species' ability (ability), the card and the info panel only tell of it
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: used by itself as it comes out (Ditto's Imposter), the button for later
+const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
+  desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
     desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Hồi 8 giây.' },
@@ -155,14 +158,22 @@ const SIGS = {
     desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
   ditto: { name: 'Transform', solo: true, copy: true, onEntry: true, cd: 300, pick: transformInto, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
     desc: 'Imposter + Transform: vừa ra sân Ditto tự biến thành Pokémon đối thủ, như trong phim: chép hình dạng, hệ, chỉ số (trừ HP), ability và cả 4 chiêu. Đối thủ đổi con khác thì bấm Transform để chép con mới. Rút về thì Ditto trở lại hình gốc. Hồi 5 giây.' },
-  aegislash: { name: 'Stance Change', engine: true,
+  zoroark: ILLUSION, zorua: ILLUSION,
+  mimikyu: { name: 'Disguise', engine: true, ability: 'Disguise',
+    desc: 'Disguise: bộ đồ hoá trang Pikachu đỡ trọn đòn đầu tiên rồi gục xuống, Mimikyu lộ mặt thật như trong anime; từ đòn thứ hai mới mất máu. Tự động.' },
+  shedinja: { name: 'Wonder Guard', engine: true, ability: 'Wonder Guard',
+    desc: 'Wonder Guard: chỉ đòn siêu hiệu quả mới làm Shedinja mất máu; độc, bỏng, thời tiết, bẫy và phản lực không làm gì được. Đổi lại Shedinja chỉ có 1 HP. Tự động.' },
+  aegislash: { name: 'Stance Change', engine: true, ability: 'Stance Change',
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
 const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#ff7ad9', '#7ab8ff', '#ffe07a'],
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
-const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? k === 'aegislash' : s.solo || FORM_OF[k]) ? s : null; };
+const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability : s.solo || FORM_OF[k]) ? s : null; };
+// an engine-run mechanic's ability the engine's data leaves off a species (Zorua's Illusion: an Asterra / pmd species); given to its spec
+const ENGINE_SIG_ABILITIES = new Set(['Illusion', 'Disguise', 'Wonder Guard']);
+const grantSigAbility = (spec, ability) => { if (spec && !spec.rkAbility && ENGINE_SIG_ABILITIES.has(ability)) Object.assign(spec, { rkAbility: ability, abilityName: ability.toUpperCase() }); };
 const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
   : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
@@ -776,7 +787,7 @@ async function startBattle() {
       if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: MEGA_SIG });
     }
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
-    t.mons.forEach((k, i) => fighters?.[i] && grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable));   // (before the fight: the engine acts on a setter as it comes out)
+    t.mons.forEach((k, i) => { if (fighters?.[i]) { grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable); grantSigAbility(fighters[i].spec, INFO[k].ability); } });   // (before the fight: the engine acts on a setter as it comes out)
   });
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
