@@ -9,6 +9,8 @@ import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/j
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/js/hunger-switch.js';
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/js/gulp-missile.js';
 import { installDancer } from '/js/dancer.js';
+import { DRIVE_DESC, driveType, installDrive } from '/js/drive.js';
+import { FLOWER_GIFT_DESC, installFlowerGift } from '/js/flower-gift.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -106,9 +108,11 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
+  ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
-  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry' };
+  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
+  cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill' };
 // (Arceus: its 18 types; Deoxys's other colours)
 FORMS.push(['arceus', ...Object.keys(INFO).filter(k => /^arceus./.test(k) && !INFO[k].skinOf)], ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
 const FORM_OF = {};
@@ -177,6 +181,12 @@ const SIGS = {
   tatsugiri: { name: 'Commander', engine: true, ability: 'Commander', desc: COMMANDER_DESC },
   kecleon: { name: 'Color Change', engine: true, keys: ['kecleon'], desc: COLOR_CHANGE_DESC },
   cramorant: { name: 'Gulp Missile', engine: true, keys: ['cramorant'], desc: GULP_DESC },
+  cherrim: { name: 'Flower Gift', auto: true, cd: 30, when: 'trời nắng', pick: flowerGift, cols: ['#ff8ac8', '#ffd870', '#ffffff'], desc: FLOWER_GIFT_DESC },
+  genesect: { name: 'Drive', cd: 300, pick: drivePick, cols: ['#4a8cf0', '#ffd23a', '#ff6a3a', '#9ae8ff'], desc: DRIVE_DESC },
+  golisopod: { name: 'Emergency Exit', engine: true, ability: 'Emergency Exit',
+    desc: 'Emergency Exit: một đòn làm máu Golisopod tụt xuống dưới nửa thì được đổi Pokémon ngay, không phải chờ, như trong game. Tự động.' },
+  wimpod: { name: 'Wimp Out', engine: true, keys: ['wimpod'],
+    desc: 'Wimp Out: một đòn làm máu Wimpod tụt xuống dưới nửa thì được đổi Pokémon ngay, không phải chờ (Wimpod nhút nhát bỏ chạy), như trong game. Tự động.' },
   morpeko: { name: 'Hunger Switch', auto: true, quick: true, cd: HUNGER_TICKS, when: 'mỗi 3,6 giây', pick: hungerSwitch, cols: ['#ffd23a', '#7a4ad8'], desc: HUNGER_DESC },
   wishiwashi: { name: 'Schooling', engine: true, ability: 'Schooling',
     desc: 'Schooling: Wishiwashi đánh trong hình dạng cả đàn cá khổng lồ (chỉ số rất cao), như trong anime. Máu còn 25% trở xuống thì đàn cá tan, chỉ còn một con cá nhỏ. Tự động.' },
@@ -193,8 +203,12 @@ const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
 const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability || s.keys?.includes(k) : s.solo || FORM_OF[k]) ? s : null; };
 // an engine-run mechanic's ability the engine's data leaves off a species (Zorua's Illusion: an Asterra / pmd species); given to its spec
-const ENGINE_SIG_ABILITIES = new Set(['Illusion', 'Disguise', 'Wonder Guard']);
-const grantSigAbility = (spec, ability) => { if (spec && !spec.rkAbility && ENGINE_SIG_ABILITIES.has(ability)) Object.assign(spec, { rkAbility: ability, abilityName: ability.toUpperCase() }); };
+const ENGINE_SIG_ABILITIES = new Set(['Illusion', 'Disguise', 'Wonder Guard', 'Emergency Exit']);
+const ENGINE_ABILITY_AS = { 'Wimp Out': 'Emergency Exit' };   // (an ability the engine runs under another's name, the same in the games)
+const grantSigAbility = (spec, ability) => {
+  const runs = ENGINE_ABILITY_AS[ability] || ability;
+  if (spec && (!spec.rkAbility || spec.rkAbility === ability) && ENGINE_SIG_ABILITIES.has(runs)) Object.assign(spec, { rkAbility: runs, abilityName: ability.toUpperCase() });
+};
 const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
   : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
@@ -846,6 +860,8 @@ async function startBattle() {
   g.tera = installTera(b);
   g.colorChange = installColorChange(b, TC);
   installHungerSwitch(b);
+  installDrive(b);
+  installFlowerGift(b);
   g.dancer = installDancer(b);
   g.gulp = installGulpMissile(b, Object.fromEntries(preyKeys.map(k => [k, b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])]]).filter(([, s]) => s?.dex && b.assets.species[s.dex])));
   g.shieldsDown = installShieldsDown(b);
@@ -1138,6 +1154,16 @@ function sketch(b, f, fm) {
     b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .5, vx: Math.cos(a) * 2.4, vy: Math.sin(a) * 1.4 - .6, grav: .08, drag: .04, life: 30, size: 4, size1: 2, stops: [[0, c, 1], [1, c, 0]], shape: 'px', add: false });
   }
   b.sfx?.('og11ma_glint', .5, f.x, 1.4);
+}
+// Flower Gift: Sunshine in harsh sunlight, Overcast otherwise
+function flowerGift(b, f, fm) { return weatherOf(b) === 'sun' ? 1 : 0; }
+// Drive: the Drive (or none) whose type hits the foe hardest with its Normal moves; -1: the one it has
+function drivePick(b, f, fm) {
+  const o = foeOf(b, f);
+  if (!o) return -1;
+  const sc = fm.specs.map((s, i) => b.typeEff(driveType(s) || 'normal', o.types) + (i === fm.at ? .01 : 0));   // (a tie: the one it has)
+  const best = sc.indexOf(Math.max(...sc));
+  return best === fm.at ? -1 : best;
 }
 // Hunger Switch: the other mode, each time its wait (cd) is over
 function hungerSwitch(b, f, fm) { return 1 - fm.at; }
