@@ -589,6 +589,66 @@
       "to": "src/cuprules.js",
       "check": "ast",
       "vendorSha256": "bb47b8248b6c1c61cdaa36c14d8a41e0a167660bdb1490a3f578add978ce6512"
+    },
+    {
+      "from": "vendor/pixelmon-battle/itemicons.js",
+      "to": "src/itemicons.js",
+      "check": "ast",
+      "vendorSha256": "c609a4ad26d4d3bc224d7073dde0b642b0263b9248d625d7377fcf55f9054f15"
+    },
+    {
+      "from": "vendor/pixelmon-battle/cosmetics.js",
+      "to": "src/cosmetics.js",
+      "check": "ast",
+      "vendorSha256": "a3695c18c764b01bd5a1bf27b8275641f57cf8287a7776512da49bfb3fd2adf4"
+    },
+    {
+      "from": "vendor/pixelmon-battle/shouts.js",
+      "to": "src/shouts.js",
+      "check": "ast",
+      "vendorSha256": "3556290c28f342c14931a159d3c1a4ba2e62ff384d7012f31598bcba949ea904"
+    },
+    {
+      "from": "vendor/pixelmon-battle/bracketview.js",
+      "to": "src/bracketview.js",
+      "check": "ast",
+      "vendorSha256": "5b78dec1850029be204951656f5a93a55272d45ab33d3ff2f7cea5dd38481082"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/trainers.js",
+      "to": "src/view3d/trainers.js",
+      "check": "ast",
+      "vendorSha256": "cb608fe3345e7fc92ca214152daca985be37b6e66527eeb9ef277724d33f7fa1"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/cards.js",
+      "to": "src/view3d/cards.js",
+      "check": "ast",
+      "vendorSha256": "5c5a0bffbeaff3fb6d8b20203c99857f85df03af26a150c0af5137bffd49147e"
+    },
+    {
+      "from": "vendor/pixelmon-battle/controls.js",
+      "to": "src/controls.js",
+      "check": "ast",
+      "vendorSha256": "780c9b40fd305503a77831294939b80cd3ca5c152cf2a91d780429453a2d75c3"
+    },
+    {
+      "from": "vendor/pixelmon-battle/roompaint.js",
+      "to": "src/roompaint.js",
+      "check": "ast",
+      "vendorSha256": "b1f16c83c6649c992e476e884db7e97f9a3729dde2ee3d42351dd07004bb52cb"
+    },
+    {
+      "from": "vendor/pixelmon-battle/gigasrules.js",
+      "to": "src/gigasrules.js",
+      "check": "ast",
+      "vendorSha256": "df68791a0925a0683df9f3542181ced9650e8f4f1ef6a1ccf0f62c77e93a8c02"
+    },
+    {
+      "from": "vendor/pixelmon-battle/abilities.js",
+      "to": "src/abilities.js",
+      "check": "ast",
+      "vendorSha256": "4a2024a385ff158f8cd0b30251c3e0c9512718b537cd492a7a0f637abd10e3ee"
     }
   ]
 }
