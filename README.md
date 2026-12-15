@@ -95,6 +95,9 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 
 - Phần lớn hình Pokémon bổ sung lấy từ [PMD SpriteCollab](https://sprites.pmdcollab.org) (tác giả ghi trong `tracker.json` của kho đó).
 - Tornadus và Thundurus dạng Therian (`public/assets/sprites/0641-0001`, `0642-0001`): cắt từ bộ "PMD custom sprites" của [PowerCristal](https://www.deviantart.com/powercristal). Tác giả để "No License" trên DeviantArt.
+- Cũng từ bộ của PowerCristal, cắt bằng `tools/sprites/powercristal.js`:
+  - các hoạt ảnh của Stunfisk (`0618`), trừ Rotate (của SpriteCollab);
+  - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`), Frillish (`0592`), Bouffalant (`0626`) và Zebstrika (`0523`).
 
 ### Tham số hữu ích khi thử
 
