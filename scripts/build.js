@@ -1,6 +1,6 @@
 // Builds src/ into dist/: every file in src/js and src/css minified to .min.js / .min.css, and the pages pointed at them; every
-// other file of src/ (in folders: code moved out of vendor/, served at its old path) minified (.js, .css) or copied, keeping its
-// name; and engine.bundle.js built from engine/ (engine/build.js).
+// other file of src/ (code moved out of vendor/, served at its old path) minified (.js, .css) or copied, keeping its name; and
+// engine.bundle.js built from engine/ (engine/build.js).
 // public/ and vendor/pixelmon-battle/ are not copied: the dev server (--dist) and the APK serve them next to dist/.
 // Run: npm run build
 const fs = require('fs'), path = require('path'), { transformSync } = require('esbuild');
@@ -34,14 +34,17 @@ for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.html'))) {
 }
 // the rest of src/: files at the paths the game asks for them (imports and fetches name them there), so names stay
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-const rest = fs.readdirSync(SRC, { withFileTypes: true }).filter(e => e.isDirectory() && !['js', 'css'].includes(e.name)).flatMap(e => walk(path.join(SRC, e.name)));
+const rest = walk(SRC).filter(file => {
+  const [top, ...below] = path.relative(SRC, file).split(path.sep);
+  return below.length ? !['js', 'css'].includes(top) : !top.endsWith('.html');   // the pages and src/js, src/css are built above
+});
 for (const file of rest) {
   const rel = path.relative(SRC, file), out = path.join(DIST, rel), loader = path.extname(file).slice(1);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   if (loader === 'js' || loader === 'css') fs.writeFileSync(out, transformSync(fs.readFileSync(file, 'utf8'), { loader, minify: true, sourcefile: rel }).code);
   else fs.copyFileSync(file, out);
 }
-if (rest.length) console.log(`${rest.length} files in src/ folders`);
+if (rest.length) console.log(`${rest.length} other files of src/`);
 // the engine: not minified again, it ships minified; its patches' preludes stay readable
 const engine = buildEngine();
 fs.writeFileSync(path.join(DIST, 'engine.bundle.js'), engine);

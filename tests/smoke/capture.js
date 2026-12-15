@@ -1,5 +1,6 @@
 // Screenshots of the game's pages, for the before / after comparison of each restructure step (docs/restructure-plan.md, check 4.5).
-// Run: node tests/smoke/capture.js <output folder>     e.g. before a step into shots/before, after it into shots/after
+// Run: node tests/smoke/capture.js <output folder> [--dist]     e.g. before a step into shots/before, after it into shots/after;
+// --dist shoots the build (run npm run build first) instead of src/
 // Each page is shot once its `ready` expression holds in the page (at most READY_TIMEOUT_MS) and SETTLE_MS more have passed;
 // errors the page throws are listed with the shots.
 const path = require('node:path');
@@ -26,8 +27,8 @@ async function waitUntilReady(page, readyExpression) {
   return false;
 }
 
-async function capturePages(outputDir) {
-  const server = await startTestServer();
+async function capturePages(outputDir, { dist = false } = {}) {
+  const server = await startTestServer({ dist });
   const chrome = await launchChrome({ width: 1280, height: 800 });
   const report = [];
   try {
@@ -51,10 +52,10 @@ async function capturePages(outputDir) {
 if (require.main === module) {
   const outputDir = process.argv[2];
   if (!outputDir) {
-    console.error('usage: node tests/smoke/capture.js <output folder>');
+    console.error('usage: node tests/smoke/capture.js <output folder> [--dist]');
     process.exit(2);
   }
-  capturePages(outputDir).then(
+  capturePages(outputDir, { dist: process.argv.includes('--dist') }).then(
     (report) => {
       for (const { name, file, isReady, pageErrors } of report) {
         console.log(

@@ -15,10 +15,13 @@ function findFreePort() {
   });
 }
 
-/** @returns {Promise<{ url: string, stop: () => void }>} the server's origin and a function that ends it */
-async function startTestServer() {
+/**
+ * @param {{ dist?: boolean }} [options] dist: serve the build (dist/, as npm run preview) instead of src/
+ * @returns {Promise<{ url: string, stop: () => void }>} the server's origin and a function that ends it
+ */
+async function startTestServer({ dist = false } = {}) {
   const port = await findFreePort();
-  const server = spawn(process.execPath, [DEV_SERVER], {
+  const server = spawn(process.execPath, [DEV_SERVER, ...(dist ? ['--dist'] : [])], {
     env: { ...process.env, PORT: String(port) },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
