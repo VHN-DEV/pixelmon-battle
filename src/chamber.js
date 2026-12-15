@@ -644,7 +644,7 @@ function paintRoom(room, rows) {
 }
 /**
  * Adds the back door's pictures to door: slab (the closed stone, cut from the room picture) and slabCut (with lit edges, drawn
- * as it slides up), open (the passage behind: steps up to a bright light), and the light that spills onto the floor in front
+ * as it sinks), open (the passage behind: steps up to a bright light), and the light that spills onto the floor in front
  * (spill, a fan with ray texture; rays, its bright rays; fan(x, y, rays) its strength; placed at fx, fy, size fw × fh).
  */
 function paintBackDoor(door, image, width, height, kinds, FLOOR) {
@@ -1422,7 +1422,7 @@ async function createChamber(host, options) {
       true
     );
   }
-  /** The back door opens: a quake, sand streams from the back wall, the ornament dots light up, then the slab slides up. */
+  /** The back door opens: a quake, sand streams from the back wall, the ornament dots light up, then the slab sinks out of sight. */
   function openBackDoor(doorState) {
     const now = performance.now();
     ((backOpened = true),

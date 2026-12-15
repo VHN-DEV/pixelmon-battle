@@ -805,6 +805,18 @@
       "to": "src/roompaint2.js",
       "check": "ast",
       "vendorSha256": "d70d3cbadc5d69b11b6e1fc2a88bb785a32fafbf4c64d70e5c07593b228522c2"
+    },
+    {
+      "from": "vendor/pixelmon-battle/icechamber.js",
+      "to": "src/icechamber.js",
+      "check": "ast",
+      "vendorSha256": "1a3e24bbc261740fe7b9f5af42b6a2fbe4c49439798eebf8d30dc021090f6243"
+    },
+    {
+      "from": "vendor/pixelmon-battle/elekichamber.js",
+      "to": "src/elekichamber.js",
+      "check": "ast",
+      "vendorSha256": "dc48eac96d064fcf8087a5cc38e428bbe509f4c0c3dbda344c05a0789c3fe38d"
     }
   ]
 }
