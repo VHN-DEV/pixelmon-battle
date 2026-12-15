@@ -649,6 +649,36 @@
       "to": "src/abilities.js",
       "check": "ast",
       "vendorSha256": "4a2024a385ff158f8cd0b30251c3e0c9512718b537cd492a7a0f637abd10e3ee"
+    },
+    {
+      "from": "vendor/pixelmon-battle/i18n.js",
+      "to": "src/i18n.js",
+      "check": "ast",
+      "vendorSha256": "33df32a92eac543e6f925d6b5d9563eadf255ca4bb17dc52d6c0aa7d6caccb65"
+    },
+    {
+      "from": "vendor/pixelmon-battle/audio.js",
+      "to": "src/audio.js",
+      "check": "ast",
+      "vendorSha256": "d04d82a6e0504f0de2c9d6cb47f3e74a6ebe26573274ee5dc332b3ba2191adff"
+    },
+    {
+      "from": "vendor/pixelmon-battle/stream.js",
+      "to": "src/stream.js",
+      "check": "ast",
+      "vendorSha256": "58918aaf9881c08402439c54e786f168dced7b12f9fb42b0f486c8e3318d5313"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/shiny3d.js",
+      "to": "src/view3d/shiny3d.js",
+      "check": "ast",
+      "vendorSha256": "dec8effc026c19c04ab87bc264fccc0834abbfd795f1e0eaa0566fca43f5eefd"
+    },
+    {
+      "from": "vendor/pixelmon-battle/dojo.js",
+      "to": "src/dojo.js",
+      "check": "ast",
+      "vendorSha256": "3476b37b2c3ccd63097c8bd98658a154cd04f657ee6110eadede9d4a13c85909"
     }
   ]
 }
