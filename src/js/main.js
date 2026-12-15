@@ -6,6 +6,9 @@ import { COMMANDER_DESC, installCommander } from '/js/commander.js';
 import { TERA_DESC, installTera, stellarSpec } from '/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/js/shields-down.js';
+import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/js/hunger-switch.js';
+import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/js/gulp-missile.js';
+import { installDancer } from '/js/dancer.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -103,9 +106,9 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
-  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%' };
+  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry' };
 // (Arceus: its 18 types; Deoxys's other colours)
 FORMS.push(['arceus', ...Object.keys(INFO).filter(k => /^arceus./.test(k) && !INFO[k].skinOf)], ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
 const FORM_OF = {};
@@ -124,7 +127,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // the card and the info panel only tell of it
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
-// button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch)
+// button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch);
+// quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
@@ -153,7 +157,7 @@ const SIGS = {
   darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
     desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Tự động.' },
   oricorio: { name: 'Nectar', cd: 360, pick: multitype, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
-    desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây." },
+    desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
   landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
     desc: 'Gương Reveal Glass đổi Landorus qua lại giữa Incarnate và Therian (Atk 145, Intimidate) như trong anime. Hồi 7 giây.' },
   enamorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#ff8ac8', '#ffd0e8', '#c04a8a'],
@@ -172,6 +176,8 @@ const SIGS = {
     desc: 'Disguise: bộ đồ hoá trang Pikachu đỡ trọn đòn đầu tiên rồi gục xuống, Mimikyu lộ mặt thật như trong anime; từ đòn thứ hai mới mất máu. Tự động.' },
   tatsugiri: { name: 'Commander', engine: true, ability: 'Commander', desc: COMMANDER_DESC },
   kecleon: { name: 'Color Change', engine: true, keys: ['kecleon'], desc: COLOR_CHANGE_DESC },
+  cramorant: { name: 'Gulp Missile', engine: true, keys: ['cramorant'], desc: GULP_DESC },
+  morpeko: { name: 'Hunger Switch', auto: true, quick: true, cd: HUNGER_TICKS, when: 'mỗi 3,6 giây', pick: hungerSwitch, cols: ['#ffd23a', '#7a4ad8'], desc: HUNGER_DESC },
   wishiwashi: { name: 'Schooling', engine: true, ability: 'Schooling',
     desc: 'Schooling: Wishiwashi đánh trong hình dạng cả đàn cá khổng lồ (chỉ số rất cao), như trong anime. Máu còn 25% trở xuống thì đàn cá tan, chỉ còn một con cá nhỏ. Tự động.' },
   minior: { name: 'Shields Down', solo: true, auto: true, cd: 30, when: 'máu ≤ 50%', pick: shieldsDown, cols: ['#c8a070', '#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#a070f0'], desc: SHIELDS_DOWN_DESC },
@@ -784,10 +790,11 @@ async function startBattle() {
   }));
   const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]).concat(miniorKeys);
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
+  const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
   const reveal = revealTeams(teams);
-  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
@@ -838,6 +845,9 @@ async function startBattle() {
   g.dayNight = installDayNight(b);
   g.tera = installTera(b);
   g.colorChange = installColorChange(b, TC);
+  installHungerSwitch(b);
+  g.dancer = installDancer(b);
+  g.gulp = installGulpMissile(b, Object.fromEntries(preyKeys.map(k => [k, b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])]]).filter(([, s]) => s?.dex && b.assets.species[s.dex])));
   g.shieldsDown = installShieldsDown(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
@@ -858,7 +868,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1019,7 +1029,7 @@ function formTick(g) {
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
-    fm.sig ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
+    fm.sig && !fm.sig.quick ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
 }
 // A signature mechanic used: the form it picks now, after 10 ticks of its lights gathering, as an action of the fighter's (no move then);
@@ -1129,6 +1139,8 @@ function sketch(b, f, fm) {
   }
   b.sfx?.('og11ma_glint', .5, f.x, 1.4);
 }
+// Hunger Switch: the other mode, each time its wait (cd) is over
+function hungerSwitch(b, f, fm) { return 1 - fm.at; }
 // Shields Down: a Meteor above half its HP, its Core at half or less
 function shieldsDown(b, f, fm) { return f.hp / f.maxHp <= .5 ? 1 : 0; }
 // Power Construct: below half its HP, to Complete
@@ -1182,14 +1194,14 @@ function changeForm(b, f, fm, to) {
   const swapSpec = () => { f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega; };
   if (fm.sig?.copy) asSelf(f, fm, swapSpec); else swapSpec();
   fm.at = to; fm.last = b.tick; fm.want = null;
-  b.flash?.([215, 195, 255], .45, 8);
+  if (!fm.sig?.quick) b.flash?.([215, 195, 255], .45, 8);
   const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types.find(t => !was.includes(t)) || f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: the colour of the type it gained)
   b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });
   if (fm.sig) for (let i = 0; i < 14; i++) {   // (a mechanic's: shards of its new colour burst out)
     const a = i / 14 * Math.PI * 2, v = 2.2 + (i % 3) * .7;
     b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, drag: .06, life: 22, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [.3, ring, 1], [1, ring, 0]], shape: 'shard', add: false });
   }
-  b.text?.(f.x, f.y - (f.bodyH || 30) - 12, fm.sig?.copy ? `${f.name} TRANSFORMED INTO ${fm.specs[to].name}!` : `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
+  b.text?.(f.x, f.y - (f.bodyH || 30) - 12, fm.sig?.copy ? `${f.name} TRANSFORMED INTO ${fm.specs[to].name}!` : fm.sig?.quick ? `${fm.labels[to].toUpperCase()}!` : `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
   b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
 
