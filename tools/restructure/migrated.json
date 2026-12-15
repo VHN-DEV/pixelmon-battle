@@ -733,6 +733,36 @@
       "to": "src/multiwatch.js",
       "check": "ast",
       "vendorSha256": "885511c1c1ba178b2fd8d26c3972a92db5c70ce5eaac377019f85ddd840d4648"
+    },
+    {
+      "from": "vendor/pixelmon-battle//view3d/arenas/mtsilver.js",
+      "to": "src//view3d/arenas/mtsilver.js",
+      "check": "ast",
+      "vendorSha256": "bd69fb20e58d899e5948000bced9bd7c1e7c8a7f1e81cc7eb9de9022e8184bdd"
+    },
+    {
+      "from": "vendor/pixelmon-battle//view3d/arenas/stadium.js",
+      "to": "src//view3d/arenas/stadium.js",
+      "check": "ast",
+      "vendorSha256": "858adbf3e4bd4db1e018d42d5e67d83e1245895e71e282f55f5de48fcd32f4b8"
+    },
+    {
+      "from": "vendor/pixelmon-battle//view3d/arenas/scenery.js",
+      "to": "src//view3d/arenas/scenery.js",
+      "check": "ast",
+      "vendorSha256": "5cd53a7dce88dcc8a4d81b0d91bc4f300056d84f19e1cb8a9c84555127e1a86c"
+    },
+    {
+      "from": "vendor/pixelmon-battle//view3d/arenas/table.js",
+      "to": "src//view3d/arenas/table.js",
+      "check": "ast",
+      "vendorSha256": "174fba50d985001dc1840bfe4b97781c7684a9253be931a5540ce154fbe2997e"
+    },
+    {
+      "from": "vendor/pixelmon-battle//view3d/arenas/index.js",
+      "to": "src//view3d/arenas/index.js",
+      "check": "ast",
+      "vendorSha256": "7c6051d49a1262978d96c8935f9a477623aa954bff56364774422bbac2d91017"
     }
   ]
 }
