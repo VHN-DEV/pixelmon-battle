@@ -385,6 +385,138 @@
       "to": "public/adventure/audio/music.json",
       "check": "bytes",
       "vendorSha256": "7882d52473996de2e0bceffd6e2cef76c9f0e017a344138512db711bbee066cd"
+    },
+    {
+      "from": "vendor/pixelmon-battle/polyfills.js",
+      "to": "src/polyfills.js",
+      "check": "ast",
+      "vendorSha256": "d94657283196dc90b6d3e7ddf51f4c7830d2165588f08ac6e0db88249d7d6f40"
+    },
+    {
+      "from": "vendor/pixelmon-battle/iceroom.js",
+      "to": "src/iceroom.js",
+      "check": "ast",
+      "vendorSha256": "ccfd290dfc4033b3c4d3a19ecf1a26851f8dd3bc2cd38ffcebdfa9a193c2a028"
+    },
+    {
+      "from": "vendor/pixelmon-battle/rockroom.js",
+      "to": "src/rockroom.js",
+      "check": "ast",
+      "vendorSha256": "8476abf07f7f5c9c1be7586ccd71aeaa1330dcdee315d6e680f4c0a4d3031324"
+    },
+    {
+      "from": "vendor/pixelmon-battle/skins.js",
+      "to": "src/skins.js",
+      "check": "ast",
+      "vendorSha256": "a215bf02006572cb5e9e5bbf5ef1bedbc77638f5ebecf702fa5ee84f06b2273f"
+    },
+    {
+      "from": "vendor/pixelmon-battle/elekiroom.js",
+      "to": "src/elekiroom.js",
+      "check": "ast",
+      "vendorSha256": "ec36d593c2f1303f5a29c65f5bfdc360b418da3c7e5c4a3e0584e920a2537f8f"
+    },
+    {
+      "from": "vendor/pixelmon-battle/dragoroom.js",
+      "to": "src/dragoroom.js",
+      "check": "ast",
+      "vendorSha256": "cd1a56e43de5f99ab330ebbeda3c917ba0b9d506e9ec5fa83573673dd5d1a45c"
+    },
+    {
+      "from": "vendor/pixelmon-battle/mirrorroom.js",
+      "to": "src/mirrorroom.js",
+      "check": "ast",
+      "vendorSha256": "9ba40aa8d3986a1bf30ea15c2997b47e17689a76d9b89c2336f3349db80b9caa"
+    },
+    {
+      "from": "vendor/pixelmon-battle/phrases.js",
+      "to": "src/phrases.js",
+      "check": "ast",
+      "vendorSha256": "fb99e46944b80f94a1c79609b5bdb339e8e3b326cc9d66e43638a93b4b3b3ace"
+    },
+    {
+      "from": "vendor/pixelmon-battle/roundrect.js",
+      "to": "src/roundrect.js",
+      "check": "ast",
+      "vendorSha256": "49e9fa167303bfc9b38b50c56fa7480e122f38b4673af9a8a729cadc2a3dcfb3"
+    },
+    {
+      "from": "vendor/pixelmon-battle/gmax.js",
+      "to": "src/gmax.js",
+      "check": "ast",
+      "vendorSha256": "07ff19f9fe6e42875b52e64f69b3019184b73b4ba795f184335fa8cabff2ec38"
+    },
+    {
+      "from": "vendor/pixelmon-battle/braille.js",
+      "to": "src/braille.js",
+      "check": "ast",
+      "vendorSha256": "5ddfa3dd19801d7951b19ee57b97c9824313940ed86e3531aa8dfba8980e309f"
+    },
+    {
+      "from": "vendor/pixelmon-battle/league.js",
+      "to": "src/league.js",
+      "check": "ast",
+      "vendorSha256": "e0d62e0d8fd462754f29e291ed09973fa897c5798d777150dd6b6101eb4d44c6"
+    },
+    {
+      "from": "vendor/pixelmon-battle/gigasroom.js",
+      "to": "src/gigasroom.js",
+      "check": "ast",
+      "vendorSha256": "21a1aa7f42e0e6feea68b767685141112b75b9ebdded75088d2490f8777ccb05"
+    },
+    {
+      "from": "vendor/pixelmon-battle/icerules.js",
+      "to": "src/icerules.js",
+      "check": "ast",
+      "vendorSha256": "c3dc2e1b1bc533aaf59605a5db39e89a87a10871e382753d46a7539579ec0cbb"
+    },
+    {
+      "from": "vendor/pixelmon-battle/eventrec.js",
+      "to": "src/eventrec.js",
+      "check": "ast",
+      "vendorSha256": "4cf25c6d87e75ac3b086cae72f359be0ae30864773405e5166eeac64d9b71780"
+    },
+    {
+      "from": "vendor/pixelmon-battle/backdrop.js",
+      "to": "src/backdrop.js",
+      "check": "ast",
+      "vendorSha256": "fab64ae825b0fcf817569be0ca3ba84423344450ea696a99773ad0f649d6d799"
+    },
+    {
+      "from": "vendor/pixelmon-battle/elekirules.js",
+      "to": "src/elekirules.js",
+      "check": "ast",
+      "vendorSha256": "a72f3d4bc463fae90b78b697391c326965481a2ad5c127329a3c7e0529199cb3"
+    },
+    {
+      "from": "vendor/pixelmon-battle/chamberrules.js",
+      "to": "src/chamberrules.js",
+      "check": "ast",
+      "vendorSha256": "bdbb91aa800b2c327e0c06c516d62b57c38bd81410f89eaf1f811e13ce435056"
+    },
+    {
+      "from": "vendor/pixelmon-battle/fights.js",
+      "to": "src/fights.js",
+      "check": "ast",
+      "vendorSha256": "965c0b203bec5abbd3ec82985c8f61cb18beccaca8be71dafcc7b62b757d9ff9"
+    },
+    {
+      "from": "vendor/pixelmon-battle/pick4hour.js",
+      "to": "src/pick4hour.js",
+      "check": "ast",
+      "vendorSha256": "12d651bdbea20cee3b7ea7a967c9bf8af801617e7ca8fb8bc64fd2813abfaac5"
+    },
+    {
+      "from": "vendor/pixelmon-battle/hilo.js",
+      "to": "src/hilo.js",
+      "check": "ast",
+      "vendorSha256": "b44db689cccdd48f0438c1bec1e171dd836edca844b3c8ff2a2fddfc675b7f12"
+    },
+    {
+      "from": "vendor/pixelmon-battle/dragorules.js",
+      "to": "src/dragorules.js",
+      "check": "ast",
+      "vendorSha256": "ec0ff54bf111ccebb6cf714e25e93f505c6b32bb470f406221e057ddb7c34d46"
     }
   ]
 }

@@ -1,0 +1,42 @@
+// tools/restructure/convert.js: format and rename keep the program the same, and a rename that would change it is refused.
+const test = require('node:test');
+const assert = require('node:assert');
+const { canonicalize } = require('../equivalence/canonicalize');
+const { formatModule, renameBindings } = require('../../tools/restructure/convert');
+
+test('format lays the module out and spells !0 / !1 as true / false', async () => {
+  const minified = 'export const a=!0,b=!1;export function f(e){return e?!0:!1}';
+  const formatted = await formatModule(minified);
+  assert.match(formatted, /a = true/);
+  assert.match(formatted, /return e \? true : false;/);
+  assert.strictEqual(canonicalize(formatted), canonicalize(minified));
+});
+
+test('rename follows every reference, by name or by line', async () => {
+  const code = 'function f(e) {\n  return e + 1;\n}\nfunction g(e) {\n  return e * 2;\n}\nexport { f, g };\n';
+  const renamed = await renameBindings(code, { '1:e': 'count', '4:e': 'size', f: 'addOne' });
+  assert.match(renamed, /function addOne\(count\) \{\n {2}return count \+ 1;/);
+  assert.match(renamed, /function g\(size\) \{\n {2}return size \* 2;/);
+  assert.match(renamed, /export \{ addOne as f, g \}/);
+  assert.strictEqual(canonicalize(renamed), canonicalize(code));
+});
+
+test('several bindings of one name on one line take an array of names, left to right', async () => {
+  const code = 'export const f = (list) => list.some((t) => t > 1) && list.every((t) => t < 9);\n';
+  const renamed = await renameBindings(code, { '1:t': ['count', 'size'] });
+  assert.match(renamed, /some\(\(count\) => count > 1\) && list\.every\(\(size\) => size < 9\)/);
+});
+
+test('a new name may be one that another rename gives up, whatever the order', async () => {
+  const code = 'function y(rows) { for (let a = 0; a < rows; a++); }\nexport { y as replay };\n';
+  const renamed = await renameBindings(code, { a: 'y', y: 'replay' });
+  assert.match(renamed, /function replay\(rows\) \{\n {2}for \(let y = 0; y < rows; y\+\+\);/);
+  assert.strictEqual(canonicalize(renamed), canonicalize(code));
+});
+
+test('rename refuses a name that is ambiguous, shadowed or a global the module uses', async () => {
+  const twoNamedE = 'function f(e) { return e; }\nfunction g(e) { return e; }\n';
+  await assert.rejects(renameBindings(twoNamedE, { e: 'x' }), /2 bindings match, 1 names given \(e is declared at lines 1, 2\)/);
+  await assert.rejects(renameBindings('function f(e) { let t = 2; return e + t; }', { e: 't' }), /t is already declared at line 1/);
+  await assert.rejects(renameBindings('function f(e) { return document.title + e; }', { e: 'document' }), /uses the global document/);
+});
