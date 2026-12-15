@@ -28,7 +28,8 @@ function canonicalize(code) {
 // - the parser may hand one Identifier object to two places (`{ a }`, `import { a }`, `export { a }`): renaming the local half
 //   must not rename the public half, so each gets its own object.
 // - strings longer than LONG_STRING are replaced by their SHA-256: still an exact comparison, but the engine's ~19 MB of embedded
-//   data is not printed twice (a NUL-prefixed digest cannot be mistaken for a real string of the game).
+//   data is not printed twice (a NUL-prefixed digest cannot be mistaken for a real string of the game);
+// - the minifier's `!0` / `!1` are always `true` / `false`, so readable code may spell them out.
 const KEYED = new Set(['ObjectProperty', 'ObjectMethod', 'ClassProperty', 'ClassMethod', 'ClassAccessorProperty']);
 const LONG_STRING = 256;
 const propertyName = (key) => (key.type === 'Identifier' ? key.name : String(key.value));
@@ -40,6 +41,11 @@ function normalizeTree(ast) {
     noScope: true,
     enter({ node }) {
       delete node.extra;
+      if (node.type === 'UnaryExpression' && node.operator === '!' && node.argument.type === 'NumericLiteral' && node.argument.value <= 1) {
+        const value = node.argument.value === 0;
+        for (const key of Object.keys(node)) if (!['start', 'end', 'loc'].includes(key)) delete node[key];
+        Object.assign(node, { type: 'BooleanLiteral', value });
+      }
       if (node.type === 'StringLiteral' && node.value.length > LONG_STRING) node.value = digest(node.value);
       else if (node.type === 'TemplateElement' && node.value.raw.length > LONG_STRING) {
         node.value = { raw: digest(node.value.raw).replace(/\0/, '\\0'), cooked: null };

@@ -12,7 +12,7 @@
     "animations": "node scripts/animations-report.js",
     "test": "node --test \"tests/**/*.test.js\"",
     "golden:record": "node tests/golden/golden.js --record",
-    "format": "prettier --write tests tools"
+    "format": "prettier --write tests tools engine"
   },
   "devDependencies": {
     "@babel/generator": "^7.29.19",

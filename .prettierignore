@@ -1,0 +1,2 @@
+# The pristine PB Ranked engine must stay byte-identical (engine/build.js checks its sha256).
+engine/pb-ranked/

@@ -42,7 +42,13 @@ test('globals, property names and argument order count', () => {
   differ('f(window)', 'f(self)');
   differ('o.a', 'o.b');
   differ('let a=1,b=2;f(a,b)', 'let a=1,b=2;f(b,a)');
-  differ('x=!0', 'x=true');
+  differ('x=!0', 'x=false');
+  differ('x=!a', 'x=a');
+});
+
+test("the minifier's !0 and !1 are true and false", () => {
+  same('x=!0,y=!1', 'x = true, y = false');
+  same('f({enumerable:!0})', 'f({ enumerable: true })');
 });
 
 test('shadowing is followed by scope, not by name', () => {

@@ -1,4 +1,12 @@
 {
-  "about": "Files moved out of vendor/pixelmon-battle (docs/restructure-plan.md). check: bytes = same bytes; ast = same canonical form (tests/equivalence/canonicalize.js). vendorSha256: the vendor file when it moved; it must not change after (vendor is frozen for moved files).",
-  "files": []
+  "about": "Files moved out of vendor/pixelmon-battle (docs/restructure-plan.md). check: bytes = same bytes; ast = same canonical form (tests/equivalence/canonicalize.js); superseded = replaced by something built, proven the same program when it moved. vendorSha256 (CRLF read as LF): the vendor file when it moved; it must not change after (vendor is frozen for moved files).",
+  "files": [
+    {
+      "from": "vendor/pixelmon-battle/engine.bundle.js",
+      "to": "engine/build.js",
+      "check": "superseded",
+      "vendorSha256": "07bcf5c28a56a874b97507265b4954037ef5dde159cdc2375407914eba9c9f5e",
+      "note": "the engine is now engine/pb-ranked/engine.bundle.js (PB Ranked as it ships) + engine/patches/; proven by tools/restructure/verify-engine-patches.js"
+    }
+  ]
 }
