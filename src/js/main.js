@@ -126,6 +126,22 @@ const SIGS = {
     desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
   kyurem: { name: 'DNA Splicers', once: true, pick: powerUp, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
     desc: 'DNA Splicers: Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170), dạng nào hợp với đối thủ hơn, như trong phim. Một lần mỗi trận.' },
+  rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
+    desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây.' },
+  castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
+    desc: 'Forecast: Castform tự đổi dạng theo thời tiết như trong anime: nắng thành Sunny (Fire), mưa thành Rainy (Water), mưa đá thành Snowy (Ice), hết thời tiết lại Normal. Cần có người gọi thời tiết (Sunny Day, Rain Dance, Hail, Drought, Drizzle…).' },
+  darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
+    desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Tự động.' },
+  oricorio: { name: 'Nectar', cd: 360, pick: multitype, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
+    desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây." },
+  landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
+    desc: 'Gương Reveal Glass đổi Landorus qua lại giữa Incarnate và Therian (Atk 145, Intimidate) như trong anime. Hồi 7 giây.' },
+  enamorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#ff8ac8', '#ffd0e8', '#c04a8a'],
+    desc: 'Gương Reveal Glass đổi Enamorus qua lại giữa Incarnate (nhanh) và Therian (chịu đòn tốt hơn: Def 110 / Sp. Def 100) như trong Legends: Arceus. Hồi 7 giây.' },
+  palafin: { name: 'Zero to Hero', auto: true, once: true, when: 'rút về rồi ra lại', pick: zeroToHero, cols: ['#5ac8ff', '#2a6ad8', '#ffffff'],
+    desc: 'Zero to Hero: Palafin rút về rồi ra sân lại thì hoá Hero (Atk 160), như trong Scarlet/Violet. Tự động, một lần mỗi trận, không trở lại.' },
+  eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
+    desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
   aegislash: { name: 'Stance Change', engine: true,
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
@@ -730,6 +746,20 @@ async function startBattle() {
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
   });
+  // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
+  const hit = b.hit;
+  b.hit = (e, s, t, n) => {
+    const fm = g.forms.get(s);
+    if (fm?.sig === SIGS.eiscue && e?.action && e.action === fm.iceBy) return;
+    if (fm?.sig !== SIGS.eiscue || fm.at || fm.broke || t?.cat !== 'phys' || s.fainted || s.hidden || e?.side === s.side) return hit.call(b, e, s, t, n);
+    fm.broke = true; fm.iceBy = e?.action;
+    const y = s.y - (s.bodyH || 30) * .8;   // (its name shows as it changes: useSig)
+    b.sfx?.('freeze', .6, s.x, 1.1);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      b.fx?.add({ x: s.x, y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 1.6 - 1, drag: .05, life: 26, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [1, [150, 215, 255], 0]], shape: 'shard', add: false });
+    }
+  };
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
@@ -894,7 +924,8 @@ const formHere = g => {
 function formTick(g) {
   const { b } = g;
   for (const [f, fm] of g.forms) {
-    if (f.fainted || !b.fighters.includes(f)) { fm.want = fm.go = null; continue; }
+    if (f.fainted || !b.fighters.includes(f)) { fm.want = fm.go = null; fm.away = fm.seen; continue; }   // (away: back in its ball after being out - Zero to Hero)
+    fm.seen = true;
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
@@ -937,7 +968,7 @@ function foeHit(b, f) {
   const now = o.action && (!o.foe || o.foe === f) && latest === last && at(last) >= 0 && b.tick - at(last) < 150 ? last : null;
   return { o, hits, now, m: now || (at(last) >= 0 ? last : hits.reduce((a, x) => x.power * b.typeEff(x.type, f.types) > a.power * b.typeEff(a.type, f.types) ? x : a)) };
 }
-// Multitype: the type that takes that attack best; a tie: the one that takes the foe's other attacks best, then the one it has
+// Multitype (Rotom Catalog, Nectar too): the type that takes that attack best; a tie: the one that takes the foe's other attacks best, then the one it has
 function multitype(b, f, fm) {
   const h = foeHit(b, f);
   if (!h?.m) return -1;
@@ -971,6 +1002,21 @@ function powerUp(b, f, fm) {
 function other(b, f, fm) { return 1 - fm.at; }
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
+// the weather out, as the engine's Weather Ball reads it: 'sun', 'rain', 'sand', 'hail' or null
+function weatherOf(b) { return b.rk?.weather?.until > b.tick ? b.rk.weather.kind : b.weather14?.until > b.tick ? b.weather14.kind : null; }
+// Forecast: the form of the weather out
+function forecast(b, f, fm) { return fm.labels.indexOf({ sun: 'Sunny', rain: 'Rainy', hail: 'Snowy' }[weatherOf(b)] || 'Normal'); }
+// Zen Mode: below half its HP Zen, above it Standard
+function zenMode(b, f, fm) { return fm.labels.indexOf(f.hp / f.maxHp < .5 ? 'Zen' : 'Standard'); }
+// Zero to Hero: Hero once it is back out of its ball
+function zeroToHero(b, f, fm) { return fm.away ? fm.labels.indexOf('Hero') : -1; }
+// Ice Face: Noice once its ice took a hit (broke: b.hit, set up with the battle); in hail a new one freezes
+function iceFace(b, f, fm) {
+  if (fm.at === 0) return fm.broke ? 1 : -1;
+  if (weatherOf(b) !== 'hail') return -1;
+  fm.broke = false;
+  return 0;
+}
 // a bot's: a look every 1 s at level 1 … 0.2 s at 5, and it uses it whenever that would change its form (a once-a-battle one once the
 // fight is under way: 4 s in at level 5 … 8 s at 1)
 function botSig(b, f, fm) {
@@ -997,11 +1043,11 @@ function botForm(b, f, fm) {
   if (best !== fm.at && sc[best] > sc[fm.at] * 1.2) fm.want = best;
 }
 function changeForm(b, f, fm, to) {
-  const used = f.lastUsed, mega = f.mega;
+  const used = f.lastUsed, mega = f.mega, was = f.types;
   f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega;
   fm.at = to; fm.last = b.tick; fm.want = null;
   b.flash?.([215, 195, 255], .45, 8);
-  const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: its new type's colour)
+  const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types.find(t => !was.includes(t)) || f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: the colour of the type it gained)
   b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });
   if (fm.sig) for (let i = 0; i < 14; i++) {   // (a mechanic's: shards of its new colour burst out)
     const a = i / 14 * Math.PI * 2, v = 2.2 + (i % 3) * .7;
