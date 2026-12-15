@@ -149,7 +149,8 @@ if (require.main === module) {
     console.error('usage: node tools/restructure/convert.js format|rename|check <path> [renames.json]');
     process.exit(2);
   }
-  COMMANDS[command](...args).then(console.log, (error) => {
+  // A leading slash (the URL form, /view3d/fx3d.js) would double the slash in the paths written to migrated.json.
+  COMMANDS[command](args[0].replace(/^\/+/, ''), ...args.slice(1)).then(console.log, (error) => {
     console.error(error.message);
     process.exit(1);
   });
