@@ -3,6 +3,7 @@ import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
 import { installDayNight, timeSetterOf } from '/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/js/commander.js';
+import { TERA_DESC, installTera, stellarSpec } from '/js/tera.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -100,7 +101,7 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'],
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
   giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%' };
 // (Arceus: its 18 types; Deoxys's other colours)
@@ -120,7 +121,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // engine: run outside the form system - by the engine, as the species' ability (ability), or by a module of ours (keys: its species);
 // the card and the info panel only tell of it
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
-// itself when it leaves the field; onEntry: used by itself as it comes out (Ditto's Imposter), the button for later
+// itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
+// button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
@@ -158,7 +160,10 @@ const SIGS = {
     desc: 'Zero to Hero: Palafin rút về rồi ra sân lại thì hoá Hero (Atk 160), như trong Scarlet/Violet. Tự động, một lần mỗi trận, không trở lại.' },
   eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
     desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
-  ditto: { name: 'Transform', solo: true, copy: true, onEntry: true, cd: 300, pick: transformInto, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
+  terapagos: { name: 'Terastallize', onEntry: teraShift, final: 2, pick: teraPick, cols: ['#ff7896', '#ffdc5a', '#6ed2ff', '#aa78ff', '#ffffff'], desc: TERA_DESC },
+  smeargle: { name: 'Sketch', solo: true, act: sketch, cd: 360, pick: sketchPick, botPick: sketchBotPick, cols: ['#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#c070f0'],
+    desc: 'Sketch: Smeargle vẽ lại chiêu đối thủ vừa dùng thành chiêu của mình đến hết trận (thay chiêu yếu nhất), như trong anime. Bấm khi đối thủ vừa tung chiêu Smeargle chưa có. Hồi 6 giây.' },
+  ditto: { name: 'Transform', solo: true, copy: true, onEntry: transformInto, cd: 300, pick: transformInto, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
     desc: 'Imposter + Transform: vừa ra sân Ditto tự biến thành Pokémon đối thủ, như trong phim: chép hình dạng, hệ, chỉ số (trừ HP), ability và cả 4 chiêu. Đối thủ đổi con khác thì bấm Transform để chép con mới. Rút về thì Ditto trở lại hình gốc. Hồi 5 giây.' },
   zoroark: ILLUSION, zorua: ILLUSION,
   mimikyu: { name: 'Disguise', engine: true, ability: 'Disguise',
@@ -788,6 +793,7 @@ async function startBattle() {
       const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
+    t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
     for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
       const ft = fighters?.[m.mon], key = m.form.slice(4), spec = ft && { ...b.speciesTable[E.rankedKey(key, t.moves[m.mon], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
       if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: MEGA_SIG });
@@ -811,6 +817,7 @@ async function startBattle() {
   };
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
   g.dayNight = installDayNight(b);
+  g.tera = installTera(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
@@ -830,7 +837,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -986,8 +993,8 @@ function formTick(g) {
       continue;
     }
     fm.seen = true;
-    if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.pick(b, f, fm); if (to >= 0) fm.want = to; }
-    if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
+    if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.onEntry(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; }
+    if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
@@ -1000,7 +1007,7 @@ function useSig(b, f, fm) {
   const to = fm.sig.pick(b, f, fm), H = f.bodyH || 30;
   fm.want = null;
   if (to < 0 || to === fm.at) return;
-  if (fm.sig.once) fm.done = true;
+  if (fm.sig.once || to === fm.sig.final) fm.done = true;
   const cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   const run = (function* () {
     for (let i = 0; i < 26; i++) {
@@ -1071,6 +1078,36 @@ function transformInto(b, f, fm) {
 }
 // Mega Evolution (MEGA_SIG): to its Mega form, once
 function megaPick(b, f, fm) { return fm.done ? -1 : 1; }
+// Tera Shift: Terastal as it comes out; Terastallize: Stellar, once (SIGS.terapagos final)
+function teraShift(b, f, fm) { return fm.at === 0 ? 1 : -1; }
+function teraPick(b, f, fm) { return fm.at === 0 ? 1 : fm.at === 1 && !fm.done && fm.specs[2] ? 2 : -1; }
+// Sketch: the move the foe began last that Smeargle does not know yet (fm.sketch, its name the button's); -1: none
+function sketchPick(b, f, fm) {
+  const o = foeOf(b, f), at = m => (o.lastUsed?.[m.name] <= b.tick ? o.lastUsed[m.name] : -1);
+  const m = o?.moves?.filter(m => m.run && at(m) >= 0 && !f.moves.some(x => x.name === m.name)).sort((x, y) => at(y) - at(x))[0];
+  if (!m) return -1;
+  fm.sketch = m; fm.labels[1] = m.name;
+  return 1;
+}
+// a bot's: only a move that hits harder than its weakest
+function sketchBotPick(b, f, fm) {
+  const to = sketchPick(b, f, fm);
+  return to >= 0 && (f.moves.length < 4 || fm.sketch.power > Math.min(...f.moves.map(m => m.power || 0))) ? to : -1;
+}
+// Sketch used: the move painted into its set for the rest of the battle, in a free place or in place of its weakest
+function sketch(b, f, fm) {
+  const m = fm.sketch, moves = [...f.moves];
+  if (!m || moves.some(x => x.name === m.name)) return;
+  const at = moves.length < 4 ? moves.length : moves.reduce((w, x, i) => ((x.power || 0) < (moves[w].power || 0) ? i : w), 0);
+  moves[at] = m; f.moves = moves; fm.sketch = null; fm.want = null;
+  const y = f.y - (f.bodyH || 30) - 12, cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  b.text?.(f.x, y, `SKETCH! ${f.name} LEARNED ${m.name.toUpperCase()}!`, { kind: 'status', color: '#ffe6a0', life: 80 });
+  for (let i = 0; i < 18; i++) {   // (paint splashes off its tail)
+    const a = i / 18 * Math.PI * 2, c = cols[i % cols.length];
+    b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .5, vx: Math.cos(a) * 2.4, vy: Math.sin(a) * 1.4 - .6, grav: .08, drag: .04, life: 30, size: 4, size1: 2, stops: [[0, c, 1], [1, c, 0]], shape: 'px', add: false });
+  }
+  b.sfx?.('og11ma_glint', .5, f.x, 1.4);
+}
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
 // Forecast: the form of the weather out
@@ -1090,7 +1127,7 @@ function iceFace(b, f, fm) {
 // fight is under way: 4 s in at level 5 … 8 s at 1)
 function botSig(b, f, fm) {
   fm.next = b.tick + 12 * (6 - fm.level);
-  if (fm.sig.once && b.frame < b.fightStart + 60 * (9 - fm.level)) return;
+  if ((fm.sig.once || fm.sig.final != null) && b.frame < b.fightStart + 60 * (9 - fm.level)) return;
   const to = (fm.sig.botPick || fm.sig.pick)(b, f, fm);
   if (to >= 0 && to !== fm.at) fm.want = to;
 }
@@ -1287,7 +1324,7 @@ function drawControls(g) {
     btn.hidden = false;
     if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press; an ability's: shown only)
       const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
-      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? `${sig.name}: ${fm.labels[fm.at]}` : `${sig.name} ▸ ${fm.labels[to]}`;
+      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}`) : `${sig.name} ▸ ${fm.labels[to]}`;
       btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
       btn.disabled = b.done || fm.done || sig.auto || (none && !want);
     } else {
