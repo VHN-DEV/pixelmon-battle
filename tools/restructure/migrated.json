@@ -793,6 +793,18 @@
       "to": "src/view3d/moves/custom/rend.js",
       "check": "ast",
       "vendorSha256": "42e6080a38be06c4232131d92ba67fa59d8b6dc9229db00916508a349fdd8fa2"
+    },
+    {
+      "from": "vendor/pixelmon-battle/chamber.js",
+      "to": "src/chamber.js",
+      "check": "ast",
+      "vendorSha256": "2a9132481edfc277616cfe4ef17083496e3d61018c4efcd00a8061d1c4b61ee3"
+    },
+    {
+      "from": "vendor/pixelmon-battle/roompaint2.js",
+      "to": "src/roompaint2.js",
+      "check": "ast",
+      "vendorSha256": "d70d3cbadc5d69b11b6e1fc2a88bb785a32fafbf4c64d70e5c07593b228522c2"
     }
   ]
 }
