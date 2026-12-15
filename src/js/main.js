@@ -65,6 +65,8 @@ const STONE_ART = {
   bond: '<path d="M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z" fill="#4a8cf0" stroke="#1d1d28"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" stroke="#fff" stroke-width="1.4" fill="none"/>',
 };
 const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">${STONE_ART[art]}</svg>`)}`;
+// a Silvally Memory: a disc in its type's colour
+const memURL = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1.3"><circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="#1d1d28"/><path d="M7.5 8.5a6 6 0 0 1 3.5-2.6" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`)}`;
 // 'Mega X' → Mega Charizard X, as the games name them
 const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name}${label.slice(4)}` : `${label} ${p.name}`;
 // a Pokémon's stones: { form, name, art, act (the button's word in battle), into (what it turns into) }
@@ -90,11 +92,28 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete']];
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate',
   giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%' };
+// (Arceus: its 18 types; Deoxys's other colours)
+FORMS.push(['arceus', ...Object.keys(INFO).filter(k => /^arceus./.test(k) && !INFO[k].skinOf)], ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
 const FORM_OF = {};
-for (const f of FORMS) { const g = f.filter(k => INFO[k]); if (g.length > 1) for (const k of g) FORM_OF[k] = g; }
+for (const f of FORMS) {
+  const g = f.filter(k => INFO[k]);
+  if (g.length < 2) continue;
+  for (const k of g) FORM_OF[k] = g;
+  for (const s of SKINS[g[0]] || []) FORM_OF[s] ||= [s, ...g.slice(1)];   // (a skin of the first form changes as that form does)
+}
 const formLabel = k => FORM_BASE[k] || INFO[k].name.match(/\((.+)\)/)?.[1] || 'Normal';
 const FORM_CD = 120;   // (ticks between two changes: 2 s)
-const formsText = k => `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
+// Cơ chế đặc trưng (signature mechanics): a family's own form change, fixed, on the form button in battle and not one of the four moves,
+// as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates)
+const SIGS = {
+  arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
+    desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Hồi 8 giây.' },
+  deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
+    desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
+};
+const sigOf = k => FORM_OF[k] ? SIGS[k.match(/^(arceus|deoxys)/)?.[1]] || null : null;
+const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu.`
+  : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, []);
@@ -143,6 +162,14 @@ function removeMon(k) {
   delete team.items[k]; delete team.shiny[k]; delete team.skin[k]; delete team.stone[k];
   editing = null; drawBuilder();
 }
+// a member takes another of its forms: the same place, held item and shiny; its moves where the form has them; its stone and skin were the old form's
+function swapMon(k, m) {
+  team.mons[team.mons.indexOf(k)] = m;
+  for (const o of [team.items, team.shiny]) if (k in o) { o[m] = o[k]; delete o[k]; }
+  team.moves[m] = legalMoves(m, team.moves[k] || []);
+  delete team.moves[k]; delete team.stone[k]; delete team.skin[k];
+  if (editing === k) editing = m;
+}
 
 // The site's move editor: header, abilities, held item, stats, move pool with Preview
 function drawEditor() {
@@ -169,6 +196,12 @@ function drawEditor() {
       sk.onclick = () => pickSkin(k);
       head.append(sk);
     }
+    if (FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally') {   // (Silvally: its Memory, in the held items)
+      const fb = el('button', 'ghost small skinopen formopen');
+      fb.append(bodyArt(k, 32), el('span', '', `Dạng: ${famLabel(k)} · ${FAM[BASE[k]].length} dạng ▸`));
+      fb.onclick = () => pickForm(k);
+      head.append(fb);
+    }
     if (hasShiny(worn(k))) {
       const sh = el('button', 'ghost small shinybtn', '✨ Shiny');
       sh.setAttribute('aria-pressed', String(!!team.shiny[k])); sh.title = team.shiny[k] ? 'Đang dùng bản shiny: bấm để bỏ' : 'Dùng bản shiny trong trận';
@@ -189,6 +222,7 @@ function drawEditor() {
   if (p.altMega) ab(`${megaLabel(p, true)} ability`, p.altMegaAbility, p.altMegaAbilityDesc);
   if (p.gmax) ab('G-Max', p.gmaxMove, 'Gimmick G-Max: hoá khổng lồ, +50% HP, mọi chiêu thành Max move trong vài đòn.');
   if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
+  if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
   const statbox = el('div', 'statbox'), stats = el('div', 'stats');
   for (const [s, label] of Object.entries(STATS)) {
     const v = p.stats?.[s] ?? 0, row = el('div', 'stat'), bar = el('div', 'sbar'), fill = el('i');
@@ -242,37 +276,54 @@ function drawEditor() {
   }
   ed.replaceChildren(head, abil, ...mine ? [heldPick(k)] : [], statbox, sorts, pool,
     el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', SKINS[k] && k in team.stone ? 'Con này cầm đá nên vào trận bằng hình gốc.' : '', FORM_OF[k] && !(k in team.stone) ? formsText(k) : ''].filter(Boolean).join(' ')
-      : `Đang xem thử: ${p.name} chưa ở trong đội.${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
+      : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
-// The skin dialog: the base and its skins as pictures (shiny ones when the member is shiny); Esc, ✕ or a click outside closes it
-function pickSkin(k) {
+// A dialog of pictures (a member's skins, its forms: shiny ones when the member is shiny), opts [{ art, label, on, pick }]; Esc, ✕ or a
+// click outside closes it, and the focus goes back to the editor's button (sel)
+function artPick(title, sub, opts, sel) {
   const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), back = document.activeElement;
-  wrap.id = 'skins'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', `Skin của ${INFO[k].name}`);
+  wrap.id = 'skins'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', title);
   x.setAttribute('aria-label', 'Đóng');
-  const close = () => { wrap.remove(); removeEventListener('keydown', key); drawBuilder(); ($('editor').querySelector('.skinopen') || back)?.focus(); };
+  const close = () => { wrap.remove(); removeEventListener('keydown', key); drawBuilder(); ($('editor').querySelector(sel) || back)?.focus(); };
   const key = e => { if (e.key === 'Escape') close(); };
-  top.append(el('b', '', `Skin · ${INFO[k].name}`), el('span', 'muted small', `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`), el('span', 'grow'), x);
-  for (const s of [null, ...SKINS[k]]) {
-    const on = (team.skin[k] || null) === s, b = el('button', 'flat');
-    b.type = 'button'; b.setAttribute('aria-pressed', String(on));
-    b.append(bodyArt(s || k, 64, !!team.shiny[k] && hasShiny(s || k)), el('span', '', s ? INFO[s].skin : 'Gốc'));
-    b.onclick = () => { s ? (team.skin[k] = s) : delete team.skin[k]; close(); };
+  top.append(el('b', '', title), el('span', 'muted small', sub), el('span', 'grow'), x);
+  for (const o of opts) {
+    const b = el('button', 'flat');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(o.on));
+    b.append(bodyArt(o.art, 64, o.shiny), el('span', '', o.label));
+    b.onclick = () => { o.pick(); close(); };
     grid.append(b);
   }
   x.onclick = close; wrap.onclick = e => e.target === wrap && close(); addEventListener('keydown', key);
   box.append(top, grid); wrap.append(box); document.body.append(wrap);
   (grid.querySelector('[aria-pressed=true]') || grid.firstChild).focus();
 }
+const pickSkin = k => artPick(`Skin · ${INFO[k].name}`, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`, [null, ...SKINS[k]].map(s => ({
+  art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k), pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })), '.skinopen:not(.formopen)');
+const pickForm = k => artPick(`Dạng · ${INFO[BASE[k]].name}`, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`, FAM[BASE[k]].map(m => ({
+  art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })), '.formopen');
 
 // The site's held item grid (rules from helditems.js), its stones first: one thing in its hand, a stone or an item
 function heldPick(k) {
   const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
   const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
   const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong vài đòn)' : ''}. Một lần mỗi trận; chiếm chỗ đồ cầm.`;
-  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : ''}`));
-  const note = el('p', 'small heldnote' + (why && !stones(k).length ? ' muted' : ''), st ? stoneText(st) : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
+  const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
+  const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
+  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? stoneText(st) : mem ? memText(mem) : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
   const grid = el('div', 'heldgrid');
+  if (silv) for (const m of FAM.silvally.slice(1)) {
+    const on = m === k, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.title = memText(m);
+    const img = new Image(); img.src = memURL(TC[INFO[m].types[0]]); img.alt = '';
+    b.append(img, el('span', '', memName(m)));
+    b.onmouseenter = b.onfocus = () => { note.textContent = memText(m); };
+    b.onclick = () => { swapMon(k, on ? 'silvally' : m); if (!on) delete team.items[m]; drawBuilder(); };
+    grid.append(b);
+  }
   for (const s of stones(k)) {
     const on = st?.form === s.form, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
     b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.title = stoneText(s);
@@ -288,10 +339,10 @@ function heldPick(k) {
     const no = H.cantUse(k, id, INFO) || (dup ? `${INFO[dup].name} đã cầm ${H.HELD[id].name}: mỗi món chỉ một.` : null);
     b.type = 'button'; b.setAttribute('aria-pressed', String(on));
     b.title = no || `${H.HELD[id].name}: ${H.HELD[id].text}`;
-    b.disabled = !!why || !!no || (full && !on);
+    b.disabled = !!why || !!mem || !!no || (full && !on);
     const img = new Image(); img.src = itemIconURL(id); img.alt = '';
     b.append(img, el('span', '', H.HELD[id].name));
-    b.onmouseenter = b.onfocus = () => { if (!why) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
+    b.onmouseenter = b.onfocus = () => { if (!why && !mem) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
     b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; delete team.stone[k]; } drawBuilder(); };
     grid.append(b);
   }
@@ -377,6 +428,20 @@ function badge(p) {
     p.gmax && (p.mega ? 'G-Max' : 'Can G-Max')].filter(Boolean).join(' or ');
 }
 const ALL = [...ROSTER, ...LEGENDS].filter((k, i, a) => INFO[k] && a.indexOf(k) === i);
+// One card a Pokémon: its forms are the same Pokémon (as in the anime), picked in its editor; a regional form has its own card. A Mega /
+// Primal card is left out when the Pokémon's own stone gives that. FAM: a card's Pokémon (its first form) → its forms; BASE: a form → its first
+const regionOf = k => INFO[k].name.match(/\((Alola|Galar|Hisui|Paldea)/)?.[1] || '';
+const megaCard = k => /\((Mega|Primal)\b/.test(INFO[k].name);
+const FAM = {}, BASE = {}, byDex = {};
+for (const k of ALL) (byDex[`${INFO[k].num}|${regionOf(k)}`] ||= []).push(k);
+for (const ks of Object.values(byDex)) {
+  const forms = ks.some(k => INFO[k].mega && !megaCard(k)) ? ks.filter(k => !megaCard(k)) : ks;
+  const base = forms.find(k => !INFO[k].name.includes('(')) || forms.find(k => INFO[k].name.endsWith(`(${regionOf(k)})`)) || forms[0];
+  FAM[base] = [base, ...forms.filter(k => k !== base)];
+  for (const k of forms) BASE[k] = base;
+}
+const BASES = Object.keys(FAM);
+const famLabel = k => FORM_OF[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
 const GENS = [...new Set(ALL.map(k => INFO[k].gen))].sort((a, b) => a - b);
 function matches(k, q) {
   const p = INFO[k];
@@ -396,8 +461,9 @@ function card(k) {
   const tier = usage[k]; if (tier && tier !== 'NU') c.append(el('span', `tiertag t-${tier}`, tier));
   if (k in NEW) c.append(el('span', 'newtag', 'NEW'));
   if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
-  if (SKINS[k]) c.append(el('span', 'skintag', `${SKINS[k].length} skin`));
-  if (canMega(k) || FORM_OF[k]) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && 'Đổi dạng'].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), FORM_OF[k] && formsText(k)].filter(Boolean).join(' '); c.append(b); }
+  const forms = FAM[BASE[k]]?.length || 1;
+  if (SKINS[k] || forms > 1) c.append(el('span', 'skintag', [forms > 1 && `${forms} dạng`, SKINS[k] && `${SKINS[k].length} skin`].filter(Boolean).join(' · ')));
+  if (canMega(k) || FORM_OF[k]) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && (sigOf(k)?.name || 'Đổi dạng')].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), FORM_OF[k] && formsText(k)].filter(Boolean).join(' '); c.append(b); }
   if (flt.sort in STATS || flt.sort === 'bst') c.append(el('span', 'stattag', `${STATS[flt.sort] || 'Tổng'} ${stat(p, flt.sort)}`));
   if (!on) {
     const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
@@ -427,7 +493,9 @@ function drawRoster() {
   const n = !!flt.gen + flt.types.size + !!flt.kind;
   $('filterCount').hidden = !n; $('filterCount').textContent = n;
   const q = $('search').value.trim().toLowerCase(), by = flt.sort;
-  const list = ALL.filter(k => { const p = INFO[k]; return (!flt.gen || p.gen === flt.gen) && [...flt.types].every(t => p.types.includes(t)) && (!flt.kind || KIND[flt.kind](p, k)) && (!q || matches(k, q)); })
+  const pass = k => { const p = INFO[k]; return (!flt.gen || p.gen === flt.gen) && [...flt.types].every(t => p.types.includes(t)) && (!flt.kind || KIND[flt.kind](p, k)) && (!q || matches(k, q)); };
+  // a card when one of its forms passes: it shows the form in the team, else the first that passes
+  const list = BASES.filter(b => FAM[b].some(pass)).map(b => FAM[b].find(k => team.mons.includes(k)) || FAM[b].find(pass))
     .sort(by === 'num' ? (a, b) => INFO[a].num - INFO[b].num : by === 'name' ? (a, b) => INFO[a].name.localeCompare(INFO[b].name) : (a, b) => stat(INFO[b], by) - stat(INFO[a], by));
   $('rosterCount').textContent = String(list.length);
   const groups = by === 'num' ? GENS.map(g => [`Generation ${GEN[g]} · ${REGION[g]}`, list.filter(k => INFO[k].gen === g)]).filter(([, ks]) => ks.length) : [[null, list]];
@@ -542,9 +610,9 @@ function pickBotMon(i, j) {
   const close = at => { io.disconnect(); wrap.remove(); removeEventListener('keydown', key); drawBots(); $('botTeams').querySelector(`[data-slot="${i}-${at}"]`)?.focus(); };
   const key = e => { if (e.key === 'Escape') close(j); };
   top.append(el('b', '', `${name} · ô ${j + 1}`), q, x);
-  for (const k of [...ALL].sort((a, b) => (parseInt(INFO[a].dex) || 9999) - (parseInt(INFO[b].dex) || 9999))) {
+  for (const k of [...BASES].sort((a, b) => (parseInt(INFO[a].dex) || 9999) - (parseInt(INFO[b].dex) || 9999))) {
     const b = el('button', 'flat');
-    const no = team.mons.includes(k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : '';
+    const no = team.mons.some(m => BASE[m] === k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : '';
     b.type = 'button'; b.dataset.k = k; b.disabled = !!no; b.title = no || INFO[k].name;
     b.setAttribute('aria-pressed', String(k === bt.mons[j]));
     b.append(el('span', '', INFO[k].name));
@@ -598,11 +666,13 @@ async function startBattle() {
   // the bots pick from everyone the builder lists, Asterra / PMD species too, though not one of those that can still evolve (a ranked
   // bot brings fully evolved ones); no one twice in a battle. A 3D view picked: not one without a 3D model (flat), which would turn it 2D
   // custom bot teams: their picks go in first (none of yours), the empty places at random; Monotype fills with a type the picks share
-  const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.includes(k)) : [];
-  const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)]), p0 = picks(fmt === 'tag' ? 1 : 0);
-  const view3d = !NO3D && set.view !== '2d' && fmt !== 'dbl' && fmt !== 'tag', POOL = ALL.filter(k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat));
-  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => POOL.filter(k => INFO[k].types.includes(t)).length >= 9), 1)[0] : null;
-  const take = (n, have = []) => { const out = [...have]; for (const k of pick(POOL.filter(k => !used.has(k) && (!monoType || INFO[k].types.includes(monoType))), POOL.length)) if (out.length < n) { out.push(k); used.add(k); } return out; };
+  // (by Pokémon, BASE: one of its forms at random, of the Monotype's type)
+  const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k])) : [];
+  const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)].map(k => BASE[k] || k)), p0 = picks(fmt === 'tag' ? 1 : 0);
+  const view3d = !NO3D && set.view !== '2d' && fmt !== 'dbl' && fmt !== 'tag', ok = k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat), POOL = BASES.filter(k => FAM[k].some(ok));
+  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => POOL.filter(k => FAM[k].some(m => ok(m) && INFO[m].types.includes(t))).length >= 9), 1)[0] : null;
+  const formsOf = k => FAM[k].filter(m => ok(m) && (!monoType || INFO[m].types.includes(monoType)));
+  const take = (n, have = []) => { const out = [...have]; for (const k of pick(POOL.filter(k => !used.has(k) && formsOf(k).length), POOL.length)) if (out.length < n) { out.push(pick(formsOf(k), 1)[0]); used.add(k); } return out; };
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
@@ -638,7 +708,7 @@ async function startBattle() {
       const f = formsAt(t, i), ft = fighters?.[i];
       if (!f || !ft) return;
       const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
-      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0 });
+      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
   });
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
@@ -805,17 +875,72 @@ const formHere = g => {
 function formTick(g) {
   const { b } = g;
   for (const [f, fm] of g.forms) {
-    if (f.fainted || !b.fighters.includes(f)) { fm.want = null; continue; }
-    if (fm.bot && b.tick >= fm.next) botForm(b, f, fm);
-    if (fm.want == null || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < FORM_CD) continue;
-    changeForm(b, f, fm, fm.want);
+    if (f.fainted || !b.fighters.includes(f)) { fm.want = fm.go = null; continue; }
+    if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
+    if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
+    if (fm.want == null || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig?.cd ?? FORM_CD)) continue;
+    fm.sig ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
+}
+// A signature mechanic used: the form it picks now, after 10 ticks of its lights gathering, as an action of the fighter's (no move then);
+// nothing to change: the press is dropped
+function useSig(b, f, fm) {
+  const to = fm.sig.pick(b, f, fm), H = f.bodyH || 30;
+  fm.want = null;
+  if (to < 0 || to === fm.at) return;
+  const cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  const run = (function* () {
+    for (let i = 0; i < 26; i++) {
+      for (let j = 0; i < 10 && j < 2; j++) {   // (its lights - Arceus: a Plate of each type - spiral in to the body, a spark on each)
+        const n = i * 2 + j, a = n * 2.4, r = H * .9 + 18, c = cols[n % cols.length], x = f.x + Math.cos(a) * r, y = f.y - H * .55 + Math.sin(a) * r * .5;
+        const vx = (-Math.cos(a) * r - Math.sin(a) * r * .6) / 12, vy = (-Math.sin(a) * r + Math.cos(a) * r * .6) * .5 / 12;
+        b.fx?.add({ x, y, vx, vy, life: 12, size: 7, size1: 3, stops: [[0, c, 1], [.8, c, 1], [1, c, 0]], shape: 'shard', add: false });
+        b.fx?.add({ x, y, vx, vy, life: 10, size: 3, size1: 1, stops: [[0, [255, 255, 255], 1], [1, c, 0]], shape: 'px', glow: 2, add: true });
+      }
+      yield;
+    }
+  })();
+  f.action = run; f.actionSerial = (f.actionSerial || 0) + 1; f.play?.('Idle', { loop: true });
+  fm.go = { run, to, at: b.tick + 10 }; fm.last = b.tick;
+  b.text?.(f.x, f.y - H - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
+  b.sfx?.('og11ma_glint', .5, f.x, .8);
+}
+// the foe on f, and its attack: the one it is using now (its latest move, begun under 2.5 s ago, while it still acts, at f), else its
+// last, else its strongest on f. lastUsed: the engine's tick each move began (a later one, 1e9: a move it may not use again)
+const foeOf = (b, f) => f.foe && !f.foe.fainted && !f.foe.hidden ? f.foe : b.fighters.find(x => x && x.side !== f.side && !x.fainted && !x.hidden);
+function foeHit(b, f) {
+  const o = foeOf(b, f), hits = o?.moves?.filter(m => m.power > 0 && m.cat !== 'status') || [];
+  if (!hits.length) return o ? { o, hits } : null;
+  const at = m => o.lastUsed?.[m.name] <= b.tick ? o.lastUsed[m.name] : -1, late = ms => ms.reduce((a, m) => at(m) > at(a) ? m : a);
+  const latest = late(o.moves), last = late(hits);
+  const now = o.action && (!o.foe || o.foe === f) && latest === last && at(last) >= 0 && b.tick - at(last) < 150 ? last : null;
+  return { o, hits, now, m: now || (at(last) >= 0 ? last : hits.reduce((a, x) => x.power * b.typeEff(x.type, f.types) > a.power * b.typeEff(a.type, f.types) ? x : a)) };
+}
+// Multitype: the type that takes that attack best; a tie: the one that takes the foe's other attacks best, then the one it has
+function multitype(b, f, fm) {
+  const h = foeHit(b, f);
+  if (!h?.m) return -1;
+  const sc = fm.specs.map((s, i) => b.typeEff(h.m.type, s.types) * 100 + h.hits.reduce((a, x) => a + b.typeEff(x.type, s.types), 0) - (i === fm.at ? .5 : 0));
+  return sc.indexOf(Math.min(...sc));
+}
+// Forme Change: Defense against a hit coming or when worn down, Speed after a far or very fast foe, Attack otherwise
+function formeChange(b, f, fm) {
+  const h = foeHit(b, f);
+  if (!h) return -1;
+  const want = h.now || f.hp / f.maxHp < .3 ? 'Defense' : h.o.spec.base.spe > 150 || Math.hypot(h.o.x - f.x, h.o.y - f.y) > 260 ? 'Speed' : 'Attack';
+  return fm.labels.findIndex(l => l.startsWith(want));
+}
+// a bot's: a look every 1 s at level 1 … 0.2 s at 5, and it uses it whenever that would change its form
+function botSig(b, f, fm) {
+  fm.next = b.tick + 12 * (6 - fm.level);
+  const to = fm.sig.pick(b, f, fm);
+  if (to >= 0 && to !== fm.at) fm.want = to;
 }
 // A bot's pick, as a trainer in the anime would: against the foe out, its best hit over the foe's best on it (type matchups, STAB,
 // attack over defense), a little speed and a little luck; it changes when one form is clearly better. A look every 7 s at level 1 … 3 s at 5
 function botForm(b, f, fm) {
   fm.next = b.tick + 60 * (8 - fm.level);
-  const o = f.foe && !f.foe.fainted && !f.foe.hidden ? f.foe : b.fighters.find(x => x && x.side !== f.side && !x.fainted && !x.hidden);
+  const o = foeOf(b, f);
   if (!o || f.hidden) return;
   const hit = (ms, a, d) => Math.max(1, ...ms.filter(m => m.power > 0 && (m.cat === 'phys' || m.cat === 'spec')).map(m =>
     m.power * b.typeEff(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * (m.cat === 'phys' ? a.base.atk / d.base.def : a.base.spa / d.base.spd)));
@@ -828,7 +953,12 @@ function changeForm(b, f, fm, to) {
   f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega;
   fm.at = to; fm.last = b.tick; fm.want = null;
   b.flash?.([215, 195, 255], .45, 8);
-  b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, [170, 120, 255], 0]], shape: 'ring', width: 3 });
+  const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: its new type's colour)
+  b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });
+  if (fm.sig) for (let i = 0; i < 14; i++) {   // (a mechanic's: shards of its new colour burst out)
+    const a = i / 14 * Math.PI * 2, v = 2.2 + (i % 3) * .7;
+    b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, drag: .06, life: 22, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [.3, ring, 1], [1, ring, 0]], shape: 'shard', add: false });
+  }
   b.text?.(f.x, f.y - (f.bodyH || 30) - 12, `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
   b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
@@ -948,7 +1078,7 @@ function drawControls(g) {
     if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
     btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);
   });
-  $('megaBtn').hidden = !side?.gimmick;
+  $('megaBtn').hidden = !side?.gimmick; $('megaBtn').title = '';
   if (side?.gimmick) {   // (the one out, when it holds a stone - places: { mon: the fighter, done, want }; else { mon: index, form } with megaDone / wantMega)
     const gi = g.multi ? t.mons.indexOf(side.gimmick.mon) : side.gimmick.mon, mon = t.mons[gi], k = g.teams[0].mons[gi], name = INFO[k].name;
     const s = stoneOf(k, g.teams[0].gimmicks?.find(m => m.mon === gi)?.form || '') || { act: 'Mega Evolve' };
@@ -961,11 +1091,19 @@ function drawControls(g) {
   }
   const fh = formHere(g);
   if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
-    const btn = $('megaBtn'), want = fh.fm.want != null;
+    const btn = $('megaBtn'), want = fh.fm.want != null, sig = fh.fm.sig;
     btn.hidden = false;
-    btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? fh.fm.want : (fh.fm.at + 1) % fh.fm.labels.length]}`;
-    btn.disabled = b.done; btn.classList.toggle('done', false); btn.classList.toggle('want', want);
-    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < FORM_CD);
+    if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press)
+      const to = sig.pick(b, fh.f, fh.fm), none = to < 0 || to === fh.fm.at;
+      btn.textContent = none ? `${sig.name}: ${fh.fm.labels[fh.fm.at]}` : `${sig.name} ▸ ${fh.fm.labels[to]}`;
+      btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
+      btn.disabled = b.done || (none && !want);
+    } else {
+      btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? fh.fm.want : (fh.fm.at + 1) % fh.fm.labels.length]}`;
+      btn.disabled = b.done;
+    }
+    btn.classList.toggle('done', false); btn.classList.toggle('want', want);
+    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig?.cd ?? FORM_CD));
   }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
@@ -1046,7 +1184,7 @@ $('leaveBtn').onclick = showBuilder;
 $('megaBtn').onclick = () => {
   const fh = game && formHere(game);
   if (!fh) return send({ kind: 'mega' });
-  fh.fm.want = fh.fm.want != null ? null : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel)
+  fh.fm.want = fh.fm.want != null ? null : fh.fm.sig ? 0 : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel; a mechanic picks its form when used)
 };
 $('guardBtn').onclick = () => send({ kind: 'guard' });
 $('dodgeBtn').onclick = () => send({ kind: 'dodge' });
