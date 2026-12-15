@@ -697,6 +697,18 @@
       "to": "src/view3d/arenas/kit.js",
       "check": "ast",
       "vendorSha256": "50d23d86daadfebde7c3e1d94047def34a1a07ffbecac3d35c07fb460fdcc80d"
+    },
+    {
+      "from": "vendor/pixelmon-battle/dollstrip.js",
+      "to": "src/dollstrip.js",
+      "check": "ast",
+      "vendorSha256": "b35020fb37e0da4e3710696f75f107dd49b1feb55b347e60dd4c52fc6d3c6a37"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/vfx.js",
+      "to": "src/view3d/vfx.js",
+      "check": "ast",
+      "vendorSha256": "aee91bcc9821c7d091044f2d1e143ed6e17e4979d36d5a6ae978f0ff3cb6dbc7"
     }
   ]
 }
