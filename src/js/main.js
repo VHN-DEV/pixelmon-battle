@@ -1,6 +1,7 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
 import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
+import { installDayNight, timeSetterOf } from '/js/day-night.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -79,8 +80,14 @@ function stones(k) {
     : { form: '', name: megaLabel(p).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
   if (p.altMega) out.push({ form: 'alt', name: megaLabel(p, true).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
   if (p.gmax) out.push({ form: 'gmax', name: 'Max Soup', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
+  for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, name: megaLabelOf(m).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
   return out;
 }
+// A Mega form the engine does not know (pmd-sprites: Mega Mewtwo Y, Mega Darkrai…): a stone of its Pokémon all the same, its stone
+// form 'pmd:<key>'. The engine is not told of it: this page runs it, as a once-a-battle mechanic of the member's (MEGA_SIG)
+const isPmdStone = form => typeof form === 'string' && form.startsWith('pmd:');
+const megaLabelOf = k => INFO[k].name.match(/\((Mega[^)]*)\)/)?.[1] || 'Mega';
+const pmdMegasOf = k => (INFO[k] && !megaCard(k) && PMD_MEGAS[BASE[INFO[k].skinOf || k]]) || [];
 const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
 // the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
 const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
@@ -109,6 +116,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // Cơ chế đặc trưng (signature mechanics): a family's own form change, fixed, on the form button in battle and not one of the four moves,
 // as in the movies. pick: the form it turns to (-1: none); cd: ticks between two uses; cols: the lights it gathers (Arceus: its Plates);
 // botPick: a bot's, when not pick; once: one use a battle, no way back; auto: it happens by itself (the button only shows it); engine: the engine's own (Aegislash)
+// solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
+// itself when it leaves the field; onEntry: used by itself as it comes out (Ditto's Imposter), the button for later
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
     desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Hồi 8 giây.' },
@@ -144,11 +153,16 @@ const SIGS = {
     desc: 'Zero to Hero: Palafin rút về rồi ra sân lại thì hoá Hero (Atk 160), như trong Scarlet/Violet. Tự động, một lần mỗi trận, không trở lại.' },
   eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
     desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
+  ditto: { name: 'Transform', solo: true, copy: true, onEntry: true, cd: 300, pick: transformInto, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
+    desc: 'Imposter + Transform: vừa ra sân Ditto tự biến thành Pokémon đối thủ, như trong phim: chép hình dạng, hệ, chỉ số (trừ HP), ability và cả 4 chiêu. Đối thủ đổi con khác thì bấm Transform để chép con mới. Rút về thì Ditto trở lại hình gốc. Hồi 5 giây.' },
   aegislash: { name: 'Stance Change', engine: true,
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
+// a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
+const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#ff7ad9', '#7ab8ff', '#ffe07a'],
+  desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
-const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? k === 'aegislash' : FORM_OF[k]) ? s : null; };
+const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? k === 'aegislash' : s.solo || FORM_OF[k]) ? s : null; };
 const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
   : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
@@ -260,6 +274,8 @@ function drawEditor() {
   if (p.gmax) ab('G-Max', p.gmaxMove, 'Gimmick G-Max: hoá khổng lồ, +50% HP, mọi chiêu thành Max move trong vài đòn.');
   if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
   if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
+  const ts = timeSetterOf(p.dex);
+  if (ts) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${ts.name}`), el('span', '', ts.desc)); abil.append(d); }
   if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${HYPERSPACE_HOLE.name}`), el('span', '', HYPERSPACE_HOLE.desc)); abil.append(d); }
   const statbox = el('div', 'statbox'), stats = el('div', 'stats');
   for (const [s, label] of Object.entries(STATS)) {
@@ -470,13 +486,14 @@ const ALL = [...ROSTER, ...LEGENDS].filter((k, i, a) => INFO[k] && a.indexOf(k) 
 // Primal card is left out when the Pokémon's own stone gives that. FAM: a card's Pokémon (its first form) → its forms; BASE: a form → its first
 const regionOf = k => INFO[k].name.match(/\((Alola|Galar|Hisui|Paldea)/)?.[1] || '';
 const megaCard = k => /\((Mega|Primal)\b/.test(INFO[k].name);
-const FAM = {}, BASE = {}, byDex = {};
+const FAM = {}, BASE = {}, byDex = {}, PMD_MEGAS = {};
 for (const k of ALL) (byDex[`${INFO[k].num}|${regionOf(k)}`] ||= []).push(k);
 for (const ks of Object.values(byDex)) {
-  const forms = ks.some(k => INFO[k].mega && !megaCard(k)) ? ks.filter(k => !megaCard(k)) : ks;
+  const plain = ks.filter(k => !megaCard(k)), forms = plain.length ? plain : ks;
   const base = forms.find(k => !INFO[k].name.includes('(')) || forms.find(k => INFO[k].name.endsWith(`(${regionOf(k)})`)) || forms[0];
   FAM[base] = [base, ...forms.filter(k => k !== base)];
-  for (const k of forms) BASE[k] = base;
+  for (const k of ks) BASE[k] = base;
+  if (plain.length && !ks.some(k => INFO[k].mega && !megaCard(k))) { const megas = ks.filter(megaCard); if (megas.length) PMD_MEGAS[base] = megas; }   // (no engine stone: ours)
 }
 const BASES = Object.keys(FAM);
 const famLabel = k => FORM_OF[k] || FORM_BASE[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
@@ -729,11 +746,12 @@ async function startBattle() {
     : fmt === 'tag' ? [{ ...me, side: 0, slots: [0] }, bot(0, fill(0, 3), { side: 0, slots: [1] }), bot(1, foe, { side: 1, slots: [0] }), bot(2, fill(2, 3), { side: 1, slots: [1] })]
     : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, fill(1, 3), { ffa: true }), bot(2, fill(2, 3), { ffa: true })]
     : [me, bot(0, foe)];
+  for (const t of teams) { t.pmdStones = (t.gimmicks || []).filter(m => isPmdStone(m.form)); t.gimmicks = (t.gimmicks || []).filter(m => !isPmdStone(m.form)); }
   const arena = pick(E.ARENAS, 1)[0].key;
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
-  const formKeys = teams.flatMap(t => t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []));
+  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]);
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
   const [shown] = await Promise.all([revealTeams(teams), E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
@@ -748,11 +766,15 @@ async function startBattle() {
   teams.forEach((t, ti) => {
     const fighters = g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons;
     t.mons.forEach((k, i) => {
-      const f = formsAt(t, i), ft = fighters?.[i];
+      const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters?.[i];   // (Ditto: just itself, the foes it copies come later)
       if (!f || !ft) return;
       const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
-      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
+      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
+    for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
+      const ft = fighters?.[m.mon], key = m.form.slice(4), spec = ft && { ...b.speciesTable[E.rankedKey(key, t.moves[m.mon], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
+      if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: MEGA_SIG });
+    }
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
     t.mons.forEach((k, i) => fighters?.[i] && grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable));   // (before the fight: the engine acts on a setter as it comes out)
   });
@@ -771,6 +793,7 @@ async function startBattle() {
     }
   };
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
+  g.dayNight = installDayNight(b);
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
@@ -789,7 +812,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) g.weather.tick();
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -937,8 +960,13 @@ const formHere = g => {
 function formTick(g) {
   const { b } = g;
   for (const [f, fm] of g.forms) {
-    if (f.fainted || !b.fighters.includes(f)) { fm.want = fm.go = null; fm.away = fm.seen; continue; }   // (away: back in its ball after being out - Zero to Hero)
+    if (f.fainted || !b.fighters.includes(f)) {   // (away: back in its ball after being out - Zero to Hero; a copy turns back to itself)
+      fm.want = fm.go = null; fm.away = fm.seen; fm.entered = false;
+      if (fm.sig?.copy && fm.at && !f.fainted) { asSelf(f, fm, () => f.megaEvolve(fm.specs[0])); fm.at = 0; }
+      continue;
+    }
     fm.seen = true;
+    if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.pick(b, f, fm); if (to >= 0) fm.want = to; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
@@ -1013,6 +1041,16 @@ function powerUp(b, f, fm) {
 }
 // a press of Giratina's, Shaymin's, Hoopa's, Meloetta's: the other form (the player decides when)
 function other(b, f, fm) { return 1 - fm.at; }
+// Transform: the foe it faces, put in the slot it is not in (1 or 2) so a new foe is always a change; -1: it is that foe already, or a Ditto
+function transformInto(b, f, fm) {
+  const o = foeOf(b, f);
+  if (!o || o.spec === fm.specs[fm.at] || o.spec.dex === fm.specs[0].dex) return -1;
+  const slot = fm.at === 1 ? 2 : 1;
+  fm.specs[slot] = o.spec; fm.labels[slot] = o.name;
+  return slot;
+}
+// Mega Evolution (MEGA_SIG): to its Mega form, once
+function megaPick(b, f, fm) { return fm.done ? -1 : 1; }
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
 // Forecast: the form of the weather out
@@ -1053,9 +1091,16 @@ function botForm(b, f, fm) {
   const best = sc.indexOf(Math.max(...sc));
   if (best !== fm.at && sc[best] > sc[fm.at] * 1.2) fm.want = best;
 }
+// Transform (Ditto): it takes the other's spec - its look, types, stats, ability and moves - but keeps its own HP and name
+function asSelf(f, fm, change) {
+  const hp = f.hp, maxHp = f.maxHp, hpStat = f.st.hp, name = fm.selfName ||= f.name;
+  change();
+  Object.assign(f, { hp, maxHp, hpShown: hp, hpChip: hp, name }); f.st.hp = hpStat;
+}
 function changeForm(b, f, fm, to) {
   const used = f.lastUsed, mega = f.mega, was = f.types;
-  f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega;
+  const swapSpec = () => { f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega; };
+  if (fm.sig?.copy) asSelf(f, fm, swapSpec); else swapSpec();
   fm.at = to; fm.last = b.tick; fm.want = null;
   b.flash?.([215, 195, 255], .45, 8);
   const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types.find(t => !was.includes(t)) || f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: the colour of the type it gained)
@@ -1064,7 +1109,7 @@ function changeForm(b, f, fm, to) {
     const a = i / 14 * Math.PI * 2, v = 2.2 + (i % 3) * .7;
     b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, drag: .06, life: 22, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [.3, ring, 1], [1, ring, 0]], shape: 'shard', add: false });
   }
-  b.text?.(f.x, f.y - (f.bodyH || 30) - 12, `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
+  b.text?.(f.x, f.y - (f.bodyH || 30) - 12, fm.sig?.copy ? `${f.name} TRANSFORMED INTO ${fm.specs[to].name}!` : `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
   b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
 
@@ -1099,7 +1144,7 @@ function buildBench(g) {
     hp.append(el('i')); st.hidden = true;
     b.append(portrait(k), el('span', '', INFO[k].name), hp, st);
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
-    const gm = t.gimmicks?.find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
+    const gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
     if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
     b.setAttribute('aria-label', `Đổi sang ${INFO[k].name}`);
     b.onclick = () => { g.wantSwitch = g.wantSwitch === i ? null : i; };
@@ -1232,12 +1277,8 @@ function drawControls(g) {
     btn.classList.toggle('done', !!fh.fm.done); btn.classList.toggle('want', want);
     btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig ? sig.cd || 0 : FORM_CD));
   }
-  const wx = g.weather.status(), tag = $('wxTag');   // (the weather out and the time it has left; its effects on hover)
-  tag.hidden = !wx;
-  if (wx) {
-    const text = `${wx.icon} ${wx.label}${wx.seconds != null ? ` · ${wx.seconds}s` : ''}`;
-    if (tag.textContent !== text) { tag.textContent = text; tag.title = wx.help; tag.setAttribute('aria-label', `Thời tiết: ${text}. ${wx.help}`); tag.style.setProperty('--wx', wx.color); }
-  }
+  showTag($('wxTag'), g.weather.status(), 'Thời tiết');   // (the weather out and the time it has left; its effects on hover)
+  showTag($('timeTag'), g.dayNight.status(), 'Thời gian');   // (day or night, when a legend brought one)
   const rh = ringHere(g);   // (Hyperspace Hole: a button of its own next to Prison Bottle, naming the legendary while it is out)
   $('ringBtn').hidden = !rh;
   if (rh) {
@@ -1252,6 +1293,13 @@ function drawControls(g) {
   $('dodgeBtn').hidden = !g.manual; $('dodgeBtn').classList.toggle('cooling', dodge > 0); $('dodgeBtn').style.setProperty('--cd', `${Math.min(1, dodge / 90) * 100}%`);
 }
 
+// an icon under the battle clock (weather, day / night); its name, seconds left and effects on hover; hidden when there is nothing
+function showTag(tag, st, what) {
+  tag.hidden = !st;
+  if (!st) return;
+  const name = `${st.label}${st.seconds != null ? ` · còn ${st.seconds} giây` : ''}`;
+  if (tag.dataset.name !== name) { tag.dataset.name = name; tag.textContent = st.icon; tag.title = `${name}. ${st.help}`; tag.setAttribute('aria-label', `${what}: ${name}. ${st.help}`); tag.style.setProperty('--wx', st.color); }
+}
 // After a battle: what each Pokémon did, by the engine's own count (b.monStats, by fighter name: a Mega or G-Max form fights under
 // a longer name, counted with its base), and the MVP: the most damage dealt, then the most knock-outs
 function battleStats(g) {
