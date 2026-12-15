@@ -709,6 +709,30 @@
       "to": "src/view3d/vfx.js",
       "check": "ast",
       "vendorSha256": "aee91bcc9821c7d091044f2d1e143ed6e17e4979d36d5a6ae978f0ff3cb6dbc7"
+    },
+    {
+      "from": "vendor/pixelmon-battle/roster.js",
+      "to": "src/roster.js",
+      "check": "ast",
+      "vendorSha256": "2ae58ab5b6a3c0ae4b17076d7753f9f587fec5caf426f83d46bd5346f227596d"
+    },
+    {
+      "from": "vendor/pixelmon-battle/wiki.js",
+      "to": "src/wiki.js",
+      "check": "ast",
+      "vendorSha256": "bb5c41c1841b8078233f8fe763046f4a1fe57a798cc46d92a3ae9e73b277a497"
+    },
+    {
+      "from": "vendor/pixelmon-battle/tower.js",
+      "to": "src/tower.js",
+      "check": "ast",
+      "vendorSha256": "347510aa7f0a61f1162e237dd39880748a8cbc0bdadcaa7ae601941fde5c51a8"
+    },
+    {
+      "from": "vendor/pixelmon-battle/multiwatch.js",
+      "to": "src/multiwatch.js",
+      "check": "ast",
+      "vendorSha256": "885511c1c1ba178b2fd8d26c3972a92db5c70ce5eaac377019f85ddd840d4648"
     }
   ]
 }
