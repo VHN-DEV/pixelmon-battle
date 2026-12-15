@@ -806,12 +806,14 @@ async function startBattle() {
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
+  // (a shiny member's forms load in their shiny colours too: the engine's mark on a key)
+  const alsoShiny = (t, i, keys) => t.shiny?.[i] ? [...keys, ...keys.map(x => x + E.SHINY_MARK)] : keys;
   const miniorKeys = teams.flatMap(t => t.mons.flatMap((k, i) => {
     if (sigOf(k) !== SIGS.minior) return [];
     const core = (t.miniorCores ||= {})[i] = CORE_KEYS.includes(k) ? k : pick(CORE_KEYS.filter(c => INFO[c]), 1)[0];
-    return ['minior', core];
+    return alsoShiny(t, i, ['minior', core]);
   }));
-  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => formsAt(t, i)?.filter(x => x !== k) || []), ...t.pmdStones.map(m => m.form.slice(4))]).concat(miniorKeys);
+  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || [])), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4)]))]).concat(miniorKeys);
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
@@ -850,6 +852,8 @@ async function startBattle() {
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
     t.mons.forEach((k, i) => { if (fighters?.[i]) { grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable); grantSigAbility(fighters[i].spec, INFO[k].ability); } });   // (before the fight: the engine acts on a setter as it comes out)
   });
+  // a shiny fighter shows shiny in the forms it takes here too (rkShinyDex: engine patch 06-shiny-forms; a copy's foes stay as they are)
+  for (const [f, fm] of g.forms) for (const s of fm.specs) f.rkShinyDex?.add(s.dex);
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
   b.hit = (e, s, t, n) => {

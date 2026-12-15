@@ -18,6 +18,8 @@
 // The dive and the pull-out are one path measured by its length on screen, so the speed and the heading never jump; at speed,
 // copies of it fill the stretch it crossed since the last frame.
 // Its energy is the anime's: green flames round a yellow-white core (Mega Rayquaza's core a warmer gold). A version without the Ascend / Dive sheets uses Walk / Attack.
+// Rayquaza and Mega Rayquaza (shiny or not) play it as a film instead (pbDragonAscentFilm): frames rendered from their 3D models by
+// tools/sprites/dragon-ascent/export.py, with the same rules. Its other looks (Altcolor) play it as above.
 // The edit (edits.js) makes the move's run() call pbDragonAscent.
 
 /** Energy colours [r, g, b], as in the anime: aura (outer green flame), light (inner lime), core (the hottest, yellow-white). */
@@ -229,6 +231,200 @@ function pbDaDrawFloor(ctx, st, colors, unit) {
 }
 
 /**
+ * The films, by the sprite they stand in for (Rayquaza's, Mega Rayquaza's): an atlas of frames (each Rayquaza with what it carries,
+ * and the blast at the target, as crops) in its colours and one in its shiny colours, packed the same, and their JSON (the frame
+ * time, the phases, the hit frame, the meeting point, the trail, each frame's crops, head (its distance along the flight) and body
+ * centre, in the film's pixels), all made by tools/sprites/dragon-ascent/export.py. Loaded once; until they are in, the move plays
+ * as above.
+ */
+const PB_DA_FILMS = { '0384': { name: 'normal' }, '0384-0001': { name: 'mega' } };
+if (typeof Image !== 'undefined') {
+  for (const film of Object.values(PB_DA_FILMS)) {
+    for (const [key, file] of [['img', ''], ['shiny', '-shiny']]) {
+      const img = new Image();
+      img.onload = () => (film[key] = img);
+      img.src = `assets/fx/dragon-ascent-${film.name}${file}.png`;
+    }
+    fetch(`assets/fx/dragon-ascent-${film.name}.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => (film.data = data))
+      .catch(() => {});
+  }
+}
+
+/** The trail's colours: a lime line, green under it. */
+const PB_DA_TRAIL = [[168, 255, 112], [60, 210, 80]];
+
+/** How long the trail takes to fade after the hit, in film frames. */
+const PB_DA_TRAIL_FADE = 34;
+
+/**
+ * Dragon Ascent as a film (film: its JSON, atlas: its frames): its sprite hidden, the frames drawn where it is, then where it will
+ * meet the target, so that the dive comes down on it: the climb stretched (or shrunk) to get there, and mirrored for a target on its
+ * left. The rules are the move's (pbDragonAscent): the warning as the aura comes, the spot fixed as the dive starts, whoever is
+ * there then hit, its defenses falling.
+ */
+function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
+  const rng = b.vrng;
+  const k = user.scale; // battle units per film pixel: its pixels are its sprite's
+  const at = Object.fromEntries(film.phases.map(([name, first]) => [name, { first }]));
+  const last = film.frames.length - 1, side = Math.sign(target.x - user.x) || 1;
+  const lerp = pbDaLerp;
+  /** Where the film's origin lands when its point (sx, sy) is put on the battle's (x, y). */
+  const origin = (x, y, [sx, sy]) => ({ x: x - side * k * sx, y: y - k * sy });
+  const start = pbDaBody(user), home = origin(start.x, start.y, film.frames[0].centre), y0 = user.y;
+  const toTarget = () => {
+    const c = pbDaBody(target);
+    return { ...origin(c.x, c.y, film.target), ground: target.y };
+  };
+  let aim = toTarget(), hit = null, reached = [], frame = -1, fade = 0;
+  // the climb is stretched from the user's place to the target's: the film's origin moves from one to the other as its head climbs
+  // to the top (by the head's distance along its flight, so the climb is drawn longer or shorter, and nothing slides as it hovers)
+  const top = film.frames[at.loop.first - 1].head, bottom = film.frames[0].head;
+  /** The film's origin at frame i. */
+  const originAt = (i) => {
+    const w = Math.min(1, Math.max(0, (film.frames[i].head - bottom) / (top - bottom)));
+    return { x: lerp(home.x, aim.x, w), y: lerp(home.y, aim.y, w), ground: lerp(y0, aim.ground, w) };
+  };
+  const toBattle = (o, [px, py]) => ({ x: o.x + side * k * px, y: o.y + k * py });
+  const cam = { ...start, l: 60, t: 60 };
+
+  /** Draws a crop [atlas x, y, w, h, film x, y] in the film's place, mirrored as it flies. */
+  const crop = (ctx, o, [ax, ay, w, h, x, y], alpha) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(o.x, o.y);
+    ctx.scale(side * k, k);
+    ctx.drawImage(atlas, ax, ay, w, h, x, y, w, h);
+    ctx.restore();
+  };
+  /** The trail across the sky: its nose's places through the dive so far, one film pixel thick, fading after the hit. */
+  const trail = (ctx, o, i) => {
+    const pts = film.trail.slice(0, Math.max(0, i - at.dive.first + 1));
+    const alpha = i < film.hit ? 1 : 1 - (i - film.hit) / PB_DA_TRAIL_FADE;
+    if (pts.length < 2 || alpha <= 0) return;
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.scale(side * k, k);
+    PB_DA_TRAIL.forEach((rgb, row) => {
+      ctx.fillStyle = pbDaRgba(rgb, alpha);
+      ctx.beginPath();
+      for (let j = 1; j < pts.length; j++) {
+        const [x0, y0p] = pts[j - 1], [x1, y1] = pts[j], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0p));
+        for (let s = 0; s < n; s++) ctx.rect(Math.round(x0 + ((x1 - x0) * s) / n), Math.round(y0p + ((y1 - y0p) * s) / n) + row, 1, 1);
+      }
+      ctx.fill();
+    });
+    ctx.restore();
+  };
+  const sky = b.visual({
+    layer: 'depth',
+    y: () => user.y + 1,
+    draw: (ctx) => {
+      if (frame < 0) return;
+      const i = Math.min(frame, last), o = originAt(i), f = film.frames[i];
+      trail(ctx, o, i);
+      if (f.body) crop(ctx, o, f.body, fade);
+    },
+  });
+  const blast = b.visual({
+    layer: 'top',
+    draw: (ctx) => {
+      const i = Math.min(frame, last), f = film.frames[i];
+      // the glint as it closes in only over the target still there; the blast only on a hit
+      const shown = i < film.hit ? hit && Math.hypot(target.x - hit.x, target.y - hit.y) < target.radius + 16 : reached.length > 0;
+      if (frame >= 0 && f?.blast && shown) crop(ctx, originAt(i), f.blast, 1);
+    },
+  });
+
+  user.scripted = true;
+  user.face(Math.atan2(target.y - user.y, target.x - user.x));
+  b.sfx('dragon_charge', 0.9, user.x, 0.8);
+  for (let t = 0; ; t++) {
+    const i = Math.floor((t * 1000) / 60 / film.ms);
+    if (i > last) break;
+    for (let j = frame + 1; j <= i; j++) {
+      // what happens as each frame comes up (several when a frame is shorter than a tick)
+      if (j === at.climb.first) b.sfx('whirl', 0.8, user.x, 1.1), b.sfx('dash', 0.9, user.x, 0.9);
+      if (j === at.aura.first) b.threat(user, target, 'dash'), b.sfx('dragon_charge', 0.8, user.x, 1.3);
+      if (j === at.dive.first) {
+        hit = { x: target.x, y: target.y }; // the spot is fixed: moving away from it now dodges
+        b.sfx('whirl', 1, hit.x, 1.6);
+        b.sfx('dash', 1, hit.x, 0.7);
+      }
+      if (j === film.hit) {
+        reached = b.fighters.filter((f) => f !== user && !f.hidden && !f.fainted && Math.hypot(f.x - hit.x, f.y - hit.y) < f.radius + 16);
+        if (reached.length) {
+          b.addLight(hit.x, hit.y, 90, PB_DA_COLORS[/MEGA/i.test(user.name) ? 'mega' : 'normal'].light, 1, 30);
+          b.sfx('explosion', 1, hit.x, 0.8);
+          b.sfx('skull_impact', 0.9, hit.x, 0.8);
+          b.flash([255, 255, 255], 0.3, 6);
+          b.shakeAdd(0.9);
+          b.punch(0.22);
+          for (const f of b.fighters) {
+            if (f === user || f.hidden || f.fainted) continue;
+            const d = Math.hypot(f.x - hit.x, f.y - hit.y), away = Math.atan2(f.y - hit.y, f.x - hit.x);
+            if (d < f.radius + 16) b.hit(user, f, move, { frac: 1, kb: 4.5, kbAng: away + (d < 2 ? rng.range(0, 6) : 0), hitstop: 12, shake: 0.8, fx: 'dragon', launch: 3, punch: 0.2 });
+            else if (d < 70) (f.kvx += Math.cos(away) * 1.5), (f.kvy += Math.sin(away) * 1.5);
+          }
+          if (Math.min(hit.x, b.W - hit.x, hit.y, b.H - hit.y) < 40) b.splashCrowd(hit.x, hit.y, 1);
+        } else b.sfx('whirl', 0.9, hit.x, 1.9);
+      }
+    }
+    frame = i;
+    fade = Math.min(1, (t + 1) / 6); // its sprite fades into the film
+    user.alpha = 1 - fade;
+    if (!hit) {
+      // until the dive the meeting point follows the target, smoothly
+      const next = toTarget();
+      aim = { x: lerp(aim.x, next.x, 0.2), y: lerp(aim.y, next.y, 0.2), ground: lerp(aim.ground, next.ground, 0.2) };
+    }
+    if (i >= at.dive.first && i < film.hit) b.dimT = 0.3;
+    // its place in the battle follows the film's body, for the camera, its HP bar and whoever aims at it
+    const o = originAt(i), c = toBattle(o, film.frames[i].centre), lim = b.bounds;
+    user.x = Math.min(lim.maxX, Math.max(lim.minX, c.x));
+    user.y = Math.min(lim.maxY, Math.max(lim.minY, o.ground));
+    user.z = Math.max(0, user.y - c.y - user.bodyH * 0.5);
+    // the camera keeps it, where it started and the target in view, eased
+    const pts = [start, pbDaBody(target), c];
+    for (const key of ['body', 'blast']) {
+      const r = film.frames[i][key];
+      if (r) pts.push(toBattle(o, [r[4], r[5]]), toBattle(o, [r[4] + r[2], r[5] + r[3]]));
+    }
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const box = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, l: (Math.max(...xs) - Math.min(...xs)) / 2 + 16, t: (Math.max(...ys) - Math.min(...ys)) / 2 + 16 };
+    for (const key of ['x', 'y', 'l', 't']) cam[key] = lerp(cam[key], box[key], t ? 0.15 : 1);
+    b.camWide = { x: cam.x, y: cam.y, l: cam.l, t: cam.t, b: cam.t, owner: user };
+    yield;
+  }
+
+  // back to its sprite: the film's last frame fades into it, looking at the target
+  user.face(Math.atan2(target.y - user.y, target.x - user.x));
+  user.play('Idle', { loop: true });
+  for (let t = 0; t < 8; t++) {
+    fade = 1 - (t + 1) / 8;
+    user.alpha = 1 - fade;
+    yield;
+  }
+  sky.dead = blast.dead = true;
+  if (b.camWide?.owner === user) b.camWide = null;
+  user.scripted = false;
+  const z1 = user.z, settled = user.spec.hover || 0;
+  if (reached.length) {
+    b.changeStage(user, 'def', -1);
+    b.changeStage(user, 'spd', -1);
+    const c = pbDaBody(user);
+    b.text(c.x, c.y - 36, `${user.name}'S DEFENSES FELL!`, { kind: 'status', color: '#9ab8ff', life: 60 });
+  } else b.miss(target, move);
+  for (let t = 0; t < 14; t++) {
+    const f = (t + 1) / 14;
+    user.z = pbDaLerp(z1, settled, f * f * (3 - 2 * f));
+    yield;
+  }
+}
+
+/**
  * Dragon Ascent's run(): a generator stepped once a tick by the engine.
  * @param {object} b       the battle
  * @param {object} user    the fighter using it
@@ -237,6 +433,8 @@ function pbDaDrawFloor(ctx, st, colors, unit) {
  * @param {{ pickVariant: Function }} engine  the engine's r5 (its variant picker, which the callouts read)
  */
 function* pbDragonAscent(b, user, target, move, engine) {
+  const film = PB_DA_FILMS[user.sp?.dex], atlas = film && (user.rkShiny ? film.shiny : film.img);
+  if (film?.data && atlas) return yield* pbDragonAscentFilm(b, user, target, move, film.data, atlas);
   const T = PB_DA_TICKS, rng = b.vrng, fx = b.fx;
   const variant = engine.pickVariant(b, user, [['comet', 1.2], ['spiral', 0.8]]);
   const colors = /MEGA/i.test(user.name) ? PB_DA_COLORS.mega : PB_DA_COLORS.normal;

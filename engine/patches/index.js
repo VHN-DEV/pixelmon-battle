@@ -50,4 +50,9 @@ module.exports = [
     prelude: [fileOf('05-dragon-ascent', 'prelude.js')],
     edits: require('./05-dragon-ascent/edits'),
   },
+  {
+    name: '06-shiny-forms',
+    summary: "A shiny fighter's set of shiny dex ids is kept on it (rkShinyDex), so the forms the page runs show shiny too.",
+    edits: require('./06-shiny-forms/edits'),
+  },
 ];
