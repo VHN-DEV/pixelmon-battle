@@ -275,3 +275,10 @@ html #filters .seg { flex-wrap: wrap; }
 @media (orientation: portrait) and (max-width: 700px) {
   body.myfight[data-screen=battle] .sigbtns:has(#ringBtn:not([hidden])) > .mega { min-height: 40px; height: 40px; font-size: 12px; }
 }
+/* the weather out, over the arena: its name and the seconds it has left (weather.js status), its effects on hover */
+.wxtag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid var(--wx, #fff); border-radius: 99px;
+  background: color-mix(in srgb, var(--wx, #fff) 16%, transparent); color: var(--wx, #fff); font-weight: 800; font-size: 13px; white-space: nowrap; cursor: help; }
+.wxtag[hidden] { display: none; }
+@media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 700px) {
+  body.myfight[data-screen=battle] .stagebar .wxtag { padding: 1px 8px; font-size: 11.5px; }
+}

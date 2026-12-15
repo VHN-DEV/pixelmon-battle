@@ -1,5 +1,6 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
 import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '/js/hyperspace-hole.js';
+import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -252,7 +253,7 @@ function drawEditor() {
     head.append(add, close);
   }
   const abil = el('div', 'abilities');
-  const ab = (label, name, desc) => { if (!name) return; const d = el('div', 'abil'), t = abilityText(name) || desc; d.append(el('b', '', `${label}: ${name}`), el('span', t ? '' : 'muted', t || 'Chưa có tác dụng trong ranked.')); abil.append(d); };
+  const ab = (label, name, desc) => { if (!name) return; const d = el('div', 'abil'), t = abilityText(name) || WEATHER_ABILITY_TEXT[name] || desc; d.append(el('b', '', `${label}: ${name}`), el('span', t ? '' : 'muted', t || 'Chưa có tác dụng trong ranked.')); abil.append(d); };
   ab('Ability', p.ability, p.abilityDesc);
   if (p.mega) ab(`${megaLabel(p)} ability`, p.megaAbility, p.megaAbilityDesc);
   if (p.altMega) ab(`${megaLabel(p, true)} ability`, p.altMegaAbility, p.altMegaAbilityDesc);
@@ -753,6 +754,7 @@ async function startBattle() {
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.map(formLabel), at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
+    t.mons.forEach((k, i) => fighters?.[i] && grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable));   // (before the fight: the engine acts on a setter as it comes out)
   });
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
@@ -768,6 +770,7 @@ async function startBattle() {
       b.fx?.add({ x: s.x, y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 1.6 - 1, drag: .05, life: 26, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [1, [150, 215, 255], 0]], shape: 'shard', add: false });
     }
   };
+  g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
@@ -786,6 +789,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
+      if (!b.done) g.weather.tick();
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1011,8 +1015,6 @@ function powerUp(b, f, fm) {
 function other(b, f, fm) { return 1 - fm.at; }
 // Power Construct: below half its HP, to Complete
 function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
-// the weather out, as the engine's Weather Ball reads it: 'sun', 'rain', 'sand', 'hail' or null
-function weatherOf(b) { return b.rk?.weather?.until > b.tick ? b.rk.weather.kind : b.weather14?.until > b.tick ? b.weather14.kind : null; }
 // Forecast: the form of the weather out
 function forecast(b, f, fm) { return fm.labels.indexOf({ sun: 'Sunny', rain: 'Rainy', hail: 'Snowy' }[weatherOf(b)] || 'Normal'); }
 // Zen Mode: below half its HP Zen, above it Standard
@@ -1229,6 +1231,12 @@ function drawControls(g) {
     }
     btn.classList.toggle('done', !!fh.fm.done); btn.classList.toggle('want', want);
     btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig ? sig.cd || 0 : FORM_CD));
+  }
+  const wx = g.weather.status(), tag = $('wxTag');   // (the weather out and the time it has left; its effects on hover)
+  tag.hidden = !wx;
+  if (wx) {
+    const text = `${wx.icon} ${wx.label}${wx.seconds != null ? ` · ${wx.seconds}s` : ''}`;
+    if (tag.textContent !== text) { tag.textContent = text; tag.title = wx.help; tag.setAttribute('aria-label', `Thời tiết: ${text}. ${wx.help}`); tag.style.setProperty('--wx', wx.color); }
   }
   const rh = ringHere(g);   // (Hyperspace Hole: a button of its own next to Prison Bottle, naming the legendary while it is out)
   $('ringBtn').hidden = !rh;
