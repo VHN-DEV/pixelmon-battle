@@ -1,6 +1,6 @@
-# pixelmon-battle
+# Pixelmon Battle
 
-Bản demo chơi offline: đấu với bot, Battle Royale và Asterra Adventure, chạy trên chính engine của game (`engine.bundle.js`). Có bản web (chạy bằng Node) và bản app Android (WebView).
+Game chơi offline: đấu với bot, Battle Royale và Asterra Adventure, chạy trên chính engine của game (`engine.bundle.js`). Có bản web (chạy bằng Node) và bản app Android (WebView).
 
 ## Yêu cầu
 
@@ -11,7 +11,7 @@ Bản demo chơi offline: đấu với bot, Battle Royale và Asterra Adventure,
 
 ```bash
 npm install        # cài esbuild (công cụ nén JS/CSS)
-npm run dev        # chạy demo từ src/ (mã dễ đọc)       → http://localhost:8765
+npm run dev        # chạy game từ src/ (mã dễ đọc)       → http://localhost:8765
 npm run build      # nén src/ ra dist/ (.min.js, .min.css)
 npm run preview    # build rồi chạy bản nén từ dist/      → http://localhost:8765
 npm run animations # cập nhật mục "Hoạt ảnh của các loài" bên dưới
@@ -39,9 +39,9 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 ## Cấu trúc thư mục
 
 ```
-├── src/                   Mã của demo: sửa ở đây
+├── src/                   Mã của game: sửa ở đây
 │   ├── index.html         Trang chính: chọn đội, chọn chế độ, vào trận
-│   ├── royale.html        Battle Royale (bản chép trang của web, đọc đội từ demo)
+│   ├── royale.html        Battle Royale (bản chép trang của web, đọc đội từ trang chính)
 │   ├── adventure.html     Asterra Adventure (bản chép trang chủ của web)
 │   ├── css/
 │   │   ├── main.css       Giao diện riêng của trang chính
@@ -55,7 +55,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder
-│   ├── shiny.json         Danh sách shiny (của web + phần demo thêm)
+│   ├── shiny.json         Danh sách shiny (của web + phần game thêm)
 │   ├── adventure/         species.json, anims.json (của web + loài từ pmd-sprites) và tài nguyên Adventure
 │   └── assets/ audio/ baked2/ models3d/ bundles/ fonts/ …   Tài nguyên game (ảnh, âm thanh, mô hình 3D…)
 │
@@ -81,14 +81,14 @@ Mỗi URL được lấy từ thư mục đầu tiên có file đó:
 2. `public/`
 3. `vendor/pixelmon-battle/`
 
-Vì vậy, file của demo trong `public/` (ví dụ `shiny.json`, `adventure/species.json`) sẽ thay file cùng tên của web.
-Không thấy ở đâu thì trả về 404: demo chạy hoàn toàn offline, không tải gì từ mạng.
+Vì vậy, file của game trong `public/` (ví dụ `shiny.json`, `adventure/species.json`) sẽ thay file cùng tên của web.
+Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, không tải gì từ mạng.
 
 ### Quy ước
 
 - Chỉ sửa trong `src/`, không sửa `dist/`, vì thư mục này bị xoá và tạo lại mỗi lần build.
 - Engine nạp file theo đường dẫn của web (`/assets/…`, `/audio/…`), nên các thư mục con trong `public/` phải giữ đúng tên như trên web.
-- Trang của demo dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
+- Trang của game dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
 
 ### Tham số hữu ích khi thử
 

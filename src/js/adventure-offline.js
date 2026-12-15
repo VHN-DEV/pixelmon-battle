@@ -15,7 +15,7 @@
   }
   window.WebSocket = Object.assign(function (url, p) { return new URL(url, location.href).host === location.host ? (sock = new Local()) : new Real(url, p); }, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
   const realFetch = window.fetch.bind(window);   // (the bug report posts to Discord on the site: not from here)
-  window.fetch = (u, o) => String(u).startsWith('/api/advbug') ? Promise.resolve(new Response('{"ok":false,"error":"Bản demo không gửi báo lỗi."}', { headers: { 'content-type': 'application/json' } })) : realFetch(u, o);
+  window.fetch = (u, o) => String(u).startsWith('/api/advbug') ? Promise.resolve(new Response('{"ok":false,"error":"Bản offline không gửi báo lỗi."}', { headers: { 'content-type': 'application/json' } })) : realFetch(u, o);
 
   // ---- the game's data
   let g = null, loading = null, rosterKeys = new Set();

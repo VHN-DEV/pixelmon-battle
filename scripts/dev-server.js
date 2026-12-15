@@ -16,4 +16,4 @@ http.createServer((req, res) => {
   if (!file) { console.log('404', rel); return res.writeHead(404).end(); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
-}).listen(8765, '127.0.0.1', () => console.log('Demo: http://localhost:8765'));
+}).listen(8765, '127.0.0.1', () => console.log('Pixelmon Battle: http://localhost:8765'));
