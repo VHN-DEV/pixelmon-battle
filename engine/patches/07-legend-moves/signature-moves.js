@@ -98,7 +98,7 @@ function pbLmSay(b, f, text, color) {
 /** Changes a stat by `by` stages and says so ("SPEED FELL!"), unless it could not change any more. */
 function pbLmStage(b, f, stat, by, label) {
   const before = f.stages?.[stat] || 0, after = b.changeStage(f, stat, by);
-  if (after !== before || !b.rk) pbLmSay(b, f, by > 0 ? `${label} ROSE${by > 1 ? ' SHARPLY' : ''}!` : `${label} FELL!`, by > 0 ? '#ffb070' : '#7aa8ff');
+  if (after !== before || !b.rk) pbLmSay(b, f, by > 0 ? `${label} ROSE${by > 2 ? ' DRASTICALLY' : by > 1 ? ' SHARPLY' : ''}!` : `${label}${by < -1 ? ' HARSHLY' : ''} FELL!`, by > 0 ? '#ffb070' : '#7aa8ff');
 }
 
 /** Heals a fighter by `amount`, as the engine's draining moves do. */

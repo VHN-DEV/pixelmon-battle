@@ -329,7 +329,7 @@
     {
       "from": "vendor/pixelmon-battle/roster.json",
       "to": "public/roster.json",
-      "check": "bytes",
+      "check": "changed",
       "vendorSha256": "9135a224278a311bfc1d3d0f3f6f7a0919e80f0c0801bfb20c1a6a43894d64c7"
     },
     {

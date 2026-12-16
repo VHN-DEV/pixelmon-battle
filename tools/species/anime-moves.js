@@ -147,6 +147,7 @@ module.exports = {
   lugia: ['Aeroblast', 'Hydro Pump', 'Psychic', 'Extrasensory', 'Air Slash'],
   hooh: ['Sacred Fire', 'Fire Blast', 'Brave Bird', 'Extrasensory', 'Flamethrower'],
   entei: ['Flamethrower', 'Fire Blast', 'Fire Spin', 'Crunch'],
+  unown: ['Hidden Power', 'Psychic', 'Future Sight', 'Freezing Glare'],   // (Spell of the Unown)
   suicune: ['Hydro Pump', 'Aurora Beam', 'Bubble Beam', 'Mirror Coat'],
   raikou: ['Thunderbolt', 'Thunder', 'Crunch', 'Shock Wave'],
   celebi: ['Magical Leaf', 'Psychic', 'Leaf Storm', 'Recover'],

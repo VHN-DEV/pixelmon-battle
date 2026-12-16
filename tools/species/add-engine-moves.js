@@ -3,6 +3,7 @@
 // species.json Pokémon only had moves from the shared library. Each move is added to the pool of the Pokémon, its forms and its
 // skins (skins share their base's pool); its fields are the engine move's (type, category, power, cooldown; reach from its range).
 // Moves the engine lacks are added to it by engine patch 07-legend-moves and held by its hidden species pbLegendMoves.
+// Also common moves the engine lacks (engine patch 11-common-moves, held by pbCommonMoves), for the species that use them.
 // Then run tools/species/set-defaults.js: the anime lists name these moves first, so they become default moves.
 // Run: node tools/species/add-engine-moves.js (writes species.json in place; a move already in a pool is left as it is).
 'use strict';
@@ -42,7 +43,48 @@ const MOVES = {
   oblivionWing: ['pbLegendMoves:Oblivion Wing', 'flying', 'spec', 80, 330, 240, "Absorbs the target's HP with a red beam. Heals 3/4 of the damage dealt."],
   thousandArrows: ['pbLegendMoves:Thousand Arrows', 'ground', 'phys', 90, 360, 240, 'Rains arrows on the target. Hits Pokémon in the air and brings them down.'],
   secretSword: ['pbLegendMoves:Secret Sword', 'fighting', 'spec', 85, 260, 150, 'Its horn grows into a long blade of light, and it charges in and cuts the target.'],
+  crushGrip: ['regigigasRG:Crush Grip', 'normal', 'phys', 120, 420, 130, 'Grabs and crushes the target. The more HP the target has left, the stronger it is.'],
+  moongeistBeam: ['pbLegendMoves:Moongeist Beam', 'ghost', 'spec', 100, 300, 260, 'Spreads its wings and fires a beam of moonlight at the target.'],
+  dynamaxCannon: ['pbLegendMoves:Dynamax Cannon', 'dragon', 'spec', 100, 300, 260, 'Unleashes a strong red beam from its core.'],
+  eternabeam: ['pbLegendMoves:Eternabeam', 'dragon', 'spec', 160, 900, 300, 'Its most powerful attack, a huge beam from its core. It must rest afterwards.'],
+  prismaticLaser: ['pbLegendMoves:Prismatic Laser', 'psychic', 'spec', 160, 900, 300, 'Shoots powerful lasers using the power of a prism. It must rest afterwards.'],
+  photonGeyser: ['pbLegendMoves:Photon Geyser', 'psychic', 'spec', 100, 300, 240, 'A great pillar of light. Hits with Attack or Sp. Atk, whichever is higher.'],
+  mistBall: ['pbLegendMoves:Mist Ball', 'psychic', 'spec', 95, 360, 260, "Throws a ball of mistlike down at the target. Lowers the target's Sp. Atk."],
+  psychoBoost: ['pbLegendMoves:Psycho Boost', 'psychic', 'spec', 140, 600, 260, 'Attacks with full power. Harshly lowers its own Sp. Atk.'],
+  freezeShock: ['pbLegendMoves:Freeze Shock', 'ice', 'phys', 140, 600, 240, 'Hurls a block of ice charged with electricity. May paralyze the target.'],
+  iceBurn: ['pbLegendMoves:Ice Burn', 'ice', 'spec', 140, 600, 240, 'Breathes an ultracold wind that wraps round the target. May burn it.'],
+  doomDesire: ['pbLegendMoves:Doom Desire', 'steel', 'spec', 140, 900, 300, 'Gathers light, then a concentrated bundle of it blasts the target. Never misses.'],
+  sunsteelStrike: ['pbLegendMoves:Sunsteel Strike', 'steel', 'phys', 100, 300, 200, 'Gathers the power of the sun and slams into the target like a meteor.'],
+  behemothBlade: ['pbLegendMoves:Behemoth Blade', 'steel', 'phys', 100, 300, 170, 'Becomes a gigantic sword and cuts the target.'],
+  behemothBash: ['pbLegendMoves:Behemoth Bash', 'steel', 'phys', 100, 300, 170, 'Becomes a gigantic shield and slams into the target.'],
+  doubleIronBash: ['pbLegendMoves:Double Iron Bash', 'steel', 'phys', 60, 300, 130, 'Spins its hex nut and punches twice. May make the target flinch.'],
+  seedFlare: ['pbLegendMoves:Seed Flare', 'grass', 'spec', 120, 480, 200, "A shock wave from its body. May harshly lower the target's Sp. Def."],
+  searingShot: ['pbLegendMoves:Searing Shot', 'fire', 'spec', 100, 300, 120, 'Torches everything around it in an inferno of scarlet flames. May burn.'],
+  landsWrath: ['pbLegendMoves:Land\'s Wrath', 'ground', 'phys', 90, 300, 220, 'Gathers the energy of the land and strikes the foes with it.'],
+  hyperspaceHole: ['pbLegendMoves:Hyperspace Hole', 'psychic', 'spec', 80, 300, 240, 'Goes through a ring, appears right next to the target and strikes. Never misses.'],
+  hyperspaceFury: ['pbLegendMoves:Hyperspace Fury', 'dark', 'phys', 100, 360, 240, 'Punches the target from every side through its rings. Never misses; lowers its Defense.'],
+  relicSong: ['pbLegendMoves:Relic Song', 'normal', 'spec', 75, 300, 140, 'Sings an ancient song to every foe near. May put them to sleep.'],
+  geomancy: ['pbLegendMoves:Geomancy', 'fairy', 'status', 0, 900, 320, 'Absorbs energy, then sharply raises its Sp. Atk, Sp. Def and Speed.'],
+  tailGlow: ['pbLegendMoves:Tail Glow', 'bug', 'status', 0, 600, 320, 'Its tail flickers with light. Drastically raises its Sp. Atk.'],
+  heartSwap: ['pbLegendMoves:Heart Swap', 'psychic', 'status', 0, 600, 260, "Swaps its stat changes with the target's."],
+  // common moves (patch 11-common-moves)
+  bind: ['pbCommonMoves:Bind', 'normal', 'phys', 15, 480, 120, 'Coils round the target and squeezes. It is bound: it cannot switch out and loses a little HP every 3 s.'],
+  growth: ['pbCommonMoves:Growth', 'normal', 'status', 0, 600, 320, 'Its body grows. Raises Attack and Sp. Atk (sharply in harsh sunlight).'],
+  hiddenPower: ['pbCommonMoves:Hidden Power', 'normal', 'spec', 60, 180, 200, 'Orbs of light circle it, then fly at the target together.'],
+  fairyWind: ['pbCommonMoves:Fairy Wind', 'fairy', 'spec', 40, 120, 160, 'Stirs up a fairy wind and strikes the target with it.'],
+  sweetKiss: ['pbCommonMoves:Sweet Kiss', 'fairy', 'status', 0, 600, 200, 'Blows a kiss with sweet, angelic cuteness. Confuses the target.'],
+  echoedVoice: ['pbCommonMoves:Echoed Voice', 'normal', 'spec', 40, 120, 170, 'An echoing voice. Used again within 6 s it grows 40 stronger each time, up to 200.'],
+  struggleBug: ['pbCommonMoves:Struggle Bug', 'bug', 'spec', 50, 160, 150, 'Resisting, it strikes every foe near. Lowers their Sp. Atk.'],
+  rockThrow: ['pbCommonMoves:Rock Throw', 'rock', 'phys', 50, 160, 200, 'Lifts a rock from the ground and hurls it at the target.'],
+  playNice: ['pbCommonMoves:Play Nice', 'normal', 'status', 0, 360, 220, 'Befriends the target, lowering its Attack. Never misses, even through Protect.'],
+  storedPower: ['pbCommonMoves:Stored Power', 'psychic', 'spec', 20, 180, 220, 'Attacks with stored power: 20 more for each stage its stats are raised.'],
+  viseGrip: ['pbCommonMoves:Vise Grip', 'normal', 'phys', 55, 150, 120, 'Grips the target from both sides with huge pincers and squeezes.'],
 };
+// Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
+const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
+const capitalized = (word) => word[0].toUpperCase() + word.slice(1);
+for (const type of HIDDEN_POWER_TYPES)
+  MOVES[`hiddenPower${capitalized(type)}`] = [`pbCommonMoves:Hidden Power ${capitalized(type)}`, type, 'spec', 60, 180, 200, `Hidden Power of the ${capitalized(type)} type: orbs of light circle it, then fly at the target together.`];
 
 /** Pokémon (species.json keys; their skins follow) -> the moves they get. */
 const GIVE = {
@@ -64,12 +106,37 @@ const GIVE = {
   sirfetchd: ['meteorAssault'],
   silvally: ['multiAttack'],
   keldeo: ['secretSword'], keldeoresolute: ['secretSword'],
-  kyurem: ['glaciate'], kyuremblack: ['glaciate'], kyuremwhite: ['glaciate'], kyuremblackskytemple: ['glaciate'], kyuremwhiteskytemple: ['glaciate'],
+  kyurem: ['glaciate'], kyuremblack: ['glaciate', 'freezeShock'], kyuremwhite: ['glaciate', 'iceBurn'],
+  kyuremblackskytemple: ['glaciate', 'freezeShock'], kyuremwhiteskytemple: ['glaciate', 'iceBurn'],
   diancie: ['diamondStorm'], dianciemega: ['diamondStorm'],
-  victini: ['vCreate'],
+  victini: ['vCreate', 'searingShot'],
   yveltal: ['oblivionWing'],
-  zygarde: ['thousandArrows'], zygarde10: ['thousandArrows'], zygardecomplete: ['thousandArrows'], zygardemega: ['thousandArrows'],
-  zygardecompleteskytemple: ['thousandArrows'], zygardemegaskytemple: ['thousandArrows'],
+  zygarde: ['thousandArrows', 'landsWrath'], zygarde10: ['thousandArrows', 'landsWrath'], zygardecomplete: ['thousandArrows', 'landsWrath'],
+  zygardemega: ['thousandArrows', 'landsWrath'], zygardecompleteskytemple: ['thousandArrows', 'landsWrath'],
+  zygardemegaskytemple: ['thousandArrows', 'landsWrath'],
+  regigigas: ['crushGrip'],
+  lunala: ['moongeistBeam'],
+  eternatus: ['dynamaxCannon', 'eternabeam'], eternatuseternamax: ['dynamaxCannon', 'eternabeam'],
+  necrozma: ['prismaticLaser', 'photonGeyser'], necrozmaultra: ['prismaticLaser', 'photonGeyser'],
+  latias: ['mistBall'], latiasmega: ['mistBall'],
+  deoxys: ['psychoBoost'], deoxysattack: ['psychoBoost'], deoxysdefense: ['psychoBoost'], deoxysspeed: ['psychoBoost'],
+  deoxysattackaltcolor: ['psychoBoost'], deoxysdefensealtcolor: ['psychoBoost'], deoxysspeedaltcolor: ['psychoBoost'],
+  jirachi: ['doomDesire'],
+  solgaleo: ['sunsteelStrike'],
+  zaciancrownedsword: ['behemothBlade'],
+  zamazentacrownedshield: ['behemothBash'],
+  melmetal: ['doubleIronBash'],
+  shaymin: ['seedFlare'], shayminsky: ['seedFlare'],
+  hoopa: ['hyperspaceHole', 'hyperspaceFury'], hoopaunbound: ['hyperspaceHole', 'hyperspaceFury'],
+  xerneas: ['geomancy'],
+  manaphy: ['tailGlow', 'heartSwap'],
+  meloetta: ['relicSong'], meloettapirouette: ['relicSong'],
+  // common moves (patch 11-common-moves); Carnivine's (Bind, Growth) go in public/roster.json, not this file's
+  unown: ['hiddenPower', ...HIDDEN_POWER_TYPES.map((type) => `hiddenPower${capitalized(type)}`)],
+  spritzee: ['fairyWind', 'sweetKiss'], aromatisse: ['fairyWind', 'sweetKiss', 'echoedVoice'],
+  blipbug: ['struggleBug'],
+  stonjourner: ['rockThrow'],
+  indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };
 
 /** The picker's reach label for a move reaching `far` (as the pool's other moves are labelled). */

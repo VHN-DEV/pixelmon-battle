@@ -33,11 +33,12 @@ module.exports = [
     // when the foe is firing or charging a beam at them (pbFiringAt); a foe already mid such a move that has not hit yet is switched to
     // pbBeam too (pbConvert), and Ice Beam / Dragon Pulse take their "beam" variant then. Otherwise a move keeps its own animation.
     // Clashes (ranked battles, b.rk, only): while a fighter's beam is in a clash (resolveClashes marks its owner pbClashAt), its move runs
-    // every other tick, at most 90 held ticks a move, so a beam struggle lasts up to about 1.5 s longer. A clash starts where the two
-    // beams really meet; its point is pulled to the middle over its first 30 ticks and sways back and forth; both beams are drawn aimed
-    // at it; the side offset allowed is 34 (60 to keep a clash going); when it ends the winning beam advances 14 a tick from the clash
-    // point. pbClashVis draws the contact point: a white-hot pulsing core in a two-tone bloom, a flare sheet across the beams, crawling
-    // arcs, shockwave rings and dust; fire against water or ice sends steam rising (clashFx's own steam rises too).
+    // one tick in three, at most 150 held ticks a move, so a beam struggle lasts up to about 2.5 s longer, as anime struggles drag on.
+    // A clash starts where the two beams really meet; its point is pulled to the middle over its first 30 ticks and sways back and
+    // forth; both beams are drawn aimed at it; the side offset allowed is 34 (60 to keep a clash going); when it ends the winning beam
+    // advances 14 a tick from the clash point. pbClashVis draws the contact point: a white-hot pulsing core in a two-tone bloom, a flare
+    // sheet across the beams, crawling arcs, shockwave rings and dust; fire against water or ice sends steam rising (clashFx's own steam
+    // rises too).
     name: '04-beam-clash',
     summary: 'Beam-looking moves fire real beams against a beam, and beams that meet clash in a longer back-and-forth struggle.',
     edits: require('./04-beam-clash/edits'),
@@ -58,10 +59,23 @@ module.exports = [
   {
     // Legendaries' signature moves the engine lacks, in its own procedural style, held by a hidden species, pbLegendMoves, that move
     // pools name ("pbLegendMoves:Secret Sword"): Secret Sword (prelude.js); Glaciate, Diamond Storm, V-create, Oblivion Wing and
-    // Thousand Arrows (signature-moves.js). Also: the engine's Luster Purge gathers its orb at Latios's mouth (edits.js).
+    // Thousand Arrows (signature-moves.js); the charged beams and orbs (charge-and-fire.js, beam-moves.js, orb-moves.js); Sunsteel
+    // Strike, Behemoth Blade and Bash, Double Iron Bash (strike-moves.js); Seed Flare, Searing Shot, Land's Wrath (burst-moves.js);
+    // Geomancy, Tail Glow, Heart Swap, Relic Song (support-moves.js); Hyperspace Hole and Fury (hoopa-moves.js). Also: the engine's
+    // Luster Purge gathers its orb at Latios's mouth, and its Doom Desire joins the holder (edits.js).
     name: '07-legend-moves',
     summary: "Legendaries' missing signature moves (Secret Sword, Glaciate, Diamond Storm, V-create, ...), held by pbLegendMoves; Luster Purge's orb at the mouth.",
-    prelude: [fileOf('07-legend-moves', 'prelude.js'), fileOf('07-legend-moves', 'signature-moves.js')],
+    prelude: [
+      fileOf('07-legend-moves', 'prelude.js'),
+      fileOf('07-legend-moves', 'signature-moves.js'),
+      fileOf('07-legend-moves', 'charge-and-fire.js'),
+      fileOf('07-legend-moves', 'beam-moves.js'),
+      fileOf('07-legend-moves', 'orb-moves.js'),
+      fileOf('07-legend-moves', 'strike-moves.js'),
+      fileOf('07-legend-moves', 'burst-moves.js'),
+      fileOf('07-legend-moves', 'support-moves.js'),
+      fileOf('07-legend-moves', 'hoopa-moves.js'),
+    ],
     edits: require('./07-legend-moves/edits'),
   },
   {
@@ -80,5 +94,25 @@ module.exports = [
     summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: a curling wave whose foaming lip breaks as it lands.',
     prelude: [fileOf('09-water-moves', 'prelude.js')],
     edits: require('./09-water-moves/edits'),
+  },
+  {
+    // Projectiles that meet another attack in the air struggle, as in the anime: two balls, or a ball and a beam, stop where they meet
+    // and push against each other for about two seconds, swaying; of about equal strength both burst, else the weaker rallies, then
+    // the stronger drives through and goes on. The engine's projectile moves report their ball's position (b.threat 'proj');
+    // pbResolveOrbClashes, run from the battle's resolveClashes each tick, finds those that meet, holds both users still and plays the
+    // struggle out. See prelude.js.
+    name: '10-orb-clash',
+    summary: 'A projectile meeting a projectile or beam of the other side struggles with it, then both burst or the stronger drives through.',
+    prelude: [fileOf('10-orb-clash', 'prelude.js')],
+    edits: require('./10-orb-clash/edits'),
+  },
+  {
+    // Common moves the engine lacks, after the anime, held by a hidden species, pbCommonMoves, that move pools name
+    // ("pbCommonMoves:Bind"): Growth, Sweet Kiss, Play Nice (prelude.js); Bind, Vise Grip, Rock Throw, Hidden Power and its typed
+    // versions, Fairy Wind, Echoed Voice, Struggle Bug, Stored Power (attack-moves.js). Uses patch 07's helpers (pbLm*).
+    name: '11-common-moves',
+    summary: 'Common moves the engine lacks (Bind, Growth, Hidden Power, Fairy Wind, Sweet Kiss, ...), held by pbCommonMoves.',
+    prelude: [fileOf('11-common-moves', 'prelude.js'), fileOf('11-common-moves', 'attack-moves.js')],
+    edits: require('./11-common-moves/edits'),
   },
 ];

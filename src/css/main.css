@@ -259,7 +259,7 @@ html #filters .seg { flex-wrap: wrap; }
 }
 #roster .card .infobtn { width: 18px; height: 18px; font-size: 11px; }
 #roster .card:has(.infobtn) .num { left: 26px; top: 6px; }
-/* the signature buttons: Mega / form, and Hoopa's Hyperspace Hole beside it. A computer: as if not wrapped. A phone: they share
+/* the signature buttons: Mega / form, and Hoopa's summoning rings beside it. A computer: as if not wrapped. A phone: they share
    the site's one place for the Mega button (phone.css "mega"), one over the other */
 .sigbtns { display: contents; }
 @media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 700px) {

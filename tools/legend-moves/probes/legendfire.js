@@ -2,7 +2,8 @@
 // on fighter 1; the battle is frozen at each tick count for a screenshot round both fighters, then runs on. Reports the hit and errors.
 const fs = require('fs');
 const [moveName, out, ticks = '20,40,60'] = process.argv.slice(2);
-// env: FOCUS=mid|foe|user (what the shot is centred on), W, H (clip in screen px), SCALE (zoom of the saved image)
+// env: FOCUS=mid|foe|user (what the shot is centred on), W, H (clip in screen px), SCALE (zoom of the saved image), PRE (code run
+// on the fighters A, B and the battle b just before the move, e.g. PRE='A.stages.spa=2')
 const W = +(process.env.W || 720), H = +(process.env.H || 400), SCALE = +(process.env.SCALE || 1);
 const http = (p) => fetch('http://127.0.0.1:' + (process.env.PORT || 9334) + p).then((r) => r.json());
 (async () => {
@@ -28,6 +29,7 @@ const http = (p) => fetch('http://127.0.0.1:' + (process.env.PORT || 9334) + p).
     A.x = cx - gap / 2; B.x = cx + gap / 2; A.y = B.y = cy;
     for (let i = 0; i < 20; i++) await tick();
     b.fx.list.length = 0;
+    ${process.env.PRE || ''};
     window.__lf = { m, hp0: B.hp, t0: b.tick };
     if (window.__mark) window.__mark.dead = true; window.__mark = null;
     if (${JSON.stringify(!!process.env.MARK)}) window.__mark = b.visual({ layer: 'top', draw: (ctx) => { const h = A.pt('head'); ctx.save(); ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(h.x - 4, h.y); ctx.lineTo(h.x + 4, h.y); ctx.moveTo(h.x, h.y - 4); ctx.lineTo(h.x, h.y + 4); ctx.stroke(); ctx.restore(); } });

@@ -331,13 +331,17 @@ function* pbSecretSword(b, user, target, move, { glow }) {
 /**
  * Adds pbLegendMoves, the hidden species that holds this patch's moves, to the engine's species table (as its Bya() adds rkMoves1127).
  * @param {object} table  the engine's species table
- * @param {{ glow: Function }} helpers  engine functions the moves draw with
+ * @param {{ glow: Function, beams: object, engine: { doomDesire: object } }} helpers  engine functions the moves draw and fire beams
+ *        with, and engine moves to hold
  */
 function pbAddLegendMoves(table, helpers) {
   const base = table.bisharp;
   if (!base) throw new Error('pbLegendMoves: no bisharp to base the move holder on');
-  // [name, type, category, power, range, cooldown, run]: the games' type, category and power; range and cooldown as the engine's
-  // moves of that power have them.
+  // [name, type, category, power, range, cooldown, run, flags]: the games' type, category and power; range and cooldown as the
+  // engine's moves of that power have them. Flags: BEAM, a move that fires one of the engine's beams (so it clashes; its AI and
+  // patch 04 treat it as a beam); ORB, one that hurls a projectile (the engine counts it as no contact and keeps its aim on the foe).
+  const BEAM = { beam: true, pbEngineBeam: true },
+    ORB = { projectile: true };
   const moves = [
     ['Secret Sword', 'fighting', 'spec', 85, [20, 150], 260, pbSecretSword],
     ['Glaciate', 'ice', 'spec', 65, [40, 220], 300, pbGlaciate],
@@ -345,16 +349,41 @@ function pbAddLegendMoves(table, helpers) {
     ['V-create', 'fire', 'phys', 180, [20, 170], 660, pbVCreate],
     ['Oblivion Wing', 'flying', 'spec', 80, [40, 240], 330, pbOblivionWing],
     ['Thousand Arrows', 'ground', 'phys', 90, [40, 240], 360, pbThousandArrows],
-  ].map(([name, type, cat, power, range, cooldown, play]) => ({
+    ['Moongeist Beam', 'ghost', 'spec', 100, [40, 260], 300, pbMoongeistBeam, BEAM],
+    ['Dynamax Cannon', 'dragon', 'spec', 100, [40, 260], 300, pbDynamaxCannon, BEAM],
+    ['Eternabeam', 'dragon', 'spec', 160, [40, 300], 900, pbEternabeam, BEAM],
+    ['Prismatic Laser', 'psychic', 'spec', 160, [40, 300], 900, pbPrismaticLaser, BEAM],
+    ['Photon Geyser', 'psychic', 'spec', 100, [30, 240], 300, pbPhotonGeyser],
+    ['Mist Ball', 'psychic', 'spec', 95, [40, 260], 360, pbMistBall, ORB],
+    ['Psycho Boost', 'psychic', 'spec', 140, [40, 260], 600, pbPsychoBoost, ORB],
+    ['Freeze Shock', 'ice', 'phys', 140, [40, 240], 600, pbFreezeShock, ORB],
+    ['Ice Burn', 'ice', 'spec', 140, [40, 240], 600, pbIceBurn, BEAM],
+    ['Sunsteel Strike', 'steel', 'phys', 100, [20, 200], 300, pbSunsteelStrike],
+    ['Behemoth Blade', 'steel', 'phys', 100, [20, 170], 300, pbBehemothBlade],
+    ['Behemoth Bash', 'steel', 'phys', 100, [20, 170], 300, pbBehemothBash],
+    ['Double Iron Bash', 'steel', 'phys', 60, [20, 130], 300, pbDoubleIronBash],
+    ['Seed Flare', 'grass', 'spec', 120, [30, 200], 480, pbSeedFlare],
+    ['Searing Shot', 'fire', 'spec', 100, [20, 120], 300, pbSearingShot],
+    ["Land's Wrath", 'ground', 'phys', 90, [30, 220], 300, pbLandsWrath],
+    ['Hyperspace Hole', 'psychic', 'spec', 80, [30, 240], 300, pbHyperspaceHole, { sureHit: true }],
+    ['Hyperspace Fury', 'dark', 'phys', 100, [40, 240], 360, pbHyperspaceFury, { sureHit: true }],
+    ['Relic Song', 'normal', 'spec', 75, [20, 140], 300, pbRelicSong],
+    ['Geomancy', 'fairy', 'status', 0, [40, 320], 900, pbGeomancy, { utility: pbLmBoostWorth('spa', 4) }],
+    ['Tail Glow', 'bug', 'status', 0, [40, 320], 600, pbTailGlow, { utility: pbLmBoostWorth('spa', 3) }],
+    ['Heart Swap', 'psychic', 'status', 0, [40, 260], 600, pbHeartSwap, { utility: pbHeartSwapWorth }],
+  ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,
     cat,
     power,
     range,
     cooldown,
+    ...flags,
     *run(b, user, target) {
       yield* play(b, user, target, this, helpers);
     },
   }));
+  // The engine's own moves that no holder has, as they are (their animations are the engine's).
+  if (helpers.engine?.doomDesire) moves.push({ ...helpers.engine.doomDesire });
   table.pbLegendMoves = { ...base, name: 'Keldeo', moves, locked: true, held: true, mega: undefined, megaAlt: undefined };
 }

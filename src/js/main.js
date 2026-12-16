@@ -1,5 +1,5 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
-import { SUMMON_KEYS, RING_COOLDOWN_TICKS, HYPERSPACE_HOLE, startSummon } from '/js/hyperspace-hole.js';
+import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_RINGS, ringPlan, startRingUse } from '/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
 import { installDayNight, timeSetterOf } from '/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/js/commander.js';
@@ -91,7 +91,7 @@ function stones(k) {
     : { form: '', name: megaLabel(p).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
   if (p.altMega) out.push({ form: 'alt', name: megaLabel(p, true).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
   if (p.gmax) out.push({ form: 'gmax', name: 'Max Soup', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
-  for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, name: megaLabelOf(m).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
+  if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, name: megaLabelOf(m).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
   return out;
 }
 // A Mega form the engine does not know (pmd-sprites: Mega Mewtwo Y, Mega Darkrai…): a stone of its Pokémon all the same, its stone
@@ -149,8 +149,8 @@ const SIGS = {
     desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
   hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
     desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim. Hồi 8 giây.' },
-  meloetta: { name: 'Relic Song', cd: 360, pick: other, botPick: shift, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
-    desc: 'Meloetta hát Relic Song để đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong anime: Pirouette hợp với chiêu vật lý. Hồi 6 giây.' },
+  meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
+    desc: 'Hát xong chiêu Relic Song, Meloetta đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong game và anime. Phải mang Relic Song trong 4 chiêu.' },
   zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
     desc: 'Power Construct: khi máu xuống dưới 50%, các Cell tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
   keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
@@ -209,6 +209,10 @@ const SIGS = {
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
 const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#ff7ad9', '#7ab8ff', '#ffe07a'],
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
+// Rayquaza's needs no stone: Dragon Ascent among its four moves, as in the games (Omega Ruby / Alpha Sapphire)
+const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
+  desc: 'Mega Evolution nhờ Dragon Ascent: Rayquaza không cần đá Mega, chỉ cần mang Dragon Ascent trong 4 chiêu là tiến hoá Mega Rayquaza trong trận, như trong game. Một lần mỗi trận.' };
+const canDragonAscentMega = k => /^rayquaza(?!mega)/.test(k) && !!INFO.rayquazamega;
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
 const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability || s.keys?.includes(k) : s.solo || FORM_OF[k]) ? s : null; };
 // an engine-run mechanic's ability the engine's data leaves off a species (Zorua's Illusion: an Asterra / pmd species); given to its spec
@@ -331,7 +335,8 @@ function drawEditor() {
   if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
   const ts = timeSetterOf(p.dex);
   if (ts) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${ts.name}`), el('span', '', ts.desc)); abil.append(d); }
-  if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${HYPERSPACE_HOLE.name}`), el('span', '', HYPERSPACE_HOLE.desc)); abil.append(d); }
+  if (canDragonAscentMega(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${DRAGON_ASCENT_SIG.name}`), el('span', '', DRAGON_ASCENT_SIG.desc)); abil.append(d); }
+  if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${SUMMONING_RINGS.name}`), el('span', '', SUMMONING_RINGS.desc)); abil.append(d); }
   const statbox = el('div', 'statbox'), stats = el('div', 'stats');
   for (const [s, label] of Object.entries(STATS)) {
     const v = p.stats?.[s] ?? 0, row = el('div', 'stat'), bar = el('div', 'sbar'), fill = el('i');
@@ -802,6 +807,9 @@ async function startBattle() {
     : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, fill(1, 3), { ffa: true }), bot(2, fill(2, 3), { ffa: true })]
     : [me, bot(0, foe)];
   for (const t of teams) { t.pmdStones = (t.gimmicks || []).filter(m => isPmdStone(m.form)); t.gimmicks = (t.gimmicks || []).filter(m => !isPmdStone(m.form)); }
+  for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
+    if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
+  });
   const arena = pick(E.ARENAS, 1)[0].key;
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
@@ -823,8 +831,9 @@ async function startBattle() {
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
-  // Hyperspace Hole: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
-  // fighter → { last (the tick of its last summon), want, bot, level, summon (the one out), lastKey }
+  // Summoning rings: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
+  // fighter → { readyAt (the tick they may be used again), want, bot, level, use (the one going on), plan (what a press would do),
+  // lastKey (the last legendary called), outSince (the tick Hoopa came out), banishAt (the tick it may banish again) }
   g.summons = summonKeys.map(k => ({ k, spec: b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])] })).filter(s => s.spec?.dex && b.assets.species[s.spec.dex]);
   // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
   // fighter → { specs, labels, at, last, want (the form asked for), bot, level, next (a bot's next look) }
@@ -847,9 +856,9 @@ async function startBattle() {
     });
     for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
       const ft = fighters?.[m.mon], key = m.form.slice(4), spec = ft && { ...b.speciesTable[E.rankedKey(key, t.moves[m.mon], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
-      if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: MEGA_SIG });
+      if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
     }
-    t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { last: -1e9, want: false, bot: !!t.bot, level: t.level || 3, summon: null, lastKey: null }); });
+    t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { readyAt: 0, want: false, bot: !!t.bot, level: t.level || 3, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 }); });
     t.mons.forEach((k, i) => { if (fighters?.[i]) { grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable); grantSigAbility(fighters[i].spec, INFO[k].ability); } });   // (before the fight: the engine acts on a setter as it comes out)
   });
   // a shiny fighter shows shiny in the forms it takes here too (rkShinyDex: engine patch 06-shiny-forms; a copy's foes stay as they are)
@@ -1112,7 +1121,7 @@ function formeChange(b, f, fm) {
   const want = h.now || f.hp / f.maxHp < .3 ? 'Defense' : h.o.spec.base.spe > 150 || Math.hypot(h.o.x - f.x, h.o.y - f.y) > 260 ? 'Speed' : 'Attack';
   return fm.labels.findIndex(l => l.startsWith(want));
 }
-// a bot's for Giratina, Shaymin, Hoopa, Meloetta: against a hit coming (or worn down) the form that takes it best (its type, then its
+// a bot's for Giratina, Shaymin, Hoopa: against a hit coming (or worn down) the form that takes it best (its type, then its
 // bulk), otherwise the one with the best matchup on the foe
 function shift(b, f, fm) {
   const h = foeHit(b, f);
@@ -1128,8 +1137,11 @@ function powerUp(b, f, fm) {
   const best = Math.max(...sc);
   return fm.done || best < 0 ? -1 : sc.indexOf(best);
 }
-// a press of Giratina's, Shaymin's, Hoopa's, Meloetta's: the other form (the player decides when)
+// a press of Giratina's, Shaymin's, Hoopa's: the other form (the player decides when)
 function other(b, f, fm) { return 1 - fm.at; }
+// Relic Song: the other form once Meloetta has sung the move since its last change (engine patch 07-legend-moves marks the tick it
+// sang on, pbRelicSongAt; fm.last: the tick of its last change)
+function relicSongForm(b, f, fm) { return f.pbRelicSongAt > fm.last ? 1 - fm.at : -1; }
 // Transform: the foe it faces, put in the slot it is not in (1 or 2) so a new foe is always a change; -1: it is that foe already, or a Ditto
 function transformInto(b, f, fm) {
   const o = foeOf(b, f);
@@ -1248,25 +1260,29 @@ function changeForm(b, f, fm, to) {
   b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
 
-// Hyperspace Hole (hyperspace-hole.js): any form of Hoopa, a skin too
+// Summoning rings (hyperspace-hole.js): any form of Hoopa, a skin too
 const isHoopa = k => /^hoopa/.test(k);
 // the Hoopa out at your place: { f, rg }
 const ringHere = g => { const f = g.b.fighters[seatOf(g)], rg = f && g.rings.get(f); return rg && !f.fainted ? { f, rg } : null; };
-// Each tick: a summon asked for (your press, or a bot's once its rings are ready: at once at level 5 … 4 s later at 1) opens once
-// Hoopa can act and the rings have cooled down. The legendary: at random, not one out, not the last one called
+// Each tick: what a press would do now (ringPlan), and a use asked for (your press, or a bot's: at once to turn an attack back, save an
+// ally or banish; a summon once the rings are ready, at once at level 5 … 4 s later at 1) starts once Hoopa can act and the rings
+// have rested. A summon's legendary: at random, not one out, not the last one called
 function ringTick(g) {
   const { b } = g;
   for (const [f, rg] of g.rings) {
-    if (rg.summon?.done) rg.summon = null;
-    if (f.fainted || !b.fighters.includes(f)) { rg.want = false; continue; }
-    if (rg.bot && b.tick - rg.last >= RING_COOLDOWN_TICKS + 60 * (5 - rg.level)) rg.want = true;
-    if (!rg.want || rg.summon || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - rg.last < RING_COOLDOWN_TICKS) continue;
-    const foe = foeOf(b, f), out = new Set(b.fighters.map(x => x?.spec?.dex));
-    const pool = g.summons.filter(s => !out.has(s.spec.dex) && s.k !== rg.lastKey);
-    if (!foe || !pool.length) continue;
-    const { k, spec } = pick(pool, 1)[0];
-    rg.want = false; rg.last = b.tick; rg.lastKey = k;
-    rg.summon = startSummon(b, f, foe, spec);
+    if (rg.use?.done) { rg.readyAt = b.tick + RING_REST_TICKS[rg.use.kind]; rg.use = null; }
+    if (f.fainted || !b.fighters.includes(f)) { rg.want = false; rg.plan = null; rg.outSince = null; continue; }
+    if (b.frame < b.fightStart) continue;
+    rg.outSince ??= b.tick;
+    const out = new Set(b.fighters.map(x => x?.spec?.dex)), pool = g.summons.filter(s => !out.has(s.spec.dex) && s.k !== rg.lastKey);
+    rg.plan = rg.use ? null : ringPlan(b, f, rg, foeOf(b, f), pool.length > 0);
+    if (rg.bot) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
+    if (!rg.want || !rg.plan || f.hidden || f.action || f.megaing || b.cinematic || b.tick < rg.readyAt) continue;
+    const summon = rg.plan.use === 'summon' && pick(pool, 1)[0];
+    if (summon) rg.lastKey = summon.k;
+    if (rg.plan.use === 'banish') rg.banishAt = b.tick + BANISH_REST_TICKS;
+    rg.want = false;
+    rg.use = startRingUse(b, f, rg.plan, { spec: summon?.spec, typeColor: t => TC[t] || '#ffffff' });
   }
 }
 
@@ -1414,14 +1430,14 @@ function drawControls(g) {
   }
   showTag($('wxTag'), g.weather.status(), 'Thời tiết');   // (the weather out and the time it has left; its effects on hover)
   showTag($('timeTag'), g.dayNight.status(), 'Thời gian');   // (day or night, when a legend brought one)
-  const rh = ringHere(g);   // (Hyperspace Hole: a button of its own next to Prison Bottle, naming the legendary while it is out)
+  const rh = ringHere(g);   // (summoning rings: a button of its own next to Prison Bottle, naming what a press would do, or what they do)
   $('ringBtn').hidden = !rh;
   if (rh) {
     const btn = $('ringBtn'), { rg } = rh;
-    btn.textContent = rg.summon ? `${HYPERSPACE_HOLE.name} · ${rg.summon.ally.name}` : HYPERSPACE_HOLE.name;
-    btn.title = `Cơ chế đặc trưng: ${HYPERSPACE_HOLE.desc}`;
-    btn.disabled = b.done || !!rg.summon;
-    btn.classList.toggle('want', rg.want); btn.classList.toggle('waiting', !rg.want && !rg.summon && b.tick - rg.last < RING_COOLDOWN_TICKS);
+    btn.textContent = rg.use ? `${SUMMONING_RINGS.name} · ${rg.use.label}` : rg.plan ? `${SUMMONING_RINGS.name} ▸ ${RING_USES[rg.plan.use]}` : SUMMONING_RINGS.name;
+    btn.title = `Cơ chế đặc trưng: ${SUMMONING_RINGS.desc}`;
+    btn.disabled = b.done || !!rg.use;
+    btn.classList.toggle('want', rg.want); btn.classList.toggle('waiting', !rg.want && !rg.use && b.tick < rg.readyAt);
   }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
