@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#15171c;font:600 14px system-ui;color:#eee}
+.r{display:flex;gap:6px;padding:6px}figure{margin:0}img{width:480px;height:270px;object-fit:cover;display:block;border-radius:4px}figcaption{padding:3px}h3{margin:6px 8px 0}</style><div id="g"></div><script>
+// ?rows=title|prefix|t1,t2,...;title|prefix|...
+for(const row of new URLSearchParams(location.search).get('rows').split(';')){const [title,pre,ts]=row.split('|');
+ const h=document.createElement('h3');h.textContent=title;g.appendChild(h);const r=document.createElement('div');r.className='r';
+ for(const t of ts.split(','))r.innerHTML+=`<figure><img src="${pre}_${t}.png"><figcaption>tick ${t}</figcaption></figure>`;g.appendChild(r)}
+</script>
