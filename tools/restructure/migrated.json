@@ -785,7 +785,7 @@
     {
       "from": "vendor/pixelmon-battle/view3d/mons.js",
       "to": "src/view3d/mons.js",
-      "check": "ast",
+      "check": "changed",
       "vendorSha256": "a7d4b7f8a68fffb3f070abb89cfaa7b5f26ee969f9b74459227c3e507eddf0e0"
     },
     {
@@ -853,6 +853,18 @@
       "to": "src/dolledit.js",
       "check": "ast",
       "vendorSha256": "58b64c0593d6d7a6714615b3e9ab453b8ffa849347efff62c8387885c84b0106"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/moves/arch.js",
+      "to": "src/view3d/moves/arch.js",
+      "check": "ast",
+      "vendorSha256": "1f5ae6d6048a491ef56346fd7715412e54b2bcc6e9c6588cdafb12e8b69514fa"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/moves/custom/v2.js",
+      "to": "src/view3d/moves/custom/v2.js",
+      "check": "ast",
+      "vendorSha256": "9515a4da12d53c8912c8c98429d6e346ff9041581e53523f9358feb45a2038c2"
     }
   ]
 }
