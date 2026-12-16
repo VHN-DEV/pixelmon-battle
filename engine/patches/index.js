@@ -126,4 +126,10 @@ module.exports = [
     prelude: [fileOf('13-collab-portraits', 'prelude.js')],
     edits: require('./13-collab-portraits/edits'),
   },
+  {
+    name: '14-kyogre-hydro-pump',
+    summary: "Ranked Kyogre's Hydro Pump is Kyogre's own (the sea rising round it), not Wailord's; it charges as a whirlpool drawing water in, in front of its mouth, and fires from there.",
+    prelude: [fileOf('14-kyogre-hydro-pump', 'prelude.js')],
+    edits: require('./14-kyogre-hydro-pump/edits'),
+  },
 ];
