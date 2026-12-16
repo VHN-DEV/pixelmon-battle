@@ -64,7 +64,7 @@ function main() {
     anims[v.id] = table;
     const key = slug(template.name) + slug(v.form);
     species[key] = {
-      ...template, key, dex: v.id, skinOf: v.base, from: v.base, skin: v.form, faces: [], pmd: true, shiny: false,
+      ...template, key, dex: v.id, skinOf: v.base, from: template.from || v.base, skin: v.form, faces: [], pmd: true, shiny: false,
       idleH: idle.h, icon: { file: `assets/sprites/${v.id}/Idle-Anim.png`, w: idle.w, h: idle.h },
     };
     added++;

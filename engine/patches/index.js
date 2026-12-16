@@ -115,4 +115,9 @@ module.exports = [
     prelude: [fileOf('11-common-moves', 'prelude.js'), fileOf('11-common-moves', 'attack-moves.js')],
     edits: require('./11-common-moves/edits'),
   },
+  {
+    name: '12-ko-freeze-moves',
+    summary: 'While a knocked-out Pokémon is being replaced, a move already under way plays on to its end instead of freezing.',
+    edits: require('./12-ko-freeze-moves/edits'),
+  },
 ];

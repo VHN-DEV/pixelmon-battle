@@ -40,14 +40,22 @@ const RING_OPEN_TICKS = 16;
 const MAX_ATTACK_TICKS = 300;   // (a move still running by then is cut short)
 const RING_DISTANCE_PX = 80;    // (from Hoopa, towards its foe)
 const SUMMON_HP = 1e6;          // (a summon never faints: recoil from its move would count a knock-out for Hoopa's side)
-const RING_GOLD = '#ffcf3a', RING_GOLD_DARK = '#a8741a', HOLE_INNER = 'rgba(70, 20, 110, 0.85)', HOLE_EDGE = 'rgba(255, 140, 230, 0.35)';
+const RING_GOLD = '#ffcf3a', RING_GOLD_DARK = '#a8741a', RING_SHINE = '#fff6c8';
+/** The hole, from its middle to its rim: deep hyperspace, violet, a pink light at the rim. */
+const HOLE_STOPS = [[0, 'rgba(14, 4, 34, 0.95)'], [.55, 'rgba(48, 14, 96, 0.92)'], [.88, 'rgba(130, 60, 200, 0.85)'], [1, 'rgba(255, 160, 240, 0.7)']];
+const SPARK_STOPS = [[0, [255, 255, 255], 1], [.4, [255, 220, 110], 1], [1, [255, 170, 40], 0]];
 
 const angleTo = (a, c) => Math.atan2(c.y - a.y, c.x - a.x);
 const canStrike = f => !!f && !f.fainted && !f.hidden;
 const rgbOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const inBounds = (b, x, y) => ({ x: Math.min(b.bounds.maxX - 20, Math.max(b.bounds.minX + 20, x)), y: Math.min(b.bounds.maxY - 10, Math.max(b.bounds.minY + 10, y)) });
-/** A ring's half width for a fighter to pass through. */
-const ringSize = f => Math.min(120, Math.max(22, (f.bodyH || 30) * .6));
+// A ring is as big as what goes through it (its radius here):
+/** a fighter: a little taller than its body */
+const ringSize = f => Math.min(120, Math.max(10, (f.bodyH || 30) * .55));
+/** a ball (a projectile of radius r): a rim around it */
+const ballRingSize = r => r * 1.4 + 3;
+/** a move whose size is not known (a beam, or a ball not yet out): by its power */
+const moveRingSize = move => Math.min(30, Math.max(10, 8 + (move?.power || 60) * .1));
 /** Ticks of nothing (a fighter held still while the rings work), as an action. */
 const holdFor = ticks => (function* () { for (let i = 0; i < ticks; i++) yield; })();
 function hold(f, ticks, pose = 'Idle') {
@@ -98,35 +106,85 @@ export function startRingUse(b, hoopa, plan, { spec, typeColor }) {
 
 // ---------- the rings ----------
 
-/** A ring, drawn among the fighters by its foot's y until it is gone: x, y its foot; size its half width; lift: the height of its
- * middle when it floats (null: it stands on the ground); open 0..1. */
-function addRing(b, x, y, size, lift = null) {
-  const ring = { x, y, size, lift, open: 0, gone: false };
-  b.visual({ layer: 'depth', y: () => ring.y - 1, update: () => ring.gone || b.done, draw: ctx => drawRing(ctx, ring) });
+/** A ring, drawn among the fighters by its foot's y until it is gone: x, y its foot; size its radius; lift: the height of its
+ * middle when it floats (null: it stands on the ground); facing: the way things go through it (an angle on the ground); open 0..1. */
+function addRing(b, x, y, size, lift = null, facing = 0) {
+  const ring = { x, y, size, lift, open: 0, gone: false, t: 0, shownOpen: 0, squash: squashOf(facing) };
+  b.visual({ layer: 'depth', y: () => ring.y - 1, update: () => { ring.t++; sparkle(b, ring); return ring.gone || b.done; }, draw: ctx => drawRing(ctx, ring) });
   return ring;
 }
 /** The middle of a ring's hole. */
-const middleOf = ring => ({ x: ring.x, y: ring.lift != null ? ring.y - ring.lift : ring.y - ring.size * 1.15 * .95 });
+const middleOf = ring => ({ x: ring.x, y: ring.lift != null ? ring.y - ring.lift : ring.y - ring.size * .95 });
+/** A ring's radius as drawn: it springs open fast and settles (ease-out). */
+const drawnRadius = ring => ring.size * (1 - (1 - ring.open) ** 3);
+/** A round ring stands upright, so the battle's camera (from the front, above) sees it as an ellipse: as wide as tall when things
+ * go through it towards or away from the camera, narrowest (EDGE_SQUASH of its height) when they go across the field. */
+const EDGE_SQUASH = .55;
+const squashOf = facing => EDGE_SQUASH + (1 - EDGE_SQUASH) * Math.abs(Math.sin(facing));
 
-// Hoopa's ring: a golden hoop around a dark hole into hyperspace
+// Golden sparks fly off the hoop while it opens or closes
+function sparkle(b, ring) {
+  if (ring.open === ring.shownOpen || ring.open <= 0) { ring.shownOpen = ring.open; return; }
+  ring.shownOpen = ring.open;
+  const r = drawnRadius(ring), mid = { x: ring.x, y: ring.lift != null ? ring.y - ring.lift : ring.y - r * .95 };
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2, v = .6 + Math.random() * .8, cos = Math.cos(a) * ring.squash;
+    b.fx?.add({ x: mid.x + cos * r, y: mid.y + Math.sin(a) * r, vx: cos * v, vy: Math.sin(a) * v, life: 16, size: Math.max(3, ring.size * .16), size1: 0, stops: SPARK_STOPS, shape: 'star', glow: 2, add: true });
+  }
+}
+
+// Hoopa's ring as in the movie: a round golden hoop lit from the top left, in a golden glow, around a hole into hyperspace where a
+// violet swirl turns and specks of light fall into the dark middle
 function drawRing(ctx, ring) {
-  if (ring.open <= 0) return;
-  const rx = ring.size * ring.open, ry = rx * 1.15, cy = ring.lift != null ? ring.y - ring.lift : ring.y - ry * .95, w = Math.min(7, Math.max(2.5, ring.size * .17));
+  const r = drawnRadius(ring);
+  if (r < 1) return;
+  const y = ring.lift != null ? ring.y - ring.lift : ring.y - r * .95, w = Math.min(7, Math.max(2.5, ring.size * .17)), t = ring.t;
+  // (drawn round about (0, 0), then squashed into the ellipse the camera sees; the hoop's lines are stroked unsquashed, even)
+  const onRing = draw => { ctx.save(); ctx.translate(ring.x, y); ctx.scale(ring.squash, 1); draw(); ctx.restore(); };
   ctx.save();
-  const hole = ctx.createRadialGradient(ring.x, cy, 2, ring.x, cy, Math.max(rx, ry));
-  hole.addColorStop(0, HOLE_INNER); hole.addColorStop(.8, HOLE_INNER); hole.addColorStop(1, HOLE_EDGE);
-  ctx.fillStyle = hole;
-  ctx.beginPath(); ctx.ellipse(ring.x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  onRing(() => {
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(0, 0, r * .85, 0, 0, r + w * 3.5);
+    glow.addColorStop(0, 'rgba(255, 190, 70, 0)'); glow.addColorStop(.35, `rgba(255, 190, 70, ${.32 + .08 * Math.sin(t * .15)})`); glow.addColorStop(1, 'rgba(255, 190, 70, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r + w * 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    const hole = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    HOLE_STOPS.forEach(([at, color]) => hole.addColorStop(at, color));
+    ctx.fillStyle = hole;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    if (r <= 5) return;
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, r * .13); ctx.strokeStyle = 'rgba(180, 110, 255, 0.32)';
+    for (let arm = 0; arm < 3; arm++) {   // (three arms of the swirl, winding into the middle)
+      ctx.beginPath();
+      for (let k = 0; k <= 14; k++) {
+        const q = k / 14, a = t * .06 + arm * Math.PI * 2 / 3 + q * 4, d = r * (1 - q * .85);
+        ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d);
+      }
+      ctx.stroke();
+    }
+    const speck = Math.max(1, r * .07);
+    for (let i = 0; i < 6; i++) {   // (specks of light, each falling in from the rim to the middle, then again)
+      const q = (i / 6 + t * .008) % 1, a = i * 2.4 + q * 3, d = r * .9 * (1 - q);
+      ctx.fillStyle = `rgba(255, 235, 255, ${Math.sin(q * Math.PI)})`;
+      ctx.fillRect(Math.cos(a) * d - speck / 2, Math.sin(a) * d - speck / 2, speck, speck);
+    }
+  });
+  onRing(() => { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); });
   ctx.lineWidth = w; ctx.strokeStyle = RING_GOLD_DARK; ctx.stroke();
-  ctx.lineWidth = w * .57; ctx.strokeStyle = RING_GOLD; ctx.stroke();
+  ctx.lineWidth = w * .6; ctx.strokeStyle = RING_GOLD; ctx.stroke();
+  onRing(() => { ctx.beginPath(); ctx.arc(0, 0, r - w * .1, Math.PI * 1.05, Math.PI * 1.6); });   // (the shine on its top left)
+  ctx.lineWidth = w * .25; ctx.lineCap = 'round'; ctx.strokeStyle = RING_SHINE; ctx.stroke();
   ctx.restore();
 }
 
-/** A burst of energy in `rgb` from `from` to `to` over `ticks` (an attack going into, or out of, a ring). */
-function streak(b, from, to, rgb, ticks = 8, count = 3) {
+/** A burst of energy in `rgb` from `from` to `to` over `ticks` (an attack going into, or out of, a ring of radius `size`). */
+function streak(b, from, to, rgb, ticks = 8, count = 3, size = 16) {
   for (let i = 0; i < count; i++) {
     const k = .8 + Math.random() * .4;
-    b.fx?.add({ x: from.x, y: from.y, vx: (to.x - from.x) / ticks * k, vy: (to.y - from.y) / ticks * k, life: ticks, size: 5, size1: 2, stops: [[0, [255, 255, 255], 1], [.4, rgb, 1], [1, rgb, 0]], shape: 'px', glow: 2, add: true });
+    b.fx?.add({ x: from.x, y: from.y, vx: (to.x - from.x) / ticks * k, vy: (to.y - from.y) / ticks * k, life: ticks, size: size * .3, size1: size * .12, stops: [[0, [255, 255, 255], 1], [.4, rgb, 1], [1, rgb, 0]], shape: 'px', glow: 2, add: true });
   }
 }
 
@@ -139,7 +197,7 @@ function streak(b, from, to, rgb, ticks = 8, count = 3) {
 function startSummon(b, hoopa, foe, spec, typeColor) {
   const dir = foe.x >= hoopa.x ? 1 : -1;
   const ally = summoned(b, hoopa, spec, foe);
-  const gate = addRing(b, Math.min(b.bounds.maxX - 40, Math.max(b.bounds.minX + 40, hoopa.x + dir * RING_DISTANCE_PX)), hoopa.y + 6, ringSize(ally));
+  const gate = addRing(b, Math.min(b.bounds.maxX - 40, Math.max(b.bounds.minX + 40, hoopa.x + dir * RING_DISTANCE_PX)), hoopa.y + 6, ringSize(ally), null, angleTo(hoopa, foe));
   Object.assign(ally, { x: gate.x, y: gate.y, alpha: 0 });
   ally.face(angleTo(ally, foe));
   const summon = { kind: 'summon', label: ally.name, ally, done: false };
@@ -202,11 +260,11 @@ function* warpMove(b, hoopa, ally, spec, move, foe, typeColor) {
   const close = move.cat === 'phys' && (move.range?.[1] ?? 999) <= 180;
   const d = angleTo(ally, foe), body = ally.bodyH || 30, rgb = rgbOf(typeColor(move.type) || '#ffffff');
   const head = ally.pt?.('head') ?? { x: ally.x + Math.cos(d) * ally.radius * .8, y: ally.y - body * .75 };
-  const size = close ? ringSize(ally) : Math.max(12, body * .28), lift = close ? null : Math.max(10, ally.y - head.y);
+  const size = close ? ringSize(ally) : moveRingSize(move), lift = close ? null : Math.max(10, ally.y - head.y);
   const reach = close ? ally.radius + size * .6 : Math.abs(head.x - ally.x) + size + 6;
-  const near = addRing(b, ally.x + Math.cos(d) * reach, ally.y + 3, size, lift);
+  const near = addRing(b, ally.x + Math.cos(d) * reach, ally.y + 3, size, lift, d);
   const back = foe.radius + size + 14, farAt = inBounds(b, foe.x + Math.cos(d) * back, foe.y + Math.sin(d) * back * .4);
-  const far = addRing(b, farAt.x, farAt.y, size, lift);
+  const far = addRing(b, farAt.x, farAt.y, size, lift, d);
   // its copy: at the far ring, facing back at the foe (a far move's: its mouth at the ring, as the legendary's head is from it)
   const copy = summoned(b, hoopa, spec, foe);
   copy.st = { ...ally.st };
@@ -224,9 +282,13 @@ function* warpMove(b, hoopa, ally, spec, move, foe, typeColor) {
     Object.assign(copy, { lastMove: move, actionIsMove: true, actionSerial: (copy.actionSerial || 0) + 1, action: move.run(b, copy, foe) });
     for (let i = 0; i < MAX_ATTACK_TICKS && copy.action; i++) {
       copy.update(); creditHoopa(b, copy, hoopa);
+      if (!close) {
+        const ball = b.threats.find(t => t.owner === copy && t.kind === 'proj' && Number.isFinite(t.obj?.r))?.obj;
+        if (ball) near.size = far.size += (ballRingSize(ball.r) - far.size) * .25;   // (the rings fit the ball once it is out)
+      }
       if (!close && i % 2 === 0) {   // (its energy pours into the near ring, and out of the far one)
-        streak(b, ally.pt?.('head') ?? head, middleOf(near), rgb);
-        streak(b, middleOf(far), { x: (far.x + foe.x) / 2, y: middleOf(far).y }, rgb, 6, 1);
+        streak(b, ally.pt?.('head') ?? head, middleOf(near), rgb, 8, 3, near.size);
+        streak(b, middleOf(far), { x: (far.x + foe.x) / 2, y: middleOf(far).y }, rgb, 6, 1, far.size);
       }
       yield;
     }
@@ -245,7 +307,7 @@ function* warpMove(b, hoopa, ally, spec, move, foe, typeColor) {
 // It goes back: a ring opens behind it, it backs into it and the ring closes
 function* leave(b, ally, foe) {
   const away = foe ? angleTo(foe, ally) : Math.PI - (ally.ang ?? 0);
-  const exit = addRing(b, ally.x + Math.cos(away) * ally.radius * .5, ally.y - 1, ringSize(ally));
+  const exit = addRing(b, ally.x + Math.cos(away) * ally.radius * .5, ally.y - 1, ringSize(ally), null, away);
   b.sfx?.('og11ma_glint', .5, exit.x, 1.2);
   for (let i = 1; i <= 14; i++) { exit.open = i / 14; yield; }
   const from = ally.x;
@@ -282,10 +344,10 @@ function creditHoopa(b, ally, hoopa) {
 function* redirect(b, hoopa, threat, typeColor) {
   const foe = threat.owner, move = foe.lastMove, d = angleTo(hoopa, foe), body = hoopa.bodyH || 30;
   const ball = threat.kind === 'proj' ? threat.obj : null, beam = !ball && b.beams.find(bm => bm.owner === foe && bm.alive);
-  const size = Math.max(16, body * .45, (ball?.r ?? 0) * 1.8), x = hoopa.x + Math.cos(d) * (hoopa.radius + size + 10);
+  const size = Number.isFinite(ball?.r) ? ballRingSize(ball.r) : moveRingSize(move), x = hoopa.x + Math.cos(d) * (hoopa.radius + size + 10);
   // (the ring floats where the attack flies: a ball's y is where it is drawn; a beam's, on its line at the ring)
   const flightY = ball ? ball.y : beam ? beam.y0 + Math.tan(beam.ang) * (x - beam.x0) : hoopa.y - body * .5;
-  const near = addRing(b, x, hoopa.y + 3, size, Math.max(size * .6, hoopa.y + 3 - flightY));
+  const near = addRing(b, x, hoopa.y + 3, size, Math.max(size * .6, hoopa.y + 3 - flightY), d);
   hold(hoopa, 70, 'Charge');
   let far = null;
   try {
@@ -300,10 +362,10 @@ function* redirect(b, hoopa, threat, typeColor) {
     b.abort(foe);   // (its ball or beam is gone into the ring)
     b.sfx?.('og11ma_glint', .7, near.x, 1.6);
     const back = foe.radius + size + 14, farAt = inBounds(b, foe.x + Math.cos(d) * back, foe.y + Math.sin(d) * back * .4);
-    far = addRing(b, farAt.x, farAt.y, size, (foe.bodyH || 30) * .5);
+    far = addRing(b, farAt.x, farAt.y, size, (foe.bodyH || 30) * .5, d);
     for (let i = 1; i <= 8; i++) { far.open = i / 8; yield; }
     const rgb = rgbOf(typeColor(move.type) || '#ffffff'), from = middleOf(far), to = { x: foe.x, y: foe.y - (foe.bodyH || 30) * .5 };
-    for (let i = 0; i < 6; i++) { streak(b, from, to, rgb, 6, 4); yield; }
+    for (let i = 0; i < 6; i++) { streak(b, from, to, rgb, 6, 4, size); yield; }
     if (canStrike(foe)) b.hit(hoopa, foe, move, { frac: 1, kb: 4, kbAng: angleTo(far, foe), hitstop: 12, shake: .8, punch: .2 });
     for (let i = 1; i <= 10; i++) { near.open = far.open = 1 - i / 10; yield; }
   } finally {
@@ -314,7 +376,7 @@ function* redirect(b, hoopa, threat, typeColor) {
 // An ally an attack is coming at drops through a ring at its feet (nothing can hit it meanwhile) and comes out of another behind Hoopa
 function* rescue(b, hoopa, ally) {
   b.abort(ally); hold(ally, 50); hold(hoopa, 50, 'Charge');
-  const size = ringSize(ally), under = addRing(b, ally.x, ally.y - 1, size);
+  const size = ringSize(ally), under = addRing(b, ally.x, ally.y - 1, size, null, angleTo(ally, hoopa));
   let out = null;
   try {
     for (let i = 1; i <= 8; i++) { under.open = i / 8; yield; }
@@ -324,7 +386,7 @@ function* rescue(b, hoopa, ally) {
     const foe = b.fighters.find(x => x && x.side !== hoopa.side && canStrike(x)), away = foe ? angleTo(foe, hoopa) : 0;
     const at = inBounds(b, hoopa.x + Math.cos(away) * 70, hoopa.y + Math.sin(away) * 30);
     Object.assign(ally, at);
-    out = addRing(b, at.x, at.y - 1, size);
+    out = addRing(b, at.x, at.y - 1, size, null, away);
     for (let i = 1; i <= 8; i++) { out.open = i / 8; yield; }
     ally.underground = false;
     for (let i = 1; i <= 10; i++) { ally.alpha = i / 10; ally.sx = ally.sy = .5 + .5 * i / 10; yield; }
@@ -339,7 +401,7 @@ function* rescue(b, hoopa, ally) {
 function* banish(b, hoopa, foe) {
   b.abort(foe); hold(foe, 60); hold(hoopa, 60, 'Charge');
   foe.underground = true;   // (nothing can hit it as it goes)
-  const d = angleTo(hoopa, foe), gate = addRing(b, foe.x + Math.cos(d) * foe.radius * .6, foe.y - 1, ringSize(foe) * 1.1);
+  const d = angleTo(hoopa, foe), gate = addRing(b, foe.x + Math.cos(d) * foe.radius * .6, foe.y - 1, ringSize(foe) * 1.1, null, d);
   try {
     for (let i = 1; i <= 16; i++) { gate.open = i / 16; yield; }
     b.sfx?.('og11ma_glint', .8, gate.x, .5);
