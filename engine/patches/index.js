@@ -120,4 +120,10 @@ module.exports = [
     summary: 'While a knocked-out Pokémon is being replaced, a move already under way plays on to its end instead of freezing.',
     edits: require('./12-ko-freeze-moves/edits'),
   },
+  {
+    name: '13-collab-portraits',
+    summary: "Ranked species show the Determined / Pain portraits SpriteCollab has supplied since the engine's roster was made.",
+    prelude: [fileOf('13-collab-portraits', 'prelude.js')],
+    edits: require('./13-collab-portraits/edits'),
+  },
 ];
