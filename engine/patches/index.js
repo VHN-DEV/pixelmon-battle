@@ -55,4 +55,12 @@ module.exports = [
     summary: "A shiny fighter's set of shiny dex ids is kept on it (rkShinyDex), so the forms the page runs show shiny too.",
     edits: require('./06-shiny-forms/edits'),
   },
+  {
+    // Legendaries' signature moves the engine lacks, in its own procedural style, held by a hidden species, pbLegendMoves, that move
+    // pools name ("pbLegendMoves:Secret Sword"). Keldeo's Secret Sword: a blade of light from its horn, a charge, one sweeping cut.
+    name: '07-legend-moves',
+    summary: "Legendaries' missing signature moves (Keldeo's Secret Sword), held by the hidden species pbLegendMoves.",
+    prelude: [fileOf('07-legend-moves', 'prelude.js')],
+    edits: require('./07-legend-moves/edits'),
+  },
 ];
