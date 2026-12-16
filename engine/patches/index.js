@@ -57,10 +57,20 @@ module.exports = [
   },
   {
     // Legendaries' signature moves the engine lacks, in its own procedural style, held by a hidden species, pbLegendMoves, that move
-    // pools name ("pbLegendMoves:Secret Sword"). Keldeo's Secret Sword: a blade of light from its horn, a charge, one sweeping cut.
+    // pools name ("pbLegendMoves:Secret Sword"): Secret Sword (prelude.js); Glaciate, Diamond Storm, V-create, Oblivion Wing and
+    // Thousand Arrows (signature-moves.js). Also: the engine's Luster Purge gathers its orb at Latios's mouth (edits.js).
     name: '07-legend-moves',
-    summary: "Legendaries' missing signature moves (Keldeo's Secret Sword), held by the hidden species pbLegendMoves.",
-    prelude: [fileOf('07-legend-moves', 'prelude.js')],
+    summary: "Legendaries' missing signature moves (Secret Sword, Glaciate, Diamond Storm, V-create, ...), held by pbLegendMoves; Luster Purge's orb at the mouth.",
+    prelude: [fileOf('07-legend-moves', 'prelude.js'), fileOf('07-legend-moves', 'signature-moves.js')],
     edits: require('./07-legend-moves/edits'),
+  },
+  {
+    // Water moves redrawn after pixel-art water effects, their rules and timing kept: Whirlpool rises as a spinning water tornado
+    // round the target, bursts at the end, and a low swirl stays round a trapped Pokémon; Surf's wave curls over with a
+    // foaming lip that breaks as it lands. See prelude.js.
+    name: '09-water-moves',
+    summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: a curling wave whose foaming lip breaks as it lands.',
+    prelude: [fileOf('09-water-moves', 'prelude.js')],
+    edits: require('./09-water-moves/edits'),
   },
 ];

@@ -36,6 +36,11 @@ const MOVES = {
   plasmaFists: ['zeraoraJJ:Plasma Fists', 'electric', 'phys', 100, 220, 120, 'Punches with fists wrapped in crackling plasma.'],
   meteorAssault: ['sirfetchd:Meteor Assault', 'fighting', 'phys', 150, 900, 230, 'Charges with its leek like a meteor. Very slow to come back.'],
   multiAttack: ['silvally:Multi-Attack', 'normal', 'phys', 120, 240, 240, 'Cloaks itself in a great energy and slams into the target.'],
+  glaciate: ['pbLegendMoves:Glaciate', 'ice', 'spec', 65, 300, 220, 'Blows freezing cold air at the target, freezing the ground, and lowers its Speed.'],
+  diamondStorm: ['pbLegendMoves:Diamond Storm', 'rock', 'phys', 100, 360, 200, 'Whips up a storm of diamonds at the target. May sharply raise its Defense.'],
+  vCreate: ['pbLegendMoves:V-create', 'fire', 'phys', 180, 660, 170, 'A V of fire on its forehead, it rams the target. Lowers its own Defense, Sp. Def and Speed.'],
+  oblivionWing: ['pbLegendMoves:Oblivion Wing', 'flying', 'spec', 80, 330, 240, "Absorbs the target's HP with a red beam. Heals 3/4 of the damage dealt."],
+  thousandArrows: ['pbLegendMoves:Thousand Arrows', 'ground', 'phys', 90, 360, 240, 'Rains arrows on the target. Hits Pokémon in the air and brings them down.'],
   secretSword: ['pbLegendMoves:Secret Sword', 'fighting', 'spec', 85, 260, 150, 'Its horn grows into a long blade of light, and it charges in and cuts the target.'],
 };
 
@@ -59,6 +64,12 @@ const GIVE = {
   sirfetchd: ['meteorAssault'],
   silvally: ['multiAttack'],
   keldeo: ['secretSword'], keldeoresolute: ['secretSword'],
+  kyurem: ['glaciate'], kyuremblack: ['glaciate'], kyuremwhite: ['glaciate'], kyuremblackskytemple: ['glaciate'], kyuremwhiteskytemple: ['glaciate'],
+  diancie: ['diamondStorm'], dianciemega: ['diamondStorm'],
+  victini: ['vCreate'],
+  yveltal: ['oblivionWing'],
+  zygarde: ['thousandArrows'], zygarde10: ['thousandArrows'], zygardecomplete: ['thousandArrows'], zygardemega: ['thousandArrows'],
+  zygardecompleteskytemple: ['thousandArrows'], zygardemegaskytemple: ['thousandArrows'],
 };
 
 /** The picker's reach label for a move reaching `far` (as the pool's other moves are labelled). */

@@ -11,6 +11,8 @@
 // Its rules are the games': a special Fighting move of power 85. (The games' "it hits the target's Defense" has no counterpart in this
 // engine, whose Psyshock and Psystrike do not have it either.)
 //
+// More moves, with helpers they share (pbLmMouth, pbLmStage, ...), are in signature-moves.js.
+//
 // The moves live on a hidden species, pbLegendMoves (as the engine's own moves of 11/27 live on rkMoves1127); a Pokémon's move pool
 // names them "pbLegendMoves:<move>". The edit (edits.js) adds pbLegendMoves to the engine's species table next to rkMoves1127.
 
@@ -29,23 +31,23 @@ const PB_SS_BLADE = 64;
 /** Phase lengths in ticks (60 a second): about 1.1 s in all, plus the hit's own pause. */
 const PB_SS_TICKS = { draw: 26, charge: 16, slash: 10, sheathe: 14, rest: 8 };
 
-const pbSsLerp = (a, b, t) => a + (b - a) * t;
-const pbSsEaseOut = (t) => 1 - (1 - t) ** 3;
-const pbSsRgba = ([r, g, b], a) => `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`;
-const pbSsWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const pbSsAngle = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);
-const pbSsDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
-const pbSsBody = (f) => ({ x: f.x, y: f.y - f.z - f.bodyH * 0.5 }); // where a fighter's body is drawn (the engine's O())
-const pbSsCanHit = (f) => !!f && !f.hidden && !f.fainted && !f.underground && !f.skyHide; // the engine's Qr()
-const pbSsPose = (f, ...names) => names.find((name) => f.sp?.anims?.[name]) || 'Idle'; // the first pose its sprite has
+const pbLmLerp = (a, b, t) => a + (b - a) * t;
+const pbLmEaseOut = (t) => 1 - (1 - t) ** 3;
+const pbLmRgba = ([r, g, b], a) => `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`;
+const pbLmWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const pbLmAngle = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);
+const pbLmDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+const pbLmBody = (f) => ({ x: f.x, y: f.y - f.z - f.bodyH * 0.5 }); // where a fighter's body is drawn (the engine's O())
+const pbLmCanHit = (f) => !!f && !f.hidden && !f.fainted && !f.underground && !f.skyHide; // the engine's Qr()
+const pbLmPose = (f, ...names) => names.find((name) => f.sp?.anims?.[name]) || 'Idle'; // the first pose its sprite has
 /** A stable 0..1 noise, for flicker in drawing code (which must not use the battle's random numbers). */
-const pbSsNoise = (n) => {
+const pbLmNoise = (n) => {
   const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return s - Math.floor(s);
 };
 
 /** Moves a fighter d along angle a, kept inside the arena. */
-function pbSsStep(b, f, a, d) {
+function pbLmStep(b, f, a, d) {
   f.x = Math.min(b.bounds.maxX, Math.max(b.bounds.minX, f.x + Math.cos(a) * d));
   f.y = Math.min(b.bounds.maxY, Math.max(b.bounds.minY, f.y + Math.sin(a) * d));
 }
@@ -88,16 +90,16 @@ function pbSsDrawBlade(ctx, blade, t, glow) {
   ctx.rotate(Math.atan2(T.y - H.y, T.x - H.x));
   ctx.globalCompositeOperation = 'lighter';
   for (const [w, color, a] of [[2.4, PB_SS_COLORS.aura, 0.35], [1.4, PB_SS_COLORS.light, 0.75], [0.55, PB_SS_COLORS.core, 1]]) {
-    ctx.fillStyle = pbSsRgba(color, a * blade.a);
+    ctx.fillStyle = pbLmRgba(color, a * blade.a);
     shape(half * w);
     ctx.fill();
   }
   // Crackle: short jagged sparks that jump along the edge each few ticks.
-  ctx.strokeStyle = pbSsRgba(PB_SS_COLORS.light, 0.9 * blade.a);
+  ctx.strokeStyle = pbLmRgba(PB_SS_COLORS.light, 0.9 * blade.a);
   ctx.lineWidth = 0.8;
   const frame = Math.floor(t / 3);
   for (let i = 0; i < 3; i++) {
-    const at = length * (0.15 + 0.7 * pbSsNoise(frame * 7 + i)), side = pbSsNoise(frame * 13 + i) < 0.5 ? -1 : 1;
+    const at = length * (0.15 + 0.7 * pbLmNoise(frame * 7 + i)), side = pbLmNoise(frame * 13 + i) < 0.5 ? -1 : 1;
     ctx.beginPath();
     ctx.moveTo(at, side * half);
     ctx.lineTo(at + 3, side * (half + 2.5));
@@ -118,12 +120,12 @@ function pbSsDrawTrail(ctx, trail, now) {
     const p = trail[i - 1], q = trail[i], fade = Math.max(0, 1 - (now - q.t) / 12);
     if (fade <= 0) continue;
     for (const [from, color, a] of [[0.55, PB_SS_COLORS.aura, 0.35], [0.82, PB_SS_COLORS.light, 0.6]]) {
-      ctx.fillStyle = pbSsRgba(color, a * fade);
+      ctx.fillStyle = pbLmRgba(color, a * fade);
       ctx.beginPath();
-      ctx.moveTo(pbSsLerp(p.H.x, p.T.x, from), pbSsLerp(p.H.y, p.T.y, from));
+      ctx.moveTo(pbLmLerp(p.H.x, p.T.x, from), pbLmLerp(p.H.y, p.T.y, from));
       ctx.lineTo(p.T.x, p.T.y);
       ctx.lineTo(q.T.x, q.T.y);
-      ctx.lineTo(pbSsLerp(q.H.x, q.T.x, from), pbSsLerp(q.H.y, q.T.y, from));
+      ctx.lineTo(pbLmLerp(q.H.x, q.T.x, from), pbLmLerp(q.H.y, q.T.y, from));
       ctx.closePath();
       ctx.fill();
     }
@@ -136,14 +138,14 @@ function pbSsDrawRing(ctx, x, y, ring, t) {
   if (ring.a <= 0.01 || ring.r <= 1) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = pbSsRgba(PB_SS_COLORS.aura, 0.7 * ring.a);
+  ctx.strokeStyle = pbLmRgba(PB_SS_COLORS.aura, 0.7 * ring.a);
   ctx.lineWidth = 1.4;
   for (const k of [1, 0.7]) {
     ctx.beginPath();
     ctx.ellipse(x, y, ring.r * k, ring.r * k * 0.5, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.strokeStyle = pbSsRgba(PB_SS_COLORS.light, 0.8 * ring.a);
+  ctx.strokeStyle = pbLmRgba(PB_SS_COLORS.light, 0.8 * ring.a);
   for (let i = 0; i < 4; i++) {
     const a = t * 0.03 + (i * Math.PI) / 2;
     ctx.beginPath();
@@ -156,7 +158,7 @@ function pbSsDrawRing(ctx, x, y, ring, t) {
 
 /** The cut on a hit: a line of light across the target that flares and fades, a flash, spray, and streaks of light along the cut. */
 function pbSsImpact(b, target, facing, side, glow) {
-  const rng = b.vrng, fx = b.fx, at = pbSsBody(target);
+  const rng = b.vrng, fx = b.fx, at = pbLmBody(target);
   // The cut runs across the way the blade travelled, tilted a little with the sweep.
   const cut = facing + (Math.PI / 2) * side + 0.35 * side, ux = Math.cos(cut), uy = Math.sin(cut) * 0.8, reach = target.radius + 16;
   b.visual({
@@ -168,7 +170,7 @@ function pbSsImpact(b, target, facing, side, glow) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       for (const [w, color, a] of [[7, PB_SS_COLORS.aura, 0.4], [3.5, PB_SS_COLORS.light, 0.8], [1.4, PB_SS_COLORS.core, 1]]) {
-        ctx.strokeStyle = pbSsRgba(color, a * k);
+        ctx.strokeStyle = pbLmRgba(color, a * k);
         ctx.lineWidth = w * (age < 4 ? 1 : 0.4 + 0.6 * k);
         ctx.beginPath();
         ctx.moveTo(at.x - ux * reach * grow, at.y - uy * reach * grow);
@@ -230,14 +232,14 @@ function pbSsImpact(b, target, facing, side, glow) {
  */
 function* pbSecretSword(b, user, target, move, { glow }) {
   const rng = b.vrng, fx = b.fx, side = rng.range(0, 1) < 0.5 ? 1 : -1;
-  let facing = pbSsAngle(user, target), sweep = -1.2 * side, raise = 0.95, length = 0;
+  let facing = pbLmAngle(user, target), sweep = -1.2 * side, raise = 0.95, length = 0;
   const blade = { H: pbSsHorn(user, facing), T: pbSsHorn(user, facing), a: 0 }, trail = [], ring = { a: 0, r: 0 };
   const place = () => {
     blade.H = pbSsHorn(user, facing);
     blade.T = pbSsTip(blade.H, facing, sweep, raise, length);
   };
   const turnToTarget = (k) => {
-    if (pbSsCanHit(target)) facing += pbSsWrap(pbSsAngle(user, target) - facing) * k;
+    if (pbLmCanHit(target)) facing += pbLmWrap(pbLmAngle(user, target) - facing) * k;
     user.face(facing);
   };
   const top = b.visual({ layer: 'top', draw: (ctx, t) => (pbSsDrawTrail(ctx, trail, b.tick), pbSsDrawBlade(ctx, blade, t, glow)) });
@@ -245,12 +247,12 @@ function* pbSecretSword(b, user, target, move, { glow }) {
   user.melee = true;
   try {
     // 1. draw
-    user.play(pbSsPose(user, 'Charge', 'Idle'), { loop: true, speed: 0.8 });
+    user.play(pbLmPose(user, 'Charge', 'Idle'), { loop: true, speed: 0.8 });
     b.sfx('blade', 0.8, user.x, 0.7);
     b.sfx('beam_charge', 0.4, user.x, 1.4);
     for (let i = 0; i < PB_SS_TICKS.draw; i++) {
       turnToTarget(0.2);
-      const k = pbSsEaseOut(Math.min(1, i / 18));
+      const k = pbLmEaseOut(Math.min(1, i / 18));
       length = PB_SS_BLADE * k;
       blade.a = Math.min(1, i / 4);
       ring.a = Math.min(1, i / 8);
@@ -258,7 +260,7 @@ function* pbSecretSword(b, user, target, move, { glow }) {
       place();
       if (i % 2 === 0)
         for (let n = 0; n < 2; n++) {
-          const u = rng.range(0.2, 1), x = pbSsLerp(blade.H.x, blade.T.x, u), y = pbSsLerp(blade.H.y, blade.T.y, u);
+          const u = rng.range(0.2, 1), x = pbLmLerp(blade.H.x, blade.T.x, u), y = pbLmLerp(blade.H.y, blade.T.y, u);
           const a = rng.range(0, Math.PI * 2), r = rng.range(16, 30);
           fx.add({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: (-Math.cos(a) * r) / 10, vy: (-Math.sin(a) * r) / 10, life: 10, size: rng.range(1.2, 2), size1: 0.5, stops: PB_SS_STOPS.light, shape: 'px', add: false, glow: 1 });
         }
@@ -271,34 +273,34 @@ function* pbSecretSword(b, user, target, move, { glow }) {
     b.threat(user, target, 'dash');
     b.sfx('dash', 0.8, user.x, 0.9);
     b.sfx('whirl', 0.6, user.x, 1.2);
-    user.play(pbSsPose(user, 'Walk', 'Idle'), { loop: true, speed: 2 });
-    for (let i = 0; i < PB_SS_TICKS.charge && pbSsCanHit(target) && pbSsDistance(user, target) > length * 0.85 + target.radius; i++) {
+    user.play(pbLmPose(user, 'Walk', 'Idle'), { loop: true, speed: 2 });
+    for (let i = 0; i < PB_SS_TICKS.charge && pbLmCanHit(target) && pbLmDistance(user, target) > length * 0.85 + target.radius; i++) {
       turnToTarget(0.35);
-      pbSsStep(b, user, facing, 6);
+      pbLmStep(b, user, facing, 6);
       user.kvx *= 0.5;
       user.kvy *= 0.5;
       if (i % 2 === 0) user.afterimage(PB_SS_COLORS.aura, 9);
-      raise = pbSsLerp(raise, 0.5, 0.3);
+      raise = pbLmLerp(raise, 0.5, 0.3);
       place();
       b.dimT = 0.3;
       yield;
     }
     // 3. slash: across from the side it was cocked to; the cut lands as the blade crosses the line to the target.
-    user.play(pbSsPose(user, 'Attack', 'Idle'));
+    user.play(pbLmPose(user, 'Attack', 'Idle'));
     b.sfx('slash', 1, user.x, 0.75);
     b.sfx('whirl', 0.8, user.x, 1.4);
     let crossed = false, dealt = 0;
     for (let i = 1; i <= PB_SS_TICKS.slash; i++) {
       const u = i / PB_SS_TICKS.slash, e = 0.5 - 0.5 * Math.cos(u * Math.PI);
-      sweep = pbSsLerp(-1.25 * side, 1.45 * side, e);
-      raise = pbSsLerp(0.5, 0.05, Math.min(1, u * 2));
+      sweep = pbLmLerp(-1.25 * side, 1.45 * side, e);
+      raise = pbLmLerp(0.5, 0.05, Math.min(1, u * 2));
       length = PB_SS_BLADE * (1 + 0.12 * Math.sin(u * Math.PI));
-      pbSsStep(b, user, facing, 2.5 * (1 - u));
+      pbLmStep(b, user, facing, 2.5 * (1 - u));
       place();
       trail.push({ H: { ...blade.H }, T: { ...blade.T }, t: b.tick });
       if (!crossed && sweep * side >= 0) {
         crossed = true;
-        if (pbSsCanHit(target) && pbSsDistance(user, target) <= length + target.radius + 8) {
+        if (pbLmCanHit(target) && pbLmDistance(user, target) <= length + target.radius + 8) {
           dealt = b.hit(user, target, move, { frac: 1, kb: 5, kbAng: facing, hitstop: 14, shake: 1, punch: 0.26, fx: 'spark', launch: 1.2 }) || 0;
           if (dealt > 0) pbSsImpact(b, target, facing, side, glow);
         }
@@ -311,10 +313,10 @@ function* pbSecretSword(b, user, target, move, { glow }) {
     user.play('Idle', { loop: true });
     for (let i = 0; i < PB_SS_TICKS.sheathe; i++) {
       const u = (i + 1) / PB_SS_TICKS.sheathe;
-      length = PB_SS_BLADE * (1 - pbSsEaseOut(u));
+      length = PB_SS_BLADE * (1 - pbLmEaseOut(u));
       blade.a = 1 - u;
-      sweep = pbSsLerp(sweep, 0.6 * side, 0.2);
-      raise = pbSsLerp(raise, 0.9, 0.2);
+      sweep = pbLmLerp(sweep, 0.6 * side, 0.2);
+      raise = pbLmLerp(raise, 0.9, 0.2);
       place();
       if (i % 3 === 0) fx.add({ x: blade.T.x, y: blade.T.y, vy: -0.4, life: 14, size: 2, size1: 0.5, stops: PB_SS_STOPS.light, shape: 'star', glow: 1 });
       yield;
@@ -334,16 +336,25 @@ function* pbSecretSword(b, user, target, move, { glow }) {
 function pbAddLegendMoves(table, helpers) {
   const base = table.bisharp;
   if (!base) throw new Error('pbLegendMoves: no bisharp to base the move holder on');
-  const secretSword = {
-    name: 'Secret Sword',
-    type: 'fighting',
-    cat: 'spec',
-    power: 85,
-    range: [20, 150],
-    cooldown: 260,
+  // [name, type, category, power, range, cooldown, run]: the games' type, category and power; range and cooldown as the engine's
+  // moves of that power have them.
+  const moves = [
+    ['Secret Sword', 'fighting', 'spec', 85, [20, 150], 260, pbSecretSword],
+    ['Glaciate', 'ice', 'spec', 65, [40, 220], 300, pbGlaciate],
+    ['Diamond Storm', 'rock', 'phys', 100, [30, 200], 360, pbDiamondStorm],
+    ['V-create', 'fire', 'phys', 180, [20, 170], 660, pbVCreate],
+    ['Oblivion Wing', 'flying', 'spec', 80, [40, 240], 330, pbOblivionWing],
+    ['Thousand Arrows', 'ground', 'phys', 90, [40, 240], 360, pbThousandArrows],
+  ].map(([name, type, cat, power, range, cooldown, play]) => ({
+    name,
+    type,
+    cat,
+    power,
+    range,
+    cooldown,
     *run(b, user, target) {
-      yield* pbSecretSword(b, user, target, this, helpers);
+      yield* play(b, user, target, this, helpers);
     },
-  };
-  table.pbLegendMoves = { ...base, name: 'Keldeo', moves: [secretSword], locked: true, held: true, mega: undefined, megaAlt: undefined };
+  }));
+  table.pbLegendMoves = { ...base, name: 'Keldeo', moves, locked: true, held: true, mega: undefined, megaAlt: undefined };
 }
