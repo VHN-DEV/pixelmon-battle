@@ -65,6 +65,14 @@ module.exports = [
     edits: require('./07-legend-moves/edits'),
   },
   {
+    // The recall as in the anime: a beam that snakes out of the ball and snaps straight on the Pokémon, which turns to red light,
+    // shrinks and runs back down the beam into the ball. The recall's length and rules are the engine's own. See prelude.js.
+    name: '08-recall-beam',
+    summary: 'Recall: the red beam snakes out, snaps straight on the Pokémon, and draws it back into the ball as red light.',
+    prelude: [fileOf('08-recall-beam', 'prelude.js')],
+    edits: require('./08-recall-beam/edits'),
+  },
+  {
     // Water moves redrawn after pixel-art water effects, their rules and timing kept: Whirlpool rises as a spinning water tornado
     // round the target, bursts at the end, and a low swirl stays round a trapped Pokémon; Surf's wave curls over with a
     // foaming lip that breaks as it lands. See prelude.js.

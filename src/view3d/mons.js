@@ -774,9 +774,12 @@ class Mon {
     wobble.k += ((reversals >= 1 && samples >= 4 && travel / (samples - 2) < 8 && !fighter.dodge ? 1 : 0) - wobble.k) * 0.3;
     const settleX = wobble.k * 0.6 * (meanX - fighter.x),
       settleZ = wobble.k * 0.6 * (meanY - fighter.y);
+    // being recalled (engine patch 08-recall-beam): as the 2D sprite, red light shrinking to the middle of its body
+    const recallSize = fighter.recallT > 0 ? clamp01(fighter.recallT / 22) : 1,
+      recallRed = fighter.recallT > 0 ? (fighter.pbRecallTint ?? 0.85) : 0;
     this.root.position.set(
       fighter.x + this.offX + settleX,
-      altitude - sink - (fighter.fainted ? 0 : (SINK[String(this.dex)] || 0) * this.fit.scale.y),
+      altitude - sink - (fighter.fainted ? 0 : (SINK[String(this.dex)] || 0) * this.fit.scale.y) + (1 - recallSize) * height * 0.5,
       fighter.y + this.offZ + settleZ,
     );
     const moved = Math.hypot(fighter.x - this.lastX, fighter.y - this.lastY);
@@ -897,7 +900,7 @@ class Mon {
         (scaleXZ *= 1 - spring.x * 0.45 * MOTION.squash),
         this.rig?.holdGot > 0 && (pose.position.x += Math.sin(frame * 2.9) * height * 0.014));
     }
-    (this.fit.scale.set(scale * scaleXZ, scale * scaleY, scale * scaleXZ),
+    (this.fit.scale.set(scale * scaleXZ * recallSize, scale * scaleY * recallSize, scale * scaleXZ * recallSize),
       MOTION.on && (this.feet.length || this.lows.length) && this.model && this.footing(fighter, frame, height, altitude, kind));
     const act = this.rig?.act,
       dodgeU = this.dodgefx && act?.kind === 'dodge' ? clamp01(act.u) : -1,
@@ -931,22 +934,26 @@ class Mon {
       for (const copy of this.thru) copy.visible = show;
     }
     this.uFlick && this.uFlick.value.set(0.92 + 0.1 * Math.sin(frame * 0.83) + 0.06 * Math.sin(frame * 2.1 + 1), -frame * 0.012);
+    // recalled: its colour goes to the red of the recall light (the 2D sprite's [255, 70, 60]), which also lights it; its flames go out
+    const RECALL_RED = [1, 0.18, 0.15],
+      toRed = (value, channel) => value + (RECALL_RED[channel] - value) * recallRed;
     for (const entry of this.mats) {
-      const opacity = entry.opacity * alpha;
+      const opacity = entry.opacity * alpha * (entry.color || entry.emissive ? 1 : 1 - recallRed);
       ((entry.m.transparent = entry.transparent || opacity < 0.99), (entry.m.opacity = opacity));
       const bright = entry.color ? Math.max(entry.color.r, entry.color.g, entry.color.b) : 0.5,
         glow = flash * (1 - 0.75 * bright * bright);
       entry.emissive
-        ? entry.m.emissive.setRGB(
-            entry.emissive.r + glow * flashR + tintR,
-            entry.emissive.g + glow * flashG + tintG,
-            entry.emissive.b + glow * flashB + tintB,
-          )
+        ? (entry.m.emissive.setRGB(
+            entry.emissive.r + glow * flashR + tintR + RECALL_RED[0] * 0.45 * recallRed,
+            entry.emissive.g + glow * flashG + tintG + RECALL_RED[1] * 0.45 * recallRed,
+            entry.emissive.b + glow * flashB + tintB + RECALL_RED[2] * 0.45 * recallRed,
+          ),
+          entry.color && entry.m.color.setRGB(toRed(entry.color.r, 0), toRed(entry.color.g, 1), toRed(entry.color.b, 2)))
         : entry.color &&
           entry.m.color.setRGB(
-            entry.color.r * (1 + glow * flashR),
-            entry.color.g * (1 + glow * flashG),
-            entry.color.b * (1 + glow * flashB),
+            toRed(entry.color.r * (1 + glow * flashR), 0),
+            toRed(entry.color.g * (1 + glow * flashG), 1),
+            toRed(entry.color.b * (1 + glow * flashB), 2),
           );
     }
     if (this.thruPairs?.length && this.thru[0]?.visible)
