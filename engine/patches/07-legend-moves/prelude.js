@@ -33,6 +33,9 @@ const PB_SS_TICKS = { draw: 26, charge: 16, slash: 10, sheathe: 14, rest: 8 };
 
 const pbLmLerp = (a, b, t) => a + (b - a) * t;
 const pbLmEaseOut = (t) => 1 - (1 - t) ** 3;
+/** How grown a charging orb is on tick i of an n-tick gathering: steadily from nothing to full on the last tick (the user wants
+ *  every charge to grow small to large through the whole charge; an ease-out made the orb pop in half grown). */
+const pbLmChargeGrowth = (i, n) => Math.min(1, (i + 1) / n);
 const pbLmRgba = ([r, g, b], a) => `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`;
 const pbLmWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const pbLmAngle = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);

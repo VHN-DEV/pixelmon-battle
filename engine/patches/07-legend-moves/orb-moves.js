@@ -85,7 +85,7 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
     for (const [name, vol, pitch] of o.gatherSfx || []) b.sfx(name, vol, user.x, pitch);
     for (let i = 0; i < o.gather; i++) {
       state.facing = pbLmTurnTo(user, target, state.facing, 0.2);
-      state.k = pbLmEaseOut(Math.min(1, i / (o.gather * 0.8)));
+      state.k = pbLmChargeGrowth(i, o.gather);
       pbLmInflow(b, o.from(state), o.stops, { near: 16, far: 36 });
       o.onGather?.(i, state);
       b.dimT = 0.3 * Math.min(1, i / 10);

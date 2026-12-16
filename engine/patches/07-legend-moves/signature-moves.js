@@ -597,7 +597,7 @@ function* pbOblivionWing(b, user, target, move, { glow }) {
   const rng = b.vrng, fx = b.fx;
   let facing = pbLmAngle(user, target);
   const beam = { a: 0, len: 0, stone: 0, drain: 0, orb: 0, fired: false };
-  const orbRadius = () => 3 + 6 * beam.orb;
+  const orbRadius = () => 1 + 8 * beam.orb;
   // The orb gathers just in front of the tip of its head, raised as it gathers, level once it fires; the beam leaves from it.
   const from = () => pbLmOrbAtMouth(user, facing, orbRadius(), !beam.fired);
   const to = () => pbLmBody(target);
@@ -689,7 +689,7 @@ function* pbOblivionWing(b, user, target, move, { glow }) {
       user.face(facing);
       const p = from(), a = rng.range(0, Math.PI * 2), r = rng.range(22, 40);
       fx.add({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.6, vx: (-Math.cos(a) * r) / 11, vy: (-Math.sin(a) * r * 0.6) / 11, life: 11, size: rng.range(1.4, 2.6), size1: 0.4, stops: i % 2 ? PB_OW_STOPS.red : PB_OW_STOPS.dark, shape: 'px', glow: 1 });
-      beam.orb = pbLmEaseOut(Math.min(1, i / 18));
+      beam.orb = pbLmChargeGrowth(i, 24);
       b.dimT = 0.35 * Math.min(1, i / 10);
       yield;
     }

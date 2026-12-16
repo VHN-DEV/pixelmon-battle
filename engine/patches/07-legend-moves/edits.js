@@ -17,8 +17,19 @@ module.exports = [
   {
     // Luster Purge (Latios): the orb gathered at its chest while it reared its head up. It now gathers a small gap in front of
     // the tip of its head: raised while it rears up (RearUp), level once it dives at the target (pbLmOrbAtMouth,
-    // signature-moves.js; the orb's radius is (3 + 9 * orb) * scale), and is let go from there.
+    // signature-moves.js; the orb's radius is (1 + 11 * orb) * scale, see below), and is let go from there.
     find: 'f=()=>{let P=e.pt("center");return{x:P.x+Math.cos(e.ang)*22*e.scale,y:P.y-6*e.scale}}',
-    replace: 'f=()=>pbLmOrbAtMouth(e,e.ang,(3+9*Math.min(1.3,r.orb))*Math.max(1,e.scale),e.anim==="RearUp")',
+    replace: 'f=()=>pbLmOrbAtMouth(e,e.ang,(1+11*Math.min(1.3,r.orb))*Math.max(1,e.scale),e.anim==="RearUp")',
+  },
+  {
+    // Luster Purge's orb grows steadily from frame 8 to the end of its 44-frame gathering (pbLmChargeGrowth's rule), where it rose
+    // with an ease-out (V0) and was half grown within a few frames.
+    find: 'r.orb=V0(_1(P,8,d))',
+    replace: 'r.orb=_1(P,8,d)',
+  },
+  {
+    // ... from a dot: radius (1 + 11 * orb) * scale, where it started at 3 (the same 12 when fully gathered).
+    find: 'let A=(3+9*Math.min(1.3,r.orb))*Math.max(1,e.scale);B(P,r.ox,r.oy,A*5',
+    replace: 'let A=(1+11*Math.min(1.3,r.orb))*Math.max(1,e.scale);B(P,r.ox,r.oy,A*5',
   },
 ];
