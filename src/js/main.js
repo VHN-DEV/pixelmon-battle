@@ -57,9 +57,9 @@ function portrait(k) {
 }
 
 // ---------- team state (same shape as the site's team) ----------
-// the site's formats (roster.js FORMATS: team size); Battle Royale is the site's own page, royale.html, with its bots
-const SIZES = { ...R.FORMATS, royale: 3 };
-const FMT_NOTE = { '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc, bạn điều khiển cả hai.',
+// the site's formats (roster.js FORMATS: team size), and the demo's own 1v1; Battle Royale is the site's own page, royale.html, with its bots
+const SIZES = { '1v1': 1, ...R.FORMATS, royale: 3 };
+const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc, bạn điều khiển cả hai.',
   tag: 'Tag team: bạn và 1 bot đồng minh đấu 2 bot, mỗi người 3 con.', pick4: 'Pick 4: mang 6 con, xem đội đối thủ rồi chọn 4 con để đấu.',
   mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con.',
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };

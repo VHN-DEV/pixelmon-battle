@@ -8,6 +8,9 @@
   #builder .setup.demosetup { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   #builder .setup.demosetup #botTeams { grid-column: 1 / -1; }
 }
+@media (min-width: 701px) and (max-width: 1000px) {   /* (a phone sideways: the nine formats fit one line with less padding, as the site's phone rule) */
+  html[data-look] #builder .demosetup #formats button { padding-left: 9px; padding-right: 9px; }
+}
 @media (max-width: 700px) {   /* (the site's phone card hides the captions; the demo's settings need them) */
   #builder .setup.demosetup .setcol { display: flex; grid-column: 1 / -1; }
   #builder .setup.demosetup .setcap { display: block; }
