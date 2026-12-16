@@ -104,7 +104,7 @@ const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).fin
 const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
 // a bot's: each member that has a stone holds one (of two or three, one at random); the engine's bot uses it (H51 megaAfter: sooner by level)
 const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1)[0]; return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; });
-// Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves, HP kept
+// Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves but Kyurem's - KYUREM_MOVES -, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
@@ -135,7 +135,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
 // button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch);
-// quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short)
+// quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
+// lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
@@ -157,8 +158,8 @@ const SIGS = {
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
     desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
-  kyurem: { name: 'DNA Splicers', once: true, pick: powerUp, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
-    desc: 'DNA Splicers: Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170), dạng nào hợp với đối thủ hơn, như trong phim. Một lần mỗi trận.' },
+  kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
+    desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa). Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
   rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
     desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây.' },
   castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
@@ -836,14 +837,15 @@ async function startBattle() {
   // lastKey (the last legendary called), outSince (the tick Hoopa came out), banishAt (the tick it may banish again) }
   g.summons = summonKeys.map(k => ({ k, spec: b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])] })).filter(s => s.spec?.dex && b.assets.species[s.spec.dex]);
   // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
-  // fighter → { specs, labels, at, last, want (the form asked for), bot, level, next (a bot's next look) }
+  // fighter → { specs, labels, at, home (the form it came out in), last, want (the form asked for), bot, level, next (a bot's next look) }
   teams.forEach((t, ti) => {
     const fighters = g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons;
     t.mons.forEach((k, i) => {
       const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters?.[i];   // (Ditto: just itself, the foes it copies come later)
       if (!f || !ft) return;
-      const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, t.moves[i], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
-      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
+      const movesIn = x => sigOf(k) === SIGS.kyurem ? kyuremMoves(t.moves[i], f.indexOf(k), f.indexOf(x)) : t.moves[i];   // (Kyurem: each form its own)
+      const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, movesIn(x), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
+      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
     t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
@@ -1066,6 +1068,7 @@ function formTick(g) {
     fm.seen = true;
     if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.onEntry(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
+    if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) changeForm(b, f, fm, fm.home);   // (its time over: back, once its move is done)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
@@ -1130,13 +1133,25 @@ function shift(b, f, fm) {
     : formScores(b, fm, h.o).map(v => -v);
   return sc.indexOf(Math.min(...sc));
 }
-// Ultra Burst, DNA Splicers: once, to the other form (not the first) with the best matchup on the foe
+// Ultra Burst (once), DNA Splicers: to the other form (not the first) with the best matchup on the foe
 function powerUp(b, f, fm) {
   const o = foeOf(b, f), sc = o ? formScores(b, fm, o) : fm.specs.map(() => 1);
   sc[0] = sc[fm.at] = -1;
   const best = Math.max(...sc);
   return fm.done || best < 0 ? -1 : sc.indexOf(best);
 }
+// DNA Splicers: from the form it came out in, Black or White Kyurem - the one whose moves (Fusion Bolt: Electric, Fusion Flare: Fire)
+// and stats do best on the foe's types; nothing while fused (back once SIGS.kyurem.lasts is over: formTick)
+function dnaSplicers(b, f, fm) { return fm.at === fm.home ? powerUp(b, f, fm) : -1; }
+// DNA Splicers' moves, as in Black 2/White 2: each row one move in Kyurem's Normal, Black and White forms (FORMS order). Glaciate and
+// Scary Face turn into the fused form's own; Blizzard too (the fused forms' own sets have their Fusion move in its place)
+const KYUREM_MOVES = [['pbLegendMoves:Glaciate', 'pbLegendMoves:Freeze Shock', 'pbLegendMoves:Ice Burn'],
+  ['regiceRG:Blizzard', 'zekrom:Fusion Bolt', 'reshiram:Fusion Flare'], ['rkGrim:Scary Face', 'zekrom:Fusion Bolt', 'reshiram:Fusion Flare']];
+// a member's moves (ids) in Kyurem's form `to`, from those it has in form `from` (a move in no row, or whose swap it has already: kept)
+const kyuremMoves = (ids, from, to) => ids?.reduce((out, id) => {
+  const swap = KYUREM_MOVES.find(row => moveName(row[from]) === moveName(id))?.[to];
+  return [...out, swap && !out.includes(swap) && !ids.includes(swap) ? swap : id];
+}, []);
 // a press of Giratina's, Shaymin's, Hoopa's: the other form (the player decides when)
 function other(b, f, fm) { return 1 - fm.at; }
 // Relic Song: the other form once Meloetta has sung the move since its last change (engine patch 07-legend-moves marks the tick it
@@ -1418,7 +1433,8 @@ function drawControls(g) {
     btn.hidden = false;
     if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press; an ability's: shown only)
       const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
-      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}`) : `${sig.name} ▸ ${fm.labels[to]}`;
+      const left = sig.lasts && fm.at !== fm.home ? ` · ${Math.max(0, Math.ceil((sig.lasts - b.tick + fm.last) / 60))}s` : '';   // (DNA Splicers: the seconds its fusion has left)
+      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}`;
       btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
       btn.disabled = b.done || fm.done || sig.auto || (none && !want);
     } else {
