@@ -237,7 +237,7 @@ function drawBuilder() {
     if (k) {
       const mv = movesOf(k), short = mv.length < movesWanted(k);
       li.className = 'filled' + (editing === k ? ' editing' : '') + (short ? ' incomplete' : '');
-      b.setAttribute('aria-label', `${INFO[k].name}: chọn chiêu`);
+      b.setAttribute('aria-label', `${INFO[k].name}: chiêu, đồ cầm, dạng, skin`); b.dataset.f = `slot-${k}`;
       b.append(portrait(worn(k)), el('div', 'nm', INFO[k].name));
       if (i === 0) b.append(el('div', 'lead', 'Lead'));
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
@@ -247,7 +247,7 @@ function drawBuilder() {
       for (const id of mv) ml.append(el('span', '', moveName(id)));
       if (short) ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`));
       b.append(ml);
-      b.onclick = () => { editing = editing === k ? null : k; peeking = null; drawBuilder(); };
+      b.onclick = () => openDetail(k);
     } else {
       b.append(el('span', 'add', '+'), el('span', 'empty', i === 0 ? 'Thêm con dẫn đầu' : 'Thêm Pokémon'));
       b.onclick = () => $('roster').scrollIntoView({ behavior: 'smooth', block: 'start' });   // (not the search box: on a phone its keyboard would pop up)
@@ -260,18 +260,21 @@ function drawBuilder() {
   drawStatus();
 }
 
+// A press on a card picks the Pokémon, a second press drops it: picking a team takes one press each, its details come after (the
+// team's slots, a card's i)
 function addMon(k, btn) {
-  if (team.mons.includes(k)) { editing = k; peeking = null; drawBuilder(); return; }
-  if (team.mons.length >= SIZE) { toast(`Đội đã đủ (${SIZE}/${SIZE}). Bỏ bớt một con trước.`); shake(btn); return; }
-  team.mons.push(k); movesOf(k); editing = k; peeking = null;
-  toast(`${INFO[k].name} đã vào đội${team.mons.length < SIZE ? ` (${team.mons.length}/${SIZE})` : ''}.`);
+  if (team.mons.length >= SIZE) { toast(`Đội đã đủ (${SIZE}/${SIZE}). Bấm một con đang chọn để bỏ bớt.`); shake(btn); return; }
+  team.mons.push(k); movesOf(k);
+  if (peeking === k) [editing, peeking] = [k, null];   // (added from its detail: the detail stays open, as its editor)
+  toast(`${INFO[k].name} đã vào đội (${team.mons.length}/${SIZE}).`);
   drawBuilder();
 }
 function removeMon(k) {
   const i = team.mons.indexOf(k);
   team.mons.splice(i, 1);
   delete team.items[k]; delete team.shiny[k]; delete team.skin[k]; delete team.stone[k];
-  editing = null; drawBuilder();
+  toast(`Đã bỏ ${INFO[k].name} khỏi đội.`);
+  editing === k ? closeDetail() : drawBuilder();
 }
 // a member takes another of its forms: the same place, held item and shiny; its moves where the form has them; its stone and skin were the old form's
 function swapMon(k, m) {
@@ -282,51 +285,245 @@ function swapMon(k, m) {
   if (editing === k) editing = m;
 }
 
-// The site's move editor: header, abilities, held item, stats, move pool with Preview
+// ---------- a Pokémon's detail ----------
+// One dialog over the builder with the Pokémon's parts in tabs, so none of them takes a long scroll: moves (search, category,
+// order), held item, forms and skins (picture grids a page at a time), info (abilities, mechanics, stats). The whole screen on a
+// phone, upright (tabs across the top) or sideways (tabs down the left, as on a computer, where it is a large panel).
+// A team member's can be changed (editing); a Pokémon not in the team is only looked at, with a button to add it (peeking).
+// Opening it adds a history entry, so Back (a phone's; the app's too: MainActivity goes back in the page) closes it
+const DETAIL_TABS = { moves: 'Chiêu', held: 'Đồ cầm', forms: 'Dạng', skins: 'Skin', info: 'Thông tin' };
+const MOVE_CATS = { '': 'Tất cả', phys: 'Vật lý', spec: 'Đặc biệt', status: 'Trạng thái' }, MOVE_ORDERS = { '': 'Thứ tự gốc', pow: 'Mạnh nhất trước' };
+const moveCat = m => m.cat === 'phys' || m.cat === 'spec' ? m.cat : 'status';
+// what the dialog shows: its tab, the move list's search / category / order, the picture grid's search and page (null: the page
+// of the picked one); shown: the Pokémon and tab drawn last (a redraw of the same keeps the scroll); opener: the focus to go back to
+const detail = { tab: 'moves', q: '', cat: '', order: '', artQ: '', page: null, shown: '', opener: '' };
+// controls carry data-f, a name that outlives a redraw: the focus goes back to the control of the same name
+const refocus = (root, f) => f && root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+// the history entry the dialog adds, this page load's own (a reload keeps an entry's state: an older one is not the dialog's)
+const DETAIL_ENTRY = `detail-${Math.random()}`;
+
+/** Opens the detail of a Pokémon: its editor when it is in the team, else a look at it. @param {string} k species key */
+function openDetail(k) {
+  if (!editing && !peeking) { detail.opener = document.activeElement?.dataset?.f || ''; history.pushState({ detail: DETAIL_ENTRY }, ''); }
+  if (k !== (editing || peeking)) Object.assign(detail, { q: '', artQ: '', page: null });
+  [editing, peeking] = team.mons.includes(k) ? [k, null] : [null, k];
+  drawBuilder();
+}
+/** Closes the detail (✕, Esc, Back, a press outside it) and gives the focus back to what opened it. */
+function closeDetail() {
+  if (!editing && !peeking) return;
+  editing = peeking = null;
+  drawBuilder();
+  refocus(document, detail.opener);
+  if (history.state?.detail === DETAIL_ENTRY) history.back();   // (drops the entry Back would close it with: its popstate finds it closed)
+}
+addEventListener('popstate', closeDetail);
+addEventListener('keydown', e => { if (e.key === 'Escape' && (editing || peeking)) closeDetail(); });
+$('detail').onclick = e => e.target === $('detail') && closeDetail();
+// the picture grids fit their pages to the dialog: drawn again when it turns or a window is resized (not when a phone's keyboard
+// takes the height: the search box would lose it)
+let detailWidth = innerWidth;
+addEventListener('resize', () => { if (innerWidth === detailWidth) return; detailWidth = innerWidth; if ((editing || peeking) && /forms|skins/.test(detail.tab)) { detail.page = null; drawEditor(); } });
+
 function drawEditor() {
   stopPreview();
-  const k = editing || peeking, ed = $('editor');
-  ed.hidden = !k;
-  if (!k) return;
-  ed.classList.toggle('peek', !editing);
-  const p = INFO[k], mine = !!editing, mv = movesOf(k), want = movesWanted(k);
-  const head = el('div', 'row wrap'), types = el('span', 'types');
+  const k = editing || peeking, dlg = $('detail'), mine = !!editing;
+  // a redraw keeps the tab where it was scrolled to and the focus where it was (a move just picked, the search box)
+  const was = dlg.querySelector('.dbody'), focused = document.activeElement?.closest?.('#detail [data-f]');
+  const keep = { top: was?.scrollTop || 0, f: focused?.dataset.f, caret: focused?.selectionStart };
+  dlg.hidden = !k;
+  document.documentElement.classList.toggle('detail-open', !!k);
+  for (const part of [document.querySelector('header.bar'), document.querySelector('main')]) part.inert = !!k;
+  if (!k) { dlg.replaceChildren(); detail.shown = ''; return; }
+  const hasForms = FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally';   // (Silvally: its Memory, in the held items)
+  const tabs = ['moves', ...mine ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : [], 'info'];
+  if (!tabs.includes(detail.tab)) detail.tab = 'moves';
+  const box = el('div', 'dbox'), body = el('div', 'dbody');
+  body.id = 'detailBody'; body.setAttribute('role', 'tabpanel');
+  box.append(detailHead(k, mine), detailSide(k, mine, tabs), body);
+  dlg.replaceChildren(box);
+  ({ moves: drawMovesTab, held: () => body.append(heldPick(k)), forms: drawFormsTab, skins: drawSkinsTab, info: drawInfoTab })[detail.tab](k, body, mine);
+  if (detail.shown === `${k}|${detail.tab}`) body.scrollTop = keep.top;
+  detail.shown = `${k}|${detail.tab}`;
+  if (keep.f && dlg.querySelector(`[data-f="${CSS.escape(keep.f)}"]`)) { refocus(dlg, keep.f); if (keep.caret != null) document.activeElement.setSelectionRange?.(keep.caret, keep.caret); }
+  else refocus(dlg, `tab-${detail.tab}`);   // (into the dialog, not its search box: on a phone the keyboard would pop up)
+}
+
+// The dialog's top: the Pokémon as it fights (its skin, shiny), its place in the team with the way to the others, close
+function detailHead(k, mine) {
+  const p = INFO[k], head = el('div', 'dhead'), name = el('div', 'dname'), types = el('span', 'types'), title = el('b', '', p.name);
+  const iconBtn = (text, label, f, onClick) => { const b = el('button', 'ghost icon', text); b.setAttribute('aria-label', label); b.dataset.f = f; b.onclick = onClick; return b; };
   p.types.forEach(t => types.append(typeChip(t)));
-  head.append(el('b', '', p.name), types, el('span', 'muted', `Chiêu: ${mine ? mv.length : 0} / ${want} đã chọn`), el('span', 'grow'));
-  if (mine) {
-    const lead = el('button', 'ghost small', 'Cho dẫn đầu'), rm = el('button', 'ghost small', 'Bỏ khỏi đội');
-    lead.disabled = team.mons[0] === k;
-    lead.onclick = () => {
-      const i = team.mons.indexOf(k); team.mons.splice(i, 1); team.mons.unshift(k);
-      drawBuilder();
-    };
-    rm.onclick = () => removeMon(k);
-    if (SKINS[k]) {
-      const sk = el('button', 'ghost small skinopen'), cur = team.skin[k];
-      sk.append(bodyArt(cur || k, 32), el('span', '', `Skin: ${cur ? INFO[cur].skin : 'Gốc'} · ${SKINS[k].length + 1} kiểu ▸`));
-      sk.onclick = () => pickSkin(k);
-      head.append(sk);
-    }
-    if (FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally') {   // (Silvally: its Memory, in the held items)
-      const fb = el('button', 'ghost small skinopen formopen');
-      fb.append(bodyArt(k, 32), el('span', '', `Dạng: ${famLabel(k)} · ${FAM[BASE[k]].length} dạng ▸`));
-      fb.onclick = () => pickForm(k);
-      head.append(fb);
-    }
-    if (hasShiny(worn(k))) {
-      const sh = el('button', 'ghost small shinybtn', '✨ Shiny');
-      sh.setAttribute('aria-pressed', String(!!team.shiny[k])); sh.title = team.shiny[k] ? 'Đang dùng bản shiny: bấm để bỏ' : 'Dùng bản shiny trong trận';
-      sh.onclick = () => { team.shiny[k] ? delete team.shiny[k] : team.shiny[k] = true; drawBuilder(); };
-      head.append(sh);
-    }
-    head.append(lead, rm);
-  } else {
-    const add = el('button', 'small', team.mons.length >= SIZE ? `Đội đã đủ (${SIZE}/${SIZE})` : 'Thêm vào đội'), close = el('button', 'ghost small', 'Đóng');
-    add.onclick = () => addMon(k, add);
-    close.onclick = () => { peeking = null; drawBuilder(); };
-    head.append(add, close);
+  title.id = 'detailTitle';
+  name.append(title, types);
+  head.append(bodyArt(mine ? worn(k) : k, 48, mine && !!team.shiny[k] && hasShiny(worn(k))), name);
+  if (mine && team.mons.length > 1) {
+    const i = team.mons.indexOf(k), n = team.mons.length, nav = el('div', 'dnav');
+    nav.append(iconBtn('‹', 'Con trước trong đội', 'prev', () => openDetail(team.mons[(i + n - 1) % n])), el('span', 'muted small', `${i + 1}/${n}`),
+      iconBtn('›', 'Con sau trong đội', 'next', () => openDetail(team.mons[(i + 1) % n])));
+    head.append(nav);
   }
-  const abil = el('div', 'abilities');
+  head.append(iconBtn('✕', 'Đóng', 'close', closeDetail));
+  return head;
+}
+
+// The tabs (down the left on a wide screen) and what can be done with the Pokémon: shiny, lead, out of the team; or into it
+function detailSide(k, mine, tabs) {
+  const side = el('div', 'dside'), bar = el('div', 'dtabs'), acts = el('div', 'dacts'), mv = movesOf(k), want = movesWanted(k);
+  bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', INFO[k].name);
+  for (const t of tabs) {
+    const n = t === 'moves' && mine ? `${mv.length}/${want}` : t === 'forms' ? FAM[BASE[k]].length : t === 'skins' ? SKINS[k].length + 1 : '';
+    const b = el('button', 'flat dtab' + (t === 'moves' && mine && mv.length < want ? ' short' : ''));
+    b.append(el('span', '', DETAIL_TABS[t]));
+    if (n) b.append(el('i', '', String(n)));
+    const held = t === 'held' && (stoneOf(k) ? stoneURL(stoneOf(k).art) : team.items[k] && itemIconURL(team.items[k]));
+    if (held) { const img = new Image(); img.src = held; img.alt = ''; b.append(img); }
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === detail.tab)); b.setAttribute('aria-controls', 'detailBody'); b.dataset.f = `tab-${t}`;
+    b.onclick = () => { detail.tab = t; detail.page = null; drawEditor(); };
+    bar.append(b);
+  }
+  const act = (text, cls, onClick) => { const b = el('button', `ghost small ${cls}`, text); b.dataset.f = cls; b.onclick = onClick; acts.append(b); return b; };
+  if (mine) {
+    if (hasShiny(worn(k))) {
+      const sh = act('✨ Shiny', 'shinybtn', () => { team.shiny[k] ? delete team.shiny[k] : team.shiny[k] = true; drawBuilder(); });
+      sh.setAttribute('aria-pressed', String(!!team.shiny[k])); sh.title = team.shiny[k] ? 'Đang dùng bản shiny: bấm để bỏ' : 'Dùng bản shiny trong trận';
+    }
+    act('Cho dẫn đầu', 'leadbtn', () => { team.mons.splice(team.mons.indexOf(k), 1); team.mons.unshift(k); drawBuilder(); }).disabled = team.mons[0] === k;
+    act('Bỏ khỏi đội', 'rmbtn', () => removeMon(k));
+  } else {
+    const full = team.mons.length >= SIZE, add = act(full ? `Đội đã đủ (${SIZE}/${SIZE})` : 'Thêm vào đội', 'addbtn', () => addMon(k, add));
+    if (!full) add.classList.replace('ghost', 'primary');
+  }
+  side.append(bar, acts);
+  return side;
+}
+
+// Moves: the picked ones on top (a press takes one off), then the pool to search (name, type, what it does), by category and in
+// order; a press on a move picks it or drops it. Searching, filtering and ordering draw the list again, not the dialog (the search
+// box keeps the keyboard)
+function drawMovesTab(k, body, mine) {
+  const p = INFO[k], mv = movesOf(k), want = movesWanted(k);
+  if (mine) {
+    const slots = el('div', 'mslots');
+    for (let i = 0; i < want; i++) {
+      const id = mv[i], m = p.pool.find(x => x.id === id), b = el('button', 'flat mslot' + (id ? '' : ' empty'));
+      if (id) {
+        b.style.setProperty('--tc', TC[m?.type] || '#888'); b.dataset.f = `slot-${id}`; b.setAttribute('aria-label', `Bỏ chiêu ${moveName(id)}`);
+        b.append(el('span', '', moveName(id)), el('i', '', '✕'));
+        b.onclick = () => { mv.splice(mv.indexOf(id), 1); drawBuilder(); };
+      } else { b.disabled = true; b.append(el('span', '', `Ô ${i + 1}: chọn chiêu bên dưới`)); }
+      slots.append(b);
+    }
+    body.append(slots);
+  }
+  const tools = el('div', 'mtools'), q = el('input'), cats = el('div', 'seg movesort'), order = el('select'), count = el('p', 'muted small mcount'), list = el('div', 'pool');
+  q.type = 'search'; q.value = detail.q; q.placeholder = 'Tìm chiêu: tên, hệ, tác dụng'; q.autocomplete = 'off'; q.dataset.f = 'q'; q.setAttribute('aria-label', 'Tìm chiêu');
+  order.dataset.f = 'order'; order.setAttribute('aria-label', 'Sắp xếp chiêu');
+  order.append(...Object.entries(MOVE_ORDERS).map(([v, name]) => new Option(name, v, false, v === detail.order)));
+  cats.setAttribute('role', 'tablist'); cats.setAttribute('aria-label', 'Loại chiêu');
+  const catButtons = Object.entries(MOVE_CATS).map(([v, label]) => {
+    const b = el('button');
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(v === detail.cat)); b.dataset.f = `cat-${v}`;
+    b.onclick = () => { detail.cat = v; for (const c of cats.children) c.setAttribute('aria-selected', String(c === b)); redo(); };
+    return [v, label, b];
+  });
+  cats.append(...catButtons.map(([, , b]) => b));
+  // (the categories count what the search finds)
+  const drawList = () => {
+    stopPreview();
+    const words = detail.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const found = p.pool.filter(m => words.every(w => `${m.name} ${m.type} ${m.desc || ''}`.toLowerCase().includes(w)));
+    for (const [v, label, b] of catButtons) { const n = v ? found.filter(m => moveCat(m) === v).length : found.length; b.textContent = `${label} ${n}`; b.disabled = !n && v !== detail.cat; }
+    let ms = found.filter(m => !detail.cat || moveCat(m) === detail.cat);
+    if (detail.order === 'pow') ms = ms.slice().sort((a, b) => (b.power || 0) - (a.power || 0));
+    list.replaceChildren(...ms.map(m => moveCard(k, m, mine)));
+    count.textContent = ms.length ? `${ms.length} chiêu` : 'Không có chiêu nào khớp tìm kiếm.';
+  };
+  const redo = () => { drawList(); body.scrollTop = 0; };
+  q.oninput = () => { detail.q = q.value; redo(); };
+  order.onchange = () => { detail.order = order.value; redo(); };
+  tools.append(q, order, cats);
+  body.append(tools, count, list);
+  drawList();
+}
+
+// A move of the pool as the site shows it: type, category, power, cooldown, reach, what it does, and its Preview on a training dummy
+function moveCard(k, m, mine) {
+  const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
+  b.style.setProperty('--tc', TC[m.type] || '#888');
+  b.setAttribute('aria-pressed', String(on)); b.dataset.f = `move-${m.id}`;
+  const meta = el('span', 'meta');
+  meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
+  if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
+  if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = 'Hồi chiêu'; meta.append(c); }
+  if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
+  b.append(el('span', 'nm', m.name), meta);
+  if (m.desc) b.append(el('span', 'desc', m.desc));
+  const pv = el('span', 'pvbtn', '▶ Preview');
+  pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
+  const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
+  pv.onclick = go; pv.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && go(e);
+  b.append(pv);
+  b.onclick = () => {
+    if (!mine) { toast(`Thêm ${p.name} vào đội để chọn chiêu.`); return; }
+    if (mv.includes(m.id)) mv.splice(mv.indexOf(m.id), 1);
+    else if (mv.length < want) mv.push(m.id);
+    else { toast(`${p.name} đã có ${want} chiêu. Bấm ✕ ở một chiêu đang chọn (trên cùng) để đổi.`); shake(b); return; }
+    drawBuilder();
+  };
+  return b;
+}
+
+// Forms and skins: a picture grid a page at a time, as many as the dialog holds without scrolling (the grid's columns times the
+// rows that fit: the cell's size is main.css's, --cell-w and the row height), and a search over the names when there are many
+// (Alcremie's 64 skins). opts [{ key, art, label, on, shiny, pick }]
+const ART_SEARCH_FROM = 13, PAGE_BUTTONS_UPTO = 7;
+function drawArtTab(body, sub, opts) {
+  const top = el('div', 'arttop'), grid = el('div', 'artgrid'), pager = el('nav', 'pager');
+  body.classList.add('artbody'); pager.setAttribute('aria-label', 'Trang');
+  top.append(el('span', 'muted small artsub', sub));
+  if (opts.length >= ART_SEARCH_FROM) {
+    const q = el('input');
+    q.type = 'search'; q.value = detail.artQ; q.placeholder = 'Tìm theo tên'; q.autocomplete = 'off'; q.dataset.f = 'artq'; q.setAttribute('aria-label', 'Tìm theo tên');
+    q.oninput = () => { detail.artQ = q.value; detail.page = 0; draw(); };
+    top.append(q);
+  }
+  body.append(top, grid, pager);
+  const css = getComputedStyle(grid), gap = parseFloat(css.rowGap) || 0, cellW = parseFloat(css.getPropertyValue('--cell-w')), cellH = parseFloat(css.gridAutoRows);
+  const size = Math.max(1, Math.floor((grid.clientWidth + gap) / (cellW + gap))) * Math.max(1, Math.floor((grid.clientHeight + gap) / (cellH + gap)));
+  const draw = () => {
+    const t = detail.artQ.trim().toLowerCase(), shown = opts.filter(o => !t || o.label.toLowerCase().includes(t)), pages = Math.max(1, Math.ceil(shown.length / size));
+    detail.page = Math.min(detail.page ?? Math.max(0, Math.floor(shown.findIndex(o => o.on) / size)), pages - 1);
+    grid.replaceChildren(...shown.slice(detail.page * size, (detail.page + 1) * size).map(o => {
+      const b = el('button', 'flat');
+      b.type = 'button'; b.title = o.label; b.dataset.f = `art-${o.key}`; b.setAttribute('aria-pressed', String(o.on));
+      b.append(bodyArt(o.art, 64, o.shiny), el('span', '', o.label));
+      b.onclick = () => { o.pick(); drawBuilder(); };
+      return b;
+    }), ...shown.length ? [] : [el('p', 'muted small', 'Không có kiểu nào khớp.')]);
+    const page = (text, to, label) => {
+      const b = el('button', 'flat', text);
+      b.type = 'button'; b.disabled = to < 0 || to >= pages; b.dataset.f = `page-${label}`; b.setAttribute('aria-label', label);
+      if (to === detail.page && /^\d/.test(text)) b.setAttribute('aria-current', 'page');
+      b.onclick = () => { detail.page = to; draw(); };
+      return b;
+    };
+    pager.hidden = pages < 2;
+    pager.replaceChildren(page('‹', detail.page - 1, 'Trang trước'),
+      ...pages <= PAGE_BUTTONS_UPTO ? Array.from({ length: pages }, (_, i) => page(String(i + 1), i, `Trang ${i + 1}`)) : [el('span', 'muted small', `${detail.page + 1} / ${pages}`)],
+      page('›', detail.page + 1, 'Trang sau'));
+  };
+  draw();
+}
+const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${k in team.stone ? ' · đang cầm đá nên vào trận bằng hình gốc' : ''}`,
+  [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
+    pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })));
+const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
+  FAM[BASE[k]].map(m => ({ key: m, art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })));
+
+// Info: abilities, the signature mechanics, base stats, and what carries over (Mega forms, form changes)
+function drawInfoTab(k, body, mine) {
+  const p = INFO[k], abil = el('div', 'abilities');
   const ab = (label, name, desc) => { if (!name) return; const d = el('div', 'abil'), t = abilityText(name) || WEATHER_ABILITY_TEXT[name] || desc; d.append(el('b', '', `${label}: ${name}`), el('span', t ? '' : 'muted', t || 'Chưa có tác dụng trong ranked.')); abil.append(d); };
   ab('Ability', p.ability, p.abilityDesc);
   if (p.mega) ab(`${megaLabel(p)} ability`, p.megaAbility, p.megaAbilityDesc);
@@ -347,77 +544,9 @@ function drawEditor() {
   }
   stats.append(el('div', 'stattot muted', `Tổng ${Object.values(p.stats || {}).reduce((a, b) => a + b, 0)}`));
   statbox.append(stats);
-  // category filter + order, like the site
-  const cat = m => m.cat === 'phys' || m.cat === 'spec' ? m.cat : 'status';
-  const seg = (items, cur, onPick, count) => {
-    const s = el('div', 'seg movesort'); s.setAttribute('role', 'tablist');
-    for (const [v, label] of items) {
-      const n = count?.(v), b = el('button', '', n == null ? label : `${label} ${n}`);
-      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(v === cur)); b.disabled = n === 0;
-      b.onclick = () => onPick(v); s.append(b);
-    }
-    return s;
-  };
-  const sorts = el('div', 'row wrap movesorts');
-  sorts.append(seg([['', 'Tất cả'], ['phys', 'Vật lý'], ['spec', 'Đặc biệt'], ['status', 'Trạng thái']], drawEditor.cat || '', v => { drawEditor.cat = v; drawEditor(); }, v => v ? p.pool.filter(m => cat(m) === v).length : null),
-    seg([['', 'Thứ tự gốc'], ['pow', 'Mạnh nhất trước']], drawEditor.order || '', v => { drawEditor.order = v; drawEditor(); }));
-  let list = p.pool.filter(m => !drawEditor.cat || cat(m) === drawEditor.cat || (mine && mv.includes(m.id)));
-  if (drawEditor.order === 'pow') list = list.slice().sort((a, b) => (b.power || 0) - (a.power || 0));
-  const pool = el('div', 'pool');
-  for (const m of list) {
-    const on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
-    b.style.setProperty('--tc', TC[m.type] || '#888');
-    b.setAttribute('aria-pressed', String(on));
-    const meta = el('span', 'meta');
-    meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
-    if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
-    if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = 'Hồi chiêu'; meta.append(c); }
-    if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
-    b.append(el('span', 'nm', m.name), meta);
-    if (m.desc) b.append(el('span', 'desc', m.desc));
-    const pv = el('span', 'pvbtn', '▶ Preview');
-    pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
-    const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
-    pv.onclick = go; pv.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && go(e);
-    b.append(pv);
-    b.onclick = () => {
-      if (!mine) { toast(`Thêm ${p.name} vào đội để chọn chiêu.`); return; }
-      if (mv.includes(m.id)) mv.splice(mv.indexOf(m.id), 1);
-      else if (mv.length < want) mv.push(m.id);
-      else { toast(`${p.name} đã có ${want} chiêu. Bấm một chiêu đang chọn để bỏ trước.`); shake(b); return; }
-      drawBuilder();
-    };
-    pool.append(b);
-  }
-  ed.replaceChildren(head, abil, ...mine ? [heldPick(k)] : [], statbox, sorts, pool,
-    el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', SKINS[k] && k in team.stone ? 'Con này cầm đá nên vào trận bằng hình gốc.' : '', FORM_OF[k] && !(k in team.stone) ? formsText(k) : ''].filter(Boolean).join(' ')
-      : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
+  body.append(abil, statbox, el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', FORM_OF[k] && !(k in team.stone) ? formsText(k) : ''].filter(Boolean).join(' ')
+    : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
-
-// A dialog of pictures (a member's skins, its forms: shiny ones when the member is shiny), opts [{ art, label, on, pick }]; Esc, ✕ or a
-// click outside closes it, and the focus goes back to the editor's button (sel)
-function artPick(title, sub, opts, sel) {
-  const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), back = document.activeElement;
-  wrap.id = 'skins'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', title);
-  x.setAttribute('aria-label', 'Đóng');
-  const close = () => { wrap.remove(); removeEventListener('keydown', key); drawBuilder(); ($('editor').querySelector(sel) || back)?.focus(); };
-  const key = e => { if (e.key === 'Escape') close(); };
-  top.append(el('b', '', title), el('span', 'muted small', sub), el('span', 'grow'), x);
-  for (const o of opts) {
-    const b = el('button', 'flat');
-    b.type = 'button'; b.setAttribute('aria-pressed', String(o.on));
-    b.append(bodyArt(o.art, 64, o.shiny), el('span', '', o.label));
-    b.onclick = () => { o.pick(); close(); };
-    grid.append(b);
-  }
-  x.onclick = close; wrap.onclick = e => e.target === wrap && close(); addEventListener('keydown', key);
-  box.append(top, grid); wrap.append(box); document.body.append(wrap);
-  (grid.querySelector('[aria-pressed=true]') || grid.firstChild).focus();
-}
-const pickSkin = k => artPick(`Skin · ${INFO[k].name}`, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`, [null, ...SKINS[k]].map(s => ({
-  art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k), pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })), '.skinopen:not(.formopen)');
-const pickForm = k => artPick(`Dạng · ${INFO[BASE[k]].name}`, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`, FAM[BASE[k]].map(m => ({
-  art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })), '.formopen');
 
 // The site's held item grid (rules from helditems.js), its stones first: one thing in its hand, a stone or an item
 function heldPick(k) {
@@ -461,7 +590,7 @@ function heldPick(k) {
     b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; delete team.stone[k]; } drawBuilder(); };
     grid.append(b);
   }
-  box.append(grid, note);
+  box.append(note, grid);   // (the note above: on a phone, under the grid it would be out of view)
   return box;
 }
 
@@ -581,14 +710,14 @@ function card(k) {
   if (SKINS[k] || forms > 1) c.append(el('span', 'skintag', [forms > 1 && `${forms} dạng`, SKINS[k] && `${SKINS[k].length} skin`].filter(Boolean).join(' · ')));
   if (canMega(k) || FORM_OF[k] || sigOf(k)) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && (sigOf(k)?.name || 'Đổi dạng')].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), (FORM_OF[k] || sigOf(k)) && formsText(k)].filter(Boolean).join(' '); c.append(b); }
   if (flt.sort in STATS || flt.sort === 'bst') c.append(el('span', 'stattag', `${STATS[flt.sort] || 'Tổng'} ${stat(p, flt.sort)}`));
-  if (!on) {
-    const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
-    info.setAttribute('role', 'button'); info.tabIndex = 0; info.setAttribute('aria-label', `Xem ${p.name}: chiêu, chỉ số, ability`);
-    const open = e => { e.stopPropagation(); e.preventDefault(); peeking = peeking === k ? null : k; editing = null; drawBuilder(); if (peeking) $('editor').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-    info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
-    c.append(info);
-  }
-  c.onclick = () => on ? (editing = k, peeking = null, drawBuilder(), $('editor').scrollIntoView({ block: 'nearest', behavior: 'smooth' })) : addMon(k, c);
+  const info = el('span', 'infobtn' + (peeking === k ? ' on' : ''), 'i');
+  info.setAttribute('role', 'button'); info.tabIndex = 0; info.dataset.f = `info-${k}`;
+  info.setAttribute('aria-label', on ? `${p.name}: chiêu, đồ cầm, dạng, skin` : `Xem ${p.name}: chiêu, chỉ số, ability`);
+  const open = e => { e.stopPropagation(); e.preventDefault(); openDetail(k); };
+  info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
+  c.append(info);
+  c.dataset.f = `card-${k}`;
+  c.onclick = () => on ? removeMon(k) : addMon(k, c);
   return c;
 }
 function drawRoster() {

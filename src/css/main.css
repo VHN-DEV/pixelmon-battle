@@ -24,21 +24,105 @@
 /* shiny: the engine's own (team.shiny), a toggle in the move editor, a sparkle on the slot and the cards */
 .team li .shinytag { position: absolute; top: 4px; left: 6px; font-size: 14px; filter: drop-shadow(0 1px 1px #000a); }
 html button.ghost.shinybtn[aria-pressed=true] { background: linear-gradient(135deg, #ffe27a, #f5b62e); color: #3a2200; border-color: #ffd23a; }   /* (beats the look's button.ghost) */
-/* skins: forms drawn differently that fight as their base species (pmd-sprites); picked in a dialog, the base card shows how many */
-.skinopen { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; }
-.skinopen canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+/* skins: forms drawn differently that fight as their base species (pmd-sprites); picked in the detail's Skin tab, the base card shows how many */
 .card .skintag { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.14); }
-:is(#skins, #botpick) { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 3vh 3vw; }
-:is(#skins, #botpick) .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
-:is(#skins, #botpick) .top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-:is(#skins, #botpick) .top b { font-size: 17px; } :is(#skins, #botpick) .top .grow { flex: 1; }
-:is(#skins, #botpick) .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 14px; overflow: auto; }
-/* (.flat: the look's pill shape skips it) */
-html :is(#skins, #botpick) .grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 8px 4px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
-html :is(#skins, #botpick) .grid button::before { content: none; }
-html :is(#skins, #botpick) .grid button span { display: block; font: 700 11px/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--text); text-transform: none; font-style: normal; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
-#skins .grid canvas { width: 64px; height: 64px; image-rendering: pixelated; }
-html :is(#skins, #botpick) .grid button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+#botpick { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 3vh 3vw; }
+#botpick .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+#botpick .top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+#botpick .top b { font-size: 17px; } #botpick .top .grow { flex: 1; }
+#botpick .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 14px; overflow: auto; }
+/* a grid of pictures to pick from: the bot picker's, the detail's forms and skins (.flat: the look's pill shape skips it) */
+html :is(#botpick .grid, #detail .artgrid) button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 8px 4px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+html :is(#botpick .grid, #detail .artgrid) button::before { content: none; }
+html :is(#botpick .grid, #detail .artgrid) button span { display: block; font: 700 11px/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--text); text-transform: none; font-style: normal; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
+html :is(#botpick .grid, #detail .artgrid) button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+/* ---- a Pokémon's detail (main.js drawEditor): a dialog over the builder, its parts in tabs. A phone held upright: the whole
+   screen, the tabs across under its top. A wide screen or a phone held sideways: the tabs down the left; a computer's is a large
+   panel, a phone's the whole screen */
+html.detail-open, html.detail-open body { overflow: hidden; }
+html.detail-open .toast { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }   /* (a phone's toast sits under the top bar: over the dialog's tabs) */
+#detail { position: fixed; inset: 0; z-index: 45; display: grid; background: rgba(0,0,0,.72); }
+#detail[hidden] { display: none; }
+#detail .dbox { min-width: 0; min-height: 0; display: grid; grid-template: "head" auto "side" auto "body" minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden;
+  background: var(--bands, none), var(--panel); padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+#detail .dhead { grid-area: head; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); }
+#detail .dhead > :is(canvas, img) { flex: none; width: 48px; height: 48px; image-rendering: pixelated; }
+#detail .dname { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#detail .dname b { font: italic 800 22px/1 var(--display, sans-serif); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#detail .dname .types { display: flex; justify-content: flex-start; gap: 4px; margin: 0; }
+#detail .dnav { display: flex; align-items: center; gap: 2px; flex: none; }
+html #detail .dhead button.icon { min-width: 44px; min-height: 44px; padding: 0; border-radius: 10px; clip-path: none; font-size: 22px; font-style: normal; }
+#detail .dside { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+#detail :is(.dtabs, .dacts) { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+#detail :is(.dtabs, .dacts) > * { flex: none; }
+html #detail button.dtab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--panel2); color: var(--muted);
+  font: italic 800 16px/1 var(--display, sans-serif); text-transform: uppercase; letter-spacing: .03em; }
+#detail .dtab i { padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.1); font: 700 12px/1 var(--mono, monospace); font-style: normal; }
+#detail .dtab.short i { background: var(--bad); color: #fff; }
+#detail .dtab img { width: 20px; height: 20px; }
+html #detail button.dtab[aria-selected=true] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
+#detail .dbody { grid-area: body; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); }
+/* moves: the picked ones, then the search, order and categories staying on top as the pool scrolls under them */
+#detail .mslots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+html #detail button.mslot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 4px 10px; border-radius: 8px; text-align: left;
+  background: color-mix(in srgb, var(--tc) 28%, var(--panel2)); box-shadow: inset 4px 0 0 var(--tc); font: 700 14px/1.15 Barlow, system-ui, sans-serif; text-transform: none; color: var(--text); }
+#detail .mslot i { flex: none; font-style: normal; opacity: .75; }
+html #detail button.mslot.empty { background: none; box-shadow: none; border: 1px dashed var(--line); color: var(--muted); font-weight: 600; opacity: 1; }
+#detail .mtools { position: sticky; top: -10px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 -12px; padding: 8px 12px; background: var(--panel); box-shadow: 0 6px 10px -8px rgba(0,0,0,.8); }
+#detail .mtools input { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 6px 12px; }
+#detail .mtools select { flex: none; min-height: 40px; padding: 6px 10px; }
+#detail .mtools .seg { flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+#detail .mtools .seg button { flex: none; min-height: 34px; white-space: nowrap; }
+#detail .mcount { margin: 6px 0 0; }
+#detail .pool { margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+/* forms and skins: a page of pictures as tall as the dialog, the pager under it */
+#detail .dbody.artbody { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+#detail .arttop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+#detail .arttop input { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 6px 12px; }
+#detail .artgrid { --cell-w: 96px; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-w), 1fr)); grid-auto-rows: 112px; gap: 8px; align-content: start; overflow: auto; }
+#detail .artgrid canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+html #detail .artgrid button span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#detail .pager { flex: none; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#detail .pager[hidden] { display: none; }
+html #detail .pager button { min-width: 40px; min-height: 40px; border-radius: 8px; background: var(--panel2); font: 700 15px/1 var(--mono, monospace); color: var(--text); }
+html #detail .pager button[aria-current=page] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
+html #detail .pager button:disabled { opacity: .35; }
+#detail .heldpick { margin-top: 0; }
+#detail .statbox { margin-top: 12px; }
+@media (min-width: 760px), (orientation: landscape) and (max-height: 500px) {
+  #detail .dbox { grid-template: "head head" auto "side body" minmax(0, 1fr) / clamp(150px, 20vw, 200px) minmax(0, 1fr); }
+  #detail .dside { justify-content: space-between; gap: 12px; overflow: auto; padding: 10px; border-bottom: 0; border-right: 1px solid var(--line); }
+  #detail :is(.dtabs, .dacts) { flex-direction: column; overflow: visible; }
+  html #detail button.dtab { justify-content: space-between; }
+  html #detail .dacts button { width: 100%; justify-content: center; }
+}
+@media (min-width: 760px) and (min-height: 501px) {
+  #detail { place-items: center; padding: 3vh 3vw; }
+  #detail .dbox { width: min(1180px, 100%); height: min(900px, 100%); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+}
+/* a phone held sideways: a slimmer top and tabs, so the list keeps the height */
+@media (orientation: landscape) and (max-height: 500px) {
+  #detail .dhead { padding-block: 4px; }
+  #detail .dhead > :is(canvas, img) { width: 36px; height: 36px; }
+  #detail .dname b { font-size: 18px; }
+  html #detail .dhead button.icon { min-height: 38px; }
+  html #detail button.dtab { min-height: 36px; font-size: 15px; }
+  #detail .dside { gap: 8px; padding: 8px; }
+  #detail .dbody { padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
+  html #detail button.mslot { min-height: 34px; font-size: 13px; }
+  #detail .mtools { top: -8px; padding-block: 6px; }
+  #detail .mtools :is(input, select) { min-height: 34px; padding-block: 4px; }
+  #detail .mtools .seg { flex-basis: auto; }
+  #detail .mtools .seg button { min-height: 30px; font-size: 13px; }
+  /* the pictures: the search and the pager on one line above them, smaller cells, so two rows fit */
+  #detail .dbody.artbody { display: grid; grid-template: "top pager" auto "grid grid" minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  #detail .arttop { grid-area: top; } #detail .artgrid { grid-area: grid; } #detail .pager { grid-area: pager; }
+  #detail .artsub { display: none; }
+  #detail .arttop input { min-height: 40px; }
+  #detail .artgrid { --cell-w: 84px; grid-auto-rows: 92px; }
+  #detail .artgrid canvas { width: 52px; height: 52px; }
+  html #detail .artgrid button { gap: 2px; padding: 4px; }
+}
 /* custom bot teams: a row per bot (trainer, a place per Pokémon; empty = random), picked in a dialog like the skins */
 #botTeams { display: grid; gap: 8px; margin-top: 10px; }
 .botrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
