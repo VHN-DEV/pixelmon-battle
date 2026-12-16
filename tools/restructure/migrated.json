@@ -889,6 +889,18 @@
       "to": "src/view3d/moves/custom/b.js",
       "check": "ast",
       "vendorSha256": "97caefd354e035984d750bb583145631c578b47a7b643d60afbce6bd125ec9c2"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/moves/custom/d.js",
+      "to": "src/view3d/moves/custom/d.js",
+      "check": "ast",
+      "vendorSha256": "8d377196a87abdad0097e71f5f0cb8809710fe14d79e47f86947cd16c72d9573"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/moves/custom/e.js",
+      "to": "src/view3d/moves/custom/e.js",
+      "check": "ast",
+      "vendorSha256": "8c67a059714b7c181c915475fefca772c2c4203cd77fb359c187550bd13a8085"
     }
   ]
 }
