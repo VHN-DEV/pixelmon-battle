@@ -217,10 +217,8 @@ async function pageProbe(arg) {
 (async () => {
   const server = await startTestServer({ dist });
   const chrome = await launchChrome({ width: 1280, height: 800 });
+  const pageErrors = [];
   try {
-    const page = await chrome.newPage();
-    await page.goto(server.url + '/');
-    await new Promise((r) => setTimeout(r, 3000));
     // Vendor text with absolute imports, except the probed file's own path (the page points that at one copy or the other).
     const vendorText = (rel, keep) =>
       fs
@@ -230,11 +228,21 @@ async function pageProbe(arg) {
         );
     const base = { file, targetText: vendorText(file), via: via.map((c) => [c, vendorText(c, file)]) };
     const results = {};
+    // Each copy runs in a fresh tab after the same warm-up run, so the modules both share (kit, famB–famG…) start from the same state:
+    // in one tab, state those modules keep between calls carried over from the src run into the vendor run.
+    let page = null;
     for (const [label, extra] of [
       ['warm', { q: 'w' }],
       ['src', {}],
+      ['warm', { q: 'w' }],
       ['vendor', { vendor: true }],
     ]) {
+      if (label === 'warm') {
+        if (page) (pageErrors.push(...page.pageErrors), await page.close());
+        page = await chrome.newPage();
+        await page.goto(server.url + '/');
+        await new Promise((r) => setTimeout(r, 3000));
+      }
       const text = String(
         await page.evaluate(`(${pageProbe.toString()})(${JSON.stringify({ ...base, ...extra })})`).catch((e) => 'ERROR ' + e.message),
       );
@@ -267,7 +275,8 @@ async function pageProbe(arg) {
           .join(' '),
       );
     }
-    console.log('errors:', page.pageErrors.length, JSON.stringify(page.pageErrors).slice(0, 300));
+    pageErrors.push(...page.pageErrors);
+    console.log('errors:', pageErrors.length, JSON.stringify(pageErrors).slice(0, 300));
   } finally {
     await chrome.close();
     await server.close?.();
