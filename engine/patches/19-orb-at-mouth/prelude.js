@@ -34,3 +34,9 @@ function pbCannonsOrMouth(f, cannons, r) {
   const mouth = pbLmOrbAtMouth(f, f.ang, r, false);
   return cannons.map(() => ({ x: mouth.x, y: mouth.y }));
 }
+
+/** Where the fangs of a biting move drawn for Raticate's muzzle (its long front teeth glowing as it charges) hang from on a
+ *  borrower: just inside the tip of its head the way it faces, where its mouth is. */
+function pbFangSpot(f) {
+  return pbLmOrbAtMouth(f, f.ang, -2 - 1.5 * f.scale, false);
+}
