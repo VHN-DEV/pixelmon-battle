@@ -141,8 +141,10 @@ function classify({ curve, charge, hit }) {
     });
     (window.__rows ||= []).push(row.transferToImageBitmap());
   })()`);
+  // A fresh battle reloads the page and loses the rows kept there, so the sheets are written out before each one.
+  let sheetCount = 0;
   const writeSheets = async () => {
-    for (let n = 1; ; n++) {
+    for (;;) {
       const data = await evaluate(`(async () => {
         const rows = (window.__rows || []).splice(0, 12); if (!rows.length) return null;
         const sheet = new OffscreenCanvas(rows[0].width, rows.length * rows[0].height), c = sheet.getContext('2d');
@@ -151,13 +153,14 @@ function classify({ curve, charge, hit }) {
         return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
       })()`);
       if (!data) break;
-      fs.writeFileSync(`${SHEET}_${n}.png`, Buffer.from(data, 'base64'));
+      fs.writeFileSync(`${SHEET}_${++sheetCount}.png`, Buffer.from(data, 'base64'));
     }
   };
   if (SHEET) await evaluate('window.__rows = []');
   for (let k = 0; k < ids.length; k++) {
     let r = await measure(ids[k]);
     for (let tries = 0; (r.over || (r.err && !r.final)) && tries < 1; tries++) {
+      if (SHEET) await writeSheets();
       newBattle();
       r = await measure(ids[k]);
     } // a fresh battle, then again

@@ -11,4 +11,7 @@ module.exports = [
   ...require('./normal'),
   ...require('./water'),
   ...require('./fire'),
+  ...require('./dark'),
+  ...require('./fairy'),
+  ...require('./grass'),
 ];
