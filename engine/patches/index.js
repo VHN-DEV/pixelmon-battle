@@ -132,4 +132,16 @@ module.exports = [
     prelude: [fileOf('14-kyogre-hydro-pump', 'prelude.js')],
     edits: require('./14-kyogre-hydro-pump/edits'),
   },
+  {
+    name: '15-borrowed-aim',
+    summary: "Lucario's Flash Cannon and Charizard's Focus Blast, borrowed by species without hands, gather and fire in front of the mouth, their orbs growing steadily; Charizard's tail flame shows on Charizard only.",
+    prelude: [fileOf('15-borrowed-aim', 'prelude.js')],
+    edits: require('./15-borrowed-aim/edits'),
+  },
+  {
+    name: '16-reshiram-flares',
+    summary: "Reshiram's Blue Flare (a stream of light-blue fire from its mouth that engulfs the target) and Fusion Flare (an orb of orange fire grown at its mouth and hurled), after the anime: a ring of fire round it, its turbine and marks glowing red on its sprite and fire shooting out of the turbine.",
+    prelude: [fileOf('16-reshiram-flares', 'prelude.js')],
+    edits: require('./16-reshiram-flares/edits'),
+  },
 ];
