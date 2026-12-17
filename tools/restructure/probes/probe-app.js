@@ -113,20 +113,21 @@ const SNAPSHOT = `(() => {
             .catch(() => {});
         });
         await page.goto(server.url + '/adventure.html');
-        // A step is written down once the page has settled: the same snapshot twice, a second apart (at most 30 s).
+        // A step is written down once the page has settled: the same snapshot twice, two seconds apart (at most 40 s).
         const settled = async () => {
           let last = null;
-          for (let i = 0; i < 30; i++) {
-            await sleep(1000);
+          for (let i = 0; i < 20; i++) {
+            await sleep(2000);
             const now = await evaluate(SNAPSHOT);
             if (now === last) return JSON.parse(now);
             last = now;
           }
-          throw new Error('the page did not settle in 30 s');
+          throw new Error('the page did not settle in 40 s');
         };
-        // app.js has started once it has put a screen on <body> (at most 60 s)
-        for (let i = 0; !(await evaluate('!!document.body?.dataset.screen')); i++) {
-          if (i > 120) throw new Error('app.js did not start in 60 s');
+        // Booted: a first visit ends on the welcome screen, once the in-page server's welcome has come; app.js says hello only after
+        // the engine (20 MB) has loaded, which can leave the page still for seconds on a busy machine (at most 60 s)
+        for (let i = 0; !(await evaluate("document.body?.dataset.screen === 'welcome'")); i++) {
+          if (i > 120) throw new Error('no welcome screen in 60 s');
           await sleep(500);
         }
         const snapshots = [];
