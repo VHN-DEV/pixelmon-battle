@@ -1,6 +1,8 @@
 // Engine patch 17-turbine-glow: as in the anime and the games, the turbines of Reshiram, Zekrom and the fused Kyurem light up in
 // battle (their Overdrive mode), in the colours and the places their sprites' own artists light them.
-// When: the fused Kyurem all battle long, dimly; Reshiram and Zekrom only while they use a move. Brighter while they use one;
+// When: dimly from the moment the fight starts until they faint (dark as they come out, at rest); the fused Kyurem's tubes,
+// as its sprites' artist draws them in its Overdrive, grow out of its back into its tail first (PB_TB_OVERDRIVE). Brighter
+// while they use a move;
 // brightest, pulsing, with their signature moves (the tail lights first, then the move fires) or while the other dragon uses its
 // own (Fusion Flare and Blue Flare set Zekrom's generator going, Fusion Bolt and Bolt Strike Reshiram's turbine).
 // Where, as their sprites' own artists and other sprite artists agree: Reshiram's turbine and the marks on its body burn red
@@ -87,7 +89,8 @@ const PB_RS_SHINY = {
 };
 
 /**
- * The turbines and when and how they light. `always`, how bright in battle when not using a move (0 dark); `signature`, the moves
+ * The turbines and when and how they light. `always`, how bright in battle when not using a move (dark as it comes out and
+ * goes back, pbTbRelaxed, and once it faints: its Overdrive lasts the battle); `signature`, the moves
  * that light it brightest, and `partners`, the other dragon's moves that do. Where: Reshiram's colours are its own (`palette`;
  * its crest's tips, `crest`; the end of its tail, `tail`; the shiny's, `shiny`). Zekrom's and Kyurem's turbines share their body's greys and whites,
  * so theirs is found frame by frame from the middle of the body: `rows`, its [across, down, radius] on the rows facing down-right, right, up-right and up
@@ -98,11 +101,13 @@ const PB_RS_SHINY = {
  * artist lights Black Kyurem); `body`, the whole turbine. Hot, the light a tone brighter; with `rim`, a tone darker where it meets
  * the unlit colours. With `accents`, its artist's own light pulses too. `sets`, for the normal sprite and the shiny one (a
  * sheet takes the set whose colours it has): `tones`, the lit colours from dark to light and one lighter still, for the hot
- * pulse; `drawn`, its artist's lit colours and the tone each turns to, if not `tones`; `from`, the sprite's colours that light and
+ * pulse; `drawn`, its artist's lit colours and the tone each turns to, if not `tones`; `off`, its artist's lit colours and the
+ * grey each is as it comes out, before its Overdrive (its body's own grey next to its black); `from`, the sprite's colours that light and
  * the tone each turns to; `halo`, the light round the turbine; `bolt`, its electricity's [glow, core] colours, or `ember`, its
  * embers' colours as they rise and die; `motes`, the specks of light streaming off its tail (pbTbMotes).
  */
 const PB_TB_ZEKROM = {
+    always: 0.45, // as its Black and White sprite in battle lights its tail
     signature: ['Fusion Bolt', 'Bolt Strike'],
     partners: ['Fusion Flare', 'Blue Flare'],
     learn: true,
@@ -140,6 +145,7 @@ const PB_TB_ZEKROM = {
         tones: [[0, 54, 192], [0, 163, 255], [150, 225, 255]],
         from: [[[34, 39, 49], 1]], // its black sections: its tail's tip and band, its arm
         drawn: [[[0, 54, 192], 1], [[0, 163, 255], 1]],
+        off: [[[0, 54, 192], [52, 62, 67]], [[0, 163, 255], [78, 94, 98]]],
         halo: [40, 150, 255],
         bolt: [[40, 140, 255], [210, 240, 255]],
       },
@@ -149,11 +155,15 @@ const PB_TB_ZEKROM = {
         tones: [[41, 107, 41], [66, 255, 66], [190, 255, 190]],
         from: [[[35, 34, 49], 1]],
         drawn: [[[0, 123, 55], 1], [[9, 226, 107], 1]],
+        off: [[[0, 123, 55], [52, 53, 67]], [[9, 226, 107], [67, 79, 82]]],
         halo: [60, 230, 60],
         bolt: [[60, 220, 60], [215, 255, 215]],
       },
     ],
     rows: [[-0.62, 0.17, 0.22], [-0.39, 0.22, 0.24], [-0.31, 0.39, 0.23], [-0.04, 0.46, 0.24]], // its generator
+    // its tubes' colours by tone (PB_TB_OVERDRIVE): dark blue, light blue within (normal, shiny); its own sheets have them as
+    // it charges and attacks (a frame with `drawn` of their light pixels or more)
+    tubes: { drawn: 30, colours: [[[0, 54, 192], [0, 123, 55]], [[0, 163, 255], [9, 226, 107]]] },
   },
   PB_TB_WHITE_KYUREM = {
     always: 0.45,
@@ -174,8 +184,12 @@ const PB_TB_ZEKROM = {
       },
     ],
     rows: [[-0.45, 0.18, 0.17], [-0.23, 0.29, 0.23], [-0.22, 0.28, 0.16], [0.05, 0.2, 0.14]], // its ribbed turbine
+    // its tubes' colours by tone (PB_TB_OVERDRIVE): dark red, red within, gold where they shine; its artist's Overdrive Idle
+    // has them (a frame with `drawn` of their light pixels or more)
+    tubes: { drawn: 30, colours: [[[152, 24, 56]], [[224, 96, 80]], [[232, 184, 56]]] },
   },
   PB_TB_RESHIRAM = {
+    always: 0.45, // as its Black and White sprite in battle lights its tail
     signature: ['Fusion Flare', 'Blue Flare'],
     partners: ['Fusion Bolt', 'Bolt Strike'],
     palette: PB_RS_GLOW_COLOURS,
@@ -192,6 +206,76 @@ const PB_TURBINES = {
   '0646-0007': PB_TB_BLACK_KYUREM,
   '0646-0002': PB_TB_WHITE_KYUREM,
   '0646-0006': PB_TB_WHITE_KYUREM,
+};
+
+/**
+ * A fused Kyurem's Overdrive as its sprites' artist draws it, in the sets SpriteCollab has of it besides its own (`artist`:
+ * Black_Skytemple and White_Skytemple), as its official art and its Black 2 and White 2 sprites have it: four tubes out of
+ * the middle of its back, looping over into the sockets on the black ring round its turbine. In his anims `tubed` the frames
+ * are its own with the tubes drawn on (no other pixels differ), so those pixels are its tubes there; with `stand` (an anim
+ * and its frame), in those he left without, its tubes are carried over (pbTbTubes). With `idle`, once its tubes are in it
+ * stands in his Overdrive Idle (White Kyurem crouched, its wings aflame); Black Kyurem's is its own. Either way, in its
+ * Overdrive its Idle skips its first frame, its pose at rest (pbTbOverdriveFrame). He draws White Kyurem's only crouched, its
+ * tail raised, where on its standing frames they no longer fit: those are carried from `drawn`, drawn by hand in his style
+ * after its official art and its Black 2 and White 2 sprites, a pair out of the back of each shoulder into the sockets
+ * either side of its turbine, arched close over its back: by anim, on its first frame (its Hurt, hunched, its own; the rest
+ * from its Idle's); by row (5 to 7 are 3 to 1 mirrored), each pair's line and where it lies (pbTbHidden): `behind` it, or on
+ * its `back`, under its wings, frame by frame as they move. Its own sprite's artist draws them in its anims `whole`, growing
+ * in and drawn back, whole from one frame to another: those its tubes there, those frames' in the frames before and after.
+ */
+const PB_TB_OVERDRIVE = {
+  '0646-0001': { artist: '0646-0007', tubed: ['Idle', 'Hop'], stand: ['Idle', 1] },
+  '0646-0002': {
+    artist: '0646-0006',
+    tubed: ['Charge', 'Double', 'Swing'],
+    idle: true,
+    stand: ['Idle', 0],
+    whole: { Attack: [3, 13], Shoot: [3, 14] },
+    drawn: {
+      Idle: {
+        0: [
+          { at: 'behind', points: [[45, 37], [44, 32], [40, 30], [37, 33], [38, 39]] },
+          { at: 'behind', points: [[66, 37], [67, 32], [71, 30], [74, 33], [73, 39]] },
+        ],
+        1: [
+          { at: 'behind', points: [[48, 31], [44, 25], [37, 22], [30, 23], [25, 28]] },
+          { at: 'back', points: [[45, 36], [41, 30], [34, 27], [28, 29], [24, 34]] },
+        ],
+        2: [
+          // between its wings, the far one over them
+          { at: 'behind', points: [[48, 37], [43, 35], [36, 36], [30, 39], [25, 44]] },
+          { at: 'back', points: [[49, 42], [44, 40], [38, 40], [32, 42], [27, 46]] },
+        ],
+        3: [
+          { at: 'back', points: [[49, 35], [50, 40], [50, 45], [49, 50], [46, 56]] },
+          { at: 'back', points: [[58, 36], [58, 41], [57, 46], [55, 51], [50, 56]] },
+        ],
+        4: [
+          { at: 'back', points: [[49, 34], [50, 39], [50, 44], [48, 49], [46, 52]] },
+          { at: 'back', points: [[62, 34], [61, 39], [61, 44], [63, 49], [65, 52]] },
+        ],
+      },
+      Hurt: {
+        0: [
+          { at: 'behind', points: [[48, 30], [47, 24], [44, 21], [41, 24], [41, 30]] },
+          { at: 'behind', points: [[66, 30], [67, 24], [70, 21], [73, 24], [73, 30]] },
+        ],
+        1: [
+          { at: 'behind', points: [[48, 24], [44, 16], [39, 12], [34, 13], [31, 17]] },
+          { at: 'back', points: [[52, 27], [48, 19], [42, 16], [36, 18], [32, 23]] },
+        ],
+        2: [
+          { at: 'behind', points: [[48, 26], [44, 19], [38, 16], [31, 18], [26, 24]] },
+          { at: 'back', points: [[45, 32], [41, 26], [35, 22], [29, 23], [24, 28]] },
+        ],
+        3: [
+          { at: 'behind', points: [[52, 33], [47, 27], [40, 24], [33, 27], [29, 33]] },
+          { at: 'back', points: [[51, 35], [46, 37], [41, 39], [36, 41], [31, 44]] },
+        ],
+        // 4: none, its tail raised over its back
+      },
+    },
+  },
 };
 
 /** A turbine's [across, down, radius] on row `row` of a sheet (rows face down, down-right, right, ... round to down-left), or
@@ -576,13 +660,321 @@ function pbRsLightTail(px, outs, width, x0, y0, w, h, row, end) {
   return n ? [sx / n, sy / n, tail.r, ax, ay] : null;
 }
 
+/** The tubes in one frame of a sheet (pixels `px`, `width` wide; the frame at x0, y0, w by h), [x, y, tone] in the frame, by
+ *  `tone`'s colours (a colour's tone, 0 dark, 1 light and up lighter). As its artist draws them: a light line a pixel or two
+ *  across between dark ones; not the broad patches of light (the arm's and the tail's sections: any light 3 pixels square, and
+ *  3 pixels round it), nor specks (pbTbPieces). */
+function pbTbThinPixels(px, width, x0, y0, w, h, tone) {
+  const of = (x, y) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return undefined;
+      const i = ((y0 + y) * width + x0 + x) * 4;
+      return px[i + 3] >= 200 ? tone.get(`${px[i]},${px[i + 1]},${px[i + 2]}`) : undefined;
+    },
+    near = (x, y, r, test) => {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (test(x + dx, y + dy)) return true;
+      return false;
+    },
+    broad = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++)
+      if (!near(x, y, 1, (u, v) => !(of(u, v) >= 1)))
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h) broad[x + dx + (y + dy) * w] = 1;
+  const line = (x, y) => of(x, y) >= 1 && !broad[x + y * w],
+    kept = new Map(); // by place: its tone
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const t = of(x, y);
+      if (t !== undefined && !broad[x + y * w] && (t >= 1 || near(x, y, 1, line))) kept.set(x + y * w, t);
+    }
+  return pbTbPieces(kept.keys(), w).flatMap((piece) => piece.map((at) => [at % w, Math.floor(at / w), kept.get(at)]));
+}
+
+/** Of `places` (x + y * w in a frame `w` wide), the pieces of 16 or more pixels touching, by side or corner, each its places. */
+function pbTbPieces(places, w) {
+  const left = new Set(places),
+    pieces = [];
+  for (const start of left) {
+    const piece = new Set([start]);
+    for (const at of piece) {
+      const x = at % w,
+        y = (at - x) / w;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && x + dx < w && left.has(x + dx + (y + dy) * w)) piece.add(x + dx + (y + dy) * w);
+    }
+    for (const at of piece) left.delete(at); // a Set's later entries deleted are not visited
+    if (piece.size >= 16) pieces.push([...piece]);
+  }
+  return pieces;
+}
+
+/** A sheet (an image) outlined as the engine outlines the sheets it loads: each clear pixel with a pixel of its frame (`w` by
+ *  `h`) beside it, above or below, rgb(26, 16, 24). */
+function pbTbOutlined(img, w, h) {
+  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }),
+    g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const out = g.getImageData(0, 0, c.width, c.height),
+    px = out.data.slice(),
+    solid = (x, y) => px[(y * c.width + x) * 4 + 3] > 0;
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++) {
+      const u = x % w,
+        v = y % h;
+      if (!solid(x, y) && ((u > 0 && solid(x - 1, y)) || (u < w - 1 && solid(x + 1, y)) || (v > 0 && solid(x, y - 1)) || (v < h - 1 && solid(x, y + 1))))
+        out.data.set([26, 16, 24, 255], (y * c.width + x) * 4);
+    }
+  g.putImageData(out, 0, 0);
+  return c;
+}
+
+/**
+ * Tubes drawn by hand on a frame `w` wide (PB_TB_OVERDRIVE `drawn`), as pixels [x, y, tone] in its artist's style: each
+ * bundle (`bundles`) `n` tubes side by side, `gap` pixels apart, along a line through its `points` (a Catmull-Rom curve);
+ * each tube a pixel wide without corners, red (tone 1), gold (tone 2) along its top where the light catches it, edged dark
+ * red (tone 0), tubes side by side sharing their edges; a later tube over an earlier.
+ */
+function pbTbDrawnTubes(bundles, w) {
+  const drawn = new Map(); // by place: tone
+  for (const { points, n = 1, gap = 2 } of bundles) {
+    const line = [],
+      at = (k) => points[Math.max(0, Math.min(points.length - 1, k))];
+    for (let k = 0; k < points.length - 1; k++)
+      for (let s = 0; s < 1; s += 1 / 48) {
+        const [p0, p1, p2, p3] = [at(k - 1), at(k), at(k + 1), at(k + 2)],
+          c = (d) => 0.5 * (2 * p1[d] + (p2[d] - p0[d]) * s + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * s * s + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * s * s * s);
+        line.push([c(0), c(1)]);
+      }
+    line.push(points[points.length - 1]);
+    for (let tube = 0; tube < n; tube++) {
+      const off = (tube - (n - 1) / 2) * gap,
+        path = [];
+      line.forEach(([x, y], k) => {
+        const [ax, ay] = line[Math.max(0, k - 1)],
+          [bx, by] = line[Math.min(line.length - 1, k + 1)],
+          long = Math.hypot(bx - ax, by - ay) || 1,
+          p = [Math.round(x - ((by - ay) / long) * off), Math.round(y + ((bx - ax) / long) * off)],
+          last = path[path.length - 1];
+        if (last && last[0] === p[0] && last[1] === p[1]) return;
+        const before = path[path.length - 2];
+        if (before && Math.abs(before[0] - p[0]) === 1 && Math.abs(before[1] - p[1]) === 1) path.pop(); // a corner: pixel art's clean line
+        path.push(p);
+      });
+      const top = Math.min(...path.map(([, y]) => y)),
+        own = new Set(path.map(([x, y]) => x + y * w));
+      for (const [x, y] of path) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+          if (!own.has(x + dx + (y + dy) * w)) drawn.set(x + dx + (y + dy) * w, 0); // its edge, over a tube it crosses
+        drawn.set(x + y * w, y <= top + 1 ? 2 : 1);
+      }
+    }
+  }
+  for (const [place, tone] of drawn) if (tone === 2 && drawn.get(place - 2 * w) > 0) drawn.set(place, 1); // gold only on the tube on top
+  return [...drawn].map(([place, tone]) => [place % w, Math.floor(place / w), tone]);
+}
+
+/**
+ * Whether a tube's pixel at `i` in a sheet's pixels `px` (`width` wide) is hidden by its sprite there, the tube lying `at`
+ * (PB_TB_OVERDRIVE `drawn`): `behind` it, under any of it; on its `back`, under its wings, arms and head (its ice green), its
+ * whites and their dark edges, over the rest of its body; else under its whites and its ice (white, light and cool, or light
+ * blue) alone.
+ */
+function pbTbHidden(px, i, width, at) {
+  const kind = (j) => {
+    const [r, g, b] = px.subarray(j, j + 3),
+      light = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+    if (px[j + 3] < 200) return 'clear';
+    if (light > 0.9 || (light > 0.72 && b - r >= 10) || (light > 0.42 && b - r >= 25)) return 'white';
+    if (g > r + 8 && g + 4 >= b) return 'green';
+    return light < 0.42 ? 'dark' : 'body';
+  };
+  const here = kind(i);
+  if (here === 'clear') return false;
+  if (at === 'behind' || here === 'white') return true;
+  if (at !== 'back') return false;
+  if (here === 'green') return true;
+  const step = 4 * width;
+  return here === 'dark' && [-step, -4, 4, step].some((d) => /white|green/.test(kind(i + d)));
+}
+
+/** Pixels [x, y, ...] of a frame `w` wide without those in pieces (side by side) smaller than `least`: no specks of a tube
+ *  where only a little of it shows past its wings and whites. */
+function pbTbWithoutSpecks(pixels, w, least) {
+  const at = new Map(pixels.map((p) => [p[0] + p[1] * w, p])),
+    seen = new Set(),
+    kept = [];
+  for (const start of at.keys()) {
+    if (seen.has(start)) continue;
+    const piece = [start];
+    seen.add(start);
+    for (let k = 0; k < piece.length; k++)
+      for (const next of [1, -1, w, -w].map((d) => piece[k] + d))
+        if (at.has(next) && !seen.has(next)) {
+          seen.add(next);
+          piece.push(next);
+        }
+    if (piece.length >= least) kept.push(...piece.map((place) => at.get(place)));
+  }
+  return kept;
+}
+
+/** Tubes drawn by hand (`drawn`, PB_TB_OVERDRIVE's) on row `row` of a frame `w` wide, as pixels [x, y, tone, at]; rows 5 to
+ *  7 those of 3 to 1 mirrored. */
+const pbTbHandTubes = (drawn, row, w) =>
+  (drawn[row] || drawn[8 - row] || []).flatMap(({ at, points }) =>
+    pbTbDrawnTubes([{ n: 2, points: drawn[row] ? points : points.map(([x, y]) => [w - 1 - x, y]) }], w).map((p) => [...p, at]),
+  );
+
+/** In one of a fused Kyurem's own anims `whole` (`od`, its PB_TB_OVERDRIVE; `anims`, its set's), the frame whose light frame
+ *  `col` of `anim` has, the nearest with its tubes whole: { name, from }; none in its other anims. */
+const pbTbWholeFrom = (od, anims, anim, col) => {
+  const name = Object.keys(od?.whole || {}).find((n) => anims?.[n] === anim);
+  return name ? { name, from: Math.max(od.whole[name][0], Math.min(od.whole[name][1], col)) } : null;
+};
+
+const pbTbArtists = new Map(); // by sprite set (dex): pbTbArtist's, null while loading or if it failed to
+
+/**
+ * The artist's Overdrive of a fused Kyurem's sprite set `dex` (`od`, its PB_TB_OVERDRIVE; `anims`, the set's anims; `turbine`,
+ * its PB_TURBINES), loaded the first time asked and null till then: `tubes`, by anim of his `tubed`, its tubes' pixels
+ * [x, y, tone] by "row,column", where his frame differs from its own in its tubes' colours (in its own anims `whole`, its
+ * own frame's pixels in them); and if `od.idle`, `idle`: his
+ * Idle, as its own Idle with his sheet (outlined as the engine outlines its own), then the same with his shiny sheet.
+ */
+function pbTbArtist(dex, od, anims, turbine) {
+  if (pbTbArtists.has(dex)) return pbTbArtists.get(dex);
+  pbTbArtists.set(dex, null);
+  const image = (src) =>
+      new Promise((ok, fail) => {
+        const img = new Image();
+        img.onload = () => ok(img);
+        img.onerror = () => fail(new Error('failed to load ' + src));
+        img.src = src;
+      }),
+    pixels = (img) => {
+      const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, img.width, img.height).data;
+    },
+    tone = new Map(turbine.tubes.colours.flatMap((colours, n) => colours.map((rgb) => [rgb.join(), n]))),
+    toneAt = (q, i) => (q[i + 3] >= 200 ? tone.get(`${q[i]},${q[i + 1]},${q[i + 2]}`) : undefined),
+    // a sheet's pixels [x, y, tone] by "row,column" of frames w by h, those `kept` (by index into its pixels, its tone or none)
+    byFrame = (img, w, h, kept) => {
+      const frames = new Map();
+      for (let i = 0; i < img.width * img.height * 4; i += 4) {
+        const t = kept(i);
+        if (t === undefined) continue;
+        const x = (i / 4) % img.width,
+          y = (i / 4 - x) / img.width,
+          key = `${Math.floor(y / h)},${Math.floor(x / w)}`;
+        if (!frames.has(key)) frames.set(key, []);
+        frames.get(key).push([x % w, y % h, t]);
+      }
+      return frames;
+    },
+    sheet = (set, name) => image(`assets/sprites/${set}/${name}-Anim.png`),
+    tubed = od.tubed.map(async (name) => {
+      const [own, his] = await Promise.all([sheet(dex, name), sheet(od.artist, name)]),
+        { w, h } = anims[name];
+      if (own.width !== his.width || own.height !== his.height) return [name, new Map()];
+      const p = pixels(own),
+        q = pixels(his),
+        same = (i) => p[i] === q[i] && p[i + 1] === q[i + 1] && p[i + 2] === q[i + 2] && p[i + 3] === q[i + 3];
+      return [name, byFrame(own, w, h, (i) => (same(i) ? undefined : toneAt(q, i)))];
+    }),
+    idle =
+      od.idle &&
+      Promise.all([
+        image(`assets/sprites/${od.artist}/Idle-Anim.png`),
+        image(`/baked2/shiny/${od.artist}/Idle.png`), // baked as the engine bakes them: outlined
+        fetch(`assets/sprites/${od.artist}/AnimData.xml`).then((r) => r.text()),
+        fetch(`/baked2/shiny/${od.artist}.json`).then((r) => r.json()), // its markers, the same normal or shiny
+      ]).then(([normal, shiny, xml, markers]) => {
+        const { w, h } = anims.Idle,
+          durations = [...xml.match(/<Name>Idle<\/Name>[\s\S]*?<\/Anim>/)[0].matchAll(/<Duration>(\d+)/g)].map((m) => +m[1]),
+          as = (sheet) =>
+            Object.assign(Object.create(anims.Idle), {
+              sheet,
+              offs: markers.Idle.offs,
+              shad: markers.Idle.shad,
+              cols: durations.length,
+              durations,
+              total: durations.reduce((t, d) => t + d, 0),
+            });
+        return [as(pbTbOutlined(normal, w, h)), as(shiny)];
+      });
+  // its own light in its anims `whole`, frame by frame: its tubes, its wings aflame
+  const whole = Object.keys(od.whole || {}).map(async (name) => {
+    const own = await sheet(dex, name),
+      p = pixels(own);
+    return [name, byFrame(own, anims[name].w, anims[name].h, (i) => toneAt(p, i))];
+  });
+  Promise.all([Promise.all([...tubed, ...whole]), idle]).then(
+    ([tubes, idle]) => pbTbArtists.set(dex, { tubes: Object.fromEntries(tubes), idle }),
+    (e) => console.warn('patch 17: no Overdrive for ' + dex, e), // its tubes then left out
+  );
+  return null;
+}
+
+/** Fighter `f`'s frame in its Overdrive, as its spec's drawAs (`a`, its anim): its Overdrive Idle (PB_TB_OVERDRIVE), past
+ *  the first frame, its pose at rest, on a loop; his `idle` only once its tubes are in. Else none: its own frame. */
+function pbTbOverdriveFrame(f, a) {
+  const od = PB_TB_OVERDRIVE[f.spec?.dex],
+    into = f.pbOverdrive || 0;
+  if (!od || into <= 0 || a !== f.sp?.anims?.Idle || f.freezeFrame != null) return null;
+  const idle = od.idle ? into >= 1 && pbTbArtists.get(f.spec.dex)?.idle?.[f.rkShiny ? 1 : 0] : a;
+  if (!idle || idle.durations.length < 2) return null;
+  const d = idle.durations;
+  let t = f.animT % (idle.total - d[0]),
+    i = 1;
+  while (i < d.length - 1 && t >= d[i]) t -= d[i++];
+  return { a: idle, i };
+}
+
+let pbTbTubeCell = null; // a frame's tubes, drawn there to be laid over it as its frame is
+
+/** Its tubes (pbTbTubes' `pixels`) over its frame, as cn draws the frame (`now`, the engine's io, row `row`): out as far as
+ *  `out` (0 in its back, 1 into its turbine), dark and light in `tones`' first two, a tone lighter where they are growing,
+ *  and lit a tone lighter still by `hot` (0 to 1) as its turbine is. */
+function pbTbDrawTubes(ctx, now, row, pixels, out, tones, hot) {
+  const a = now.a,
+    cell = (pbTbTubeCell ||= document.createElement('canvas')),
+    g = cell.getContext('2d'),
+    css = tones.map((rgb) => `rgb(${rgb})`),
+    c = a.shad?.[row]?.[now.i]?.centroid || { x: a.w / 2, y: a.h * 0.75 },
+    paint = (lighter) => {
+      g.clearRect(0, 0, cell.width, cell.height);
+      for (const [x, y, tone, along] of pixels)
+        if (along <= out) {
+          g.fillStyle = css[tone + lighter(along)];
+          g.fillRect(x, y, 1, 1);
+        }
+    };
+  if (cell.width < a.w || cell.height < a.h) Object.assign(cell, { width: Math.max(cell.width, a.w), height: Math.max(cell.height, a.h) });
+  ctx.save();
+  ctx.translate(Math.round(now.x), Math.round(now.y - now.z));
+  if (now.tilt) ctx.rotate(now.tilt);
+  ctx.scale(now.sx, now.sy);
+  ctx.globalAlpha = 1;
+  paint((along) => (out < 1 && along > out - 0.12 ? 1 : 0));
+  ctx.drawImage(cell, 0, 0, a.w, a.h, -c.x, -c.y, a.w, a.h);
+  if (hot > 0) {
+    paint(() => 1);
+    ctx.globalAlpha = hot;
+    ctx.drawImage(cell, 0, 0, a.w, a.h, -c.x, -c.y, a.w, a.h);
+  }
+  ctx.restore();
+}
+
 const pbTbSheets = new WeakMap();
 
-/** A sprite sheet's two glow sheets, cool and hot, for `turbine` (PB_TURBINES; `idle`, its sprite set's Idle, to learn from):
- *  its turbine lit, all else clear; `own`, its artist's own light recoloured, if its set says so; where its light is in each
- *  frame (`spots`, by "row,column"), if found frame by frame; and the set of colours it took (`set`). Made once. */
-function pbTurbineSheets(anim, turbine, idle) {
-  const { sheet } = anim;
+/** A sprite sheet's two glow sheets, cool and hot, for `turbine` (PB_TURBINES; `anims`, its sprite set's anims, its Idle to
+ *  learn from): its turbine lit, all else clear; `own`, its artist's own light recoloured, if its set says so, and `off`, that
+ *  light grey (its set's `off`), as it is before its Overdrive; where its light is in each frame (`spots`, by "row,column"),
+ *  if found frame by frame; and the set of colours it took (`set`). Made once. */
+function pbTurbineSheets(anim, turbine, anims) {
+  const { sheet } = anim,
+    idle = anims?.Idle;
   let made = pbTbSheets.get(sheet);
   if (made) return made;
   const { width, height } = sheet,
@@ -592,6 +984,7 @@ function pbTurbineSheets(anim, turbine, idle) {
   const px = source.getImageData(0, 0, width, height).data,
     outs = [0, 1].map(() => source.createImageData(width, height)),
     recolour = source.createImageData(width, height), // its artist's own light in its turbine's colours, if they differ
+    unlit = source.createImageData(width, height), // its artist's own light grey
     cells = (each) => {
       for (let row = 0; row * anim.h < height; row++)
         for (let col = 0; col * anim.w < width; col++) each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h]);
@@ -633,15 +1026,110 @@ function pbTurbineSheets(anim, turbine, idle) {
       if (spot) spots.set(`${row},${col}`, spot);
       if (turbine.ends) pbTbLightEnds(px, outs.map((out) => out.data), width, ...cell, turbine.ends, set);
     });
+    if (set.off) {
+      const grey = new Map(set.off.map(([rgb, to]) => [rgb.join(), to]));
+      for (let i = 0; i < px.length; i += 4) {
+        const to = px[i + 3] >= 200 && grey.get(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+        if (to) unlit.data.set([...to, 255], i);
+      }
+    }
   }
-  const [cool, hot, own] = [...outs, recolour].map((out) => {
+  const [cool, hot, own, off] = [...outs, recolour, unlit].map((out) => {
     const c = canvas();
     c.getContext('2d').putImageData(out, 0, 0);
     return c;
   });
-  made = { cool, hot, own: set?.drawn ? own : null, spots, set };
+  made = { cool, hot, own: set?.drawn ? own : null, off: set?.off ? off : null, spots, set };
   pbTbSheets.set(sheet, made);
   return made;
+}
+
+const pbTbTubeSheets = new WeakMap(); // pbTbTubes' makings, by sheet
+
+/**
+ * A fused Kyurem's tubes in a frame (row `row`, column `col`) of one of its sheets (`anim`, of its sprite set `dex`'s
+ * `anims`; `od`, its PB_TB_OVERDRIVE), as pixels [x, y, tone, along]: its artist's in his `tubed` anims (none on his frames
+ * without); in its own anims `whole`, its own of its frame nearest with them whole; in the others, if it has a `stand`,
+ * those of `stand` (or `drawn` on the anim's first frame, or on `stand`) on the row facing the same way (a sheet of one row, as it
+ * sleeps, faces the way its head is from the middle of its body), moved with the middle of its body and turned and sized as
+ * the line from it to its turbine (where patch 17 finds it) is, hidden where it covers them (pbTbHidden; White Kyurem's
+ * without specks); none where its artist drew them
+ * himself (as Black Kyurem charges and attacks, and in his Idle). `along`, how far from its back (0) to its turbine (1), the way they grow (pbTbDrawTubes): by how far
+ * from its turbine, or facing the viewer from the bottom of them. Null till its artist's sets load (pbTbArtist).
+ */
+function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
+  const artist = pbTbArtist(dex, od, anims, turbine);
+  if (!artist) return null;
+  const { sheet } = anim;
+  let made = pbTbTubeSheets.get(sheet);
+  if (!made) {
+    const source = Object.assign(document.createElement('canvas'), { width: sheet.width, height: sheet.height }).getContext('2d');
+    source.drawImage(sheet, 0, 0);
+    made = { px: source.getImageData(0, 0, sheet.width, sheet.height).data, frames: new Map() };
+    pbTbTubeSheets.set(sheet, made);
+  }
+  const key = `${row},${col}`;
+  if (made.frames.has(key)) return made.frames.get(key);
+  const along = (pixels, a, r, c) => {
+      const spot = pbTurbineSheets(a, turbine, anims).spots.get(`${r},${c}`),
+        [tx, ty] = spot || [pixels.reduce((x, p) => x + p[0], 0) / pixels.length, Math.max(...pixels.map((p) => p[1]))],
+        far = pixels.map(([x, y]) => Math.hypot(x - tx, y - ty)),
+        most = Math.max(...far) || 1;
+      return pixels.map(([x, y, tone, at], n) => [x, y, tone, 1 - far[n] / most, at]);
+    },
+    tone = new Map(turbine.tubes.colours.flatMap((colours, n) => colours.map((rgb) => [rgb.join(), n]))),
+    name = od.tubed.find((n) => anims?.[n] === anim),
+    whole = pbTbWholeFrom(od, anims, anim, col),
+    drawn = (a, r, c) => artist.tubes[a]?.get(`${r},${c}`);
+  let pixels = null;
+  if (name) pixels = drawn(name, row, col)?.length ? along(drawn(name, row, col), anim, row, col) : null;
+  else if (whole) {
+    // those of its frame with them whole, moved with the middle of its body: its pose the same
+    const [now, was] = [col, whole.from].map((c) => anim.offs?.[row]?.[c]?.center),
+      [dx, dy] = now && was ? [now.x - was.x, now.y - was.y] : [0, 0],
+      own = drawn(whole.name, row, whole.from);
+    pixels = own?.length ? along(own.map(([x, y, tone]) => [x + dx, y + dy, tone]), anim, row, col) : null;
+  } else if (od.stand && pbTbThinPixels(made.px, sheet.width, col * anim.w, row * anim.h, anim.w, anim.h, tone).filter((p) => p[2] >= 1).length < turbine.tubes.drawn) {
+    const hand = Object.keys(od.drawn || {}).find((n) => anims?.[n] === anim),
+      [standName, standCol] = hand ? [hand, 0] : od.stand,
+      stand = anims?.[standName],
+      o = anim.offs?.[row]?.[0],
+      head = o?.head && o.center ? Math.atan2(o.head.y - o.center.y, o.head.x - o.center.x) : Math.PI / 2,
+      as = sheet.height > anim.h ? row : ((Math.round(2 - (head * 4) / Math.PI) % 8) + 8) % 8,
+      from = od.drawn ? stand && pbTbHandTubes(od.drawn[standName], as, stand.w) : drawn(standName, as, standCol),
+      centre = anim.offs?.[row]?.[col]?.center,
+      was = stand?.offs?.[as]?.[standCol]?.center;
+    if (from?.length && centre && was) {
+      const spot = pbTurbineSheets(anim, turbine, anims).spots.get(key),
+        wasSpot = pbTurbineSheets(stand, turbine, anims).spots.get(`${as},${standCol}`),
+        // its tubes alone, not the black sections its artist lights with them (its tail's tip and band, its arm): patch 17
+        // lights those where they are
+        own = new Uint8ClampedArray(stand.w * stand.h * 4);
+      for (const [x, y, t] of from) own.set([...turbine.tubes.colours[t][0], 255], (y * stand.w + x) * 4);
+      const thin = new Set(pbTbThinPixels(own, stand.w, 0, 0, stand.w, stand.h, tone).map(([x, y]) => x + y * stand.w)),
+        source = new Map(along(from, stand, as, standCol).filter(([x, y]) => od.drawn || thin.has(x + y * stand.w)).map((p) => [`${p[0]},${p[1]}`, p])),
+        // turned and sized as the line from the middle of its body to its turbine is, its loops kept whole: each pixel
+        // here the pixel there it comes from
+        [vx, vy] = spot && wasSpot ? [wasSpot[0] - was.x, wasSpot[1] - was.y] : [1, 0],
+        [ux, uy] = spot && wasSpot ? [spot[0] - centre.x, spot[1] - centre.y] : [1, 0],
+        size = Math.hypot(vx, vy) / (Math.hypot(ux, uy) || 1),
+        turn = Math.atan2(vy, vx) - Math.atan2(uy, ux),
+        cos = Math.cos(turn) * size,
+        sin = Math.sin(turn) * size;
+      pixels = [];
+      for (let y = 0; y < anim.h; y++)
+        for (let x = 0; x < anim.w; x++) {
+          const dx = x - centre.x,
+            dy = y - centre.y,
+            p = source.get(`${Math.round(was.x + dx * cos - dy * sin)},${Math.round(was.y + dx * sin + dy * cos)}`),
+            i = ((row * anim.h + y) * sheet.width + col * anim.w + x) * 4;
+          if (p && !pbTbHidden(made.px, i, sheet.width, p[4])) pixels.push([x, y, p[2], p[3]]);
+        }
+      if (od.drawn) pixels = pbTbWithoutSpecks(pixels, anim.w, 6);
+    }
+  }
+  made.frames.set(key, pixels);
+  return pixels;
 }
 
 /** A line through `points` ([x, y]) crisp in pixels `px` big: `thick` pixels wide in `core`'s colour, edged in `edge`'s (if
@@ -804,10 +1292,13 @@ function pbTbMotes(ctx, glow, x, y, r, away, scale, tick, k, motes) {
   }
 }
 
+/** Whether a fighter is at rest, out of its Overdrive: as the battle opens, as it comes out and as it goes back. */
+const pbTbRelaxed = (f) => f.b.phase === 'intro' || f.appearT > 0 || f.recallT > 0;
+
 /** How bright a fighter's turbine should be now (0 dark, 1 brightest): brightest while it uses one of its signature moves or
  *  another fighter one of its partners' moves, bright while it uses any other move, else `always` (in battle). */
 function pbTbGoal(f, turbine) {
-  if (f.fainted || f.hidden) return 0;
+  if (f.fainted || f.hidden || pbTbRelaxed(f)) return 0;
   const using = (o) => !!(o.action && o.actionIsMove) && o.lastMove?.name;
   if (turbine.signature.includes(using(f)) || f.b.fighters.some((o) => o !== f && turbine.partners.includes(using(o))))
     return 1;
@@ -815,14 +1306,23 @@ function pbTbGoal(f, turbine) {
 }
 
 /**
- * Called right after a fighter's sprite is drawn: if its sprite set has a turbine (PB_TURBINES), its light (pbTbGoal, or bright
- * while it dashes), rising and dying away: up to 0.45 its cool light alone, past it its hot light pulsing on top and, round a
- * turbine found frame by frame, its halo and electricity or embers, and specks of light off its tail. `now` is its sprite's
- * frame as drawn (the engine's io), `drawSprite` the engine's frame drawer (cn) and `glow` its additive glow (B).
+ * Called right after a fighter's sprite is drawn: if its sprite set has a turbine (PB_TURBINES), its Overdrive and its light
+ * (pbTbGoal, or bright while it dashes), rising and dying away: up to 0.45 its cool light alone, past it its hot light pulsing
+ * on top and, round a turbine found frame by frame, its halo and electricity or embers, and specks of light off its tail. As
+ * its Overdrive starts a fused Kyurem's tubes grow out of its back into its tail, and only then does it light; as it faints
+ * they go back in; before, its artist's own light is grey (`off`). `now` is its sprite's frame as drawn (the engine's io),
+ * `drawSprite` the engine's frame drawer (cn) and `glow` its additive glow (B).
  */
 function pbDrawTurbineGlow(ctx, f, now, drawSprite, glow) {
   const turbine = PB_TURBINES[f.spec?.dex];
   if (!turbine || !now.a?.sheet) return;
+  const od = PB_TB_OVERDRIVE[f.spec.dex];
+  if (od) {
+    f.spec.drawAs ||= pbTbOverdriveFrame; // its Overdrive Idle
+    pbTbArtist(f.spec.dex, od, f.sp.anims, turbine); // loading from the first time it is drawn, ready by its Overdrive
+  }
+  const shown = f.spec.drawAs?.(f, now.a);
+  if (shown) now = { ...now, a: shown.a, i: shown.i }; // the frame drawn (io gives the engine's own)
   const tick = f.b.tick,
     last = f.pbTurbineFrom;
   // How fast it moves: a dash of its own (a quick action, not a move) past 2.2 a tick, where the engine leaves afterimages,
@@ -831,26 +1331,39 @@ function pbDrawTurbineGlow(ctx, f, now, drawSprite, glow) {
     f.pbTurbineSpeed = last ? Math.hypot(f.x - last.x, f.y - last.y) / (tick - last.tick) : 0;
     f.pbTurbineFrom = { x: f.x, y: f.y, tick };
   }
+  const ticks = tick - (f.pbTurbineAt ?? tick),
+    into = f.pbOverdrive ?? 0; // how far into its Overdrive (0 at rest, 1 in it): 14 ticks in or out
+  f.pbOverdrive = !f.fainted && !pbTbRelaxed(f) ? Math.min(1, into + ticks / 14) : Math.max(0, into - ticks / 14);
   const dashing = !!f.action && !f.actionIsMove && f.pbTurbineSpeed > 2.2,
-    goal = Math.max(pbTbGoal(f, turbine), dashing && !f.fainted && !f.hidden ? 0.75 : 0),
-    was = f.pbTurbineK || 0,
-    ticks = tick - (f.pbTurbineAt ?? tick);
+    tubed = !turbine.tubes || f.pbOverdrive >= 1, // a fused Kyurem lights once its tubes are in its tail
+    goal = tubed ? Math.max(pbTbGoal(f, turbine), dashing && !f.fainted && !f.hidden ? 0.75 : 0) : 0,
+    was = f.pbTurbineK || 0;
   // Up in 10 ticks, down in 20, however often it is drawn.
   f.pbTurbineK = goal > was ? Math.min(goal, was + ticks / 10) : Math.max(goal, was - ticks / 20);
   f.pbTurbineAt = tick;
   const k = f.pbTurbineK,
-    { cool, hot, own, spots, set } = pbTurbineSheets(now.a, turbine, f.sp?.anims?.Idle),
-    drawn = (sheet) => ({ ...now, a: Object.assign(Object.create(now.a), { sheet }) });
-  // Its artist's own light in its turbine's colours even while it is dark (Zekrom's teal in the anime's light blue).
-  if (own) drawSprite(ctx, drawn(own), null, 0, 1);
-  if (k <= 0.01) return;
-  const pulse = 0.45 + 0.55 * Math.sin(f.b.frame * 0.35) ** 2,
-    heat = Math.max(0, (k - 0.45) / 0.55); // past the dim light: brighter, pulsing
-  drawSprite(ctx, drawn(cool), null, 0, Math.min(1, k / 0.45));
-  if (heat > 0) drawSprite(ctx, drawn(hot), null, 0, heat * pulse);
-  const a = now.a,
+    { cool, hot, own, off, spots, set } = pbTurbineSheets(now.a, turbine, f.sp?.anims),
+    drawn = (sheet) => ({ ...now, a: Object.assign(Object.create(now.a), { sheet }) }),
+    a = now.a,
     row = now.r >= a.rows ? 0 : now.r,
-    spot = spots.get(`${row},${now.i}`);
+    pulse = 0.45 + 0.55 * Math.sin(f.b.frame * 0.35) ** 2,
+    heat = Math.max(0, (k - 0.45) / 0.55); // past the dim light: brighter, pulsing
+  // Its artist's own light in its turbine's colours even while it is dark (Zekrom's teal in the anime's light blue), grey at rest.
+  if (own) drawSprite(ctx, drawn(own), null, 0, 1);
+  if (off && f.pbOverdrive < 1) drawSprite(ctx, drawn(off), null, 0, 1 - f.pbOverdrive);
+  // In its own anims `whole` its turbine, found from its body, is off (as it lunges, on its legs): no halo there, and a frame
+  // that takes another's light (pbTbTubes) has that, not ours.
+  const whole = pbTbWholeFrom(od, f.sp?.anims, a, now.i),
+    borrowed = !!whole && whole.from !== now.i;
+  if (k > 0.01 && !borrowed) {
+    drawSprite(ctx, drawn(cool), null, 0, Math.min(1, k / 0.45));
+    if (heat > 0) drawSprite(ctx, drawn(hot), null, 0, heat * pulse);
+  }
+  // A fused Kyurem's tubes over its lit tail, as they go into the sockets on its ring.
+  const placed = od && f.pbOverdrive > 0 && pbTbTubes(a, turbine, f.sp?.anims, row, now.i, od, f.spec.dex);
+  if (placed) pbTbDrawTubes(ctx, now, row, placed, f.pbOverdrive, set.tones, heat * pulse);
+  if (k <= 0.01 || whole) return;
+  const spot = spots.get(`${row},${now.i}`);
   if (!spot || heat <= 0) return;
   // The turbine on screen, as cn draws the frame: from its centroid, scaled and tilted.
   const c = a.shad?.[row]?.[now.i]?.centroid || { x: a.w / 2, y: a.h * 0.75 },
