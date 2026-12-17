@@ -1,7 +1,7 @@
 // probe-app <root> [--dist] [--self] [--mutate "<from>|<to>"]: opens adventure.html with app.js (the site's app) as the src copy
-// and as the vendor original, and compares what the page shows. The demo's launcher (/js/adventure.js, which opens the adventure
-// at once) is left out, so the page stays on app.js's own screens; the in-page server (adventure-offline.js) still answers. Each
-// copy runs in a fresh Chrome with Math.random seeded and Date stopped at a set time, then the same steps
+// and as the vendor original, and compares what the page shows. The demo's launcher (/js/adventure.js, in dist adventure.min.js;
+// it opens the adventure at once) is left out, so the page stays on app.js's own screens; the in-page server (adventure-offline.js)
+// still answers. Each copy runs in a fresh Chrome with Math.random seeded and Date stopped at a set time, then the same steps
 // (the menu tabs, a few screens); after each step, once the page has settled, its DOM is written down (tags, ids, classes,
 // attributes, text; canvases by size) with localStorage. On a difference it prints the first step and the first place in it
 // that differ.
@@ -83,72 +83,88 @@ const SNAPSHOT = `(() => {
     const results = [];
     for (const [label, vendor] of copies) {
       const chrome = await launchChrome({ width: 1280, height: 800 });
+      // A Chrome that dies mid-run leaves its DevTools calls unanswered for ever: each copy gets at most 6 minutes.
+      let watchdog;
+      const timeout = new Promise((_, reject) => {
+        watchdog = setTimeout(() => reject(new Error('no answer from Chrome in 6 min')), 360000);
+      });
       try {
-        const page = await chrome.newPage();
-        // A dialog (alert, confirm) would stop the page: it is accepted and written down. Every evaluate gets at most 30 s.
-        const dialogs = [];
-        page.connection.eventListeners.add((event) => {
-          if (event.sessionId !== page.sessionId || event.method !== 'Page.javascriptDialogOpening') return;
-          dialogs.push(event.params.type + ': ' + event.params.message);
-          page.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
-        });
-        const evaluate = (expression) =>
-          Promise.race([page.evaluate(expression), sleep(30000).then(() => Promise.reject(new Error('the page did not answer in 30 s')))]);
-        await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_SETUP });
-        // /app.js: the vendor text for the vendor copy (the src copy is what the server serves); /js/adventure.js: left out.
-        await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/app.js' }, { urlPattern: '*/js/adventure.js' }] });
-        page.connection.eventListeners.add((event) => {
-          if (event.sessionId !== page.sessionId || event.method !== 'Fetch.requestPaused') return;
-          const { requestId, request } = event.params;
-          const urlPath = new URL(request.url).pathname;
-          const body = urlPath === '/js/adventure.js' ? '' : urlPath === '/app.js' && vendor ? vendorText : null;
-          if (body == null) return void page.send('Fetch.continueRequest', { requestId }).catch(() => {});
-          page
-            .send('Fetch.fulfillRequest', {
-              requestId,
-              responseCode: 200,
-              responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }],
-              body: Buffer.from(body).toString('base64'),
-            })
-            .catch(() => {});
-        });
-        await page.goto(server.url + '/adventure.html');
-        // A step is written down once the page has settled: the same snapshot twice, two seconds apart (at most 40 s).
-        const settled = async () => {
-          let last = null;
-          for (let i = 0; i < 20; i++) {
-            await sleep(2000);
-            const now = await evaluate(SNAPSHOT);
-            if (now === last) return JSON.parse(now);
-            last = now;
-          }
-          throw new Error('the page did not settle in 40 s');
-        };
-        // Booted: a first visit ends on the welcome screen, once the in-page server's welcome has come; app.js says hello only after
-        // the engine (20 MB) has loaded, which can leave the page still for seconds on a busy machine (at most 60 s)
-        for (let i = 0; !(await evaluate("document.body?.dataset.screen === 'welcome'")); i++) {
-          if (i > 120) throw new Error('no welcome screen in 60 s');
-          await sleep(500);
-        }
-        const snapshots = [];
-        for (const [step, selector] of STEPS) {
-          if (selector) {
-            const clicked = await evaluate(
-              `(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.click(); return !!e; })()`,
-            );
-            if (!clicked) throw new Error(`step "${step}": ${selector} not found`);
-          }
-          const snapshot = await settled();
-          snapshots.push([step, { ...snapshot, dialogs: dialogs.splice(0) }]);
-        }
-        results.push(snapshots);
-        pageErrors.push(...page.pageErrors);
-        console.log(dist ? 'dist' : 'dev', label, snapshots.map(([step, s]) => `${step}: ${s.dom.length} nodes`).join(', '));
+        await Promise.race([
+          timeout,
+          (async () => {
+            const page = await chrome.newPage();
+            // A dialog (alert, confirm) would stop the page: it is accepted and written down. Every evaluate gets at most 30 s.
+            const dialogs = [];
+            page.connection.eventListeners.add((event) => {
+              if (event.sessionId !== page.sessionId || event.method !== 'Page.javascriptDialogOpening') return;
+              dialogs.push(event.params.type + ': ' + event.params.message);
+              page.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+            });
+            const evaluate = (expression) =>
+              Promise.race([
+                page.evaluate(expression),
+                sleep(30000).then(() => Promise.reject(new Error('the page did not answer in 30 s'))),
+              ]);
+            await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_SETUP });
+            // /app.js: the vendor text for the vendor copy (the src copy is what the server serves); /js/adventure.js (dist: .min.js): left out.
+            await page.send('Fetch.enable', {
+              patterns: [{ urlPattern: '*/app.js' }, { urlPattern: '*/js/adventure.js' }, { urlPattern: '*/js/adventure.min.js' }],
+            });
+            page.connection.eventListeners.add((event) => {
+              if (event.sessionId !== page.sessionId || event.method !== 'Fetch.requestPaused') return;
+              const { requestId, request } = event.params;
+              const urlPath = new URL(request.url).pathname;
+              const body = /^\/js\/adventure(\.min)?\.js$/.test(urlPath) ? '' : urlPath === '/app.js' && vendor ? vendorText : null;
+              if (body == null) return void page.send('Fetch.continueRequest', { requestId }).catch(() => {});
+              page
+                .send('Fetch.fulfillRequest', {
+                  requestId,
+                  responseCode: 200,
+                  responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }],
+                  body: Buffer.from(body).toString('base64'),
+                })
+                .catch(() => {});
+            });
+            await page.goto(server.url + '/adventure.html');
+            // A step is written down once the page has settled: the same snapshot twice, two seconds apart (at most 40 s).
+            const settled = async () => {
+              let last = null;
+              for (let i = 0; i < 20; i++) {
+                await sleep(2000);
+                const now = await evaluate(SNAPSHOT);
+                if (now === last) return JSON.parse(now);
+                last = now;
+              }
+              throw new Error('the page did not settle in 40 s');
+            };
+            // Booted: a first visit ends on the welcome screen, once the in-page server's welcome has come; app.js says hello only after
+            // the engine (20 MB) has loaded, which can leave the page still for seconds on a busy machine (at most 60 s)
+            for (let i = 0; !(await evaluate("document.body?.dataset.screen === 'welcome'")); i++) {
+              if (i > 120) throw new Error('no welcome screen in 60 s');
+              await sleep(500);
+            }
+            const snapshots = [];
+            for (const [step, selector] of STEPS) {
+              if (selector) {
+                const clicked = await evaluate(
+                  `(() => { const e = document.querySelector(${JSON.stringify(selector)}); e?.click(); return !!e; })()`,
+                );
+                if (!clicked) throw new Error(`step "${step}": ${selector} not found`);
+              }
+              const snapshot = await settled();
+              snapshots.push([step, { ...snapshot, dialogs: dialogs.splice(0) }]);
+            }
+            results.push(snapshots);
+            pageErrors.push(...page.pageErrors);
+            console.log(dist ? 'dist' : 'dev', label, snapshots.map(([step, s]) => `${step}: ${s.dom.length} nodes`).join(', '));
+          })(),
+        ]);
       } catch (error) {
         results.push(null);
         console.log(dist ? 'dist' : 'dev', label, 'ERROR', error.message);
       } finally {
-        await chrome.close();
+        clearTimeout(watchdog);
+        await Promise.race([chrome.close(), sleep(10000)]);
       }
     }
     const [a, b] = results;
