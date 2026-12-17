@@ -145,6 +145,12 @@ module.exports = [
     edits: require('./16-reshiram-flares/edits'),
   },
   {
+    name: '17-turbine-glow',
+    summary: "Reshiram's, Zekrom's and the fused Kyurem's turbines light up on their sprites while they use a move or dash, as in the anime, and the fused Kyurem dimly all battle, brightest with their signature moves or their partner's; in the colours and places their sprite artists light them: Reshiram's turbine red, the end of its tail orange and its crest's tips; the end of Zekrom's tail light blue with lines of light at its rings, and its horn's tip; Black Kyurem's tail and arm blue; White Kyurem's turbine red to gold and the ends of its wings, hair and tail fan red as flame; with a halo round it, electricity crackling over it or embers rising, and specks of light streaming off Zekrom's and Reshiram's tails.",
+    prelude: [fileOf('17-turbine-glow', 'prelude.js')],
+    edits: require('./17-turbine-glow/edits'),
+  },
+  {
     name: '18-charge-growth',
     summary: "The engine's own moves' gathering orbs grow steadily from a dot to full size through the whole charge, as every gathering orb here does, where they popped in half grown or filled too early.",
     edits: require('./18-charge-growth/edits'),

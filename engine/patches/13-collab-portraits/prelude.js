@@ -3,7 +3,7 @@
 // built from the roster), so pbAddCollabFaces adds these to that table right after the engine builds it (edits.js). The engine's
 // own species that no roster file lists (Kyogre, Groudon, Dialga, Reshiram, ...) have no entry there at all and so showed only
 // their Normal face; they get one here. Gigantamax forms have a Normal portrait only: their Pain and Determined faces are their
-// base form's (pbGmaxFace, edits.js).
+// base form's (pbGmaxFace, edits.js), and their Normal face is their portrait, not the engine's crop of their sprite.
 // dex code -> faces to add (their files, <dex>_<Face>.png, are in public/assets/portraits)
 var PB_COLLAB_FACES = {
   '0015': ['Determined', 'Pain'], // Beedrill
@@ -12,6 +12,7 @@ var PB_COLLAB_FACES = {
   '0038': ['Determined', 'Pain'], // Ninetales
   '0049': ['Determined', 'Pain'], // Venomoth
   '0062': ['Determined', 'Pain'], // Poliwrath
+  '0068': ['Determined', 'Pain'], // Machamp (its Alternate set, PB_FACE_SET)
   '0080': ['Determined'], // Slowbro
   '0082': ['Pain'], // Magneton
   '0095': ['Pain'], // Onix
@@ -113,6 +114,11 @@ function pbAddCollabFaces(facesByDex) {
     facesByDex[dex] = [...new Set([...(facesByDex[dex] || ['Normal']), ...faces])];
 }
 
+/** Species whose HUD portraits are another of SpriteCollab's sets, for the expressions only that set has: dex -> the set's file
+ *  prefix in public/assets/portraits. Machamp's own set is its Normal face alone; its Alternate set (0068/0002) has them all,
+ *  and the whole set is used so its faces are one artist's. Portraits only (patch 03's PB_DEX_DIR also moves sprites). */
+var PB_FACE_SET = { '0068': '0068-0002' };
+
 /** A Gigantamax form's dex ("0012g") gives its base form's ("0012"); any other dex, null. */
 const pbGmaxBase = (dex) => (/^\d{4}g$/.test(dex) ? dex.slice(0, 4) : null);
 
@@ -124,5 +130,9 @@ const pbFacesToLoad = (dex, facesByDex) =>
     : facesByDex[dex] || ['Normal'];
 
 /** A face a dex has no portrait of: for a Gigantamax form its base form's (G-Max Butterfree in pain shows Butterfree's face in
- *  pain, rather than never changing); otherwise none. `load` is the engine's portrait loader (null for a missing file). */
-const pbGmaxFace = (dex, face, load) => (pbGmaxBase(dex) ? load(`assets/portraits/${pbGmaxBase(dex)}_${face}.png`) : null);
+ *  pain, rather than never changing; G-Max Gengar, with no portrait of its own, Gengar's Normal face); otherwise none. `load` is
+ *  the engine's portrait loader (null for a missing file). */
+const pbGmaxFace = (dex, face, load) => {
+  const base = pbGmaxBase(dex);
+  return base ? load(`assets/portraits/${PB_FACE_SET[base] || base}_${face}.png`) : null;
+};

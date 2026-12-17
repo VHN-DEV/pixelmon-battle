@@ -1,11 +1,11 @@
 // Engine patch 16-reshiram-flares: Reshiram's own Blue Flare and Fusion Flare, after the anime, in place of the engine's (a pillar
 // of blue fire rising from a rune circle under the target; a cartoon sun on a chain of beads, held over Reshiram's head).
 //
-//   Blue Flare    a ring of blue fire rises round it, the turbine on its tail and the marks on its body glow red (its Black
-//                 and White sprite) and fire shoots out of the turbine (orange, as in the anime), as light-blue fire gathers in
-//                 front of its mouth; the turbine flaring up, it breathes a powerful stream of it at the target (the anime),
-//                 which is engulfed in beautiful blue flames. 20% burn.
-//   Fusion Flare  a ring of orange fire rises round it and its turbine glows and fires the same as an orb of orange fire grows
+//   Blue Flare    a ring of blue fire rises round it and fire shoots out of the turbine on its tail (orange, as in the anime;
+//                 the turbine and its marks glow red on its sprite: patch 17), as light-blue fire gathers in front of its mouth;
+//                 the turbine flaring up, it breathes a powerful stream of it at the target (the anime), which is engulfed in
+//                 beautiful blue flames. 20% burn.
+//   Fusion Flare  a ring of orange fire rises round it and its turbine fires the same as an orb of orange fire grows
 //                 in front of its mouth (the anime); the turbine flaring up, it hurls the orb, which bursts in a great blast
 //                 of fire.
 //
@@ -65,55 +65,6 @@ const pbRsTail = (f, back) => {
   return { x: c.x - Math.cos(f.ang) * back * s, y: c.y - Math.sin(f.ang) * back * 0.5 * s + 6 * s };
 };
 
-/** Reshiram's sprite colours that light up as its turbine flares (its sprite in Black and White): the rings of its turbine and
- *  the marks on its wings and body burn red, the inside of its turbine and its rim orange. [[its colours, normal and shiny],
- *  [cool, hot]] */
-const PB_RS_GLOW_COLOURS = [
-  [[[213, 228, 247], [212, 193, 81]], [[220, 50, 40], [255, 140, 40]]], // rings and marks
-  [[[182, 149, 42]], [[190, 40, 35], [240, 110, 35]]], // the shiny's rings and marks, shaded
-  [[[156, 103, 57]], [[150, 30, 30], [210, 80, 30]]],
-  [[[232, 192, 168], [233, 162, 211]], [[255, 140, 40], [255, 240, 170]]], // inside the turbine
-  [[[248, 128, 40], [206, 74, 206]], [[255, 110, 30], [255, 210, 90]]], // its rim
-  [[[192, 56, 72], [181, 25, 222]], [[220, 40, 30], [255, 120, 40]]],
-];
-const pbRsGlowSheets = new WeakMap();
-
-/** A sprite sheet's two glow sheets, cool and hot: its glowing colours recoloured (PB_RS_GLOW_COLOURS), all else clear; made
- *  once. */
-function pbRsGlowSheet(sheet) {
-  let sheets = pbRsGlowSheets.get(sheet);
-  if (sheets) return sheets;
-  const { width, height } = sheet,
-    canvas = () => Object.assign(document.createElement('canvas'), { width, height }),
-    source = canvas().getContext('2d'),
-    glowing = new Map(PB_RS_GLOW_COLOURS.flatMap(([colours, lit]) => colours.map((rgb) => [rgb.join(), lit])));
-  source.drawImage(sheet, 0, 0);
-  const pixels = source.getImageData(0, 0, width, height).data;
-  sheets = [0, 1].map((hot) => {
-    const c = canvas(),
-      g = c.getContext('2d'),
-      out = g.createImageData(width, height);
-    for (let i = 0; i < pixels.length; i += 4) {
-      const lit = pixels[i + 3] > 200 && glowing.get(`${pixels[i]},${pixels[i + 1]},${pixels[i + 2]}`);
-      if (lit) out.data.set([...lit[hot], 255], i);
-    }
-    g.putImageData(out, 0, 0);
-    return c;
-  });
-  pbRsGlowSheets.set(sheet, sheets);
-  return sheets;
-}
-
-/** Reshiram's turbine and marks glowing on its sprite, at k (0..1): red, pulsing orange-hot. `sprite`/`drawSprite` are the
- *  engine's (io, cn): its frame now, and that frame drawn where it stands. */
-function pbRsDrawSpriteGlow(ctx, f, k, t, { sprite, drawSprite }) {
-  const now = sprite(f),
-    [cool, hot] = pbRsGlowSheet(now.a.sheet),
-    drawn = (sheet) => ({ ...now, a: Object.assign(Object.create(now.a), { sheet }) });
-  drawSprite(ctx, drawn(cool), null, 0, k);
-  drawSprite(ctx, drawn(hot), null, 0, k * (0.45 + 0.55 * Math.sin(t * 0.35) ** 2));
-}
-
 /** Tongue `j` of Turboblaze's fire lives short lives over and over (each a little elsewhere): how far into the present one it
  *  is (0..1) and that life's number. */
 const pbRsTongueLife = (j, t) => {
@@ -161,18 +112,19 @@ function pbRsDrawFireRing(ctx, f, k, t, back, colours, unit) {
 }
 
 /** The light of Reshiram's turbine flaring, k 0..1 its strength and burst 0..1 its flare-up as the move is let loose: a red glow
- *  round it and a white-hot one at its mouth, where its exhaust (pbRsTailFlames) leaves. */
+ *  round it and a white-hot one at its mouth, where its exhaust (pbRsTailFlames) leaves (patch 17 lights the sprite). */
 function pbRsDrawTailFire(ctx, f, k, burst, unit, glow) {
   const turbine = pbRsTail(f, 26),
     mouth = pbRsTail(f, 30);
   glow(ctx, turbine.x, turbine.y, 12 * unit * (1 + 0.5 * burst), [255, 80, 30], 0.3 * k);
-  glow(ctx, mouth.x, mouth.y, 4 * unit * (1 + 0.8 * burst), [255, 220, 150], 0.5 * k);
+  // White-hot mostly as it flares: while it gathers the rings' red glow on the sprite should show.
+  glow(ctx, mouth.x, mouth.y, 4 * unit * (1 + 0.8 * burst), [255, 220, 150], k * (0.25 + 0.45 * burst));
 }
 
 /**
  * Turboblaze, Reshiram's fire while it uses a flare (k 0..1 its strength, burst its flare-up as the move is let loose): a ring of
  * fire round its feet, every tip springing up, swaying and dying down on its own so the fire never stands still, and its turbine
- * and marks glowing red on its sprite, the turbine alight. `back` draws what is behind Reshiram (the fire's light on the ground,
+ * alight. `back` draws what is behind Reshiram (the fire's light on the ground,
  * the far half of the ring, the turbine's light when it faces the viewer); otherwise the rest.
  */
 function pbRsDrawBlaze(ctx, f, k, burst, t, back, tongue, rgb, helpers) {
@@ -185,7 +137,7 @@ function pbRsDrawBlaze(ctx, f, k, burst, t, back, tongue, rgb, helpers) {
     ctx.scale(1, 0.42);
     glow(ctx, 0, 0, f.radius * 2.2, rgb, 0.45 * k);
     ctx.restore();
-  } else pbRsDrawSpriteGlow(ctx, f, k, t, helpers);
+  }
   pbRsDrawFireRing(ctx, f, k, t, back, tongue, unit);
   // Its light is over its tail unless Reshiram faces the viewer (its tail hidden behind it).
   if (Math.sin(f.ang) > 0.45 === back) pbRsDrawTailFire(ctx, f, k, burst, unit, glow);
@@ -275,19 +227,19 @@ function pbRsEmbers(b, f, stops, k) {
 }
 
 /** One tick of the exhaust of Reshiram's turbine while it burns at k (0..1), burst its flare-up: pixel balls of fire shot back
- *  out of its mouth, growing as they cool from white-hot to dark red, and a glow among them. Behind Reshiram when it faces the
- *  viewer. */
+ *  out of its mouth, growing as they cool from white-hot to dark red, and as it flares a glow among them. Behind Reshiram when it
+ *  faces the viewer. */
 function pbRsTailFlames(b, f, k, burst) {
   const rng = b.vrng;
   if (f.hidden || k <= 0.01) return;
   const mouth = pbRsTail(f, 30),
     out = Math.atan2(-Math.sin(f.ang) * 0.5, -Math.cos(f.ang)), // back along the tail, on the screen
     layer = Math.sin(f.ang) > 0.45 ? 'ground' : 'top',
-    count = Math.floor(k * (2 + 4 * burst) + rng.range(0, 1));
+    count = Math.floor(k * (1.5 + 4.5 * burst) + rng.range(0, 1));
   for (let i = 0; i <= count; i++) {
     const a = out + rng.range(-0.3, 0.3),
       speed = (1.2 + rng.range(0, 0.8)) * (1 + 1.5 * burst),
-      glow = i === count;
+      glow = i === count && burst > 0.2; // the glow among them only as it flares
     b.fx.add({
       x: mouth.x + rng.range(-1.5, 1.5),
       y: mouth.y + rng.range(-1.5, 1.5),
@@ -443,8 +395,7 @@ function* pbFusionFlare(b, user, target, move, helpers) {
  * Puts these flares on the engine's Reshiram in place of its own, keeping their rules: every holder of reshiram:Blue Flare and
  * reshiram:Fusion Flare (the ranked Reshiram builds its moves from these ids) gets them.
  * @param {object} table  the engine's species table
- * @param {{ glow: Function, sprite: Function, drawSprite: Function, beams: object }} helpers  the engine's glow and beam
- *   functions, as patch 07's moves get them, and its sprite's frame (io) and its frame drawer (cn)
+ * @param {{ glow: Function, beams: object }} helpers  the engine's glow and beam functions, as patch 07's moves get them
  */
 function pbAddReshiramFlares(table, helpers) {
   // name -> [play, flags]: Blue Flare fires one of the engine's beams (it clashes), Fusion Flare hurls a projectile.
