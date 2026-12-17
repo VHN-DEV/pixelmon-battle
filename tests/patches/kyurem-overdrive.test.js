@@ -2,7 +2,7 @@
 // loops past the first frame (its pose at rest), White Kyurem's in its artist's crouched Idle only once that has loaded and its
 // tubes are in; at rest, frozen or in another anim it is drawn as the engine has it. White Kyurem's tubes drawn by hand on its
 // standing frame (pbTbHandTubes) in its artist's style, under its wings and whites (pbTbHidden), no specks of them left
-// (pbTbWithoutSpecks); Black Kyurem's as it is hurt so too, without gold. Its Rotate's frames face as its Idle's turned
+// (pbTbWithoutSpecks); Black Kyurem's as it is hurt and walks so too, without gold. Its Rotate's frames face as its Idle's turned
 // (pbTbFacing).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -67,6 +67,17 @@ test("Black Kyurem's hand-drawn tubes: light blue where White Kyurem's are gold,
   assert.deepStrictEqual(pbTbHandTubes(Hurt, 2, 104, 2), withGold.map(([x, y, tone, at]) => [x, y, Math.min(tone, 1), at]));
   const places = (tubes, dx, dy) => tubes.map(([x, y]) => `${x + dx},${y + dy}`).sort();
   assert.deepStrictEqual(places(pbTbHandTubes(Cringe, 0, 88, 2), 8, 4), places(pbTbHandTubes(Hurt, 0, 104, 2), 0, 0));
+});
+
+test("Black Kyurem's Walk: tubes of their own on its second and fourth frames, the rest moved as their lines' points are", () => {
+  const { pbTbHandTubes, PB_TB_OVERDRIVE } = new Function(`${source}; return { pbTbHandTubes, PB_TB_OVERDRIVE };`)(),
+    walk = PB_TB_OVERDRIVE['0646-0001'].drawn.Walk,
+    places = (tubes) => tubes.map(([x, y]) => `${x},${y}`).sort();
+  assert.notDeepStrictEqual(places(pbTbHandTubes(walk, 1, 104, 2, (p) => p, 1)), places(pbTbHandTubes(walk, 1, 104, 2)));
+  assert.ok(pbTbHandTubes(walk, 7, 104, 2, (p) => p, 3).length > 0); // facing left: its rows facing right mirrored
+  assert.deepStrictEqual(pbTbHandTubes(walk, 1, 104, 2, (p) => p, 2), []); // its third, posed as its first: carried from it
+  const moved = pbTbHandTubes(walk, 2, 104, 2, ([x, y]) => [x + 3, y - 2]);
+  assert.deepStrictEqual(places(moved), places(pbTbHandTubes(walk, 2, 104, 2).map(([x, y]) => [x + 3, y - 2])));
 });
 
 test("White Kyurem's tubes lie under its wings and whites, on its back over the rest of its body, normal or shiny", () => {
