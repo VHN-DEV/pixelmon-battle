@@ -1,1 +1,0 @@
-import{build as m}from"/view3d/arenas/mtsilver.js";import{build as o}from"/view3d/arenas/stadium.js";import{TABLE as r}from"/view3d/arenas/table.js";const p={mtsilver:m,stadium:o,...r};export{p as ARENAS3D};

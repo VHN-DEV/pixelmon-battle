@@ -79,7 +79,7 @@ const supported = () => {
  *   cards); hitboxes (debug rings); and false to turn off veil (effects thinning over fighters), cut (seeing fighters through walls),
  *   spread, camFade, reveal (the Mega close-up), impact (impact frames), hud and warm (the warm-up). Debug and tuning: camOld (the
  *   old camera), camTurn (the broadcast camera turns with the fighters), camHook(camera, info), warmCap (ms ready() waits at most),
- *   now() (the clock) and perCall (one step per call). No file in vendor/ or src/ passes the debug and tuning ones.
+ *   now() (the clock) and perCall (one step per call). No file in src/ passes the debug and tuning ones.
  * @returns a promise of the view, once the model manifest is loaded: view() steps and draws a frame; is3d is true, steps counts the
  *   steps run, noDraw (set by the caller) skips the drawing; still, warmed, ready, camera, dispose, debug, steerDir, courtAt,
  *   screenOf and info are described where they are set at the end, as are mons, fxsys, scene and floorFx

@@ -1,1 +1,0 @@
-const s={mewtwoG:{armor:{name:"Armored Mewtwo",short:"Armored",dex:"0150a",portraits:!1,vents:["Psystrike","Aura Sphere"]}}},o="@",r=(e,t)=>t&&s[e]?.[t]||null,a=e=>Object.keys(s[e]||{}),n=()=>Object.values(s).flatMap(e=>Object.values(e).map(t=>t.dex));export{s as SKINS,o as SKIN_MARK,n as skinDexes,a as skinIds,r as skinOf};

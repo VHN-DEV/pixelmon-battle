@@ -59,7 +59,6 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── adventure/         species.json, anims.json (của web + loài từ pmd-sprites) và tài nguyên Adventure
 │   └── assets/ audio/ baked2/ models3d/ bundles/ fonts/ …   Tài nguyên game (ảnh, âm thanh, mô hình 3D…)
 │
-├── vendor/pixelmon-battle/  Bản gốc của web game, chỉ để tham chiếu: không còn được phục vụ, sẽ bị xoá
 ├── scripts/
 │   ├── dev-server.js      Server phát triển (cổng 8765)
 │   ├── build.js           Nén src/ → dist/
@@ -81,7 +80,7 @@ Mỗi URL được lấy từ thư mục đầu tiên có file đó:
 1. `src/` (hoặc `dist/` khi preview và trong APK)
 2. `public/`
 
-`vendor/pixelmon-battle/` (bản gốc của web) không còn được phục vụ: mọi file của nó đã có bản trong `src/` hoặc `public/`.
+Bản gốc của web (`vendor/pixelmon-battle/`) đã được xoá khi tái cấu trúc xong, và vẫn còn trong lịch sử git.
 Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, không tải gì từ mạng.
 
 ### Quy ước
