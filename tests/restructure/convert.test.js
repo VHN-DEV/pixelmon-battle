@@ -42,6 +42,28 @@ test('a new name may be one that another rename gives up, whatever the order', a
   assert.strictEqual(canonicalize(renamed), canonicalize(code));
 });
 
+test('rename keeps a hand-written layout, and the public half of a shorthand', async () => {
+  const code = [
+    "import { a } from './m.js';",
+    'const b = 1;',
+    'export function f(c) {',
+    '  const { d = 2 } = c,',
+    '    rows = [{ kind: c, x: 1, y: 2 }, { kind: d, x: 3, y: 4 }, { kind: a, x: 5, y: 6 }, { kind: b, x: 7, y: 8 }, { kind: a, x: 9 }];',
+    '  return { c, rows };',
+    '}',
+    'export { b };',
+    '',
+  ].join('\n');
+  const renamed = await renameBindings(code, { a: 'alpha', b: 'base', c: 'options', d: 'depth' });
+  assert.match(renamed, /import \{ a as alpha \} from/);
+  assert.match(renamed, /export function f\(options\)/);
+  assert.match(renamed, /const \{ d: depth = 2 \} = options,/);
+  assert.match(renamed, /\n {6}\{ kind: options, x: 1, y: 2 \},\n/); // one object a line, as written: not opened up
+  assert.match(renamed, /return \{ c: options, rows \};/);
+  assert.match(renamed, /export \{ base as b \};/);
+  assert.strictEqual(canonicalize(renamed), canonicalize(code));
+});
+
 test('rename refuses a name that is ambiguous, shadowed or a global the module uses', async () => {
   const twoNamedE = 'function f(e) { return e; }\nfunction g(e) { return e; }\n';
   await assert.rejects(renameBindings(twoNamedE, { e: 'x' }), /2 bindings match, 1 names given \(e is declared at lines 1, 2\)/);

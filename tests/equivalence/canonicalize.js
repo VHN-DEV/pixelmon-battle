@@ -93,6 +93,7 @@ function renameLocals(ast) {
 
 function isExportedDeclaration(binding) {
   if (binding.kind === 'module') return false; // an import: its local name is free to change
+  if (!binding.scope.path.isProgram()) return false; // the params and locals of an exported function are free to change too
   let path = binding.path;
   while (path && !path.isProgram()) {
     if (path.isExportNamedDeclaration()) return true;

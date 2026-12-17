@@ -35,7 +35,11 @@ async function print(ast) {
   return prettier.format(code, { ...options, parser: 'babel' });
 }
 
-/** Lays a module out with Prettier, and spells the minifier's !0 / !1 as true / false (the canonical form counts them equal). */
+/**
+ * Lays a module out with Prettier, and spells the minifier's !0 / !1 as true / false (the canonical form counts them equal).
+ * For minified code only: the Babel round trip drops the source's line breaks, so Prettier then opens every object on its own
+ * lines. A hand-written file (src/adventure/*.js, batch 29) is laid out by running Prettier on its text, then checked.
+ */
 async function formatModule(code) {
   const ast = parse(code, PARSE_OPTIONS);
   traverse(ast, {
@@ -78,6 +82,10 @@ async function renameBindings(code, renames) {
     }
     return found.map((binding, i) => ({ key, binding, newName: wanted[i] }));
   });
+  // every identifier as written, before anything is renamed: the result is the source with only the renamed ones rewritten, so a
+  // hand-written file keeps its layout (printing the tree again would put every object literal on lines of its own)
+  const written = new Map();
+  traverse(ast, { Identifier: (nodePath) => void written.set(nodePath.node, { name: nodePath.node.name, key: nodePath.key }) });
   // through unique temporary names first, so a new name may be one another target is giving up: { a: 'y', y: 'replay' }
   targets.forEach(({ binding }, i) => binding.scope.rename(binding.identifier.name, `__renaming${i}__`));
   for (const { key, binding, newName } of targets) {
@@ -87,7 +95,37 @@ async function renameBindings(code, renames) {
     if (programScope.globals[newName]) throw new Error(`"${key}" → ${newName}: the module uses the global ${newName}`);
     binding.scope.rename(binding.identifier.name, newName);
   }
-  return print(ast);
+  const options = await prettier.resolveConfig(path.join(ROOT, 'src', 'any.js'));
+  return prettier.format(rewriteNames(code, written), { ...options, parser: 'babel' });
+}
+
+/**
+ * The source with each renamed identifier rewritten where it is written. A shorthand writes two identifiers in one place, and its
+ * public half keeps its name: { a } becomes { a: count }, export { a } becomes export { count as a }, import { a } becomes
+ * import { a as count }.
+ */
+function rewriteNames(code, written) {
+  const atStart = new Map(); // start offset → the identifiers written there
+  for (const [node, before] of written) atStart.set(node.start, [...(atStart.get(node.start) || []), { node, ...before }]);
+  const edits = [];
+  for (const [start, identifiers] of atStart) {
+    const renamed = identifiers.find(({ node, name }) => node.name !== name);
+    if (!renamed) continue;
+    const kept = identifiers.find(({ node, name }) => node.name === name),
+      newName = renamed.node.name,
+      oldName = renamed.name;
+    const text = !kept
+      ? newName
+      : kept.key === 'exported'
+        ? `${newName} as ${oldName}`
+        : kept.key === 'imported'
+          ? `${oldName} as ${newName}`
+          : `${oldName}: ${newName}`;
+    edits.push([start, renamed.node.end, text]);
+  }
+  let result = code;
+  for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0])) result = result.slice(0, start) + text + result.slice(end);
+  return result;
 }
 
 /** Where two canonical forms first differ, with some context, or null when they are the same. */

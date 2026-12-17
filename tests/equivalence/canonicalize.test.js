@@ -22,6 +22,8 @@ test('import and export names are public, their locals are not', () => {
   same('const a=1;export{a as b}', 'const count = 1; export { count as b };');
   differ('const a=1;export{a as b}', 'const a = 1; export { a as c };');
   differ('export function f(){}', 'export function g() {}');
+  same('export function f(a){const b=a;return b}', 'export function f(value) { const copy = value; return copy; }');
+  differ('export function f(a){return a}', 'export function f(a) { return b; }');
 });
 
 test('shorthand properties keep their key', () => {
