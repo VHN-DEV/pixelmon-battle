@@ -4,4 +4,4 @@
 // are the engine's. Only orbs are changed: arcs crawling over a body, body auras and glowing fists keep the engine's timing.
 // One file per type. tools/legend-moves/probes/orb-scan.js measures each orb's growth. Each find must occur exactly once
 // (engine/build.js).
-module.exports = [...require('./electric')];
+module.exports = [...require('./electric'), ...require('./fighting')];
