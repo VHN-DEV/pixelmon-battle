@@ -991,6 +991,18 @@
       "to": "src/app.js",
       "check": "ast",
       "vendorSha256": "5080bffc59c9d6570b2625066836c6fc4a47e520841fb084454bad3c149f59e0"
+    },
+    {
+      "from": "vendor/pixelmon-battle/rrweb-record.js",
+      "to": "public/rrweb-record.js",
+      "check": "bytes",
+      "vendorSha256": "d7bd2f2cbc76d3ba9a16c524b7a796d8ab0ef1e806f5bf730b659f4866ebef4a"
+    },
+    {
+      "from": "vendor/pixelmon-battle/vendor/three/three.bundle.js",
+      "to": "public/vendor/three/three.bundle.js",
+      "check": "bytes",
+      "vendorSha256": "ff1fd60d670a07bbbc066543f37519cb6b1070953004fd3a3047a99d74777cb1"
     }
   ]
 }

@@ -1,5 +1,5 @@
 // Builds the GitHub Pages site into _site/:
-// - dist/ (src/ minified), public/ and vendor/pixelmon-battle/, merged the way the dev server serves them;
+// - dist/ (src/ minified) and public/, merged the way the dev server serves them;
 // - shiny sheets and 3D models are left out, because Pages allows 1 GB a site;
 // - every root path ("/assets/…", '/roster.js') is moved under the repository's folder (/pixelmon-battle/…),
 //   because a project site is served from a sub-folder. The source in the repository keeps its root paths.
@@ -13,8 +13,8 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 
 execFileSync(process.execPath, [path.join(__dirname, 'build.js')], { stdio: 'inherit' });
 fs.rmSync(OUT, { recursive: true, force: true });
-// lowest layer first: public/ replaces vendor's files of the same name, and dist/ replaces both (as in scripts/dev-server.js)
-for (const layer of ['vendor/pixelmon-battle', 'public', 'dist']) {
+// lowest layer first: dist/ replaces public/'s files of the same name (as in scripts/dev-server.js)
+for (const layer of ['public', 'dist']) {
   const from = path.join(ROOT, layer);
   fs.cpSync(from, OUT, { recursive: true, filter: f => !LEAVE_OUT.some(x => `${path.relative(from, f).replace(/\\/g, '/')}/`.startsWith(x)) });
 }
@@ -26,7 +26,7 @@ fs.writeFileSync(shinyFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(shiny
 // root paths → BASE: only quoted strings and CSS url() that start with one of the site's own top-level names, so a "/" used
 // for anything else (split('/'), regular expressions) is left alone
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const TOP = [...new Set(['vendor/pixelmon-battle', 'public', 'dist'].flatMap(l => fs.readdirSync(path.join(ROOT, l))))].map(esc).join('|');   // from the layers, not _site, so a left-out folder (models3d) still moves under BASE and 404s there
+const TOP = [...new Set(['public', 'dist'].flatMap(l => fs.readdirSync(path.join(ROOT, l))))].map(esc).join('|');   // from the layers, not _site, so a left-out folder (models3d) still moves under BASE and 404s there
 const quoted = new RegExp(`(["'\`])\\/(?=(?:${TOP})(?:[/"'\`?#]))`, 'g'), cssUrl = new RegExp(`url\\((["']?)\\/(?=(?:${TOP})[/"')?#])`, 'g');
 let rewritten = 0, bytes = 0, files = 0;
 for (const f of walk(OUT)) {

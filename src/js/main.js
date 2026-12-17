@@ -1,4 +1,4 @@
-// Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js from vendor/pixelmon-battle/.
+// Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js (built from engine/).
 import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_RINGS, ringPlan, startRingUse } from '/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/js/weather.js';
 import { installDayNight, timeSetterOf } from '/js/day-night.js';

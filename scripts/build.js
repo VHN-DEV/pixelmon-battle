@@ -1,7 +1,7 @@
 // Builds src/ into dist/: every file in src/js and src/css minified to .min.js / .min.css, and the pages pointed at them; every
 // other file of src/ (code moved out of vendor/, served at its old path) minified (.js, .css) or copied, keeping its name; and
 // engine.bundle.js built from engine/ (engine/build.js).
-// public/ and vendor/pixelmon-battle/ are not copied: the dev server (--dist) and the APK serve them next to dist/.
+// public/ is not copied: the dev server (--dist) and the APK serve it next to dist/.
 // Run: npm run build
 const fs = require('fs'), path = require('path'), { transformSync } = require('esbuild');
 const { buildEngine } = require('../engine/build');

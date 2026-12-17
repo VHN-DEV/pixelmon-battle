@@ -3,9 +3,9 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const CORE = ['Idle', 'Walk', 'Attack', 'Shoot', 'Charge', 'Swing', 'Double', 'Hop', 'Rotate', 'Hurt', 'Sleep'];
-const siteAnims = read('vendor/pixelmon-battle/assets/sprites/anims.json'), advAnims = read('public/adventure/anims.json');
+const siteAnims = read('public/assets/sprites/anims.json'), advAnims = read('public/adventure/anims.json');
 const models = read('public/models3d/manifest.json').models, species = Object.values(read('public/adventure/species.json'));
-const nameOf = Object.fromEntries(read('vendor/pixelmon-battle/roster.json').map(p => [p.key, p.name]));
+const nameOf = Object.fromEntries(read('public/roster.json').map(p => [p.key, p.name]));
 
 // one row per sprite set the game fights with; an animation that is only a copy of another one (copyOf) counts as missing
 const rows = [];
@@ -13,7 +13,7 @@ const add = (name, dex, group, anims) => {
   const real = new Set(Object.entries(anims?.anims || {}).filter(([, a]) => !a.copyOf).map(([k]) => k));
   rows.push({ name, dex, group, missing: CORE.filter(a => !real.has(a)), model: !!models[dex] });
 };
-for (const p of read('vendor/pixelmon-battle/roster.json')) add(p.name, p.dex, 'Web: đấu hạng', siteAnims[p.dex]);
+for (const p of read('public/roster.json')) add(p.name, p.dex, 'Web: đấu hạng', siteAnims[p.dex]);
 for (const p of species) {
   if (!p.pmd) add(p.name, p.dex, 'Web: Adventure', advAnims[p.dex] || siteAnims[p.dex]);
   else if (p.skinOf) add(`${nameOf[p.skinOf] || p.name} (skin ${p.skin || p.dex})`, p.dex, 'pmd-sprites: skin', advAnims[p.dex]);
@@ -34,7 +34,7 @@ const md = [
   '|---|---:|---:|---:|---:|',
   ...GROUPS.map(g => { const r = rows.filter(x => x.group === g), full = r.filter(x => !x.missing.length).length; return `| ${g} | ${r.length} | ${full} | ${r.length - full} | ${r.filter(x => x.model).length} |`; }),
   '',
-  'Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<Tên>-Shadow.png`, `<Tên>-Offsets.png` (theo định dạng SpriteCollab) vào `public/assets/sprites/<dex>/`, thêm mục tương ứng vào `AnimData.xml` và vào `public/adventure/anims.json` (loài của web: `vendor/pixelmon-battle/assets/sprites/anims.json`), rồi chạy lại `npm run animations`.',
+  'Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<Tên>-Shadow.png`, `<Tên>-Offsets.png` (theo định dạng SpriteCollab) vào `public/assets/sprites/<dex>/`, thêm mục tương ứng vào `AnimData.xml` và vào `public/adventure/anims.json` (loài của web: `public/assets/sprites/anims.json`), rồi chạy lại `npm run animations`.',
   '',
   `<details><summary>Thiếu hoạt ảnh (${rows.filter(x => x.missing.length).length})</summary>`,
   '',

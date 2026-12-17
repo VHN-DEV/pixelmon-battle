@@ -59,7 +59,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── adventure/         species.json, anims.json (của web + loài từ pmd-sprites) và tài nguyên Adventure
 │   └── assets/ audio/ baked2/ models3d/ bundles/ fonts/ …   Tài nguyên game (ảnh, âm thanh, mô hình 3D…)
 │
-├── vendor/pixelmon-battle/  Mã của web game (engine.bundle.js, roster.js, app.js…)
+├── vendor/pixelmon-battle/  Bản gốc của web game, chỉ để tham chiếu: không còn được phục vụ, sẽ bị xoá
 ├── scripts/
 │   ├── dev-server.js      Server phát triển (cổng 8765)
 │   ├── build.js           Nén src/ → dist/
@@ -80,9 +80,8 @@ Mỗi URL được lấy từ thư mục đầu tiên có file đó:
 
 1. `src/` (hoặc `dist/` khi preview và trong APK)
 2. `public/`
-3. `vendor/pixelmon-battle/`
 
-Vì vậy, file của game trong `public/` (ví dụ `shiny.json`, `adventure/species.json`) sẽ thay file cùng tên của web.
+`vendor/pixelmon-battle/` (bản gốc của web) không còn được phục vụ: mọi file của nó đã có bản trong `src/` hoặc `public/`.
 Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, không tải gì từ mạng.
 
 ### Quy ước
@@ -121,7 +120,7 @@ Loài không có mô hình 3D thì trận có nó chỉ chạy 2D. "Web" là cá
 | pmd-sprites: dạng | 184 | 132 | 52 | 0 |
 | pmd-sprites: skin | 554 | 468 | 86 | 1 |
 
-Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<Tên>-Shadow.png`, `<Tên>-Offsets.png` (theo định dạng SpriteCollab) vào `public/assets/sprites/<dex>/`, thêm mục tương ứng vào `AnimData.xml` và vào `public/adventure/anims.json` (loài của web: `vendor/pixelmon-battle/assets/sprites/anims.json`), rồi chạy lại `npm run animations`.
+Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<Tên>-Shadow.png`, `<Tên>-Offsets.png` (theo định dạng SpriteCollab) vào `public/assets/sprites/<dex>/`, thêm mục tương ứng vào `AnimData.xml` và vào `public/adventure/anims.json` (loài của web: `public/assets/sprites/anims.json`), rồi chạy lại `npm run animations`.
 
 <details><summary>Thiếu hoạt ảnh (297)</summary>
 

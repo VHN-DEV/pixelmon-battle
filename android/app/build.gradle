@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 // The web root, merged the way scripts/dev-server.js --dist serves it: dist/ (src/ minified by scripts/build.js) first,
-// then public/, then vendor/pixelmon-battle/
+// then public/
 def root = file('../..')
 def webDir = layout.buildDirectory.dir('web').get().asFile
 def buildWeb = tasks.register('buildWeb', Exec) {
@@ -11,13 +11,12 @@ def buildWeb = tasks.register('buildWeb', Exec) {
 // An APK holds at most 65,535 files and these folders alone have ~100k: they go into one asset, pack.bin, which
 // MainActivity reads by the offsets in pack.idx ("path<TAB>offset<TAB>length" per line)
 def packed = ['assets/sprites', 'baked2']
-def roots = ['dist', 'public', 'vendor/pixelmon-battle'].collect { new File(root, it) }
+def roots = ['dist', 'public'].collect { new File(root, it) }
 def packDir = layout.buildDirectory.dir('pack').get().asFile
 def syncWeb = tasks.register('syncWeb', Sync) {
   dependsOn buildWeb
   from(new File(root, 'dist'))
   from(new File(root, 'public'))
-  from(new File(root, 'vendor/pixelmon-battle'))
   into webDir
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE   // the first copy wins: the demo's files replace the site's of the same name
   exclude packed.collect { it + '/**' }

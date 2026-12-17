@@ -1,4 +1,5 @@
-// Dev server: serves src/ (or dist/ with --dist), then public/, then vendor/pixelmon-battle/, the first that has the file.
+// Dev server: serves src/ (or dist/ with --dist), then public/, the first that has the file. vendor/pixelmon-battle/ is no longer
+// served: every file of it is in src/ or public/ (tools/restructure/migrated.json).
 // /engine.bundle.js is built from engine/ (the PB Ranked engine and Pixelmon Battle's patches: engine/build.js); dist/ has it built.
 // Run: npm run dev (src/)  or  npm run preview (build, then dist/)  →  http://localhost:8765
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -7,9 +8,9 @@ const { editedVendorCopies } = require('../tools/restructure/moved-files');
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT) || 8765;   // (the tests start their own server on another port)
 const DIST = process.argv.includes('--dist');
-const ROOTS = [path.join(ROOT, DIST ? 'dist' : 'src'), path.join(ROOT, 'public'), path.join(ROOT, 'vendor', 'pixelmon-battle')];
+const ROOTS = [path.join(ROOT, DIST ? 'dist' : 'src'), path.join(ROOT, 'public')];
 
-// shortcut: only while the restructure moves files out of vendor/ (tools/restructure); goes with vendor/ leaving ROOTS
+// shortcut: only while vendor/pixelmon-battle/ is still in the repository (tools/restructure); goes when it is deleted
 for (const { from, to } of editedVendorCopies()) console.warn(`WARNING: ${from} was edited after it moved to ${to}. The game uses ${to}, so that edit has no effect: make it there.`);
 
 // the engine, built again whenever one of its files changed (a patch edited, added or removed)
