@@ -144,4 +144,9 @@ module.exports = [
     prelude: [fileOf('16-reshiram-flares', 'prelude.js')],
     edits: require('./16-reshiram-flares/edits'),
   },
+  {
+    name: '18-charge-growth',
+    summary: "The engine's own moves' gathering orbs grow steadily from a dot to full size through the whole charge, as every gathering orb here does, where they popped in half grown or filled too early.",
+    edits: require('./18-charge-growth/edits'),
+  },
 ];

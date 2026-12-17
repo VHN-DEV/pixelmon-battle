@@ -1,6 +1,6 @@
 # usage: bash setupL.sh "Keldeo" "Lugia" "Dialga" -> opens the game (dev server :8765) in the headless Chrome, picks these cards and starts a battle; the moment the fight starts nobody may switch or think,
 # so the lead (the first name) is still out when legendfire.js runs.
-export PORT=9334
+export PORT=${PORT:-9334}
 NAMES=$(printf "'%s'," "$@")
 node cdp.js open "http://localhost:8765/?debug=1" >/dev/null
 node cdp.js eval "(async()=>{window.__errs=[];addEventListener('error',e=>__errs.push(e.message));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)));const card=n=>[...document.querySelectorAll('#roster .card')].find(c=>c.querySelector('.nm').textContent===n);for(const n of [${NAMES}])card(n).click();for(let i=0;i<40&&document.getElementById('findBtn').disabled;i++)await new Promise(r=>setTimeout(r,500));document.getElementById('findBtn').click();for(let i=0;i<600&&!(window.__game&&__game.b&&__game.b.phase==='fight'&&__game.b.fighters[1]);i++)await new Promise(r=>setTimeout(r,100));const b=__game.b;for(const t of [...b.teams,...(b.rk?.sides||[])]){t.lastSwitch=1e12;t.enteredAt=1e12}for(const f of b.fighters){f.think=()=>{};b.abort(f)}await new Promise(r=>setTimeout(r,1500));return {me:b.fighters[0].name,foe:b.fighters[1]?.name,errs:__errs}})()"
