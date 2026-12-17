@@ -20,6 +20,11 @@ module.exports = [
     replace: 'let t=Math.min(sg1(e),2.2),n=this,l=tg1();l.spotRgb=[120,230,255]',
   },
   {
+    // Dazzling Gleam (meowstic:Dazzling Gleam): the same; its star of light covered a big user.
+    find: 'n=sg1(e),l=this,o=tg1();o.spotRgb=[255,190',
+    replace: 'n=Math.min(sg1(e),2.2),l=this,o=tg1();o.spotRgb=[255,190',
+  },
+  {
     // Electro Ball (plusle:Electro Ball): Plusle's own size is 2.
     find: 'n=qZ1(e),l=this,o={k:0,ball:null,trail:[],',
     replace: 'n=Math.min(qZ1(e),2),l=this,o={k:0,ball:null,trail:[],',
