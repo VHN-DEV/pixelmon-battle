@@ -71,6 +71,43 @@ module.exports = [
     replace: 'chargeDraw(a,e,s,t,n){if(!pbIsSpecies(e,186))return;let l=Math.max',
   },
   {
+    // Hydro Pump (pelipperNM:Hydro Pump, borrowed by Lugia and others): Pelipper fills the pouch under its bill and fires from
+    // the bill. On anyone else the pouch hung beside the head, and the jet's foaming mouth, as wide as the jet, covered the
+    // head. Only Pelipper's pouch fills; a borrower scoops the water up to its mouth and fires from just in front of it.
+    find: 'draw:(z,A)=>Rk5(z,e,r.pouch,A,l,r.wob)',
+    replace: 'draw:(z,A)=>pbIsSpecies(e,279)&&Rk5(z,e,r.pouch,A,l,r.wob)',
+  },
+  {
+    find: 'let N=FG(e,.9),b=[];',
+    replace: 'let N=pbIsSpecies(e,279)?FG(e,.9):pbLmOrbAtMouth(e,e.ang,0,!1),b=[];',
+  },
+  {
+    // Where the jet is drawn from (r.mx, r.my); it still hits from the bill point A. r.cut is how much nearer the target the
+    // drawn jet starts, so its end stays on the target.
+    find: 'let A=FG(e);r.mx=A.x,r.my=A.y;',
+    replace:
+      'let A=FG(e),pbM=pbIsSpecies(e,279)?A:pbLmOrbAtMouth(e,e.ang,r.W*.85,!1);r.mx=pbM.x,r.my=pbM.y,r.cut=(pbM.x-A.x)*Math.cos(r.ang)+(pbM.y-A.y)*Math.sin(r.ang);',
+  },
+  {
+    find: 'if(r.jet<=.02||r.len<3)return;let _=Math.cos(r.ang),I=Math.sin(r.ang),R=r.len,',
+    replace: 'if(r.jet<=.02||r.len<3)return;let _=Math.cos(r.ang),I=Math.sin(r.ang),R=Math.max(3,r.len-(r.cut||0)),',
+  },
+  {
+    // Aeroblast (Lugia's own): the wind streams, the gathering orb and the beam's muzzle orb were centred 9 ahead of the head
+    // point, over Lugia's head. They gather, and the beam leaves, in front of the mouth (the orb's ring reaches 1.6 times its
+    // radius).
+    find: 'let x=E20(e);for(let m=0;m<14;m++)',
+    replace: 'let x=pbLmOrbAtMouth(e,e.ang,(3+12*o.orb)*1.6,!1);for(let m=0;m<14;m++)',
+  },
+  {
+    find: 'let x=E20(e),m=3+12*o.orb;',
+    replace: 'let m=3+12*o.orb,x=pbLmOrbAtMouth(e,e.ang,m*1.6,!1);',
+  },
+  {
+    find: 'let x=E20(e);if(Z9s(p,x.x,x.y',
+    replace: 'let x=pbLmOrbAtMouth(e,e.ang,o.W*.85,!1);if(Z9s(p,x.x,x.y',
+  },
+  {
     // Dark Pulse (blastoiseB:Dark Pulse): Blastoise gathers a dark orb at each cannon and fires a pulse from each; on anyone else
     // the orbs sat at the hand points, on the back or the legs of most. They gather, and the pulses leave, in front of the mouth
     // (pbCannonsOrMouth, prelude.js).
