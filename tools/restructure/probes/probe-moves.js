@@ -28,8 +28,9 @@ async function pageProbe(arg) {
   if (!arg.via.length) sources.push([arg.file, await import(targetUrl)]);
   for (const [name, text] of arg.via)
     sources.push([name, await import(blob(text.split('"/' + arg.file + '"').join(JSON.stringify(targetUrl))))]);
-  // Defs that table.js takes as they are from a custom file are the custom files' business: skip them there.
-  const customDefs = new Set();
+  // Defs that table.js takes as they are from a custom file are the custom files' business: there only which file and key each
+  // entry comes from is recorded (customDefs maps a def to 'file:key'), plus each table's key order.
+  const customDefs = new Map();
   for (const c of [
     'a',
     'b',
@@ -51,8 +52,8 @@ async function pageProbe(arg) {
     'famH',
     'rend',
   ])
-    for (const def of Object.values((await import(location.origin + '/view3d/moves/custom/' + c + '.js')).CUSTOM || {}))
-      customDefs.add(def);
+    for (const [key, def] of Object.entries((await import(location.origin + '/view3d/moves/custom/' + c + '.js')).CUSTOM || {}))
+      customDefs.has(def) || customDefs.set(def, c + ':' + key);
   let skipped = 0;
   let seed = 1;
   const realRandom = Math.random;
@@ -81,10 +82,12 @@ async function pageProbe(arg) {
       const tables = mod.CUSTOM ? { CUSTOM: mod.CUSTOM } : { MOVES3D: mod.MOVES3D, MOVES3D_V2: mod.MOVES3D_V2 };
       for (const [tableName, defs] of Object.entries(tables)) {
         if (!defs) continue;
+        if (!mod.CUSTOM) out[label + ':' + tableName + ':#keys'] = Object.keys(defs).join('|');
         for (const name of Object.keys(defs)) {
           const def = defs[name];
           if (!mod.CUSTOM && customDefs.has(def)) {
             skipped++;
+            out[label + ':' + tableName + ':' + name] = 'custom ' + customDefs.get(def);
             continue;
           }
           const rec = acc();
