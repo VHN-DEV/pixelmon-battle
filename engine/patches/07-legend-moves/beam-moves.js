@@ -3,8 +3,8 @@
 //
 //   Moongeist Beam (Lunala)     a full moon rings it as its wings spread, its third eye opens; a violet beam leaves the tip of its
 //                               head with crescents riding down it.
-//   Dynamax Cannon (Eternatus)  red energy and red Dynamax clouds gather into its core, fired as a thick crimson beam from it (its
-//                               lore: the core's energy is "fired directly from its center").
+//   Dynamax Cannon (Eternatus)  red energy gathers in front of its mouth as red Dynamax clouds billow low round it, fired as a
+//                               thick crimson beam from there (the anime: the energy leaves through its mouth).
 //   Eternabeam (Eternatus)      the same, stronger: an Eternamax aura flares round it, a huge beam ringed with energy; it must
 //                               then recharge.
 //   Prismatic Laser (Necrozma)  the prisms on its body glow white in a red halo and fire lasers of every colour into the target
@@ -283,13 +283,20 @@ function* pbMoongeistBeam(b, user, target, move, helpers) {
 
 /* ---------------------------------------------------------------------------------- Dynamax Cannon and Eternabeam (Eternatus) */
 
-/** Eternatus's core, the red orb in the middle of its body, a little ahead the way it faces. */
-const pbEtCore = (f, facing) => {
-  const c = f.pt('center');
-  return { x: c.x + Math.cos(facing) * f.radius * 0.25, y: c.y + Math.sin(facing) * f.radius * 0.15 };
+/** Eternatus's mouth, under the front of its skull, from its head point in its sprite's pixels: ahead the way it faces, and down. */
+const PB_ET_MOUTH = { ahead: 5.5, down: 4.5 };
+
+/** Where Eternatus's beams leave: an orb of radius r at its mouth, a little out of it the way it faces. */
+const pbEtMouth = (f, facing, r) => {
+  const head = f.pt('head'),
+    ahead = PB_ET_MOUTH.ahead * f.scale + r * 0.4;
+  return {
+    x: head.x + Math.cos(facing) * ahead,
+    y: head.y + Math.sin(facing) * ahead * 0.5 + PB_ET_MOUTH.down * f.scale * f.sy,
+  };
 };
 
-/** Red Dynamax clouds billowing round the user: puffs that swell and drift up. */
+/** Red Dynamax clouds billowing round the user: puffs that swell and drift up round its lower body, short of its head. */
 function pbEtCloud(b, user, spread) {
   const rng = b.vrng,
     a = rng.range(0, Math.PI * 2),
@@ -297,12 +304,12 @@ function pbEtCloud(b, user, spread) {
   b.fx.add({
     x: user.x + Math.cos(a) * r,
     y: user.y + Math.sin(a) * r * 0.5,
-    z: rng.range(0, user.bodyH),
-    vz: rng.range(0.3, 0.8),
+    z: rng.range(0, user.bodyH * 0.35),
+    vz: rng.range(0.15, 0.35),
     drag: 0.04,
     life: rng.int(26, 40),
-    size: rng.range(6, 10),
-    size1: 16,
+    size: rng.range(4, 7),
+    size1: 10,
     stops: PB_BEAM.cloudStops,
     shape: 'glow',
   });
@@ -332,7 +339,7 @@ function pbEtDrawAura(ctx, f, k, t, glow) {
 function* pbDynamaxCannon(b, user, target, move, helpers) {
   const { glow } = helpers;
   yield* pbLmChargedBeam(b, user, target, move, helpers, {
-    from: (state) => pbEtCore(user, state.facing),
+    from: (state) => pbEtMouth(user, state.facing, 9),
     gather: 30,
     fire: 34,
     orb: { colors: PB_BEAM.dynamax, radius: 9 },
@@ -356,7 +363,7 @@ function* pbEternabeam(b, user, target, move, helpers) {
   const { glow } = helpers;
   const aura = { k: 0 };
   const dealt = yield* pbLmChargedBeam(b, user, target, move, helpers, {
-    from: (state) => pbEtCore(user, state.facing),
+    from: (state) => pbEtMouth(user, state.facing, 13),
     gather: 44,
     fire: 44,
     orb: { colors: PB_BEAM.dynamax, radius: 13 },
@@ -381,7 +388,7 @@ function* pbEternabeam(b, user, target, move, helpers) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = `rgba(255,150,170,${0.7 * state.beam})`;
       ctx.lineWidth = 2;
-      pbLmBeamRiders(pbEtCore(user, state.facing), state, t, 40, 6, (x, y) => {
+      pbLmBeamRiders(pbEtMouth(user, state.facing, 13), state, t, 40, 6, (x, y) => {
         ctx.beginPath();
         ctx.ellipse(x, y, 4, 17, state.ang, 0, Math.PI * 2);
         ctx.stroke();
