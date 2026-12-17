@@ -140,13 +140,13 @@ module.exports = [
   },
   {
     name: '16-reshiram-flares',
-    summary: "Reshiram's Blue Flare (a stream of light-blue fire from its mouth that engulfs the target) and Fusion Flare (an orb of orange fire grown at its mouth and hurled), after the anime: a ring of fire round it, its turbine and marks glowing red on its sprite and fire shooting out of the turbine.",
+    summary: "Reshiram's Blue Flare (a stream of light-blue fire from its mouth that engulfs the target) and Fusion Flare (an orb of orange fire grown at its mouth and hurled), after the anime: a ring of fire round it, its turbine and marks glowing red on its sprite and fire shooting out of the turbine (purple from a shiny's, as its Black and White sprite burns).",
     prelude: [fileOf('16-reshiram-flares', 'prelude.js')],
     edits: require('./16-reshiram-flares/edits'),
   },
   {
     name: '17-turbine-glow',
-    summary: "Reshiram's, Zekrom's and the fused Kyurem's turbines light up on their sprites while they use a move or dash, as in the anime, and the fused Kyurem dimly all battle, brightest with their signature moves or their partner's; in the colours and places their sprite artists light them: Reshiram's turbine red, the end of its tail orange (seen from behind, its mouth burning) and its crest's tips; the end of Zekrom's tail light blue with lines of light at its rings (its artist's teal light blue even at rest), and its horn's tip; Black Kyurem's tail and arm blue; White Kyurem's turbine red to gold and the ends of its wings, hair and tail fan red as flame; with a halo round it, electricity crackling over it or embers rising, and specks of light streaming off Zekrom's and Reshiram's tails. Fusion Bolt's lightning from the generator to the body and its rings round the generator are drawn in the sprite's pixels too.",
+    summary: "Reshiram's, Zekrom's and the fused Kyurem's turbines light up on their sprites while they use a move or dash, as in the anime, and the fused Kyurem dimly all battle, brightest with their signature moves or their partner's; in the colours and places their sprite artists light them: Reshiram's turbine red, the end of its tail orange (seen from behind, its mouth burning) and its crest's tips; the end of Zekrom's tail light blue with lines of light at its rings (its artist's teal light blue even at rest), and its horn's tip; Black Kyurem's tail and arm blue; White Kyurem's turbine red to gold and the ends of its wings, hair and tail fan red as flame; with a halo round it, electricity crackling over it or embers rising, and specks of light streaming off Zekrom's and Reshiram's tails. Shiny, in their Black and White sprites' colours: Reshiram purple and pink, Zekrom and Black Kyurem green, White Kyurem's flame unchanged. Zekrom's electricity in Fusion Bolt and Bolt Strike (the lightning from its generator, the rings round it, the shell round its body, the streaks along its path and the bursts where it strikes) is drawn in its sprite's pixels too.",
     prelude: [fileOf('17-turbine-glow', 'prelude.js')],
     edits: require('./17-turbine-glow/edits'),
   },

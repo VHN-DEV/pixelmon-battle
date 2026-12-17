@@ -52,6 +52,17 @@ const PB_RS = {
     [0.7, [215, 60, 25], 0.9],
     [1, [90, 25, 20], 0],
   ],
+  /** A shiny Reshiram's turbine burns purple and pink where the normal one's burns red and orange (its Black and White sprite,
+   *  as patch 17 lights it): its exhaust, and the light round its turbine [rings, mouth]. */
+  shinyJetStops: [
+    [0, [255, 245, 255], 1],
+    [0.15, [245, 200, 235], 1],
+    [0.4, [222, 115, 189], 1],
+    [0.7, [181, 24, 222], 0.9],
+    [1, [60, 10, 80], 0],
+  ],
+  turbineGlow: [[255, 80, 30], [255, 220, 150]],
+  shinyTurbineGlow: [[200, 60, 220], [255, 220, 245]],
   /** The ring of fire's layers, outside in: a soft haze, then its body to its white-hot core (no dark rim: it reads as light). */
   blueTongue: ['rgba(40,110,255,0.3)', '#1f5ee8', '#3f9bff', '#a6e2ff', '#f4fcff'],
   fireTongue: ['rgba(255,90,20,0.3)', '#d23a0c', '#ff7a1a', '#ffc845', '#fff6d8'],
@@ -115,10 +126,11 @@ function pbRsDrawFireRing(ctx, f, k, t, back, colours, unit) {
  *  round it and a white-hot one at its mouth, where its exhaust (pbRsTailFlames) leaves (patch 17 lights the sprite). */
 function pbRsDrawTailFire(ctx, f, k, burst, unit, glow) {
   const turbine = pbRsTail(f, 26),
-    mouth = pbRsTail(f, 30);
-  glow(ctx, turbine.x, turbine.y, 12 * unit * (1 + 0.5 * burst), [255, 80, 30], 0.3 * k);
+    mouth = pbRsTail(f, 30),
+    [rings, hot] = f.rkShiny ? PB_RS.shinyTurbineGlow : PB_RS.turbineGlow;
+  glow(ctx, turbine.x, turbine.y, 12 * unit * (1 + 0.5 * burst), rings, 0.3 * k);
   // White-hot mostly as it flares: while it gathers the rings' red glow on the sprite should show.
-  glow(ctx, mouth.x, mouth.y, 4 * unit * (1 + 0.8 * burst), [255, 220, 150], k * (0.25 + 0.45 * burst));
+  glow(ctx, mouth.x, mouth.y, 4 * unit * (1 + 0.8 * burst), hot, k * (0.25 + 0.45 * burst));
 }
 
 /**
@@ -250,7 +262,7 @@ function pbRsTailFlames(b, f, k, burst) {
       life: Math.round(rng.int(8, 14) * (1 + 0.5 * burst)),
       size: glow ? 3 : rng.range(1.4, 2.2),
       size1: glow ? 6 : rng.range(3, 4.2),
-      stops: PB_RS.jetStops,
+      stops: f.rkShiny ? PB_RS.shinyJetStops : PB_RS.jetStops,
       shape: glow ? 'glow' : 'pxball',
       add: glow,
       layer,

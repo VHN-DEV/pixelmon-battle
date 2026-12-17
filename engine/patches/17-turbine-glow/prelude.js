@@ -13,14 +13,12 @@
 // fighter's sprite is drawn (edits.js).
 
 /** Reshiram's sprite colours that light up (its sprite in Black and White): the rings of its turbine and the marks on its wings
- *  and body burn red, the inside of its turbine and its rim orange. [[its colours, normal and shiny], [cool, hot]] */
+ *  and body burn red, the inside of its turbine and its rim orange. [[its colours], [cool, hot]] */
 const PB_RS_GLOW_COLOURS = [
-  [[[213, 228, 247], [212, 193, 81]], [[220, 50, 40], [255, 140, 40]]], // rings and marks
-  [[[182, 149, 42]], [[190, 40, 35], [240, 110, 35]]], // the shiny's rings and marks, shaded
-  [[[156, 103, 57]], [[150, 30, 30], [210, 80, 30]]],
-  [[[232, 192, 168], [233, 162, 211]], [[255, 140, 40], [255, 240, 170]]], // inside the turbine
-  [[[248, 128, 40], [206, 74, 206]], [[255, 110, 30], [255, 210, 90]]], // its rim
-  [[[192, 56, 72], [181, 25, 222]], [[220, 40, 30], [255, 120, 40]]],
+  [[[213, 228, 247]], [[220, 50, 40], [255, 140, 40]]], // rings and marks
+  [[[232, 192, 168]], [[255, 140, 40], [255, 240, 170]]], // inside the turbine
+  [[[248, 128, 40]], [[255, 110, 30], [255, 210, 90]]], // its rim
+  [[[192, 56, 72]], [[220, 40, 30], [255, 120, 40]]],
 ];
 
 /** The two tips of Reshiram's crest, orange: `tones`, dark to light and one lighter still for the hot pulse, a pixel's tone by
@@ -60,10 +58,38 @@ const PB_RS_TAIL = {
   },
 };
 
+/** Shiny Reshiram (its sheets told apart by their colours, `palette`'s): its rings gold, and where the normal one burns red and
+ *  orange it burns purple and pink, as its Black and White sprite (the flame's 255,99,49, 255,165,49 and 222,41,8 are 206,74,206,
+ *  222,115,189 and 181,24,222) and Poképédia ("sa queue brûle en pourpre") have it. In place of PB_RS_GLOW_COLOURS, PB_RS_CREST's
+ *  and PB_RS_TAIL's colours. */
+const PB_RS_SHINY = {
+  palette: [
+    [[[212, 193, 81]], [[181, 24, 222], [222, 115, 189]]], // rings and marks
+    [[[182, 149, 42]], [[150, 20, 190], [206, 74, 206]]], // shaded
+    [[[156, 103, 57]], [[120, 16, 160], [181, 24, 222]]],
+    [[[233, 162, 211]], [[222, 115, 189], [255, 225, 245]]], // inside the turbine
+    [[[206, 74, 206]], [[206, 74, 206], [239, 165, 206]]], // its rim
+    [[[181, 25, 222]], [[181, 24, 222], [222, 115, 189]]],
+  ],
+  crest: { ...PB_RS_CREST, tones: [[120, 16, 160], [181, 24, 222], [206, 74, 206], [222, 115, 189], [245, 200, 235]] },
+  tail: {
+    ...PB_RS_TAIL,
+    rim: [[206, 74, 206], [239, 165, 206]],
+    glow: [[222, 115, 189], [245, 200, 230]],
+    core: [[239, 165, 206], [255, 235, 250]],
+    halo: [210, 90, 220],
+    motes: [[255, 235, 250], [220, 110, 210]],
+    opening: {
+      ...PB_RS_TAIL.opening,
+      shades: [[[206, 74, 206], [239, 165, 206]], [[181, 24, 222], [222, 115, 189]], [[222, 115, 189], [255, 225, 245]]],
+    },
+  },
+};
+
 /**
  * The turbines and when and how they light. `always`, how bright in battle when not using a move (0 dark); `signature`, the moves
  * that light it brightest, and `partners`, the other dragon's moves that do. Where: Reshiram's colours are its own (`palette`;
- * its crest's tips, `crest`; the end of its tail, `tail`). Zekrom's and Kyurem's turbines share their body's greys and whites,
+ * its crest's tips, `crest`; the end of its tail, `tail`; the shiny's, `shiny`). Zekrom's and Kyurem's turbines share their body's greys and whites,
  * so theirs is found frame by frame from the middle of the body: `rows`, its [across, down, radius] on the rows facing down-right, right, up-right and up
  * (the rows facing left mirror them; facing the viewer the body hides it), in units of the body's size (the square root of its
  * pixel count), so that every sprite set of a species shares them; measured on each species' standing sprite. Lit there:
@@ -92,7 +118,8 @@ const PB_TB_ZEKROM = {
         motes: [[230, 250, 255], [90, 200, 255]],
       },
       {
-        tones: [[0, 58, 33], [16, 99, 58], [8, 156, 49], [33, 206, 90], [123, 230, 132], [205, 250, 205]],
+        // its Black and White sprite's shiny green, the lightest its highlight
+        tones: [[0, 58, 33], [16, 99, 58], [8, 156, 49], [33, 206, 90], [123, 230, 132], [214, 255, 173]],
         from: [[[0, 0, 0], 0], [[18, 28, 26], 0], [[40, 52, 33], 1], [[49, 68, 65], 2], [[58, 90, 99], 3], [[58, 115, 132], 4]],
         halo: [60, 220, 110],
         bolt: [[60, 220, 120], [220, 255, 230]],
@@ -117,11 +144,13 @@ const PB_TB_ZEKROM = {
         bolt: [[40, 140, 255], [210, 240, 255]],
       },
       {
-        tones: [[0, 123, 55], [9, 226, 107], [170, 255, 200]],
+        // pure green, as its Black 2 and White 2 sprite (41,107,41 and 66,255,66), its 3D model and Poképédia have it, not its
+        // artist's sea green
+        tones: [[41, 107, 41], [66, 255, 66], [190, 255, 190]],
         from: [[[35, 34, 49], 1]],
         drawn: [[[0, 123, 55], 1], [[9, 226, 107], 1]],
-        halo: [40, 220, 120],
-        bolt: [[40, 220, 120], [210, 255, 230]],
+        halo: [60, 230, 60],
+        bolt: [[60, 220, 60], [215, 255, 215]],
       },
     ],
     rows: [[-0.62, 0.17, 0.22], [-0.39, 0.22, 0.24], [-0.31, 0.39, 0.23], [-0.04, 0.46, 0.24]], // its generator
@@ -152,6 +181,7 @@ const PB_TB_ZEKROM = {
     palette: PB_RS_GLOW_COLOURS,
     crest: PB_RS_CREST,
     tail: PB_RS_TAIL,
+    shiny: PB_RS_SHINY,
   };
 /** Turbines by sprite set (dex). */
 const PB_TURBINES = {
@@ -566,9 +596,18 @@ function pbTurbineSheets(anim, turbine, idle) {
       for (let row = 0; row * anim.h < height; row++)
         for (let col = 0; col * anim.w < width; col++) each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h]);
     },
-    spots = new Map();
+    spots = new Map(),
+    counts = new Map(); // how many pixels of each colour (black aside) it has
+  for (let i = 0; i < px.length; i += 4) {
+    const colour = `${px[i]},${px[i + 1]},${px[i + 2]}`;
+    if (px[i + 3] >= 200 && colour !== '0,0,0') counts.set(colour, (counts.get(colour) || 0) + 1);
+  }
+  const many = (colours) => colours.reduce((n, rgb) => n + (counts.get(rgb.join()) || 0), 0),
+    paletted = (palette) => many(palette.flatMap(([colours]) => colours));
   let set = null;
+  if (turbine.shiny && paletted(turbine.shiny.palette) > paletted(turbine.palette)) turbine = { ...turbine, ...turbine.shiny };
   if (turbine.palette) {
+    set = turbine.tail; // its tail's colours, for its halo and specks
     const palette = new Map(turbine.palette.flatMap(([colours, lit]) => colours.map((rgb) => [rgb.join(), lit])));
     for (let i = 0; i < px.length; i += 4) {
       const lit = px[i + 3] > 200 && palette.get(`${px[i]},${px[i + 1]},${px[i + 2]}`);
@@ -585,13 +624,8 @@ function pbTurbineSheets(anim, turbine, idle) {
         if (spot) spots.set(`${row},${col}`, spot);
       });
   } else {
-    // The set whose colours (black aside) the sheet has most of: normal or shiny.
-    const counts = new Map();
-    for (let i = 0; i < px.length; i += 4) {
-      const colour = `${px[i]},${px[i + 1]},${px[i + 2]}`;
-      if (px[i + 3] >= 200 && colour !== '0,0,0') counts.set(colour, (counts.get(colour) || 0) + 1);
-    }
-    const has = (s) => s.from.reduce((n, [rgb]) => n + (rgb.join() === '0,0,0' ? 0 : counts.get(rgb.join()) || 0), 0);
+    // The set whose colours the sheet has most of: normal or shiny.
+    const has = (s) => many(s.from.map(([rgb]) => rgb));
     set = turbine.sets.reduce((best, s) => (has(s) > has(best) ? s : best));
     const learnt = turbine.learn && idle?.sheet ? pbTbTemplates(idle, turbine, set) : null;
     cells((row, col, cell) => {
@@ -610,9 +644,9 @@ function pbTurbineSheets(anim, turbine, idle) {
   return made;
 }
 
-/** A line through `points` ([x, y]) crisp in pixels `px` big: one pixel wide in `core`'s colour, edged in `edge`'s (if any),
- *  at opacity `k`. */
-function pbTbPixelLine(ctx, points, px, core, edge, k) {
+/** A line through `points` ([x, y]) crisp in pixels `px` big: `thick` pixels wide in `core`'s colour, edged in `edge`'s (if
+ *  any), at opacity `k`. */
+function pbTbPixelLine(ctx, points, px, core, edge, k, thick = 1) {
   const snap = (v) => Math.round(v / px) * px,
     cells = new Map(); // its pixels, by place
   for (let i = 1; i < points.length; i++) {
@@ -620,8 +654,10 @@ function pbTbPixelLine(ctx, points, px, core, edge, k) {
       [bx, by] = points[i],
       steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / px));
     for (let t = 0; t <= steps; t++) {
-      const cell = [snap(ax + ((bx - ax) * t) / steps), snap(ay + ((by - ay) * t) / steps)];
-      cells.set(cell.join(), cell);
+      const x = snap(ax + ((bx - ax) * t) / steps),
+        y = snap(ay + ((by - ay) * t) / steps);
+      for (let dx = 0; dx < thick * px; dx += px)
+        for (let dy = 0; dy < thick * px; dy += px) cells.set([x + dx, y + dy].join(), [x + dx, y + dy]);
     }
   }
   if (edge) {
@@ -660,22 +696,44 @@ function pbTbSparks(ctx, glow, x, y, r, away, scale, tick, k, bolt) {
   }
 }
 
-/** Fusion Bolt's lightning from the generator to the body (the engine's Oz1, `points` its jagged line), crisp in fighter `e`'s
- *  sprite pixels as the rest of it: a white-blue line (dark, as the engine draws every other one) edged in `rgb`, flickering
- *  out over 4 ticks as the engine's k7 does; `glow` the engine's additive glow (B). */
-function pbTbBoltVisual(a, e, points, rgb, dark, glow) {
-  const life = 4,
-    line = points.map((p) => [p.x, p.y]),
-    mid = line[line.length >> 1];
+/** How big fighter `f`'s sprite pixels are on screen. */
+const pbTbPx = (f) => Math.max(1, Math.round(Math.abs(f.sx * f.scale)));
+
+/** Zekrom's lightning along `points` ({x, y}), in place of the engine's smooth uQ lines: crisp in fighter `f`'s sprite pixels,
+ *  at opacity `k`, a pale line edged in `rgb`, or (dark, the engine's other kind) `rgb` edged in near-black so it still shows
+ *  on a black body; two pixels wide where the engine's is `w` past 2.5 (the bolts from the sky); in a soft glow of `rgb`, as
+ *  uQ's. */
+function pbTbPixelBolt(ctx, f, points, rgb, k, dark, w = 1) {
+  if (k <= 0.01 || points.length < 2) return;
+  const px = pbTbPx(f),
+    thick = w > 2.5 ? 2 : 1;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(${rgb},${0.16 * k})`;
+  ctx.lineWidth = 3 * px * thick;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.stroke();
+  ctx.restore();
+  const [core, edge] = dark ? [rgb, [12, 10, 28]] : [[220, 240, 255], rgb];
+  pbTbPixelLine(ctx, points.map((p) => [p.x, p.y]), px, core, edge, k, thick);
+}
+
+/** Points ({x, y}) round an ellipse at (x, y), `rx` by `ry`, closed. */
+const pbTbEllipse = (x, y, rx, ry) =>
+  Array.from({ length: 25 }, (_, n) => ({ x: x + Math.cos((n / 24) * Math.PI * 2) * rx, y: y + Math.sin((n / 24) * Math.PI * 2) * ry }));
+
+/** Fusion Bolt's lightning from the generator to fighter `e`'s body (the engine's Oz1, `points` its jagged line), flickering
+ *  out over 4 ticks as the engine's k7 does. */
+function pbTbBoltVisual(a, e, points, rgb, dark) {
+  const life = 4;
   return a.visual({
     layer: 'top',
     life,
     draw: (ctx, h, f) => {
-      const u = 1 - f / life,
-        k = (u < 0.35 ? u / 0.35 : 1) * (Math.floor(f) % 3 === 1 ? 0.55 : 1);
-      if (k <= 0.01) return;
-      glow(ctx, mid[0], mid[1], 14, rgb, 0.25 * k);
-      pbTbPixelLine(ctx, line, Math.max(1, Math.round(Math.abs(e.sx * e.scale))), dark ? [12, 10, 28] : [220, 240, 255], rgb, k);
+      const u = 1 - f / life;
+      pbTbPixelBolt(ctx, e, points, rgb, (u < 0.35 ? u / 0.35 : 1) * (Math.floor(f) % 3 === 1 ? 0.55 : 1), dark);
     },
   });
 }
@@ -683,7 +741,7 @@ function pbTbBoltVisual(a, e, points, rgb, dark, glow) {
 /** Fusion Bolt's two rings spinning round the generator `gen` (the engine's q5s draws them as thin ellipses), crisp in fighter
  *  `e`'s sprite pixels: the inner in `rgb`, the outer white, `spin` and `gk` (0 to 1, how charged) the engine's. */
 function pbTbBoltRings(ctx, e, gen, spin, gk, rgb) {
-  const px = Math.max(1, Math.round(Math.abs(e.sx * e.scale))),
+  const px = pbTbPx(e),
     r = 6 + 5 * gk;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
