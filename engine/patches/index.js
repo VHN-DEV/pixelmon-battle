@@ -155,4 +155,10 @@ module.exports = [
     summary: "The engine's own moves' gathering orbs grow steadily from a dot to full size through the whole charge, as every gathering orb here does, where they popped in half grown or filled too early.",
     edits: require('./18-charge-growth/edits'),
   },
+  {
+    name: '19-orb-at-mouth',
+    summary: "The engine's own gathering orbs, drawn for one species and borrowed by many, gather where the anime has them on whoever uses the move: a thrown ball between real hands or in front of the mouth, a beam's orb in front of the mouth; never over a head or on a body part the user does not have.",
+    prelude: [fileOf('19-orb-at-mouth', 'prelude.js')],
+    edits: require('./19-orb-at-mouth/edits'),
+  },
 ];

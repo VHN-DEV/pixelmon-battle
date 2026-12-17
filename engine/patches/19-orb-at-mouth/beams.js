@@ -1,0 +1,118 @@
+// Beams, pulses and breaths (patch 19-orb-at-mouth, see edits.js): the orb they fire from gathers just in front of the mouth
+// (pbLmOrbAtMouth, patch 07, not raised), on every species; the move's own species keeps the body part it was drawn for.
+module.exports = [
+  {
+    // Charge Beam (meowstic:Charge Beam, borrowed by some 300): the ball grew over the head, between the ears, and the beam left
+    // from there. The ball gathers in front of the mouth, the arcs from the ears running to it, and the beam leaves from it.
+    find: 'let y=tE(e),p=Fj5(e,6);',
+    replace: 'let y=tE(e),p=pbLmOrbAtMouth(e,e.ang,(1+5.5*r.ball)*n,!1);',
+  },
+  {
+    // Draco Meteor (salamence and salamenceL, borrowed by some 110, and dragapultM8L): the ringed orb sat on the head before
+    // it was shot into the sky. It gathers in front of the mouth, by its rings' reach (1.8 times its radius) clear of the face.
+    find: 'r=()=>{let w=e.pt("head");return{x:w.x+Math.cos(e.ang)*4,y:w.y-2}}',
+    replace: 'r=()=>pbLmOrbAtMouth(e,e.ang,o.r*1.8,!1)',
+  },
+  {
+    // Draco Meteor (goodraM8D): the same.
+    find: 'i=()=>{let P=Qj0(e);return{x:P.x+Math.cos(e.ang)*4,y:P.y-3}}',
+    replace: 'i=()=>pbLmOrbAtMouth(e,e.ang,r.r*1.8,!1)',
+  },
+  {
+    // Draco Meteor (garchompM8C): the same.
+    find: 'i=()=>{let H=aIs(e);return{x:H.x+Math.cos(e.ang)*5,y:H.y-1}}',
+    replace: 'i=()=>pbLmOrbAtMouth(e,e.ang,r.r*1.8,!1)',
+  },
+  {
+    // Draco Meteor (hydreigonM8I): the orb sat on the main head, fed by the side heads; it gathers in front of the main mouth.
+    find: 'let z=pG0(e)[0];r.x=z.x,r.y=z.y-2,',
+    replace: 'let z=pbLmOrbAtMouth(e,e.ang,r.r*1.8,!1);r.x=z.x,r.y=z.y,',
+  },
+  {
+    // Draco Meteor (archaludon): the red orb hung over the head; it gathers in front of the mouth.
+    find: 'r=()=>{let u=Tf0(e,1),c=DU1(e);return{x:T(u.x,c.x,.3),y:Math.min(u.y,c.y)-4*n}}',
+    replace: 'r=()=>pbLmOrbAtMouth(e,e.ang,8*n*o.orb,!1)',
+  },
+  {
+    // Draco Meteor (flygonNM): the orb hung 9 over the head; it gathers in front of the mouth.
+    find: 'f=()=>{let v=e.pt("head");return{x:v.x-Math.cos(e.ang)*2*l,y:v.y-9*l}}',
+    replace: 'f=()=>pbLmOrbAtMouth(e,e.ang,(1+12*h.orb)*l,!1)',
+  },
+  {
+    // Dragon Pulse (serperior:Dragon Pulse): Serperior gathers it at its mouth; on anyone else it hung over the head.
+    find: 'r=()=>{let f=ZKe(e),u=Tb1(e),c=Math.atan2(f.y-u.y,f.x-u.x);',
+    replace: 'r=()=>{if(!pbIsSpecies(e,497))return pbLmOrbAtMouth(e,e.ang,(1+5.5*o.orb)*n,!1);let f=ZKe(e),u=Tb1(e),c=Math.atan2(f.y-u.y,f.x-u.x);',
+  },
+  {
+    // Aurora Beam (dewgong:Aurora Beam, borrowed by some 35): Dewgong fires it from its horn; on anyone else the glint and the
+    // beam's root sat over the head. They are in front of the mouth.
+    find: 'let i=()=>_X1(e),h=()=>{',
+    replace: 'let i=()=>pbIsSpecies(e,87)?_X1(e):pbLmOrbAtMouth(e,e.ang,4*o,!1),h=()=>{',
+  },
+  {
+    // Ice Beam (raticate:Ice Beam, borrowed by some 25): the frost gathers on Raticate's incisors; on anyone else it crusted the
+    // top of the head. It gathers in front of the mouth.
+    find: 'let y=Uh0(e),p=vV(e),',
+    replace: 'let y=pbIsSpecies(e,20)?Uh0(e):pbLmOrbAtMouth(e,e.ang,2*e.scale,!1),p=vV(e),',
+  },
+  {
+    // Hydro Pump (squirtle:Hydro Pump): the water ball sat on the head point, over the face. It gathers in front of the mouth.
+    find: 'let k=KA(e,2.4);B(m,k.x,k.y,12*n*i.charge',
+    replace: 'let k=pbLmOrbAtMouth(e,e.ang,(1.2+2.8*i.charge)*n,!1);B(m,k.x,k.y,12*n*i.charge',
+  },
+  {
+    find: 'let k=KA(e,2.4);if(m%2===0)',
+    replace: 'let k=pbLmOrbAtMouth(e,e.ang,(1.2+2.8*i.charge)*n,!1);if(m%2===0)',
+  },
+  {
+    // Hydro Pump (politoed:Hydro Pump): Politoed's cheeks swell with the gulped water; on anyone else the two green swellings
+    // hung on the chest. Only Politoed's swell.
+    find: 'chargeDraw(a,e,s,t,n){let l=Math.max',
+    replace: 'chargeDraw(a,e,s,t,n){if(!pbIsSpecies(e,186))return;let l=Math.max',
+  },
+  {
+    // Dark Pulse (blastoiseB:Dark Pulse): Blastoise gathers a dark orb at each cannon and fires a pulse from each; on anyone else
+    // the orbs sat at the hand points, on the back or the legs of most. They gather, and the pulses leave, in front of the mouth
+    // (pbCannonsOrMouth, prelude.js).
+    find: 'i.k>.02&&bn0(e).forEach(',
+    replace: 'i.k>.02&&pbCannonsOrMouth(e,bn0(e),4).forEach(',
+  },
+  {
+    find: 'for(let k of bn0(e)){let v=t.range(0,qn)',
+    replace: 'for(let k of pbCannonsOrMouth(e,bn0(e),4)){let v=t.range(0,qn)',
+  },
+  {
+    find: 'let M=bn0(e),k=M[0];for(let v=0;v<(o?1:M.length);v++)',
+    replace: 'let M=pbCannonsOrMouth(e,bn0(e),4),k=M[0];for(let v=0;v<(o?1:M.length);v++)',
+  },
+  {
+    // Thunderbolt (dragapultL:Thunderbolt): Dragapult charges a glow at each horn tip; on anyone else they hung over the head.
+    // Theirs is one glow in front of the mouth, where the bolt leaves.
+    find: 'let h=aS0(e,-1,1),f=aS0(e,1,1),u=Math.floor(i/2);',
+    replace: 'let h=pbIsSpecies(e,887)?aS0(e,-1,1):pbLmOrbAtMouth(e,e.ang,(1+3.5*l.k)*n,!1),f=pbIsSpecies(e,887)?aS0(e,1,1):h,u=Math.floor(i/2);',
+  },
+  {
+    find: 'let c=aS0(e,u,1);a.fx.add(',
+    replace: 'let c=pbIsSpecies(e,887)?aS0(e,u,1):pbLmOrbAtMouth(e,e.ang,(1+3.5*l.k)*n,!1);a.fx.add(',
+  },
+  {
+    // Thunderbolt (electabuzz:Thunderbolt): Electabuzz knots the lightning between its antennae; on anyone else the knot and the
+    // arcs hung over the head. Theirs knot in front of the mouth, the arcs from either side of it.
+    find: 'let f=hK0(e),u=wE5(e),c=Math.floor(h/2);',
+    replace: 'let u=pbIsSpecies(e,125)?wE5(e):pbLmOrbAtMouth(e,e.ang,(1+4.7*o.knot)*l,!1),f=pbIsSpecies(e,125)?hK0(e):[{x:u.x-3*l,y:u.y-3*l},{x:u.x+3*l,y:u.y-3*l}],c=Math.floor(h/2);',
+  },
+  {
+    find: 'd%2===0){let p=wE5(e),g=t.range(0,q);',
+    replace: 'd%2===0){let p=pbIsSpecies(e,125)?wE5(e):pbLmOrbAtMouth(e,e.ang,(1+4.7*o.knot)*l,!1),g=t.range(0,q);',
+  },
+  {
+    find: 'd%3===0){let y=hK0(e)[d%2];',
+    replace: 'd%3===0){let y=pbIsSpecies(e,125)?hK0(e)[d%2]:pbLmOrbAtMouth(e,e.ang,(1+4.7*o.knot)*l,!1);',
+  },
+  {
+    // Tri Attack (dodrio:Tri Attack, borrowed by some 150): Dodrio lights fire, ice and lightning at its three heads; on anyone
+    // else the three hung over the head. Theirs keep their spacing, centred in front of the mouth.
+    find: 'var Kn0=(a,e=5)=>X2e(a).map(s=>a5(s,a.ang,e))',
+    replace: 'var Kn0=(a,e=5)=>{let s=X2e(a).map(t=>a5(t,a.ang,e));if(pbIsSpecies(a,85))return s;let m=pbLmOrbAtMouth(a,a.ang,4,!1);return s.map(t=>({x:t.x-s[1].x+m.x,y:t.y-s[1].y+m.y}))}',
+  },
+];
