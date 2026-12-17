@@ -46,6 +46,17 @@ const pick = (list, n) => [...list].sort(() => Math.random() - 0.5).slice(0, n);
 let toastT;
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); };
 const shake = e => { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); };
+// A search input with a magnifier at its end (the list's, the moves'): what it searches is filtered as it is typed, so the
+// magnifier and the keyboard's search key only put a phone's keyboard away
+const MAGNIFIER = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>';
+function searchBox(input) {
+  const box = el('span', 'searchbox'), go = el('button', 'flat searchgo');
+  go.type = 'button'; go.innerHTML = MAGNIFIER; go.setAttribute('aria-label', 'Tìm'); go.onclick = () => input.blur();
+  input.enterKeyHint = 'search';
+  input.addEventListener('keydown', e => e.key === 'Enter' && input.blur());
+  box.append(input, go);
+  return box;
+}
 function portrait(k) {
   const p = INFO[k];
   if (p.faces?.includes('Normal') || !p.icon) { const img = new Image(); img.src = `/assets/portraits/${p.dex}_Normal.png`; img.alt = ''; img.onerror = () => img.style.visibility = 'hidden'; return img; }
@@ -228,6 +239,11 @@ const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${s
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, []);
+// The team the list on the right fills: -1 yours, else a custom bot team's number (Tự chọn: the pen on a team's heading picks it)
+let target = -1;
+const targetMons = () => target < 0 ? team.mons : set.bots[target].mons;
+// the × on a team member's corner: out of the team in one press (the site's .rmx)
+const removeX = (name, drop) => { const x = el('button', 'rmx', '×'); x.type = 'button'; x.title = `Bỏ ${name}`; x.setAttribute('aria-label', `Bỏ ${name} khỏi đội`); x.onclick = drop; return x; };
 
 // ---------- builder ----------
 function drawBuilder() {
@@ -243,18 +259,20 @@ function drawBuilder() {
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
       if (team.items[k]) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
       if (stoneOf(k)) { const s = stoneOf(k), img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
-      const ml = el('div', 'mlist');
-      for (const id of mv) ml.append(el('span', '', moveName(id)));
-      if (short) ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`));
-      b.append(ml);
+      if (short) { const ml = el('div', 'mlist'); ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`)); b.append(ml); }   // (its moves: in its detail)
       b.onclick = () => openDetail(k);
+      li.append(b, removeX(INFO[k].name, () => removeMon(k)));
     } else {
       b.append(el('span', 'add', '+'), el('span', 'empty', i === 0 ? 'Thêm con dẫn đầu' : 'Thêm Pokémon'));
-      b.onclick = () => $('roster').scrollIntoView({ behavior: 'smooth', block: 'start' });   // (not the search box: on a phone its keyboard would pop up)
+      b.onclick = () => editTeam(-1, true);
+      li.append(b);
     }
-    li.append(b);
     return li;
   }));
+  $('editMine').hidden = !botTeamsShown();
+  $('editMine').setAttribute('aria-pressed', String(target < 0));
+  $('editMine').parentElement.classList.toggle('on', botTeamsShown() && target < 0);
+  drawBotTeams();
   drawEditor();
   drawRoster();
   drawStatus();
@@ -263,6 +281,8 @@ function drawBuilder() {
 // A press on a card picks the Pokémon, a second press drops it: picking a team takes one press each, its details come after (the
 // team's slots, a card's i)
 function addMon(k, btn) {
+  const who = heldBy(k, -1);
+  if (who) { toast(`${INFO[k].name} đã ở ${who}.`); shake(btn); return; }
   if (team.mons.length >= SIZE) { toast(`Đội đã đủ (${SIZE}/${SIZE}). Bấm một con đang chọn để bỏ bớt.`); shake(btn); return; }
   team.mons.push(k); movesOf(k);
   if (peeking === k) [editing, peeking] = [k, null];   // (added from its detail: the detail stays open, as its editor)
@@ -442,7 +462,7 @@ function drawMovesTab(k, body, mine) {
   const redo = () => { drawList(); body.scrollTop = 0; };
   q.oninput = () => { detail.q = q.value; redo(); };
   order.onchange = () => { detail.order = order.value; redo(); };
-  tools.append(q, order, cats);
+  tools.append(searchBox(q), order, cats);
   body.append(tools, count, list);
   drawList();
 }
@@ -486,7 +506,7 @@ function drawArtTab(body, sub, opts) {
     const q = el('input');
     q.type = 'search'; q.value = detail.artQ; q.placeholder = 'Tìm theo tên'; q.autocomplete = 'off'; q.dataset.f = 'artq'; q.setAttribute('aria-label', 'Tìm theo tên');
     q.oninput = () => { detail.artQ = q.value; detail.page = 0; draw(); };
-    top.append(q);
+    top.append(searchBox(q));
   }
   body.append(top, grid, pager);
   const css = getComputedStyle(grid), gap = parseFloat(css.rowGap) || 0, cellW = parseFloat(css.getPropertyValue('--cell-w')), cellH = parseFloat(css.gridAutoRows);
@@ -699,7 +719,7 @@ const SORTS = { num: 'Số Pokédex', name: 'Tên A–Z', bst: 'Tổng chỉ s�
 const flt = { gen: 0, types: new Set(), kind: '', sort: 'num' };
 const stat = (p, s) => s === 'bst' ? Object.values(p.stats || {}).reduce((a, b) => a + b, 0) : p.stats?.[s] ?? 0;
 function card(k) {
-  const p = INFO[k], on = team.mons.includes(k), c = el('button', 'card' + (on ? ' on' : '') + (peeking === k ? ' peeking' : ''));
+  const p = INFO[k], on = targetMons().includes(k), c = el('button', 'card' + (on ? ' on' : '') + (peeking === k ? ' peeking' : ''));
   c.setAttribute('aria-pressed', String(on)); c.title = p.name;
   const types = el('div', 'types'); p.types.forEach(t => types.append(typeChip(t)));
   c.append(el('span', 'num', `#${String(p.num).padStart(3, '0')}`), portrait(k), el('div', 'nm', p.name), types);
@@ -717,7 +737,7 @@ function card(k) {
   info.onclick = open; info.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && open(e);
   c.append(info);
   c.dataset.f = `card-${k}`;
-  c.onclick = () => on ? removeMon(k) : addMon(k, c);
+  c.onclick = () => target >= 0 ? toggleBotMon(k, c) : on ? removeMon(k) : addMon(k, c);
   return c;
 }
 function drawRoster() {
@@ -739,8 +759,8 @@ function drawRoster() {
   $('filterCount').hidden = !n; $('filterCount').textContent = n;
   const q = $('search').value.trim().toLowerCase(), by = flt.sort;
   const pass = k => { const p = INFO[k]; return (!flt.gen || p.gen === flt.gen) && [...flt.types].every(t => p.types.includes(t)) && (!flt.kind || KIND[flt.kind](p, k)) && (!q || matches(k, q)); };
-  // a card when one of its forms passes: it shows the form in the team, else the first that passes
-  const list = BASES.filter(b => FAM[b].some(pass)).map(b => FAM[b].find(k => team.mons.includes(k)) || FAM[b].find(pass))
+  // a card when one of its forms passes: it shows the form in the team being filled, else the first that passes
+  const list = BASES.filter(b => FAM[b].some(pass)).map(b => FAM[b].find(k => targetMons().includes(k)) || FAM[b].find(pass))
     .sort(by === 'num' ? (a, b) => INFO[a].num - INFO[b].num : by === 'name' ? (a, b) => INFO[a].name.localeCompare(INFO[b].name) : (a, b) => stat(INFO[b], by) - stat(INFO[a], by));
   $('rosterCount').textContent = String(list.length);
   const groups = by === 'num' ? GENS.map(g => [`Generation ${GEN[g]} · ${REGION[g]}`, list.filter(k => INFO[k].gen === g)]).filter(([, ks]) => ks.length) : [[null, list]];
@@ -758,9 +778,12 @@ const refilter = () => {
   if (d < 0) scrollBy(0, d);
 };
 $('search').oninput = refilter;
+$('sort').before(searchBox($('search')));
 $('sort').replaceChildren(...Object.entries(SORTS).map(([v, name]) => new Option(`Xếp: ${name}`, v)));
 $('sort').onchange = () => { flt.sort = $('sort').value; refilter(); };
-$('filterBtn').onclick = () => { const open = $('filters').hidden; $('filters').hidden = !open; $('filterBtn').setAttribute('aria-expanded', String(open)); };
+const showFilters = open => { $('filters').hidden = !open; $('filterBtn').setAttribute('aria-expanded', String(open)); };
+$('filterBtn').onclick = () => showFilters($('filters').hidden);
+$('applyFilters').onclick = () => showFilters(false);   // (the filters apply as they are picked: this only folds them away)
 $('clearFilters').onclick = () => { Object.assign(flt, { gen: 0, kind: '' }); flt.types.clear(); $('search').value = ''; refilter(); };
 
 // Same checks the site makes before "Find battle"
@@ -781,6 +804,8 @@ function drawStatus() {
 function setFormat(f) {
   set.format = f; SIZE = SIZES[f];
   while (team.mons.length > SIZE) removeMon(team.mons[team.mons.length - 1]);
+  for (const bt of set.bots) bt.mons.splice(SIZE);
+  if (target >= botNames(f).length || !botTeamsShown()) target = -1;
   drawSettings(); drawBuilder();
 }
 function drawSettings() {
@@ -811,63 +836,67 @@ function drawSettings() {
   $('botmode').replaceChildren(...[[false, 'Ngẫu nhiên'], [true, 'Tự chọn']].map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.botPick === v));
-    b.onclick = () => { set.botPick = v; drawSettings(); };
+    b.onclick = () => {
+      set.botPick = v;
+      if (!v) target = -1;
+      else for (const bt of set.bots) bt.mons = bt.mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k]));   // (yours, picked while they were off)
+      drawSettings(); drawBuilder();
+    };
     return b;
   }));
-  drawBots();
 }
 
-// Custom bot teams, by bot as startBattle numbers them (Tag team: bot 0 is your ally)
-const botNames = f => f === 'tag' ? ['Đồng đội', 'Đối thủ 1', 'Đối thủ 2'] : f === 'ffa' ? ['Đối thủ 1', 'Đối thủ 2', 'Đối thủ 3'] : ['Đối thủ'];
-function drawBots() {
+// Custom bot teams (Đội đối thủ: Tự chọn), under yours and filled the same way: the pen on a team's heading (or a press on one of
+// its places) makes the list on the right fill that team. By bot as startBattle numbers them (Tag team: bot 0 is your ally); an
+// empty place: the bot picks at random. No Pokémon in two teams
+const botNames = f => f === 'tag' ? ['Đồng đội', 'Đối thủ 1', 'Đối thủ 2'] : f === 'ffa' ? ['Đối thủ 1', 'Đối thủ 2', 'Đối thủ 3'] : ['Đội đối thủ'];
+const botTeamsShown = () => set.botPick && set.format !== 'royale';
+const PEN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-4.5L15.5 5a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg>';
+$('editMine').innerHTML = PEN;
+$('editMine').onclick = () => editTeam(-1);
+/** Makes the list on the right fill a team. @param {number} t -1 yours, else a bot's @param {boolean} [toList] scroll to the list (a phone: it is under the teams) */
+function editTeam(t, toList) {
+  if (t !== target) { target = t; toast(`Bấm Pokémon trong danh sách để chọn cho ${t < 0 ? 'đội của bạn' : botNames(set.format)[t]}.`); }
+  drawBuilder();
+  if (toList) $('roster').scrollIntoView({ behavior: 'smooth', block: 'start' });   // (not the search box: on a phone its keyboard would pop up)
+}
+// a press on a card while a bot's team is being filled: in, or out when it is there
+function toggleBotMon(k, btn) {
+  const ms = set.bots[target].mons, name = botNames(set.format)[target], who = heldBy(k, target);
+  if (ms.includes(k)) ms.splice(ms.indexOf(k), 1);
+  else if (who) { toast(`${INFO[k].name} đã ở ${who}.`); shake(btn); return; }
+  else if (ms.length >= SIZE) { toast(`${name} đã đủ (${SIZE}/${SIZE}). Bấm một con đang chọn để bỏ bớt.`); shake(btn); return; }
+  else ms.push(k);
+  drawBuilder();
+}
+// the name of the team, other than t, that has the Pokémon (any of its forms), else null
+function heldBy(k, t) {
+  const teams = [[-1, 'đội của bạn', team.mons], ...botTeamsShown() ? botNames(set.format).map((name, i) => [i, name, set.bots[i].mons]) : []];
+  return teams.find(([i, , ms]) => i !== t && ms.some(m => BASE[m] === BASE[k]))?.[1] || null;
+}
+function drawBotTeams() {
   const box = $('botTeams');
-  box.hidden = !set.botPick || set.format === 'royale';
+  box.hidden = !botTeamsShown();
   if (box.hidden) return;
-  box.replaceChildren(...botNames(set.format).map((name, i) => {
-    const bt = set.bots[i], row = el('div', 'botrow'), sel = el('select'), ol = el('ol', 'botmons');
+  box.replaceChildren(...botNames(set.format).flatMap((name, i) => {
+    const bt = set.bots[i], head = el('div', 'row wrap teamhead' + (target === i ? ' on' : '')), h = el('h2', 'grow', `${name} `), sel = el('select'), pen = el('button', 'ghost icon penbtn'), ol = el('ol', 'team');
+    h.append(el('span', 'muted', `(${bt.mons.length}/${SIZE})`));
     sel.setAttribute('aria-label', `Trainer của ${name}`);
     sel.append(new Option('Trainer ngẫu nhiên', ''), ...TRAINERS.filter(t => t.key !== 'red').map(t => new Option(t.name, t.key, false, t.key === bt.trainer)));
     sel.onchange = () => { bt.trainer = sel.value; };
-    for (let j = 0; j < SIZE; j++) {
-      const k = bt.mons[j], li = el('li'), b = el('button', 'flat');
-      b.type = 'button'; b.dataset.slot = `${i}-${j}`; b.title = k ? INFO[k].name : 'Ngẫu nhiên';
-      b.setAttribute('aria-label', k ? `${name}, ô ${j + 1}: ${INFO[k].name}, bấm để đổi` : `${name}, ô ${j + 1}: ngẫu nhiên, bấm để chọn`);
-      b.append(k ? portrait(k) : '+');
-      b.onclick = () => pickBotMon(i, j);
+    pen.innerHTML = PEN; pen.setAttribute('aria-label', `Chọn Pokémon cho ${name}`); pen.setAttribute('aria-pressed', String(target === i)); pen.onclick = () => editTeam(i);
+    head.append(h, sel, pen);
+    ol.append(...Array.from({ length: SIZE }, (_, j) => {
+      const k = bt.mons[j], li = el('li', k ? 'filled' : ''), b = el('button');
+      b.append(...k ? [portrait(k), el('div', 'nm', INFO[k].name)] : [el('span', 'add', '+'), el('span', 'empty', 'Ngẫu nhiên')]);
+      b.setAttribute('aria-label', k ? `${name}: ${INFO[k].name}` : `${name}, ô ${j + 1}: ngẫu nhiên, bấm để chọn`);
+      b.onclick = () => editTeam(i, !k);
       li.append(b);
-      if (k) { const x = el('button', 'flat botx', '✕'); x.type = 'button'; x.setAttribute('aria-label', `Bỏ ${INFO[k].name}`); x.onclick = () => { bt.mons.splice(j, 1); drawBots(); }; li.append(x); }
-      ol.append(li);
-    }
-    row.append(el('b', '', name), sel, ol);
-    return row;
+      if (k) li.append(removeX(INFO[k].name, () => { bt.mons.splice(j, 1); drawBuilder(); }));
+      return li;
+    }));
+    return [head, ol];
   }), el('p', 'muted small', 'Ô trống: bot chọn ngẫu nhiên. Bot dùng bộ chiêu mặc định.'));
-}
-
-// A bot's Pokémon, picked in a dialog like the skins: everyone the builder lists, by dex number (pictures load as they scroll in);
-// no one twice in a battle
-function pickBotMon(i, j) {
-  const bt = set.bots[i], name = botNames(set.format)[i];
-  const taken = new Set(set.bots.flatMap((b, x) => b.mons.filter((_, y) => x !== i || y !== j)));
-  const wrap = el('div'), box = el('div', 'box'), top = el('div', 'top'), grid = el('div', 'grid'), x = el('button', 'ghost small', '✕'), q = el('input');
-  wrap.id = 'botpick'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', `Chọn Pokémon cho ${name}`);
-  x.setAttribute('aria-label', 'Đóng'); q.type = 'search'; q.placeholder = 'Tìm tên hoặc hệ'; q.setAttribute('aria-label', 'Tìm Pokémon');
-  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.prepend(portrait(e.target.dataset.k)); } }, { root: grid });
-  const close = at => { io.disconnect(); wrap.remove(); removeEventListener('keydown', key); drawBots(); $('botTeams').querySelector(`[data-slot="${i}-${at}"]`)?.focus(); };
-  const key = e => { if (e.key === 'Escape') close(j); };
-  top.append(el('b', '', `${name} · ô ${j + 1}`), q, x);
-  for (const k of [...BASES].sort((a, b) => (parseInt(INFO[a].dex) || 9999) - (parseInt(INFO[b].dex) || 9999))) {
-    const b = el('button', 'flat');
-    const no = team.mons.some(m => BASE[m] === k) ? 'Đã có trong đội bạn' : taken.has(k) ? 'Đã chọn cho bot khác' : '';
-    b.type = 'button'; b.dataset.k = k; b.disabled = !!no; b.title = no || INFO[k].name;
-    b.setAttribute('aria-pressed', String(k === bt.mons[j]));
-    b.append(el('span', '', INFO[k].name));
-    b.onclick = () => { const at = Math.min(j, bt.mons.length); bt.mons[at] = k; close(at); };
-    grid.append(b); io.observe(b);
-  }
-  q.oninput = () => { const t = q.value.trim().toLowerCase(); for (const b of grid.children) { const p = INFO[b.dataset.k]; b.hidden = !!t && !p.name.toLowerCase().includes(t) && !p.types.includes(t); } };
-  x.onclick = () => close(j); wrap.onclick = e => e.target === wrap && close(j); addEventListener('keydown', key);
-  box.append(top, grid); wrap.append(box); document.body.append(wrap);
-  grid.firstChild?.focus();   // (into the dialog, but not its search box: on a phone the keyboard would pop up)
 }
 // the music pick is the same setting the site's audio.js reads
 let track = A.BATTLE_DEFAULT;
@@ -885,8 +914,8 @@ drawBuilder();
 // the bars' heights for main.css: the list's search sticks under the top bar; on a wide screen the two columns end above the bottom one
 const bars = [document.querySelector('header.bar'), document.querySelector('#builder .actionbar')], barsRO = new ResizeObserver(() => bars.forEach((b, i) => document.documentElement.style.setProperty(i ? '--act' : '--hdr', `${b.offsetHeight}px`)));
 bars.forEach(b => barsRO.observe(b));
-// on a wide screen the open settings lie over the columns: a press anywhere else folds them (the bot picker is theirs)
-addEventListener('pointerdown', e => { if ($('setbox').open && innerWidth >= 760 && !e.target.closest('#setbox, #botpick')) $('setbox').open = false; });
+// on a wide screen the open settings lie over the columns: a press anywhere else folds them
+addEventListener('pointerdown', e => { if ($('setbox').open && innerWidth >= 760 && !e.target.closest('#setbox')) $('setbox').open = false; });
 $('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast('Không tải được trận đấu: ' + e.message); showBuilder(); });
 
 // ---------- battle ----------
@@ -1628,7 +1657,7 @@ function showResult(won) {
   const best = list => list.filter(x => x.dealt > 0).sort((a, b) => b.dealt - a.dealt || b.kos - a.kos)[0] || null;
   const mvp = best(rows.filter(x => winners.includes(x.ti))), svp = best(rows.filter(x => !winners.includes(x.ti))), myBest = best(rows.filter(x => mine.includes(x.ti)));
   const titleOf = x => (x === mvp ? 'MVP' : x === svp ? 'SVP' : 'TOP');
-  const groups = ffa ? idx.map(i => ({ label: g.teams[i].name, ts: [i] })) : [{ label: 'ĐỘI 1', ts: mine }, { label: 'ĐỘI 2', ts: idx.filter(i => !mine.includes(i)) }];
+  const groups = [{ label: 'ĐỘI 1', ts: mine }, { label: 'ĐỘI 2', ts: idx.filter(i => !mine.includes(i)) }];
   // a face of the board: award cards, then a table per side; its bars fill and its numbers count up the first time it shows
   const face = (cls, sets, awards) => {
     const f = el('div', 'sface ' + cls + (awards.length ? '' : ' one')), aw = el('div', 'awards'), tables = el('div', 'sgroups'), plays = [];
@@ -1648,22 +1677,31 @@ function showResult(won) {
     f.append(tables);
     return { f, play: () => { if (!played) { played = true; requestAnimationFrame(() => requestAnimationFrame(() => plays.forEach(p => p()))); } } };
   };
-  const front = face('front', groups.filter(s => s.ts.some(i => mine.includes(i))), myBest ? [myBest] : []);
-  const back = face('back', groups, [mvp, svp].filter(Boolean));
+  // two trainers: your side, then both. More (Tag team, Free-for-all): a face a trainer, yours first, turned over one after another
+  // and back to yours; the board has two sides, so the one facing away takes the next trainer before it turns
+  const many = g.teams.length > 2;
+  const faces = many ? idx.map(i => face(i ? 'back' : 'front', [{ label: g.teams[i].name, ts: [i] }], [best(rows.filter(x => x.ti === i))].filter(Boolean)))
+    : [face('front', groups.filter(s => s.ts.some(i => mine.includes(i))), myBest ? [myBest] : []), face('back', groups, [mvp, svp].filter(Boolean))];
   const box = el('div'), sb = el('div', 'sbox'), title = el('div', 'stitle'), btns = el('div', 'sbtns'), flipWrap = el('div', 'sflip'), inner = el('div', 'sinner');
-  const all = ffa ? 'Lật xem tất cả' : 'Lật xem cả 2 đội', flip = el('button', 'ghost', all), again = el('button', 'primary', 'Chơi lại');
+  const flip = el('button', 'ghost'), again = el('button', 'primary', 'Chơi lại');
+  let at = 0;
+  const label = () => { const next = (at + 1) % faces.length; flip.textContent = !next ? 'Lật về đội mình' : many ? `Lật xem ${g.teams[next].name}` : 'Lật xem cả 2 đội'; };
   box.id = 'stats'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Kết quả trận');
   box.style.setProperty('--glow', won ? 'rgba(255,210,58,.75)' : 'rgba(255,90,110,.65)');
-  back.f.inert = true; flip.setAttribute('aria-pressed', 'false');
+  faces.forEach((x, i) => { x.f.inert = i > 0; x.f.hidden = i > 1; });
+  if (!many) flip.setAttribute('aria-pressed', 'false');
   flip.onclick = () => {
-    const on = flipWrap.classList.toggle('flipped');
-    flip.textContent = on ? 'Lật về đội mình' : all; flip.setAttribute('aria-pressed', String(on)); front.f.inert = on; back.f.inert = !on;
-    if (on) back.play();
+    const was = faces[at], on = flipWrap.classList.toggle('flipped'), now = faces[at = (at + 1) % faces.length];
+    now.f.classList.remove('front', 'back'); now.f.classList.add(on ? 'back' : 'front');
+    for (const x of faces) { x.f.hidden = x !== was && x !== now; x.f.inert = x !== now; }
+    if (!many) flip.setAttribute('aria-pressed', String(on));
+    label(); now.play();
   };
+  label();
   again.onclick = () => { box.remove(); showBuilder(); };
   btns.append(flip, again); title.append(el('b', '', won ? 'BẠN THẮNG!' : 'BẠN THUA'), btns);
-  inner.append(front.f, back.f); flipWrap.append(inner); sb.append(title, flipWrap); box.append(sb); document.body.append(box);
-  front.play(); again.focus();
+  inner.append(...faces.map(x => x.f)); flipWrap.append(inner); sb.append(title, flipWrap); box.append(sb); document.body.append(box);
+  faces[0].play(); again.focus();
 }
 
 $('leaveBtn').onclick = showBuilder;

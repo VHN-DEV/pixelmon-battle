@@ -33,12 +33,12 @@
         <div class="setcol"><span class="setcap">Nhạc trận</span><select id="music" aria-label="Nhạc trận"></select></div>
       </div>
       <p id="fmtNote" class="muted small"></p>
-      <div id="botTeams" hidden></div>
     </div>
     </details>
 
-    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2></div>
+    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2><button id="editMine" class="ghost icon penbtn" aria-label="Chọn Pokémon cho đội của bạn" hidden></button></div>
     <ol id="team" class="team"></ol>
+    <div id="botTeams" hidden></div>
     </div>
 
     <div class="bright">
@@ -50,7 +50,7 @@
         <div id="filters" class="filterbox" hidden>
           <span class="flbl">Thế hệ</span><div id="gens" class="seg gens" role="tablist" aria-label="Thế hệ"></div>
           <span class="flbl">Hệ</span><div id="types" class="typefilters" role="group" aria-label="Hệ (chọn nhiều)"></div>
-          <span class="flbl">Loại</span><div class="row wrap kindrow"><div id="kinds" class="seg" role="tablist" aria-label="Loại"></div><span class="grow"></span><button id="clearFilters" class="ghost small">Xoá lọc</button></div>
+          <span class="flbl">Loại</span><div class="row wrap kindrow"><div id="kinds" class="seg" role="tablist" aria-label="Loại"></div><span class="grow"></span><button id="clearFilters" class="ghost small">Xoá lọc</button><button id="applyFilters" class="primary small">Áp dụng</button></div>
         </div>
       </div>
       <div id="roster"></div>
