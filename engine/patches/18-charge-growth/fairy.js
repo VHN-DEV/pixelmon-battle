@@ -30,4 +30,10 @@ module.exports = [
     find: 'r.r=7*n*U(Math.max(0,(d-6)/26))',
     replace: 'r.r=7*n*Math.max(0,(d-6)/26)',
   },
+  {
+    // Moonblast (Gardevoir, gardevoir:Moonblast): the orb, and the moon over the target in its other form, were full by tick 30
+    // of the 40-tick charge; both now grow evenly through all of it.
+    find: 'if(l==="orb")o.x=m.x,o.y=m.y-20,o.r=7*Math.min(1,x/30);else{let M=O(s);o.x=M.x,o.y=M.y-100,o.r=16*Math.min(1,x/30)}',
+    replace: 'if(l==="orb")o.x=m.x,o.y=m.y-20,o.r=7*(x+1)/40;else{let M=O(s);o.x=M.x,o.y=M.y-100,o.r=16*(x+1)/40}',
+  },
 ];

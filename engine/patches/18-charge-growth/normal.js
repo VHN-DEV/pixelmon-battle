@@ -1,4 +1,4 @@
-// Normal moves' gathering orbs (patch 18-charge-growth, see edits.js): Hyper Beam.
+// Normal moves' gathering orbs (patch 18-charge-growth, see edits.js): Hyper Beam and Weather Ball.
 module.exports = [
   {
     // Hyper Beam (Gyarados, gyarados and gyaradosL:Hyper Beam): the orb at its mouth eased out over the charge, full at about half
@@ -17,5 +17,10 @@ module.exports = [
     // its feed eased out (the same 5.5 when gathered).
     find: 'i.r[0]=(1.5+1.8*I+2.2*r1(_))*r',
     replace: 'i.r[0]=(1+2.3*I+2.2*_)*r',
+  },
+  {
+    // Weather Ball (castform:Weather Ball): the ball eased out over the 30-tick charge; it now grows evenly from radius 1.
+    find: 'i.k=$h((g+1)/30),e.face(o1(e,s))',
+    replace: 'i.k=(g+1)/30,e.face(o1(e,s))',
   },
 ];
