@@ -2,7 +2,7 @@
 // loops past the first frame (its pose at rest), White Kyurem's in its artist's crouched Idle only once that has loaded and its
 // tubes are in; at rest, frozen or in another anim it is drawn as the engine has it. White Kyurem's tubes drawn by hand on its
 // standing frame (pbTbHandTubes) in its artist's style, under its wings and whites (pbTbHidden), no specks of them left
-// (pbTbWithoutSpecks).
+// (pbTbWithoutSpecks). Its Rotate's frames face as its Idle's turned (pbTbFacing).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -80,4 +80,13 @@ test('no specks of a tube: pieces smaller than the least kept are dropped', () =
     piece = [[2, 2, 1], [3, 2, 1], [4, 2, 1], [4, 3, 0]],
     speck = [[9, 9, 1], [9, 8, 0]];
   assert.deepStrictEqual(pbTbWithoutSpecks([...piece, ...speck], 20, 3), piece);
+});
+
+test('a Rotate frame faces as its Idle turned a step round each frame, the frames of other anims as their row', () => {
+  const { pbTbFacing } = new Function(`${source}; return { pbTbFacing };`)(),
+    rotate = { sheet: {} },
+    anims = { Rotate: rotate, Walk: { sheet: {} } };
+  assert.deepStrictEqual([0, 1, 2, 8].map((col) => pbTbFacing(rotate, anims, 2, col)), [2, 1, 0, 2]);
+  assert.strictEqual(pbTbFacing(rotate, anims, 0, 3), 5);
+  assert.strictEqual(pbTbFacing(anims.Walk, anims, 2, 3), 2);
 });

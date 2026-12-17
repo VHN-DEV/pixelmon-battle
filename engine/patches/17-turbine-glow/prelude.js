@@ -223,11 +223,12 @@ const PB_TURBINES = {
  * Overdrive its Idle skips its first frame, its pose at rest (pbTbOverdriveFrame). He draws White Kyurem's only crouched, its
  * tail raised, where on its standing frames they no longer fit: those are carried from `drawn`, drawn by hand in his style
  * after its official art and its Black 2 and White 2 sprites, a pair out of the back of each shoulder into the sockets
- * either side of its turbine, arched close over its back: by anim, on its first frame (its Hurt, hunched, its own; the rest
- * from its Idle's); by row (5 to 7 are 3 to 1 mirrored), each pair's line and where it lies (pbTbHidden): `behind` it, or on
- * its `back`, under its wings, frame by frame as they move. Its own sprite's artist draws them in its anims `whole`, growing
- * in and drawn back, whole from one frame to another: those its tubes there, those frames' in the frames before and after
- * (from and to the frames given after them, if its others are posed otherwise; those as in its other anims).
+ * either side of its turbine, arched close over its back: by anim, on its first frame (its Hurt, hunched, and Sleep, curled
+ * up, their own; the rest from its Idle's); by row (5 to 7 are 3 to 1 mirrored), each pair's line and where it lies
+ * (pbTbHidden): `behind` it, or on its `back`, under its wings, frame by frame as they move. Its own sprite's artist draws
+ * them in its anims `whole`, growing in and drawn back, whole from one frame to another: those its tubes there, those
+ * frames' in the frames before and after (from and to the frames given after them, if its others are posed otherwise; those
+ * as in its other anims).
  */
 const PB_TB_OVERDRIVE = {
   '0646-0001': {
@@ -285,9 +286,20 @@ const PB_TB_OVERDRIVE = {
         ],
         // 4: none, its tail raised over its back
       },
+      Sleep: {
+        // curled up, its tail out behind it: over its back from behind its folded wing into the sockets at the root of its tail
+        0: [
+          { at: 'behind', points: [[52, 14], [55, 12], [58, 12], [61, 13], [64, 16]] },
+          { at: 'back', points: [[51, 16], [54, 15], [58, 15], [61, 16], [63, 18]] },
+        ],
+      },
     },
   },
 };
+
+/** The way frame `col` on row `row` of `anim` faces (as rows do: down, down-right, right, ... round to down-left): its row's,
+ *  but a Rotate (`anims`', as SpriteCollab draws them) is its Idle's first frames turned, a step further round each frame. */
+const pbTbFacing = (anim, anims, row, col) => (anims?.Rotate?.sheet === anim.sheet ? (((row - col) % 8) + 8) % 8 : row);
 
 /** A turbine's [across, down, radius] on row `row` of a sheet (rows face down, down-right, right, ... round to down-left), or
  *  none. */
@@ -999,9 +1011,11 @@ function pbTurbineSheets(anim, turbine, anims) {
     outs = [0, 1].map(() => source.createImageData(width, height)),
     recolour = source.createImageData(width, height), // its artist's own light in its turbine's colours, if they differ
     unlit = source.createImageData(width, height), // its artist's own light grey
+    // each frame: its row and column, its cell, and the way it faces (pbTbFacing)
     cells = (each) => {
       for (let row = 0; row * anim.h < height; row++)
-        for (let col = 0; col * anim.w < width; col++) each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h]);
+        for (let col = 0; col * anim.w < width; col++)
+          each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h], pbTbFacing(anim, anims, row, col));
     },
     spots = new Map(),
     counts = new Map(); // how many pixels of each colour (black aside) it has
@@ -1021,13 +1035,13 @@ function pbTurbineSheets(anim, turbine, anims) {
       if (lit) outs.forEach((out, hot) => out.data.set([...lit[hot], 255], i));
     }
     if (turbine.crest)
-      cells((row, col, cell) => {
+      cells((row, col, cell, facing) => {
         const head = anim.offs?.[row]?.[col]?.head;
-        if (head) pbRsLightCrest(px, outs.map((out) => out.data), width, ...cell, row, head, turbine.crest);
+        if (head) pbRsLightCrest(px, outs.map((out) => out.data), width, ...cell, facing, head, turbine.crest);
       });
     if (turbine.tail)
-      cells((row, col, cell) => {
-        const spot = pbRsLightTail(px, outs.map((out) => out.data), width, ...cell, row, turbine.tail);
+      cells((row, col, cell, facing) => {
+        const spot = pbRsLightTail(px, outs.map((out) => out.data), width, ...cell, facing, turbine.tail);
         if (spot) spots.set(`${row},${col}`, spot);
       });
   } else {
@@ -1035,8 +1049,8 @@ function pbTurbineSheets(anim, turbine, anims) {
     const has = (s) => many(s.from.map(([rgb]) => rgb));
     set = turbine.sets.reduce((best, s) => (has(s) > has(best) ? s : best));
     const learnt = turbine.learn && idle?.sheet ? pbTbTemplates(idle, turbine, set) : null;
-    cells((row, col, cell) => {
-      const spot = pbTbLightCell(px, outs.map((out) => out.data), width, ...cell, row, turbine, set, learnt, recolour.data);
+    cells((row, col, cell, facing) => {
+      const spot = pbTbLightCell(px, outs.map((out) => out.data), width, ...cell, facing, turbine, set, learnt, recolour.data);
       if (spot) spots.set(`${row},${col}`, spot);
       if (turbine.ends) pbTbLightEnds(px, outs.map((out) => out.data), width, ...cell, turbine.ends, set);
     });
@@ -1064,12 +1078,12 @@ const pbTbTubeSheets = new WeakMap(); // pbTbTubes' makings, by sheet
  * A fused Kyurem's tubes in a frame (row `row`, column `col`) of one of its sheets (`anim`, of its sprite set `dex`'s
  * `anims`; `od`, its PB_TB_OVERDRIVE), as pixels [x, y, tone, along]: its artist's in his `tubed` anims (none on his frames
  * without); in its own anims `whole`, its own of its frame nearest with them whole; in the others, if it has a `stand`,
- * those of `stand` (or `drawn` on the anim's first frame, or on `stand`) on the row facing the same way (a sheet of one row, as it
- * sleeps, faces the way its head is from the middle of its body), moved with the middle of its body and turned and sized as
- * the line from it to its turbine (where patch 17 finds it) is, hidden where it covers them (pbTbHidden; White Kyurem's
- * without specks); none where its artist drew them
- * himself (as Black Kyurem charges and attacks, and in his Idle). `along`, how far from its back (0) to its turbine (1), the way they grow (pbTbDrawTubes): by how far
- * from its turbine, or facing the viewer from the bottom of them. Null till its artist's sets load (pbTbArtist).
+ * those of `drawn` on the anim's first frame, its row, or else of `stand` (or `drawn` on it) on the row facing the same way
+ * (pbTbFacing; a sheet of one row, as it sleeps, faces the way its head is from the middle of its body), moved with the
+ * middle of its body and turned and sized as the line from it to its turbine (where patch 17 finds it) is, hidden where it
+ * covers them (pbTbHidden; White Kyurem's without specks); none where its artist drew them himself (as Black Kyurem charges
+ * and attacks, and in his Idle). `along`, how far from its back (0) to its turbine (1), the way they grow (pbTbDrawTubes): by
+ * how far from its turbine, or facing the viewer from the bottom of them. Null till its artist's sets load (pbTbArtist).
  */
 function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
   const artist = pbTbArtist(dex, od, anims, turbine);
@@ -1109,7 +1123,7 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
       stand = anims?.[standName],
       o = anim.offs?.[row]?.[0],
       head = o?.head && o.center ? Math.atan2(o.head.y - o.center.y, o.head.x - o.center.x) : Math.PI / 2,
-      as = sheet.height > anim.h ? row : ((Math.round(2 - (head * 4) / Math.PI) % 8) + 8) % 8,
+      as = hand ? row : sheet.height > anim.h ? pbTbFacing(anim, anims, row, col) : ((Math.round(2 - (head * 4) / Math.PI) % 8) + 8) % 8,
       from = od.drawn ? stand && pbTbHandTubes(od.drawn[standName], as, stand.w) : drawn(standName, as, standCol),
       centre = anim.offs?.[row]?.[col]?.center,
       was = stand?.offs?.[as]?.[standCol]?.center;
