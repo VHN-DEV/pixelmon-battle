@@ -230,7 +230,12 @@ const PB_TURBINES = {
  * (from and to the frames given after them, if its others are posed otherwise; those as in its other anims).
  */
 const PB_TB_OVERDRIVE = {
-  '0646-0001': { artist: '0646-0007', tubed: ['Idle', 'Hop'], stand: ['Idle', 1] },
+  '0646-0001': {
+    artist: '0646-0007',
+    tubed: ['Idle', 'Hop'],
+    stand: ['Idle', 1],
+    whole: { Attack: [2, 14], Shoot: [2, 14], Scratch: [2, 14] },
+  },
   '0646-0002': {
     artist: '0646-0006',
     tubed: ['Charge', 'Double', 'Swing'],
@@ -1361,9 +1366,9 @@ function pbDrawTurbineGlow(ctx, f, now, drawSprite, glow) {
   // Its artist's own light in its turbine's colours even while it is dark (Zekrom's teal in the anime's light blue), grey at rest.
   if (own) drawSprite(ctx, drawn(own), null, 0, 1);
   if (off && f.pbOverdrive < 1) drawSprite(ctx, drawn(off), null, 0, 1 - f.pbOverdrive);
-  // In its own anims `whole` its turbine, found from its body, is off (as it lunges, on its legs): no halo there, and a frame
-  // that takes another's light (pbTbTubes) has that, not ours.
-  const whole = pbTbWholeFrom(od, f.sp?.anims, a, now.i),
+  // In its own anims `whole` a turbine found from its body (White Kyurem's) is off (as it lunges, on its legs): no halo there,
+  // and a frame that takes another's light (pbTbTubes) has that, not ours.
+  const whole = turbine.body && pbTbWholeFrom(od, f.sp?.anims, a, now.i),
     borrowed = !!whole && whole.from !== now.i;
   if (k > 0.01 && !borrowed) {
     drawSprite(ctx, drawn(cool), null, 0, Math.min(1, k / 0.45));
