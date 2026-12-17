@@ -213,6 +213,33 @@ const PB_TURBINES = {
   '0646-0006': PB_TB_WHITE_KYUREM,
 };
 
+/** Black Kyurem's tubes as it is hurt, hunched, drawn by hand in its sprites' artist's style (PB_TB_OVERDRIVE `drawn`): two
+ *  pairs out of the middle of its back fanning out as they loop down into its ring, under its ice wing and arm. */
+const PB_TB_BLACK_HURT = {
+  0: [
+    // facing the viewer, its turbine behind it: their loops peep out past its shoulders
+    { at: 'behind', points: [[40, 37], [35, 33], [30, 34], [27, 39], [29, 46]] },
+    { at: 'behind', points: [[50, 40], [55, 36], [60, 37], [63, 42], [61, 48]] },
+  ],
+  1: [
+    { at: 'behind', points: [[43, 32], [38, 29], [33, 30], [29, 34], [27, 40]] },
+    { at: 'back', points: [[44, 36], [40, 35], [35, 37], [32, 41], [31, 46]] },
+  ],
+  2: [
+    { at: 'behind', points: [[42, 43], [37, 41], [31, 42], [26, 46], [22, 51]] },
+    { at: 'back', points: [[43, 47], [39, 47], [34, 48], [30, 51], [28, 55]] },
+  ],
+  3: [
+    // its back to the viewer: down it, the outer pair from under its ice wing
+    { at: 'back', points: [[45, 48], [40, 51], [36, 55], [34, 60], [36, 66]] },
+    { at: 'back', points: [[48, 49], [46, 54], [44, 59], [43, 63], [43, 68]] },
+  ],
+  4: [
+    { at: 'back', points: [[44, 47], [39, 50], [34, 54], [32, 59], [33, 64]] },
+    { at: 'back', points: [[47, 49], [44, 53], [41, 57], [39, 61], [38, 66]] },
+  ],
+};
+
 /**
  * A fused Kyurem's Overdrive as its sprites' artist draws it, in the sets SpriteCollab has of it besides its own (`artist`:
  * Black_Skytemple and White_Skytemple), as its official art and its Black 2 and White 2 sprites have it: four tubes out of
@@ -225,7 +252,8 @@ const PB_TURBINES = {
  * after its official art and its Black 2 and White 2 sprites, a pair out of the back of each shoulder into the sockets
  * either side of its turbine, arched close over its back: by anim, on its first frame (its Hurt, hunched, and Sleep, curled
  * up, their own; the rest from its Idle's); by row (5 to 7 are 3 to 1 mirrored), each pair's line and where it lies
- * (pbTbHidden): `behind` it, or on its `back`, under its wings, frame by frame as they move. Its own sprite's artist draws
+ * (pbTbHidden): `behind` it, or on its `back`, under its wings, frame by frame as they move. Black Kyurem's are drawn so
+ * too as it is hurt (PB_TB_BLACK_HURT), hunched, where his Idle's loops carried over would tangle. Its own sprite's artist draws
  * them in its anims `whole`, growing in and drawn back, whole from one frame to another: those its tubes there, those
  * frames' in the frames before and after (from and to the frames given after them, if its others are posed otherwise; those
  * as in its other anims).
@@ -236,6 +264,11 @@ const PB_TB_OVERDRIVE = {
     tubed: ['Idle', 'Hop'],
     stand: ['Idle', 1],
     whole: { Attack: [2, 14], Shoot: [2, 14], Scratch: [2, 14] },
+    drawn: {
+      Hurt: PB_TB_BLACK_HURT,
+      // its Cringe is its Hurt's first frame, in a smaller frame: 8 pixels further left, 4 higher
+      Cringe: { 0: PB_TB_BLACK_HURT[0].map(({ at, points }) => ({ at, points: points.map(([x, y]) => [x - 8, y - 4]) })) },
+    },
   },
   '0646-0002': {
     artist: '0646-0006',
@@ -842,11 +875,12 @@ function pbTbWithoutSpecks(pixels, w, least) {
 }
 
 /** Tubes drawn by hand (`drawn`, PB_TB_OVERDRIVE's) on row `row` of a frame `w` wide, as pixels [x, y, tone, at]; rows 5 to
- *  7 those of 3 to 1 mirrored. */
-const pbTbHandTubes = (drawn, row, w) =>
-  (drawn[row] || drawn[8 - row] || []).flatMap(({ at, points }) =>
-    pbTbDrawnTubes([{ n: 2, points: drawn[row] ? points : points.map(([x, y]) => [w - 1 - x, y]) }], w).map((p) => [...p, at]),
-  );
+ *  7 those of 3 to 1 mirrored; in as many `tones` as its tubes have (Black Kyurem's two, no gold: light blue there). */
+const pbTbHandTubes = (drawn, row, w, tones = 3) =>
+  (drawn[row] || drawn[8 - row] || []).flatMap(({ at, points }) => {
+    const line = drawn[row] ? points : points.map(([x, y]) => [w - 1 - x, y]);
+    return pbTbDrawnTubes([{ n: 2, points: line }], w).map(([x, y, tone]) => [x, y, Math.min(tone, tones - 1), at]);
+  });
 
 /** In one of a fused Kyurem's own anims `whole` (`od`, its PB_TB_OVERDRIVE; `anims`, its set's), or one drawn from the same
  *  sheet (its Rumble is its RearUp), the frame whose light frame `col` of `anim` has, the nearest with its tubes whole:
@@ -1081,7 +1115,7 @@ const pbTbTubeSheets = new WeakMap(); // pbTbTubes' makings, by sheet
  * those of `drawn` on the anim's first frame, its row, or else of `stand` (or `drawn` on it) on the row facing the same way
  * (pbTbFacing; a sheet of one row, as it sleeps, faces the way its head is from the middle of its body), moved with the
  * middle of its body and turned and sized as the line from it to its turbine (where patch 17 finds it) is, hidden where it
- * covers them (pbTbHidden; White Kyurem's without specks); none where its artist drew them himself (as Black Kyurem charges
+ * covers them (pbTbHidden; those drawn by hand without specks); none where its artist drew them himself (as Black Kyurem charges
  * and attacks, and in his Idle). `along`, how far from its back (0) to its turbine (1), the way they grow (pbTbDrawTubes): by
  * how far from its turbine, or facing the viewer from the bottom of them. Null till its artist's sets load (pbTbArtist).
  */
@@ -1124,7 +1158,8 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
       o = anim.offs?.[row]?.[0],
       head = o?.head && o.center ? Math.atan2(o.head.y - o.center.y, o.head.x - o.center.x) : Math.PI / 2,
       as = hand ? row : sheet.height > anim.h ? pbTbFacing(anim, anims, row, col) : ((Math.round(2 - (head * 4) / Math.PI) % 8) + 8) % 8,
-      from = od.drawn ? stand && pbTbHandTubes(od.drawn[standName], as, stand.w) : drawn(standName, as, standCol),
+      byHand = od.drawn?.[standName], // drawn by hand on its stand (White Kyurem's Idle) or on the anim's own first frame
+      from = byHand ? stand && pbTbHandTubes(byHand, as, stand.w, turbine.tubes.colours.length) : drawn(standName, as, standCol),
       centre = anim.offs?.[row]?.[col]?.center,
       was = stand?.offs?.[as]?.[standCol]?.center;
     if (from?.length && centre && was) {
@@ -1135,7 +1170,7 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
         own = new Uint8ClampedArray(stand.w * stand.h * 4);
       for (const [x, y, t] of from) own.set([...turbine.tubes.colours[t][0], 255], (y * stand.w + x) * 4);
       const thin = new Set(pbTbThinPixels(own, stand.w, 0, 0, stand.w, stand.h, tone).map(([x, y]) => x + y * stand.w)),
-        source = new Map(along(from, stand, as, standCol).filter(([x, y]) => od.drawn || thin.has(x + y * stand.w)).map((p) => [`${p[0]},${p[1]}`, p])),
+        source = new Map(along(from, stand, as, standCol).filter(([x, y]) => byHand || thin.has(x + y * stand.w)).map((p) => [`${p[0]},${p[1]}`, p])),
         // turned and sized as the line from the middle of its body to its turbine is, its loops kept whole: each pixel
         // here the pixel there it comes from
         [vx, vy] = spot && wasSpot ? [wasSpot[0] - was.x, wasSpot[1] - was.y] : [1, 0],
@@ -1154,7 +1189,7 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
             i = ((row * anim.h + y) * sheet.width + col * anim.w + x) * 4;
           if (p && !pbTbHidden(made.px, i, sheet.width, p[4], under)) pixels.push([x, y, p[2], p[3]]);
         }
-      if (od.drawn) pixels = pbTbWithoutSpecks(pixels, anim.w, 6);
+      if (byHand) pixels = pbTbWithoutSpecks(pixels, anim.w, 6);
     }
   }
   made.frames.set(key, pixels);

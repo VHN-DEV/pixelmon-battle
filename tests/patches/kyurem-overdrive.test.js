@@ -2,7 +2,8 @@
 // loops past the first frame (its pose at rest), White Kyurem's in its artist's crouched Idle only once that has loaded and its
 // tubes are in; at rest, frozen or in another anim it is drawn as the engine has it. White Kyurem's tubes drawn by hand on its
 // standing frame (pbTbHandTubes) in its artist's style, under its wings and whites (pbTbHidden), no specks of them left
-// (pbTbWithoutSpecks). Its Rotate's frames face as its Idle's turned (pbTbFacing).
+// (pbTbWithoutSpecks); Black Kyurem's as it is hurt so too, without gold. Its Rotate's frames face as its Idle's turned
+// (pbTbFacing).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -56,6 +57,16 @@ test("White Kyurem's hand-drawn tubes: a pair edged dark red, gold only on top, 
   const mirrored = pbTbHandTubes(drawn, 6, 40).map(([x, y, tone]) => `${39 - x},${y},${tone}`).sort();
   assert.deepStrictEqual(mirrored, tubes.map(([x, y, tone]) => `${x},${y},${tone}`).sort());
   assert.deepStrictEqual(pbTbHandTubes(drawn, 0, 40), []); // no tubes drawn facing the viewer here
+});
+
+test("Black Kyurem's hand-drawn tubes: light blue where White Kyurem's are gold, its Cringe its Hurt's first row moved", () => {
+  const { pbTbHandTubes, PB_TB_OVERDRIVE } = new Function(`${source}; return { pbTbHandTubes, PB_TB_OVERDRIVE };`)(),
+    { Hurt, Cringe } = PB_TB_OVERDRIVE['0646-0001'].drawn,
+    withGold = pbTbHandTubes(Hurt, 2, 104);
+  assert.ok(withGold.some((p) => p[2] === 2));
+  assert.deepStrictEqual(pbTbHandTubes(Hurt, 2, 104, 2), withGold.map(([x, y, tone, at]) => [x, y, Math.min(tone, 1), at]));
+  const places = (tubes, dx, dy) => tubes.map(([x, y]) => `${x + dx},${y + dy}`).sort();
+  assert.deepStrictEqual(places(pbTbHandTubes(Cringe, 0, 88, 2), 8, 4), places(pbTbHandTubes(Hurt, 0, 104, 2), 0, 0));
 });
 
 test("White Kyurem's tubes lie under its wings and whites, on its back over the rest of its body, normal or shiny", () => {
