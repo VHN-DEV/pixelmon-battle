@@ -5,179 +5,397 @@
 // The menu never changes the save itself: it sends a message (advParty, advUseItem, advBox, advBuy, advToss), the server
 // answers with a new save and the overworld calls refresh(). (A party reorder is shown at once, until that save comes.)
 
-import * as CTL from '/adventure/controls.js';   // the player's key bindings and run mode (Options → Controls / Running)
-import { badgeCanvas } from '/adventure/badges.js';   // the eight badges, drawn
-import { itemCanvas } from '/adventure/itemicons.js';   // a picture for every item
-import { SYMBOLS, LEGENDS, THREADS, undone, legendMet, symbolWon, stars } from '/adventure/secrets.js';   // the quiet signs after the League (the post-game plan, part 3)
-const itemPic = (id, it) => { const c = itemCanvas(id, it); c.className = 'am-ipic'; return c; };
+import * as CTL from '/adventure/controls.js'; // the player's key bindings and run mode (Options → Controls / Running)
+import { badgeCanvas } from '/adventure/badges.js'; // the eight badges, drawn
+import { itemCanvas } from '/adventure/itemicons.js'; // a picture for every item
+import { SYMBOLS, LEGENDS, THREADS, undone, legendMet, symbolWon, stars } from '/adventure/secrets.js'; // the quiet signs after the League (the post-game plan, part 3)
+const itemPic = (id, it) => {
+  const c = itemCanvas(id, it);
+  c.className = 'am-ipic';
+  return c;
+};
 
-const TYPE_COL = { fire: '#f08030', water: '#4a8cf0', flying: '#9a86e8', ice: '#5cc8d8', dragon: '#6a3cf0', normal: '#a8a878', electric: '#e8c020', grass: '#5ab848', poison: '#a040a0', psychic: '#f05888', bug: '#98b020', fighting: '#c03028', rock: '#b8a038', ground: '#d8b058', ghost: '#705898', dark: '#5a4838', steel: '#a8a8c0', fairy: '#e898b8' };
+const TYPE_COL = {
+  fire: '#f08030',
+  water: '#4a8cf0',
+  flying: '#9a86e8',
+  ice: '#5cc8d8',
+  dragon: '#6a3cf0',
+  normal: '#a8a878',
+  electric: '#e8c020',
+  grass: '#5ab848',
+  poison: '#a040a0',
+  psychic: '#f05888',
+  bug: '#98b020',
+  fighting: '#c03028',
+  rock: '#b8a038',
+  ground: '#d8b058',
+  ghost: '#705898',
+  dark: '#5a4838',
+  steel: '#a8a8c0',
+  fairy: '#e898b8',
+};
 const CAT = { phys: 'Physical', spec: 'Special', status: 'Status' };
-const STATS = [['hp', 'HP'], ['atk', 'Attack'], ['def', 'Defense'], ['spa', 'Sp. Atk'], ['spd', 'Sp. Def'], ['spe', 'Speed']];
-const POCKETS = [
-  { id: 'items', name: 'Items', has: k => !['ball', 'heal', 'status', 'key', 'tm', 'held'].includes(k) },
-  { id: 'balls', name: 'Balls', has: k => k === 'ball' },
-  { id: 'med', name: 'Medicine', has: k => k === 'heal' || k === 'status' },
-  { id: 'key', name: 'Key items', has: k => k === 'key' },
-  { id: 'tm', name: 'TMs', has: k => k === 'tm' },
-  { id: 'held', name: 'Held items', has: k => k === 'held' },   // (held items, the post-game plan 2026-12-10: Give one to a Pokémon)
+const STATS = [
+  ['hp', 'HP'],
+  ['atk', 'Attack'],
+  ['def', 'Defense'],
+  ['spa', 'Sp. Atk'],
+  ['spd', 'Sp. Def'],
+  ['spe', 'Speed'],
 ];
-const PARTY_MAX = 6, BOX_MAX = 240, QTY_MAX = 99;
-const SPEEDS = ['slow', 'normal', 'fast'], SPEED_KEY = 'pbAdvTextSpeed';
+const POCKETS = [
+  { id: 'items', name: 'Items', has: (k) => !['ball', 'heal', 'status', 'key', 'tm', 'held'].includes(k) },
+  { id: 'balls', name: 'Balls', has: (k) => k === 'ball' },
+  { id: 'med', name: 'Medicine', has: (k) => k === 'heal' || k === 'status' },
+  { id: 'key', name: 'Key items', has: (k) => k === 'key' },
+  { id: 'tm', name: 'TMs', has: (k) => k === 'tm' },
+  { id: 'held', name: 'Held items', has: (k) => k === 'held' }, // (held items, the post-game plan 2026-12-10: Give one to a Pokémon)
+];
+const PARTY_MAX = 6,
+  BOX_MAX = 240,
+  QTY_MAX = 99;
+const SPEEDS = ['slow', 'normal', 'fast'],
+  SPEED_KEY = 'pbAdvTextSpeed';
 
 // the overworld's look, 2D or 2.5D ('pbr.hl25', read by ow.js and by the battles in web/app.js); ow.js hears the change at once
-const view25 = () => { try { return JSON.parse(localStorage.getItem('pbr.hl25') || 'false'); } catch { return false; } };
-const setView25 = on => { try { localStorage.setItem('pbr.hl25', JSON.stringify(!!on)); } catch {} dispatchEvent(new CustomEvent('hl25', { detail: !!on })); };
+const view25 = () => {
+  try {
+    return JSON.parse(localStorage.getItem('pbr.hl25') || 'false');
+  } catch {
+    return false;
+  }
+};
+const setView25 = (on) => {
+  try {
+    localStorage.setItem('pbr.hl25', JSON.stringify(!!on));
+  } catch {}
+  dispatchEvent(new CustomEvent('hl25', { detail: !!on }));
+};
 /** The text speed chosen in Options: 'slow' | 'normal' | 'fast' (for the overworld's text box). */
 export function getTextSpeed() {
-  try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS.includes(v) ? v : 'normal'; } catch { return 'normal'; }
+  try {
+    const v = localStorage.getItem(SPEED_KEY);
+    return SPEEDS.includes(v) ? v : 'normal';
+  } catch {
+    return 'normal';
+  }
 }
-function setTextSpeed(v) { try { localStorage.setItem(SPEED_KEY, v); } catch {} }
+function setTextSpeed(v) {
+  try {
+    localStorage.setItem(SPEED_KEY, v);
+  } catch {}
+}
 
 // ---------------------------------------------------------------- small helpers
-let scrollCue = () => {}; import('/adventure/scrollcue.js').then(m => { scrollCue = m.scrollCue; }).catch(() => {});   // (a page that runs on past its box says so)
-const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const money = n => '₽' + Math.max(0, Math.floor(n || 0)).toLocaleString('en-US');
-const pretty = id => String(id ?? '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/([0-9])([a-zA-Z])/g, '$1 $2').replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
+let scrollCue = () => {};
+import('/adventure/scrollcue.js')
+  .then((m) => {
+    scrollCue = m.scrollCue;
+  })
+  .catch(() => {}); // (a page that runs on past its box says so)
+const h = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const money = (n) => '₽' + Math.max(0, Math.floor(n || 0)).toLocaleString('en-US');
+const pretty = (id) =>
+  String(id ?? '')
+    .replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+    .replace(/([0-9])([a-zA-Z])/g, '$1 $2')
+    .replace(/[-_]/g, ' ')
+    .replace(/^./, (c) => c.toUpperCase());
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const xpAt = n => n <= 1 ? 0 : n ** 3;
-const ICONS = { bug: '<path d="M9 8V6a3 3 0 0 1 6 0v2"/><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 12v6M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>',   // small line icons for the main menu (24 x 24)
+const xpAt = (n) => (n <= 1 ? 0 : n ** 3);
+const ICONS = {
+  bug: '<path d="M9 8V6a3 3 0 0 1 6 0v2"/><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 12v6M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>', // small line icons for the main menu (24 x 24)
   party: '<circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/>',
   dex: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3.2"/><path d="M8 17h8"/>',
   bag: '<path d="M5 9h14l-1 11H6z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/><path d="M9 14h6"/>',
   journey: '<path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13.5h3"/>',
-  options: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/>',
+  options:
+    '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
 };
-const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
+const svg = (k) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
-import { GMAX } from '/gmax.js';   // (Max Soup: the species that can Gigantamax)
+import { GMAX } from '/gmax.js'; // (Max Soup: the species that can Gigantamax)
 export function createMenu({ host, getSave, world, roster, iconOf, send, onClose, onField, onBug, journey, hero }) {
-  world = world || {}; roster = roster || {};
+  world = world || {};
+  roster = roster || {};
   addStyle();
-  const root = h('div', 'hl-menu'); root.hidden = true;
-  const stage = h('div', 'am-stage'), msgEl = h('div', 'am-msg'); msgEl.hidden = true;
-  root.append(stage, msgEl); host.append(root);
+  const root = h('div', 'hl-menu');
+  root.hidden = true;
+  const stage = h('div', 'am-stage'),
+    msgEl = h('div', 'am-msg');
+  msgEl.hidden = true;
+  root.append(stage, msgEl);
+  host.append(root);
 
-  let layers = [];           // the screens and prompts, the last one on top
-  let override = null;       // a reorder shown before the server's save comes back
+  let layers = []; // the screens and prompts, the last one on top
+  let override = null; // a reorder shown before the server's save comes back
   let msgT = 0;
-  const S = () => { const s = (typeof getSave === 'function' ? getSave() : null) || {}; return override ? { ...s, ...override } : s; };
+  const S = () => {
+    const s = (typeof getSave === 'function' ? getSave() : null) || {};
+    return override ? { ...s, ...override } : s;
+  };
   const ITEMS = () => world.ITEMS || {};
   const party = () => S().party || [];
 
   // ---------------------------------------------------------------- data lookups
-  const nameOf = key => roster[key]?.name || key || '?';
-  const monName = m => m?.nick || nameOf(m?.key);
+  const nameOf = (key) => roster[key]?.name || key || '?';
+  const monName = (m) => m?.nick || nameOf(m?.key);
   let moveIx = null;
   function moveOf(id) {
     const [sp, nm] = String(id || '').split(':');
-    let mv = roster[sp]?.pool?.find(p => p.id === id);
-    if (!mv) { moveIx ||= buildMoveIx(); mv = moveIx.get(id); }
+    let mv = roster[sp]?.pool?.find((p) => p.id === id);
+    if (!mv) {
+      moveIx ||= buildMoveIx();
+      mv = moveIx.get(id);
+    }
     return mv || { id, name: nm || id || '?', type: null, cat: null, power: 0, desc: '' };
   }
   // a move's cooldown, as ranked shows it (web/app.js: frames at 60 a second; EvanC138 2026-12-06: "Display the move cooldown time
   // ... especially important when replacing moves")
   const cdText = (mv, pre) => (mv?.cd ? `${pre}${(mv.cd / 60).toFixed(1)} s` : '');
-  function buildMoveIx() { const m = new Map(); for (const r of Object.values(roster)) for (const p of r?.pool || []) if (!m.has(p.id)) m.set(p.id, p); return m; }
-  const stat50 = (k, base) => Math.floor((2 * base + 31) * 50 / 100) + (k === 'hp' ? 60 : 5);
-  const statAt = (k, base, level) => k === 'spe' ? Math.round(stat50(k, base) * (level + 50) / 100)   // (Speed keeps the gentle curve: web/rk.js atLevel)
-    : Math.floor((2 * base + 31) * level / 100) + (k === 'hp' ? level + 10 : 5);   // (the games' formula at the Pokémon's true level, as its battles now use)
-  const maxHp = m => { const b = roster[m.key]?.stats?.hp; return b ? statAt('hp', b, m.level || 1) : null; };
-  const itemName = id => ITEMS()[id]?.name || pretty(id);
-  const placeName = id => world.AREAS?.[id]?.name || world.MAPS?.[id]?.name || (id ? pretty(id) : 'somewhere');
-  const healthy = m => (m?.hp ?? 1) > 0;
+  function buildMoveIx() {
+    const m = new Map();
+    for (const r of Object.values(roster)) for (const p of r?.pool || []) if (!m.has(p.id)) m.set(p.id, p);
+    return m;
+  }
+  const stat50 = (k, base) => Math.floor(((2 * base + 31) * 50) / 100) + (k === 'hp' ? 60 : 5);
+  const statAt = (k, base, level) =>
+    k === 'spe'
+      ? Math.round((stat50(k, base) * (level + 50)) / 100) // (Speed keeps the gentle curve: web/rk.js atLevel)
+      : Math.floor(((2 * base + 31) * level) / 100) + (k === 'hp' ? level + 10 : 5); // (the games' formula at the Pokémon's true level, as its battles now use)
+  const maxHp = (m) => {
+    const b = roster[m.key]?.stats?.hp;
+    return b ? statAt('hp', b, m.level || 1) : null;
+  };
+  const itemName = (id) => ITEMS()[id]?.name || pretty(id);
+  const placeName = (id) => world.AREAS?.[id]?.name || world.MAPS?.[id]?.name || (id ? pretty(id) : 'somewhere');
+  const healthy = (m) => (m?.hp ?? 1) > 0;
 
   // ---------------------------------------------------------------- pictures
-  const crops = {};   // key -> Promise<canvas|null>: the idle sheet's first frame, cropped to the Pokémon
+  const crops = {}; // key -> Promise<canvas|null>: the idle sheet's first frame, cropped to the Pokémon
   function cropOf(key) {
-    return crops[key] ??= Promise.resolve().then(() => iconOf?.(key)).catch(() => null).then(img => {
-      const r = roster[key]; if (!img || !r?.icon) return null;
-      const w = r.icon.w, hh = r.icon.h, c = h('canvas'); c.width = w; c.height = hh;
-      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, hh, 0, 0, w, hh);
-      let x0 = w, y0 = hh, x1 = -1, y1 = -1;
-      try {
-        const d = g.getImageData(0, 0, w, hh).data;
-        for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      } catch { return c; }
-      if (x1 < 0) return c;
-      const cw = x1 - x0 + 1, ch = y1 - y0 + 1, out = h('canvas'); out.width = cw; out.height = ch;
-      out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return out;
-    });
+    return (crops[key] ??= Promise.resolve()
+      .then(() => iconOf?.(key))
+      .catch(() => null)
+      .then((img) => {
+        const r = roster[key];
+        if (!img || !r?.icon) return null;
+        const w = r.icon.w,
+          hh = r.icon.h,
+          c = h('canvas');
+        c.width = w;
+        c.height = hh;
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, 0, 0, w, hh, 0, 0, w, hh);
+        let x0 = w,
+          y0 = hh,
+          x1 = -1,
+          y1 = -1;
+        try {
+          const d = g.getImageData(0, 0, w, hh).data;
+          for (let y = 0; y < hh; y++)
+            for (let x = 0; x < w; x++)
+              if (d[(y * w + x) * 4 + 3] > 8) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+              }
+        } catch {
+          return c;
+        }
+        if (x1 < 0) return c;
+        const cw = x1 - x0 + 1,
+          ch = y1 - y0 + 1,
+          out = h('canvas');
+        out.width = cw;
+        out.height = ch;
+        out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+        return out;
+      }));
   }
   // a Pokémon's picture in a box (sized by CSS); sil = a black silhouette (seen, not caught)
   function monPic(key, cls = '', sil = false) {
     const box = h('div', 'am-pic ' + cls);
-    if (!roster[key]) { box.append(h('span', 'am-pic-key', key || '?')); return box; }
-    const c = h('canvas'); c.width = c.height = 1; box.append(c); box.classList.add('wait');   // (until its picture is in: a soft shape, never a named cell with nothing in it. The blind judges, 2026-12-06)
-    cropOf(key).then(src => {
+    if (!roster[key]) {
+      box.append(h('span', 'am-pic-key', key || '?'));
+      return box;
+    }
+    const c = h('canvas');
+    c.width = c.height = 1;
+    box.append(c);
+    box.classList.add('wait'); // (until its picture is in: a soft shape, never a named cell with nothing in it. The blind judges, 2026-12-06)
+    cropOf(key).then((src) => {
       box.classList.remove('wait');
-      if (!src) { box.replaceChildren(h('span', 'am-pic-key', nameOf(key))); return; }
-      c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0);
-      if (sil) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); }   // (= filter brightness(0), Safari too)
+      if (!src) {
+        box.replaceChildren(h('span', 'am-pic-key', nameOf(key)));
+        return;
+      }
+      c.width = src.width;
+      c.height = src.height;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(src, 0, 0);
+      if (sil) {
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, c.width, c.height);
+      } // (= filter brightness(0), Safari too)
       // a small sprite is drawn at a whole multiple, so its pixels stay square
       const size = () => {
-        const bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) { c.classList.add('fit'); return; }
-        const k = Math.floor(Math.min(bw / c.width, bh / c.height) * 2) / 2;   // (in half steps: at whole multiples a 30-pixel Pokémon stood at 1x beside an 18-pixel one at 3x, in the same box. Round 4)
-        if (k >= 1) { c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px'; } else c.classList.add('fit');
+        const bw = box.clientWidth,
+          bh = box.clientHeight;
+        if (!bw || !bh) {
+          c.classList.add('fit');
+          return;
+        }
+        const k = Math.floor(Math.min(bw / c.width, bh / c.height) * 2) / 2; // (in half steps: at whole multiples a 30-pixel Pokémon stood at 1x beside an 18-pixel one at 3x, in the same box. Round 4)
+        if (k >= 1) {
+          c.style.width = c.width * k + 'px';
+          c.style.height = c.height * k + 'px';
+        } else c.classList.add('fit');
       };
-      if (box.isConnected && box.clientWidth) size(); else requestAnimationFrame(size);
+      if (box.isConnected && box.clientWidth) size();
+      else requestAnimationFrame(size);
     });
     return box;
   }
-  const typeChips = types => { const w = h('span', 'am-tys'); for (const t of types || []) { const c = h('span', 'am-ty', t); c.style.background = TYPE_COL[t] || '#777'; w.append(c); } return w; };
-  const typeChip = t => { const c = h('span', 'am-ty', t || '???'); c.style.background = TYPE_COL[t] || '#666'; return c; };
+  const typeChips = (types) => {
+    const w = h('span', 'am-tys');
+    for (const t of types || []) {
+      const c = h('span', 'am-ty', t);
+      c.style.background = TYPE_COL[t] || '#777';
+      w.append(c);
+    }
+    return w;
+  };
+  const typeChip = (t) => {
+    const c = h('span', 'am-ty', t || '???');
+    c.style.background = TYPE_COL[t] || '#666';
+    return c;
+  };
   function hpBar(frac) {
-    const f = clamp(frac ?? 1, 0, 1), b = h('div', 'am-hp'), i = h('i');
-    i.style.width = (f * 100).toFixed(1) + '%'; i.style.background = f > 0.5 ? '#52d273' : f > 0.2 ? '#f2c230' : '#ef4b3a'; b.append(i); return b;
+    const f = clamp(frac ?? 1, 0, 1),
+      b = h('div', 'am-hp'),
+      i = h('i');
+    i.style.width = (f * 100).toFixed(1) + '%';
+    i.style.background = f > 0.5 ? '#52d273' : f > 0.2 ? '#f2c230' : '#ef4b3a';
+    b.append(i);
+    return b;
   }
   function xpBar(m) {
-    const L = m.level || 1, a = xpAt(L), b = xpAt(L + 1), k = L >= 100 ? 1 : clamp(((m.xp || 0) - a) / (b - a), 0, 1);
-    const w = h('div', 'am-xp'), i = h('i'); i.style.width = (k * 100).toFixed(1) + '%'; w.append(i); return { el: w, need: L >= 100 ? 0 : Math.max(0, b - (m.xp || 0)) };
+    const L = m.level || 1,
+      a = xpAt(L),
+      b = xpAt(L + 1),
+      k = L >= 100 ? 1 : clamp(((m.xp || 0) - a) / (b - a), 0, 1);
+    const w = h('div', 'am-xp'),
+      i = h('i');
+    i.style.width = (k * 100).toFixed(1) + '%';
+    w.append(i);
+    return { el: w, need: L >= 100 ? 0 : Math.max(0, b - (m.xp || 0)) };
   }
 
   // ---------------------------------------------------------------- layers, selection and input
   const top = () => layers[layers.length - 1];
   // L: { kind: 'screen' | 'side' | 'modal', build(ui), back(), sel, onDir?(dir), onSel?(i), wrap?, done?(value) }
-  function push(L) { L.sel ??= 0; layers.push(L); if (root.hidden) { root.hidden = false; } render(); return L; }
+  function push(L) {
+    L.sel ??= 0;
+    layers.push(L);
+    if (root.hidden) {
+      root.hidden = false;
+    }
+    render();
+    return L;
+  }
   function pop(value) {
-    const L = layers.pop(); L?.done?.(value);
-    if (!layers.length) { finish(); return; }
+    const L = layers.pop();
+    L?.done?.(value);
+    if (!layers.length) {
+      finish();
+      return;
+    }
     render();
   }
-  function modal(L) { return new Promise(res => push({ kind: 'modal', ...L, done: v => res(v ?? null) })); }
+  function modal(L) {
+    return new Promise((res) => push({ kind: 'modal', ...L, done: (v) => res(v ?? null) }));
+  }
   function finish() {
-    stage.replaceChildren(); root.hidden = true; hideMsg();
+    stage.replaceChildren();
+    root.hidden = true;
+    hideMsg();
     onClose?.();
   }
 
   function render() {
     stage.replaceChildren();
-    let base = -1; for (let i = layers.length - 1; i >= 0; i--) if (layers[i].kind !== 'modal') { base = i; break; }
+    let base = -1;
+    for (let i = layers.length - 1; i >= 0; i--)
+      if (layers[i].kind !== 'modal') {
+        base = i;
+        break;
+      }
     for (let i = Math.max(0, base); i < layers.length; i++) {
-      const L = layers[i], isTop = i === layers.length - 1;
+      const L = layers[i],
+        isTop = i === layers.length - 1;
       const wrap = h('div', `am-layer k-${L.kind}` + (isTop ? ' top' : ' under'));
-      if (L.kind === 'modal' || (L.kind === 'screen')) wrap.append(h('div', 'am-dim'));
-      L.items = []; L.el = wrap;
+      if (L.kind === 'modal' || L.kind === 'screen') wrap.append(h('div', 'am-dim'));
+      L.items = [];
+      L.el = wrap;
       const ui = {
         item(el, onA, opt = {}) {
-          const idx = L.items.length; el.classList.add('am-it'); if (opt.dis) el.classList.add('dis');
+          const idx = L.items.length;
+          el.classList.add('am-it');
+          if (opt.dis) el.classList.add('dis');
           L.items.push({ el, onA, dis: !!opt.dis, why: opt.why });
-          el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && top() === L && L.sel !== idx) setSel(idx); });
-          el.addEventListener('click', e => { e.stopPropagation(); if (top() !== L) return; setSel(idx); activate(); });
+          el.addEventListener('pointerenter', (e) => {
+            if (e.pointerType === 'mouse' && top() === L && L.sel !== idx) setSel(idx);
+          });
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (top() !== L) return;
+            setSel(idx);
+            activate();
+          });
           return el;
         },
-        head(title, right) {   // the title bar with a back button
-          const hd = h('div', 'am-head'), bk = h('button', 'am-back'); bk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
-          bk.title = 'Back'; bk.onclick = e => { e.stopPropagation(); if (top() === L) back(); };
-          hd.append(bk, h('div', 'am-title', title)); if (right) { const r = h('div', 'am-head-r'); r.append(...[].concat(right)); hd.append(r); }
+        head(title, right) {
+          // the title bar with a back button
+          const hd = h('div', 'am-head'),
+            bk = h('button', 'am-back');
+          bk.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+          bk.title = 'Back';
+          bk.onclick = (e) => {
+            e.stopPropagation();
+            if (top() === L) back();
+          };
+          hd.append(bk, h('div', 'am-title', title));
+          if (right) {
+            const r = h('div', 'am-head-r');
+            r.append(...[].concat(right));
+            hd.append(r);
+          }
           return hd;
         },
       };
-      const panel = L.build(ui, isTop); wrap.append(panel); stage.append(wrap);
-      if (L.kind === 'modal') wrap.querySelector('.am-dim')?.addEventListener('click', () => { if (top() === L) back(); });
+      const panel = L.build(ui, isTop);
+      wrap.append(panel);
+      stage.append(wrap);
+      if (L.kind === 'modal')
+        wrap.querySelector('.am-dim')?.addEventListener('click', () => {
+          if (top() === L) back();
+        });
       L.sel = L.items.length ? clamp(L.sel, 0, L.items.length - 1) : 0;
       paintSel(L);
     }
@@ -185,48 +403,101 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   }
   function paintSel(L) {
     L.items.forEach((it, i) => it.el.classList.toggle('sel', i === L.sel));
-    const el = L.items[L.sel]?.el; if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const el = L.items[L.sel]?.el;
+    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     L.onSel?.(L.sel);
   }
-  function setSel(i) { const L = top(); if (!L || !L.items.length) return; L.sel = clamp(i, 0, L.items.length - 1); paintSel(L); }
+  function setSel(i) {
+    const L = top();
+    if (!L || !L.items.length) return;
+    L.sel = clamp(i, 0, L.items.length - 1);
+    paintSel(L);
+  }
   function activate() {
-    const L = top(), it = L?.items[L.sel]; if (!it) return;
-    if (it.dis) { it.el.classList.remove('nope'); void it.el.offsetWidth; it.el.classList.add('nope'); if (it.why) say(it.why); return; }
+    const L = top(),
+      it = L?.items[L.sel];
+    if (!it) return;
+    if (it.dis) {
+      it.el.classList.remove('nope');
+      void it.el.offsetWidth;
+      it.el.classList.add('nope');
+      if (it.why) say(it.why);
+      return;
+    }
     it.onA?.();
   }
-  function back() { const L = top(); if (!L) return; if (L.back) L.back(); else pop(null); }
+  function back() {
+    const L = top();
+    if (!L) return;
+    if (L.back) L.back();
+    else pop(null);
+  }
   function move(dir) {
-    const L = top(); if (!L) return;
+    const L = top();
+    if (!L) return;
     if (L.onDir?.(dir)) return;
-    const its = L.items; if (!its.length) return;
-    const cur = its[L.sel]?.el; if (!cur) { setSel(0); return; }
-    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let best = -1, bd = Infinity;
+    const its = L.items;
+    if (!its.length) return;
+    const cur = its[L.sel]?.el;
+    if (!cur) {
+      setSel(0);
+      return;
+    }
+    const r = cur.getBoundingClientRect(),
+      cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2;
+    let best = -1,
+      bd = Infinity;
     its.forEach((it, i) => {
       if (i === L.sel) return;
-      const q = it.el.getBoundingClientRect(), x = q.left + q.width / 2 - cx, y = q.top + q.height / 2 - cy;
+      const q = it.el.getBoundingClientRect(),
+        x = q.left + q.width / 2 - cx,
+        y = q.top + q.height / 2 - cy;
       const [along, across] = dir === 'up' ? [-y, x] : dir === 'down' ? [y, x] : dir === 'left' ? [-x, y] : [x, y];
       if (along < 4) return;
-      const d = along + Math.abs(across) * 2.5; if (d < bd) { bd = d; best = i; }
+      const d = along + Math.abs(across) * 2.5;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
     });
     if (best < 0 && L.wrap && (dir === 'up' || dir === 'down')) best = dir === 'down' ? 0 : its.length - 1;
     if (best >= 0) setSel(best);
   }
   function say(text, ms = 1800) {
-    msgEl.textContent = text; msgEl.hidden = false; clearTimeout(msgT); msgT = setTimeout(hideMsg, ms);
+    msgEl.textContent = text;
+    msgEl.hidden = false;
+    clearTimeout(msgT);
+    msgT = setTimeout(hideMsg, ms);
   }
-  function hideMsg() { clearTimeout(msgT); msgEl.hidden = true; }
+  function hideMsg() {
+    clearTimeout(msgT);
+    msgEl.hidden = true;
+  }
   msgEl.addEventListener('click', hideMsg);
 
   function key(e) {
     if (root.hidden || !layers.length) return false;
-    if (top()?.capture) { top().capture(e); return true; }   // (Controls: the next key is the one to bind)
+    if (top()?.capture) {
+      top().capture(e);
+      return true;
+    } // (Controls: the next key is the one to bind)
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    const acts = e.code ? CTL.actionsOf(e.code) : [], k = ['up', 'down', 'left', 'right', 'a', 'b'].find(a => acts.includes(a)) || (!e.code ? ({ Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b' })[e.key] : null);
+    const acts = e.code ? CTL.actionsOf(e.code) : [],
+      k =
+        ['up', 'down', 'left', 'right', 'a', 'b'].find((a) => acts.includes(a)) ||
+        (!e.code ? { Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b' }[e.key] : null);
     if (!k) return acts.includes('run');
     e.preventDefault?.();
-    if (!msgEl.hidden && (k === 'a' || k === 'b')) { hideMsg(); return true; }
-    if (k === 'a') { if (!e.repeat) activate(); } else if (k === 'b') { if (!e.repeat) back(); } else move(k);
+    if (!msgEl.hidden && (k === 'a' || k === 'b')) {
+      hideMsg();
+      return true;
+    }
+    if (k === 'a') {
+      if (!e.repeat) activate();
+    } else if (k === 'b') {
+      if (!e.repeat) back();
+    } else move(k);
     return true;
   }
 
@@ -242,9 +513,14 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
           const row = h('div', 'am-row am-choice' + (o.danger ? ' am-danger' : ''), o.label);
           list.append(ui.item(row, () => pop(o.value), { dis: o.dis, why: o.why }));
         }
-        p.append(list); return p;
+        p.append(list);
+        return p;
       },
-      wrap: true, sel: Math.max(0, opts.findIndex(o => !o.dis)),   // (the first choice you can take: with a full party the box opened on a greyed Withdraw. Round 4)
+      wrap: true,
+      sel: Math.max(
+        0,
+        opts.findIndex((o) => !o.dis),
+      ), // (the first choice you can take: with a full party the box opened on a greyed Withdraw. Round 4)
     });
   }
   // how many (toss, buy): resolves n or null
@@ -252,51 +528,126 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     let n = 1;
     return modal({
       build(ui) {
-        const p = h('div', 'am-panel am-modal am-qty'), L = this;
+        const p = h('div', 'am-panel am-modal am-qty'),
+          L = this;
         p.append(h('div', 'am-mtitle', title));
-        const row = h('div', 'am-qrow'), minus = h('button', 'am-qbtn', '−'), plus = h('button', 'am-qbtn', '+'), val = h('div', 'am-qval');
+        const row = h('div', 'am-qrow'),
+          minus = h('button', 'am-qbtn', '−'),
+          plus = h('button', 'am-qbtn', '+'),
+          val = h('div', 'am-qval');
         const tot = h('div', 'am-qtot');
-        const show = () => { val.textContent = '× ' + n; tot.textContent = price ? `Total ${money(n * price)}` : `of ${max}`; };
-        L.bump = d => { n = clamp(n + d, 1, max); show(); };
-        minus.onclick = e => { e.stopPropagation(); L.bump(-1); }; plus.onclick = e => { e.stopPropagation(); L.bump(1); };
-        row.append(minus, val, plus); p.append(row, tot); show();
+        const show = () => {
+          val.textContent = '× ' + n;
+          tot.textContent = price ? `Total ${money(n * price)}` : `of ${max}`;
+        };
+        L.bump = (d) => {
+          n = clamp(n + d, 1, max);
+          show();
+        };
+        minus.onclick = (e) => {
+          e.stopPropagation();
+          L.bump(-1);
+        };
+        plus.onclick = (e) => {
+          e.stopPropagation();
+          L.bump(1);
+        };
+        row.append(minus, val, plus);
+        p.append(row, tot);
+        show();
         if (note) p.append(h('div', 'am-qnote', note));
         const bt = h('div', 'am-btns');
-        bt.append(ui.item(h('div', 'am-btn am-ok', 'Confirm'), () => pop(n)), ui.item(h('div', 'am-btn', 'Cancel'), () => pop(null)));
-        p.append(bt); return p;
+        bt.append(
+          ui.item(h('div', 'am-btn am-ok', 'Confirm'), () => pop(n)),
+          ui.item(h('div', 'am-btn', 'Cancel'), () => pop(null)),
+        );
+        p.append(bt);
+        return p;
       },
-      onDir(d) { this.bump(d === 'up' ? 1 : d === 'down' ? -1 : d === 'right' ? 10 : -10); return true; },
+      onDir(d) {
+        this.bump(d === 'up' ? 1 : d === 'down' ? -1 : d === 'right' ? 10 : -10);
+        return true;
+      },
     });
   }
   // one party row (the party screen, chooseMon, the box's party pane)
   function monRow(m, cls = 'am-pc') {
-    const r = h('div', cls), f = clamp(m.hp ?? 1, 0, 1), mh = maxHp(m);
+    const r = h('div', cls),
+      f = clamp(m.hp ?? 1, 0, 1),
+      mh = maxHp(m);
     if (!healthy(m)) r.classList.add('fnt');
     r.append(monPic(m.key, 'am-pic-row'));
     const t = h('div', 'am-pc-t');
-    const l1 = h('div', 'am-l1'); l1.append(h('b', 'am-nm', monName(m))); if (m.shiny) l1.append(h('span', 'am-shiny', '✨'));
+    const l1 = h('div', 'am-l1');
+    l1.append(h('b', 'am-nm', monName(m)));
+    if (m.shiny) l1.append(h('span', 'am-shiny', '✨'));
     l1.append(h('span', 'am-lv', `Lv. ${m.level || 1}`));
-    if (m.item) { const hi = itemPic(m.item, ITEMS()[m.item]); hi.className = 'am-held'; hi.title = itemName(m.item); l1.append(hi); }   // (what it holds)
-    const l2 = h('div', 'am-l2'); l2.append(typeChips(roster[m.key]?.types));
+    if (m.item) {
+      const hi = itemPic(m.item, ITEMS()[m.item]);
+      hi.className = 'am-held';
+      hi.title = itemName(m.item);
+      l1.append(hi);
+    } // (what it holds)
+    const l2 = h('div', 'am-l2');
+    l2.append(typeChips(roster[m.key]?.types));
     l2.append(h('span', 'am-hpn', !healthy(m) ? 'FNT' : mh ? `${Math.max(1, Math.ceil(f * mh))}/${mh}` : `${Math.round(f * 100)}%`));
-    const l3 = h('div', 'am-l3'); l3.append(h('span', 'am-hpl', 'HP'), hpBar(f));
-    t.append(l1, l2, l3); r.append(t); return r;
+    const l3 = h('div', 'am-l3');
+    l3.append(h('span', 'am-hpl', 'HP'), hpBar(f));
+    t.append(l1, l2, l3);
+    r.append(t);
+    return r;
   }
 
   // ---------------------------------------------------------------- main menu
   function mainMenu() {
     return {
-      kind: 'side', wrap: true,
+      kind: 'side',
+      wrap: true,
       build(ui) {
-        const s = S(), p = h('div', 'am-panel am-side');
-        const hd = h('div', 'am-side-head'); hd.append(h('b', null, s.name || 'Trainer'), h('span', 'am-money', money(s.money))); p.append(hd);
-        const rows = [['party', 'Pokémon', () => push(partyScreen())], ['dex', 'Pokédex', () => push(dexScreen())], ['bag', 'Bag', () => push(bagScreen())],
-          ...(s.bag?.townmap > 0 && onField ? [['map', 'Town Map', () => { close(); onField('townmap'); }]] : []),   // (the map in the main menu, once Mom has given it: the blind visual review, 2026-12-06)
-          ...(journey ? [['journey', 'Journey', () => push(journeyScreen())]] : []),   // (what is next, and the whole road)
-          ['card', 'Trainer card', () => push(cardScreen())], ['options', 'Options', () => push(optionsScreen())], ...(onBug ? [['bug', 'Report a bug', () => { close(); onBug(); }]] : []), ['close', 'Close', () => close()]];   // (Report a bug: Sondre 2026-11-30, the playtest's reports into Discord)
+        const s = S(),
+          p = h('div', 'am-panel am-side');
+        const hd = h('div', 'am-side-head');
+        hd.append(h('b', null, s.name || 'Trainer'), h('span', 'am-money', money(s.money)));
+        p.append(hd);
+        const rows = [
+          ['party', 'Pokémon', () => push(partyScreen())],
+          ['dex', 'Pokédex', () => push(dexScreen())],
+          ['bag', 'Bag', () => push(bagScreen())],
+          ...(s.bag?.townmap > 0 && onField
+            ? [
+                [
+                  'map',
+                  'Town Map',
+                  () => {
+                    close();
+                    onField('townmap');
+                  },
+                ],
+              ]
+            : []), // (the map in the main menu, once Mom has given it: the blind visual review, 2026-12-06)
+          ...(journey ? [['journey', 'Journey', () => push(journeyScreen())]] : []), // (what is next, and the whole road)
+          ['card', 'Trainer card', () => push(cardScreen())],
+          ['options', 'Options', () => push(optionsScreen())],
+          ...(onBug
+            ? [
+                [
+                  'bug',
+                  'Report a bug',
+                  () => {
+                    close();
+                    onBug();
+                  },
+                ],
+              ]
+            : []),
+          ['close', 'Close', () => close()],
+        ]; // (Report a bug: Sondre 2026-11-30, the playtest's reports into Discord)
         for (const [ic, label, fn] of rows) {
           if (ic === 'party' && !(s.party || []).length) continue;
-          const r = h('div', 'am-row am-mrow'); r.innerHTML = `<i>${svg(ic)}</i>`; r.append(h('span', null, label)); p.append(ui.item(r, fn));
+          const r = h('div', 'am-row am-mrow');
+          r.innerHTML = `<i>${svg(ic)}</i>`;
+          r.append(h('span', null, label));
+          p.append(ui.item(r, fn));
         }
         return p;
       },
@@ -309,31 +660,56 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     const L = {
       kind: 'screen',
       build(ui) {
-        const P = party(), p = h('div', 'am-panel am-screen am-fit');
+        const P = party(),
+          p = h('div', 'am-panel am-screen am-fit');
         p.append(ui.head('Pokémon', h('span', 'am-dim-t', `${P.length}/${PARTY_MAX}`)));
-        const body = h('div', 'am-body'), g = h('div', 'am-party');
+        const body = h('div', 'am-body'),
+          g = h('div', 'am-party');
         P.forEach((m, i) => {
-          const r = monRow(m); if (i === 0) r.append(h('span', 'am-lead', 'LEAD')); if (swapFrom === i) r.classList.add('swap');
+          const r = monRow(m);
+          if (i === 0) r.append(h('span', 'am-lead', 'LEAD'));
+          if (swapFrom === i) r.classList.add('swap');
           g.append(ui.item(r, () => pick(i)));
         });
         if (!P.length) g.append(h('div', 'am-empty', 'No Pokémon yet.'));
-        body.append(g); p.append(body);
+        body.append(g);
+        p.append(body);
         p.append(h('div', 'am-foot', swapFrom != null ? `Move ${monName(P[swapFrom])} to where?` : 'Choose a Pokémon.'));
         return p;
       },
-      back() { if (swapFrom != null) { swapFrom = null; render(); } else pop(); },
+      back() {
+        if (swapFrom != null) {
+          swapFrom = null;
+          render();
+        } else pop();
+      },
     };
     async function pick(i) {
       const P = party();
       if (swapFrom != null) {
-        const a = swapFrom; swapFrom = null;
-        if (a !== i) { const order = P.slice(); [order[a], order[i]] = [order[i], order[a]]; override = { party: order }; send?.({ t: 'advParty', order: order.map(m => m.id) }); }
-        render(); return;
+        const a = swapFrom;
+        swapFrom = null;
+        if (a !== i) {
+          const order = P.slice();
+          [order[a], order[i]] = [order[i], order[a]];
+          override = { party: order };
+          send?.({ t: 'advParty', order: order.map((m) => m.id) });
+        }
+        render();
+        return;
       }
-      const v = await choices(monName(P[i]), [{ label: 'Summary', value: 'sum' }, { label: 'Item', value: 'item' }, { label: 'Move', value: 'move', dis: P.length < 2, why: 'There is nothing to swap with.' }, { label: 'Cancel', value: null }]);
+      const v = await choices(monName(P[i]), [
+        { label: 'Summary', value: 'sum' },
+        { label: 'Item', value: 'item' },
+        { label: 'Move', value: 'move', dis: P.length < 2, why: 'There is nothing to swap with.' },
+        { label: 'Cancel', value: null },
+      ]);
       if (v === 'sum') push(summaryScreen(() => party(), P[i].id));
       else if (v === 'item') heldAct(P[i]);
-      else if (v === 'move') { swapFrom = i; render(); }
+      else if (v === 'move') {
+        swapFrom = i;
+        render();
+      }
     }
     return L;
   }
@@ -343,58 +719,121 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     const L = {
       kind: 'screen',
       build(ui) {
-        const all = list(); let i = all.findIndex(m => m.id === id); if (i < 0) { i = 0; id = all[0]?.id; }
-        const m = all[i], p = h('div', 'am-panel am-screen am-fit');
-        if (!m) { p.append(ui.head('Summary'), h('div', 'am-empty', 'Gone.')); return p; }
-        const r = roster[m.key], lv = m.level || 1;
-        const nav = []; if (all.length > 1) {
-          const pv = h('button', 'am-nav', '◀'), nx = h('button', 'am-nav', '▶');
-          pv.onclick = e => { e.stopPropagation(); L.onDir('left'); }; nx.onclick = e => { e.stopPropagation(); L.onDir('right'); };
+        const all = list();
+        let i = all.findIndex((m) => m.id === id);
+        if (i < 0) {
+          i = 0;
+          id = all[0]?.id;
+        }
+        const m = all[i],
+          p = h('div', 'am-panel am-screen am-fit');
+        if (!m) {
+          p.append(ui.head('Summary'), h('div', 'am-empty', 'Gone.'));
+          return p;
+        }
+        const r = roster[m.key],
+          lv = m.level || 1;
+        const nav = [];
+        if (all.length > 1) {
+          const pv = h('button', 'am-nav', '◀'),
+            nx = h('button', 'am-nav', '▶');
+          pv.onclick = (e) => {
+            e.stopPropagation();
+            L.onDir('left');
+          };
+          nx.onclick = (e) => {
+            e.stopPropagation();
+            L.onDir('right');
+          };
           nav.push(pv, h('span', 'am-dim-t', `${i + 1}/${all.length}`), nx);
         }
         p.append(ui.head('Summary', nav));
         const body = h('div', 'am-body am-sum');
         // the Pokémon
-        const a = h('div', 'am-card am-sum-a' + (healthy(m) ? '' : ' fnt'));   // (a fainted one is grey on its summary too, as in the party list. Round 4)
-        const stagePic = h('div', 'am-sum-stage'); stagePic.append(monPic(m.key, 'am-pic-big')); if (m.shiny) stagePic.append(h('span', 'am-shiny big', '✨'));
+        const a = h('div', 'am-card am-sum-a' + (healthy(m) ? '' : ' fnt')); // (a fainted one is grey on its summary too, as in the party list. Round 4)
+        const stagePic = h('div', 'am-sum-stage');
+        stagePic.append(monPic(m.key, 'am-pic-big'));
+        if (m.shiny) stagePic.append(h('span', 'am-shiny big', '✨'));
         a.append(stagePic);
-        const nm = h('div', 'am-sum-name'); nm.append(h('b', null, monName(m)), h('span', 'am-lv', `Lv. ${lv}`)); a.append(nm);
+        const nm = h('div', 'am-sum-name');
+        nm.append(h('b', null, monName(m)), h('span', 'am-lv', `Lv. ${lv}`));
+        a.append(nm);
         if (m.nick) a.append(h('div', 'am-sub', nameOf(m.key)));
         a.append(typeChips(r?.types));
-        const hpw = h('div', 'am-sum-hp'), mh = maxHp(m), f = clamp(m.hp ?? 1, 0, 1);
-        hpw.append(h('span', 'am-hpl', 'HP'), hpBar(f), h('span', 'am-hpn', !healthy(m) ? 'FNT' : mh ? `${Math.max(1, Math.ceil(f * mh))}/${mh}` : `${Math.round(f * 100)}%`));
+        const hpw = h('div', 'am-sum-hp'),
+          mh = maxHp(m),
+          f = clamp(m.hp ?? 1, 0, 1);
+        hpw.append(
+          h('span', 'am-hpl', 'HP'),
+          hpBar(f),
+          h('span', 'am-hpn', !healthy(m) ? 'FNT' : mh ? `${Math.max(1, Math.ceil(f * mh))}/${mh}` : `${Math.round(f * 100)}%`),
+        );
         a.append(hpw);
-        const xb = xpBar(m), xw = h('div', 'am-sum-xp'); xw.append(h('span', 'am-hpl', 'XP'), xb.el); a.append(xw);
+        const xb = xpBar(m),
+          xw = h('div', 'am-sum-xp');
+        xw.append(h('span', 'am-hpl', 'XP'), xb.el);
+        a.append(xw);
         a.append(h('div', 'am-sub', lv >= 100 ? 'Max level' : `${xb.need.toLocaleString('en-US')} XP to Lv. ${lv + 1}`));
         const facts = h('dl', 'am-facts');
-        const fact = (k, v) => { facts.append(h('dt', null, k), h('dd', null, v)); };
-        fact('Ball', m.ball ? itemName(m.ball) : '—'); fact('Held item', m.item ? itemName(m.item) : 'None'); if (m.gmax) fact('G-Max', 'Has the G-Max Factor'); fact('Met at', placeName(m.caughtAt)); if (r?.ability) fact('Ability', r.ability);
+        const fact = (k, v) => {
+          facts.append(h('dt', null, k), h('dd', null, v));
+        };
+        fact('Ball', m.ball ? itemName(m.ball) : '—');
+        fact('Held item', m.item ? itemName(m.item) : 'None');
+        if (m.gmax) fact('G-Max', 'Has the G-Max Factor');
+        fact('Met at', placeName(m.caughtAt));
+        if (r?.ability) fact('Ability', r.ability);
         if (r?.dex) fact('Dex no.', String(r.dex).replace(/^0+(?=\d{3})/, ''));
         a.append(facts);
         // stats
-        const b = h('div', 'am-card am-sum-b'); b.append(h('div', 'am-ctitle', 'Stats'));
+        const b = h('div', 'am-card am-sum-b');
+        b.append(h('div', 'am-ctitle', 'Stats'));
         for (const [k, lab] of STATS) {
-          const base = r?.stats?.[k], v = base ? statAt(k, base, lv) : null, row = h('div', 'am-stat');
-          const bar = h('div', 'am-sbar'), bi = h('i'); bi.style.width = base ? clamp(base / 180 * 100, 4, 100) + '%' : '0'; bar.append(bi);
-          row.append(h('span', null, lab), h('b', null, v ?? '?'), bar); b.append(row);
+          const base = r?.stats?.[k],
+            v = base ? statAt(k, base, lv) : null,
+            row = h('div', 'am-stat');
+          const bar = h('div', 'am-sbar'),
+            bi = h('i');
+          bi.style.width = base ? clamp((base / 180) * 100, 4, 100) + '%' : '0';
+          bar.append(bi);
+          row.append(h('span', null, lab), h('b', null, v ?? '?'), bar);
+          b.append(row);
         }
         // moves
-        const c = h('div', 'am-card am-sum-c'); c.append(h('div', 'am-ctitle', 'Moves'));
+        const c = h('div', 'am-card am-sum-c');
+        c.append(h('div', 'am-ctitle', 'Moves'));
         for (const mid of m.moves || []) {
-          const mv = moveOf(mid), mc = h('div', 'am-move');
+          const mv = moveOf(mid),
+            mc = h('div', 'am-move');
           mc.style.setProperty('--tc', TYPE_COL[mv.type] || '#666');
-          const t = h('div', 'am-mv-t'); t.append(h('b', null, mv.name), typeChip(mv.type));
-          const meta = h('div', 'am-mv-m', `${CAT[mv.cat] || '—'} · ${mv.power ? 'Power ' + mv.power : 'No damage'}${cdText(mv, ' · Cooldown ')}`);
-          mc.append(t, meta); if (mv.desc) mc.append(h('div', 'am-mv-d', mv.desc)); c.append(mc);
+          const t = h('div', 'am-mv-t');
+          t.append(h('b', null, mv.name), typeChip(mv.type));
+          const meta = h(
+            'div',
+            'am-mv-m',
+            `${CAT[mv.cat] || '—'} · ${mv.power ? 'Power ' + mv.power : 'No damage'}${cdText(mv, ' · Cooldown ')}`,
+          );
+          mc.append(t, meta);
+          if (mv.desc) mc.append(h('div', 'am-mv-d', mv.desc));
+          c.append(mc);
         }
         if (!(m.moves || []).length) c.append(h('div', 'am-sub', 'No moves.'));
-        body.append(a, b, c); p.append(body);
+        body.append(a, b, c);
+        p.append(body);
         return p;
       },
       onDir(d) {
-        if (d === 'up' || d === 'down') { const b = L.el?.querySelector('.am-body'); if (b) b.scrollBy({ top: d === 'down' ? 120 : -120 }); return true; }
-        const all = list(); if (all.length < 2) return true;
-        const i = all.findIndex(m => m.id === id); id = all[(i + (d === 'right' ? 1 : -1) + all.length) % all.length].id; render(); return true;
+        if (d === 'up' || d === 'down') {
+          const b = L.el?.querySelector('.am-body');
+          if (b) b.scrollBy({ top: d === 'down' ? 120 : -120 });
+          return true;
+        }
+        const all = list();
+        if (all.length < 2) return true;
+        const i = all.findIndex((m) => m.id === id);
+        id = all[(i + (d === 'right' ? 1 : -1) + all.length) % all.length].id;
+        render();
+        return true;
       },
     };
     return L;
@@ -404,31 +843,73 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   function bagScreen() {
     let pocket = 0;
     const entries = () => {
-      const bag = S().bag || {}, I = ITEMS();
-      return Object.entries(bag).filter(([id, n]) => n > 0 && POCKETS[pocket].has(I[id]?.kind)).map(([id, n]) => ({ id, n, it: id === 'rarecandy' && endless() ? { ...I[id], desc: `Takes a Pokémon straight to the level cap (Lv. ${S().levelCap}). It never runs out in a Nuzlocke.` } : I[id] || {} }));
+      const bag = S().bag || {},
+        I = ITEMS();
+      return Object.entries(bag)
+        .filter(([id, n]) => n > 0 && POCKETS[pocket].has(I[id]?.kind))
+        .map(([id, n]) => ({
+          id,
+          n,
+          it:
+            id === 'rarecandy' && endless()
+              ? { ...I[id], desc: `Takes a Pokémon straight to the level cap (Lv. ${S().levelCap}). It never runs out in a Nuzlocke.` }
+              : I[id] || {},
+        }));
     };
     const L = {
       kind: 'screen',
       build(ui) {
-        const p = h('div', 'am-panel am-screen'); p.append(ui.head('Bag', h('span', 'am-money', money(S().money))));
+        const p = h('div', 'am-panel am-screen');
+        p.append(ui.head('Bag', h('span', 'am-money', money(S().money))));
         const tabs = h('div', 'am-tabs');
-        POCKETS.forEach((pk, i) => { const t = h('button', 'am-tab' + (i === pocket ? ' on' : ''), pk.name); t.onclick = e => { e.stopPropagation(); pocket = i; L.sel = 0; render(); }; tabs.append(t); });
+        POCKETS.forEach((pk, i) => {
+          const t = h('button', 'am-tab' + (i === pocket ? ' on' : ''), pk.name);
+          t.onclick = (e) => {
+            e.stopPropagation();
+            pocket = i;
+            L.sel = 0;
+            render();
+          };
+          tabs.append(t);
+        });
         p.append(tabs);
-        const body = h('div', 'am-body'), list = h('div', 'am-list am-items'), E = entries();
+        const body = h('div', 'am-body'),
+          list = h('div', 'am-list am-items'),
+          E = entries();
         for (const e of E) {
-          const r = h('div', 'am-row am-irow'); r.append(itemPic(e.id, e.it), h('span', 'am-iname', e.it.name || pretty(e.id)));
+          const r = h('div', 'am-row am-irow');
+          r.append(itemPic(e.id, e.it), h('span', 'am-iname', e.it.name || pretty(e.id)));
           if (e.it.kind !== 'key') r.append(h('span', 'am-icount', e.id === 'rarecandy' && endless() ? '× ∞' : '× ' + e.n));
           list.append(ui.item(r, () => itemAct(e)));
         }
         if (!E.length) list.append(h('div', 'am-empty', 'Nothing in this pocket.'));
-        const det = h('div', 'am-idet'); body.append(list, det); p.append(body);   // (the chosen item large, with its name and what it does, in the third of the panel that stood empty. Round 4)
-        const foot = h('div', 'am-foot am-desc'); p.append(foot);
-        L.onSel = i => { const e = E[i]; foot.textContent = e ? (e.it.desc || itemName(e.id)) : '◀ ▶ switch pockets';
-          det.replaceChildren(); if (e) { const big = itemCanvas(e.id, e.it); big.className = 'am-ipic-big'; det.append(big, h('b', 'am-idet-n', e.it.name || pretty(e.id))); if (e.it.kind !== 'key') det.append(h('span', 'am-idet-c', e.id === 'rarecandy' && endless() ? 'In the bag: ∞' : `In the bag: ${e.n}`)); det.append(h('p', 'am-idet-d', e.it.desc || '')); } };
+        const det = h('div', 'am-idet');
+        body.append(list, det);
+        p.append(body); // (the chosen item large, with its name and what it does, in the third of the panel that stood empty. Round 4)
+        const foot = h('div', 'am-foot am-desc');
+        p.append(foot);
+        L.onSel = (i) => {
+          const e = E[i];
+          foot.textContent = e ? e.it.desc || itemName(e.id) : '◀ ▶ switch pockets';
+          det.replaceChildren();
+          if (e) {
+            const big = itemCanvas(e.id, e.it);
+            big.className = 'am-ipic-big';
+            det.append(big, h('b', 'am-idet-n', e.it.name || pretty(e.id)));
+            if (e.it.kind !== 'key')
+              det.append(h('span', 'am-idet-c', e.id === 'rarecandy' && endless() ? 'In the bag: ∞' : `In the bag: ${e.n}`));
+            det.append(h('p', 'am-idet-d', e.it.desc || ''));
+          }
+        };
         return p;
       },
       onDir(d) {
-        if (d === 'left' || d === 'right') { pocket = (pocket + (d === 'right' ? 1 : -1) + POCKETS.length) % POCKETS.length; L.sel = 0; render(); return true; }
+        if (d === 'left' || d === 'right') {
+          pocket = (pocket + (d === 'right' ? 1 : -1) + POCKETS.length) % POCKETS.length;
+          L.sel = 0;
+          render();
+          return true;
+        }
         return false;
       },
     };
@@ -436,21 +917,34 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       // (status heals cure in battle: outside, Pokémon carry no status here)
       const usable = e.it.kind === 'heal' || e.it.kind === 'evo' || FIELD.has(e.id) || e.id === 'rarecandy';
       const opts = [];
-      if (usable || e.it.kind === 'ball') opts.push({ label: 'Use', value: 'use' });   // (a ball: Use says how catching works. Discord 2026-12-01, "cant use pokeball": with only Toss on offer it looked broken)
+      if (usable || e.it.kind === 'ball') opts.push({ label: 'Use', value: 'use' }); // (a ball: Use says how catching works. Discord 2026-12-01, "cant use pokeball": with only Toss on offer it looked broken)
       if (e.it.kind === 'tm') opts.push({ label: 'Teach', value: 'teach' });
-      if (e.it.hold) opts.push({ label: 'Give', value: 'give' });   // (to hold)
+      if (e.it.hold) opts.push({ label: 'Give', value: 'give' }); // (to hold)
       if (e.it.kind !== 'key' && !(e.id === 'rarecandy' && endless())) opts.push({ label: 'Toss', value: 'toss', danger: true });
       opts.push({ label: 'Cancel', value: null });
       const v = await choices(e.it.name || pretty(e.id), opts);
       if (v === 'use' && e.it.kind === 'ball') say(BALL_HOWTO, 7000);
       else if (v === 'use') useItem(e.id);
       else if (v === 'teach') teachTM(e.id);
-      else if (v === 'give') { const m = await chooseMon(`Give the ${e.it.name || pretty(e.id)} to which Pokémon?`, m => !holdWhy(m.key, e.id) && m.item !== e.id); if (m) giveHeld(m, e.id); }
-      else if (v === 'toss') {
+      else if (v === 'give') {
+        const m = await chooseMon(
+          `Give the ${e.it.name || pretty(e.id)} to which Pokémon?`,
+          (m) => !holdWhy(m.key, e.id) && m.item !== e.id,
+        );
+        if (m) giveHeld(m, e.id);
+      } else if (v === 'toss') {
         const n = e.n > 1 ? await quantity({ title: `Toss how many ${e.it.name || pretty(e.id)}?`, max: e.n }) : 1;
         if (!n) return;
-        if (e.n === 1 && (await choices(`Throw away ${e.it.name || pretty(e.id)}?`, [{ label: 'Yes', value: 'y' }, { label: 'No', value: null }])) !== 'y') return;
-        send?.({ t: 'advToss', item: e.id, n }); say(`Threw away ${n > 1 ? n + ' × ' : ''}${e.it.name || pretty(e.id)}.`);
+        if (
+          e.n === 1 &&
+          (await choices(`Throw away ${e.it.name || pretty(e.id)}?`, [
+            { label: 'Yes', value: 'y' },
+            { label: 'No', value: null },
+          ])) !== 'y'
+        )
+          return;
+        send?.({ t: 'advToss', item: e.id, n });
+        say(`Threw away ${n > 1 ? n + ' × ' : ''}${e.it.name || pretty(e.id)}.`);
       }
     }
     return L;
@@ -458,140 +952,330 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // ---------------------------------------------------------------- held items (server/adventure.mjs advHold; the same rules)
   const PARADOX = new Set(['Protosynthesis', 'Quark Drive']);
   function holdWhy(k, id) {
-    const hold = ITEMS()[id]?.hold, r = roster[k];
-    if (!hold) return 'That can\'t be held.';
-    const it = ITEMS()[id];   // (a Mega Stone: its own species only; server megaWhy)
-    if (it.mega) return it.mega !== k ? `Only ${nameOf(it.mega)} can hold the ${it.name}.` : !(it.form === 'alt' ? r?.altMega : r?.mega) ? `${nameOf(k)} can't Mega Evolve here.` : null;
+    const hold = ITEMS()[id]?.hold,
+      r = roster[k];
+    if (!hold) return "That can't be held.";
+    const it = ITEMS()[id]; // (a Mega Stone: its own species only; server megaWhy)
+    if (it.mega)
+      return it.mega !== k
+        ? `Only ${nameOf(it.mega)} can hold the ${it.name}.`
+        : !(it.form === 'alt' ? r?.altMega : r?.mega)
+          ? `${nameOf(k)} can't Mega Evolve here.`
+          : null;
     if (r?.item) return `${nameOf(k)} already holds its ${r.item}.`;
-    if (hold === 'eviolite' && !(world.EVOLVE?.[k]?.to || world.STONES?.[k])) return `${nameOf(k)} can't evolve any further, so Eviolite would do nothing.`;
+    if (hold === 'eviolite' && !(world.EVOLVE?.[k]?.to || world.STONES?.[k]))
+      return `${nameOf(k)} can't evolve any further, so Eviolite would do nothing.`;
     if (hold === 'boosterenergy' && !PARADOX.has(r?.ability)) return 'Only a paradox Pokémon can use Booster Energy.';
     return null;
   }
   function giveHeld(m, id) {
-    const why = holdWhy(m.key, id); if (why) { say(why); return; }
+    const why = holdWhy(m.key, id);
+    if (why) {
+      say(why);
+      return;
+    }
     send?.({ t: 'advHold', id: m.id, item: id });
-    say(m.item ? `${monName(m)} now holds the ${itemName(id)}. The ${itemName(m.item)} went back to the Bag.` : `${monName(m)} now holds the ${itemName(id)}.`);
+    say(
+      m.item
+        ? `${monName(m)} now holds the ${itemName(id)}. The ${itemName(m.item)} went back to the Bag.`
+        : `${monName(m)} now holds the ${itemName(id)}.`,
+    );
   }
   async function heldAct(m) {
-    const I = ITEMS(), bag = S().bag || {}, mine = Object.keys(bag).filter(id => bag[id] > 0 && I[id]?.hold && id !== m.item);
+    const I = ITEMS(),
+      bag = S().bag || {},
+      mine = Object.keys(bag).filter((id) => bag[id] > 0 && I[id]?.hold && id !== m.item);
     const v = await choices(m.item ? `${monName(m)} holds the ${itemName(m.item)}.` : `${monName(m)} isn't holding anything.`, [
       ...(m.item ? [{ label: 'Take', value: 'take' }] : []),
-      { label: m.item ? 'Swap' : 'Give', value: 'give', dis: !mine.length, why: 'You have nothing it could hold. Marts in the later towns sell held items.' },
-      { label: 'Cancel', value: null }]);
-    if (v === 'take') { send?.({ t: 'advHold', id: m.id, item: null }); say(`Took the ${itemName(m.item)} from ${monName(m)}.`); }
-    else if (v === 'give') {
-      const id = await choices('Give which item?', [...mine.map(id => ({ label: `${itemName(id)} × ${bag[id]}`, value: id, dis: !!holdWhy(m.key, id), why: holdWhy(m.key, id) })), { label: 'Cancel', value: null }]);
+      {
+        label: m.item ? 'Swap' : 'Give',
+        value: 'give',
+        dis: !mine.length,
+        why: 'You have nothing it could hold. Marts in the later towns sell held items.',
+      },
+      { label: 'Cancel', value: null },
+    ]);
+    if (v === 'take') {
+      send?.({ t: 'advHold', id: m.id, item: null });
+      say(`Took the ${itemName(m.item)} from ${monName(m)}.`);
+    } else if (v === 'give') {
+      const id = await choices('Give which item?', [
+        ...mine.map((id) => ({ label: `${itemName(id)} × ${bag[id]}`, value: id, dis: !!holdWhy(m.key, id), why: holdWhy(m.key, id) })),
+        { label: 'Cancel', value: null },
+      ]);
       if (id) giveHeld(m, id);
     }
   }
-  const BALL_HOWTO = 'Balls are thrown in battle. Walk into a wild Pokémon, or through tall grass, to start one, then press the Ball button. The lower its HP, the easier the catch.';
+  const BALL_HOWTO =
+    'Balls are thrown in battle. Walk into a wild Pokémon, or through tall grass, to start one, then press the Ball button. The lower its HP, the easier the catch.';
   // which party Pokémon an item can be used on
-  const endless = () => !!S().levelCap;   // (a Nuzlocke under the level cap: the server sends the cap's level, and its Rare Candy never runs out)
-  const FIELD = new Set(['repel', 'superrepel', 'maxrepel', 'escaperope', 'townmap', 'bicycle']);   // used on the map, not on a Pokémon (ow.js useField)
+  const endless = () => !!S().levelCap; // (a Nuzlocke under the level cap: the server sends the cap's level, and its Rare Candy never runs out)
+  const FIELD = new Set(['repel', 'superrepel', 'maxrepel', 'escaperope', 'townmap', 'bicycle']); // used on the map, not on a Pokémon (ow.js useField)
   function itemFits(id) {
-    const it = ITEMS()[id] || {}, revive = !!it.revive || /revive/i.test(id);
-    if (revive) return m => !healthy(m);
-    if (it.kind === 'heal' && it.heal) return m => healthy(m) && (m.hp ?? 1) < 1;
-    if (it.kind === 'evo') return m => healthy(m) && !!world.STONES?.[m.key]?.[id] && !!roster[world.STONES[m.key][id]];
-    if (id === 'rarecandy') return m => healthy(m) && (m.level || 1) < (endless() ? S().levelCap : 100);
-    if (it.gmaxSoup) return m => !!GMAX[m.key] && !m.gmax;   // (Max Soup: a species that can Gigantamax, once)
-    return m => healthy(m);
+    const it = ITEMS()[id] || {},
+      revive = !!it.revive || /revive/i.test(id);
+    if (revive) return (m) => !healthy(m);
+    if (it.kind === 'heal' && it.heal) return (m) => healthy(m) && (m.hp ?? 1) < 1;
+    if (it.kind === 'evo') return (m) => healthy(m) && !!world.STONES?.[m.key]?.[id] && !!roster[world.STONES[m.key][id]];
+    if (id === 'rarecandy') return (m) => healthy(m) && (m.level || 1) < (endless() ? S().levelCap : 100);
+    if (it.gmaxSoup) return (m) => !!GMAX[m.key] && !m.gmax; // (Max Soup: a species that can Gigantamax, once)
+    return (m) => healthy(m);
   }
   async function useItem(id) {
     const nm = itemName(id);
-    if (FIELD.has(id)) { const r = onField ? await onField(id) : null; if (r === 'close') close(); else if (typeof r === 'string') say(r); return; }
-    if (ITEMS()[id]?.kind === 'evo' && !party().some(itemFits(id))) { say('None of your Pokémon would react to it.'); return; }
-    if (ITEMS()[id]?.gmaxSoup && !party().some(itemFits(id))) { say('None of your Pokémon can Gigantamax, or they all have the G-Max Factor already.'); return; }
+    if (FIELD.has(id)) {
+      const r = onField ? await onField(id) : null;
+      if (r === 'close') close();
+      else if (typeof r === 'string') say(r);
+      return;
+    }
+    if (ITEMS()[id]?.kind === 'evo' && !party().some(itemFits(id))) {
+      say('None of your Pokémon would react to it.');
+      return;
+    }
+    if (ITEMS()[id]?.gmaxSoup && !party().some(itemFits(id))) {
+      say('None of your Pokémon can Gigantamax, or they all have the G-Max Factor already.');
+      return;
+    }
     const m = await chooseMon(`Use ${nm} on which Pokémon?`, itemFits(id));
     if (!m) return;
     send?.({ t: 'advUseItem', item: id, id: m.id });
-    if (ITEMS()[id]?.kind === 'evo' || id === 'rarecandy') close(); else if (ITEMS()[id]?.gmaxSoup) say(`${monName(m)} drank the ${nm}! It has the G-Max Factor now.`); else say(`Used ${nm} on ${monName(m)}.`);   // (the level or the evolution is told on the map)
+    if (ITEMS()[id]?.kind === 'evo' || id === 'rarecandy') close();
+    else if (ITEMS()[id]?.gmaxSoup) say(`${monName(m)} drank the ${nm}! It has the G-Max Factor now.`);
+    else say(`Used ${nm} on ${monName(m)}.`); // (the level or the evolution is told on the map)
   }
   // a TM: its move, to a Pokémon that can learn it; with four moves known, one is forgotten
   async function teachTM(id) {
-    const it = ITEMS()[id] || {}, mv = moveOf(it.move), want = String(it.move || '').split(':')[1];   // (by name: each species has its own version of a move)
-    const can = m => healthy(m) && !!roster[m.key]?.pool?.some(p => p.id === it.move || p.name === want) && !(m.moves || []).some(x => x === it.move || String(x).split(':')[1] === want);
-    if (!party().some(can)) { say(`None of your Pokémon can learn ${mv.name}.`); return; }
+    const it = ITEMS()[id] || {},
+      mv = moveOf(it.move),
+      want = String(it.move || '').split(':')[1]; // (by name: each species has its own version of a move)
+    const can = (m) =>
+      healthy(m) &&
+      !!roster[m.key]?.pool?.some((p) => p.id === it.move || p.name === want) &&
+      !(m.moves || []).some((x) => x === it.move || String(x).split(':')[1] === want);
+    if (!party().some(can)) {
+      say(`None of your Pokémon can learn ${mv.name}.`);
+      return;
+    }
     const m = await chooseMon(`Teach ${mv.name} to which Pokémon?`, can);
     if (!m) return;
     let forget = null;
     if ((m.moves || []).length >= 4) {
-      forget = await choices(`${monName(m)} knows four moves. Forget which one for ${mv.name}?`, [...m.moves.map((x, i) => ({ label: moveOf(x).name, value: i })), { label: 'Cancel', value: null }]);
+      forget = await choices(`${monName(m)} knows four moves. Forget which one for ${mv.name}?`, [
+        ...m.moves.map((x, i) => ({ label: moveOf(x).name, value: i })),
+        { label: 'Cancel', value: null },
+      ]);
       if (forget == null) return;
     }
-    send?.({ t: 'advTM', item: id, id: m.id, forget }); say(`${monName(m)} learned ${mv.name}!`);
+    send?.({ t: 'advTM', item: id, id: m.id, forget });
+    say(`${monName(m)} learned ${mv.name}!`);
   }
 
   // ---------------------------------------------------------------- Pokédex
   function dexScreen() {
     // (search: a name typed in the title bar; filter: all, caught, seen only, not yet seen. A Pokémon not yet seen never shows its
     //  name, so a search only finds what the player has met.)
-    let query = '', filt = 0; const FILT = ['All', 'Caught', 'Seen', 'Not seen'];
+    let query = '',
+      filt = 0;
+    const FILT = ['All', 'Caught', 'Seen', 'Not seen'];
     const L = {
       kind: 'screen',
       build(ui) {
-        const s = S(), seen = s.dex?.seen || {}, caught = s.dex?.caught || {};
-        let order = Array.isArray(world.DEX) && world.DEX.length ? world.DEX.slice() : [...new Set([...Object.keys(seen), ...Object.keys(caught)])].sort((a, b) => (+roster[a]?.num || 9999) - (+roster[b]?.num || 9999));
-        const nSeen = new Set([...Object.keys(seen), ...Object.keys(caught)]).size, nCaught = Object.keys(caught).length;
+        const s = S(),
+          seen = s.dex?.seen || {},
+          caught = s.dex?.caught || {};
+        let order =
+          Array.isArray(world.DEX) && world.DEX.length
+            ? world.DEX.slice()
+            : [...new Set([...Object.keys(seen), ...Object.keys(caught)])].sort(
+                (a, b) => (+roster[a]?.num || 9999) - (+roster[b]?.num || 9999),
+              );
+        const nSeen = new Set([...Object.keys(seen), ...Object.keys(caught)]).size,
+          nCaught = Object.keys(caught).length;
         const p = h('div', 'am-panel am-screen');
-        const cnt = h('div', 'am-dexcount'); cnt.innerHTML = `<span>Seen <b>${nSeen}</b></span><span>Caught <b>${nCaught}</b>${dexTotal() ? ` of ${dexTotal()}` : ''}</span>`;   // (the total: the holes show)
-        const find = h('input', 'am-search'); find.type = 'search'; find.placeholder = 'Search'; find.value = query; find.maxLength = 16; find.setAttribute('aria-label', 'Search the Pokédex'); find.autocomplete = 'off'; find.spellcheck = false;
+        const cnt = h('div', 'am-dexcount');
+        cnt.innerHTML = `<span>Seen <b>${nSeen}</b></span><span>Caught <b>${nCaught}</b>${dexTotal() ? ` of ${dexTotal()}` : ''}</span>`; // (the total: the holes show)
+        const find = h('input', 'am-search');
+        find.type = 'search';
+        find.placeholder = 'Search';
+        find.value = query;
+        find.maxLength = 16;
+        find.setAttribute('aria-label', 'Search the Pokédex');
+        find.autocomplete = 'off';
+        find.spellcheck = false;
         // (while a name is typed the cells are only hidden, so the field keeps the keys and a phone keeps its keyboard up; when the
         //  typing ends the page is drawn again, and the arrows walk what is left)
-        const built = query, cells = [];
-        const applyQ = () => { const q = query.trim().toLowerCase(); for (const [c, nm] of cells) c.hidden = !!q && (!nm || !nm.includes(q));
-          const n = cells.findIndex(([c]) => !c.hidden); if (n >= 0 && cells[L.sel]?.[0].hidden !== false) { L.sel = n; L.items.forEach((it, i) => it.el.classList.toggle('sel', i === n)); L.onSel?.(n); } else if (n < 0) foot.textContent = ''; };   // (the mark and the foot follow what is found: the foot used to go on naming Bulbasaur)
-        find.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); find.blur(); } });
-        find.addEventListener('input', () => { query = find.value; applyQ(); });
-        find.addEventListener('click', e => e.stopPropagation());
-        find.addEventListener('blur', () => { if (find.isConnected && query !== built && top() === L) { L.sel = 0; render(); } });
-        const fb = h('button', 'am-dexfilt' + (filt ? ' on' : ''), FILT[filt]); fb.title = 'Filter'; fb.onclick = e => { e.stopPropagation(); filt = (filt + 1) % FILT.length; L.sel = 0; render(); };
+        const built = query,
+          cells = [];
+        const applyQ = () => {
+          const q = query.trim().toLowerCase();
+          for (const [c, nm] of cells) c.hidden = !!q && (!nm || !nm.includes(q));
+          const n = cells.findIndex(([c]) => !c.hidden);
+          if (n >= 0 && cells[L.sel]?.[0].hidden !== false) {
+            L.sel = n;
+            L.items.forEach((it, i) => it.el.classList.toggle('sel', i === n));
+            L.onSel?.(n);
+          } else if (n < 0) foot.textContent = '';
+        }; // (the mark and the foot follow what is found: the foot used to go on naming Bulbasaur)
+        find.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            e.preventDefault();
+            find.blur();
+          }
+        });
+        find.addEventListener('input', () => {
+          query = find.value;
+          applyQ();
+        });
+        find.addEventListener('click', (e) => e.stopPropagation());
+        find.addEventListener('blur', () => {
+          if (find.isConnected && query !== built && top() === L) {
+            L.sel = 0;
+            render();
+          }
+        });
+        const fb = h('button', 'am-dexfilt' + (filt ? ' on' : ''), FILT[filt]);
+        fb.title = 'Filter';
+        fb.onclick = (e) => {
+          e.stopPropagation();
+          filt = (filt + 1) % FILT.length;
+          L.sel = 0;
+          render();
+        };
         p.append(ui.head('Pokédex', [find, fb, cnt]));
-        const body = h('div', 'am-body'), g = h('div', 'am-dex'), q = query.trim().toLowerCase(), shown = [];
+        const body = h('div', 'am-body'),
+          g = h('div', 'am-dex'),
+          q = query.trim().toLowerCase(),
+          shown = [];
         order.forEach((key, i) => {
           const st = caught[key] ? 'caught' : seen[key] ? 'seen' : 'none';
-          if ((filt === 1 && st !== 'caught') || (filt === 2 && st !== 'seen') || (filt === 3 && st !== 'none') || (q && (st === 'none' || !nameOf(key).toLowerCase().includes(q)))) return;
-          shown.push([key, i]); const c = h('div', 'am-dc ' + st); cells.push([c, st === 'none' ? '' : nameOf(key).toLowerCase()]);
+          if (
+            (filt === 1 && st !== 'caught') ||
+            (filt === 2 && st !== 'seen') ||
+            (filt === 3 && st !== 'none') ||
+            (q && (st === 'none' || !nameOf(key).toLowerCase().includes(q)))
+          )
+            return;
+          shown.push([key, i]);
+          const c = h('div', 'am-dc ' + st);
+          cells.push([c, st === 'none' ? '' : nameOf(key).toLowerCase()]);
           c.append(h('span', 'am-dno', String(i + 1).padStart(3, '0')));
-          if (st === 'none') { const q = h('div', 'am-pic am-pic-dex'); q.append(h('span', 'am-q', '?')); c.append(q, h('span', 'am-dnm', '???')); }
-          else { c.append(monPic(key, 'am-pic-dex', st === 'seen'), h('span', 'am-dnm', nameOf(key))); if (st === 'caught') c.append(h('span', 'am-ball')); }
-          g.append(ui.item(c, () => { if (st !== 'none') dexEntry(key, i + 1, st === 'caught'); }, { dis: st === 'none' }));
+          if (st === 'none') {
+            const q = h('div', 'am-pic am-pic-dex');
+            q.append(h('span', 'am-q', '?'));
+            c.append(q, h('span', 'am-dnm', '???'));
+          } else {
+            c.append(monPic(key, 'am-pic-dex', st === 'seen'), h('span', 'am-dnm', nameOf(key)));
+            if (st === 'caught') c.append(h('span', 'am-ball'));
+          }
+          g.append(
+            ui.item(
+              c,
+              () => {
+                if (st !== 'none') dexEntry(key, i + 1, st === 'caught');
+              },
+              { dis: st === 'none' },
+            ),
+          );
         });
-        if (!order.length) g.append(h('div', 'am-empty', 'No Pokémon seen yet.')); else if (!shown.length) g.append(h('div', 'am-empty', q ? `No Pokémon you have met is called "${query.trim()}".` : 'Nothing here.'));
-        body.append(g); p.append(body);
-        const foot = h('div', 'am-foot'); p.append(foot);
+        if (!order.length) g.append(h('div', 'am-empty', 'No Pokémon seen yet.'));
+        else if (!shown.length)
+          g.append(h('div', 'am-empty', q ? `No Pokémon you have met is called "${query.trim()}".` : 'Nothing here.'));
+        body.append(g);
+        p.append(body);
+        const foot = h('div', 'am-foot');
+        p.append(foot);
         // (scrolled by wheel or finger: the mark comes along to the first Pokémon still in view, so the foot never names one off screen)
-        let scT = 0; body.addEventListener('scroll', () => { clearTimeout(scT); scT = setTimeout(() => { if (top() !== L || !body.isConnected) return; const br = body.getBoundingClientRect(), vis = el => { const r = el.getBoundingClientRect(); return r.bottom > br.top + 8 && r.top < br.bottom - 8; };
-          if (L.items[L.sel] && vis(L.items[L.sel].el)) return; const n = L.items.findIndex(it => !it.el.hidden && it.el.getBoundingClientRect().top >= br.top - 2); if (n >= 0) { L.sel = n; L.items.forEach((it, i) => it.el.classList.toggle('sel', i === n)); L.onSel?.(n); } }, 120); }, { passive: true });
-        L.onSel = n => { const [k, i] = shown[n] || []; foot.textContent = !k ? '' : caught[k] ? `No. ${String(i + 1).padStart(3, '0')}  ${nameOf(k)} — caught` : seen[k] ? `No. ${String(i + 1).padStart(3, '0')}  ${nameOf(k)} — seen` : `No. ${String(i + 1).padStart(3, '0')}  ???`; };
+        let scT = 0;
+        body.addEventListener(
+          'scroll',
+          () => {
+            clearTimeout(scT);
+            scT = setTimeout(() => {
+              if (top() !== L || !body.isConnected) return;
+              const br = body.getBoundingClientRect(),
+                vis = (el) => {
+                  const r = el.getBoundingClientRect();
+                  return r.bottom > br.top + 8 && r.top < br.bottom - 8;
+                };
+              if (L.items[L.sel] && vis(L.items[L.sel].el)) return;
+              const n = L.items.findIndex((it) => !it.el.hidden && it.el.getBoundingClientRect().top >= br.top - 2);
+              if (n >= 0) {
+                L.sel = n;
+                L.items.forEach((it, i) => it.el.classList.toggle('sel', i === n));
+                L.onSel?.(n);
+              }
+            }, 120);
+          },
+          { passive: true },
+        );
+        L.onSel = (n) => {
+          const [k, i] = shown[n] || [];
+          foot.textContent = !k
+            ? ''
+            : caught[k]
+              ? `No. ${String(i + 1).padStart(3, '0')}  ${nameOf(k)} — caught`
+              : seen[k]
+                ? `No. ${String(i + 1).padStart(3, '0')}  ${nameOf(k)} — seen`
+                : `No. ${String(i + 1).padStart(3, '0')}  ???`;
+        };
         return p;
       },
     };
     return L;
   }
   // the entries' words (web/adventure/dexentries.js, original text) load on first use; where a species lives comes from AREAS
-  let dexText = null; const dexTextP = import('/adventure/dexentries.js').then(m => { dexText = m.DEX_ENTRIES || {}; }).catch(() => { dexText = {}; });
+  let dexText = null;
+  const dexTextP = import('/adventure/dexentries.js')
+    .then((m) => {
+      dexText = m.DEX_ENTRIES || {};
+    })
+    .catch(() => {
+      dexText = {};
+    });
   const KIND_WORD = { grass: 'grass', surf: 'water', cave: 'cave', sky: 'clouds', dive: 'deep water', mons: 'wild' };
   function habitatOf(key) {
     const out = [];
-    for (const [id, A] of Object.entries(world.AREAS || {})) for (const kind of Object.keys(KIND_WORD)) if ([...(A[kind] || []), ...(S().beaten?.champion_calder ? A.post?.[kind] || [] : [])].some(e => e.key === key)) out.push(`${A.name?.replace(/ ".*"$/, '') || pretty(id)} (${KIND_WORD[kind]})`);
+    for (const [id, A] of Object.entries(world.AREAS || {}))
+      for (const kind of Object.keys(KIND_WORD))
+        if ([...(A[kind] || []), ...(S().beaten?.champion_calder ? A.post?.[kind] || [] : [])].some((e) => e.key === key))
+          out.push(`${A.name?.replace(/ ".*"$/, '') || pretty(id)} (${KIND_WORD[kind]})`);
     return [...new Set(out)];
   }
   async function dexEntry(key, no, caught) {
     if (!dexText) await dexTextP;
-    const r = roster[key], E = dexText?.[key], where = habitatOf(key);
+    const r = roster[key],
+      E = dexText?.[key],
+      where = habitatOf(key);
     return modal({
       build(ui) {
         const p = h('div', 'am-panel am-modal am-dexentry');
-        const top_ = h('div', 'am-de-top'); top_.append(monPic(key, 'am-pic-big', !caught));
-        const t = h('div', 'am-de-t'); t.append(h('div', 'am-dno big', 'No. ' + String(no).padStart(3, '0')), h('b', 'am-de-name', nameOf(key)));
+        const top_ = h('div', 'am-de-top');
+        top_.append(monPic(key, 'am-pic-big', !caught));
+        const t = h('div', 'am-de-t');
+        t.append(h('div', 'am-dno big', 'No. ' + String(no).padStart(3, '0')), h('b', 'am-de-name', nameOf(key)));
         if (E?.cat) t.append(h('div', 'am-sub', `The ${E.cat} Pokémon`));
-        if (caught) { t.append(typeChips(r?.types)); if (r?.dex) t.append(h('div', 'am-sub', `National No. ${r.dex}`)); if (r?.weight) t.append(h('div', 'am-sub', `${r.weight} kg`)); }
-        else t.append(h('div', 'am-sub', 'Seen in the wild. Catch one to learn more.'));
-        top_.append(t); p.append(top_);
+        if (caught) {
+          t.append(typeChips(r?.types));
+          if (r?.dex) t.append(h('div', 'am-sub', `National No. ${r.dex}`));
+          if (r?.weight) t.append(h('div', 'am-sub', `${r.weight} kg`));
+        } else t.append(h('div', 'am-sub', 'Seen in the wild. Catch one to learn more.'));
+        top_.append(t);
+        p.append(top_);
         if (caught && E?.text) p.append(h('div', 'am-de-text', E.text));
-        p.append(h('div', 'am-de-where', where.length ? `Lives in: ${where.slice(0, 6).join(', ')}${where.length > 6 ? ', ...' : ''}` : 'Lives in: not found in the wild in Asterra.'));
-        const bt = h('div', 'am-btns'); bt.append(ui.item(h('div', 'am-btn', 'OK'), () => pop())); p.append(bt);
+        p.append(
+          h(
+            'div',
+            'am-de-where',
+            where.length
+              ? `Lives in: ${where.slice(0, 6).join(', ')}${where.length > 6 ? ', ...' : ''}`
+              : 'Lives in: not found in the wild in Asterra.',
+          ),
+        );
+        const bt = h('div', 'am-btns');
+        bt.append(ui.item(h('div', 'am-btn', 'OK'), () => pop()));
+        p.append(bt);
         return p;
       },
     });
@@ -599,22 +1283,49 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
 
   // ---------------------------------------------------------------- the quiet signs (web/adventure/secrets.js)
   const dexTotal = () => (Array.isArray(world.DEX) ? world.DEX.length : 0);
-  const SEC_SVG = {   // (24 x 24, drawn in currentColor: dark until done, gold once done)
+  const SEC_SVG = {
+    // (24 x 24, drawn in currentColor: dark until done, gold once done)
     symbol: '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.4 2"/>',
-    pylons: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.5 4.5L7.5 13h4l-1 6.5 6-8.5h-4z" fill="currentColor"/>',
-    stones: '<path d="M7 21V8.5C7 5 9.2 3 12 3s5 2 5 5.5V21z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5a2 2 0 1 1 2-2c0 2.6-2.4 4-4.4 4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 21h16" stroke="currentColor" stroke-width="1.8"/>',
-    caravan: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.2"/>',
+    pylons:
+      '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.5 4.5L7.5 13h4l-1 6.5 6-8.5h-4z" fill="currentColor"/>',
+    stones:
+      '<path d="M7 21V8.5C7 5 9.2 3 12 3s5 2 5 5.5V21z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5a2 2 0 1 1 2-2c0 2.6-2.4 4-4.4 4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 21h16" stroke="currentColor" stroke-width="1.8"/>',
+    caravan:
+      '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.2"/>',
     seal: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 17c2-6 5-9 9-10-1 4-4 7-9 10zM8 17l3-3" fill="currentColor" stroke="currentColor" stroke-width="1"/>',
   };
   function secretsPanel(s) {
-    const f = s.flags || {}, w = h('div', 'am-secrets');
-    const row = (title, items) => { w.append(h('div', 'am-ctitle', title)); const r = h('div', 'am-sec-row');
-      for (const [on, glyph, label] of items) { const c = h('div', 'am-sec' + (on ? ' on' : '')); c.innerHTML = `<svg viewBox="0 0 24 24">${SEC_SVG[glyph]}</svg>`; c.append(h('span', null, on ? label : '???')); r.append(c); }
-      w.append(r); };
-    row('Frontier symbols', SYMBOLS.map(([id, nm]) => [symbolWon(f, id), 'symbol', nm]));
-    row('Marks', THREADS.map(([k, nm]) => [!undone(f, k), k, nm]));
-    row('Seals', LEGENDS.map(([id, nm]) => [legendMet(f, id), 'seal', nm]));
-    const sr = h('div', 'am-stars'); for (const [on, nm] of stars(s, dexTotal())) { const e = h('span', 'am-star' + (on ? ' on' : ''), '★'); if (on) e.title = nm; sr.append(e); }
+    const f = s.flags || {},
+      w = h('div', 'am-secrets');
+    const row = (title, items) => {
+      w.append(h('div', 'am-ctitle', title));
+      const r = h('div', 'am-sec-row');
+      for (const [on, glyph, label] of items) {
+        const c = h('div', 'am-sec' + (on ? ' on' : ''));
+        c.innerHTML = `<svg viewBox="0 0 24 24">${SEC_SVG[glyph]}</svg>`;
+        c.append(h('span', null, on ? label : '???'));
+        r.append(c);
+      }
+      w.append(r);
+    };
+    row(
+      'Frontier symbols',
+      SYMBOLS.map(([id, nm]) => [symbolWon(f, id), 'symbol', nm]),
+    );
+    row(
+      'Marks',
+      THREADS.map(([k, nm]) => [!undone(f, k), k, nm]),
+    );
+    row(
+      'Seals',
+      LEGENDS.map(([id, nm]) => [legendMet(f, id), 'seal', nm]),
+    );
+    const sr = h('div', 'am-stars');
+    for (const [on, nm] of stars(s, dexTotal())) {
+      const e = h('span', 'am-star' + (on ? ' on' : ''), '★');
+      if (on) e.title = nm;
+      sr.append(e);
+    }
     w.append(h('div', 'am-ctitle', 'Stars'), sr);
     return w;
   }
@@ -623,69 +1334,171 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // the Journey page: what to do now, in full, and the road from the first partner to the League, each step done, next or ahead
   // (a gym step carries its badge: dark until it is won). The page opens on the step that is next; the foot says how to get there.
   function journeyScreen() {
-    const J = journey(), at = Math.max(0, J.steps.findIndex(s => s.next));
+    const J = journey(),
+      at = Math.max(
+        0,
+        J.steps.findIndex((s) => s.next),
+      );
     const L = {
-      kind: 'screen', sel: at,
+      kind: 'screen',
+      sel: at,
       build(ui) {
-        const p = h('div', 'am-panel am-screen am-narrow'); p.append(ui.head('Journey'));
-        if (S().flags?.hallOfFame) {   // after the League: no more steps, only the quiet signs (the post-game plan, part 3)
-          const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'Champion of Asterra'), h('div', 'am-jtext', 'Asterra still has secrets.')); p.append(now);
-          const body = h('div', 'am-body'); body.append(secretsPanel(S())); p.append(body); return p;
+        const p = h('div', 'am-panel am-screen am-narrow');
+        p.append(ui.head('Journey'));
+        if (S().flags?.hallOfFame) {
+          // after the League: no more steps, only the quiet signs (the post-game plan, part 3)
+          const now = h('div', 'am-jnow');
+          now.append(h('div', 'am-jkick', 'Champion of Asterra'), h('div', 'am-jtext', 'Asterra still has secrets.'));
+          p.append(now);
+          const body = h('div', 'am-body');
+          body.append(secretsPanel(S()));
+          p.append(body);
+          return p;
         }
-        const now = h('div', 'am-jnow'); now.append(h('div', 'am-jkick', 'What\'s next'), h('div', 'am-jtext', J.now || 'Explore Asterra!')); p.append(now);
-        const body = h('div', 'am-body'), list = h('div', 'am-list am-jlist');
+        const now = h('div', 'am-jnow');
+        now.append(h('div', 'am-jkick', "What's next"), h('div', 'am-jtext', J.now || 'Explore Asterra!'));
+        p.append(now);
+        const body = h('div', 'am-body'),
+          list = h('div', 'am-list am-jlist');
         J.steps.forEach((st, i) => {
-          const r = h('div', 'am-row am-jstep' + (st.done ? ' done' : st.next ? ' next' : '')), mark = h('div', 'am-jmark');
-          if (st.gym) mark.append(badgeCanvas(st.gym, !st.done)); else mark.textContent = st.done ? '✓' : String(i + 1);
-          const tx = h('div', 'am-jtx'); tx.append(h('b', null, st.title), h('span', null, st.sub));
-          r.append(mark, tx); if (st.done || st.next) r.append(h('i', 'am-jstate', st.done ? 'Done' : 'Next')); list.append(ui.item(r, () => {}));
+          const r = h('div', 'am-row am-jstep' + (st.done ? ' done' : st.next ? ' next' : '')),
+            mark = h('div', 'am-jmark');
+          if (st.gym) mark.append(badgeCanvas(st.gym, !st.done));
+          else mark.textContent = st.done ? '✓' : String(i + 1);
+          const tx = h('div', 'am-jtx');
+          tx.append(h('b', null, st.title), h('span', null, st.sub));
+          r.append(mark, tx);
+          if (st.done || st.next) r.append(h('i', 'am-jstate', st.done ? 'Done' : 'Next'));
+          list.append(ui.item(r, () => {}));
         });
-        body.append(list); p.append(body);
-        const foot = h('div', 'am-foot am-desc'); p.append(foot);
-        L.onSel = i => { const st = J.steps[i], t = !st ? '' : st.done ? 'Done.' : st.closed ? 'This part of Asterra is not open in the playtest yet.' : st.way || st.sub; foot.textContent = t === J.now ? 'This is your next step.' : t; foot.hidden = t === J.now; };   // (the next step's way is the card at the top already: the foot does not say it twice)
+        body.append(list);
+        p.append(body);
+        const foot = h('div', 'am-foot am-desc');
+        p.append(foot);
+        L.onSel = (i) => {
+          const st = J.steps[i],
+            t = !st ? '' : st.done ? 'Done.' : st.closed ? 'This part of Asterra is not open in the playtest yet.' : st.way || st.sub;
+          foot.textContent = t === J.now ? 'This is your next step.' : t;
+          foot.hidden = t === J.now;
+        }; // (the next step's way is the card at the top already: the foot does not say it twice)
         return p;
       },
     };
     return L;
   }
   function cardScreen() {
-    let back = false;   // (after the League the card has a second face: the quiet signs. ◀ ▶ or the button turn it over)
+    let back = false; // (after the League the card has a second face: the quiet signs. ◀ ▶ or the button turn it over)
     const L = {
       kind: 'screen',
-      onDir(d) { if ((d === 'left' || d === 'right') && S().flags?.hallOfFame) { back = !back; render(); return true; } return false; },
-      build(ui) {
-        const s = S(), p = h('div', 'am-panel am-screen am-fit am-narrow'), two = !!s.flags?.hallOfFame;
-        const turn = two ? h('button', 'am-nav am-tc-turn', back ? '◀ Front' : 'Back ▶') : null; if (turn) turn.onclick = e => { e.stopPropagation(); back = !back; render(); };
-        p.append(ui.head('Trainer card', turn ? [turn] : undefined));
-        const body = h('div', 'am-body'), card = h('div', 'am-tcard' + (back ? ' back' : ''));
-        const top_ = h('div', 'am-tc-top'), who = h('div', 'am-tc-who'); who.append(h('div', 'am-tc-name', s.name || 'Trainer'), h('div', 'am-tc-sub', s.nz ? (s.mode === 'nuzlocke' ? 'Nuzlocke run' : 'Nuzlocke run, lost') : 'Pokémon Trainer'));
-        if (hero) { const hc = document.createElement('canvas'); hc.width = hc.height = 32; hc.className = 'am-tc-hero'; hero(hc); top_.append(hc); }   // (the trainer on their own card)
-        top_.append(who, h('div', 'am-tc-money', money(s.money))); card.append(top_);
-        if (two && back) { card.append(secretsPanel(s)); body.append(card); p.append(body); return p; }
-        const seen = new Set([...Object.keys(s.dex?.seen || {}), ...Object.keys(s.dex?.caught || {})]).size, caught = Object.keys(s.dex?.caught || {}).length;
-        const ms = Math.max(0, s.playMs || 0), hr = Math.floor(ms / 3600000), mn = Math.floor(ms / 60000) % 60;
-        const rows = h('dl', 'am-facts am-tc-facts');
-        const fact = (k, v) => { rows.append(h('dt', null, k)); const dd = h('dd'); dd.append(v); rows.append(dd); };
-        fact('Pokédex', `${seen} seen · ${caught}${dexTotal() ? ' of ' + dexTotal() : ''} caught`); fact('Play time', `${hr}:${String(mn).padStart(2, '0')}`);
-        fact('Badges', `${(s.badges || []).length} of 8`);
-        if (s.flags?.hallOfFame && s.frontier) fact('Battle Points', `${s.frontier.bp || 0} BP · best Tower streak ${s.frontier.tower?.best || 0}`);   // (the Frontier, Farwind Isle)
-        if (s.nz) {   // a Nuzlocke run (docs/adventure/NUZLOCKE.md): its counts, and the Memorial of the fallen
-          const A = Object.values(s.nz.areas || {}); fact(s.mode === 'nuzlocke' ? 'Nuzlocke' : 'Nuzlocke (lost)', `${A.length} areas · ${A.filter(x => x === 'caught').length} caught · ${(s.nz.fallen || []).length} fallen`);
-          const enc = h('div', 'am-row am-tc-enc'); enc.append(h('span', null, 'Encounters by area'), h('span', 'am-tc-go', '›')); fact('Areas', ui.item(enc, () => push(encountersScreen())));
-          if ((s.nz.fallen || []).length) { const mem = h('span', 'am-tc-memorial'); for (const f of s.nz.fallen.slice(-12)) { const it = h('span', 'am-tc-starter'); it.title = `${f.nick || nameOf(f.key)} · Lv. ${f.level} · fell on ${f.fell}`; it.append(monPic(f.key, 'am-pic-tiny'), h('span', null, `${f.nick || nameOf(f.key)} Lv.${f.level}`)); mem.append(it, ' '); } fact('Memorial', mem); }
+      onDir(d) {
+        if ((d === 'left' || d === 'right') && S().flags?.hallOfFame) {
+          back = !back;
+          render();
+          return true;
         }
-        if (s.starter) { const st = h('span', 'am-tc-starter'); st.append(monPic(s.starter, 'am-pic-tiny'), h('span', null, nameOf(s.starter))); fact('Partner', st); }
-        else fact('Partner', '—');
+        return false;
+      },
+      build(ui) {
+        const s = S(),
+          p = h('div', 'am-panel am-screen am-fit am-narrow'),
+          two = !!s.flags?.hallOfFame;
+        const turn = two ? h('button', 'am-nav am-tc-turn', back ? '◀ Front' : 'Back ▶') : null;
+        if (turn)
+          turn.onclick = (e) => {
+            e.stopPropagation();
+            back = !back;
+            render();
+          };
+        p.append(ui.head('Trainer card', turn ? [turn] : undefined));
+        const body = h('div', 'am-body'),
+          card = h('div', 'am-tcard' + (back ? ' back' : ''));
+        const top_ = h('div', 'am-tc-top'),
+          who = h('div', 'am-tc-who');
+        who.append(
+          h('div', 'am-tc-name', s.name || 'Trainer'),
+          h('div', 'am-tc-sub', s.nz ? (s.mode === 'nuzlocke' ? 'Nuzlocke run' : 'Nuzlocke run, lost') : 'Pokémon Trainer'),
+        );
+        if (hero) {
+          const hc = document.createElement('canvas');
+          hc.width = hc.height = 32;
+          hc.className = 'am-tc-hero';
+          hero(hc);
+          top_.append(hc);
+        } // (the trainer on their own card)
+        top_.append(who, h('div', 'am-tc-money', money(s.money)));
+        card.append(top_);
+        if (two && back) {
+          card.append(secretsPanel(s));
+          body.append(card);
+          p.append(body);
+          return p;
+        }
+        const seen = new Set([...Object.keys(s.dex?.seen || {}), ...Object.keys(s.dex?.caught || {})]).size,
+          caught = Object.keys(s.dex?.caught || {}).length;
+        const ms = Math.max(0, s.playMs || 0),
+          hr = Math.floor(ms / 3600000),
+          mn = Math.floor(ms / 60000) % 60;
+        const rows = h('dl', 'am-facts am-tc-facts');
+        const fact = (k, v) => {
+          rows.append(h('dt', null, k));
+          const dd = h('dd');
+          dd.append(v);
+          rows.append(dd);
+        };
+        fact('Pokédex', `${seen} seen · ${caught}${dexTotal() ? ' of ' + dexTotal() : ''} caught`);
+        fact('Play time', `${hr}:${String(mn).padStart(2, '0')}`);
+        fact('Badges', `${(s.badges || []).length} of 8`);
+        if (s.flags?.hallOfFame && s.frontier)
+          fact('Battle Points', `${s.frontier.bp || 0} BP · best Tower streak ${s.frontier.tower?.best || 0}`); // (the Frontier, Farwind Isle)
+        if (s.nz) {
+          // a Nuzlocke run (docs/adventure/NUZLOCKE.md): its counts, and the Memorial of the fallen
+          const A = Object.values(s.nz.areas || {});
+          fact(
+            s.mode === 'nuzlocke' ? 'Nuzlocke' : 'Nuzlocke (lost)',
+            `${A.length} areas · ${A.filter((x) => x === 'caught').length} caught · ${(s.nz.fallen || []).length} fallen`,
+          );
+          const enc = h('div', 'am-row am-tc-enc');
+          enc.append(h('span', null, 'Encounters by area'), h('span', 'am-tc-go', '›'));
+          fact(
+            'Areas',
+            ui.item(enc, () => push(encountersScreen())),
+          );
+          if ((s.nz.fallen || []).length) {
+            const mem = h('span', 'am-tc-memorial');
+            for (const f of s.nz.fallen.slice(-12)) {
+              const it = h('span', 'am-tc-starter');
+              it.title = `${f.nick || nameOf(f.key)} · Lv. ${f.level} · fell on ${f.fell}`;
+              it.append(monPic(f.key, 'am-pic-tiny'), h('span', null, `${f.nick || nameOf(f.key)} Lv.${f.level}`));
+              mem.append(it, ' ');
+            }
+            fact('Memorial', mem);
+          }
+        }
+        if (s.starter) {
+          const st = h('span', 'am-tc-starter');
+          st.append(monPic(s.starter, 'am-pic-tiny'), h('span', null, nameOf(s.starter)));
+          fact('Partner', st);
+        } else fact('Partner', '—');
         card.append(rows);
-        const gyms = Object.entries(world.GYMS || {}).sort((a, b) => (a[1].order || 99) - (b[1].order || 99)).slice(0, 8);
-        const bw = h('div', 'am-badges'), have = new Set(s.badges || []);
+        const gyms = Object.entries(world.GYMS || {})
+          .sort((a, b) => (a[1].order || 99) - (b[1].order || 99))
+          .slice(0, 8);
+        const bw = h('div', 'am-badges'),
+          have = new Set(s.badges || []);
         for (let i = 0; i < 8; i++) {
-          const [gid, g] = gyms[i] || [], got = gid && have.has(gid), b = h('div', 'am-badge' + (got ? ' got' : ''));
-          const disc = h('div', 'am-bdisc'); if (gid) disc.append(badgeCanvas(gid, !got)); else disc.textContent = i + 1;   // (its own shape, dark until it is won)
-          b.append(disc, h('span', null, got ? (g.badge || pretty(gid)).replace(/ Badge$/, '') : g ? '???' : '—')); bw.append(b);
+          const [gid, g] = gyms[i] || [],
+            got = gid && have.has(gid),
+            b = h('div', 'am-badge' + (got ? ' got' : ''));
+          const disc = h('div', 'am-bdisc');
+          if (gid) disc.append(badgeCanvas(gid, !got));
+          else disc.textContent = i + 1; // (its own shape, dark until it is won)
+          b.append(disc, h('span', null, got ? (g.badge || pretty(gid)).replace(/ Badge$/, '') : g ? '???' : '—'));
+          bw.append(b);
         }
         card.append(h('div', 'am-ctitle', 'Badges'), bw);
-        body.append(card); p.append(body); return p;
+        body.append(card);
+        p.append(body);
+        return p;
       },
     };
     return L;
@@ -699,82 +1512,262 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     return {
       kind: 'screen',
       build(ui) {
-        const s = S(), A = s.nz?.areas || {}, p = h('div', 'am-panel am-screen am-fit am-narrow');
-        const ids = Object.entries(world.AREAS || {}).filter(([, a]) => ENC_KINDS.some(k => Array.isArray(a[k]) && a[k].length)).map(([id]) => id);
+        const s = S(),
+          A = s.nz?.areas || {},
+          p = h('div', 'am-panel am-screen am-fit am-narrow');
+        const ids = Object.entries(world.AREAS || {})
+          .filter(([, a]) => ENC_KINDS.some((k) => Array.isArray(a[k]) && a[k].length))
+          .map(([id]) => id);
         for (const id of Object.keys(A)) if (!ids.includes(id)) ids.push(id);
-        const n = st => ids.filter(id => (A[id] || 'none') === st).length;
-        const cnt = h('div', 'am-dexcount'); cnt.innerHTML = `<span>Caught <b>${n('caught')}</b></span><span>Missed <b>${n('missed')}</b></span><span>Not yet <b>${n('none')}</b></span>`;
+        const n = (st) => ids.filter((id) => (A[id] || 'none') === st).length;
+        const cnt = h('div', 'am-dexcount');
+        cnt.innerHTML = `<span>Caught <b>${n('caught')}</b></span><span>Missed <b>${n('missed')}</b></span><span>Not yet <b>${n('none')}</b></span>`;
         p.append(ui.head('Encounters', cnt));
-        const body = h('div', 'am-body'), list = h('div', 'am-list am-nzareas');
+        const body = h('div', 'am-body'),
+          list = h('div', 'am-list am-nzareas');
         for (const id of ids) {
           const [label, cls] = NZ_MARK[A[id]] || [A[id] ? pretty(A[id]) : 'Not yet', A[id] ? 'missed' : 'none'];
-          const r = h('div', 'am-row am-nzarea'); r.append(h('span', null, placeName(id)), h('span', 'am-nzmark ' + cls, label)); list.append(ui.item(r, null));
+          const r = h('div', 'am-row am-nzarea');
+          r.append(h('span', null, placeName(id)), h('span', 'am-nzmark ' + cls, label));
+          list.append(ui.item(r, null));
         }
-        body.append(list); p.append(body); return p;
+        body.append(list);
+        p.append(body);
+        return p;
       },
     };
   }
 
   // ---------------------------------------------------------------- options
-  const VOL_ROWS = [['music', 'Music'], ['sfx', 'Sound effects']], VOL_KEY = { music: 'pbr.volMusic', sfx: 'pbr.volSfx' };
-  const BATTLE_OPTS = [['Manual', 'manualDefault', false, 'Battle style'], ['AutoAtk', 'autoAtk', true, 'Auto attacks'], ['AutoGuard', 'autoGuard', true, 'Auto guard'], ['Hints', 'advHintsRanked', false, 'Where to go next']];   // (Hints: the guide line at the top, off unless turned on, Sondre 2026-11-30)
-  const lsGet = (k, d) => { try { const v = localStorage.getItem('pbr.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-  const bGet = (k, rk, d) => !!lsGet('adv' + k, lsGet(rk, d)), bSet = (k, v) => { try { localStorage.setItem('pbr.adv' + k, JSON.stringify(!!v)); } catch {} };
-  const volGet = k => { try { const v = JSON.parse(localStorage.getItem(VOL_KEY[k])); return Number.isFinite(v) ? v : 100; } catch { return 100; } };
-  const volSet = (k, v) => { try { localStorage.setItem(VOL_KEY[k], JSON.stringify(v)); } catch {} import('/audio.js').then(A => A.setLevels?.({ [k]: v / 100 })).catch(() => {}); };
+  const VOL_ROWS = [
+      ['music', 'Music'],
+      ['sfx', 'Sound effects'],
+    ],
+    VOL_KEY = { music: 'pbr.volMusic', sfx: 'pbr.volSfx' };
+  const BATTLE_OPTS = [
+    ['Manual', 'manualDefault', false, 'Battle style'],
+    ['AutoAtk', 'autoAtk', true, 'Auto attacks'],
+    ['AutoGuard', 'autoGuard', true, 'Auto guard'],
+    ['Hints', 'advHintsRanked', false, 'Where to go next'],
+  ]; // (Hints: the guide line at the top, off unless turned on, Sondre 2026-11-30)
+  const lsGet = (k, d) => {
+    try {
+      const v = localStorage.getItem('pbr.' + k);
+      return v == null ? d : JSON.parse(v);
+    } catch {
+      return d;
+    }
+  };
+  const bGet = (k, rk, d) => !!lsGet('adv' + k, lsGet(rk, d)),
+    bSet = (k, v) => {
+      try {
+        localStorage.setItem('pbr.adv' + k, JSON.stringify(!!v));
+      } catch {}
+    };
+  const volGet = (k) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(VOL_KEY[k]));
+      return Number.isFinite(v) ? v : 100;
+    } catch {
+      return 100;
+    }
+  };
+  const volSet = (k, v) => {
+    try {
+      localStorage.setItem(VOL_KEY[k], JSON.stringify(v));
+    } catch {}
+    import('/audio.js').then((A) => A.setLevels?.({ [k]: v / 100 })).catch(() => {});
+  };
   function optionsScreen() {
     const L = {
       kind: 'screen',
       build(ui) {
-        const p = h('div', 'am-panel am-screen am-narrow am-fit'); p.append(ui.head('Options'));
-        const body = h('div', 'am-body'), row = h('div', 'am-row am-opt');
+        const p = h('div', 'am-panel am-screen am-narrow am-fit');
+        p.append(ui.head('Options'));
+        const body = h('div', 'am-body'),
+          row = h('div', 'am-row am-opt');
         row.append(h('span', 'am-opt-l', 'Text speed'));
-        const seg = h('div', 'am-seg'), cur = getTextSpeed();
-        for (const v of SPEEDS) { const b = h('button', 'am-segb' + (v === cur ? ' on' : ''), pretty(v)); b.onclick = e => { e.stopPropagation(); setTextSpeed(v); render(); }; seg.append(b); }
-        row.append(seg); body.append(ui.item(row, () => { setTextSpeed(SPEEDS[(SPEEDS.indexOf(cur) + 1) % 3]); render(); }));
+        const seg = h('div', 'am-seg'),
+          cur = getTextSpeed();
+        for (const v of SPEEDS) {
+          const b = h('button', 'am-segb' + (v === cur ? ' on' : ''), pretty(v));
+          b.onclick = (e) => {
+            e.stopPropagation();
+            setTextSpeed(v);
+            render();
+          };
+          seg.append(b);
+        }
+        row.append(seg);
+        body.append(
+          ui.item(row, () => {
+            setTextSpeed(SPEEDS[(SPEEDS.indexOf(cur) + 1) % 3]);
+            render();
+          }),
+        );
         // music and sound effects, 0-100% in steps of 10: the same levels as ranked's Sound panel (pbr.volMusic / pbr.volSfx)
         for (const [k, label] of VOL_ROWS) {
-          const v = volGet(k), r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', label));
-          const bar = h('div', 'am-vol'); bar.append(h('span', 'am-vol-fill')); bar.firstChild.style.width = v + '%';
-          const lab = h('span', 'am-vol-v', v ? v + '%' : 'off'); r.append(bar, lab);
+          const v = volGet(k),
+            r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', label));
+          const bar = h('div', 'am-vol');
+          bar.append(h('span', 'am-vol-fill'));
+          bar.firstChild.style.width = v + '%';
+          const lab = h('span', 'am-vol-v', v ? v + '%' : 'off');
+          r.append(bar, lab);
           // drag (or click) anywhere on the bar for any level (Sondre 2026-11-30: no more clicking up in steps of 10)
-          bar.style.cursor = 'pointer'; bar.style.touchAction = 'none';
-          const at = e => { const R = bar.getBoundingClientRect(); return clamp(Math.round((e.clientX - R.left) / R.width * 100), 0, 100); };
-          const show_ = x => { bar.firstChild.style.width = x + '%'; lab.textContent = x ? x + '%' : 'off'; volSet(k, x); };
-          bar.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); bar.setPointerCapture?.(e.pointerId); show_(at(e));
-            const mv = ev => show_(at(ev)), up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); render(); };
-            bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up); });
-          bar.addEventListener('click', e => e.stopPropagation());
-          body.append(ui.item(r, () => { volSet(k, v >= 100 ? 0 : v + 10); render(); }));
+          bar.style.cursor = 'pointer';
+          bar.style.touchAction = 'none';
+          const at = (e) => {
+            const R = bar.getBoundingClientRect();
+            return clamp(Math.round(((e.clientX - R.left) / R.width) * 100), 0, 100);
+          };
+          const show_ = (x) => {
+            bar.firstChild.style.width = x + '%';
+            lab.textContent = x ? x + '%' : 'off';
+            volSet(k, x);
+          };
+          bar.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            bar.setPointerCapture?.(e.pointerId);
+            show_(at(e));
+            const mv = (ev) => show_(at(ev)),
+              up = () => {
+                bar.removeEventListener('pointermove', mv);
+                bar.removeEventListener('pointerup', up);
+                bar.removeEventListener('pointercancel', up);
+                render();
+              };
+            bar.addEventListener('pointermove', mv);
+            bar.addEventListener('pointerup', up);
+            bar.addEventListener('pointercancel', up);
+          });
+          bar.addEventListener('click', (e) => e.stopPropagation());
+          body.append(
+            ui.item(r, () => {
+              volSet(k, v >= 100 ? 0 : v + 10);
+              render();
+            }),
+          );
         }
         // battle settings, as Pixelmon Battle's (Sondre 2026-11-29): the adventure's own, the ranked ones until changed here
         for (const [k, rk, d, label] of BATTLE_OPTS) {
-          const on = bGet(k, rk, d), r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', label));
-          const seg = h('div', 'am-seg'); for (const v of [true, false]) { const b = h('button', 'am-segb' + (v === on ? ' on' : ''), (k === 'Manual' ? (v ? 'Manual' : 'Auto') : (v ? 'On' : 'Off'))); b.onclick = e => { e.stopPropagation(); bSet(k, v); render(); }; seg.append(b); }
-          r.append(seg); body.append(ui.item(r, () => { bSet(k, !on); render(); }));
+          const on = bGet(k, rk, d),
+            r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', label));
+          const seg = h('div', 'am-seg');
+          for (const v of [true, false]) {
+            const b = h('button', 'am-segb' + (v === on ? ' on' : ''), k === 'Manual' ? (v ? 'Manual' : 'Auto') : v ? 'On' : 'Off');
+            b.onclick = (e) => {
+              e.stopPropagation();
+              bSet(k, v);
+              render();
+            };
+            seg.append(b);
+          }
+          r.append(seg);
+          body.append(
+            ui.item(r, () => {
+              bSet(k, !on);
+              render();
+            }),
+          );
         }
         // running (Discord 2026-12-06: "toggle on/off running instead of hold to run") and the key bindings
-        { const cur = CTL.runMode(), r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', 'Running'));
-          const seg = h('div', 'am-seg'); for (const v of CTL.RUN_MODES) { const b = h('button', 'am-segb' + (v === cur ? ' on' : ''), pretty(v)); b.onclick = e => { e.stopPropagation(); CTL.setRunMode(v); render(); }; seg.append(b); }
-          r.append(seg); body.append(ui.item(r, () => { CTL.setRunMode(CTL.RUN_MODES[(CTL.RUN_MODES.indexOf(cur) + 1) % 3]); render(); })); }
+        {
+          const cur = CTL.runMode(),
+            r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', 'Running'));
+          const seg = h('div', 'am-seg');
+          for (const v of CTL.RUN_MODES) {
+            const b = h('button', 'am-segb' + (v === cur ? ' on' : ''), pretty(v));
+            b.onclick = (e) => {
+              e.stopPropagation();
+              CTL.setRunMode(v);
+              render();
+            };
+            seg.append(b);
+          }
+          r.append(seg);
+          body.append(
+            ui.item(r, () => {
+              CTL.setRunMode(CTL.RUN_MODES[(CTL.RUN_MODES.indexOf(cur) + 1) % 3]);
+              render();
+            }),
+          );
+        }
         // the look: the 2D map, or 2.5D (web/adventure/ow25.js: the same art stood up in depth; its battles too). The V key flips it as well
-        { const on = view25(), r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', 'View'));
-          const seg = h('div', 'am-seg'); for (const v of [false, true]) { const b = h('button', 'am-segb' + (v === on ? ' on' : ''), v ? '2.5D' : '2D'); b.onclick = e => { e.stopPropagation(); setView25(v); render(); }; seg.append(b); }
-          r.append(seg); body.append(ui.item(r, () => { setView25(!on); render(); })); }
-        { const r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', 'Controls'), h('span', 'am-opt-v', 'Change keys ›')); body.append(ui.item(r, () => push(controlsScreen()))); }
-        const help = h('div', 'am-help'), B = CTL.bindings(), kb = a => B[a].filter(Boolean).map(c => `<kbd>${CTL.keyName(c)}</kbd>`).join(' ');
+        {
+          const on = view25(),
+            r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', 'View'));
+          const seg = h('div', 'am-seg');
+          for (const v of [false, true]) {
+            const b = h('button', 'am-segb' + (v === on ? ' on' : ''), v ? '2.5D' : '2D');
+            b.onclick = (e) => {
+              e.stopPropagation();
+              setView25(v);
+              render();
+            };
+            seg.append(b);
+          }
+          r.append(seg);
+          body.append(
+            ui.item(r, () => {
+              setView25(!on);
+              render();
+            }),
+          );
+        }
+        {
+          const r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', 'Controls'), h('span', 'am-opt-v', 'Change keys ›'));
+          body.append(ui.item(r, () => push(controlsScreen())));
+        }
+        const help = h('div', 'am-help'),
+          B = CTL.bindings(),
+          kb = (a) =>
+            B[a]
+              .filter(Boolean)
+              .map((c) => `<kbd>${CTL.keyName(c)}</kbd>`)
+              .join(' ');
         help.innerHTML = `<div>${kb('up')} ${kb('left')} ${kb('down')} ${kb('right')} move</div><div>${kb('a')} <kbd>Enter</kbd> choose</div><div>${kb('b')} <kbd>Esc</kbd> back</div><div>${kb('run')} run (${CTL.runMode()})</div>`;
-        body.append(help); p.append(body); return p;
+        body.append(help);
+        p.append(body);
+        return p;
       },
       onDir(d) {
         if (d !== 'left' && d !== 'right') return false;
         const step = d === 'right' ? 1 : -1;
-        const bo = BATTLE_OPTS[L.sel - 1 - VOL_ROWS.length]; if (bo) { bSet(bo[0], !bGet(bo[0], bo[1], bo[2])); render(); return true; }
-        if (L.sel === 1 + VOL_ROWS.length + BATTLE_OPTS.length) { const i = CTL.RUN_MODES.indexOf(CTL.runMode()); CTL.setRunMode(CTL.RUN_MODES[clamp(i + step, 0, 2)]); render(); return true; }
-        if (L.sel === 2 + VOL_ROWS.length + BATTLE_OPTS.length) { setView25(step > 0); render(); return true; }
+        const bo = BATTLE_OPTS[L.sel - 1 - VOL_ROWS.length];
+        if (bo) {
+          bSet(bo[0], !bGet(bo[0], bo[1], bo[2]));
+          render();
+          return true;
+        }
+        if (L.sel === 1 + VOL_ROWS.length + BATTLE_OPTS.length) {
+          const i = CTL.RUN_MODES.indexOf(CTL.runMode());
+          CTL.setRunMode(CTL.RUN_MODES[clamp(i + step, 0, 2)]);
+          render();
+          return true;
+        }
+        if (L.sel === 2 + VOL_ROWS.length + BATTLE_OPTS.length) {
+          setView25(step > 0);
+          render();
+          return true;
+        }
         if (L.sel > 2 + VOL_ROWS.length + BATTLE_OPTS.length) return false;
-        if (L.sel >= 1 && VOL_ROWS[L.sel - 1]) { const k = VOL_ROWS[L.sel - 1][0]; volSet(k, clamp(volGet(k) + step * 10, 0, 100)); render(); return true; }
-        const i = SPEEDS.indexOf(getTextSpeed()); setTextSpeed(SPEEDS[clamp(i + step, 0, 2)]); render(); return true;
+        if (L.sel >= 1 && VOL_ROWS[L.sel - 1]) {
+          const k = VOL_ROWS[L.sel - 1][0];
+          volSet(k, clamp(volGet(k) + step * 10, 0, 100));
+          render();
+          return true;
+        }
+        const i = SPEEDS.indexOf(getTextSpeed());
+        setTextSpeed(SPEEDS[clamp(i + step, 0, 2)]);
+        render();
+        return true;
       },
     };
     return L;
@@ -784,22 +1777,49 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // to second, and the key leaves any other action). Enter and Esc always choose and go back. (Discord 2026-12-06 EvanC138)
   function controlsScreen() {
     const L = {
-      kind: 'screen', capture: null,
+      kind: 'screen',
+      capture: null,
       build(ui) {
-        const p = h('div', 'am-panel am-screen am-narrow am-fit'); p.append(ui.head('Controls'));
-        const body = h('div', 'am-body'), B = CTL.bindings();
+        const p = h('div', 'am-panel am-screen am-narrow am-fit');
+        p.append(ui.head('Controls'));
+        const body = h('div', 'am-body'),
+          B = CTL.bindings();
         for (const [a, label] of CTL.ACTIONS) {
-          const r = h('div', 'am-row am-opt'); r.append(h('span', 'am-opt-l', label));
-          const keys = h('span', 'am-opt-v'); keys.innerHTML = L.waiting === a ? '<i>Press a key…</i>' : B[a].map(c => `<kbd>${CTL.keyName(c)}</kbd>`).join(' ');
-          r.append(keys); body.append(ui.item(r, () => { L.waiting = a; L.capture = e => {
-            e.preventDefault?.(); e.stopPropagation?.(); if (e.repeat) return;
-            if (e.code && e.code !== 'Escape' && e.code !== 'Enter' && e.code !== 'NumpadEnter') CTL.bind(a, e.code);
-            L.waiting = null; L.capture = null; render(); }; render(); }));
+          const r = h('div', 'am-row am-opt');
+          r.append(h('span', 'am-opt-l', label));
+          const keys = h('span', 'am-opt-v');
+          keys.innerHTML = L.waiting === a ? '<i>Press a key…</i>' : B[a].map((c) => `<kbd>${CTL.keyName(c)}</kbd>`).join(' ');
+          r.append(keys);
+          body.append(
+            ui.item(r, () => {
+              L.waiting = a;
+              L.capture = (e) => {
+                e.preventDefault?.();
+                e.stopPropagation?.();
+                if (e.repeat) return;
+                if (e.code && e.code !== 'Escape' && e.code !== 'Enter' && e.code !== 'NumpadEnter') CTL.bind(a, e.code);
+                L.waiting = null;
+                L.capture = null;
+                render();
+              };
+              render();
+            }),
+          );
         }
-        const rr = h('div', 'am-row am-opt'); rr.append(h('span', 'am-opt-l', 'Reset to the default keys'));
-        body.append(ui.item(rr, () => { CTL.resetBindings(); render(); }));
-        const help = h('div', 'am-help'); help.innerHTML = '<div>Choose a row, then press the new key. <kbd>Enter</kbd> and <kbd>Esc</kbd> always choose and go back.</div><div>The battle keys are set on the battle screen.</div>';
-        body.append(help); p.append(body); return p;
+        const rr = h('div', 'am-row am-opt');
+        rr.append(h('span', 'am-opt-l', 'Reset to the default keys'));
+        body.append(
+          ui.item(rr, () => {
+            CTL.resetBindings();
+            render();
+          }),
+        );
+        const help = h('div', 'am-help');
+        help.innerHTML =
+          '<div>Choose a row, then press the new key. <kbd>Enter</kbd> and <kbd>Esc</kbd> always choose and go back.</div><div>The battle keys are set on the battle screen.</div>';
+        body.append(help);
+        p.append(body);
+        return p;
       },
     };
     return L;
@@ -808,32 +1828,74 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // ---------------------------------------------------------------- mart
   function shopScreen(ids, done, o = {}) {
     // (o.bp: the Frontier's Exchange: prices in Battle Points, ITEMS[k].bp, paid from save.frontier.bp; nothing is sold back there)
-    const bpOf = () => S().frontier?.bp || 0, cost = it => (o.bp ? it.bp || 0 : it.price || 0), purse = () => (o.bp ? bpOf() : S().money || 0), show = n => (o.bp ? `${n} BP` : money(n));
+    const bpOf = () => S().frontier?.bp || 0,
+      cost = (it) => (o.bp ? it.bp || 0 : it.price || 0),
+      purse = () => (o.bp ? bpOf() : S().money || 0),
+      show = (n) => (o.bp ? `${n} BP` : money(n));
     const L = {
-      kind: 'screen', done,
+      kind: 'screen',
+      done,
       build(ui) {
-        const s = S(), I = ITEMS(), p = h('div', 'am-panel am-screen am-narrow');
+        const s = S(),
+          I = ITEMS(),
+          p = h('div', 'am-panel am-screen am-narrow');
         p.append(ui.head(o.bp ? 'Battle Exchange' : 'Poké Mart', h('span', 'am-money', show(purse()))));
-        const body = h('div', 'am-body'), list = h('div', 'am-list am-items');
-        const E = ids.filter(id => (!I[id]?.mega || (s.bag || {}).keystone > 0) && (!I[id]?.gmaxSoup || (s.bag || {}).dynamaxband > 0)).map(id => ({ id, it: I[id] || { name: pretty(id), price: 0 } }));   // (Mega Stones: once you have the Key Stone; Max Soup: the Dynamax Band)
-        if (!o.bp) { const sr = h('div', 'am-row am-irow'); sr.append(h('span', 'am-iname', '▸ Sell items')); list.append(ui.item(sr, () => push(sellScreen()))); E.unshift(null); }   // (the Sell row)
+        const body = h('div', 'am-body'),
+          list = h('div', 'am-list am-items');
+        const E = ids
+          .filter((id) => (!I[id]?.mega || (s.bag || {}).keystone > 0) && (!I[id]?.gmaxSoup || (s.bag || {}).dynamaxband > 0))
+          .map((id) => ({ id, it: I[id] || { name: pretty(id), price: 0 } })); // (Mega Stones: once you have the Key Stone; Max Soup: the Dynamax Band)
+        if (!o.bp) {
+          const sr = h('div', 'am-row am-irow');
+          sr.append(h('span', 'am-iname', '▸ Sell items'));
+          list.append(ui.item(sr, () => push(sellScreen())));
+          E.unshift(null);
+        } // (the Sell row)
         for (const e of E.filter(Boolean)) {
-          const r = h('div', 'am-row am-irow'); r.append(itemPic(e.id, e.it), h('span', 'am-iname', e.it.name || pretty(e.id)), h('span', 'am-price', show(cost(e.it))));
-          list.append(ui.item(r, () => buy(e), { dis: cost(e.it) > purse(), why: o.bp ? "You don't have enough BP." : "You don't have enough money." }));
+          const r = h('div', 'am-row am-irow');
+          r.append(itemPic(e.id, e.it), h('span', 'am-iname', e.it.name || pretty(e.id)), h('span', 'am-price', show(cost(e.it))));
+          list.append(
+            ui.item(r, () => buy(e), {
+              dis: cost(e.it) > purse(),
+              why: o.bp ? "You don't have enough BP." : "You don't have enough money.",
+            }),
+          );
         }
         if (!E.length) list.append(h('div', 'am-empty', 'Sold out.'));
-        body.append(list); p.append(body);
-        const foot = h('div', 'am-foot am-desc'); p.append(foot);
-        L.onSel = i => { const e = E[i]; foot.replaceChildren(); if (!e) { if (i === 0) foot.append(h('span', null, 'The Mart buys things at half price.')); return; } foot.append(h('span', null, e.it.desc || '')); foot.append(h('span', 'am-inbag', `In bag: ${(s.bag || {})[e.id] || 0}`)); };
+        body.append(list);
+        p.append(body);
+        const foot = h('div', 'am-foot am-desc');
+        p.append(foot);
+        L.onSel = (i) => {
+          const e = E[i];
+          foot.replaceChildren();
+          if (!e) {
+            if (i === 0) foot.append(h('span', null, 'The Mart buys things at half price.'));
+            return;
+          }
+          foot.append(h('span', null, e.it.desc || ''));
+          foot.append(h('span', 'am-inbag', `In bag: ${(s.bag || {})[e.id] || 0}`));
+        };
         return p;
       },
     };
     async function buy(e) {
-      const price = cost(e.it), have = purse(), max = Math.min(QTY_MAX, price ? Math.floor(have / price) : QTY_MAX);
-      if (max < 1) { say(o.bp ? "You don't have enough BP." : "You don't have enough money."); return; }
-      const n = await quantity({ title: `${e.it.name || pretty(e.id)}, how many?`, max, price: o.bp ? 0 : price, note: o.bp ? `${price} BP each · you have ${have} BP` : `You have ${money(have)}` });
+      const price = cost(e.it),
+        have = purse(),
+        max = Math.min(QTY_MAX, price ? Math.floor(have / price) : QTY_MAX);
+      if (max < 1) {
+        say(o.bp ? "You don't have enough BP." : "You don't have enough money.");
+        return;
+      }
+      const n = await quantity({
+        title: `${e.it.name || pretty(e.id)}, how many?`,
+        max,
+        price: o.bp ? 0 : price,
+        note: o.bp ? `${price} BP each · you have ${have} BP` : `You have ${money(have)}`,
+      });
       if (!n) return;
-      send?.({ t: 'advBuy', item: e.id, n, ...(o.bp ? { bp: true } : {}) }); say(`Here you are! ${n} × ${e.it.name || pretty(e.id)}. Thank you!`);
+      send?.({ t: 'advBuy', item: e.id, n, ...(o.bp ? { bp: true } : {}) });
+      say(`Here you are! ${n} × ${e.it.name || pretty(e.id)}. Thank you!`);
     }
     return L;
   }
@@ -842,77 +1904,148 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     const L = {
       kind: 'screen',
       build(ui) {
-        const s = S(), I = ITEMS(), p = h('div', 'am-panel am-screen am-narrow');
+        const s = S(),
+          I = ITEMS(),
+          p = h('div', 'am-panel am-screen am-narrow');
         p.append(ui.head('Sell', h('span', 'am-money', money(s.money))));
-        const body = h('div', 'am-body'), list = h('div', 'am-list am-items');
-        const E = Object.entries(s.bag || {}).filter(([id, n]) => n > 0 && I[id] && I[id].kind !== 'key' && I[id].price > 0).map(([id, n]) => ({ id, n, it: I[id] }));
+        const body = h('div', 'am-body'),
+          list = h('div', 'am-list am-items');
+        const E = Object.entries(s.bag || {})
+          .filter(([id, n]) => n > 0 && I[id] && I[id].kind !== 'key' && I[id].price > 0)
+          .map(([id, n]) => ({ id, n, it: I[id] }));
         for (const e of E) {
-          const r = h('div', 'am-row am-irow'); r.append(itemPic(e.id, e.it), h('span', 'am-iname', `${e.it.name || pretty(e.id)} × ${e.n}`), h('span', 'am-price', money(Math.floor(e.it.price / 2))));
+          const r = h('div', 'am-row am-irow');
+          r.append(
+            itemPic(e.id, e.it),
+            h('span', 'am-iname', `${e.it.name || pretty(e.id)} × ${e.n}`),
+            h('span', 'am-price', money(Math.floor(e.it.price / 2))),
+          );
           list.append(ui.item(r, () => sell(e)));
         }
         if (!E.length) list.append(h('div', 'am-empty', 'You have nothing to sell.'));
-        body.append(list); p.append(body);
-        const foot = h('div', 'am-foot am-desc'); p.append(foot);
-        L.onSel = i => { const e = E[i]; foot.textContent = e ? (e.it.desc || '') : ''; };
+        body.append(list);
+        p.append(body);
+        const foot = h('div', 'am-foot am-desc');
+        p.append(foot);
+        L.onSel = (i) => {
+          const e = E[i];
+          foot.textContent = e ? e.it.desc || '' : '';
+        };
         return p;
       },
     };
     async function sell(e) {
-      const n = e.n > 1 ? await quantity({ title: `Sell how many ${e.it.name || pretty(e.id)}?`, max: e.n, price: Math.floor(e.it.price / 2) }) : 1;
+      const n =
+        e.n > 1 ? await quantity({ title: `Sell how many ${e.it.name || pretty(e.id)}?`, max: e.n, price: Math.floor(e.it.price / 2) }) : 1;
       if (!n) return;
-      if ((await choices(`I can pay ${money(Math.floor(e.it.price / 2) * n)} for that. OK?`, [{ label: 'Yes', value: 'y' }, { label: 'No', value: null }])) !== 'y') return;
-      send?.({ t: 'advSell', item: e.id, n }); say(`Sold ${n > 1 ? n + ' × ' : ''}${e.it.name || pretty(e.id)}.`);
+      if (
+        (await choices(`I can pay ${money(Math.floor(e.it.price / 2) * n)} for that. OK?`, [
+          { label: 'Yes', value: 'y' },
+          { label: 'No', value: null },
+        ])) !== 'y'
+      )
+        return;
+      send?.({ t: 'advSell', item: e.id, n });
+      say(`Sold ${n > 1 ? n + ' × ' : ''}${e.it.name || pretty(e.id)}.`);
     }
     return L;
   }
 
   // ---------------------------------------------------------------- PC box
   function boxScreen(done) {
-    const PER = 30, PAGES_MAX = Math.ceil(BOX_MAX / PER); let page = 0;   // (the box is one list on the server; here it reads as boxes of 30)
+    const PER = 30,
+      PAGES_MAX = Math.ceil(BOX_MAX / PER);
+    let page = 0; // (the box is one list on the server; here it reads as boxes of 30)
     const L = {
-      kind: 'screen', done,
+      kind: 'screen',
+      done,
       build(ui) {
-        const s = S(), P = s.party || [], B = s.box || [], p = h('div', 'am-panel am-screen');
+        const s = S(),
+          P = s.party || [],
+          B = s.box || [],
+          p = h('div', 'am-panel am-screen');
         p.append(ui.head('PC box', h('span', 'am-dim-t', `Stored ${B.length}/${BOX_MAX}`)));
-        const pages = clamp(Math.ceil((B.length + 1) / PER), 1, PAGES_MAX); page = clamp(page, 0, pages - 1);
-        const from = page * PER, here = B.slice(from, from + PER), at = P.map(m => ({ m, where: 'party' }));
+        const pages = clamp(Math.ceil((B.length + 1) / PER), 1, PAGES_MAX);
+        page = clamp(page, 0, pages - 1);
+        const from = page * PER,
+          here = B.slice(from, from + PER),
+          at = P.map((m) => ({ m, where: 'party' }));
         const body = h('div', 'am-body am-pcbox');
-        const left = h('div', 'am-pane'), lt = h('div', 'am-ctitle', `Party ${P.length}/${PARTY_MAX}`), pl = h('div', 'am-pparty');
-        P.forEach(m => pl.append(ui.item(monRow(m, 'am-pc am-pc-sm'), () => partyAct(m))));
+        const left = h('div', 'am-pane'),
+          lt = h('div', 'am-ctitle', `Party ${P.length}/${PARTY_MAX}`),
+          pl = h('div', 'am-pparty');
+        P.forEach((m) => pl.append(ui.item(monRow(m, 'am-pc am-pc-sm'), () => partyAct(m))));
         for (let i = P.length; i < PARTY_MAX; i++) pl.append(h('div', 'am-pc am-pc-sm am-slot'));
         left.append(lt, pl);
-        const right = h('div', 'am-pane'), rt = h('div', 'am-boxbar'), g = h('div', 'am-boxgrid');
-        const flip = (d, keep) => { page = (page + d + pages) % pages; L.sel = P.length + keep; render(); };
+        const right = h('div', 'am-pane'),
+          rt = h('div', 'am-boxbar'),
+          g = h('div', 'am-boxgrid');
+        const flip = (d, keep) => {
+          page = (page + d + pages) % pages;
+          L.sel = P.length + keep;
+          render();
+        };
         rt.append(h('div', 'am-ctitle', `Box ${page + 1}`), h('span', 'am-dim-t', `${here.length}/${PER}`));
         if (pages > 1) {
-          const pv = h('button', 'am-nav', '◀'), nx = h('button', 'am-nav', '▶'); pv.title = 'Previous box'; nx.title = 'Next box';
-          rt.append(h('span', 'am-boxof', `${page + 1} of ${pages}`), ui.item(pv, () => flip(-1, 0)), ui.item(nx, () => flip(1, 1)));
+          const pv = h('button', 'am-nav', '◀'),
+            nx = h('button', 'am-nav', '▶');
+          pv.title = 'Previous box';
+          nx.title = 'Next box';
+          rt.append(
+            h('span', 'am-boxof', `${page + 1} of ${pages}`),
+            ui.item(pv, () => flip(-1, 0)),
+            ui.item(nx, () => flip(1, 1)),
+          );
           at.push({ tip: 'Previous box' }, { tip: 'Next box' });
         }
-        here.forEach(m => {
-          const c = h('div', 'am-bc'); c.append(monPic(m.key, 'am-pic-box'), h('span', 'am-bc-lv', `Lv. ${m.level || 1}`)); if (m.shiny) c.append(h('span', 'am-shiny sm', '✨'));
-          g.append(ui.item(c, () => boxAct(m))); at.push({ m, where: 'box' });
+        here.forEach((m) => {
+          const c = h('div', 'am-bc');
+          c.append(monPic(m.key, 'am-pic-box'), h('span', 'am-bc-lv', `Lv. ${m.level || 1}`));
+          if (m.shiny) c.append(h('span', 'am-shiny sm', '✨'));
+          g.append(ui.item(c, () => boxAct(m)));
+          at.push({ m, where: 'box' });
         });
         for (let i = here.length; i < PER; i++) g.append(h('div', 'am-bc am-hole'));
-        right.append(rt, g); body.append(left, right); p.append(body);
-        const foot = h('div', 'am-foot'); p.append(foot);
-        L.onSel = i => { const x = at[i], m = x?.m; foot.textContent = m ? `${monName(m)}${m.shiny ? ' ✨' : ''} · Lv. ${m.level || 1} · ${(roster[m.key]?.types || []).join(' / ') || '?'} (${x.where})` : x?.tip || (B.length ? '' : 'The box is empty.'); };
+        right.append(rt, g);
+        body.append(left, right);
+        p.append(body);
+        const foot = h('div', 'am-foot');
+        p.append(foot);
+        L.onSel = (i) => {
+          const x = at[i],
+            m = x?.m;
+          foot.textContent = m
+            ? `${monName(m)}${m.shiny ? ' ✨' : ''} · Lv. ${m.level || 1} · ${(roster[m.key]?.types || []).join(' / ') || '?'} (${x.where})`
+            : x?.tip || (B.length ? '' : 'The box is empty.');
+        };
         return p;
       },
     };
     async function partyAct(m) {
-      const P = party(), last = P.filter(x => x.id !== m.id && healthy(x)).length === 0, full = (S().box || []).length >= BOX_MAX;
+      const P = party(),
+        last = P.filter((x) => x.id !== m.id && healthy(x)).length === 0,
+        full = (S().box || []).length >= BOX_MAX;
       const v = await choices(monName(m), [
         { label: 'Deposit', value: 'dep', dis: last || full, why: full ? 'The box is full.' : 'That is your last Pokémon that can fight!' },
-        { label: 'Summary', value: 'sum' }, { label: 'Cancel', value: null }]);
-      if (v === 'dep') { send?.({ t: 'advBox', op: 'deposit', id: m.id }); say(`${monName(m)} was stored in the box.`); }
-      else if (v === 'sum') push(summaryScreen(() => party(), m.id));
+        { label: 'Summary', value: 'sum' },
+        { label: 'Cancel', value: null },
+      ]);
+      if (v === 'dep') {
+        send?.({ t: 'advBox', op: 'deposit', id: m.id });
+        say(`${monName(m)} was stored in the box.`);
+      } else if (v === 'sum') push(summaryScreen(() => party(), m.id));
     }
     async function boxAct(m) {
       const full = party().length >= PARTY_MAX;
-      const v = await choices(monName(m), [{ label: 'Withdraw', value: 'wd', dis: full, why: 'Your party is full.' }, { label: 'Summary', value: 'sum' }, { label: 'Cancel', value: null }]);
-      if (v === 'wd') { send?.({ t: 'advBox', op: 'withdraw', id: m.id }); say(`${monName(m)} joined your party.`); }
-      else if (v === 'sum') push(summaryScreen(() => S().box || [], m.id));
+      const v = await choices(monName(m), [
+        { label: 'Withdraw', value: 'wd', dis: full, why: 'Your party is full.' },
+        { label: 'Summary', value: 'sum' },
+        { label: 'Cancel', value: null },
+      ]);
+      if (v === 'wd') {
+        send?.({ t: 'advBox', op: 'withdraw', id: m.id });
+        say(`${monName(m)} joined your party.`);
+      } else if (v === 'sum') push(summaryScreen(() => S().box || [], m.id));
     }
     return L;
   }
@@ -926,42 +2059,76 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         p.append(h('div', 'am-mtitle', prompt || 'Choose a Pokémon.'));
         const list = h('div', 'am-list am-clist');
         for (const m of party()) {
-          let ok = true; try { ok = filter ? !!filter(m) : true; } catch { ok = false; }
-          list.append(ui.item(monRow(m, 'am-pc am-pc-sm'), () => pop(m), { dis: !ok, why: 'It won\'t have any effect.' }));
+          let ok = true;
+          try {
+            ok = filter ? !!filter(m) : true;
+          } catch {
+            ok = false;
+          }
+          list.append(ui.item(monRow(m, 'am-pc am-pc-sm'), () => pop(m), { dis: !ok, why: "It won't have any effect." }));
         }
         p.append(list);
-        const bt = h('div', 'am-btns'); bt.append(ui.item(h('div', 'am-btn', 'Cancel'), () => pop(null))); p.append(bt);
+        const bt = h('div', 'am-btns');
+        bt.append(ui.item(h('div', 'am-btn', 'Cancel'), () => pop(null)));
+        p.append(bt);
         return p;
       },
     });
   }
   function forgetMove(mon, newMoveId) {
-    const nm = monName(mon), nw = moveOf(newMoveId);
+    const nm = monName(mon),
+      nw = moveOf(newMoveId);
     const L = {
-      wrap: true, sel: 1,
+      wrap: true,
+      sel: 1,
       build(ui) {
         const p = h('div', 'am-panel am-modal am-forget');
-        const hd = h('div', 'am-lvhead'); hd.append(monPic(mon.key, 'am-pic-big')); hd.append(h('div', 'am-mtitle', `${nm} wants to learn ${nw.name}. But ${nm} already knows four moves. Forget which move?`)); p.append(hd);   // (the Pokémon itself, Sondre 2026-11-29: "so that we see the pokemon")
+        const hd = h('div', 'am-lvhead');
+        hd.append(monPic(mon.key, 'am-pic-big'));
+        hd.append(h('div', 'am-mtitle', `${nm} wants to learn ${nw.name}. But ${nm} already knows four moves. Forget which move?`));
+        p.append(hd); // (the Pokémon itself, Sondre 2026-11-29: "so that we see the pokemon")
         // (the new move first: it is what the question is about, and on a phone it was the fifth row, under the fold. The blind judges, 2026-12-06)
-        const list = h('div', 'am-list am-flist'), all = [nw, ...(mon.moves || []).slice(0, 4).map(moveOf)];
+        const list = h('div', 'am-list am-flist'),
+          all = [nw, ...(mon.moves || []).slice(0, 4).map(moveOf)];
         all.forEach((mv, i) => {
           const r = h('div', 'am-row am-fmove' + (i === 0 ? ' new' : ''));
           r.style.setProperty('--tc', TYPE_COL[mv.type] || '#666');
-          r.append(typeChip(mv.type), h('b', 'am-fm-n', mv.name), h('span', 'am-fm-m', `${CAT[mv.cat] || '—'} · ${mv.power || '—'}${cdText(mv, ' · ')}`));
+          r.append(
+            typeChip(mv.type),
+            h('b', 'am-fm-n', mv.name),
+            h('span', 'am-fm-m', `${CAT[mv.cat] || '—'} · ${mv.power || '—'}${cdText(mv, ' · ')}`),
+          );
           if (i === 0) r.append(h('span', 'am-newtag', 'NEW'));
-          list.append(ui.item(r, () => i === 0 ? giveUp() : forget(i - 1)));
+          list.append(ui.item(r, () => (i === 0 ? giveUp() : forget(i - 1))));
         });
         p.append(list);
-        const d = h('div', 'am-fdesc'); p.append(d);
-        this.onSel = i => { d.textContent = all[i]?.desc || ''; };
+        const d = h('div', 'am-fdesc');
+        p.append(d);
+        this.onSel = (i) => {
+          d.textContent = all[i]?.desc || '';
+        };
         return p;
       },
       back: () => giveUp(),
     };
-    async function giveUp() { if ((await choices(`Stop learning ${nw.name}?`, [{ label: 'Yes', value: 'y' }, { label: 'No', value: null }])) === 'y') pop(null); }
+    async function giveUp() {
+      if (
+        (await choices(`Stop learning ${nw.name}?`, [
+          { label: 'Yes', value: 'y' },
+          { label: 'No', value: null },
+        ])) === 'y'
+      )
+        pop(null);
+    }
     async function forget(i) {
       const old = moveOf(mon.moves[i]);
-      if ((await choices(`Forget ${old.name} and learn ${nw.name}?`, [{ label: 'Yes', value: 'y', danger: true }, { label: 'No', value: null }])) === 'y') pop(i);
+      if (
+        (await choices(`Forget ${old.name} and learn ${nw.name}?`, [
+          { label: 'Yes', value: 'y', danger: true },
+          { label: 'No', value: null },
+        ])) === 'y'
+      )
+        pop(i);
     }
     return modal(L);
   }
@@ -969,44 +2136,125 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // a level up and a new move, as cards with the Pokémon on them (Sondre 2026-11-29: "We should add some better visuals for when there
   // is level up and pokemons are learning moves so that we see the pokemon"): its picture, Lv from -> to and each stat's gain
   // (the games' formula at its true level, as its battles use); a learned move with its type, power and what it does
-  const STATS = [['hp', 'HP'], ['atk', 'Attack'], ['def', 'Defense'], ['spa', 'Sp. Atk'], ['spd', 'Sp. Def'], ['spe', 'Speed']];
+  const STATS = [
+    ['hp', 'HP'],
+    ['atk', 'Attack'],
+    ['def', 'Defense'],
+    ['spa', 'Sp. Atk'],
+    ['spd', 'Sp. Def'],
+    ['spe', 'Speed'],
+  ];
   function levelUp(mon, from, to) {
-    return modal({ wrap: true, build(ui) {
-      const p = h('div', 'am-panel am-modal am-lvl'), hd = h('div', 'am-lvhead'); hd.append(monPic(mon.key, 'am-pic-big'));
-      const t = h('div', 'am-lvt'); t.append(h('b', 'am-lvnm', monName(mon)), h('div', 'am-lvup', `Lv. ${from} → ${to}`), typeChips(roster[mon.key]?.types)); hd.append(t); p.append(hd);
-      const base = roster[mon.key]?.stats || {}, g = h('div', 'am-lvstats');
-      for (const [k, label] of STATS) { if (!base[k]) continue; const a = statAt(k, base[k], from), b = statAt(k, base[k], to); const r = h('div', 'am-lvrow'); r.append(h('span', 'am-lvk', label), h('b', 'am-lvv', String(b)), h('span', 'am-lvd', b > a ? `+${b - a}` : '')); g.append(r); }
-      p.append(g); const bt = h('div', 'am-btns'); bt.append(ui.item(h('div', 'am-btn am-ok', 'OK'), () => pop(true))); p.append(bt); return p; }, back: () => pop(true) });
+    return modal({
+      wrap: true,
+      build(ui) {
+        const p = h('div', 'am-panel am-modal am-lvl'),
+          hd = h('div', 'am-lvhead');
+        hd.append(monPic(mon.key, 'am-pic-big'));
+        const t = h('div', 'am-lvt');
+        t.append(h('b', 'am-lvnm', monName(mon)), h('div', 'am-lvup', `Lv. ${from} → ${to}`), typeChips(roster[mon.key]?.types));
+        hd.append(t);
+        p.append(hd);
+        const base = roster[mon.key]?.stats || {},
+          g = h('div', 'am-lvstats');
+        for (const [k, label] of STATS) {
+          if (!base[k]) continue;
+          const a = statAt(k, base[k], from),
+            b = statAt(k, base[k], to);
+          const r = h('div', 'am-lvrow');
+          r.append(h('span', 'am-lvk', label), h('b', 'am-lvv', String(b)), h('span', 'am-lvd', b > a ? `+${b - a}` : ''));
+          g.append(r);
+        }
+        p.append(g);
+        const bt = h('div', 'am-btns');
+        bt.append(ui.item(h('div', 'am-btn am-ok', 'OK'), () => pop(true)));
+        p.append(bt);
+        return p;
+      },
+      back: () => pop(true),
+    });
   }
   function learned(mon, moveId) {
     const mv = moveOf(moveId);
-    return modal({ wrap: true, build(ui) {
-      const p = h('div', 'am-panel am-modal am-lvl'), hd = h('div', 'am-lvhead'); hd.append(monPic(mon.key, 'am-pic-big'));
-      const t = h('div', 'am-lvt'); t.append(h('b', 'am-lvnm', `${monName(mon)} learned ${mv.name}!`)); hd.append(t); p.append(hd);
-      const r = h('div', 'am-row am-fmove new'); r.style.setProperty('--tc', TYPE_COL[mv.type] || '#666'); r.append(typeChip(mv.type), h('b', 'am-fm-n', mv.name), h('span', 'am-fm-m', `${CAT[mv.cat] || '—'} · ${mv.power || '—'}${cdText(mv, ' · ')}`)); p.append(r);
-      if (mv.desc) p.append(h('div', 'am-fdesc', mv.desc));
-      const bt = h('div', 'am-btns'); bt.append(ui.item(h('div', 'am-btn am-ok', 'OK'), () => pop(true))); p.append(bt); return p; }, back: () => pop(true) });
+    return modal({
+      wrap: true,
+      build(ui) {
+        const p = h('div', 'am-panel am-modal am-lvl'),
+          hd = h('div', 'am-lvhead');
+        hd.append(monPic(mon.key, 'am-pic-big'));
+        const t = h('div', 'am-lvt');
+        t.append(h('b', 'am-lvnm', `${monName(mon)} learned ${mv.name}!`));
+        hd.append(t);
+        p.append(hd);
+        const r = h('div', 'am-row am-fmove new');
+        r.style.setProperty('--tc', TYPE_COL[mv.type] || '#666');
+        r.append(
+          typeChip(mv.type),
+          h('b', 'am-fm-n', mv.name),
+          h('span', 'am-fm-m', `${CAT[mv.cat] || '—'} · ${mv.power || '—'}${cdText(mv, ' · ')}`),
+        );
+        p.append(r);
+        if (mv.desc) p.append(h('div', 'am-fdesc', mv.desc));
+        const bt = h('div', 'am-btns');
+        bt.append(ui.item(h('div', 'am-btn am-ok', 'OK'), () => pop(true)));
+        p.append(bt);
+        return p;
+      },
+      back: () => pop(true),
+    });
   }
 
   // ---------------------------------------------------------------- the API
-  const SCREENS = { main: mainMenu, party: partyScreen, pokemon: partyScreen, bag: bagScreen, dex: dexScreen, pokedex: dexScreen, card: cardScreen, trainer: cardScreen, journey: journeyScreen, encounters: encountersScreen, options: optionsScreen };
+  const SCREENS = {
+    main: mainMenu,
+    party: partyScreen,
+    pokemon: partyScreen,
+    bag: bagScreen,
+    dex: dexScreen,
+    pokedex: dexScreen,
+    card: cardScreen,
+    trainer: cardScreen,
+    journey: journeyScreen,
+    encounters: encountersScreen,
+    options: optionsScreen,
+  };
   function open(screen = 'main') {
-    closeAll(); push((SCREENS[screen] || mainMenu)());
+    closeAll();
+    push((SCREENS[screen] || mainMenu)());
   }
-  function closeAll() { const ls = layers; layers = []; for (let i = ls.length - 1; i >= 0; i--) ls[i].done?.(null); }
-  function close() { if (!layers.length && root.hidden) return; closeAll(); finish(); }
-  function refresh() { override = null; if (layers.length) render(); }
+  function closeAll() {
+    const ls = layers;
+    layers = [];
+    for (let i = ls.length - 1; i >= 0; i--) ls[i].done?.(null);
+  }
+  function close() {
+    if (!layers.length && root.hidden) return;
+    closeAll();
+    finish();
+  }
+  function refresh() {
+    override = null;
+    if (layers.length) render();
+  }
   return {
-    open, close, key, refresh, chooseMon, forgetMove, levelUp, learned,
+    open,
+    close,
+    key,
+    refresh,
+    chooseMon,
+    forgetMove,
+    levelUp,
+    learned,
     isOpen: () => !root.hidden && layers.length > 0,
-    shop: (itemIds, o) => new Promise(res => push(shopScreen(itemIds || [], () => res(), o))),
-    box: () => new Promise(res => push(boxScreen(() => res()))),
+    shop: (itemIds, o) => new Promise((res) => push(shopScreen(itemIds || [], () => res(), o))),
+    box: () => new Promise((res) => push(boxScreen(() => res()))),
   };
 }
 
 function addStyle() {
   if (document.getElementById('advMenuStyle')) return;
-  const s = document.createElement('style'); s.id = 'advMenuStyle';
+  const s = document.createElement('style');
+  s.id = 'advMenuStyle';
   s.textContent = `
   .hl-menu { position: absolute; inset: 0; z-index: 40; font-family: Nunito, system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   .hl-menu[hidden] { display: none; }

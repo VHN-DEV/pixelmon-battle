@@ -8,19 +8,58 @@ import EDITS from './edits.js';
 export { EDITS };
 // in build(), after the spacing scale: the object list and the tiles painted by hand
 export function mapDef(def) {
-  const E = EDITS.maps?.[def.id]; if (!E || def.edited) return def;
-  return { ...def, edited: true, ...(E.objects ? { objects: E.objects.map(o => ({ ...o })) } : {}), ...(E.tiles ? { tiles: E.tiles } : {}), ...(E.warps ? { warps: E.warps.map(w => ({ ...w })) } : {}) };
+  const E = EDITS.maps?.[def.id];
+  if (!E || def.edited) return def;
+  return {
+    ...def,
+    edited: true,
+    ...(E.objects ? { objects: E.objects.map((o) => ({ ...o })) } : {}),
+    ...(E.tiles ? { tiles: E.tiles } : {}),
+    ...(E.warps ? { warps: E.warps.map((w) => ({ ...w })) } : {}),
+  };
 }
-export function paintTiles(def, g) { for (const [k, ch] of Object.entries(def.tiles || {})) { const [x, y] = k.split(',').map(Number); if (g[y]?.[x] !== undefined) g[y][x] = ch; } }
+export function paintTiles(def, g) {
+  for (const [k, ch] of Object.entries(def.tiles || {})) {
+    const [x, y] = k.split(',').map(Number);
+    if (g[y]?.[x] !== undefined) g[y][x] = ch;
+  }
+}
 // after MAPS is complete (side people included): the people moved, changed, removed or added
 export function mapPeople(MAPS) {
-  for (const [id, E] of Object.entries(EDITS.maps || {})) { const m = MAPS[id]; if (!m) continue;
-    if (E.npcs) m.npcs = (m.npcs || []).flatMap(n => { const o = E.npcs[n.id]; if (!o) return [n]; if (o.gone) return []; const { gone, ...rest } = o; return [Object.assign(n, rest)]; });
-    for (const n of E.add || []) if (!(m.npcs ||= []).some(o => o.id === n.id)) m.npcs.push({ ...n });
+  for (const [id, E] of Object.entries(EDITS.maps || {})) {
+    const m = MAPS[id];
+    if (!m) continue;
+    if (E.npcs)
+      m.npcs = (m.npcs || []).flatMap((n) => {
+        const o = E.npcs[n.id];
+        if (!o) return [n];
+        if (o.gone) return [];
+        const { gone, ...rest } = o;
+        return [Object.assign(n, rest)];
+      });
+    for (const n of E.add || []) if (!(m.npcs ||= []).some((o) => o.id === n.id)) m.npcs.push({ ...n });
     // signs (by where they stood, 'x,y': a signpost, a mailbox, a locked door's note, a berry tree) and items (by id): moved or reworded.
     // (the signpost's own tile moves through E.tiles; _orig keeps where it stood, for the editor)
-    for (const [k, o] of Object.entries(E.signs || {})) { const sg = (m.signs || []).find(q => (q._orig || `${q.x},${q.y}`) === k); if (!sg) continue; if (o.gone) { m.signs = m.signs.filter(q => q !== sg); continue; } sg._orig = k; Object.assign(sg, o); }
-    for (const [k, o] of Object.entries(E.items || {})) { const it = (m.items || []).find(q => q.id === k); if (!it) continue; if (o.gone) { m.items = m.items.filter(q => q !== it); continue; } Object.assign(it, o); } }
+    for (const [k, o] of Object.entries(E.signs || {})) {
+      const sg = (m.signs || []).find((q) => (q._orig || `${q.x},${q.y}`) === k);
+      if (!sg) continue;
+      if (o.gone) {
+        m.signs = m.signs.filter((q) => q !== sg);
+        continue;
+      }
+      sg._orig = k;
+      Object.assign(sg, o);
+    }
+    for (const [k, o] of Object.entries(E.items || {})) {
+      const it = (m.items || []).find((q) => q.id === k);
+      if (!it) continue;
+      if (o.gone) {
+        m.items = m.items.filter((q) => q !== it);
+        continue;
+      }
+      Object.assign(it, o);
+    }
+  }
 }
 export function worldData({ AREAS, TRAINERS, NPCS }) {
   for (const [id, a] of Object.entries(EDITS.areas || {})) AREAS[id] = { ...(AREAS[id] || {}), ...a };

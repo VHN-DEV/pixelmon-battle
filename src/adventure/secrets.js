@@ -8,13 +8,26 @@
 // that still hold something (townmap.js, ow.js); a few people's lines change with them (ow.js meets: { undone }).
 import { pylonOff, PYLON_ROUTES, STONES, stonesLit, CARAVAN } from '/adventure/hooks.js';
 
-export const SYMBOLS = [['tower', 'Windward Tower'], ['rental', 'Rental Hall'], ['longroad', 'the Long Road'], ['mirror', 'Mirror Hall']];
-export const LEGENDS = [['legend_ember', 'Moltres'], ['legend_storm', 'Zapdos'], ['legend_frost', 'Articuno']];
-export const THREADS = [['pylons', 'Every pylon dark'], ['stones', 'Every stone lit'], ['caravan', 'The caravan\'s camp']];
+export const SYMBOLS = [
+  ['tower', 'Windward Tower'],
+  ['rental', 'Rental Hall'],
+  ['longroad', 'the Long Road'],
+  ['mirror', 'Mirror Hall'],
+];
+export const LEGENDS = [
+  ['legend_ember', 'Moltres'],
+  ['legend_storm', 'Zapdos'],
+  ['legend_frost', 'Articuno'],
+];
+export const THREADS = [
+  ['pylons', 'Every pylon dark'],
+  ['stones', 'Every stone lit'],
+  ['caravan', "The caravan's camp"],
+];
 
 // is a thread still unfinished?
 export function undone(flags = {}, k) {
-  if (k === 'pylons') return PYLON_ROUTES.some(r => !pylonOff(flags, r));
+  if (k === 'pylons') return PYLON_ROUTES.some((r) => !pylonOff(flags, r));
   if (k === 'stones') return stonesLit(flags) < Object.keys(STONES).length;
   if (k === 'caravan') return !flags['thread:caravan:secret'];
   return false;
@@ -24,11 +37,12 @@ export const symbolWon = (flags = {}, id) => !!flags['symbol:' + id];
 
 // the five stars: [won, what it is] (the title is shown only once it is won)
 export function stars(save = {}, dexTotal = 0) {
-  const f = save.flags || {}, caught = Object.keys(save.dex?.caught || {}).length;
+  const f = save.flags || {},
+    caught = Object.keys(save.dex?.caught || {}).length;
   return [
     [!!f.hallOfFame, 'Champion of Asterra'],
     [!!dexTotal && caught >= dexTotal, 'Every Pokémon caught'],
-    [THREADS.every(([k]) => !undone(f, k)), 'Asterra\'s old stories, all of them'],
+    [THREADS.every(([k]) => !undone(f, k)), "Asterra's old stories, all of them"],
     [LEGENDS.every(([id]) => legendMet(f, id)), 'The three birds met'],
     [SYMBOLS.every(([id]) => symbolWon(f, id)), 'All four Frontier symbols'],
   ];

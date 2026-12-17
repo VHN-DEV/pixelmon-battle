@@ -37,34 +37,141 @@ const CSS = `
   @media (max-height: 520px) { .hf { gap: 8px; padding: 2vh 3vw; } .hf-mon { gap: 3px; width: calc(var(--px) + 18px); } .hf-plinth { padding: 6px 6px 4px; } .hf-champ { padding: 5px 16px 5px 6px; gap: 10px; } .hf-hint { display: none; } }
   @media (prefers-reduced-motion: reduce) { .hf-star { animation: none; opacity: .5; } }
 `;
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const pic = draw => { const c = document.createElement('canvas'); c.width = c.height = 32; try { draw(c); } catch {} return c; };
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const pic = (draw) => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  try {
+    draw(c);
+  } catch {}
+  return c;
+};
 
 export function playHallOfFame({ host, name, hero, party = [], icon, time, badges, lines = [], sfx, blip }) {
-  return new Promise(done => {
-    if (!document.getElementById('advHofStyle')) { const st = el('style'); st.id = 'advHofStyle'; st.textContent = CSS; document.head.append(st); }
-    const vw = innerWidth, vh = innerHeight, n = Math.max(1, party.length), short = vh <= 520;
-    const k = Math.max(1, Math.min(4, Math.floor(Math.min((vw * 0.9 - n * 50) / n, vh * (short ? 0.26 : 0.22)) / 32)));   // the team's pictures: a whole number of pixels
-    const wrap = el('div', 'hf'); wrap.style.setProperty('--px', 32 * k + 'px'); wrap.style.setProperty('--hp', 32 * Math.min(k, short ? 1 : 2) + 'px'); wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Hall of Fame');
-    for (let i = 0; i < 14; i++) { const s = el('i', 'hf-star'); s.style.left = `${(i * 37 + 11) % 97}%`; s.style.top = `${(i * 23 + 5) % 62}%`; s.style.animationDelay = `${(i * 0.41) % 2.6}s`; wrap.append(s); }
-    const head = el('div', 'hf-head'); head.append(el('div', 'hf-kick', 'POKÉMON LEAGUE OF ASTERRA'), el('div', 'hf-title', 'HALL OF FAME'));
-    const team = el('div', 'hf-team'), mons = party.map(p => { const m = el('div', 'hf-mon'), pl = el('div', 'hf-plinth'); pl.append(pic(c => icon?.(c, p.key))); m.append(pl, el('b', '', p.name), el('span', '', `Lv. ${p.level}`)); team.append(m); return m; });
-    const champ = el('div', 'hf-champ'), tx = el('div'); tx.append(el('i', '', 'CHAMPION'), el('b', '', name || 'Trainer'), el('span', '', [time ? `Time ${time}` : '', badges != null ? `${badges} badge${badges === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')));
-    champ.append(pic(c => hero?.(c)), tx);
+  return new Promise((done) => {
+    if (!document.getElementById('advHofStyle')) {
+      const st = el('style');
+      st.id = 'advHofStyle';
+      st.textContent = CSS;
+      document.head.append(st);
+    }
+    const vw = innerWidth,
+      vh = innerHeight,
+      n = Math.max(1, party.length),
+      short = vh <= 520;
+    const k = Math.max(1, Math.min(4, Math.floor(Math.min((vw * 0.9 - n * 50) / n, vh * (short ? 0.26 : 0.22)) / 32))); // the team's pictures: a whole number of pixels
+    const wrap = el('div', 'hf');
+    wrap.style.setProperty('--px', 32 * k + 'px');
+    wrap.style.setProperty('--hp', 32 * Math.min(k, short ? 1 : 2) + 'px');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', 'Hall of Fame');
+    for (let i = 0; i < 14; i++) {
+      const s = el('i', 'hf-star');
+      s.style.left = `${(i * 37 + 11) % 97}%`;
+      s.style.top = `${(i * 23 + 5) % 62}%`;
+      s.style.animationDelay = `${(i * 0.41) % 2.6}s`;
+      wrap.append(s);
+    }
+    const head = el('div', 'hf-head');
+    head.append(el('div', 'hf-kick', 'POKÉMON LEAGUE OF ASTERRA'), el('div', 'hf-title', 'HALL OF FAME'));
+    const team = el('div', 'hf-team'),
+      mons = party.map((p) => {
+        const m = el('div', 'hf-mon'),
+          pl = el('div', 'hf-plinth');
+        pl.append(pic((c) => icon?.(c, p.key)));
+        m.append(pl, el('b', '', p.name), el('span', '', `Lv. ${p.level}`));
+        team.append(m);
+        return m;
+      });
+    const champ = el('div', 'hf-champ'),
+      tx = el('div');
+    tx.append(
+      el('i', '', 'CHAMPION'),
+      el('b', '', name || 'Trainer'),
+      el(
+        'span',
+        '',
+        [time ? `Time ${time}` : '', badges != null ? `${badges} badge${badges === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
+      ),
+    );
+    champ.append(
+      pic((c) => hero?.(c)),
+      tx,
+    );
     const hint = el('div', 'hf-hint', matchMedia('(pointer: coarse)').matches ? 'Tap to go on' : 'Enter: go on');
-    const roll = el('div', 'hf-roll'), rl = el('div', 'hf-lines'); roll.append(rl);
-    lines.forEach((t, i) => rl.append(t === '' ? el('u') : /^#/.test(t) ? el('i', '', t.slice(1)) : i === 0 ? el('b', '', t) : el('span', '', t)));
-    const secs = Math.max(12, lines.length * 1.5 + 8); rl.style.setProperty('--secs', secs + 's');
-    wrap.append(head, team, champ, hint, roll); (host || document.body).append(wrap);
-    let stage = 0, gone = false; const timers = [];   // stage 0: stepping up; 1: all shown (a press rolls the words); 2: rolling (a press ends)
-    const at = (ms, f) => timers.push(setTimeout(() => { if (!gone) f(); }, ms));
-    const finish = () => { if (gone) return; gone = true; timers.forEach(clearTimeout); removeEventListener('keydown', key, true); wrap.classList.remove('on'); setTimeout(() => { wrap.remove(); done(); }, 520); };
-    const press = () => { if (stage === 1) { if (!lines.length) return finish(); stage = 2; wrap.classList.remove('ready'); wrap.classList.add('roll'); at(1200, () => { stage = 3; }); at(secs * 1000 + 600, finish); } else if (stage === 3) finish(); };
-    const key = e => { const acts = CTL.actionsOf(e.code); e.preventDefault(); e.stopPropagation(); if (acts.includes('a') || acts.includes('b') || e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') press(); };   // (every key stops here)
-    addEventListener('keydown', key, true); wrap.addEventListener('pointerup', press);
-    requestAnimationFrame(() => wrap.classList.add('on')); at(500, () => { try { sfx?.(); } catch {} });
-    mons.forEach((m, i) => at(900 + i * 520, () => { m.classList.add('in'); try { blip?.(); } catch {} }));
+    const roll = el('div', 'hf-roll'),
+      rl = el('div', 'hf-lines');
+    roll.append(rl);
+    lines.forEach((t, i) =>
+      rl.append(t === '' ? el('u') : /^#/.test(t) ? el('i', '', t.slice(1)) : i === 0 ? el('b', '', t) : el('span', '', t)),
+    );
+    const secs = Math.max(12, lines.length * 1.5 + 8);
+    rl.style.setProperty('--secs', secs + 's');
+    wrap.append(head, team, champ, hint, roll);
+    (host || document.body).append(wrap);
+    let stage = 0,
+      gone = false;
+    const timers = []; // stage 0: stepping up; 1: all shown (a press rolls the words); 2: rolling (a press ends)
+    const at = (ms, f) =>
+      timers.push(
+        setTimeout(() => {
+          if (!gone) f();
+        }, ms),
+      );
+    const finish = () => {
+      if (gone) return;
+      gone = true;
+      timers.forEach(clearTimeout);
+      removeEventListener('keydown', key, true);
+      wrap.classList.remove('on');
+      setTimeout(() => {
+        wrap.remove();
+        done();
+      }, 520);
+    };
+    const press = () => {
+      if (stage === 1) {
+        if (!lines.length) return finish();
+        stage = 2;
+        wrap.classList.remove('ready');
+        wrap.classList.add('roll');
+        at(1200, () => {
+          stage = 3;
+        });
+        at(secs * 1000 + 600, finish);
+      } else if (stage === 3) finish();
+    };
+    const key = (e) => {
+      const acts = CTL.actionsOf(e.code);
+      e.preventDefault();
+      e.stopPropagation();
+      if (acts.includes('a') || acts.includes('b') || e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') press();
+    }; // (every key stops here)
+    addEventListener('keydown', key, true);
+    wrap.addEventListener('pointerup', press);
+    requestAnimationFrame(() => wrap.classList.add('on'));
+    at(500, () => {
+      try {
+        sfx?.();
+      } catch {}
+    });
+    mons.forEach((m, i) =>
+      at(900 + i * 520, () => {
+        m.classList.add('in');
+        try {
+          blip?.();
+        } catch {}
+      }),
+    );
     at(900 + mons.length * 520 + 300, () => champ.classList.add('in'));
-    at(900 + mons.length * 520 + 1100, () => { stage = 1; wrap.classList.add('ready'); });
+    at(900 + mons.length * 520 + 1100, () => {
+      stage = 1;
+      wrap.classList.add('ready');
+    });
   });
 }

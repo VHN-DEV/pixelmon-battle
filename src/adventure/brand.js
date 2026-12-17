@@ -3,5 +3,5 @@
 // Aether Battlegrounds set them false and the original designs come back: the starters in glass jars on the lab table and a
 // small canvas satchel for items lying on the ground.
 export const BRAND = {
-  pokeBalls: true,   // Poké Balls on the lab table and for items on the ground (false: glass jars, satchels)
+  pokeBalls: true, // Poké Balls on the lab table and for items on the ground (false: glass jars, satchels)
 };

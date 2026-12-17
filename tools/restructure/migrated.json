@@ -11,253 +11,253 @@
     {
       "from": "vendor/pixelmon-battle/adventure/arenas.js",
       "to": "src/adventure/arenas.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "7e9be74717bf6330ed9032685e5bb01a5c1e765971d9631d5e3be7d45adf3dc9"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/badgemoment.js",
       "to": "src/adventure/badgemoment.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "b7052e416be1b9f2ba2e26fb01dac69844758156432728b279e6ca3a7ba51973"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/badges.js",
       "to": "src/adventure/badges.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "ce0a701871bbb7253544ba14fd23cd2c81f833eb42a52c53caeb03263e212fa9"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/brand.js",
       "to": "src/adventure/brand.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "c7fea9491b2078121f459b7f680584b4ec69f00febc48a2f5810af9e47f59b0c"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/cap.js",
       "to": "src/adventure/cap.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "c1c67104dc6f4efd049d4df72bf0ab33e65b200fdc23658105a70dde26f89317"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/catch.js",
       "to": "src/adventure/catch.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "f9a74c74e30874d2f35f03e8b2ab1b2d8d8b643bfcaae62badd27dc8476b5f12"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/controls.js",
       "to": "src/adventure/controls.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "91fe8e83bd4de0658e87ce66b80f003ff01d7cbe58c85269bf0c23aff2af5fd4"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/data.js",
       "to": "src/adventure/data.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "df51c0c13b47779e0ccff8dbd50fda915756e815653b76cad91c2fec01ede964"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/dexentries.js",
       "to": "src/adventure/dexentries.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "ea767d721eecd5fb38ee81de12622d5323e253bfdb45dd8b730db8e3d38e79ec"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/earlymoves.js",
       "to": "src/adventure/earlymoves.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "1201cf2e721f79e449be9d2fcf5df380fb3ceb4ebe99b58630bb9efa8493a580"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/earlytables.js",
       "to": "src/adventure/earlytables.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "416657cd41b8c25cac1967df1cbfe9ecc47b61a65d88615aba46ec7d069a7a9d"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/editlayer.js",
       "to": "src/adventure/editlayer.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "b3ca933a483872f38aa6d8d8f376a9f5b201f24e710683fbd22b3da878c39de1"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/edits.js",
       "to": "src/adventure/edits.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "100004f457d96bf02026eff67b0126e8d7904231853bdc84dbea8e0ddb2c5967"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/evolve.js",
       "to": "src/adventure/evolve.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "bda6d531af7532a87a8dbfdf76e34cafd659ae0c54ac95ccf8c744647fa4ce46"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/halloffame.js",
       "to": "src/adventure/halloffame.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "0ab9d4a78a946e516635f98d6dca4a751b56db2f26ab56c2518738151c464115"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/hookrun.js",
       "to": "src/adventure/hookrun.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "fe5aa41af693b477e7dae40486a5dea52a9682715aece75f26c68eee9ccec114"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/hooks.js",
       "to": "src/adventure/hooks.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "8b8d29088fdaaa5d163546be67c7e4f4d0c2dad93687d96a03ff7e3a03978e26"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/itemicons.js",
       "to": "src/adventure/itemicons.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "87bb62b17f8af3f35a551749a3e539e1cc0402bceb746a9611dc2832ebdf3381"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/kit.js",
       "to": "src/adventure/kit.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "2320b5cfcbddafbab27d2e3f156dc49f22f2f467b3183c136ddbe10f0968dc10"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/logo.js",
       "to": "src/adventure/logo.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "dbfff3a5bb79bdc91118e999a86af5ed5d0c572cb7b060a19e8c033a03a7b070"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/maps.js",
       "to": "src/adventure/maps.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "3b15cf643d9e1f6a76867814114f1fe1b675ff8ac4a8842577ac85ad95422589"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/maps_north.js",
       "to": "src/adventure/maps_north.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "10488f0ea0c89923b72528376df382115b41db421081911044950cc776a9eb1e"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/maps_south.js",
       "to": "src/adventure/maps_south.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "df268f636e12b833fc3c90bafe4c6a4caee5ec29d0b390380e551ec3c8ab6c6b"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/menu.js",
       "to": "src/adventure/menu.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "4cfdc68371611a5de6a422a125d6e4a5515ba4eaa1c1b4eddd79ff36cdb1f9ce"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/ow.js",
       "to": "src/adventure/ow.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "138cc2c9c1bbb47c4d55197d238063e0f41b4cf2a35b1c4ad1ec8696a2fe0db7"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/ow25.js",
       "to": "src/adventure/ow25.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "93e291d2f040fd4571da8f4b1f6ad6ec159b11e712ec6546e43b4ce54e2afd13"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/paint.js",
       "to": "src/adventure/paint.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "37670178ccb518d4ccff97feba20632460e468596067d251b75fcbf84acccb35"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/pixart.js",
       "to": "src/adventure/pixart.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "cdee492ec4f6639d1e3d9f4c57762be0d2d25ecbf64799ce63aa5cff89166381"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/push.js",
       "to": "src/adventure/push.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "fcbc742ae6e3c1e0771a8d7fa7e713f3f539dbb97c53a6f9ba5233e167a1bdb7"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/regionmap.js",
       "to": "src/adventure/regionmap.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "d81d3a9a2095756590534e2a32e87114239ca755e6ff812a2eefc644eb26f4df"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/rematch.js",
       "to": "src/adventure/rematch.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "fc63534ddb2fd25a24dc50bbe6c0d989ed900937d827b31de24f965c7a7fb1c6"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/rideart.js",
       "to": "src/adventure/rideart.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "40a25fc87c94a8a0dd8a9c0b5b71e97157684538cde2c00c7e1a6a6091019d99"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/roomart.js",
       "to": "src/adventure/roomart.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "e9f270276dd4f5d9c34d24f90300a790834bda1ad918da294dec4f8518e6f7c0"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/scrollcue.js",
       "to": "src/adventure/scrollcue.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "85364ae3e47fc46202a6edae9f32b8f38adcfae21da4173e77a39a27ac30f4fc"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/secrets.js",
       "to": "src/adventure/secrets.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "af4059ec8e9ced9eba63d7f9babdec7b20fe2bac12f6790dc2283b164ff0c757"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/side.js",
       "to": "src/adventure/side.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "9a324b6f872d976b0d5b374d6ca105781a59ec849119758166dd75f18f1e4640"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/skyart.js",
       "to": "src/adventure/skyart.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "5acfa9887c37e963612d85ce138d52fc71779c81dd37c011068190e20e81e5f7"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/starterpick.js",
       "to": "src/adventure/starterpick.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "92e0287c6ddb1de64884a0179c1eea7c6dba899922aee2767266baa06c9dafaf"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/title.js",
       "to": "src/adventure/title.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "92f99da496b3b3e4886a1999b5ace66881b4ea2115cd552bf894d131e0c29cb7"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/townmap.js",
       "to": "src/adventure/townmap.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "f0e994ff2aeeda964d3c3cd4311cb8e6af62fc995514c9418b3b327e3a3d9c9d"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/uiskin.js",
       "to": "src/adventure/uiskin.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "d0081b33faa0470370207e1e26f7faeda58d6615e0cbf2a3e933d4f91e4d2210"
     },
     {
       "from": "vendor/pixelmon-battle/adventure/world.js",
       "to": "src/adventure/world.js",
-      "check": "bytes",
+      "check": "ast",
       "vendorSha256": "13ee9cde1813f3f39bd00fd06f3cf39f31c33b980bb6fa5c7a2d862893197938"
     },
     {

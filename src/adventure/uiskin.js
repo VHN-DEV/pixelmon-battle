@@ -3,26 +3,63 @@
 // fill and a hard shadow under it. The frame is one small picture drawn here and laid on as a border image, so a panel only has to be
 // named in FRAMED below. The chosen thing wears the lime ring (the same frame with a lime line); red is kept for choices that destroy.
 // Big titles wear the logo's gold bands.
-const G = 4;   // picture pixels per frame pixel (a frame pixel is 2 CSS px: whole device pixels at 1x and 2x)
-const ROWS = ['...OOOOO...', '..OLLLLLO..', '.OLMMMMMDO.', 'OLMMMMMMMDO', 'OLMMMMMMMDO', 'OLMMMMMMMDO', 'OLMMMMMMMDO', 'OLMMMMMMMDO', '.ODMMMMMDO.', '..ODDDDDO..', '...OOOOO...'];
+const G = 4; // picture pixels per frame pixel (a frame pixel is 2 CSS px: whole device pixels at 1x and 2x)
+const ROWS = [
+  '...OOOOO...',
+  '..OLLLLLO..',
+  '.OLMMMMMDO.',
+  'OLMMMMMMMDO',
+  'OLMMMMMMMDO',
+  'OLMMMMMMMDO',
+  'OLMMMMMMMDO',
+  'OLMMMMMMMDO',
+  '.ODMMMMMDO.',
+  '..ODDDDDO..',
+  '...OOOOO...',
+];
 export const SKIN = { fill: '#10142a', line: '#04050c', light: '#5b68a3', dark: '#232a4d', lime: '#d6f531', gold: '#ffd24a' };
 function frame(cols) {
-  const c = document.createElement('canvas'); c.width = 11 * G; c.height = 13 * G; const g = c.getContext('2d');
+  const c = document.createElement('canvas');
+  c.width = 11 * G;
+  c.height = 13 * G;
+  const g = c.getContext('2d');
   const at = (x, y) => (ROWS[y] || '')[x] || '.';
-  for (let y = 0; y < 13; y++) for (let x = 0; x < 11; x++) {
-    const k = at(x, y); g.fillStyle = k !== '.' ? cols[k] : at(x, y - 2) !== '.' ? 'rgba(3,5,12,.5)' : 'rgba(0,0,0,0)';   // (the shadow: the same shape, two pixels down)
-    g.fillRect(x * G, y * G, G, G);
-  }
+  for (let y = 0; y < 13; y++)
+    for (let x = 0; x < 11; x++) {
+      const k = at(x, y);
+      g.fillStyle = k !== '.' ? cols[k] : at(x, y - 2) !== '.' ? 'rgba(3,5,12,.5)' : 'rgba(0,0,0,0)'; // (the shadow: the same shape, two pixels down)
+      g.fillRect(x * G, y * G, G, G);
+    }
   return `url(${c.toDataURL('image/png')})`;
 }
 // every box that is a panel (a new one only needs its selector here, or the class hl-panel)
-const FRAMED = ['.hl-panel', '.hl-menu .am-panel', '.hl-text', '.hl-menu .am-msg', '.hl-choice', '.hl-got', '.hl-heal', '.hl-name', '.hl-goal', '.hl-mon', '.hl-nzc',
-  '.tm-card', '.ht-card', '.sp-panel', '.bm-case', '.bm-open', '.hf-champ'];
+const FRAMED = [
+  '.hl-panel',
+  '.hl-menu .am-panel',
+  '.hl-text',
+  '.hl-menu .am-msg',
+  '.hl-choice',
+  '.hl-got',
+  '.hl-heal',
+  '.hl-name',
+  '.hl-goal',
+  '.hl-mon',
+  '.hl-nzc',
+  '.tm-card',
+  '.ht-card',
+  '.sp-panel',
+  '.bm-case',
+  '.bm-open',
+  '.hf-champ',
+];
 const GOLD = ['.hl-gold', '.hl-menu .am-title', '.bm-name', '.hf-title', '.sp-name'];
 let done = false;
 export function installSkin() {
-  if (done || typeof document === 'undefined') return; done = true;
-  const base = { O: SKIN.line, L: SKIN.light, D: SKIN.dark, M: SKIN.fill }, s = document.createElement('style'); s.id = 'advSkin';
+  if (done || typeof document === 'undefined') return;
+  done = true;
+  const base = { O: SKIN.line, L: SKIN.light, D: SKIN.dark, M: SKIN.fill },
+    s = document.createElement('style');
+  s.id = 'advSkin';
   s.textContent = `
   :root { --hl-frame: ${frame(base)}; --hl-frame-sel: ${frame({ ...base, O: SKIN.lime, L: '#8fa33a' })}; }
   ${FRAMED.join(', ')} { border: 4px solid transparent !important; border-radius: 0 !important; background: ${SKIN.fill} padding-box !important; box-shadow: none !important;
