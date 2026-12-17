@@ -66,24 +66,27 @@ const pbRsTail = (f, back) => {
 };
 
 /** Reshiram's sprite colours that light up as its turbine flares (its sprite in Black and White): the rings of its turbine and
- *  the marks on its wings and body burn red, the inside of its turbine and its rim orange. [colour, [cool, hot]] */
+ *  the marks on its wings and body burn red, the inside of its turbine and its rim orange. [[its colours, normal and shiny],
+ *  [cool, hot]] */
 const PB_RS_GLOW_COLOURS = [
-  [[213, 228, 247], [[220, 50, 40], [255, 140, 40]]], // rings and marks
-  [[232, 192, 168], [[255, 140, 40], [255, 240, 170]]], // inside the turbine
-  [[248, 128, 40], [[255, 110, 30], [255, 210, 90]]], // its rim
-  [[192, 56, 72], [[220, 40, 30], [255, 120, 40]]],
+  [[[213, 228, 247], [212, 193, 81]], [[220, 50, 40], [255, 140, 40]]], // rings and marks
+  [[[182, 149, 42]], [[190, 40, 35], [240, 110, 35]]], // the shiny's rings and marks, shaded
+  [[[156, 103, 57]], [[150, 30, 30], [210, 80, 30]]],
+  [[[232, 192, 168], [233, 162, 211]], [[255, 140, 40], [255, 240, 170]]], // inside the turbine
+  [[[248, 128, 40], [206, 74, 206]], [[255, 110, 30], [255, 210, 90]]], // its rim
+  [[[192, 56, 72], [181, 25, 222]], [[220, 40, 30], [255, 120, 40]]],
 ];
 const pbRsGlowSheets = new WeakMap();
 
 /** A sprite sheet's two glow sheets, cool and hot: its glowing colours recoloured (PB_RS_GLOW_COLOURS), all else clear; made
- *  once. shortcut: matched on the normal sheet's exact colours, so a shiny Reshiram's turbine stays dark; add its colours then. */
+ *  once. */
 function pbRsGlowSheet(sheet) {
   let sheets = pbRsGlowSheets.get(sheet);
   if (sheets) return sheets;
   const { width, height } = sheet,
     canvas = () => Object.assign(document.createElement('canvas'), { width, height }),
     source = canvas().getContext('2d'),
-    glowing = new Map(PB_RS_GLOW_COLOURS.map(([rgb, lit]) => [rgb.join(), lit]));
+    glowing = new Map(PB_RS_GLOW_COLOURS.flatMap(([colours, lit]) => colours.map((rgb) => [rgb.join(), lit])));
   source.drawImage(sheet, 0, 0);
   const pixels = source.getImageData(0, 0, width, height).data;
   sheets = [0, 1].map((hot) => {
