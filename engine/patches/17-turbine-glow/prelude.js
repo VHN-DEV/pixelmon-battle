@@ -40,7 +40,7 @@ const PB_RS_CREST = {
 
 /** The end of Reshiram's tail, past its turbine, glowing as its sprite artists light it: `rows`, where its turbine is (as
  *  Zekrom's, PB_TB_ZEKROM), measured on its rings and the curl of its tail; within `length` (in body sizes) of its tip, orange next to its outline
- *  (`rim`), light inside (`glow`) and lighter still near the tip (`core`), each [cool, hot]; `halo`, the light round it, and
+ *  (`rim`), light inside (`glow`) and lighter still near the tip (`core`), each [cool, hot]; facing away, `opening`; `halo`, the light round it, and
  *  `motes`, the specks streaming off it (pbTbMotes). */
 const PB_RS_TAIL = {
   rows: [[-0.24, -0.08, 0.2], [-0.19, 0.08, 0.2], [-0.08, 0.14, 0.2], [0, 0.08, 0.18]], // facing down-right, its tail curls up behind it
@@ -50,6 +50,14 @@ const PB_RS_TAIL = {
   core: [[255, 214, 160], [255, 244, 210]],
   halo: [255, 140, 50],
   motes: [[255, 245, 200], [255, 150, 50]],
+  // facing away: the mouth of its turbine, `across` either side of the tip and `reach` up from it; its dark rim orange, then
+  // red, its light inside as Reshiram's lit inside (PB_RS_GLOW_COLOURS), a pixel's shade by how light it is (`steps`)
+  opening: {
+    across: 0.17,
+    reach: 0.45,
+    steps: [0.35, 0.55],
+    shades: [[[255, 110, 30], [255, 210, 90]], [[220, 40, 30], [255, 120, 40]], [[255, 140, 40], [255, 240, 170]]],
+  },
 };
 
 /**
@@ -310,7 +318,7 @@ function pbTbPatches(lit, w) {
  *  `accents`, its artist's own light too (in `set.tones`, from `set.drawn` if the artist's colours differ). Hot is a tone
  *  brighter, but at the rim. Gives the middle of its light round the turbine, the turbine's radius and the way out along the
  *  tail, [x, y, radius, ux, uy], or none. */
-function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt) {
+function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt, recolour) {
   const at = (x, y) => ((y0 + y) * width + x0 + x) * 4,
     colour = (i) => `${px[i]},${px[i + 1]},${px[i + 2]}`,
     tones = new Map(set.from.map(([rgb, tone]) => [rgb.join(), tone])),
@@ -377,6 +385,7 @@ function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt)
       edge = turbine.rim && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => unlit(x + dx, y + dy));
     const shade = Math.max(0, tone - (edge ? 1 : 0));
     if (!mine || set.drawn) outs[0].set([...set.tones[shade], 255], i);
+    if (mine && set.drawn) recolour.set([...set.tones[shade], 255], i);
     outs[1].set([...set.tones[Math.min(shade + 1, last)], 255], i);
   };
   if (turbine.accents) for (const [p, light] of own) paint(p, light, true);
@@ -512,12 +521,23 @@ function pbRsLightTail(px, outs, width, x0, y0, w, h, row, end) {
   let sx = 0,
     sy = 0,
     n = 0;
+  const { opening } = end;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const t = Math.hypot(x - tip[0], y - tip[1]) / (end.length * size);
-      if (t >= 1 || dark(x, y) || !near(x, y)) continue;
-      const rim = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => dark(x + dx, y + dy)),
-        lit = rim ? end.rim : t < 0.5 ? end.core : end.glow;
+      if (dark(x, y) || !near(x, y)) continue;
+      const i = at(x, y),
+        lum = (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 255;
+      let lit;
+      if (row === 4) {
+        // Seen from behind, the mouth of its turbine above the tip burns, by its shades as its artist draws it; the tip
+        // in front of it stays white.
+        if (Math.abs(x - tip[0]) > opening.across * size || tip[1] - y > opening.reach * size || lum > 0.88) continue;
+        lit = opening.shades[opening.steps.filter((step) => lum >= step).length];
+      } else {
+        const t = Math.hypot(x - tip[0], y - tip[1]) / (end.length * size);
+        if (t >= 1) continue;
+        lit = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => dark(x + dx, y + dy)) ? end.rim : t < 0.5 ? end.core : end.glow;
+      }
       outs.forEach((out, hot) => out.set([...lit[hot], 255], at(x, y)));
       sx += x;
       sy += y;
@@ -529,8 +549,8 @@ function pbRsLightTail(px, outs, width, x0, y0, w, h, row, end) {
 const pbTbSheets = new WeakMap();
 
 /** A sprite sheet's two glow sheets, cool and hot, for `turbine` (PB_TURBINES; `idle`, its sprite set's Idle, to learn from):
- *  its turbine lit, all else clear; where its light is in each frame (`spots`, by "row,column"), if found frame by frame; and
- *  the set of colours it took (`set`). Made once. */
+ *  its turbine lit, all else clear; `own`, its artist's own light recoloured, if its set says so; where its light is in each
+ *  frame (`spots`, by "row,column"), if found frame by frame; and the set of colours it took (`set`). Made once. */
 function pbTurbineSheets(anim, turbine, idle) {
   const { sheet } = anim;
   let made = pbTbSheets.get(sheet);
@@ -541,6 +561,7 @@ function pbTurbineSheets(anim, turbine, idle) {
   source.drawImage(sheet, 0, 0);
   const px = source.getImageData(0, 0, width, height).data,
     outs = [0, 1].map(() => source.createImageData(width, height)),
+    recolour = source.createImageData(width, height), // its artist's own light in its turbine's colours, if they differ
     cells = (each) => {
       for (let row = 0; row * anim.h < height; row++)
         for (let col = 0; col * anim.w < width; col++) each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h]);
@@ -574,19 +595,45 @@ function pbTurbineSheets(anim, turbine, idle) {
     set = turbine.sets.reduce((best, s) => (has(s) > has(best) ? s : best));
     const learnt = turbine.learn && idle?.sheet ? pbTbTemplates(idle, turbine, set) : null;
     cells((row, col, cell) => {
-      const spot = pbTbLightCell(px, outs.map((out) => out.data), width, ...cell, row, turbine, set, learnt);
+      const spot = pbTbLightCell(px, outs.map((out) => out.data), width, ...cell, row, turbine, set, learnt, recolour.data);
       if (spot) spots.set(`${row},${col}`, spot);
       if (turbine.ends) pbTbLightEnds(px, outs.map((out) => out.data), width, ...cell, turbine.ends, set);
     });
   }
-  const [cool, hot] = outs.map((out) => {
+  const [cool, hot, own] = [...outs, recolour].map((out) => {
     const c = canvas();
     c.getContext('2d').putImageData(out, 0, 0);
     return c;
   });
-  made = { cool, hot, spots, set };
+  made = { cool, hot, own: set?.drawn ? own : null, spots, set };
   pbTbSheets.set(sheet, made);
   return made;
+}
+
+/** A line through `points` ([x, y]) crisp in pixels `px` big: one pixel wide in `core`'s colour, edged in `edge`'s (if any),
+ *  at opacity `k`. */
+function pbTbPixelLine(ctx, points, px, core, edge, k) {
+  const snap = (v) => Math.round(v / px) * px,
+    cells = new Map(); // its pixels, by place
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1],
+      [bx, by] = points[i],
+      steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / px));
+    for (let t = 0; t <= steps; t++) {
+      const cell = [snap(ax + ((bx - ax) * t) / steps), snap(ay + ((by - ay) * t) / steps)];
+      cells.set(cell.join(), cell);
+    }
+  }
+  if (edge) {
+    const rim = new Map();
+    for (const [cx, cy] of cells.values())
+      for (const [dx, dy] of [[px, 0], [-px, 0], [0, px], [0, -px]])
+        if (!cells.has([cx + dx, cy + dy].join())) rim.set([cx + dx, cy + dy].join(), [cx + dx, cy + dy]);
+    ctx.fillStyle = `rgba(${edge},${0.85 * k})`;
+    for (const [cx, cy] of rim.values()) ctx.fillRect(cx, cy, px, px);
+  }
+  ctx.fillStyle = `rgba(${core},${k})`;
+  for (const [cx, cy] of cells.values()) ctx.fillRect(cx, cy, px, px);
 }
 
 /** Electricity crackling over a generator round (x, y), `r` round, as the anime draws it on Zekrom's tail: each beat (3 ticks)
@@ -594,8 +641,7 @@ function pbTurbineSheets(anim, turbine, idle) {
  *  off it; crisp in the sprite's pixels (`scale`), a line of `bolt`'s core colour one pixel wide in its glow colour. */
 function pbTbSparks(ctx, glow, x, y, r, away, scale, tick, k, bolt) {
   const beat = Math.floor(tick / 3),
-    px = Math.max(1, Math.round(scale)),
-    snap = (v) => Math.round(v / px) * px;
+    px = Math.max(1, Math.round(scale));
   for (let n = 0; n < 3; n++) {
     const seed = beat * 13 + n * 5;
     if (pbLmNoise(seed) > 0.25 + 0.5 * k) continue;
@@ -609,26 +655,50 @@ function pbTbSparks(ctx, glow, x, y, r, away, scale, tick, k, bolt) {
         [a, d] = fork ? [from + jag / r, r * (0.6 + 0.8 * u)] : [from + span * u, r * (0.55 + 0.25 * Math.sin(u * Math.PI)) + jag];
       points.push([x + Math.cos(a) * d, y + Math.sin(a) * d]);
     }
-    const core = new Map(); // its pixels, by place
-    for (let i = 1; i < points.length; i++) {
-      const [ax, ay] = points[i - 1],
-        [bx, by] = points[i],
-        steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / px));
-      for (let t = 0; t <= steps; t++) {
-        const cell = [snap(ax + ((bx - ax) * t) / steps), snap(ay + ((by - ay) * t) / steps)];
-        core.set(cell.join(), cell);
-      }
-    }
-    const edge = new Map();
-    for (const [cx, cy] of core.values())
-      for (const [dx, dy] of [[px, 0], [-px, 0], [0, px], [0, -px]])
-        if (!core.has([cx + dx, cy + dy].join())) edge.set([cx + dx, cy + dy].join(), [cx + dx, cy + dy]);
     glow(ctx, points[2][0], points[2][1], r * 0.8, bolt[0], 0.3 * k);
-    ctx.fillStyle = `rgba(${bolt[0]},${0.85 * k})`;
-    for (const [cx, cy] of edge.values()) ctx.fillRect(cx, cy, px, px);
-    ctx.fillStyle = `rgba(${bolt[1]},${k})`;
-    for (const [cx, cy] of core.values()) ctx.fillRect(cx, cy, px, px);
+    pbTbPixelLine(ctx, points, px, bolt[1], bolt[0], k);
   }
+}
+
+/** Fusion Bolt's lightning from the generator to the body (the engine's Oz1, `points` its jagged line), crisp in fighter `e`'s
+ *  sprite pixels as the rest of it: a white-blue line (dark, as the engine draws every other one) edged in `rgb`, flickering
+ *  out over 4 ticks as the engine's k7 does; `glow` the engine's additive glow (B). */
+function pbTbBoltVisual(a, e, points, rgb, dark, glow) {
+  const life = 4,
+    line = points.map((p) => [p.x, p.y]),
+    mid = line[line.length >> 1];
+  return a.visual({
+    layer: 'top',
+    life,
+    draw: (ctx, h, f) => {
+      const u = 1 - f / life,
+        k = (u < 0.35 ? u / 0.35 : 1) * (Math.floor(f) % 3 === 1 ? 0.55 : 1);
+      if (k <= 0.01) return;
+      glow(ctx, mid[0], mid[1], 14, rgb, 0.25 * k);
+      pbTbPixelLine(ctx, line, Math.max(1, Math.round(Math.abs(e.sx * e.scale))), dark ? [12, 10, 28] : [220, 240, 255], rgb, k);
+    },
+  });
+}
+
+/** Fusion Bolt's two rings spinning round the generator `gen` (the engine's q5s draws them as thin ellipses), crisp in fighter
+ *  `e`'s sprite pixels: the inner in `rgb`, the outer white, `spin` and `gk` (0 to 1, how charged) the engine's. */
+function pbTbBoltRings(ctx, e, gen, spin, gk, rgb) {
+  const px = Math.max(1, Math.round(Math.abs(e.sx * e.scale))),
+    r = 6 + 5 * gk;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 2; i++) {
+    const rx = r * (1 + i * 0.35),
+      ry = rx * 0.45,
+      from = spin * (i ? -1 : 1),
+      points = [];
+    for (let n = 0; n <= 8; n++) {
+      const t = from + (1.8 * n) / 8;
+      points.push([gen.x + Math.cos(t) * rx, gen.y + Math.sin(t) * ry]);
+    }
+    pbTbPixelLine(ctx, points, px, i ? [255, 255, 255] : rgb, null, 0.55 * gk * gen.vis);
+  }
+  ctx.restore();
 }
 
 /** Embers rising off a turbine at (x, y), `r` round, `scale` the sprite's: glowing yellow, then orange, red, gone. */
@@ -710,12 +780,14 @@ function pbDrawTurbineGlow(ctx, f, now, drawSprite, glow) {
   // Up in 10 ticks, down in 20, however often it is drawn.
   f.pbTurbineK = goal > was ? Math.min(goal, was + ticks / 10) : Math.max(goal, was - ticks / 20);
   f.pbTurbineAt = tick;
-  const k = f.pbTurbineK;
-  if (k <= 0.01) return;
-  const { cool, hot, spots, set } = pbTurbineSheets(now.a, turbine, f.sp?.anims?.Idle),
-    pulse = 0.45 + 0.55 * Math.sin(f.b.frame * 0.35) ** 2,
-    heat = Math.max(0, (k - 0.45) / 0.55), // past the dim light: brighter, pulsing
+  const k = f.pbTurbineK,
+    { cool, hot, own, spots, set } = pbTurbineSheets(now.a, turbine, f.sp?.anims?.Idle),
     drawn = (sheet) => ({ ...now, a: Object.assign(Object.create(now.a), { sheet }) });
+  // Its artist's own light in its turbine's colours even while it is dark (Zekrom's teal in the anime's light blue).
+  if (own) drawSprite(ctx, drawn(own), null, 0, 1);
+  if (k <= 0.01) return;
+  const pulse = 0.45 + 0.55 * Math.sin(f.b.frame * 0.35) ** 2,
+    heat = Math.max(0, (k - 0.45) / 0.55); // past the dim light: brighter, pulsing
   drawSprite(ctx, drawn(cool), null, 0, Math.min(1, k / 0.45));
   if (heat > 0) drawSprite(ctx, drawn(hot), null, 0, heat * pulse);
   const a = now.a,
