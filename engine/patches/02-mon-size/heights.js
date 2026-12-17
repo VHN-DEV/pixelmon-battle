@@ -1641,7 +1641,8 @@ var PB_SIZE = {
   '0869-0061': [0.3, 27],
   '0869-0062': [0.3, 27],
   '0869-0063': [0.3, 110],
-  '0870b': [3, 16],
+  // Falinks: the Pokédex's 3 m is its whole file of six; each member, the brass drawn here and its five troopers, about 0.5 m.
+  '0870b': [0.5, 16],
   '0870m': [1.6, 41],
   '0871': [0.3, 18],
   '0872': [0.3, 17],
