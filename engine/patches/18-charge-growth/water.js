@@ -33,4 +33,14 @@ module.exports = [
     find: 'H=(4+11*o.orb)*l*(1+.07*Math.sin(_*.9))',
     replace: 'H=(1+14*o.orb)*l*(1+.07*Math.sin(_*.9))',
   },
+  {
+    // Hydro Pump (Politoed, politoed:Hydro Pump, and the other move on the same driver): the water ball at its mouth was full
+    // by 60% of the charge, eased in and then eased out again when drawn; it now grows evenly through the whole charge.
+    find: 'h.charge=u0((m+1)/(u*.6))',
+    replace: 'h.charge=(m+1)/u',
+  },
+  {
+    find: 'UF5(a,r.x,r.y,5.2*n*U(l)*o',
+    replace: 'UF5(a,r.x,r.y,5.2*n*l*o',
+  },
 ];

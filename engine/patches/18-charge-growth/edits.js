@@ -14,4 +14,6 @@ module.exports = [
   ...require('./dark'),
   ...require('./fairy'),
   ...require('./grass'),
+  ...require('./ghost'),
+  ...require('./bug'),
 ];

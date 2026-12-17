@@ -44,4 +44,14 @@ module.exports = [
     find: 'let p=(1.5+4.2*o.knot)*l;',
     replace: 'let p=(1+4.7*o.knot)*l;',
   },
+  {
+    // Electro Ball (Plusle, plusle:Electro Ball): the ball eased out over the 24-tick charge from radius 1.5; it now grows evenly
+    // from 1 to the same 7.
+    find: 'o.k=$h((x+1)/24),e.face(o1(e,s))',
+    replace: 'o.k=(x+1)/24,e.face(o1(e,s))',
+  },
+  {
+    find: 'r(f,c.x,c.y-3*n,(1.5+5.5*o.k)*n,o.k,u)',
+    replace: 'r(f,c.x,c.y-3*n,(1+6*o.k)*n,o.k,u)',
+  },
 ];

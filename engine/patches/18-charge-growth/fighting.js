@@ -58,4 +58,9 @@ module.exports = [
     find: 'u.r=(3+10*R)*Math.min(1,I/6)',
     replace: 'u.r=13*(I+1)/g',
   },
+  {
+    // Focus Blast (Politoed, politoedMM:Focus Blast): the orb eased out over the 44-tick charge; now evenly, to the same size.
+    find: 'o.r=U(x)*6.5*n',
+    replace: 'o.r=(g+1)/44*6.5*n',
+  },
 ];

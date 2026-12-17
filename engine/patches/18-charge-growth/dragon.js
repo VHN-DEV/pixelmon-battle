@@ -68,4 +68,9 @@ module.exports = [
     find: 'c=(2+5*o.orb)*n;',
     replace: 'c=(1+6*o.orb)*n;',
   },
+  {
+    // Draco Meteor (Archaludon, archaludon:Draco Meteor): the red orb eased out from 20% of the 36-tick charge; now evenly.
+    find: 'o.orb=U(Y5(p,.2,1)),e.sx',
+    replace: 'o.orb=Y5(p,.2,1),e.sx',
+  },
 ];
