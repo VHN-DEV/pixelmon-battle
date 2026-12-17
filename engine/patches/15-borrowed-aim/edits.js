@@ -1,15 +1,17 @@
 // Edits of engine patch 15-borrowed-aim. Lucario's Flash Cannon and Charizard's Focus Blast are drawn for their bodies: the
 // cannon leaves Lucario's paws (Ov5, the midpoint of its hands), the ball is held over Charizard's head (VD1) while its tail flame
-// dims (bj0). Some 200 and 350 species borrow these moves (their pool ids lucarioG:Flash Cannon, charizardM8:Focus Blast), and on
-// them the hands are front paws or wing tips: Solgaleo fired from its forefeet, Yveltal held the ball on its head and grew
-// Charizard's tail flame. On anyone but the move's own species they now gather and fire in front of the mouth (pbLmOrbAtMouth,
-// patch 07), and Charizard's tail flame is drawn on Charizard only. Their gathering orbs grow steadily from a dot, as every
-// gathering orb here does. Each find must occur exactly once (engine/build.js).
+// dims (bj0). Some 200 and 350 species borrow these moves (their pool ids lucarioG:Flash Cannon, charizardM8:Focus Blast). Those
+// with real hands (pbHasHands, prelude.js: Machamp, Mewtwo, Gardevoir, ...) fire the cannon from their hands as Lucario does and
+// hold the ball before their palms (over the head, as Charizard does, it hid their faces); on the rest the "hands" are front paws
+// or wing tips: Solgaleo fired from its forefeet, Yveltal held the ball on its head and grew Charizard's
+// tail flame. Those now gather and fire in front of the mouth (pbLmOrbAtMouth, patch 07), and Charizard's tail flame is drawn on
+// Charizard only. Their gathering orbs grow steadily from a dot, as every gathering orb here does. Each find must occur exactly
+// once (engine/build.js).
 module.exports = [
   {
     // Flash Cannon's orb and beam: in front of the mouth, `e` past the tip of the head as the paws' point was `e` ahead of them.
     find: 'function Ov5(a,e=4){let s=a.pt("rh")',
-    replace: 'function Ov5(a,e=4){if(!a.spec?.dex?.startsWith("0448"))return pbLmOrbAtMouth(a,a.ang,e,!1);let s=a.pt("rh")',
+    replace: 'function Ov5(a,e=4){if(!pbHasHands(a))return pbLmOrbAtMouth(a,a.ang,e,!1);let s=a.pt("rh")',
   },
   {
     // Flash Cannon's orb grows steadily from a dot, as every gathering orb does here (the engine's eased out: half grown at once).
@@ -17,12 +19,13 @@ module.exports = [
     replace: 'o.r=7*Math.min(1,k*1.1)',
   },
   {
-    // Focus Blast's held ball (third argument: its radius) beyond the tip of the head, a third of its radius clear of it (the ball's
-    // glow reaches past its radius): while it gathers (fourth: raised) the tip the way its head is raised, at the throw the tip
-    // the way (fifth, an angle on screen) from its head to the target, the way its head is then lowered.
+    // Focus Blast's held ball (third argument: its radius): before the palms of a species with hands (pbFbBeforePalms); else
+    // beyond the tip of the head, a third of its radius clear of it (the ball's glow reaches past its radius): while it gathers
+    // (fourth: raised) the tip the way its head is raised, at the throw the tip the way (fifth, an angle on screen) from its head
+    // to the target, the way its head is then lowered. Charizard's, over its head, is the engine's.
     find: 'function VD1(a,e=13){let s=Tw5(a,-1)',
     replace:
-      'function VD1(a,e=13,pbR=0,pbRaised=!0,pbAim=a.ang){if(!a.spec?.dex?.startsWith("0006"))return{...pbLmOrbAtMouth(a,pbAim,pbR*1.3,pbRaised),behind:Math.sin(a.ang)<-.45};let s=Tw5(a,-1)',
+      'function VD1(a,e=13,pbR=0,pbRaised=!0,pbAim=a.ang){if(!a.spec?.dex?.startsWith("0006"))return pbHasHands(a)?pbFbBeforePalms(a,pbR):{...pbLmOrbAtMouth(a,pbAim,pbR*1.3,pbRaised),behind:Math.sin(a.ang)<-.45};let s=Tw5(a,-1)',
   },
   {
     // While it gathers, the ball is held by its radius (last tick's).
@@ -31,12 +34,13 @@ module.exports = [
   },
   {
     // The ball grows steadily from a dot, as every gathering orb does here (Charizard's shrank from 19 to 12): over Charizard's
-    // head to 12, at a mouth to a size kept near the head's (8); both scaled as the move scales, the mouth's at most 1.6 times.
+    // head to 12, before palms or at a mouth to a size kept near the head's (8); both scaled as the move scales, the latter at
+    // most 1.6 times.
     find: 'o.r=T(19,12,U(x))*n',
     replace: 'o.r=T(1,e.spec?.dex?.startsWith("0006")?12*n:8*Math.min(n,1.6),x)',
   },
   {
-    // Focus Blast's wind-up draws the ball back over the head before the throw: Charizard's only, the rest hold it at the mouth.
+    // Focus Blast's wind-up draws the ball back over the head before the throw: Charizard's only, the rest hold it where it is.
     find: 'let x=(g+1)/7,m=VD1(e,14);',
     replace: 'let x=e.spec?.dex?.startsWith("0006")?(g+1)/7:0,m=VD1(e,14,o.r);',
   },
@@ -46,11 +50,11 @@ module.exports = [
     replace: 'c=VD1(e,10,o.r,!1,F(s)?j(e.pt("head").x,e.pt("head").y,O(s).x,O(s).y):e.ang),',
   },
   {
-    // Focus Blast's state: whether the ball is gathered at a mouth (`mouth`, anyone but Charizard). From a mouth the ball is not
+    // Focus Blast's state: whether the ball is gathered at a mouth (`mouth`, a species without hands). From a mouth the ball is not
     // thrown but fired: it stays at the mouth, shrinking as its power leaves, and a ray shoots from the mouth to the target (the
     // flying ball's trail, held whole and not drawn with the ball on it), bursting where it strikes.
     find: 'o={r:0,k:0,held:null,draw:0,fl:1,orb:null,wake:[],flash:0}',
-    replace: 'o={r:0,k:0,held:null,draw:0,fl:1,orb:null,wake:[],flash:0,mouth:!e.spec?.dex?.startsWith("0006")}',
+    replace: 'o={r:0,k:0,held:null,draw:0,fl:1,orb:null,wake:[],flash:0,mouth:!pbHasHands(e)}',
   },
   {
     // Fired from a mouth: the ball is still held there, and the ray's trail starts at it.

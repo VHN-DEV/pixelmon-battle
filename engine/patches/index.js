@@ -122,7 +122,7 @@ module.exports = [
   },
   {
     name: '13-collab-portraits',
-    summary: "Ranked species show the Determined / Pain portraits SpriteCollab has supplied since the engine's roster was made.",
+    summary: "Ranked species show the Determined / Pain portraits SpriteCollab has supplied since the engine's roster was made; Gigantamax forms, which have a Normal portrait only, show their base form's.",
     prelude: [fileOf('13-collab-portraits', 'prelude.js')],
     edits: require('./13-collab-portraits/edits'),
   },
@@ -134,7 +134,7 @@ module.exports = [
   },
   {
     name: '15-borrowed-aim',
-    summary: "Lucario's Flash Cannon and Charizard's Focus Blast, borrowed by species without hands, gather and fire in front of the mouth, their orbs growing steadily; Charizard's tail flame shows on Charizard only.",
+    summary: "Lucario's Flash Cannon and Charizard's Focus Blast, borrowed by species without hands, gather and fire in front of the mouth, their orbs growing steadily; species with hands hold Focus Blast before their palms, not over their faces; Charizard's tail flame shows on Charizard only.",
     prelude: [fileOf('15-borrowed-aim', 'prelude.js')],
     edits: require('./15-borrowed-aim/edits'),
   },
