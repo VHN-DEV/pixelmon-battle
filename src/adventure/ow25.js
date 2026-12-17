@@ -15,26 +15,32 @@ const FOV = 20,
   PITCH = 0.47,
   PAD = 6; // (fov 20, not the battles' 30: at 30 a person near the bottom stood twice the size of one mid-screen)
 
+/** Whether this browser can make a WebGL context (WebGL 2, else 1) for the 2.5D view. */
 export function supported() {
   try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    const probe = document.createElement('canvas');
+    return !!(probe.getContext('webgl2') || probe.getContext('webgl'));
   } catch {
     return false;
   }
 }
 
+/**
+ * The 2.5D drawer on a canvas: setMap(map, art) builds a map's scene from the painter's art, render(...) draws a frame,
+ * project(x, y, up) finds a map point on the canvas, dispose() frees the scene. lostCb is called when the WebGL context is lost.
+ */
 export function createOW25(canvas, lostCb) {
   const renderer = new T3.WebGLRenderer({
     canvas,
     antialias: false,
     alpha: false,
     powerPreference: 'high-performance',
+    // ?advdebug=1 keeps the drawn frame readable after it is shown (for screenshots)
     preserveDrawingBuffer: /[?&]advdebug=1/.test(location.search),
   });
   renderer.outputColorSpace = T3.SRGBColorSpace;
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
     onLost?.();
   }); // (the game goes back to 2D: ow.js)
   const onLost = lostCb;
@@ -42,369 +48,377 @@ export function createOW25(canvas, lostCb) {
   let scene = null,
     mapId = null,
     statics = null,
-    dyn = null,
+    dynamicCards = null,
     W = 0,
     H = 0;
-  const tex = (cv) => {
-    const t = new T3.CanvasTexture(cv);
-    t.colorSpace = T3.SRGBColorSpace;
-    t.magFilter = T3.NearestFilter;
-    t.minFilter = T3.NearestFilter;
-    t.generateMipmaps = false;
-    return t;
+  // a canvas as a texture: sharp pixels (no smoothing, no mipmaps); cardMaterial cuts out its see-through pixels
+  const canvasTexture = (source) => {
+    const texture = new T3.CanvasTexture(source);
+    texture.colorSpace = T3.SRGBColorSpace;
+    texture.magFilter = T3.NearestFilter;
+    texture.minFilter = T3.NearestFilter;
+    texture.generateMipmaps = false;
+    return texture;
   };
-  const cardMat = (t) => new T3.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.5, depthWrite: true, side: T3.DoubleSide });
-  const lean = (m) => {
-    m.rotation.x = -PITCH;
-    return m;
+  const cardMaterial = (texture) =>
+    new T3.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.5, depthWrite: true, side: T3.DoubleSide });
+  const lean = (mesh) => {
+    mesh.rotation.x = -PITCH;
+    return mesh;
   }; // (a card leans back to face the camera: its picture reads as in 2D)
 
   // a card for a picture whose foot is at (fx, fy) in the map; ox, oy: the foot's place inside the picture
-  function card(cv, fx, fy, ox, oy) {
-    const g = new T3.PlaneGeometry(cv.width, cv.height);
-    g.translate(cv.width / 2 - ox, oy - cv.height / 2, 0); // (the foot at the origin)
-    const m = lean(new T3.Mesh(g, cardMat(tex(cv))));
-    m.position.set(fx, 0, fy);
-    return m;
+  function card(picture, fx, fy, ox, oy) {
+    const geometry = new T3.PlaneGeometry(picture.width, picture.height);
+    geometry.translate(picture.width / 2 - ox, oy - picture.height / 2, 0); // (the foot at the origin)
+    const mesh = lean(new T3.Mesh(geometry, cardMaterial(canvasTexture(picture))));
+    mesh.position.set(fx, 0, fy);
+    return mesh;
   }
   // draw one painter item into a scratch canvas, trimmed to what it drew -> { cv, ox, oy } (the foot inside it) or null
   const scratch = document.createElement('canvas'),
-    sx = scratch.getContext('2d', { willReadFrequently: true });
-  function snap(it, frame, V) {
-    const h = Math.ceil((it.oh || it.h || 80) + 40),
-      w = Math.ceil(Math.max(it.w || 0, 32) + 80),
-      x0 = Math.floor((it.x ?? 0) - w / 2),
-      y0 = Math.floor(it.y - h),
-      bw = it.x == null ? W : w,
-      bx = it.x == null ? 0 : x0,
-      bh = h + 24;
-    if (scratch.width < bw || scratch.height < bh) {
-      scratch.width = Math.max(scratch.width, bw);
-      scratch.height = Math.max(scratch.height, bh);
+    scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+  function snap(item, frame, view) {
+    // the box drawn into: 40 px over the item's height, 40 px each side of its width (at least 32), 24 px under its foot (an item
+    // may draw past its size); an item with no x is as wide as the map
+    const h = Math.ceil((item.oh || item.h || 80) + 40),
+      w = Math.ceil(Math.max(item.w || 0, 32) + 80),
+      x0 = Math.floor((item.x ?? 0) - w / 2),
+      y0 = Math.floor(item.y - h),
+      boxWidth = item.x == null ? W : w,
+      boxX = item.x == null ? 0 : x0,
+      boxHeight = h + 24;
+    if (scratch.width < boxWidth || scratch.height < boxHeight) {
+      scratch.width = Math.max(scratch.width, boxWidth);
+      scratch.height = Math.max(scratch.height, boxHeight);
     }
-    sx.setTransform(1, 0, 0, 1, 0, 0);
-    sx.clearRect(0, 0, scratch.width, scratch.height);
-    sx.imageSmoothingEnabled = false;
-    sx.translate(-bx, -y0);
+    scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+    scratchCtx.clearRect(0, 0, scratch.width, scratch.height);
+    scratchCtx.imageSmoothingEnabled = false;
+    scratchCtx.translate(-boxX, -y0);
     try {
-      it.draw(sx, frame, V);
+      item.draw(scratchCtx, frame, view);
     } catch {
       return null;
     }
-    const d = sx.getImageData(0, 0, bw, bh).data;
-    let l = bw,
-      r = -1,
-      t = bh,
-      b = -1;
-    for (let y = 0; y < bh; y++)
-      for (let x = 0; x < bw; x++)
-        if (d[(y * bw + x) * 4 + 3] > 8) {
-          if (x < l) l = x;
-          if (x > r) r = x;
-          if (y < t) t = y;
-          if (y > b) b = y;
+    const pixels = scratchCtx.getImageData(0, 0, boxWidth, boxHeight).data;
+    // the box round every pixel it drew (alpha over 8)
+    let left = boxWidth,
+      right = -1,
+      top = boxHeight,
+      bottom = -1;
+    for (let y = 0; y < boxHeight; y++)
+      for (let x = 0; x < boxWidth; x++)
+        if (pixels[(y * boxWidth + x) * 4 + 3] > 8) {
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
         }
-    if (r < 0) return null;
-    const cv = document.createElement('canvas');
-    cv.width = r - l + 1;
-    cv.height = b - t + 1;
-    cv.getContext('2d').drawImage(scratch, l, t, cv.width, cv.height, 0, 0, cv.width, cv.height);
-    const fx = it.x ?? bx + (l + r) / 2;
-    return { cv, fx, ox: fx - (bx + l), oy: it.y - (y0 + t) };
+    if (right < 0) return null;
+    const picture = document.createElement('canvas');
+    picture.width = right - left + 1;
+    picture.height = bottom - top + 1;
+    picture.getContext('2d').drawImage(scratch, left, top, picture.width, picture.height, 0, 0, picture.width, picture.height);
+    const fx = item.x ?? boxX + (left + right) / 2;
+    return { cv: picture, fx, ox: fx - (boxX + left), oy: item.y - (y0 + top) };
   }
 
   let buildMs = 0;
   function setMap(map, art) {
-    const t0 = performance.now();
+    const startTime = performance.now();
     dispose();
     mapId = map.id;
     W = map.w * 16;
     H = map.h * 16;
     scene = new T3.Scene();
-    const indoor = !!map.indoor,
-      sky = new T3.Color(indoor ? 0x0c0a09 : map.biome === 'beach' ? 0xa8d8f4 : 0x9ccff0);
+    const isIndoor = !!map.indoor,
+      sky = new T3.Color(isIndoor ? 0x0c0a09 : map.biome === 'beach' ? 0xa8d8f4 : 0x9ccff0);
     scene.background = sky;
     skyBase = sky.clone();
-    edgeM = null;
-    if (!indoor) scene.fog = new T3.Fog(sky.clone(), 700, 1900);
-    const V = { x0: 0, y0: 0, x1: W, y1: H };
+    edgeMesh = null;
+    if (!isIndoor) scene.fog = new T3.Fog(sky.clone(), 700, 1900);
+    const view = { x0: 0, y0: 0, x1: W, y1: H };
     // the ground, with the flat things on it
-    const gc = document.createElement('canvas');
-    gc.width = W;
-    gc.height = H;
-    const g = gc.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.drawImage(art.ground, 0, 0);
+    const groundCanvas = document.createElement('canvas');
+    groundCanvas.width = W;
+    groundCanvas.height = H;
+    const groundCtx = groundCanvas.getContext('2d');
+    groundCtx.imageSmoothingEnabled = false;
+    groundCtx.drawImage(art.ground, 0, 0);
     try {
-      art.under?.(g, 0, V);
+      art.under?.(groundCtx, 0, view);
     } catch {}
-    for (const it of art.items)
-      if (it.y < 0) {
+    for (const item of art.items)
+      if (item.y < 0) {
         try {
-          it.draw(g, 0, V);
+          item.draw(groundCtx, 0, view);
         } catch {}
       }
     // a room's back wall (its top rows of wall tiles, 'W': the cream wall with its clock and pictures) stands up at the floor's back edge
     let wallRows = 0;
-    if (indoor)
+    if (isIndoor)
       for (let y = 0; y < Math.min(4, map.h); y++) {
-        let n = 0;
-        for (let x = 0; x < map.w; x++) if (map.at(x, y) === 'W') n++;
-        if (n * 2 > map.w) wallRows = y + 1;
+        let wallTiles = 0;
+        for (let x = 0; x < map.w; x++) if (map.at(x, y) === 'W') wallTiles++;
+        if (wallTiles * 2 > map.w) wallRows = y + 1;
         else break;
       }
     const ground = new T3.Mesh(
       new T3.PlaneGeometry(W, H).rotateX(-Math.PI / 2).translate(W / 2, 0, H / 2),
-      new T3.MeshBasicMaterial({ map: tex(gc) }),
+      new T3.MeshBasicMaterial({ map: canvasTexture(groundCanvas) }),
     );
     scene.add(ground);
     if (wallRows) {
-      const wh = wallRows * 16,
-        wc = document.createElement('canvas');
-      wc.width = W;
-      wc.height = wh;
-      wc.getContext('2d').drawImage(gc, 0, 0, W, wh, 0, 0, W, wh);
-      const g = new T3.PlaneGeometry(W, wh);
-      g.translate(W / 2, wh / 2, 0);
-      const wall = new T3.Mesh(g, new T3.MeshBasicMaterial({ map: tex(wc) }));
-      wall.position.set(0, 0, wh);
+      const wallHeight = wallRows * 16,
+        wallCanvas = document.createElement('canvas');
+      wallCanvas.width = W;
+      wallCanvas.height = wallHeight;
+      wallCanvas.getContext('2d').drawImage(groundCanvas, 0, 0, W, wallHeight, 0, 0, W, wallHeight);
+      const wallGeometry = new T3.PlaneGeometry(W, wallHeight);
+      wallGeometry.translate(W / 2, wallHeight / 2, 0);
+      const wall = new T3.Mesh(wallGeometry, new T3.MeshBasicMaterial({ map: canvasTexture(wallCanvas) }));
+      wall.position.set(0, 0, wallHeight);
       scene.add(wall);
-      const sideC = new T3.Color(0x4c3826); // (the room's sides and top edge: the 2D room's outer wall colour)
+      const sideColor = new T3.Color(0x4c3826); // (the room's sides and top edge: the 2D room's outer wall colour)
       for (const x of [0, W]) {
-        const sg = new T3.PlaneGeometry(H - wh, wh).rotateY(Math.PI / 2);
-        sg.translate(x, wh / 2, wh + (H - wh) / 2);
-        scene.add(new T3.Mesh(sg, new T3.MeshBasicMaterial({ color: sideC, side: T3.DoubleSide })));
+        const sideGeometry = new T3.PlaneGeometry(H - wallHeight, wallHeight).rotateY(Math.PI / 2);
+        sideGeometry.translate(x, wallHeight / 2, wallHeight + (H - wallHeight) / 2);
+        scene.add(new T3.Mesh(sideGeometry, new T3.MeshBasicMaterial({ color: sideColor, side: T3.DoubleSide })));
       }
     }
-    if (!indoor) {
+    if (!isIndoor) {
       // past the map's edge: its border colour, so the far view never shows the void
-      const px = g.getImageData(1, 1, 1, 1).data,
-        edge = new T3.Color(`rgb(${px[0]},${px[1]},${px[2]})`);
-      edgeM = new T3.Mesh(
+      const borderPixel = groundCtx.getImageData(1, 1, 1, 1).data,
+        edge = new T3.Color(`rgb(${borderPixel[0]},${borderPixel[1]},${borderPixel[2]})`);
+      edgeMesh = new T3.Mesh(
         new T3.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(W / 2, -0.5, H / 2),
         new T3.MeshBasicMaterial({ color: edge }),
       );
-      edgeM.userData.base = edge.clone();
-      scene.add(edgeM);
+      edgeMesh.userData.base = edge.clone();
+      scene.add(edgeMesh);
     }
     // every standing thing, once: its picture packed into a shared atlas (a few 2048 sheets a map, not a texture each: a route's
     // thousand trees as a thousand textures lost the WebGL context), its card one quad of the atlas's single merged mesh
     statics = new T3.Group();
     scene.add(statics);
     const snaps = [];
-    for (const it of art.items) {
-      if (it.y < 0) continue;
-      const S = snap(it, 0, V);
-      if (S) snaps.push({ ...S, y: it.y });
+    for (const item of art.items) {
+      if (item.y < 0) continue;
+      const snapped = snap(item, 0, view);
+      if (snapped) snaps.push({ ...snapped, y: item.y });
     }
     buildAtlases(snaps);
-    dyn = { group: new T3.Group(), pool: [] };
-    scene.add(dyn.group);
-    buildMs = Math.round(performance.now() - t0);
+    dynamicCards = { group: new T3.Group(), pool: [] };
+    scene.add(dynamicCards.group);
+    buildMs = Math.round(performance.now() - startTime);
   }
   // pack the pictures (shelf by shelf, tallest first) into sheets of AT px; each sheet: one texture, one merged geometry of leaning quads
   const AT = 2048;
   function buildAtlases(snaps) {
     snaps.sort((a, b) => b.cv.height - a.cv.height);
     const sheets = [];
-    let cur = null;
+    let current = null;
     const newSheet = () => {
-      const cv = document.createElement('canvas');
-      cv.width = AT;
-      cv.height = AT;
-      cur = { cv, c: cv.getContext('2d'), x: 1, y: 1, rowH: 0, quads: [] };
-      sheets.push(cur);
+      const sheetCanvas = document.createElement('canvas');
+      sheetCanvas.width = AT;
+      sheetCanvas.height = AT;
+      current = { cv: sheetCanvas, c: sheetCanvas.getContext('2d'), x: 1, y: 1, rowH: 0, quads: [] };
+      sheets.push(current);
     };
     newSheet();
-    for (const S of snaps) {
-      const w = S.cv.width,
-        h = S.cv.height;
+    for (const snapped of snaps) {
+      const w = snapped.cv.width,
+        h = snapped.cv.height;
       if (w > AT - 2 || h > AT - 2) continue;
-      if (cur.x + w + 1 > AT) {
-        cur.x = 1;
-        cur.y += cur.rowH + 1;
-        cur.rowH = 0;
+      if (current.x + w + 1 > AT) {
+        current.x = 1;
+        current.y += current.rowH + 1;
+        current.rowH = 0;
       }
-      if (cur.y + h + 1 > AT) newSheet();
-      cur.c.drawImage(S.cv, cur.x, cur.y);
-      cur.quads.push({ S, u: cur.x, v: cur.y });
-      cur.x += w + 1;
-      cur.rowH = Math.max(cur.rowH, h);
+      if (current.y + h + 1 > AT) newSheet();
+      current.c.drawImage(snapped.cv, current.x, current.y);
+      current.quads.push({ S: snapped, u: current.x, v: current.y });
+      current.x += w + 1;
+      current.rowH = Math.max(current.rowH, h);
     }
-    const cs = Math.cos(-PITCH),
-      sn = Math.sin(-PITCH);
-    for (const sh of sheets) {
-      if (!sh.quads.length) continue;
-      const n = sh.quads.length,
-        pos = new Float32Array(n * 12),
-        uv = new Float32Array(n * 8),
-        idx = new Uint32Array(n * 6);
-      sh.quads.forEach(({ S, u, v }, i) => {
-        const w = S.cv.width,
-          h = S.cv.height,
-          x0 = -S.ox,
-          x1 = w - S.ox,
-          yb = S.oy - h,
-          yt = S.oy,
-          fx = Math.round(S.fx),
-          fz = S.y;
-        const P = [
-          [x0, yt],
-          [x1, yt],
-          [x0, yb],
-          [x1, yb],
+    const cosPitch = Math.cos(-PITCH),
+      sinPitch = Math.sin(-PITCH);
+    for (const sheet of sheets) {
+      if (!sheet.quads.length) continue;
+      const quadCount = sheet.quads.length,
+        positions = new Float32Array(quadCount * 12),
+        uvs = new Float32Array(quadCount * 8),
+        indices = new Uint32Array(quadCount * 6);
+      sheet.quads.forEach(({ S: snapped, u: atlasX, v: atlasY }, i) => {
+        const w = snapped.cv.width,
+          h = snapped.cv.height,
+          x0 = -snapped.ox,
+          x1 = w - snapped.ox,
+          yBottom = snapped.oy - h,
+          yTop = snapped.oy,
+          fx = Math.round(snapped.fx),
+          fz = snapped.y;
+        const corners = [
+          [x0, yTop],
+          [x1, yTop],
+          [x0, yBottom],
+          [x1, yBottom],
         ]; // (top-left, top-right, bottom-left, bottom-right; y up from the foot)
-        P.forEach(([x, y], k) => {
-          pos.set([fx + x, y * cs, fz + y * sn], i * 12 + k * 3);
+        corners.forEach(([x, y], k) => {
+          positions.set([fx + x, y * cosPitch, fz + y * sinPitch], i * 12 + k * 3);
         });
-        const U0 = u / AT,
-          U1 = (u + w) / AT,
-          V0 = 1 - v / AT,
-          V1 = 1 - (v + h) / AT;
-        uv.set([U0, V0, U1, V0, U0, V1, U1, V1], i * 8);
-        const b = i * 4;
-        idx.set([b, b + 2, b + 1, b + 2, b + 3, b + 1], i * 6);
+        const uLeft = atlasX / AT,
+          uRight = (atlasX + w) / AT,
+          vTop = 1 - atlasY / AT,
+          vBottom = 1 - (atlasY + h) / AT;
+        uvs.set([uLeft, vTop, uRight, vTop, uLeft, vBottom, uRight, vBottom], i * 8);
+        const firstVertex = i * 4;
+        indices.set([firstVertex, firstVertex + 2, firstVertex + 1, firstVertex + 2, firstVertex + 3, firstVertex + 1], i * 6);
       });
-      const g = new T3.BufferGeometry();
-      g.setAttribute('position', new T3.BufferAttribute(pos, 3));
-      g.setAttribute('uv', new T3.BufferAttribute(uv, 2));
-      g.setIndex(new T3.BufferAttribute(idx, 1));
-      const t = tex(sh.cv);
-      t.flipY = true;
-      statics.add(new T3.Mesh(g, cardMat(t)));
+      const geometry = new T3.BufferGeometry();
+      geometry.setAttribute('position', new T3.BufferAttribute(positions, 3));
+      geometry.setAttribute('uv', new T3.BufferAttribute(uvs, 2));
+      geometry.setIndex(new T3.BufferAttribute(indices, 1));
+      const texture = canvasTexture(sheet.cv);
+      texture.flipY = true;
+      statics.add(new T3.Mesh(geometry, cardMaterial(texture)));
     }
   }
   // the things that change: a pool of canvases (one per item, reused frame to frame)
-  function drawDyn(items, frame, V) {
-    let n = 0;
-    for (const it of items) {
-      if (it.y < 0 || it.x == null) continue;
-      const w = Math.ceil((it.w || 40) + PAD * 2),
-        h = Math.ceil((it.h || 40) + PAD * 2),
+  function drawDyn(items, frame, view) {
+    let used = 0;
+    for (const item of items) {
+      if (item.y < 0 || item.x == null) continue;
+      const w = Math.ceil((item.w || 40) + PAD * 2),
+        h = Math.ceil((item.h || 40) + PAD * 2),
         foot = PAD + 4;
-      let D = dyn.pool[n];
-      if (!D || D.cv.width !== w || D.cv.height !== h) {
-        if (D) {
-          dyn.group.remove(D.m);
-          D.m.geometry.dispose();
-          D.m.material.map.dispose();
-          D.m.material.dispose();
+      let slot = dynamicCards.pool[used];
+      if (!slot || slot.cv.width !== w || slot.cv.height !== h) {
+        if (slot) {
+          dynamicCards.group.remove(slot.m);
+          slot.m.geometry.dispose();
+          slot.m.material.map.dispose();
+          slot.m.material.dispose();
         }
-        const cv = document.createElement('canvas');
-        cv.width = w;
-        cv.height = h;
-        D = dyn.pool[n] = { cv, c: cv.getContext('2d'), m: card(cv, 0, 0, w / 2, h - foot) };
-        D.m.material.color.setHex(tintNow);
-        dyn.group.add(D.m);
-        const sh = new T3.Mesh(
+        const slotCanvas = document.createElement('canvas');
+        slotCanvas.width = w;
+        slotCanvas.height = h;
+        slot = dynamicCards.pool[used] = { cv: slotCanvas, c: slotCanvas.getContext('2d'), m: card(slotCanvas, 0, 0, w / 2, h - foot) };
+        slot.m.material.color.setHex(tintNow);
+        dynamicCards.group.add(slot.m);
+        const shadow = new T3.Mesh(
           new T3.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
           new T3.MeshBasicMaterial({ color: 0x183c20, transparent: true, opacity: 0.26, depthWrite: false }),
         );
-        sh.scale.set(7, 1, 2.6);
-        sh.position.y = 0.3;
-        D.shadow = sh;
-        dyn.group.add(sh);
+        shadow.scale.set(7, 1, 2.6);
+        shadow.position.y = 0.3;
+        slot.shadow = shadow;
+        dynamicCards.group.add(shadow);
       }
-      const { c, cv } = D;
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, w, h);
-      c.imageSmoothingEnabled = false;
-      c.translate(Math.round(w / 2 - it.x), Math.round(h - foot - it.y));
+      // (slotCanvas is not used below)
+      const { c: ctx, cv: slotCanvas } = slot;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(w / 2 - item.x), Math.round(h - foot - item.y));
       try {
-        it.draw(c, frame, V);
+        item.draw(ctx, frame, view);
       } catch {}
-      D.m.material.map.needsUpdate = true;
-      D.m.position.set(Math.round(it.x), 0, it.y + 0.6);
-      D.m.visible = true;
-      D.shadow.visible = !!(it.me || it.person);
-      D.shadow.position.set(it.x + 1, 0.3, it.y);
-      n++;
+      slot.m.material.map.needsUpdate = true;
+      slot.m.position.set(Math.round(item.x), 0, item.y + 0.6);
+      slot.m.visible = true;
+      slot.shadow.visible = !!(item.me || item.person);
+      slot.shadow.position.set(item.x + 1, 0.3, item.y);
+      used++;
     }
-    for (let i = n; i < dyn.pool.length; i++) {
-      dyn.pool[i].m.visible = false;
-      dyn.pool[i].shadow.visible = false;
+    for (let i = used; i < dynamicCards.pool.length; i++) {
+      dynamicCards.pool[i].m.visible = false;
+      dynamicCards.pool[i].shadow.visible = false;
     }
   }
   // C: the 2D camera ({ cx, cy, vw, vh } in map pixels); items: ow.js dynItems for this frame
   // the night (ow.js night25): a sheet that darkens the ground, the lights laid on over it, the night colour on every card
-  let nightM = null,
+  // tintNow: the colour every card is multiplied by now (0xffffff by day); skyBase: the sky colour before the night tint
+  let nightGroup = null,
     tintNow = 0xffffff,
-    edgeM = null,
+    edgeMesh = null,
     skyBase = null;
-  function setNight(N) {
-    if (!N) {
-      if (nightM) nightM.visible = false;
+  function setNight(night) {
+    if (!night) {
+      if (nightGroup) nightGroup.visible = false;
       if (tintNow !== 0xffffff) tintAll(0xffffff);
       return;
     }
-    if (!nightM) {
-      const mk = (cv, y, blend) => {
-        const m = new T3.Mesh(
+    if (!nightGroup) {
+      const nightSheet = (source, y, blend) => {
+        const mesh = new T3.Mesh(
           new T3.PlaneGeometry(W, H).rotateX(-Math.PI / 2).translate(W / 2, y, H / 2),
-          new T3.MeshBasicMaterial({ map: tex(cv), transparent: true, depthWrite: false, fog: false, ...blend }),
+          new T3.MeshBasicMaterial({ map: canvasTexture(source), transparent: true, depthWrite: false, fog: false, ...blend }),
         );
-        m.renderOrder = 1;
-        return m;
+        mesh.renderOrder = 1;
+        return mesh;
       };
-      nightM = new T3.Group();
-      nightM.add(
-        mk(N.mul, 0.15, { blending: T3.CustomBlending, blendSrc: T3.DstColorFactor, blendDst: T3.ZeroFactor }),
-        mk(N.add, 0.2, { blending: T3.AdditiveBlending }),
+      nightGroup = new T3.Group();
+      nightGroup.add(
+        nightSheet(night.mul, 0.15, { blending: T3.CustomBlending, blendSrc: T3.DstColorFactor, blendDst: T3.ZeroFactor }),
+        nightSheet(night.add, 0.2, { blending: T3.AdditiveBlending }),
       );
-      scene.add(nightM);
+      scene.add(nightGroup);
     }
-    nightM.visible = true;
-    if (N.dirty) for (const m of nightM.children) m.material.map.needsUpdate = true;
-    const t = (N.tint[0] << 16) | (N.tint[1] << 8) | N.tint[2];
-    if (t !== tintNow) tintAll(t);
+    nightGroup.visible = true;
+    if (night.dirty) for (const sheet of nightGroup.children) sheet.material.map.needsUpdate = true;
+    const tint = (night.tint[0] << 16) | (night.tint[1] << 8) | night.tint[2];
+    if (tint !== tintNow) tintAll(tint);
   }
-  function tintAll(t) {
-    tintNow = t;
-    const c = new T3.Color(t);
+  function tintAll(tint) {
+    tintNow = tint;
+    const color = new T3.Color(tint);
     if (skyBase && scene) {
-      scene.background.copy(skyBase).multiply(c);
-      scene.fog?.color.copy(skyBase).multiply(c);
+      scene.background.copy(skyBase).multiply(color);
+      scene.fog?.color.copy(skyBase).multiply(color);
     } // (the sky and the land past the map's edge darken with the night too)
-    if (edgeM) edgeM.material.color.copy(edgeM.userData.base).multiply(c);
-    for (const g of [statics, dyn?.group])
-      g?.traverse((o) => {
-        if (o.isMesh && o.material.map && o.material.alphaTest) o.material.color.copy(c);
+    if (edgeMesh) edgeMesh.material.color.copy(edgeMesh.userData.base).multiply(color);
+    for (const group of [statics, dynamicCards?.group])
+      group?.traverse((object) => {
+        if (object.isMesh && object.material.map && object.material.alphaTest) object.material.color.copy(color);
       });
   }
-  function render({ C, items, frame, cw, ch, V, night }) {
-    if (renderer.domElement.width !== cw || renderer.domElement.height !== ch) {
-      renderer.setSize(cw, ch, false);
-      camera.aspect = cw / ch;
+  function render({ C, items, frame, cw: canvasWidth, ch: canvasHeight, V: view, night }) {
+    if (renderer.domElement.width !== canvasWidth || renderer.domElement.height !== canvasHeight) {
+      renderer.setSize(canvasWidth, canvasHeight, false);
+      camera.aspect = canvasWidth / canvasHeight;
       camera.updateProjectionMatrix();
     }
-    drawDyn(items, frame, V);
+    drawDyn(items, frame, view);
     setNight(night || null);
+    // the camera: aimed at the middle of the 2D view (6 px lower), far enough back that the view's width fills the canvas
     const tx = C.cx + C.vw / 2,
       tz = C.cy + C.vh / 2 + 6,
-      half = Math.tan(((FOV / 2) * Math.PI) / 180) * camera.aspect,
-      d = C.vw / (2 * half);
-    camera.position.set(tx, Math.sin(PITCH) * d, tz + Math.cos(PITCH) * d);
+      halfSpan = Math.tan(((FOV / 2) * Math.PI) / 180) * camera.aspect,
+      distance = C.vw / (2 * halfSpan);
+    camera.position.set(tx, Math.sin(PITCH) * distance, tz + Math.cos(PITCH) * distance);
     camera.lookAt(tx, 0, tz);
     renderer.render(scene, camera);
   }
   // where a map point (x, y, up) lands on the canvas (for the speech bubbles drawn over it in 2D)
   function project(x, y, up = 0) {
-    const v = new T3.Vector3(x, up, y).project(camera);
-    return { ok: v.z < 1, x: ((v.x + 1) / 2) * renderer.domElement.width, y: ((1 - v.y) / 2) * renderer.domElement.height };
+    const point = new T3.Vector3(x, up, y).project(camera);
+    return { ok: point.z < 1, x: ((point.x + 1) / 2) * renderer.domElement.width, y: ((1 - point.y) / 2) * renderer.domElement.height };
   }
   function dispose() {
     if (!scene) return;
-    scene.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) {
-        o.material.map?.dispose();
-        o.material.dispose();
+    scene.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        object.material.map?.dispose();
+        object.material.dispose();
       }
     });
     scene = null;
     statics = null;
-    dyn = null;
-    nightM = null;
+    dynamicCards = null;
+    nightGroup = null;
     tintNow = 0xffffff;
   }
   return {

@@ -31,7 +31,7 @@ let CW = 1920; // (CW: 1920, wider on a screen wider than 16:9, see fitWide: a p
 // (a room is drawn at the scale of the world outside it, the nearest whole number: it used to be blown up to fill the screen, 6 against
 //  the world's 3.6, so the same player was nearly twice the size indoors. The blind judges, 2026-12-06 round 4. One number to turn back.)
 const ROOM_ZOOM = 4,
-  zoomFor = (m) => (m.room ? ROOM_ZOOM : ZOOM_OUT);
+  zoomFor = (map) => (map.room ? ROOM_ZOOM : ZOOM_OUT);
 let ZOOM = ZOOM_OUT;
 const WALK = 1.05,
   RUN = 2.0,
@@ -45,6 +45,21 @@ const ENC_TILE = { g: 'grass', y: 'grass', Y: 'grass', a: 'grass', u: 'cave', K:
 const WATER = new Set(['w', 'q', 'h']);
 const MAJOR = /^(leader_|elite_|champion_|rival_|brain_|calm_(vesk|admins|dree_1|hale_1))/; // (the trainers who get the grand way in and the VS screen; app.js has the same list)
 
+/**
+ * Builds the adventure's screen in the page's #adventure element (its canvases, text box, choice list, HUD and touch pad) and
+ * runs the overworld in it. app.js calls it once, the first time the Adventure is opened, and hands it the server's messages.
+ * @param {object} page  what the page lends it
+ * @param {(id: string) => HTMLElement} page.$  an element of the page by id
+ * @param {(screen: string) => void} page.show  shows one of the page's screens ('adventure', or 'builder' to leave)
+ * @param {(message: object) => void} page.sendMsg  sends a message to the server
+ * @param {(text: string) => void} page.toast  a short notice
+ * @param {() => object} page.me  the signed-in account (its name, its trainer, its Discord link)
+ * @param {() => Array<{ key: string, name: string, face: string }>} page.trainers  the trainers a new file may look like
+ * @param {() => void} page.linkDiscord  starts linking a Discord account (the locked screen's button)
+ * @returns {{ open: Function, update: Function, result: Function, save: Function, items: Function }} open() shows the screen,
+ *   update(message) takes a server message, result(r) sends the end of a battle (advResult), save() and items() read the save
+ *   and the item table
+ */
 export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkDiscord }) {
   const root = $('adventure');
   document.body.append(root); // (out of the page's main column: its screen-entering animation would make a fixed layer scroll with it)
@@ -60,28 +75,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     <div class="hl-pad" id="advPad"><div class="hl-stick" id="advStick"><i></i></div>
       <div class="hl-ab"><button data-k="b">B</button><button data-k="a">A</button></div></div></div>`;
   addStyle();
-  const cv = $('advCanvas'),
-    ctx = cv.getContext('2d');
+  const canvas = $('advCanvas'),
+    ctx = canvas.getContext('2d');
   // A screen wider than 16:9 (a phone held sideways) gets a wider picture of the same height, up to 22:9, so the world runs to both
   // edges and the stick, the buttons and the HUD sit on the picture. The blind judges, 2026-12-06: black bars at both sides with the
   // controls half on them. --hl-ar: the picture's shape, for the CSS that sizes it and for the title's side fade.
   const fitWide = () => {
-    const a = innerWidth / Math.max(1, innerHeight),
-      want = a > 16 / 9 + 0.01 ? Math.min(2640, Math.round((CH * a) / 2) * 2) : 1920;
-    if (want !== CW) {
-      CW = want;
-      cv.width = CW;
+    const aspect = innerWidth / Math.max(1, innerHeight),
+      wantWidth = aspect > 16 / 9 + 0.01 ? Math.min(2640, Math.round((CH * aspect) / 2) * 2) : 1920;
+    if (wantWidth !== CW) {
+      CW = wantWidth;
+      canvas.width = CW;
     }
     root.style.setProperty('--hl-ar', (CW / CH).toFixed(4));
   };
   fitWide();
   addEventListener('resize', fitWide);
-  let W = {},
+  // The screen's state. world: world.js and side.js merged (areas, items, people, trainers; SIDE: side.js itself); menu:
+  // menu.js's menus once loaded; save: the save as the server last sent it; map, art: the map walked on and its painted pictures;
+  // player: the walker on it; raf: the animation frame asked for; frame: frames run; busy: what holds the controls (a fade, a
+  // battle's flash, a wait for a scene or the server); text: the text box's lines; choice: the open choice list's key handler
+  let world = {},
     menu = null,
     save = null,
     map = null,
     art = null,
-    P = null,
+    player = null,
     raf = 0,
     frame = 0,
     busy = null,
@@ -89,46 +108,54 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     choice = null;
   let vista = null; // (the title's backdrop is up: the camera drifts over Brackwater, see vistaOn)
   let nzMeta = null; // (the server's word on the Nuzlocke slot, sent with the adventure save: its default rules and the saved run)
-  let idleF = 0; // (frames the overworld has been calm: nickDue)
+  let idleFrames = 0; // (frames the overworld has been calm: nickDue)
   let runOn = false; // (Options → Running: Toggle, flipped by the run key)
   // running: Hold (the run key or B held), Toggle (the run key flips it; B held still runs), Always (holding them walks)
   const wantRun = () => {
-    const m = CTL.runMode(),
-      h = held.has('run') || !!stick?.run;
-    return m === 'always' ? !h : m === 'toggle' ? runOn || h : h;
+    const mode = CTL.runMode(),
+      isHeld = held.has('run') || !!stick?.run;
+    return mode === 'always' ? !isHeld : mode === 'toggle' ? runOn || isHeld : isHeld;
   };
   const nickDue = () =>
     save?.mode === 'nuzlocke' &&
     save.nz?.rules?.nick &&
     !document.querySelector('.hl-choice.am-nick') &&
-    [...(save.party || []), ...(save.box || [])].find((p) => !p.nick);
+    [...(save.party || []), ...(save.box || [])].find((mon) => !mon.nick);
+  // lastShown: the id of the battle result last told (save.last); grassSteps: steps in grass (one per GRASS_STEP px walked in
+  // it), back to 0 at each battle; grassDist: the px towards the next; distSinceSave: px walked since the last save; nameT:
+  // frames the map's name stays up; people: who stands on this map now; playTimeStart: when play time was last added to the save
   let lastShown = null,
     grassSteps = SAFE_STEPS,
     grassDist = 0,
     distSinceSave = 0,
     nameT = 0,
     people = [],
-    playT0 = performance.now();
+    playTimeStart = performance.now();
+  // input: held = the control actions whose keys are down (controls.js: the directions, 'run'), pressA / pressB = A or B
+  // pressed since the last frame, stick = the touch stick's way ({ x, y, run }) while it is held
   const held = new Set();
   let pressA = false,
     pressB = false,
     stick = null;
+  // strips: the trainers' walking strips by sprite key (an Image; null while loading); roster: every species by key
   const strips = {};
   let roster = null;
   // the lead Pokémon walks behind the player in its own PMD sheet (8 directions, the battle's scale): it treads the player's path
   const FOLLOW_GAP = 18,
     PMD_DIR = ['down', 'downright', 'right', 'upright', 'up', 'upleft', 'left', 'downleft'];
+  // anims: the Pokémon sheets by dex (the two anims.json); follow: the follower's trail of the player's spots, its feet (x, y),
+  // its PMD row (dir), its clock (t), its species (key, dex) and its loaded Walk and Idle sheets
   let anims = null,
     follow = { trail: [], x: 0, y: 0, dir: 0, t: 0, key: null, walk: null, idle: null, moving: false };
   // the engine's sheets plus the adventure's own species (web/adventure/anims.json: first and middle stages), so a Pidove follows too
   Promise.all([
-    fetch('assets/sprites/anims.json').then((r) => r.json()),
+    fetch('assets/sprites/anims.json').then((response) => response.json()),
     fetch('/adventure/anims.json')
-      .then((r) => r.json())
+      .then((response) => response.json())
       .catch(() => ({})),
   ])
-    .then(([a, b]) => {
-      anims = { ...b, ...a };
+    .then(([engineAnims, advAnims]) => {
+      anims = { ...advAnims, ...engineAnims };
     })
     .catch(() => {});
   // a ranked fighter drawn as its shiny (dex '<n>s', Gyarados): on the map its normal colours are the engine's plain '<n>' sheets, unless it is a shiny
@@ -137,27 +164,28 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // (the blind judges, round 4): above the player on the screen its feet clear the player's cap; below, its own head stays under
   // the player's feet; beside, the two bodies are apart. A tall one stays a little further back, a small one closes up.
   function followGap(dx, dy) {
-    let h = 22,
-      w = 18;
+    let height = 22,
+      width = 18;
     try {
-      const A = follow.walk || follow.idle;
-      if (A?.img) {
-        const r = follow.dir || 0,
-          fy = feetY(A, r);
-        h = fy - (headOf(A)[r] ?? fy * 0.4);
-        w = wideOf(A)[r] ?? 18;
+      const animSheet = follow.walk || follow.idle;
+      if (animSheet?.img) {
+        const row = follow.dir || 0,
+          feet = feetY(animSheet, row);
+        height = feet - (headOf(animSheet)[row] ?? feet * 0.4);
+        width = wideOf(animSheet)[row] ?? 18;
       }
     } catch {}
-    const d = Math.hypot(dx, dy) || 1,
-      ux = dx / d,
-      uy = dy / d,
-      gv = uy > 0 ? Math.max(FOLLOW_GAP, Math.min(30, h - 1)) : 26,
-      gh = Math.max(FOLLOW_GAP, Math.min(28, 10 + w / 2));
-    return 1 / Math.hypot(ux / gh, uy / gv);
+    const dist = Math.hypot(dx, dy) || 1,
+      unitX = dx / dist,
+      unitY = dy / dist,
+      gapY = unitY > 0 ? Math.max(FOLLOW_GAP, Math.min(30, height - 1)) : 26,
+      gapX = Math.max(FOLLOW_GAP, Math.min(28, 10 + width / 2));
+    return 1 / Math.hypot(unitX / gapX, unitY / gapY);
   }
-  function followerFor() {
+  /** Loads the Walk and Idle sheets of the party's first Pokémon that can fight, whenever that Pokémon changes (every frame). */
+  function loadFollowerSheets() {
     if (!anims) return; // (the sheet list is still on its way: ask again next frame. It used to note the lead as done and never load its sheets, so on a slow start no Pokémon followed for the whole session. Found in the round 4 browser check)
-    const lead = (save?.party || []).find((p) => p.hp > 0);
+    const lead = (save?.party || []).find((mon) => mon.hp > 0);
     const key = lead?.key || null,
       dex = ownDex(roster?.[key]?.dex, lead?.shiny);
     if (key === follow.key && dex === follow.dex) return;
@@ -165,78 +193,85 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     follow.dex = dex;
     follow.walk = follow.idle = null;
     if (!dex || !anims?.[dex]) return;
-    const A = anims[dex].anims,
-      w = A.Walk,
-      i = A.Idle || A.Walk;
-    if (w)
-      loadImg(`assets/sprites/${dex}/${w.file}`).then((img) => {
-        if (follow.key === key) follow.walk = { img, ...w };
+    const monAnims = anims[dex].anims,
+      walkInfo = monAnims.Walk,
+      idleInfo = monAnims.Idle || monAnims.Walk;
+    if (walkInfo)
+      loadImg(`assets/sprites/${dex}/${walkInfo.file}`).then((img) => {
+        if (follow.key === key) follow.walk = { img, ...walkInfo };
       });
-    if (i)
-      loadImg(`assets/sprites/${dex}/${i.file}`).then((img) => {
-        if (follow.key === key) follow.idle = { img, ...i };
+    if (idleInfo)
+      loadImg(`assets/sprites/${dex}/${idleInfo.file}`).then((img) => {
+        if (follow.key === key) follow.idle = { img, ...idleInfo };
       });
   }
+  /**
+   * One frame of the follower: it treads the player's trail, followGap behind. With reset (a new map, a warp) or no trail yet it
+   * is placed again: behind the player, beside them, or one tile behind (with no free tile, unseen until the player walks).
+   */
   function followStep(reset) {
     if (reset || !follow.trail.length) {
       // (put somewhere: it stands on the free tile behind the player, or beside them. With no such tile it waits unseen until the player has walked a step; it used to start inside the player, its ears out of their cap. The blind judges, 2026-12-06)
-      const [fx, fy] = DIRV[P.face] || [0, 1];
-      let bx = P.x,
-        by = P.y - 1;
+      const [faceX, faceY] = DIRV[player.face] || [0, 1];
+      let startX = player.x,
+        startY = player.y - 1;
       follow.away = true;
       // (round 4: one tile behind, it still stood in the player's picture: "stacked on top of the player's head, like a hat" after Fly,
       //  "over the player's lower body" in the Mart. It keeps followGap now, clear of the player, where the ground that far is free;
       //  else beside the player; else one tile behind, as before)
-      const spot = (ox, oy, g) => {
+      const isFreeSpot = (ox, oy, gap) => {
         try {
-          return !blockedTile(tileOf(P.x) + ox, tileOf(P.y) + oy) && !blockedTile(tileOf(P.x + ox * g), tileOf(P.y + oy * g));
+          return (
+            !blockedTile(tileOf(player.x) + ox, tileOf(player.y) + oy) &&
+            !blockedTile(tileOf(player.x + ox * gap), tileOf(player.y + oy * gap))
+          );
         } catch {
           return false;
         }
       };
       if (map)
-        for (const [ox, oy, near] of [
-          [-fx, -fy],
-          [-fy, fx],
-          [fy, -fx],
-          [-fx, -fy, 1],
+        for (const [ox, oy, oneTile] of [
+          [-faceX, -faceY],
+          [-faceY, faceX],
+          [faceY, -faceX],
+          [-faceX, -faceY, 1],
         ]) {
-          const g = near ? T : followGap(ox, oy);
-          if (spot(ox, oy, g)) {
-            bx = P.x + ox * g;
-            by = P.y + oy * g;
+          const gap = oneTile ? T : followGap(ox, oy);
+          if (isFreeSpot(ox, oy, gap)) {
+            startX = player.x + ox * gap;
+            startY = player.y + oy * gap;
             follow.away = false;
             follow.dir = (Math.round(Math.atan2(-ox, -oy) / (Math.PI / 4)) + 8) % 8;
             break;
           }
         }
-      follow.trail = [{ x: bx, y: by }];
-      follow.x = bx;
-      follow.y = by;
+      follow.trail = [{ x: startX, y: startY }];
+      follow.x = startX;
+      follow.y = startY;
       follow.moving = false;
       return;
     }
-    const last = follow.trail[follow.trail.length - 1];
-    if (Math.hypot(P.x - last.x, P.y - last.y) > 0.5) follow.trail.push({ x: P.x, y: P.y });
+    const lastPoint = follow.trail[follow.trail.length - 1];
+    if (Math.hypot(player.x - lastPoint.x, player.y - lastPoint.y) > 0.5) follow.trail.push({ x: player.x, y: player.y });
     // walk back along the trail FOLLOW_GAP px from the player
-    let need = followGap(follow.x - P.x, follow.y - P.y),
-      px = P.x,
-      py = P.y,
+    let remaining = followGap(follow.x - player.x, follow.y - player.y),
+      px = player.x,
+      py = player.y,
       tx = follow.x,
       ty = follow.y;
     for (let i = follow.trail.length - 1; i >= 0; i--) {
-      const q = follow.trail[i],
-        d = Math.hypot(px - q.x, py - q.y);
-      if (d >= need) {
-        const k = need / d;
-        tx = px + (q.x - px) * k;
-        ty = py + (q.y - py) * k;
+      const point = follow.trail[i],
+        dist = Math.hypot(px - point.x, py - point.y);
+      if (dist >= remaining) {
+        const fraction = remaining / dist;
+        tx = px + (point.x - px) * fraction;
+        ty = py + (point.y - py) * fraction;
         follow.trail.splice(0, Math.max(0, i - 1));
         break;
       }
-      need -= d;
-      px = q.x;
-      py = q.y;
+      remaining -= dist;
+      px = point.x;
+      py = point.y;
     }
     const dx = tx - follow.x,
       dy = ty - follow.y,
@@ -254,160 +289,186 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   const monSheets = {};
   // where a sheet's feet are: per row (direction), the lowest opaque pixel over its frames, measured once. Frames pad their feet
   // differently from species to species; a fixed 75% of the frame left some (Mudkip) floating above their shadow
-  const feetOf = (A) => {
-    if (A.feet) return A.feet;
+  const feetOf = (animSheet) => {
+    if (animSheet.feet) return animSheet.feet;
     try {
-      const cv = document.createElement('canvas');
-      cv.width = A.img.width;
-      cv.height = A.img.height;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.img, 0, 0);
-      const d = g.getImageData(0, 0, cv.width, cv.height).data,
-        rows = Math.max(1, Math.round(A.img.height / A.h)),
-        out = [];
-      for (let r = 0; r < rows; r++) {
-        let low = -1;
-        for (let y = A.h - 1; y >= 0 && low < 0; y--)
-          for (let x = 0; x < cv.width; x++)
-            if (d[((r * A.h + y) * cv.width + x) * 4 + 3] > 40) {
-              low = y;
+      const scratch = document.createElement('canvas');
+      scratch.width = animSheet.img.width;
+      scratch.height = animSheet.img.height;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(animSheet.img, 0, 0);
+      const pixels = scratchCtx.getImageData(0, 0, scratch.width, scratch.height).data,
+        rows = Math.max(1, Math.round(animSheet.img.height / animSheet.h)),
+        feet = [];
+      for (let row = 0; row < rows; row++) {
+        let lowest = -1;
+        for (let y = animSheet.h - 1; y >= 0 && lowest < 0; y--)
+          for (let x = 0; x < scratch.width; x++)
+            if (pixels[((row * animSheet.h + y) * scratch.width + x) * 4 + 3] > 40) {
+              lowest = y;
               break;
             }
-        out.push(low < 0 ? A.h * 0.75 : low + 1);
+        feet.push(lowest < 0 ? animSheet.h * 0.75 : lowest + 1);
       }
-      return (A.feet = out);
+      return (animSheet.feet = feet);
     } catch {
-      return (A.feet = []);
+      return (animSheet.feet = []);
     }
   };
-  const feetY = (A, row) => feetOf(A)[row] ?? A.h * 0.75;
+  const feetY = (animSheet, row) => feetOf(animSheet)[row] ?? animSheet.h * 0.75;
   // (the highest drawn pixel of each row of a sheet: how tall the Pokémon stands, for whoever rides it)
-  const headOf = (A) => {
-    if (A.heads) return A.heads;
+  const headOf = (animSheet) => {
+    if (animSheet.heads) return animSheet.heads;
     try {
-      const cv = document.createElement('canvas');
-      cv.width = A.img.width;
-      cv.height = A.img.height;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.img, 0, 0);
-      const d = g.getImageData(0, 0, cv.width, cv.height).data,
-        rows = Math.max(1, Math.round(A.img.height / A.h)),
-        out = [];
-      for (let r = 0; r < rows; r++) {
-        let top = -1;
-        for (let y = 0; y < A.h && top < 0; y++)
-          for (let x = 0; x < A.w; x++)
-            if (d[((r * A.h + y) * cv.width + x) * 4 + 3] > 40) {
-              top = y;
+      const scratch = document.createElement('canvas');
+      scratch.width = animSheet.img.width;
+      scratch.height = animSheet.img.height;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(animSheet.img, 0, 0);
+      const pixels = scratchCtx.getImageData(0, 0, scratch.width, scratch.height).data,
+        rows = Math.max(1, Math.round(animSheet.img.height / animSheet.h)),
+        heads = [];
+      for (let row = 0; row < rows; row++) {
+        let highest = -1;
+        for (let y = 0; y < animSheet.h && highest < 0; y++)
+          for (let x = 0; x < animSheet.w; x++)
+            if (pixels[((row * animSheet.h + y) * scratch.width + x) * 4 + 3] > 40) {
+              highest = y;
               break;
             }
-        out.push(top < 0 ? A.h * 0.3 : top);
+        heads.push(highest < 0 ? animSheet.h * 0.3 : highest);
       }
-      return (A.heads = out);
+      return (animSheet.heads = heads);
     } catch {
-      return (A.heads = []);
+      return (animSheet.heads = []);
     }
   };
   // (the blind judges, 2026-12-06: the Pikachu walking behind the player "lying sideways in mid-air". Some Idle sheets are a little
   //  show after their first frame, a hop or a roll: measured once, such a sheet keeps its first frame while standing on the map)
-  const calmOf = (A) => {
-    if (A.calm != null) return A.calm;
+  const calmOf = (animSheet) => {
+    if (animSheet.calm != null) return animSheet.calm;
     try {
-      const cv = document.createElement('canvas');
-      cv.width = A.img.width;
-      cv.height = A.img.height;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.img, 0, 0);
-      const d = g.getImageData(0, 0, cv.width, cv.height).data,
-        rows = Math.max(1, Math.round(A.img.height / A.h)),
-        n = Math.max(1, Math.round(A.img.width / A.w));
-      let calm = true;
-      for (let r = 0; r < rows && calm; r++) {
-        let b0 = null;
-        for (let f = 0; f < n && calm; f++) {
+      const scratch = document.createElement('canvas');
+      scratch.width = animSheet.img.width;
+      scratch.height = animSheet.img.height;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(animSheet.img, 0, 0);
+      const pixels = scratchCtx.getImageData(0, 0, scratch.width, scratch.height).data,
+        rows = Math.max(1, Math.round(animSheet.img.height / animSheet.h)),
+        frameCount = Math.max(1, Math.round(animSheet.img.width / animSheet.w));
+      let isCalm = true;
+      for (let row = 0; row < rows && isCalm; row++) {
+        let firstSpan = null;
+        for (let frameIndex = 0; frameIndex < frameCount && isCalm; frameIndex++) {
           let top = -1,
             low = -1;
-          for (let y = 0; y < A.h; y++)
-            for (let x = 0; x < A.w; x++)
-              if (d[((r * A.h + y) * cv.width + f * A.w + x) * 4 + 3] > 40) {
+          for (let y = 0; y < animSheet.h; y++)
+            for (let x = 0; x < animSheet.w; x++)
+              if (pixels[((row * animSheet.h + y) * scratch.width + frameIndex * animSheet.w + x) * 4 + 3] > 40) {
                 if (top < 0) top = y;
                 low = y;
                 break;
               }
           if (top < 0) continue;
-          if (!b0) b0 = [top, low];
-          else if (Math.abs(low - b0[1]) > 3 || Math.abs(low - top - (b0[1] - b0[0])) > Math.max(3, (b0[1] - b0[0]) * 0.25)) calm = false;
+          if (!firstSpan) firstSpan = [top, low];
+          else if (
+            Math.abs(low - firstSpan[1]) > 3 ||
+            Math.abs(low - top - (firstSpan[1] - firstSpan[0])) > Math.max(3, (firstSpan[1] - firstSpan[0]) * 0.25)
+          )
+            isCalm = false;
         }
       }
-      return (A.calm = calm);
+      return (animSheet.calm = isCalm);
     } catch {
-      return (A.calm = true);
+      return (animSheet.calm = true);
     }
   };
-  function drawMonAt(c, key, x, y, dir, t, anim = 'Idle') {
+  function drawMonAt(context, key, x, y, dir, time, anim = 'Idle') {
     // a Pokémon on the map (a legendary waiting, a wild one walking): its sheet, facing dir (PMD rows)
     const dex = ownDex(roster?.[key]?.dex);
     if (!dex || !anims?.[dex]) return;
-    const ck = key + ':' + anim;
-    if (!(ck in monSheets)) {
-      monSheets[ck] = null;
-      const A = anims[dex].anims[anim] || anims[dex].anims.Idle || anims[dex].anims.Walk;
-      loadImg(`assets/sprites/${dex}/${A.file}`).then((img) => {
-        monSheets[ck] = { img, ...A };
+    const sheetKey = key + ':' + anim;
+    if (!(sheetKey in monSheets)) {
+      monSheets[sheetKey] = null;
+      const animInfo = anims[dex].anims[anim] || anims[dex].anims.Idle || anims[dex].anims.Walk;
+      loadImg(`assets/sprites/${dex}/${animInfo.file}`).then((img) => {
+        monSheets[sheetKey] = { img, ...animInfo };
       });
     }
-    const A = monSheets[ck];
-    if (!A?.img) return;
-    const total = A.durations.reduce((a, b) => a + b, 0);
-    let k = (t * 0.6) % total,
-      fi = 0;
-    while (k >= A.durations[fi]) {
-      k -= A.durations[fi];
-      fi++;
+    const animSheet = monSheets[sheetKey];
+    if (!animSheet?.img) return;
+    const total = animSheet.durations.reduce((sum, duration) => sum + duration, 0);
+    let left = (time * 0.6) % total,
+      frameIndex = 0;
+    while (left >= animSheet.durations[frameIndex]) {
+      left -= animSheet.durations[frameIndex];
+      frameIndex++;
     }
-    if (anim === 'Idle' && !calmOf(A)) fi = 0;
-    c.fillStyle = 'rgba(24,40,32,0.3)';
-    c.beginPath();
-    c.ellipse(x, y, A.w * 0.25, 3, 0, 0, Math.PI * 2);
-    c.fill();
-    c.drawImage(A.img, fi * A.w, dir * A.h, A.w, A.h, Math.round(x - A.w / 2), Math.round(y + 1 - feetY(A, dir)), A.w, A.h);
+    if (anim === 'Idle' && !calmOf(animSheet)) frameIndex = 0;
+    context.fillStyle = 'rgba(24,40,32,0.3)';
+    context.beginPath();
+    context.ellipse(x, y, animSheet.w * 0.25, 3, 0, 0, Math.PI * 2);
+    context.fill();
+    context.drawImage(
+      animSheet.img,
+      frameIndex * animSheet.w,
+      dir * animSheet.h,
+      animSheet.w,
+      animSheet.h,
+      Math.round(x - animSheet.w / 2),
+      Math.round(y + 1 - feetY(animSheet, dir)),
+      animSheet.w,
+      animSheet.h,
+    );
   }
   let hidA = 0,
     hidCv = null; // (the player behind something tall: drawTick's pale shape)
-  function drawFollower(c) {
-    const A = follow.moving ? follow.walk : follow.idle || follow.walk;
-    if (!A?.img) return;
-    const total = A.durations.reduce((a, b) => a + b, 0);
-    let t = (follow.t * (follow.moving ? 1 : 0.6)) % total,
-      fi = 0;
-    while (t >= A.durations[fi]) {
-      t -= A.durations[fi];
-      fi++;
+  function drawFollower(context) {
+    const animSheet = follow.moving ? follow.walk : follow.idle || follow.walk;
+    if (!animSheet?.img) return;
+    const total = animSheet.durations.reduce((sum, duration) => sum + duration, 0);
+    let left = (follow.t * (follow.moving ? 1 : 0.6)) % total,
+      frameIndex = 0;
+    while (left >= animSheet.durations[frameIndex]) {
+      left -= animSheet.durations[frameIndex];
+      frameIndex++;
     }
     const row = [0, 1, 2, 3, 4, 5, 6, 7][follow.dir];
-    if (!follow.moving && A === follow.idle && !calmOf(A)) fi = 0;
-    c.fillStyle = 'rgba(24,60,32,0.26)';
-    c.beginPath();
-    c.ellipse(follow.x, follow.y, Math.max(5, A.w * 0.18), 2.4, 0, 0, Math.PI * 2);
-    c.fill();
-    c.drawImage(A.img, fi * A.w, row * A.h, A.w, A.h, Math.round(follow.x - A.w / 2), Math.round(follow.y + 1 - feetY(A, row)), A.w, A.h);
+    if (!follow.moving && animSheet === follow.idle && !calmOf(animSheet)) frameIndex = 0;
+    context.fillStyle = 'rgba(24,60,32,0.26)';
+    context.beginPath();
+    context.ellipse(follow.x, follow.y, Math.max(5, animSheet.w * 0.18), 2.4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.drawImage(
+      animSheet.img,
+      frameIndex * animSheet.w,
+      row * animSheet.h,
+      animSheet.w,
+      animSheet.h,
+      Math.round(follow.x - animSheet.w / 2),
+      Math.round(follow.y + 1 - feetY(animSheet, row)),
+      animSheet.w,
+      animSheet.h,
+    );
   }
 
   // ---------------------------------------------------------------- pictures and data
+  // an image by URL: resolves with it, or with null when it fails to load
   const loadImg = (src) =>
-    new Promise((r) => {
-      const i = new Image();
-      i.onload = () => r(i);
-      i.onerror = () => r(null);
-      i.src = src;
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
     });
+  // stripOf(key): starts loading a trainer's strip (assets/trainers/<key>.png) into strips, once; returns that load's promise
   const stripLoads = {},
     stripOf = (key) => {
       if (!(key in strips)) {
         strips[key] = null;
         stripLoads[key] = loadImg(`assets/trainers/${key}.png`)
-          .then((i) => {
-            strips[key] = i;
+          .then((img) => {
+            strips[key] = img;
           })
           .catch(() => {});
       }
@@ -415,46 +476,56 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     };
   const peopleReady = () =>
     Promise.race([
-      Promise.all(people.map((n) => !n.legend && stripLoads[n.sprite]).filter(Boolean)),
-      new Promise((r) => setTimeout(r, 3000)),
+      Promise.all(people.map((person) => !person.legend && stripLoads[person.sprite]).filter(Boolean)),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
     ]); // (a scene starts once its people can be seen)
   // the ranked roster plus the adventure's own species (first and middle stages: web/adventure/species.json)
   const rosterP = Promise.all([
-    fetch('/roster.json').then((r) => r.json()),
+    fetch('/roster.json').then((response) => response.json()),
     fetch('/adventure/species.json')
-      .then((r) => r.json())
+      .then((response) => response.json())
       .catch(() => ({})),
   ])
-    .then(([a, adv]) => {
-      const advL = Array.isArray(adv) ? adv : Object.values(adv);
-      roster = Object.fromEntries([...advL, ...a].map((x) => [x.key, x]));
+    .then(([ranked, advSpecies]) => {
+      const advList = Array.isArray(advSpecies) ? advSpecies : Object.values(advSpecies);
+      roster = Object.fromEntries([...advList, ...ranked].map((species) => [species.key, species]));
     })
     .catch(() => {});
   const worldP = Promise.all([import('/adventure/world.js'), import('/adventure/side.js')])
-    .then(([m, S]) => {
-      W = { ...m, ITEMS: { ...m.ITEMS, ...S.ITEMS, ...HOOKS.ITEMS }, NPCS: { ...m.NPCS, ...S.NPCS, ...HOOKS.NPCS }, SIDE: S };
+    .then(([worldModule, sideModule]) => {
+      world = {
+        ...worldModule,
+        ITEMS: { ...worldModule.ITEMS, ...sideModule.ITEMS, ...HOOKS.ITEMS },
+        NPCS: { ...worldModule.NPCS, ...sideModule.NPCS, ...HOOKS.NPCS },
+        SIDE: sideModule,
+      };
     })
     .catch(() => {});
-  const menuP = import('/adventure/menu.js').then((m) => m).catch(() => null);
+  const menuP = import('/adventure/menu.js').then((menuModule) => menuModule).catch(() => null);
   const icons = {};
   const iconOf = (key) => {
-    const r = roster?.[key];
-    if (!r?.icon) return Promise.resolve(null);
-    return (icons[key] ||= /s$/.test(r.dex || '')
-      ? loadImg(`baked2/shiny/${r.dex}/${r.icon.file.split('/').pop().replace('-Anim.png', '.png')}`).then((i) => i || loadImg(r.icon.file))
-      : loadImg(r.icon.file));
+    const species = roster?.[key];
+    if (!species?.icon) return Promise.resolve(null);
+    return (icons[key] ||= /s$/.test(species.dex || '')
+      ? loadImg(`baked2/shiny/${species.dex}/${species.icon.file.split('/').pop().replace('-Anim.png', '.png')}`).then(
+          (img) => img || loadImg(species.icon.file),
+        )
+      : loadImg(species.icon.file));
   }; // (a ranked fighter drawn as its shiny, dex '<n>s' as Gyarados: its normal colours are the "shiny" sheet, as app.js img(); server/adventure.mjs looks())
   const nameOf = (key) => roster?.[key]?.name || key;
-  const monName = (p) => p?.nick || nameOf(p?.key);
+  const monName = (mon) => mon?.nick || nameOf(mon?.key);
+  // a move's shown name: its id after the first ':' (the whole id when there is none)
   const moveName = (id) =>
     String(id || '')
       .split(':')
       .slice(1)
       .join(':') || id;
-  const have = (key) => !!roster?.[key];
+  // whether the roster knows this species
+  const inRoster = (key) => !!roster?.[key];
 
   // ---------------------------------------------------------------- maps and the people on them
-  const tileOf = (v) => Math.floor(v / T);
+  // a world position (px) to its tile
+  const tileOf = (coord) => Math.floor(coord / T);
   // the music of a place (web/adventure/audio): a map's own (map.music), else by its kind and biome
   const TOWN_MUSIC = {
     corriden: 'town_corriden',
@@ -467,41 +538,41 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     mistral: 'town_mistral',
   }; // towns with a theme of their own (tools/buildadvmusic.mjs); the rest share 'town'
   const TYPE_HOMES = new Set(['sparkfield', 'duskhollow', 'sourmire', 'wyrmscale', 'breakstone', 'mirrormere', 'glimmerglade']);
-  function themeOf(m) {
-    if (m.music) return m.music;
-    if (TOWN_MUSIC[m.id]) return TOWN_MUSIC[m.id];
-    if (m.id === 'route4') return save?.beaten?.calm_dree_1 ? 'marsh' : 'calm'; // (the silent marsh: Team Harness's theme until Sable is beaten, then the marsh sings)
-    if (/_gym($|_)/.test(m.id)) return 'gym'; // (every floor of a gym: corriden_gym_2f, fenmoor_gym_canopy)
-    if (/^league_|^crownspire|^victoryroad/.test(m.id)) return m.id === 'victoryroad' ? 'cave' : 'league';
-    if (/_(center|mart)$/.test(m.id)) return 'center';
-    const B = m.biome || '';
-    if (B === 'cave') return 'cave';
-    if (B === 'sky') return 'sky';
-    if (B === 'underwater') return 'water';
-    if (B === 'snow') return 'snow';
-    if (B === 'volcano') return 'volcano';
-    if (B === 'desert') return /^route/.test(m.id) || m.id === 'duneruins' ? 'desert' : 'town';
-    if (/^route/.test(m.id)) return B === 'woods' ? 'woods' : B === 'beach' || B === 'rain' ? 'water' : 'route';
-    if (B === 'woods' && m.id === 'mossgrove') return 'woods';
-    if (TYPE_HOMES.has(m.id)) return B === 'woods' ? 'woods' : B === 'rain' ? 'water' : 'route'; // (the wild type homes sound like the wild, not a town)
+  function themeOf(place) {
+    if (place.music) return place.music;
+    if (TOWN_MUSIC[place.id]) return TOWN_MUSIC[place.id];
+    if (place.id === 'route4') return save?.beaten?.calm_dree_1 ? 'marsh' : 'calm'; // (the silent marsh: Team Harness's theme until Sable is beaten, then the marsh sings)
+    if (/_gym($|_)/.test(place.id)) return 'gym'; // (every floor of a gym: corriden_gym_2f, fenmoor_gym_canopy)
+    if (/^league_|^crownspire|^victoryroad/.test(place.id)) return place.id === 'victoryroad' ? 'cave' : 'league';
+    if (/_(center|mart)$/.test(place.id)) return 'center';
+    const biome = place.biome || '';
+    if (biome === 'cave') return 'cave';
+    if (biome === 'sky') return 'sky';
+    if (biome === 'underwater') return 'water';
+    if (biome === 'snow') return 'snow';
+    if (biome === 'volcano') return 'volcano';
+    if (biome === 'desert') return /^route/.test(place.id) || place.id === 'duneruins' ? 'desert' : 'town';
+    if (/^route/.test(place.id)) return biome === 'woods' ? 'woods' : biome === 'beach' || biome === 'rain' ? 'water' : 'route';
+    if (biome === 'woods' && place.id === 'mossgrove') return 'woods';
+    if (TYPE_HOMES.has(place.id)) return biome === 'woods' ? 'woods' : biome === 'rain' ? 'water' : 'route'; // (the wild type homes sound like the wild, not a town)
     return 'town';
   }
   let sceneMusic = null;
   // wild Pokémon you can see (side.js VISIBLE_WILD): a few from the area's grass list wander; walk into one to battle that one
   // the story's silent places (REGION step 6): no wild Pokémon until the trainer named is beaten
   const silent = () => {
-    const T = W.SILENT?.[map?.area];
-    return !!T && (T.flag ? !save?.flags?.[T.flag] : !save?.beaten?.[T.until]);
+    const rule = world.SILENT?.[map?.area];
+    return !!rule && (rule.flag ? !save?.flags?.[rule.flag] : !save?.beaten?.[rule.until]);
   };
   // the Lure Pylon (REGION step 8): humming until its grunts are beaten, then its big red switch; off, the desert comes back
-  function pylonSign(s) {
+  function pylonSign(sign) {
     if (save.flags.pylonOff)
       return say(['The pylon is silent. Its big red switch is down.', 'Somewhere out in the dunes, a Pokémon calls.']);
-    if (!save.beaten?.calm_grunt_d2) return say(s.text);
+    if (!save.beaten?.calm_grunt_d2) return say(sign.text);
     busy = { kind: 'wait' };
-    yesNo('A big red switch on the pylon. Flip it?').then(async (y) => {
+    yesNo('A big red switch on the pylon. Flip it?').then(async (agreed) => {
       busy = null;
-      if (!y) return;
+      if (!agreed) return;
       setFlag('pylonOff');
       flash(10);
       cue?.('thunder');
@@ -512,14 +583,20 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       spawnWild();
     });
   }
+  /**
+   * Puts the visible wild Pokémon of this map (side.js VISIBLE_WILD: how many) on free tiles at least 7 tiles from the player,
+   * each species picked by the area's grass weights; 300 tries at most. None in a silent place or before the first partner.
+   */
   function spawnWild() {
     if (silent()) return;
-    const n = W.SIDE?.VISIBLE_WILD?.[map.id],
-      A = W.AREAS?.[map.area];
-    if (!n || !A?.grass?.length || !save?.starter) return;
-    const list = A.grass.map((e) => ({ ...e, k: roster?.[e.key] ? e.key : roster?.[e.alt] ? e.alt : null })).filter((e) => e.k),
-      tot = list.reduce((a, e) => a + (e.w || 1), 0);
-    for (let i = 0, tries = 0; i < n && tries < 300; tries++) {
+    const count = world.SIDE?.VISIBLE_WILD?.[map.id],
+      area = world.AREAS?.[map.area];
+    if (!count || !area?.grass?.length || !save?.starter) return;
+    const list = area.grass
+        .map((entry) => ({ ...entry, k: roster?.[entry.key] ? entry.key : roster?.[entry.alt] ? entry.alt : null }))
+        .filter((entry) => entry.k),
+      totalWeight = list.reduce((sum, entry) => sum + (entry.w || 1), 0);
+    for (let i = 0, tries = 0; i < count && tries < 300; tries++) {
       const x = 2 + Math.floor(Math.random() * (map.w - 4)),
         y = 2 + Math.floor(Math.random() * (map.h - 4));
       if (
@@ -527,20 +604,20 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         'wqhl%'.includes(map.at(x, y)) ||
         map.warpAt(x, y) ||
         personAt(x, y) ||
-        Math.abs(x - tileOf(P.x)) + Math.abs(y - tileOf(P.y)) < 7
+        Math.abs(x - tileOf(player.x)) + Math.abs(y - tileOf(player.y)) < 7
       )
         continue;
-      let r = Math.random() * tot,
-        e = list[0];
-      for (const q of list) {
-        if ((r -= q.w || 1) < 0) {
-          e = q;
+      let roll = Math.random() * totalWeight,
+        pick = list[0];
+      for (const entry of list) {
+        if ((roll -= entry.w || 1) < 0) {
+          pick = entry;
           break;
         }
       }
       people.push({
         id: 'wild' + i,
-        wildMon: e.k,
+        wildMon: pick.k,
         D: { walk: 'wander' },
         walk: 'wander',
         px: x * T + T / 2,
@@ -552,27 +629,28 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       i++;
     }
   }
+  /** Walking into a visible wild Pokémon (near, or one within 18 px) starts its battle; true when one was there. */
   function touchWild(near = null) {
-    const n = near || people.find((q) => q.wildMon && Math.hypot(q.px - P.x, q.py - P.y) < 18);
-    if (!n) return false;
+    const wild = near || people.find((person) => person.wildMon && Math.hypot(person.px - player.x, person.py - player.y) < 18);
+    if (!wild) return false;
     if (!healthy().length) {
       if (!save.party?.length) noPokemon();
-      else if (P.told !== 'wildtired') {
-        P.told = 'wildtired';
+      else if (player.told !== 'wildtired') {
+        player.told = 'wildtired';
         say(['Your Pokémon are too tired to battle. Heal them first!']);
       }
       return true;
     } // (no battle with nobody to send out: it went black and dropped you back)
-    people = people.filter((q) => q !== n);
+    people = people.filter((person) => person !== wild);
     grassSteps = 0;
     grassDist = 0;
     persist();
-    busy = { kind: 'flash', t: 0, area: map.area, enc: 'grass', want: n.wildMon, asked: false };
+    busy = { kind: 'flash', t: 0, area: map.area, enc: 'grass', want: wild.wildMon, asked: false };
     return true;
   }
   // fishing: face water with a rod in the bag
   async function fish() {
-    const rod = (W.SIDE?.RODS || []).find((r) => save.bag?.[r] > 0);
+    const rod = (world.SIDE?.RODS || []).find((rodId) => save.bag?.[rodId] > 0);
     if (!healthy().length)
       return say(
         save.party?.length
@@ -583,24 +661,25 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             ],
       ); // (a bite with no Pokémon went black and dropped you back)
     busy = { kind: 'wait' };
-    await sayP([`{player} used the ${W.ITEMS?.[rod]?.name || 'rod'}!`]);
-    P.rod = { t0: frame, bite: false };
+    await sayP([`{player} used the ${world.ITEMS?.[rod]?.name || 'rod'}!`]);
+    player.rod = { t0: frame, bite: false };
     try {
       playSfx('e18_chime', 0.3);
     } catch {}
     try {
       await wait(20);
-      await emote(P, '...', 50 + Math.floor(Math.random() * 70));
+      await emote(player, '...', 50 + Math.floor(Math.random() * 70));
       if (silent()) {
         await sayP(['Not even a nibble. The water is completely still.']);
         busy = null;
         return;
       } // (the silent marsh)
+      // a bite: 75% with the Old Rod, 85% with the Good Rod, 92% with any other
       if (Math.random() < (rod === 'oldrod' ? 0.75 : rod === 'goodrod' ? 0.85 : 0.92)) {
-        P.rod.bite = true;
-        await emote(P, '!', 30);
+        player.rod.bite = true;
+        await emote(player, '!', 30);
         await sayP(['Oh! A bite!']);
-        P.rod = null;
+        player.rod = null;
         grassSteps = 0;
         persist();
         busy = { kind: 'flash', t: 0, area: map.area, enc: 'fish', asked: false };
@@ -609,33 +688,34 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         busy = null;
       }
     } finally {
-      P.rod = null;
+      player.rod = null;
     }
   }
   // a berry tree (side.js BERRY_TREES): ripe once a day
   // a tree's daily flag, as the server keeps it: by the tree's place in side.js BERRY_TREES (before a spaced-out map moved it,
   // docs/adventure/SPACING.md). The sign is where the map put it now, so the two differed on spaced maps and a picked tree
   // still showed its berries (Sondre 2026-11-29)
-  const berryFlag = (sg) => {
-    const B = (W.SIDE?.BERRY_TREES || []).find((b) => {
-      if (b.map !== map.id) return false;
-      const [x, y] = map.pt ? map.pt(b.x, b.y) : [b.x, b.y];
-      return x === sg.x && y === sg.y;
+  const berryFlag = (sign) => {
+    const tree = (world.SIDE?.BERRY_TREES || []).find((candidate) => {
+      if (candidate.map !== map.id) return false;
+      const [x, y] = map.pt ? map.pt(candidate.x, candidate.y) : [candidate.x, candidate.y];
+      return x === sign.x && y === sign.y;
     });
-    return `berry:${map.id}:${B ? B.x : sg.x}:${B ? B.y : sg.y}`;
+    return `berry:${map.id}:${tree ? tree.x : sign.x}:${tree ? tree.y : sign.y}`;
   };
-  async function berryTree(sg) {
-    const flag = berryFlag(sg),
-      ripe = save.flags?.[flag] !== W.SIDE.berryDay(),
-      name = W.ITEMS?.[sg.berry]?.name || 'berries';
+  async function berryTree(sign) {
+    const flag = berryFlag(sign),
+      ripe = save.flags?.[flag] !== world.SIDE.berryDay(),
+      name = world.ITEMS?.[sign.berry]?.name || 'berries';
     if (!ripe)
       return say([`It's ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} tree.`, 'There are no ripe berries yet. Come back tomorrow!']);
     busy = { kind: 'wait' };
     await sayP([`It's ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name} tree. Its berries are ripe!`]);
     if (await yesNo('Pick the berries?')) {
-      sendMsg({ t: 'advBerry', map: map.id, x: sg.x, y: sg.y });
+      // (advBerry: the server picks the tree; the save it sends back has the tree's flag set to today when it did)
+      sendMsg({ t: 'advBerry', map: map.id, x: sign.x, y: sign.y });
       await waitSave();
-      if (save.flags?.[flag] === W.SIDE.berryDay()) {
+      if (save.flags?.[flag] === world.SIDE.berryDay()) {
         areaJingle('item');
         await sayP([`{player} picked some ${name}s!`]);
       }
@@ -643,19 +723,23 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     busy = null;
   }
   // the Day-Care: leave one Pokémon, take it back
-  async function daycare(n, who) {
-    const D = save.daycare,
-      DC = W.SIDE.DAYCARE;
-    if (!D) {
-      await sayP(n.D.lines, who);
+  async function daycare(person, who) {
+    const boarded = save.daycare,
+      fees = world.SIDE.DAYCARE;
+    if (!boarded) {
+      await sayP(person.D.lines, who);
       if (save.party.length < 2) return sayP(['You only have one Pokémon with you. It would be lonely without you!'], who);
       if (!(await yesNo('Should I raise one of your Pokémon?'))) return sayP(['Come back any time.'], who);
-      const i = await choose(
-        [...save.party.map((p) => ({ label: `${monName(p)} Lv. ${p.level}`, icon: p.key })), { label: 'Cancel' }],
+      const pick = await choose(
+        [
+          ...save.party.map((partyMon) => ({ label: `${monName(partyMon)} Lv. ${partyMon.level}`, icon: partyMon.key })),
+          { label: 'Cancel' },
+        ],
         'Which one?',
       );
-      if (i == null || i >= save.party.length) return sayP(['Come back any time.'], who);
-      const mon = save.party[i];
+      if (pick == null || pick >= save.party.length) return sayP(['Come back any time.'], who);
+      const mon = save.party[pick];
+      // (advDaycare: 'leave' hands the Pokémon over, 'take' takes it back for the fee; the save that comes back tells)
       sendMsg({ t: 'advDaycare', op: 'leave', id: mon.id });
       await waitSave();
       if (save.daycare)
@@ -665,31 +749,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         );
       return;
     }
-    const steps = Math.max(0, (save.steps || 0) - D.steps),
-      est = D.mon.level + (steps > 0 ? 1 : 0);
+    const steps = Math.max(0, (save.steps || 0) - boarded.steps),
+      estimatedLevel = boarded.mon.level + (steps > 0 ? 1 : 0);
     await sayP(
       [
-        `Ah, it's you! Your ${monName(D.mon)} is doing well.`,
+        `Ah, it's you! Your ${monName(boarded.mon)} is doing well.`,
         steps > 0 ? `It has grown a bit since you left it (${steps} steps).` : 'You only just left it with me!',
       ],
       who,
     );
-    if (!(await yesNo(`Take back your ${monName(D.mon)}? It costs ₽${DC.base} plus ₽${DC.perLevel} for each level it gained.`)))
+    if (!(await yesNo(`Take back your ${monName(boarded.mon)}? It costs ₽${fees.base} plus ₽${fees.perLevel} for each level it gained.`)))
       return sayP(["It's in good hands."], who);
     sendMsg({ t: 'advDaycare', op: 'take' });
     await waitSave();
-    const back = save.party.find((p) => p.id === D.mon.id);
+    const back = save.party.find((mon) => mon.id === boarded.mon.id);
     if (back) {
       areaJingle('item');
       await sayP(
         [
           `{player} got ${monName(back)} back!`,
-          back.level > D.mon.level ? `${monName(back)} grew to Lv. ${back.level}!` : 'It looks well rested.',
+          back.level > boarded.mon.level ? `${monName(back)} grew to Lv. ${back.level}!` : 'It looks well rested.',
         ],
         who,
       );
     }
-    void est;
+    // (estimatedLevel is worked out but never shown)
+    void estimatedLevel;
   }
 
   const playTheme = () => {
@@ -699,11 +784,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   let caveExit = null,
     lastOutside = null,
     silentTold = false; // (lastOutside: the last outdoor spot, for the Town Map when you are indoors)   // where an Escape Rope takes you: the spot you stood on before walking into the cave
+  /**
+   * Goes onto map id at tile (tx, ty), facing face: paints the map once, notes the way back for an Escape Rope and the Town Map,
+   * sets the gym puzzles as each map starts them, puts up its people and wild Pokémon, shows its name, plays its music and runs
+   * its onEnter scene. A solid tile there moves the player to the nearest open one.
+   */
   function enter(id, tx, ty, face) {
     const wasVista = !!vista;
     vista = null; // (from the title's backdrop: no map was "left")
     const from = wasVista ? null : map,
-      fromAt = P && !wasVista ? [tileOf(P.x), tileOf(P.y), P.face] : null;
+      fromAt = player && !wasVista ? [tileOf(player.x), tileOf(player.y), player.face] : null;
     map = MAPS[id] || MAPS.home || MAPS.brackwater;
     art = map.art ||= paintMap(map);
     ZOOM = zoomFor(map);
@@ -720,16 +810,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (map.solid(tx, ty) && !WATER.has(map.at(tx, ty))) {
       // (never stuck inside something: the nearest open tile, e.g. an old save on a moved table)
       let best = null;
-      for (let r = 1; r < 6 && !best; r++)
-        for (let dy = -r; dy <= r && !best; dy++)
-          for (let dx = -r; dx <= r && !best; dx++) {
+      for (let radius = 1; radius < 6 && !best; radius++)
+        for (let dy = -radius; dy <= radius && !best; dy++)
+          for (let dx = -radius; dx <= radius && !best; dx++) {
             const x = tx + dx,
               y = ty + dy;
             if (x >= 0 && y >= 0 && x < map.w && y < map.h && !map.solid(x, y)) best = [x, y];
           }
       if (best) [tx, ty] = best;
     }
-    P = {
+    player = {
       x: tx * T + T / 2,
       y: ty * T + T - 3,
       face: face || 'down',
@@ -740,27 +830,27 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       surf: WATER.has(map.at(tx, ty)),
     };
     fanOn = {};
-    for (const [f, F] of Object.entries(map.fans || {})) fanOn[f] = !!F.on; // (Corriden Gym's fans start as the hall was left by its keeper, every visit)
+    for (const [fanId, fan] of Object.entries(map.fans || {})) fanOn[fanId] = !!fan.on; // (Corriden Gym's fans start as the hall was left by its keeper, every visit)
     vineOn = {};
-    for (const [v, Vn] of Object.entries(map.vines || {})) vineOn[v] = !!Vn.green;
+    for (const [vineId, vine] of Object.entries(map.vines || {})) vineOn[vineId] = !!vine.green;
     poolHigh = {};
     poolLift = {};
-    for (const [p, Pl] of Object.entries(map.pools || {})) {
-      poolHigh[p] = !!Pl.high;
-      poolLift[p] = Pl.high ? 1 : 0;
+    for (const [poolId, pool] of Object.entries(map.pools || {})) {
+      poolHigh[poolId] = !!pool.high;
+      poolLift[poolId] = pool.high ? 1 : 0;
     } // (Saltreach Gym's water: as Maris left it, every visit)
     if ((map.stones || map.switches) && save && from && from.id !== map.id && from.id !== map.fallTo)
-      for (const k of Object.keys(save.flags))
-        if (k.startsWith(map.id + ':stone') || k.startsWith(map.id + ':switch')) save.flags[k] = false; // (Thornwick Gym: in from outside, the stones as Thorne left them; from the floor below or a reload, as you left them)
+      for (const flag of Object.keys(save.flags))
+        if (flag.startsWith(map.id + ':stone') || flag.startsWith(map.id + ':switch')) save.flags[flag] = false; // (Thornwick Gym: in from outside, the stones as Thorne left them; from the floor below or a reload, as you left them)
     bridgeLift = bridgeUp() ? 1 : 0;
-    boulders = new Set((map.boulders || []).map((b) => `${b.x},${b.y}`));
-    P.pushT = 0; // (Strength: as the map was made, every visit)   // (Fenmoor Gym's vines too: as Bram left them, every climb)
+    boulders = new Set((map.boulders || []).map((boulder) => `${boulder.x},${boulder.y}`));
+    player.pushT = 0; // (Strength: as the map was made, every visit)   // (Fenmoor Gym's vines too: as Bram left them, every climb)
     // a puzzle gym opened from a save (a reload, a new session): its water, fans and vines are back as the leader left them, so the
     // spot you saved on can be cut off (Ghost2662 2026-12-07: Saltreach Gym after Maris, on a walkway with every way off it drowned).
     // No way from there to a door or stairs: back to the gym's entrance.
     if (!from && map.gymStart && (map.pools || map.fans || map.vines || map.stones) && !gymWayOut(tx, ty)) {
       [tx, ty] = map.gymStart;
-      Object.assign(P, { x: tx * T + T / 2, y: ty * T + T - 3, tile: [tx, ty], face: 'up', surf: false });
+      Object.assign(player, { x: tx * T + T / 2, y: ty * T + T - 3, tile: [tx, ty], face: 'up', surf: false });
     }
     people = (map.npcs || []).filter(personHere).map(makePerson);
     silentTold = false;
@@ -783,17 +873,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // can you walk from (x0, y0) to any warp on this map, as its puzzles stand now? (people ignored: they step aside or battle you)
   function gymWayOut(x0, y0) {
-    const keep = { x: P.x, y: P.y },
-      was = people;
+    const savedPos = { x: player.x, y: player.y },
+      savedPeople = people;
     people = [];
     try {
       const seen = new Set([`${x0},${y0}`]),
-        q = [[x0, y0]];
-      while (q.length) {
-        const [x, y] = q.shift();
+        queue = [[x0, y0]];
+      while (queue.length) {
+        const [x, y] = queue.shift();
         if (map.warpAt(x, y)) return true;
-        P.x = x * T + T / 2;
-        P.y = y * T + T - 3; // (Saltreach's water steps depend on where you step from)
+        player.x = x * T + T / 2;
+        player.y = y * T + T - 3; // (Saltreach's water steps depend on where you step from)
         for (const [dx, dy] of [
           [0, 1],
           [-1, 0],
@@ -802,44 +892,44 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         ]) {
           const nx = x + dx,
             ny = y + dy,
-            k = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || seen.has(k)) continue;
+            tileKey = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || seen.has(tileKey)) continue;
           if (!map.warpAt(nx, ny) && blockedTile(nx, ny)) continue;
-          seen.add(k);
-          q.push([nx, ny]);
+          seen.add(tileKey);
+          queue.push([nx, ny]);
         }
       }
       return false;
     } catch {
       return true;
     } finally {
-      P.x = keep.x;
-      P.y = keep.y;
-      people = was;
+      player.x = savedPos.x;
+      player.y = savedPos.y;
+      people = savedPeople;
     }
   }
   // who stands on a map now (flags and beaten trainers), and the person object for a map's entry
-  const personHere = (n) =>
-    !(n.hideFlag && save?.flags?.[n.hideFlag]) &&
-    !(n.showCaught && n.showCaught.some((k) => !save?.dex?.caught?.[k])) &&
-    !(n.showFlag && !save?.flags?.[n.showFlag]) &&
-    !(n.hideBeaten && save?.beaten?.[n.id]) &&
-    !(n.showBeaten && !save?.beaten?.[n.showBeaten]) &&
-    !(n.hideWhenBeaten && save?.beaten?.[n.hideWhenBeaten]) &&
-    !(n.caravan && HOOKS.caravanRoute() !== map?.id); // (caravan: the travelling caravan's people, only on today's route, hooks.js)
-  function makePerson(n) {
-    const D = n.trainer ? W.TRAINERS?.[n.id] : W.NPCS?.[n.id];
-    const sprite = n.sprite || D?.sprite || 'npc_youngster';
-    if (!n.monKey) stripOf(sprite); // (a Pokémon on the map has no trainer strip)
-    const { x: _x, y: _y, face: _f, id: _i, trainer: _t, ...inline } = n; // (a map may give a person's lines, name, heal/shop/... itself)
+  const personHere = (npc) =>
+    !(npc.hideFlag && save?.flags?.[npc.hideFlag]) &&
+    !(npc.showCaught && npc.showCaught.some((speciesKey) => !save?.dex?.caught?.[speciesKey])) &&
+    !(npc.showFlag && !save?.flags?.[npc.showFlag]) &&
+    !(npc.hideBeaten && save?.beaten?.[npc.id]) &&
+    !(npc.showBeaten && !save?.beaten?.[npc.showBeaten]) &&
+    !(npc.hideWhenBeaten && save?.beaten?.[npc.hideWhenBeaten]) &&
+    !(npc.caravan && HOOKS.caravanRoute() !== map?.id); // (caravan: the travelling caravan's people, only on today's route, hooks.js)
+  function makePerson(npc) {
+    const data = npc.trainer ? world.TRAINERS?.[npc.id] : world.NPCS?.[npc.id];
+    const sprite = npc.sprite || data?.sprite || 'npc_youngster';
+    if (!npc.monKey) stripOf(sprite); // (a Pokémon on the map has no trainer strip)
+    const { x: _x, y: _y, face: _face, id: _id, trainer: _trainer, ...inline } = npc; // (a map may give a person's lines, name, heal/shop/... itself)
     return {
-      ...n,
-      D: { ...(D || {}), ...inline },
+      ...npc,
+      D: { ...(data || {}), ...inline },
       sprite,
-      px: n.x * T + T / 2,
-      py: n.y * T + T - 3,
-      face: n.face || 'down',
-      home: [n.x, n.y],
+      px: npc.x * T + T / 2,
+      py: npc.y * T + T - 3,
+      face: npc.face || 'down',
+      home: [npc.x, npc.y],
       t: Math.floor(Math.random() * 200),
     };
   }
@@ -847,230 +937,240 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // the Champion's room has no way out): the ones already here stay where they are, scene people (Wren) and wild ones are kept
   function refreshPeople() {
     if (!map) return;
-    const ids = new Set((map.npcs || []).map((n) => n.id)),
-      want = (map.npcs || []).filter(personHere),
-      have = new Set(people.map((q) => q.id));
+    const ids = new Set((map.npcs || []).map((npc) => npc.id)),
+      standing = (map.npcs || []).filter(personHere),
+      present = new Set(people.map((person) => person.id));
     people = [
-      ...people.filter((q) => !ids.has(q.id) || want.some((n) => n.id === q.id)),
-      ...want.filter((n) => !have.has(n.id)).map(makePerson),
+      ...people.filter((person) => !ids.has(person.id) || standing.some((npc) => npc.id === person.id)),
+      ...standing.filter((npc) => !present.has(npc.id)).map(makePerson),
     ];
   }
-  const personAt = (tx, ty) => people.find((n) => tileOf(n.px) === tx && tileOf(n.py) === ty);
-  const pickId = (it) => `${map.id}:${it.id || `${it.x},${it.y}`}`;
+  const personAt = (tx, ty) => people.find((person) => tileOf(person.px) === tx && tileOf(person.py) === ty);
+  // a map item's id in the save's 'pick:' flags: '<map>:<item id>', or '<map>:<x>,<y>' for one without an id
+  const pickId = (item) => `${map.id}:${item.id || `${item.x},${item.y}`}`;
   const HOOK_IMG = {},
-    hookImg = (n) => (HOOK_IMG[n] ||= Object.assign(new Image(), { src: '/adventure/kit/hooks/' + n + '.png' })); // (the hooks' own sprites, web/adventure/kit/hooks)
+    hookImg = (name) => (HOOK_IMG[name] ||= Object.assign(new Image(), { src: '/adventure/kit/hooks/' + name + '.png' })); // (the hooks' own sprites, web/adventure/kit/hooks)
   // '<name>#dim': the same sprite switched off (darkened and greyed, made once from the loaded image; Sparkfield's dead generators)
   // things the hooks draw in code (hooks.js props with code: ['frog', colour, size]): Sourmire's singing frogs, in the bog's own frogs' style
-  const FROG_COL = {
+  const FROG_COLORS = {
     green: ['#1e5a24', '#3f8a40', '#7cc65a'],
     orange: ['#7a2c0a', '#d0601e', '#f5a050'],
     blue: ['#1a3a78', '#3a70c8', '#8ab8f0'],
     purple: ['#3c1a5a', '#7a3cb0', '#b88ae0'],
     gold: ['#6a4a08', '#c89a20', '#f0d070'],
   };
-  function drawFrogC(c, cx, by, col, k, puff) {
+  function drawFrog(context, cx, by, color, scale, puff) {
     // a frog sitting, bottom-centred at (cx, by); puff: croaking (throat out, a little hop)
-    const C = FROG_COL[col] || FROG_COL.green,
+    const palette = FROG_COLORS[color] || FROG_COLORS.green,
       y = by - (puff ? 2 : 0),
-      w = 7 * k,
-      h = 4.6 * k,
+      w = 7 * scale,
+      h = 4.6 * scale,
       ink = '#141418';
-    c.fillStyle = 'rgba(10,30,20,0.35)';
-    c.beginPath();
-    c.ellipse(cx, by, w, 2 * k, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = ink;
-    c.beginPath();
-    c.ellipse(cx, y - h, w + 1, h + 1, 0, 0, Math.PI * 2);
-    c.fill();
-    for (const ex of [-1, 1]) {
-      c.beginPath();
-      c.arc(cx + ex * w * 0.55, y - h * 1.75, 2.2 * k + 1, 0, Math.PI * 2);
-      c.fill();
+    context.fillStyle = 'rgba(10,30,20,0.35)';
+    context.beginPath();
+    context.ellipse(cx, by, w, 2 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = ink;
+    context.beginPath();
+    context.ellipse(cx, y - h, w + 1, h + 1, 0, 0, Math.PI * 2);
+    context.fill();
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.arc(cx + side * w * 0.55, y - h * 1.75, 2.2 * scale + 1, 0, Math.PI * 2);
+      context.fill();
     }
-    c.fillStyle = C[1];
-    c.beginPath();
-    c.ellipse(cx, y - h, w, h, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = C[2];
-    c.beginPath();
-    c.ellipse(cx - w * 0.3, y - h * 1.3, w * 0.45, h * 0.4, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = C[0];
-    c.fillRect(Math.round(cx - w), Math.round(y - 2), Math.round(3 * k), 2);
-    c.fillRect(Math.round(cx + w - 3 * k), Math.round(y - 2), Math.round(3 * k), 2);
-    for (const ex of [-1, 1]) {
-      c.fillStyle = C[2];
-      c.beginPath();
-      c.arc(cx + ex * w * 0.55, y - h * 1.75, 2.2 * k, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = ink;
-      c.fillRect(
-        Math.round(cx + ex * w * 0.55 - 0.5),
+    context.fillStyle = palette[1];
+    context.beginPath();
+    context.ellipse(cx, y - h, w, h, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = palette[2];
+    context.beginPath();
+    context.ellipse(cx - w * 0.3, y - h * 1.3, w * 0.45, h * 0.4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = palette[0];
+    context.fillRect(Math.round(cx - w), Math.round(y - 2), Math.round(3 * scale), 2);
+    context.fillRect(Math.round(cx + w - 3 * scale), Math.round(y - 2), Math.round(3 * scale), 2);
+    for (const side of [-1, 1]) {
+      context.fillStyle = palette[2];
+      context.beginPath();
+      context.arc(cx + side * w * 0.55, y - h * 1.75, 2.2 * scale, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = ink;
+      context.fillRect(
+        Math.round(cx + side * w * 0.55 - 0.5),
         Math.round(y - h * 1.75 - 1),
-        Math.max(1, Math.round(k)),
-        Math.max(2, Math.round(1.6 * k)),
+        Math.max(1, Math.round(scale)),
+        Math.max(2, Math.round(1.6 * scale)),
       );
     }
     if (puff) {
-      c.fillStyle = ink;
-      c.beginPath();
-      c.arc(cx, y - h * 0.45, 3.2 * k + 1, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#f4ecd0';
-      c.beginPath();
-      c.arc(cx, y - h * 0.45, 3.2 * k, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.8)';
-      c.lineWidth = 1;
-      for (const ex of [-1, 1]) {
-        c.beginPath();
-        c.moveTo(cx + ex * (w + 3), y - h * 2.2);
-        c.lineTo(cx + ex * (w + 6), y - h * 2.6);
-        c.stroke();
+      context.fillStyle = ink;
+      context.beginPath();
+      context.arc(cx, y - h * 0.45, 3.2 * scale + 1, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#f4ecd0';
+      context.beginPath();
+      context.arc(cx, y - h * 0.45, 3.2 * scale, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = 'rgba(255,255,255,0.8)';
+      context.lineWidth = 1;
+      for (const side of [-1, 1]) {
+        context.beginPath();
+        context.moveTo(cx + side * (w + 3), y - h * 2.2);
+        context.lineTo(cx + side * (w + 6), y - h * 2.6);
+        context.stroke();
       }
     } else {
-      c.fillStyle = C[0];
-      c.fillRect(Math.round(cx - 2 * k), Math.round(y - h * 0.5), Math.round(4 * k), 1);
+      context.fillStyle = palette[0];
+      context.fillRect(Math.round(cx - 2 * scale), Math.round(y - h * 0.5), Math.round(4 * scale), 1);
     }
   }
-  function drawPad(c, cx, cy, s = 1) {
+  function drawPad(context, cx, cy, scale = 1) {
     // a lily pad lying on the water, with its notch
-    if (s <= 0) return;
-    const rx = 7.5 * s,
-      ry = 4.5 * s;
-    c.fillStyle = '#12301a';
-    c.beginPath();
-    c.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#3f8a40';
-    c.beginPath();
-    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#6cb05a';
-    c.beginPath();
-    c.ellipse(cx - rx * 0.25, cy - ry * 0.3, rx * 0.55, ry * 0.4, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#12301a';
-    c.beginPath();
-    c.moveTo(cx, cy);
-    c.lineTo(cx + rx + 1, cy - ry * 0.5);
-    c.lineTo(cx + rx + 1, cy + ry * 0.3);
-    c.closePath();
-    c.fill();
+    if (scale <= 0) return;
+    const rx = 7.5 * scale,
+      ry = 4.5 * scale;
+    context.fillStyle = '#12301a';
+    context.beginPath();
+    context.ellipse(cx, cy, rx + 1, ry + 1, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#3f8a40';
+    context.beginPath();
+    context.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#6cb05a';
+    context.beginPath();
+    context.ellipse(cx - rx * 0.25, cy - ry * 0.3, rx * 0.55, ry * 0.4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#12301a';
+    context.beginPath();
+    context.moveTo(cx, cy);
+    context.lineTo(cx + rx + 1, cy - ry * 0.5);
+    context.lineTo(cx + rx + 1, cy + ry * 0.3);
+    context.closePath();
+    context.fill();
   }
-  function codeProp(items, p) {
-    const [kind, col, k] = p.code,
-      cx = (p.x + p.w / 2) * T,
-      by = (p.y + 1) * T - 3,
-      i = HOOKS.FROGS.pads.findIndex((q) => q.x === p.x && q.y === p.y);
+  /**
+   * A prop the hooks draw in code (hooks.js props, code: ['frog', colour, scale]), added to the frame's draw list. A frog croaks
+   * while its pad's note sounds (HOOKS.ctx.sing); the big frog (boss) through any song and 200 ms after it, and on a beat of 22
+   * frames in every 150, as does a frog off the pads.
+   */
+  function codeProp(items, prop) {
+    const [kind, color, scale] = prop.code,
+      cx = (prop.x + prop.w / 2) * T,
+      by = (prop.y + 1) * T - 3,
+      padIndex = HOOKS.FROGS.pads.findIndex((pad) => pad.x === prop.x && pad.y === prop.y);
     if (kind !== 'frog') return;
     const sing = HOOKS.ctx.sing,
       now = performance.now(),
-      puff = p.boss
+      puff = prop.boss
         ? !!(sing && now < sing.until + 200) || frame % 150 < 22
-        : (sing && sing.i === i && i >= 0 && now < sing.until) || (i < 0 && frame % 150 < 22);
-    items.push({ y: by, x: cx, h: 14 * k, draw: (c) => drawFrogC(c, cx, by - (p.pad ? 2 : 0), col, k, puff) });
+        : (sing && sing.i === padIndex && padIndex >= 0 && now < sing.until) || (padIndex < 0 && frame % 150 < 22);
+    items.push({ y: by, x: cx, h: 14 * scale, draw: (context) => drawFrog(context, cx, by - (prop.pad ? 2 : 0), color, scale, puff) });
   }
   function floatNotes(items) {
     // a note floating up from a ringing chime (or the great bell), fading as it rises (HOOKS.ctx.notes)
     const now = performance.now(),
-      L = HOOKS.ctx.notes;
-    for (let i = L.length - 1; i >= 0; i--) if (now - L[i].t0 > 1500 || (L[i].map && L[i].map !== map.id)) L.splice(i, 1);
+      notes = HOOKS.ctx.notes;
+    for (let i = notes.length - 1; i >= 0; i--)
+      if (now - notes[i].t0 > 1500 || (notes[i].map && notes[i].map !== map.id)) notes.splice(i, 1);
     items.push({
       y: 1e6,
-      draw: (c) => {
-        for (const q of L) {
-          const t = (now - q.t0) / 1500,
-            s = q.big ? 22 : 15,
-            x = q.x * T + 8 + Math.sin(t * 7) * 3,
-            y = q.y * T - 2 - t * 22;
-          c.globalAlpha = Math.min(1, (1 - t) * 2.5);
-          c.font = `bold ${s}px sans-serif`;
-          c.textAlign = 'center';
-          c.lineWidth = 4;
-          c.strokeStyle = '#141420';
-          c.strokeText('♪', x, y);
-          c.fillStyle = q.col;
-          c.fillText('♪', x, y);
+      draw: (context) => {
+        for (const note of notes) {
+          const life = (now - note.t0) / 1500,
+            fontSize = note.big ? 22 : 15,
+            x = note.x * T + 8 + Math.sin(life * 7) * 3,
+            y = note.y * T - 2 - life * 22;
+          context.globalAlpha = Math.min(1, (1 - life) * 2.5);
+          context.font = `bold ${fontSize}px sans-serif`;
+          context.textAlign = 'center';
+          context.lineWidth = 4;
+          context.strokeStyle = '#141420';
+          context.strokeText('♪', x, y);
+          context.fillStyle = note.col;
+          context.fillText('♪', x, y);
         }
-        c.globalAlpha = 1;
+        context.globalAlpha = 1;
       },
     });
   }
   function frogPads(items) {
     // the singers' pads, and the hidden path once it has risen (one pad after another, with a ripple)
-    const F = HOOKS.FROGS,
-      up = !!save?.flags?.['hook:frogpath'],
-      t0 = HOOKS.ctx.raise,
+    const frogs = HOOKS.FROGS,
+      isRaised = !!save?.flags?.['hook:frogpath'],
+      raisedAt = HOOKS.ctx.raise,
       now = performance.now();
     items.push({
       y: -0.4,
-      draw: (c) => {
-        for (const p of F.pads) drawPad(c, p.x * T + 8, p.y * T + 11, 1.3);
-        drawPad(c, F.king[0] * T + 8, F.king[1] * T + 10, 2.1); // (the giant pad the big frog sits on)
-        if (up)
-          F.path.forEach(([x, y], j) => {
-            const t = t0 ? (now - t0 - j * 180) / 260 : 1;
-            if (t <= 0) return;
-            const s = Math.min(1, t),
+      draw: (context) => {
+        for (const pad of frogs.pads) drawPad(context, pad.x * T + 8, pad.y * T + 11, 1.3);
+        drawPad(context, frogs.king[0] * T + 8, frogs.king[1] * T + 10, 2.1); // (the giant pad the big frog sits on)
+        if (isRaised)
+          frogs.path.forEach(([x, y], step) => {
+            // (each pad of the path comes up 180 ms after the one before and grows in over 260 ms; its ripple is gone by 650 ms)
+            const progress = raisedAt ? (now - raisedAt - step * 180) / 260 : 1;
+            if (progress <= 0) return;
+            const scale = Math.min(1, progress),
               cx = x * T + 8,
               cy = y * T + 9;
-            if (t < 2.5) {
-              c.strokeStyle = `rgba(220,255,230,${0.6 * (1 - t / 2.5)})`;
-              c.lineWidth = 1;
-              c.beginPath();
-              c.ellipse(cx, cy, 6 + t * 5, 3 + t * 2.5, 0, 0, Math.PI * 2);
-              c.stroke();
+            if (progress < 2.5) {
+              context.strokeStyle = `rgba(220,255,230,${0.6 * (1 - progress / 2.5)})`;
+              context.lineWidth = 1;
+              context.beginPath();
+              context.ellipse(cx, cy, 6 + progress * 5, 3 + progress * 2.5, 0, 0, Math.PI * 2);
+              context.stroke();
             }
-            drawPad(c, cx, cy, s < 1 ? s * 1.15 : 1);
+            drawPad(context, cx, cy, scale < 1 ? scale * 1.15 : 1);
           });
       },
     });
   }
-  const hookDim = (n) =>
-    (HOOK_IMG[n] ||= (() => {
-      const base = hookImg(n.slice(0, -4)),
-        cv = document.createElement('canvas'),
-        out = { complete: false, cv };
-      const make = () => {
-        cv.width = base.width;
-        cv.height = base.height;
-        const c = cv.getContext('2d');
-        c.drawImage(base, 0, 0);
-        const d = c.getImageData(0, 0, cv.width, cv.height),
-          p = d.data;
-        for (let i = 0; i < p.length; i += 4) {
-          const g = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) * 0.55;
-          p[i] = p[i] * 0.2 + g * 0.8;
-          p[i + 1] = p[i + 1] * 0.2 + g * 0.8;
-          p[i + 2] = p[i + 2] * 0.25 + g * 0.85;
+  const hookDim = (name) =>
+    (HOOK_IMG[name] ||= (() => {
+      const base = hookImg(name.slice(0, -4)),
+        dimCanvas = document.createElement('canvas'),
+        dimmed = { complete: false, cv: dimCanvas };
+      const paintDimmed = () => {
+        dimCanvas.width = base.width;
+        dimCanvas.height = base.height;
+        const dimCtx = dimCanvas.getContext('2d');
+        dimCtx.drawImage(base, 0, 0);
+        const imageData = dimCtx.getImageData(0, 0, dimCanvas.width, dimCanvas.height),
+          pixels = imageData.data;
+        for (let i = 0; i < pixels.length; i += 4) {
+          // grey by the usual luminance weights, darkened to 55%; red and green keep a fifth of their colour, blue a quarter
+          const gray = (pixels[i] * 0.3 + pixels[i + 1] * 0.59 + pixels[i + 2] * 0.11) * 0.55;
+          pixels[i] = pixels[i] * 0.2 + gray * 0.8;
+          pixels[i + 1] = pixels[i + 1] * 0.2 + gray * 0.8;
+          pixels[i + 2] = pixels[i + 2] * 0.25 + gray * 0.85;
         }
-        c.putImageData(d, 0, 0);
-        out.complete = true;
+        dimCtx.putImageData(imageData, 0, 0);
+        dimmed.complete = true;
       };
-      if (base.complete && base.width) make();
-      else base.addEventListener('load', make);
-      return out;
+      if (base.complete && base.width) paintDimmed();
+      else base.addEventListener('load', paintDimmed);
+      return dimmed;
     })());
-  const picked = (it) => {
-    const v = save?.flags?.['pick:' + pickId(it)];
-    return it.daily ? v === HOOKS.today() : !!v;
+  const picked = (item) => {
+    const flagValue = save?.flags?.['pick:' + pickId(item)];
+    return item.daily ? flagValue === HOOKS.today() : !!flagValue;
   }; // (an area hook's daily find: its flag is the day it was taken)
-  const itemAt = (tx, ty) => (map.items || []).find((it) => it.x === tx && it.y === ty && !picked(it));
+  const itemAt = (tx, ty) => (map.items || []).find((item) => item.x === tx && item.y === ty && !picked(item));
+  /** Saves the player's spot, steps, flags, play time and Repel to the server (advSave); not while the title's backdrop is up. */
   function persist() {
-    if (!save || !P || vista) return;
+    if (!save || !player || vista) return;
     distSinceSave = 0; // (vista: the title's backdrop is not where the player stands)
     const now = performance.now();
-    save.playMs = (save.playMs || 0) + (now - playT0);
-    playT0 = now;
+    save.playMs = (save.playMs || 0) + (now - playTimeStart);
+    playTimeStart = now;
     sendMsg({
       t: 'advSave',
       save: {
         map: map.id,
-        x: tileOf(P.x),
-        y: tileOf(P.y),
-        face: P.face,
+        x: tileOf(player.x),
+        y: tileOf(player.y),
+        face: player.face,
         steps: save.steps,
         flags: save.flags,
         playMs: save.playMs,
@@ -1078,14 +1178,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       },
     });
   }
-  const setFlag = (f) => {
-    save.flags[f] = true;
+  const setFlag = (flag) => {
+    save.flags[flag] = true;
     persist();
   };
 
   // ---------------------------------------------------------------- text box and choices
+  /**
+   * Opens the text box on lines (a string or a list; {player}, {rival} and {starter} filled in), with who's name tag if given.
+   * then() runs once the last line is passed (at once when there are none). sayP is the same as a promise.
+   */
   function say(lines, then, who) {
-    lines = (Array.isArray(lines) ? lines : [lines]).filter(Boolean).map((l) => fill(String(l)));
+    lines = (Array.isArray(lines) ? lines : [lines]).filter(Boolean).map((line) => fill(String(line)));
     if (!lines.length) {
       then?.();
       return;
@@ -1093,106 +1197,107 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     text = { lines, i: 0, then, at: frame };
     $('advText').hidden = false;
     $('advText').querySelector('span').textContent = lines[0];
-    const w = $('advText').querySelector('.hl-who');
-    w.hidden = !who;
-    w.textContent = who ? fill(who) : '';
+    const whoTag = $('advText').querySelector('.hl-who');
+    whoTag.hidden = !who;
+    whoTag.textContent = who ? fill(who) : '';
   }
-  const sayP = (lines, who) => new Promise((r) => say(lines, r, who));
+  const sayP = (lines, who) => new Promise((resolve) => say(lines, resolve, who));
   // the hero (or a file's trainer) facing the camera on a 32 x 32 canvas (the title's file cards, the trainer card)
-  const heroFace = (c, key, n = 0) => {
+  const heroFace = (faceCanvas, key, tries = 0) => {
     key ||= heroKey();
     stripOf(key).then(() => {
       const img = strips[key];
       if (!img?.width) {
-        if (n < 12) setTimeout(() => heroFace(c, key, n + 1), 500);
+        if (tries < 12) setTimeout(() => heroFace(faceCanvas, key, tries + 1), 500);
         return;
       }
-      const g = c.getContext('2d');
-      g.imageSmoothingEnabled = false;
-      g.drawImage(img, STRIP.down * 32, 0, 32, 32, 0, 1, 32, 32);
+      const faceCtx = faceCanvas.getContext('2d');
+      faceCtx.imageSmoothingEnabled = false;
+      faceCtx.drawImage(img, STRIP.down * 32, 0, 32, 32, 0, 1, 32, 32);
     });
   };
   // a Pokémon's picture on a 32 x 32 canvas, filling it: the sheet's frame is mostly air, so the drawn part is found and shown as
   // big as whole pixels allow (the title's file cards, the healing card)
-  const fitIcon = (c, key, n = 0) => {
+  const fitIcon = (iconCanvas, key, tries = 0) => {
     iconOf(key).then((img) => {
-      const r = roster?.[key]?.icon;
-      if (!img || !r) {
-        if (n < 12) setTimeout(() => fitIcon(c, key, n + 1), 500);
+      const icon = roster?.[key]?.icon;
+      if (!img || !icon) {
+        if (tries < 12) setTimeout(() => fitIcon(iconCanvas, key, tries + 1), 500);
         return;
       }
-      const g = c.getContext('2d');
-      g.imageSmoothingEnabled = false;
+      const iconCtx = iconCanvas.getContext('2d');
+      iconCtx.imageSmoothingEnabled = false;
       let x0 = 0,
         y0 = 0,
-        w = r.w,
-        h = r.h;
+        w = icon.w,
+        h = icon.h;
       try {
-        const t = document.createElement('canvas');
-        t.width = r.w;
-        t.height = r.h;
-        const tg = t.getContext('2d');
-        tg.drawImage(img, 0, 0, r.w, r.h, 0, 0, r.w, r.h);
-        const d = tg.getImageData(0, 0, r.w, r.h).data;
-        let ax = r.w,
-          ay = r.h,
-          bx = -1,
-          by = -1;
-        for (let y = 0; y < r.h; y++)
-          for (let x = 0; x < r.w; x++)
-            if (d[(y * r.w + x) * 4 + 3] > 40) {
-              if (x < ax) ax = x;
-              if (x > bx) bx = x;
-              if (y < ay) ay = y;
-              if (y > by) by = y;
+        const scratch = document.createElement('canvas');
+        scratch.width = icon.w;
+        scratch.height = icon.h;
+        const scratchCtx = scratch.getContext('2d');
+        scratchCtx.drawImage(img, 0, 0, icon.w, icon.h, 0, 0, icon.w, icon.h);
+        const pixels = scratchCtx.getImageData(0, 0, icon.w, icon.h).data;
+        let minX = icon.w,
+          minY = icon.h,
+          maxX = -1,
+          maxY = -1;
+        for (let y = 0; y < icon.h; y++)
+          for (let x = 0; x < icon.w; x++)
+            if (pixels[(y * icon.w + x) * 4 + 3] > 40) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
             }
-        if (bx >= ax) {
-          x0 = ax;
-          y0 = ay;
-          w = bx - ax + 1;
-          h = by - ay + 1;
+        if (maxX >= minX) {
+          x0 = minX;
+          y0 = minY;
+          w = maxX - minX + 1;
+          h = maxY - minY + 1;
         }
       } catch {}
-      const f = Math.min(32 / w, 32 / h),
-        k = f >= 1 ? Math.floor(f) : f;
-      g.drawImage(img, x0, y0, w, h, Math.round((32 - w * k) / 2), Math.round((32 - h * k) / 2), w * k, h * k);
+      const fit = Math.min(32 / w, 32 / h),
+        scale = fit >= 1 ? Math.floor(fit) : fit;
+      iconCtx.drawImage(img, x0, y0, w, h, Math.round((32 - w * scale) / 2), Math.round((32 - h * scale) / 2), w * scale, h * scale);
     });
   };
   // healing is seen, not only told: the party as it was, each Pokémon's bar filling in turn (a fainted one wakes), then all six
   // lit. healCard(partySnap()) -> a function that takes the card away; its .done resolves when the last bar is full.
-  const partySnap = () => (save?.party || []).map((p) => ({ key: p.key, hp: Math.max(0, Math.min(1, +p.hp || 0)), name: monName(p) }));
-  function healCard(was) {
-    const c = document.createElement('div');
-    c.className = 'hl-heal';
-    const mons = [];
-    for (const p of was) {
-      const m = document.createElement('div');
-      m.className = 'hl-heal-mon' + (p.hp <= 0 ? ' fnt' : '');
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = 32;
-      fitIcon(cv, p.key);
+  const partySnap = () =>
+    (save?.party || []).map((mon) => ({ key: mon.key, hp: Math.max(0, Math.min(1, +mon.hp || 0)), name: monName(mon) }));
+  function healCard(before) {
+    const card = document.createElement('div');
+    card.className = 'hl-heal';
+    const slots = [];
+    for (const mon of before) {
+      const slot = document.createElement('div');
+      slot.className = 'hl-heal-mon' + (mon.hp <= 0 ? ' fnt' : '');
+      const iconCanvas = document.createElement('canvas');
+      iconCanvas.width = iconCanvas.height = 32;
+      fitIcon(iconCanvas, mon.key);
       const bar = document.createElement('i');
-      bar.style.setProperty('--k', p.hp);
-      bar.style.setProperty('--c', p.hp > 0.5 ? '#3fd06a' : p.hp > 0.2 ? '#f3c63a' : '#f04a3a');
-      m.append(cv, Object.assign(document.createElement('b'), { textContent: p.name }), bar);
-      c.append(m);
-      mons.push([m, bar]);
+      bar.style.setProperty('--k', mon.hp);
+      bar.style.setProperty('--c', mon.hp > 0.5 ? '#3fd06a' : mon.hp > 0.2 ? '#f3c63a' : '#f04a3a');
+      slot.append(iconCanvas, Object.assign(document.createElement('b'), { textContent: mon.name }), bar);
+      card.append(slot);
+      slots.push([slot, bar]);
     }
-    $('advText').parentNode.append(c);
-    requestAnimationFrame(() => c.classList.add('on'));
+    $('advText').parentNode.append(card);
+    requestAnimationFrame(() => card.classList.add('on'));
     root.classList.add('hl-healing'); // (the HUD's own chips step away: two sets of bars said two things)
-    const off = () => {
-      c.classList.remove('on');
+    const hideCard = () => {
+      card.classList.remove('on');
       root.classList.remove('hl-healing');
       partyBox();
-      setTimeout(() => c.remove(), 180);
+      setTimeout(() => card.remove(), 180);
     };
-    off.done = new Promise((r) => {
-      mons.forEach(([m, bar], i) =>
+    hideCard.done = new Promise((resolve) => {
+      slots.forEach(([slot, bar], i) =>
         setTimeout(
           () => {
-            m.classList.remove('fnt');
-            m.classList.add('full');
+            slot.classList.remove('fnt');
+            slot.classList.add('full');
             bar.style.setProperty('--k', 1);
             bar.style.setProperty('--c', '#3fd06a');
             try {
@@ -1202,40 +1307,40 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           350 + i * 230,
         ),
       );
-      setTimeout(r, 350 + mons.length * 230 + 750);
+      setTimeout(resolve, 350 + slots.length * 230 + 750);
     });
-    return off;
+    return hideCard;
   }
   // an item comes into the Bag: its picture, its name and its pocket on a small card over the text box, for as long as its line is
   // up (web/adventure/itemicons.js). Returns the function that takes the card away.
   const POCKET_OF = { ball: 'Balls', heal: 'Medicine', status: 'Medicine', key: 'Key items', tm: 'TMs' };
-  function gotCard(id, n = 1) {
-    const it = W.ITEMS?.[id];
-    if (!it) return () => {};
-    const c = document.createElement('div');
-    c.className = 'hl-got';
+  function gotCard(id, count = 1) {
+    const item = world.ITEMS?.[id];
+    if (!item) return () => {};
+    const card = document.createElement('div');
+    card.className = 'hl-got';
     const pic = document.createElement('div');
     pic.className = 'hl-got-pic';
-    const tx = document.createElement('div');
-    tx.className = 'hl-got-tx';
-    const b = document.createElement('b');
-    b.textContent = (it.name || id) + (n > 1 ? ` ×${n}` : '');
-    const s = document.createElement('span');
-    s.textContent = `${POCKET_OF[it.kind] || 'Items'} pocket`;
-    tx.append(b, s);
-    c.append(pic, tx);
-    import('/adventure/itemicons.js').then(({ itemCanvas }) => pic.append(itemCanvas(id, it))).catch(() => {});
-    $('advText').parentNode.append(c);
+    const caption = document.createElement('div');
+    caption.className = 'hl-got-tx';
+    const itemName = document.createElement('b');
+    itemName.textContent = (item.name || id) + (count > 1 ? ` ×${count}` : '');
+    const pocket = document.createElement('span');
+    pocket.textContent = `${POCKET_OF[item.kind] || 'Items'} pocket`;
+    caption.append(itemName, pocket);
+    card.append(pic, caption);
+    import('/adventure/itemicons.js').then(({ itemCanvas }) => pic.append(itemCanvas(id, item))).catch(() => {});
+    $('advText').parentNode.append(card);
     requestAnimationFrame(() => {
-      const t = $('advText'),
-        wr = c.parentNode?.getBoundingClientRect();
-      if (!wr) return;
-      if (!t.hidden) c.style.bottom = Math.round(wr.bottom - t.getBoundingClientRect().top + 12) + 'px';
-      c.classList.add('on');
+      const textBox = $('advText'),
+        wrapRect = card.parentNode?.getBoundingClientRect();
+      if (!wrapRect) return;
+      if (!textBox.hidden) card.style.bottom = Math.round(wrapRect.bottom - textBox.getBoundingClientRect().top + 12) + 'px';
+      card.classList.add('on');
     });
     return () => {
-      c.classList.remove('on');
-      setTimeout(() => c.remove(), 180);
+      card.classList.remove('on');
+      setTimeout(() => card.remove(), 180);
     };
   }
   let lastSaid = null; // (the frame the text box last closed: a choice opened right after it keeps that line on screen)
@@ -1246,11 +1351,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     } catch {}
     text.i++; // (a pip as you move on through the text, Sondre 2026-11-30)
     if (text.i >= text.lines.length) {
-      const f = text.then;
+      const then = text.then;
       lastSaid = { at: frame };
       text = null;
       $('advText').hidden = true;
-      f?.();
+      then?.();
       return;
     }
     $('advText').querySelector('span').textContent = text.lines[text.i];
@@ -1261,12 +1366,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   const heroName = () => save?.hero?.name || me()?.name || 'Trainer',
     rivalName = () => save?.rival || 'Wren',
     heroKey = () => save?.hero?.trainer || me()?.trainer || 'red';
-  const fill = (s) => {
-    s = s
+  const fill = (line) => {
+    line = line
       .replace(/\{player\}/g, heroName())
       .replace(/\{rival\}/g, rivalName())
       .replace(/\{starter\}/g, save?.starter ? nameOf(save.starter) : 'your partner');
-    return save?.rival ? s.replace(/\bWren\b/g, save.rival).replace(/\bWREN\b/g, save.rival.toUpperCase()) : s;
+    return save?.rival ? line.replace(/\bWren\b/g, save.rival).replace(/\bWREN\b/g, save.rival.toUpperCase()) : line;
   };
   // a list to pick from: [{ label, sub?, icon?, off? }] -> Promise<index | null (B)>
   function choose(options, title, start) {
@@ -1274,14 +1379,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     box.replaceChildren();
     box.hidden = false;
     // (the question and its answers together: "Rest for a while?" used to vanish as Yes / No came up)
-    const tb = $('advText'),
-      keep = !title && !text && lastSaid && frame - lastSaid.at < 3;
+    const textBox = $('advText'),
+      keepLine = !title && !text && lastSaid && frame - lastSaid.at < 3;
     lastSaid = null;
-    if (keep) {
-      tb.hidden = false;
-      tb.classList.add('held');
+    if (keepLine) {
+      textBox.hidden = false;
+      textBox.classList.add('held');
     }
-    if (keep) root.style.setProperty('--hl-tb', tb.offsetHeight + 14 + 'px');
+    if (keepLine) root.style.setProperty('--hl-tb', textBox.offsetHeight + 14 + 'px');
     else if (options.length <= 3) root.style.removeProperty('--hl-tb');
     else root.style.setProperty('--hl-tb', '0px'); // (a short choice has one home, above the speech box's place at its right end, box or no box; a long list takes the height. Round 4)
     box.classList.toggle('yn', !title);
@@ -1289,176 +1394,200 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const list = document.createElement('div');
     list.className = 'hl-clist' + (options.length > 6 ? ' grid' : '');
     box.append(list);
-    return new Promise((res) => {
-      let sel = start ?? options.findIndex((o) => !o.off);
-      if (sel < 0) sel = 0;
-      const done = (i) => {
+    return new Promise((resolve) => {
+      let selected = start ?? options.findIndex((option) => !option.off);
+      if (selected < 0) selected = 0;
+      const finish = (index) => {
         box.hidden = true;
         choice = null;
         box.__cueUpd?.();
-        if (keep) {
-          tb.classList.remove('held');
-          if (!text) tb.hidden = true;
+        if (keepLine) {
+          textBox.classList.remove('held');
+          if (!text) textBox.hidden = true;
         }
-        if (i != null)
+        if (index != null)
           try {
             uiBlip();
           } catch {}
-        res(i);
+        resolve(index);
       };
-      const els = options.map((o, i) => {
-        const b = document.createElement('button');
-        b.className = 'hl-copt' + (o.off ? ' off' : '') + (o.danger ? ' danger' : '');
-        if (o.icon) {
-          const c = document.createElement('canvas');
-          c.width = 40;
-          c.height = 40;
-          b.append(c);
-          iconOf(o.icon).then((img) => {
+      const buttons = options.map((option, index) => {
+        const button = document.createElement('button');
+        button.className = 'hl-copt' + (option.off ? ' off' : '') + (option.danger ? ' danger' : '');
+        if (option.icon) {
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 40;
+          iconCanvas.height = 40;
+          button.append(iconCanvas);
+          iconOf(option.icon).then((img) => {
             if (!img) return;
-            const r = roster[o.icon].icon,
-              g = c.getContext('2d'),
-              k = Math.min(1.25, 40 / r.w, 40 / r.h);
-            g.imageSmoothingEnabled = false;
-            if (o.off) g.filter = 'grayscale(1) brightness(.5)';
-            g.drawImage(img, 0, 0, r.w, r.h, (40 - r.w * k) / 2, 40 - r.h * k, r.w * k, r.h * k);
+            const icon = roster[option.icon].icon,
+              iconCtx = iconCanvas.getContext('2d'),
+              scale = Math.min(1.25, 40 / icon.w, 40 / icon.h);
+            iconCtx.imageSmoothingEnabled = false;
+            if (option.off) iconCtx.filter = 'grayscale(1) brightness(.5)';
+            iconCtx.drawImage(img, 0, 0, icon.w, icon.h, (40 - icon.w * scale) / 2, 40 - icon.h * scale, icon.w * scale, icon.h * scale);
           });
         }
-        if (o.img) {
-          const c = document.createElement('canvas');
-          c.width = c.height = 44;
-          c.style.cssText = 'width:40px;height:40px;image-rendering:pixelated';
-          b.append(c); // (a picture: a trainer's face, cut out of its square like the rest: some came cut out and some on sky blue. Round 4)
-          loadImg(o.img).then((im) => {
-            if (!im?.width) return;
-            const g = c.getContext('2d', { willReadFrequently: true }),
-              k = Math.min(44 / im.width, 44 / im.height);
-            g.imageSmoothingEnabled = false;
-            g.drawImage(im, (44 - im.width * k) / 2, 44 - im.height * k, im.width * k, im.height * k);
-            cutFlat(g, 44, 44);
+        if (option.img) {
+          const faceCanvas = document.createElement('canvas');
+          faceCanvas.width = faceCanvas.height = 44;
+          faceCanvas.style.cssText = 'width:40px;height:40px;image-rendering:pixelated';
+          button.append(faceCanvas); // (a picture: a trainer's face, cut out of its square like the rest: some came cut out and some on sky blue. Round 4)
+          loadImg(option.img).then((picture) => {
+            if (!picture?.width) return;
+            const faceCtx = faceCanvas.getContext('2d', { willReadFrequently: true }),
+              scale = Math.min(44 / picture.width, 44 / picture.height);
+            faceCtx.imageSmoothingEnabled = false;
+            faceCtx.drawImage(
+              picture,
+              (44 - picture.width * scale) / 2,
+              44 - picture.height * scale,
+              picture.width * scale,
+              picture.height * scale,
+            );
+            cutFlat(faceCtx, 44, 44);
           });
         }
-        const t = document.createElement('span');
-        t.innerHTML = '<b></b><small></small>';
-        t.firstChild.textContent = o.label;
-        t.lastChild.textContent = o.sub || '';
-        b.append(t);
-        b.onclick = () => {
-          if (!o.off) done(i);
+        const label = document.createElement('span');
+        label.innerHTML = '<b></b><small></small>';
+        label.firstChild.textContent = option.label;
+        label.lastChild.textContent = option.sub || '';
+        button.append(label);
+        button.onclick = () => {
+          if (!option.off) finish(index);
         };
-        list.append(b);
-        return b;
+        list.append(button);
+        return button;
       });
-      const mark = () => els.forEach((e, i) => e.classList.toggle('sel', i === sel));
-      mark();
+      const markSelected = () => buttons.forEach((button, index) => button.classList.toggle('sel', index === selected));
+      markSelected();
       scrollCue(box);
       choice = {
-        key: (k) => {
-          const cols = options.length > 6 ? Math.max(1, Math.round(list.clientWidth / (els[0]?.offsetWidth || 1))) : 1;
-          if (k === 'up') sel = (sel - cols + options.length) % options.length;
-          if (k === 'down') sel = (sel + cols) % options.length;
-          if (k === 'left') sel = (sel - 1 + options.length) % options.length;
-          if (k === 'right') sel = (sel + 1) % options.length;
-          if (k === 'a' && !options[sel].off) return done(sel);
-          if (k === 'b') return done(null);
-          mark();
-          els[sel]?.scrollIntoView({ block: 'nearest' });
+        key: (key) => {
+          const columns = options.length > 6 ? Math.max(1, Math.round(list.clientWidth / (buttons[0]?.offsetWidth || 1))) : 1;
+          if (key === 'up') selected = (selected - columns + options.length) % options.length;
+          if (key === 'down') selected = (selected + columns) % options.length;
+          if (key === 'left') selected = (selected - 1 + options.length) % options.length;
+          if (key === 'right') selected = (selected + 1) % options.length;
+          if (key === 'a' && !options[selected].off) return finish(selected);
+          if (key === 'b') return finish(null);
+          markSelected();
+          buttons[selected]?.scrollIntoView({ block: 'nearest' });
         },
       };
     });
   }
-  const yesNo = async (q, danger) => {
-    if (q) await sayP(q);
+  const yesNo = async (question, danger) => {
+    if (question) await sayP(question);
     return (await choose([{ label: 'Yes', danger }, { label: 'No' }])) === 0;
   };
 
   // ---------------------------------------------------------------- moving
-  function wish() {
+  /**
+   * The way the player steers this frame: the touch stick, else the held keys (a unit vector), else the next step of a
+   * click-to-walk path; null for none. Steering by hand drops the path.
+   */
+  function wantedDirection() {
     if (stick) {
-      auto = null;
+      autoWalk = null;
       return stick;
     }
     const x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0),
       y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
-    const n = Math.hypot(x, y);
-    if (n) {
-      auto = null;
-      return { x: x / n, y: y / n };
+    const length = Math.hypot(x, y);
+    if (length) {
+      autoWalk = null;
+      return { x: x / length, y: y / length };
     }
-    return auto ? autoStep() : null;
+    return autoWalk ? autoStep() : null;
   }
   // Clicking with the mouse (Sondre 2026-11-30: "I should be able to use my mouse to interact with npcs, items etc by clicking on
   // them"): a person, an item, a sign or anything A works on: walk to the nearest tile beside it (across a counter too), face it and
   // press A; open ground or a door: walk there. Shortest path over the tiles; the keys or the stick take over at once.
-  let auto = null; // { path: [[tx, ty]...], i, face, act, still }
+  let autoWalk = null; // { path: [[tx, ty]...], i, face, act, still }
+  /**
+   * The next step of a click-to-walk path: straight towards its next tile. At its end the player faces the target and presses
+   * A on it; 40 frames without moving give up. Nothing while busy, talking or choosing.
+   */
   function autoStep() {
     if (busy || text || choice) return null;
-    const [tx, ty] = auto.path[auto.i],
-      dx = tx * T + T / 2 - P.x,
-      dy = ty * T + T - 3 - P.y;
+    const [tx, ty] = autoWalk.path[autoWalk.i],
+      dx = tx * T + T / 2 - player.x,
+      dy = ty * T + T - 3 - player.y;
     if (Math.abs(dx) < 1.6 && Math.abs(dy) < 1.6) {
-      if (++auto.i >= auto.path.length) {
-        const A = auto;
-        auto = null;
-        if (A.face) P.face = A.face;
-        if (A.act) pressA = true;
+      if (++autoWalk.i >= autoWalk.path.length) {
+        const finished = autoWalk;
+        autoWalk = null;
+        if (finished.face) player.face = finished.face;
+        if (finished.act) pressA = true;
         return null;
       }
       return autoStep();
     }
-    const k = `${Math.round(P.x)},${Math.round(P.y)}`;
-    if (k === auto.last) {
-      if (++auto.still > 40) {
-        auto = null;
+    const spotKey = `${Math.round(player.x)},${Math.round(player.y)}`;
+    if (spotKey === autoWalk.last) {
+      if (++autoWalk.still > 40) {
+        autoWalk = null;
         return null;
       }
     } else {
-      auto.last = k;
-      auto.still = 0;
+      autoWalk.last = spotKey;
+      autoWalk.still = 0;
     } // (stuck: someone in the way)
     return Math.abs(dx) >= 1.6 ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
   }
+  /** What a click at world (wx, wy) is on: a person (by body), an item, a sign, a bell, a wheel, a tree or a rock; else null. */
   function clickTarget(wx, wy) {
     const tx = Math.floor(wx / T),
       ty = Math.floor(wy / T);
-    const q = people.find((n) => Math.abs(wx - n.px) < 10 && wy > n.py - 28 && wy < n.py + 5);
-    if (q) return { tx: tileOf(q.px), ty: tileOf(q.py), person: q };
-    const it = (map.items || []).find((i) => !i.hidden && i.x === tx && i.y === ty && !picked(i));
-    if (it) return { tx, ty };
+    const person = people.find((candidate) => Math.abs(wx - candidate.px) < 10 && wy > candidate.py - 28 && wy < candidate.py + 5);
+    if (person) return { tx: tileOf(person.px), ty: tileOf(person.py), person: person };
+    const item = (map.items || []).find((candidate) => !candidate.hidden && candidate.x === tx && candidate.y === ty && !picked(candidate));
+    if (item) return { tx, ty };
     if (
       map.signAt(tx, ty) ||
-      (map.bells || []).some((b) => b.x === tx && b.y === ty) ||
-      (map.wheels || []).some((b) => b.x === tx && b.y === ty) ||
+      (map.bells || []).some((bell) => bell.x === tx && bell.y === ty) ||
+      (map.wheels || []).some((wheel) => wheel.x === tx && wheel.y === ty) ||
       'tR'.includes(map.at(tx, ty))
     )
       return { tx, ty };
     return null;
   }
+  /**
+   * Plans a click-to-walk path (autoWalk), breadth-first over free tiles, to a clicked tile or to a tile beside a clicked target
+   * (two away across a counter, three at a shop or a nurse's); a warp only as the goal. False when there is no way.
+   */
   function clickWalk(wx, wy) {
     const tx = Math.floor(wx / T),
       ty = Math.floor(wy / T),
-      tgt = clickTarget(wx, wy),
-      sx = tileOf(P.x),
-      sy = tileOf(P.y - 3);
-    const open = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && !blockedTile(x, y) && !personAt(x, y);
+      target = clickTarget(wx, wy),
+      sx = tileOf(player.x),
+      sy = tileOf(player.y - 3);
+    const canStand = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && !blockedTile(x, y) && !personAt(x, y);
     const goals = new Map(); // "x,y" -> the way to face from there
-    if (tgt) {
-      for (const [d, [ddx, ddy]] of Object.entries(DIRV)) {
-        for (const r of tgt.person?.D?.shop || tgt.person?.D?.heal ? [1, 2, 3] : [1, 2]) {
-          const gx = tgt.tx - ddx * r,
-            gy = tgt.ty - ddy * r;
-          if (r > 1 && !Array.from({ length: r - 1 }, (_, k) => blockedTile(tgt.tx - ddx * (k + 1), tgt.ty - ddy * (k + 1))).every(Boolean))
+    if (target) {
+      for (const [dir, [ddx, ddy]] of Object.entries(DIRV)) {
+        for (const reach of target.person?.D?.shop || target.person?.D?.heal ? [1, 2, 3] : [1, 2]) {
+          const gx = target.tx - ddx * reach,
+            gy = target.ty - ddy * reach;
+          if (
+            reach > 1 &&
+            !Array.from({ length: reach - 1 }, (_, step) => blockedTile(target.tx - ddx * (step + 1), target.ty - ddy * (step + 1))).every(
+              Boolean,
+            )
+          )
             continue;
-          /* (3: across the Mart's two-tile counter) */ if (open(gx, gy) || (gx === sx && gy === sy)) goals.set(`${gx},${gy}`, d);
+          /* (3: across the Mart's two-tile counter) */ if (canStand(gx, gy) || (gx === sx && gy === sy)) goals.set(`${gx},${gy}`, dir);
         }
       }
-    } else if (open(tx, ty) || map.warpAt(tx, ty)) goals.set(`${tx},${ty}`, null);
+    } else if (canStand(tx, ty) || map.warpAt(tx, ty)) goals.set(`${tx},${ty}`, null);
     if (!goals.size) return false;
-    const prev = new Map([[`${sx},${sy}`, null]]),
-      q = [[sx, sy]];
+    const cameFrom = new Map([[`${sx},${sy}`, null]]),
+      queue = [[sx, sy]];
     let end = null;
-    while (q.length && !end) {
-      const [x, y] = q.shift();
+    while (queue.length && !end) {
+      const [x, y] = queue.shift();
       if (goals.has(`${x},${y}`)) {
         end = [x, y];
         break;
@@ -1466,18 +1595,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       for (const [ddx, ddy] of Object.values(DIRV)) {
         const nx = x + ddx,
           ny = y + ddy,
-          k = `${nx},${ny}`;
-        if (prev.has(k)) continue;
-        if (!(open(nx, ny) || (goals.has(k) && map.warpAt(nx, ny)))) continue;
-        if (map.warpAt(nx, ny) && !goals.has(k)) continue;
-        prev.set(k, `${x},${y}`);
-        q.push([nx, ny]);
+          tileKey = `${nx},${ny}`;
+        if (cameFrom.has(tileKey)) continue;
+        if (!(canStand(nx, ny) || (goals.has(tileKey) && map.warpAt(nx, ny)))) continue;
+        if (map.warpAt(nx, ny) && !goals.has(tileKey)) continue;
+        cameFrom.set(tileKey, `${x},${y}`);
+        queue.push([nx, ny]);
       }
     }
     if (!end) return false;
     const path = [];
-    for (let k = `${end[0]},${end[1]}`; k; k = prev.get(k)) path.unshift(k.split(',').map(Number));
-    auto = { path: path.length > 1 ? path.slice(1) : path, i: 0, face: goals.get(`${end[0]},${end[1]}`), act: !!tgt, still: 0 };
+    for (let tileKey = `${end[0]},${end[1]}`; tileKey; tileKey = cameFrom.get(tileKey)) path.unshift(tileKey.split(',').map(Number));
+    autoWalk = { path: path.length > 1 ? path.slice(1) : path, i: 0, face: goals.get(`${end[0]},${end[1]}`), act: !!target, still: 0 };
     return true;
   }
   const FIELD_ITEM = {
@@ -1492,17 +1621,22 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // party, the sky a Flying-type
   const FIELD_BADGE = { cut: 1, smash: 2, surf: 3, flash: 4, dive: 5, fly: 7 },
     FIELD_TYPE = { surf: 'water', dive: 'water', fly: 'flying' };
-  const hasBadge = (n) => (save?.badges || []).some((id) => (W.GYMS?.[id]?.order || 0) === n);
-  const canField = (f) => {
+  // has the badge of the gym with this number in the gyms' order
+  const hasBadge = (order) => (save?.badges || []).some((id) => (world.GYMS?.[id]?.order || 0) === order);
+  const canField = (fieldMove) => {
     if (!save) return false;
-    if (save.flags['field:' + f]) return true;
-    if (!Object.keys(save.bag || {}).some((k) => W.ITEMS?.[k]?.field === f || FIELD_ITEM[f] === k)) return false;
-    if (FIELD_BADGE[f] && !hasBadge(FIELD_BADGE[f])) return false;
-    if (FIELD_TYPE[f] && !save.party.some((p) => p.hp > 0 && roster?.[p.key]?.types?.includes(FIELD_TYPE[f]))) return false;
+    if (save.flags['field:' + fieldMove]) return true;
+    if (!Object.keys(save.bag || {}).some((itemId) => world.ITEMS?.[itemId]?.field === fieldMove || FIELD_ITEM[fieldMove] === itemId))
+      return false;
+    if (FIELD_BADGE[fieldMove] && !hasBadge(FIELD_BADGE[fieldMove])) return false;
+    if (FIELD_TYPE[fieldMove] && !save.party.some((mon) => mon.hp > 0 && roster?.[mon.key]?.types?.includes(FIELD_TYPE[fieldMove])))
+      return false;
     return true;
   };
   const isLockedDoor = (x, y) =>
-    (map.objects || []).some((o) => o.door != null && x === o.x + o.door && y === o.y + o.h - 1) && !map.warpAt(x, y);
+    (map.objects || []).some(
+      (mapObject) => mapObject.door != null && x === mapObject.x + mapObject.door && y === mapObject.y + mapObject.h - 1,
+    ) && !map.warpAt(x, y);
   let fanOn = {}; // Corriden Gym: which fans run (map.fans / map.vents, web/adventure/maps.js)
   let vineOn = {}; // Fenmoor Gym: which vines are green (map.vines / map.bells)
   let poolHigh = {},
@@ -1512,41 +1646,54 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // over a reload; in through the front door they stand as Thorne left them (enter())
   const stoneOpen = (i) => !!save?.flags?.[`${map.id}:stone${i}`];
   const switchesDown = () => {
-    let n = 0;
-    while (map.switches && n < map.switches.length && save?.flags?.[`${map.id}:switch${n}`]) n++;
-    return n;
+    let count = 0;
+    while (map.switches && count < map.switches.length && save?.flags?.[`${map.id}:switch${count}`]) count++;
+    return count;
   };
   const bridgeUp = () => !!map.switches && switchesDown() === map.switches.length;
   const pitOpenAt = (x, y) => {
-    const i = map.pitTiles?.get(`${x},${y}`);
-    return i != null && stoneOpen(i);
+    const stoneIndex = map.pitTiles?.get(`${x},${y}`);
+    return stoneIndex != null && stoneOpen(stoneIndex);
   };
   let bridgeLift = 0; // (how far the bridge has risen, 0-1, drawn)
   const laneDir = (tx, ty) => {
-    const L = map.laneTiles?.get(`${tx},${ty}`);
-    return L && fanOn[L.fan] ? L.dir : null;
+    const lane = map.laneTiles?.get(`${tx},${ty}`);
+    return lane && fanOn[lane.fan] ? lane.dir : null;
   };
   let riding = false;
   const bikeOk = () => !map.indoor && !['cave', 'sky', 'underwater'].includes(map.biome); // (on the Bicycle: menu Use, useField)
   const cleared = new Set(); // small trees cut and boulders smashed (for this session: they are back next time the game is opened)
   let boulders = new Set(); // Strength boulders (map.boulders): where each stands now; back in place every time the map is entered
+  /**
+   * Whether tile (tx, ty) stops the player now: a boulder, the sunk bridge, open sky off a running lane, a Saltreach water step,
+   * water unless surfing, solid ground, a sign that blocks, a locked door, an item or a person. Each case says why below.
+   */
   const blockedTile = (tx, ty) => {
-    const ch = map.at(tx, ty);
+    const tileChar = map.at(tx, ty);
     if (boulders.has(`${tx},${ty}`)) return true;
     if (map.bridgeTiles?.has(`${tx},${ty}`) && !bridgeUp()) return true; // (Thornwick Gym: the bridge's deck lies sunk in the sand until the last switch-stone takes)
-    if (ch === 'V') return !laneDir(tx, ty); // open sky: only a running fan's lane holds you
-    if (map.pools && !map.poolStep(tileOf(P.x), tileOf(P.y), tx, ty, poolHigh) && !(tileOf(P.x) === tx && tileOf(P.y) === ty)) return true; // (Saltreach Gym: a drowned walkway, or a drop between the rim and a dry walkway)
+    if (tileChar === 'V') return !laneDir(tx, ty); // open sky: only a running fan's lane holds you
+    if (
+      map.pools &&
+      !map.poolStep(tileOf(player.x), tileOf(player.y), tx, ty, poolHigh) &&
+      !(tileOf(player.x) === tx && tileOf(player.y) === ty)
+    )
+      return true; // (Saltreach Gym: a drowned walkway, or a drop between the rim and a dry walkway)
     if (cleared.has(`${map.id}:${tx},${ty}`)) return !!personAt(tx, ty);
-    if (WATER.has(ch)) return !P.surf && !HOOKS.frogWalk(map.id, tx, ty, save?.flags); // water: only while surfing (or on Sourmire's risen lily pads, hooks.js FROGS)
-    if (P.surf && !WATER.has(ch) && 'VL'.includes(ch)) return true; // (from the water: onto any ground you could have surfed off, not open sky or a ledge; only sand, paths and open ground before, which left 22 waters on 13 maps you could surf into and never leave, Sourmire's south channel reported twice 2026-12-01/02: tools/advsurfexit.mjs)
+    if (WATER.has(tileChar)) return !player.surf && !HOOKS.frogWalk(map.id, tx, ty, save?.flags); // water: only while surfing (or on Sourmire's risen lily pads, hooks.js FROGS)
+    if (player.surf && !WATER.has(tileChar) && 'VL'.includes(tileChar)) return true; // (from the water: onto any ground you could have surfed off, not open sky or a ledge; only sand, paths and open ground before, which left 22 waters on 13 maps you could surf into and never leave, Sourmire's south channel reported twice 2026-12-01/02: tools/advsurfexit.mjs)
     if (map.solid(tx, ty) || !!map.signAt(tx, ty)?.bump || isLockedDoor(tx, ty)) return true;
     if (itemAt(tx, ty) && !itemAt(tx, ty).hidden) return true;
     return !!personAt(tx, ty);
   };
   // people block by their body, not just their tile (from below the tile let you stand inside someone): 11 px each side, 13 above
   // their feet, 12 below, so two sprites never overlap
-  const inBody = (x, y, n) => Math.abs(x - n.px) < 11 && y > n.py - 13 && y < n.py + 12;
-  const personHit = (x, y) => people.some((n) => inBody(x, y, n) && Math.hypot(x - n.px, y - n.py) < Math.hypot(P.x - n.px, P.y - n.py)); // (stepping away from someone you overlap is always allowed)
+  const inBody = (x, y, person) => Math.abs(x - person.px) < 11 && y > person.py - 13 && y < person.py + 12;
+  const personHit = (x, y) =>
+    people.some(
+      (person) => inBody(x, y, person) && Math.hypot(x - person.px, y - person.py) < Math.hypot(player.x - person.px, player.y - person.py),
+    ); // (stepping away from someone you overlap is always allowed)
+  /** Whether the feet's box (FOOT) at (x, y) is on a blocked tile, or the feet are in someone's body (personHit). */
   const blockedAt = (x, y) => {
     if (personHit(x, y)) return true;
     for (const [dx, dy] of [
@@ -1569,23 +1716,23 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       [FOOT.w, -FOOT.up],
       [-FOOT.w, FOOT.down],
       [FOOT.w, FOOT.down],
-    ].some(([a, b]) => blockedTile(tileOf(P.x + a), tileOf(P.y + b)));
+    ].some(([dx, dy]) => blockedTile(tileOf(player.x + dx), tileOf(player.y + dy)));
   function unstick() {
-    if (!P || !map || !feetBlocked()) return false;
-    const x0 = tileOf(P.x),
-      y0 = tileOf(P.y),
+    if (!player || !map || !feetBlocked()) return false;
+    const x0 = tileOf(player.x),
+      y0 = tileOf(player.y),
       seen = new Set([`${x0},${y0}`]),
-      q = [[x0, y0]];
-    while (q.length) {
-      const [x, y] = q.shift();
+      queue = [[x0, y0]];
+    while (queue.length) {
+      const [x, y] = queue.shift();
       if (Math.abs(x - x0) + Math.abs(y - y0) > 8) continue;
       const cx = x * T + T / 2,
         cy = y * T + T - 3;
-      if (!map.warpAt(x, y) && !blockedAt(cx, cy) && !people.some((n) => inBody(cx, cy, n))) {
-        P.x = cx;
-        P.y = cy;
-        P.tile = [x, y];
-        P.stuckT = 0;
+      if (!map.warpAt(x, y) && !blockedAt(cx, cy) && !people.some((person) => inBody(cx, cy, person))) {
+        player.x = cx;
+        player.y = cy;
+        player.tile = [x, y];
+        player.stuckT = 0;
         return true;
       }
       for (const [ddx, ddy] of [
@@ -1596,32 +1743,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ]) {
         const nx = x + ddx,
           ny = y + ddy,
-          k = `${nx},${ny}`;
-        if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || seen.has(k)) continue;
-        seen.add(k);
-        q.push([nx, ny]);
+          tileKey = `${nx},${ny}`;
+        if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || seen.has(tileKey)) continue;
+        seen.add(tileKey);
+        queue.push([nx, ny]);
       }
     }
     return false;
   }
   // Route 8's steam vents (hooks.js STEAM): stand on one while it blasts and the steam throws you across the lava to the ledge (and back)
   function steamJump() {
-    const tx = tileOf(P.x),
-      ty = tileOf(P.y),
-      v = HOOKS.steamVentAt(map.id, tx, ty);
-    if (!v) {
-      P.steamTold = null;
+    const tx = tileOf(player.x),
+      ty = tileOf(player.y),
+      vent = HOOKS.steamVentAt(map.id, tx, ty);
+    if (!vent) {
+      player.steamTold = null;
       return false;
     }
-    if (!HOOKS.ventBlasting(v)) {
-      if (HOOKS.ventRumbling(v) && P.steamTold !== 'rumble') {
-        P.steamTold = 'rumble';
+    if (!HOOKS.ventBlasting(vent)) {
+      if (HOOKS.ventRumbling(vent) && player.steamTold !== 'rumble') {
+        player.steamTold = 'rumble';
         shakeT = Math.max(shakeT, 4);
       }
       return false;
     }
-    P.slide = null;
-    P.moving = false;
+    player.slide = null;
+    player.moving = false;
     shakeT = Math.max(shakeT, 10);
     try {
       playSfx('e18_whoosh', 0.5);
@@ -1630,18 +1777,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       kind: 'fade',
       t: 0,
       then: () => {
-        P.x = v.to[0] * T + T / 2;
-        P.y = v.to[1] * T + T - 3;
-        P.tile = [v.to[0], v.to[1]];
-        P.face = v.face || 'down';
+        player.x = vent.to[0] * T + T / 2;
+        player.y = vent.to[1] * T + T - 3;
+        player.tile = [vent.to[0], vent.to[1]];
+        player.face = vent.face || 'down';
         followStep(true);
         persist();
       },
     };
-    const lines = P.steamSeen
+    const lines = player.steamSeen
       ? ['WHOOSH!']
       : ['FWOOOSH! The vent blasts {player} high into the air...', '...and down on the far side of the lava!'];
-    P.steamSeen = true;
+    player.steamSeen = true;
     setTimeout(() => say(lines), 500);
     return true;
   }
@@ -1652,72 +1799,72 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     gameCard = null;
   function buoyRace() {
     return new Promise((done) => {
-      const B = HOOKS.BUOYS;
+      const course = HOOKS.BUOYS;
       busy = {
         kind: 'fade',
         t: 0,
         then: () => {
-          const [x, y] = B.start;
-          P.x = x * T + T / 2;
-          P.y = y * T + T - 3;
-          P.tile = [x, y];
-          P.face = 'up';
-          P.surf = true;
-          P.slide = null;
-          P.told = null;
+          const [x, y] = course.start;
+          player.x = x * T + T / 2;
+          player.y = y * T + T - 3;
+          player.tile = [x, y];
+          player.face = 'up';
+          player.surf = true;
+          player.slide = null;
+          player.told = null;
           riding = false;
           followStep(true);
-          game = { kind: 'buoy', map: map.id, f: 0, count: B.count, next: 0, of: B.buoys.length + 1, done };
+          game = { kind: 'buoy', map: map.id, f: 0, count: course.count, next: 0, of: course.buoys.length + 1, done };
         },
       };
     });
   }
-  function endGame(r, lines) {
-    const g = game;
+  function endGame(outcome, lines) {
+    const race = game;
     game = null;
     if (lines) say(lines);
-    g.done(r);
+    race.done(outcome);
   }
   function stepGame() {
     // a frame you could move in
-    const g = game,
-      B = HOOKS.BUOYS;
-    if (map.id !== g.map || !P.surf) return endGame(null, ['{player} left the course. The race is off!']);
-    if (g.count > 0) {
-      if (--g.count % 50 === 0)
+    const race = game,
+      course = HOOKS.BUOYS;
+    if (map.id !== race.map || !player.surf) return endGame(null, ['{player} left the course. The race is off!']);
+    if (race.count > 0) {
+      if (--race.count % 50 === 0)
         try {
-          uiBlip(g.count ? 0.6 : 1);
+          uiBlip(race.count ? 0.6 : 1);
         } catch {}
       return;
     }
-    g.f++;
-    if (HOOKS.buoyReached(g.next, tileOf(P.x), tileOf(P.y))) {
-      g.next++;
-      g.hit = frame;
+    race.f++;
+    if (HOOKS.buoyReached(race.next, tileOf(player.x), tileOf(player.y))) {
+      race.next++;
+      race.hit = frame;
       try {
         uiBlip(0.8);
       } catch {}
-      if (g.next === g.of) return endGame({ frames: g.f });
+      if (race.next === race.of) return endGame({ frames: race.f });
     }
-    if (g.f > B.limit) endGame(null, ["Time's up! The race is over.", 'Talk to Marisol to try again.']);
+    if (race.f > course.limit) endGame(null, ["Time's up! The race is over.", 'Talk to Marisol to try again.']);
   }
   function drawGameMarks() {
     // in the world: a ring round the next mark, and an arrow by the player pointing to it
-    const m = HOOKS.buoyMark(game.next),
-      mx = (m[0] + 0.5) * T,
-      my = (m[1] + 0.5) * T,
-      k = 0.5 + 0.5 * Math.sin(frame * 0.15);
+    const mark = HOOKS.buoyMark(game.next),
+      mx = (mark[0] + 0.5) * T,
+      my = (mark[1] + 0.5) * T,
+      pulse = 0.5 + 0.5 * Math.sin(frame * 0.15);
     ctx.save();
-    ctx.strokeStyle = `rgba(255,236,120,${0.55 + 0.4 * k})`;
+    ctx.strokeStyle = `rgba(255,236,120,${0.55 + 0.4 * pulse})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(mx, my, 13 + 3 * k, 0, Math.PI * 2);
+    ctx.arc(mx, my, 13 + 3 * pulse, 0, Math.PI * 2);
     ctx.stroke();
-    const a = Math.atan2(my - (P.y - 8), mx - P.x),
-      d = Math.hypot(mx - P.x, my - (P.y - 8));
-    if (d > 40) {
-      ctx.translate(P.x + Math.cos(a) * 24, P.y - 8 + Math.sin(a) * 24);
-      ctx.rotate(a);
+    const angle = Math.atan2(my - (player.y - 8), mx - player.x),
+      dist = Math.hypot(mx - player.x, my - (player.y - 8));
+    if (dist > 40) {
+      ctx.translate(player.x + Math.cos(angle) * 24, player.y - 8 + Math.sin(angle) * 24);
+      ctx.rotate(angle);
       ctx.fillStyle = 'rgba(255,236,120,0.9)';
       ctx.strokeStyle = '#3a2a10';
       ctx.lineWidth = 1;
@@ -1734,7 +1881,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   function drawGameHud() {
     // on the screen: the clock and the count, the countdown, then the result card
-    const box = (x, y, w, h) => {
+    const drawPanel = (x, y, w, h) => {
       ctx.fillStyle = 'rgba(12,16,30,0.78)';
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, 18);
@@ -1747,49 +1894,53 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (game) {
-      const g = game,
-        B = HOOKS.BUOYS,
-        left = B.limit - g.f;
-      const TX = CW - 710; // (the clock stands in the top right, where the party's chips step away for the race: in the middle it hid the next buoy's ring when the buoy lay north. Round 4)
-      box(TX - 230, 28, 460, 112);
-      ctx.fillStyle = left < 600 && Math.floor(frame / 15) % 2 ? '#ff8a7a' : '#fff';
+      const race = game,
+        course = HOOKS.BUOYS,
+        framesLeft = course.limit - race.f;
+      const clockX = CW - 710; // (the clock stands in the top right, where the party's chips step away for the race: in the middle it hid the next buoy's ring when the buoy lay north. Round 4)
+      drawPanel(clockX - 230, 28, 460, 112);
+      ctx.fillStyle = framesLeft < 600 && Math.floor(frame / 15) % 2 ? '#ff8a7a' : '#fff';
       ctx.font = 'bold 60px Nunito, sans-serif';
-      ctx.fillText(HOOKS.raceTime(g.f), TX, 70);
-      ctx.fillStyle = frame - (g.hit || -99) < 30 ? '#ffe878' : '#c8d0e8';
+      ctx.fillText(HOOKS.raceTime(race.f), clockX, 70);
+      ctx.fillStyle = frame - (race.hit || -99) < 30 ? '#ffe878' : '#c8d0e8';
       ctx.font = 'bold 30px Nunito, sans-serif';
-      ctx.fillText(g.next < B.buoys.length ? `Buoy ${g.next + 1} of ${B.buoys.length}` : 'Back through the gate!', TX, 118);
-      if (g.count > 0 || g.f < 40) {
-        const n = Math.ceil(g.count / 50),
-          s = g.count > 0 ? String(n) : 'GO!',
-          p = g.count > 0 ? (g.count % 50 || 50) / 50 : 1 - g.f / 40; // (p: 1 when a number shows, 0 when it goes)
+      ctx.fillText(
+        race.next < course.buoys.length ? `Buoy ${race.next + 1} of ${course.buoys.length}` : 'Back through the gate!',
+        clockX,
+        118,
+      );
+      if (race.count > 0 || race.f < 40) {
+        const countdown = Math.ceil(race.count / 50),
+          label = race.count > 0 ? String(countdown) : 'GO!',
+          p = race.count > 0 ? (race.count % 50 || 50) / 50 : 1 - race.f / 40; // (p: 1 when a number shows, 0 when it goes)
         ctx.globalAlpha = Math.min(1, p * 4);
         ctx.font = `bold ${Math.round(250 + 60 * (1 - p))}px Nunito, sans-serif`;
         ctx.lineWidth = 16;
         ctx.strokeStyle = '#14182a';
-        ctx.strokeText(s, CW / 2, CH * 0.27);
-        ctx.fillStyle = g.count > 0 ? '#fff' : '#ffe878';
-        ctx.fillText(s, CW / 2, CH * 0.27);
+        ctx.strokeText(label, CW / 2, CH * 0.27);
+        ctx.fillStyle = race.count > 0 ? '#fff' : '#ffe878';
+        ctx.fillText(label, CW / 2, CH * 0.27);
         /* (large and above the rider, not on their head. Round 4) */ ctx.globalAlpha = 1;
       }
     }
     if (gameCard && !game) {
-      const c = gameCard,
-        a = Math.min(1, c.t / 12, (330 - c.t) / 20),
-        tier = HOOKS.BUOYS.tiers[c.tier],
-        col = ['#ffd84a', '#d8e2f0', '#e09a5a'][c.tier] || '#9aa4bc'; // (about five seconds, over Marisol's words)
-      if (++c.t > 330) gameCard = null;
-      ctx.globalAlpha = Math.max(0, a);
-      box(CW / 2 - 300, 150, 600, 230);
+      const card = gameCard,
+        alpha = Math.min(1, card.t / 12, (330 - card.t) / 20),
+        tier = HOOKS.BUOYS.tiers[card.tier],
+        color = ['#ffd84a', '#d8e2f0', '#e09a5a'][card.tier] || '#9aa4bc'; // (about five seconds, over Marisol's words)
+      if (++card.t > 330) gameCard = null;
+      ctx.globalAlpha = Math.max(0, alpha);
+      drawPanel(CW / 2 - 300, 150, 600, 230);
       ctx.fillStyle = '#c8d0e8';
       ctx.font = 'bold 30px Nunito, sans-serif';
       ctx.fillText('ROUTE 6 BUOY RACE', CW / 2, 192);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 76px Nunito, sans-serif';
-      ctx.fillText(HOOKS.raceTime(c.frames), CW / 2, 262);
-      ctx.fillStyle = col;
+      ctx.fillText(HOOKS.raceTime(card.frames), CW / 2, 262);
+      ctx.fillStyle = color;
       ctx.font = 'bold 40px Nunito, sans-serif';
-      ctx.fillText(tier ? `★ ${tier.name.toUpperCase()} ★` : 'NO MEDAL', CW / 2, c.best ? 318 : 330);
-      if (c.best) {
+      ctx.fillText(tier ? `★ ${tier.name.toUpperCase()} ★` : 'NO MEDAL', CW / 2, card.best ? 318 : 330);
+      if (card.best) {
         ctx.fillStyle = '#ffe878';
         ctx.font = 'bold 26px Nunito, sans-serif';
         ctx.fillText('NEW BEST!', CW / 2, 362);
@@ -1802,202 +1953,207 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // and it goes home to its lane. At the end of the path it slips under the garden door (hookrun.js catArrive).
   let catRun = null;
   function stepCat() {
-    const C = HOOKS.CAT,
-      n = personById('hook_cat');
-    if (map.id !== C.map || !n) {
+    const catPlan = HOOKS.CAT,
+      cat = personById('hook_cat');
+    if (map.id !== catPlan.map || !cat) {
       catRun = null;
       return;
     }
-    if (n.goal) return;
-    const d = Math.hypot(n.px - P.x, n.py - P.y) / T,
-      look = () => {
-        const ax = P.x - n.px,
-          ay = P.y - n.py;
-        n.face = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up';
+    if (cat.goal) return;
+    const tilesAway = Math.hypot(cat.px - player.x, cat.py - player.y) / T,
+      lookBack = () => {
+        const toPlayerX = player.x - cat.px,
+          toPlayerY = player.y - cat.py;
+        cat.face = Math.abs(toPlayerX) > Math.abs(toPlayerY) ? (toPlayerX > 0 ? 'right' : 'left') : toPlayerY > 0 ? 'down' : 'up';
       };
-    if (d > C.lost) {
+    if (tilesAway > catPlan.lost) {
       catRun = null;
-      n.px = C.home[0] * T + T / 2;
-      n.py = C.home[1] * T + T - 3;
-      n.face = 'down';
+      cat.px = catPlan.home[0] * T + T / 2;
+      cat.py = catPlan.home[1] * T + T - 3;
+      cat.face = 'down';
       return say(['The Meowth gave up waiting and wandered back to its lane.']);
     }
-    if (d > C.near + (catRun.i >= C.path.length ? 1 : 0)) return look();
-    if (catRun.i >= C.path.length) {
+    if (tilesAway > catPlan.near + (catRun.i >= catPlan.path.length ? 1 : 0)) return lookBack();
+    if (catRun.i >= catPlan.path.length) {
       catRun = null;
-      look();
+      lookBack();
       busy = { kind: 'wait' };
       Promise.resolve(hooks.run('catArrive')).finally(() => {
-        if (save.flags?.['hook:cat']) people = people.filter((q) => q.id !== 'hook_cat');
+        if (save.flags?.['hook:cat']) people = people.filter((person) => person.id !== 'hook_cat');
         if (busy?.kind === 'wait') busy = null;
       });
       return;
     }
-    const [x, y] = C.path[catRun.i++],
+    const [x, y] = catPlan.path[catRun.i++],
       gx = x * T + T / 2,
       gy = y * T + T - 3,
-      ax = gx - n.px,
-      ay = gy - n.py;
-    n.goal = [gx, gy];
-    n.sp = C.sp;
-    n.face = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up';
+      dx = gx - cat.px,
+      dy = gy - cat.py;
+    cat.goal = [gx, gy];
+    cat.sp = catPlan.sp;
+    cat.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
   }
-  function walk() {
+  /**
+   * One frame of the player's own moving: carried by a lane or a belt, sliding on ice, or steered (wantedDirection). It also
+   * crosses map edges, takes warps, hops ledges, pushes boulders, offers to surf and dive, counts steps and starts wild battles.
+   */
+  function stepPlayer() {
     if (steamJump()) return;
-    const under = laneDir(tileOf(P.x), tileOf(P.y)) || map.at(tileOf(P.x), tileOf(P.y));
-    if (PUSH[under] && !(under === 'v' && !laneDir(tileOf(P.x), tileOf(P.y)))) {
+    const under = laneDir(tileOf(player.x), tileOf(player.y)) || map.at(tileOf(player.x), tileOf(player.y));
+    if (PUSH[under] && !(under === 'v' && !laneDir(tileOf(player.x), tileOf(player.y)))) {
       // (a 'v' tile is Cinderhorn's and Highcrest's ground, not a belt: it carried you south)   // carried along: no steering until the lane ends or something stops you
       const [dx, dy] = PUSH[under],
-        sp = 1.8,
-        nx = P.x + dx * sp,
-        ny = P.y + dy * sp;
+        speed = 1.8,
+        nx = player.x + dx * speed,
+        ny = player.y + dy * speed;
       if (!blockedAt(nx, ny)) {
-        P.x = nx;
-        P.y = ny;
-        P.moving = true;
-        P.dist += sp;
-        P.face = dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down';
+        player.x = nx;
+        player.y = ny;
+        player.moving = true;
+        player.dist += speed;
+        player.face = dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down';
         afterMove();
         return;
       }
     }
     const onIce = under === 'i';
-    if (onIce && P.slide) {
+    if (onIce && player.slide) {
       // sliding on ice: no steering until it ends
-      const sx = P.x + P.slide.x * 2.2,
-        sy = P.y + P.slide.y * 2.2;
-      if (!blockedAt(sx, sy)) {
-        P.x = sx;
-        P.y = sy;
-        P.moving = true;
-        P.dist += 2.2;
-        const t = [tileOf(P.x), tileOf(P.y)];
-        if (t[0] !== P.tile[0] || t[1] !== P.tile[1]) {
-          P.tile = t;
-          const w = map.warpAt(t[0], t[1]);
-          if (w) {
-            P.slide = null;
-            return warpTo(w.to, w.tx, w.ty, w.face);
+      const slideX = player.x + player.slide.x * 2.2,
+        slideY = player.y + player.slide.y * 2.2;
+      if (!blockedAt(slideX, slideY)) {
+        player.x = slideX;
+        player.y = slideY;
+        player.moving = true;
+        player.dist += 2.2;
+        const tile = [tileOf(player.x), tileOf(player.y)];
+        if (tile[0] !== player.tile[0] || tile[1] !== player.tile[1]) {
+          player.tile = tile;
+          const warp = map.warpAt(tile[0], tile[1]);
+          if (warp) {
+            player.slide = null;
+            return warpTo(warp.to, warp.tx, warp.ty, warp.face);
           }
         }
         return;
       }
-      P.slide = null;
+      player.slide = null;
     }
-    if (!onIce) P.slide = null;
-    const v = wish();
-    P.moving = false;
-    if (!v) return;
-    if (onIce && !P.slide) {
-      const ax = Math.abs(v.x) > Math.abs(v.y);
-      P.slide = ax ? { x: Math.sign(v.x), y: 0 } : { x: 0, y: Math.sign(v.y) };
+    if (!onIce) player.slide = null;
+    const steer = wantedDirection();
+    player.moving = false;
+    if (!steer) return;
+    if (onIce && !player.slide) {
+      const alongX = Math.abs(steer.x) > Math.abs(steer.y);
+      player.slide = alongX ? { x: Math.sign(steer.x), y: 0 } : { x: 0, y: Math.sign(steer.y) };
     }
-    const bike = save.bag?.bicycle > 0 && bikeOk();
-    if (riding && (!bike || P.surf)) riding = false; // (off the bike indoors, in a cave, on the water)   // (the Bicycle: running is twice as fast outdoors)
-    const sp =
-      (P.surf ? SURF : riding && bike ? RUN * 1.6 : wantRun() ? (bike ? RUN * 1.6 : RUN) : WALK) * Math.min(1, Math.hypot(v.x, v.y)); // (riding: Use the Bicycle in the bag; Discord 2026-12-02, TheSwift: the bike seemed not to work, it only sped up a held Run)
-    P.face = Math.abs(v.x) > Math.abs(v.y) * 1.05 ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
+    const canBike = save.bag?.bicycle > 0 && bikeOk();
+    if (riding && (!canBike || player.surf)) riding = false; // (off the bike indoors, in a cave, on the water)   // (the Bicycle: running is twice as fast outdoors)
+    const speed =
+      (player.surf ? SURF : riding && canBike ? RUN * 1.6 : wantRun() ? (canBike ? RUN * 1.6 : RUN) : WALK) *
+      Math.min(1, Math.hypot(steer.x, steer.y)); // (riding: Use the Bicycle in the bag; Discord 2026-12-02, TheSwift: the bike seemed not to work, it only sped up a held Run)
+    player.face = Math.abs(steer.x) > Math.abs(steer.y) * 1.05 ? (steer.x > 0 ? 'right' : 'left') : steer.y > 0 ? 'down' : 'up';
     // off an edge: the next map (map.north/south/east/west), or lines saying why not
     // (the feet's box, not the foot point, meets the edge: with the point the box hit the border first and no edge was ever crossed on foot)
-    const fy = P.y + v.y * sp,
-      fx = P.x + v.x * sp;
+    const aheadY = player.y + steer.y * speed,
+      aheadX = player.x + steer.x * speed;
     const edge =
-      v.y < 0 && fy - FOOT.up < 1
+      steer.y < 0 && aheadY - FOOT.up < 1
         ? 'north'
-        : v.y > 0 && fy + FOOT.down > map.h * T - 1
+        : steer.y > 0 && aheadY + FOOT.down > map.h * T - 1
           ? 'south'
-          : v.x < 0 && fx - FOOT.w < 1
+          : steer.x < 0 && aheadX - FOOT.w < 1
             ? 'west'
-            : v.x > 0 && fx + FOOT.w > map.w * T - 1
+            : steer.x > 0 && aheadX + FOOT.w > map.w * T - 1
               ? 'east'
               : null;
     if (edge && map[edge]) {
-      const E = map[edge];
-      if (Array.isArray(E)) {
-        if (P.told !== edge) {
-          P.told = edge;
-          say(E);
+      const link = map[edge];
+      if (Array.isArray(link)) {
+        if (player.told !== edge) {
+          player.told = edge;
+          say(link);
         }
         return;
       }
-      if (E.needStarter && !save.starter) {
+      if (link.needStarter && !save.starter) {
         noPokemon();
         return;
       } // (the road out of town: not without a Pokémon)
       // an edge that needs something: a field move (the Sky Saddle off Mistral's cliff) or badges (the Victory Road gate)
-      const lacks = (E.needs && !canField(E.needs)) || (E.badges && (save.badges?.length || 0) < E.badges);
-      if (lacks) {
-        if (P.told !== edge) {
-          P.told = edge;
-          say(E.lines || ["You can't go that way yet."]);
+      const isLacking = (link.needs && !canField(link.needs)) || (link.badges && (save.badges?.length || 0) < link.badges);
+      if (isLacking) {
+        if (player.told !== edge) {
+          player.told = edge;
+          say(link.lines || ["You can't go that way yet."]);
         }
         return;
       }
-      if (E.beaten && [].concat(E.beaten).some((id) => !save.beaten?.[id])) {
-        if (P.told !== edge) {
-          P.told = edge;
-          say(E.notYet || ["You can't go that way yet."]);
+      if (link.beaten && [].concat(link.beaten).some((id) => !save.beaten?.[id])) {
+        if (player.told !== edge) {
+          player.told = edge;
+          say(link.notYet || ["You can't go that way yet."]);
         }
         return;
       } // (an edge after a battle: Wren before the Cloudway)
-      if (capped(E.to)) {
-        if (P.told !== edge) {
-          P.told = edge;
+      if (capped(link.to)) {
+        if (player.told !== edge) {
+          player.told = edge;
           capSay();
         }
         return;
       } // (the playtest's cap)
-      return goEdge(edge, E);
+      return goEdge(edge, link);
     }
-    const ox = P.x,
-      oy = P.y;
-    const nx = P.x + v.x * sp;
-    if (!blockedAt(nx, P.y)) P.x = nx;
-    else if (!v.y) nudge('y', Math.sign(v.x), sp);
-    const ny = P.y + v.y * sp;
-    if (!blockedAt(P.x, ny)) P.y = ny;
-    else if (!v.x) nudge('x', Math.sign(v.y), sp);
-    const moved = Math.hypot(P.x - ox, P.y - oy);
-    P.moving = moved > 0.05;
-    P.dist += moved;
+    const fromX = player.x,
+      fromY = player.y;
+    const nx = player.x + steer.x * speed;
+    if (!blockedAt(nx, player.y)) player.x = nx;
+    else if (!steer.y) nudge('y', Math.sign(steer.x), speed);
+    const ny = player.y + steer.y * speed;
+    if (!blockedAt(player.x, ny)) player.y = ny;
+    else if (!steer.x) nudge('x', Math.sign(steer.y), speed);
+    const moved = Math.hypot(player.x - fromX, player.y - fromY);
+    player.moving = moved > 0.05;
+    player.dist += moved;
     distSinceSave += moved;
-    P.stuckT = P.moving ? 0 : (P.stuckT || 0) + 1;
-    if (P.stuckT > 60 && feetBlocked()) unstick();
-    if (!P.moving) {
-      const [dx, dy] = DIRV[P.face],
-        tx = tileOf(P.x + dx * (FOOT.w + 3)),
-        ty = tileOf(P.y + dy * (dy < 0 ? FOOT.up + 3 : FOOT.down + 3)),
-        ch = map.at(tx, ty),
-        s = map.signAt(tx, ty);
-      if (s && isLockedDoor(tx, ty) && P.told !== `${tx},${ty}`) {
-        P.told = `${tx},${ty}`;
-        say(s.text);
-      } else if (WATER.has(ch) && !P.surf && P.told !== 'water') {
-        P.told = 'water';
+    player.stuckT = player.moving ? 0 : (player.stuckT || 0) + 1;
+    if (player.stuckT > 60 && feetBlocked()) unstick();
+    if (!player.moving) {
+      const [dx, dy] = DIRV[player.face],
+        tx = tileOf(player.x + dx * (FOOT.w + 3)),
+        ty = tileOf(player.y + dy * (dy < 0 ? FOOT.up + 3 : FOOT.down + 3)),
+        tileChar = map.at(tx, ty),
+        sign = map.signAt(tx, ty);
+      if (sign && isLockedDoor(tx, ty) && player.told !== `${tx},${ty}`) {
+        player.told = `${tx},${ty}`;
+        say(sign.text);
+      } else if (WATER.has(tileChar) && !player.surf && player.told !== 'water') {
+        player.told = 'water';
         if (canField('surf') && healthy().length) {
           busy = { kind: 'wait' };
-          yesNo('The water is calm and deep. Surf on it?').then((y) => {
+          yesNo('The water is calm and deep. Surf on it?').then((agreed) => {
             busy = null;
-            if (y) {
-              P.surf = true;
-              P.x += dx * 12;
-              P.y += dy * 12;
+            if (agreed) {
+              player.surf = true;
+              player.x += dx * 12;
+              player.y += dy * 12;
             }
           });
         }
-      } else if (ch === 'L' && dy > 0) {
-        P.y += T + 4;
-        P.dist += 16;
+      } else if (tileChar === 'L' && dy > 0) {
+        player.y += T + 4;
+        player.dist += 16;
       } // a ledge: hop down
       else if (boulders.has(`${tx},${ty}`)) {
         // Strength: lean on a boulder a moment and it moves (the Smash Glove with the Thicket Badge)
         if (!canField('smash')) {
-          if (P.told !== 'boulder') {
-            P.told = 'boulder';
+          if (player.told !== 'boulder') {
+            player.told = 'boulder';
             say(['A huge boulder. If only you were strong enough to push it...']);
           }
-        } else if (++P.pushT > 14) {
-          P.pushT = 0;
+        } else if (++player.pushT > 14) {
+          player.pushT = 0;
           const to = pushTarget(map, boulders, tx, ty, dx, dy, (x, y) => !!personAt(x, y) || !!itemAt(x, y));
           if (to) {
             boulders.delete(`${tx},${ty}`);
@@ -2012,76 +2168,76 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return;
     }
     if (
-      P.told === 'water'
-        ? moved > 0 && !WATER.has(map.at(tileOf(P.x + DIRV[P.face][0] * 10), tileOf(P.y + DIRV[P.face][1] * 8)))
-        : (P.told && !String(P.told).match(/^(north|south|east|west)$/)) ||
-          (P.told && moved > 0 && P.y > 20 && P.y < map.h * T - 20 && P.x > 20 && P.x < map.w * T - 20)
+      player.told === 'water'
+        ? moved > 0 && !WATER.has(map.at(tileOf(player.x + DIRV[player.face][0] * 10), tileOf(player.y + DIRV[player.face][1] * 8)))
+        : (player.told && !String(player.told).match(/^(north|south|east|west)$/)) ||
+          (player.told && moved > 0 && player.y > 20 && player.y < map.h * T - 20 && player.x > 20 && player.x < map.w * T - 20)
     )
-      P.told = null;
-    const t = [tileOf(P.x), tileOf(P.y)];
-    if (t[0] !== P.tile[0] || t[1] !== P.tile[1]) {
-      P.tile = t;
+      player.told = null;
+    const tile = [tileOf(player.x), tileOf(player.y)];
+    if (tile[0] !== player.tile[0] || tile[1] !== player.tile[1]) {
+      player.tile = tile;
       save.steps++;
       if (save.repel > 0 && !--save.repel) {
         persist();
         say(["The Repel's effect wore off."]);
       }
-      if (P.padLock && P.padLock !== `${t[0]},${t[1]}`) P.padLock = null;
-      if (P.surf && !WATER.has(map.at(t[0], t[1]))) P.surf = false; // stepped ashore
-      ventSwitch(t);
-      stageStep(t);
-      stoneStep(t);
-      if (vineSnap(t)) return;
-      if (padAt(t)) return;
-      const w = map.warpAt(t[0], t[1]);
+      if (player.padLock && player.padLock !== `${tile[0]},${tile[1]}`) player.padLock = null;
+      if (player.surf && !WATER.has(map.at(tile[0], tile[1]))) player.surf = false; // stepped ashore
+      ventSwitch(tile);
+      stageStep(tile);
+      stoneStep(tile);
+      if (vineSnap(tile)) return;
+      if (padStep(tile)) return;
+      const warp = map.warpAt(tile[0], tile[1]);
       if (
-        w &&
-        ((w.needs && !canField(w.needs)) ||
-          (w.badges && (save.badges?.length || 0) < w.badges) ||
-          (w.beaten && [].concat(w.beaten).some((id) => !save.beaten?.[id])) ||
-          (w.flag && !save.flags?.[w.flag]))
+        warp &&
+        ((warp.needs && !canField(warp.needs)) ||
+          (warp.badges && (save.badges?.length || 0) < warp.badges) ||
+          (warp.beaten && [].concat(warp.beaten).some((id) => !save.beaten?.[id])) ||
+          (warp.flag && !save.flags?.[warp.flag]))
       ) {
-        P.y -= DIRV[P.face][1] * 6;
-        P.x -= DIRV[P.face][0] * 6;
-        return say(w.lines || ["You can't go that way yet."]);
+        player.y -= DIRV[player.face][1] * 6;
+        player.x -= DIRV[player.face][0] * 6;
+        return say(warp.lines || ["You can't go that way yet."]);
       }
-      if (w && (w.mound || w.ladder)) {
+      if (warp && (warp.mound || warp.ladder)) {
         try {
-          playSfx(w.mound ? 'aa12pc_lift_rumble' : 'e18_whoosh', 0.4);
+          playSfx(warp.mound ? 'aa12pc_lift_rumble' : 'e18_whoosh', 0.4);
         } catch {}
         setTimeout(
           () =>
             say(
-              w.mound
+              warp.mound
                 ? ['{player} burrowed into the dig mound... and came up through the sand on a ledge above!']
                 : ["{player} climbed Dale's rope ladder up to the ledge above!"],
             ),
           500,
         );
       } // (Thornwick Gym: a dig mound lifts you to a fixed spot above)
-      if (w) return warpTo(w.to, w.tx, w.ty, w.face);
-      if (map.at(t[0], t[1]) === 'h' && P.surf && !game && canField('dive') && map.dive) {
+      if (warp) return warpTo(warp.to, warp.tx, warp.ty, warp.face);
+      if (map.at(tile[0], tile[1]) === 'h' && player.surf && !game && canField('dive') && map.dive) {
         busy = { kind: 'wait' };
-        yesNo('The sea is dark and deep here. Dive?').then((y) => {
+        yesNo('The sea is dark and deep here. Dive?').then((agreed) => {
           busy = null;
-          if (y) {
+          if (agreed) {
             const dk = (MAPS[map.dive.to]?.scaledBy || 1) / (map.scaledBy || 1);
-            warpTo(map.dive.to, map.dive.tx ?? Math.floor(t[0] * dk), map.dive.ty ?? Math.floor(t[1] * dk), 'down');
+            warpTo(map.dive.to, map.dive.tx ?? Math.floor(tile[0] * dk), map.dive.ty ?? Math.floor(tile[1] * dk), 'down');
           }
         });
         return;
       } // (dk: Route 6 is spaced out 1.25x, the reef below is not: the same spot, in the reef's tiles)
       if (!game && sight()) return; // (no trainer spots you mid-race)
-      const rs = hooks.stepAt(map, t[0], t[1]);
-      if (rs && !P.surf) {
+      const stepHook = hooks.stepAt(map, tile[0], tile[1]);
+      if (stepHook && !player.surf) {
         busy = { kind: 'wait' };
-        Promise.resolve(hooks.step(rs)).finally(() => {
+        Promise.resolve(hooks.step(stepHook)).finally(() => {
           if (busy?.kind === 'wait') busy = null;
         });
         return;
       } // (the mushroom ring: stepping in runs it, hookrun.js)
     }
-    const kind = game ? null : P.surf ? 'surf' : ENC_TILE[map.at(t[0], t[1])]; // (no wild Pokémon mid-race)
+    const kind = game ? null : player.surf ? 'surf' : ENC_TILE[map.at(tile[0], tile[1])]; // (no wild Pokémon mid-race)
     if (ventCheck()) return;
     if (kind && map.area) {
       grassDist += moved;
@@ -2089,16 +2245,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         grassDist -= GRASS_STEP;
         grassSteps++;
         if (!save.party.length && kind === 'grass') return noPokemon();
-        const A = W.AREAS?.[map.area],
+        const area = world.AREAS?.[map.area],
           mirror = kind === 'grass' && HOOKS.mirrorOn(save.flags, map.id),
-          rate = (A?.rate ?? 0.1) * (mirror ? HOOKS.RING.rate : 1); // (mirror: Glimmer Glade's mirror side, hooks.js RING)
+          rate = (area?.rate ?? 0.1) * (mirror ? HOOKS.RING.rate : 1); // (mirror: Glimmer Glade's mirror side, hooks.js RING)
         if (silent()) {
           if (!silentTold) {
             silentTold = true;
-            return say(W.SILENT[map.area].lines);
+            return say(world.SILENT[map.area].lines);
           }
         } else if (
-          A?.[kind]?.length &&
+          area?.[kind]?.length &&
           grassSteps > SAFE_STEPS &&
           !(save.repel > 0) &&
           Math.random() < rate * (kind === 'surf' ? 0.6 : 1) &&
@@ -2122,25 +2278,29 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // fire vents ('!', Emberfall's gym): each row flares on its own beat; stepping on a burning one sends you back to the door
   const ventHot = (tx, ty) => map.at(tx, ty) === '!' && Math.floor((frame + ty * 37) / 80) % 2 === 0;
+  /**
+   * After a step: a fall through swirling sand or an open pit (to the floor below), or a trap tile or a burning vent (back to the
+   * start of the stage, else the door). True when it took over.
+   */
   function ventCheck() {
-    if (map.fallTo && !busy && (map.at(tileOf(P.x), tileOf(P.y)) === '%' || pitOpenAt(tileOf(P.x), tileOf(P.y))))
-      return sinkFall(tileOf(P.x), tileOf(P.y)); // (Thornwick Gym: down to the floor below)
-    const trap = map.at(tileOf(P.x), tileOf(P.y)) === '%'; // a snapping vine (Fenmoor) or swirling sand (Thornwick): down and back to the door
-    if ((!trap && !ventHot(tileOf(P.x), tileOf(P.y))) || busy) return false;
+    if (map.fallTo && !busy && (map.at(tileOf(player.x), tileOf(player.y)) === '%' || pitOpenAt(tileOf(player.x), tileOf(player.y))))
+      return sinkFall(tileOf(player.x), tileOf(player.y)); // (Thornwick Gym: down to the floor below)
+    const trap = map.at(tileOf(player.x), tileOf(player.y)) === '%'; // a snapping vine (Fenmoor) or swirling sand (Thornwick): down and back to the door
+    if ((!trap && !ventHot(tileOf(player.x), tileOf(player.y))) || busy) return false;
     // the soft fail (POST_GYM3.md section 4): back to the start of the stage you are in, else to the door
-    const st = stageAt(tileOf(P.x), tileOf(P.y)),
-      door = (map.warps || []).find((w) => map.at(w.x, w.y) === 'D'),
-      to = st ? st.start : door && [door.x, door.y - 1];
-    P.slide = null;
+    const gymStage = stageAt(tileOf(player.x), tileOf(player.y)),
+      door = (map.warps || []).find((warp) => map.at(warp.x, warp.y) === 'D'),
+      to = gymStage ? gymStage.start : door && [door.x, door.y - 1];
+    player.slide = null;
     busy = {
       kind: 'fade',
       t: 0,
       then: () => {
         if (to) {
-          P.x = to[0] * T + T / 2;
-          P.y = to[1] * T + T - 3;
-          P.tile = [to[0], to[1]];
-          P.face = 'up';
+          player.x = to[0] * T + T / 2;
+          player.y = to[1] * T + T - 3;
+          player.tile = [to[0], to[1]];
+          player.face = 'up';
           followStep(true);
         }
       },
@@ -2150,7 +2310,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         say(
           trap
             ? map.trapLines || ['Whoa! You fell through to the floor below!']
-            : st
+            : gymStage
               ? ['Ouch! The flames pushed you back!']
               : ['Ouch! The flames pushed you back to the door!'],
         ),
@@ -2159,34 +2319,38 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     return true;
   }
   // a gym's stages: the one a tile is in, and the furthest reached (a save flag, for the guide's hints)
-  const stageAt = (x, y) => (map.stages || []).find((st) => x >= st.x && x < st.x + st.w && y >= st.y && y < st.y + st.h) || null;
+  const stageAt = (x, y) =>
+    (map.stages || []).find(
+      (gymStage) => x >= gymStage.x && x < gymStage.x + gymStage.w && y >= gymStage.y && y < gymStage.y + gymStage.h,
+    ) || null;
   const stageReached = () => +(save?.flags?.['stage:' + map.id] || 0);
   function stageStep([x, y]) {
     if (!map.stages) return;
-    const i = map.stages.indexOf(stageAt(x, y));
-    if (i > 0 && i > stageReached()) {
-      save.flags['stage:' + map.id] = i;
+    const stageIndex = map.stages.indexOf(stageAt(x, y));
+    if (stageIndex > 0 && stageIndex > stageReached()) {
+      save.flags['stage:' + map.id] = stageIndex;
       persist();
     }
   }
+  /** After being carried (a lane or a belt): what a new tile does (a stage, a warp, a vent, a pad) and whether a trainer sees you. */
   function afterMove() {
-    const t = [tileOf(P.x), tileOf(P.y)];
-    if (t[0] === P.tile[0] && t[1] === P.tile[1]) return;
-    P.tile = t;
-    stageStep(t);
-    const w = map.warpAt(t[0], t[1]);
-    if (w) return warpTo(w.to, w.tx, w.ty, w.face);
-    ventSwitch(t);
-    padAt(t);
+    const tile = [tileOf(player.x), tileOf(player.y)];
+    if (tile[0] === player.tile[0] && tile[1] === player.tile[1]) return;
+    player.tile = tile;
+    stageStep(tile);
+    const warp = map.warpAt(tile[0], tile[1]);
+    if (warp) return warpTo(warp.to, warp.tx, warp.ty, warp.face);
+    ventSwitch(tile);
+    padStep(tile);
     sight();
   }
   // Fenmoor Gym (map.vines, web/adventure/maps.js): a brown vine snaps under you and you drop to the same spot on the floor below
   function vineSnap([tx, ty]) {
-    const v = map.vineTiles?.get(`${tx},${ty}`);
-    if (!v || vineOn[v] || busy) return false;
+    const vineId = map.vineTiles?.get(`${tx},${ty}`);
+    if (!vineId || vineOn[vineId] || busy) return false;
     const to = map.fallTo,
       lines = map.fallLines || ['SNAP! The vine gave way!'];
-    P.slide = null;
+    player.slide = null;
     shakeT = Math.max(shakeT, 12);
     try {
       playSfx('aa12b_jaw_snap', 0.5);
@@ -2205,8 +2369,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // Thornwick Gym: swirling sand ('%', or a pit a pressure stone opened) swallows you and drops you to the same spot on map.fallTo
   function sinkFall(tx, ty) {
     const lines = map.fallLines || ['The sand swirled and swallowed you!'];
-    P.slide = null;
-    P.sink = frame;
+    player.slide = null;
+    player.sink = frame;
     shakeT = Math.max(shakeT, 10);
     try {
       playSfx('aa12b_sand_funnel', 0.5);
@@ -2226,11 +2390,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // before it has, and the last raises the bridge
   const MARKS = ['one mark', 'two marks', 'three marks', 'four marks'];
   function stoneStep([tx, ty]) {
-    const si = (map.stones || []).findIndex((q) => q.x === tx && q.y === ty);
-    if (si >= 0) {
-      if (stoneOpen(si)) return;
-      save.flags[`${map.id}:stone${si}`] = true;
-      map.stones[si].opened = frame;
+    const stoneIndex = (map.stones || []).findIndex((stone) => stone.x === tx && stone.y === ty);
+    if (stoneIndex >= 0) {
+      if (stoneOpen(stoneIndex)) return;
+      save.flags[`${map.id}:stone${stoneIndex}`] = true;
+      map.stones[stoneIndex].opened = frame;
       shakeT = Math.max(shakeT, 14);
       persist();
       try {
@@ -2240,90 +2404,98 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       say(['Clunk! The plain stone sank under your feet...', 'Somewhere in the gym, the sand began to swirl!']);
       return;
     }
-    const k = (map.switches || []).findIndex((q) => q.x === tx && q.y === ty),
-      n = switchesDown();
-    if (k < 0 || k < n) return;
+    const switchIndex = (map.switches || []).findIndex((plate) => plate.x === tx && plate.y === ty),
+      downCount = switchesDown();
+    if (switchIndex < 0 || switchIndex < downCount) return;
     try {
       playSfx('og11_thud', 0.5);
     } catch {}
-    const SW = map.switchText; // (Ironvale Gym: blue plates and a drawbridge, map.switchText; Thornwick's switch-stones otherwise)
-    if (k > n) {
-      map.switches[k].bounced = frame;
+    const plateText = map.switchText; // (Ironvale Gym: blue plates and a drawbridge, map.switchText; Thornwick's switch-stones otherwise)
+    if (switchIndex > downCount) {
+      map.switches[switchIndex].bounced = frame;
       say([
-        SW ? `Click... Plate ${SW.marks[k]} ${SW.bounce}.` : `Clunk... The stone with ${MARKS[k]} sank, then rose right back up.`,
+        plateText
+          ? `Click... Plate ${plateText.marks[switchIndex]} ${plateText.bounce}.`
+          : `Clunk... The stone with ${MARKS[switchIndex]} sank, then rose right back up.`,
         'It must not be its turn yet.',
       ]);
       return;
     }
-    save.flags[`${map.id}:switch${k}`] = true;
-    map.switches[k].pressed = frame;
+    save.flags[`${map.id}:switch${switchIndex}`] = true;
+    map.switches[switchIndex].pressed = frame;
     shakeT = Math.max(shakeT, 8);
     persist();
-    const took = SW ? `Click! Plate ${SW.marks[k]} ${SW.stay}.` : `Clunk! The stone with ${MARKS[k]} sank into the ledge and stayed down.`;
-    if (k < map.switches.length - 1) return say([took, `(${k + 1} of ${map.switches.length})`]);
+    const took = plateText
+      ? `Click! Plate ${plateText.marks[switchIndex]} ${plateText.stay}.`
+      : `Clunk! The stone with ${MARKS[switchIndex]} sank into the ledge and stayed down.`;
+    if (switchIndex < map.switches.length - 1) return say([took, `(${switchIndex + 1} of ${map.switches.length})`]);
     shakeT = Math.max(shakeT, 40);
     try {
       setTimeout(() => playSfx('d18th_rock_rise', 0.6), 300);
     } catch {}
-    say([took, SW ? SW.last : 'RUMBLE... The stone bridge rose up out of the sand!']);
+    say([took, plateText ? plateText.last : 'RUMBLE... The stone bridge rose up out of the sand!']);
   }
   // a bell flower (map.bells): ringing it swaps the colours of the vines it names
-  function ringBell(b) {
-    for (const v of b.swap) vineOn[v] = !vineOn[v];
-    b.rang = frame;
+  function ringBell(bell) {
+    for (const vineId of bell.swap) vineOn[vineId] = !vineOn[vineId];
+    bell.rang = frame;
     shakeT = Math.max(shakeT, 6);
     try {
       playSfx('e18_chime', 0.5);
     } catch {}
   }
   // a sluice wheel (Saltreach Gym, map.wheels): turning it fills the basins it names that are low and drains the ones that are high
-  function turnWheel(w) {
-    for (const p of w.pools) poolHigh[p] = !poolHigh[p];
-    w.turned = frame;
+  function turnWheel(wheel) {
+    for (const poolId of wheel.pools) poolHigh[poolId] = !poolHigh[poolId];
+    wheel.turned = frame;
     shakeT = Math.max(shakeT, 8);
     try {
       playSfx('og11_thud', 0.4);
     } catch {}
     say([
-      `{player} turned the ${w.great ? 'great valve' : 'sluice wheel'}!`,
-      ...w.pools.map((p) => `The ${p} basin ${poolHigh[p] ? 'is filling up to the brim!' : 'is draining away!'}`),
+      `{player} turned the ${wheel.great ? 'great valve' : 'sluice wheel'}!`,
+      ...wheel.pools.map((poolId) => `The ${poolId} basin ${poolHigh[poolId] ? 'is filling up to the brim!' : 'is draining away!'}`),
     ]);
   }
   // a vent in the clouds (map.vents): stepping on it flips the fans it points at
   function ventSwitch([tx, ty]) {
-    const v = (map.vents || []).find((q) => q.x === tx && q.y === ty);
-    if (!v) return;
-    for (const f of v.flip) fanOn[f] = !fanOn[f];
+    const vent = (map.vents || []).find((candidate) => candidate.x === tx && candidate.y === ty);
+    if (!vent) return;
+    for (const fanId of vent.flip) fanOn[fanId] = !fanOn[fanId];
     shakeT = Math.max(shakeT, 10);
     try {
       playSfx('aa12pb_sky_boom', 0.25);
     } catch {}
   }
   // a teleport pad (map.pads [{ x, y, tx, ty }]): a flash and you stand on its partner
-  function padAt([tx, ty]) {
-    const pd = (map.pads || []).find((q) => q.x === tx && q.y === ty);
-    if (!pd || P.padLock === `${tx},${ty}`) return false;
+  function padStep([tx, ty]) {
+    const pad = (map.pads || []).find((candidate) => candidate.x === tx && candidate.y === ty);
+    if (!pad || player.padLock === `${tx},${ty}`) return false;
     busy = {
       kind: 'fade',
       t: 0,
       then: () => {
-        P.x = pd.tx * T + T / 2;
-        P.y = pd.ty * T + T - 3;
-        P.tile = [pd.tx, pd.ty];
-        P.padLock = `${pd.tx},${pd.ty}`;
+        player.x = pad.tx * T + T / 2;
+        player.y = pad.ty * T + T - 3;
+        player.tile = [pad.tx, pad.ty];
+        player.padLock = `${pad.tx},${pad.ty}`;
         followStep(true);
       },
     };
     return true;
   }
-  function nudge(axis, dir, sp) {
-    for (const s of [1, -1])
-      for (let k = 1; k <= 6; k++) {
-        const x = axis === 'y' ? P.x + dir * sp : P.x + s * k,
-          y = axis === 'y' ? P.y + s * k : P.y + dir * sp;
+  /**
+   * Blocked going straight: slips up to 1 px a frame along axis towards a gap within 6 px (the + side tried first), so the
+   * corner of a wall does not stop the feet.
+   */
+  function nudge(axis, dir, speed) {
+    for (const side of [1, -1])
+      for (let step = 1; step <= 6; step++) {
+        const x = axis === 'y' ? player.x + dir * speed : player.x + side * step,
+          y = axis === 'y' ? player.y + side * step : player.y + dir * speed;
         if (!blockedAt(x, y)) {
-          if (axis === 'y') P.y += s * Math.min(sp, 1);
-          else P.x += s * Math.min(sp, 1);
+          if (axis === 'y') player.y += side * Math.min(speed, 1);
+          else player.x += side * Math.min(speed, 1);
           return;
         }
       }
@@ -2337,6 +2509,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     return !!capSet && !capSet.has(to);
   };
   const capSay = () => say(CAPS[capName]?.closed || ['The way on is closed for now.']);
+  /** Fades out, enters map to at (tx, ty) and saves; a map past the playtest's cap stays closed. */
   function warpTo(to, tx, ty, face) {
     if (capped(to)) {
       capSay();
@@ -2351,174 +2524,197 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       },
     };
   }
-  function goEdge(edge, E) {
+  function goEdge(edge, link) {
     // walk off one edge onto the matching edge of the next map
-    const N = MAPS[E.to];
-    if (!N) return;
-    const tx = tileOf(P.x),
-      ty = tileOf(P.y);
-    let nx = edge === 'east' ? 0 : edge === 'west' ? N.w - 1 : Math.max(0, Math.min(N.w - 1, tx + (E.dx || 0)));
-    let ny = edge === 'south' ? 0 : edge === 'north' ? N.h - 1 : Math.max(0, Math.min(N.h - 1, ty + (E.dy || 0)));
+    const nextMap = MAPS[link.to];
+    if (!nextMap) return;
+    const tx = tileOf(player.x),
+      ty = tileOf(player.y);
+    let nx = edge === 'east' ? 0 : edge === 'west' ? nextMap.w - 1 : Math.max(0, Math.min(nextMap.w - 1, tx + (link.dx || 0)));
+    let ny = edge === 'south' ? 0 : edge === 'north' ? nextMap.h - 1 : Math.max(0, Math.min(nextMap.h - 1, ty + (link.dy || 0)));
     // (a wider opening on this side than on the next map's, e.g. a spaced-out map beside one that isn't: land on the nearest
     // open tile of the next map's edge, however far along it is, never inside a tree)
-    const bad = (x, y) => N.solid(x, y) || (WATER.has(N.at(x, y)) && !P.surf); // (never into water on foot: Rustvein's west edge landed in Ironvale's river with no way ashore, found by the playthrough 2026-11-30)
-    if (bad(nx, ny)) {
-      const along = edge === 'north' || edge === 'south',
-        n = along ? N.w : N.h,
-        at = along ? nx : ny;
-      for (let d = 1; d < n; d++) {
-        const a = at - d,
-          b = at + d;
-        if (a >= 0 && !bad(along ? a : nx, along ? ny : a)) {
-          if (along) nx = a;
-          else ny = a;
+    const cannotLand = (x, y) => nextMap.solid(x, y) || (WATER.has(nextMap.at(x, y)) && !player.surf); // (never into water on foot: Rustvein's west edge landed in Ironvale's river with no way ashore, found by the playthrough 2026-11-30)
+    if (cannotLand(nx, ny)) {
+      const isAlongX = edge === 'north' || edge === 'south',
+        length = isAlongX ? nextMap.w : nextMap.h,
+        origin = isAlongX ? nx : ny;
+      for (let offset = 1; offset < length; offset++) {
+        const before = origin - offset,
+          after = origin + offset;
+        if (before >= 0 && !cannotLand(isAlongX ? before : nx, isAlongX ? ny : before)) {
+          if (isAlongX) nx = before;
+          else ny = before;
           break;
         }
-        if (b < n && !bad(along ? b : nx, along ? ny : b)) {
-          if (along) nx = b;
-          else ny = b;
+        if (after < length && !cannotLand(isAlongX ? after : nx, isAlongX ? ny : after)) {
+          if (isAlongX) nx = after;
+          else ny = after;
           break;
         }
       }
     }
-    warpTo(E.to, nx, ny, P.face);
+    warpTo(link.to, nx, ny, player.face);
   }
-  const healthy = () => (save?.party || []).filter((p) => p.hp > 0);
+  const healthy = () => (save?.party || []).filter((mon) => mon.hp > 0);
 
   // ---------------------------------------------------------------- talking, trainers, scenes
+  /**
+   * A pressed, the first that applies: talk to the person in front (or across a counter), pick up an item, a word with the
+   * follower, an area hook's spot, a bell, a wheel, a sign, fishing, or cutting a tree or smashing a rock.
+   */
   function interact() {
-    const [dx, dy] = DIRV[P.face],
-      tx = tileOf(P.x + dx * 11),
-      ty = tileOf(P.y - 3 + dy * 11);
+    const [dx, dy] = DIRV[player.face],
+      tx = tileOf(player.x + dx * 11),
+      ty = tileOf(player.y - 3 + dy * 11);
     // the nearest person in front of you by body, not by tile: people block by their body (11 px each side, 13 above, 12 below), so
     // you stop 22-25 px away, and a tile test a fixed 11 px ahead missed them whenever a tile edge fell in between (often side-on, or a
     // wanderer between tiles): A did nothing
     const ahead = people
-      .map((q) => {
-        const ax = q.px - P.x,
-          ay = q.py - P.y,
-          along = ax * dx + ay * dy,
-          across = Math.abs(ax * dy) + Math.abs(ay * dx);
-        return { q, along, across };
+      .map((person) => {
+        const toX = person.px - player.x,
+          toY = person.py - player.y,
+          along = toX * dx + toY * dy,
+          across = Math.abs(toX * dy) + Math.abs(toY * dx);
+        return { q: person, along, across };
       })
-      .filter((o) => o.along > 2 && o.along < 31 && o.across < 16)
+      .filter((entry) => entry.along > 2 && entry.along < 31 && entry.across < 16)
       .sort((a, b) => a.along - b.along)[0]?.q;
-    const far = personAt(tileOf(P.x + dx * 43), tileOf(P.y - 3 + dy * 43)); // (a clerk or nurse behind a two-tile-deep counter: the Mart's)
-    const n =
+    const far = personAt(tileOf(player.x + dx * 43), tileOf(player.y - 3 + dy * 43)); // (a clerk or nurse behind a two-tile-deep counter: the Mart's)
+    const person =
       ahead ||
       personAt(tx, ty) ||
-      personAt(tileOf(P.x + dx * 27), tileOf(P.y - 3 + dy * 27)) ||
+      personAt(tileOf(player.x + dx * 27), tileOf(player.y - 3 + dy * 27)) ||
       (far?.D?.shop || far?.D?.heal || far?.D?.bpShop || far?.D?.frontier ? far : null); // (across a counter; the Frontier's desks too)
-    if (n?.wildMon) return void touchWild(n);
-    if (n) return talk(n);
-    const it = itemAt(tx, ty) || itemAt(tileOf(P.x), tileOf(P.y));
-    if (it) {
+    if (person?.wildMon) return void touchWild(person);
+    if (person) return talk(person);
+    const item = itemAt(tx, ty) || itemAt(tileOf(player.x), tileOf(player.y));
+    if (item) {
       busy = { kind: 'wait' };
-      sendMsg({ t: 'advPickup', id: pickId(it), item: it.item, n: it.n || 1 });
+      // (advPickup: the server puts the item in the bag; the save that comes back has it picked)
+      sendMsg({ t: 'advPickup', id: pickId(item), item: item.item, n: item.n || 1 });
       waitSave().then(() => {
         busy = null;
-        if (picked(it))
-          gotItem(it.item, it.n || 1, `{player} found ${W.ITEMS?.[it.item]?.name || it.item}${(it.n || 1) > 1 ? ` ×${it.n}` : ''}!`);
+        if (picked(item))
+          gotItem(
+            item.item,
+            item.n || 1,
+            `{player} found ${world.ITEMS?.[item.item]?.name || item.item}${(item.n || 1) > 1 ? ` ×${item.n}` : ''}!`,
+          );
       });
       return;
     }
-    if (follow.key && Math.hypot(follow.x - (P.x + dx * 12), follow.y - (P.y + dy * 12)) < 10) {
-      const p = (save.party || []).find((q) => q.key === follow.key);
+    if (follow.key && Math.hypot(follow.x - (player.x + dx * 12), follow.y - (player.y + dy * 12)) < 10) {
+      const followerMon = (save.party || []).find((mon) => mon.key === follow.key);
       return say([
         [
-          `${monName(p)} is happy to be walking with you!`,
-          `${monName(p)} sniffs the air. It looks excited!`,
-          `${monName(p)} gives you a big smile.`,
-          `${monName(p)} is keeping a close eye on the tall grass.`,
+          `${monName(followerMon)} is happy to be walking with you!`,
+          `${monName(followerMon)} sniffs the air. It looks excited!`,
+          `${monName(followerMon)} gives you a big smile.`,
+          `${monName(followerMon)} is keeping a close eye on the tall grass.`,
         ][Math.floor(Math.random() * 4)],
       ]);
     }
-    const hs = hooks.spotAt(map, tx, ty);
-    if (hs) {
+    const hookSpot = hooks.spotAt(map, tx, ty);
+    if (hookSpot) {
       busy = { kind: 'wait' };
-      Promise.resolve(hooks.spot(hs)).finally(() => {
+      Promise.resolve(hooks.spot(hookSpot)).finally(() => {
         if (busy?.kind === 'wait') busy = null;
       });
       return;
     } // (an area hook: hookrun.js)
-    const bl = (map.bells || []).find((b) => b.x === tx && b.y === ty);
-    if (bl) return ringBell(bl);
-    const wh = (map.wheels || []).find((b) => b.x === tx && b.y === ty);
-    if (wh) return turnWheel(wh);
-    const s = map.signAt(tx, ty);
-    if (s) {
-      if (s.berry) return berryTree(s);
-      if (s.heal) return homeHeal(s);
-      if (s.pc) return pcBox(s);
-      if (s.pylon) return pylonSign(s);
-      return say(s.text);
+    const bell = (map.bells || []).find((spot) => spot.x === tx && spot.y === ty);
+    if (bell) return ringBell(bell);
+    const wheel = (map.wheels || []).find((spot) => spot.x === tx && spot.y === ty);
+    if (wheel) return turnWheel(wheel);
+    const sign = map.signAt(tx, ty);
+    if (sign) {
+      if (sign.berry) return berryTree(sign);
+      if (sign.heal) return homeHeal(sign);
+      if (sign.pc) return pcBox(sign);
+      if (sign.pylon) return pylonSign(sign);
+      return say(sign.text);
     }
-    const ch = map.at(tx, ty),
+    const tileChar = map.at(tx, ty),
       key = `${map.id}:${tx},${ty}`;
-    if ('wqh'.includes(ch) && !P.surf && map.biome !== 'underwater' && (W.SIDE?.RODS || []).some((r) => save.bag?.[r] > 0)) return fish();
-    if ((ch === 't' || ch === 'R') && !cleared.has(key)) {
-      const f = ch === 't' ? 'cut' : 'smash',
-        what = ch === 't' ? 'This tree looks like it can be cut down.' : 'A big boulder. It looks like it could be smashed.';
-      if (!canField(f))
-        return say([what, ch === 't' ? 'If only you had something sharp, like a Leaf Cutter...' : 'If only you had a Smash Glove...']);
+    if (
+      'wqh'.includes(tileChar) &&
+      !player.surf &&
+      map.biome !== 'underwater' &&
+      (world.SIDE?.RODS || []).some((rodId) => save.bag?.[rodId] > 0)
+    )
+      return fish();
+    if ((tileChar === 't' || tileChar === 'R') && !cleared.has(key)) {
+      const fieldMove = tileChar === 't' ? 'cut' : 'smash',
+        what = tileChar === 't' ? 'This tree looks like it can be cut down.' : 'A big boulder. It looks like it could be smashed.';
+      if (!canField(fieldMove))
+        return say([
+          what,
+          tileChar === 't' ? 'If only you had something sharp, like a Leaf Cutter...' : 'If only you had a Smash Glove...',
+        ]);
       busy = { kind: 'wait' };
-      yesNo(`${what} Use the ${ch === 't' ? 'Leaf Cutter' : 'Smash Glove'}?`).then((y) => {
+      yesNo(`${what} Use the ${tileChar === 't' ? 'Leaf Cutter' : 'Smash Glove'}?`).then((agreed) => {
         busy = null;
-        if (y) {
+        if (agreed) {
           cleared.add(key);
-          art.items = art.items.filter((o) => !(o.tile === key));
+          art.items = art.items.filter((artItem) => !(artItem.tile === key));
         }
       });
     }
   }
   // lines that change with the story (docs/adventure/WORLD_LIFE.md): D.says [{ if: { badges, flag, not, beaten, has }, lines }],
   // the last entry that matches wins; a show-me quest's need (D.give.need: { mon | type }) is checked against the party
-  const meets = (c) =>
-    !c ||
-    ((c.badges == null || (save.badges?.length || 0) >= c.badges) &&
-      (!c.flag || save.flags?.[c.flag]) &&
-      (!c.not || !save.flags?.[c.not]) &&
-      (!c.beaten || save.beaten?.[c.beaten]) &&
-      (!c.has || save.bag?.[c.has] > 0) &&
-      (!c.undone || threadUndone(save.flags, c.undone)) &&
-      (!c.symbol || hasSymbol())); // (undone: 'pylons' | 'stones' | 'caravan' still unfinished: rumours, secrets.js)
-  const hasSymbol = () => Object.keys(save?.flags || {}).some((k) => k.startsWith('symbol:')); // (a Frontier symbol: server/frontier.mjs)
-  const sayFor = (D) => {
-    let L = D.lines;
-    for (const x of D.says || []) if (meets(x.if)) L = x.lines;
-    return L;
+  const meets = (condition) =>
+    !condition ||
+    ((condition.badges == null || (save.badges?.length || 0) >= condition.badges) &&
+      (!condition.flag || save.flags?.[condition.flag]) &&
+      (!condition.not || !save.flags?.[condition.not]) &&
+      (!condition.beaten || save.beaten?.[condition.beaten]) &&
+      (!condition.has || save.bag?.[condition.has] > 0) &&
+      (!condition.undone || threadUndone(save.flags, condition.undone)) &&
+      (!condition.symbol || hasSymbol())); // (undone: 'pylons' | 'stones' | 'caravan' still unfinished: rumours, secrets.js)
+  const hasSymbol = () => Object.keys(save?.flags || {}).some((flag) => flag.startsWith('symbol:')); // (a Frontier symbol: server/frontier.mjs)
+  const linesFor = (data) => {
+    let lines = data.lines;
+    for (const variant of data.says || []) if (meets(variant.if)) lines = variant.lines;
+    return lines;
   };
   const hasNeed = (need) =>
     !need ||
     (((!need.mon && !need.type) ||
       (save.party || []).some(
-        (p) =>
-          (need.mon && (p.key === need.mon || p.key.replace(/[A-Z].*$/, '') === need.mon)) ||
-          (need.type && roster?.[p.key]?.types?.includes(need.type)),
+        (mon) =>
+          (need.mon && (mon.key === need.mon || mon.key.replace(/[A-Z].*$/, '') === need.mon)) ||
+          (need.type && roster?.[mon.key]?.types?.includes(need.type)),
       )) &&
       (!need.beaten || !!save.beaten?.[need.beaten]) &&
       (!need.item || save.bag?.[need.item] > 0) &&
       (!need.symbol || hasSymbol())); // (also: a trainer beaten first, an item carried)
-  async function talk(n) {
-    n.face = { up: 'down', down: 'up', left: 'right', right: 'left' }[P.face];
-    const D = n.D,
-      who = n.trainer ? `${D.cls || ''} ${D.name || ''}`.trim() : D.name || null;
+  /**
+   * Talking to a person, by what their data offers, the first that applies: a trainer (a battle, a rematch, the League again), a
+   * scene, a legendary, a nurse, a clerk, the ferry, the Frontier's desks and Exchange, an area hook, a move tutor, the Day-Care,
+   * a gym guide, else their lines and their gift.
+   */
+  async function talk(person) {
+    person.face = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.face];
+    const data = person.D,
+      who = person.trainer ? `${data.cls || ''} ${data.name || ''}`.trim() : data.name || null;
     busy = { kind: 'wait' };
     try {
-      if (n.trainer) {
+      if (person.trainer) {
         // after the Hall of Fame, a gym leader offers a rematch with a far stronger team (POST_GYM3.md step 11)
         // and the Elite Four and the Champion again, in order, ten levels up (the server keeps the round)
         const LEAGUE = ['elite_petra', 'elite_morrow', 'elite_bryn', 'elite_ottilie', 'champion_calder'],
-          li = LEAGUE.indexOf(n.id);
-        if (save.beaten[n.id] && save.flags.hallOfFame && li >= 0) {
-          if (save.flags['league2:' + n.id]) {
-            await sayP(D.after || ['Go on. The next room is waiting.'], who);
+          leagueIndex = LEAGUE.indexOf(person.id);
+        if (save.beaten[person.id] && save.flags.hallOfFame && leagueIndex >= 0) {
+          if (save.flags['league2:' + person.id]) {
+            await sayP(data.after || ['Go on. The next room is waiting.'], who);
             return;
           }
-          if (LEAGUE.slice(0, li).some((id) => !save.flags['league2:' + id])) {
+          if (LEAGUE.slice(0, leagueIndex).some((id) => !save.flags['league2:' + id])) {
             await sayP(
               [
-                li === 4
+                leagueIndex === 4
                   ? 'A Champion faces the Elite Four first. Every time.'
                   : 'The League is fought in order, Champion. Start with Petra.',
               ],
@@ -2528,242 +2724,264 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           }
           await sayP(
             [
-              li === 4 ? 'You came back through all four of them. Good.' : 'Back again, Champion? We have trained since you passed.',
+              leagueIndex === 4
+                ? 'You came back through all four of them. Good.'
+                : 'Back again, Champion? We have trained since you passed.',
               'This time, we hold nothing back.',
             ],
             who,
           );
           if (await yesNo('Battle again?')) {
-            await sayP(D.before || ['Here I come!'], who);
+            await sayP(data.before || ['Here I come!'], who);
             if (!healthy().length) {
               await sayP(['...You have no Pokémon that can fight! Come back later.'], who);
               return;
             }
             persist();
-            busy = { kind: 'flash', t: 0, trainer: n.id, rematch: true, asked: false };
+            busy = { kind: 'flash', t: 0, trainer: person.id, rematch: true, asked: false };
           }
           return;
         }
         // any other beaten trainer, from Gym 3 on: again, as often as you like, once you have left and come back (web/adventure/rematch.js)
         const tier = tierOf(save),
-          leader = Object.values(W.GYMS || {}).some((g) => g.leader === n.id);
-        if (save.beaten[n.id] && tier >= 1 && li < 0 && !D.partner) {
-          if (foughtHere.has(n.id)) {
-            await sayP([...(D.after || D.lose || ['...']).slice(0, 1), "Let me rest up. Come back another time and we'll go again!"], who);
+          leader = Object.values(world.GYMS || {}).some((gym) => gym.leader === person.id);
+        if (save.beaten[person.id] && tier >= 1 && leagueIndex < 0 && !data.partner) {
+          if (foughtHere.has(person.id)) {
+            await sayP(
+              [...(data.after || data.lose || ['...']).slice(0, 1), "Let me rest up. Come back another time and we'll go again!"],
+              who,
+            );
             return;
           }
-          const hi =
+          const greeting =
             tier === 4 && leader
               ? ["The Champion, back in my gym! I've been training too.", "How about it? A rematch, with everything I've got?"]
               : leader
                 ? ['Back for another go? My team has grown since our last battle.', 'Want to see?']
                 : [`Hey, it's you again! My team is ${TIER_NAME[tier]} now.`, 'How about a rematch?'];
-          await sayP(hi, who);
+          await sayP(greeting, who);
           if (await yesNo('Battle again?')) {
-            await sayP(D.before || ['Here I come!'], who);
+            await sayP(data.before || ['Here I come!'], who);
             if (!healthy().length) {
               await sayP(['...You have no Pokémon that can fight! Come back later.'], who);
               return;
             }
-            foughtHere.add(n.id);
+            foughtHere.add(person.id);
             persist();
-            busy = { kind: 'flash', t: 0, trainer: n.id, rematch: true, asked: false };
+            busy = { kind: 'flash', t: 0, trainer: person.id, rematch: true, asked: false };
           }
           return;
         }
-        if (save.beaten[n.id]) await sayP(D.after || D.lose || ['...'], who);
-        else await trainerBattle(n);
+        if (save.beaten[person.id]) await sayP(data.after || data.lose || ['...'], who);
+        else await trainerBattle(person);
         return;
       }
-      if (n.scene) {
+      if (person.scene) {
         busy = null;
-        await runScene(n.scene, n);
+        await runScene(person.scene, person);
         return;
       }
-      if (n.legend) {
-        await sayP(n.lines || [`${nameOf(n.legend.key)} looks at you. The air crackles with power!`], null);
+      if (person.legend) {
+        await sayP(person.lines || [`${nameOf(person.legend.key)} looks at you. The air crackles with power!`], null);
         if (!healthy().length) {
           await sayP(['...But your Pokémon are in no shape to battle.']);
           return;
         }
         busy = null;
         persist();
-        busy = { kind: 'flash', t: 0, legend: n.id, asked: false };
+        busy = { kind: 'flash', t: 0, legend: person.id, asked: false };
         return;
       }
-      if (D.heal) {
-        await sayP(sayFor(D) || ['Welcome to the Pokémon Center!', 'Shall I heal your Pokémon?'], who);
-        const was = partySnap();
-        sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(P.x), y: tileOf(P.y) } });
+      if (data.heal) {
+        await sayP(linesFor(data) || ['Welcome to the Pokémon Center!', 'Shall I heal your Pokémon?'], who);
+        const before = partySnap();
+        sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(player.x), y: tileOf(player.y) } });
         await waitSave();
-        const off = healCard(was);
+        const hideCard = healCard(before);
         areaJingle('heal');
-        await off.done;
+        await hideCard.done;
         await sayP(['Your Pokémon are fighting fit!', 'We hope to see you again!'], who);
-        off();
+        hideCard();
         return;
       }
-      if (D.shop) {
-        await sayP(D.lines || ['Welcome! How may I help you?'], who);
+      if (data.shop) {
+        await sayP(data.lines || ['Welcome! How may I help you?'], who);
         await ensureMenu();
-        if (menu?.shop) await menu.shop(D.shop);
+        if (menu?.shop) await menu.shop(data.shop);
         else toast('The shop is not open yet.');
         return;
       }
       // the Battle Frontier on Farwind Isle (server/frontier.mjs): the ferry both ways, the Tower's desk, the Exchange (BP)
-      if (D.ferry) {
-        await sayP(sayFor(D), who);
-        if (D.ferry.need && !save.flags?.[D.ferry.need]) return;
-        if (!(await yesNo(D.ferry.ask || 'Set sail?'))) return;
-        const to = MAPS[D.ferry.to],
-          at = to?.npcs?.find((x) => x.id === D.ferry.at);
-        if (!to) return;
+      if (data.ferry) {
+        await sayP(linesFor(data), who);
+        if (data.ferry.need && !save.flags?.[data.ferry.need]) return;
+        if (!(await yesNo(data.ferry.ask || 'Set sail?'))) return;
+        const destMap = MAPS[data.ferry.to],
+          ferryNpc = destMap?.npcs?.find((npc) => npc.id === data.ferry.at);
+        if (!destMap) return;
         await sayP(['All aboard! The sails fill with wind...']);
         busy = null;
-        warpTo(to.id, at ? at.x - 1 : (to.fly?.x ?? 1), at ? at.y : (to.fly?.y ?? 1), 'left');
+        warpTo(destMap.id, ferryNpc ? ferryNpc.x - 1 : (destMap.fly?.x ?? 1), ferryNpc ? ferryNpc.y : (destMap.fly?.y ?? 1), 'left');
         return;
       }
-      if (D.frontier) {
-        await towerDesk(who, D.frontier);
+      if (data.frontier) {
+        await towerDesk(who, data.frontier);
         return;
       }
-      if (D.bpShop) {
-        await sayP(D.lines || ['Welcome to the Exchange!'], who);
+      if (data.bpShop) {
+        await sayP(data.lines || ['Welcome to the Exchange!'], who);
         await ensureMenu();
-        if (menu?.shop) await menu.shop(D.bpShop, { bp: true });
+        if (menu?.shop) await menu.shop(data.bpShop, { bp: true });
         return;
       }
-      if (D.hook) return await hooks.npc(n, who); // (an area hook's person: hookrun.js)
-      if (D.tutor) return await tutor(n, who);
-      if (D.daycare) return await daycare(n, who);
-      if (n.stageLines?.length) {
-        await sayP(n.stageLines[Math.min(stageReached(), n.stageLines.length - 1)], who);
+      if (data.hook) return await hooks.npc(person, who); // (an area hook's person: hookrun.js)
+      if (data.tutor) return await tutor(person, who);
+      if (data.daycare) return await daycare(person, who);
+      if (person.stageLines?.length) {
+        await sayP(person.stageLines[Math.min(stageReached(), person.stageLines.length - 1)], who);
         return;
       } // (a gym guide: a hint for the stage you have reached)
-      const gave = D.give && save.flags['gift:' + (D.give.flag || n.id)];
-      await sayP(gave && D.after ? sayFor({ lines: D.after, says: D.afterSays }) : sayFor(D) || ['...'], who); // (afterSays: story lines once the gift is given)
-      if (D.give && !gave && !hasNeed(D.give.need)) {
-        if (D.need) await sayP(D.need, who);
+      const alreadyGiven = data.give && save.flags['gift:' + (data.give.flag || person.id)];
+      await sayP(alreadyGiven && data.after ? linesFor({ lines: data.after, says: data.afterSays }) : linesFor(data) || ['...'], who); // (afterSays: story lines once the gift is given)
+      if (data.give && !alreadyGiven && !hasNeed(data.give.need)) {
+        if (data.need) await sayP(data.need, who);
         return;
       }
-      if (D.give && !gave) {
-        sendMsg({ t: 'advTalk', npc: n.id });
+      if (data.give && !alreadyGiven) {
+        // (advTalk: the server hands over the person's gift and sets its 'gift:' flag)
+        sendMsg({ t: 'advTalk', npc: person.id });
         await waitSave();
-        if (!save.flags['gift:' + (D.give.flag || n.id)]) return;
-        const g = D.give,
-          got = g.item
-            ? `${W.ITEMS?.[g.item]?.name || g.item}${(g.n || 1) > 1 ? ` ×${g.n}` : ''}`
-            : g.mon
-              ? nameOf(g.mon.key)
-              : g.money
-                ? `₽${g.money}`
+        if (!save.flags['gift:' + (data.give.flag || person.id)]) return;
+        const gift = data.give,
+          giftName = gift.item
+            ? `${world.ITEMS?.[gift.item]?.name || gift.item}${(gift.n || 1) > 1 ? ` ×${gift.n}` : ''}`
+            : gift.mon
+              ? nameOf(gift.mon.key)
+              : gift.money
+                ? `₽${gift.money}`
                 : '';
-        if (g.item) await gotItem(g.item, g.n || 1, `{player} received ${got}!`);
+        if (gift.item) await gotItem(gift.item, gift.n || 1, `{player} received ${giftName}!`);
         else {
           areaJingle('item');
-          await sayP([`{player} received ${got}!`]);
+          await sayP([`{player} received ${giftName}!`]);
         }
-        if (D.giveScene) await runScene(D.giveScene, n);
-        else if (D.after) await sayP(D.after, who); // (a gift with its own scene: the Smash Glove)
+        if (data.giveScene) await runScene(data.giveScene, person);
+        else if (data.after) await sayP(data.after, who); // (a gift with its own scene: the Smash Glove)
       }
     } finally {
       if (busy?.kind === 'wait') busy = null;
     }
   }
-  async function tutor(n, who) {
-    const D = n.D,
-      TU = D.tutor;
-    await sayP(D.lines || ['I can teach your Pokémon a move!'], who);
-    const opts = TU.moves.map((id) => ({ label: moveName(id), sub: TU.price ? `₽${TU.price}` : 'Free' }));
-    opts.push({ label: 'No thanks' });
-    const i = await choose(opts, 'Teach which move?');
-    if (i == null || i >= TU.moves.length) return;
-    const mv = TU.moves[i],
-      fits = save.party.filter((p) => roster?.[p.key]?.pool?.some((x) => x.id === mv) && !p.moves.includes(mv));
-    if (!fits.length) {
+  async function tutor(person, who) {
+    const data = person.D,
+      offer = data.tutor;
+    await sayP(data.lines || ['I can teach your Pokémon a move!'], who);
+    const options = offer.moves.map((id) => ({ label: moveName(id), sub: offer.price ? `₽${offer.price}` : 'Free' }));
+    options.push({ label: 'No thanks' });
+    const pick = await choose(options, 'Teach which move?');
+    if (pick == null || pick >= offer.moves.length) return;
+    const moveId = offer.moves[pick],
+      learners = save.party.filter(
+        (partyMon) => roster?.[partyMon.key]?.pool?.some((entry) => entry.id === moveId) && !partyMon.moves.includes(moveId),
+      );
+    if (!learners.length) {
       await sayP(["None of your Pokémon can learn that one, I'm afraid."], who);
       return;
     }
-    const j = await choose(
-      fits.map((p) => ({ label: monName(p), sub: `Lv. ${p.level}`, icon: p.key })),
+    const monPick = await choose(
+      learners.map((partyMon) => ({ label: monName(partyMon), sub: `Lv. ${partyMon.level}`, icon: partyMon.key })),
       'Teach which Pokémon?',
     );
-    if (j == null) return;
-    const mon = fits[j];
+    if (monPick == null) return;
+    const mon = learners[monPick];
     let forget = null;
     if (mon.moves.length >= 4) {
-      forget = await pickForget(mon, mv);
+      forget = await pickForget(mon, moveId);
       if (forget == null) return;
     }
-    sendMsg({ t: 'advTutor', npc: n.id, move: mv, id: mon.id, forget });
+    // (advTutor: the server teaches the move to the Pokémon id, in place of the move forget picked when it knows four)
+    sendMsg({ t: 'advTutor', npc: person.id, move: moveId, id: mon.id, forget });
     await waitSave();
-    await sayP([`${monName(mon)} learned ${moveName(mv)}!`]);
+    await sayP([`${monName(mon)} learned ${moveName(moveId)}!`]);
   }
-  async function pickForget(mon, mv) {
+  async function pickForget(mon, moveId) {
     await ensureMenu();
-    if (menu?.forgetMove) return menu.forgetMove(mon, mv);
-    await sayP([`${monName(mon)} wants to learn ${moveName(mv)}, but it already knows four moves.`]);
-    const k = await choose(
-      [...mon.moves.map((id) => ({ label: moveName(id) })), { label: `Don't learn ${moveName(mv)}` }],
+    if (menu?.forgetMove) return menu.forgetMove(mon, moveId);
+    await sayP([`${monName(mon)} wants to learn ${moveName(moveId)}, but it already knows four moves.`]);
+    const pick = await choose(
+      [...mon.moves.map((id) => ({ label: moveName(id) })), { label: `Don't learn ${moveName(moveId)}` }],
       'Forget which move?',
     );
-    return k == null || k >= 4 ? null : k;
+    return pick == null || pick >= 4 ? null : pick;
   }
   // a trainer sees the player: "!", walks up, talks, battles
   function sight() {
-    for (const n of people) {
-      if (!n.trainer || save.beaten[n.id] || n.walking || (n.D.needsBeaten && [].concat(n.D.needsBeaten).some((id) => !save.beaten[id])))
+    for (const trainer of people) {
+      if (
+        !trainer.trainer ||
+        save.beaten[trainer.id] ||
+        trainer.walking ||
+        (trainer.D.needsBeaten && [].concat(trainer.D.needsBeaten).some((id) => !save.beaten[id]))
+      )
         continue; // (a boss after another waits: talk to it for its line)
-      const [dx, dy] = DIRV[n.face],
-        tx = tileOf(P.x),
-        ty = tileOf(P.y),
-        nx = tileOf(n.px),
-        ny = tileOf(n.py),
-        R = n.D.sight ?? 3;
-      const Wd = n.wide ?? n.D.wide ?? 0; // (wide: the rows either side count too, for a trainer holding a gate wider than one row: Wren in Corriden)
+      const [dx, dy] = DIRV[trainer.face],
+        tx = tileOf(player.x),
+        ty = tileOf(player.y),
+        nx = tileOf(trainer.px),
+        ny = tileOf(trainer.py),
+        range = trainer.D.sight ?? 3;
+      const wideRows = trainer.wide ?? trainer.D.wide ?? 0; // (wide: the rows either side count too, for a trainer holding a gate wider than one row: Wren in Corriden)
       const along = dx
-        ? Math.abs(ty - ny) <= Wd && Math.sign(tx - nx) === dx
+        ? Math.abs(ty - ny) <= wideRows && Math.sign(tx - nx) === dx
           ? Math.abs(tx - nx)
           : 0
-        : Math.abs(tx - nx) <= Wd && Math.sign(ty - ny) === dy
+        : Math.abs(tx - nx) <= wideRows && Math.sign(ty - ny) === dy
           ? Math.abs(ty - ny)
           : 0;
-      if (!along || along > R) continue;
-      let clear = true;
-      for (let k = 1; k < along; k++) if (map.solid(nx + dx * k, ny + dy * k)) clear = false;
-      if (!clear) continue;
+      if (!along || along > range) continue;
+      let isClear = true;
+      for (let k = 1; k < along; k++) if (map.solid(nx + dx * k, ny + dy * k)) isClear = false;
+      if (!isClear) continue;
       busy = { kind: 'wait' };
-      P.moving = false;
+      player.moving = false;
       (async () => {
-        await emote(n, '!', 50);
+        await emote(trainer, '!', 50);
         // where the trainer stops: the first tile clear of the player's feet, not just the tile next to their centre (Discord 2026-12-01
         // "Bug Lock": with the feet near that edge the trainer stopped on a tile the feet's box reached into, and every step was blocked)
-        const ft = dx > 0 ? tileOf(P.x - FOOT.w) : dx < 0 ? tileOf(P.x + FOOT.w) : dy > 0 ? tileOf(P.y - FOOT.up) : tileOf(P.y + FOOT.down);
-        const sx = dx > 0 ? Math.max(nx, ft - 1) : dx < 0 ? Math.min(nx, ft + 1) : tx,
-          sy = dy > 0 ? Math.max(ny, ft - 1) : dy < 0 ? Math.min(ny, ft + 1) : ty;
-        n.walking = true;
-        const gx = sx * T + T / 2,
-          gy = sy * T + T - 3;
-        while (Math.hypot(n.px - gx, n.py - gy) > 1) {
-          n.px += Math.sign(gx - n.px) * Math.min(1.2, Math.abs(gx - n.px));
-          n.py += Math.sign(gy - n.py) * Math.min(1.2, Math.abs(gy - n.py));
-          n.walkT = (n.walkT || 0) + 1;
+        const feetTile =
+          dx > 0
+            ? tileOf(player.x - FOOT.w)
+            : dx < 0
+              ? tileOf(player.x + FOOT.w)
+              : dy > 0
+                ? tileOf(player.y - FOOT.up)
+                : tileOf(player.y + FOOT.down);
+        const stopTx = dx > 0 ? Math.max(nx, feetTile - 1) : dx < 0 ? Math.min(nx, feetTile + 1) : tx,
+          stopTy = dy > 0 ? Math.max(ny, feetTile - 1) : dy < 0 ? Math.min(ny, feetTile + 1) : ty;
+        trainer.walking = true;
+        const gx = stopTx * T + T / 2,
+          gy = stopTy * T + T - 3;
+        while (Math.hypot(trainer.px - gx, trainer.py - gy) > 1) {
+          trainer.px += Math.sign(gx - trainer.px) * Math.min(1.2, Math.abs(gx - trainer.px));
+          trainer.py += Math.sign(gy - trainer.py) * Math.min(1.2, Math.abs(gy - trainer.py));
+          trainer.walkT = (trainer.walkT || 0) + 1;
           await wait(1);
         }
-        n.walking = false;
-        P.face = { up: 'down', down: 'up', left: 'right', right: 'left' }[n.face];
+        trainer.walking = false;
+        player.face = { up: 'down', down: 'up', left: 'right', right: 'left' }[trainer.face];
         busy = null;
-        await trainerBattle(n);
+        await trainerBattle(trainer);
       })();
       return true;
     }
     return false;
   }
+  // a promise that resolves once frames more frames have run (checked every 16 ms; at once when the screen is hidden)
   const wait = (frames) =>
-    new Promise((r) => {
+    new Promise((resolve) => {
       const until = frame + frames;
-      const f = () => (frame >= until || root.hidden ? r() : setTimeout(f, 16));
-      f();
+      const check = () => (frame >= until || root.hidden ? resolve() : setTimeout(check, 16));
+      check();
     });
   // the Windward Tower's desk: a run waiting (its streak), or a new one: three Pokémon from the party, then the first battle
   // the Frontier's halls on Farwind Isle (server/frontier.mjs): the desk and what comes after a battle, one for all four
@@ -2773,26 +2991,28 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     longroad: { name: 'the Long Road', desk: 'Road Warden', set: 5 },
     mirror: { name: 'the Mirror Hall', desk: 'Mirror Attendant', set: 7 },
   };
-  const hallT = (h) => save.frontier?.[h] || {};
-  const goHall = (h, op, more = {}) => {
+  // hallRun: a hall's run in the save (save.frontier[hall]: its streak, best, Pokémon...); goHall: the hall's next battle, asked
+  // of the server after the flash (advTower op 'start' or 'next'); percent: an HP fraction as '75%' (none: 100%)
+  const hallRun = (hall) => save.frontier?.[hall] || {};
+  const goHall = (hall, op, more = {}) => {
     persist();
-    busy = { kind: 'flash', t: 0, tower: op, fac: h, asked: false, ...more };
+    busy = { kind: 'flash', t: 0, tower: op, fac: hall, asked: false, ...more };
   };
-  const pct = (x) => `${Math.round((x ?? 1) * 100)}%`;
+  const percent = (fraction) => `${Math.round((fraction ?? 1) * 100)}%`;
   // the Long Road, between battles: one berry on one of your three
   async function roadBerry(who) {
-    const T = hallT('longroad'),
-      hp = T.hp || {},
-      mons = (T.ids || []).map((id) => (save.party || []).find((p) => p.id === id)).filter(Boolean);
-    if (!mons.length || T.berry || !(T.streak % 5)) return;
+    const run = hallRun('longroad'),
+      hp = run.hp || {},
+      mons = (run.ids || []).map((id) => (save.party || []).find((mon) => mon.id === id)).filter(Boolean);
+    if (!mons.length || run.berry || !(run.streak % 5)) return;
     await sayP(
       [
-        `Road ${Math.floor(T.streak / 5) + 1}, battle ${(T.streak % 5) + 1} of 5 next. No healing on the road: ${mons.map((m) => `${monName(m)} ${hp[m.id] === 0 ? 'fainted' : pct(hp[m.id])}`).join(', ')}.`,
+        `Road ${Math.floor(run.streak / 5) + 1}, battle ${(run.streak % 5) + 1} of 5 next. No healing on the road: ${mons.map((mon) => `${monName(mon)} ${hp[mon.id] === 0 ? 'fainted' : percent(hp[mon.id])}`).join(', ')}.`,
         'You may take one berry for the road.',
       ],
       who,
     );
-    const b = await choose(
+    const berryPick = await choose(
       [
         { label: 'Sitrus Berry', sub: 'One Pokémon gets back half its HP' },
         { label: 'Revival Herb', sub: 'A fainted Pokémon gets up with a third of its HP' },
@@ -2800,63 +3020,69 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       'Take a berry?',
     );
-    if (b == null || b === 2) return;
-    const kind = b === 0 ? 'sitrus' : 'revive',
-      fits = (m) => (kind === 'sitrus' ? (hp[m.id] ?? 1) > 0 && (hp[m.id] ?? 1) < 1 : hp[m.id] === 0);
-    const opts = mons.map((m) => ({ label: monName(m), sub: hp[m.id] === 0 ? 'Fainted' : `HP ${pct(hp[m.id])}`, off: !fits(m) }));
-    if (!opts.some((o) => !o.off)) {
+    if (berryPick == null || berryPick === 2) return;
+    const kind = berryPick === 0 ? 'sitrus' : 'revive',
+      canTake = (mon) => (kind === 'sitrus' ? (hp[mon.id] ?? 1) > 0 && (hp[mon.id] ?? 1) < 1 : hp[mon.id] === 0);
+    const options = mons.map((mon) => ({
+      label: monName(mon),
+      sub: hp[mon.id] === 0 ? 'Fainted' : `HP ${percent(hp[mon.id])}`,
+      off: !canTake(mon),
+    }));
+    if (!options.some((option) => !option.off)) {
       await sayP([kind === 'sitrus' ? 'None of them needs a Sitrus Berry.' : 'None of them has fainted.'], who);
       return;
     }
-    const i = await choose(opts, kind === 'sitrus' ? 'Give the Sitrus Berry to?' : 'Use the Revival Herb on?');
-    if (i == null) return;
-    sendMsg({ t: 'advTower', fac: 'longroad', op: 'berry', berry: kind, id: mons[i].id });
+    const monPick = await choose(options, kind === 'sitrus' ? 'Give the Sitrus Berry to?' : 'Use the Revival Herb on?');
+    if (monPick == null) return;
+    // (advTower: the Frontier's ops; 'berry' uses the chosen berry on one of the road's three)
+    sendMsg({ t: 'advTower', fac: 'longroad', op: 'berry', berry: kind, id: mons[monPick].id });
     await waitSave();
   }
   // the Rental Hall, after a win: one of yours for one of the beaten trainer's
   async function rentalSwap(who) {
-    const T = hallT('rental');
-    if (!T.offer?.length || !T.team?.length) return;
-    const j = await choose(
-      [...T.offer.map((r) => ({ label: nameOf(r.key), sub: 'Theirs' })), { label: 'Keep my team' }],
+    const run = hallRun('rental');
+    if (!run.offer?.length || !run.team?.length) return;
+    const takePick = await choose(
+      [...run.offer.map((entry) => ({ label: nameOf(entry.key), sub: 'Theirs' })), { label: 'Keep my team' }],
       'Swap in one of theirs?',
     );
-    if (j == null || j >= T.offer.length) {
+    if (takePick == null || takePick >= run.offer.length) {
       sendMsg({ t: 'advTower', fac: 'rental', op: 'swap' });
       await waitSave();
       return;
     }
-    const i = await choose(
-      [...T.team.map((r) => ({ label: nameOf(r.key), sub: 'Yours' })), { label: 'Cancel' }],
-      `Give up which one for ${nameOf(T.offer[j].key)}?`,
+    const givePick = await choose(
+      [...run.team.map((entry) => ({ label: nameOf(entry.key), sub: 'Yours' })), { label: 'Cancel' }],
+      `Give up which one for ${nameOf(run.offer[takePick].key)}?`,
     );
-    if (i == null || i >= T.team.length) {
+    if (givePick == null || givePick >= run.team.length) {
       sendMsg({ t: 'advTower', fac: 'rental', op: 'swap' });
       await waitSave();
       return;
     }
-    sendMsg({ t: 'advTower', fac: 'rental', op: 'swap', give: i, take: j });
+    sendMsg({ t: 'advTower', fac: 'rental', op: 'swap', give: givePick, take: takePick });
     await waitSave();
-    await sayP([`${nameOf(T.offer[j].key)} joins your rentals in place of ${nameOf(T.team[i].key)}.`], who);
+    await sayP([`${nameOf(run.offer[takePick].key)} joins your rentals in place of ${nameOf(run.team[givePick].key)}.`], who);
   }
-  async function towerDesk(who, h = 'tower') {
-    const T = hallT(h),
-      H = HALL[h];
-    if (T.ids) {
-      await sayP([`Welcome back! Your streak stands at ${T.streak}.`], who);
-      if (h === 'rental') await rentalSwap(who);
-      const i = await choose([{ label: `Battle ${T.streak + 1}` }, { label: 'Retire', danger: true }, { label: 'Not now' }]);
-      if (i === 0) {
-        if (h === 'longroad') await roadBerry(who);
-        goHall(h, 'next');
-      } else if (i === 1 && (await yesNo(`Retire? Your streak of ${T.streak} ends here.`, true))) {
-        sendMsg({ t: 'advTower', fac: h, op: 'retire' });
+  async function towerDesk(who, hall = 'tower') {
+    // (hallInfo is never used in this function)
+    const run = hallRun(hall),
+      hallInfo = HALL[hall];
+    if (run.ids) {
+      await sayP([`Welcome back! Your streak stands at ${run.streak}.`], who);
+      if (hall === 'rental') await rentalSwap(who);
+      const pick = await choose([{ label: `Battle ${run.streak + 1}` }, { label: 'Retire', danger: true }, { label: 'Not now' }]);
+      if (pick === 0) {
+        if (hall === 'longroad') await roadBerry(who);
+        goHall(hall, 'next');
+      } else if (pick === 1 && (await yesNo(`Retire? Your streak of ${run.streak} ends here.`, true))) {
+        sendMsg({ t: 'advTower', fac: hall, op: 'retire' });
         await waitSave();
         await sayP(['Your run is over. Come back any time!'], who);
       }
       return;
     }
-    const best = T.best ? ` Your best streak: ${T.best}.` : '';
+    const best = run.best ? ` Your best streak: ${run.best}.` : '';
     const intro = {
       tower: [
         'Welcome to the Windward Tower!',
@@ -2878,28 +3104,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         'Here you face real teams that Pixelmon Battle players have used in ranked battles, under their names. Every Pokémon fights at Lv. 50.',
         `Choose three Pokémon. Seven wins clear a set.${best}`,
       ],
-    }[h];
+    }[hall];
     await sayP(intro, who);
-    if (h === 'rental') {
+    if (hall === 'rental') {
       if (!(await yesNo('Take the challenge?'))) return;
       sendMsg({ t: 'advTower', fac: 'rental', op: 'rent' });
       await waitSave();
-      const six = hallT('rental').offer6 || [];
+      const six = hallRun('rental').offer6 || [];
       if (six.length < 3) return;
       const picks = [];
       for (let k = 0; k < 3; k++) {
-        const i = await choose(
-          six.map((r, j) => ({ label: nameOf(r.key), sub: (roster?.[r.key]?.types || []).join(' / '), off: picks.includes(j) })),
+        const pick = await choose(
+          six.map((entry, index) => ({
+            label: nameOf(entry.key),
+            sub: (roster?.[entry.key]?.types || []).join(' / '),
+            off: picks.includes(index),
+          })),
           `Rent Pokémon ${k + 1} of 3`,
         );
-        if (i == null) {
+        if (pick == null) {
           await sayP(["Come back when you're ready. Your six will wait."], who);
           return;
         }
-        picks.push(i);
+        picks.push(pick);
       }
-      await sayP([`${picks.map((i) => nameOf(six[i].key)).join(', ')}. Right this way, and good luck!`], who);
-      goHall(h, 'start', { picks });
+      await sayP([`${picks.map((index) => nameOf(six[index].key)).join(', ')}. Right this way, and good luck!`], who);
+      goHall(hall, 'start', { picks });
       return;
     }
     if ((save.party || []).length < 3) {
@@ -2910,29 +3140,29 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     await ensureMenu();
     const ids = [];
     for (let k = 0; k < 3; k++) {
-      const m = await menu.chooseMon(`Choose Pokémon ${k + 1} of 3.`, (p) => !ids.includes(p.id));
-      if (!m) {
+      const mon = await menu.chooseMon(`Choose Pokémon ${k + 1} of 3.`, (candidate) => !ids.includes(candidate.id));
+      if (!mon) {
         await sayP(["Come back when you're ready."], who);
         return;
       }
-      ids.push(m.id);
+      ids.push(mon.id);
     }
-    await sayP([`${ids.map((id) => monName(save.party.find((p) => p.id === id))).join(', ')}. Right this way, and good luck!`], who);
-    goHall(h, 'start', { ids });
+    await sayP([`${ids.map((id) => monName(save.party.find((mon) => mon.id === id))).join(', ')}. Right this way, and good luck!`], who);
+    goHall(hall, 'start', { ids });
   }
   // after a Frontier battle (save.last.tower): the streak, BP, the Brain's symbol; the hall's own step; then the next battle, or rest
-  async function towerAfter(L) {
-    const R = L.tower || {},
-      h = HALL[R.hall] ? R.hall : 'tower',
-      H = HALL[h],
-      who = H.desk;
+  async function towerAfter(lastBattle) {
+    const run = lastBattle.tower || {},
+      hall = HALL[run.hall] ? run.hall : 'tower',
+      hallInfo = HALL[hall],
+      who = hallInfo.desk;
     busy = { kind: 'wait' };
-    if (!L.won) {
+    if (!lastBattle.won) {
       await sayP(
         [
-          L.ran ? 'You left the battle.' : 'Your three Pokémon were beaten.',
-          `Your streak ended at ${R.streak}. Best: ${R.best}.`,
-          h === 'rental'
+          lastBattle.ran ? 'You left the battle.' : 'Your three Pokémon were beaten.',
+          `Your streak ended at ${run.streak}. Best: ${run.best}.`,
+          hall === 'rental'
             ? 'Your rentals go back to the hall. Come back any time!'
             : 'Your Pokémon are as they were before. Come back any time!',
         ],
@@ -2941,81 +3171,85 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       busy = null;
       return;
     }
-    const lines = [`Battle ${R.n} won! You earned ${R.bp} BP (you have ${R.purse}).`];
-    const sym = { tower: 'Tower', rental: 'Rental', longroad: 'Road', mirror: 'Mirror' }[h];
-    if (R.symbol)
+    const lines = [`Battle ${run.n} won! You earned ${run.bp} BP (you have ${run.purse}).`];
+    const symbolName = { tower: 'Tower', rental: 'Rental', longroad: 'Road', mirror: 'Mirror' }[hall];
+    if (run.symbol)
       lines.unshift(
-        R.symbol === 'gold'
-          ? `The Brain bows. "That was everything I had." The Gold ${sym} Symbol is yours!`
-          : `The Brain smiles. "Not bad at all." You earned the Silver ${sym} Symbol!`,
+        run.symbol === 'gold'
+          ? `The Brain bows. "That was everything I had." The Gold ${symbolName} Symbol is yours!`
+          : `The Brain smiles. "Not bad at all." You earned the Silver ${symbolName} Symbol!`,
       );
-    if (R.band)
+    if (run.band)
       lines.splice(
         1,
         0,
         '"Take this as well. A Dynamax Band: in your hands, a Pokémon with the G-Max Factor can Gigantamax."',
         '"Max Soup gives it that Factor. The Exchange keeps a pot on."',
       );
-    if (R.setDone)
+    if (run.setDone)
       lines.push(
-        h === 'longroad'
-          ? `Road ${R.streak / 5} cleared! Your Pokémon are healed for the next road.`
-          : `That's a set of seven! Your streak: ${R.streak}.`,
+        hall === 'longroad'
+          ? `Road ${run.streak / 5} cleared! Your Pokémon are healed for the next road.`
+          : `That's a set of seven! Your streak: ${run.streak}.`,
       );
-    if (R.nextBrain) lines.push('Word from the hall: the Brain is waiting for your next battle.');
+    if (run.nextBrain) lines.push('Word from the hall: the Brain is waiting for your next battle.');
     await sayP(lines, who);
-    if (h === 'rental') await rentalSwap(who);
-    const i = await choose([{ label: `Battle ${R.streak + 1}` }, { label: 'Rest', sub: 'Your run waits at the desk' }]);
-    if (i === 0) {
-      if (h === 'longroad') await roadBerry(who);
-      goHall(h, 'next');
+    if (hall === 'rental') await rentalSwap(who);
+    const pick = await choose([{ label: `Battle ${run.streak + 1}` }, { label: 'Rest', sub: 'Your run waits at the desk' }]);
+    if (pick === 0) {
+      if (hall === 'longroad') await roadBerry(who);
+      goHall(hall, 'next');
       return;
     }
     busy = null;
   }
-  async function trainerBattle(n) {
-    const D = n.D,
-      who = `${D.cls || ''} ${D.name || ''}`.trim();
+  /**
+   * A trainer's battle: not before the trainer they wait for is beaten, and a gym's leader only in badge order; Vesk gets the
+   * camera and the thunder first. The battle is asked of the server after the flash (stepBusy).
+   */
+  async function trainerBattle(trainer) {
+    const data = trainer.D,
+      who = `${data.cls || ''} ${data.name || ''}`.trim();
     busy = { kind: 'wait' };
-    if (D.needsBeaten && [].concat(D.needsBeaten).some((id) => !save.beaten?.[id])) {
-      await sayP(D.notYet || ['Not yet.'], who);
+    if (data.needsBeaten && [].concat(data.needsBeaten).some((id) => !save.beaten?.[id])) {
+      await sayP(data.notYet || ['Not yet.'], who);
       busy = null;
       return;
     } // (a boss after another: Corran after the admins)
-    const G = Object.values(W.GYMS || {}).find((g) => g.leader === n.id),
-      need = G ? G.order - 1 : 0; // gyms in order (GYM3_RELEASE.md)
-    if (need > (save.badges?.length || 0)) {
+    const gym = Object.values(world.GYMS || {}).find((candidate) => candidate.leader === trainer.id),
+      badgesNeeded = gym ? gym.order - 1 : 0; // gyms in order (GYM3_RELEASE.md)
+    if (badgesNeeded > (save.badges?.length || 0)) {
       await sayP(
         [
-          `Welcome, challenger! But this is Gym ${G.order}.`,
-          `Come back when you have ${need === 1 ? 'a badge' : `${need} badges`} from the gyms before mine.`,
+          `Welcome, challenger! But this is Gym ${gym.order}.`,
+          `Come back when you have ${badgesNeeded === 1 ? 'a badge' : `${badgesNeeded} badges`} from the gyms before mine.`,
         ],
         who,
       );
       busy = null;
       return;
     }
-    if (/^calm_/.test(n.id)) cue('tension');
-    if (n.id === 'calm_vesk') {
-      await camTo(tileOf(n.px), tileOf(n.py) + 1, 60);
+    if (/^calm_/.test(trainer.id)) cue('tension');
+    if (trainer.id === 'calm_vesk') {
+      await camTo(tileOf(trainer.px), tileOf(trainer.py) + 1, 60);
       cue('thunder');
       flash(8);
-      await emote(n, '...', 60);
+      await emote(trainer, '...', 60);
     }
-    await sayP(D.before || ["Let's battle!"], who);
-    if (n.id === 'calm_vesk') await camBack(40);
+    await sayP(data.before || ["Let's battle!"], who);
+    if (trainer.id === 'calm_vesk') await camBack(40);
     if (!healthy().length) {
       await sayP(['...You have no Pokémon that can fight! Come back later.'], who);
       busy = null;
       return;
     }
     persist();
-    busy = { kind: 'flash', t: 0, trainer: n.id, asked: false };
+    busy = { kind: 'flash', t: 0, trainer: trainer.id, asked: false };
   }
   function noPokemon() {
     // into the tall grass with no Pokémon: someone calls you back (the games' classic)
     busy = { kind: 'wait' };
-    P.y += 12;
+    player.y += 12;
     grassSteps = 0;
     say(
       map.noPokemon || [
@@ -3029,53 +3263,58 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       'Prof. Alden',
     );
   }
-  async function pcBox(s) {
+  async function pcBox(sign) {
     // the PC in a Pokémon Center: the box
     busy = { kind: 'wait' };
-    await sayP(s.text || ['{player} turned on the PC.', 'Accessed the Pokémon Storage System.']);
+    await sayP(sign.text || ['{player} turned on the PC.', 'Accessed the Pokémon Storage System.']);
     await ensureMenu();
     if (menu?.box) await menu.box();
     else toast('The PC is not ready yet.');
     busy = null;
   }
-  async function homeHeal(s) {
+  async function homeHeal(sign) {
     busy = { kind: 'wait' };
-    await sayP(s.text);
-    const was = partySnap();
-    sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(P.x), y: tileOf(P.y) } });
+    await sayP(sign.text);
+    // (advHeal: the server heals the party; at: where it happened)
+    const before = partySnap();
+    sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(player.x), y: tileOf(player.y) } });
     await waitSave();
-    const off = healCard(was);
+    const hideCard = healCard(before);
     areaJingle('heal');
-    await off.done;
+    await hideCard.done;
     await sayP(['You took a short rest. Your Pokémon are fully healed!']);
-    off();
+    hideCard();
     busy = null;
   }
+  // waitSave(): the next save from the server (update() resolves saveWaiters when it comes), or 4 s at most. lastNote: what
+  // the server said about the last ask (hookrun.js reads it)
   let saveWaiters = [],
     lastNote = null;
   const waitSave = () =>
-    new Promise((r) => {
-      saveWaiters.push(r);
-      setTimeout(r, 4000);
+    new Promise((resolve) => {
+      saveWaiters.push(resolve);
+      setTimeout(resolve, 4000);
     });
 
   // ---- scene tools: emotes over heads, camera moves, a shake, a flash, music cues
+  // camOv: a scene's camera move over n frames, from (x0, y0) to (x1, y1) or back to the player; shakeT, flashT: frames left of
+  // the screen shake and of the white flash
   let camOv = null,
     shakeT = 0,
     flashT = 0;
   function emote(who, kind = '!', frames = 60) {
     who.emote = { kind, t: frames, n: frames };
     return wait(frames);
-  } // who: a person, or P
+  } // who: a person, or the player
   function camTo(tx, ty, frames = 60) {
-    const C = camera();
-    camOv = { x0: C.cx, y0: C.cy, x1: tx * T + T / 2 - C.vw / 2, y1: ty * T - 12 - C.vh / 2, t: 0, n: frames };
+    const cam = camera();
+    camOv = { x0: cam.cx, y0: cam.cy, x1: tx * T + T / 2 - cam.vw / 2, y1: ty * T - 12 - cam.vh / 2, t: 0, n: frames };
     return wait(frames + 2);
   }
   async function camBack(frames = 45) {
     if (!camOv) return;
-    const C = camera();
-    camOv = { x0: C.cx, y0: C.cy, back: true, t: 0, n: frames };
+    const cam = camera();
+    camOv = { x0: cam.cx, y0: cam.cy, back: true, t: 0, n: frames };
     await wait(frames + 2);
     camOv = null;
   }
@@ -3086,12 +3325,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     flashT = frames;
   };
   // the area hooks (hookrun.js): what they may do here. ?advhour=22 pins the game clock for tests (hooks.js gameHour otherwise).
-  const HOUR = (() => {
-    const q = /[?&]advhour=([\d.]+)/.exec(location.search);
-    return q ? +q[1] : null;
+  const TEST_HOUR = (() => {
+    const match = /[?&]advhour=([\d.]+)/.exec(location.search);
+    return match ? +match[1] : null;
   })();
-  const tzMin = () => (HOUR != null ? 0 : new Date().getTimezoneOffset());
-  const hourNow = () => (HOUR != null ? HOUR : HOOKS.gameHour(Date.now(), tzMin()));
+  const timezoneMinutes = () => (TEST_HOUR != null ? 0 : new Date().getTimezoneOffset());
+  const hourNow = () => (TEST_HOUR != null ? TEST_HOUR : HOOKS.gameHour(Date.now(), timezoneMinutes()));
   let bursts = []; // (a few screen effects the hooks start: bats bursting out of a cave)
   const hooks = makeHookRun({
     persist,
@@ -3101,24 +3340,26 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     emote,
     shake,
     flash,
-    cue: (n) => cue(n),
+    cue: (name) => cue(name),
     areaJingle,
     sendMsg,
     waitSave,
     note: () => lastNote,
     save: () => save,
-    items: () => W.ITEMS,
-    P: () => P,
-    hasType: (t) =>
-      (save?.party || []).some((p) => p.hp > 0 && (roster?.[p.key]?.types || []).map((x) => String(x).toLowerCase()).includes(t)),
-    tz: () => (HOUR != null ? null : tzMin()),
+    items: () => world.ITEMS,
+    P: () => player,
+    hasType: (type) =>
+      (save?.party || []).some(
+        (mon) => mon.hp > 0 && (roster?.[mon.key]?.types || []).map((monType) => String(monType).toLowerCase()).includes(type),
+      ),
+    tz: () => (TEST_HOUR != null ? null : timezoneMinutes()),
     hour: hourNow,
     map: () => map?.id,
-    canField: (f) => canField(f),
+    canField: (fieldMove) => canField(fieldMove),
     buoyRace: () => buoyRace(),
-    tone: (n, v, p) => {
+    tone: (sound, volume, pitch) => {
       try {
-        playSfx(n, v, p);
+        playSfx(sound, volume, pitch);
       } catch {}
     },
     catGo: () => {
@@ -3128,8 +3369,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       sendMsg({ t: 'advHeal' });
       return waitSave();
     },
-    gameResult: (r) => {
-      gameCard = { ...r, t: 0 };
+    gameResult: (outcome) => {
+      gameCard = { ...outcome, t: 0 };
     },
     battle: (id) => {
       if (!healthy().length) return sayP(['...But your Pokémon are in no shape to battle.']);
@@ -3140,8 +3381,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       for (let i = 0; i < 18; i++)
         bursts.push({
           kind,
-          x: P.x + (Math.random() - 0.5) * 30,
-          y: P.y - 30 - Math.random() * 20,
+          x: player.x + (Math.random() - 0.5) * 30,
+          y: player.y - 30 - Math.random() * 20,
           vx: (Math.random() - 0.5) * 3,
           vy: -1.5 - Math.random() * 2,
           t: 0,
@@ -3162,48 +3403,50 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       else if (name === 'boom') playSfx('aa12k_final_boom', 0.7);
     } catch {}
   }
-  async function walkPerson(n, tx, ty, sp = 1.2) {
-    n.walking = true;
+  /** Walks a person to tile (tx, ty), speed px a frame on each axis, facing the way it goes most. */
+  async function walkPerson(person, tx, ty, speed = 1.2) {
+    person.walking = true;
     const gx = tx * T + T / 2,
       gy = ty * T + T - 3;
-    while (Math.hypot(n.px - gx, n.py - gy) > 1) {
-      const dx = gx - n.px,
-        dy = gy - n.py;
-      n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-      n.px += Math.sign(dx) * Math.min(sp, Math.abs(dx));
-      n.py += Math.sign(dy) * Math.min(sp, Math.abs(dy));
-      n.walkT = (n.walkT || 0) + 1;
+    while (Math.hypot(person.px - gx, person.py - gy) > 1) {
+      const dx = gx - person.px,
+        dy = gy - person.py;
+      person.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      person.px += Math.sign(dx) * Math.min(speed, Math.abs(dx));
+      person.py += Math.sign(dy) * Math.min(speed, Math.abs(dy));
+      person.walkT = (person.walkT || 0) + 1;
       await wait(1);
     }
-    n.px = gx;
-    n.py = gy;
-    n.walking = false;
+    person.px = gx;
+    person.py = gy;
+    person.walking = false;
   }
-  const personById = (id) => people.find((n) => n.id === id);
-  function drawEmote(c, x, y, E) {
+  const personById = (id) => people.find((person) => person.id === id);
+  function drawEmote(context, x, y, bubble) {
     // a speech bubble over the head: ! ? ... ♪ anger heart
-    const pop = E.n - E.t < 6 ? (E.n - E.t) / 6 : 1,
+    const pop = bubble.n - bubble.t < 6 ? (bubble.n - bubble.t) / 6 : 1,
       bx = Math.round(x - 6),
       by = Math.round(y - 47 + (1 - pop) * 4);
-    c.fillStyle = '#15151b';
-    c.fillRect(bx, by - 1, 12, 14);
-    c.fillRect(bx - 1, by, 14, 12);
-    c.fillRect(bx + 4, by + 13, 4, 2); // (a bubble with its corners stepped off, not a square)
-    c.fillStyle = '#fff';
-    c.fillRect(bx + 1, by, 10, 12);
-    c.fillRect(bx, by + 1, 12, 10);
-    c.fillRect(bx + 5, by + 12, 2, 2);
-    const px = (col, pts) => {
-      c.fillStyle = col;
-      for (const [a, b, w = 1, h = 1] of pts) c.fillRect(bx + a, by + b, w, h);
+    context.fillStyle = '#15151b';
+    context.fillRect(bx, by - 1, 12, 14);
+    context.fillRect(bx - 1, by, 14, 12);
+    context.fillRect(bx + 4, by + 13, 4, 2); // (a bubble with its corners stepped off, not a square)
+    context.fillStyle = '#fff';
+    context.fillRect(bx + 1, by, 10, 12);
+    context.fillRect(bx, by + 1, 12, 10);
+    context.fillRect(bx + 5, by + 12, 2, 2);
+    // fills the bubble's pixels in one colour: [x, y, w, h] from its top left
+    const drawPixels = (color, pixels) => {
+      context.fillStyle = color;
+      for (const [dx, dy, w = 1, h = 1] of pixels) context.fillRect(bx + dx, by + dy, w, h);
     };
-    if (E.kind === '!')
-      px('#e8341c', [
+    if (bubble.kind === '!')
+      drawPixels('#e8341c', [
         [5, 2, 2, 6],
         [5, 9, 2, 2],
       ]);
-    else if (E.kind === '?')
-      px('#3a6ae8', [
+    else if (bubble.kind === '?')
+      drawPixels('#3a6ae8', [
         [4, 2, 4, 1],
         [3, 3, 2, 1],
         [7, 3, 2, 2],
@@ -3211,18 +3454,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         [5, 6, 2, 2],
         [5, 9, 2, 2],
       ]);
-    else if (E.kind === '...') {
-      const k = Math.min(3, 1 + Math.floor((E.n - E.t) / 12));
-      for (let i = 0; i < k; i++) px('#15151b', [[2 + i * 3, 7, 2, 2]]);
-    } else if (E.kind === '♪')
-      px('#2f9a4a', [
+    else if (bubble.kind === '...') {
+      const dotCount = Math.min(3, 1 + Math.floor((bubble.n - bubble.t) / 12));
+      for (let i = 0; i < dotCount; i++) drawPixels('#15151b', [[2 + i * 3, 7, 2, 2]]);
+    } else if (bubble.kind === '♪')
+      drawPixels('#2f9a4a', [
         [6, 2, 1, 7],
         [7, 2, 3, 1],
         [9, 3, 1, 2],
         [4, 8, 3, 2],
       ]);
-    else if (E.kind === 'anger')
-      px('#e8341c', [
+    else if (bubble.kind === 'anger')
+      drawPixels('#e8341c', [
         [3, 3, 2, 1],
         [3, 4, 1, 1],
         [7, 3, 2, 1],
@@ -3232,8 +3475,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         [8, 7, 1, 1],
         [7, 8, 2, 1],
       ]);
-    else if (E.kind === 'heart')
-      px('#f05aa0', [
+    else if (bubble.kind === 'heart')
+      drawPixels('#f05aa0', [
         [3, 3, 2, 2],
         [7, 3, 2, 2],
         [2, 4, 8, 2],
@@ -3244,14 +3487,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
 
   // story scenes (data in maps.js: map.onEnter / npc.scene): a scene is a name handled here
-  async function runScene(name, n) {
-    if (!n && busy?.kind !== 'wait') {
-      const was = busy;
+  async function runScene(name, person) {
+    if (!person && busy?.kind !== 'wait') {
+      const before = busy;
       busy = { kind: 'wait' };
       await peopleReady();
-      if (busy?.kind === 'wait') busy = was;
+      if (busy?.kind === 'wait') busy = before;
     }
-    if (name === 'lab') return labScene(n);
+    if (name === 'lab') return labScene(person);
     if (name === 'labEnter' && !save.starter && !save.flags.metAlden) {
       busy = { kind: 'wait' };
       await sayP(
@@ -3269,18 +3512,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       // Team Harness, the first time: two grunts at the windmill's heart
       busy = { kind: 'wait' };
       setFlag('calmWindmill');
-      const g1 = personById('calm_grunt_w1'),
-        g2 = personById('calm_grunt_w2');
+      const grunt1 = personById('calm_grunt_w1'),
+        grunt2 = personById('calm_grunt_w2');
       cue('tension');
-      await emote(P, '!', 40);
-      if (g1) {
-        await camTo(tileOf(g1.px), tileOf(g1.py) + 1, 50);
-        await emote(g2 || g1, '...', 50);
+      await emote(player, '!', 40);
+      if (grunt1) {
+        await camTo(tileOf(grunt1.px), tileOf(grunt1.py) + 1, 50);
+        await emote(grunt2 || grunt1, '...', 50);
       }
       await sayP(["It's so quiet... The sails have stopped turning."], '{player}');
-      if (g2) {
-        g2.face = 'down';
-        await emote(g2, '?', 40);
+      if (grunt2) {
+        grunt2.face = 'down';
+        await emote(grunt2, '?', 40);
       }
       await sayP(
         [
@@ -3290,7 +3533,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         ],
         'Team Harness Grunt',
       );
-      if (g1) await emote(g1, 'anger', 40);
+      if (grunt1) await emote(grunt1, 'anger', 40);
       await sayP(["Don't just stand there. Go home! ...Or do you want a job too?"], 'Team Harness Grunt');
       await camBack(40);
       cue('calm');
@@ -3310,20 +3553,20 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     };
     if (name === 'calmTower')
       await calmOnce('calmTower', 'calm_dree_1', async () => {
-        const D = personById('calm_dree_1');
-        await emote(P, '!', 35);
+        const sable = personById('calm_dree_1');
+        await emote(player, '!', 35);
         await sayP(['Crates line the walls, stacked to the ceiling. Tympole, Lotad and Croagunk peer out between the slats.']);
-        if (D) {
-          await camTo(tileOf(D.px), tileOf(D.py) + 1, 45);
-          await emote(D, '...', 50);
+        if (sable) {
+          await camTo(tileOf(sable.px), tileOf(sable.py) + 1, 45);
+          await emote(sable, '...', 50);
         }
         await sayP(
           ['Forty crates full. The marsh is almost empty. The Engine will be pleased.', 'Hm? Who let a child into my weather tower?'],
           'Admin Sable',
         );
-        if (D) {
-          D.face = 'down';
-          await emote(D, 'anger', 35);
+        if (sable) {
+          sable.face = 'down';
+          await emote(sable, 'anger', 35);
         }
         await sayP(
           [
@@ -3336,22 +3579,22 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       });
     if (name === 'calmCrater')
       await calmOnce('calmCrater', 'calm_hale_1', async () => {
-        const H = personById('calm_hale_1');
+        const rusk = personById('calm_hale_1');
         shake(45);
         cue('boom');
         flash(10);
         await wait(30);
         await sayP(['The mountain rumbles. High in the crater, grunts are pushing crates of Slugma and Numel towards a waiting airship.']);
-        if (H) {
-          await camTo(tileOf(H.px), tileOf(H.py) + 2, 70);
-          await emote(H, '!', 35);
+        if (rusk) {
+          await camTo(tileOf(rusk.px), tileOf(rusk.py) + 2, 70);
+          await emote(rusk, '!', 35);
         }
         await sayP(
           ["Faster! The Engine's boilers need every Fire type on this mountain!", 'Load them up and get them to Ironvale. Move!'],
           'Admin Rusk',
         );
         await camBack(55);
-        await emote(P, '!', 30);
+        await emote(player, '!', 30);
       });
     if (name === 'calmFoundry')
       await calmOnce('calmFoundry', 'calm_grunt_i2', async () => {
@@ -3362,10 +3605,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           'The floor shakes. Through the open roof, a huge grey machine lifts into the sky on roaring fans.',
           'It turns east, towards the clouds over Highcrest Spire.',
         ]);
-        const G = personById('calm_grunt_i2');
-        if (G) {
-          await camTo(tileOf(G.px), tileOf(G.py) + 1, 40);
-          await emote(G, '♪', 40);
+        const grunt = personById('calm_grunt_i2');
+        if (grunt) {
+          await camTo(tileOf(grunt.px), tileOf(grunt.py) + 1, 40);
+          await emote(grunt, '♪', 40);
         }
         await sayP(
           [
@@ -3387,24 +3630,24 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           'At the top of the spire, a giant machine hums. Around it, crates from every corner of Asterra, stacked high and rattling.',
         ]);
         await camBack(60);
-        const sp = W.TRAINERS?.rival_1?.sprite || 'npc_youngster';
-        stripOf(sp);
+        const wrenSprite = world.TRAINERS?.rival_1?.sprite || 'npc_youngster';
+        stripOf(wrenSprite);
         await wait(20);
         const wren = {
           id: 'scene_wren',
-          sprite: sp,
+          sprite: wrenSprite,
           D: { name: 'Wren' },
           walk: 'still',
-          px: P.x - 40,
-          py: P.y,
+          px: player.x - 40,
+          py: player.y,
           face: 'right',
           home: [0, 0],
           t: 0,
         };
         people.push(wren);
-        await walkPerson(wren, tileOf(P.x) - 1, tileOf(P.y), 1.4);
+        await walkPerson(wren, tileOf(player.x) - 1, tileOf(player.y), 1.4);
         wren.face = 'right';
-        P.face = 'left';
+        player.face = 'left';
         await emote(wren, '!', 35);
         await sayP(
           [
@@ -3414,20 +3657,20 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           ],
           'Wren',
         );
-        await emote(P, '♪', 30);
-        await walkPerson(wren, tileOf(P.x) + 2, tileOf(P.y) - 1, 1.4);
-        people = people.filter((q) => q !== wren);
+        await emote(player, '♪', 30);
+        await walkPerson(wren, tileOf(player.x) + 2, tileOf(player.y) - 1, 1.4);
+        people = people.filter((other) => other !== wren);
       });
-    if (name === 'smashGlove' && n) {
+    if (name === 'smashGlove' && person) {
       // GYM3_RELEASE.md (still open): Hiker Moss shows what the Smash Glove does on Fenmoor's cracked rock, then walks back
       busy = { kind: 'wait' };
       const rocks = [];
       for (let y = 0; y < map.h; y++)
         for (let x = 0; x < map.w; x++) if (map.at(x, y) === 'R' && !cleared.has(`${map.id}:${x},${y}`)) rocks.push([x, y]);
-      const hx = tileOf(n.px),
-        hy = tileOf(n.py);
-      rocks.sort((a, b) => Math.hypot(a[0] - hx, a[1] - hy) - Math.hypot(b[0] - hx, b[1] - hy));
-      const free = (x, y) =>
+      const hikerX = tileOf(person.px),
+        hikerY = tileOf(person.py);
+      rocks.sort((a, b) => Math.hypot(a[0] - hikerX, a[1] - hikerY) - Math.hypot(b[0] - hikerX, b[1] - hikerY));
+      const canWalk = (x, y) =>
         x >= 0 &&
         y >= 0 &&
         x < map.w &&
@@ -3435,18 +3678,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         !map.solid(x, y) &&
         !WATER.has(map.at(x, y)) &&
         !map.warpAt(x, y) &&
-        !(tileOf(P.x) === x && tileOf(P.y) === y);
-      const route = (fx, fy, goals) => {
+        !(tileOf(player.x) === x && tileOf(player.y) === y);
+      const findRoute = (fromX, fromY, goals) => {
         // the hiker's way round houses and water: a shortest path to a tile beside the rock
-        const k = (x, y) => y * map.w + x,
-          prev = new Map([[k(fx, fy), null]]),
-          q = [[fx, fy]];
-        while (q.length) {
-          const [x, y] = q.shift();
-          if (goals.some((g) => g[0] === x && g[1] === y)) {
-            const out = [];
-            for (let c = [x, y]; c; c = prev.get(k(c[0], c[1]))) out.unshift(c);
-            return out;
+        const cellOf = (x, y) => y * map.w + x,
+          cameFrom = new Map([[cellOf(fromX, fromY), null]]),
+          queue = [[fromX, fromY]];
+        while (queue.length) {
+          const [x, y] = queue.shift();
+          if (goals.some((spot) => spot[0] === x && spot[1] === y)) {
+            const steps = [];
+            for (let cell = [x, y]; cell; cell = cameFrom.get(cellOf(cell[0], cell[1]))) steps.unshift(cell);
+            return steps;
           }
           for (const [dx, dy] of [
             [1, 0],
@@ -3456,49 +3699,49 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           ]) {
             const nx = x + dx,
               ny = y + dy;
-            if (!prev.has(k(nx, ny)) && free(nx, ny)) {
-              prev.set(k(nx, ny), [x, y]);
-              q.push([nx, ny]);
+            if (!cameFrom.has(cellOf(nx, ny)) && canWalk(nx, ny)) {
+              cameFrom.set(cellOf(nx, ny), [x, y]);
+              queue.push([nx, ny]);
             }
           }
         }
         return null;
       };
-      let R = null,
+      let rock = null,
         path = null;
-      for (const r of rocks.slice(0, 4)) {
-        path = route(
-          hx,
-          hy,
+      for (const candidate of rocks.slice(0, 4)) {
+        path = findRoute(
+          hikerX,
+          hikerY,
           [
-            [r[0], r[1] + 1],
-            [r[0] - 1, r[1]],
-            [r[0] + 1, r[1]],
-            [r[0], r[1] - 1],
-          ].filter((g) => free(...g)),
+            [candidate[0], candidate[1] + 1],
+            [candidate[0] - 1, candidate[1]],
+            [candidate[0] + 1, candidate[1]],
+            [candidate[0], candidate[1] - 1],
+          ].filter((spot) => canWalk(...spot)),
         );
         if (path && path.length < 40) {
-          R = r;
+          rock = candidate;
           break;
         }
       }
       await sayP(["Never used one? Watch close. There's a cracked rock just over here."], 'Hiker Moss');
-      if (R) {
-        const was = { walk: n.walk };
-        n.walk = 'still';
-        await camTo(R[0], R[1], 45);
-        for (const [x, y] of path.slice(1)) await walkPerson(n, x, y, 1.3);
-        const at = path[path.length - 1];
-        n.face = R[0] > at[0] ? 'right' : R[0] < at[0] ? 'left' : R[1] > at[1] ? 'down' : 'up';
-        await emote(n, '!', 25);
+      if (rock) {
+        const saved = { walk: person.walk };
+        person.walk = 'still';
+        await camTo(rock[0], rock[1], 45);
+        for (const [x, y] of path.slice(1)) await walkPerson(person, x, y, 1.3);
+        const standAt = path[path.length - 1];
+        person.face = rock[0] > standAt[0] ? 'right' : rock[0] < standAt[0] ? 'left' : rock[1] > standAt[1] ? 'down' : 'up';
+        await emote(person, '!', 25);
         shake(18);
         try {
           playSfx('og11_thud', 0.9);
         } catch {}
         await wait(8);
-        const key = `${map.id}:${R[0]},${R[1]}`;
+        const key = `${map.id}:${rock[0]},${rock[1]}`;
         cleared.add(key);
-        art.items = art.items.filter((o) => o.tile !== key);
+        art.items = art.items.filter((artItem) => artItem.tile !== key);
         await wait(30);
         await sayP(
           [
@@ -3508,11 +3751,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           ],
           'Hiker Moss',
         );
-        for (const [x, y] of path.slice(0, -1).reverse()) await walkPerson(n, x, y, 1.3);
-        n.face = 'down';
-        n.walk = was.walk;
+        for (const [x, y] of path.slice(0, -1).reverse()) await walkPerson(person, x, y, 1.3);
+        person.face = 'down';
+        person.walk = saved.walk;
         await camBack(45);
-      } else await sayP(n.D.after || [], 'Hiker Moss');
+      } else await sayP(person.D.after || [], 'Hiker Moss');
       busy = null;
       return;
     }
@@ -3526,7 +3769,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         ],
         'Prof. Alden',
       );
-      const team = (save.party || []).map((p) => `${p.nick || nameOf(p.key)}, Lv. ${p.level}`);
+      const team = (save.party || []).map((mon) => `${mon.nick || nameOf(mon.key)}, Lv. ${mon.level}`);
       // (the Hall of Fame has a screen of its own: web/adventure/halloffame.js; the old lines are the fallback)
       let shown = false;
       try {
@@ -3535,9 +3778,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         await playHallOfFame({
           host: $('advText').parentNode,
           name: heroName(),
-          hero: (c) => heroFace(c),
+          hero: (faceCanvas) => heroFace(faceCanvas),
           icon: fitIcon,
-          party: (save.party || []).map((p) => ({ key: p.key, name: monName(p), level: p.level })),
+          party: (save.party || []).map((mon) => ({ key: mon.key, name: monName(mon), level: mon.level })),
           time: `${Math.floor(ms / 3600000)}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}`,
           badges: (save.badges || []).length,
           sfx: () => areaJingle('badge'),
@@ -3567,7 +3810,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         flash(20);
         areaJingle('badge');
         await wait(40);
-        await sayP(['HALL OF FAME', `Champion: {player}`, ...team.map((t, i) => `${i + 1}. ${t}`), 'Partners, never engines.']);
+        await sayP(['HALL OF FAME', `Champion: {player}`, ...team.map((entry, i) => `${i + 1}. ${entry}`), 'Partners, never engines.']);
       }
       setFlag('hallOfFame');
       persist();
@@ -3587,21 +3830,21 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       if (!save.starter)
         await sayP(['Good morning, sweetie!', "Professor Alden called. He's waiting for you at his lab, in the south of town!"], 'Mom');
       else {
-        await sayP(W.NPCS?.brackwater_mom?.lines || ['Oh, you look tired, sweetie. Have a rest.'], 'Mom');
-        const was = partySnap();
-        sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(P.x), y: tileOf(P.y) } });
+        await sayP(world.NPCS?.brackwater_mom?.lines || ['Oh, you look tired, sweetie. Have a rest.'], 'Mom');
+        const before = partySnap();
+        sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(player.x), y: tileOf(player.y) } });
         await waitSave();
-        const off = healCard(was);
+        const hideCard = healCard(before);
         areaJingle('heal');
-        await off.done;
-        off();
+        await hideCard.done;
+        hideCard();
       }
-      const M = W.NPCS?.brackwater_mom; // the Town Map (REGION step 1), once: on the first morning, or the next visit home of an older save
-      if (M?.give && !save.flags['gift:' + M.give.flag]) {
-        await sayP(M.gift, 'Mom');
+      const mom = world.NPCS?.brackwater_mom; // the Town Map (REGION step 1), once: on the first morning, or the next visit home of an older save
+      if (mom?.give && !save.flags['gift:' + mom.give.flag]) {
+        await sayP(mom.gift, 'Mom');
         sendMsg({ t: 'advTalk', npc: 'brackwater_mom' });
         await waitSave();
-        if (save.flags['gift:' + M.give.flag]) await gotItem('townmap', 1, '{player} received the Town Map!');
+        if (save.flags['gift:' + mom.give.flag]) await gotItem('townmap', 1, '{player} received the Town Map!');
       }
       busy = null;
     }
@@ -3620,23 +3863,23 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       flash(12);
       cue('boom');
       await wait(30);
-      const at = [tileOf(P.x), tileOf(P.y), P.face];
-      enter(map.id, at[0], at[1], at[2]); // (the scene's people: Corran gone, the Professor)
-      const A = personById('stormcrest_alden');
+      const spot = [tileOf(player.x), tileOf(player.y), player.face];
+      enter(map.id, spot[0], spot[1], spot[2]); // (the scene's people: Corran gone, the Professor)
+      const alden = personById('stormcrest_alden');
       await peopleReady();
       await camTo(19, 6, 70);
       shake(40);
       cue('boom');
       flash(10);
       await wait(30);
-      await emote(P, '!', 40);
+      await emote(player, '!', 40);
       await sayP([
         'Every crate bursts open at once!',
         'Pokémon pour out across the terrace: marsh Pokémon, desert Pokémon, Fire types from the crater. They leap, glide and fly for home.',
       ]);
-      if (A) {
-        await camTo(tileOf(A.px), tileOf(A.py) + 1, 45);
-        await emote(A, '!', 30);
+      if (alden) {
+        await camTo(tileOf(alden.px), tileOf(alden.py) + 1, 45);
+        await emote(alden, '!', 30);
         await sayP(
           [
             '{player}! Are you all right?',
@@ -3658,7 +3901,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     try {
       if (save.starter && save.flags.hallOfFame) {
         // the post-game (POST_GYM3.md step 11): another first partner, one a day
-        const left = STARTER_LINES.filter((L) => L[0] && have(L[0]) && L[0] !== save.starter && !save.flags['aldengift:' + L[0]]);
+        const left = STARTER_LINES.filter(
+          (evoLine) => evoLine[0] && inRoster(evoLine[0]) && evoLine[0] !== save.starter && !save.flags['aldengift:' + evoLine[0]],
+        );
         if (!left.length) {
           await sayP(
             ['Every partner in my lab has found a trainer, thanks to you.', 'The Pokédex looks wonderful, Champion!'],
@@ -3666,7 +3911,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           );
           return;
         }
-        if (save.flags.aldenDay === W.SIDE?.berryDay?.()) {
+        if (save.flags.aldenDay === world.SIDE?.berryDay?.()) {
           await sayP(['The others are still settling in. Come back tomorrow!'], 'Prof. Alden');
           return;
         }
@@ -3677,20 +3922,25 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           ],
           'Prof. Alden',
         );
-        const opts = left.map((L) => ({ label: nameOf(L[0]), sub: (roster[L[0]].types || []).join(' / '), icon: L[0] }));
-        const i = await choose(opts, 'Choose another partner!');
-        if (i == null) {
+        const options = left.map((evoLine) => ({
+          label: nameOf(evoLine[0]),
+          sub: (roster[evoLine[0]].types || []).join(' / '),
+          icon: evoLine[0],
+        }));
+        const pick = await choose(options, 'Choose another partner!');
+        if (pick == null) {
           await sayP(['Come back whenever you like.'], 'Prof. Alden');
           return;
         }
-        const key = left[i][0];
+        const key = left[pick][0];
+        // (advStarterGift: the post-game's extra partner; the save that comes back has its 'aldengift:' flag)
         sendMsg({ t: 'advStarterGift', key });
         await waitSave();
         if (save.flags['aldengift:' + key]) {
           areaJingle('item');
           await sayP([
             `{player} received ${nameOf(key)}!`,
-            ...(save.party.some((p) => p.key === key) ? [] : ['It was sent to the PC box.']),
+            ...(save.party.some((mon) => mon.key === key) ? [] : ['It was sent to the PC box.']),
           ]);
         }
         return;
@@ -3708,12 +3958,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         'Prof. Alden',
       );
       for (;;) {
-        const lines = STARTER_LINES.filter((L) => L[0]);
-        const opts = lines.map((L) => ({
-          label: nameOf(L[0]),
-          sub: have(L[0]) ? (roster[L[0]].types || []).join(' / ') : 'coming soon',
-          icon: L[0],
-          off: !have(L[0]),
+        const starterLines = STARTER_LINES.filter((evoLine) => evoLine[0]);
+        const options = starterLines.map((evoLine) => ({
+          label: nameOf(evoLine[0]),
+          sub: inRoster(evoLine[0]) ? (roster[evoLine[0]].types || []).join(' / ') : 'coming soon',
+          icon: evoLine[0],
+          off: !inRoster(evoLine[0]),
         }));
         // (a screen of its own, web/adventure/starterpick.js: the one you look at big, its types, what it grows into, all of them in a grid. The old list is the fallback.)
         let key;
@@ -3724,13 +3974,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           try {
             key = await pickStarter({
               host: momentHost(),
-              cells: STARTER_LINES.map((L) => (L[0] ? { key: L[0], off: !have(L[0]) } : null)),
+              cells: STARTER_LINES.map((evoLine) => (evoLine[0] ? { key: evoLine[0], off: !inRoster(evoLine[0]) } : null)),
               nameOf,
-              typesOf: (k) => roster[k]?.types || [],
-              icon: async (k) => (have(k) ? { img: await iconOf(k), w: roster[k].icon.w, h: roster[k].icon.h } : null),
+              typesOf: (speciesKey) => roster[speciesKey]?.types || [],
+              icon: async (speciesKey) =>
+                inRoster(speciesKey) ? { img: await iconOf(speciesKey), w: roster[speciesKey].icon.w, h: roster[speciesKey].icon.h } : null,
               sheet,
-              portrait: (k) => `assets/portraits/${roster[k]?.dex}_Normal.png`,
-              lineOf: (k) => (STARTER_LINES.find((L) => L[0] === k) || []).filter(have),
+              portrait: (speciesKey) => `assets/portraits/${roster[speciesKey]?.dex}_Normal.png`,
+              lineOf: (speciesKey) => (STARTER_LINES.find((evoLine) => evoLine[0] === speciesKey) || []).filter(inRoster),
               blip: () => {
                 try {
                   uiBlip();
@@ -3741,14 +3992,15 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             busy = wasBusy;
           }
         } catch {
-          const i = await choose(opts, 'Choose your partner!');
-          key = i == null ? null : lines[i][0];
+          const pick = await choose(options, 'Choose your partner!');
+          key = pick == null ? null : starterLines[pick][0];
         }
         if (key == null) {
           await sayP(['Take your time. It is a big choice!'], 'Prof. Alden');
           return;
         }
         if (await yesNo(`So you want ${nameOf(key)}, the ${(roster[key].types || [])[0]}-type Pokémon?`)) {
+          // (advStarter: the server gives the chosen first partner; the save that comes back has save.starter)
           sendMsg({ t: 'advStarter', key });
           await waitSave();
           if (save.starter) {
@@ -3757,9 +4009,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
               ['Here, take these too: your Pokédex, and five Poké Balls.', 'Weaken a wild Pokémon, then throw a ball at it to catch it!'],
               'Prof. Alden',
             );
-            const at = [tileOf(P.x), tileOf(P.y), P.face];
-            enter(map.id, ...at);
-            P.face = at[2];
+            const spot = [tileOf(player.x), tileOf(player.y), player.face];
+            enter(map.id, ...spot);
+            player.face = spot[2];
           } // (the people again: Wren comes in)
           return;
         }
@@ -3791,13 +4043,13 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         artLostSeen = ART_LOST.n;
         return true;
       }
-      const c = art?.ground;
-      if (!c?.width) return false;
-      const g = c.getContext('2d');
-      if (g.isContextLost?.()) return true;
-      for (const u of [0.17, 0.5, 0.83])
-        for (const v of [0.17, 0.5, 0.83])
-          if (g.getImageData(Math.floor(c.width * u), Math.floor(c.height * v), 1, 1).data[3] === 0) return true;
+      const ground = art?.ground;
+      if (!ground?.width) return false;
+      const groundCtx = ground.getContext('2d');
+      if (groundCtx.isContextLost?.()) return true;
+      for (const fracX of [0.17, 0.5, 0.83])
+        for (const fracY of [0.17, 0.5, 0.83])
+          if (groundCtx.getImageData(Math.floor(ground.width * fracX), Math.floor(ground.height * fracY), 1, 1).data[3] === 0) return true;
       return false;
     } catch {
       return false;
@@ -3805,11 +4057,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   function artCheck() {
     if (!map || !artLost()) return;
-    for (const m of Object.values(MAPS)) delete m.art;
+    for (const place of Object.values(MAPS)) delete place.art;
     art = map.art = paintMap(map);
   }
-  cv.addEventListener('contextrestored', () => {
-    for (const m of Object.values(MAPS)) delete m.art;
+  canvas.addEventListener('contextrestored', () => {
+    for (const place of Object.values(MAPS)) delete place.art;
     if (map) art = map.art = paintMap(map);
   }); // (the screen's own canvas came back: everything cached may be gone with it)
   document.addEventListener('visibilitychange', () => {
@@ -3824,6 +4076,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     frameStep();
   }
+  /**
+   * One frame: the HUD's classes; then the text box, a busy step, the race's countdown or a Nuzlocke nickname, else the player
+   * moves and acts; then the timers, the follower, the cat, the people and the picture.
+   */
   function frameStep() {
     frame++;
     // (one owner per part of the screen: a menu hides the HUD under it, a race has the top to itself, and on a touch screen the
@@ -3837,156 +4093,166 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return;
     }
     if (ART_LOST.n !== artLostSeen || frame % 600 === 0) artCheck(); // (and every ten seconds, for a canvas lost while the page stayed in front)
-    if (menu?.isOpen?.() || choice) P.moving = false;
+    if (menu?.isOpen?.() || choice) player.moving = false;
     else if (text) {
-      P.moving = false;
-      idleF = 0;
+      player.moving = false;
+      idleFrames = 0;
       if ((pressA || pressB) && frame - (text.at || 0) > 12) sayNext();
     } // (a line shows at least 12 frames before a press moves on)
     else if (busy) {
-      P.moving = false;
-      idleF = 0;
+      player.moving = false;
+      idleFrames = 0;
       stepBusy();
     } else if (game?.count > 0) {
-      P.moving = false;
+      player.moving = false;
       stepGame();
     } // (the race's 3-2-1: no moving yet)
-    else if (++idleF > 30 && nickDue()) {
-      P.moving = false;
-      idleF = 0;
+    else if (++idleFrames > 30 && nickDue()) {
+      player.moving = false;
+      idleFrames = 0;
       nickAsk(nickDue());
     } // (a Nuzlocke names every Pokémon it gets: catches, gifts, the starter; once the overworld has been calm for half a second)
     else {
-      walk();
+      stepPlayer();
       if (game && !busy && !text) stepGame();
       if (game) {
-      } else if (!busy && P.moving && touchWild()) {
+      } else if (!busy && player.moving && touchWild()) {
       } else if (pressA && !text && !busy) interact();
     }
     pressA = pressB = false;
     if (camOv && camOv.t < camOv.n) camOv.t++;
     if (shakeT > 0) shakeT--;
     if (flashT > 0) flashT--;
-    for (const o of [P, ...people]) if (o.emote && --o.emote.t <= 0) o.emote = null;
-    followerFor();
+    for (const actor of [player, ...people]) if (actor.emote && --actor.emote.t <= 0) actor.emote = null;
+    loadFollowerSheets();
     followStep(false);
     if (catRun && !busy && !text) stepCat();
     stepPeople();
     draw();
   }
   // Glimmer Glade's mushroom ring (hooks.js RING): an original pale toadstool, a little different each (i)
-  function drawToadstool(c, x, y, i) {
+  function drawToadstool(context, x, y, i) {
     const w = 4 + (i % 3),
       h = 4 + ((i * 7) % 3),
-      caps = ['#e8d6f4', '#f4c8e6', '#d8c8fa'],
-      cap = caps[i % 3];
-    c.fillStyle = 'rgba(24,60,32,0.28)';
-    c.beginPath();
-    c.ellipse(x + 1, y, w + 1, 1.6, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#2a1e30';
-    c.fillRect(x - 2, y - h - 1, 4, h + 1);
-    c.fillStyle = '#f2ead8';
-    c.fillRect(x - 1, y - h, 2, h); // (the stem)
-    c.fillStyle = '#2a1e30';
-    c.fillRect(x - w - 1, y - h - 4, 2 * w + 2, 4);
-    c.fillRect(x - w + 1, y - h - 6, 2 * w - 2, 2); // (the cap's ink: a little dome)
-    c.fillStyle = cap;
-    c.fillRect(x - w, y - h - 4, 2 * w, 3);
-    c.fillRect(x - w + 2, y - h - 5, 2 * w - 4, 1);
-    c.fillStyle = '#fff6ff';
-    c.fillRect(x - w + 2, y - h - 4, 1, 1);
-    c.fillRect(x + 1, y - h - 3, 1, 1);
-    if (w > 4) c.fillRect(x + w - 2, y - h - 4, 1, 1);
-    c.fillStyle = 'rgba(120,70,140,0.6)';
-    c.fillRect(x - w, y - h - 2, 2 * w, 1);
+      capColors = ['#e8d6f4', '#f4c8e6', '#d8c8fa'],
+      capColor = capColors[i % 3];
+    context.fillStyle = 'rgba(24,60,32,0.28)';
+    context.beginPath();
+    context.ellipse(x + 1, y, w + 1, 1.6, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#2a1e30';
+    context.fillRect(x - 2, y - h - 1, 4, h + 1);
+    context.fillStyle = '#f2ead8';
+    context.fillRect(x - 1, y - h, 2, h); // (the stem)
+    context.fillStyle = '#2a1e30';
+    context.fillRect(x - w - 1, y - h - 4, 2 * w + 2, 4);
+    context.fillRect(x - w + 1, y - h - 6, 2 * w - 2, 2); // (the cap's ink: a little dome)
+    context.fillStyle = capColor;
+    context.fillRect(x - w, y - h - 4, 2 * w, 3);
+    context.fillRect(x - w + 2, y - h - 5, 2 * w - 4, 1);
+    context.fillStyle = '#fff6ff';
+    context.fillRect(x - w + 2, y - h - 4, 1, 1);
+    context.fillRect(x + 1, y - h - 3, 1, 1);
+    if (w > 4) context.fillRect(x + w - 2, y - h - 4, 1, 1);
+    context.fillStyle = 'rgba(120,70,140,0.6)';
+    context.fillRect(x - w, y - h - 2, 2 * w, 1);
   }
   // the glade's mirror side: the scene reflected over itself, the colours turned, drifting motes; eases in and out
   function drawMirror() {
-    const end = +save.flags['hook:mirror'],
-      left = end - Date.now(),
-      k = Math.max(0, Math.min(1, (HOOKS.RING.ms - left) / 1200, left / 2500));
+    const endsAt = +save.flags['hook:mirror'],
+      msLeft = endsAt - Date.now(),
+      amount = Math.max(0, Math.min(1, (HOOKS.RING.ms - msLeft) / 1200, msLeft / 2500));
     ctx.save();
-    ctx.filter = `hue-rotate(${Math.round(125 * k)}deg) saturate(${1 + 0.5 * k}) brightness(${1 + 0.35 * k})`;
-    ctx.drawImage(cv, 0, 0, CW, CH);
+    ctx.filter = `hue-rotate(${Math.round(125 * amount)}deg) saturate(${1 + 0.5 * amount}) brightness(${1 + 0.35 * amount})`;
+    ctx.drawImage(canvas, 0, 0, CW, CH);
     ctx.restore(); // (colours turned to the other side: green grass pink, blue water gold)
     ctx.save();
-    ctx.globalAlpha = 0.2 * k;
+    ctx.globalAlpha = 0.2 * amount;
     ctx.translate(CW, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(cv, 0, 0, CW, CH);
+    ctx.drawImage(canvas, 0, 0, CW, CH);
     ctx.restore(); // (the reflection)
-    const g = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * 0.3, CW / 2, CH / 2, Math.max(CW, CH) * 0.7);
-    g.addColorStop(0, 'rgba(255,170,240,0)');
-    g.addColorStop(1, `rgba(255,170,240,${0.35 * k})`);
-    ctx.fillStyle = g;
+    const vignette = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * 0.3, CW / 2, CH / 2, Math.max(CW, CH) * 0.7);
+    vignette.addColorStop(0, 'rgba(255,170,240,0)');
+    vignette.addColorStop(1, `rgba(255,170,240,${0.35 * amount})`);
+    ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, CW, CH);
     for (let i = 0; i < 40; i++) {
       const x = (i * 97 + frame * (0.3 + (i % 5) * 0.1)) % CW,
         y = CH - ((i * 53 + frame * (0.5 + (i % 3) * 0.2)) % CH),
-        a = k * (0.4 + 0.4 * Math.sin(frame * 0.07 + i));
-      ctx.fillStyle = `rgba(255,225,255,${a})`;
+        alpha = amount * (0.4 + 0.4 * Math.sin(frame * 0.07 + i));
+      ctx.fillStyle = `rgba(255,225,255,${alpha})`;
       ctx.fillRect(x, y, 2, 2);
     }
   }
+  /**
+   * One frame of what holds the controls. A fade switches at frame 14 and ends at 28. A battle's flash asks the server at frame
+   * 50 (advTower, advHook, advLegend, advTrainer or advEncounter, by what started it) and gives up after 400 frames unanswered.
+   */
   function stepBusy() {
-    const B = busy;
-    if (B.kind === 'wait') return;
-    B.t++;
-    if (B.kind === 'fade' && B.t === 14) B.then();
-    if (B.kind === 'fade' && B.t >= 28) busy = null;
-    if (B.kind === 'flash' && B.t === 50 && !B.asked) {
-      B.asked = true;
+    const task = busy;
+    if (task.kind === 'wait') return;
+    task.t++;
+    if (task.kind === 'fade' && task.t === 14) task.then();
+    if (task.kind === 'fade' && task.t >= 28) busy = null;
+    if (task.kind === 'flash' && task.t === 50 && !task.asked) {
+      task.asked = true;
       sendMsg(
-        B.tower
-          ? { t: 'advTower', op: B.tower, fac: B.fac || 'tower', ids: B.ids, picks: B.picks }
-          : B.hook
-            ? { t: 'advHook', id: B.hook, act: 'battle' }
-            : B.legend
-              ? { t: 'advLegend', id: B.legend }
-              : B.trainer
-                ? { t: 'advTrainer', id: B.trainer, map: map.id, ...(B.rematch ? { rematch: true } : {}) }
-                : { t: 'advEncounter', area: B.area, kind: B.enc, want: B.want, map: map.id },
+        task.tower
+          ? { t: 'advTower', op: task.tower, fac: task.fac || 'tower', ids: task.ids, picks: task.picks }
+          : task.hook
+            ? { t: 'advHook', id: task.hook, act: 'battle' }
+            : task.legend
+              ? { t: 'advLegend', id: task.legend }
+              : task.trainer
+                ? { t: 'advTrainer', id: task.trainer, map: map.id, ...(task.rematch ? { rematch: true } : {}) }
+                : { t: 'advEncounter', area: task.area, kind: task.enc, want: task.want, map: map.id },
       );
     }
-    if (B.kind === 'flash' && B.t > 50 * 8) {
+    if (task.kind === 'flash' && task.t > 50 * 8) {
       busy = null;
       toast('No answer from the server for the battle.');
     }
   }
+  /**
+   * The people's own life by their walk mode ('turn' by default, 'still' for trainers): 'turn' looks round every 180 frames,
+   * 'wander' steps to a tile within 2 of home every 150, and anyone with a goal walks to it (sp, else 0.8 px a frame). They wait
+   * while talking, and while busy unless under the title.
+   */
   function stepPeople() {
-    for (const n of people) {
-      if (n.walking || (busy && !vista) || text) continue; // (the title's town goes on living under the logo)
-      n.t++;
-      const mode = n.walk || n.D.walk || (n.trainer ? 'still' : 'turn');
-      if (mode === 'turn' && n.t % 180 === 0) n.face = ['down', 'left', 'right', 'up'][Math.floor(Math.random() * 4)];
-      if (mode === 'wander' && n.t % 150 === 0) {
-        const d = ['down', 'left', 'right', 'up'][Math.floor(Math.random() * 4)],
-          [dx, dy] = DIRV[d];
-        n.face = d;
-        const tx = tileOf(n.px) + dx,
-          ty = tileOf(n.py) + dy;
+    for (const person of people) {
+      if (person.walking || (busy && !vista) || text) continue; // (the title's town goes on living under the logo)
+      person.t++;
+      const mode = person.walk || person.D.walk || (person.trainer ? 'still' : 'turn');
+      if (mode === 'turn' && person.t % 180 === 0) person.face = ['down', 'left', 'right', 'up'][Math.floor(Math.random() * 4)];
+      if (mode === 'wander' && person.t % 150 === 0) {
+        const dir = ['down', 'left', 'right', 'up'][Math.floor(Math.random() * 4)],
+          [dx, dy] = DIRV[dir];
+        person.face = dir;
+        const tx = tileOf(person.px) + dx,
+          ty = tileOf(person.py) + dy;
         if (
-          Math.abs(tx - n.home[0]) <= 2 &&
-          Math.abs(ty - n.home[1]) <= 2 &&
+          Math.abs(tx - person.home[0]) <= 2 &&
+          Math.abs(ty - person.home[1]) <= 2 &&
           !map.solid(tx, ty) &&
-          !(tx === tileOf(P.x) && ty === tileOf(P.y)) &&
+          !(tx === tileOf(player.x) && ty === tileOf(player.y)) &&
           !personAt(tx, ty)
         )
-          n.goal = [tx * T + T / 2, ty * T + T - 3];
+          person.goal = [tx * T + T / 2, ty * T + T - 3];
       }
-      if (n.goal) {
-        const [gx, gy] = n.goal;
-        n.px += Math.sign(gx - n.px) * Math.min(n.sp || 0.8, Math.abs(gx - n.px));
-        n.py += Math.sign(gy - n.py) * Math.min(n.sp || 0.8, Math.abs(gy - n.py));
-        n.walkT = (n.walkT || 0) + 1;
-        if (n.px === gx && n.py === gy) n.goal = null;
+      if (person.goal) {
+        const [gx, gy] = person.goal;
+        person.px += Math.sign(gx - person.px) * Math.min(person.sp || 0.8, Math.abs(gx - person.px));
+        person.py += Math.sign(gy - person.py) * Math.min(person.sp || 0.8, Math.abs(gy - person.py));
+        person.walkT = (person.walkT || 0) + 1;
+        if (person.px === gx && person.py === gy) person.goal = null;
       }
     }
   }
+  // start: the frame loop, the play clock and the music; stop: the loop, the held keys, the stick and the music
   function start() {
     if (!raf) raf = requestAnimationFrame(tick);
-    playT0 = performance.now();
+    playTimeStart = performance.now();
     playTheme();
   }
   function stop() {
@@ -3998,710 +4264,745 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
 
   // ---------------------------------------------------------------- drawing
-  function camera(free = false) {
-    const vw = CW / ZOOM,
-      vh = CH / ZOOM;
+  /**
+   * The camera: the top-left corner (cx, cy) and the size (vw, vh) of the view, in world pixels, cx and cy rounded to whole screen
+   * pixels. On the title it drifts over the town; else it follows the player and stays inside the map, then a scene's camera move
+   * (camOv) and the screen shake are added. isFree leaves those two out; no caller passes it.
+   */
+  function camera(isFree = false) {
+    const viewW = CW / ZOOM,
+      viewH = CH / ZOOM;
     if (vista) {
       // the title: a slow drift from the lighthouse and the sea up to the houses and back, eased at both ends
-      const N = 2400,
-        u = ((frame - vista.t0) % (2 * N)) / N,
-        tri = u < 1 ? u : 2 - u,
-        e = tri * tri * (3 - 2 * tri),
-        ax = art.W - vw,
-        ay = art.H - vh;
-      const cx = ax <= 0 ? ax / 2 : ax * (0.89 - 0.69 * e),
-        cy = ay <= 0 ? ay / 2 : ay * (0.92 - 0.77 * e); // (it starts with the lighthouse to the right of the logo and the sea along the bottom)
-      return { cx: Math.round(cx * ZOOM) / ZOOM, cy: Math.round(cy * ZOOM) / ZOOM, vw, vh };
+      // (2400 frames each way: from 89% to 20% of the free width, and from 92% to 15% of the free height)
+      const halfPeriod = 2400,
+        phase = ((frame - vista.t0) % (2 * halfPeriod)) / halfPeriod,
+        sweep = phase < 1 ? phase : 2 - phase,
+        eased = sweep * sweep * (3 - 2 * sweep),
+        rangeX = art.W - viewW,
+        rangeY = art.H - viewH;
+      const cx = rangeX <= 0 ? rangeX / 2 : rangeX * (0.89 - 0.69 * eased),
+        cy = rangeY <= 0 ? rangeY / 2 : rangeY * (0.92 - 0.77 * eased); // (it starts with the lighthouse to the right of the logo and the sea along the bottom)
+      return { cx: Math.round(cx * ZOOM) / ZOOM, cy: Math.round(cy * ZOOM) / ZOOM, vw: viewW, vh: viewH };
     }
-    let cx = P.x - vw / 2,
-      cy = P.y - 12 - vh / 2;
-    cx = art.W <= vw ? (art.W - vw) / 2 : Math.max(0, Math.min(art.W - vw, cx));
-    cy = art.H <= vh ? (art.H - vh) / 2 : Math.max(0, Math.min(art.H - vh, cy));
-    if (camOv && !free) {
-      const u = camOv.t / camOv.n,
-        e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2; // (a scene's camera move, eased)
-      const to = camOv.back ? { x: cx, y: cy } : { x: camOv.x1, y: camOv.y1 };
-      cx = camOv.x0 + (to.x - camOv.x0) * e;
-      cy = camOv.y0 + (to.y - camOv.y0) * e;
-      cx = art.W <= vw ? (art.W - vw) / 2 : Math.max(0, Math.min(art.W - vw, cx));
-      cy = art.H <= vh ? (art.H - vh) / 2 : Math.max(0, Math.min(art.H - vh, cy));
+    let cx = player.x - viewW / 2,
+      cy = player.y - 12 - viewH / 2;
+    cx = art.W <= viewW ? (art.W - viewW) / 2 : Math.max(0, Math.min(art.W - viewW, cx));
+    cy = art.H <= viewH ? (art.H - viewH) / 2 : Math.max(0, Math.min(art.H - viewH, cy));
+    if (camOv && !isFree) {
+      const progress = camOv.t / camOv.n,
+        eased = progress < 0.5 ? 2 * progress * progress : 1 - (2 - 2 * progress) ** 2 / 2; // (a scene's camera move, eased)
+      const target = camOv.back ? { x: cx, y: cy } : { x: camOv.x1, y: camOv.y1 };
+      cx = camOv.x0 + (target.x - camOv.x0) * eased;
+      cy = camOv.y0 + (target.y - camOv.y0) * eased;
+      cx = art.W <= viewW ? (art.W - viewW) / 2 : Math.max(0, Math.min(art.W - viewW, cx));
+      cy = art.H <= viewH ? (art.H - viewH) / 2 : Math.max(0, Math.min(art.H - viewH, cy));
     }
-    if (shakeT > 0 && !free) {
+    if (shakeT > 0 && !isFree) {
       cx += (Math.random() - 0.5) * 3;
       cy += (Math.random() - 0.5) * 3;
     }
-    return { cx: Math.round(cx * ZOOM) / ZOOM, cy: Math.round(cy * ZOOM) / ZOOM, vw, vh };
+    return { cx: Math.round(cx * ZOOM) / ZOOM, cy: Math.round(cy * ZOOM) / ZOOM, vw: viewW, vh: viewH };
   }
   // Corriden Gym: wind streaks along every running lane in its fan's colour, the vents with the colours they flip, and the
   // weathervanes on the north wall (one per fan: spinning while it runs)
-  function drawFans(c, V) {
+  function drawFans(context, view) {
     // Corriden Gym in Gemini's look (research/advstyle/pieces/gym_1_corriden): running lanes are glowing cyan swooshes with a
     // thread in their fan's colour, a lane at rest is a faint dashed trace; vents are blue pads with gold rims and a dot per
     // fan they flip; the fans in the walls, pillars and the turbine spin while they run; weathervanes swing in the wind.
     const lanes = [];
-    for (const [f, F] of Object.entries(map.fans))
-      for (const [d, x, y, w = 1, h = 1] of F.lanes) lanes.push({ f, d, x, y, w, h, on: fanOn[f], col: F.color || '#fff' });
-    for (const L of lanes) {
-      const [dx, dy] = PUSH[L.d],
-        horiz = !!dx,
-        len = (horiz ? L.w : L.h) * T,
-        x0 = L.x * T,
-        y0 = L.y * T;
-      if (x0 > V.x1 || x0 + L.w * T < V.x0 || y0 > V.y1 || y0 + L.h * T < V.y0) continue;
-      const at = (u, off) => (horiz ? [x0 + (dx > 0 ? u : len - u), y0 + 8 + off] : [x0 + 8 + off, y0 + (dy > 0 ? u : len - u)]);
-      if (!L.on) {
-        c.fillStyle = 'rgba(220,236,255,0.35)';
-        for (let u = (frame * 0) % 8; u < len; u += 8) {
-          const [px, py] = at(u, 0);
-          c.fillRect(px - 1, py, 3, 1);
+    for (const [fanId, fan] of Object.entries(map.fans))
+      for (const [dir, x, y, w = 1, h = 1] of fan.lanes)
+        lanes.push({ f: fanId, d: dir, x, y, w, h, on: fanOn[fanId], col: fan.color || '#fff' });
+    for (const lane of lanes) {
+      const [dx, dy] = PUSH[lane.d],
+        isHorizontal = !!dx,
+        len = (isHorizontal ? lane.w : lane.h) * T,
+        x0 = lane.x * T,
+        y0 = lane.y * T;
+      if (x0 > view.x1 || x0 + lane.w * T < view.x0 || y0 > view.y1 || y0 + lane.h * T < view.y0) continue;
+      const pointAt = (along, offset) =>
+        isHorizontal ? [x0 + (dx > 0 ? along : len - along), y0 + 8 + offset] : [x0 + 8 + offset, y0 + (dy > 0 ? along : len - along)];
+      if (!lane.on) {
+        context.fillStyle = 'rgba(220,236,255,0.35)';
+        // (frame * 0 is always 0: the dashes of a lane at rest stand still)
+        for (let along = (frame * 0) % 8; along < len; along += 8) {
+          const [px, py] = pointAt(along, 0);
+          context.fillRect(px - 1, py, 3, 1);
         }
         continue;
       }
       for (let k = 0; k < 3; k++) {
-        const off = (k - 1) * 4,
-          ph = frame * 0.06 + k * 2.1;
-        c.lineCap = 'round';
-        c.beginPath();
-        for (let u = 0; u <= len; u += 2) {
-          const w = Math.sin(u * 0.09 + ph) * 2.2,
-            [px, py] = at(u, off + w);
-          if (u === 0) c.moveTo(px, py);
-          else c.lineTo(px, py);
+        const offset = (k - 1) * 4,
+          phase = frame * 0.06 + k * 2.1;
+        context.lineCap = 'round';
+        context.beginPath();
+        for (let along = 0; along <= len; along += 2) {
+          const wave = Math.sin(along * 0.09 + phase) * 2.2,
+            [px, py] = pointAt(along, offset + wave);
+          if (along === 0) context.moveTo(px, py);
+          else context.lineTo(px, py);
         }
-        c.strokeStyle = 'rgba(120,230,255,0.35)';
-        c.lineWidth = 4;
-        c.stroke();
-        c.strokeStyle = k === 1 ? L.col : 'rgba(240,252,255,0.95)';
-        c.lineWidth = k === 1 ? 1.4 : 1.1;
-        c.stroke();
+        context.strokeStyle = 'rgba(120,230,255,0.35)';
+        context.lineWidth = 4;
+        context.stroke();
+        context.strokeStyle = k === 1 ? lane.col : 'rgba(240,252,255,0.95)';
+        context.lineWidth = k === 1 ? 1.4 : 1.1;
+        context.stroke();
       }
       for (let i = 0; i < Math.max(2, len / 24); i++) {
-        const u = (frame * 1.6 + i * 37) % len,
-          [px, py] = at(u, Math.sin(i * 1.7) * 4);
-        c.fillStyle = 'rgba(255,255,255,0.9)';
-        c.fillRect(px - 2, py, 4, 1);
+        const along = (frame * 1.6 + i * 37) % len,
+          [px, py] = pointAt(along, Math.sin(i * 1.7) * 4);
+        context.fillStyle = 'rgba(255,255,255,0.9)';
+        context.fillRect(px - 2, py, 4, 1);
       }
     }
-    for (const v of map.vents || []) {
-      const x = v.x * T + 8,
-        y = v.y * T + 9;
-      c.fillStyle = 'rgba(20,40,80,0.25)';
-      c.beginPath();
-      c.ellipse(x, y + 2, 8, 5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#7a5a20';
-      c.beginPath();
-      c.ellipse(x, y, 8, 5.5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#e0b850';
-      c.beginPath();
-      c.ellipse(x, y - 0.5, 7.2, 4.8, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#2c58a8';
-      c.beginPath();
-      c.ellipse(x, y - 0.5, 5.6, 3.6, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#6a9ae4';
-      c.beginPath();
-      c.ellipse(x - 1, y - 1.6, 3.4, 1.6, 0, 0, Math.PI * 2);
-      c.fill();
-      v.flip.forEach((f, i) => {
-        const px = x + (i - (v.flip.length - 1) / 2) * 4.5;
-        c.fillStyle = '#1c2230';
-        c.beginPath();
-        c.arc(px, y - 0.5, 2.2, 0, Math.PI * 2);
-        c.fill();
-        c.fillStyle = map.fans[f].color;
-        c.beginPath();
-        c.arc(px, y - 0.5, 1.6, 0, Math.PI * 2);
-        c.fill();
+    for (const vent of map.vents || []) {
+      const x = vent.x * T + 8,
+        y = vent.y * T + 9;
+      context.fillStyle = 'rgba(20,40,80,0.25)';
+      context.beginPath();
+      context.ellipse(x, y + 2, 8, 5, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#7a5a20';
+      context.beginPath();
+      context.ellipse(x, y, 8, 5.5, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#e0b850';
+      context.beginPath();
+      context.ellipse(x, y - 0.5, 7.2, 4.8, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#2c58a8';
+      context.beginPath();
+      context.ellipse(x, y - 0.5, 5.6, 3.6, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#6a9ae4';
+      context.beginPath();
+      context.ellipse(x - 1, y - 1.6, 3.4, 1.6, 0, 0, Math.PI * 2);
+      context.fill();
+      vent.flip.forEach((fanId, i) => {
+        const px = x + (i - (vent.flip.length - 1) / 2) * 4.5;
+        context.fillStyle = '#1c2230';
+        context.beginPath();
+        context.arc(px, y - 0.5, 2.2, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = map.fans[fanId].color;
+        context.beginPath();
+        context.arc(px, y - 0.5, 1.6, 0, Math.PI * 2);
+        context.fill();
       });
     }
     // spinning blades in the fans' housings (the housings are painted, web/adventure/paint.js)
-    for (const o of map.objects || []) {
-      if (!['wallfan', 'fanpillar', 'turbine'].includes(o.kind)) continue;
-      const on = !!(o.fan && fanOn[o.fan]),
-        W = o.w * T,
-        H = o.h * T; // (a fan with no lane stands still)
+    for (const housing of map.objects || []) {
+      if (!['wallfan', 'fanpillar', 'turbine'].includes(housing.kind)) continue;
+      const isRunning = !!(housing.fan && fanOn[housing.fan]),
+        widthPx = housing.w * T,
+        heightPx = housing.h * T; // (a fan with no lane stands still)
 
-      const cx = o.x * T + W / 2,
-        cy = o.kind === 'fanpillar' ? o.y * T + Math.min(W, H) * 0.42 : o.y * T + H / 2,
-        R = o.kind === 'fanpillar' ? Math.min(W, H) * 0.34 : Math.min(W, H) * 0.36;
-      if (cx + R < V.x0 || cx - R > V.x1 || cy + R < V.y0 || cy - R > V.y1) continue;
-      const a = on ? frame * 0.22 : 0.3,
-        n = o.kind === 'turbine' ? 8 : 6;
-      c.fillStyle = '#2a3040';
-      c.beginPath();
-      c.arc(cx, cy, R + 1, 0, Math.PI * 2);
-      c.fill();
-      for (let k = 0; k < n; k++) {
-        const b = a + (k * Math.PI * 2) / n;
-        c.beginPath();
-        c.moveTo(cx, cy);
-        c.quadraticCurveTo(
-          cx + Math.cos(b + 0.5) * R * 0.7,
-          cy + Math.sin(b + 0.5) * R * 0.7,
-          cx + Math.cos(b + 0.25) * R,
-          cy + Math.sin(b + 0.25) * R,
+      const cx = housing.x * T + widthPx / 2,
+        cy = housing.kind === 'fanpillar' ? housing.y * T + Math.min(widthPx, heightPx) * 0.42 : housing.y * T + heightPx / 2,
+        radius = housing.kind === 'fanpillar' ? Math.min(widthPx, heightPx) * 0.34 : Math.min(widthPx, heightPx) * 0.36;
+      if (cx + radius < view.x0 || cx - radius > view.x1 || cy + radius < view.y0 || cy - radius > view.y1) continue;
+      const angle = isRunning ? frame * 0.22 : 0.3,
+        bladeCount = housing.kind === 'turbine' ? 8 : 6;
+      context.fillStyle = '#2a3040';
+      context.beginPath();
+      context.arc(cx, cy, radius + 1, 0, Math.PI * 2);
+      context.fill();
+      for (let k = 0; k < bladeCount; k++) {
+        const bladeAngle = angle + (k * Math.PI * 2) / bladeCount;
+        context.beginPath();
+        context.moveTo(cx, cy);
+        context.quadraticCurveTo(
+          cx + Math.cos(bladeAngle + 0.5) * radius * 0.7,
+          cy + Math.sin(bladeAngle + 0.5) * radius * 0.7,
+          cx + Math.cos(bladeAngle + 0.25) * radius,
+          cy + Math.sin(bladeAngle + 0.25) * radius,
         );
-        c.lineTo(cx + Math.cos(b - 0.1) * R, cy + Math.sin(b - 0.1) * R);
-        c.closePath();
-        c.fillStyle = k % 2 ? '#d8d0b8' : '#c4bca4';
-        c.fill();
-        c.strokeStyle = '#5a5444';
-        c.lineWidth = 0.8;
-        c.stroke();
+        context.lineTo(cx + Math.cos(bladeAngle - 0.1) * radius, cy + Math.sin(bladeAngle - 0.1) * radius);
+        context.closePath();
+        context.fillStyle = k % 2 ? '#d8d0b8' : '#c4bca4';
+        context.fill();
+        context.strokeStyle = '#5a5444';
+        context.lineWidth = 0.8;
+        context.stroke();
       }
-      c.fillStyle = '#b08a30';
-      c.beginPath();
-      c.arc(cx, cy, R * 0.2 + 1, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#f0d070';
-      c.beginPath();
-      c.arc(cx - 0.5, cy - 0.5, R * 0.12 + 0.5, 0, Math.PI * 2);
-      c.fill();
-      if (on) {
-        c.fillStyle = 'rgba(160,240,255,0.18)';
-        c.beginPath();
-        c.arc(cx, cy, R, 0, Math.PI * 2);
-        c.fill();
+      context.fillStyle = '#b08a30';
+      context.beginPath();
+      context.arc(cx, cy, radius * 0.2 + 1, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#f0d070';
+      context.beginPath();
+      context.arc(cx - 0.5, cy - 0.5, radius * 0.12 + 0.5, 0, Math.PI * 2);
+      context.fill();
+      if (isRunning) {
+        context.fillStyle = 'rgba(160,240,255,0.18)';
+        context.beginPath();
+        context.arc(cx, cy, radius, 0, Math.PI * 2);
+        context.fill();
       }
     }
     // weathervanes (objects of kind 'vane' with a fan): the arrow swings round while its fan runs; a vane with no fan stays still
-    for (const o of map.objects || []) {
-      if (o.kind !== 'vane') continue;
-      const f = o.fan && map.fans[o.fan] ? o.fan : null,
-        x = o.x * T + 8,
-        y = o.y * T + 4,
-        on = f && fanOn[f];
-      const a = on ? Math.sin(frame * 0.05 + o.x) * 0.5 + frame * 0.03 : 0;
-      c.fillStyle = 'rgba(20,30,60,0.25)';
-      c.beginPath();
-      c.ellipse(x, y + 18, 5, 2, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#2a2e38';
-      c.fillRect(x - 1, y - 6, 2, 24);
-      c.fillRect(x - 7, y + 4, 14, 1.5);
-      c.fillRect(x - 1.5, y + 16, 3, 2);
-      c.save();
-      c.translate(x, y - 6);
-      c.rotate(a);
-      c.fillStyle = '#2a2e38';
-      c.fillRect(-9, -1, 18, 2);
-      c.beginPath();
-      c.moveTo(9, -4);
-      c.lineTo(14, 0);
-      c.lineTo(9, 4);
-      c.fill();
-      c.fillStyle = f ? map.fans[f].color : '#8a90a0';
-      c.fillRect(-12, -3, 4, 6);
-      c.restore();
-      c.fillStyle = on ? map.fans[f].color : '#3a4050';
-      c.beginPath();
-      c.arc(x, y - 9, 2.2, 0, Math.PI * 2);
-      c.fill();
+    for (const vane of map.objects || []) {
+      if (vane.kind !== 'vane') continue;
+      const fanId = vane.fan && map.fans[vane.fan] ? vane.fan : null,
+        x = vane.x * T + 8,
+        y = vane.y * T + 4,
+        isSpinning = fanId && fanOn[fanId];
+      const angle = isSpinning ? Math.sin(frame * 0.05 + vane.x) * 0.5 + frame * 0.03 : 0;
+      context.fillStyle = 'rgba(20,30,60,0.25)';
+      context.beginPath();
+      context.ellipse(x, y + 18, 5, 2, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#2a2e38';
+      context.fillRect(x - 1, y - 6, 2, 24);
+      context.fillRect(x - 7, y + 4, 14, 1.5);
+      context.fillRect(x - 1.5, y + 16, 3, 2);
+      context.save();
+      context.translate(x, y - 6);
+      context.rotate(angle);
+      context.fillStyle = '#2a2e38';
+      context.fillRect(-9, -1, 18, 2);
+      context.beginPath();
+      context.moveTo(9, -4);
+      context.lineTo(14, 0);
+      context.lineTo(9, 4);
+      context.fill();
+      context.fillStyle = fanId ? map.fans[fanId].color : '#8a90a0';
+      context.fillRect(-12, -3, 4, 6);
+      context.restore();
+      context.fillStyle = isSpinning ? map.fans[fanId].color : '#3a4050';
+      context.beginPath();
+      context.arc(x, y - 9, 2.2, 0, Math.PI * 2);
+      context.fill();
     }
   }
   // Fenmoor Gym in Gemini's look (research/advstyle/pieces/gym_2_fenmoor): a vine bridge is a woven band between wooden posts,
   // bright leafy green while it holds and dry twisted brown while it would snap; each post wears its vine's tag colour, and the
   // bell flowers carry a dot for every vine they swap. A rung bell glows and sways.
-  function drawVines(c, V) {
-    for (const [v, Vn] of Object.entries(map.vines)) {
-      const p = Vn.pts.map(([x, y]) => [x * T, y * T]),
-        w = (Vn.w || 2) * T * 0.82,
-        on = vineOn[v];
-      const xs = p.map((q) => q[0]),
-        ys = p.map((q) => q[1]);
-      if (Math.max(...xs) + w < V.x0 || Math.min(...xs) - w > V.x1 || Math.max(...ys) + w < V.y0 || Math.min(...ys) - w > V.y1) continue;
-      for (let i = 1; i < p.length; i++) {
-        const [ax, ay] = p[i - 1],
-          [bx, by] = p[i],
+  function drawVines(context, view) {
+    for (const [vineId, vine] of Object.entries(map.vines)) {
+      const vinePoints = vine.pts.map(([x, y]) => [x * T, y * T]),
+        bandWidth = (vine.w || 2) * T * 0.82,
+        isHolding = vineOn[vineId];
+      const xs = vinePoints.map((point) => point[0]),
+        ys = vinePoints.map((point) => point[1]);
+      if (
+        Math.max(...xs) + bandWidth < view.x0 ||
+        Math.min(...xs) - bandWidth > view.x1 ||
+        Math.max(...ys) + bandWidth < view.y0 ||
+        Math.min(...ys) - bandWidth > view.y1
+      )
+        continue;
+      for (let i = 1; i < vinePoints.length; i++) {
+        const [ax, ay] = vinePoints[i - 1],
+          [bx, by] = vinePoints[i],
           len = Math.hypot(bx - ax, by - ay),
           ux = (bx - ax) / len,
           uy = (by - ay) / len,
           nx = -uy,
           ny = ux;
-        const pt = (u, o) => [ax + ux * u + nx * o, ay + uy * u + ny * o];
+        const pointAt = (along, across) => [ax + ux * along + nx * across, ay + uy * along + ny * across];
         // the shadow it casts on the dark below, the band, then the strands woven along it
-        c.fillStyle = 'rgba(0,0,0,0.35)';
-        c.beginPath();
-        for (const [u, o] of [
-          [0, -w / 2],
-          [len, -w / 2],
-          [len, w / 2],
-          [0, w / 2],
+        context.fillStyle = 'rgba(0,0,0,0.35)';
+        context.beginPath();
+        for (const [along, across] of [
+          [0, -bandWidth / 2],
+          [len, -bandWidth / 2],
+          [len, bandWidth / 2],
+          [0, bandWidth / 2],
         ]) {
-          const [x, y] = pt(u, o);
-          c.lineTo(x + 3, y + 7);
+          const [x, y] = pointAt(along, across);
+          context.lineTo(x + 3, y + 7);
         }
-        c.fill();
-        const line = (pts, col, lw) => {
-          c.strokeStyle = col;
-          c.lineWidth = lw;
-          c.beginPath();
-          pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-          c.stroke();
+        context.fill();
+        const polyline = (points, color, lineWidth) => {
+          context.strokeStyle = color;
+          context.lineWidth = lineWidth;
+          context.beginPath();
+          points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+          context.stroke();
         };
-        if (on) {
+        if (isHolding) {
           // green: a thick woven band of living vines with leaves
-          c.fillStyle = '#2f7a22';
-          c.beginPath();
-          for (const [u, o] of [
-            [0, -w / 2],
-            [len, -w / 2],
-            [len, w / 2],
-            [0, w / 2],
+          context.fillStyle = '#2f7a22';
+          context.beginPath();
+          for (const [along, across] of [
+            [0, -bandWidth / 2],
+            [len, -bandWidth / 2],
+            [len, bandWidth / 2],
+            [0, bandWidth / 2],
           ]) {
-            const [x, y] = pt(u, o);
-            c.lineTo(x, y);
+            const [x, y] = pointAt(along, across);
+            context.lineTo(x, y);
           }
-          c.fill();
+          context.fill();
           const strands = ['#4fae32', '#7fd44a', '#3a9028', '#9be05a'];
           for (let k = 0; k < 7; k++) {
-            const o0 = (k / 6 - 0.5) * w * 0.86,
-              q = [];
-            for (let u = 0; u <= len; u += 3) q.push(pt(u, o0 + Math.sin(u * 0.22 + k * 1.7) * 2.2));
-            line(q, strands[k % 4], 2.6);
+            const baseAcross = (k / 6 - 0.5) * bandWidth * 0.86,
+              points = [];
+            for (let along = 0; along <= len; along += 3) points.push(pointAt(along, baseAcross + Math.sin(along * 0.22 + k * 1.7) * 2.2));
+            polyline(points, strands[k % 4], 2.6);
           }
-          for (let u = 6; u < len - 4; u += 9) {
-            const [x, y] = pt(u, Math.sin(u * 0.7) * w * 0.32);
-            c.fillStyle = '#a6e46a';
-            c.beginPath();
-            c.ellipse(x, y, 2.6, 1.4, u, 0, Math.PI * 2);
-            c.fill();
+          for (let along = 6; along < len - 4; along += 9) {
+            const [x, y] = pointAt(along, Math.sin(along * 0.7) * bandWidth * 0.32);
+            context.fillStyle = '#a6e46a';
+            context.beginPath();
+            context.ellipse(x, y, 2.6, 1.4, along, 0, Math.PI * 2);
+            context.fill();
           } // leaves
-          for (const s of [-1, 1]) {
-            const q = [];
-            for (let u = 0; u <= len; u += 4) q.push(pt(u, (s * w) / 2 + Math.sin(u * 0.3) * 0.8));
-            line(q, '#1e5416', 1.6);
+          for (const side of [-1, 1]) {
+            const points = [];
+            for (let along = 0; along <= len; along += 4) points.push(pointAt(along, (side * bandWidth) / 2 + Math.sin(along * 0.3) * 0.8));
+            polyline(points, '#1e5416', 1.6);
           }
         } else {
           // brown: a dry net of twisted twigs, the dark showing through
-          for (let u = -w; u < len; u += 9)
-            for (const s of [-1, 1]) {
-              const a0 = Math.max(0, u),
-                a1 = Math.min(len, u + w),
-                q = [];
-              for (let t = a0; t <= a1; t += 2) q.push(pt(t, s * ((t - u) / w - 0.5) * w + Math.sin(t * 0.8) * 0.8));
-              if (q.length > 1) {
-                line(q, '#3a2410', 2.6);
-                line(q, s > 0 ? '#8a5a30' : '#7a5232', 1.4);
+          for (let twigStart = -bandWidth; twigStart < len; twigStart += 9)
+            for (const side of [-1, 1]) {
+              const twigFrom = Math.max(0, twigStart),
+                twigTo = Math.min(len, twigStart + bandWidth),
+                points = [];
+              for (let along = twigFrom; along <= twigTo; along += 2)
+                points.push(pointAt(along, side * ((along - twigStart) / bandWidth - 0.5) * bandWidth + Math.sin(along * 0.8) * 0.8));
+              if (points.length > 1) {
+                polyline(points, '#3a2410', 2.6);
+                polyline(points, side > 0 ? '#8a5a30' : '#7a5232', 1.4);
               }
             }
-          for (const s of [-1, -0.35, 0.35, 1]) {
-            const q = [];
-            for (let u = 0; u <= len; u += 3) q.push(pt(u, (s * w) / 2 + Math.sin(u * 0.4 + s * 3) * 1.1));
-            const edge = Math.abs(s) === 1;
-            line(q, '#2a1808', edge ? 4.4 : 3);
-            line(q, edge ? '#a8784a' : '#8a5a30', edge ? 2.6 : 1.6);
+          for (const railSide of [-1, -0.35, 0.35, 1]) {
+            const points = [];
+            for (let along = 0; along <= len; along += 3)
+              points.push(pointAt(along, (railSide * bandWidth) / 2 + Math.sin(along * 0.4 + railSide * 3) * 1.1));
+            const isEdge = Math.abs(railSide) === 1;
+            polyline(points, '#2a1808', isEdge ? 4.4 : 3);
+            polyline(points, isEdge ? '#a8784a' : '#8a5a30', isEdge ? 2.6 : 1.6);
           } // the twisted rails and runners
         }
         // posts at both ends, tied with the vine's tag colour
-        for (const u of [0, len])
-          for (const s of [-1, 1]) {
-            const [x, y] = pt(u, (s * w) / 2);
-            c.fillStyle = '#3a2412';
-            c.fillRect(x - 3, y - 9, 6, 11);
-            c.fillStyle = '#8a6038';
-            c.fillRect(x - 2, y - 9, 4, 10);
-            c.fillStyle = '#b08050';
-            c.fillRect(x - 2, y - 9, 4, 2);
-            c.fillStyle = Vn.tag || '#fff';
-            c.fillRect(x - 3, y - 5, 6, 2);
+        for (const along of [0, len])
+          for (const side of [-1, 1]) {
+            const [x, y] = pointAt(along, (side * bandWidth) / 2);
+            context.fillStyle = '#3a2412';
+            context.fillRect(x - 3, y - 9, 6, 11);
+            context.fillStyle = '#8a6038';
+            context.fillRect(x - 2, y - 9, 4, 10);
+            context.fillStyle = '#b08050';
+            context.fillRect(x - 2, y - 9, 4, 2);
+            context.fillStyle = vine.tag || '#fff';
+            context.fillRect(x - 3, y - 5, 6, 2);
           }
       }
     }
   }
-  function drawBell(c, b) {
-    const x = b.x * T + 8,
-      y = b.y * T + 14,
-      age = b.rang != null ? frame - b.rang : 999,
-      sway = age < 60 ? Math.sin(age * 0.4) * (1 - age / 60) * 0.5 : Math.sin(frame * 0.03 + b.x) * 0.05;
-    const pink = b.color === 'pink',
-      glow = pink ? [255, 190, 200] : [170, 240, 235],
-      body = pink ? ['#f6d6dc', '#f0b6c4', '#d48aa0'] : ['#e6fbf6', '#b6ece4', '#7cc8c0'];
-    const g = 0.35 + 0.15 * Math.sin(frame * 0.05 + b.x) + (age < 60 ? 0.5 * (1 - age / 60) : 0);
-    const rg = c.createRadialGradient(x, y - 16, 2, x, y - 16, 26);
-    rg.addColorStop(0, `rgba(${glow},${g})`);
-    rg.addColorStop(1, `rgba(${glow},0)`);
-    c.fillStyle = rg;
-    c.fillRect(x - 26, y - 42, 52, 52);
-    c.fillStyle = 'rgba(0,0,0,0.3)';
-    c.beginPath();
-    c.ellipse(x + 1, y, 9, 3, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#2e6a28';
-    for (const s of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(x + s * 6, y - 3, 7, 3, s * 0.5, 0, Math.PI * 2);
-      c.fill();
+  function drawBell(context, bell) {
+    const x = bell.x * T + 8,
+      y = bell.y * T + 14,
+      age = bell.rang != null ? frame - bell.rang : 999,
+      sway = age < 60 ? Math.sin(age * 0.4) * (1 - age / 60) * 0.5 : Math.sin(frame * 0.03 + bell.x) * 0.05;
+    const isPink = bell.color === 'pink',
+      glow = isPink ? [255, 190, 200] : [170, 240, 235],
+      bodyShades = isPink ? ['#f6d6dc', '#f0b6c4', '#d48aa0'] : ['#e6fbf6', '#b6ece4', '#7cc8c0'];
+    const glowAlpha = 0.35 + 0.15 * Math.sin(frame * 0.05 + bell.x) + (age < 60 ? 0.5 * (1 - age / 60) : 0);
+    const glowGradient = context.createRadialGradient(x, y - 16, 2, x, y - 16, 26);
+    glowGradient.addColorStop(0, `rgba(${glow},${glowAlpha})`);
+    glowGradient.addColorStop(1, `rgba(${glow},0)`);
+    context.fillStyle = glowGradient;
+    context.fillRect(x - 26, y - 42, 52, 52);
+    context.fillStyle = 'rgba(0,0,0,0.3)';
+    context.beginPath();
+    context.ellipse(x + 1, y, 9, 3, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#2e6a28';
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.ellipse(x + side * 6, y - 3, 7, 3, side * 0.5, 0, Math.PI * 2);
+      context.fill();
     } // leaves at its foot
-    c.strokeStyle = '#3a8a2e';
-    c.lineWidth = 2.4;
-    c.beginPath();
-    c.moveTo(x - 2, y - 2);
-    c.quadraticCurveTo(x - 6, y - 26, x + 3, y - 30);
-    c.stroke(); // the stem, arching over
-    c.save();
-    c.translate(x + 3, y - 29);
-    c.rotate(sway);
-    c.fillStyle = '#3f9a30';
-    c.beginPath();
-    c.ellipse(0, 1, 5, 2.4, 0, 0, Math.PI * 2);
-    c.fill(); // the calyx
-    c.fillStyle = body[2];
-    c.beginPath();
-    c.moveTo(-5, 2);
-    c.quadraticCurveTo(-7, 12, -10, 17);
-    c.lineTo(10, 17);
-    c.quadraticCurveTo(7, 12, 5, 2);
-    c.closePath();
-    c.fill();
-    c.fillStyle = body[1];
-    c.beginPath();
-    c.moveTo(-4, 2);
-    c.quadraticCurveTo(-5, 12, -8, 16);
-    c.lineTo(6, 16);
-    c.quadraticCurveTo(4, 12, 3, 2);
-    c.closePath();
-    c.fill();
-    c.fillStyle = body[0];
-    c.beginPath();
-    c.moveTo(-3, 3);
-    c.quadraticCurveTo(-3, 10, -5, 14);
-    c.lineTo(-1, 14);
-    c.quadraticCurveTo(-1, 8, 0, 3);
-    c.closePath();
-    c.fill();
-    c.fillStyle = body[2];
-    for (const s of [-8, -3, 3, 8]) {
-      c.beginPath();
-      c.arc(s, 17, 2.6, 0, Math.PI);
-      c.fill();
+    context.strokeStyle = '#3a8a2e';
+    context.lineWidth = 2.4;
+    context.beginPath();
+    context.moveTo(x - 2, y - 2);
+    context.quadraticCurveTo(x - 6, y - 26, x + 3, y - 30);
+    context.stroke(); // the stem, arching over
+    context.save();
+    context.translate(x + 3, y - 29);
+    context.rotate(sway);
+    context.fillStyle = '#3f9a30';
+    context.beginPath();
+    context.ellipse(0, 1, 5, 2.4, 0, 0, Math.PI * 2);
+    context.fill(); // the calyx
+    context.fillStyle = bodyShades[2];
+    context.beginPath();
+    context.moveTo(-5, 2);
+    context.quadraticCurveTo(-7, 12, -10, 17);
+    context.lineTo(10, 17);
+    context.quadraticCurveTo(7, 12, 5, 2);
+    context.closePath();
+    context.fill();
+    context.fillStyle = bodyShades[1];
+    context.beginPath();
+    context.moveTo(-4, 2);
+    context.quadraticCurveTo(-5, 12, -8, 16);
+    context.lineTo(6, 16);
+    context.quadraticCurveTo(4, 12, 3, 2);
+    context.closePath();
+    context.fill();
+    context.fillStyle = bodyShades[0];
+    context.beginPath();
+    context.moveTo(-3, 3);
+    context.quadraticCurveTo(-3, 10, -5, 14);
+    context.lineTo(-1, 14);
+    context.quadraticCurveTo(-1, 8, 0, 3);
+    context.closePath();
+    context.fill();
+    context.fillStyle = bodyShades[2];
+    for (const scallopX of [-8, -3, 3, 8]) {
+      context.beginPath();
+      context.arc(scallopX, 17, 2.6, 0, Math.PI);
+      context.fill();
     } // the scalloped rim
-    c.fillStyle = '#f8f0a0';
-    c.fillRect(-1, 15, 2, 4);
-    c.restore(); // the clapper
-    b.swap.forEach((v, i) => {
-      const px = x + (i - (b.swap.length - 1) / 2) * 6;
-      c.fillStyle = '#1a1a14';
-      c.beginPath();
-      c.arc(px, y + 4, 2.6, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = map.vines[v]?.tag || '#fff';
-      c.beginPath();
-      c.arc(px, y + 4, 1.9, 0, Math.PI * 2);
-      c.fill();
+    context.fillStyle = '#f8f0a0';
+    context.fillRect(-1, 15, 2, 4);
+    context.restore(); // the clapper
+    bell.swap.forEach((vineId, i) => {
+      const px = x + (i - (bell.swap.length - 1) / 2) * 6;
+      context.fillStyle = '#1a1a14';
+      context.beginPath();
+      context.arc(px, y + 4, 2.6, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = map.vines[vineId]?.tag || '#fff';
+      context.beginPath();
+      context.arc(px, y + 4, 1.9, 0, Math.PI * 2);
+      context.fill();
     });
   }
   // Saltreach Gym in Gemini's look (research/advstyle/pieces/gym_3_saltreach): the painter draws the basins low (dry brick floors,
   // teal puddles, the walkways, a mooring ring for each crate); the water is drawn here as it rises and falls. Full: clear blue over
   // the bricks, the walkways faint under it, the north faces drowned to near the coping, glints, and the crates afloat on their rings.
-  const poolList = (m) =>
-    (m._poolList ||= [...m.poolTiles].map(([k, p]) => {
-      const [x, y] = k.split(',').map(Number),
-        ch = m.at(x, y),
-        A = m.pools[p].area;
+  // The basin tiles of a pool gym, worked out once per map: each tile's place, pool and letter, whether it is a north face (an 'x'
+  // or '=' in its pool's first two rows), and the sides that border a tile outside the pools.
+  const poolList = (gymMap) =>
+    (gymMap._poolList ||= [...gymMap.poolTiles].map(([tileKey, poolId]) => {
+      const [x, y] = tileKey.split(',').map(Number),
+        tileChar = gymMap.at(x, y),
+        area = gymMap.pools[poolId].area;
       return {
         x,
         y,
-        p,
-        ch,
-        face: (ch === 'x' || ch === '=') && y < A[1] + 2,
+        p: poolId,
+        ch: tileChar,
+        face: (tileChar === 'x' || tileChar === '=') && y < area[1] + 2,
         edge: [
           [0, -1],
           [1, 0],
           [0, 1],
           [-1, 0],
-        ].filter(([dx, dy]) => !m.poolTiles.has(`${x + dx},${y + dy}`)),
+        ].filter(([dx, dy]) => !gymMap.poolTiles.has(`${x + dx},${y + dy}`)),
       };
     }));
-  const glint = (x, y, k) => {
-    let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  // a repeatable number in [0, 1) for a tile and a seed (an integer hash): each glint keeps its place from frame to frame
+  const glint = (x, y, seed) => {
+    let hash = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+    hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+    return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
   };
-  function drawPools(c, V) {
-    for (const p of Object.keys(map.pools)) {
-      const to = poolHigh[p] ? 1 : 0;
-      poolLift[p] += Math.max(-0.013, Math.min(0.013, to - poolLift[p]));
+  function drawPools(context, view) {
+    // (each basin's water moves towards full or empty by 0.013 a frame: about 77 frames)
+    for (const poolId of Object.keys(map.pools)) {
+      const target = poolHigh[poolId] ? 1 : 0;
+      poolLift[poolId] += Math.max(-0.013, Math.min(0.013, target - poolLift[poolId]));
     }
-    for (const t of poolList(map)) {
-      const L = poolLift[t.p];
-      if (L <= 0.01) continue;
-      const X = t.x * T,
-        Y = t.y * T;
-      if (X > V.x1 || X + T < V.x0 || Y > V.y1 || Y + T < V.y0) continue;
-      if (t.face) {
-        const A = map.pools[t.p].area,
-          top = A[1] * T,
-          line = top + 2 * T - L * (2 * T - 7),
-          y0 = Math.max(Y, line);
+    for (const tile of poolList(map)) {
+      const lift = poolLift[tile.p];
+      if (lift <= 0.01) continue;
+      const X = tile.x * T,
+        Y = tile.y * T;
+      if (X > view.x1 || X + T < view.x0 || Y > view.y1 || Y + T < view.y0) continue;
+      if (tile.face) {
+        const area = map.pools[tile.p].area,
+          top = area[1] * T,
+          waterline = top + 2 * T - lift * (2 * T - 7),
+          y0 = Math.max(Y, waterline);
         if (y0 >= Y + T) continue;
-        c.fillStyle = `rgba(52,118,184,${0.82 * Math.min(1, L * 1.4)})`;
-        c.fillRect(X, y0, T, Y + T - y0);
-        if (line >= Y && line < Y + T) {
-          c.fillStyle = `rgba(210,240,255,${0.75 * L})`;
-          c.fillRect(X, Math.round(line), T, 1);
-          c.fillStyle = `rgba(150,206,240,${0.5 * L})`;
-          c.fillRect(X, Math.round(line) + 1, T, 1);
+        context.fillStyle = `rgba(52,118,184,${0.82 * Math.min(1, lift * 1.4)})`;
+        context.fillRect(X, y0, T, Y + T - y0);
+        if (waterline >= Y && waterline < Y + T) {
+          context.fillStyle = `rgba(210,240,255,${0.75 * lift})`;
+          context.fillRect(X, Math.round(waterline), T, 1);
+          context.fillStyle = `rgba(150,206,240,${0.5 * lift})`;
+          context.fillRect(X, Math.round(waterline) + 1, T, 1);
         }
         continue;
       }
-      c.fillStyle =
-        t.ch === '&' ? `rgba(84,150,206,${0.55 * L})` : t.ch === '=' ? `rgba(70,140,200,${0.5 * L})` : `rgba(44,110,182,${0.84 * L})`;
-      c.fillRect(X, Y, T, T);
-      for (const [dx, dy] of t.edge) {
-        c.fillStyle = `rgba(214,242,255,${0.55 * L})`;
-        if (dx) c.fillRect(dx > 0 ? X + T - 1 : X, Y, 1, T);
-        else if (dy > 0) c.fillRect(X, Y + T - 1, T, 1);
+      context.fillStyle =
+        tile.ch === '&'
+          ? `rgba(84,150,206,${0.55 * lift})`
+          : tile.ch === '='
+            ? `rgba(70,140,200,${0.5 * lift})`
+            : `rgba(44,110,182,${0.84 * lift})`;
+      context.fillRect(X, Y, T, T);
+      for (const [dx, dy] of tile.edge) {
+        context.fillStyle = `rgba(214,242,255,${0.55 * lift})`;
+        if (dx) context.fillRect(dx > 0 ? X + T - 1 : X, Y, 1, T);
+        else if (dy > 0) context.fillRect(X, Y + T - 1, T, 1);
       }
       for (let i = 0; i < 2; i++) {
-        const k = (Math.sin(frame * 0.035 + glint(t.x, t.y, i) * 6.28) + 1) / 2;
-        if (k < 0.72) continue; // glints on the water
-        const gx = X + Math.floor(glint(t.x, t.y, 10 + i) * 13),
-          gy = Y + Math.floor(glint(t.x, t.y, 20 + i) * 14);
-        c.fillStyle = `rgba(240,250,255,${(k - 0.72) * 3 * L})`;
-        c.fillRect(gx, gy, 3, 1);
-        if (k > 0.9) c.fillRect(gx + 1, gy - 1, 1, 3);
+        const shine = (Math.sin(frame * 0.035 + glint(tile.x, tile.y, i) * 6.28) + 1) / 2;
+        if (shine < 0.72) continue; // glints on the water
+        const gx = X + Math.floor(glint(tile.x, tile.y, 10 + i) * 13),
+          gy = Y + Math.floor(glint(tile.x, tile.y, 20 + i) * 14);
+        context.fillStyle = `rgba(240,250,255,${(shine - 0.72) * 3 * lift})`;
+        context.fillRect(gx, gy, 3, 1);
+        if (shine > 0.9) context.fillRect(gx + 1, gy - 1, 1, 3);
       }
     }
     // the round well stands up out of the water: its rim of blue coping, the top of its brick side (the walkway still goes in under it)
     if (map.well && poolLift[map.poolTiles.get(`${Math.floor(map.well[0])},${Math.floor(map.well[1])}`)] > 0.01) {
-      const [cx, cy, rx, ry] = map.well.map((v) => v * T),
-        L = poolLift[map.poolTiles.get(`${Math.floor(map.well[0])},${Math.floor(map.well[1])}`)];
-      c.save();
-      c.beginPath();
-      c.rect(cx - rx - 2, cy - ry - 2, rx * 2 + 4, ry * 2 + 14);
-      for (const t of poolList(map))
-        if (t.ch === '&' && Math.abs(t.x * T + 8 - cx) < rx && Math.abs(t.y * T + 8 - cy) < ry + 10) c.rect(t.x * T + T, t.y * T, -T, T);
-      c.clip('evenodd');
-      c.fillStyle = '#7e6c58';
-      c.beginPath();
-      c.ellipse(cx, cy + 8 - 5 * L, rx, ry, 0, 0, Math.PI);
-      c.fill(); // the side, drowning as the water rises
-      c.fillStyle = '#3c80c4';
-      c.beginPath();
-      c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      c.fill(); // the well's own water
-      c.fillStyle = '#4a72b8';
-      c.beginPath();
-      c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      c.ellipse(cx, cy, rx - 9, ry - 8, 0, 0, Math.PI * 2);
-      c.fill('evenodd');
-      c.strokeStyle = '#1e2e58';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.ellipse(cx, cy, rx - 0.5, ry - 0.5, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.strokeStyle = '#8eb0e6';
-      c.beginPath();
-      c.ellipse(cx, cy, rx - 2, ry - 2, 0, Math.PI, Math.PI * 2);
-      c.stroke();
-      c.strokeStyle = '#2a4280';
+      const [cx, cy, rx, ry] = map.well.map((tiles) => tiles * T),
+        lift = poolLift[map.poolTiles.get(`${Math.floor(map.well[0])},${Math.floor(map.well[1])}`)];
+      context.save();
+      context.beginPath();
+      context.rect(cx - rx - 2, cy - ry - 2, rx * 2 + 4, ry * 2 + 14);
+      for (const tile of poolList(map))
+        if (tile.ch === '&' && Math.abs(tile.x * T + 8 - cx) < rx && Math.abs(tile.y * T + 8 - cy) < ry + 10)
+          context.rect(tile.x * T + T, tile.y * T, -T, T);
+      context.clip('evenodd');
+      context.fillStyle = '#7e6c58';
+      context.beginPath();
+      context.ellipse(cx, cy + 8 - 5 * lift, rx, ry, 0, 0, Math.PI);
+      context.fill(); // the side, drowning as the water rises
+      context.fillStyle = '#3c80c4';
+      context.beginPath();
+      context.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      context.fill(); // the well's own water
+      context.fillStyle = '#4a72b8';
+      context.beginPath();
+      context.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      context.ellipse(cx, cy, rx - 9, ry - 8, 0, 0, Math.PI * 2);
+      context.fill('evenodd');
+      context.strokeStyle = '#1e2e58';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.ellipse(cx, cy, rx - 0.5, ry - 0.5, 0, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = '#8eb0e6';
+      context.beginPath();
+      context.ellipse(cx, cy, rx - 2, ry - 2, 0, Math.PI, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = '#2a4280';
       for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2;
-        c.beginPath();
-        c.moveTo(cx + Math.cos(a) * (rx - 9), cy + Math.sin(a) * (ry - 8));
-        c.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
-        c.stroke();
+        const angle = (i / 22) * Math.PI * 2;
+        context.beginPath();
+        context.moveTo(cx + Math.cos(angle) * (rx - 9), cy + Math.sin(angle) * (ry - 8));
+        context.lineTo(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry);
+        context.stroke();
       } // the blocks' joints
-      c.restore();
+      context.restore();
     }
     // the crates, riding up on their ropes as the water comes in
-    for (const k of map.crateAt) {
-      const [tx, ty] = k.split(',').map(Number),
-        L = poolLift[map.poolTiles.get(k)];
-      if (L < 0.5) continue;
+    for (const tileKey of map.crateAt) {
+      const [tx, ty] = tileKey.split(',').map(Number),
+        lift = poolLift[map.poolTiles.get(tileKey)];
+      if (lift < 0.5) continue;
       const x = tx * T + 1,
-        y = ty * T - 1 + Math.round((1 - L) * 10 + Math.sin(frame * 0.05 + tx * 1.7 + ty) * 0.8),
-        a = Math.min(1, (L - 0.5) * 4);
-      c.globalAlpha = a;
-      c.fillStyle = 'rgba(20,50,90,0.45)';
-      c.fillRect(x + 1, y + 13, 14, 3); // its wet shadow on the water
-      c.fillStyle = '#3a2414';
-      c.fillRect(x, y, 14, 15);
-      c.fillStyle = '#8a5a30';
-      c.fillRect(x + 1, y + 1, 12, 9);
-      c.fillStyle = '#6a4224';
-      c.fillRect(x + 1, y + 10, 12, 4); // the lid, the front
-      c.fillStyle = '#b07a44';
-      c.fillRect(x + 1, y + 1, 12, 1);
-      c.fillRect(x + 1, y + 5, 12, 1);
-      c.fillStyle = '#5a3a1e';
-      c.fillRect(x + 1, y + 4, 12, 1);
-      c.fillRect(x + 1, y + 8, 12, 1); // planks
-      c.fillStyle = '#c89a5a';
-      for (let i = 0; i < 9; i++) c.fillRect(x + 2 + i, y + 8 - Math.round(i * 0.75), 2, 1); // the brace across the lid
-      c.fillStyle = '#4a2c16';
-      c.fillRect(x + 1, y + 12, 12, 1);
-      c.fillStyle = 'rgba(200,236,255,0.6)';
-      c.fillRect(x - 1, y + 14, 16, 1); // the waterline on its side
-      c.globalAlpha = 1;
+        y = ty * T - 1 + Math.round((1 - lift) * 10 + Math.sin(frame * 0.05 + tx * 1.7 + ty) * 0.8),
+        alpha = Math.min(1, (lift - 0.5) * 4);
+      context.globalAlpha = alpha;
+      context.fillStyle = 'rgba(20,50,90,0.45)';
+      context.fillRect(x + 1, y + 13, 14, 3); // its wet shadow on the water
+      context.fillStyle = '#3a2414';
+      context.fillRect(x, y, 14, 15);
+      context.fillStyle = '#8a5a30';
+      context.fillRect(x + 1, y + 1, 12, 9);
+      context.fillStyle = '#6a4224';
+      context.fillRect(x + 1, y + 10, 12, 4); // the lid, the front
+      context.fillStyle = '#b07a44';
+      context.fillRect(x + 1, y + 1, 12, 1);
+      context.fillRect(x + 1, y + 5, 12, 1);
+      context.fillStyle = '#5a3a1e';
+      context.fillRect(x + 1, y + 4, 12, 1);
+      context.fillRect(x + 1, y + 8, 12, 1); // planks
+      context.fillStyle = '#c89a5a';
+      for (let i = 0; i < 9; i++) context.fillRect(x + 2 + i, y + 8 - Math.round(i * 0.75), 2, 1); // the brace across the lid
+      context.fillStyle = '#4a2c16';
+      context.fillRect(x + 1, y + 12, 12, 1);
+      context.fillStyle = 'rgba(200,236,255,0.6)';
+      context.fillRect(x - 1, y + 14, 16, 1); // the waterline on its side
+      context.globalAlpha = 1;
     }
   }
   // a sluice wheel on its wooden frame: a brass-bound wheel with six spokes and handles, its hub in the colours of the basins it
   // turns; it spins for a moment after a turn
-  function drawWheel(c, w) {
-    const cx = w.x * T + 8,
-      cy = w.y * T - 3,
-      age = frame - (w.turned ?? -999);
-    if (age < 60) w.ang = (w.ang || 0) + 0.16 * (1 - age / 60);
-    c.fillStyle = 'rgba(30,24,16,0.3)';
-    c.beginPath();
-    c.ellipse(cx + 1, w.y * T + 15, 15, 3, 0, 0, Math.PI * 2);
-    c.fill();
-    for (const s of [-1, 1]) {
-      c.fillStyle = '#3a2412';
-      c.fillRect(cx + s * 13 - 3, cy - 4, 6, w.y * T + 16 - cy + 4);
-      c.fillStyle = '#8a5a30';
-      c.fillRect(cx + s * 13 - 2, cy - 3, 4, w.y * T + 15 - cy + 3);
-      c.fillStyle = '#b07a44';
-      c.fillRect(cx + s * 13 - 2, cy - 3, 1, w.y * T + 15 - cy + 3);
+  function drawWheel(context, wheel) {
+    const cx = wheel.x * T + 8,
+      cy = wheel.y * T - 3,
+      age = frame - (wheel.turned ?? -999);
+    if (age < 60) wheel.ang = (wheel.ang || 0) + 0.16 * (1 - age / 60);
+    context.fillStyle = 'rgba(30,24,16,0.3)';
+    context.beginPath();
+    context.ellipse(cx + 1, wheel.y * T + 15, 15, 3, 0, 0, Math.PI * 2);
+    context.fill();
+    for (const side of [-1, 1]) {
+      context.fillStyle = '#3a2412';
+      context.fillRect(cx + side * 13 - 3, cy - 4, 6, wheel.y * T + 16 - cy + 4);
+      context.fillStyle = '#8a5a30';
+      context.fillRect(cx + side * 13 - 2, cy - 3, 4, wheel.y * T + 15 - cy + 3);
+      context.fillStyle = '#b07a44';
+      context.fillRect(cx + side * 13 - 2, cy - 3, 1, wheel.y * T + 15 - cy + 3);
     } // the posts
-    c.fillStyle = '#3a2412';
-    c.fillRect(cx - 16, cy + 7, 32, 6);
-    c.fillStyle = '#8a5a30';
-    c.fillRect(cx - 15, cy + 8, 30, 4);
-    c.fillStyle = '#b07a44';
-    c.fillRect(cx - 15, cy + 8, 30, 1); // the beam
-    c.fillStyle = '#5a6068';
-    c.fillRect(cx - 2, cy, 4, 9);
-    c.fillStyle = '#9aa2ac';
-    c.fillRect(cx - 1, cy, 1, 9); // the spindle
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(w.ang || 0);
-    c.strokeStyle = '#3a2410';
-    c.lineWidth = 4;
-    c.beginPath();
-    c.arc(0, 0, 10, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = '#c8903c';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(0, 0, 10, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = '#e8b860';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.arc(0, 0, 10, Math.PI * 1.1, Math.PI * 1.6);
-    c.stroke();
+    context.fillStyle = '#3a2412';
+    context.fillRect(cx - 16, cy + 7, 32, 6);
+    context.fillStyle = '#8a5a30';
+    context.fillRect(cx - 15, cy + 8, 30, 4);
+    context.fillStyle = '#b07a44';
+    context.fillRect(cx - 15, cy + 8, 30, 1); // the beam
+    context.fillStyle = '#5a6068';
+    context.fillRect(cx - 2, cy, 4, 9);
+    context.fillStyle = '#9aa2ac';
+    context.fillRect(cx - 1, cy, 1, 9); // the spindle
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(wheel.ang || 0);
+    context.strokeStyle = '#3a2410';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.arc(0, 0, 10, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeStyle = '#c8903c';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, 10, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeStyle = '#e8b860';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(0, 0, 10, Math.PI * 1.1, Math.PI * 1.6);
+    context.stroke();
     for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      c.strokeStyle = '#7a4c22';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(Math.cos(a) * 3, Math.sin(a) * 3);
-      c.lineTo(Math.cos(a) * 10, Math.sin(a) * 10);
-      c.stroke();
-      c.fillStyle = '#3a2410';
-      c.beginPath();
-      c.arc(Math.cos(a) * 13, Math.sin(a) * 13, 2.2, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#d8a050';
-      c.beginPath();
-      c.arc(Math.cos(a) * 13, Math.sin(a) * 13, 1.3, 0, Math.PI * 2);
-      c.fill();
+      const angle = (i * Math.PI) / 3;
+      context.strokeStyle = '#7a4c22';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * 3, Math.sin(angle) * 3);
+      context.lineTo(Math.cos(angle) * 10, Math.sin(angle) * 10);
+      context.stroke();
+      context.fillStyle = '#3a2410';
+      context.beginPath();
+      context.arc(Math.cos(angle) * 13, Math.sin(angle) * 13, 2.2, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#d8a050';
+      context.beginPath();
+      context.arc(Math.cos(angle) * 13, Math.sin(angle) * 13, 1.3, 0, Math.PI * 2);
+      context.fill();
     } // spokes, handles
-    w.pools.forEach((p, i) => {
-      c.fillStyle = map.pools[p].color;
-      c.beginPath();
-      c.arc(0, 0, 4, (i / w.pools.length) * Math.PI * 2, ((i + 1) / w.pools.length) * Math.PI * 2);
-      c.lineTo(0, 0);
-      c.fill();
+    wheel.pools.forEach((poolId, i) => {
+      context.fillStyle = map.pools[poolId].color;
+      context.beginPath();
+      context.arc(0, 0, 4, (i / wheel.pools.length) * Math.PI * 2, ((i + 1) / wheel.pools.length) * Math.PI * 2);
+      context.lineTo(0, 0);
+      context.fill();
     });
-    c.fillStyle = '#20242a';
-    c.beginPath();
-    c.arc(0, 0, 1.4, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
+    context.fillStyle = '#20242a';
+    context.beginPath();
+    context.arc(0, 0, 1.4, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
   }
   // Thornwick Gym in Gemini's look (research/advstyle/pieces/gym_4_thornwick): the painter draws the ledges, the pit, the breaks and
   // the deck sunk in the sand; here the vortices turn (a stone's new pit opens and spins up, a closed one is a hairline crack), grains
   // of sand stream down the breaks, the plain stones and the switch-stones sit in the ledges (sunk once pressed; a switch-stone's
   // marks lit once it has taken) and the bridge's deck rises. Below, sand pours from the ceiling onto the piles under open swirls.
-  const sinkSwirls = (m) =>
-    (m._sinkSwirls ||= (() => {
-      const out = [],
+  // The swirls of the sand gym, worked out once per map: each group of touching pit tiles of one kind ('%', or the stone that opens
+  // it, map.pitTiles) with its tiles, its stone (null for '%'), whether it is a chute (over 4 tiles), its centre and radius (px).
+  const sinkSwirls = (gymMap) =>
+    (gymMap._sinkSwirls ||= (() => {
+      const swirls = [],
         seen = new Set(),
-        kindOf = (x, y) => (m.at(x, y) === '%' ? '%' : m.pitTiles?.has(`${x},${y}`) ? m.pitTiles.get(`${x},${y}`) : null);
-      for (let y = 0; y < m.h; y++)
-        for (let x = 0; x < m.w; x++) {
-          const k = kindOf(x, y);
-          if (k == null || seen.has(`${x},${y}`)) continue;
-          const g = [],
-            q = [[x, y]];
+        kindOf = (x, y) => (gymMap.at(x, y) === '%' ? '%' : gymMap.pitTiles?.has(`${x},${y}`) ? gymMap.pitTiles.get(`${x},${y}`) : null);
+      for (let y = 0; y < gymMap.h; y++)
+        for (let x = 0; x < gymMap.w; x++) {
+          const kind = kindOf(x, y);
+          if (kind == null || seen.has(`${x},${y}`)) continue;
+          const group = [],
+            stack = [[x, y]];
           seen.add(`${x},${y}`);
-          while (q.length) {
-            const [a, b] = q.pop();
-            g.push([a, b]);
+          while (stack.length) {
+            const [tx, ty] = stack.pop();
+            group.push([tx, ty]);
             for (const [dx, dy] of [
               [1, 0],
               [-1, 0],
               [0, 1],
               [0, -1],
             ]) {
-              const kk = `${a + dx},${b + dy}`;
-              if (!seen.has(kk) && kindOf(a + dx, b + dy) === k) {
-                seen.add(kk);
-                q.push([a + dx, b + dy]);
+              const neighbourKey = `${tx + dx},${ty + dy}`;
+              if (!seen.has(neighbourKey) && kindOf(tx + dx, ty + dy) === kind) {
+                seen.add(neighbourKey);
+                stack.push([tx + dx, ty + dy]);
               }
             }
           }
-          const xs = g.map((p) => p[0]),
-            ys = g.map((p) => p[1]);
-          out.push({
-            tiles: g,
-            stone: k === '%' ? null : k,
-            chute: g.length > 4,
+          const xs = group.map((tile) => tile[0]),
+            ys = group.map((tile) => tile[1]);
+          swirls.push({
+            tiles: group,
+            stone: kind === '%' ? null : kind,
+            chute: group.length > 4,
             cx: ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * T,
             cy: ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * T,
             r: ((Math.max(...xs) - Math.min(...xs) + 1) * T) / 2 + 2,
           });
         }
-      return out;
+      return swirls;
     })());
-  const pileGroups = (m) =>
-    (m._pileGroups ||= (() => {
-      const out = [];
-      for (const p of m.sandPiles || []) {
-        const g = out.find(
-          (o) => o.from === p.from && o.stone === p.stone && o.tiles.some(([a, b]) => Math.abs(a - p.x) + Math.abs(b - p.y) <= 1),
+  // The sand piles under the swirls, grouped once per map: touching piles fed from the same place (from, stone) make one group,
+  // with its centre (px) and whether it is a chute (over 4 tiles).
+  const pileGroups = (gymMap) =>
+    (gymMap._pileGroups ||= (() => {
+      const groups = [];
+      for (const pile of gymMap.sandPiles || []) {
+        const group = groups.find(
+          (candidate) =>
+            candidate.from === pile.from &&
+            candidate.stone === pile.stone &&
+            candidate.tiles.some(([tx, ty]) => Math.abs(tx - pile.x) + Math.abs(ty - pile.y) <= 1),
         );
-        if (g) g.tiles.push([p.x, p.y]);
-        else out.push({ from: p.from, stone: p.stone, tiles: [[p.x, p.y]] });
+        if (group) group.tiles.push([pile.x, pile.y]);
+        else groups.push({ from: pile.from, stone: pile.stone, tiles: [[pile.x, pile.y]] });
       }
-      for (const o of out) {
-        o.cx = (o.tiles.reduce((a, t) => a + t[0], 0) / o.tiles.length) * T + 8;
-        o.cy = (o.tiles.reduce((a, t) => a + t[1], 0) / o.tiles.length) * T + 8;
-        o.chute = o.tiles.length > 4;
+      for (const group of groups) {
+        group.cx = (group.tiles.reduce((sum, tile) => sum + tile[0], 0) / group.tiles.length) * T + 8;
+        group.cy = (group.tiles.reduce((sum, tile) => sum + tile[1], 0) / group.tiles.length) * T + 8;
+        group.chute = group.tiles.length > 4;
       }
-      return out;
+      return groups;
     })());
-  function drawSink(c, V) {
-    const inV = (x, y, r = 24) => x > V.x0 - r && x < V.x1 + r && y > V.y0 - r && y < V.y1 + r;
+  function drawSink(context, view) {
+    const inView = (x, y, margin = 24) => x > view.x0 - margin && x < view.x1 + margin && y > view.y0 - margin && y < view.y1 + margin;
+    // (three kinds of map come here: the floor with the sand piles draws the falling sand only; Ironvale Gym (map.plates) its
+    //  drawbridge and plates; the rest, Thornwick Gym, its swirls, the bridge's deck and the stones)
     if (map.sandPiles) {
-      for (const g of pileGroups(map)) {
-        if (!inV(g.cx, g.cy, 60) || (g.stone != null && !save.flags[`${g.from}:stone${g.stone}`])) continue; // sand pouring down onto a pile
-        for (const [tx, ty] of g.chute ? g.tiles.filter((_, i) => i % 2 === 0) : [[g.cx / T - 0.5, g.cy / T - 0.5]]) {
+      for (const pile of pileGroups(map)) {
+        if (!inView(pile.cx, pile.cy, 60) || (pile.stone != null && !save.flags[`${pile.from}:stone${pile.stone}`])) continue; // sand pouring down onto a pile
+        for (const [tx, ty] of pile.chute ? pile.tiles.filter((_, i) => i % 2 === 0) : [[pile.cx / T - 0.5, pile.cy / T - 0.5]]) {
           const x0 = tx * T + 8,
             y1 = ty * T + 8,
-            y0 = Math.max(V.y0 - 8, y1 - (g.chute ? 30 : 90)),
-            w = g.chute ? 8 : 7;
-          if (!g.chute) {
-            const gr = c.createLinearGradient(0, y0, 0, y1);
-            gr.addColorStop(0, 'rgba(240,200,120,0)');
-            gr.addColorStop(0.3, 'rgba(240,200,120,0.32)');
-            gr.addColorStop(1, 'rgba(255,220,140,0.55)');
-            c.fillStyle = gr;
-            c.fillRect(x0 - w / 2, y0, w, y1 - y0);
+            y0 = Math.max(view.y0 - 8, y1 - (pile.chute ? 30 : 90)),
+            w = pile.chute ? 8 : 7;
+          if (!pile.chute) {
+            const gradient = context.createLinearGradient(0, y0, 0, y1);
+            gradient.addColorStop(0, 'rgba(240,200,120,0)');
+            gradient.addColorStop(0.3, 'rgba(240,200,120,0.32)');
+            gradient.addColorStop(1, 'rgba(255,220,140,0.55)');
+            context.fillStyle = gradient;
+            context.fillRect(x0 - w / 2, y0, w, y1 - y0);
           }
-          for (let i = 0; i < (g.chute ? 2 : 6); i++) {
-            const t = (frame * 2.2 + i * 37 + tx * 13) % (y1 - y0),
-              gx = x0 - w / 2 + ((i * 5 + tx) % w);
-            c.fillStyle = 'rgba(255,236,170,0.85)';
-            c.fillRect(gx, y0 + t, 1, 2);
+          for (let i = 0; i < (pile.chute ? 2 : 6); i++) {
+            const drop = (frame * 2.2 + i * 37 + tx * 13) % (y1 - y0),
+              grainX = x0 - w / 2 + ((i * 5 + tx) % w);
+            context.fillStyle = 'rgba(255,236,170,0.85)';
+            context.fillRect(grainX, y0 + drop, 1, 2);
           }
         }
       }
@@ -4710,218 +5011,218 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (map.plates) {
       // (Ironvale Gym: the drawbridge comes down on its chains once plate III takes; the blue plates, their numerals lit once taken)
       bridgeLift += Math.max(-0.02, Math.min(0.02, (bridgeUp() ? 1 : 0) - bridgeLift));
-      const d = [...map.bridgeTiles].map((k) => k.split(',').map(Number)),
-        x0 = Math.min(...d.map((p) => p[0])) * T,
-        x1 = (Math.max(...d.map((p) => p[0])) + 1) * T,
-        y0 = Math.min(...d.map((p) => p[1])) * T,
-        y1 = (Math.max(...d.map((p) => p[1])) + 1) * T;
-      if (inV(x0, y0, 80)) {
+      const tiles = [...map.bridgeTiles].map((tileKey) => tileKey.split(',').map(Number)),
+        x0 = Math.min(...tiles.map((tile) => tile[0])) * T,
+        x1 = (Math.max(...tiles.map((tile) => tile[0])) + 1) * T,
+        y0 = Math.min(...tiles.map((tile) => tile[1])) * T,
+        y1 = (Math.max(...tiles.map((tile) => tile[1])) + 1) * T;
+      if (inView(x0, y0, 80)) {
         const len = (y1 - y0) * bridgeLift; // the deck swings down from the platform's edge: drawn from the top, as long as it has come down
-        c.fillStyle = '#2a2a30';
-        c.fillRect(x0 - 2, y0, 2, y1 - y0);
-        c.fillRect(x1, y0, 2, y1 - y0);
+        context.fillStyle = '#2a2a30';
+        context.fillRect(x0 - 2, y0, 2, y1 - y0);
+        context.fillRect(x1, y0, 2, y1 - y0);
         if (len > 1) {
-          c.fillStyle = '#3c3e46';
-          c.fillRect(x0, y0, x1 - x0, len);
-          c.fillStyle = '#7a7e88';
-          c.fillRect(x0 + 1, y0, x1 - x0 - 2, len - 1);
-          c.fillStyle = '#5e626c';
-          for (let yy = y0 + 6; yy < y0 + len; yy += 8) c.fillRect(x0 + 1, yy, x1 - x0 - 2, 1);
-          c.fillStyle = '#9ea2ac';
-          for (let xx = x0 + 4; xx < x1 - 2; xx += 8) for (let yy = y0 + 3; yy < y0 + len - 2; yy += 8) c.fillRect(xx, yy, 1, 1);
+          context.fillStyle = '#3c3e46';
+          context.fillRect(x0, y0, x1 - x0, len);
+          context.fillStyle = '#7a7e88';
+          context.fillRect(x0 + 1, y0, x1 - x0 - 2, len - 1);
+          context.fillStyle = '#5e626c';
+          for (let yy = y0 + 6; yy < y0 + len; yy += 8) context.fillRect(x0 + 1, yy, x1 - x0 - 2, 1);
+          context.fillStyle = '#9ea2ac';
+          for (let xx = x0 + 4; xx < x1 - 2; xx += 8) for (let yy = y0 + 3; yy < y0 + len - 2; yy += 8) context.fillRect(xx, yy, 1, 1);
         }
-        c.strokeStyle = '#8a8a90';
-        c.lineWidth = 1;
-        for (const cx of [x0 + 1, x1 - 1]) {
-          c.beginPath();
-          c.moveTo(cx, y0 - 10);
-          c.lineTo(cx + (cx < (x0 + x1) / 2 ? 2 : -2), y0 + len);
-          c.stroke();
+        context.strokeStyle = '#8a8a90';
+        context.lineWidth = 1;
+        for (const chainX of [x0 + 1, x1 - 1]) {
+          context.beginPath();
+          context.moveTo(chainX, y0 - 10);
+          context.lineTo(chainX + (chainX < (x0 + x1) / 2 ? 2 : -2), y0 + len);
+          context.stroke();
         }
       } // the chains
-      const n = switchesDown(),
-        SW = map.switchText;
-      (map.switches || []).forEach((q, k) => {
-        const x = q.x * T,
-          y = q.y * T,
-          b = frame - (q.bounced ?? -999),
-          sunk = k < n || b < 20;
-        if (!inV(x, y)) return;
-        c.fillStyle = '#26282e';
-        c.fillRect(x + 1, y + 2, 14, 13);
-        c.fillStyle = sunk ? '#2a5ab4' : '#3c78e0';
-        c.fillRect(x + 2, y + (sunk ? 4 : 3), 12, 10);
-        c.fillStyle = sunk ? '#3c6ec8' : '#6aa0f4';
-        c.fillRect(x + 2, y + (sunk ? 4 : 3), 12, 2);
-        const lit = k < n,
-          txt = SW?.marks?.[k] || String(k + 1);
-        c.fillStyle = lit ? '#ffd86a' : '#14203c';
-        for (let i = 0; i < txt.length; i++) c.fillRect(x + 8 - txt.length * 1.5 + i * 3, y + (sunk ? 7 : 6), 1, 5);
+      const downCount = switchesDown(),
+        switchText = map.switchText;
+      (map.switches || []).forEach((plate, k) => {
+        const x = plate.x * T,
+          y = plate.y * T,
+          sinceBounce = frame - (plate.bounced ?? -999),
+          isSunk = k < downCount || sinceBounce < 20;
+        if (!inView(x, y)) return;
+        context.fillStyle = '#26282e';
+        context.fillRect(x + 1, y + 2, 14, 13);
+        context.fillStyle = isSunk ? '#2a5ab4' : '#3c78e0';
+        context.fillRect(x + 2, y + (isSunk ? 4 : 3), 12, 10);
+        context.fillStyle = isSunk ? '#3c6ec8' : '#6aa0f4';
+        context.fillRect(x + 2, y + (isSunk ? 4 : 3), 12, 2);
+        const isLit = k < downCount,
+          label = switchText?.marks?.[k] || String(k + 1);
+        context.fillStyle = isLit ? '#ffd86a' : '#14203c';
+        for (let i = 0; i < label.length; i++) context.fillRect(x + 8 - label.length * 1.5 + i * 3, y + (isSunk ? 7 : 6), 1, 5);
       });
       return;
     }
     // the swirls: vortices turning, the breaks streaming, a stone's pit opening
-    for (const g of sinkSwirls(map)) {
-      if (!inV(g.cx, g.cy, g.r + 30)) continue;
-      if (g.chute) {
-        for (const [tx, ty] of g.tiles)
+    for (const swirl of sinkSwirls(map)) {
+      if (!inView(swirl.cx, swirl.cy, swirl.r + 30)) continue;
+      if (swirl.chute) {
+        for (const [tx, ty] of swirl.tiles)
           for (let i = 0; i < 2; i++) {
-            const t = (frame * 1.4 + i * 8 + tx * 5 + ty * 3) % T,
-              gx = tx * T + 3 + ((tx * 7 + i * 5 + ty) % 10);
-            c.fillStyle = 'rgba(250,222,156,0.8)';
-            c.fillRect(gx, ty * T + t, 1, 2);
+            const drop = (frame * 1.4 + i * 8 + tx * 5 + ty * 3) % T,
+              grainX = tx * T + 3 + ((tx * 7 + i * 5 + ty) % 10);
+            context.fillStyle = 'rgba(250,222,156,0.8)';
+            context.fillRect(grainX, ty * T + drop, 1, 2);
           }
         continue;
       }
-      const open = g.stone == null || stoneOpen(g.stone),
-        age = g.stone == null ? 999 : frame - (map.stones[g.stone].opened ?? -999),
-        grow = open ? (age < 70 ? Math.max(0, age / 70) : 1) : 0;
-      if (!open || grow < 1) {
-        c.strokeStyle = 'rgba(90,60,30,0.7)';
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(g.cx - 9, g.cy - 2);
-        c.lineTo(g.cx - 3, g.cy + 1);
-        c.lineTo(g.cx + 2, g.cy - 1);
-        c.lineTo(g.cx + 9, g.cy + 3);
-        c.moveTo(g.cx - 3, g.cy + 1);
-        c.lineTo(g.cx - 1, g.cy + 6);
-        c.stroke();
+      const isOpen = swirl.stone == null || stoneOpen(swirl.stone),
+        age = swirl.stone == null ? 999 : frame - (map.stones[swirl.stone].opened ?? -999),
+        grow = isOpen ? (age < 70 ? Math.max(0, age / 70) : 1) : 0;
+      if (!isOpen || grow < 1) {
+        context.strokeStyle = 'rgba(90,60,30,0.7)';
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(swirl.cx - 9, swirl.cy - 2);
+        context.lineTo(swirl.cx - 3, swirl.cy + 1);
+        context.lineTo(swirl.cx + 2, swirl.cy - 1);
+        context.lineTo(swirl.cx + 9, swirl.cy + 3);
+        context.moveTo(swirl.cx - 3, swirl.cy + 1);
+        context.lineTo(swirl.cx - 1, swirl.cy + 6);
+        context.stroke();
       } // a hairline crack in the ground
       if (grow <= 0) continue;
-      const R = g.r * grow,
-        ry = 0.78;
-      c.save();
-      c.beginPath();
-      c.ellipse(g.cx, g.cy, R, R * ry, 0, 0, Math.PI * 2);
-      c.clip();
-      const gr = c.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, R);
-      gr.addColorStop(0, 'rgba(60,36,16,0.95)');
-      gr.addColorStop(0.35, 'rgba(150,104,56,0.75)');
-      gr.addColorStop(1, 'rgba(226,186,120,0.15)');
-      c.fillStyle = gr;
-      c.fillRect(g.cx - R, g.cy - R, R * 2, R * 2);
+      const radius = swirl.r * grow,
+        squash = 0.78;
+      context.save();
+      context.beginPath();
+      context.ellipse(swirl.cx, swirl.cy, radius, radius * squash, 0, 0, Math.PI * 2);
+      context.clip();
+      const gradient = context.createRadialGradient(swirl.cx, swirl.cy, 0, swirl.cx, swirl.cy, radius);
+      gradient.addColorStop(0, 'rgba(60,36,16,0.95)');
+      gradient.addColorStop(0.35, 'rgba(150,104,56,0.75)');
+      gradient.addColorStop(1, 'rgba(226,186,120,0.15)');
+      context.fillStyle = gradient;
+      context.fillRect(swirl.cx - radius, swirl.cy - radius, radius * 2, radius * 2);
       for (let k = 0; k < 4; k++) {
-        c.strokeStyle = k % 2 ? 'rgba(120,80,40,0.65)' : 'rgba(252,232,178,0.75)';
-        c.lineWidth = 1.4;
-        c.beginPath();
-        for (let t = 0; t <= 1.001; t += 0.06) {
-          const r = R * (1 - t) + 1,
-            a = frame * 0.07 + (k * Math.PI) / 2 + t * 5.2,
-            x = g.cx + Math.cos(a) * r,
-            y = g.cy + Math.sin(a) * r * ry;
-          if (t === 0) c.moveTo(x, y);
-          else c.lineTo(x, y);
+        context.strokeStyle = k % 2 ? 'rgba(120,80,40,0.65)' : 'rgba(252,232,178,0.75)';
+        context.lineWidth = 1.4;
+        context.beginPath();
+        for (let progress = 0; progress <= 1.001; progress += 0.06) {
+          const armRadius = radius * (1 - progress) + 1,
+            angle = frame * 0.07 + (k * Math.PI) / 2 + progress * 5.2,
+            x = swirl.cx + Math.cos(angle) * armRadius,
+            y = swirl.cy + Math.sin(angle) * armRadius * squash;
+          if (progress === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
         }
-        c.stroke();
+        context.stroke();
       }
-      c.restore();
+      context.restore();
     }
     // the bridge's deck: sunk in the sand, it rises once the last switch-stone has taken
     if (map.bridgeTiles) {
       bridgeLift += Math.max(-0.01, Math.min(0.01, (bridgeUp() ? 1 : 0) - bridgeLift));
-      const A = (map._bridgeAxis ||= (() => {
-        const d = [...map.bridgeTiles].map((k) => k.split(',').map(Number)),
-          x0 = Math.min(...d.map((p) => p[0])),
-          x1 = Math.max(...d.map((p) => p[0])),
-          end = (xx) => {
-            const t = d.filter((p) => p[0] === xx);
-            return [(xx + 1) * T, (t.reduce((a, p) => a + p[1], 0) / t.length + 0.5) * T];
+      const axis = (map._bridgeAxis ||= (() => {
+        const tiles = [...map.bridgeTiles].map((tileKey) => tileKey.split(',').map(Number)),
+          x0 = Math.min(...tiles.map((tile) => tile[0])),
+          x1 = Math.max(...tiles.map((tile) => tile[0])),
+          endPoint = (column) => {
+            const columnTiles = tiles.filter((tile) => tile[0] === column);
+            return [(column + 1) * T, (columnTiles.reduce((sum, tile) => sum + tile[1], 0) / columnTiles.length + 0.5) * T];
           };
-        const [ax, ay] = end(x0),
-          [bx, by] = end(x1);
+        const [ax, ay] = endPoint(x0),
+          [bx, by] = endPoint(x1);
         return { ax, ay, L: Math.hypot(bx - ax, by - ay), ang: Math.atan2(by - ay, bx - ax) };
       })()); // (as the painter: a straight span over the stair-stepped tiles)
-      if (bridgeLift > 0.01 && inV(A.ax, A.ay, A.L + 40)) {
-        c.save();
-        c.translate(A.ax, A.ay + Math.round((1 - bridgeLift) * 9));
-        c.rotate(A.ang);
-        c.globalAlpha = Math.min(1, bridgeLift * 1.6);
-        c.fillStyle = '#5e574c';
-        c.fillRect(-10, -12, A.L + 18, 25);
-        c.fillStyle = '#bcb4a2';
-        c.fillRect(-10, -12, A.L + 18, 23); // the deck's slabs
-        c.fillStyle = '#8c8472';
-        for (let u = -10; u < A.L + 8; u += 12) c.fillRect(u, -12, 1, 23);
-        c.fillRect(-10, -1, A.L + 18, 1);
-        for (let u = -4; u < A.L + 8; u += 12) c.fillRect(u, -12, 1, 11);
-        c.fillStyle = '#ddd6c4';
-        c.fillRect(-10, -12, A.L + 18, 1);
-        c.globalAlpha = 1;
-        c.restore();
+      if (bridgeLift > 0.01 && inView(axis.ax, axis.ay, axis.L + 40)) {
+        context.save();
+        context.translate(axis.ax, axis.ay + Math.round((1 - bridgeLift) * 9));
+        context.rotate(axis.ang);
+        context.globalAlpha = Math.min(1, bridgeLift * 1.6);
+        context.fillStyle = '#5e574c';
+        context.fillRect(-10, -12, axis.L + 18, 25);
+        context.fillStyle = '#bcb4a2';
+        context.fillRect(-10, -12, axis.L + 18, 23); // the deck's slabs
+        context.fillStyle = '#8c8472';
+        for (let slabX = -10; slabX < axis.L + 8; slabX += 12) context.fillRect(slabX, -12, 1, 23);
+        context.fillRect(-10, -1, axis.L + 18, 1);
+        for (let seamX = -4; seamX < axis.L + 8; seamX += 12) context.fillRect(seamX, -12, 1, 11);
+        context.fillStyle = '#ddd6c4';
+        context.fillRect(-10, -12, axis.L + 18, 1);
+        context.globalAlpha = 1;
+        context.restore();
       }
     }
     // the stones: a plain round stone, or a switch-stone with its marks
-    const disc = (q, sunk, marks, lit, bounce) => {
-      const x = q.x * T + 8,
-        y = q.y * T + 9 + (sunk ? 2 : 0) + bounce;
-      if (!inV(x, y)) return;
-      c.fillStyle = 'rgba(60,40,20,0.35)';
-      c.beginPath();
-      c.ellipse(x + 1, q.y * T + 13, 8, 3, 0, 0, Math.PI * 2);
-      c.fill();
-      if (!sunk) {
-        c.fillStyle = '#5a554e';
-        c.beginPath();
-        c.ellipse(x, y + 1, 7.5, 4.6, 0, 0, Math.PI * 2);
-        c.fill();
+    const drawStone = (stone, isSunk, marks, isLit, bounce) => {
+      const x = stone.x * T + 8,
+        y = stone.y * T + 9 + (isSunk ? 2 : 0) + bounce;
+      if (!inView(x, y)) return;
+      context.fillStyle = 'rgba(60,40,20,0.35)';
+      context.beginPath();
+      context.ellipse(x + 1, stone.y * T + 13, 8, 3, 0, 0, Math.PI * 2);
+      context.fill();
+      if (!isSunk) {
+        context.fillStyle = '#5a554e';
+        context.beginPath();
+        context.ellipse(x, y + 1, 7.5, 4.6, 0, 0, Math.PI * 2);
+        context.fill();
       } // its side
-      c.fillStyle = '#3e3a34';
-      c.beginPath();
-      c.ellipse(x, y - 1, 7.5, 5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = sunk ? '#8e8a82' : '#aaa69c';
-      c.beginPath();
-      c.ellipse(x, y - 1.5, 6.5, 4, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = sunk ? '#a29e96' : '#cac6bc';
-      c.beginPath();
-      c.ellipse(x - 1.5, y - 2.5, 3.5, 1.8, 0, 0, Math.PI * 2);
-      c.fill();
+      context.fillStyle = '#3e3a34';
+      context.beginPath();
+      context.ellipse(x, y - 1, 7.5, 5, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = isSunk ? '#8e8a82' : '#aaa69c';
+      context.beginPath();
+      context.ellipse(x, y - 1.5, 6.5, 4, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = isSunk ? '#a29e96' : '#cac6bc';
+      context.beginPath();
+      context.ellipse(x - 1.5, y - 2.5, 3.5, 1.8, 0, 0, Math.PI * 2);
+      context.fill();
       if (marks)
         for (let i = 0; i < marks; i++) {
-          const mx = x + (i - (marks - 1) / 2) * 3.2,
-            my = y - 1.5;
-          if (lit) {
-            c.fillStyle = 'rgba(255,190,80,0.35)';
-            c.beginPath();
-            c.arc(mx, my, 2.6, 0, Math.PI * 2);
-            c.fill();
+          const markX = x + (i - (marks - 1) / 2) * 3.2,
+            markY = y - 1.5;
+          if (isLit) {
+            context.fillStyle = 'rgba(255,190,80,0.35)';
+            context.beginPath();
+            context.arc(markX, markY, 2.6, 0, Math.PI * 2);
+            context.fill();
           }
-          c.fillStyle = lit ? '#ffcc5a' : '#4a4640';
-          c.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+          context.fillStyle = isLit ? '#ffcc5a' : '#4a4640';
+          context.fillRect(Math.round(markX) - 1, Math.round(markY) - 1, 2, 2);
         }
     };
-    (map.stones || []).forEach((q, i) => disc(q, stoneOpen(i), 0, false, 0));
-    const n = switchesDown();
-    (map.switches || []).forEach((q, k) => {
-      const b = frame - (q.bounced ?? -999);
-      disc(q, k < n, k + 1, k < n, b < 24 ? Math.round(Math.sin((b / 24) * Math.PI) * 2) : 0);
+    (map.stones || []).forEach((stone, i) => drawStone(stone, stoneOpen(i), 0, false, 0));
+    const downCount = switchesDown();
+    (map.switches || []).forEach((plate, k) => {
+      const sinceBounce = frame - (plate.bounced ?? -999);
+      drawStone(plate, k < downCount, k + 1, k < downCount, sinceBounce < 24 ? Math.round(Math.sin((sinceBounce / 24) * Math.PI) * 2) : 0);
     });
   }
   // the three gauge tanks over the dais (the painter draws the panel and the glass): each tube shows its basin's water
-  function drawTanks(c, o) {
-    const X0 = o.x * T,
-      Y0 = o.y * T,
-      Wp = o.w * T,
-      Hp = o.h * T,
-      ps = Object.keys(map.pools),
-      t0 = Y0 + 18,
-      t1 = Y0 + Hp - 26;
-    ps.forEach((p, i) => {
-      const cx = Math.round(X0 + (Wp * (i + 1)) / (ps.length + 1)),
-        lv = t1 - (t1 - t0) * (0.12 + 0.82 * poolLift[p]),
-        col = map.pools[p].color;
-      c.fillStyle = col;
-      c.fillRect(cx - 6, Math.round(lv), 12, Math.round(t1 - lv));
-      c.fillStyle = 'rgba(255,255,255,0.35)';
-      c.fillRect(cx - 6, Math.round(lv), 12, 2);
-      c.fillRect(cx - 4, Math.round(lv) + 3, 2, Math.max(0, Math.round(t1 - lv) - 5));
+  function drawTanks(context, panel) {
+    const left = panel.x * T,
+      top = panel.y * T,
+      widthPx = panel.w * T,
+      heightPx = panel.h * T,
+      poolIds = Object.keys(map.pools),
+      tubeTop = top + 18,
+      tubeBottom = top + heightPx - 26;
+    poolIds.forEach((poolId, i) => {
+      const cx = Math.round(left + (widthPx * (i + 1)) / (poolIds.length + 1)),
+        level = tubeBottom - (tubeBottom - tubeTop) * (0.12 + 0.82 * poolLift[poolId]),
+        color = map.pools[poolId].color;
+      context.fillStyle = color;
+      context.fillRect(cx - 6, Math.round(level), 12, Math.round(tubeBottom - level));
+      context.fillStyle = 'rgba(255,255,255,0.35)';
+      context.fillRect(cx - 6, Math.round(level), 12, 2);
+      context.fillRect(cx - 4, Math.round(level) + 3, 2, Math.max(0, Math.round(tubeBottom - level) - 5));
       for (let k = 0; k < 2; k++) {
-        const by = t1 - ((frame * 0.4 + k * 23 + i * 11) % Math.max(1, t1 - lv));
-        if (by > lv + 2) {
-          c.fillStyle = 'rgba(255,255,255,0.5)';
-          c.fillRect(cx - 1 + k * 3, Math.round(by), 2, 2);
+        const bubbleY = tubeBottom - ((frame * 0.4 + k * 23 + i * 11) % Math.max(1, tubeBottom - level));
+        if (bubbleY > level + 2) {
+          context.fillStyle = 'rgba(255,255,255,0.5)';
+          context.fillRect(cx - 1 + k * 3, Math.round(bubbleY), 2, 2);
         }
       }
     }); // (bubbles rising)
@@ -4930,88 +5231,103 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // Only the picture changes: the 2D art stood up in depth under the battle camera; the same walking, tiles, warps and battles.
   // Its own setting ('pbr.hl25'), off by default; the V key or the 2.5D button. The 2D canvas stays on top, transparent, for the
   // speech bubbles, fades, flashes and the battle transitions. Not yet in 2.5D (they stay 2D): dark caves, the sky, under the sea, rooms.
-  const v25 = { on: store25(), view: null, loading: null, map: null, failed: false };
-  function store25(on) {
+  // (on: the setting; view: the ow25.js view once it is made; loading: its import; map, art, n: what the view was built from;
+  //  failed: no WebGL, or it was lost: 2D from then on; nt: night25's canvases)
+  const mode25 = { on: store25(), view: null, loading: null, map: null, failed: false };
+  /** The 2.5D setting in localStorage ('pbr.hl25'): read when called with no argument, else written. */
+  function store25(isOn) {
     try {
-      if (on === undefined) return JSON.parse(localStorage.getItem('pbr.hl25') || 'false');
-      localStorage.setItem('pbr.hl25', JSON.stringify(on));
+      if (isOn === undefined) return JSON.parse(localStorage.getItem('pbr.hl25') || 'false');
+      localStorage.setItem('pbr.hl25', JSON.stringify(isOn));
     } catch {
       return false;
     }
   }
-  function set25(on) {
-    v25.on = on;
-    store25(on);
-    const b = $('adv25Btn');
-    if (b) {
-      b.textContent = on ? '2.5D on' : '2.5D';
-      b.setAttribute('aria-pressed', String(on));
+  function set25(isOn) {
+    mode25.on = isOn;
+    store25(isOn);
+    const button = $('adv25Btn');
+    if (button) {
+      button.textContent = isOn ? '2.5D on' : '2.5D';
+      button.setAttribute('aria-pressed', String(isOn));
     }
-    if (!on) $('advCanvas25').hidden = true;
+    if (!isOn) $('advCanvas25').hidden = true;
   }
-  const v25ok = () => !vista;
-  function draw25(C, V) {
-    if (!v25.view) {
-      if (!v25.loading && !v25.failed)
-        v25.loading = import('/adventure/ow25.js')
-          .then((M) => {
-            if (!M.supported()) throw new Error('no WebGL');
-            v25.view = M.createOW25($('advCanvas25'), () => {
+  // (the title's backdrop is always drawn in 2D)
+  const canUse25 = () => !vista;
+  /**
+   * Draws the frame in 2.5D, then on the 2D canvas over it: the weather, a dark cave's circle of sight, the speech bubbles and
+   * drawScreen(). Returns false while ow25.js is loading or after it failed; draw() then draws the frame in 2D.
+   */
+  function draw25(cam, view) {
+    if (!mode25.view) {
+      if (!mode25.loading && !mode25.failed)
+        mode25.loading = import('/adventure/ow25.js')
+          .then((ow25Module) => {
+            if (!ow25Module.supported()) throw new Error('no WebGL');
+            mode25.view = ow25Module.createOW25($('advCanvas25'), () => {
               console.warn('[adv25] WebGL lost: back to 2D');
-              v25.view = null;
-              v25.map = null;
-              v25.failed = true;
+              mode25.view = null;
+              mode25.map = null;
+              mode25.failed = true;
               $('advCanvas25').hidden = true;
             });
           })
-          .catch((e) => {
-            console.warn('[adv25] back to 2D:', e);
-            v25.failed = true;
+          .catch((error) => {
+            console.warn('[adv25] back to 2D:', error);
+            mode25.failed = true;
             set25(false);
           });
       return false;
     }
-    if (v25.map !== map || v25.art !== art || v25.n !== art.items.length) {
-      v25.view.setMap(map, art);
-      v25.map = map;
-      v25.art = art;
-      v25.n = art.items.length;
+    if (mode25.map !== map || mode25.art !== art || mode25.n !== art.items.length) {
+      mode25.view.setMap(map, art);
+      mode25.map = map;
+      mode25.art = art;
+      mode25.n = art.items.length;
     } // (n: a tree cut or a rock smashed takes its item out: the map is stood up again)
-    const items = dynItems([], V);
-    v25.view.render({ C, items, frame, V, cw: CW, ch: CH, night: night25() });
+    const items = dynItems([], view);
+    mode25.view.render({ C: cam, items, frame, V: view, cw: CW, ch: CH, night: night25() });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, CW, CH);
     if (map.weather && !map.indoor) {
-      ctx.setTransform(ZOOM, 0, 0, ZOOM, -C.cx * ZOOM, -C.cy * ZOOM);
+      ctx.setTransform(ZOOM, 0, 0, ZOOM, -cam.cx * ZOOM, -cam.cy * ZOOM);
       try {
-        art.sky(ctx, frame, V);
+        art.sky(ctx, frame, view);
       } catch {}
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } // (rain, snow, sand, ash: over the picture, as in 2D)
     if (map.dark) {
       // a dark cave: the same small circle of sight as in 2D (wide with the Glow Lantern), round where the camera sees the player
-      const R = (canField('flash') ? 7.5 : 2.2) * T,
-        a = v25.view.project(P.x, P.y, 8),
-        b = v25.view.project(P.x + R, P.y, 8);
-      if (a.ok) {
-        const r = Math.max(20, Math.hypot(b.x - a.x, b.y - a.y)),
-          g = ctx.createRadialGradient(a.x, a.y, r * 0.55, a.x, a.y, r);
-        g.addColorStop(0, 'rgba(4,3,8,0)');
-        g.addColorStop(1, 'rgba(4,3,8,0.94)');
-        ctx.fillStyle = g;
+      const sightRadius = (canField('flash') ? 7.5 : 2.2) * T,
+        playerOnScreen = mode25.view.project(player.x, player.y, 8),
+        edgeOnScreen = mode25.view.project(player.x + sightRadius, player.y, 8);
+      if (playerOnScreen.ok) {
+        const radius = Math.max(20, Math.hypot(edgeOnScreen.x - playerOnScreen.x, edgeOnScreen.y - playerOnScreen.y)),
+          gradient = ctx.createRadialGradient(
+            playerOnScreen.x,
+            playerOnScreen.y,
+            radius * 0.55,
+            playerOnScreen.x,
+            playerOnScreen.y,
+            radius,
+          );
+        gradient.addColorStop(0, 'rgba(4,3,8,0)');
+        gradient.addColorStop(1, 'rgba(4,3,8,0.94)');
+        ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, CW, CH);
       }
     }
     $('advCanvas25').hidden = false;
-    for (const o of [P, ...people])
-      if (o.emote) {
+    for (const actor of [player, ...people])
+      if (actor.emote) {
         // the speech bubbles, over the heads where the camera sees them (as big as in 2D)
-        const x = o === P ? P.x : o.px,
-          y = (o === P ? P.y : o.py) - (o.legend ? 20 : 0),
-          s = v25.view.project(x, y, 0);
-        if (s.ok) {
-          ctx.setTransform(ZOOM, 0, 0, ZOOM, s.x - x * ZOOM, s.y - y * ZOOM);
-          drawEmote(ctx, x, y, o.emote);
+        const x = actor === player ? player.x : actor.px,
+          y = (actor === player ? player.y : actor.py) - (actor.legend ? 20 : 0),
+          screenPos = mode25.view.project(x, y, 0);
+        if (screenPos.ok) {
+          ctx.setTransform(ZOOM, 0, 0, ZOOM, screenPos.x - x * ZOOM, screenPos.y - y * ZOOM);
+          drawEmote(ctx, x, y, actor.emote);
         }
       }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -5022,116 +5338,126 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // (the 2D night sheet), add lays each light on in its own colour, tint is the night colour the standing cards take
   function night25() {
     if (map.indoor || map.dark || ['cave', 'underwater'].includes(map.biome)) return null;
-    const d = HOOKS.darkness(hourNow());
-    if (d <= 0) return null;
-    const on = Math.min(1, d / 0.4),
-      deep = Math.min(1, d / 0.66),
-      W = art.W,
-      H = art.H,
-      gain = Math.max(0.6, Math.min(1.15, 100 / lumOf(art))) * 1.2;
-    const NC = NIGHT.map((c) => Math.round(255 + (Math.min(255, c * gain) - 255) * deep));
-    const N = (v25.nt ||= { mul: document.createElement('canvas'), add: document.createElement('canvas'), at: -99, art: null });
+    const darkness = HOOKS.darkness(hourNow());
+    if (darkness <= 0) return null;
+    const nightStrength = Math.min(1, darkness / 0.4),
+      deep = Math.min(1, darkness / 0.66),
+      artW = art.W,
+      artH = art.H,
+      gain = Math.max(0.6, Math.min(1.15, 100 / groundBrightness(art))) * 1.2;
+    const nightColor = NIGHT.map((channel) => Math.round(255 + (Math.min(255, channel * gain) - 255) * deep));
+    const sheets = (mode25.nt ||= { mul: document.createElement('canvas'), add: document.createElement('canvas'), at: -99, art: null });
     let dirty = false;
-    if (N.art !== art || frame - N.at >= 4) {
-      for (const cv of [N.mul, N.add])
-        if (cv.width !== W || cv.height !== H) {
-          cv.width = W;
-          cv.height = H;
+    // (the sheets are drawn again every 4 frames, and at once for a new map)
+    if (sheets.art !== art || frame - sheets.at >= 4) {
+      for (const sheetCanvas of [sheets.mul, sheets.add])
+        if (sheetCanvas.width !== artW || sheetCanvas.height !== artH) {
+          sheetCanvas.width = artW;
+          sheetCanvas.height = artH;
         }
-      const L = d > 0.1 ? nightLights() : [],
-        m = N.mul.getContext('2d'),
-        a = N.add.getContext('2d');
-      m.globalCompositeOperation = 'source-over';
-      m.globalAlpha = 1;
-      m.fillStyle = `rgb(${NC})`;
-      m.fillRect(0, 0, W, H);
-      layLights(m, L, 0, 0, 0.95, false, on);
-      a.clearRect(0, 0, W, H);
-      layLights(a, L, 0, 0, 0.7, true, on); // (stronger than the 2D night's 0.46: seen at a slant the pools read weaker)
-      N.at = frame;
-      N.art = art;
+      const lights = darkness > 0.1 ? nightLights() : [],
+        mulCtx = sheets.mul.getContext('2d'),
+        addCtx = sheets.add.getContext('2d');
+      mulCtx.globalCompositeOperation = 'source-over';
+      mulCtx.globalAlpha = 1;
+      mulCtx.fillStyle = `rgb(${nightColor})`;
+      mulCtx.fillRect(0, 0, artW, artH);
+      layLights(mulCtx, lights, 0, 0, 0.95, false, nightStrength);
+      addCtx.clearRect(0, 0, artW, artH);
+      layLights(addCtx, lights, 0, 0, 0.7, true, nightStrength); // (stronger than the 2D night's 0.46: seen at a slant the pools read weaker)
+      sheets.at = frame;
+      sheets.art = art;
       dirty = true;
     }
-    return { mul: N.mul, add: N.add, tint: NC, dirty };
+    return { mul: sheets.mul, add: sheets.add, tint: nightColor, dirty };
   }
   // the things drawn over the ground that change as you play (the player, people, the follower, pickups, the hooks' props): the 2D
   // view sorts them in with the painter's own (art.items); the 2.5D view (ow25.js) stands each on a card at x (h, w: its box)
-  function dynItems(items, V) {
-    items.push({ y: P.y, x: P.x, h: 40, w: 40, me: true, draw: (c) => drawPlayer(c) });
-    if (P.rod && !P.hide) items.push({ y: P.y + (P.face === 'up' ? -0.5 : 0.5), x: P.x, h: 40, w: 64, draw: (c) => drawRod(c) }); // (fishing: the rod and its float, behind the player when facing the water up)
+  // (view is not used here: everything is added, on screen or not)
+  function dynItems(items, view) {
+    items.push({ y: player.y, x: player.x, h: 40, w: 40, me: true, draw: (context) => drawPlayer(context) });
+    if (player.rod && !player.hide)
+      items.push({ y: player.y + (player.face === 'up' ? -0.5 : 0.5), x: player.x, h: 40, w: 64, draw: (context) => drawRod(context) }); // (fishing: the rod and its float, behind the player when facing the water up)
     if (
-      !P.hide &&
-      !P.surf &&
+      !player.hide &&
+      !player.surf &&
       follow.key &&
       !follow.away &&
       !map.noFollow &&
       map.biome !== 'sky' &&
       map.biome !== 'underwater' &&
-      !people.some((n) => Math.abs(n.px - follow.x) < 13 && Math.abs(n.py - follow.y) < 13)
+      !people.some((person) => Math.abs(person.px - follow.x) < 13 && Math.abs(person.py - follow.y) < 13)
     )
-      items.push({ y: follow.y, x: follow.x, h: 56, w: 56, draw: (c) => drawFollower(c) }); // (never drawn into a person: "Pikachu ears on the Old Fisher")
-    for (const n of people)
-      items.push({ y: n.py, x: n.px, h: n.legend ? 140 : 44, w: n.legend ? 150 : 40, person: n, draw: (c) => drawPerson(c, n) });
-    for (const it of map.items || []) {
-      if (it.hidden || picked(it)) continue;
-      const x = it.x * T + 8,
-        y = it.y * T + 12;
+      items.push({ y: follow.y, x: follow.x, h: 56, w: 56, draw: (context) => drawFollower(context) }); // (never drawn into a person: "Pikachu ears on the Old Fisher")
+    for (const person of people)
+      items.push({
+        y: person.py,
+        x: person.px,
+        h: person.legend ? 140 : 44,
+        w: person.legend ? 150 : 40,
+        person: person,
+        draw: (context) => drawPerson(context, person),
+      });
+    for (const item of map.items || []) {
+      if (item.hidden || picked(item)) continue;
+      const x = item.x * T + 8,
+        y = item.y * T + 12;
       items.push({
         y,
         x,
         h: 16,
         w: 16,
-        draw: (c) => {
-          c.fillStyle = 'rgba(24,60,32,0.3)';
-          c.beginPath();
-          c.ellipse(x + 1, y + 1, 5, 2, 0, 0, Math.PI * 2);
-          c.fill();
+        draw: (context) => {
+          context.fillStyle = 'rgba(24,60,32,0.3)';
+          context.beginPath();
+          context.ellipse(x + 1, y + 1, 5, 2, 0, 0, Math.PI * 2);
+          context.fill();
           // (an original pickup, not a Poké Ball: Sondre 2026-11-29, the overworld stays free of the games' designs) a small tied
           // canvas satchel with a brass clasp, glinting now and then
           if (BRAND.pokeBalls) {
-            c.fillStyle = '#15151b';
-            c.beginPath();
-            c.arc(x, y - 5, 5, 0, Math.PI * 2);
-            c.fill();
-            c.fillStyle = '#e0302a';
-            c.beginPath();
-            c.arc(x, y - 5, 4, Math.PI, 0);
-            c.fill();
-            c.fillStyle = '#f4f4f6';
-            c.beginPath();
-            c.arc(x, y - 5, 4, 0, Math.PI);
-            c.fill();
-            c.fillStyle = '#15151b';
-            c.fillRect(x - 4, y - 6, 8, 1);
-            c.fillRect(x - 2, y - 7, 4, 3);
-            c.fillStyle = '#fff';
-            c.fillRect(x - 1, y - 6, 2, 1);
-            if ((frame >> 5) % 4 === 0) c.fillRect(x - 2, y - 8, 1, 1);
+            context.fillStyle = '#15151b';
+            context.beginPath();
+            context.arc(x, y - 5, 5, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = '#e0302a';
+            context.beginPath();
+            context.arc(x, y - 5, 4, Math.PI, 0);
+            context.fill();
+            context.fillStyle = '#f4f4f6';
+            context.beginPath();
+            context.arc(x, y - 5, 4, 0, Math.PI);
+            context.fill();
+            context.fillStyle = '#15151b';
+            context.fillRect(x - 4, y - 6, 8, 1);
+            context.fillRect(x - 2, y - 7, 4, 3);
+            context.fillStyle = '#fff';
+            context.fillRect(x - 1, y - 6, 2, 1);
+            if ((frame >> 5) % 4 === 0) context.fillRect(x - 2, y - 8, 1, 1);
             return;
           } // (BRAND: a Poké Ball in this build, web/adventure/brand.js)
-          c.fillStyle = '#15151b';
-          c.fillRect(x - 5, y - 8, 10, 8);
-          c.fillRect(x - 4, y - 9, 8, 1);
-          c.fillRect(x - 2, y - 11, 4, 2);
-          c.fillStyle = '#b8874e';
-          c.fillRect(x - 4, y - 7, 8, 6);
-          c.fillStyle = '#d4a868';
-          c.fillRect(x - 4, y - 7, 8, 2);
-          c.fillStyle = '#8a5e32';
-          c.fillRect(x - 4, y - 2, 8, 1);
-          c.fillStyle = '#5a3a1e';
-          c.fillRect(x - 1, y - 10, 2, 3);
-          c.fillStyle = '#f2c94c';
-          c.fillRect(x - 1, y - 5, 2, 2);
+          context.fillStyle = '#15151b';
+          context.fillRect(x - 5, y - 8, 10, 8);
+          context.fillRect(x - 4, y - 9, 8, 1);
+          context.fillRect(x - 2, y - 11, 4, 2);
+          context.fillStyle = '#b8874e';
+          context.fillRect(x - 4, y - 7, 8, 6);
+          context.fillStyle = '#d4a868';
+          context.fillRect(x - 4, y - 7, 8, 2);
+          context.fillStyle = '#8a5e32';
+          context.fillRect(x - 4, y - 2, 8, 1);
+          context.fillStyle = '#5a3a1e';
+          context.fillRect(x - 1, y - 10, 2, 3);
+          context.fillStyle = '#f2c94c';
+          context.fillRect(x - 1, y - 5, 2, 2);
           if ((frame >> 5) % 4 === 0) {
-            c.fillStyle = '#fff';
-            c.fillRect(x + 2, y - 8, 1, 1);
-            c.fillRect(x - 3, y - 11, 1, 1);
+            context.fillStyle = '#fff';
+            context.fillRect(x + 2, y - 8, 1, 1);
+            context.fillRect(x - 3, y - 11, 1, 1);
           }
         },
       });
     }
-    const BERRY_COL = {
+    const BERRY_COLORS = {
       oranberry: '#3a6ae8',
       sitrusberry: '#f3c63a',
       pechaberry: '#f58ab8',
@@ -5140,70 +5466,70 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       chestoberry: '#7a4ad0',
       aspearberry: '#f0e070',
     };
-    for (const sg of map.signs || []) {
-      if (!sg.berry) continue;
-      const x = sg.x * T + 8,
-        y = sg.y * T + 14,
-        ripe = save.flags?.[berryFlag(sg)] !== W.SIDE?.berryDay?.();
+    for (const sign of map.signs || []) {
+      if (!sign.berry) continue;
+      const x = sign.x * T + 8,
+        y = sign.y * T + 14,
+        isRipe = save.flags?.[berryFlag(sign)] !== world.SIDE?.berryDay?.();
       items.push({
         y,
         x,
         h: 30,
         w: 24,
-        draw: (c) => {
-          c.fillStyle = 'rgba(24,60,32,0.3)';
-          c.beginPath();
-          c.ellipse(x + 1, y, 9, 3, 0, 0, Math.PI * 2);
-          c.fill();
-          c.fillStyle = '#2a1c10';
-          c.fillRect(x - 2, y - 9, 5, 9);
-          c.fillStyle = '#7a5030';
-          c.fillRect(x - 1, y - 9, 3, 9);
-          c.fillStyle = '#a06a3c';
-          c.fillRect(x - 1, y - 9, 1, 9); /* (polish: an inked berry tree in the trees' style) */
-          for (const [r0, col, dx0, dy0] of [
+        draw: (context) => {
+          context.fillStyle = 'rgba(24,60,32,0.3)';
+          context.beginPath();
+          context.ellipse(x + 1, y, 9, 3, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#2a1c10';
+          context.fillRect(x - 2, y - 9, 5, 9);
+          context.fillStyle = '#7a5030';
+          context.fillRect(x - 1, y - 9, 3, 9);
+          context.fillStyle = '#a06a3c';
+          context.fillRect(x - 1, y - 9, 1, 9); /* (polish: an inked berry tree in the trees' style) */
+          for (const [radius, color, ox, oy] of [
             [9, '#1e3a1c', 0, 0],
             [8, '#2e6a30', 0, 0],
             [6, '#3f8a40', -1, -1],
             [4, '#62aa52', -2, -3],
             [1.5, '#9ed27a', -3, -4],
           ]) {
-            c.fillStyle = col;
-            c.beginPath();
-            c.arc(x + dx0, y - 15 + dy0, r0, 0, Math.PI * 2);
-            c.fill();
+            context.fillStyle = color;
+            context.beginPath();
+            context.arc(x + ox, y - 15 + oy, radius, 0, Math.PI * 2);
+            context.fill();
           }
-          if (ripe)
-            for (const [a, b] of [
+          if (isRipe)
+            for (const [ox, oy] of [
               [-5, -13],
               [3, -17],
               [2, -10],
               [-2, -19],
               [5, -12],
             ]) {
-              c.fillStyle = '#1a1a22';
-              c.fillRect(x + a - 1, y + b - 1, 4, 4);
-              c.fillStyle = BERRY_COL[sg.berry] || '#e8341c';
-              c.fillRect(x + a, y + b, 2, 2);
-              c.fillStyle = '#fff';
-              c.fillRect(x + a, y + b, 1, 1);
+              context.fillStyle = '#1a1a22';
+              context.fillRect(x + ox - 1, y + oy - 1, 4, 4);
+              context.fillStyle = BERRY_COLORS[sign.berry] || '#e8341c';
+              context.fillRect(x + ox, y + oy, 2, 2);
+              context.fillStyle = '#fff';
+              context.fillRect(x + ox, y + oy, 1, 1);
             }
         },
       });
     }
-    for (const it of map.items || []) {
-      if (!it.hidden || picked(it)) continue;
-      const ph = (frame + it.x * 37 + it.y * 53) % 300;
-      if (ph > 14) continue; // (a hidden item glints now and then)
-      const x = it.x * T + 8,
-        y = it.y * T + 9,
-        k = Math.sin((ph / 14) * Math.PI);
+    for (const item of map.items || []) {
+      if (!item.hidden || picked(item)) continue;
+      const phase = (frame + item.x * 37 + item.y * 53) % 300;
+      if (phase > 14) continue; // (a hidden item glints now and then)
+      const x = item.x * T + 8,
+        y = item.y * T + 9,
+        shine = Math.sin((phase / 14) * Math.PI);
       items.push({
         y: y + 4,
-        draw: (c) => {
-          c.fillStyle = `rgba(255,255,230,${0.9 * k})`;
-          c.fillRect(x - 3 * k, y, 6 * k + 1, 1);
-          c.fillRect(x, y - 3 * k, 1, 6 * k + 1);
+        draw: (context) => {
+          context.fillStyle = `rgba(255,255,230,${0.9 * shine})`;
+          context.fillRect(x - 3 * shine, y, 6 * shine + 1, 1);
+          context.fillRect(x, y - 3 * shine, 1, 6 * shine + 1);
         },
       });
     }
@@ -5211,86 +5537,91 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     HOOKS.ctx.hour = hourNow();
     if (map.id === HOOKS.FROGS.map) frogPads(items);
     if (HOOKS.ctx.notes.length) floatNotes(items); // (Mistral's bell tune: a ♪ rising from each chime as it rings)   // (Sourmire's frog chorus: the singers' pads and the risen path)
-    for (const p of map.hookProps || []) {
-      if (!HOOKS.propHere(p)) continue;
-      if (p.code) {
-        codeProp(items, p);
+    for (const prop of map.hookProps || []) {
+      if (!HOOKS.propHere(prop)) continue;
+      if (prop.code) {
+        codeProp(items, prop);
         continue;
       }
-      const name = p.img(save?.flags),
-        dim = name.endsWith('#dim'),
-        im = dim ? hookDim(name) : hookImg(name),
-        sz = HOOKS.HOOK_SPRITES[dim ? name.slice(0, -4) : name];
-      if (!sz) continue; // (the threads' pylons, stones and caravan, hooks.js propsOn)
-      const fx = (p.x + p.w / 2) * T,
-        by = (p.y + 1) * T,
-        x = Math.round(fx - sz[0] / 2),
-        y = by - sz[1] + (p.bob ? Math.round(Math.sin(frame * 0.07 + p.x * 1.7) * 1.5) + 2 : 0); // (bob: a buoy riding the swell, a little sunk in)
+      const name = prop.img(save?.flags),
+        isDim = name.endsWith('#dim'),
+        image = isDim ? hookDim(name) : hookImg(name),
+        size = HOOKS.HOOK_SPRITES[isDim ? name.slice(0, -4) : name];
+      if (!size) continue; // (the threads' pylons, stones and caravan, hooks.js propsOn)
+      const centerX = (prop.x + prop.w / 2) * T,
+        baseY = (prop.y + 1) * T,
+        x = Math.round(centerX - size[0] / 2),
+        y = baseY - size[1] + (prop.bob ? Math.round(Math.sin(frame * 0.07 + prop.x * 1.7) * 1.5) + 2 : 0); // (bob: a buoy riding the swell, a little sunk in)
       items.push({
-        y: by - 1,
-        x: fx,
-        h: sz[1],
-        draw: (c) => {
-          if (!p.bob) {
-            c.fillStyle = 'rgba(24,60,32,0.3)';
-            c.beginPath();
-            c.ellipse(fx + 1, by - 2, Math.max(5, sz[0] * 0.42), 3, 0, 0, Math.PI * 2);
-            c.fill();
+        y: baseY - 1,
+        x: centerX,
+        h: size[1],
+        draw: (context) => {
+          if (!prop.bob) {
+            context.fillStyle = 'rgba(24,60,32,0.3)';
+            context.beginPath();
+            context.ellipse(centerX + 1, baseY - 2, Math.max(5, size[0] * 0.42), 3, 0, 0, Math.PI * 2);
+            context.fill();
           }
-          if (im.complete) c.drawImage(im.cv || im, x, y);
+          if (image.complete) context.drawImage(image.cv || image, x, y);
         },
       });
     }
     if (map.id === HOOKS.RING.map) {
-      const R = HOOKS.RING,
-        cx = R.x * T + T / 2,
-        cy = R.y * T + T / 2; // Glimmer Glade's mushroom ring (hooks.js RING): pale toadstools, drawn in code
-      R.caps.forEach(([ox, oy], i) =>
-        items.push({ y: cy + oy, x: cx + ox, h: 16, w: 16, draw: (c) => drawToadstool(c, cx + ox, cy + oy, i) }),
+      const ring = HOOKS.RING,
+        cx = ring.x * T + T / 2,
+        cy = ring.y * T + T / 2; // Glimmer Glade's mushroom ring (hooks.js RING): pale toadstools, drawn in code
+      ring.caps.forEach(([ox, oy], i) =>
+        items.push({ y: cy + oy, x: cx + ox, h: 16, w: 16, draw: (context) => drawToadstool(context, cx + ox, cy + oy, i) }),
       );
     }
-    for (const b of map.bells || []) items.push({ y: b.y * T + 14, x: b.x * T + 8, h: 30, draw: (c) => drawBell(c, b) });
-    for (const w of map.wheels || []) items.push({ y: w.y * T + 15, x: w.x * T + 8, h: 34, draw: (c) => drawWheel(c, w) });
-    if (map.pools) for (const o of map.objects) if (o.kind === 'salttanks') items.push({ y: -0.5, draw: (c) => drawTanks(c, o) });
-    for (const k of boulders) {
-      const [bx, by] = k.split(',').map(Number),
+    for (const bell of map.bells || [])
+      items.push({ y: bell.y * T + 14, x: bell.x * T + 8, h: 30, draw: (context) => drawBell(context, bell) });
+    for (const wheel of map.wheels || [])
+      items.push({ y: wheel.y * T + 15, x: wheel.x * T + 8, h: 34, draw: (context) => drawWheel(context, wheel) });
+    if (map.pools)
+      for (const tanks of map.objects)
+        if (tanks.kind === 'salttanks') items.push({ y: -0.5, draw: (context) => drawTanks(context, tanks) });
+    for (const boulderKey of boulders) {
+      const [bx, by] = boulderKey.split(',').map(Number),
         x = bx * T + 8,
         y = by * T + 15; // a Strength boulder: a round grey rock with a lit top
       items.push({
         y,
         x,
         h: 18,
-        draw: (c) => {
-          c.fillStyle = 'rgba(20,20,24,0.35)';
-          c.beginPath();
-          c.ellipse(x + 1, y, 8, 3, 0, 0, Math.PI * 2);
-          c.fill();
-          c.fillStyle = '#2c2a2e';
-          c.beginPath();
-          c.ellipse(x, y - 7, 8.5, 8, 0, 0, Math.PI * 2);
-          c.fill();
-          c.fillStyle = '#6e6a70';
-          c.beginPath();
-          c.ellipse(x, y - 7.5, 7.5, 7, 0, 0, Math.PI * 2);
-          c.fill();
-          c.fillStyle = '#9a959c';
-          c.beginPath();
-          c.ellipse(x - 2, y - 10, 4.5, 3.5, -0.4, 0, Math.PI * 2);
-          c.fill();
-          c.fillStyle = '#c8c3ca';
-          c.fillRect(x - 4, y - 12, 2, 1);
-          c.fillStyle = '#4a464c';
-          c.fillRect(x + 2, y - 5, 3, 1);
-          c.fillRect(x - 1, y - 3, 2, 1);
+        draw: (context) => {
+          context.fillStyle = 'rgba(20,20,24,0.35)';
+          context.beginPath();
+          context.ellipse(x + 1, y, 8, 3, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#2c2a2e';
+          context.beginPath();
+          context.ellipse(x, y - 7, 8.5, 8, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#6e6a70';
+          context.beginPath();
+          context.ellipse(x, y - 7.5, 7.5, 7, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#9a959c';
+          context.beginPath();
+          context.ellipse(x - 2, y - 10, 4.5, 3.5, -0.4, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#c8c3ca';
+          context.fillRect(x - 4, y - 12, 2, 1);
+          context.fillStyle = '#4a464c';
+          context.fillRect(x + 2, y - 5, 3, 1);
+          context.fillRect(x - 1, y - 3, 2, 1);
         },
       });
     }
     return items;
   }
   function draw() {
-    const C = camera(),
-      V = { x0: C.cx, y0: C.cy, x1: C.cx + C.vw, y1: C.cy + C.vh };
-    if (v25.on && v25ok() && draw25(C, V)) return;
+    // view: the part of the world on the screen (world px), so that what is off screen can be skipped
+    const cam = camera(),
+      view = { x0: cam.cx, y0: cam.cy, x1: cam.cx + cam.vw, y1: cam.cy + cam.vh };
+    if (mode25.on && canUse25() && draw25(cam, view)) return;
     $('advCanvas25').hidden = true;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -5307,97 +5638,106 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             ? '#14100c'
             : '#17401f';
     ctx.fillRect(0, 0, CW, CH);
-    ctx.setTransform(ZOOM, 0, 0, ZOOM, -C.cx * ZOOM, -C.cy * ZOOM);
+    ctx.setTransform(ZOOM, 0, 0, ZOOM, -cam.cx * ZOOM, -cam.cy * ZOOM);
     if (map.room) {
       // (a room stands in its outer wall with a soft shadow round it, and a threshold at the door: it used to be a bare rectangle on black)
       const w = map.w * T,
         h = map.h * T;
-      const WL = 10; // (the outer wall has a thickness, lit along its top and left, in shade along its bottom and right: a building cut open, not a thin frame on black. Round 4)
+      const wallThickness = 10; // (the outer wall has a thickness, lit along its top and left, in shade along its bottom and right: a building cut open, not a thin frame on black. Round 4)
       for (let k = 5; k >= 1; k--) {
         ctx.fillStyle = 'rgba(0,0,0,0.16)';
-        ctx.fillRect(-WL - 1 - k * 2, -WL + 1 - k * 2, w + WL * 2 + 2 + k * 4, h + WL * 2 + 2 + k * 4);
+        ctx.fillRect(
+          -wallThickness - 1 - k * 2,
+          -wallThickness + 1 - k * 2,
+          w + wallThickness * 2 + 2 + k * 4,
+          h + wallThickness * 2 + 2 + k * 4,
+        );
       }
       ctx.fillStyle = '#120c08';
-      ctx.fillRect(-WL - 1, -WL - 1, w + WL * 2 + 2, h + WL * 2 + 2);
+      ctx.fillRect(-wallThickness - 1, -wallThickness - 1, w + wallThickness * 2 + 2, h + wallThickness * 2 + 2);
       ctx.fillStyle = '#4c3826';
-      ctx.fillRect(-WL, -WL, w + WL * 2, h + WL * 2);
+      ctx.fillRect(-wallThickness, -wallThickness, w + wallThickness * 2, h + wallThickness * 2);
       ctx.fillStyle = '#6a5038';
-      ctx.fillRect(-WL, -WL, w + WL * 2, 2);
+      ctx.fillRect(-wallThickness, -wallThickness, w + wallThickness * 2, 2);
       ctx.fillStyle = '#5a442e';
-      ctx.fillRect(-WL, -WL + 2, 1, h + WL * 2 - 2);
+      ctx.fillRect(-wallThickness, -wallThickness + 2, 1, h + wallThickness * 2 - 2);
       ctx.fillStyle = '#382818';
-      ctx.fillRect(-WL, h + WL - 2, w + WL * 2, 2);
-      ctx.fillRect(w + WL - 1, -WL + 2, 1, h + WL * 2 - 2);
+      ctx.fillRect(-wallThickness, h + wallThickness - 2, w + wallThickness * 2, 2);
+      ctx.fillRect(w + wallThickness - 1, -wallThickness + 2, 1, h + wallThickness * 2 - 2);
       ctx.fillStyle = '#2c2016';
       ctx.fillRect(-2, -2, w + 4, h + 4);
       for (let tx = 0; tx < map.w; tx++)
         if (map.at(tx, map.h - 1) === 'D') {
           ctx.fillStyle = '#8a7458';
-          ctx.fillRect(tx * T - 1, h, T + 2, WL + 1);
+          ctx.fillRect(tx * T - 1, h, T + 2, wallThickness + 1);
           ctx.fillStyle = '#a89070';
           ctx.fillRect(tx * T - 1, h, T + 2, 1);
           ctx.fillStyle = '#6a5840';
-          ctx.fillRect(tx * T - 1, h + WL, T + 2, 1);
+          ctx.fillRect(tx * T - 1, h + wallThickness, T + 2, 1);
         }
     }
     ctx.drawImage(art.ground, 0, 0);
-    art.under(ctx, frame, V);
-    if (map.vineTiles) drawVines(ctx, V);
-    if (map.pools) drawPools(ctx, V);
-    if (map.stones || map.switches || map.sandPiles) drawSink(ctx, V);
+    art.under(ctx, frame, view);
+    if (map.vineTiles) drawVines(ctx, view);
+    if (map.pools) drawPools(ctx, view);
+    if (map.stones || map.switches || map.sandPiles) drawSink(ctx, view);
     const shadow = (x, y) => {
       ctx.fillStyle = 'rgba(24,60,32,0.26)';
       ctx.beginPath();
       ctx.ellipse(x + 1, y, 7, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
     };
-    if (!P.surf && !P.hide) shadow(P.x, P.y);
-    for (const n of people) shadow(n.px, n.py);
+    if (!player.surf && !player.hide) shadow(player.x, player.y);
+    for (const person of people) shadow(person.px, person.py);
     const items = art.items.filter(
-      (o) => o.y < 0 || (o.y > V.y0 - 4 && o.y - (o.h || 80) < V.y1 && (o.x == null || (o.x > V.x0 - 60 && o.x < V.x1 + 60))),
+      (item) =>
+        item.y < 0 ||
+        (item.y > view.y0 - 4 && item.y - (item.h || 80) < view.y1 && (item.x == null || (item.x > view.x0 - 60 && item.x < view.x1 + 60))),
     ); // (y < 0: flat things on the ground, drawn first)
-    dynItems(items, V);
+    dynItems(items, view);
     items.sort((a, b) => a.y - b.y);
     // behind something tall (a well, a pillar, a palm) the player is hidden, and shows through as a soft pale shape, only where they
     // are covered. The thing itself stays whole: it used to fade to half, which read as a ghost of a prop (the blind judges, 2026-12-06).
-    const px0 = P.x - 9,
-      px1 = P.x + 9,
-      py0 = P.y - 30,
-      py1 = P.y + 1,
-      over = [];
-    for (const o of items) {
-      if (!P.hide && o.y > P.y + 1 && (o.oh || o.h || 0) > 18 && o.x != null) {
-        const hw = (o.w || 28) / 2,
-          top = o.y - (o.oh || o.h),
-          ov = Math.min(py1, o.y) - Math.max(py0, top);
-        if (o.x + hw > px0 + 3 && o.x - hw < px1 - 3 && ov > 6) over.push(o);
+    const px0 = player.x - 9,
+      px1 = player.x + 9,
+      py0 = player.y - 30,
+      py1 = player.y + 1,
+      covering = [];
+    for (const item of items) {
+      if (!player.hide && item.y > player.y + 1 && (item.oh || item.h || 0) > 18 && item.x != null) {
+        const halfW = (item.w || 28) / 2,
+          top = item.y - (item.oh || item.h),
+          overlap = Math.min(py1, item.y) - Math.max(py0, top);
+        if (item.x + halfW > px0 + 3 && item.x - halfW < px1 - 3 && overlap > 6) covering.push(item);
       } /* (a real overlap: more than 6 px of the player hidden) */
-      o.draw(ctx, frame, V);
+      item.draw(ctx, frame, view);
     }
-    hidA += ((over.length ? 1 : 0) - hidA) * 0.2;
-    if (over.length && hidA > 0.03) {
+    hidA += ((covering.length ? 1 : 0) - hidA) * 0.2;
+    if (covering.length && hidA > 0.03) {
       try {
-        const N = 72,
-          ox = Math.round(P.x) - N / 2,
-          oy = Math.round(P.y) - N + 14;
-        hidCv ||= [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: N, height: N }));
-        const [g, m] = hidCv.map((cv) => cv.getContext('2d'));
-        for (const q of [g, m]) {
-          q.setTransform(1, 0, 0, 1, 0, 0);
-          q.globalCompositeOperation = 'source-over';
-          q.globalAlpha = 1;
-          q.clearRect(0, 0, N, N);
-          q.imageSmoothingEnabled = false;
-          q.translate(-ox, -oy);
+        // (two 72 px canvases round the player: the player's figure, and what covers it, which cuts the figure down to the
+        //  covered part)
+        const size = 72,
+          ox = Math.round(player.x) - size / 2,
+          oy = Math.round(player.y) - size + 14;
+        hidCv ||= [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: size, height: size }));
+        const [shapeCtx, maskCtx] = hidCv.map((layer) => layer.getContext('2d'));
+        for (const layerCtx of [shapeCtx, maskCtx]) {
+          layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+          layerCtx.globalCompositeOperation = 'source-over';
+          layerCtx.globalAlpha = 1;
+          layerCtx.clearRect(0, 0, size, size);
+          layerCtx.imageSmoothingEnabled = false;
+          layerCtx.translate(-ox, -oy);
         }
-        drawPlayer(g);
-        for (const o of over) o.draw(m, frame, V);
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#eaf2ff';
-        g.fillRect(0, 0, N, N); // (the player's shape, pale)
-        g.globalCompositeOperation = 'destination-in';
-        g.drawImage(hidCv[1], 0, 0); // (only where the thing in front covers them)
+        drawPlayer(shapeCtx);
+        for (const item of covering) item.draw(maskCtx, frame, view);
+        shapeCtx.setTransform(1, 0, 0, 1, 0, 0);
+        shapeCtx.globalCompositeOperation = 'source-in';
+        shapeCtx.fillStyle = '#eaf2ff';
+        shapeCtx.fillRect(0, 0, size, size); // (the player's shape, pale)
+        shapeCtx.globalCompositeOperation = 'destination-in';
+        shapeCtx.drawImage(hidCv[1], 0, 0); // (only where the thing in front covers them)
         ctx.save();
         ctx.globalAlpha = 0.4 * hidA;
         ctx.drawImage(hidCv[0], ox, oy);
@@ -5405,24 +5745,24 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       } catch {}
     }
     if (map.indoor)
-      for (let ty = Math.max(0, Math.floor(V.y0 / T)); ty < Math.min(map.h, Math.ceil(V.y1 / T)); ty++)
+      for (let ty = Math.max(0, Math.floor(view.y0 / T)); ty < Math.min(map.h, Math.ceil(view.y1 / T)); ty++)
         for (let tx = 0; tx < map.w; tx++)
           if (map.at(tx, ty) === '!') {
-            const hot = ventHot(tx, ty),
+            const isHot = ventHot(tx, ty),
               x = tx * T,
               y = ty * T;
-            if (hot) {
+            if (isHot) {
               for (let i = 0; i < 4; i++) {
-                const h = 6 + ((frame * 3 + i * 7 + tx * 5) % 8);
+                const flameH = 6 + ((frame * 3 + i * 7 + tx * 5) % 8);
                 ctx.fillStyle = i % 2 ? 'rgba(255,200,60,0.85)' : 'rgba(240,90,30,0.8)';
-                ctx.fillRect(x + 2 + i * 3, y + T - h - 2, 3, h);
+                ctx.fillRect(x + 2 + i * 3, y + T - flameH - 2, 3, flameH);
               }
             } else {
               ctx.fillStyle = 'rgba(255,120,40,0.25)';
               ctx.fillRect(x + 3, y + 9, 10, 3);
             }
           }
-    if (map.laneTiles) drawFans(ctx, V);
+    if (map.laneTiles) drawFans(ctx, view);
     if (map._wx === undefined) map._wx = map.weather || null; // (Route 4's endless rain, paint.js weather: off once the player stops Team Harness's cloud tanks, hooks.js TANKS)
     map.weather = map._wx === 'rain' && map.biome === 'rain' && save?.flags?.['hook:rainstop'] ? null : map._wx;
     if (map.indoor) {
@@ -5430,44 +5770,50 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ctx.beginPath();
       ctx.rect(0, 0, map.w * T, map.h * T);
       ctx.clip();
-      art.sky(ctx, frame, V);
+      art.sky(ctx, frame, view);
       ctx.restore();
     } // (a room's light shafts stay in the room: the sunken wreck's used to run over the black outside it)
-    else art.sky(ctx, frame, V);
-    for (const o of [P, ...people])
-      if (o.emote) drawEmote(ctx, o === P ? P.x : o.px, (o === P ? P.y : o.py) - (o.legend ? 20 : 0), o.emote);
+    else art.sky(ctx, frame, view);
+    for (const actor of [player, ...people])
+      if (actor.emote)
+        drawEmote(
+          ctx,
+          actor === player ? player.x : actor.px,
+          (actor === player ? player.y : actor.py) - (actor.legend ? 20 : 0),
+          actor.emote,
+        );
     if (map.dark) {
       // a dark cave (map.dark: Rustvein, Victory Road): a small circle of sight, wide with the Glow Lantern (Flash; POST_GYM3.md)
-      const R = (canField('flash') ? 7.5 : 2.2) * T,
-        g = ctx.createRadialGradient(P.x, P.y - 8, R * 0.55, P.x, P.y - 8, R);
-      g.addColorStop(0, 'rgba(4,3,8,0)');
-      g.addColorStop(1, 'rgba(4,3,8,0.94)');
-      ctx.fillStyle = g;
-      ctx.fillRect(V.x0 - T, V.y0 - T, V.x1 - V.x0 + 2 * T, V.y1 - V.y0 + 2 * T);
+      const sightRadius = (canField('flash') ? 7.5 : 2.2) * T,
+        gradient = ctx.createRadialGradient(player.x, player.y - 8, sightRadius * 0.55, player.x, player.y - 8, sightRadius);
+      gradient.addColorStop(0, 'rgba(4,3,8,0)');
+      gradient.addColorStop(1, 'rgba(4,3,8,0.94)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(view.x0 - T, view.y0 - T, view.x1 - view.x0 + 2 * T, view.y1 - view.y0 + 2 * T);
     }
-    for (const b of bursts)
-      if (b.kind === 'motes') {
-        b.t++;
-        b.x += b.vx * 0.4 + Math.sin((b.t + b.n) / 9) * 0.6;
-        b.y += b.vy * 0.5;
-        const a = Math.sin((Math.PI * b.t) / b.n); // (the mushroom ring: glowing motes drifting up)
-        ctx.fillStyle = `rgba(255,190,245,${a})`;
-        ctx.fillRect(b.x - 1, b.y, 3, 1);
-        ctx.fillRect(b.x, b.y - 1, 1, 3);
+    for (const burst of bursts)
+      if (burst.kind === 'motes') {
+        burst.t++;
+        burst.x += burst.vx * 0.4 + Math.sin((burst.t + burst.n) / 9) * 0.6;
+        burst.y += burst.vy * 0.5;
+        const alpha = Math.sin((Math.PI * burst.t) / burst.n); // (the mushroom ring: glowing motes drifting up)
+        ctx.fillStyle = `rgba(255,190,245,${alpha})`;
+        ctx.fillRect(burst.x - 1, burst.y, 3, 1);
+        ctx.fillRect(burst.x, burst.y - 1, 1, 3);
       }
-    for (const b of bursts)
-      if (b.kind !== 'motes') {
-        b.t++;
-        b.x += b.vx + Math.sin((b.t + b.y) / 6);
-        b.y += b.vy;
-        const flap = (b.t >> 2) % 2,
-          a = 1 - b.t / b.n; // (bats: little dark wings flapping away)
-        ctx.fillStyle = `rgba(28,20,40,${a})`;
-        ctx.fillRect(b.x - 1, b.y - 1, 3, 2);
-        ctx.fillRect(b.x - 4, b.y - (flap ? 3 : 0), 3, 2);
-        ctx.fillRect(b.x + 2, b.y - (flap ? 3 : 0), 3, 2);
+    for (const burst of bursts)
+      if (burst.kind !== 'motes') {
+        burst.t++;
+        burst.x += burst.vx + Math.sin((burst.t + burst.y) / 6);
+        burst.y += burst.vy;
+        const flap = (burst.t >> 2) % 2,
+          alpha = 1 - burst.t / burst.n; // (bats: little dark wings flapping away)
+        ctx.fillStyle = `rgba(28,20,40,${alpha})`;
+        ctx.fillRect(burst.x - 1, burst.y - 1, 3, 2);
+        ctx.fillRect(burst.x - 4, burst.y - (flap ? 3 : 0), 3, 2);
+        ctx.fillRect(burst.x + 2, burst.y - (flap ? 3 : 0), 3, 2);
       }
-    bursts = bursts.filter((b) => b.t < b.n);
+    bursts = bursts.filter((burst) => burst.t < burst.n);
     if (!map.indoor && !map.dark && !['cave', 'underwater'].includes(map.biome)) {
       // the time of day (hooks.js): dusk, night and dawn darken the outdoors
       // (the blind judges, 2026-12-06: "no single night grade: near-black purple, milky hazy, white-bloomed", "lamp light is a large
@@ -5480,41 +5826,46 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       //  before the multiply, so every ground leans the same way. Light is LAID ON in its own warm colour, the same on grass and on
       //  stone; the ground's day colour is let through only a little under it. A house throws one low pool at its foot, and the
       //  beam is three wedges that fade along their length)
-      const d = HOOKS.darkness(hourNow());
-      if (d > 0) {
-        const x0 = Math.floor(V.x0) - T,
-          y0 = Math.floor(V.y0) - T,
-          w = Math.ceil(V.x1 - V.x0) + 2 * T,
-          h = Math.ceil(V.y1 - V.y0) + 2 * T,
-          on = Math.min(1, d / 0.4),
-          deep = Math.min(1, d / 0.66);
-        const L = d > 0.1 ? nightLights().filter((l) => l.x + l.r > x0 && l.x - l.r < x0 + w && l.y + l.r > y0 && l.y - l.r < y0 + h) : [];
+      const darkness = HOOKS.darkness(hourNow());
+      if (darkness > 0) {
+        const x0 = Math.floor(view.x0) - T,
+          y0 = Math.floor(view.y0) - T,
+          w = Math.ceil(view.x1 - view.x0) + 2 * T,
+          h = Math.ceil(view.y1 - view.y0) + 2 * T,
+          nightStrength = Math.min(1, darkness / 0.4),
+          deep = Math.min(1, darkness / 0.66);
+        const lights =
+          darkness > 0.1
+            ? nightLights().filter(
+                (light) => light.x + light.r > x0 && light.x - light.r < x0 + w && light.y + light.r > y0 && light.y - light.r < y0 + h,
+              )
+            : [];
         if (!nightCv) {
           nightCv = document.createElement('canvas');
           veilCv = document.createElement('canvas');
         }
-        for (const cv of [nightCv, veilCv])
-          if (cv.width !== w || cv.height !== h) {
-            cv.width = w;
-            cv.height = h;
+        for (const sheetCanvas of [nightCv, veilCv])
+          if (sheetCanvas.width !== w || sheetCanvas.height !== h) {
+            sheetCanvas.width = w;
+            sheetCanvas.height = h;
           }
-        const n = nightCv.getContext('2d'),
-          v = veilCv.getContext('2d'),
-          gain = Math.max(0.6, Math.min(1.15, 100 / lumOf(art))) * 1.2,
-          NC = NIGHT.map((c) => Math.round(255 + (Math.min(255, c * gain) - 255) * deep));
-        n.globalCompositeOperation = 'source-over';
-        n.globalAlpha = 1;
-        n.fillStyle = `rgb(${NC})`;
-        n.fillRect(0, 0, w, h);
-        v.globalCompositeOperation = 'source-over';
-        v.globalAlpha = 1;
-        v.clearRect(0, 0, w, h);
-        v.fillStyle = `rgba(${VEIL},${(0.36 * deep).toFixed(3)})`;
-        v.fillRect(0, 0, w, h);
-        v.globalCompositeOperation = 'destination-out';
-        const lay = (c, ox, oy, k, own) => layLights(c, L, ox, oy, k, own, on);
-        lay(v, x0, y0, 1.2, false);
-        lay(n, x0, y0, 0.55, false);
+        const nightCtx = nightCv.getContext('2d'),
+          veilCtx = veilCv.getContext('2d'),
+          gain = Math.max(0.6, Math.min(1.15, 100 / groundBrightness(art))) * 1.2,
+          nightColor = NIGHT.map((channel) => Math.round(255 + (Math.min(255, channel * gain) - 255) * deep));
+        nightCtx.globalCompositeOperation = 'source-over';
+        nightCtx.globalAlpha = 1;
+        nightCtx.fillStyle = `rgb(${nightColor})`;
+        nightCtx.fillRect(0, 0, w, h);
+        veilCtx.globalCompositeOperation = 'source-over';
+        veilCtx.globalAlpha = 1;
+        veilCtx.clearRect(0, 0, w, h);
+        veilCtx.fillStyle = `rgba(${VEIL},${(0.36 * deep).toFixed(3)})`;
+        veilCtx.fillRect(0, 0, w, h);
+        veilCtx.globalCompositeOperation = 'destination-out';
+        const lay = (c, ox, oy, k, own) => layLights(c, lights, ox, oy, k, own, nightStrength);
+        lay(veilCtx, x0, y0, 1.2, false);
+        lay(nightCtx, x0, y0, 0.55, false);
         ctx.drawImage(veilCv, x0, y0);
         ctx.globalCompositeOperation = 'multiply';
         ctx.drawImage(nightCv, x0, y0);
@@ -5524,43 +5875,43 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     if (map._wx === 'rain' && save?.flags?.['hook:rainstop'] && HOOKS.darkness(hourNow()) < 0.3) {
       // Route 4's rain stopped (hooks.js TANKS): a rainbow over the route
-      const cx = (V.x0 + V.x1) / 2,
-        cy = V.y1 + (V.y1 - V.y0) * 0.15,
-        R = (V.x1 - V.x0) * 0.62;
-      ['255,80,80', '255,160,60', '255,230,90', '110,220,110', '90,160,255', '160,110,240'].forEach((c, i) => {
-        ctx.strokeStyle = `rgba(${c},0.16)`;
+      const cx = (view.x0 + view.x1) / 2,
+        cy = view.y1 + (view.y1 - view.y0) * 0.15,
+        radius = (view.x1 - view.x0) * 0.62;
+      ['255,80,80', '255,160,60', '255,230,90', '110,220,110', '90,160,255', '160,110,240'].forEach((rgb, i) => {
+        ctx.strokeStyle = `rgba(${rgb},0.16)`;
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(cx, cy, R - i * 5, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.arc(cx, cy, radius - i * 5, Math.PI * 1.08, Math.PI * 1.92);
         ctx.stroke();
       });
     }
     if (map.hookProps) {
-      const d = !map.indoor && !map.dark && !['cave', 'underwater'].includes(map.biome) ? HOOKS.darkness(hourNow()) : 0;
-      for (const p of map.hookProps || []) {
-        const g = HOOKS.propHere(p) && p.glow?.(save?.flags);
-        if (!g) continue; // (their lamps, fires and lit stones glow, more as it gets dark)
-        const gx = (p.x + p.w / 2) * T + g[0],
-          gy = (p.y + 1) * T + g[1],
-          k = (0.25 + d * 1.1) * (0.85 + 0.15 * Math.sin(frame * 0.12 + p.x)),
-          S = poolSprite(Math.round(g[2]), Math.round(g[2]), g[3]);
+      const darkness = !map.indoor && !map.dark && !['cave', 'underwater'].includes(map.biome) ? HOOKS.darkness(hourNow()) : 0;
+      for (const prop of map.hookProps || []) {
+        const glow = HOOKS.propHere(prop) && prop.glow?.(save?.flags);
+        if (!glow) continue; // (their lamps, fires and lit stones glow, more as it gets dark)
+        const gx = (prop.x + prop.w / 2) * T + glow[0],
+          gy = (prop.y + 1) * T + glow[1],
+          brightness = (0.25 + darkness * 1.1) * (0.85 + 0.15 * Math.sin(frame * 0.12 + prop.x)),
+          sprite = poolSprite(Math.round(glow[2]), Math.round(glow[2]), glow[3]);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.min(0.85, 0.6 * k);
-        ctx.drawImage(S, Math.round(gx) - (S.width >> 1), Math.round(gy) - (S.height >> 1));
+        ctx.globalAlpha = Math.min(0.85, 0.6 * brightness);
+        ctx.drawImage(sprite, Math.round(gx) - (sprite.width >> 1), Math.round(gy) - (sprite.height >> 1));
         ctx.restore();
       }
     }
     if (map.id === HOOKS.RING.map && HOOKS.isNight(HOOKS.phaseOf(hourNow()))) {
-      const R = HOOKS.RING,
-        cx = R.x * T + T / 2,
-        cy = R.y * T + T / 2,
-        S = poolSprite(10, 10, '230,170,255'); // (the ring's toadstools glow at night)
+      const ring = HOOKS.RING,
+        cx = ring.x * T + T / 2,
+        cy = ring.y * T + T / 2,
+        sprite = poolSprite(10, 10, '230,170,255'); // (the ring's toadstools glow at night)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (const [ox, oy] of R.caps) {
+      for (const [ox, oy] of ring.caps) {
         ctx.globalAlpha = 0.42 * (0.75 + 0.25 * Math.sin(frame * 0.08 + ox));
-        ctx.drawImage(S, Math.round(cx + ox) - 10, Math.round(cy + oy - 4) - 10);
+        ctx.drawImage(sprite, Math.round(cx + ox) - 10, Math.round(cy + oy - 4) - 10);
       }
       ctx.restore();
     }
@@ -5582,61 +5933,64 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     if (busy?.kind === 'flash') {
       // into a battle (Sondre 2026-11-29: "a better trainer battle initiation animation ... more similar to main like pokemon games")
-      const t = busy.t,
-        B = busy,
-        major = B.trainer && MAJOR.test(B.trainer),
-        flashes = B.trainer ? 14 : 32;
-      if (t < flashes) {
-        ctx.fillStyle = Math.floor(t / 4) % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.35)';
+      // (elapsed: frames since the battle was found. First the flashes, 14 frames for a trainer and 32 for a wild one, then the
+      //  wild bars (18 frames), a trainer's spiral (34), or a major trainer's slash (22, then 12 to close))
+      const elapsed = busy.t,
+        transition = busy,
+        isMajor = transition.trainer && MAJOR.test(transition.trainer),
+        flashes = transition.trainer ? 14 : 32;
+      if (elapsed < flashes) {
+        ctx.fillStyle = Math.floor(elapsed / 4) % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.35)';
         ctx.fillRect(0, 0, CW, CH);
-      } else if (!B.trainer) {
-        const k = Math.min(1, (t - 32) / 18);
+      } else if (!transition.trainer) {
+        const progress = Math.min(1, (elapsed - 32) / 18);
         ctx.fillStyle = '#000';
         for (let i = 0; i < 8; i++)
-          (ctx.fillRect(0, (i * CH) / 8, CW * k, CH / 16), ctx.fillRect(CW * (1 - k), (i * CH) / 8 + CH / 16, CW * k, CH / 16));
+          (ctx.fillRect(0, (i * CH) / 8, CW * progress, CH / 16),
+            ctx.fillRect(CW * (1 - progress), (i * CH) / 8 + CH / 16, CW * progress, CH / 16));
       } // (wild: the bars)
-      else if (!major) {
+      else if (!isMajor) {
         // an ordinary trainer: the screen closes in a spiral of black squares, from the edge to the middle
-        const n = 12,
-          m = Math.ceil((n * CH) / CW),
-          cw = CW / n,
-          ch = CH / m,
-          order = spiralOrder(n, m),
-          k = Math.min(1, (t - flashes) / 34),
-          upTo = Math.floor(k * order.length);
+        const cols = 12,
+          rows = Math.ceil((cols * CH) / CW),
+          cellW = CW / cols,
+          cellH = CH / rows,
+          order = spiralOrder(cols, rows),
+          progress = Math.min(1, (elapsed - flashes) / 34),
+          upTo = Math.floor(progress * order.length);
         ctx.fillStyle = '#05060c';
         for (let i = 0; i < upTo; i++) {
           const [x, y] = order[i];
-          ctx.fillRect(Math.floor(x * cw), Math.floor(y * ch), Math.ceil(cw) + 1, Math.ceil(ch) + 1);
+          ctx.fillRect(Math.floor(x * cellW), Math.floor(y * cellH), Math.ceil(cellW) + 1, Math.ceil(cellH) + 1);
         }
       } else {
         // a leader, a rival, a boss: two black halves slash in on the diagonal, a bright seam between them, then they close
-        const k = Math.min(1, (t - flashes) / 22),
-          e = 1 - (1 - k) ** 3,
-          close = Math.min(1, Math.max(0, (t - flashes - 22) / 12));
+        const progress = Math.min(1, (elapsed - flashes) / 22),
+          eased = 1 - (1 - progress) ** 3,
+          closing = Math.min(1, Math.max(0, (elapsed - flashes - 22) / 12));
         ctx.save();
         ctx.fillStyle = '#05060c';
-        const lt = (0.575 * e + 0.425 * close) * CW,
-          lb = (0.425 * e + 0.575 * close) * CW,
-          rt = CW - 0.425 * e * CW,
-          rb = CW - 0.575 * e * CW; // (the halves meet on the seam (0.575, 0)-(0.425, 1), then the left one covers all)
+        const leftTop = (0.575 * eased + 0.425 * closing) * CW,
+          leftBottom = (0.425 * eased + 0.575 * closing) * CW,
+          rightTop = CW - 0.425 * eased * CW,
+          rightBottom = CW - 0.575 * eased * CW; // (the halves meet on the seam (0.575, 0)-(0.425, 1), then the left one covers all)
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(lt, 0);
-        ctx.lineTo(lb, CH);
+        ctx.lineTo(leftTop, 0);
+        ctx.lineTo(leftBottom, CH);
         ctx.lineTo(0, CH);
         ctx.closePath();
         ctx.fill();
         ctx.beginPath();
         ctx.moveTo(CW, 0);
-        ctx.lineTo(rt, 0);
-        ctx.lineTo(rb, CH);
+        ctx.lineTo(rightTop, 0);
+        ctx.lineTo(rightBottom, CH);
         ctx.lineTo(CW, CH);
         ctx.closePath();
         ctx.fill();
-        if (k >= 1 && close < 1) {
-          ctx.strokeStyle = `rgba(214,245,49,${1 - close})`;
-          ctx.lineWidth = 6 * (1 - close) + 1;
+        if (progress >= 1 && closing < 1) {
+          ctx.strokeStyle = `rgba(214,245,49,${1 - closing})`;
+          ctx.lineWidth = 6 * (1 - closing) + 1;
           ctx.beginPath();
           ctx.moveTo(CW * 0.575, 0);
           ctx.lineTo(CW * 0.425, CH);
@@ -5652,29 +6006,29 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // squares of a grid in spiral order, outside in (the trainer transition)
   const spirals = {};
-  function spiralOrder(n, m) {
-    const key = n + 'x' + m;
+  function spiralOrder(cols, rows) {
+    const key = cols + 'x' + rows;
     if (spirals[key]) return spirals[key];
-    const out = [];
+    const squares = [];
     let x0 = 0,
       y0 = 0,
-      x1 = n - 1,
-      y1 = m - 1;
+      x1 = cols - 1,
+      y1 = rows - 1;
     while (x0 <= x1 && y0 <= y1) {
-      for (let x = x0; x <= x1; x++) out.push([x, y0]);
-      for (let y = y0 + 1; y <= y1; y++) out.push([x1, y]);
-      if (y0 < y1) for (let x = x1 - 1; x >= x0; x--) out.push([x, y1]);
-      if (x0 < x1) for (let y = y1 - 1; y > y0; y--) out.push([x0, y]);
+      for (let x = x0; x <= x1; x++) squares.push([x, y0]);
+      for (let y = y0 + 1; y <= y1; y++) squares.push([x1, y]);
+      if (y0 < y1) for (let x = x1 - 1; x >= x0; x--) squares.push([x, y1]);
+      if (x0 < x1) for (let y = y1 - 1; y > y0; y--) squares.push([x0, y]);
       x0++;
       y0++;
       x1--;
       y1--;
     }
-    return (spirals[key] = out);
+    return (spirals[key] = squares);
   }
   // ---- the night's lights: where a lamp, a fire, a lighthouse or a lit window stands on this map (art pixels). The lit spot is
   // read off the picture itself (its warm bright pixels: a lamp's panes, a window), so a new lamp or house needs nothing here.
-  const LIT = {
+  const LAMP_REACH = {
     lantern: 50,
     streetlamp: 58,
     twinlamp: 58,
@@ -5689,7 +6043,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     gllamp: 46,
     gllights: 44,
   };
-  const LITCOL = {
+  const LAMP_COLOR = {
     lighthouse: '255,236,184',
     sparkfire: '255,170,80',
     wyrmbrazier: '255,160,80',
@@ -5697,8 +6051,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     gllamp: '255,190,240',
     gllights: '255,190,240',
   }; // (round 4: every town's lamps and windows are the one warm colour; only a fire, the bog's marsh lights and the glade's fairy lights keep their own)
-  const LITHOUSE = /^(house|bighouse|center|mart|gym|lab|duskcottage|witchcottage|glcottage)/;
-  let nightL = null,
+  const LIT_HOUSE_KIND = /^(house|bighouse|center|mart|gym|lab|duskcottage|witchcottage|glcottage)/;
+  let nightLightCache = null,
     nightCv = null,
     veilCv = null;
   const litCache = new WeakMap();
@@ -5708,56 +6062,57 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     VEIL = '40,52,110',
     LIGHT = '255,200,128',
     BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
-    pools = new Map();
-  const lumOf = (A) => {
-    if (A.lum != null) return A.lum;
+    lightPoolCache = new Map();
+  // (the ground's mean brightness, 0-255, from a 32 x 32 copy: at least 30, and 100 if it cannot be read; kept on the map art)
+  const groundBrightness = (mapArt) => {
+    if (mapArt.lum != null) return mapArt.lum;
     try {
-      const c = document.createElement('canvas');
-      c.width = c.height = 32;
-      const g = c.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.ground, 0, 0, 32, 32);
-      const D = g.getImageData(0, 0, 32, 32).data;
+      const scratch = document.createElement('canvas');
+      scratch.width = scratch.height = 32;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(mapArt.ground, 0, 0, 32, 32);
+      const pixels = scratchCtx.getImageData(0, 0, 32, 32).data;
       let sum = 0,
-        n = 0;
-      for (let i = 0; i < D.length; i += 4)
-        if (D[i + 3] > 0) {
-          sum += 0.3 * D[i] + 0.59 * D[i + 1] + 0.11 * D[i + 2];
-          n++;
+        count = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i + 3] > 0) {
+          sum += 0.3 * pixels[i] + 0.59 * pixels[i + 1] + 0.11 * pixels[i + 2];
+          count++;
         }
-      A.lum = n ? Math.max(30, sum / n) : 100;
+      mapArt.lum = count ? Math.max(30, sum / count) : 100;
     } catch {
-      A.lum = 100;
+      mapArt.lum = 100;
     }
-    return A.lum;
+    return mapArt.lum;
   };
-  function poolSprite(rx, ry, col) {
-    const k = rx + ':' + ry + ':' + col;
-    if (pools.has(k)) return pools.get(k);
+  function poolSprite(rx, ry, rgb) {
+    const cacheKey = rx + ':' + ry + ':' + rgb;
+    if (lightPoolCache.has(cacheKey)) return lightPoolCache.get(cacheKey);
     const w = rx * 2 + 1,
       h = ry * 2 + 1,
-      c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d'),
-      im = g.createImageData(w, h),
-      [R, G, B] = col.split(',').map(Number);
+      sprite = document.createElement('canvas');
+    sprite.width = w;
+    sprite.height = h;
+    const spriteCtx = sprite.getContext('2d'),
+      imageData = spriteCtx.createImageData(w, h),
+      [red, green, blue] = rgb.split(',').map(Number);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const q = Math.hypot((x - rx) / (rx + 0.5), (y - ry) / (ry + 0.5)) + (BAYER4[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.13,
-          a = q < 0.36 ? 0.8 : q < 0.66 ? 0.48 : q < 0.97 ? 0.22 : 0;
-        if (!a) continue;
-        const o = (y * w + x) * 4;
-        im.data[o] = R;
-        im.data[o + 1] = G;
-        im.data[o + 2] = B;
-        im.data[o + 3] = Math.round(a * 255);
+        const dist = Math.hypot((x - rx) / (rx + 0.5), (y - ry) / (ry + 0.5)) + (BAYER4[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.13,
+          alpha = dist < 0.36 ? 0.8 : dist < 0.66 ? 0.48 : dist < 0.97 ? 0.22 : 0;
+        if (!alpha) continue;
+        const index = (y * w + x) * 4;
+        imageData.data[index] = red;
+        imageData.data[index + 1] = green;
+        imageData.data[index + 2] = blue;
+        imageData.data[index + 3] = Math.round(alpha * 255);
       }
-    g.putImageData(im, 0, 0);
-    pools.set(k, c);
-    return c;
+    spriteCtx.putImageData(imageData, 0, 0);
+    lightPoolCache.set(cacheKey, sprite);
+    return sprite;
   }
-  function triFill(c, ax, ay, bx, by, cx, cy) {
-    const P3 = [
+  function fillTriangle(context, ax, ay, bx, by, cx, cy) {
+    const corners = [
         [ax, ay],
         [bx, by],
         [cx, cy],
@@ -5765,283 +6120,292 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       y0 = Math.floor(Math.min(ay, by, cy)),
       y1 = Math.ceil(Math.max(ay, by, cy));
     for (let y = y0; y <= y1; y++) {
-      let l = Infinity,
-        r = -Infinity;
+      let left = Infinity,
+        right = -Infinity;
       for (let i = 0; i < 3; i++) {
-        const [x1, yA] = P3[i],
-          [x2, yB] = P3[(i + 1) % 3];
+        const [x1, yA] = corners[i],
+          [x2, yB] = corners[(i + 1) % 3];
         if ((yA <= y && yB >= y) || (yB <= y && yA >= y)) {
           const x = yA === yB ? x1 : x1 + ((x2 - x1) * (y - yA)) / (yB - yA);
-          l = Math.min(l, x, yA === yB ? x2 : x);
-          r = Math.max(r, x, yA === yB ? x2 : x);
+          left = Math.min(left, x, yA === yB ? x2 : x);
+          right = Math.max(right, x, yA === yB ? x2 : x);
         }
       }
-      if (r >= l) c.fillRect(Math.round(l), y, Math.max(1, Math.round(r) - Math.round(l)), 1);
+      if (right >= left) context.fillRect(Math.round(left), y, Math.max(1, Math.round(right) - Math.round(left)), 1);
     }
   }
-  function litSpots(im) {
+  function litSpots(image) {
     // { cx, cy, cells: [[x, y, n]] } of an image's lit pixels, or null while it loads
-    if (!(im.width || im.naturalWidth) || im.complete === false) return null;
-    if (litCache.has(im)) return litCache.get(im);
-    const w = im.width,
-      h = im.height,
-      c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const g = c.getContext('2d');
-    g.drawImage(im, 0, 0);
-    let out = { cx: w / 2, cy: h * 0.22, n: 0, cells: [] };
+    if (!(image.width || image.naturalWidth) || image.complete === false) return null;
+    if (litCache.has(image)) return litCache.get(image);
+    const w = image.width,
+      h = image.height,
+      scratch = document.createElement('canvas');
+    scratch.width = w;
+    scratch.height = h;
+    const scratchCtx = scratch.getContext('2d');
+    scratchCtx.drawImage(image, 0, 0);
+    let spots = { cx: w / 2, cy: h * 0.22, n: 0, cells: [] };
     try {
-      const D = g.getImageData(0, 0, w, h).data,
-        cell = new Map();
-      let sx = 0,
-        sy = 0,
-        n = 0;
+      const pixels = scratchCtx.getImageData(0, 0, w, h).data,
+        cellSums = new Map();
+      let sumX = 0,
+        sumY = 0,
+        count = 0;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4,
-            R = D[i],
-            G = D[i + 1],
-            B = D[i + 2];
-          if (D[i + 3] < 200 || R < 222 || G < 168 || B > R * 0.72 || R - B < 64) continue;
-          sx += x;
-          sy += y;
-          n++;
-          const k = (x >> 3) + (y >> 3) * 1000,
-            e = cell.get(k) || [0, 0, 0];
-          e[0] += x;
-          e[1] += y;
-          e[2]++;
-          cell.set(k, e);
+            red = pixels[i],
+            green = pixels[i + 1],
+            blue = pixels[i + 2];
+          // (a lit pixel is opaque, bright and warm. They are summed in 8 x 8 cells; the 12 biggest cells of 6 or more are kept)
+          if (pixels[i + 3] < 200 || red < 222 || green < 168 || blue > red * 0.72 || red - blue < 64) continue;
+          sumX += x;
+          sumY += y;
+          count++;
+          const cellKey = (x >> 3) + (y >> 3) * 1000,
+            sums = cellSums.get(cellKey) || [0, 0, 0];
+          sums[0] += x;
+          sums[1] += y;
+          sums[2]++;
+          cellSums.set(cellKey, sums);
         }
-      const cells = [...cell.values()]
-        .filter((e) => e[2] >= 6)
+      const cells = [...cellSums.values()]
+        .filter((sums) => sums[2] >= 6)
         .sort((a, b) => b[2] - a[2])
         .slice(0, 12)
-        .map((e) => [e[0] / e[2], e[1] / e[2], e[2]]);
-      if (n >= 3) out = { cx: sx / n, cy: sy / n, n, cells };
+        .map((sums) => [sums[0] / sums[2], sums[1] / sums[2], sums[2]]);
+      if (count >= 3) spots = { cx: sumX / count, cy: sumY / count, n: count, cells };
     } catch {}
-    litCache.set(im, out);
-    return out;
+    litCache.set(image, spots);
+    return spots;
   }
   // every light's shape into c, k times as strong: in its own colour (own), or as the light let through (the 2D night and the 2.5D one)
-  function layLights(c, L, ox, oy, k, own, on) {
-    const fl = (l) => (l.fire ? 0.82 + 0.18 * Math.sin(frame * 0.21 + l.x) : 1);
-    for (const l of L) {
-      const A = k * l.a * on * fl(l),
-        col = own ? l.col : LIGHT; // (every light's shape into c, k times as strong: in its own colour, or as the light let through)
-      if (l.beam) {
-        const a = frame * 0.011;
-        c.fillStyle = `rgb(${col})`;
+  function layLights(c, lights, ox, oy, k, own, nightStrength) {
+    const flicker = (light) => (light.fire ? 0.82 + 0.18 * Math.sin(frame * 0.21 + light.x) : 1);
+    for (const light of lights) {
+      const alpha = k * light.a * nightStrength * flicker(light),
+        color = own ? light.col : LIGHT; // (every light's shape into c, k times as strong: in its own colour, or as the light let through)
+      if (light.beam) {
+        const beamAngle = frame * 0.011;
+        c.fillStyle = `rgb(${color})`;
         for (const side of [0, Math.PI])
-          for (const [wd, len, q] of [
+          for (const [spread, reach, alphaScale] of [
             [0.2, 1, 0.13],
             [0.15, 0.66, 0.15],
             [0.1, 0.36, 0.2],
           ]) {
-            c.globalAlpha = Math.min(1, A * q);
-            triFill(
+            c.globalAlpha = Math.min(1, alpha * alphaScale);
+            fillTriangle(
               c,
-              l.x - ox,
-              l.y - oy,
-              l.x - ox + Math.cos(a + side - wd) * l.r * len,
-              l.y - oy + Math.sin(a + side - wd) * l.r * len * 0.6,
-              l.x - ox + Math.cos(a + side + wd) * l.r * len,
-              l.y - oy + Math.sin(a + side + wd) * l.r * len * 0.6,
+              light.x - ox,
+              light.y - oy,
+              light.x - ox + Math.cos(beamAngle + side - spread) * light.r * reach,
+              light.y - oy + Math.sin(beamAngle + side - spread) * light.r * reach * 0.6,
+              light.x - ox + Math.cos(beamAngle + side + spread) * light.r * reach,
+              light.y - oy + Math.sin(beamAngle + side + spread) * light.r * reach * 0.6,
             );
           }
       } else {
-        c.globalAlpha = Math.min(1, A);
-        const S = poolSprite(Math.round(l.r), Math.round(l.ry || l.r * (l.flat ? 0.58 : 1)), col);
-        c.drawImage(S, Math.round(l.x - ox) - (S.width >> 1), Math.round(l.y - oy) - (S.height >> 1));
+        c.globalAlpha = Math.min(1, alpha);
+        const sprite = poolSprite(Math.round(light.r), Math.round(light.ry || light.r * (light.flat ? 0.58 : 1)), color);
+        c.drawImage(sprite, Math.round(light.x - ox) - (sprite.width >> 1), Math.round(light.y - oy) - (sprite.height >> 1));
       }
     }
     c.globalAlpha = 1;
   }
   function nightLights() {
-    if (nightL && nightL.art === art && (nightL.done || frame - nightL.at < 45)) return nightL.list;
-    const list = [];
-    let done = true;
-    for (const it of art.items) {
-      const o = it.oi != null && it.im ? map.objects?.[it.oi] : null;
-      if (!o) continue;
-      const R = LIT[o.kind],
-        house = !R && LITHOUSE.test(o.kind);
-      if (!R && !house) continue;
-      const S = litSpots(it.im);
-      if (!S) {
-        done = false;
+    // (the list is kept for the same map art: for good once every picture has loaded, else it is made again after 45 frames)
+    if (nightLightCache && nightLightCache.art === art && (nightLightCache.done || frame - nightLightCache.at < 45))
+      return nightLightCache.list;
+    const lights = [];
+    let allLoaded = true;
+    for (const item of art.items) {
+      const mapObject = item.oi != null && item.im ? map.objects?.[item.oi] : null;
+      if (!mapObject) continue;
+      const reach = LAMP_REACH[mapObject.kind],
+        isHouse = !reach && LIT_HOUSE_KIND.test(mapObject.kind);
+      if (!reach && !isHouse) continue;
+      const spots = litSpots(item.im);
+      if (!spots) {
+        allLoaded = false;
         continue;
       }
-      const W = it.im.width,
-        X = (x) => it.ix + (it.ifl ? W - x : x),
-        col = LITCOL[o.kind] || '255,196,112';
-      if (R) {
-        const fire = o.kind === 'sparkfire' || o.kind === 'wyrmbrazier',
-          lx = X(S.cx),
-          ly = it.iy + S.cy;
-        if (o.kind === 'lighthouse') {
-          list.push({ x: lx, y: ly, r: 13, a: 1, col }, { x: lx, y: ly, r: 150, a: 1, col, beam: true });
+      const imageW = item.im.width,
+        toMapX = (x) => item.ix + (item.ifl ? imageW - x : x),
+        color = LAMP_COLOR[mapObject.kind] || '255,196,112';
+      if (reach) {
+        const isFire = mapObject.kind === 'sparkfire' || mapObject.kind === 'wyrmbrazier',
+          lampX = toMapX(spots.cx),
+          lampY = item.iy + spots.cy;
+        if (mapObject.kind === 'lighthouse') {
+          lights.push({ x: lampX, y: lampY, r: 13, a: 1, col: color }, { x: lampX, y: lampY, r: 150, a: 1, col: color, beam: true });
           continue;
         } // (its lamp room, and the beam going round)
-        list.push(
-          { x: lx, y: ly, r: Math.max(7, Math.round(R * 0.17)), a: 0.9, col, fire },
-          { x: it.x, y: it.y - 2, r: Math.round(R * 0.62), a: 0.85, col, fire, flat: true },
+        lights.push(
+          { x: lampX, y: lampY, r: Math.max(7, Math.round(reach * 0.17)), a: 0.9, col: color, fire: isFire },
+          { x: item.x, y: item.y - 2, r: Math.round(reach * 0.62), a: 0.85, col: color, fire: isFire, flat: true },
         );
       } // (the lamp's own glow, small, so the post under it is still seen ("two stacked ghost circles", Frostmere), and its pool on the ground: flat, as the ground is seen from above)
       else {
-        const H = it.im.height,
-          foot = it.iy + H - 3;
-        let lo = Infinity,
-          hi = -Infinity; // (a house: each lit window glows, and its ground-floor windows together throw ONE low pool at the house's foot. Only what is on the wall counts: a bright sign on a roof is not a window ("a light floating on the roof", Thornwick), and a house with no lit window throws nothing)
-        for (const [x, y, n] of S.cells.slice(0, 8)) {
-          if (y < H * 0.42) continue;
-          list.push({ x: X(x), y: it.iy + y, r: 8 + Math.min(5, Math.round(n / 10)), a: 0.9, col });
-          if (y > H * 0.5) {
-            lo = Math.min(lo, X(x));
-            hi = Math.max(hi, X(x));
+        const imageH = item.im.height,
+          footY = item.iy + imageH - 3;
+        let minX = Infinity,
+          maxX = -Infinity; // (a house: each lit window glows, and its ground-floor windows together throw ONE low pool at the house's foot. Only what is on the wall counts: a bright sign on a roof is not a window ("a light floating on the roof", Thornwick), and a house with no lit window throws nothing)
+        for (const [x, y, pixelCount] of spots.cells.slice(0, 8)) {
+          if (y < imageH * 0.42) continue;
+          lights.push({ x: toMapX(x), y: item.iy + y, r: 8 + Math.min(5, Math.round(pixelCount / 10)), a: 0.9, col: color });
+          if (y > imageH * 0.5) {
+            minX = Math.min(minX, toMapX(x));
+            maxX = Math.max(maxX, toMapX(x));
           }
         }
-        if (hi >= lo) list.push({ x: (lo + hi) / 2, y: foot + 4, r: Math.round((hi - lo) / 2) + 15, ry: 9, a: 0.8, col });
+        if (maxX >= minX)
+          lights.push({ x: (minX + maxX) / 2, y: footY + 4, r: Math.round((maxX - minX) / 2) + 15, ry: 9, a: 0.8, col: color });
       }
     }
-    nightL = { art, list, done, at: frame };
-    return list;
+    nightLightCache = { art, list: lights, done: allLoaded, at: frame };
+    return lights;
   }
-  function drawStrip(c, img, face, step, x, y) {
-    if (img?.width) c.drawImage(img, (STRIP[face] + step) * 32, 0, 32, 32, Math.round(x - 16), Math.round(y - 30), 32, 32);
+  function drawStrip(context, img, face, step, x, y) {
+    if (img?.width) context.drawImage(img, (STRIP[face] + step) * 32, 0, 32, 32, Math.round(x - 16), Math.round(y - 30), 32, 32);
   }
   // fishing (Sondre 2026-11-29: "we need a fishing animation"): the rod held out, the line cast in an arc, the float bobbing on the
   // water with rings; on a bite it plunges and splashes, and the rod bends
-  function drawRod(c) {
-    const R = P.rod,
-      [dx, dy] = DIRV[P.face],
-      t = frame - R.t0,
-      side = dx || (P.face === 'down' ? 1 : -1);
-    const hx = P.x + (dx ? dx * 5 : side * 6),
-      hy = P.y - 12,
-      bend = R.bite ? 3 + Math.sin(frame * 0.9) * 2 : 0;
-    const tipx = hx + dx * 12 + (dx ? 0 : side * 3),
-      tipy = hy - 10 + dy * 6 + bend;
-    const fx0 = P.x + dx * 34,
-      fy0 = P.y + dy * 30 - 2,
-      k = Math.min(1, t / 14); // (cast: 14 frames to land)
-    const fx = tipx + (fx0 - tipx) * k,
-      fy = tipy + (fy0 - tipy) * k - Math.sin(k * Math.PI) * 14;
-    const bob = k < 1 ? 0 : R.bite ? 3 + Math.sin(frame * 1.1) * 1.5 : Math.sin(frame * 0.12) * 1.2;
-    c.strokeStyle = '#5b3a1e';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(hx, hy);
-    c.quadraticCurveTo((hx + tipx) / 2, (hy + tipy) / 2 - 2 + bend, tipx, tipy);
-    c.stroke();
-    c.strokeStyle = 'rgba(240,240,240,0.85)';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(tipx, tipy);
-    c.quadraticCurveTo((tipx + fx) / 2, Math.max(tipy, fy + bob) + (R.bite ? 0 : 6), fx, fy + bob);
-    c.stroke();
-    if (k >= 1) {
-      const r = (frame % 50) / 50,
-        rr = R.bite ? 9 : 4 + r * 7;
-      c.strokeStyle = `rgba(255,255,255,${R.bite ? 0.7 : 0.5 * (1 - r)})`;
-      c.lineWidth = 1;
-      c.beginPath();
-      c.ellipse(fx, fy0 + 2, rr, rr * 0.4, 0, 0, Math.PI * 2);
-      c.stroke();
-      if (R.bite) {
-        c.fillStyle = 'rgba(255,255,255,0.8)';
-        for (let i = 0; i < 4; i++) c.fillRect(Math.round(fx - 6 + i * 4), Math.round(fy0 - 3 - ((frame * 0.7 + i * 5) % 7)), 2, 2);
+  function drawRod(context) {
+    const rod = player.rod,
+      [dx, dy] = DIRV[player.face],
+      sinceCast = frame - rod.t0,
+      side = dx || (player.face === 'down' ? 1 : -1);
+    const handX = player.x + (dx ? dx * 5 : side * 6),
+      handY = player.y - 12,
+      bend = rod.bite ? 3 + Math.sin(frame * 0.9) * 2 : 0;
+    const tipX = handX + dx * 12 + (dx ? 0 : side * 3),
+      tipY = handY - 10 + dy * 6 + bend;
+    const landX = player.x + dx * 34,
+      landY = player.y + dy * 30 - 2,
+      castProgress = Math.min(1, sinceCast / 14); // (cast: 14 frames to land)
+    const floatX = tipX + (landX - tipX) * castProgress,
+      floatY = tipY + (landY - tipY) * castProgress - Math.sin(castProgress * Math.PI) * 14;
+    const bob = castProgress < 1 ? 0 : rod.bite ? 3 + Math.sin(frame * 1.1) * 1.5 : Math.sin(frame * 0.12) * 1.2;
+    context.strokeStyle = '#5b3a1e';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(handX, handY);
+    context.quadraticCurveTo((handX + tipX) / 2, (handY + tipY) / 2 - 2 + bend, tipX, tipY);
+    context.stroke();
+    context.strokeStyle = 'rgba(240,240,240,0.85)';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(tipX, tipY);
+    context.quadraticCurveTo((tipX + floatX) / 2, Math.max(tipY, floatY + bob) + (rod.bite ? 0 : 6), floatX, floatY + bob);
+    context.stroke();
+    if (castProgress >= 1) {
+      const ripple = (frame % 50) / 50,
+        rippleR = rod.bite ? 9 : 4 + ripple * 7;
+      context.strokeStyle = `rgba(255,255,255,${rod.bite ? 0.7 : 0.5 * (1 - ripple)})`;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.ellipse(floatX, landY + 2, rippleR, rippleR * 0.4, 0, 0, Math.PI * 2);
+      context.stroke();
+      if (rod.bite) {
+        context.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 4; i++)
+          context.fillRect(Math.round(floatX - 6 + i * 4), Math.round(landY - 3 - ((frame * 0.7 + i * 5) % 7)), 2, 2);
       }
     }
-    if (!(R.bite && Math.floor(frame / 4) % 2)) {
-      c.fillStyle = '#e8341c';
-      c.beginPath();
-      c.arc(fx, fy + bob - 1, 2.6, Math.PI, 0);
-      c.fill();
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(fx, fy + bob - 1, 2.6, 0, Math.PI);
-      c.fill();
+    if (!(rod.bite && Math.floor(frame / 4) % 2)) {
+      context.fillStyle = '#e8341c';
+      context.beginPath();
+      context.arc(floatX, floatY + bob - 1, 2.6, Math.PI, 0);
+      context.fill();
+      context.fillStyle = '#fff';
+      context.beginPath();
+      context.arc(floatX, floatY + bob - 1, 2.6, 0, Math.PI);
+      context.fill();
     }
   }
   // What the player rides is seen (the blind visual review, 2026-12-06): on the water the party's own Water-type swims under them,
   // on the sky route its Flying-type carries them (the Pokémon canField asks for), and the Bicycle is a bicycle (rideart.js).
-  let RIDE = null,
-    onBike = false;
+  // (rideArt: the rideart.js module once it is in: the bicycle, the spare raft and cloud, the mounts' sizes. isOnBike: the player
+  //  was running at their last step: running with a Bicycle in the Bag rides it, where a bike can go)
+  let rideArt = null,
+    isOnBike = false;
   import('/adventure/rideart.js')
-    .then((m) => {
-      RIDE = m;
+    .then((rideModule) => {
+      rideArt = rideModule;
     })
     .catch(() => {});
-  const carrier = (type) => healthy().find((p) => roster?.[p.key]?.types?.includes(type))?.key || null; // (only one that can still go: "the player rides Crobat while its party chip shows it fainted", the blind judges, round 4. With none left the raft or the cloud carries the player, who is already out there)
+  const carrier = (type) => healthy().find((mon) => roster?.[mon.key]?.types?.includes(type))?.key || null; // (only one that can still go: "the player rides Crobat while its party chip shows it fainted", the blind judges, round 4. With none left the raft or the cloud carries the player, who is already out there)
+  // a mount's Walk sheet (its Idle one if it has none), loaded on the first ask; null until it is in
   const mountSheet = (key) => {
     const dex = ownDex(roster?.[key]?.dex);
     if (!dex || !anims?.[dex]) return null;
-    const ck = key + ':Walk';
-    if (!(ck in monSheets)) {
-      monSheets[ck] = null;
-      const A = anims[dex].anims.Walk || anims[dex].anims.Idle;
-      if (A)
-        loadImg(`assets/sprites/${dex}/${A.file}`).then((img) => {
-          monSheets[ck] = { img, ...A };
+    const sheetKey = key + ':Walk';
+    if (!(sheetKey in monSheets)) {
+      monSheets[sheetKey] = null;
+      const animSheet = anims[dex].anims.Walk || anims[dex].anims.Idle;
+      if (animSheet)
+        loadImg(`assets/sprites/${dex}/${animSheet.file}`).then((img) => {
+          monSheets[sheetKey] = { img, ...animSheet };
         });
     }
-    return monSheets[ck]?.img ? monSheets[ck] : null;
+    return monSheets[sheetKey]?.img ? monSheets[sheetKey] : null;
   };
+  // (the row of a PMD sheet that faces each way)
   const FACE_ROW = { down: 0, right: 2, up: 4, left: 6 };
   // (the blind judges, 2026-12-06: the surf mount "a tiny icon-sized sprite at the player's waist", the flyer "a tan oval". A mount is
   //  drawn at the size that carries a person and the rider sits on it: the numbers are rideart.js ridePlan, seen offline first)
-  const wideOf = (A) => {
-    if (A.wide) return A.wide;
+  const wideOf = (animSheet) => {
+    if (animSheet.wide) return animSheet.wide;
     try {
-      const cv = document.createElement('canvas');
-      cv.width = A.w;
-      cv.height = A.img.height;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.img, 0, 0);
-      const d = g.getImageData(0, 0, A.w, cv.height).data,
-        rows = Math.max(1, Math.round(A.img.height / A.h)),
-        out = [];
-      for (let r = 0; r < rows; r++) {
-        let l = A.w,
-          rr = -1;
-        for (let y = 0; y < A.h; y++)
-          for (let x = 0; x < A.w; x++)
-            if (d[((r * A.h + y) * A.w + x) * 4 + 3] > 40) {
-              if (x < l) l = x;
-              if (x > rr) rr = x;
+      const scratch = document.createElement('canvas');
+      scratch.width = animSheet.w;
+      scratch.height = animSheet.img.height;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(animSheet.img, 0, 0);
+      const pixels = scratchCtx.getImageData(0, 0, animSheet.w, scratch.height).data,
+        rows = Math.max(1, Math.round(animSheet.img.height / animSheet.h)),
+        widths = [];
+      for (let row = 0; row < rows; row++) {
+        let left = animSheet.w,
+          right = -1;
+        for (let y = 0; y < animSheet.h; y++)
+          for (let x = 0; x < animSheet.w; x++)
+            if (pixels[((row * animSheet.h + y) * animSheet.w + x) * 4 + 3] > 40) {
+              if (x < left) left = x;
+              if (x > right) right = x;
             }
-        out.push(rr < 0 ? Math.round(A.w * 0.6) : rr - l + 1);
+        widths.push(right < 0 ? Math.round(animSheet.w * 0.6) : right - left + 1);
       }
-      return (A.wide = out);
+      return (animSheet.wide = widths);
     } catch {
-      return (A.wide = []);
+      return (animSheet.wide = []);
     }
   };
   // (the blind judges, round 4: "Starmie collapses into a thin sliver", "rider and Crobat merge into a purple tangle". The line of a
   //  mount's back, per row and column of its sheet: the lowest its outline's top comes over every step of its walk, so the rider
   //  sits on the body, not on a wing that beats. -1: nothing there in some step. rideart.js picks the rows and the seat from it)
-  const backOf = (A) => {
-    if (A.backs) return A.backs;
+  const backOf = (animSheet) => {
+    if (animSheet.backs) return animSheet.backs;
     try {
-      const cv = document.createElement('canvas');
-      cv.width = A.img.width;
-      cv.height = A.img.height;
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(A.img, 0, 0);
-      const d = g.getImageData(0, 0, cv.width, cv.height).data,
-        rows = Math.max(1, Math.round(A.img.height / A.h)),
-        n = Math.max(1, Math.round(A.img.width / A.w)),
-        out = [];
-      for (let r = 0; r < rows; r++) {
-        const t = [];
-        for (let x = 0; x < A.w; x++) {
+      const scratch = document.createElement('canvas');
+      scratch.width = animSheet.img.width;
+      scratch.height = animSheet.img.height;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      scratchCtx.drawImage(animSheet.img, 0, 0);
+      const pixels = scratchCtx.getImageData(0, 0, scratch.width, scratch.height).data,
+        rows = Math.max(1, Math.round(animSheet.img.height / animSheet.h)),
+        frameCount = Math.max(1, Math.round(animSheet.img.width / animSheet.w)),
+        backs = [];
+      for (let row = 0; row < rows; row++) {
+        const rowTops = [];
+        for (let x = 0; x < animSheet.w; x++) {
           let worst = -1;
-          for (let f = 0; f < n; f++) {
+          for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
             let top = -1;
-            for (let y = 0; y < A.h; y++)
-              if (d[((r * A.h + y) * cv.width + f * A.w + x) * 4 + 3] > 40) {
+            for (let y = 0; y < animSheet.h; y++)
+              if (pixels[((row * animSheet.h + y) * scratch.width + frameIndex * animSheet.w + x) * 4 + 3] > 40) {
                 top = y;
                 break;
               }
@@ -6051,230 +6415,263 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             }
             worst = Math.max(worst, top);
           }
-          t.push(worst);
+          rowTops.push(worst);
         }
-        out.push(t);
+        backs.push(rowTops);
       }
-      return (A.backs = out);
+      return (animSheet.backs = backs);
     } catch {
-      return (A.backs = []);
+      return (animSheet.backs = []);
     }
   };
-  const rideOf = (A) => {
-    if (A.ride) return A.ride;
-    const all = [0, 1, 2, 3, 4, 5, 6, 7].map((r) => {
-      const fy = feetY(A, r);
+  // (each facing row of a mount's sheet as a box: its width, height, feet and back line; rideart.js picks the rows a rider
+  //  uses and the scale. Kept on the sheet)
+  const rideOf = (animSheet) => {
+    if (animSheet.ride) return animSheet.ride;
+    const allRows = [0, 1, 2, 3, 4, 5, 6, 7].map((row) => {
+      const feetAt = feetY(animSheet, row);
       return {
-        w: wideOf(A)[r] ?? Math.round(A.w * 0.6),
-        h: Math.max(4, fy - (headOf(A)[r] ?? fy * 0.4)),
-        row: r,
-        cw: A.w,
-        feet: fy,
-        tops: backOf(A)[r],
+        w: wideOf(animSheet)[row] ?? Math.round(animSheet.w * 0.6),
+        h: Math.max(4, feetAt - (headOf(animSheet)[row] ?? feetAt * 0.4)),
+        row: row,
+        cw: animSheet.w,
+        feet: feetAt,
+        tops: backOf(animSheet)[row],
       };
     });
-    const boxes = RIDE.rideRows(all).map((r) => all[r]);
-    return (A.ride = { s: RIDE.rideScale(boxes), boxes });
+    const boxes = rideArt.rideRows(allRows).map((row) => allRows[row]);
+    return (animSheet.ride = { s: rideArt.rideScale(boxes), boxes });
   };
   // the player on a Pokémon, the line it stands (or floats) on at y; returns the plan (half its width, for the foam and the shadow)
-  function drawRide(c, A, img, x, y, water) {
-    const R = rideOf(A),
-      B = R.boxes[(FACE_ROW[P.face] ?? 0) / 2],
-      row = B.row,
-      s = R.s,
-      PL = RIDE.ridePlan(B, P.face, water, s),
-      total = A.durations.reduce((a, b) => a + b, 0);
-    let k = P.moving || !water ? (frame * 0.6) % total : 0,
-      fi = 0;
-    while (k >= A.durations[fi]) {
-      k -= A.durations[fi];
-      fi++;
+  function drawRide(context, animSheet, img, x, y, isWater) {
+    const ride = rideOf(animSheet),
+      box = ride.boxes[(FACE_ROW[player.face] ?? 0) / 2],
+      row = box.row,
+      scale = ride.s,
+      plan = rideArt.ridePlan(box, player.face, isWater, scale),
+      total = animSheet.durations.reduce((sum, duration) => sum + duration, 0);
+    let animTime = player.moving || !isWater ? (frame * 0.6) % total : 0,
+      frameIndex = 0;
+    while (animTime >= animSheet.durations[frameIndex]) {
+      animTime -= animSheet.durations[frameIndex];
+      frameIndex++;
     }
-    const dw = A.w * s,
-      dh = A.h * s,
-      left = Math.round(x - dw / 2),
-      top = Math.round(y + 1 + PL.sink - feetY(A, row) * s);
-    const mount = () => {
-      c.save();
-      if (water) {
-        c.beginPath();
-        c.rect(left - 1, top - 1, dw + 2, Math.max(0, Math.round(y) + 2 - top));
-        c.clip();
+    const drawW = animSheet.w * scale,
+      drawH = animSheet.h * scale,
+      left = Math.round(x - drawW / 2),
+      top = Math.round(y + 1 + plan.sink - feetY(animSheet, row) * scale);
+    const drawMount = () => {
+      context.save();
+      if (isWater) {
+        context.beginPath();
+        context.rect(left - 1, top - 1, drawW + 2, Math.max(0, Math.round(y) + 2 - top));
+        context.clip();
       }
-      c.drawImage(A.img, fi * A.w, row * A.h, A.w, A.h, left, top, dw, dh);
-      c.restore();
+      context.drawImage(animSheet.img, frameIndex * animSheet.w, row * animSheet.h, animSheet.w, animSheet.h, left, top, drawW, drawH);
+      context.restore();
     };
-    const rider = () => {
-      const ry = Math.round(y - PL.feet),
-        rx = x - (P.face === 'right' ? PL.back : P.face === 'left' ? -PL.back : 0),
-        low = PL.first ? Math.round(y - PL.vis + 6) : ry - PL.cut + 1; // (seated: the legs are not seen; coming towards the camera, what is behind the mount's head is not either)
-      c.save();
-      c.beginPath();
-      c.rect(Math.round(rx - 16), ry - 32, 32, Math.max(0, low - (ry - 32)));
-      c.clip();
-      drawStrip(c, img, P.face, 0, rx, ry);
-      c.restore();
+    const drawRider = () => {
+      const riderY = Math.round(y - plan.feet),
+        riderX = x - (player.face === 'right' ? plan.back : player.face === 'left' ? -plan.back : 0),
+        clipBottom = plan.first ? Math.round(y - plan.vis + 6) : riderY - plan.cut + 1; // (seated: the legs are not seen; coming towards the camera, what is behind the mount's head is not either)
+      context.save();
+      context.beginPath();
+      context.rect(Math.round(riderX - 16), riderY - 32, 32, Math.max(0, clipBottom - (riderY - 32)));
+      context.clip();
+      drawStrip(context, img, player.face, 0, riderX, riderY);
+      context.restore();
     };
-    if (PL.first) {
-      rider();
-      mount();
+    if (plan.first) {
+      drawRider();
+      drawMount();
     } else {
-      mount();
-      rider();
+      drawMount();
+      drawRider();
     }
-    return PL;
+    return plan;
   }
-  function drawPlayer(c) {
-    if (P.hide) return; // (tools/advtiles.mjs: layout pieces without the player)
+  function drawPlayer(context) {
+    if (player.hide) return; // (tools/advtiles.mjs: layout pieces without the player)
     const img = strips[heroKey()] || strips.red;
     if (map.biome === 'sky') {
       // riding a flying Pokémon on the sky route: the party's own Flying-type, its shadow on the cloud below
       const bob = Math.round(Math.sin(frame * 0.08) * 2),
-        FA = RIDE && mountSheet(carrier('flying')),
-        sh = (w) => {
-          c.fillStyle = 'rgba(40,70,120,0.25)';
-          c.beginPath();
-          c.ellipse(P.x + 4, P.y + 10, w, 4, 0, 0, Math.PI * 2);
-          c.fill();
+        flyerSheet = rideArt && mountSheet(carrier('flying')),
+        shadow = (radiusX) => {
+          context.fillStyle = 'rgba(40,70,120,0.25)';
+          context.beginPath();
+          context.ellipse(player.x + 4, player.y + 10, radiusX, 4, 0, 0, Math.PI * 2);
+          context.fill();
         };
-      if (FA) {
-        sh(Math.min(26, rideOf(FA).boxes[(FACE_ROW[P.face] ?? 0) / 2].w * rideOf(FA).s * 0.5));
-        drawRide(c, FA, img, P.x, P.y - 4 + bob, false);
+      if (flyerSheet) {
+        shadow(Math.min(26, rideOf(flyerSheet).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(flyerSheet).s * 0.5));
+        drawRide(context, flyerSheet, img, player.x, player.y - 4 + bob, false);
         return;
       }
-      sh(14);
-      if (RIDE) {
-        const B = RIDE.spareCanvas('cloud');
-        c.drawImage(B, Math.round(P.x - B.width / 2), Math.round(P.y + 3 + bob - B.height));
+      shadow(14);
+      if (rideArt) {
+        const cloud = rideArt.spareCanvas('cloud');
+        context.drawImage(cloud, Math.round(player.x - cloud.width / 2), Math.round(player.y + 3 + bob - cloud.height));
       } // (until its sheet is in, or with no Flying-type along: a small cloud carries the player)
-      c.save();
-      c.beginPath();
-      c.rect(Math.round(P.x - 16), Math.round(P.y - 40 + bob), 32, 33);
-      c.clip();
-      drawStrip(c, img, P.face, 0, P.x, P.y - 4 + bob);
-      c.restore();
+      context.save();
+      context.beginPath();
+      context.rect(Math.round(player.x - 16), Math.round(player.y - 40 + bob), 32, 33);
+      context.clip();
+      drawStrip(context, img, player.face, 0, player.x, player.y - 4 + bob);
+      context.restore();
       return;
     }
     if (map.biome === 'underwater') {
       // diving: the player swims, bubbles rise
       const bob = Math.round(Math.sin(frame * 0.07) * 2);
-      drawStrip(c, img, P.face, Math.floor(frame / 12) % 3, P.x, P.y + bob);
-      c.fillStyle = 'rgba(220,245,255,0.8)';
+      drawStrip(context, img, player.face, Math.floor(frame / 12) % 3, player.x, player.y + bob);
+      context.fillStyle = 'rgba(220,245,255,0.8)';
       for (let i = 0; i < 3; i++) {
-        const t = (frame + i * 20) % 60;
-        c.fillRect(Math.round(P.x + 4 + Math.sin((frame + i * 9) * 0.2) * 2), Math.round(P.y - 30 - t * 0.6), 2, 2);
+        const rise = (frame + i * 20) % 60;
+        context.fillRect(Math.round(player.x + 4 + Math.sin((frame + i * 9) * 0.2) * 2), Math.round(player.y - 30 - rise * 0.6), 2, 2);
       }
       return;
     }
-    if (P.surf) {
+    if (player.surf) {
       // riding the water: the party's own Water-type, a third of it under the surface, foam where it breaks it, a wake behind
       const bob = Math.round(Math.sin(frame * 0.12)),
-        SA = RIDE && mountSheet(carrier('water')),
+        swimmerSheet = rideArt && mountSheet(carrier('water')),
         DIRS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] },
-        [ux, uy] = DIRS[P.face] || [0, 1];
+        [ux, uy] = DIRS[player.face] || [0, 1];
       const foam = (half) => {
-        c.fillStyle = 'rgba(255,255,255,0.9)';
-        for (let i = -half; i <= half; i += 4) c.fillRect(Math.round(P.x + i + (((frame >> 3) + i) & 1)), Math.round(P.y + 1 + bob), 3, 1);
-        if (P.moving)
-          for (let q = 1; q <= 3; q++) {
-            const t = q * 6 + ((frame >> 2) % 6),
-              sp = (uy ? half * 0.6 : 3) + t * 0.45;
-            c.fillStyle = `rgba(255,255,255,${0.75 - q * 0.18})`; // (the wake: two lines of foam opening out behind)
-            for (const sd of [-1, 1])
-              c.fillRect(
-                Math.round(P.x - ux * (half * (ux ? 1 : 0) + t) + (ux ? 0 : sd * sp) - 1),
-                Math.round(P.y + 1 - uy * t * 0.6 + (ux ? sd * sp * 0.5 : 0)),
+        context.fillStyle = 'rgba(255,255,255,0.9)';
+        for (let i = -half; i <= half; i += 4)
+          context.fillRect(Math.round(player.x + i + (((frame >> 3) + i) & 1)), Math.round(player.y + 1 + bob), 3, 1);
+        if (player.moving)
+          for (let step = 1; step <= 3; step++) {
+            const behind = step * 6 + ((frame >> 2) % 6),
+              spread = (uy ? half * 0.6 : 3) + behind * 0.45;
+            context.fillStyle = `rgba(255,255,255,${0.75 - step * 0.18})`; // (the wake: two lines of foam opening out behind)
+            for (const side of [-1, 1])
+              context.fillRect(
+                Math.round(player.x - ux * (half * (ux ? 1 : 0) + behind) + (ux ? 0 : side * spread) - 1),
+                Math.round(player.y + 1 - uy * behind * 0.6 + (ux ? side * spread * 0.5 : 0)),
                 ux ? 3 : 2,
                 1,
               );
           }
       };
-      if (SA) {
-        const half = Math.max(10, Math.round((rideOf(SA).boxes[(FACE_ROW[P.face] ?? 0) / 2].w * rideOf(SA).s) / 2));
-        c.fillStyle = 'rgba(255,255,255,0.5)';
-        c.beginPath();
-        c.ellipse(P.x, P.y + 1, half + 3, 4, 0, 0, Math.PI * 2);
-        c.fill();
-        drawRide(c, SA, img, P.x, P.y + bob, true);
+      if (swimmerSheet) {
+        const half = Math.max(
+          10,
+          Math.round((rideOf(swimmerSheet).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(swimmerSheet).s) / 2),
+        );
+        context.fillStyle = 'rgba(255,255,255,0.5)';
+        context.beginPath();
+        context.ellipse(player.x, player.y + 1, half + 3, 4, 0, 0, Math.PI * 2);
+        context.fill();
+        drawRide(context, swimmerSheet, img, player.x, player.y + bob, true);
         foam(half);
         return;
       }
-      c.fillStyle = 'rgba(255,255,255,0.5)';
-      c.beginPath();
-      c.ellipse(P.x, P.y + 1, 18, 4, 0, 0, Math.PI * 2);
-      c.fill(); // (until its sheet is in: a plank raft)
-      if (RIDE) {
-        const B = RIDE.spareCanvas('raft');
-        c.drawImage(B, Math.round(P.x - B.width / 2), Math.round(P.y + 3 + bob - B.height));
+      context.fillStyle = 'rgba(255,255,255,0.5)';
+      context.beginPath();
+      context.ellipse(player.x, player.y + 1, 18, 4, 0, 0, Math.PI * 2);
+      context.fill(); // (until its sheet is in: a plank raft)
+      if (rideArt) {
+        const raft = rideArt.spareCanvas('raft');
+        context.drawImage(raft, Math.round(player.x - raft.width / 2), Math.round(player.y + 3 + bob - raft.height));
       }
-      drawStrip(c, img, P.face, 0, P.x, P.y - 4 + bob);
+      drawStrip(context, img, player.face, 0, player.x, player.y - 4 + bob);
       foam(15);
       return;
     }
     // on the Bicycle (Use in the Bag, or Run with one in the Bag: the same speed, so the same sight). Standing still keeps what was
     // last seen, so the bike does not come and go with every stop; walking a step gets off it.
-    if (P.moving) onBike = wantRun();
-    if (RIDE && save?.bag?.bicycle > 0 && bikeOk() && (riding || onBike)) {
-      const view = P.face === 'down' ? 'front' : P.face === 'up' ? 'back' : 'side',
-        B = RIDE.bikeCanvas(view, P.moving ? Math.floor(P.dist / 5) % 2 : 0, P.face === 'left');
-      drawStrip(c, img, P.face, 0, P.x, P.y - (view === 'side' ? 8 : 7)); // (seated: the standing frame, up on the saddle, the face clear of the handlebars)
-      c.drawImage(B, Math.round(P.x - B.width / 2), Math.round(P.y + 2 - B.height));
+    if (player.moving) isOnBike = wantRun();
+    if (rideArt && save?.bag?.bicycle > 0 && bikeOk() && (riding || isOnBike)) {
+      const view = player.face === 'down' ? 'front' : player.face === 'up' ? 'back' : 'side',
+        bike = rideArt.bikeCanvas(view, player.moving ? Math.floor(player.dist / 5) % 2 : 0, player.face === 'left');
+      drawStrip(context, img, player.face, 0, player.x, player.y - (view === 'side' ? 8 : 7)); // (seated: the standing frame, up on the saddle, the face clear of the handlebars)
+      context.drawImage(bike, Math.round(player.x - bike.width / 2), Math.round(player.y + 2 - bike.height));
       return; // (the bike over the legs)
     }
-    drawStrip(c, img, P.face, P.moving ? [1, 0, 2, 0][Math.floor(P.dist / 7) % 4] : 0, P.x, P.y);
+    drawStrip(context, img, player.face, player.moving ? [1, 0, 2, 0][Math.floor(player.dist / 7) % 4] : 0, player.x, player.y);
   }
-  function drawPerson(c, n) {
-    if (n.monKey) {
+  function drawPerson(context, person) {
+    if (person.monKey) {
       // a Pokémon standing on the map (maps.js npcs monKey), in a Team Harness crate while caged
-      drawMonAt(c, n.monKey, n.px, n.py, { down: 0, right: 2, up: 4, left: 6 }[n.face] ?? 0, frame + n.t, n.goal ? 'Walk' : 'Idle');
-      if (n.caged && map.room === 'tower') {
-        const x = Math.round(n.px - 10),
-          y = Math.round(n.py - 10);
+      drawMonAt(
+        context,
+        person.monKey,
+        person.px,
+        person.py,
+        { down: 0, right: 2, up: 4, left: 6 }[person.face] ?? 0,
+        frame + person.t,
+        person.goal ? 'Walk' : 'Idle',
+      );
+      if (person.caged && map.room === 'tower') {
+        const x = Math.round(person.px - 10),
+          y = Math.round(person.py - 10);
         for (let k = 0; k < 3; k++) {
-          c.fillStyle = '#7a5030';
-          c.fillRect(x, y + k * 4, 20, 3);
-          c.fillStyle = '#9a6c40';
-          c.fillRect(x, y + k * 4, 20, 1);
+          context.fillStyle = '#7a5030';
+          context.fillRect(x, y + k * 4, 20, 3);
+          context.fillStyle = '#9a6c40';
+          context.fillRect(x, y + k * 4, 20, 1);
         }
       } // (the Weather Tower's slatted crates, Gemini's: the slats across the Pokémon's front)
-      else if (n.caged) {
-        const x = Math.round(n.px - 12),
-          y = Math.round(n.py - 26);
-        c.fillStyle = 'rgba(40,28,18,0.25)';
-        c.fillRect(x, y, 24, 28);
-        c.strokeStyle = '#4a3220';
-        c.lineWidth = 2;
-        c.strokeRect(x, y, 24, 28);
-        c.fillStyle = '#6b4a2c';
-        c.fillRect(x - 1, y - 2, 26, 4);
-        c.fillRect(x - 1, y + 26, 26, 4);
-        c.fillStyle = '#9aa0a8';
-        for (let k = 1; k < 6; k++) c.fillRect(x + k * 4, y + 2, 1, 24);
-        c.fillStyle = '#c03a2a';
-        c.fillRect(x + 6, y - 2, 12, 3);
+      else if (person.caged) {
+        const x = Math.round(person.px - 12),
+          y = Math.round(person.py - 26);
+        context.fillStyle = 'rgba(40,28,18,0.25)';
+        context.fillRect(x, y, 24, 28);
+        context.strokeStyle = '#4a3220';
+        context.lineWidth = 2;
+        context.strokeRect(x, y, 24, 28);
+        context.fillStyle = '#6b4a2c';
+        context.fillRect(x - 1, y - 2, 26, 4);
+        context.fillRect(x - 1, y + 26, 26, 4);
+        context.fillStyle = '#9aa0a8';
+        for (let k = 1; k < 6; k++) context.fillRect(x + k * 4, y + 2, 1, 24);
+        context.fillStyle = '#c03a2a';
+        context.fillRect(x + 6, y - 2, 12, 3);
       } // (the Harness red band)
       return;
     }
-    if (n.legend) {
-      drawMonAt(c, n.legend.key, n.px, n.py, 0, frame);
+    if (person.legend) {
+      drawMonAt(context, person.legend.key, person.px, person.py, 0, frame);
       return;
     }
-    if (n.wildMon) {
-      drawMonAt(c, n.wildMon, n.px, n.py, { down: 0, right: 2, up: 4, left: 6 }[n.face] ?? 0, frame + n.t, n.goal ? 'Walk' : 'Idle');
+    if (person.wildMon) {
+      drawMonAt(
+        context,
+        person.wildMon,
+        person.px,
+        person.py,
+        { down: 0, right: 2, up: 4, left: 6 }[person.face] ?? 0,
+        frame + person.t,
+        person.goal ? 'Walk' : 'Idle',
+      );
       return;
     }
     // (a nurse or a clerk right behind a counter stands on a step: the counter used to hide all but a cap or a sliver of hair)
-    if (n.lift === undefined) {
-      const oi =
-          n.home && map.room
+    if (person.lift === undefined) {
+      const counterIndex =
+          person.home && map.room
             ? (map.objects || []).findIndex(
-                (o) => o.kind === 'counter' && n.home[0] >= o.x && n.home[0] < o.x + (o.w || 1) && o.y === n.home[1] + 1,
+                (mapObject) =>
+                  mapObject.kind === 'counter' &&
+                  person.home[0] >= mapObject.x &&
+                  person.home[0] < mapObject.x + (mapObject.w || 1) &&
+                  mapObject.y === person.home[1] + 1,
               )
             : -1,
-        H = oi < 0 ? 0 : art.items.find((it) => it.oi === oi && it.y >= 0)?.h || 34;
-      n.lift = oi < 0 || (map.objects[oi].h || 1) > 1 ? 0 : Math.max(8, Math.min(16, H - 26));
+        counterH = counterIndex < 0 ? 0 : art.items.find((item) => item.oi === counterIndex && item.y >= 0)?.h || 34;
+      person.lift = counterIndex < 0 || (map.objects[counterIndex].h || 1) > 1 ? 0 : Math.max(8, Math.min(16, counterH - 26));
     } // (behind a two-tile-deep counter, the Mart's, they already stand clear of it)   // (head and shoulders over the counter's top, whatever its height)
-    drawStrip(c, strips[n.sprite], n.face, n.walking || n.goal ? [1, 0, 2, 0][Math.floor((n.walkT || 0) / 8) % 4] : 0, n.px, n.py - n.lift);
+    drawStrip(
+      context,
+      strips[person.sprite],
+      person.face,
+      person.walking || person.goal ? [1, 0, 2, 0][Math.floor((person.walkT || 0) / 8) % 4] : 0,
+      person.px,
+      person.py - person.lift,
+    );
   }
   function drawWait() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -6300,8 +6697,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // the whole road, for the menu's Journey page (the blind visual review, 2026-12-06: "nowhere says what is next"): what to do now
   // (the goal line), then every step from the first partner to the League, each done, next or still ahead
   function journey() {
-    const beat = (id) => !!save.beaten?.[id],
-      have = new Set(save.badges || []),
+    const hasBeaten = (id) => !!save.beaten?.[id],
+      badges = new Set(save.badges || []),
       steps = [];
     steps.push({
       title: 'A first partner',
@@ -6312,66 +6709,67 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     steps.push({
       title: "Wren's first battle",
       sub: 'Outside the lab',
-      done: beat('rival_1'),
+      done: hasBeaten('rival_1'),
       way: 'Leave the lab: Wren wants to battle!',
     });
-    for (const [id, g] of Object.entries(W.GYMS || {}).sort((a, b) => a[1].order - b[1].order)) {
-      if (g.order === 8)
+    for (const [id, gym] of Object.entries(world.GYMS || {}).sort((a, b) => a[1].order - b[1].order)) {
+      if (gym.order === 8)
         steps.push({
           title: 'Team Harness at Highcrest Spire',
           sub: 'Up the Cloudway, east of Mistral Heights',
-          done: beat('calm_vesk'),
+          done: hasBeaten('calm_vesk'),
           way: 'Fly the Cloudway east from Mistral Heights and stop Team Harness at Highcrest Spire.',
           closed: capped('mistral'),
         });
-      const town = fill(MAPS[g.town || id]?.name || g.town || id);
+      const town = fill(MAPS[gym.town || id]?.name || gym.town || id);
       steps.push({
         gym: id,
         title: `${town} Gym`,
-        sub: `Leader ${W.TRAINERS?.[g.leader]?.name || '?'} · ${(g.type || '').replace(/^./, (c) => c.toUpperCase())} type · ${g.badge || 'Badge'}`,
-        done: have.has(id),
-        way: GYM_WAY[(g.order || 1) - 1] || '',
-        closed: capped(g.town || id),
+        sub: `Leader ${world.TRAINERS?.[gym.leader]?.name || '?'} · ${(gym.type || '').replace(/^./, (firstChar) => firstChar.toUpperCase())} type · ${gym.badge || 'Badge'}`,
+        done: badges.has(id),
+        way: GYM_WAY[(gym.order || 1) - 1] || '',
+        closed: capped(gym.town || id),
       });
     }
     steps.push({
       title: 'The Pokémon League',
       sub: 'Through Victory Road to the Crown Spire',
-      done: beat('champion_calder'),
+      done: hasBeaten('champion_calder'),
       way: 'Go west from Frostmere through Victory Road to the Crown Spire. The League awaits!',
       closed: capped('frostmere'),
     });
-    const nx = steps.find((s) => !s.done);
-    if (nx) nx.next = true;
+    const nextStep = steps.find((step) => !step.done);
+    if (nextStep) nextStep.next = true;
     return { now: goal(), steps };
   }
   // where to go next (always shown, small): from the starter, the rival, the badges and the story
   function goal() {
     if (!save) return '';
-    const B = save.badges?.length || 0,
-      beat = (id) => !!save.beaten?.[id];
+    const badgeCount = save.badges?.length || 0,
+      hasBeaten = (id) => !!save.beaten?.[id];
     if (!save.starter)
       return map?.id === 'lab'
         ? 'Talk to Professor Alden and choose your first partner.'
         : "Visit Professor Alden's lab in the south of Brackwater.";
-    if (!beat('rival_1')) return 'Leave the lab: Wren wants to battle!';
-    const gyms = Object.entries(W.GYMS || {}).sort((a, b) => a[1].order - b[1].order),
+    if (!hasBeaten('rival_1')) return 'Leave the lab: Wren wants to battle!';
+    const gyms = Object.entries(world.GYMS || {}).sort((a, b) => a[1].order - b[1].order),
       next = gyms.find(([id]) => !save.badges.includes(id));
-    if (B >= 7 && !beat('calm_vesk')) return 'Fly the Cloudway east from Mistral Heights and stop Team Harness at Highcrest Spire.';
+    if (badgeCount >= 7 && !hasBeaten('calm_vesk'))
+      return 'Fly the Cloudway east from Mistral Heights and stop Team Harness at Highcrest Spire.';
     if (next) {
-      const [id, g] = next,
-        T = W.TRAINERS?.[g.leader],
-        town = MAPS[g.town || id]?.name || g.town;
-      const WAY = GYM_WAY[(g.order || 1) - 1] || '';
-      const calm = B === 1 && !beat('calm_grunt_w2') ? ' Something is wrong at the Big Windmill on Route 3...' : '';
-      return `${WAY} Next: the ${town} Gym (Leader ${T?.name || '?'}, ${g.type || ''}).${calm}`;
+      const [id, gym] = next,
+        leader = world.TRAINERS?.[gym.leader],
+        town = MAPS[gym.town || id]?.name || gym.town;
+      const way = GYM_WAY[(gym.order || 1) - 1] || '';
+      const calmHint = badgeCount === 1 && !hasBeaten('calm_grunt_w2') ? ' Something is wrong at the Big Windmill on Route 3...' : '';
+      return `${way} Next: the ${town} Gym (Leader ${leader?.name || '?'}, ${gym.type || ''}).${calmHint}`;
     }
-    if (!beat('champion_calder')) return 'Go west from Frostmere through Victory Road to the Crown Spire. The League awaits!';
-    const wings = ['legend_ember', 'legend_storm', 'legend_frost'].filter((k) => !save.flags['legend:' + k]);
-    if (wings.length) return 'You are the Champion! Rumour says rare Pokémon wait in Cinderhorn, Highcrest and Hoarfrost.';
+    if (!hasBeaten('champion_calder')) return 'Go west from Frostmere through Victory Road to the Crown Spire. The League awaits!';
+    const legendsLeft = ['legend_ember', 'legend_storm', 'legend_frost'].filter((key) => !save.flags['legend:' + key]);
+    if (legendsLeft.length) return 'You are the Champion! Rumour says rare Pokémon wait in Cinderhorn, Highcrest and Hoarfrost.';
     if (!save.flags['legend:legend_sky'])
       return "They say the sky over Highcrest Spire answers whoever has caught all three birds. And three beasts are said to run across Asterra's routes.";
-    return ['roam_raikou', 'roam_entei', 'roam_suicune'].some((k) => !save.flags['legend:' + k])
+    return ['roam_raikou', 'roam_entei', 'roam_suicune'].some((key) => !save.flags['legend:' + key])
       ? "Three beasts still run across Asterra's routes. Keep walking the grass!"
       : 'You are the Champion of Asterra. Try to fill the Pokédex!';
   }
@@ -6383,47 +6781,47 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
   }; // (Options: "Where to go next", off by default, Sondre 2026-11-30)
   const showGoal = () => {
-    const g = goal(),
-      el = $('advGoal');
-    el.textContent = g;
-    el.hidden = !g || !hintsOn() || (map?.indoor && !map.id.startsWith('lab'));
+    const goalText = goal(),
+      goalLine = $('advGoal');
+    goalLine.textContent = goalText;
+    goalLine.hidden = !goalText || !hintsOn() || (map?.indoor && !map.id.startsWith('lab'));
     // a Nuzlocke run's badge on the HUD (docs/adventure/NUZLOCKE.md)
-    const nz = $('advNz'); // (in the top-right column, under the party chips: it used to sit on top of them)
-    const A = Object.values(save?.nz?.areas || {});
-    nz.hidden = !save?.nz;
-    nz.innerHTML = save?.nz
-      ? `<span class="hl-nzt${save.mode === 'nuzlocke' ? '' : ' lost'}">${save.mode === 'nuzlocke' ? 'Nuzlocke' : 'Nuzlocke lost'}</span><span class="hl-nzc">Encounters ${A.length} · Fallen ${(save.nz.fallen || []).length}</span>`
+    const nzBadge = $('advNz'); // (in the top-right column, under the party chips: it used to sit on top of them)
+    const areas = Object.values(save?.nz?.areas || {});
+    nzBadge.hidden = !save?.nz;
+    nzBadge.innerHTML = save?.nz
+      ? `<span class="hl-nzt${save.mode === 'nuzlocke' ? '' : ' lost'}">${save.mode === 'nuzlocke' ? 'Nuzlocke' : 'Nuzlocke lost'}</span><span class="hl-nzc">Encounters ${areas.length} · Fallen ${(save.nz.fallen || []).length}</span>`
       : '';
   };
   function partyBox() {
     showGoal();
     const box = $('advParty');
     box.replaceChildren();
-    for (const p of save?.party || []) {
-      const r = roster?.[p.key],
+    for (const mon of save?.party || []) {
+      const species = roster?.[mon.key],
         row = document.createElement('div');
-      row.className = 'hl-mon' + (p.hp <= 0 ? ' fnt' : '');
-      const ic = document.createElement('canvas');
-      ic.width = 64;
-      ic.height = 64; // (two canvas pixels to a CSS pixel; the drawn part of the frame alone, as large as fits in half steps: the whole frame at 1x left a 14-pixel speck in the chip. Round 4)
-      iconOf(p.key).then((img) => {
+      row.className = 'hl-mon' + (mon.hp <= 0 ? ' fnt' : '');
+      const icon = document.createElement('canvas');
+      icon.width = 64;
+      icon.height = 64; // (two canvas pixels to a CSS pixel; the drawn part of the frame alone, as large as fits in half steps: the whole frame at 1x left a 14-pixel speck in the chip. Round 4)
+      iconOf(mon.key).then((img) => {
         if (!img) return;
-        const w = r.icon.w,
-          h = r.icon.h,
-          t = document.createElement('canvas');
-        t.width = w;
-        t.height = h;
-        const tg = t.getContext('2d', { willReadFrequently: true });
-        tg.drawImage(img, 0, 0, w, h, 0, 0, w, h);
+        const w = species.icon.w,
+          h = species.icon.h,
+          scratch = document.createElement('canvas');
+        scratch.width = w;
+        scratch.height = h;
+        const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+        scratchCtx.drawImage(img, 0, 0, w, h, 0, 0, w, h);
         let x0 = w,
           y0 = h,
           x1 = -1,
           y1 = -1;
         try {
-          const d = tg.getImageData(0, 0, w, h).data;
+          const pixels = scratchCtx.getImageData(0, 0, w, h).data;
           for (let y = 0; y < h; y++)
             for (let x = 0; x < w; x++)
-              if (d[(y * w + x) * 4 + 3] > 8) {
+              if (pixels[(y * w + x) * 4 + 3] > 8) {
                 if (x < x0) x0 = x;
                 if (x > x1) x1 = x;
                 if (y < y0) y0 = y;
@@ -6435,21 +6833,31 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           x1 = w - 1;
           y1 = h - 1;
         }
-        const cw = x1 - x0 + 1,
-          ch = y1 - y0 + 1,
-          k = Math.max(0.5, Math.floor(Math.min(64 / cw, 64 / ch) * 2) / 2);
-        const g = ic.getContext('2d');
-        g.imageSmoothingEnabled = false;
-        g.drawImage(t, x0, y0, cw, ch, Math.round((64 - cw * k) / 2), Math.round(64 - ch * k), cw * k, ch * k);
+        const cropW = x1 - x0 + 1,
+          cropH = y1 - y0 + 1,
+          scale = Math.max(0.5, Math.floor(Math.min(64 / cropW, 64 / cropH) * 2) / 2);
+        const iconCtx = icon.getContext('2d');
+        iconCtx.imageSmoothingEnabled = false;
+        iconCtx.drawImage(
+          scratch,
+          x0,
+          y0,
+          cropW,
+          cropH,
+          Math.round((64 - cropW * scale) / 2),
+          Math.round(64 - cropH * scale),
+          cropW * scale,
+          cropH * scale,
+        );
       });
       row.append(
-        ic,
-        Object.assign(document.createElement('b'), { textContent: `${monName(p)}${p.shiny ? ' ✨' : ''}` }),
-        Object.assign(document.createElement('span'), { textContent: `Lv. ${p.level}` }),
+        icon,
+        Object.assign(document.createElement('b'), { textContent: `${monName(mon)}${mon.shiny ? ' ✨' : ''}` }),
+        Object.assign(document.createElement('span'), { textContent: `Lv. ${mon.level}` }),
       );
       const bar = document.createElement('i');
-      bar.style.setProperty('--k', Math.max(0, p.hp));
-      bar.style.setProperty('--c', p.hp > 0.5 ? '#3fd06a' : p.hp > 0.2 ? '#f3c63a' : '#f04a3a');
+      bar.style.setProperty('--k', Math.max(0, mon.hp));
+      bar.style.setProperty('--c', mon.hp > 0.5 ? '#3fd06a' : mon.hp > 0.2 ? '#f3c63a' : '#f04a3a');
       row.append(bar);
       box.append(row);
     }
@@ -6457,156 +6865,163 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
 
   // ---------------------------------------------------------------- input (only while this screen is up)
   // (the keys are the player's own, Options → Controls: web/adventure/controls.js; Enter and Escape always work)
-  const DIRK = ['up', 'down', 'left', 'right', 'run'],
-    heldOf = (acts) => DIRK.find((a) => acts.includes(a));
-  addEventListener('keydown', (e) => {
-    if (e.key === 'F8' && !root.hidden && !document.getElementById('advBug')) {
-      e.preventDefault();
+  // (the actions that last while their key is down: the four directions and run)
+  const HELD_ACTIONS = ['up', 'down', 'left', 'right', 'run'],
+    heldOf = (actions) => HELD_ACTIONS.find((action) => actions.includes(action));
+  addEventListener('keydown', (event) => {
+    if (event.key === 'F8' && !root.hidden && !document.getElementById('advBug')) {
+      event.preventDefault();
       bugReport();
       return;
     } // (F8: Report a bug)
-    if (root.hidden || e.target?.tagName === 'INPUT') return;
+    if (root.hidden || event.target?.tagName === 'INPUT') return;
     if (menu?.isOpen?.()) {
-      if (menu.key(e)) e.preventDefault();
+      if (menu.key(event)) event.preventDefault();
       return;
     }
-    if (e.code === 'KeyV' && !CTL.actionsOf(e.code).length && !e.repeat && !busy && !choice && $('advText').hidden) {
-      set25(!v25.on);
-      e.preventDefault();
+    if (event.code === 'KeyV' && !CTL.actionsOf(event.code).length && !event.repeat && !busy && !choice && $('advText').hidden) {
+      set25(!mode25.on);
+      event.preventDefault();
       return;
     } // (V: 2D / 2.5D)
-    const acts = CTL.actionsOf(e.code),
-      k = heldOf(acts),
-      isA = acts.includes('a'),
-      isB = acts.includes('b');
+    const actions = CTL.actionsOf(event.code),
+      heldAction = heldOf(actions),
+      isA = actions.includes('a'),
+      isB = actions.includes('b');
     if (choice) {
-      const d = k && k !== 'run' ? k : isA ? 'a' : isB ? 'b' : null;
-      if (d) {
-        e.preventDefault();
-        choice.key(d);
+      const choiceKey = heldAction && heldAction !== 'run' ? heldAction : isA ? 'a' : isB ? 'b' : null;
+      if (choiceKey) {
+        event.preventDefault();
+        choice.key(choiceKey);
       }
       return;
     }
-    if (k === 'run' && CTL.runMode() === 'toggle') {
-      e.preventDefault();
-      if (!e.repeat) {
+    if (heldAction === 'run' && CTL.runMode() === 'toggle') {
+      event.preventDefault();
+      if (!event.repeat) {
         runOn = !runOn;
         toast(runOn ? 'Running: on' : 'Running: off');
       }
     } // (Options → Running: Toggle)
-    else if (k) {
-      held.add(k);
-      e.preventDefault();
+    else if (heldAction) {
+      held.add(heldAction);
+      event.preventDefault();
     }
     // (a held key repeats: only a fresh press is a press. Holding B to run made every repeat skip a line of text at once, so the
     // text box flashed by unseen: Sondre 2026-11-29, "There is definetly no dialogue boxes showing")
     if (isA) {
-      if (!e.repeat) pressA = true;
-      e.preventDefault();
+      if (!event.repeat) pressA = true;
+      event.preventDefault();
     }
     if (isB) {
-      if (!e.repeat) pressB = true;
-      if (e.code !== 'Escape') held.add('run');
+      if (!event.repeat) pressB = true;
+      if (event.code !== 'Escape') held.add('run');
     }
-    if (acts.includes('menu') && !text && !busy) openMenu();
-    if (acts.includes('fly') && !text && !busy) flyMenu();
+    if (actions.includes('menu') && !text && !busy) openMenu();
+    if (actions.includes('fly') && !text && !busy) flyMenu();
   });
-  addEventListener('keyup', (e) => {
-    const acts = CTL.actionsOf(e.code),
-      k = heldOf(acts);
-    if (k) held.delete(k);
-    if (acts.includes('b')) held.delete('run');
+  addEventListener('keyup', (event) => {
+    const actions = CTL.actionsOf(event.code),
+      heldAction = heldOf(actions);
+    if (heldAction) held.delete(heldAction);
+    if (actions.includes('b')) held.delete('run');
   });
   addEventListener('blur', () => held.clear());
   {
-    const el = $('advStick'),
-      knob = el.firstChild;
-    let id = null,
-      c0 = null;
-    const move = (e) => {
-      let dx = e.clientX - c0.x,
-        dy = e.clientY - c0.y;
-      const R = el.offsetWidth / 2,
-        n = Math.hypot(dx, dy);
-      if (n > R) {
-        c0.x += dx - (dx / n) * R;
-        c0.y += dy - (dy / n) * R;
-        dx = (dx / n) * R;
-        dy = (dy / n) * R;
+    // the touch stick: the knob follows the finger, and past the rim the centre is dragged along. 8 directions, none in the
+    // inner fifth of the radius; past 95% of it the player runs
+    const stickBase = $('advStick'),
+      knob = stickBase.firstChild;
+    let pointerId = null,
+      center = null;
+    const moveKnob = (event) => {
+      let dx = event.clientX - center.x,
+        dy = event.clientY - center.y;
+      const radius = stickBase.offsetWidth / 2,
+        dist = Math.hypot(dx, dy);
+      if (dist > radius) {
+        center.x += dx - (dx / dist) * radius;
+        center.y += dy - (dy / dist) * radius;
+        dx = (dx / dist) * radius;
+        dy = (dy / dist) * radius;
       }
-      const ax = Math.abs(dx),
-        ay = Math.abs(dy),
-        run = n > R * 0.95,
-        diag = Math.min(ax, ay) > Math.max(ax, ay) * Math.tan(Math.PI / 6);
+      const absX = Math.abs(dx),
+        absY = Math.abs(dy),
+        shouldRun = dist > radius * 0.95,
+        isDiagonal = Math.min(absX, absY) > Math.max(absX, absY) * Math.tan(Math.PI / 6);
       stick =
-        Math.hypot(dx, dy) < R * 0.2
+        Math.hypot(dx, dy) < radius * 0.2
           ? null
-          : diag
-            ? { x: Math.sign(dx) * Math.SQRT1_2, y: Math.sign(dy) * Math.SQRT1_2, run }
-            : ax > ay
-              ? { x: Math.sign(dx), y: 0, run }
-              : { x: 0, y: Math.sign(dy), run };
+          : isDiagonal
+            ? { x: Math.sign(dx) * Math.SQRT1_2, y: Math.sign(dy) * Math.SQRT1_2, run: shouldRun }
+            : absX > absY
+              ? { x: Math.sign(dx), y: 0, run: shouldRun }
+              : { x: 0, y: Math.sign(dy), run: shouldRun };
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      id = e.pointerId;
-      el.setPointerCapture(id);
-      c0 = { x: e.clientX, y: e.clientY };
-      move(e);
+    stickBase.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      pointerId = event.pointerId;
+      stickBase.setPointerCapture(pointerId);
+      center = { x: event.clientX, y: event.clientY };
+      moveKnob(event);
     });
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId === id) move(e);
+    stickBase.addEventListener('pointermove', (event) => {
+      if (event.pointerId === pointerId) moveKnob(event);
     });
-    const end = (e) => {
-      if (e.pointerId !== id) return;
-      id = null;
+    const release = (event) => {
+      if (event.pointerId !== pointerId) return;
+      pointerId = null;
       stick = null;
       knob.style.transform = '';
     };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    el.addEventListener('lostpointercapture', end);
+    stickBase.addEventListener('pointerup', release);
+    stickBase.addEventListener('pointercancel', release);
+    stickBase.addEventListener('lostpointercapture', release);
   }
-  for (const b of root.querySelectorAll('.hl-ab button')) {
-    const k = b.dataset.k;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (choice) return choice.key(k);
-      if (k === 'a') pressA = true;
+  for (const button of root.querySelectorAll('.hl-ab button')) {
+    const key = button.dataset.k;
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (choice) return choice.key(key);
+      if (key === 'a') pressA = true;
       else {
         pressB = true;
         held.add('run');
       }
     });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
-      b.addEventListener(ev, () => {
-        if (k === 'b') held.delete('run');
+    for (const eventType of ['pointerup', 'pointercancel', 'pointerleave'])
+      button.addEventListener(eventType, () => {
+        if (key === 'b') held.delete('run');
       });
   }
   $('advText').addEventListener('pointerdown', () => {
     pressA = true;
   });
-  const worldAt = (e) => {
-    const r = cv.getBoundingClientRect(),
-      C = camera();
-    return [C.cx + (((e.clientX - r.left) / r.width) * CW) / ZOOM, C.cy + (((e.clientY - r.top) / r.height) * CH) / ZOOM];
+  // the world point (px) under a pointer
+  const worldAt = (event) => {
+    const rect = canvas.getBoundingClientRect(),
+      cam = camera();
+    return [
+      cam.cx + (((event.clientX - rect.left) / rect.width) * CW) / ZOOM,
+      cam.cy + (((event.clientY - rect.top) / rect.height) * CH) / ZOOM,
+    ];
   };
-  cv.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !map || !save) return;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !map || !save) return;
     if (text) {
       pressA = true;
       return;
     }
     if (busy || choice || menu?.isOpen?.()) return;
-    clickWalk(...worldAt(e));
+    clickWalk(...worldAt(event));
   });
-  cv.addEventListener('pointermove', (e) => {
+  canvas.addEventListener('pointermove', (event) => {
     if (!map || !save || text || busy) {
-      cv.style.cursor = '';
+      canvas.style.cursor = '';
       return;
     }
-    cv.style.cursor = clickTarget(...worldAt(e)) ? 'pointer' : '';
+    canvas.style.cursor = clickTarget(...worldAt(event)) ? 'pointer' : '';
   });
   $('advExit').onclick = () => {
     persist();
@@ -6619,55 +7034,55 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   $('advFlyBtn').onclick = () => flyMenu();
   async function flyMenu() {
     if (text || busy || !canField('fly') || map.indoor || map.biome === 'cave' || map.biome === 'underwater') return;
-    const towns = Object.values(MAPS).filter((m) => m.fly && save.flags['visit:' + m.id] && !capped(m.id));
+    const towns = Object.values(MAPS).filter((mapDef) => mapDef.fly && save.flags['visit:' + mapDef.id] && !capped(mapDef.id));
     if (!towns.length) return say(['There is nowhere to fly to yet.']);
     busy = { kind: 'wait' };
     // (Fly is chosen on the map: web/adventure/townmap.js; if that page fails to load, the list of towns as before)
-    let res;
+    let mapPick;
     try {
-      res = await regionMap('fly');
+      mapPick = await regionMap('fly');
     } catch {
-      const i = await choose([...towns.map((m) => ({ label: m.name })), { label: 'Cancel' }], 'Fly where?');
-      res = i == null || i >= towns.length ? null : { fly: towns[i].id };
+      const pickedIndex = await choose([...towns.map((town) => ({ label: town.name })), { label: 'Cancel' }], 'Fly where?');
+      mapPick = pickedIndex == null || pickedIndex >= towns.length ? null : { fly: towns[pickedIndex].id };
     }
     busy = null;
-    const to = res?.fly && MAPS[res.fly];
-    if (to?.fly) warpTo(to.id, to.fly.x, to.fly.y, 'down');
+    const destination = mapPick?.fly && MAPS[mapPick.fly];
+    if (destination?.fly) warpTo(destination.id, destination.fly.x, destination.fly.y, 'down');
   }
   // the region map (the Town Map item, the menu's Town Map, Fly): -> null | { fly: id }
   async function regionMap(mode) {
     const { openTownMap } = await import('/adventure/townmap.js'),
-      air = canField('fly') && !map.indoor && map.biome !== 'cave' && map.biome !== 'underwater';
+      canFly = canField('fly') && !map.indoor && map.biome !== 'cave' && map.biome !== 'underwater';
     return openTownMap({
       mode,
       mapId: map.id,
-      tile: [tileOf(P.x), tileOf(P.y)],
+      tile: [tileOf(player.x), tileOf(player.y)],
       outside: lastOutside,
       nz: save.mode === 'nuzlocke' ? save.nz?.areas : null,
       MAPS,
-      gyms: W.GYMS || {},
+      gyms: world.GYMS || {},
       marks: unfinishedMaps(save.flags, MAPS), // (after the League: a faint mark where something still waits, never what)
       visited: (id) => id === 'brackwater' || !!save.flags['visit:' + id],
-      flyable: (id) => air && !!MAPS[id]?.fly && !!save.flags['visit:' + id] && !capped(id),
+      flyable: (id) => canFly && !!MAPS[id]?.fly && !!save.flags['visit:' + id] && !capped(id),
       closed: (id) => capped(id),
     });
   }
   async function ensureMenu() {
     if (menu) return menu;
-    const M = await menuP;
-    if (!M?.createMenu) return null;
-    menu = M.createMenu({
+    const menuModule = await menuP;
+    if (!menuModule?.createMenu) return null;
+    menu = menuModule.createMenu({
       host: $('advMenuHost'),
       getSave: () => ({ ...save, name: heroName() }),
-      world: W,
+      world: world,
       roster: roster || {},
       iconOf,
-      send: (m) => sendMsg(m),
+      send: (msg) => sendMsg(msg),
       onClose: () => partyBox(),
       onField: useField,
       onBug: () => bugReport(),
       journey: () => journey(),
-      hero: (c) => heroFace(c),
+      hero: (faceCanvas) => heroFace(faceCanvas),
     });
     return menu;
   }
@@ -6680,38 +7095,38 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         riding = false;
         return 'You got off the Bicycle.';
       }
-      if (!bikeOk() || P.surf) return 'There is no room to ride a Bicycle here.';
+      if (!bikeOk() || player.surf) return 'There is no room to ride a Bicycle here.';
       riding = true;
       return 'You got on the Bicycle! Use it again in the Bag to get off.';
     }
     if (id === 'townmap') {
       // the Town Map (web/adventure/townmap.js)
-      let res = null;
+      let mapPick = null;
       try {
         busy = { kind: 'wait' };
-        res = await regionMap('look');
+        mapPick = await regionMap('look');
       } catch {
         toast('The map is not ready yet.');
       }
       busy = null;
-      const to = res?.fly && MAPS[res.fly];
-      if (to?.fly) warpTo(to.id, to.fly.x, to.fly.y, 'down'); // (a town you can fly to, picked on the map)
+      const destination = mapPick?.fly && MAPS[mapPick.fly];
+      if (destination?.fly) warpTo(destination.id, destination.fly.x, destination.fly.y, 'down'); // (a town you can fly to, picked on the map)
       return 'close';
     }
     if (id === 'escaperope') {
       if (map.biome !== 'cave') return 'You can only use that in a cave.';
       sendMsg({ t: 'advField', item: id });
       await waitSave();
-      const to = caveExit || save.lastCenter;
+      const exit = caveExit || save.lastCenter;
       caveExit = null;
       flash?.(6);
-      warpTo(to.map, to.x, to.y, to.face || 'down');
+      warpTo(exit.map, exit.x, exit.y, exit.face || 'down');
       return 'close';
     }
     if (save.repel > 0) return 'The last Repel is still working.';
     sendMsg({ t: 'advField', item: id });
     await waitSave();
-    return save.repel > 0 ? `${W.ITEMS?.[id]?.name || 'Repel'} sprayed! Wild Pokémon will keep away for ${save.repel} steps.` : null;
+    return save.repel > 0 ? `${world.ITEMS?.[id]?.name || 'Repel'} sprayed! Wild Pokémon will keep away for ${save.repel} steps.` : null;
   }
   async function openMenu() {
     if (!(await ensureMenu())) {
@@ -6723,17 +7138,22 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
 
   // ---------------------------------------------------------------- after a battle or a server change: tell what happened
   // the evolution scene (web/adventure/evolve.js): the two Pokémon's first Idle frame
-  const sheet = async (k) => {
-    const dex = roster?.[k]?.dex,
-      a = anims?.[dex]?.anims,
-      I = a?.Idle || a?.Walk;
-    return I ? { img: await loadImg(`assets/sprites/${dex}/${I.file}`), w: I.w, h: I.h } : null;
+  const sheet = async (key) => {
+    const dex = roster?.[key]?.dex,
+      animSet = anims?.[dex]?.anims,
+      firstAnim = animSet?.Idle || animSet?.Walk;
+    return firstAnim ? { img: await loadImg(`assets/sprites/${dex}/${firstAnim.file}`), w: firstAnim.w, h: firstAnim.h } : null;
   };
-  async function evolveScene(from, to, was) {
+  async function evolveScene(from, to, oldName) {
     try {
-      const [{ playEvolution }, A, B] = await Promise.all([import('/adventure/evolve.js'), sheet(from), sheet(to)]);
+      const [{ playEvolution }, fromSheet, toSheet] = await Promise.all([import('/adventure/evolve.js'), sheet(from), sheet(to)]);
       busy = { kind: 'wait' };
-      await playEvolution({ from: A, to: B, names: { from: was || nameOf(from), to: nameOf(to) }, sfx: () => areaJingle('levelup') });
+      await playEvolution({
+        from: fromSheet,
+        to: toSheet,
+        names: { from: oldName || nameOf(from), to: nameOf(to) },
+        sfx: () => areaJingle('levelup'),
+      });
     } catch {}
     busy = null;
   }
@@ -6770,75 +7190,75 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     fighting: '#f08a6a',
     normal: '#d8d4b8',
   };
-  async function catchScene(L) {
+  async function catchScene(lastBattle) {
     try {
-      const k = L.wild.key,
-        [{ playMoment }, sh] = await Promise.all([import('/adventure/badgemoment.js'), sheet(k)]);
-      if (!sh?.img?.width) return false;
+      const key = lastBattle.wild.key,
+        [{ playMoment }, idleSheet] = await Promise.all([import('/adventure/badgemoment.js'), sheet(key)]);
+      if (!idleSheet?.img?.width) return false;
       // (the frame is mostly air: the drawn part alone, so the Pokémon fills its place)
-      const t = document.createElement('canvas');
-      t.width = sh.w;
-      t.height = sh.h;
-      const tg = t.getContext('2d');
-      tg.drawImage(sh.img, 0, 0, sh.w, sh.h, 0, 0, sh.w, sh.h);
-      let ax = sh.w,
-        ay = sh.h,
-        bx = -1,
-        by = -1;
-      const d = tg.getImageData(0, 0, sh.w, sh.h).data;
-      for (let y = 0; y < sh.h; y++)
-        for (let x = 0; x < sh.w; x++)
-          if (d[(y * sh.w + x) * 4 + 3] > 40) {
-            if (x < ax) ax = x;
-            if (x > bx) bx = x;
-            if (y < ay) ay = y;
-            if (y > by) by = y;
+      const scratch = document.createElement('canvas');
+      scratch.width = idleSheet.w;
+      scratch.height = idleSheet.h;
+      const scratchCtx = scratch.getContext('2d');
+      scratchCtx.drawImage(idleSheet.img, 0, 0, idleSheet.w, idleSheet.h, 0, 0, idleSheet.w, idleSheet.h);
+      let minX = idleSheet.w,
+        minY = idleSheet.h,
+        maxX = -1,
+        maxY = -1;
+      const pixels = scratchCtx.getImageData(0, 0, idleSheet.w, idleSheet.h).data;
+      for (let y = 0; y < idleSheet.h; y++)
+        for (let x = 0; x < idleSheet.w; x++)
+          if (pixels[(y * idleSheet.w + x) * 4 + 3] > 40) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
           }
-      if (bx < ax) return false;
+      if (maxX < minX) return false;
       const body = document.createElement('canvas');
-      body.width = bx - ax + 1;
-      body.height = by - ay + 1;
-      body.getContext('2d').drawImage(t, ax, ay, body.width, body.height, 0, 0, body.width, body.height);
+      body.width = maxX - minX + 1;
+      body.height = maxY - minY + 1;
+      body.getContext('2d').drawImage(scratch, minX, minY, body.width, body.height, 0, 0, body.width, body.height);
       // (its face in a frame, the whole Pokémon standing at the frame's corner, both at their own pixels: the little walking picture alone,
       //  blown up to fill the screen, was a few giant squares. The blind judges, 2026-12-06)
-      let art = body;
-      const dexId = roster?.[k]?.dex,
+      let picture = body;
+      const dexId = roster?.[key]?.dex,
         face = (await loadImg(`assets/portraits/${dexId}_Happy.png`)) || (await loadImg(`assets/portraits/${dexId}_Normal.png`));
       // (side by side on one floor line, a gap between them: the Pokémon stood half over the frame's corner, which read as an overlap bug. Round 4)
       if (face?.width) {
-        const F = face.width + 4,
-          px = F + 5,
-          Hh = Math.max(F, body.height) + 2,
-          fy = Hh - 2 - F,
-          py = Hh - 2 - body.height;
-        art = document.createElement('canvas');
-        art.width = px + body.width;
-        art.height = Hh;
-        const g = art.getContext('2d');
-        g.fillStyle = '#161830';
-        g.fillRect(0, fy, F, F);
-        g.fillStyle = '#fff6e0';
-        g.fillRect(1, fy + 1, F - 2, F - 2);
-        g.fillStyle = '#2a3458';
-        g.fillRect(2, fy + 2, F - 4, F - 4);
-        g.drawImage(face, 2, fy + 2);
-        g.fillStyle = 'rgba(10,12,30,0.45)';
-        g.fillRect(px + 2, py + body.height - 2, body.width - 4, 3);
-        g.fillRect(px + 4, py + body.height + 1, body.width - 8, 1);
-        g.drawImage(body, px, py);
+        const frameSize = face.width + 4,
+          bodyX = frameSize + 5,
+          height = Math.max(frameSize, body.height) + 2,
+          frameY = height - 2 - frameSize,
+          bodyY = height - 2 - body.height;
+        picture = document.createElement('canvas');
+        picture.width = bodyX + body.width;
+        picture.height = height;
+        const pictureCtx = picture.getContext('2d');
+        pictureCtx.fillStyle = '#161830';
+        pictureCtx.fillRect(0, frameY, frameSize, frameSize);
+        pictureCtx.fillStyle = '#fff6e0';
+        pictureCtx.fillRect(1, frameY + 1, frameSize - 2, frameSize - 2);
+        pictureCtx.fillStyle = '#2a3458';
+        pictureCtx.fillRect(2, frameY + 2, frameSize - 4, frameSize - 4);
+        pictureCtx.drawImage(face, 2, frameY + 2);
+        pictureCtx.fillStyle = 'rgba(10,12,30,0.45)';
+        pictureCtx.fillRect(bodyX + 2, bodyY + body.height - 2, body.width - 4, 3);
+        pictureCtx.fillRect(bodyX + 4, bodyY + body.height + 1, body.width - 8, 1);
+        pictureCtx.drawImage(body, bodyX, bodyY);
       }
-      const where = L.where || (save.party.some((p) => p.key === k) ? 'party' : 'box'),
-        place = W.AREAS?.[L.wild.area]?.name || MAPS[L.wild.area]?.name || map?.name || '';
+      const where = lastBattle.where || (save.party.some((mon) => mon.key === key) ? 'party' : 'box'),
+        place = world.AREAS?.[lastBattle.wild.area]?.name || MAPS[lastBattle.wild.area]?.name || map?.name || '';
       busy = { kind: 'wait' };
       await playMoment({
         host: momentHost(),
-        art,
-        tint: TYPE_TINT[roster?.[k]?.types?.[0]] || '#ffd34d',
+        art: picture,
+        tint: TYPE_TINT[roster?.[key]?.types?.[0]] || '#ffd34d',
         roomy: true,
-        kick: L.dexNew ? 'NEW IN THE POKÉDEX' : 'CAUGHT',
-        name: nameOf(k) + (L.wild.shiny ? ' ✨' : ''),
-        label: `${nameOf(k)} caught`,
-        from: [`Lv. ${L.wild.level}`, fill(place)].filter(Boolean).join(' · '),
+        kick: lastBattle.dexNew ? 'NEW IN THE POKÉDEX' : 'CAUGHT',
+        name: nameOf(key) + (lastBattle.wild.shiny ? ' ✨' : ''),
+        label: `${nameOf(key)} caught`,
+        from: [`Lv. ${lastBattle.wild.level}`, fill(place)].filter(Boolean).join(' · '),
         note:
           where === 'box'
             ? { tag: 'PC BOX', text: 'Your party is full, so it went to the PC box.' }
@@ -6855,17 +7275,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // an item received: a key item gets its own moment, anything else its card over its line
   async function itemScene(id) {
     try {
-      const it = W.ITEMS[id],
+      const item = world.ITEMS[id],
         [{ playMoment }, { itemCanvasBig }] = await Promise.all([import('/adventure/badgemoment.js'), import('/adventure/itemicons.js')]);
       busy = { kind: 'wait' };
       await playMoment({
         host: momentHost(),
-        art: itemCanvasBig(id, it),
+        art: itemCanvasBig(id, item),
         kick: 'KEY ITEM',
-        name: it.name || id,
-        label: `${it.name || id} received`,
+        name: item.name || id,
+        label: `${item.name || id} received`,
         from: 'It went into the Key items pocket.',
-        note: it.desc ? { tag: 'USE', text: it.desc } : null,
+        note: item.desc ? { tag: 'USE', text: item.desc } : null,
         sfx: () => areaJingle('item'),
       });
       busy = null;
@@ -6875,35 +7295,35 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return false;
     }
   }
-  async function gotItem(id, n, line) {
-    if (W.ITEMS?.[id]?.kind === 'key' && (await itemScene(id))) return;
-    const off = gotCard(id, n);
+  async function gotItem(id, count, line) {
+    if (world.ITEMS?.[id]?.kind === 'key' && (await itemScene(id))) return;
+    const hideCard = gotCard(id, count);
     areaJingle('item');
     await sayP([line]);
-    off();
+    hideCard();
   }
-  async function badgeScene(B) {
+  async function badgeScene(badge) {
     try {
       const { playBadge } = await import('/adventure/badgemoment.js'),
-        G = W.GYMS?.[B.gym] || {};
-      const ids = Object.entries(W.GYMS || {})
+        gym = world.GYMS?.[badge.gym] || {};
+      const gymIds = Object.entries(world.GYMS || {})
         .sort((a, b) => (a[1].order || 99) - (b[1].order || 99))
         .map(([id]) => id)
         .slice(0, 8);
-      const f = Object.keys(FIELD_BADGE).find((k) => FIELD_BADGE[k] === G.order),
-        item = f && W.ITEMS?.[FIELD_ITEM[f]]?.name;
+      const field = Object.keys(FIELD_BADGE).find((key) => FIELD_BADGE[key] === gym.order),
+        itemName = field && world.ITEMS?.[FIELD_ITEM[field]]?.name;
       busy = { kind: 'wait' };
       await playBadge({
         host: momentHost(),
-        id: B.gym,
-        name: B.name,
-        order: G.order,
-        total: ids.length || 8,
-        gym: G.name,
-        leader: W.TRAINERS?.[G.leader]?.name,
-        unlock: item ? `The ${item} will now work: it ${FIELD_DOES[f]}.` : null,
-        ids,
-        have: [...new Set([...(save.badges || []), B.gym])],
+        id: badge.gym,
+        name: badge.name,
+        order: gym.order,
+        total: gymIds.length || 8,
+        gym: gym.name,
+        leader: world.TRAINERS?.[gym.leader]?.name,
+        unlock: itemName ? `The ${itemName} will now work: it ${FIELD_DOES[field]}.` : null,
+        ids: gymIds,
+        have: [...new Set([...(save.badges || []), badge.gym])],
         sfx: () => areaJingle('badge'),
         blip: () => {
           try {
@@ -6918,130 +7338,143 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return false;
     }
   }
-  function tellNotes(L) {
+  /**
+   * Tells what the last battle left (save.last): how it ended, XP, money, a badge, items, level ups, new moves, evolutions, the
+   * fallen, a blackout. A line that is an object gets its own scene (a catch, a badge, an item, an evolution, a level-up card).
+   * Then whenDone: a Nuzlocke's end, the playtest's end, a nickname, moves waiting to be learned, the story's climax.
+   */
+  function tellNotes(lastBattle) {
     const lines = [],
-      TR = L.trainer,
-      wildName = L.wild ? nameOf(L.wild.key) : '';
-    if (L.caught)
+      trainer = lastBattle.trainer,
+      wildName = lastBattle.wild ? nameOf(lastBattle.wild.key) : '';
+    if (lastBattle.caught)
       lines.push({
-        caught: L,
-        text: `${wildName} was added to your ${(L.where ? L.where === 'party' : save.party.some((p) => p.key === L.wild.key)) ? 'party' : 'PC box'}!`,
+        caught: lastBattle,
+        text: `${wildName} was added to your ${(lastBattle.where ? lastBattle.where === 'party' : save.party.some((mon) => mon.key === lastBattle.wild.key)) ? 'party' : 'PC box'}!`,
       }); // (its own moment: catchScene; the text is the fallback)
-    else if (L.won && TR) lines.push(...(W.TRAINERS?.[TR.id]?.lose || []), `You defeated ${TR.cls ? TR.cls + ' ' : ''}${TR.name}!`);
-    else if (L.won) lines.push(`The wild ${wildName} fainted!`);
-    else if (L.ran) lines.push('Got away safely!');
-    const gained = (L.notes || []).filter((n) => n.kind === 'xp');
-    if (gained.length && (L.won || L.caught)) lines.push(`Your Pokémon gained up to ${Math.max(...gained.map((g) => g.xp))} XP.`);
-    if (L.money) lines.push(`You got ₽${L.money} for winning!`);
-    if (L.badge) lines.push({ badge: L.badge, text: `{player} received the ${L.badge.name}!` }); // (its own moment: badgeScene; the text is the fallback)
-    if (L.reward) lines.push({ got: L.reward, text: `{player} received ${W.ITEMS?.[L.reward]?.name || L.reward}!` }); // (with its card: gotCard)
-    for (const t of L.tools || [])
-      lines.push(`${TR?.name || 'The Leader'}: You'll need this too. Take it!`, {
-        got: t,
-        text: `{player} received the ${W.ITEMS?.[t]?.name || t}!`,
+    else if (lastBattle.won && trainer)
+      lines.push(...(world.TRAINERS?.[trainer.id]?.lose || []), `You defeated ${trainer.cls ? trainer.cls + ' ' : ''}${trainer.name}!`);
+    else if (lastBattle.won) lines.push(`The wild ${wildName} fainted!`);
+    else if (lastBattle.ran) lines.push('Got away safely!');
+    const gained = (lastBattle.notes || []).filter((note) => note.kind === 'xp');
+    if (gained.length && (lastBattle.won || lastBattle.caught))
+      lines.push(`Your Pokémon gained up to ${Math.max(...gained.map((note) => note.xp))} XP.`);
+    if (lastBattle.money) lines.push(`You got ₽${lastBattle.money} for winning!`);
+    if (lastBattle.badge) lines.push({ badge: lastBattle.badge, text: `{player} received the ${lastBattle.badge.name}!` }); // (its own moment: badgeScene; the text is the fallback)
+    if (lastBattle.reward)
+      lines.push({ got: lastBattle.reward, text: `{player} received ${world.ITEMS?.[lastBattle.reward]?.name || lastBattle.reward}!` }); // (with its card: gotCard)
+    for (const toolId of lastBattle.tools || [])
+      lines.push(`${trainer?.name || 'The Leader'}: You'll need this too. Take it!`, {
+        got: toolId,
+        text: `{player} received the ${world.ITEMS?.[toolId]?.name || toolId}!`,
       }); // (a badge's own key item, if you never met its giver: server toolsUp)
-    const pre = {};
-    for (const n of L.notes || []) if (n.kind === 'evolve') pre[n.id] = n.from; // (before its evolution line, it still has its old name)
-    for (const n of L.notes || []) {
-      if (n.kind === 'evolve') delete pre[n.id];
-      const p = [...save.party, ...save.box].find((x) => x.id === n.id),
-        nm = p ? p.nick || (pre[n.id] ? nameOf(pre[n.id]) : monName(p)) : '?';
+    const preEvolution = {};
+    for (const note of lastBattle.notes || []) if (note.kind === 'evolve') preEvolution[note.id] = note.from; // (before its evolution line, it still has its old name)
+    for (const note of lastBattle.notes || []) {
+      if (note.kind === 'evolve') delete preEvolution[note.id];
+      const mon = [...save.party, ...save.box].find((candidate) => candidate.id === note.id),
+        monLabel = mon ? mon.nick || (preEvolution[note.id] ? nameOf(preEvolution[note.id]) : monName(mon)) : '?';
       // (a level up and a new move: cards with the Pokémon on them, menu.js levelUp / learned; the text is the fallback)
-      if (n.kind === 'xp' && n.to > n.from)
+      if (note.kind === 'xp' && note.to > note.from)
         lines.push(
-          p ? { lvl: n, mon: { ...p, key: pre[n.id] || p.key }, text: `${nm} grew to Lv. ${n.to}!` } : `${nm} grew to Lv. ${n.to}!`,
+          mon
+            ? { lvl: note, mon: { ...mon, key: preEvolution[note.id] || mon.key }, text: `${monLabel} grew to Lv. ${note.to}!` }
+            : `${monLabel} grew to Lv. ${note.to}!`,
         );
-      if (n.kind === 'learn')
+      if (note.kind === 'learn')
         lines.push(
-          p
-            ? { learn: n, mon: { ...p, key: pre[n.id] || p.key }, text: `${nm} learned ${moveName(n.move)}!` }
-            : `${nm} learned ${moveName(n.move)}!`,
+          mon
+            ? { learn: note, mon: { ...mon, key: preEvolution[note.id] || mon.key }, text: `${monLabel} learned ${moveName(note.move)}!` }
+            : `${monLabel} learned ${moveName(note.move)}!`,
         );
-      if (n.kind === 'evolve')
+      if (note.kind === 'evolve')
         lines.push(
-          `What? ${nameOf(n.from)} is evolving!`,
-          { evolve: n },
-          `Congratulations! Your ${nameOf(n.from)} evolved into ${nameOf(n.to)}!`,
+          `What? ${nameOf(note.from)} is evolving!`,
+          { evolve: note },
+          `Congratulations! Your ${nameOf(note.from)} evolved into ${nameOf(note.to)}!`,
         ); // (the scene between: evolve.js)
-      if (n.kind === 'fallen') lines.push(`${n.nick || nameOf(n.key)} has fallen.`, 'Its journey ends here. It rests in your Memorial.');
+      if (note.kind === 'fallen')
+        lines.push(`${note.nick || nameOf(note.key)} has fallen.`, 'Its journey ends here. It rests in your Memorial.');
     }
-    if (L.firstLoss)
+    if (lastBattle.firstLoss)
       lines.push(
         'Wren: Ha! I won! Our first battle, and I won!',
         "Wren: Don't worry, you'll get stronger. See you out there, {player}!",
         'Your Pokémon were healed.',
       );
-    if (L.blackout)
+    if (lastBattle.blackout)
       lines.push(
         'You have no more Pokémon that can fight!',
-        `You dropped ₽${L.blackout.lost} in panic...`,
+        `You dropped ₽${lastBattle.blackout.lost} in panic...`,
         '... ... ...',
-        L.blackout.boxed
-          ? `You hurried back to safety. ${L.blackout.boxed} Pokémon from your box joined your party.`
+        lastBattle.blackout.boxed
+          ? `You hurried back to safety. ${lastBattle.blackout.boxed} Pokémon from your box joined your party.`
           : 'You hurried back to safety. Your Pokémon were healed.',
       );
-    if (L.nzOver) lines.push('Your last Pokémon has fallen...', 'The Nuzlocke run is over.');
-    if (L.won && TR) refreshPeople();
-    const after = () => {
-      if (L.nzOver) return runOver();
-      if (L.won && TR && capName && TR.id === CAPS[capName]?.leader) return toBeContinued();
-      if (L.caught && save.nz?.rules?.nick && save.mode === 'nuzlocke') nickAsk();
+    if (lastBattle.nzOver) lines.push('Your last Pokémon has fallen...', 'The Nuzlocke run is over.');
+    if (lastBattle.won && trainer) refreshPeople();
+    const whenDone = () => {
+      if (lastBattle.nzOver) return runOver();
+      if (lastBattle.won && trainer && capName && trainer.id === CAPS[capName]?.leader) return toBeContinued();
+      if (lastBattle.caught && save.nz?.rules?.nick && save.mode === 'nuzlocke') nickAsk();
       learnQueue();
-      if (L.won && TR?.id === 'calm_vesk' && !save.flags.climax) {
+      if (lastBattle.won && trainer?.id === 'calm_vesk' && !save.flags.climax) {
         setFlag('climax');
         climax();
       }
     };
-    if (lines.some((x) => typeof x !== 'string'))
+    if (lines.some((line) => typeof line !== 'string'))
       (async () => {
         // an evolution: the lines before it, the scene, then the rest
-        let part = [];
-        for (const x of lines) {
-          if (typeof x === 'string') {
-            part.push(x);
+        let batch = [];
+        for (const line of lines) {
+          if (typeof line === 'string') {
+            batch.push(line);
             continue;
           }
-          if (part.length) await sayP(part);
-          part = [];
-          if (x.evolve) {
-            await evolveScene(x.evolve.from, x.evolve.to);
+          if (batch.length) await sayP(batch);
+          batch = [];
+          if (line.evolve) {
+            await evolveScene(line.evolve.from, line.evolve.to);
             continue;
           }
-          if (x.got) {
-            await gotItem(x.got, 1, x.text);
+          if (line.got) {
+            await gotItem(line.got, 1, line.text);
             continue;
           }
-          if (x.caught) {
-            if (!(await catchScene(x.caught))) {
+          if (line.caught) {
+            if (!(await catchScene(line.caught))) {
               areaJingle('catch');
-              await sayP([x.text]);
+              await sayP([line.text]);
             }
             continue;
           } // (the jingles play with their moments: a badge, a catch, a level up's card)
-          if (x.badge) {
-            if (!(await badgeScene(x.badge))) {
+          if (line.badge) {
+            if (!(await badgeScene(line.badge))) {
               areaJingle('badge');
-              await sayP([x.text]);
+              await sayP([line.text]);
             }
             continue;
           }
           busy = { kind: 'wait' };
           await ensureMenu();
-          if (x.lvl && menu?.levelUp) {
+          if (line.lvl && menu?.levelUp) {
             areaJingle('levelup');
-            await menu.levelUp(x.mon, x.lvl.from, x.lvl.to);
-          } else if (x.learn && menu?.learned) await menu.learned(x.mon, x.learn.move);
-          else await sayP([x.text]);
+            await menu.levelUp(line.mon, line.lvl.from, line.lvl.to);
+          } else if (line.learn && menu?.learned) await menu.learned(line.mon, line.learn.move);
+          else await sayP([line.text]);
           busy = null;
         }
-        if (part.length) say(part, after);
-        else after();
+        if (batch.length) say(batch, whenDone);
+        else whenDone();
       })();
-    else if (lines.length) say(lines, after);
-    else after();
+    else if (lines.length) say(lines, whenDone);
+    else whenDone();
   }
   // Nuzlocke (docs/adventure/NUZLOCKE.md): a nickname for every catch; the end of a run
-  function nickAsk(mon = [...save.party, ...save.box].reduce((a, p) => (!a || p.id > a.id ? p : a), null)) {
+  function nickAsk(
+    mon = [...save.party, ...save.box].reduce((newest, candidate) => (!newest || candidate.id > newest.id ? candidate : newest), null),
+  ) {
     if (!mon || mon.nick || document.querySelector('.hl-choice.am-nick')) return;
     busy = { kind: 'wait' };
     const box = document.createElement('div');
@@ -7049,27 +7482,27 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     box.style.cssText =
       'display:flex;flex-direction:column;gap:10px;padding:18px 22px;left:50%;top:40%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(440px,92vw);box-sizing:border-box';
     box.innerHTML = `<b style="font-size:22px">Give ${nameOf(mon.key)} a nickname</b><div class="hl-inrow"><input maxlength="12" placeholder="${nameOf(mon.key)}"><button type="button" class="hl-btn primary">OK</button></div><span class="hl-hint">Nuzlocke: every Pokémon gets a name.</span>`;
-    const dim = document.createElement('div');
-    dim.className = 'hl-dimmer';
-    $('advChoice').parentNode.append(dim, box);
-    const inp = box.querySelector('input');
-    inp.placeholder = 'Type a name';
-    inp.focus(); // (the hint says what to do: the Pokémon's own name in grey read as neither a value nor a hint. A name is still required. Round 4)
-    box.querySelector('button').onclick = () => inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    inp.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key !== 'Enter') return;
-      const nick = inp.value
+    const dimmer = document.createElement('div');
+    dimmer.className = 'hl-dimmer';
+    $('advChoice').parentNode.append(dimmer, box);
+    const input = box.querySelector('input');
+    input.placeholder = 'Type a name';
+    input.focus(); // (the hint says what to do: the Pokémon's own name in grey read as neither a value nor a hint. A name is still required. Round 4)
+    box.querySelector('button').onclick = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key !== 'Enter') return;
+      const nick = input.value
         .replace(/[^\p{L}\p{N} '.-]/gu, '')
         .trim()
         .slice(0, 12);
       if (!nick) {
-        inp.value = '';
-        inp.focus();
+        input.value = '';
+        input.focus();
         return;
       } // (a name is required: the same letters the server keeps)
       box.remove();
-      dim.remove();
+      dimmer.remove();
       busy = null;
       mon.nick = nick;
       sendMsg({ t: 'advNick', id: mon.id, nick });
@@ -7082,10 +7515,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     await sayP([
       `Badges: ${save.badges.length}. Fallen: ${fallen.length}. ${fallen
         .slice(-6)
-        .map((f) => f.nick || nameOf(f.key))
+        .map((mon) => mon.nick || nameOf(mon.key))
         .join(', ')}${fallen.length ? '... rest well.' : ''}`,
     ]);
-    const i = await choose(
+    const pick = await choose(
       [
         { label: 'Start a new run', sub: 'A fresh Nuzlocke in this file' },
         { label: 'Keep playing (casual)', sub: 'This file goes on without the rules' },
@@ -7093,12 +7526,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       'The run is over',
     );
-    if (i !== 0 && i !== 1) {
+    if (pick !== 0 && pick !== 1) {
       busy = null;
       return title();
     }
     sendMsg(
-      i === 0
+      pick === 0
         ? { t: 'advSlot', slot: save.slot || '1', fresh: true, mode: 'nuzlocke', rules: save.nz?.rules }
         : { t: 'advMode', mode: 'casual' },
     );
@@ -7106,114 +7539,121 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     busy = null;
     enter(save.map, save.x, save.y, save.face);
     partyBox();
-    if (i === 0 && !save.flags.intro) await intro();
+    if (pick === 0 && !save.flags.intro) await intro();
   }
   async function learnQueue() {
     // moves waiting after a level up with four moves known
-    const q = save.learn?.[0];
-    if (!q) return;
-    const mon = save.party.find((p) => p.id === q.id);
+    const pending = save.learn?.[0];
+    if (!pending) return;
+    const mon = save.party.find((partyMon) => partyMon.id === pending.id);
     if (!mon) return;
     busy = { kind: 'wait' };
-    const old = [...mon.moves],
-      forget = await pickForget(mon, q.move);
-    sendMsg({ t: 'advLearn', id: q.id, move: q.move, forget });
+    const oldMoves = [...mon.moves],
+      forget = await pickForget(mon, pending.move);
+    sendMsg({ t: 'advLearn', id: pending.id, move: pending.move, forget });
     await waitSave();
     await sayP(
       forget == null
-        ? [`${monName(mon)} did not learn ${moveName(q.move)}.`]
-        : ['1, 2, and... Poof!', `${monName(mon)} forgot ${moveName(old[forget])}... and learned ${moveName(q.move)}!`],
+        ? [`${monName(mon)} did not learn ${moveName(pending.move)}.`]
+        : ['1, 2, and... Poof!', `${monName(mon)} forgot ${moveName(oldMoves[forget])}... and learned ${moveName(pending.move)}!`],
     );
     busy = null;
     learnQueue();
   }
 
   // ---------------------------------------------------------------- what app.js calls
+  // shows the adventure: asks the server for the save the first time (advLoad), else tells what a new last battle left
   async function open() {
     show('adventure');
     busy = null;
     stripOf(heroKey());
     stripOf('red');
     await Promise.all([rosterP, worldP]);
-    if (!W.AREAS) W = await import(`/adventure/world.js?t=${Date.now()}`).catch(() => W); // (it failed to load: try again)
+    if (!world.AREAS) world = await import(`/adventure/world.js?t=${Date.now()}`).catch(() => world); // (it failed to load: try again)
     if (!save) {
       map = null;
       sendMsg({ t: 'advLoad' });
     } else if (save.last && save.last.id !== lastShown) handleLast();
     start();
   }
+  // (each last battle is told once: lastShown keeps its id)
   function handleLast() {
-    const L = save.last;
-    lastShown = L.id;
-    if (L.kind === 'tower' && L.tower) {
+    const lastBattle = save.last;
+    lastShown = lastBattle.id;
+    if (lastBattle.kind === 'tower' && lastBattle.tower) {
       unstick();
-      towerAfter(L);
+      towerAfter(lastBattle);
       return;
     } // (the Windward Tower: its own words, then the next battle)
-    if (L.blackout) enter(save.map, save.x, save.y, 'down');
+    if (lastBattle.blackout) enter(save.map, save.x, save.y, 'down');
     else unstick();
-    tellNotes(L);
+    tellNotes(lastBattle);
   }
-  function update(m) {
-    if (m.t === 'advBattle') {
+  /**
+   * A server message for the adventure, passed on by app.js: advBattle (a battle is starting), advCatchResult (the save after a
+   * catch), advSlots (the title's save files), adv (the save, or why the adventure is not open). Others are ignored.
+   */
+  function update(msg) {
+    if (msg.t === 'advBattle') {
       busy = null;
       return;
     } // (the battle screen takes over: app.js startGame)
-    if (m.t === 'advCatchResult') {
-      if (m.save) {
-        save = m.save;
+    if (msg.t === 'advCatchResult') {
+      if (msg.save) {
+        save = msg.save;
         partyBox();
       }
       return;
     }
-    if (m.t === 'advSlots') {
-      const f = slotWaiter;
+    if (msg.t === 'advSlots') {
+      const waiter = slotWaiter;
       slotWaiter = null;
-      f?.(m);
+      waiter?.(msg);
       return;
     }
-    if (m.t !== 'adv') return;
-    if (!m.on) {
+    if (msg.t !== 'adv') return;
+    if (!msg.on) {
       show('builder');
       stop();
-      if (m.locked) lockedScreen(m.locked);
+      if (msg.locked) lockedScreen(msg.locked);
       else toast('The adventure is not open for this account.');
       return;
     }
-    if (m.needSignIn) {
+    if (msg.needSignIn) {
       toast('Sign in to play the adventure: your journey is saved to your account.');
       show('builder');
       stop();
       return;
     }
-    const first = !save;
-    save = m.save;
-    if (m.nz) nzMeta = m.nz;
-    if ('cap' in m && m.cap !== capName) {
-      capName = m.cap || null;
+    const isFirst = !save;
+    save = msg.save;
+    if (msg.nz) nzMeta = msg.nz;
+    if ('cap' in msg && msg.cap !== capName) {
+      capName = msg.cap || null;
       capSet = null;
     }
-    if (first || !map) {
+    if (isFirst || !map) {
       enter(save.map, save.x, save.y, save.face);
-      if (first && (!/[?&]advdebug=1/.test(location.search) || /[?&]advtitle=1/.test(location.search))) {
+      if (isFirst && (!/[?&]advdebug=1/.test(location.search) || /[?&]advtitle=1/.test(location.search))) {
         vistaOn();
         setTimeout(title, 60);
       }
     } // (the title's town at once: no glimpse of the bedroom first)
     partyBox();
     menu?.refresh?.();
-    if (m.note && typeof m.note === 'string') toast(m.note);
-    lastNote = m.note && typeof m.note === 'object' ? m.note : null; // (what the server said about the last ask: hookrun.js reads it)
-    const ws = saveWaiters;
+    if (msg.note && typeof msg.note === 'string') toast(msg.note);
+    lastNote = msg.note && typeof msg.note === 'object' ? msg.note : null; // (what the server said about the last ask: hookrun.js reads it)
+    const waiters = saveWaiters;
     saveWaiters = [];
-    ws.forEach((r) => r());
+    waiters.forEach((resolve) => resolve());
     if (save.last && save.last.id !== lastShown) {
-      if (first || vista) lastShown = save.last.id;
+      if (isFirst || vista) lastShown = save.last.id;
       else if (!root.hidden) handleLast();
     } // (vista: a file picked on the title starts like a fresh page, nothing re-told)
   }
-  function result(r) {
-    sendMsg({ t: 'advResult', ...r });
+  // a finished battle's result, for the server (advResult)
+  function result(battleResult) {
+    sendMsg({ t: 'advResult', ...battleResult });
   }
   // the end of the playtest (web/adventure/cap.js): after the cap's leader, a few lines and a card; the game goes on inside the cap
   async function toBeContinued() {
@@ -7245,17 +7685,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // writes a title and what happened, bug or idea; our server posts it (server/advbug.mjs), never the page itself
   async function bugReport() {
     if (document.getElementById('advBug')) return;
-    let img = null;
+    let screenshot = null;
     try {
-      const c = document.createElement('canvas');
-      c.width = 1280;
-      c.height = 720;
-      const g = c.getContext('2d');
-      g.imageSmoothingEnabled = true;
-      g.drawImage(cv, 0, 0, 1280, 720);
-      img = c.toDataURL('image/jpeg', 0.85);
+      const shotCanvas = document.createElement('canvas');
+      shotCanvas.width = 1280;
+      shotCanvas.height = 720;
+      const shotCtx = shotCanvas.getContext('2d');
+      shotCtx.imageSmoothingEnabled = true;
+      shotCtx.drawImage(canvas, 0, 0, 1280, 720);
+      screenshot = shotCanvas.toDataURL('image/jpeg', 0.85);
     } catch {}
-    const was = busy;
+    const wasBusy = busy;
     busy = { kind: 'wait' };
     const box = document.createElement('div');
     box.id = 'advBug';
@@ -7271,77 +7711,78 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       <small style="opacity:.7">Sends this screenshot, your text and where you are in the game to the Pixelmon Battle Discord (#asterra-adventure-bugs).</small>
       <div class="msg" style="min-height:1.2em"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="ghost">Cancel</button><button type="submit" class="primary">Send report</button></div></form>`;
-    const f = box.querySelector('form'),
-      msg = box.querySelector('.msg'),
-      [cancel, sendB] = box.querySelectorAll('form > div:last-child button');
+    const form = box.querySelector('form'),
+      statusLine = box.querySelector('.msg'),
+      [cancelButton, sendButton] = box.querySelectorAll('form > div:last-child button');
     let kind = 'bug';
-    for (const b of box.querySelectorAll('.kind button'))
-      b.onclick = () => {
-        kind = b.dataset.k;
-        for (const o of box.querySelectorAll('.kind button')) o.className = o === b ? 'primary' : 'ghost';
+    for (const button of box.querySelectorAll('.kind button'))
+      button.onclick = () => {
+        kind = button.dataset.k;
+        for (const other of box.querySelectorAll('.kind button')) other.className = other === button ? 'primary' : 'ghost';
       };
-    if (img) box.querySelector('img').src = img;
+    if (screenshot) box.querySelector('img').src = screenshot;
     else box.querySelector('img').remove();
-    const done = () => {
+    const close = () => {
       box.remove();
-      busy = was;
+      busy = wasBusy;
     };
-    cancel.onclick = done;
-    box.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Escape') done();
+    cancelButton.onclick = close;
+    box.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Escape') close();
     });
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      sendB.disabled = true;
-      msg.textContent = 'Sending...';
-      msg.style.color = '';
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      sendButton.disabled = true;
+      statusLine.textContent = 'Sending...';
+      statusLine.style.color = '';
       try {
-        const r = await fetch('/api/advbug', {
+        // (server/advbug.mjs posts it to the Discord forum; its reply has ok, queued, url and error)
+        const response = await fetch('/api/advbug', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             token: me()?.token,
-            title: f.t.value,
-            text: f.x.value,
+            title: form.t.value,
+            text: form.x.value,
             kind,
-            img,
+            img: screenshot,
             ctx: {
-              where: map ? `${map.id} (${tileOf(P.x)}, ${tileOf(P.y)})` : '',
+              where: map ? `${map.id} (${tileOf(player.x)}, ${tileOf(player.y)})` : '',
               version: document.querySelector('meta[name=version]')?.content || '',
               ua: navigator.userAgent,
               screen: `${innerWidth}x${innerHeight} @${devicePixelRatio || 1}`,
             },
           }),
         });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.ok) throw new Error(j.error || 'The report could not be sent.');
-        f.innerHTML = `<b style="font-size:22px;color:#d6f531">Thanks!</b><div>${j.queued ? 'Discord is busy, so your report is queued and will be posted in a minute or two.' : 'Your report is posted in the Pixelmon Battle Discord.'}</div><div style="display:flex;gap:10px;justify-content:flex-end"></div>`;
-        const row = f.lastElementChild;
-        if (j.url && /^https:\/\/discord\.com\//.test(j.url)) {
-          const a = document.createElement('a');
-          a.href = j.url;
-          a.target = '_blank';
-          a.rel = 'noopener';
-          a.className = 'primary';
-          a.textContent = 'Open the thread';
-          a.style.cssText = 'padding:8px 14px;text-decoration:none';
-          row.append(a);
+        const reply = await response.json().catch(() => ({}));
+        if (!response.ok || !reply.ok) throw new Error(reply.error || 'The report could not be sent.');
+        form.innerHTML = `<b style="font-size:22px;color:#d6f531">Thanks!</b><div>${reply.queued ? 'Discord is busy, so your report is queued and will be posted in a minute or two.' : 'Your report is posted in the Pixelmon Battle Discord.'}</div><div style="display:flex;gap:10px;justify-content:flex-end"></div>`;
+        const row = form.lastElementChild;
+        if (reply.url && /^https:\/\/discord\.com\//.test(reply.url)) {
+          const link = document.createElement('a');
+          link.href = reply.url;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.className = 'primary';
+          link.textContent = 'Open the thread';
+          link.style.cssText = 'padding:8px 14px;text-decoration:none';
+          row.append(link);
         }
-        const ok = document.createElement('button');
-        ok.type = 'button';
-        ok.className = 'ghost';
-        ok.textContent = 'Back to the game';
-        ok.onclick = done;
-        row.append(ok);
-      } catch (err) {
-        msg.textContent = err.message;
-        msg.style.color = '#ff8a7a';
-        sendB.disabled = false;
+        const backButton = document.createElement('button');
+        backButton.type = 'button';
+        backButton.className = 'ghost';
+        backButton.textContent = 'Back to the game';
+        backButton.onclick = close;
+        row.append(backButton);
+      } catch (error) {
+        statusLine.textContent = error.message;
+        statusLine.style.color = '#ff8a7a';
+        sendButton.disabled = false;
       }
     };
     root.append(box);
-    f.t.focus();
+    form.t.focus();
   }
   // The playtest's door (Sondre 2026-11-30: YouTube channel members only; the server checks the linked Discord's "YouTube Member"
   // role, server/adventure.mjs gated): what is missing, Join (the channel's membership page), Link Discord, and how members get the role
@@ -7352,11 +7793,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     document.getElementById('advLocked')?.remove();
     // (Teffsman 2026-12-06, "discord linked, youtube linked, subs paid, no access": Discord was linked on his other account. The
     //  account's name is said, and a missing role says where the role comes from)
-    const acct = me()?.name ? `This account (${me().name})` : 'This account';
-    const WHY = {
-      nolink: `${acct} isn't linked to Discord yet. If you linked Discord on another Pixelmon Battle account, sign in to that one, or link this one too.`,
+    const accountLabel = me()?.name ? `This account (${me().name})` : 'This account';
+    // (by the reason the server gives: msg.locked)
+    const REASON_TEXT = {
+      nolink: `${accountLabel} isn't linked to Discord yet. If you linked Discord on another Pixelmon Battle account, sign in to that one, or link this one too.`,
       notinserver: "Your linked Discord account isn't in the Pixelmon Battle Discord server yet.",
-      notmember: `${acct} is linked to Discord, but that Discord account doesn't have the YouTube Member role yet. Discord gives it once your YouTube account is connected under Discord's Settings > Connections; it can take a few minutes after you join.`,
+      notmember: `${accountLabel} is linked to Discord, but that Discord account doesn't have the YouTube Member role yet. Discord gives it once your YouTube account is connected under Discord's Settings > Connections; it can take a few minutes after you join.`,
       error: "We couldn't check just now. Try again in a minute.",
       off: 'Playtester checks are not set up on this server.',
     };
@@ -7369,58 +7811,61 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       <p class="why" style="margin:0 0 10px"></p>
       <p style="margin:0 0 16px;opacity:.8;font-size:14px">Want to become a playtester? Join the Pixelmon Battle Discord to find out how. Already a playtester there? Link your Discord account here and press Play again.</p>
       <div class="lk-row" style="display:flex;flex-wrap:wrap;gap:12px"></div></div>`;
-    box.querySelector('.why').textContent = WHY[why] || WHY.notmember;
+    box.querySelector('.why').textContent = REASON_TEXT[why] || REASON_TEXT.notmember;
     const row = box.querySelector('.lk-row'),
-      btn = (label, primary, fn) => {
-        const b = document.createElement('button');
-        b.textContent = label;
-        b.style.cssText = `all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;border:3px solid transparent;background:${primary ? '#d6f531' : '#2a3044'};color:${primary ? '#151a06' : '#fff'};font:800 16px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 ${primary ? '#7f930f' : 'rgba(0,0,0,.35)'};cursor:pointer;text-align:center`;
-        b.onclick = fn;
-        row.append(b);
+      addButton = (label, isPrimary, onClick) => {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.style.cssText = `all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:10px;border:3px solid transparent;background:${isPrimary ? '#d6f531' : '#2a3044'};color:${isPrimary ? '#151a06' : '#fff'};font:800 16px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 ${isPrimary ? '#7f930f' : 'rgba(0,0,0,.35)'};cursor:pointer;text-align:center`;
+        button.onclick = onClick;
+        row.append(button);
       }; // (Asterra's own buttons: this box sits over the site's page, whose buttons are slanted)
 
+    // (both buttons pass isPrimary false: the lime style is not used now)
     if (why === 'nolink' || !me()?.discord?.linked)
-      btn('Link Discord', false, () => {
+      addButton('Link Discord', false, () => {
         box.remove();
         linkDiscord?.();
       });
-    btn('Close', false, () => box.remove());
+    addButton('Close', false, () => box.remove());
     document.body.append(box);
   }
   // The title (Sondre 2026-11-30): three save files, shown when the adventure opens. A file in use: Continue, or New Game over it.
   // A new game first commits the file to Adventure or Nuzlocke (it can't switch later), then Prof. Alden's welcome.
   let slotWaiter = null;
+  // the save files from the server (advSlots), or null after 5 s with no answer
   const slotsNow = () =>
-    new Promise((r) => {
-      slotWaiter = r;
+    new Promise((resolve) => {
+      slotWaiter = resolve;
       sendMsg({ t: 'advSlots' });
       setTimeout(() => {
-        if (slotWaiter === r) {
+        if (slotWaiter === resolve) {
           slotWaiter = null;
-          r(null);
+          resolve(null);
         }
       }, 5000);
     });
-  const clock = (ms) => {
-    const t = Math.floor((ms || 0) / 60000);
-    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  // play time as h:mm
+  const formatPlayTime = (ms) => {
+    const minutes = Math.floor((ms || 0) / 60000);
+    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
   };
-  const badgesTxt = (n) => `${n} badge${n === 1 ? '' : 's'}`;
+  const badgeCountText = (count) => `${count} badge${count === 1 ? '' : 's'}`;
   // (the title screen, 2026-12-06: the logo over the living town, "press start", then the files as cards: web/adventure/title.js.
   //  If that page fails to load, the files are the plain list they were.)
   // The backdrop: the camera drifts over Brackwater (camera()), its people about, the hour's light on it. Nothing of the save is
   // touched: the map, the player and the people here are set aside, and enter() brings the file's own place back.
-  let titleV = null,
+  let titleScreen = null,
     titleSeen = false;
   function vistaOn() {
-    const m = MAPS.brackwater;
-    if (vista || !m) return;
+    const town = MAPS.brackwater;
+    if (vista || !town) return;
     vista = { t0: frame };
-    map = m;
+    map = town;
     art = map.art ||= paintMap(map);
     ZOOM = 4;
-    P = { x: 0, y: 0, face: 'down', dist: 0, moving: false, tile: [0, 0], told: null, surf: false, hide: true };
-    people = (map.npcs || []).filter((n) => !n.trainer && personHere(n)).map(makePerson);
+    player = { x: 0, y: 0, face: 'down', dist: 0, moving: false, tile: [0, 0], told: null, surf: false, hide: true };
+    people = (map.npcs || []).filter((npc) => !npc.trainer && personHere(npc)).map(makePerson);
     boulders = new Set();
     nameT = 0;
     $('advName').hidden = true;
@@ -7428,10 +7873,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     playTheme();
   }
   const titleView = async () => {
-    if (titleV) return titleV;
+    if (titleScreen) return titleScreen;
     try {
       const { createTitle } = await import('/adventure/title.js');
-      titleV = createTitle({
+      titleScreen = createTitle({
         host: $('advText').parentNode,
         before: $('advText'),
         mapName: (id) => fill(MAPS[id]?.name || id || ''),
@@ -7444,32 +7889,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         icon: fitIcon,
       });
     } catch {
-      titleV = null;
+      titleScreen = null;
     }
-    return titleV;
+    return titleScreen;
   };
   const titleClose = async () => {
-    const v = titleV;
-    titleV = null;
-    if (v) {
-      await v.cover();
-      v.close();
+    const screen = titleScreen;
+    titleScreen = null;
+    if (screen) {
+      await screen.cover();
+      screen.close();
     }
   }; // (to black, and the black lifts off whatever comes next)
   async function title() {
     busy = { kind: 'wait' };
     stage(null);
     vistaOn();
-    const TV = await titleView();
-    if (!TV) stage('dark');
-    if (TV && !titleSeen) {
-      choice = { key: (k) => TV.key(k) };
-      await TV.press();
+    const screen = await titleView();
+    if (!screen) stage('dark');
+    if (screen && !titleSeen) {
+      choice = { key: (key) => screen.key(key) };
+      await screen.press();
       choice = null;
       titleSeen = true;
     }
-    const L = await slotsNow();
-    if (!L) {
+    const slotList = await slotsNow();
+    if (!slotList) {
       await titleClose();
       stage(null);
       if (vista && save) enter(save.map, save.x, save.y, save.face);
@@ -7477,48 +7922,48 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       toast('The save files could not be loaded. Try again.');
       return;
     }
-    const opts = L.slots.map((sl) =>
-      sl.empty
-        ? { label: `File ${sl.slot}: empty`, sub: 'New Game' }
+    const options = slotList.slots.map((file) =>
+      file.empty
+        ? { label: `File ${file.slot}: empty`, sub: 'New Game' }
         : {
-            label: `File ${sl.slot}: ${sl.name || me()?.name || 'Trainer'} · ${sl.mode === 'nuzlocke' ? (sl.lost ? 'Nuzlocke, lost' : 'Nuzlocke') : 'Adventure'}`,
-            sub: `${fill(MAPS[sl.map]?.name || sl.map || '')} · ${badgesTxt(sl.badges)} · ${clock(sl.playMs)}${sl.mode === 'nuzlocke' ? ` · ${sl.fallen} fallen` : ''}`,
+            label: `File ${file.slot}: ${file.name || me()?.name || 'Trainer'} · ${file.mode === 'nuzlocke' ? (file.lost ? 'Nuzlocke, lost' : 'Nuzlocke') : 'Adventure'}`,
+            sub: `${fill(MAPS[file.map]?.name || file.map || '')} · ${badgeCountText(file.badges)} · ${formatPlayTime(file.playMs)}${file.mode === 'nuzlocke' ? ` · ${file.fallen} fallen` : ''}`,
           },
     );
-    const at = Math.max(
+    const startIndex = Math.max(
       0,
-      L.slots.findIndex((sl) => sl.active && !sl.empty),
+      slotList.slots.findIndex((file) => file.active && !file.empty),
     );
-    let i;
-    if (TV) {
-      choice = { key: (k) => TV.key(k) };
-      i = await TV.files(
-        L.slots.map((sl) => (sl.empty ? sl : { ...sl, name: sl.name || me()?.name || 'Trainer' })),
-        at,
+    let fileIndex;
+    if (screen) {
+      choice = { key: (key) => screen.key(key) };
+      fileIndex = await screen.files(
+        slotList.slots.map((file) => (file.empty ? file : { ...file, name: file.name || me()?.name || 'Trainer' })),
+        startIndex,
       );
       choice = null;
-      if (i == null) {
+      if (fileIndex == null) {
         titleSeen = false;
         return title();
       }
     } // (B: back to the logo)
     else {
-      i = await choose(opts, 'Asterra Adventure', at);
-      if (i == null) return title();
+      fileIndex = await choose(options, 'Asterra Adventure', startIndex);
+      if (fileIndex == null) return title();
     }
-    const sl = L.slots[i];
-    if (!sl.empty) {
-      TV?.dim(true);
-      const j = await choose(
+    const chosenFile = slotList.slots[fileIndex];
+    if (!chosenFile.empty) {
+      screen?.dim(true);
+      const action = await choose(
         [
-          { label: 'Continue', sub: opts[i].sub },
+          { label: 'Continue', sub: options[fileIndex].sub },
           { label: 'New Game', sub: 'Erase this file and start again', danger: true },
           { label: 'Back' },
         ],
-        `File ${sl.slot}`,
+        `File ${chosenFile.slot}`,
       );
-      if (j === 0) {
-        sendMsg({ t: 'advSlot', slot: sl.slot });
+      if (action === 0) {
+        sendMsg({ t: 'advSlot', slot: chosenFile.slot });
         await waitSave();
         await titleClose();
         enter(save.map, save.x, save.y, save.face);
@@ -7529,15 +7974,15 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         if (!save.flags.intro) await intro();
         return;
       }
-      if (j !== 1) return title();
-      TV?.bare(true);
-      if (!(await yesNo(`Erase File ${sl.slot} and start a new game? It can't be undone.`, true))) return title();
+      if (action !== 1) return title();
+      screen?.bare(true);
+      if (!(await yesNo(`Erase File ${chosenFile.slot} and start a new game? It can't be undone.`, true))) return title();
     }
-    TV?.bare(true);
-    return newGame(sl.slot, L.defaults);
+    screen?.bare(true);
+    return newGame(chosenFile.slot, slotList.defaults);
   }
   async function newGame(slot, defaults) {
-    const k = await choose(
+    const kind = await choose(
       [
         { label: 'Adventure', sub: 'The full journey. If your whole team faints, you wake up at the last Pokémon Center.' },
         { label: 'Nuzlocke', sub: 'One catch per area. Fainted Pokémon are gone for good.' },
@@ -7545,8 +7990,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       `File ${slot}: what kind of game?`,
     );
-    if (k == null || k === 2) return title();
-    const mode = k === 1 ? 'nuzlocke' : 'adventure';
+    if (kind == null || kind === 2) return title();
+    const mode = kind === 1 ? 'nuzlocke' : 'adventure';
     if (
       !(await yesNo(
         `Start ${mode === 'nuzlocke' ? 'a Nuzlocke' : 'an Adventure'} in File ${slot}? A file can't switch between Adventure and Nuzlocke later.`,
@@ -7564,55 +8009,55 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // "Nuzlocke rules...": the three clauses as toggles (their defaults the server's NUZLOCKE table), then Start; B goes back
   async function nzRules(defaults) {
-    const R = { dupes: true, shiny: true, cap: true, ...(nzMeta?.defaults || {}), ...(defaults || {}) };
-    const RULES = [
+    const rules = { dupes: true, shiny: true, cap: true, ...(nzMeta?.defaults || {}), ...(defaults || {}) };
+    const CLAUSES = [
       ['dupes', 'Dupes clause', 'A species line you already own does not use up an area.'],
       ['shiny', 'Shiny clause', 'A shiny can always be caught, and does not use up the area.'],
     ]; // (the level cap is not a choice: always on in a Nuzlocke, Sondre 2026-11-30)
-    for (let at = 0; ;) {
-      const i = await choose(
+    for (let cursor = 0; ;) {
+      const pickedIndex = await choose(
         [
-          ...RULES.map(([k, label, sub]) => ({ label: `${label}: ${R[k] ? 'ON' : 'OFF'}`, sub })),
+          ...CLAUSES.map(([key, label, sub]) => ({ label: `${label}: ${rules[key] ? 'ON' : 'OFF'}`, sub })),
           {
             label: 'Start the run',
             sub: "One catch per area. Fainted Pokémon are gone for good. No Pokémon levels past the next leader's ace.",
           },
         ],
         'Nuzlocke rules',
-        at,
+        cursor,
       );
-      if (i == null) return null;
-      if (i === RULES.length) return { ...R, cap: true };
-      R[RULES[i][0]] = !R[RULES[i][0]];
-      at = i;
+      if (pickedIndex == null) return null;
+      if (pickedIndex === CLAUSES.length) return { ...rules, cap: true };
+      rules[CLAUSES[pickedIndex][0]] = !rules[CLAUSES[pickedIndex][0]];
+      cursor = pickedIndex;
     }
   }
   // the welcome's stage: a dark backdrop with one trainer standing in it, big ('dark': the backdrop alone; null: gone)
   let stageEl = null,
     stageSeq = 0;
   // a picture's flat backdrop (a trainer's face on its sky-blue square), flooded away from the edges in
-  function cutFlat(g, w, h) {
+  function cutFlat(imageCtx, w, h) {
     try {
-      const im = g.getImageData(0, 0, w, h),
-        d = im.data;
-      if (d[3] < 255) return;
-      const bg = [d[0], d[1], d[2]],
-        is = (i) => d[i + 3] && d[i] === bg[0] && d[i + 1] === bg[1] && d[i + 2] === bg[2],
-        q = [];
-      for (let k = 0; k < w; k++) q.push(k, k + (h - 1) * w);
-      for (let k = 0; k < h; k++) q.push(k * w, k * w + w - 1);
-      while (q.length) {
-        const n = q.pop(),
-          i = n * 4;
-        if (!is(i)) continue;
-        d[i + 3] = 0;
-        const x = n % w;
-        if (x) q.push(n - 1);
-        if (x < w - 1) q.push(n + 1);
-        if (n >= w) q.push(n - w);
-        if (n < (h - 1) * w) q.push(n + w);
+      const imageData = imageCtx.getImageData(0, 0, w, h),
+        pixels = imageData.data;
+      if (pixels[3] < 255) return;
+      const backdrop = [pixels[0], pixels[1], pixels[2]],
+        isBackdrop = (i) => pixels[i + 3] && pixels[i] === backdrop[0] && pixels[i + 1] === backdrop[1] && pixels[i + 2] === backdrop[2],
+        stack = [];
+      for (let k = 0; k < w; k++) stack.push(k, k + (h - 1) * w);
+      for (let k = 0; k < h; k++) stack.push(k * w, k * w + w - 1);
+      while (stack.length) {
+        const pixelIndex = stack.pop(),
+          i = pixelIndex * 4;
+        if (!isBackdrop(i)) continue;
+        pixels[i + 3] = 0;
+        const x = pixelIndex % w;
+        if (x) stack.push(pixelIndex - 1);
+        if (x < w - 1) stack.push(pixelIndex + 1);
+        if (pixelIndex >= w) stack.push(pixelIndex - w);
+        if (pixelIndex < (h - 1) * w) stack.push(pixelIndex + w);
       }
-      g.putImageData(im, 0, 0);
+      imageCtx.putImageData(imageData, 0, 0);
     } catch {}
   }
   async function stage(key, noFace) {
@@ -7625,78 +8070,78 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     // (2026-12-06, the blind judges: the little walking picture blown up six to ten times on an empty gradient "reads as a placeholder
     //  for a key story moment". Now: the person's face, drawn at 44 pixels, big in a frame; the whole figure standing beside it at a
     //  modest size on a lit floor; flat bands of light behind, no smooth gradient.)
-    const K = innerHeight <= 520 ? 3 : 4;
+    const scale = innerHeight <= 520 ? 3 : 4;
     if (!stageEl) {
       stageEl = document.createElement('div');
       stageEl.style.cssText =
         'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,#34446c 0 16%,#2a3859 16% 30%,#202c48 30% 46%,#172036 46% 64%,#0f1524 64% 82%,#0a0d17 82%)';
-      const hold = document.createElement('div');
-      hold.style.cssText = 'position:absolute;left:50%;top:37%;transform:translate(-50%,-50%);display:flex;align-items:flex-end';
+      const holder = document.createElement('div');
+      holder.style.cssText = 'position:absolute;left:50%;top:37%;transform:translate(-50%,-50%);display:flex;align-items:flex-end';
       const floor = document.createElement('div');
-      floor.style.cssText = `position:absolute;left:50%;bottom:${-3 * K}px;width:${96 * K}px;height:${9 * K}px;transform:translateX(-50%);border-radius:50%;background:rgba(150,180,230,.16);box-shadow:0 0 0 ${K}px rgba(150,180,230,.07)`;
-      const f = document.createElement('canvas');
-      f.className = 'st-face';
-      f.width = f.height = 44;
-      f.style.cssText = `position:relative;width:${44 * K}px;height:${44 * K}px;image-rendering:pixelated;border:${K}px solid #4a5a8c;outline:${K}px solid #0c1020;background:linear-gradient(#2c3a66,#182040)`; // (a navy card in the menus' hand, the portrait cut out of its sky-blue square: 'a screenshot thumbnail', the blind judges, round 4)
-      const c = document.createElement('canvas');
-      c.className = 'st-body';
-      c.width = 32;
-      c.height = 32;
-      c.style.cssText = `position:relative;width:${32 * (K - 1)}px;height:${32 * (K - 1)}px;margin-left:${3 * K}px;margin-bottom:${-2 * K}px;image-rendering:pixelated;filter:drop-shadow(0 ${K}px 0 rgba(0,0,0,.35))`;
-      hold.append(floor, f, c);
-      stageEl.append(hold);
-      const t = $('advText');
-      t.parentNode.insertBefore(stageEl, t);
+      floor.style.cssText = `position:absolute;left:50%;bottom:${-3 * scale}px;width:${96 * scale}px;height:${9 * scale}px;transform:translateX(-50%);border-radius:50%;background:rgba(150,180,230,.16);box-shadow:0 0 0 ${scale}px rgba(150,180,230,.07)`;
+      const newFace = document.createElement('canvas');
+      newFace.className = 'st-face';
+      newFace.width = newFace.height = 44;
+      newFace.style.cssText = `position:relative;width:${44 * scale}px;height:${44 * scale}px;image-rendering:pixelated;border:${scale}px solid #4a5a8c;outline:${scale}px solid #0c1020;background:linear-gradient(#2c3a66,#182040)`; // (a navy card in the menus' hand, the portrait cut out of its sky-blue square: 'a screenshot thumbnail', the blind judges, round 4)
+      const newBody = document.createElement('canvas');
+      newBody.className = 'st-body';
+      newBody.width = 32;
+      newBody.height = 32;
+      newBody.style.cssText = `position:relative;width:${32 * (scale - 1)}px;height:${32 * (scale - 1)}px;margin-left:${3 * scale}px;margin-bottom:${-2 * scale}px;image-rendering:pixelated;filter:drop-shadow(0 ${scale}px 0 rgba(0,0,0,.35))`;
+      holder.append(floor, newFace, newBody);
+      stageEl.append(holder);
+      const textBox = $('advText');
+      textBox.parentNode.insertBefore(stageEl, textBox);
     }
-    const c = stageEl.querySelector('.st-body'),
-      g = c.getContext('2d'),
-      f = stageEl.querySelector('.st-face'),
-      fg = f.getContext('2d');
-    g.clearRect(0, 0, 32, 32);
-    fg.clearRect(0, 0, 44, 44);
+    const bodyCanvas = stageEl.querySelector('.st-body'),
+      bodyCtx = bodyCanvas.getContext('2d'),
+      faceCanvas = stageEl.querySelector('.st-face'),
+      faceCtx = faceCanvas.getContext('2d');
+    bodyCtx.clearRect(0, 0, 32, 32);
+    faceCtx.clearRect(0, 0, 44, 44);
     stageEl.firstChild.style.visibility = key === 'dark' ? 'hidden' : '';
     if (key === 'dark') return;
-    const my = ++stageSeq,
+    const seq = ++stageSeq,
       [face] = await Promise.all([noFace ? null : loadImg(`assets/trainers/${key}_face.png`), stripOf(key)]);
     const img = strips[key];
-    if (!stageEl || my !== stageSeq) return;
-    f.style.display = face ? '' : 'none';
-    c.style.width = c.style.height = 32 * (face ? K - 1 : K + 2) + 'px';
-    c.style.marginLeft = face ? 3 * K + 'px' : '0'; // (no face on file: the figure alone, larger)
+    if (!stageEl || seq !== stageSeq) return;
+    faceCanvas.style.display = face ? '' : 'none';
+    bodyCanvas.style.width = bodyCanvas.style.height = 32 * (face ? scale - 1 : scale + 2) + 'px';
+    bodyCanvas.style.marginLeft = face ? 3 * scale + 'px' : '0'; // (no face on file: the figure alone, larger)
     if (face) {
-      fg.imageSmoothingEnabled = false;
-      fg.drawImage(face, 0, 0, 44, 44);
-      cutFlat(fg, 44, 44);
+      faceCtx.imageSmoothingEnabled = false;
+      faceCtx.drawImage(face, 0, 0, 44, 44);
+      cutFlat(faceCtx, 44, 44);
     }
     if (img) {
-      g.imageSmoothingEnabled = false;
-      g.drawImage(img, STRIP.down * 32, 0, 32, 32, 0, 0, 32, 32);
+      bodyCtx.imageSmoothingEnabled = false;
+      bodyCtx.drawImage(img, STRIP.down * 32, 0, 32, 32, 0, 0, 32, 32);
     }
   }
   // a line of text typed in (a name): Enter takes it, Esc gives '' back
-  function askText(q, placeholder) {
-    return new Promise((res) => {
+  function askText(question, placeholder) {
+    return new Promise((resolve) => {
       const box = document.createElement('div');
       box.className = 'hl-choice';
       box.style.cssText =
         'display:flex;flex-direction:column;gap:10px;padding:18px 22px;left:50%;top:62%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(440px,92vw);box-sizing:border-box';
       box.innerHTML = `<b style="font-size:22px"></b><div class="hl-inrow"><input maxlength="12"><button type="button" class="hl-btn primary">OK</button><button type="button" class="hl-btn">Back</button></div>`;
-      box.querySelector('b').textContent = q;
-      const inp = box.querySelector('input');
-      inp.placeholder = placeholder || '';
+      box.querySelector('b').textContent = question;
+      const input = box.querySelector('input');
+      input.placeholder = placeholder || '';
       $('advChoice').parentNode.append(box);
-      inp.focus();
+      input.focus();
       {
-        const [okB, backB] = box.querySelectorAll('button');
-        okB.onclick = () => inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        backB.onclick = () => inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        const [okButton, backButton] = box.querySelectorAll('button');
+        okButton.onclick = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        backButton.onclick = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       }
-      inp.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key !== 'Enter' && e.key !== 'Escape') return;
-        const v =
-          e.key === 'Enter'
-            ? inp.value
+      input.addEventListener('keydown', (event) => {
+        event.stopPropagation();
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        const value =
+          event.key === 'Enter'
+            ? input.value
                 .replace(/[^\p{L}\p{N} '.-]/gu, '')
                 .trim()
                 .slice(0, 12)
@@ -7705,7 +8150,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         try {
           uiBlip();
         } catch {}
-        res(v);
+        resolve(value);
       });
     });
   }
@@ -7713,7 +8158,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // name, it will have the option to default to their pixelmon battle character. They will get to name their rival if they want")
   async function intro() {
     busy = { kind: 'wait' };
-    const own = me()?.trainer || 'red',
+    const ownLook = me()?.trainer || 'red',
       ownName = me()?.name || 'Trainer';
     await stage('turo', true); // (the Professor as he walks about his lab: the portrait on file is another man, grey and bearded, and the two stood side by side. The blind judges, round 4)
     await sayP(
@@ -7728,48 +8173,48 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       'Prof. Alden',
     );
-    let tr = null;
+    let chosenLook = null;
     for (;;) {
-      await stage(tr || own);
-      const j = await choose(
+      await stage(chosenLook || ownLook);
+      const answer = await choose(
         [
           { label: 'This is me', sub: 'My Pixelmon Battle trainer' },
           { label: 'Someone else', sub: 'Pick another look' },
         ],
         'What do you look like?',
       );
-      if (j !== 1) break;
-      const list = (typeof trainers === 'function' ? trainers() : []) || [];
-      if (!list.length) break;
-      const t = await choose(
-        list.map((x) => ({ label: x.name, img: x.face })),
+      if (answer !== 1) break;
+      const looks = (typeof trainers === 'function' ? trainers() : []) || [];
+      if (!looks.length) break;
+      const pickedIndex = await choose(
+        looks.map((look) => ({ label: look.name, img: look.face })),
         'Pick your look',
         Math.max(
           0,
-          list.findIndex((x) => x.key === (tr || own)),
+          looks.findIndex((look) => look.key === (chosenLook || ownLook)),
         ),
       );
-      if (t == null) continue;
-      tr = list[t].key === own ? null : list[t].key;
-      await stage(tr || own);
+      if (pickedIndex == null) continue;
+      chosenLook = looks[pickedIndex].key === ownLook ? null : looks[pickedIndex].key;
+      await stage(chosenLook || ownLook);
       if (await yesNo('Is this you?')) break;
     }
     let name = null;
     for (;;) {
-      const n = await choose(
+      const answer = await choose(
         [
           { label: ownName, sub: 'My Pixelmon Battle name' },
           { label: 'Another name', sub: 'Type it in' },
         ],
         'And what is your name?',
       );
-      if (n !== 1) {
+      if (answer !== 1) {
         name = null;
         break;
       }
-      const v = await askText('Your name?', ownName);
-      if (v) {
-        name = v;
+      const typed = await askText('Your name?', ownName);
+      if (typed) {
+        name = typed;
         break;
       }
     }
@@ -7781,18 +8226,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     );
     let rival = null;
     for (;;) {
-      const r = await choose([{ label: 'Wren' }, { label: 'Another name', sub: 'Type it in' }], "Your rival's name?");
-      if (r !== 1) {
+      const answer = await choose([{ label: 'Wren' }, { label: 'Another name', sub: 'Type it in' }], "Your rival's name?");
+      if (answer !== 1) {
         rival = null;
         break;
       }
-      const v = await askText("Your rival's name?", 'Wren');
-      if (v) {
-        rival = v === 'Wren' ? null : v;
+      const typed = await askText("Your rival's name?", 'Wren');
+      if (typed) {
+        rival = typed === 'Wren' ? null : typed;
         break;
       }
     }
-    sendMsg({ t: 'advHero', name, trainer: tr, rival });
+    sendMsg({ t: 'advHero', name, trainer: chosenLook, rival });
     await waitSave();
     await sayP(["That's right! {rival}! I remember now."], 'Prof. Alden');
     await stage(heroKey());
@@ -7809,25 +8254,26 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     busy = null;
     say(['...', 'You wake up in your room in Brackwater. Mom is downstairs.']);
   }
-  $('adv25Btn').onclick = (e) => {
-    set25(!v25.on);
-    e.currentTarget.blur();
+  $('adv25Btn').onclick = (event) => {
+    set25(!mode25.on);
+    event.currentTarget.blur();
   };
-  set25(v25.on);
-  addEventListener('hl25', (e) => set25(!!e.detail)); // (Options → View)
+  set25(mode25.on);
+  addEventListener('hl25', (event) => set25(!!event.detail)); // (Options → View)
+  // (?advdebug=1: window.__adv, a handle for the browser tests and the probes)
   if (/[?&]advdebug=1/.test(location.search))
     window.__adv = {
       get P() {
-        return P;
+        return player;
       },
       set25,
-      ready25: () => !!v25.view && v25.map === map,
-      build25: () => v25.view?.buildMs,
+      ready25: () => !!mode25.view && mode25.map === map,
+      build25: () => mode25.view?.buildMs,
       shot25: () => $('advCanvas25').toDataURL('image/jpeg', 0.9),
-      shot2d: () => cv.toDataURL('image/jpeg', 0.9),
-      openMenu: async (s) => {
+      shot2d: () => canvas.toDataURL('image/jpeg', 0.9),
+      openMenu: async (page) => {
         await ensureMenu();
-        menu.open(s);
+        menu.open(page);
       },
       regionMap,
       get game() {
@@ -7865,7 +8311,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       get riding() {
         return riding;
       },
-      badge: (B) => badgeScene(B),
+      badge: (badge) => badgeScene(badge),
       idle: () => {
         busy = null;
         text = null;
@@ -7893,43 +8339,44 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       get map() {
         return map;
       },
-      tile: () => [tileOf(P.x), tileOf(P.y), P.face],
+      tile: () => [tileOf(player.x), tileOf(player.y), player.face],
       place: (tx, ty, face) => {
-        P.x = tx * T + T / 2;
-        P.y = ty * T + T - 3;
-        P.face = face || P.face;
-        P.tile = [tx, ty];
+        player.x = tx * T + T / 2;
+        player.y = ty * T + T - 3;
+        player.face = face || player.face;
+        player.tile = [tx, ty];
         followStep(true);
       },
       go: (id, tx, ty) => enter(id, tx, ty, 'down'),
       scene: (name) => (name === 'climax' ? climax() : runScene(name)),
-      send: (m) => sendMsg(m),
+      send: (msg) => sendMsg(msg),
       title: () => title(),
       tbc: () => toBeContinued(),
       get cap() {
         return capName;
       },
-      step: (n) => {
-        for (let i = 0; i < n; i++) frameStep();
+      step: (count) => {
+        for (let i = 0; i < count; i++) frameStep();
       },
-      press: (k) => {
+      press: (key) => {
         if (menu?.isOpen?.()) {
-          menu.key({ code: k === 'a' ? 'KeyZ' : 'KeyX', key: '' });
+          menu.key({ code: key === 'a' ? 'KeyZ' : 'KeyX', key: '' });
           return;
         }
-        if (choice) choice.key(k);
-        else if (k === 'a') pressA = true;
+        if (choice) choice.key(key);
+        else if (key === 'a') pressA = true;
         else pressB = true;
       },
     }; // (tests: an open menu box, a level-up card, takes the press too)
-  return { open, update, result, save: () => save, items: () => W.ITEMS || {} };
+  return { open, update, result, save: () => save, items: () => world.ITEMS || {} };
 }
 
+/** The adventure's CSS, added to the page once (style#advStyle). */
 function addStyle() {
   if (document.getElementById('advStyle')) return;
-  const s = document.createElement('style');
-  s.id = 'advStyle';
-  s.textContent = `
+  const style = document.createElement('style');
+  style.id = 'advStyle';
+  style.textContent = `
   #adventure { position: fixed; inset: 0; background: #000; z-index: 1000; }
   #adventure.entering, #adventure.entering > * { animation: none !important; }
   .hl-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -8022,5 +8469,5 @@ function addStyle() {
   @media (pointer: coarse) and (orientation: portrait) { .hl-rotate { display: block; } }
   @media (max-width: 700px) { .hl-party { display: none; } }
   `;
-  document.head.append(s);
+  document.head.append(style);
 }

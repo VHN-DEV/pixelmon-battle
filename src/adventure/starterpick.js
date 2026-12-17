@@ -56,207 +56,212 @@ const TYPE_COL = {
   steel: '#a8a8c0',
   fairy: '#e898b8',
 }; // (the menus' chips, web/adventure/menu.js)
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
+// a new element with an optional class and text
+const makeElement = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text != null) element.textContent = text;
+  return element;
 };
-let entries = null;
-const entriesP = import('/adventure/dexentries.js')
-  .then((m) => {
-    entries = m.DEX_ENTRIES || {};
+// the Pokédex entries ({ cat, text } by species key), loaded in the background; {} if that fails
+let dexEntries = null;
+const dexEntriesLoaded = import('/adventure/dexentries.js')
+  .then((dexModule) => {
+    dexEntries = dexModule.DEX_ENTRIES || {};
   })
   .catch(() => {
-    entries = {};
+    dexEntries = {};
   });
 // a sheet's first frame with the air round it cut away
-function cropped(sh) {
-  const t = document.createElement('canvas');
-  t.width = sh.w;
-  t.height = sh.h;
-  const g = t.getContext('2d', { willReadFrequently: true });
-  g.drawImage(sh.img, 0, 0, sh.w, sh.h, 0, 0, sh.w, sh.h);
-  let ax = sh.w,
-    ay = sh.h,
-    bx = -1,
-    by = -1;
-  const d = g.getImageData(0, 0, sh.w, sh.h).data;
-  for (let y = 0; y < sh.h; y++)
-    for (let x = 0; x < sh.w; x++)
-      if (d[(y * sh.w + x) * 4 + 3] > 40) {
-        if (x < ax) ax = x;
-        if (x > bx) bx = x;
-        if (y < ay) ay = y;
-        if (y > by) by = y;
+function croppedFrame(sheetArt) {
+  const frame = document.createElement('canvas');
+  frame.width = sheetArt.w;
+  frame.height = sheetArt.h;
+  const ctx = frame.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(sheetArt.img, 0, 0, sheetArt.w, sheetArt.h, 0, 0, sheetArt.w, sheetArt.h);
+  let minX = sheetArt.w,
+    minY = sheetArt.h,
+    maxX = -1,
+    maxY = -1;
+  const pixels = ctx.getImageData(0, 0, sheetArt.w, sheetArt.h).data;
+  for (let y = 0; y < sheetArt.h; y++)
+    for (let x = 0; x < sheetArt.w; x++)
+      if (pixels[(y * sheetArt.w + x) * 4 + 3] > 40) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
-  if (bx < ax) return t;
-  const c = document.createElement('canvas');
-  c.width = bx - ax + 1;
-  c.height = by - ay + 1;
-  c.getContext('2d').drawImage(t, ax, ay, c.width, c.height, 0, 0, c.width, c.height);
-  return c;
+  if (maxX < minX) return frame;
+  const canvas = document.createElement('canvas');
+  canvas.width = maxX - minX + 1;
+  canvas.height = maxY - minY + 1;
+  canvas.getContext('2d').drawImage(frame, minX, minY, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 export function pickStarter({ host, cells, start, nameOf, typesOf, typeCol = TYPE_COL, icon, sheet, portrait, lineOf, blip }) {
   return new Promise((done) => {
     if (!document.getElementById('advStarterStyle')) {
-      const st = el('style');
-      st.id = 'advStarterStyle';
-      st.textContent = CSS;
-      document.head.append(st);
+      const style = makeElement('style');
+      style.id = 'advStarterStyle';
+      style.textContent = CSS;
+      document.head.append(style);
     }
-    const wrap = el('div', 'sp');
+    const wrap = makeElement('div', 'sp');
     wrap.setAttribute('role', 'dialog');
     wrap.setAttribute('aria-label', 'Choose your partner');
-    const panel = el('div', 'sp-panel'),
-      left = el('div', 'sp-left'),
-      right = el('div', 'sp-right');
+    const panel = makeElement('div', 'sp-panel'),
+      left = makeElement('div', 'sp-left'),
+      right = makeElement('div', 'sp-right');
     wrap.append(panel);
     panel.append(left, right);
     // (packed by type: grass in the first two columns, fire in the middle two, water in the last two, each type's own in order, so a partner
     //  not in the game yet leaves no hole in the middle of the grid, and each heading is said once. The blind judges, round 4)
     {
-      const by = [0, 1, 2].map((t) => cells.filter((c, i) => c && i % 3 === t)),
-        rows = Math.max(...by.map((l) => Math.ceil(l.length / 2)));
-      cells = Array.from({ length: rows * 6 }, (_, i) => by[Math.floor((i % 6) / 2)][Math.floor(i / 6) * 2 + (i % 2)] || null);
+      const byType = [0, 1, 2].map((typeIndex) => cells.filter((cell, i) => cell && i % 3 === typeIndex)),
+        rows = Math.max(...byType.map((list) => Math.ceil(list.length / 2)));
+      cells = Array.from({ length: rows * 6 }, (_, i) => byType[Math.floor((i % 6) / 2)][Math.floor(i / 6) * 2 + (i % 2)] || null);
     }
-    const short = innerHeight <= 520,
-      FK = short ? 3 : 4;
-    const stage = el('div', 'sp-stage'),
-      face = el('canvas', 'sp-face'),
-      body = el('canvas', 'sp-body'),
-      nm = el('div', 'sp-name'),
-      cat = el('div', 'sp-cat'),
-      tys = el('div', 'sp-tys'),
-      text = el('div', 'sp-text'),
-      line = el('div', 'sp-line');
+    const isShortScreen = innerHeight <= 520,
+      bodyScale = isShortScreen ? 3 : 4;
+    const stage = makeElement('div', 'sp-stage'),
+      face = makeElement('canvas', 'sp-face'),
+      body = makeElement('canvas', 'sp-body'),
+      nameBox = makeElement('div', 'sp-name'),
+      categoryBox = makeElement('div', 'sp-cat'),
+      typeChips = makeElement('div', 'sp-tys'),
+      text = makeElement('div', 'sp-text'),
+      evolutionRow = makeElement('div', 'sp-line');
+    // (the face canvas is still sized but no longer shown: round 4 took it off the stage; portrait is not used either)
     face.width = face.height = 40;
-    face.style.width = face.style.height = 40 * FK + 'px';
-    const info = el('div');
+    face.style.width = face.style.height = 40 * bodyScale + 'px';
+    const info = makeElement('div');
     info.style.cssText = 'display:flex;flex-direction:column;gap:6px;min-width:0';
-    info.append(nm, cat, tys);
-    const top = el('div');
+    info.append(nameBox, categoryBox, typeChips);
+    const top = makeElement('div');
     top.style.cssText = 'display:flex;align-items:flex-end;gap:10px';
     top.append(body);
     stage.append(top, info); // (one picture: the Pokémon itself, whole and large on its type's plate; the face beside it read as 'a crude crop of the same sprite'. Round 4)
-    const btns = el('div', 'sp-btns'),
-      ok = el('button', 'sp-btn'),
-      back = el('button', 'sp-btn back', 'Back');
-    btns.append(back, ok);
-    left.append(el('div', 'sp-kick', 'CHOOSE YOUR PARTNER'), stage, text, line, btns);
-    const cols = el('div', 'sp-cols');
-    for (const t of ['grass', 'fire', 'water']) {
-      const h = el('span', null, t.toUpperCase());
-      h.style.cssText = `grid-column:span 2;padding-bottom:3px;border-bottom:3px solid ${typeCol[t] || '#777'};color:#c9d0e6`;
-      cols.append(h);
+    const buttonRow = makeElement('div', 'sp-btns'),
+      chooseButton = makeElement('button', 'sp-btn'),
+      backButton = makeElement('button', 'sp-btn back', 'Back');
+    buttonRow.append(backButton, chooseButton);
+    left.append(makeElement('div', 'sp-kick', 'CHOOSE YOUR PARTNER'), stage, text, evolutionRow, buttonRow);
+    const headings = makeElement('div', 'sp-cols');
+    for (const type of ['grass', 'fire', 'water']) {
+      const heading = makeElement('span', null, type.toUpperCase());
+      heading.style.cssText = `grid-column:span 2;padding-bottom:3px;border-bottom:3px solid ${typeCol[type] || '#777'};color:#c9d0e6`;
+      headings.append(heading);
     }
-    const grid = el('div', 'sp-grid');
-    right.append(cols, grid);
+    const grid = makeElement('div', 'sp-grid');
+    right.append(headings, grid);
     // (an icon: the drawn part of its frame alone, at the largest whole multiple that fits its place, so a small Pokémon is not a speck in its cell)
-    const drawIcon = (c, key, room) => {
-      c.width = c.height = 1;
-      c.style.width = c.style.height = '0px';
-      icon(key).then((I) => {
-        if (!I?.img) return;
-        const src = cropped(I),
-          k = Math.max(1, Math.min(3, Math.floor((room / Math.max(src.width, src.height)) * 2) / 2));
-        /* (in half steps, so a 28-pixel icon is not shown at half the size of a 20-pixel one) */ c.width = src.width;
-        c.height = src.height;
-        c.getContext('2d').drawImage(src, 0, 0);
-        c.style.width = src.width * k + 'px';
-        c.style.height = src.height * k + 'px';
+    const drawIcon = (canvas, key, room) => {
+      canvas.width = canvas.height = 1;
+      canvas.style.width = canvas.style.height = '0px';
+      icon(key).then((art) => {
+        if (!art?.img) return;
+        const src = croppedFrame(art),
+          scale = Math.max(1, Math.min(3, Math.floor((room / Math.max(src.width, src.height)) * 2) / 2));
+        /* (in half steps, so a 28-pixel icon is not shown at half the size of a 20-pixel one) */ canvas.width = src.width;
+        canvas.height = src.height;
+        canvas.getContext('2d').drawImage(src, 0, 0);
+        canvas.style.width = src.width * scale + 'px';
+        canvas.style.height = src.height * scale + 'px';
       });
     };
-    const els = cells.map((c, i) => {
-      const b = el('button', 'sp-cell' + (!c ? ' gap' : c.off ? ' off' : ''));
-      if (c) {
-        const cv = el('canvas');
-        drawIcon(cv, c.key, short ? 44 : 54);
-        b.append(cv);
-        const u = el('u');
-        u.style.setProperty('--tc', typeCol[typesOf(c.key)[0]] || '#777');
-        b.append(u);
-        b.setAttribute('aria-label', nameOf(c.key));
-        b.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          if (!c.off) {
-            if (sel === i && e.pointerType !== 'mouse') return;
+    const cellButtons = cells.map((cell, i) => {
+      const button = makeElement('button', 'sp-cell' + (!cell ? ' gap' : cell.off ? ' off' : ''));
+      if (cell) {
+        const iconCanvas = makeElement('canvas');
+        drawIcon(iconCanvas, cell.key, isShortScreen ? 44 : 54);
+        button.append(iconCanvas);
+        const typeBar = makeElement('u');
+        typeBar.style.setProperty('--tc', typeCol[typesOf(cell.key)[0]] || '#777');
+        button.append(typeBar);
+        button.setAttribute('aria-label', nameOf(cell.key));
+        button.addEventListener('pointerdown', (event) => {
+          event.preventDefault();
+          if (!cell.off) {
+            if (selected === i && event.pointerType !== 'mouse') return;
             show(i);
           }
         });
-        b.addEventListener('dblclick', () => {
-          if (!c.off) finish(c.key);
+        button.addEventListener('dblclick', () => {
+          if (!cell.off) finish(cell.key);
         });
       }
-      grid.append(b);
-      return b;
+      grid.append(button);
+      return button;
     });
     const pickable = (i) => cells[i] && !cells[i].off;
-    let sel = -1,
-      seq = 0;
+    let selected = -1,
+      showCount = 0;
+    // shows cell i on the left: name, types, entry, the big picture and what it grows into (a late load for an older choice is dropped)
     const show = (i) => {
       if (!pickable(i)) return;
-      if (sel !== i && sel >= 0) blip?.();
-      els[sel]?.classList.remove('sel');
-      sel = i;
-      els[i].classList.add('sel');
-      els[i].scrollIntoView?.({ block: 'nearest' });
+      if (selected !== i && selected >= 0) blip?.();
+      cellButtons[selected]?.classList.remove('sel');
+      selected = i;
+      cellButtons[i].classList.add('sel');
+      cellButtons[i].scrollIntoView?.({ block: 'nearest' });
       const key = cells[i].key,
-        T = typesOf(key),
-        my = ++seq;
-      stage.style.setProperty('--tc', typeCol[T[0]] || '#5ab848');
-      nm.textContent = nameOf(key);
-      ok.textContent = `Choose ${nameOf(key)}`;
-      tys.replaceChildren(
-        ...T.map((t) => {
-          const s = el('span', 'sp-ty', t);
-          s.style.background = typeCol[t] || '#777';
-          return s;
+        types = typesOf(key),
+        thisShow = ++showCount;
+      stage.style.setProperty('--tc', typeCol[types[0]] || '#5ab848');
+      nameBox.textContent = nameOf(key);
+      chooseButton.textContent = `Choose ${nameOf(key)}`;
+      typeChips.replaceChildren(
+        ...types.map((type) => {
+          const chip = makeElement('span', 'sp-ty', type);
+          chip.style.background = typeCol[type] || '#777';
+          return chip;
         }),
       );
-      const E = entries?.[key];
-      cat.textContent = E?.cat ? `${E.cat} Pokémon` : '';
-      text.textContent = E?.text || '';
-      if (!entries)
-        entriesP.then(() => {
-          if (my === seq) {
-            const E2 = entries[key];
-            cat.textContent = E2?.cat ? `${E2.cat} Pokémon` : '';
-            text.textContent = E2?.text || '';
+      const entry = dexEntries?.[key];
+      categoryBox.textContent = entry?.cat ? `${entry.cat} Pokémon` : '';
+      text.textContent = entry?.text || '';
+      if (!dexEntries)
+        dexEntriesLoaded.then(() => {
+          if (thisShow === showCount) {
+            const loadedEntry = dexEntries[key];
+            categoryBox.textContent = loadedEntry?.cat ? `${loadedEntry.cat} Pokémon` : '';
+            text.textContent = loadedEntry?.text || '';
           }
         });
       body.width = body.height = 1;
       body.style.width = body.style.height = '0px';
-      sheet(key).then((sh) => {
-        if (my !== seq || !sh?.img?.width) return;
-        const c = cropped(sh);
-        body.width = c.width;
-        body.height = c.height;
-        body.getContext('2d').drawImage(c, 0, 0);
-        body.style.width = c.width * FK + 'px';
-        body.style.height = c.height * FK + 'px';
+      sheet(key).then((sheetArt) => {
+        if (thisShow !== showCount || !sheetArt?.img?.width) return;
+        const cropped = croppedFrame(sheetArt);
+        body.width = cropped.width;
+        body.height = cropped.height;
+        body.getContext('2d').drawImage(cropped, 0, 0);
+        body.style.width = cropped.width * bodyScale + 'px';
+        body.style.height = cropped.height * bodyScale + 'px';
       });
-      const L = (lineOf(key) || []).filter(Boolean);
-      line.replaceChildren();
-      if (L.length > 1) {
-        line.append(el('span', null, 'Grows into'));
-        L.slice(1).forEach((k, j) => {
-          if (j) line.append(el('i', null, '▸'));
-          const cv = el('canvas');
-          drawIcon(cv, k, 40);
-          line.append(cv, el('span', null, nameOf(k)));
+      const lineKeys = (lineOf(key) || []).filter(Boolean);
+      evolutionRow.replaceChildren();
+      if (lineKeys.length > 1) {
+        evolutionRow.append(makeElement('span', null, 'Grows into'));
+        lineKeys.slice(1).forEach((laterKey, j) => {
+          if (j) evolutionRow.append(makeElement('i', null, '▸'));
+          const iconCanvas = makeElement('canvas');
+          drawIcon(iconCanvas, laterKey, 40);
+          evolutionRow.append(iconCanvas, makeElement('span', null, nameOf(laterKey)));
         });
       }
     };
+    // moves the choice by (dx, dy) on the 6-wide grid, wrapping round, past empty and unavailable cells
     const move = (dx, dy) => {
-      let c = sel % 6,
-        r = Math.floor(sel / 6);
+      let column = selected % 6,
+        row = Math.floor(selected / 6);
       const rows = Math.ceil(cells.length / 6);
-      for (let n = 0; n < 12; n++) {
-        c = (c + dx + 6) % 6;
-        r = (r + dy + rows) % rows;
-        if (pickable(r * 6 + c)) {
-          show(r * 6 + c);
+      for (let tries = 0; tries < 12; tries++) {
+        column = (column + dx + 6) % 6;
+        row = (row + dy + rows) % rows;
+        if (pickable(row * 6 + column)) {
+          show(row * 6 + column);
           return;
         }
       }
@@ -266,24 +271,24 @@ export function pickStarter({ host, cells, start, nameOf, typesOf, typeCol = TYP
       wrap.remove();
       done(key);
     };
-    const onKey = (e) => {
-      const k = e.code;
-      if (['ArrowLeft', 'KeyA'].includes(k)) move(-1, 0);
-      else if (['ArrowRight', 'KeyD'].includes(k)) move(1, 0);
-      else if (['ArrowUp', 'KeyW'].includes(k)) move(0, -1);
-      else if (['ArrowDown', 'KeyS'].includes(k)) move(0, 1);
-      else if (['Enter', 'Space', 'KeyZ'].includes(k)) {
-        if (!e.repeat) finish(cells[sel].key);
-      } else if (['Escape', 'KeyX', 'Backspace'].includes(k)) finish(null);
+    const onKey = (event) => {
+      const code = event.code;
+      if (['ArrowLeft', 'KeyA'].includes(code)) move(-1, 0);
+      else if (['ArrowRight', 'KeyD'].includes(code)) move(1, 0);
+      else if (['ArrowUp', 'KeyW'].includes(code)) move(0, -1);
+      else if (['ArrowDown', 'KeyS'].includes(code)) move(0, 1);
+      else if (['Enter', 'Space', 'KeyZ'].includes(code)) {
+        if (!event.repeat) finish(cells[selected].key);
+      } else if (['Escape', 'KeyX', 'Backspace'].includes(code)) finish(null);
       else return;
-      e.preventDefault();
-      e.stopPropagation();
+      event.preventDefault();
+      event.stopPropagation();
     };
     addEventListener('keydown', onKey, true);
-    ok.addEventListener('click', () => finish(cells[sel].key));
-    back.addEventListener('click', () => finish(null));
+    chooseButton.addEventListener('click', () => finish(cells[selected].key));
+    backButton.addEventListener('click', () => finish(null));
     (host || document.body).append(wrap);
-    const first = cells.findIndex((c, i) => pickable(i) && (!start || c.key === start));
-    show(first >= 0 ? first : cells.findIndex((c, i) => pickable(i)));
+    const first = cells.findIndex((cell, i) => pickable(i) && (!start || cell.key === start));
+    show(first >= 0 ? first : cells.findIndex((cell, i) => pickable(i)));
   });
 }

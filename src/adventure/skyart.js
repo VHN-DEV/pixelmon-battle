@@ -5,10 +5,11 @@
 //                        hangs over, rock below in tilted strata lit from the left, roots and a vine, a stepped tip
 //   farCloudPixels(v) -> { w, h, data }  v: 0-3. A cloud far below, seen from above: a lit far edge, a flat body, a shaded near
 //                        edge, hard stepped outlines
-const hash = (x, y, s = 0) => {
-  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+// A repeatable noise value in [0, 1) for whole-number x, y and a seed: the same island is drawn every time.
+const hash = (x, y, seed = 0) => {
+  let mixed = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1274126177)) | 0;
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 1274126177);
+  return ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967296;
 };
 const INK = [28, 31, 58];
 const GRASS = [
@@ -33,154 +34,162 @@ const GRASS = [
     [40, 96, 30],
     [92, 164, 44],
   ];
+// The three islands: picture size (w, h), the turf top's half-width and half-depth (rx, ry), how far the rock hangs (deep).
 const ISLETS = [
   { w: 64, h: 60, rx: 30, ry: 9, deep: 46 },
   { w: 48, h: 66, rx: 22, ry: 7, deep: 54 },
   { w: 40, h: 40, rx: 18, ry: 6, deep: 30 },
 ];
-const islets = {};
+// pictures already drawn, by variant
+const isletCache = {};
 export function isletPixels(v = 0) {
-  if (islets[v]) return islets[v];
-  const I = ISLETS[v] || ISLETS[0],
-    { w, h, rx, ry, deep } = I,
+  if (isletCache[v]) return isletCache[v];
+  const islet = ISLETS[v] || ISLETS[0],
+    { w, h, rx: radiusX, ry: radiusY, deep } = islet,
     data = new Uint8ClampedArray(w * h * 4),
     cx = w / 2 - 0.5,
-    gy = ry + 1,
-    S = 700 + v * 31;
-  const put = (x, y, c) => {
+    groundY = radiusY + 1,
+    seed = 700 + v * 31;
+  const putPixel = (x, y, color) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const o = (y * w + x) * 4;
-    data[o] = c[0];
-    data[o + 1] = c[1];
-    data[o + 2] = c[2];
-    data[o + 3] = 255;
+    const offset = (y * w + x) * 4;
+    data[offset] = color[0];
+    data[offset + 1] = color[1];
+    data[offset + 2] = color[2];
+    data[offset + 3] = 255;
   };
-  const has = (x, y) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 0;
+  const isFilled = (x, y) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 0;
   // the rock: an upside-down hill, its outline stepped in bands, one side spur and a tip off centre
-  const tip = Math.round((hash(1, 2, S) - 0.5) * rx * 0.5),
-    half = (y) => {
-      const t = (y - gy) / deep;
-      if (t < 0 || t > 1) return -1;
-      const band = Math.floor((y - gy) / 5);
-      return Math.max(0, (rx - 2) * (1 - t) ** 0.62 + (hash(band, 3, S) - 0.5) * 3.2 - (t > 0.5 ? 1 : 0));
+  const tip = Math.round((hash(1, 2, seed) - 0.5) * radiusX * 0.5),
+    // the rock's half-width on row y (-1 off the rock): narrowing to the tip, uneven by 5-row bands, a step in at half depth
+    halfWidthAt = (y) => {
+      const fraction = (y - groundY) / deep;
+      if (fraction < 0 || fraction > 1) return -1;
+      const band = Math.floor((y - groundY) / 5);
+      return Math.max(0, (radiusX - 2) * (1 - fraction) ** 0.62 + (hash(band, 3, seed) - 0.5) * 3.2 - (fraction > 0.5 ? 1 : 0));
     };
-  const mid = (y) => cx + tip * Math.max(0, (y - gy) / deep) ** 1.4;
-  for (let y = gy; y <= gy + deep; y++) {
-    const hw = half(y),
-      m = mid(y);
-    if (hw < 0) continue;
-    for (let x = Math.round(m - hw); x <= Math.round(m + hw); x++) {
-      const u = hw ? (x - m) / hw : 0,
-        band = Math.floor((y - gy + (x - cx) * 0.18) / 5),
-        seam = (y - gy + Math.floor((x - cx) * 0.18)) % 5 === 0 && hash(x >> 2, band, S + 1) < 0.8;
-      let tone = u < -0.45 ? 4 : u < 0.05 ? 3 : u < 0.55 ? 2 : 1;
-      if (hash(band, 7, S) < 0.4) tone = Math.max(1, tone - 1); // (lit from the left, every other band a shade darker)
+  const middleAt = (y) => cx + tip * Math.max(0, (y - groundY) / deep) ** 1.4;
+  for (let y = groundY; y <= groundY + deep; y++) {
+    const halfWidth = halfWidthAt(y),
+      middle = middleAt(y);
+    if (halfWidth < 0) continue;
+    for (let x = Math.round(middle - halfWidth); x <= Math.round(middle + halfWidth); x++) {
+      const across = halfWidth ? (x - middle) / halfWidth : 0,
+        band = Math.floor((y - groundY + (x - cx) * 0.18) / 5),
+        seam = (y - groundY + Math.floor((x - cx) * 0.18)) % 5 === 0 && hash(x >> 2, band, seed + 1) < 0.8;
+      let tone = across < -0.45 ? 4 : across < 0.05 ? 3 : across < 0.55 ? 2 : 1;
+      if (hash(band, 7, seed) < 0.4) tone = Math.max(1, tone - 1); // (lit from the left, every other band a shade darker)
       if (seam) tone = Math.max(0, tone - 2);
-      else if (hash(x, y, S + 2) < 0.05) tone = Math.max(1, tone - 1);
-      else if (hash(x >> 1, y >> 1, S + 3) < 0.04 && tone < 4) tone++;
-      if (y - gy < 4) tone = Math.max(0, tone - (y - gy < 2 ? 2 : 1)); // (the turf's shadow on the rock under it)
-      put(x, y, ROCK[tone]);
+      else if (hash(x, y, seed + 2) < 0.05) tone = Math.max(1, tone - 1);
+      else if (hash(x >> 1, y >> 1, seed + 3) < 0.04 && tone < 4) tone++;
+      if (y - groundY < 4) tone = Math.max(0, tone - (y - groundY < 2 ? 2 : 1)); // (the turf's shadow on the rock under it)
+      putPixel(x, y, ROCK[tone]);
     }
   }
   // cracks: short dark lines down the face
   for (let k = 0; k < 5 + v; k++) {
-    const x0 = Math.round(cx + (hash(k, 11, S) - 0.5) * rx * 1.5),
-      y0 = gy + 4 + Math.floor(hash(k, 12, S) * deep * 0.5),
-      len = 3 + Math.floor(hash(k, 13, S) * 6);
-    for (let i = 0; i < len; i++) {
-      const x = x0 + (hash(k, i, S + 4) < 0.3 ? 1 : 0);
-      if (has(x, y0 + i) && has(x + 2, y0 + i) && has(x - 2, y0 + i)) put(x, y0 + i, ROCK[0]);
+    const x0 = Math.round(cx + (hash(k, 11, seed) - 0.5) * radiusX * 1.5),
+      y0 = groundY + 4 + Math.floor(hash(k, 12, seed) * deep * 0.5),
+      length = 3 + Math.floor(hash(k, 13, seed) * 6);
+    for (let i = 0; i < length; i++) {
+      const x = x0 + (hash(k, i, seed + 4) < 0.3 ? 1 : 0);
+      if (isFilled(x, y0 + i) && isFilled(x + 2, y0 + i) && isFilled(x - 2, y0 + i)) putPixel(x, y0 + i, ROCK[0]);
     }
   }
   // the turf: lit along its far rim, tufts, a few flowers; its near edge hangs over the rock in uneven teeth
-  const inTop = (x, y) => ((x - cx) / rx) ** 2 + ((y - gy + 1) / ry) ** 2 <= 1;
-  for (let y = 0; y <= gy + 4; y++)
+  const inTop = (x, y) => ((x - cx) / radiusX) ** 2 + ((y - groundY + 1) / radiusY) ** 2 <= 1;
+  for (let y = 0; y <= groundY + 4; y++)
     for (let x = 0; x < w; x++) {
-      const lipDrop = 1 + Math.floor(hash(x >> 1, 21, S) * 3.2),
-        on = inTop(x, y) || (y > gy - 1 && inTop(x, y - lipDrop) && y - lipDrop <= gy);
-      if (!on) continue;
-      const far = !inTop(x, y - 1) || !inTop(x, y - 2),
-        lip = (y >= gy - 1 && !inTop(x, y + 1 - 0)) || y > gy - 1,
-        n = hash(x >> 1, y, S + 5);
-      let c = GRASS[(x - cx) / rx < -0.2 ? 3 : (x - cx) / rx > 0.5 ? 1 : 2];
-      if (far) c = GRASS[4];
-      else if (lip) c = GRASS[y > gy ? 0 : 1];
-      else if (n < 0.1) c = GRASS[0];
-      else if (n > 0.9) c = GRASS[4];
-      put(x, y, c);
+      const lipDrop = 1 + Math.floor(hash(x >> 1, 21, seed) * 3.2),
+        isTurf = inTop(x, y) || (y > groundY - 1 && inTop(x, y - lipDrop) && y - lipDrop <= groundY);
+      if (!isTurf) continue;
+      const isFarRim = !inTop(x, y - 1) || !inTop(x, y - 2),
+        isLip = (y >= groundY - 1 && !inTop(x, y + 1 - 0)) || y > groundY - 1,
+        noise = hash(x >> 1, y, seed + 5);
+      let color = GRASS[(x - cx) / radiusX < -0.2 ? 3 : (x - cx) / radiusX > 0.5 ? 1 : 2];
+      if (isFarRim) color = GRASS[4];
+      else if (isLip) color = GRASS[y > groundY ? 0 : 1];
+      else if (noise < 0.1) color = GRASS[0];
+      else if (noise > 0.9) color = GRASS[4];
+      putPixel(x, y, color);
     }
   for (let k = 0; k < 3 + (v === 0 ? 2 : 0); k++) {
-    const x = Math.round(cx + (hash(k, 31, S) - 0.5) * rx * 1.3),
-      y = Math.round(gy - 1 + (hash(k, 32, S) - 0.6) * ry * 0.9);
+    const x = Math.round(cx + (hash(k, 31, seed) - 0.5) * radiusX * 1.3),
+      y = Math.round(groundY - 1 + (hash(k, 32, seed) - 0.6) * radiusY * 0.9);
     if (inTop(x, y) && inTop(x, y - 2) && inTop(x - 2, y) && inTop(x + 2, y)) {
-      put(x, y, k % 2 ? [255, 236, 120] : [255, 255, 255]);
-      put(x, y + 1, GRASS[0]);
+      putPixel(x, y, k % 2 ? [255, 236, 120] : [255, 255, 255]);
+      putPixel(x, y + 1, GRASS[0]);
     }
   }
   // a boulder on the turf (the broad island) and roots and a vine hanging under the lip
   if (v === 0) {
-    const bx = Math.round(cx + rx * 0.42),
-      by = gy - 3;
+    const boulderX = Math.round(cx + radiusX * 0.42),
+      boulderY = groundY - 3;
     for (let y = -3; y <= 0; y++)
       for (let x = -3; x <= 3; x++)
-        if (Math.abs(x) + (y < -2 ? 1 : 0) <= 3 - (y === -3 ? 1 : 0)) put(bx + x, by + y, ROCK[x < -1 ? 4 : x > 1 ? 2 : 3]);
-    for (let x = -2; x <= 3; x++) put(bx + x, by + 1, GRASS[0]);
+        if (Math.abs(x) + (y < -2 ? 1 : 0) <= 3 - (y === -3 ? 1 : 0))
+          putPixel(boulderX + x, boulderY + y, ROCK[x < -1 ? 4 : x > 1 ? 2 : 3]);
+    for (let x = -2; x <= 3; x++) putPixel(boulderX + x, boulderY + 1, GRASS[0]);
   }
   for (let k = 0; k < 4; k++) {
-    const x = Math.round(cx + (hash(k, 41, S) - 0.5) * rx * 1.4),
-      y0 = gy + 3,
-      len = 4 + Math.floor(hash(k, 42, S) * 7),
-      vine = k === 1;
-    if (!has(x, y0)) continue;
-    for (let i = 0; i < len; i++) {
-      const xx = x + (i > 2 && hash(k, i, S + 6) < 0.35 ? (k % 2 ? 1 : -1) : 0);
-      put(xx, y0 + i, (vine ? VINE : ROOT)[i % 3 === 0 ? 1 : 0]);
-      if (vine && i % 3 === 1) put(xx + 1, y0 + i, VINE[1]);
+    const x = Math.round(cx + (hash(k, 41, seed) - 0.5) * radiusX * 1.4),
+      y0 = groundY + 3,
+      length = 4 + Math.floor(hash(k, 42, seed) * 7),
+      isVine = k === 1;
+    if (!isFilled(x, y0)) continue;
+    for (let i = 0; i < length; i++) {
+      const strandX = x + (i > 2 && hash(k, i, seed + 6) < 0.35 ? (k % 2 ? 1 : -1) : 0);
+      putPixel(strandX, y0 + i, (isVine ? VINE : ROOT)[i % 3 === 0 ? 1 : 0]);
+      if (isVine && i % 3 === 1) putPixel(strandX + 1, y0 + i, VINE[1]);
     }
   }
   // inked round the outside
-  const src = new Uint8ClampedArray(data),
-    was = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
+  const before = new Uint8ClampedArray(data),
+    wasFilled = (x, y) => x >= 0 && y >= 0 && x < w && y < h && before[(y * w + x) * 4 + 3] > 0;
   for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) if (!was(x, y) && (was(x - 1, y) || was(x + 1, y) || was(x, y - 1) || was(x, y + 1))) put(x, y, INK);
-  return (islets[v] = { w, h, data });
+    for (let x = 0; x < w; x++)
+      if (!wasFilled(x, y) && (wasFilled(x - 1, y) || wasFilled(x + 1, y) || wasFilled(x, y - 1) || wasFilled(x, y + 1)))
+        putPixel(x, y, INK);
+  return (isletCache[v] = { w, h, data });
 }
+// The far clouds' tones (lit far edge, body, shaded near edge), and the pictures already drawn, by variant.
 const FAR = [
     [214, 234, 252],
     [186, 216, 246],
     [150, 190, 232],
   ],
-  fars = {};
+  farCloudCache = {};
 export function farCloudPixels(v = 0) {
-  if (fars[v]) return fars[v];
+  if (farCloudCache[v]) return farCloudCache[v];
   const w = 72 + (v % 2) * 24,
     h = 22 + (v >> 1) * 6,
     data = new Uint8ClampedArray(w * h * 4),
-    S = 900 + v * 17,
-    n = 4 + (v % 3);
-  const puffs = Array.from({ length: n }, (_, i) => ({
-    x: 12 + ((i + 0.5) * (w - 24)) / n + (hash(i, 1, S) - 0.5) * 6,
-    y: h * 0.5 + (hash(i, 2, S) - 0.5) * 5,
-    r: h * 0.3 + hash(i, 3, S) * h * 0.14,
+    seed = 900 + v * 17,
+    puffCount = 4 + (v % 3);
+  const puffs = Array.from({ length: puffCount }, (_, i) => ({
+    x: 12 + ((i + 0.5) * (w - 24)) / puffCount + (hash(i, 1, seed) - 0.5) * 6,
+    y: h * 0.5 + (hash(i, 2, seed) - 0.5) * 5,
+    r: h * 0.3 + hash(i, 3, seed) * h * 0.14,
   }));
-  const base = (x, y) =>
+  // a pixel is cloud when it is in a puff (squashed upright by 1.3) or in the flat body ellipse under them
+  const inCloud = (x, y) =>
     x >= 0 &&
     y >= 0 &&
     x < w &&
     y < h &&
-    (puffs.some((p) => (x - p.x) ** 2 + ((y - p.y) * 1.3) ** 2 <= p.r * p.r) ||
+    (puffs.some((puff) => (x - puff.x) ** 2 + ((y - puff.y) * 1.3) ** 2 <= puff.r * puff.r) ||
       ((x - w / 2) / (w / 2 - 8)) ** 2 + ((y - h * 0.56) / (h * 0.26)) ** 2 <= 1);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      if (!base(x, y)) continue;
-      const o = (y * w + x) * 4,
-        top = !base(x, y - 1) || !base(x, y - 2) || !base(x - 1, y - 1),
-        belly = !base(x, y + 1) || !base(x, y + 2);
-      const c = top ? FAR[0] : belly ? FAR[2] : FAR[1];
-      data[o] = c[0];
-      data[o + 1] = c[1];
-      data[o + 2] = c[2];
-      data[o + 3] = 255;
+      if (!inCloud(x, y)) continue;
+      const offset = (y * w + x) * 4,
+        isFarEdge = !inCloud(x, y - 1) || !inCloud(x, y - 2) || !inCloud(x - 1, y - 1),
+        isNearEdge = !inCloud(x, y + 1) || !inCloud(x, y + 2);
+      const color = isFarEdge ? FAR[0] : isNearEdge ? FAR[2] : FAR[1];
+      data[offset] = color[0];
+      data[offset + 1] = color[1];
+      data[offset + 2] = color[2];
+      data[offset + 3] = 255;
     }
-  return (fars[v] = { w, h, data });
+  return (farCloudCache[v] = { w, h, data });
 }

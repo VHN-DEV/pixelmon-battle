@@ -635,7 +635,7 @@ export const ITEMS = {
   tm_earthquake: { name: 'TM Earthquake', kind: 'tm', price: 0, move: 'venusaurO:Earthquake', desc: 'Teaches Earthquake.' },
 };
 // the Mega Stones, in dex order (ITEMS with `mega`): the Exchange sells them
-export const MEGA_STONES = Object.keys(ITEMS).filter((k) => ITEMS[k].mega);
+export const MEGA_STONES = Object.keys(ITEMS).filter((itemId) => ITEMS[itemId].mega);
 
 // Wild Pokémon by area (and every area's battle court). rate: encounter chance per tall-grass step (0 = no wild here).
 // Arena: the closest existing ranked arena; REGION.md notes where a new arena would fit better.
@@ -3562,10 +3562,20 @@ const POST_WILD = {
     ],
   },
 };
+// each [key, min, max, w] row becomes an entry shaped like the AREAS ones
 for (const [id, kinds] of Object.entries(POST_WILD))
   if (AREAS[id])
-    AREAS[id].post = Object.fromEntries(Object.entries(kinds).map(([k, L]) => [k, L.map(([key, min, max, w]) => ({ key, min, max, w }))]));
-export const postWild = (A, kind, s) => (s?.beaten?.champion_calder && A?.post?.[kind]) || [];
+    AREAS[id].post = Object.fromEntries(
+      Object.entries(kinds).map(([kind, entries]) => [kind, entries.map(([key, min, max, weight]) => ({ key, min, max, w: weight }))]),
+    );
+/**
+ * The post-game wild Pokémon of an area for one kind of encounter: its POST_WILD list once Calder is beaten, else none.
+ * @param {object} area an AREAS entry
+ * @param {string} kind the encounter kind ('grass', 'cave', ...)
+ * @param {object} save the player's save (save.beaten)
+ * @returns {{ key: string, min: number, max: number, w: number }[]} the entries (w: their weight), added to the area's own
+ */
+export const postWild = (area, kind, save) => (save?.beaten?.champion_calder && area?.post?.[kind]) || [];
 
 // ---- the post-game's veterans (the plan's r_aces, Sondre 2026-12-11 "Yes, all of part 2"): hard trainers after the Hall of Fame
 // (needsBeaten: champion_calder; their maps show them only then), Lv 66-75, held items, the smartest battle AI, and a Mega or
@@ -3693,7 +3703,7 @@ TRAINERS.rival_farwind = {
   needsBeaten: 'champion_calder',
   sight: 0,
   money: 6000,
-  team: TRAINERS.rival_6.team.map((e) => ({ ...e, level: e.level + 10 })),
+  team: TRAINERS.rival_6.team.map((member) => ({ ...member, level: member.level + 10 })),
   before: [
     "There you are, Champion. Farwind's halls are good, but they aren't you.",
     "Our first battle was in a lab. Let's see how far we have both come!",

@@ -7,27 +7,28 @@
 // (2026-12-06, the blind judges: "a flat radial gradient with faint rings and a static white silhouette". The stage is now built of
 //  flat bands of light with slow rays turning behind, motes rise the whole time, the white shape breathes as it changes, the
 //  change ends in a burst of rings and stars, and the line under it is a dark panel in the scene's own colours, not the cream box.)
-let W = 480;
-const H = 270,
+// the stage canvas: 270 tall, 480 to 660 wide (set to the window's shape on each play)
+let stageWidth = 480;
+const STAGE_HEIGHT = 270,
   CY = 118; // (CY: the middle of the rings and of the Pokémon; the words have the strip below)
 
 // a sheet's first frame (row 0, facing the camera), and the same frame as a white silhouette
-function frames(sp) {
-  const c = document.createElement('canvas');
-  c.width = sp.w;
-  c.height = sp.h;
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
-  g.drawImage(sp.img, 0, 0, sp.w, sp.h, 0, 0, sp.w, sp.h);
-  const s = document.createElement('canvas');
-  s.width = sp.w;
-  s.height = sp.h;
-  const sg = s.getContext('2d');
-  sg.drawImage(c, 0, 0);
-  sg.globalCompositeOperation = 'source-in';
-  sg.fillStyle = '#ffffff';
-  sg.fillRect(0, 0, sp.w, sp.h);
-  return { color: c, white: s, w: sp.w, h: sp.h };
+function frames(sheet) {
+  const canvas = document.createElement('canvas');
+  canvas.width = sheet.w;
+  canvas.height = sheet.h;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sheet.img, 0, 0, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
+  const silhouette = document.createElement('canvas');
+  silhouette.width = sheet.w;
+  silhouette.height = sheet.h;
+  const silhouetteCtx = silhouette.getContext('2d');
+  silhouetteCtx.drawImage(canvas, 0, 0);
+  silhouetteCtx.globalCompositeOperation = 'source-in';
+  silhouetteCtx.fillStyle = '#ffffff';
+  silhouetteCtx.fillRect(0, 0, sheet.w, sheet.h);
+  return { color: canvas, white: silhouette, w: sheet.w, h: sheet.h };
 }
 
 export function playEvolution({ host, from, to, names, sfx }) {
@@ -36,9 +37,9 @@ export function playEvolution({ host, from, to, names, sfx }) {
       done();
       return;
     }
-    W = Math.max(480, Math.min(660, Math.round((H * innerWidth) / Math.max(1, innerHeight) / 2) * 2)); // (a wide phone gets a wide stage: no black bars beside it)
-    const A = frames(from),
-      B = frames(to);
+    stageWidth = Math.max(480, Math.min(660, Math.round((STAGE_HEIGHT * innerWidth) / Math.max(1, innerHeight) / 2) * 2)); // (a wide phone gets a wide stage: no black bars beside it)
+    const fromArt = frames(from),
+      toArt = frames(to);
     const wrap = document.createElement('div');
     Object.assign(wrap.style, {
       position: 'fixed',
@@ -49,16 +50,16 @@ export function playEvolution({ host, from, to, names, sfx }) {
       alignItems: 'center',
       justifyContent: 'center',
     });
-    const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    Object.assign(cv.style, {
-      width: `min(100vw, ${((W / H) * 100).toFixed(2)}vh)`,
-      height: `min(${((H / W) * 100).toFixed(2)}vw, 100vh)`,
+    const canvas = document.createElement('canvas');
+    canvas.width = stageWidth;
+    canvas.height = STAGE_HEIGHT;
+    Object.assign(canvas.style, {
+      width: `min(100vw, ${((stageWidth / STAGE_HEIGHT) * 100).toFixed(2)}vh)`,
+      height: `min(${((STAGE_HEIGHT / stageWidth) * 100).toFixed(2)}vw, 100vh)`,
       imageRendering: 'pixelated',
     });
-    const cap = document.createElement('div');
-    Object.assign(cap.style, {
+    const caption = document.createElement('div');
+    Object.assign(caption.style, {
       position: 'absolute',
       left: '50%',
       bottom: '5vh',
@@ -70,33 +71,34 @@ export function playEvolution({ host, from, to, names, sfx }) {
       font: '800 clamp(16px, 2.2vw, 24px) Nunito, system-ui, sans-serif',
       textAlign: 'center',
     });
-    cap.className = 'hl-panel'; // (the frame and fill: uiskin.js)
-    const say = (t) => {
-      cap.textContent = t;
-      cap.style.display = t ? '' : 'none';
+    caption.className = 'hl-panel'; // (the frame and fill: uiskin.js)
+    const say = (text) => {
+      caption.textContent = text;
+      caption.style.display = text ? '' : 'none';
     };
     say(names?.from ? `What? ${names.from} is evolving!` : '');
-    wrap.append(cv, cap);
+    wrap.append(canvas, caption);
     (host || document.body).append(wrap);
-    const Z = Math.max(1, Math.min(5, Math.floor(176 / Math.max(from.w, from.h, to.w, to.h)))); // (both at one size, so the swap reads as one body changing)
-    const g = cv.getContext('2d');
-    g.imageSmoothingEnabled = false;
+    const zoom = Math.max(1, Math.min(5, Math.floor(176 / Math.max(from.w, from.h, to.w, to.h)))); // (both at one size, so the swap reads as one body changing)
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
     const sparks = [],
       motes = [],
       rings = [],
-      rnd = Math.random,
-      TH = Math.max(from.h, to.h) * Z;
-    const star = (x, y, n, col) => {
-      g.fillStyle = col;
+      random = Math.random,
+      bodyHeight = Math.max(from.h, to.h) * zoom;
+    // a star of light: one pixel with arms armLength long (0: the pixel alone)
+    const star = (x, y, armLength, color) => {
+      ctx.fillStyle = color;
       x = Math.round(x);
       y = Math.round(y);
-      g.fillRect(x, y, 1, 1);
-      if (n > 0) {
-        g.fillRect(x - n, y, n * 2 + 1, 1);
-        g.fillRect(x, y - n, 1, n * 2 + 1);
+      ctx.fillRect(x, y, 1, 1);
+      if (armLength > 0) {
+        ctx.fillRect(x - armLength, y, armLength * 2 + 1, 1);
+        ctx.fillRect(x, y - armLength, 1, armLength * 2 + 1);
       }
     };
-    let t = 0,
+    let tick = 0,
       raf = 0,
       closing = false,
       revealed = false;
@@ -104,174 +106,184 @@ export function playEvolution({ host, from, to, names, sfx }) {
     const GLOW = 45,
       SWAP = 240,
       FLASH = 30;
-    const swapShow = (f) => {
-      let at = 0,
-        len = 32,
-        i = 0;
-      while (at + len < f) {
-        at += len;
-        len = Math.max(3, len * 0.84);
-        i++;
+    // which one shows swapTick frames into the swap: the turns start 32 frames long and shrink by 0.84 each (3 at least)
+    const swapShow = (swapTick) => {
+      let turnStart = 0,
+        turnLength = 32,
+        turn = 0;
+      while (turnStart + turnLength < swapTick) {
+        turnStart += turnLength;
+        turnLength = Math.max(3, turnLength * 0.84);
+        turn++;
       }
-      return i % 2 === 0 ? 'A' : 'B';
+      return turn % 2 === 0 ? 'A' : 'B';
     };
-    const draw = (sp, shape, alpha = 1, scale = 1) => {
-      const s = Z * scale,
-        w = sp.w * s,
-        h = sp.h * s,
-        x = Math.round(W / 2 - w / 2),
+    // one of the two pictures, centred on the rings, in colour or as its white shape
+    const draw = (art, shape, alpha = 1, scale = 1) => {
+      const pixelScale = zoom * scale,
+        w = art.w * pixelScale,
+        h = art.h * pixelScale,
+        x = Math.round(stageWidth / 2 - w / 2),
         y = Math.round(CY - h / 2);
-      g.globalAlpha = alpha;
-      g.drawImage(shape === 'white' ? sp.white : sp.color, x, y, w, h);
-      g.globalAlpha = 1;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(shape === 'white' ? art.white : art.color, x, y, w, h);
+      ctx.globalAlpha = 1;
     };
     const finish = () => {
       if (closing) return;
       closing = true;
       cancelAnimationFrame(raf);
-      removeEventListener('keydown', key, true);
+      removeEventListener('keydown', onKey, true);
       wrap.remove();
       done();
     };
-    const key = (e) => {
-      if (revealed && ['Enter', 'Space', 'KeyZ', 'KeyX', 'Escape'].includes(e.code)) {
-        e.preventDefault();
-        e.stopPropagation();
+    const onKey = (event) => {
+      if (revealed && ['Enter', 'Space', 'KeyZ', 'KeyX', 'Escape'].includes(event.code)) {
+        event.preventDefault();
+        event.stopPropagation();
         finish();
       }
     };
-    addEventListener('keydown', key, true);
+    addEventListener('keydown', onKey, true);
     wrap.addEventListener('pointerdown', () => {
       if (revealed) finish();
     });
     const step = () => {
-      t++;
+      tick++;
       // the backdrop: a dark radial glow that brightens as the change nears
-      const p = Math.min(1, t / (GLOW + SWAP)),
-        swapping = t >= GLOW && t < GLOW + SWAP,
-        after = t >= GLOW + SWAP + FLASH;
+      const progress = Math.min(1, tick / (GLOW + SWAP)),
+        swapping = tick >= GLOW && tick < GLOW + SWAP,
+        isAfterFlash = tick >= GLOW + SWAP + FLASH;
       // the stage: flat bands of light, brighter as the change nears; slow rays turning behind; a floor of light under its feet
-      g.fillStyle = '#05060c';
-      g.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#05060c';
+      ctx.fillRect(0, 0, stageWidth, STAGE_HEIGHT);
       for (let i = 7; i >= 1; i--) {
-        const k = (1 - i / 8) ** 1.6,
-          q = after ? 0.75 : p;
-        g.fillStyle = `rgb(${Math.round(8 + (64 + 110 * q) * k)},${Math.round(10 + (78 + 104 * q) * k)},${Math.round(22 + (132 + 96 * q) * k)})`;
-        g.beginPath();
-        g.arc(W / 2, CY, 26 + i * 36, 0, Math.PI * 2);
-        g.fill();
+        const bandWeight = (1 - i / 8) ** 1.6,
+          brightness = isAfterFlash ? 0.75 : progress;
+        ctx.fillStyle = `rgb(${Math.round(8 + (64 + 110 * brightness) * bandWeight)},${Math.round(10 + (78 + 104 * brightness) * bandWeight)},${Math.round(22 + (132 + 96 * brightness) * bandWeight)})`;
+        ctx.beginPath();
+        ctx.arc(stageWidth / 2, CY, 26 + i * 36, 0, Math.PI * 2);
+        ctx.fill();
       }
-      g.fillStyle = `rgba(214,232,255,${0.05 + 0.09 * (after ? 0.8 : p)})`;
+      ctx.fillStyle = `rgba(214,232,255,${0.05 + 0.09 * (isAfterFlash ? 0.8 : progress)})`;
       for (let k = 0; k < 10; k++) {
-        const a = t * 0.006 + (k * Math.PI) / 5;
-        g.beginPath();
-        g.moveTo(W / 2, CY);
-        g.lineTo(W / 2 + Math.cos(a - 0.1) * 330, CY + Math.sin(a - 0.1) * 330);
-        g.lineTo(W / 2 + Math.cos(a + 0.1) * 330, CY + Math.sin(a + 0.1) * 330);
-        g.fill();
+        const angle = tick * 0.006 + (k * Math.PI) / 5;
+        ctx.beginPath();
+        ctx.moveTo(stageWidth / 2, CY);
+        ctx.lineTo(stageWidth / 2 + Math.cos(angle - 0.1) * 330, CY + Math.sin(angle - 0.1) * 330);
+        ctx.lineTo(stageWidth / 2 + Math.cos(angle + 0.1) * 330, CY + Math.sin(angle + 0.1) * 330);
+        ctx.fill();
       }
       for (let k = 0; k < 4; k++) {
-        const r = (t * 1.2 + k * 60) % 240;
-        g.strokeStyle = `rgba(200,230,255,${0.3 * (1 - r / 240) * p})`;
-        g.lineWidth = 2;
-        g.beginPath();
-        g.arc(W / 2, CY, r, 0, Math.PI * 2);
-        g.stroke();
+        const radius = (tick * 1.2 + k * 60) % 240;
+        ctx.strokeStyle = `rgba(200,230,255,${0.3 * (1 - radius / 240) * progress})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(stageWidth / 2, CY, radius, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      const fy = Math.round(CY + TH / 2 - 2);
-      g.fillStyle = 'rgba(4,6,16,.5)';
-      g.beginPath();
-      g.ellipse(W / 2, fy, 62, 11, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = `rgba(190,220,255,${0.18 + 0.3 * p})`;
-      g.beginPath();
-      g.ellipse(W / 2, fy, 52, 8, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(4,6,16,.55)';
-      g.beginPath();
-      g.ellipse(W / 2, fy, 30, 4, 0, 0, Math.PI * 2);
-      g.fill();
+      const floorY = Math.round(CY + bodyHeight / 2 - 2);
+      ctx.fillStyle = 'rgba(4,6,16,.5)';
+      ctx.beginPath();
+      ctx.ellipse(stageWidth / 2, floorY, 62, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(190,220,255,${0.18 + 0.3 * progress})`;
+      ctx.beginPath();
+      ctx.ellipse(stageWidth / 2, floorY, 52, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(4,6,16,.55)';
+      ctx.beginPath();
+      ctx.ellipse(stageWidth / 2, floorY, 30, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
       // motes of light rising round it, more of them as it nears
-      if (rnd() < 0.2 + 0.7 * p)
+      if (random() < 0.2 + 0.7 * progress)
         motes.push({
-          x: W / 2 + (rnd() - 0.5) * 240,
-          y: fy + 6 + rnd() * 20,
-          vy: -(0.5 + rnd() * 1.3),
-          life: 60 + rnd() * 60,
-          n: rnd() < 0.25 ? 1 : 0,
+          x: stageWidth / 2 + (random() - 0.5) * 240,
+          y: floorY + 6 + random() * 20,
+          vy: -(0.5 + random() * 1.3),
+          life: 60 + random() * 60,
+          n: random() < 0.25 ? 1 : 0,
         });
-      for (const m of motes) {
-        if (m.life <= 0) continue;
-        m.y += m.vy;
-        m.x += (W / 2 - m.x) * 0.004 * (swapping ? 2 : 0.4);
-        m.life--;
-        star(m.x, m.y, m.n, `rgba(${after ? '255,244,190' : '214,236,255'},${Math.min(0.9, m.life / 40)})`);
+      for (const mote of motes) {
+        if (mote.life <= 0) continue;
+        mote.y += mote.vy;
+        mote.x += (stageWidth / 2 - mote.x) * 0.004 * (swapping ? 2 : 0.4);
+        mote.life--;
+        star(mote.x, mote.y, mote.n, `rgba(${isAfterFlash ? '255,244,190' : '214,236,255'},${Math.min(0.9, mote.life / 40)})`);
       }
-      if (swapping || (t >= GLOW + SWAP && !after)) {
-        const pulse = 0.5 + 0.5 * Math.sin(t * 0.35);
-        g.fillStyle = `rgba(255,255,255,${0.1 + 0.12 * pulse})`;
-        g.beginPath();
-        g.arc(W / 2, CY, TH * 0.5 + 10 + pulse * 6, 0, Math.PI * 2);
-        g.fill();
+      if (swapping || (tick >= GLOW + SWAP && !isAfterFlash)) {
+        const pulse = 0.5 + 0.5 * Math.sin(tick * 0.35);
+        ctx.fillStyle = `rgba(255,255,255,${0.1 + 0.12 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(stageWidth / 2, CY, bodyHeight * 0.5 + 10 + pulse * 6, 0, Math.PI * 2);
+        ctx.fill();
       }
-      if (t < GLOW) {
-        draw(A, 'color');
-        draw(A, 'white', (t / GLOW) * 0.8);
-      } else if (t < GLOW + SWAP) {
-        const who = swapShow(t - GLOW);
-        draw(who === 'A' ? A : B, 'white', 1, 1 + 0.05 * Math.sin(t * 0.35));
-      } else if (t < GLOW + SWAP + FLASH) {
-        draw(B, 'white');
-        g.fillStyle = `rgba(255,255,255,${1 - (t - GLOW - SWAP) / FLASH})`;
-        g.fillRect(0, 0, W, H);
-        if (t === GLOW + SWAP + 1) sfx?.();
+      if (tick < GLOW) {
+        draw(fromArt, 'color');
+        draw(fromArt, 'white', (tick / GLOW) * 0.8);
+      } else if (tick < GLOW + SWAP) {
+        const who = swapShow(tick - GLOW);
+        draw(who === 'A' ? fromArt : toArt, 'white', 1, 1 + 0.05 * Math.sin(tick * 0.35));
+      } else if (tick < GLOW + SWAP + FLASH) {
+        draw(toArt, 'white');
+        ctx.fillStyle = `rgba(255,255,255,${1 - (tick - GLOW - SWAP) / FLASH})`;
+        ctx.fillRect(0, 0, stageWidth, STAGE_HEIGHT);
+        if (tick === GLOW + SWAP + 1) sfx?.();
       } else {
         if (!revealed) {
           revealed = true;
           say(names?.to ? `Congratulations! Your ${names.from} evolved into ${names.to}!` : '');
-          cap.append(Object.assign(document.createElement('span'), { textContent: ' ▼', style: 'color:#ffd34d;font-size:.7em' }));
+          caption.append(Object.assign(document.createElement('span'), { textContent: ' ▼', style: 'color:#ffd34d;font-size:.7em' }));
           for (let k = 0; k < 70; k++) {
-            const a = rnd() * Math.PI * 2,
-              v = 1.2 + rnd() * 4.2;
+            const angle = random() * Math.PI * 2,
+              speed = 1.2 + random() * 4.2;
             sparks.push({
-              x: W / 2,
+              x: stageWidth / 2,
               y: CY,
-              vx: Math.cos(a) * v,
-              vy: Math.sin(a) * v * 0.8 - 1,
-              life: 45 + rnd() * 50,
-              n: rnd() < 0.4 ? 2 : 1,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed * 0.8 - 1,
+              life: 45 + random() * 50,
+              n: random() < 0.4 ? 2 : 1,
               col: ['255,250,200', '255,255,255', '190,232,255'][k % 3],
             });
           }
           rings.push({ r: 8, v: 5 }, { r: 2, v: 3.4 });
         }
-        const k = Math.min(1, (t - GLOW - SWAP - FLASH) / 12);
-        draw(B, 'color', 1, 0.9 + 0.1 * k);
+        const growth = Math.min(1, (tick - GLOW - SWAP - FLASH) / 12);
+        draw(toArt, 'color', 1, 0.9 + 0.1 * growth);
       }
-      for (const r of rings) {
-        if (r.r > 320) continue;
-        r.r += r.v;
-        g.strokeStyle = `rgba(255,255,255,${Math.max(0, 0.8 * (1 - r.r / 320))})`;
-        g.lineWidth = 3;
-        g.beginPath();
-        g.arc(W / 2, CY, r.r, 0, Math.PI * 2);
-        g.stroke();
+      for (const ring of rings) {
+        if (ring.r > 320) continue;
+        ring.r += ring.v;
+        ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, 0.8 * (1 - ring.r / 320))})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(stageWidth / 2, CY, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      for (const s of sparks) {
-        if (s.life <= 0) continue;
-        s.x += s.vx;
-        s.y += s.vy;
-        s.vx *= 0.985;
-        s.vy = s.vy * 0.985 + 0.05;
-        s.life--;
-        star(s.x, s.y, s.life > 18 ? s.n : 0, `rgba(${s.col},${Math.min(1, s.life / 30)})`);
+      for (const spark of sparks) {
+        if (spark.life <= 0) continue;
+        spark.x += spark.vx;
+        spark.y += spark.vy;
+        spark.vx *= 0.985;
+        spark.vy = spark.vy * 0.985 + 0.05;
+        spark.life--;
+        star(spark.x, spark.y, spark.life > 18 ? spark.n : 0, `rgba(${spark.col},${Math.min(1, spark.life / 30)})`);
       }
-      if (after && t % 9 === 0) {
-        const a = rnd() * Math.PI * 2,
-          d = TH * 0.45 + rnd() * 46;
-        sparks.push({ x: W / 2 + Math.cos(a) * d, y: CY + Math.sin(a) * d * 0.8, vx: 0, vy: -0.25, life: 26, n: 2, col: '255,250,200' });
+      if (isAfterFlash && tick % 9 === 0) {
+        const angle = random() * Math.PI * 2,
+          distance = bodyHeight * 0.45 + random() * 46;
+        sparks.push({
+          x: stageWidth / 2 + Math.cos(angle) * distance,
+          y: CY + Math.sin(angle) * distance * 0.8,
+          vx: 0,
+          vy: -0.25,
+          life: 26,
+          n: 2,
+          col: '255,250,200',
+        });
       } // (it goes on twinkling while you look at it)
-      if (t > GLOW + SWAP + FLASH + 600) {
+      if (tick > GLOW + SWAP + FLASH + 600) {
         finish();
         return;
       } // (closes by itself after ten seconds)

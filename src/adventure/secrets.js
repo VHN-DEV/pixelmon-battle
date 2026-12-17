@@ -26,25 +26,26 @@ export const THREADS = [
 ];
 
 // is a thread still unfinished?
-export function undone(flags = {}, k) {
-  if (k === 'pylons') return PYLON_ROUTES.some((r) => !pylonOff(flags, r));
-  if (k === 'stones') return stonesLit(flags) < Object.keys(STONES).length;
-  if (k === 'caravan') return !flags['thread:caravan:secret'];
+export function undone(flags = {}, thread) {
+  if (thread === 'pylons') return PYLON_ROUTES.some((route) => !pylonOff(flags, route));
+  if (thread === 'stones') return stonesLit(flags) < Object.keys(STONES).length;
+  if (thread === 'caravan') return !flags['thread:caravan:secret'];
   return false;
 }
+// a legendary bird met, a Frontier symbol won (from the save's flags)
 export const legendMet = (flags = {}, id) => !!flags['legend:' + id];
 export const symbolWon = (flags = {}, id) => !!flags['symbol:' + id];
 
 // the five stars: [won, what it is] (the title is shown only once it is won)
 export function stars(save = {}, dexTotal = 0) {
-  const f = save.flags || {},
+  const flags = save.flags || {},
     caught = Object.keys(save.dex?.caught || {}).length;
   return [
-    [!!f.hallOfFame, 'Champion of Asterra'],
+    [!!flags.hallOfFame, 'Champion of Asterra'],
     [!!dexTotal && caught >= dexTotal, 'Every Pokémon caught'],
-    [THREADS.every(([k]) => !undone(f, k)), "Asterra's old stories, all of them"],
-    [LEGENDS.every(([id]) => legendMet(f, id)), 'The three birds met'],
-    [SYMBOLS.every(([id]) => symbolWon(f, id)), 'All four Frontier symbols'],
+    [THREADS.every(([thread]) => !undone(flags, thread)), "Asterra's old stories, all of them"],
+    [LEGENDS.every(([id]) => legendMet(flags, id)), 'The three birds met'],
+    [SYMBOLS.every(([id]) => symbolWon(flags, id)), 'All four Frontier symbols'],
   ];
 }
 
@@ -53,9 +54,10 @@ export function stars(save = {}, dexTotal = 0) {
 export function unfinishedMaps(flags = {}, MAPS = {}) {
   const out = new Set();
   if (!flags.hallOfFame) return out;
-  for (const r of PYLON_ROUTES) if (!pylonOff(flags, r)) out.add(r);
-  for (const r of Object.keys(STONES)) if (!flags['thread:stone:' + r]) out.add(r);
-  for (const m of Object.values(MAPS)) for (const n of m.npcs || []) if (n.legend && n.hideFlag && !flags[n.hideFlag]) out.add(m.id);
+  for (const route of PYLON_ROUTES) if (!pylonOff(flags, route)) out.add(route);
+  for (const route of Object.keys(STONES)) if (!flags['thread:stone:' + route]) out.add(route);
+  for (const map of Object.values(MAPS))
+    for (const npc of map.npcs || []) if (npc.legend && npc.hideFlag && !flags[npc.hideFlag]) out.add(map.id);
   return out;
 }
 export const CARAVAN_VISITS = CARAVAN.visitsForSecret;

@@ -52,29 +52,34 @@ const CSS = `
   @media (max-height: 520px) { .bm { gap: 10px; padding: 2vh 4vw; } .bm-main { flex-direction: row; gap: 26px; text-align: left; align-items: center; } .bm-text { align-items: flex-start; } .bm-open { margin-top: 6px; } .bm-case { padding: 6px 8px; gap: 5px; } .bm-slot { padding: 3px; } .bm-hint { display: none; } }
   @media (prefers-reduced-motion: reduce) { .bm-rays, .bm.lit .bm-shine, .bm.lit .bm-star { animation: none; } }
 `;
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
+// a new element with an optional class and text
+const makeElement = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text != null) element.textContent = text;
+  return element;
 };
-const sized = (c, k) => {
-  c.style.width = c.width * k + 'px';
-  c.style.height = c.height * k + 'px';
-  return c;
+// sets a canvas's CSS size to scale times its pixels
+const sized = (canvas, scale) => {
+  canvas.style.width = canvas.width * scale + 'px';
+  canvas.style.height = canvas.height * scale + 'px';
+  return canvas;
 };
-const white = (src) => {
-  const c = document.createElement('canvas');
-  c.width = src.width;
-  c.height = src.height;
-  const g = c.getContext('2d');
-  g.drawImage(src, 0, 0);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, c.width, c.height);
-  return c;
+// a white copy of a picture's shape (the shine that sweeps over it)
+const whiteSilhouette = (src) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = src.width;
+  canvas.height = src.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
 };
 
+/** Plays a reward moment (arguments in the header) and resolves once it is closed. roomy: the picture may take a larger share
+ *  of a tall screen (0.37 of its height, not 0.3). */
 export function playMoment({ host, art, tint = '#ffd34d', kick, name, from, note, row, reveal, sfx, label, roomy = false }) {
   return new Promise((done) => {
     if (!art?.width) {
@@ -82,113 +87,120 @@ export function playMoment({ host, art, tint = '#ffd34d', kick, name, from, note
       return;
     }
     if (!document.getElementById('advBadgeStyle')) {
-      const st = el('style');
-      st.id = 'advBadgeStyle';
-      st.textContent = CSS;
-      document.head.append(st);
+      const style = makeElement('style');
+      style.id = 'advBadgeStyle';
+      style.textContent = CSS;
+      document.head.append(style);
     }
     const vw = innerWidth,
       vh = innerHeight,
-      short = vh <= 520,
-      side = Math.max(art.width, art.height);
-    const K = Math.max(1, Math.min(12, Math.floor(Math.min(vw * (short ? 0.2 : 0.4), vh * (short ? 0.42 : roomy ? 0.37 : 0.3)) / side))); // the picture: a whole number of pixels
-    const wrap = el('div', 'bm');
+      isShortScreen = vh <= 520,
+      artSide = Math.max(art.width, art.height);
+    const scale = Math.max(
+      1,
+      Math.min(12, Math.floor(Math.min(vw * (isShortScreen ? 0.2 : 0.4), vh * (isShortScreen ? 0.42 : roomy ? 0.37 : 0.3)) / artSide)),
+    ); // the picture: a whole number of pixels
+    const wrap = makeElement('div', 'bm');
     wrap.style.setProperty('--tint', tint);
     wrap.setAttribute('role', 'dialog');
     if (label || name) wrap.setAttribute('aria-label', label || name);
-    const main = el('div', 'bm-main'),
-      bd = el('div', 'bm-badge'),
-      shine = sized(white(art), K);
-    sized(art, K);
+    const main = makeElement('div', 'bm-main'),
+      artBox = makeElement('div', 'bm-badge'),
+      shine = sized(whiteSilhouette(art), scale);
+    sized(art, scale);
     art.classList.add('bm-art');
     shine.classList.add('bm-shine');
-    bd.append(el('div', 'bm-rays'), el('div', 'bm-glow'), art, shine);
+    artBox.append(makeElement('div', 'bm-rays'), makeElement('div', 'bm-glow'), art, shine);
     for (let i = 0; i < 7; i++) {
-      const s = el('i', 'bm-star'),
-        a = (i / 7) * Math.PI * 2 + 0.5,
-        r = side * K * (0.62 + 0.14 * (i % 3));
-      s.style.left = `calc(50% + ${Math.round(Math.cos(a) * r)}px)`;
-      s.style.top = `calc(50% + ${Math.round(Math.sin(a) * r)}px)`;
-      s.style.animationDelay = `${(i * 0.37) % 1.9}s`;
-      bd.append(s);
+      const star = makeElement('i', 'bm-star'),
+        angle = (i / 7) * Math.PI * 2 + 0.5,
+        radius = artSide * scale * (0.62 + 0.14 * (i % 3));
+      star.style.left = `calc(50% + ${Math.round(Math.cos(angle) * radius)}px)`;
+      star.style.top = `calc(50% + ${Math.round(Math.sin(angle) * radius)}px)`;
+      star.style.animationDelay = `${(i * 0.37) % 1.9}s`;
+      artBox.append(star);
     }
-    const text = el('div', 'bm-text');
-    if (kick) text.append(el('div', 'bm-kick', kick));
-    text.append(el('div', 'bm-name', name || ''));
-    if (from) text.append(el('div', 'bm-from', from));
+    const text = makeElement('div', 'bm-text');
+    if (kick) text.append(makeElement('div', 'bm-kick', kick));
+    text.append(makeElement('div', 'bm-name', name || ''));
+    if (from) text.append(makeElement('div', 'bm-from', from));
     if (note?.text) {
-      const o = el('div', 'bm-open');
-      if (note.tag) o.append(el('b', '', note.tag));
-      o.append(el('span', '', note.text));
-      text.append(o);
+      const noteBox = makeElement('div', 'bm-open');
+      if (note.tag) noteBox.append(makeElement('b', '', note.tag));
+      noteBox.append(makeElement('span', '', note.text));
+      text.append(noteBox);
     }
-    main.append(bd, text);
-    const hint = el('div', 'bm-hint', matchMedia('(pointer: coarse)').matches ? 'Tap to go on' : 'Enter: go on');
+    main.append(artBox, text);
+    const hint = makeElement('div', 'bm-hint', matchMedia('(pointer: coarse)').matches ? 'Tap to go on' : 'Enter: go on');
     wrap.append(main, ...(row ? [row] : []), hint);
     (host || document.body).append(wrap);
     let ready = false,
       gone = false;
     const timers = [];
-    const at = (ms, f) =>
+    // schedule(): a timer that close() clears, and that does nothing once closed
+    const schedule = (ms, callback) =>
       timers.push(
         setTimeout(() => {
-          if (!gone) f();
+          if (!gone) callback();
         }, ms),
       );
     const close = () => {
       if (gone || !ready) return;
       gone = true;
       timers.forEach(clearTimeout);
-      removeEventListener('keydown', key, true);
+      removeEventListener('keydown', onKey, true);
       wrap.classList.remove('on');
       setTimeout(() => {
         wrap.remove();
         done();
       }, 220);
     };
-    const key = (e) => {
-      const acts = CTL.actionsOf(e.code);
-      e.preventDefault();
-      e.stopPropagation();
-      if (acts.includes('a') || acts.includes('b') || e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') close();
+    const onKey = (event) => {
+      const actions = CTL.actionsOf(event.code);
+      event.preventDefault();
+      event.stopPropagation();
+      if (actions.includes('a') || actions.includes('b') || event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape')
+        close();
     }; // (every key stops here: the map must not move under it)
-    addEventListener('keydown', key, true);
+    addEventListener('keydown', onKey, true);
     wrap.addEventListener('pointerup', close);
     requestAnimationFrame(() => wrap.classList.add('on'));
-    at(260, () => {
+    schedule(260, () => {
       wrap.classList.add('drop');
       try {
         sfx?.();
       } catch {}
     });
-    at(700, () => wrap.classList.add('lit'));
+    schedule(700, () => wrap.classList.add('lit'));
     if (reveal)
-      at(1750, () => {
+      schedule(1750, () => {
         try {
           reveal();
         } catch {}
       });
-    at(reveal ? 2100 : 1500, () => {
+    schedule(reveal ? 2100 : 1500, () => {
       ready = true;
       wrap.classList.add('ready');
     });
-    at(60000, () => {
+    schedule(60000, () => {
       ready = true;
       close();
     }); // (it closes by itself after a minute)
   });
 }
 
+/** A badge won: its hero picture, "BADGE n OF total", the leader and the gym, what it unlocks, and the case of badges under it
+ *  where the new one lights up as its turn comes. */
 export function playBadge({ host, id, name, order, total = 8, gym, leader, unlock, ids = [], have = [], sfx, blip }) {
-  const k = innerWidth < 520 ? 1 : 2,
-    row = ids.length ? el('div', 'bm-case') : null,
-    got = new Set(have);
+  const slotScale = innerWidth < 520 ? 1 : 2,
+    row = ids.length ? makeElement('div', 'bm-case') : null,
+    owned = new Set(have);
   let slotNew = null; // the row of eight: the new one dark until its turn
-  for (const g of ids) {
-    const s = el('div', 'bm-slot' + (g === id ? ' new' : ''));
-    s.append(sized(badgeCanvas(g, g === id || !got.has(g)), k));
-    if (g === id) slotNew = s;
-    row.append(s);
+  for (const gymId of ids) {
+    const slot = makeElement('div', 'bm-slot' + (gymId === id ? ' new' : ''));
+    slot.append(sized(badgeCanvas(gymId, gymId === id || !owned.has(gymId)), slotScale));
+    if (gymId === id) slotNew = slot;
+    row.append(slot);
   }
   return playMoment({
     host,
@@ -203,7 +215,7 @@ export function playBadge({ host, id, name, order, total = 8, gym, leader, unloc
     sfx,
     reveal: slotNew
       ? () => {
-          slotNew.replaceChildren(sized(badgeCanvas(id), k));
+          slotNew.replaceChildren(sized(badgeCanvas(id), slotScale));
           slotNew.classList.add('pop');
           blip?.();
         }

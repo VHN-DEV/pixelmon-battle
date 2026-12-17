@@ -2,6 +2,8 @@
 // gym 3"). ADVENTURE_CAP=gym3 on the server: the maps open are those reached from home without crossing the shut exits; past
 // them the road is closed (the page says so), the server refuses battles, wild Pokémon, items and saves there, and beating the
 // leader plays "to be continued". Read by web/adventure/ow.js and server/adventure.mjs.
+// each cap: leader (beating them plays "to be continued", ow.js), badges, shut (the exits closed both ways, as [map, map]) and
+// closed (the lines said at a shut road)
 export const CAPS = {
   gym3: {
     leader: 'leader_maris',
@@ -15,20 +17,24 @@ export const CAPS = {
 };
 // the open maps: everything reached from home by edges and warps, never through a shut exit (a map's own rooms come with it)
 export function capMaps(MAPS, name) {
-  const C = CAPS[name];
-  if (!C) return null;
-  const shut = new Set(C.shut.flatMap(([a, b]) => [`${a}>${b}`, `${b}>${a}`])),
+  // (null for an unknown cap name; a breadth-first walk from home)
+  const cap = CAPS[name];
+  if (!cap) return null;
+  const shut = new Set(cap.shut.flatMap(([mapA, mapB]) => [`${mapA}>${mapB}`, `${mapB}>${mapA}`])),
     seen = new Set(['home']),
-    q = ['home'];
-  while (q.length) {
-    const id = q.shift(),
-      m = MAPS[id];
-    if (!m) continue;
-    const next = [...['north', 'south', 'east', 'west'].map((e) => m[e]?.to).filter(Boolean), ...(m.warps || []).map((w) => w.to)];
+    queue = ['home'];
+  while (queue.length) {
+    const id = queue.shift(),
+      map = MAPS[id];
+    if (!map) continue;
+    const next = [
+      ...['north', 'south', 'east', 'west'].map((side) => map[side]?.to).filter(Boolean),
+      ...(map.warps || []).map((warp) => warp.to),
+    ];
     for (const to of next)
       if (MAPS[to] && !seen.has(to) && !shut.has(`${id}>${to}`)) {
         seen.add(to);
-        q.push(to);
+        queue.push(to);
       }
   }
   return seen;

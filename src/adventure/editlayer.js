@@ -7,62 +7,73 @@
 import EDITS from './edits.js';
 export { EDITS };
 // in build(), after the spacing scale: the object list and the tiles painted by hand
+// E (here and in mapPeople) is one map's edits: EDITS.maps[id].
 export function mapDef(def) {
   const E = EDITS.maps?.[def.id];
   if (!E || def.edited) return def;
   return {
     ...def,
     edited: true,
-    ...(E.objects ? { objects: E.objects.map((o) => ({ ...o })) } : {}),
+    ...(E.objects ? { objects: E.objects.map((object) => ({ ...object })) } : {}),
     ...(E.tiles ? { tiles: E.tiles } : {}),
-    ...(E.warps ? { warps: E.warps.map((w) => ({ ...w })) } : {}),
+    ...(E.warps ? { warps: E.warps.map((warp) => ({ ...warp })) } : {}),
   };
 }
-export function paintTiles(def, g) {
-  for (const [k, ch] of Object.entries(def.tiles || {})) {
-    const [x, y] = k.split(',').map(Number);
-    if (g[y]?.[x] !== undefined) g[y][x] = ch;
+/**
+ * Paints the tiles drawn by hand in the Maker into a map's grid, after build() has painted its own.
+ * @param {object} def the map definition, after mapDef(): def.tiles is { 'x,y': tile letter } (none when not edited)
+ * @param {string[][]} grid the map's rows of tile letters, changed in place; a cell outside the grid is skipped
+ */
+export function paintTiles(def, grid) {
+  for (const [cell, ch] of Object.entries(def.tiles || {})) {
+    const [x, y] = cell.split(',').map(Number);
+    if (grid[y]?.[x] !== undefined) grid[y][x] = ch;
   }
 }
 // after MAPS is complete (side people included): the people moved, changed, removed or added
 export function mapPeople(MAPS) {
   for (const [id, E] of Object.entries(EDITS.maps || {})) {
-    const m = MAPS[id];
-    if (!m) continue;
+    const map = MAPS[id];
+    if (!map) continue;
     if (E.npcs)
-      m.npcs = (m.npcs || []).flatMap((n) => {
-        const o = E.npcs[n.id];
-        if (!o) return [n];
-        if (o.gone) return [];
-        const { gone, ...rest } = o;
-        return [Object.assign(n, rest)];
+      map.npcs = (map.npcs || []).flatMap((npc) => {
+        const npcEdit = E.npcs[npc.id];
+        if (!npcEdit) return [npc];
+        if (npcEdit.gone) return [];
+        const { gone, ...changes } = npcEdit;
+        return [Object.assign(npc, changes)];
       });
-    for (const n of E.add || []) if (!(m.npcs ||= []).some((o) => o.id === n.id)) m.npcs.push({ ...n });
+    for (const newNpc of E.add || []) if (!(map.npcs ||= []).some((npc) => npc.id === newNpc.id)) map.npcs.push({ ...newNpc });
     // signs (by where they stood, 'x,y': a signpost, a mailbox, a locked door's note, a berry tree) and items (by id): moved or reworded.
     // (the signpost's own tile moves through E.tiles; _orig keeps where it stood, for the editor)
-    for (const [k, o] of Object.entries(E.signs || {})) {
-      const sg = (m.signs || []).find((q) => (q._orig || `${q.x},${q.y}`) === k);
-      if (!sg) continue;
-      if (o.gone) {
-        m.signs = m.signs.filter((q) => q !== sg);
+    for (const [origin, signEdit] of Object.entries(E.signs || {})) {
+      const sign = (map.signs || []).find((candidate) => (candidate._orig || `${candidate.x},${candidate.y}`) === origin);
+      if (!sign) continue;
+      if (signEdit.gone) {
+        map.signs = map.signs.filter((other) => other !== sign);
         continue;
       }
-      sg._orig = k;
-      Object.assign(sg, o);
+      sign._orig = origin;
+      Object.assign(sign, signEdit);
     }
-    for (const [k, o] of Object.entries(E.items || {})) {
-      const it = (m.items || []).find((q) => q.id === k);
-      if (!it) continue;
-      if (o.gone) {
-        m.items = m.items.filter((q) => q !== it);
+    for (const [itemId, itemEdit] of Object.entries(E.items || {})) {
+      const item = (map.items || []).find((candidate) => candidate.id === itemId);
+      if (!item) continue;
+      if (itemEdit.gone) {
+        map.items = map.items.filter((other) => other !== item);
         continue;
       }
-      Object.assign(it, o);
+      Object.assign(item, itemEdit);
     }
   }
 }
+/**
+ * Lays the Maker's area, trainer and NPC edits over world.js's tables, in place. Each edited entry becomes a copy with the
+ * edited fields on top; an id the table does not have yet is added.
+ * @param {{ AREAS: object, TRAINERS: object, NPCS: object }} tables world.js's tables, by id
+ */
 export function worldData({ AREAS, TRAINERS, NPCS }) {
-  for (const [id, a] of Object.entries(EDITS.areas || {})) AREAS[id] = { ...(AREAS[id] || {}), ...a };
-  for (const [id, t] of Object.entries(EDITS.trainers || {})) TRAINERS[id] = { ...(TRAINERS[id] || {}), ...t };
-  for (const [id, n] of Object.entries(EDITS.npcs || {})) NPCS[id] = { ...(NPCS[id] || {}), ...n };
+  for (const [id, areaEdit] of Object.entries(EDITS.areas || {})) AREAS[id] = { ...(AREAS[id] || {}), ...areaEdit };
+  for (const [id, trainerEdit] of Object.entries(EDITS.trainers || {})) TRAINERS[id] = { ...(TRAINERS[id] || {}), ...trainerEdit };
+  for (const [id, npcEdit] of Object.entries(EDITS.npcs || {})) NPCS[id] = { ...(NPCS[id] || {}), ...npcEdit };
 }

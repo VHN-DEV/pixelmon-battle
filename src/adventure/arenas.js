@@ -26,7 +26,7 @@
 export const KINDS = ['grass', 'surf', 'fish', 'dive', 'cave', 'sky', 'trainer', 'night', 'legend'];
 
 // palettes, light to dark where it matters
-const PAL = {
+const PALETTES = {
   meadow: {
     base: [
       [104, 176, 72],
@@ -723,7 +723,7 @@ const PAL = {
   },
 };
 // a gym's or hall's room colours: floor tiles (a, b), grout, the court's lines, the walls, the banner
-const ROOM = {
+const ROOM_COLORS = {
   corriden: {
     a: [196, 222, 240],
     b: [176, 206, 232],
@@ -1812,6 +1812,12 @@ export const LEGEND_PLACE = {
   legend_sky: 'stormcrest',
 };
 
+/**
+ * The place whose look a map's battles get: the map itself when it is a place, else its MAP_PLACE entry, else the map's id
+ * without a building's suffix (_center, _mart, _house2, _gym_b1, ...) when that is a place.
+ * @param {string} map a map id
+ * @returns {string|null} a PLACES key, or null when the map has none
+ */
 export const placeOf = (map) =>
   PLACES[map]
     ? map
@@ -1824,45 +1830,46 @@ export const placeOf = (map) =>
         : null;
 // the arena key for a battle on a map: what kind of battle it is picks the look (a kind the place has no look for: its trainer look)
 export function arenaFor(map, kind = 'trainer') {
-  const p = placeOf(map) || 'route1',
-    P = PLACES[p],
-    k = P.kinds.includes(kind)
+  const placeKey = placeOf(map) || 'route1',
+    recipe = PLACES[placeKey],
+    look = recipe.kinds.includes(kind)
       ? kind
       : kind === 'night' || kind === 'legend'
         ? 'trainer'
-        : kind === 'grass' && P.kinds.includes('cave')
+        : kind === 'grass' && recipe.kinds.includes('cave')
           ? 'cave'
           : 'trainer';
-  return `hl:${p}:${k}`;
+  return `hl:${placeKey}:${look}`;
 }
 // the scene a key stands for: the place's recipe, its palettes resolved, and the kind
 export function sceneOf(key) {
-  const m = /^hl:([a-z0-9_]+):([a-z]+)$/.exec(String(key || ''));
-  if (!m || !PLACES[m[1]] || !KINDS.includes(m[2])) return null;
-  let P = PLACES[m[1]];
+  const match = /^hl:([a-z0-9_]+):([a-z]+)$/.exec(String(key || ''));
+  if (!match || !PLACES[match[1]] || !KINDS.includes(match[2])) return null;
+  let recipe = PLACES[match[1]];
   // up in the sky (a flying mount's wild encounters): a cloud-top ledge under the place's own sky, whatever the ground below
-  if (m[2] === 'sky' && P.ground !== 'air')
-    P = {
-      ...P,
+  if (match[2] === 'sky' && recipe.ground !== 'air')
+    recipe = {
+      ...recipe,
       ground: 'air',
       pal: 'sky',
       court: 'none',
       props: ['cloudpuffs'],
-      sig: (P.sig || []).filter((g) => /spire|floatrocks|moon/.test(g)),
-      back: /sky|void/.test(P.back) ? P.back : 'sky',
+      sig: (recipe.sig || []).filter((landmark) => /spire|floatrocks|moon/.test(landmark)),
+      back: /sky|void/.test(recipe.back) ? recipe.back : 'sky',
       roofs: null,
     };
   return {
     key,
-    place: m[1],
-    kind: m[2],
-    ...P,
-    palName: P.pal || 'meadow',
-    pal: PAL[P.pal] || PAL.meadow,
-    room: P.room ? ROOM[P.room] : null,
-    roomKey: P.room || null,
-    waterPal: PAL[P.water] || PAL.sea,
-    seabed: PAL.seabed,
+    place: match[1],
+    kind: match[2],
+    ...recipe,
+    palName: recipe.pal || 'meadow',
+    pal: PALETTES[recipe.pal] || PALETTES.meadow,
+    room: recipe.room ? ROOM_COLORS[recipe.room] : null,
+    roomKey: recipe.room || null,
+    waterPal: PALETTES[recipe.water] || PALETTES.sea,
+    seabed: PALETTES.seabed,
   };
 }
+/** Whether an arena key is one of Asterra's own ('hl:<place>:<kind>'), not one of the engine's courts. */
 export const isAsterraArena = (key) => typeof key === 'string' && key.startsWith('hl:');

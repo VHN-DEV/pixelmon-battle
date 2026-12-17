@@ -32,40 +32,52 @@ const BEHIND = {
   bighouse: 1,
 }; // (center, bighouse: the Asterra kit's healing house and big houses, their roofs over the row behind them, 2026-12-03)
 const HOUSES = new Set(['house', 'bighouse', 'center', 'mart', 'gym', 'lab']);
-function tidy(def, g) {
-  const H = def.h,
-    Wd = def.w,
-    at = (x, y) => g[y]?.[x],
-    set = (x, y, c) => {
-      if (g[y]?.[x] !== undefined) g[y][x] = c;
+/**
+ * Tidies the ground round an outdoor map's buildings, in place: a plank deck round a house standing in water, no trees in
+ * front of a house or beside its front, and a path from every door to the nearest road (a breadth-first search over open
+ * ground; a door with no way to a road stops the build with an error).
+ * @param {object} def the map definition (its objects, w, h)
+ * @param {string[][]} grid the map's rows of tile letters
+ */
+function tidy(def, grid) {
+  const height = def.h,
+    width = def.w,
+    at = (x, y) => grid[y]?.[x],
+    set = (x, y, tile) => {
+      if (grid[y]?.[x] !== undefined) grid[y][x] = tile;
     };
-  const foot = new Set();
-  for (const o of def.objects || [])
-    if (!o.flat && !['vent', 'lilypads', 'cavemouth', 'lightshaft', 'bird', 'cat', 'wateringcan'].includes(o.kind))
-      for (let j = o.y; j < o.y + (o.h || 1); j++) for (let i = o.x; i < o.x + (o.w || 1); i++) foot.add(j * Wd + i);
-  const houses = (def.objects || []).filter((o) => HOUSES.has(o.kind));
+  const footprint = new Set();
+  for (const object of def.objects || [])
+    if (!object.flat && !['vent', 'lilypads', 'cavemouth', 'lightshaft', 'bird', 'cat', 'wateringcan'].includes(object.kind))
+      for (let j = object.y; j < object.y + (object.h || 1); j++)
+        for (let i = object.x; i < object.x + (object.w || 1); i++) footprint.add(j * width + i);
+  const houses = (def.objects || []).filter((object) => HOUSES.has(object.kind));
   // a house standing in water gets a plank deck round it (Pearlcove's lagoon house, the harbour)
-  for (const o of houses)
-    for (let j = o.y - 1; j <= o.y + o.h; j++) for (let i = o.x - 1; i <= o.x + o.w; i++) if ('wq'.includes(at(i, j) || '')) set(i, j, 'B');
+  for (const house of houses)
+    for (let j = house.y - 1; j <= house.y + house.h; j++)
+      for (let i = house.x - 1; i <= house.x + house.w; i++) if ('wq'.includes(at(i, j) || '')) set(i, j, 'B');
   // trees whose crowns would cover a building: none in the two rows in front of it, none at its sides
-  for (const o of houses) {
-    for (let j = o.y + o.h; j <= o.y + o.h + 3; j++) for (let i = o.x - 1; i <= o.x + o.w; i++) if (at(i, j) === 'T') set(i, j, '.');
-    for (let j = o.y + o.h - 2; j < o.y + o.h; j++) for (const i of [o.x - 1, o.x + o.w]) if (at(i, j) === 'T') set(i, j, '.');
+  for (const house of houses) {
+    for (let j = house.y + house.h; j <= house.y + house.h + 3; j++)
+      for (let i = house.x - 1; i <= house.x + house.w; i++) if (at(i, j) === 'T') set(i, j, '.');
+    for (let j = house.y + house.h - 2; j < house.y + house.h; j++)
+      for (const i of [house.x - 1, house.x + house.w]) if (at(i, j) === 'T') set(i, j, '.');
   } // (beside its front only: trees behind the roof hide nothing)
   // a road from every door: the doorstep, then the shortest walk to the nearest road
   const road = new Set();
-  for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) if ('pBQ='.includes(at(x, y))) road.add(y * Wd + x);
-  const walk = (x, y) => x >= 0 && y >= 0 && x < Wd && y < H && !foot.has(y * Wd + x) && !SOLID.has(at(x, y)) && !'wqh'.includes(at(x, y));
-  for (const o of houses) {
-    if (o.door == null) continue;
-    const fx = o.x + o.door,
-      fy = o.y + o.h;
-    if (!walk(fx, fy) && !foot.has(fy * Wd + fx)) set(fx, fy, '.');
-    const prev = new Map([[fy * Wd + fx, -1]]),
-      q = [[fx, fy]];
-    let hit = null;
-    while (q.length && hit == null) {
-      const [x, y] = q.shift();
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if ('pBQ='.includes(at(x, y))) road.add(y * width + x);
+  const canWalk = (x, y) =>
+    x >= 0 && y >= 0 && x < width && y < height && !footprint.has(y * width + x) && !SOLID.has(at(x, y)) && !'wqh'.includes(at(x, y));
+  for (const house of houses) {
+    if (house.door == null) continue;
+    const stepX = house.x + house.door,
+      stepY = house.y + house.h;
+    if (!canWalk(stepX, stepY) && !footprint.has(stepY * width + stepX)) set(stepX, stepY, '.');
+    const cameFrom = new Map([[stepY * width + stepX, -1]]),
+      queue = [[stepX, stepY]];
+    let roadTile = null;
+    while (queue.length && roadTile == null) {
+      const [x, y] = queue.shift();
       for (const [dx, dy] of [
         [0, 1],
         [1, 0],
@@ -74,20 +86,20 @@ function tidy(def, g) {
       ]) {
         const X = x + dx,
           Y = y + dy,
-          k = Y * Wd + X;
-        if (prev.has(k) || !walk(X, Y)) continue;
-        prev.set(k, y * Wd + x);
-        if (road.has(k)) {
-          hit = k;
+          tileIndex = Y * width + X;
+        if (cameFrom.has(tileIndex) || !canWalk(X, Y)) continue;
+        cameFrom.set(tileIndex, y * width + x);
+        if (road.has(tileIndex)) {
+          roadTile = tileIndex;
           break;
         }
-        q.push([X, Y]);
+        queue.push([X, Y]);
       }
     }
-    if (hit == null) throw new Error(`${def.id}: the door at ${fx},${fy - 1} has no way to a road`);
-    for (let k = prev.get(hit); k !== -1 && k != null; k = prev.get(k)) {
-      const x = k % Wd,
-        y = Math.floor(k / Wd);
+    if (roadTile == null) throw new Error(`${def.id}: the door at ${stepX},${stepY - 1} has no way to a road`);
+    for (let tileIndex = cameFrom.get(roadTile); tileIndex !== -1 && tileIndex != null; tileIndex = cameFrom.get(tileIndex)) {
+      const x = tileIndex % width,
+        y = Math.floor(tileIndex / width);
       if ('.,g'.includes(at(x, y))) set(x, y, 'p');
     }
   }
@@ -96,152 +108,173 @@ function tidy(def, g) {
 // def.scale grows a map's layout by that factor while every object keeps its size, so the room between things grows. Painted
 // shapes and positions scale; a door, a one-row ledge, a signpost stay one tile (a sign grown to 2x2 showed four boards, one with text: Sondre 2026-11-29); anything standing in or next to an object (its sign, its
 // door warp, the person at its counter) moves with that object. The maps that lead in follow in the pass after MAPS is built.
-function scaleDef(def, k) {
-  const S = (v) => Math.round(v * k),
-    objs = def.objects || [];
+function scaleDef(def, factor) {
+  const scaled = (value) => Math.round(value * factor),
+    objects = def.objects || [];
+  // pt: a tile point inside or next to an object (one tile round it; objects that grow with the room are left out) moves with that
+  // object, any other point is scaled. fractionalPt does the same for points between tiles, with a wider reach round the object.
   const pt = (x, y) => {
-    const o = objs.find((o) => !o.grow && x >= o.x - 1 && x <= o.x + (o.w || 1) && y >= o.y - 1 && y <= o.y + (o.h || 1));
-    return o ? [S(o.x) + x - o.x, S(o.y) + y - o.y] : [S(x), S(y)];
+    const anchor = objects.find(
+      (object) =>
+        !object.grow && x >= object.x - 1 && x <= object.x + (object.w || 1) && y >= object.y - 1 && y <= object.y + (object.h || 1),
+    );
+    return anchor ? [scaled(anchor.x) + x - anchor.x, scaled(anchor.y) + y - anchor.y] : [scaled(x), scaled(y)];
   };
-  const fpt = (x, y) => {
-    const o = objs.find((o) => x >= o.x - 1.5 && x <= o.x + (o.w || 1) + 1.5 && y >= o.y - 2.5 && y <= o.y + (o.h || 1) + 1);
-    return o ? [S(o.x) + x - o.x, S(o.y) + y - o.y] : [x * k, y * k];
+  const fractionalPt = (x, y) => {
+    const anchor = objects.find(
+      (object) =>
+        x >= object.x - 1.5 && x <= object.x + (object.w || 1) + 1.5 && y >= object.y - 2.5 && y <= object.y + (object.h || 1) + 1,
+    );
+    return anchor ? [scaled(anchor.x) + x - anchor.x, scaled(anchor.y) + y - anchor.y] : [x * factor, y * factor];
   };
-  const span = (ch, a, n) => {
-    const A = S(a);
-    return [A, n === 1 && 'LDS'.includes(ch) ? 1 : Math.max(1, S(a + n) - A)];
+  // [start, length] along one axis, scaled; a one-tile ledge, door or signpost (L, D, S) stays one tile long
+  const span = (tile, start, length) => {
+    const scaledStart = scaled(start);
+    return [scaledStart, length === 1 && 'LDS'.includes(tile) ? 1 : Math.max(1, scaled(start + length) - scaledStart)];
   };
-  const sr =
-    (r) =>
-    (ch, x, y, w = 1, h = 1) => {
-      if ((ch === 'S' || ch === 'D') && w <= 1 && h <= 1) {
+  // the def's paint() draws with these: rect() and the shapes take unscaled tiles and paint the scaled map
+  const scaledRect =
+    (rect) =>
+    (tile, x, y, w = 1, h = 1) => {
+      if ((tile === 'S' || tile === 'D') && w <= 1 && h <= 1) {
         const [X, Y] = pt(Math.round(x), Math.round(y));
-        r(ch, X, Y, 1, 1);
+        rect(tile, X, Y, 1, 1);
         return;
       } // (a signpost goes where its text goes, a one-tile door where its warp goes: with the object they stand by; Echo Hollow's crack was drawn a tile from its warp, Sondre 2026-11-29: "This leads nowhere")
-      const [X, W] = span(ch, x, w),
-        [Y, H] = span(ch, y, h);
-      r(ch, X, Y, W, H);
+      const [X, W] = span(tile, x, w),
+        [Y, H] = span(tile, y, h);
+      rect(tile, X, Y, W, H);
     };
-  const P = (q) => {
-    const [x, y] = pt(q.x, q.y);
-    return { ...q, x, y };
+  // a person, sign, item or warp, moved with the layout
+  const scaledPoint = (entry) => {
+    const [x, y] = pt(entry.x, entry.y);
+    return { ...entry, x, y };
   };
   return {
     ...def,
-    w: S(def.w),
-    h: S(def.h),
-    scaledBy: k,
+    w: scaled(def.w),
+    h: scaled(def.h),
+    scaledBy: factor,
     pt,
-    paint(r, h) {
-      def.paint(sr(r), {
-        blob: (ch, cx, cy, rx, ry, kk, rough) => h.blob(ch, cx * k, cy * k, rx * k, ry * k, kk, rough),
-        line: (ch, pts, w = 2, only) =>
-          h.line(
-            ch,
-            pts.map(([x, y]) => [x * k, y * k]),
-            Math.max(1, Math.round(w * k)),
+    paint(rect, shapes) {
+      def.paint(scaledRect(rect), {
+        blob: (tile, cx, cy, rx, ry, seed, rough) => shapes.blob(tile, cx * factor, cy * factor, rx * factor, ry * factor, seed, rough),
+        line: (tile, pts, w = 2, only) =>
+          shapes.line(
+            tile,
+            pts.map(([x, y]) => [x * factor, y * factor]),
+            Math.max(1, Math.round(w * factor)),
             only,
           ),
-        ring: (ch, cx, cy, rx, ry, t, kk) => h.ring(ch, cx * k, cy * k, rx * k, ry * k, Math.max(1, Math.round(t * k)), kk),
-        onto: (ch, x, y, w, hh, only) => {
-          const [X, W] = span(ch, x, w),
-            [Y, H] = span(ch, y, hh);
-          h.onto(ch, X, Y, W, H, only);
+        ring: (tile, cx, cy, rx, ry, thickness, seed) =>
+          shapes.ring(tile, cx * factor, cy * factor, rx * factor, ry * factor, Math.max(1, Math.round(thickness * factor)), seed),
+        onto: (tile, x, y, w, h, only) => {
+          const [X, W] = span(tile, x, w),
+            [Y, H] = span(tile, y, h);
+          shapes.onto(tile, X, Y, W, H, only);
         },
       });
     },
-    carve: (def.carve || []).map(([ch, x, y, w = 1, h = 1]) => {
-      const [X, W] = span(ch, x, w),
-        [Y, H] = span(ch, y, h);
-      return [ch, X, Y, W, H];
+    carve: (def.carve || []).map(([tile, x, y, w = 1, h = 1]) => {
+      const [X, W] = span(tile, x, w),
+        [Y, H] = span(tile, y, h);
+      return [tile, X, Y, W, H];
     }),
     // (grow: architecture that scales with the room, a gym's fans and stairs)
-    objects: objs.map((o) =>
-      o.grow
-        ? { ...o, x: S(o.x), y: S(o.y), w: S(o.x + (o.w || 1)) - S(o.x), h: S(o.y + (o.h || 1)) - S(o.y) }
-        : { ...o, x: S(o.x), y: S(o.y) },
+    objects: objects.map((object) =>
+      object.grow
+        ? {
+            ...object,
+            x: scaled(object.x),
+            y: scaled(object.y),
+            w: scaled(object.x + (object.w || 1)) - scaled(object.x),
+            h: scaled(object.y + (object.h || 1)) - scaled(object.y),
+          }
+        : { ...object, x: scaled(object.x), y: scaled(object.y) },
     ),
-    npcs: (def.npcs || []).map(P),
-    signs: (def.signs || []).map(P),
-    items: (def.items || []).map(P),
-    warps: (def.warps || []).map(P),
-    ...(def.fly ? { fly: P(def.fly) } : {}),
+    npcs: (def.npcs || []).map(scaledPoint),
+    signs: (def.signs || []).map(scaledPoint),
+    items: (def.items || []).map(scaledPoint),
+    warps: (def.warps || []).map(scaledPoint),
+    ...(def.fly ? { fly: scaledPoint(def.fly) } : {}),
     // a gym's machinery (Corriden Gym, the Gemini replica): wind lanes keep one tile across and stretch along their way
     ...(def.fans
       ? {
           fans: Object.fromEntries(
-            Object.entries(def.fans).map(([f, F]) => [
-              f,
+            Object.entries(def.fans).map(([fanId, fan]) => [
+              fanId,
               {
-                ...F,
-                lanes: F.lanes.map(([d, x, y, w = 1, h = 1]) => {
-                  const [X, Wd] = d === '<' || d === '>' ? span('_', x, w) : [S(x), 1],
-                    [Y, Hd] = d === '^' || d === 'v' ? span('_', y, h) : [S(y), 1];
-                  return [d, X, Y, Wd, Hd];
+                ...fan,
+                lanes: fan.lanes.map(([dir, x, y, w = 1, h = 1]) => {
+                  const [X, W] = dir === '<' || dir === '>' ? span('_', x, w) : [scaled(x), 1],
+                    [Y, H] = dir === '^' || dir === 'v' ? span('_', y, h) : [scaled(y), 1];
+                  return [dir, X, Y, W, H];
                 }),
               },
             ]),
           ),
         }
       : {}),
-    ...(def.vents ? { vents: def.vents.map(P) } : {}),
-    ...(def.vanes ? { vanes: def.vanes.map(S) } : {}),
+    ...(def.vents ? { vents: def.vents.map(scaledPoint) } : {}),
+    ...(def.vanes ? { vanes: def.vanes.map(scaled) } : {}),
     // Fenmoor Gym's vine bridges keep their stroke (points and width grow with the room) and its bell flowers move with the layout
     ...(def.vines
       ? {
           vines: Object.fromEntries(
-            Object.entries(def.vines).map(([v, Vn]) => [v, { ...Vn, pts: Vn.pts.map(([x, y]) => [x * k, y * k]), w: (Vn.w || 2) * k }]),
+            Object.entries(def.vines).map(([vineId, vine]) => [
+              vineId,
+              { ...vine, pts: vine.pts.map(([x, y]) => [x * factor, y * factor]), w: (vine.w || 2) * factor },
+            ]),
           ),
         }
       : {}),
-    ...(def.bells ? { bells: def.bells.map(P) } : {}),
+    ...(def.bells ? { bells: def.bells.map(scaledPoint) } : {}),
     // Saltreach Gym's basins (their areas grow as painted rectangles), the crates along their walkways and the sluice wheels
     ...(def.pools
       ? {
           pools: Object.fromEntries(
-            Object.entries(def.pools).map(([p, Pl]) => {
-              const [x, y, w, h] = Pl.area,
-                [X, Wd] = span('_', x, w),
-                [Y, Hd] = span('_', y, h);
-              return [p, { ...Pl, area: [X, Y, Wd, Hd] }];
+            Object.entries(def.pools).map(([poolId, pool]) => {
+              const [x, y, w, h] = pool.area,
+                [X, W] = span('_', x, w),
+                [Y, H] = span('_', y, h);
+              return [poolId, { ...pool, area: [X, Y, W, H] }];
             }),
           ),
         }
       : {}),
-    ...(def.crates ? { crates: def.crates.map(([x, y]) => [S(x), S(y)]) } : {}),
-    ...(def.wheels ? { wheels: def.wheels.map(P) } : {}),
-    ...(def.well ? { well: def.well.map((v) => v * k) } : {}), // (the round well: [cx, cy, rx, ry] in tiles, drawn as a true ellipse)
+    ...(def.crates ? { crates: def.crates.map(([x, y]) => [scaled(x), scaled(y)]) } : {}),
+    ...(def.wheels ? { wheels: def.wheels.map(scaledPoint) } : {}),
+    ...(def.well ? { well: def.well.map((value) => value * factor) } : {}), // (the round well: [cx, cy, rx, ry] in tiles, drawn as a true ellipse)
     ...(def.piers
       ? {
           piers: def.piers.map(([x, y, w, h]) => {
-            const [X, Wd] = span('_', x, w),
-              [Y, Hd] = span('_', y, h);
-            return [X, Y, Wd, Hd];
+            const [X, W] = span('_', x, w),
+              [Y, H] = span('_', y, h);
+            return [X, Y, W, H];
           }),
         }
       : {}),
     // Thornwick Gym's pressure stones (each with the pits it opens, rectangles that grow with the room) and its switch-stones
     ...(def.stones
       ? {
-          stones: def.stones.map((st) => ({
-            ...P(st),
-            opens: st.opens.map(([x, y, w, h]) => {
-              const [X, Wd] = span('_', x, w),
-                [Y, Hd] = span('_', y, h);
-              return [X, Y, Wd, Hd];
+          stones: def.stones.map((stone) => ({
+            ...scaledPoint(stone),
+            opens: stone.opens.map(([x, y, w, h]) => {
+              const [X, W] = span('_', x, w),
+                [Y, H] = span('_', y, h);
+              return [X, Y, W, H];
             }),
           })),
         }
       : {}),
-    ...(def.switches ? { switches: def.switches.map(P) } : {}),
+    ...(def.switches ? { switches: def.switches.map(scaledPoint) } : {}),
     // a gym's stages (POST_GYM3.md section 4): rectangles in tiles with the tile a soft fail sends you back to
     ...(def.stages
       ? {
-          stages: def.stages.map((st) => {
-            const [X, Wd] = span('_', st.x, st.w),
-              [Y, Hd] = span('_', st.y, st.h);
-            return { ...st, x: X, y: Y, w: Wd, h: Hd, start: pt(...st.start) };
+          stages: def.stages.map((stage) => {
+            const [X, W] = span('_', stage.x, stage.w),
+              [Y, H] = span('_', stage.y, stage.h);
+            return { ...stage, x: X, y: Y, w: W, h: H, start: pt(...stage.start) };
           }),
         }
       : {}),
@@ -257,9 +290,14 @@ function scaleDef(def, k) {
         }
       : {}), // (the type homes' upper terraces)
     // fractional tile points (Sparkfield's cables, its overhead wires in pixels) follow the object they hang from
-    ...(def.cables ? { cables: def.cables.map((l) => l.map(([x, y]) => fpt(x, y))) } : {}),
+    ...(def.cables ? { cables: def.cables.map((cable) => cable.map(([x, y]) => fractionalPt(x, y))) } : {}),
     ...(def.wires
-      ? { wires: def.wires.map(([a, b, c, d]) => [...fpt(a / 16, b / 16).map((v) => v * 16), ...fpt(c / 16, d / 16).map((v) => v * 16)]) }
+      ? {
+          wires: def.wires.map(([x1, y1, x2, y2]) => [
+            ...fractionalPt(x1 / 16, y1 / 16).map((value) => value * 16),
+            ...fractionalPt(x2 / 16, y2 / 16).map((value) => value * 16),
+          ]),
+        }
       : {}),
   };
 }
@@ -282,93 +320,108 @@ const ROOM_FIT = {
   pc: [1, 1],
   sacks: [2, 1],
 };
-function fitRoom(o, def) {
-  const F = ROOM_FIT[o.kind];
-  if (!F || o.flat) return o;
-  const w = o.w || 1,
-    h = o.h || 1;
-  if (w <= F[0] && h <= F[1]) return o;
-  const nw = Math.min(w, F[0]),
-    nh = Math.min(h, F[1]),
-    x = o.x <= 0 ? o.x : o.x + w >= def.w ? o.x + w - nw : o.x + Math.floor((w - nw) / 2),
-    y = F[2] === 'top' ? Math.max(2, o.y - 1) : o.y + h - nh;
-  return { ...o, x, y, w: nw, h: nh };
+// one piece of furniture fitted to its ROOM_FIT footprint; flat pieces and pieces already that small stay as they are
+function fitRoom(object, def) {
+  const fit = ROOM_FIT[object.kind];
+  if (!fit || object.flat) return object;
+  const w = object.w || 1,
+    h = object.h || 1;
+  if (w <= fit[0] && h <= fit[1]) return object;
+  const fitW = Math.min(w, fit[0]),
+    fitH = Math.min(h, fit[1]),
+    x = object.x <= 0 ? object.x : object.x + w >= def.w ? object.x + w - fitW : object.x + Math.floor((w - fitW) / 2),
+    y = fit[2] === 'top' ? Math.max(2, object.y - 1) : object.y + h - fitH;
+  return { ...object, x, y, w: fitW, h: fitH };
 }
+/**
+ * Builds a map from its definition: scales its layout (def.scale), lays the Maker's edits over it, paints its tile grid
+ * (def.paint with rect() and the shapes, then def.carve and the Maker's tiles), tidies the ground round its buildings, closes
+ * open edges that lead nowhere, and adds what the overworld asks of a map: at(), solid(), warpAt(), signAt(), firstWater()
+ * and the tiles of a gym's machinery (vines, pools, pits, wind lanes).
+ * @param {object} def the map definition: id, w, h, paint(rect, shapes), objects, npcs, warps, signs, items and more
+ * @returns {object} the map: def's fields with grid (rows of tile letters) and those functions
+ */
 export function build(def) {
   if (def.scale && def.scale !== 1 && !def.scaledBy) def = scaleDef(def, def.scale);
   def = mapDef(def); // (Asterra Maker: the objects and tiles Sondre placed, in the map's final tiles)
-  if (def.indoor && def.room && def.objects) def = { ...def, objects: def.objects.map((o) => fitRoom(o, def)) }; // (a room's furniture stands on a footprint as big as its picture, roomart.js)
+  if (def.indoor && def.room && def.objects) def = { ...def, objects: def.objects.map((object) => fitRoom(object, def)) }; // (a room's furniture stands on a footprint as big as its picture, roomart.js)
   // a room with no style of its own gets a wallpaper from its name (houses, so no two look the same)
   if (def.indoor && !def.wall && !def.floor) {
-    let h = 0;
-    for (const ch of def.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
-    def = { ...def, wall: ['paper', 'stripe', 'wood', 'paper'][Math.abs(h) % 4] };
+    let nameHash = 0;
+    for (const letter of def.id) nameHash = (nameHash * 31 + letter.charCodeAt(0)) | 0;
+    def = { ...def, wall: ['paper', 'stripe', 'wood', 'paper'][Math.abs(nameHash) % 4] };
   }
-  const g = Array.from({ length: def.h }, () => Array(def.w).fill(def.fill || '.'));
-  const rect = (ch, x, y, w = 1, h = 1) => {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j]?.[i] !== undefined) g[j][i] = ch;
+  const grid = Array.from({ length: def.h }, () => Array(def.w).fill(def.fill || '.'));
+  const rect = (tile, x, y, w = 1, h = 1) => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j]?.[i] !== undefined) grid[j][i] = tile;
   };
   // shapes, so maps are not made of rectangles: blob (a rounded patch with a ragged edge), line (a thick path through points,
   // smoothed into curves), ring (a hollow blob: a rim of trees, a crater edge). Deterministic: the same map every time.
-  const H = (x, y, k) => {
-    let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  // a number in [0, 1) from two integers and a seed: the same input always gives the same number
+  const hash = (x, y, seed) => {
+    let bits = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+    bits = Math.imul(bits ^ (bits >>> 13), 1274126177);
+    return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296;
   };
-  const set1 = (ch, x, y) => {
+  const setTile = (tile, x, y) => {
     x = Math.round(x);
     y = Math.round(y);
-    if (g[y]?.[x] !== undefined) g[y][x] = ch;
+    if (grid[y]?.[x] !== undefined) grid[y][x] = tile;
   };
-  const blob = (ch, cx, cy, rx, ry, k = 1, rough = 0.28) => {
+  const blob = (tile, cx, cy, rx, ry, seed = 1, rough = 0.28) => {
     for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++)
       for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-        const a = Math.atan2(y - cy, x - cx),
-          wob = 1 + (Math.sin(a * 3 + k) * 0.5 + Math.sin(a * 5 + k * 2.3) * 0.3 + (H(Math.floor(a * 4), k, 7) - 0.5)) * rough;
-        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= wob * wob) set1(ch, x, y);
+        const angle = Math.atan2(y - cy, x - cx),
+          wobble =
+            1 +
+            (Math.sin(angle * 3 + seed) * 0.5 + Math.sin(angle * 5 + seed * 2.3) * 0.3 + (hash(Math.floor(angle * 4), seed, 7) - 0.5)) *
+              rough;
+        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= wobble * wobble) setTile(tile, x, y);
       }
   };
-  const ring = (ch, cx, cy, rx, ry, t, k = 1) => {
-    const keep = g.map((r) => r.slice());
-    blob(ch, cx, cy, rx, ry, k, 0.2);
-    const inner = g.map((r) => r.slice());
-    g.forEach((r, j) =>
-      r.forEach((_, i) => {
-        g[j][i] = keep[j][i];
+  // ring: the blob is painted on a copy; a smaller blob inside it, marked with '\u0001', picks the tiles that keep what was there
+  const ring = (tile, cx, cy, rx, ry, thickness, seed = 1) => {
+    const keep = grid.map((row) => row.slice());
+    blob(tile, cx, cy, rx, ry, seed, 0.2);
+    const painted = grid.map((row) => row.slice());
+    grid.forEach((row, j) =>
+      row.forEach((_, i) => {
+        grid[j][i] = keep[j][i];
       }),
     );
-    blob('\u0001', cx, cy, rx - t, ry - t, k, 0.2);
-    g.forEach((r, j) =>
-      r.forEach((c, i) => {
-        g[j][i] = c === '\u0001' ? keep[j][i] : inner[j][i];
+    blob('\u0001', cx, cy, rx - thickness, ry - thickness, seed, 0.2);
+    grid.forEach((row, j) =>
+      row.forEach((current, i) => {
+        grid[j][i] = current === '\u0001' ? keep[j][i] : painted[j][i];
       }),
     );
   };
-  const line = (ch, pts, w = 2, only = null) => {
+  const line = (tile, pts, w = 2, only = null) => {
     // a Catmull-Rom curve through pts [[x, y]...], w tiles wide
-    const P = [pts[0], ...pts, pts[pts.length - 1]];
-    for (let i = 1; i < P.length - 2; i++)
+    const controlPoints = [pts[0], ...pts, pts[pts.length - 1]];
+    for (let i = 1; i < controlPoints.length - 2; i++)
       for (let t = 0; t <= 1; t += 0.04) {
         const t2 = t * t,
           t3 = t2 * t,
-          f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-        const x = f(P[i - 1][0], P[i][0], P[i + 1][0], P[i + 2][0]),
-          y = f(P[i - 1][1], P[i][1], P[i + 1][1], P[i + 2][1]);
+          catmullRom = (p0, p1, p2, p3) =>
+            0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+        const x = catmullRom(controlPoints[i - 1][0], controlPoints[i][0], controlPoints[i + 1][0], controlPoints[i + 2][0]),
+          y = catmullRom(controlPoints[i - 1][1], controlPoints[i][1], controlPoints[i + 1][1], controlPoints[i + 2][1]);
         for (let dy = 0; dy < w; dy++)
           for (let dx = 0; dx < w; dx++) {
             const X = Math.round(x + dx - (w - 1) / 2),
               Y = Math.round(y + dy - (w - 1) / 2);
-            if (!only || g[Y]?.[X] === only) set1(ch, X, Y);
+            if (!only || grid[Y]?.[X] === only) setTile(tile, X, Y);
           }
       }
   }; // (only: replace just that tile, as a bridge stroke that turns only the water under a road into planks)
-  const onto = (ch, x, y, w, h, only = 'w') => {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j]?.[i] === only) g[j][i] = ch;
+  const onto = (tile, x, y, w, h, only = 'w') => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j]?.[i] === only) grid[j][i] = tile;
   }; // (a bridge: only over the water)
   def.paint(rect, { blob, line, ring, onto });
-  for (const [ch, x, y, w, h] of def.carve || []) rect(ch, x, y, w, h); // (openings cut after the paint: the type homes' side trails, 2026-11-27)
-  paintTiles(def, g); // (Asterra Maker: tiles painted by hand)
-  if (def.tidy !== false && !def.indoor && (def.objects || []).some((o) => HOUSES.has(o.kind))) tidy(def, g);
+  for (const [tile, x, y, w, h] of def.carve || []) rect(tile, x, y, w, h); // (openings cut after the paint: the type homes' side trails, 2026-11-27)
+  paintTiles(def, grid); // (Asterra Maker: tiles painted by hand)
+  if (def.tidy !== false && !def.indoor && (def.objects || []).some((object) => HOUSES.has(object.kind))) tidy(def, grid);
   // no open ground running off the map where there is no way on (Sondre 2026-11-30: "We should not have open areas like this unless
   // it means that you can walk that direction into a new area. If you cant go to a new area then it should be blocked by something"):
   // on a side with no exit, an open land tile on the edge takes the border nearest it along that edge (trees, rock, cave wall), or
@@ -376,48 +429,54 @@ export function build(def) {
   if (!def.indoor && def.biome !== 'sky') {
     const BORDER = 'TxCt',
       water = 'wqhK',
-      taken = new Set([...(def.npcs || []), ...(def.items || []), ...(def.signs || []), ...(def.warps || [])].map((o) => `${o.x},${o.y}`));
-    const deflt = def.biome === 'cave' ? 'C' : ['desert', 'volcano', 'snow', 'mountain', 'rock'].includes(def.biome) ? 'x' : 'T';
+      taken = new Set(
+        [...(def.npcs || []), ...(def.items || []), ...(def.signs || []), ...(def.warps || [])].map((entry) => `${entry.x},${entry.y}`),
+      );
+    const biomeBorder = def.biome === 'cave' ? 'C' : ['desert', 'volcano', 'snow', 'mountain', 'rock'].includes(def.biome) ? 'x' : 'T';
     for (const side of ['north', 'south', 'west', 'east']) {
       if (def[side]) continue;
-      const n = side === 'north' || side === 'south' ? def.w : def.h,
-        pos = (i) => (side === 'north' ? [i, 0] : side === 'south' ? [i, def.h - 1] : side === 'west' ? [0, i] : [def.w - 1, i]);
-      const chs = Array.from({ length: n }, (_, i) => {
-        const [x, y] = pos(i);
-        return g[y][x];
+      const edgeLength = side === 'north' || side === 'south' ? def.w : def.h,
+        edgeTile = (i) => (side === 'north' ? [i, 0] : side === 'south' ? [i, def.h - 1] : side === 'west' ? [0, i] : [def.w - 1, i]);
+      const edgeTiles = Array.from({ length: edgeLength }, (_, i) => {
+        const [x, y] = edgeTile(i);
+        return grid[y][x];
       });
-      for (let i = 0; i < n; i++) {
-        const c = chs[i];
-        if (SOLID.has(c) || water.includes(c)) continue;
-        const [x, y] = pos(i);
+      for (let i = 0; i < edgeLength; i++) {
+        const tile = edgeTiles[i];
+        if (SOLID.has(tile) || water.includes(tile)) continue;
+        const [x, y] = edgeTile(i);
         if (taken.has(`${x},${y}`)) continue;
-        let b = null;
-        for (let d = 1; d < n && !b; d++) for (const j of [i - d, i + d]) if (!b && j >= 0 && j < n && BORDER.includes(chs[j])) b = chs[j];
-        g[y][x] = b || deflt;
+        let border = null;
+        for (let distance = 1; distance < edgeLength && !border; distance++)
+          for (const j of [i - distance, i + distance])
+            if (!border && j >= 0 && j < edgeLength && BORDER.includes(edgeTiles[j])) border = edgeTiles[j];
+        grid[y][x] = border || biomeBorder;
       }
     }
   }
   // a path laid across water (piers, causeways) is a plank walk: any path tile with water on two opposite sides
   if (!def.indoor && def.biome !== 'volcano' && def.biome !== 'cave') {
-    const W0 = (x, y) => 'wqh'.includes(g[y]?.[x] || 'T'),
-      snap = g.map((r) => r.slice());
-    const isP = (c) => c === 'p' || c === 'Q';
+    const isWater = (x, y) => 'wqh'.includes(grid[y]?.[x] || 'T'),
+      snapshot = grid.map((row) => row.slice());
+    const isPath = (tile) => tile === 'p' || tile === 'Q';
     for (let y = 0; y < def.h; y++)
       for (let x = 0; x < def.w; x++)
         if (
-          isP(snap[y][x]) &&
-          (((W0(x - 1, y) || (isP(snap[y][x - 1]) && W0(x - 2, y))) && (W0(x + 1, y) || (isP(snap[y][x + 1]) && W0(x + 2, y)))) ||
-            ((W0(x, y - 1) || (isP(snap[y - 1]?.[x]) && W0(x, y - 2))) && (W0(x, y + 1) || (isP(snap[y + 1]?.[x]) && W0(x, y + 2)))) ||
-            ((W0(x - 1, y) || W0(x + 1, y)) &&
-              (W0(x, y - 1) || W0(x, y + 1)) &&
+          isPath(snapshot[y][x]) &&
+          (((isWater(x - 1, y) || (isPath(snapshot[y][x - 1]) && isWater(x - 2, y))) &&
+            (isWater(x + 1, y) || (isPath(snapshot[y][x + 1]) && isWater(x + 2, y)))) ||
+            ((isWater(x, y - 1) || (isPath(snapshot[y - 1]?.[x]) && isWater(x, y - 2))) &&
+              (isWater(x, y + 1) || (isPath(snapshot[y + 1]?.[x]) && isWater(x, y + 2)))) ||
+            ((isWater(x - 1, y) || isWater(x + 1, y)) &&
+              (isWater(x, y - 1) || isWater(x, y + 1)) &&
               [
                 [1, 1],
                 [-1, 1],
                 [1, -1],
                 [-1, -1],
-              ].filter(([a, b]) => W0(x + a, y + b)).length >= 3))
+              ].filter(([dx, dy]) => isWater(x + dx, y + dy)).length >= 3))
         )
-          g[y][x] = 'B';
+          grid[y][x] = 'B';
   } // (every outdoor map with buildings)   // (polish 2026-11-27: trees off the buildings, a road to every door; the build fails on a door you can't reach)
   const solidObj = new Set();
   for (const o of def.objects || []) {
@@ -427,28 +486,29 @@ export function build(def) {
         if (!(o.door != null && i === o.x + o.door && j === o.y + o.h - 1)) solidObj.add(j * def.w + i);
     // o.block [[dx, dy, w, h], ...]: more tiles it stands over, from its corner (a roof or eaves reaching past its footprint, that you
     // could walk behind and seem to walk through: Discord 2026-12-01, "can go through house"; tools/advwalkbehind.mjs finds them)
-    const back = o.block ? 0 : BEHIND[o.kind] || 0; // (tall kinds: the rows behind them, under their roof or top, solid too)
-    for (let j = o.y - back; j < o.y; j++)
+    const rowsBehind = o.block ? 0 : BEHIND[o.kind] || 0; // (tall kinds: the rows behind them, under their roof or top, solid too)
+    for (let j = o.y - rowsBehind; j < o.y; j++)
       for (let i = o.x; i < o.x + (o.w || 1); i++)
-        if (j >= 0 && !(def.warps || []).some((w) => w.x === i && w.y === j)) solidObj.add(j * def.w + i);
-    for (const [bx, by, bw = 1, bh = 1] of o.block || [])
-      for (let j = o.y + by; j < o.y + by + bh; j++)
-        for (let i = o.x + bx; i < o.x + bx + bw; i++) if (i >= 0 && j >= 0 && i < def.w && j < def.h) solidObj.add(j * def.w + i);
+        if (j >= 0 && !(def.warps || []).some((warp) => warp.x === i && warp.y === j)) solidObj.add(j * def.w + i);
+    for (const [dx, dy, w = 1, h = 1] of o.block || [])
+      for (let j = o.y + dy; j < o.y + dy + h; j++)
+        for (let i = o.x + dx; i < o.x + dx + w; i++) if (i >= 0 && j >= 0 && i < def.w && j < def.h) solidObj.add(j * def.w + i);
   }
-  for (const b of def.bells || []) solidObj.add(b.y * def.w + b.x); // (Fenmoor Gym's bell flowers stand in the way)
-  for (const b of def.wheels || []) solidObj.add(b.y * def.w + b.x); // (and Saltreach Gym's sluice wheels)
-  const at = (x, y) => (x < 0 || y < 0 || x >= def.w || y >= def.h ? (def.indoor ? 'W' : 'T') : g[y][x]);
-  const fw = [];
+  for (const bell of def.bells || []) solidObj.add(bell.y * def.w + bell.x); // (Fenmoor Gym's bell flowers stand in the way)
+  for (const wheel of def.wheels || []) solidObj.add(wheel.y * def.w + wheel.x); // (and Saltreach Gym's sluice wheels)
+  const at = (x, y) => (x < 0 || y < 0 || x >= def.w || y >= def.h ? (def.indoor ? 'W' : 'T') : grid[y][x]);
+  // firstWaterRow[x]: the first row from the top with water ('w') in column x, or def.h when there is none
+  const firstWaterRow = [];
   for (let x = 0; x < def.w; x++) {
     let y = 0;
-    while (y < def.h && g[y][x] !== 'w') y++;
-    fw[x] = y;
+    while (y < def.h && grid[y][x] !== 'w') y++;
+    firstWaterRow[x] = y;
   }
   const out = {
     ...def,
-    grid: g,
+    grid: grid,
     at,
-    firstWater: (x) => fw[x] ?? def.h,
+    firstWater: (x) => firstWaterRow[x] ?? def.h,
     // (the sky route: open sky is the void)
     solid: (x, y) =>
       SOLID.has(at(x, y)) ||
@@ -458,39 +518,39 @@ export function build(def) {
       y < 0 ||
       x >= def.w ||
       y >= def.h,
-    warpAt: (x, y) => (def.warps || []).find((w) => w.x === x && w.y === y) || null,
-    signAt: (x, y) => (out.signs || []).find((s) => s.x === x && s.y === y) || null,
+    warpAt: (x, y) => (def.warps || []).find((warp) => warp.x === x && warp.y === y) || null,
+    signAt: (x, y) => (out.signs || []).find((sign) => sign.x === x && sign.y === y) || null,
     items: def.items || [],
   };
   // fan-driven wind lanes (Corriden Gym, 2026-11-28): def.fans { A: { on, color, lanes: [[dir, x, y, w, h], ...] } }; a lane tile
   // carries you while its fan runs and is open sky (V) or plain floor while it doesn't. def.vents [{ x, y, flip: ['A', 'B'] }]
   if (def.fans && def.floor === 'sky')
-    for (const F of Object.values(def.fans))
-      for (const [, x, y, w = 1, h = 1] of F.lanes)
-        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j]?.[i] !== undefined) g[j][i] = 'V'; // (a wind lane is always open sky under the wind, whatever cloud shapes were painted round it)
+    for (const fan of Object.values(def.fans))
+      for (const [, x, y, w = 1, h = 1] of fan.lanes)
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j]?.[i] !== undefined) grid[j][i] = 'V'; // (a wind lane is always open sky under the wind, whatever cloud shapes were painted round it)
   // vine bridges (Fenmoor Gym, 2026-11-28): def.vines { a: { green, tag, pts: [[x, y], ...], w } }; a bridge is the open dark ('V')
   // and bark ('x') under its stroke, set to '&'. Green holds; brown snaps and drops you to the same tile of def.fallTo; def.bells
   // [{ x, y, swap: ['a', 'c'] }] swap the colours of the vines they name (web/adventure/ow.js)
   if (def.vines) {
     out.vineTiles = new Map();
-    for (const [v, Vn] of Object.entries(def.vines)) {
-      const p = Vn.pts,
-        r0 = (Vn.w || 2) / 2;
+    for (const [vineId, vine] of Object.entries(def.vines)) {
+      const pts = vine.pts,
+        halfWidth = (vine.w || 2) / 2;
       for (let y = 0; y < def.h; y++)
         for (let x = 0; x < def.w; x++) {
-          if (g[y][x] !== 'V' && g[y][x] !== 'x') continue;
-          let d = 99;
-          for (let i = 1; i < p.length; i++) {
-            const [ax, ay] = p[i - 1],
-              [bx, by] = p[i],
+          if (grid[y][x] !== 'V' && grid[y][x] !== 'x') continue;
+          let distance = 99;
+          for (let i = 1; i < pts.length; i++) {
+            const [ax, ay] = pts[i - 1],
+              [bx, by] = pts[i],
               dx = bx - ax,
               dy = by - ay,
               t = Math.max(0, Math.min(1, ((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / (dx * dx + dy * dy || 1)));
-            d = Math.min(d, Math.hypot(ax + dx * t - x - 0.5, ay + dy * t - y - 0.5));
+            distance = Math.min(distance, Math.hypot(ax + dx * t - x - 0.5, ay + dy * t - y - 0.5));
           }
-          if (d <= r0) {
-            out.vineTiles.set(`${x},${y}`, v);
-            g[y][x] = '&';
+          if (distance <= halfWidth) {
+            out.vineTiles.set(`${x},${y}`, vineId);
+            grid[y][x] = '&';
           }
         }
     }
@@ -504,26 +564,27 @@ export function build(def) {
   if (def.pools) {
     out.poolTiles = new Map();
     out.crateAt = new Set((def.crates || []).map(([x, y]) => `${x},${y}`));
-    for (const [p, Pl] of Object.entries(def.pools)) {
-      const [x0, y0, w, h] = Pl.area;
-      for (let j = y0; j < y0 + h; j++) for (let i = x0; i < x0 + w; i++) if ('V&x='.includes(g[j]?.[i])) out.poolTiles.set(`${i},${j}`, p);
+    for (const [poolId, pool] of Object.entries(def.pools)) {
+      const [x0, y0, w, h] = pool.area;
+      for (let j = y0; j < y0 + h; j++)
+        for (let i = x0; i < x0 + w; i++) if ('V&x='.includes(grid[j]?.[i])) out.poolTiles.set(`${i},${j}`, poolId);
     }
-    for (const k of out.crateAt) {
-      const [x, y] = k.split(',').map(Number);
-      if (g[y]?.[x] !== '&') throw new Error(`${def.id}: the crate at ${k} is not on a walkway`);
+    for (const crate of out.crateAt) {
+      const [x, y] = crate.split(',').map(Number);
+      if (grid[y]?.[x] !== '&') throw new Error(`${def.id}: the crate at ${crate} is not on a walkway`);
     }
     out.poolLevel = (x, y, high) => {
       if (out.solid(x, y)) return null;
-      const c = at(x, y);
-      if (c === '=') return '*';
-      if (c !== '&') return 2;
-      const k = `${x},${y}`;
-      return high[out.poolTiles.get(k)] ? (out.crateAt.has(k) ? 2 : null) : 0;
+      const tile = at(x, y);
+      if (tile === '=') return '*';
+      if (tile !== '&') return 2;
+      const cell = `${x},${y}`;
+      return high[out.poolTiles.get(cell)] ? (out.crateAt.has(cell) ? 2 : null) : 0;
     };
     out.poolStep = (x0, y0, x1, y1, high) => {
-      const a = out.poolLevel(x0, y0, high),
-        b = out.poolLevel(x1, y1, high);
-      return a != null && b != null && (a === '*' || b === '*' || a === b);
+      const fromLevel = out.poolLevel(x0, y0, high),
+        toLevel = out.poolLevel(x1, y1, high);
+      return fromLevel != null && toLevel != null && (fromLevel === '*' || toLevel === '*' || fromLevel === toLevel);
     };
   }
   // the sinking floor (Thornwick Gym, 2026-11-30): '%' swirling sand drops you to the same tile of def.fallTo; def.stones [{ x, y,
@@ -533,17 +594,18 @@ export function build(def) {
   if (def.stones || def.switches) {
     out.pitTiles = new Map();
     out.bridgeTiles = new Set();
-    (def.stones || []).forEach((st, i) => {
-      for (const [x0, y0, w, h] of st.opens)
-        for (let j = y0; j < y0 + h; j++) for (let i2 = x0; i2 < x0 + w; i2++) out.pitTiles.set(`${i2},${j}`, i);
+    (def.stones || []).forEach((stone, stoneIndex) => {
+      for (const [x0, y0, w, h] of stone.opens)
+        for (let j = y0; j < y0 + h; j++) for (let i = x0; i < x0 + w; i++) out.pitTiles.set(`${i},${j}`, stoneIndex);
     });
-    if (def.switches) for (let y = 0; y < def.h; y++) for (let x = 0; x < def.w; x++) if (g[y][x] === '&') out.bridgeTiles.add(`${x},${y}`);
+    if (def.switches)
+      for (let y = 0; y < def.h; y++) for (let x = 0; x < def.w; x++) if (grid[y][x] === '&') out.bridgeTiles.add(`${x},${y}`);
   }
   if (def.fans) {
     out.laneTiles = new Map();
-    for (const [f, F] of Object.entries(def.fans))
-      for (const [dir, x, y, w = 1, h = 1] of F.lanes)
-        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.laneTiles.set(`${i},${j}`, { fan: f, dir });
+    for (const [fanId, fan] of Object.entries(def.fans))
+      for (const [dir, x, y, w = 1, h = 1] of fan.lanes)
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.laneTiles.set(`${i},${j}`, { fan: fanId, dir });
   }
   return out;
 }
@@ -561,9 +623,9 @@ export function center(id, town, ex, ey, name) {
     fill: '_',
     floor: 'center',
     room: 'healing', // (room: the Gemini replica's look, paint.js paintRoom; Sondre 2026-11-30 approved the interiors slice)
-    paint(r) {
-      r('W', 0, 0, 13, 2);
-      r('D', 6, 9, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 13, 2);
+      rect('D', 6, 9, 1, 1);
     },
     // (the blind judges, 2026-12-06: "the three Pokémon Centers are pixel-identical", "no healing machine": the desk and the benches
     //  take the town's colour (roomart.js TOWN_TONE), the healing machine stands by the nurse, and each town sets out its own corner)
@@ -634,9 +696,9 @@ export function mart(id, town, ex, ey, items, name) {
     floor: 'center',
     room: 'store',
     martDoor: 7,
-    paint(r) {
-      r('W', 0, 0, 15, 2);
-      r('D', 7, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 15, 2);
+      rect('D', 7, 8, 1, 1);
     },
     // (the counter's footprint is as deep as its picture, two tiles, and the clerk stands just behind it: Discord 2026-12-06 EvanC138
     //  "Visual Glitch", merged from 3e1f553c; ow.js interact talks across it. The plant at its open end closes the way round the back:
@@ -697,10 +759,10 @@ export function gym(id, town, ex, ey, { name, w = 13, h = 18, floor = 'stone', p
     indoor: true,
     fill: '_',
     floor,
-    paint(r, h2) {
-      r('W', 0, 0, w, 2);
-      r('D', Math.floor(w / 2), h - 1, 1, 1);
-      paint?.(r, h2);
+    paint(rect, shapes) {
+      rect('W', 0, 0, w, 2);
+      rect('D', Math.floor(w / 2), h - 1, 1, 1);
+      paint?.(rect, shapes);
     },
     objects: [
       { kind: 'statue', x: Math.floor(w / 2) - 2, y: h - 3, w: 1, h: 1 },
@@ -737,16 +799,16 @@ export const MAPS = {
     h: 40,
     area: 'brackwater',
     tidy: true, // (scale: Gemini replica + spacing, 2026-11-30: towns 1.25x)
-    paint(r, { blob, line, onto }) {
-      r('T', 0, 0, 56, 40);
+    paint(rect, { blob, line, onto }) {
+      rect('T', 0, 0, 56, 40);
       blob('.', 28, 17, 24, 14, 21, 0.12);
       blob('.', 11, 27, 9, 7, 22, 0.15);
       blob('.', 45, 27, 10, 7, 23, 0.15);
-      r('.', 25, 0, 7, 5);
+      rect('.', 25, 0, 7, 5);
       blob('s', 28, 37, 30, 6.5, 24, 0.14);
       blob('s', 47, 33, 5, 3, 26, 0.2);
       blob('w', 28, 42, 31, 5.5, 25, 0.12);
-      r('w', 0, 39, 56, 1);
+      rect('w', 0, 39, 56, 1);
       blob('.', 47, 31, 3.2, 2, 27, 0.15);
       blob('x', 47, 31.5, 2.6, 1.8, 27, 0.07); // the rocky point the lighthouse stands on (raised; Gemini replica, blind round 1: a rounder pad, 0.07)
       blob('w', 50, 19, 3.2, 4.5, 28, 0.25);
@@ -861,27 +923,27 @@ export const MAPS = {
       blob(',', 34, 10, 2, 1.2, 39);
       blob(',', 22, 26, 2, 1.2, 40);
       blob(',', 40, 20, 1.6, 1, 41);
-      r('f', 3, 21, 7, 1);
-      r('f', 3, 26, 7, 1);
-      r('f', 3, 22, 1, 4);
-      r('f', 9, 22, 1, 2);
-      r(',', 4, 22, 5, 4); // the garden, a gate on its east side
-      r('b', 18, 9, 1, 3);
-      r('b', 26, 9, 1, 3);
-      r('b', 34, 13, 1, 2);
-      r('f', 9, 17, 7, 1);
-      r('f', 9, 20, 7, 1);
-      r('f', 9, 18, 1, 2);
-      r('f', 15, 18, 1, 1);
-      r(',', 10, 18, 5, 2); // a fenced flower patch on the green (gate east)
-      r('T', 21, 17);
+      rect('f', 3, 21, 7, 1);
+      rect('f', 3, 26, 7, 1);
+      rect('f', 3, 22, 1, 4);
+      rect('f', 9, 22, 1, 2);
+      rect(',', 4, 22, 5, 4); // the garden, a gate on its east side
+      rect('b', 18, 9, 1, 3);
+      rect('b', 26, 9, 1, 3);
+      rect('b', 34, 13, 1, 2);
+      rect('f', 9, 17, 7, 1);
+      rect('f', 9, 20, 7, 1);
+      rect('f', 9, 18, 1, 2);
+      rect('f', 15, 18, 1, 1);
+      rect(',', 10, 18, 5, 2); // a fenced flower patch on the green (gate east)
+      rect('T', 21, 17);
       blob(',', 23, 18, 1.6, 1, 60);
-      r('T', 4, 17); // the old tree on the green
-      r('M', 16, 12);
-      r('M', 24, 12);
-      r('S', 30, 6);
-      r('S', 37, 17);
-      r('S', 31, 31);
+      rect('T', 4, 17); // the old tree on the green
+      rect('M', 16, 12);
+      rect('M', 24, 12);
+      rect('S', 30, 6);
+      rect('S', 37, 17);
+      rect('S', 31, 31);
       onto('.', 31, 28, 7, 3, 'T'); // (Gemini replica, blind round 1: no wood south of the slate house; at scale 1.25 a leftover pocket of the tree fill grew into a clump there)
     },
     objects: [
@@ -988,9 +1050,9 @@ export const MAPS = {
     indoor: true,
     fill: '_',
     room: 'wren',
-    paint(r) {
-      r('W', 0, 0, 11, 2);
-      r('D', 4, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 11, 2);
+      rect('D', 4, 8, 1, 1);
     },
     objects: [
       // (footprints as big as the kit's pictures, nothing stacked: the blind visual review, 2026-12-06)
@@ -1040,9 +1102,9 @@ export const MAPS = {
     indoor: true,
     fill: '_',
     room: 'home',
-    paint(r) {
-      r('W', 0, 0, 11, 2);
-      r('D', 4, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 11, 2);
+      rect('D', 4, 8, 1, 1);
     },
     objects: [
       // (footprints as big as the kit's pictures, nothing stacked: the blind visual review, 2026-12-06)
@@ -1094,9 +1156,9 @@ export const MAPS = {
     onEnter: 'labEnter',
     room: 'lab',
     arena: 'aether' /* (battles in the lab, Wren's first: an indoor lab arena, not Route 30's grass, Sondre 2026-11-30) */,
-    paint(r) {
-      r('W', 0, 0, 11, 2);
-      r('D', 5, 10, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 11, 2);
+      rect('D', 5, 10, 1, 1);
     },
     objects: [
       { kind: 'shelf', x: 0, y: 1, w: 2, h: 2 },
@@ -1142,8 +1204,8 @@ export const MAPS = {
     area: 'route1',
     arena: 'route103',
     tidy: true,
-    paint(r, { blob, line, onto }) {
-      r('T', 0, 0, 44, 70);
+    paint(rect, { blob, line, onto }) {
+      rect('T', 0, 0, 44, 70);
       line(
         '.',
         [
@@ -1170,7 +1232,7 @@ export const MAPS = {
       blob('.', 33, 24, 8, 7, 4);
       blob('.', 26, 12, 8, 5, 5);
       blob('.', 33, 4, 6, 4, 6);
-      r('.', 29, 0, 8, 3);
+      rect('.', 29, 0, 8, 3);
       blob('.', 6, 31, 5, 6, 7);
       line(
         '.',
@@ -1236,25 +1298,25 @@ export const MAPS = {
         ],
         2,
       ); // the stream (after the path: the bridges span it)
-      r('w', 14, 36, 17, 2);
-      r('.', 12, 38, 10, 1);
-      r('.', 10, 39, 2, 1); // (the stream level across the crossing: no jog at the bridge)
-      r('B', 22, 36, 2, 2); // the bridge over the stream
-      r('t', 34, 45, 1, 3); // small trees: the Leaf Cutter clears them
-      r('L', 2, 42, 8, 1);
-      r('L', 35, 14, 6, 1); // ledges: jump down, never climb
+      rect('w', 14, 36, 17, 2);
+      rect('.', 12, 38, 10, 1);
+      rect('.', 10, 39, 2, 1); // (the stream level across the crossing: no jog at the bridge)
+      rect('B', 22, 36, 2, 2); // the bridge over the stream
+      rect('t', 34, 45, 1, 3); // small trees: the Leaf Cutter clears them
+      rect('L', 2, 42, 8, 1);
+      rect('L', 35, 14, 6, 1); // ledges: jump down, never climb
       blob(',', 19, 64, 2, 1.2, 23);
       blob(',', 31, 33, 2, 1, 24);
       blob(',', 27, 9, 1.6, 1, 25);
-      r('S', 24, 65);
-      r('S', 34, 3);
-      r('R', 36, 26);
-      r('R', 9, 55);
+      rect('S', 24, 65);
+      rect('S', 34, 3);
+      rect('R', 36, 26);
+      rect('R', 9, 55);
       onto('B', 7, 36, 3, 3); // a footbridge to the pond pocket
-      r('T', 0, 0, 30, 1);
-      r('T', 36, 0, 8, 1);
-      r('T', 0, 69, 19, 1);
-      r('T', 26, 69, 18, 1); // (the gates: north 30-35 to Route 2, south 19-25 to Brackwater)
+      rect('T', 0, 0, 30, 1);
+      rect('T', 36, 0, 8, 1);
+      rect('T', 0, 69, 19, 1);
+      rect('T', 26, 69, 18, 1); // (the gates: north 30-35 to Route 2, south 19-25 to Brackwater)
     },
     objects: [
       { kind: 'reeds', x: 3, y: 29, w: 1, h: 1 },
@@ -1293,12 +1355,12 @@ export const MAPS = {
     area: 'route2',
     biome: 'woods',
     arena: 'route30',
-    paint(r, { blob, line }) {
-      r('T', 0, 0, 52, 24);
+    paint(rect, { blob, line }) {
+      rect('T', 0, 0, 52, 24);
       blob('.', 26, 12, 24.5, 9.5, 4, 0.14);
-      r('.', 4, 19, 6, 5);
-      r('.', 48, 10, 4, 3);
-      r('T', 48, 13, 4, 1);
+      rect('.', 4, 19, 6, 5);
+      rect('.', 48, 10, 4, 3);
+      rect('T', 48, 13, 4, 1);
       blob('g', 14, 6, 5, 3, 1);
       blob('g', 29, 17, 6, 3, 2);
       blob('g', 41, 6, 4, 2.6, 3);
@@ -1327,8 +1389,8 @@ export const MAPS = {
         ],
         2,
       );
-      r('x', 33, 2, 7, 2);
-      r('D', 36, 3, 1, 1);
+      rect('x', 33, 2, 7, 2);
+      rect('D', 36, 3, 1, 1);
       line(
         'p',
         [
@@ -1338,9 +1400,9 @@ export const MAPS = {
         ],
         1,
       );
-      r('t', 47, 15, 1, 1);
-      r('S', 9, 14);
-      r('S', 35, 4); // (the joke sign by the cave mouth)
+      rect('t', 47, 15, 1, 1);
+      rect('S', 9, 14);
+      rect('S', 35, 4); // (the joke sign by the cave mouth)
     },
     objects: [
       { kind: 'cavemouth', x: 36, y: 3, w: 1, h: 1 },
@@ -1404,14 +1466,14 @@ export const MAPS = {
     /* (Sondre's Maker grass patch and wild list, edits.js: SIMTEST_1205 #5) */ arena: 'route103',
     fly: { x: 22, y: 23 },
     tidy: true,
-    paint(r, { blob, line, onto }) {
-      r('T', 0, 0, 64, 48);
+    paint(rect, { blob, line, onto }) {
+      rect('T', 0, 0, 64, 48);
       blob('.', 32, 24, 29, 20, 41, 0.1);
       blob('.', 16, 37, 12, 7, 57, 0.12);
       blob('.', 12, 9, 9, 7, 42, 0.15);
       blob('.', 52, 8, 10, 7, 43, 0.15);
-      r('.', 0, 21, 4, 3);
-      r('.', 60, 29, 4, 3);
+      rect('.', 0, 21, 4, 3);
+      rect('.', 60, 29, 4, 3);
       blob(',', 11, 8, 5.5, 3.5, 44, 0.2);
       blob('.', 11, 7, 2.5, 1.5, 45); // windmill hill's meadow
       line(
@@ -1460,8 +1522,8 @@ export const MAPS = {
         ],
         1,
       );
-      r('x', 6, 13, 3, 1);
-      r('=', 9, 13, 3, 3); // the hill's raised rim, stairs up from the avenue
+      rect('x', 6, 13, 3, 1);
+      rect('=', 9, 13, 3, 3); // the hill's raised rim, stairs up from the avenue
       line(
         'p',
         [
@@ -1511,8 +1573,8 @@ export const MAPS = {
         ],
         3,
       ); // the Gale River (after the roads: the bridges span it)
-      r('B', 36, 26, 4, 3);
-      r('B', 39, 10, 4, 2); // the bridges
+      rect('B', 36, 26, 4, 3);
+      rect('B', 39, 10, 4, 2); // the bridges
       blob(',', 49, 38, 4, 2.6, 47);
       blob(',', 31, 36, 2, 1.2, 48);
       blob(',', 19, 16, 2.2, 1.2, 49);
@@ -1523,24 +1585,24 @@ export const MAPS = {
       blob('T', 30, 43, 2.4, 1.6, 54);
       blob('T', 21, 6, 1.8, 2, 55);
       blob('T', 60, 14, 1.6, 2.4, 56);
-      r('b', 15, 29, 1, 3);
-      r('b', 30, 31, 4, 1);
-      r('b', 52, 17, 1, 3);
-      r('R', 17, 9);
-      r('R', 5, 11);
-      r('T', 19, 7);
-      r('f', 7, 8, 1, 3);
-      r('f', 7, 8, 5, 1);
-      r('f', 13, 8, 2, 1); // the hilltop: a fenced windmill yard, boulders, a tree
-      r('T', 0, 18, 3, 3);
-      r('T', 0, 24, 3, 4);
-      r('T', 61, 26, 3, 3);
-      r('T', 61, 32, 3, 4); // (the gates: west 21-23, east 29-31)
-      r('S', 6, 20);
-      r('S', 53, 12);
-      r('S', 16, 31);
-      r('S', 50, 35);
-      r('S', 33, 21);
+      rect('b', 15, 29, 1, 3);
+      rect('b', 30, 31, 4, 1);
+      rect('b', 52, 17, 1, 3);
+      rect('R', 17, 9);
+      rect('R', 5, 11);
+      rect('T', 19, 7);
+      rect('f', 7, 8, 1, 3);
+      rect('f', 7, 8, 5, 1);
+      rect('f', 13, 8, 2, 1); // the hilltop: a fenced windmill yard, boulders, a tree
+      rect('T', 0, 18, 3, 3);
+      rect('T', 0, 24, 3, 4);
+      rect('T', 61, 26, 3, 3);
+      rect('T', 61, 32, 3, 4); // (the gates: west 21-23, east 29-31)
+      rect('S', 6, 20);
+      rect('S', 53, 12);
+      rect('S', 16, 31);
+      rect('S', 50, 35);
+      rect('S', 33, 21);
     },
     objects: [
       { kind: 'center', x: 18, y: 17, w: 6, h: 5, door: 3 }, // door (21,21): under the kit sprite's drawn door (it was at 22, the building's bottom-right: Asterra Maker, Sondre 2026-12-03)
@@ -1704,29 +1766,29 @@ Object.assign(MAPS, {
     h: 18,
     floor: 'sky',
     wall: 'marble',
-    paint: (r) => {
-      r('W', 0, 0, 33, 4);
-      r('W', 0, 0, 3, 18);
-      r('W', 30, 0, 3, 18);
-      r('V', 3, 4, 27, 14);
-      r('_', 12, 13, 10, 5); // E, the entrance cloud
-      r('=', 16, 11, 2, 2); // stairs up to the walkway
-      r('_', 14, 8, 6, 3);
-      r('_', 17, 6, 4, 2);
-      r('_', 14, 4, 6, 2); // C up to TC
-      r('_', 24, 4, 6, 4); // UR, the landing
-      r('=', 27, 8, 1, 1);
-      r('_', 25, 9, 5, 3); // RM
-      r('=', 27, 12, 1, 1);
-      r('_', 24, 13, 6, 5); // BR
-      r('_', 3, 4, 8, 3); // TL
-      r('=', 4, 7, 1, 1);
-      r('_', 3, 8, 4, 3); // LM
-      r('=', 4, 11, 1, 1);
-      r('_', 3, 12, 6, 6); // BL
+    paint: (rect) => {
+      rect('W', 0, 0, 33, 4);
+      rect('W', 0, 0, 3, 18);
+      rect('W', 30, 0, 3, 18);
+      rect('V', 3, 4, 27, 14);
+      rect('_', 12, 13, 10, 5); // E, the entrance cloud
+      rect('=', 16, 11, 2, 2); // stairs up to the walkway
+      rect('_', 14, 8, 6, 3);
+      rect('_', 17, 6, 4, 2);
+      rect('_', 14, 4, 6, 2); // C up to TC
+      rect('_', 24, 4, 6, 4); // UR, the landing
+      rect('=', 27, 8, 1, 1);
+      rect('_', 25, 9, 5, 3); // RM
+      rect('=', 27, 12, 1, 1);
+      rect('_', 24, 13, 6, 5); // BR
+      rect('_', 3, 4, 8, 3); // TL
+      rect('=', 4, 7, 1, 1);
+      rect('_', 3, 8, 4, 3); // LM
+      rect('=', 4, 11, 1, 1);
+      rect('_', 3, 12, 6, 6); // BL
 
-      r('_', 10, 8, 2, 2); // a cloud on its own in the middle (Gemini's)
-      r('D', 16, 17);
+      rect('_', 10, 8, 2, 2); // a cloud on its own in the middle (Gemini's)
+      rect('D', 16, 17);
     },
     fans: {
       A: { on: true, color: '#3fc8c0', lanes: [['<', 11, 4, 3, 1]] },
@@ -1770,22 +1832,22 @@ Object.assign(MAPS, {
     fill: '_',
     floor: 'sky',
     wall: 'marble',
-    paint(r) {
-      r('W', 0, 0, 33, 4);
-      r('W', 0, 0, 3, 18);
-      r('W', 30, 0, 3, 18);
-      r('V', 3, 4, 27, 14);
-      r('_', 3, 4, 9, 3);
-      r('=', 9, 7, 1, 1);
-      r('_', 7, 8, 5, 2); // TL2 and its lower tier
-      r('=', 4, 7, 1, 1);
-      r('_', 3, 8, 4, 3); // LM2
-      r('_', 3, 13, 7, 5);
-      r('=', 10, 15, 2, 1); // BL2 and the stone bridge
-      r('_', 12, 13, 18, 5); // BC2 and BR2
-      r('_', 25, 8, 5, 3);
-      r('=', 27, 7, 1, 1); // RM2
-      r('_', 14, 4, 16, 3);
+    paint(rect) {
+      rect('W', 0, 0, 33, 4);
+      rect('W', 0, 0, 3, 18);
+      rect('W', 30, 0, 3, 18);
+      rect('V', 3, 4, 27, 14);
+      rect('_', 3, 4, 9, 3);
+      rect('=', 9, 7, 1, 1);
+      rect('_', 7, 8, 5, 2); // TL2 and its lower tier
+      rect('=', 4, 7, 1, 1);
+      rect('_', 3, 8, 4, 3); // LM2
+      rect('_', 3, 13, 7, 5);
+      rect('=', 10, 15, 2, 1); // BL2 and the stone bridge
+      rect('_', 12, 13, 18, 5); // BC2 and BR2
+      rect('_', 25, 8, 5, 3);
+      rect('=', 27, 7, 1, 1); // RM2
+      rect('_', 14, 4, 16, 3);
     }, // TC2 and TR2
     fans: {
       R: { on: false, color: '#e0c048', lanes: [['^', 28, 11, 1, 2]] },
@@ -1830,20 +1892,20 @@ Object.assign(MAPS, {
     fill: '_',
     floor: 'sky',
     wall: 'roof',
-    paint(r) {
-      r('V', 0, 0, 33, 18);
-      r('_', 12, 13, 9, 5); // BOT, the stairs from below
-      r('=', 11, 14, 1, 1);
-      r('_', 5, 11, 6, 4); // L1
-      r('_', 2, 7, 6, 3); // L2
-      r('_', 4, 2, 7, 3);
-      r('=', 11, 3, 2, 1); // L3, stairs to the crown
-      r('=', 21, 14, 1, 1);
-      r('_', 22, 11, 6, 4); // R1
-      r('_', 25, 7, 6, 3); // R2
-      r('_', 22, 2, 7, 3);
-      r('=', 20, 3, 2, 1); // R3, stairs to the crown
-      r('_', 13, 1, 7, 5);
+    paint(rect) {
+      rect('V', 0, 0, 33, 18);
+      rect('_', 12, 13, 9, 5); // BOT, the stairs from below
+      rect('=', 11, 14, 1, 1);
+      rect('_', 5, 11, 6, 4); // L1
+      rect('_', 2, 7, 6, 3); // L2
+      rect('_', 4, 2, 7, 3);
+      rect('=', 11, 3, 2, 1); // L3, stairs to the crown
+      rect('=', 21, 14, 1, 1);
+      rect('_', 22, 11, 6, 4); // R1
+      rect('_', 25, 7, 6, 3); // R2
+      rect('_', 22, 2, 7, 3);
+      rect('=', 20, 3, 2, 1); // R3, stairs to the crown
+      rect('_', 13, 1, 7, 5);
     }, // the crown
     fans: {
       a: { on: false, color: '#3fc8c0', lanes: [['^', 6, 10, 1, 1]] },
@@ -1895,9 +1957,9 @@ Object.assign(MAPS, {
     indoor: true,
     fill: '_',
     room: 'house',
-    paint(r) {
-      r('W', 0, 0, 9, 2);
-      r('D', 4, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 9, 2);
+      rect('D', 4, 8, 1, 1);
     },
     objects: [
       { kind: 'shelf', x: 0, y: 2, w: 2, h: 1 },
@@ -1920,9 +1982,9 @@ Object.assign(MAPS, {
     indoor: true,
     fill: '_',
     room: 'post',
-    paint(r) {
-      r('W', 0, 0, 9, 2);
-      r('D', 4, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 9, 2);
+      rect('D', 4, 8, 1, 1);
     },
     objects: [
       { kind: 'parcels', x: 3, y: 2, w: 2, h: 1 },
@@ -1945,9 +2007,9 @@ Object.assign(MAPS, {
     indoor: true,
     fill: '_',
     room: 'big',
-    paint(r) {
-      r('W', 0, 0, 11, 2);
-      r('D', 4, 8, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 11, 2);
+      rect('D', 4, 8, 1, 1);
     }, // (a replica of Gemini's room, Sondre 2026-11-30)
     objects: [
       { kind: 'shelf', x: 7, y: 2, w: 2, h: 1 },
@@ -1993,84 +2055,86 @@ Object.assign(MAPS, southMaps({ build, center, mart, gym }), northMaps({ build, 
 // ---------------------------------------------------------------- side content (side.js) on the maps
 // spacing: the maps that lead into a scaled map follow it (warps land where they did; each edge's opening lines up again)
 {
-  const runs = (m, edge) => {
-    const out = [],
-      n = edge === 'north' || edge === 'south' ? m.w : m.h;
-    let a = null;
-    for (let i = 0; i <= n; i++) {
-      const x = edge === 'west' ? 0 : edge === 'east' ? m.w - 1 : i,
-        y = edge === 'north' ? 0 : edge === 'south' ? m.h - 1 : i;
-      const ok = i < n && !m.solid(x, y) && !'wqh'.includes(m.at(x, y));
-      if (ok && a == null) a = i;
-      if (!ok && a != null) {
-        out.push([a, i - 1]);
-        a = null;
+  // the open stretches along one edge of a map: [first, last] index of each run of walkable dry tiles
+  const openRuns = (map, edge) => {
+    const found = [],
+      edgeLength = edge === 'north' || edge === 'south' ? map.w : map.h;
+    let start = null;
+    for (let i = 0; i <= edgeLength; i++) {
+      const x = edge === 'west' ? 0 : edge === 'east' ? map.w - 1 : i,
+        y = edge === 'north' ? 0 : edge === 'south' ? map.h - 1 : i;
+      const isOpen = i < edgeLength && !map.solid(x, y) && !'wqh'.includes(map.at(x, y));
+      if (isOpen && start == null) start = i;
+      if (!isOpen && start != null) {
+        found.push([start, i - 1]);
+        start = null;
       }
     }
-    return out;
+    return found;
   }; // (water is no way across: Ironvale's river was taken for its road to the mine, so the mine's edge landed you in it)
-  const OPP = { north: 'south', south: 'north', west: 'east', east: 'west' };
-  for (const N of Object.values(MAPS))
-    for (const w of N.warps || []) {
-      const d = MAPS[w.to]?.martDoor;
-      if (d != null && w.tx === 5) w.tx = d;
+  const OPPOSITE = { north: 'south', south: 'north', west: 'east', east: 'west' };
+  for (const map of Object.values(MAPS))
+    for (const warp of map.warps || []) {
+      const door = MAPS[warp.to]?.martDoor;
+      if (door != null && warp.tx === 5) warp.tx = door;
     } // (the wider Mart's door: mart(), above)
-  for (const Sm of Object.values(MAPS)) {
-    if (!Sm.scaledBy) continue;
-    for (const N of Object.values(MAPS))
-      for (const w of N.warps || [])
-        if (w.to === Sm.id && !w.scaled) {
-          [w.tx, w.ty] = Sm.pt(w.tx, w.ty);
-          w.scaled = true;
+  for (const scaledMap of Object.values(MAPS)) {
+    if (!scaledMap.scaledBy) continue;
+    for (const map of Object.values(MAPS))
+      for (const warp of map.warps || [])
+        if (warp.to === scaledMap.id && !warp.scaled) {
+          [warp.tx, warp.ty] = scaledMap.pt(warp.tx, warp.ty);
+          warp.scaled = true;
         }
-    for (const e of ['north', 'south', 'west', 'east']) {
-      const E = Sm[e];
-      if (!E?.to || !MAPS[E.to]) continue;
-      const N = MAPS[E.to],
-        R = N[OPP[e]],
-        key = e === 'north' || e === 'south' ? 'dx' : 'dy';
-      if (E.fixed) {
-        if (R?.to === Sm.id) R[key] = -E[key];
+    for (const edge of ['north', 'south', 'west', 'east']) {
+      const link = scaledMap[edge];
+      if (!link?.to || !MAPS[link.to]) continue;
+      const neighbour = MAPS[link.to],
+        backLink = neighbour[OPPOSITE[edge]],
+        key = edge === 'north' || edge === 'south' ? 'dx' : 'dy';
+      if (link.fixed) {
+        if (backLink?.to === scaledMap.id) backLink[key] = -link[key];
         continue;
       }
-      if (R?.fixed && R.to === Sm.id) {
-        E[key] = -R[key];
+      if (backLink?.fixed && backLink.to === scaledMap.id) {
+        link[key] = -backLink[key];
         continue;
       } // (a fixed edge mirrors onto its neighbour, scaled or not: Saltreach's east road onto Route 7)   // (fixed: an offset set by hand on the scaled map, e.g. Route 4's west edge onto Duskhollow's dry opening, not its pool)
-      const mine = runs(Sm, e).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+      // the widest opening on this edge is lined up with the neighbour's opening nearest where it was before the scaling
+      const mine = openRuns(scaledMap, edge).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
       if (!mine) continue;
-      const c = (mine[0] + mine[1]) / 2;
-      const want = c / Sm.scaledBy + (E[key] || 0),
-        theirs = runs(N, OPP[e])
-          .map(([a, b]) => (a + b) / 2)
+      const middle = (mine[0] + mine[1]) / 2;
+      const want = middle / scaledMap.scaledBy + (link[key] || 0),
+        theirs = openRuns(neighbour, OPPOSITE[edge])
+          .map(([start, end]) => (start + end) / 2)
           .sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
       if (theirs == null) continue;
-      E[key] = Math.round(theirs - c);
-      if (R?.to === Sm.id) R[key] = -E[key];
+      link[key] = Math.round(theirs - middle);
+      if (backLink?.to === scaledMap.id) backLink[key] = -link[key];
     }
   }
 }
-const at_ = (m, x, y) => (m.pt ? m.pt(x, y) : [x, y]); // (a scaled map: side content moves with its layout)
-for (const n of SIDE.PLACE_NPCS) {
-  const m = MAPS[n.map];
-  if (m) {
-    const [x, y] = at_(m, n.x, n.y);
-    (m.npcs ||= []).push({ id: n.id, x, y, face: n.face, walk: 'still' });
+const spotOn = (map, x, y) => (map.pt ? map.pt(x, y) : [x, y]); // (a scaled map: side content moves with its layout)
+for (const person of SIDE.PLACE_NPCS) {
+  const map = MAPS[person.map];
+  if (map) {
+    const [x, y] = spotOn(map, person.x, person.y);
+    (map.npcs ||= []).push({ id: person.id, x, y, face: person.face, walk: 'still' });
   }
 }
-for (const b of SIDE.BERRY_TREES) {
-  const m = MAPS[b.map];
-  if (m) {
-    const [x, y] = at_(m, b.x, b.y);
-    (m.signs ||= []).push({ x, y, berry: b.berry, bump: true });
+for (const tree of SIDE.BERRY_TREES) {
+  const map = MAPS[tree.map];
+  if (map) {
+    const [x, y] = spotOn(map, tree.x, tree.y);
+    (map.signs ||= []).push({ x, y, berry: tree.berry, bump: true });
   }
 }
-for (const it of SIDE.HIDDEN) {
-  const m = MAPS[it.map];
-  if (m) {
-    let [x, y] = at_(m, it.x, it.y);
-    if (m.scaledBy && m.solid(x, y)) {
-      const near = [
+for (const hiddenItem of SIDE.HIDDEN) {
+  const map = MAPS[hiddenItem.map];
+  if (map) {
+    let [x, y] = spotOn(map, hiddenItem.x, hiddenItem.y);
+    if (map.scaledBy && map.solid(x, y)) {
+      const openTile = [
         [1, 0],
         [-1, 0],
         [0, 1],
@@ -2080,23 +2144,23 @@ for (const it of SIDE.HIDDEN) {
         [1, -1],
         [-1, -1],
       ]
-        .map(([a, b]) => [x + a, y + b])
-        .find(([a, b]) => !m.solid(a, b));
-      if (near) [x, y] = near;
+        .map(([dx, dy]) => [x + dx, y + dy])
+        .find(([nearX, nearY]) => !map.solid(nearX, nearY));
+      if (openTile) [x, y] = openTile;
     } // (a scaled map: a hidden item the spacing put in rock goes to the next open tile; its id stays, Cinderhorn's Fire Stone)
-    m.items.push({ id: it.id, x, y, item: it.item, hidden: true });
+    map.items.push({ id: hiddenItem.id, x, y, item: hiddenItem.item, hidden: true });
   }
 }
 // the sinking floor (Thornwick Gym): the floor below gets a pile of sand under every swirl and every pit a stone can open above it
 // (sandPiles [{ x, y, from, stone }]: drawn by the painter, the sand falling onto them by ow.js)
-for (const m of Object.values(MAPS)) {
-  const L = MAPS[m.fallTo];
-  if (!L || !(m.stones || m.switches)) continue;
-  L.sandPiles = [];
-  for (let y = 0; y < m.h; y++)
-    for (let x = 0; x < m.w; x++) {
-      const st = m.pitTiles.get(`${x},${y}`);
-      if ((m.at(x, y) === '%' || st != null) && !L.solid(x, y)) L.sandPiles.push({ x, y, from: m.id, stone: st ?? null });
+for (const map of Object.values(MAPS)) {
+  const below = MAPS[map.fallTo];
+  if (!below || !(map.stones || map.switches)) continue;
+  below.sandPiles = [];
+  for (let y = 0; y < map.h; y++)
+    for (let x = 0; x < map.w; x++) {
+      const stone = map.pitTiles.get(`${x},${y}`);
+      if ((map.at(x, y) === '%' || stone != null) && !below.solid(x, y)) below.sandPiles.push({ x, y, from: map.id, stone: stone ?? null });
     }
 }
 // Corriden's hidden walled garden (hooks.js CAT): through the ivy door on the windmill hill, once the cat has shown you the way.
@@ -2109,17 +2173,17 @@ MAPS.corriden_garden = build({
   area: null,
   arena: 'route103',
   tidy: true,
-  paint(r) {
-    r('T', 0, 0, 34, 20);
-    r('x', 7, 3, 20, 13);
-    r('.', 8, 4, 18, 11); // the woods, the old stone wall, the garden inside it
-    r(',', 9, 5, 5, 3);
-    r(',', 20, 5, 5, 3);
-    r(',', 9, 11, 5, 3);
-    r(',', 20, 11, 5, 3); // the flower beds
-    r('.', 5, 16, 24, 2);
-    r('Q', 16, 4, 2, 14);
-    r('Q', 9, 9, 16, 1); // the paved cross, out through the gap in the wall to a grass verge (the trees' canopies stay off the garden)
+  paint(rect) {
+    rect('T', 0, 0, 34, 20);
+    rect('x', 7, 3, 20, 13);
+    rect('.', 8, 4, 18, 11); // the woods, the old stone wall, the garden inside it
+    rect(',', 9, 5, 5, 3);
+    rect(',', 20, 5, 5, 3);
+    rect(',', 9, 11, 5, 3);
+    rect(',', 20, 11, 5, 3); // the flower beds
+    rect('.', 5, 16, 24, 2);
+    rect('Q', 16, 4, 2, 14);
+    rect('Q', 9, 9, 16, 1); // the paved cross, out through the gap in the wall to a grass verge (the trees' canopies stay off the garden)
   },
   objects: [
     { kind: 'fountain', x: 14, y: 6, w: 6, h: 2 },
@@ -2137,51 +2201,59 @@ MAPS.corriden_garden = build({
   npcs: [],
 });
 // the area hooks (hooks.js): people, daily finds and the spots you press A on, all in final tiles
-for (const n of HOOKS.PLACE_NPCS) {
-  const m = MAPS[n.map];
-  if (m)
-    (m.npcs ||= []).push({
-      id: n.id,
-      x: n.x,
-      y: n.y,
-      face: n.face,
+for (const npc of HOOKS.PLACE_NPCS) {
+  const map = MAPS[npc.map];
+  if (map)
+    (map.npcs ||= []).push({
+      id: npc.id,
+      x: npc.x,
+      y: npc.y,
+      face: npc.face,
       walk: 'still',
-      ...(n.caravan ? { caravan: true } : {}),
-      ...(n.showFlag ? { showFlag: n.showFlag } : {}),
-      ...(n.hideFlag ? { hideFlag: n.hideFlag } : {}),
-      ...(n.monKey ? { monKey: n.monKey } : {}),
+      ...(npc.caravan ? { caravan: true } : {}),
+      ...(npc.showFlag ? { showFlag: npc.showFlag } : {}),
+      ...(npc.hideFlag ? { hideFlag: npc.hideFlag } : {}),
+      ...(npc.monKey ? { monKey: npc.monKey } : {}),
     });
 }
-for (const it of HOOKS.HIDDEN) {
-  const m = MAPS[it.map];
-  if (m)
-    (m.items ||= []).push({ id: it.id, x: it.x, y: it.y, item: it.item, hidden: it.hidden !== false && !!it.hidden, daily: !!it.daily });
+for (const item of HOOKS.HIDDEN) {
+  const map = MAPS[item.map];
+  if (map)
+    (map.items ||= []).push({
+      id: item.id,
+      x: item.x,
+      y: item.y,
+      item: item.item,
+      hidden: item.hidden !== false && !!item.hidden,
+      daily: !!item.daily,
+    });
 } // (a hook's find without hidden: a ball on the ground, once)
-for (const [id, objs] of Object.entries(HOOKS.MAP_OBJECTS)) {
-  const m = MAPS[id];
-  if (!m) continue;
-  (m.objects ||= []).push(...objs); // (the hooks' own map pieces: Route 8's jump vents, Route 11's ice crystals)
-  const S = new Set(objs.filter((o) => o.solid).map((o) => o.x + ',' + o.y));
-  if (S.size) {
-    const s0 = m.solid;
-    m.solid = (x, y) => s0(x, y) || S.has(x + ',' + y);
+for (const [id, objects] of Object.entries(HOOKS.MAP_OBJECTS)) {
+  const map = MAPS[id];
+  if (!map) continue;
+  (map.objects ||= []).push(...objects); // (the hooks' own map pieces: Route 8's jump vents, Route 11's ice crystals)
+  const solidTiles = new Set(objects.filter((object) => object.solid).map((object) => object.x + ',' + object.y));
+  if (solidTiles.size) {
+    const wasSolid = map.solid;
+    map.solid = (x, y) => wasSolid(x, y) || solidTiles.has(x + ',' + y);
   }
 } // (solid: true, one tile each: the crystals stop a slide)
-for (const [id, ws] of Object.entries(HOOKS.WARPS)) {
-  const m = MAPS[id];
-  if (m) m.warps.push(...ws);
+for (const [id, warps] of Object.entries(HOOKS.WARPS)) {
+  const map = MAPS[id];
+  if (map) map.warps.push(...warps);
 } // (Corriden's garden door: opens on a flag)
-for (const sp of HOOKS.SPOTS) {
-  const m = MAPS[sp.map];
-  if (m) (m.hookSpots ||= []).push(sp);
+for (const spot of HOOKS.SPOTS) {
+  const map = MAPS[spot.map];
+  if (map) (map.hookSpots ||= []).push(spot);
 }
-for (const m of Object.values(MAPS)) {
-  const props = HOOKS.propsOn(m.id);
+for (const map of Object.values(MAPS)) {
+  const props = HOOKS.propsOn(map.id);
   if (!props.length) continue;
-  m.hookProps = props; // (the threads' pylons, stones and caravan: solid where they stand, while they are there)
-  const at = new Map();
-  for (const p of props) if (!p.pass) for (let i = 0; i < p.w; i++) if (!p.holes?.includes(i)) at.set(p.x + i + ',' + p.y, p); // (holes: a door's tiles)
-  const s0 = m.solid;
-  m.solid = (x, y) => s0(x, y) || (at.has(x + ',' + y) && HOOKS.propHere(at.get(x + ',' + y)));
+  map.hookProps = props; // (the threads' pylons, stones and caravan: solid where they stand, while they are there)
+  const propAt = new Map();
+  for (const prop of props)
+    if (!prop.pass) for (let i = 0; i < prop.w; i++) if (!prop.holes?.includes(i)) propAt.set(prop.x + i + ',' + prop.y, prop); // (holes: a door's tiles)
+  const wasSolid = map.solid;
+  map.solid = (x, y) => wasSolid(x, y) || (propAt.has(x + ',' + y) && HOOKS.propHere(propAt.get(x + ',' + y)));
 }
 mapPeople(MAPS); // (Asterra Maker: the people Sondre moved, changed, removed or added)

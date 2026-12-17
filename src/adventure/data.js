@@ -12,11 +12,12 @@ export const SHINY_ODDS = 1 / 512; // (placeholder: higher than the games so pla
 // Levels: the battle gets the boon `lv:N` per Pokémon and fights at that true level (web/rk.js atLevel: the games' stat and damage
 // formulas; Speed alone keeps x (N + 50) / 100, Sondre 2026-11-29). XP: the medium-fast curve (N^3); a defeated Pokémon yields its stage's base x its level / 7 (the games'
 // formula), x1.5 from a trainer's Pokémon. Those who fought get it all; the rest of the party half (a modern Exp. Share).
-export const xpForLevel = (n) => (n <= 1 ? 0 : n ** 3);
+// the XP total a level needs, and the level an XP total reaches (1 to 100)
+export const xpForLevel = (level) => (level <= 1 ? 0 : level ** 3);
 export const levelOf = (xp) => {
-  let n = 1;
-  while (n < 100 && xpForLevel(n + 1) <= xp) n++;
-  return n;
+  let level = 1;
+  while (level < 100 && xpForLevel(level + 1) <= xp) level++;
+  return level;
 };
 export const STAGE_XP = [64, 142, 236];
 // XP_SCALE (balance 2026-11-27, tools/advbalance.mjs): with the games' full yield a player who beats every trainer arrives 7-10
@@ -28,11 +29,11 @@ export const xpYield = (foeLevel, stage = 0, trainer = false) =>
 // ---------------------------------------------------------------- evolution stages
 // stage of a species: 0 first, 1 middle, 2 final (from EVOLVE: who evolves into whom)
 export function stageOf(key, EVOLVE = {}) {
-  const from = (k) => Object.keys(EVOLVE).find((x) => EVOLVE[x]?.to === k);
-  let n = 0,
-    k = key;
-  while ((k = from(k)) && n < 3) n++;
-  if (n) return Math.min(2, n);
+  const parentOf = (child) => Object.keys(EVOLVE).find((parent) => EVOLVE[parent]?.to === child);
+  let depth = 0,
+    current = key;
+  while ((current = parentOf(current)) && depth < 3) depth++;
+  if (depth) return Math.min(2, depth);
   return EVOLVE[key] ? 0 : 2;
 }
 
@@ -44,80 +45,88 @@ export function stageOf(key, EVOLVE = {}) {
 // level. addEarlyMoves() (called once on species.json where it is loaded) puts the new moves in those pools and tags each pool
 // with its species (pool.advKey, not enumerable), so learnset / movesAt / newMovesAt keep their (pool, ...) calls.
 export function addEarlyMoves(list) {
-  for (const [key, E] of Object.entries(EARLY)) {
-    const r = list?.[key];
-    if (!r) continue;
-    const pool = (r.pool = [...(r.pool || [])]);
-    for (const [, id] of E.table) if (!pool.some((m) => m.id === id) && EARLY_MOVES[id]) pool.push({ ...EARLY_MOVES[id] });
+  for (const [key, early] of Object.entries(EARLY)) {
+    const species = list?.[key];
+    if (!species) continue;
+    const pool = (species.pool = [...(species.pool || [])]);
+    for (const [, id] of early.table) if (!pool.some((move) => move.id === id) && EARLY_MOVES[id]) pool.push({ ...EARLY_MOVES[id] });
     Object.defineProperty(pool, 'advKey', { value: key, enumerable: false });
-    if (r.defaults)
-      r.defaults = E.table
-        .filter(([l]) => l <= 1)
+    if (species.defaults)
+      species.defaults = early.table
+        .filter(([level]) => level <= 1)
         .map(([, id]) => id)
         .slice(-4);
   }
   return list;
 }
+// the pool in learning order: attacks weakest first, a status move after every second attack, the other status moves last
+// (from and to are not used)
 function baseLearnset(pool, from = 4, to = 52) {
-  const atk = pool.filter((m) => m.cat !== 'status' && m.power).sort((a, b) => a.power - b.power || (a.id < b.id ? -1 : 1));
-  const st = pool.filter((m) => !(m.cat !== 'status' && m.power));
+  const attacks = pool.filter((move) => move.cat !== 'status' && move.power).sort((a, b) => a.power - b.power || (a.id < b.id ? -1 : 1));
+  const statusMoves = pool.filter((move) => !(move.cat !== 'status' && move.power));
   const order = [];
-  let si = 0;
-  atk.forEach((m, i) => {
-    order.push(m);
-    if (st[si] && i % 2 === 1) order.push(st[si++]);
+  let statusIndex = 0;
+  attacks.forEach((move, i) => {
+    order.push(move);
+    if (statusMoves[statusIndex] && i % 2 === 1) order.push(statusMoves[statusIndex++]);
   });
-  while (si < st.length) order.push(st[si++]);
+  while (statusIndex < statusMoves.length) order.push(statusMoves[statusIndex++]);
   return order;
 }
+/** The level table [[level, move id], ...] for a pool, in level order. Without an EARLY entry: two moves at level 1, the rest
+ *  spread from level 4 towards 52. With one: its own table first, then the rest of the pool spread from two levels after the
+ *  table's last level to 52, a move stronger than CAP[stage] no earlier than the evolve level. */
 export function learnset(pool = []) {
-  const E = pool.advKey && EARLY[pool.advKey];
-  if (!E) {
+  const early = pool.advKey && EARLY[pool.advKey];
+  if (!early) {
     const order = baseLearnset(pool),
-      n = order.length;
-    return order.map((m, i) => [i < 2 ? 1 : Math.round(4 + (i - 2) * (48 / Math.max(1, n - 2))), m.id]);
+      count = order.length;
+    return order.map((move, i) => [i < 2 ? 1 : Math.round(4 + (i - 2) * (48 / Math.max(1, count - 2))), move.id]);
   }
   // (a move the adventure fixed for this species, web/adventure/legalfix.js: its replacement in the table, or left out; once per name)
-  const F = pool.fix,
-    nm = (id) => id.slice(id.indexOf(':') + 1),
+  const fixes = pool.fix,
+    moveName = (id) => id.slice(id.indexOf(':') + 1),
     seen = new Set();
-  const table = !F
-    ? E.table
-    : E.table.map(([l, id]) => [l, nm(id) in F ? F[nm(id)] : id]).filter(([, id]) => id && !seen.has(nm(id)) && seen.add(nm(id)));
-  const own = new Set(table.map(([, id]) => id)),
-    names = new Set(table.map(([, id]) => nm(id))),
-    cap = CAP[E.stage] ?? Infinity;
-  const rest = baseLearnset(pool.filter((m) => !own.has(m.id) && !names.has(m.name))),
-    last = Math.max(...table.map(([l]) => l)),
-    n = rest.length; // (its own version replaces the pool's of the same name)
-  const spread = rest.map((m, i) => {
-    const l = Math.round(last + 2 + i * ((52 - last - 2) / Math.max(1, n - 1)));
-    return [m.power > cap ? Math.max(l, E.evolve) : l, m.id];
+  const table = !fixes
+    ? early.table
+    : early.table
+        .map(([level, id]) => [level, moveName(id) in fixes ? fixes[moveName(id)] : id])
+        .filter(([, id]) => id && !seen.has(moveName(id)) && seen.add(moveName(id)));
+  const ownIds = new Set(table.map(([, id]) => id)),
+    ownNames = new Set(table.map(([, id]) => moveName(id))),
+    cap = CAP[early.stage] ?? Infinity;
+  const rest = baseLearnset(pool.filter((move) => !ownIds.has(move.id) && !ownNames.has(move.name))),
+    lastLevel = Math.max(...table.map(([level]) => level)),
+    count = rest.length; // (its own version replaces the pool's of the same name)
+  const spread = rest.map((move, i) => {
+    const level = Math.round(lastLevel + 2 + i * ((52 - lastLevel - 2) / Math.max(1, count - 1)));
+    return [move.power > cap ? Math.max(level, early.evolve) : level, move.id];
   });
   return [...table, ...spread].sort((a, b) => a[0] - b[0]);
 }
+// the moves known at a level (the last four learned), and the moves learned going from one level up to another
 export const movesAt = (pool, level) =>
   learnset(pool)
-    .filter(([l]) => l <= level)
+    .filter(([learnedAt]) => learnedAt <= level)
     .map(([, id]) => id)
     .slice(-4);
 export const newMovesAt = (pool, from, to) =>
   learnset(pool)
-    .filter(([l]) => l > from && l <= to)
+    .filter(([learnedAt]) => learnedAt > from && learnedAt <= to)
     .map(([, id]) => id);
 
 // ---------------------------------------------------------------- catching (the games' formula, Gen III/IV)
 // a = (3 x maxHP - 2 x HP) x rate x ball / (3 x maxHP) x status; caught at once if a >= 255; else four shake checks, each
 // passing with b / 65536 where b = 1048560 / sqrt(sqrt(16711680 / a)).
 export const STATUS_CATCH = { slp: 2.5, frz: 2.5, par: 1.5, psn: 1.5, tox: 1.5, brn: 1.5 };
-export function catchRoll({ rate, hp, ball = 1, status = null }, rnd) {
+export function catchRoll({ rate, hp, ball = 1, status = null }, random) {
   if (ball >= 255) return { shakes: 3, caught: true };
   const a = Math.floor((((3 - 2 * Math.max(0, Math.min(1, hp))) * rate * ball) / 3) * (STATUS_CATCH[status] || 1));
   if (a >= 255) return { shakes: 3, caught: true };
   const b = Math.floor(1048560 / Math.sqrt(Math.sqrt(16711680 / Math.max(1, a))));
   let shakes = 0;
   for (let i = 0; i < 4; i++) {
-    if (rnd() * 65536 >= b) return { shakes: Math.min(3, shakes), caught: false };
+    if (random() * 65536 >= b) return { shakes: Math.min(3, shakes), caught: false };
     shakes++;
   }
   return { shakes: 3, caught: true };
@@ -133,9 +142,11 @@ export function ballMult(item, { types = [], biome = '', frame = 0, caughtBefore
   if (id === 'quickball') return frame < 60 * 6 ? 5 : 1;
   if (id === 'timerball') return Math.min(4, 1 + (frame / 60 / 10) * 0.3);
   if (id === 'repeatball') return caughtBefore ? 3.5 : 1;
+  // (map is not used yet)
   void map;
   return item.ball || 1;
 }
+// a species' catch rate: its own, else 190 / 90 / 45 by evolution stage
 export const catchRateOf = (key, CATCH = {}, EVOLVE = {}) => CATCH[key] || [190, 90, 45][stageOf(key, EVOLVE)];
 
 // ---------------------------------------------------------------- starters
@@ -167,20 +178,22 @@ export const STARTER_LINES = [
   ['scorbunny', 'raboot', 'cinderace'],
   ['sobble', 'drizzile', 'inteleonM8'],
 ];
-export const STARTER_ELEMENT = (i) => ['grass', 'fire', 'water'][i % 3];
-export const starterLine = (key) => STARTER_LINES.findIndex((L) => L.includes(key));
+// the element of STARTER_LINES[i] (grass, fire, water in turn), and the index of the line a species is in (-1: none)
+export const STARTER_ELEMENT = (lineIndex) => ['grass', 'fire', 'water'][lineIndex % 3];
+export const starterLine = (key) => STARTER_LINES.findIndex((line) => line.includes(key));
 // the rival's line: the one in the same generation whose element beats the player's (another generation's if that one is missing)
 export function rivalLine(playerKey, have = () => true) {
-  const i = starterLine(playerKey);
-  if (i < 0) return STARTER_LINES[1];
-  const beats = { grass: 'fire', fire: 'water', water: 'grass' }[STARTER_ELEMENT(i)],
-    g = Math.floor(i / 3) * 3;
-  const same = STARTER_LINES[g + ['grass', 'fire', 'water'].indexOf(beats)];
+  const lineIndex = starterLine(playerKey);
+  if (lineIndex < 0) return STARTER_LINES[1];
+  const beats = { grass: 'fire', fire: 'water', water: 'grass' }[STARTER_ELEMENT(lineIndex)],
+    generationStart = Math.floor(lineIndex / 3) * 3;
+  const same = STARTER_LINES[generationStart + ['grass', 'fire', 'water'].indexOf(beats)];
   if (same?.[0] && same.some(have)) return same;
-  return STARTER_LINES.find((L, j) => L[0] && STARTER_ELEMENT(j) === beats && L.some(have)) || STARTER_LINES[1];
+  return STARTER_LINES.find((line, index) => line[0] && STARTER_ELEMENT(index) === beats && line.some(have)) || STARTER_LINES[1];
 }
 
 // ---------------------------------------------------------------- a new save
+// a fresh save: at home, 3000 money, three Potions, no Pokémon yet
 export const newSave = () => ({
   v: ADV_VERSION,
   map: 'home',

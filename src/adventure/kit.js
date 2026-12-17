@@ -169,9 +169,12 @@ export const KIT_SIZES = {
   'ironvale/gym_building_ironvale': [131, 124],
   'mistral/gym_building_mistral': [111, 128],
 };
+// the towns with their own houses, big houses and gym buildings
 const TOWNS = new Set(['brackwater', 'corriden', 'emberfall', 'fenmoor', 'ironvale', 'mistral', 'pearlcove', 'saltreach', 'thornwick']);
+// indoor rooms whose furniture comes from one kit folder: map.room -> folder
 const ROOMS = { healing: 'healing_house', store: 'shop', home: 'home', lab: 'lab', post: 'corriden_house2', big: 'corriden_house3' };
-const C = {
+// the kinds with one design everywhere: kind -> [folder, sprite]
+const KIND_SPRITES = {
   center: ['corriden', 'healing_house_building'],
   mart: ['corriden', 'shop_building'],
   lab: ['brackwater', 'lab_building'],
@@ -234,40 +237,44 @@ const C = {
   rope: ['saltreach_house1', 'rope_hanging'],
   nets: ['saltreach_house1', 'fishing_net_pile'],
 };
+// sprites that lie on the floor (paint.js places them flat and draws them under what stands)
 const FLAT = /^(rug|door_mat|round_rug|lily_pads|bog_lily)/;
 const OFF = typeof location !== 'undefined' && /[?&]nokit=1/.test(location.search); // (?nokit=1: the old code drawings, for before/after checks)
-const IMG = {};
-function image(key) {
-  if (!IMG[key]) {
-    const i = new Image();
-    i.src = new URL('./kit/' + key.replace('/', '__') + '.png', import.meta.url).href;
-    IMG[key] = i;
+// one Image per sprite key, from ./kit/<folder>__<sprite>.png
+const IMAGES = {};
+function kitImage(key) {
+  if (!IMAGES[key]) {
+    const picture = new Image();
+    picture.src = new URL('./kit/' + key.replace('/', '__') + '.png', import.meta.url).href;
+    IMAGES[key] = picture;
   }
-  return IMG[key];
+  return IMAGES[key];
 }
+/** [folder, sprite, flip?] for object o, the i-th of its kind on the map, in this area (a town, room or map id); null when it
+ *  has none. room is not used. */
 function resolve(area, room, o, i) {
-  const k = o.kind,
-    t = TOWNS.has(area) ? area : null,
-    two = (a, b) => (i % 2 === 0 ? a : b);
-  if (k === 'house' && t) return [t, two('house_' + t, 'house_' + t + '_b')];
-  if (k === 'bighouse' && t) return [t, 'bighouse_' + t];
-  if (k === 'gym' && t) return [t, 'gym_building_' + t];
-  if (k === 'lantern')
+  const kind = o.kind,
+    town = TOWNS.has(area) ? area : null,
+    alternate = (first, second) => (i % 2 === 0 ? first : second);
+  if (kind === 'house' && town) return [town, alternate('house_' + town, 'house_' + town + '_b')];
+  if (kind === 'bighouse' && town) return [town, 'bighouse_' + town];
+  if (kind === 'gym' && town) return [town, 'gym_building_' + town];
+  if (kind === 'lantern')
     return ['saltreach', 'pearlcove', 'brackwater', 'fenmoor'].includes(area)
       ? ['saltreach', 'lantern_harbour']
       : ['corriden', 'lantern_town'];
-  if (k === 'fountain') return area === 'mistral' ? ['mistral', 'fountain_tiered'] : ['corriden', 'fountain_round'];
-  if (k === 'streetlamp') return area === 'ironvale' ? ['ironvale', 'streetlamp_iron'] : ['mistral', 'streetlamp_mistral'];
-  if (k === 'orerock') return area.startsWith('emberfall') ? ['emberfall_gym', 'ore_rock_ember'] : ['ironvale', 'ore_rock_iron'];
-  if (k === 'pillar') return area === 'sunkenreef' ? ['sunkenreef', 'reef_pillar'] : ['duneruins', 'ruin_pillar'];
-  if (k === 'stalagmite') return area === 'duneruins' ? ['duneruins', 'stalagmite_sand'] : ['echohollow', 'stalagmite'];
-  if (k === 'crystal') return area === 'duneruins' ? ['duneruins', 'crystal_amber'] : ['echohollow', 'crystal_blue'];
-  if (k === 'cavemouth') return area === 'duneruins' ? ['duneruins', 'cave_mouth_sand'] : ['route2', 'cave_mouth_rock'];
-  if (k === 'reeds') return ['route4', two('reeds', 'reeds_tall')];
-  if (k === 'deadtree') return ['mossgrove', two('dead_tree', 'dead_tree_small')];
-  if (k === 'stall') return ['saltreach', two('stall_fish', 'stall_fruit')];
-  if (k === 'palm') return ['pearlcove', two('palm_tall', 'palm_short')];
-  if (k === 'statue')
+  if (kind === 'fountain') return area === 'mistral' ? ['mistral', 'fountain_tiered'] : ['corriden', 'fountain_round'];
+  if (kind === 'streetlamp') return area === 'ironvale' ? ['ironvale', 'streetlamp_iron'] : ['mistral', 'streetlamp_mistral'];
+  if (kind === 'orerock') return area.startsWith('emberfall') ? ['emberfall_gym', 'ore_rock_ember'] : ['ironvale', 'ore_rock_iron'];
+  if (kind === 'pillar') return area === 'sunkenreef' ? ['sunkenreef', 'reef_pillar'] : ['duneruins', 'ruin_pillar'];
+  if (kind === 'stalagmite') return area === 'duneruins' ? ['duneruins', 'stalagmite_sand'] : ['echohollow', 'stalagmite'];
+  if (kind === 'crystal') return area === 'duneruins' ? ['duneruins', 'crystal_amber'] : ['echohollow', 'crystal_blue'];
+  if (kind === 'cavemouth') return area === 'duneruins' ? ['duneruins', 'cave_mouth_sand'] : ['route2', 'cave_mouth_rock'];
+  if (kind === 'reeds') return ['route4', alternate('reeds', 'reeds_tall')];
+  if (kind === 'deadtree') return ['mossgrove', alternate('dead_tree', 'dead_tree_small')];
+  if (kind === 'stall') return ['saltreach', alternate('stall_fish', 'stall_fruit')];
+  if (kind === 'palm') return ['pearlcove', alternate('palm_tall', 'palm_short')];
+  if (kind === 'statue')
     return (
       {
         corriden_gym: ['corriden_gym', 'gym_statue_wing'],
@@ -276,20 +283,23 @@ function resolve(area, room, o, i) {
         fenmoor_gym: ['fenmoor_gym', 'gym_statue_leaf'],
       }[area] || null
     );
-  if (k === 'machine') return area === 'lab' ? ['lab', 'lab_machine'] : area === 'ironvale_gym' ? ['ironvale_gym', 'press_machine'] : null;
-  if (k === 'shelf') return { home: ['home', 'bookshelf'], shop: ['shop', 'goods_shelf_tall'], lab: ['lab', 'lab_cabinet'] }[area] || null;
-  if (k === 'plant')
+  if (kind === 'machine')
+    return area === 'lab' ? ['lab', 'lab_machine'] : area === 'ironvale_gym' ? ['ironvale_gym', 'press_machine'] : null;
+  if (kind === 'shelf')
+    return { home: ['home', 'bookshelf'], shop: ['shop', 'goods_shelf_tall'], lab: ['lab', 'lab_cabinet'] }[area] || null;
+  if (kind === 'plant')
     return area === 'healing_house' ? ['healing_house', 'potted_shrub_tall'] : area === 'home' ? ['home', 'potted_plant_leafy'] : null; // (room pieces only in the room they were drawn for)
-  if (k === 'rug') return area === 'corriden_house2' ? ['corriden_house2', 'rug_blue'] : area === 'home' ? ['home', 'rug_red'] : null;
-  if (k === 'mat') return area === 'shop' ? ['shop', 'door_mat_olive'] : area === 'home' ? ['home', 'door_mat'] : null;
-  if (k === 'counter')
+  if (kind === 'rug') return area === 'corriden_house2' ? ['corriden_house2', 'rug_blue'] : area === 'home' ? ['home', 'rug_red'] : null;
+  if (kind === 'mat') return area === 'shop' ? ['shop', 'door_mat_olive'] : area === 'home' ? ['home', 'door_mat'] : null;
+  if (kind === 'counter')
     return area === 'shop' ? ['shop', 'shop_counter'] : area === 'healing_house' ? ['healing_house', 'healing_counter'] : null;
-  if (k === 'biker') return ['saltreach_bikeshop', 'bicycle', 1];
-  return C[k] || null;
+  if (kind === 'biker') return ['saltreach_bikeshop', 'bicycle', 1];
+  return KIND_SPRITES[kind] || null;
 }
 // preload: start every kit image when the adventure loads paint.js (only the adventure imports it), so a map never pops in
-if (!OFF && typeof Image !== 'undefined') for (const key of Object.keys(KIT_SIZES)) image(key);
-const COUNT = new WeakMap();
+if (!OFF && typeof Image !== 'undefined') for (const key of Object.keys(KIT_SIZES)) kitImage(key);
+// per map: 'kind@x,y' -> the object's index among those of its kind
+const INDEX_BY_MAP = new WeakMap();
 export function kitFor(map, o) {
   if (OFF) return null;
   const area = map.indoor
@@ -297,13 +307,15 @@ export function kitFor(map, o) {
       ? ROOMS[map.room]
       : map.id
     : map.id;
-  let n = COUNT.get(map);
-  if (!n) COUNT.set(map, (n = {})); // the i-th object of a kind on this map (alternating designs)
-  const i = (n[o.kind + '@' + o.x + ',' + o.y] ??= Object.keys(n).filter((s) => s.startsWith(o.kind + '@')).length);
-  const r = resolve(area, map.indoor ? map.room : null, o, i);
-  if (!r) return null;
-  const key = r[0] + '/' + r[1],
-    sz = KIT_SIZES[key];
-  if (!sz) return null;
-  return { img: image(key), w: sz[0], h: sz[1], flip: !!r[2], flat: !!o.flat || FLAT.test(r[1]) };
+  let indexByPlace = INDEX_BY_MAP.get(map);
+  if (!indexByPlace) INDEX_BY_MAP.set(map, (indexByPlace = {})); // the i-th object of a kind on this map (alternating designs)
+  const i = (indexByPlace[o.kind + '@' + o.x + ',' + o.y] ??= Object.keys(indexByPlace).filter((placeKey) =>
+    placeKey.startsWith(o.kind + '@'),
+  ).length);
+  const choice = resolve(area, map.indoor ? map.room : null, o, i);
+  if (!choice) return null;
+  const key = choice[0] + '/' + choice[1],
+    size = KIT_SIZES[key];
+  if (!size) return null;
+  return { img: kitImage(key), w: size[0], h: size[1], flip: !!choice[2], flat: !!o.flat || FLAT.test(choice[1]) };
 }

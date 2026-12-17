@@ -12,20 +12,23 @@ const PHASES = [
   [18, 'dusk'],
   [20, 'night'],
 ]; // (from that hour on; before 5 it is night)
+/** The hour of the game day (0 to 24, with fractions) at the time now (ms); tzMin is used by the 'real' clock only. */
 export function gameHour(now = Date.now(), tzMin = 0) {
   if (CLOCK.mode === 'real') {
-    const d = new Date(now - tzMin * 60e3);
-    return d.getUTCHours() + d.getUTCMinutes() / 60;
+    const date = new Date(now - tzMin * 60e3);
+    return date.getUTCHours() + date.getUTCMinutes() / 60;
   } // (tzMin: Date#getTimezoneOffset() on the page)
   return (((now / 60e3) % CLOCK.dayMin) / CLOCK.dayMin) * 24;
 }
+/** The time of day at a game hour: 'dawn', 'day', 'dusk' or 'night'. */
 export function phaseOf(hour) {
-  let p = 'night';
-  for (const [h, n] of PHASES) if (hour >= h) p = n;
-  return p;
+  let phase = 'night';
+  for (const [fromHour, name] of PHASES) if (hour >= fromHour) phase = name;
+  return phase;
 }
 export const phaseAt = (now = Date.now(), tzMin = 0) => phaseOf(gameHour(now, tzMin));
-export const isNight = (p) => p === 'night' || p === 'dusk';
+// (dusk counts as night)
+export const isNight = (phase) => phase === 'night' || phase === 'dusk';
 // how dark an outdoor map is drawn (0 day .. 1 deep night), smooth through dawn and dusk
 export function darkness(hour) {
   if (hour >= 7 && hour < 18) return 0;
@@ -35,15 +38,17 @@ export function darkness(hour) {
 }
 
 // ---- the daily roll (F2): one seed a real day (as berry trees), the same on the page and the server
+// the day's number (whole UTC days since 1970): the daily roll's seed
 export const today = (now = Date.now()) => Math.floor(now / 86400000);
 export function rnd(day, salt) {
   // a number in [0, 1) fixed by the day and a name
-  let h = 2166136261 ^ day;
-  for (const c of String(salt)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  let hash = 2166136261 ^ day;
+  for (const char of String(salt)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+  hash = Math.imul(hash ^ (hash >>> 13), 3266489909);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }
+// one entry of list, the same all day for that salt
 export const pickDay = (day, salt, list) => list[Math.floor(rnd(day, salt) * list.length)];
 // weather of the day for the areas that have one (an area not listed is always clear)
 const WEATHER = {
@@ -58,11 +63,12 @@ const WEATHER = {
   cinderhorn: [['pulse', 0.3]],
   route4: [['rain', 1]],
 };
+// each [weather, chance] of the area takes its share of the day's roll; the rest is clear
 export function weatherOf(area, day = today()) {
-  let r = rnd(day, 'wx:' + area);
-  for (const [w, p] of WEATHER[area] || []) {
-    if (r < p) return w;
-    r -= p;
+  let roll = rnd(day, 'wx:' + area);
+  for (const [weather, chance] of WEATHER[area] || []) {
+    if (roll < chance) return weather;
+    roll -= chance;
   }
   return 'clear';
 }
@@ -88,7 +94,7 @@ export const SPOTS = [
   { id: 'cave_route2', map: 'route2', x: 45, y: 4, run: 'batCave' }, // Route 2 A: shout into the hollow at night
   { id: 'cauldron_sourmire', map: 'sourmire', x: 32, y: 14, run: 'bogBrew' }, // Sourmire A: the bog brew
 ];
-export const spotById = (id) => SPOTS.find((s) => s.id === id);
+export const spotById = (id) => SPOTS.find((spot) => spot.id === id);
 
 // ---- special wild Pokémon the hooks start (F3). level [min, max]; repeat: 'once' (gone after a win or a catch) or 'daily'
 export const EVENTS = {
@@ -210,9 +216,10 @@ export const PYLONS = {
   route10: { x: 33, y: 5, art: 'machine', level: [47, 49] },
   route11: { x: 7, y: 18, art: 'pylon', level: [51, 53] },
 };
+// whether a route's pylon is off (Route 7's is the older pylonOff flag), and how many are
 export const pylonOff = (flags, route) => (route === 'route7' ? !!flags?.pylonOff : !!flags?.['thread:pylon:' + route]);
 export const PYLON_ROUTES = [...Object.keys(PYLONS), 'route7'];
-export const pylonsOff = (flags) => PYLON_ROUTES.filter((r) => pylonOff(flags, r)).length;
+export const pylonsOff = (flags) => PYLON_ROUTES.filter((route) => pylonOff(flags, route)).length;
 export const VAULT = { map: 'stormcrest', gift: ['masterball', 1] };
 
 // ---- T2 partner stones: an old carving of a person beside a Pokémon; touch it with a healthy Pokémon of its type along and
@@ -230,7 +237,8 @@ export const STONES = {
   route6: { x: 16, y: 14, type: 'psychic', gift: ['dawnstone', 1] },
   route10: { x: 28, y: 14, type: 'dragon', gift: ['rarecandy', 3] },
 };
-export const stonesLit = (flags) => Object.keys(STONES).filter((r) => flags?.['thread:stone:' + r]).length;
+// how many partner stones are lit
+export const stonesLit = (flags) => Object.keys(STONES).filter((route) => flags?.['thread:stone:' + route]).length;
 export const MYTHIC = { map: 'crownspire', keys: ['articunoGRG'], champion: 'champion_calder' }; // (keys: the mythicals once they are in the game, HOOKS.md "Stand-ins")
 
 // ---- T3 the travelling caravan: camps on one route a day (the same for everyone). A stall with the day's rare item, a rare
@@ -276,11 +284,12 @@ export const CARAVAN = {
   visitsForSecret: 7,
   secret: { map: 'glimmerglade', gift: ['eevee', 'riolu', 'dratini', 'gible'], level: 10 },
 };
+// the day's camp route, stall offer and dozing Pokémon (one of those have() accepts; null if none)
 export const caravanRoute = (day = today()) => pickDay(day, 'caravan', Object.keys(CARAVAN.camps));
 export const caravanStall = (day = today()) => pickDay(day, 'stall', CARAVAN.stall);
 export const caravanRare = (day = today(), have = () => true) => {
-  const l = CARAVAN.rare.filter(have);
-  return l.length ? pickDay(day, 'rare', l) : null;
+  const candidates = CARAVAN.rare.filter(have);
+  return candidates.length ? pickDay(day, 'rare', candidates) : null;
 };
 const TALE = [
   [
@@ -309,7 +318,8 @@ const TALE = [
     'The secret camp is in Glimmer Glade, where the crystal trees glow. Go there, and tell them the fire sent you.',
   ],
 ];
-export const tale = (n) => TALE[Math.min(TALE.length, Math.max(1, n)) - 1];
+// the storyteller's tale for a number of visits (the first from 1 down, the last from 7 up)
+export const tale = (visits) => TALE[Math.min(TALE.length, Math.max(1, visits)) - 1];
 
 // people the threads add (merged with world.js NPCS like the ones above)
 Object.assign(NPCS, {
@@ -345,50 +355,50 @@ for (const [route, [x, y]] of Object.entries(CARAVAN.camps))
   );
 
 // the threads' spots (A on them; the server checks each by id)
-for (const [route, p] of Object.entries(PYLONS)) SPOTS.push({ id: 'pylon_' + route, map: route, x: p.x, y: p.y, run: 'pylon' });
-for (const [route, p] of Object.entries(STONES))
-  SPOTS.push({ id: 'stone_' + route, map: route, x: p.x, y: p.y, w: 2, run: 'partnerStone' });
+for (const [route, pylon] of Object.entries(PYLONS)) SPOTS.push({ id: 'pylon_' + route, map: route, x: pylon.x, y: pylon.y, run: 'pylon' });
+for (const [route, stone] of Object.entries(STONES))
+  SPOTS.push({ id: 'stone_' + route, map: route, x: stone.x, y: stone.y, w: 2, run: 'partnerStone' });
 for (const [route, [x, y]] of Object.entries(CARAVAN.camps))
   SPOTS.push({ id: 'fire_' + route, map: route, x: x + 4, y: y + 2, run: 'caravanFire', caravan: true });
 // their special wild Pokémon
-for (const [route, p] of Object.entries(PYLONS))
-  EVENTS['pylon_' + route] = { keys: WIRED, level: p.level, repeat: 'once', sets: 'thread:pylon:' + route, arena: 'route30' };
+for (const [route, pylon] of Object.entries(PYLONS))
+  EVENTS['pylon_' + route] = { keys: WIRED, level: pylon.level, repeat: 'once', sets: 'thread:pylon:' + route, arena: 'route30' };
 EVENTS.vault_stormcrest = { keys: ['magnezoneD', 'porygon2', 'klinklang'], level: [58, 60], repeat: 'once', arena: 'spearpillar' };
 EVENTS.mythic_crownspire = { keys: MYTHIC.keys, first: true, level: [60, 60], repeat: 'once', arena: 'spearpillar' }; // (first: the first of its keys the game has)
 EVENTS.caravan_fire = { keys: CARAVAN.rare, level: [0, 0], repeat: 'daily', arena: 'route30', rare: true };
 
 // ---- the hooks' things on the maps (drawn by ow.js each frame, solid where they stand): { x, y, w, img(flags) -> sprite name, here() }
 export function propsFor(mapId) {
-  const out = [],
-    P = PYLONS[mapId],
-    S = STONES[mapId],
-    C = CARAVAN.camps[mapId];
-  if (P)
-    out.push({
-      x: P.x,
-      y: P.y,
+  const props = [],
+    pylon = PYLONS[mapId],
+    stone = STONES[mapId],
+    camp = CARAVAN.camps[mapId];
+  if (pylon)
+    props.push({
+      x: pylon.x,
+      y: pylon.y,
       w: 1,
-      img: (f) => `harness_${P.art}_${pylonOff(f, mapId) ? 'off' : 'on'}`,
-      glow: (f) => (pylonOff(f, mapId) ? null : [0, P.art === 'pylon' ? -50 : -26, 14, '255,150,60']),
+      img: (flags) => `harness_${pylon.art}_${pylonOff(flags, mapId) ? 'off' : 'on'}`,
+      glow: (flags) => (pylonOff(flags, mapId) ? null : [0, pylon.art === 'pylon' ? -50 : -26, 14, '255,150,60']),
     });
-  if (S)
-    out.push({
-      x: S.x,
-      y: S.y,
+  if (stone)
+    props.push({
+      x: stone.x,
+      y: stone.y,
       w: 2,
-      img: (f) => (f?.['thread:stone:' + mapId] ? 'partner_stone_lit' : 'partner_stone_dark'),
-      glow: (f) => (f?.['thread:stone:' + mapId] ? [0, -22, 22, '90,230,220'] : null),
+      img: (flags) => (flags?.['thread:stone:' + mapId] ? 'partner_stone_lit' : 'partner_stone_dark'),
+      glow: (flags) => (flags?.['thread:stone:' + mapId] ? [0, -22, 22, '90,230,220'] : null),
     });
-  if (C) {
+  if (camp) {
     const here = () => caravanRoute() === mapId,
-      [x, y] = C;
-    out.push(
+      [x, y] = camp;
+    props.push(
       { x, y, w: 4, img: () => 'caravan_wagon', here },
       { x: x + 5, y, w: 3, img: () => 'caravan_tent', here },
       { x: x + 4, y: y + 2, w: 1, img: () => 'campfire', here, glow: () => [0, -8, 26, '255,160,70'] },
     );
   }
-  return out;
+  return props;
 }
 // the threads' ends: Highcrest's sealed vault (a Harness lock on the wall), Crown Spire's great partner stone, the secret camp
 SPOTS.push(
@@ -403,8 +413,8 @@ const ENDS = {
       x: 16,
       y: 6,
       w: 1,
-      img: (f) => (f?.['thread:vault'] ? 'harness_machine_off' : 'harness_machine_on'),
-      glow: (f) => (f?.['thread:vault'] ? null : [0, -22, 14, '255,150,60']),
+      img: (flags) => (flags?.['thread:vault'] ? 'harness_machine_off' : 'harness_machine_on'),
+      glow: (flags) => (flags?.['thread:vault'] ? null : [0, -22, 14, '255,150,60']),
     },
   ],
   crownspire: [
@@ -412,13 +422,20 @@ const ENDS = {
       x: 14,
       y: 25,
       w: 2,
-      img: (f) => (stonesLit(f) >= Object.keys(STONES).length ? 'partner_stone_lit' : 'partner_stone_dark'),
-      glow: (f) => (stonesLit(f) >= Object.keys(STONES).length ? [0, -22, 26, '90,230,220'] : null),
+      img: (flags) => (stonesLit(flags) >= Object.keys(STONES).length ? 'partner_stone_lit' : 'partner_stone_dark'),
+      glow: (flags) => (stonesLit(flags) >= Object.keys(STONES).length ? [0, -22, 26, '90,230,220'] : null),
     },
   ],
   glimmerglade: [
-    { x: 11, y: 24, w: 3, img: () => 'caravan_tent', here: (f) => !!f?.['thread:caravan:secret'] },
-    { x: 15, y: 25, w: 1, img: () => 'campfire', here: (f) => !!f?.['thread:caravan:secret'], glow: () => [0, -8, 26, '255,160,70'] },
+    { x: 11, y: 24, w: 3, img: () => 'caravan_tent', here: (flags) => !!flags?.['thread:caravan:secret'] },
+    {
+      x: 15,
+      y: 25,
+      w: 1,
+      img: () => 'campfire',
+      here: (flags) => !!flags?.['thread:caravan:secret'],
+      glow: () => [0, -8, 26, '255,160,70'],
+    },
   ],
 };
 
@@ -437,10 +454,11 @@ export const LANTERNS = {
   ],
 };
 export const lanternBits = (flags, day = today()) => {
-  const v = String(flags?.['hook:lanterns'] || ''),
-    [d, b] = v.split(':');
-  return +d === day ? +b || 0 : 0;
+  const value = String(flags?.['hook:lanterns'] || ''),
+    [savedDay, bits] = value.split(':');
+  return +savedDay === day ? +bits || 0 : 0;
 };
+// whether lantern i (its bit in lanternBits) is lit today
 export const lanternLit = (flags, i, day) => !!(lanternBits(flags, day) & (1 << i));
 // Duskhollow B: the moon statue. At night, a Moon Stone set in its open hand lights it for good; the Pokémon that dance by it come out
 export const MOON = { map: 'duskhollow', x: 32, y: 10, needs: 'moonstone' };
@@ -595,15 +613,17 @@ export const STEAM = {
     { x: 42, y: 63, to: [31, 64], face: 'left', off: 2500 },
   ],
 };
-const steamT = (v, now) => (now + (v.off || 0)) % STEAM.period;
-export const ventBlasting = (v, now = Date.now()) => steamT(v, now) >= STEAM.period - STEAM.blast;
-export const ventRumbling = (v, now = Date.now()) => {
-  const t = steamT(v, now);
-  return t >= STEAM.period - STEAM.blast - STEAM.rumble && t < STEAM.period - STEAM.blast;
+// how far a vent is into its cycle (ms): it rumbles for STEAM.rumble ms, then blasts for the cycle's last STEAM.blast ms
+const ventCycleTime = (vent, now) => (now + (vent.off || 0)) % STEAM.period;
+export const ventBlasting = (vent, now = Date.now()) => ventCycleTime(vent, now) >= STEAM.period - STEAM.blast;
+export const ventRumbling = (vent, now = Date.now()) => {
+  const time = ventCycleTime(vent, now);
+  return time >= STEAM.period - STEAM.blast - STEAM.rumble && time < STEAM.period - STEAM.blast;
 };
-export const steamVentAt = (map, x, y) => (map === STEAM.map ? STEAM.vents.find((v) => v.x === x && v.y === y) || null : null);
+// the vent at a tile of a map, or null
+export const steamVentAt = (map, x, y) => (map === STEAM.map ? STEAM.vents.find((vent) => vent.x === x && vent.y === y) || null : null);
 // map pieces the hooks add (pushed into the map's objects by maps.js, final tiles): the two jump vents
-export const MAP_OBJECTS = { route8: STEAM.vents.map((v) => ({ kind: 'vent', x: v.x, y: v.y, w: 1, h: 1 })) };
+export const MAP_OBJECTS = { route8: STEAM.vents.map((vent) => ({ kind: 'vent', x: vent.x, y: vent.y, w: 1, h: 1 })) };
 HIDDEN.push(
   { map: 'route8', id: 'hook_r8ledge_rarecandy', x: 43, y: 61, item: 'rarecandy' },
   { map: 'route8', id: 'hook_r8ledge_fullrestore', x: 40, y: 63, item: 'fullrestore' },
@@ -713,52 +733,53 @@ SPOTS.push(
     x,
     y,
     run: 'bottle',
-    when: (f) => bottleAt() === i && f?.['hook:bottle'] !== today(),
+    when: (flags) => bottleAt() === i && flags?.['hook:bottle'] !== today(),
   })),
-  ...BOTTLE.digs.map((d, i) => ({
+  ...BOTTLE.digs.map((dig, i) => ({
     id: 'dig_' + i,
-    map: d.map,
-    x: d.x,
-    y: d.y,
+    map: dig.map,
+    x: dig.x,
+    y: dig.y,
     run: 'digSpot',
-    when: (f) => digOf() === i && f?.['hook:bottle'] === today() && f?.['hook:dig'] !== today(),
+    when: (flags) => digOf() === i && flags?.['hook:bottle'] === today() && flags?.['hook:dig'] !== today(),
   })),
 );
-const night = () => isNight(phaseOf(ctx.hour ?? 12));
+// night by the page's hour (ctx.hour; noon until it is known)
+const isNightNow = () => isNight(phaseOf(ctx.hour ?? 12));
 const AREA = {
   route3: [{ x: SCARECROW.x, y: SCARECROW.y, w: 1, img: () => 'scarecrow' }],
   fenmoor: LANTERNS.at.map(([x, y], i) => ({
     x,
     y,
     w: 1,
-    img: (f) => (night() && lanternLit(f, i) ? 'lantern_lit' : 'lantern_unlit'),
-    glow: (f) => (night() && lanternLit(f, i) ? [0, -24, 22, '255,190,90'] : null),
+    img: (flags) => (isNightNow() && lanternLit(flags, i) ? 'lantern_lit' : 'lantern_unlit'),
+    glow: (flags) => (isNightNow() && lanternLit(flags, i) ? [0, -24, 22, '255,190,90'] : null),
   })),
   duskhollow: [
     {
       x: MOON.x,
       y: MOON.y,
       w: 1,
-      img: (f) => (f?.['hook:moon'] ? 'moon_statue_lit' : 'moon_statue_dark'),
-      glow: (f) => (f?.['hook:moon'] && night() ? [0, -30, 26, '150,190,255'] : null),
+      img: (flags) => (flags?.['hook:moon'] ? 'moon_statue_lit' : 'moon_statue_dark'),
+      glow: (flags) => (flags?.['hook:moon'] && isNightNow() ? [0, -30, 26, '150,190,255'] : null),
     },
   ],
-  route4: [{ x: TANKS.x, y: TANKS.y, w: 2, img: (f) => (f?.['hook:rainstop'] ? 'cloud_tanks_fixed' : 'cloud_tanks_broken') }],
+  route4: [{ x: TANKS.x, y: TANKS.y, w: 2, img: (flags) => (flags?.['hook:rainstop'] ? 'cloud_tanks_fixed' : 'cloud_tanks_broken') }],
   mossgrove: CARVED.trees.map(([x, y, img]) => ({ x, y, w: 3, img: () => img })),
   sparkfield: GRID.gens.map(([x, y], i) => ({
     x,
     y,
     w: 2,
-    img: (f) => ((+f?.['hook:grid'] || 0) > GRID.order.indexOf(i) || f?.['hook:gridon'] ? 'generator_on' : 'generator_on#dim'),
-    glow: (f) => ((+f?.['hook:grid'] || 0) > GRID.order.indexOf(i) || f?.['hook:gridon'] ? [0, -14, 16, '120,200,255'] : null),
+    img: (flags) => ((+flags?.['hook:grid'] || 0) > GRID.order.indexOf(i) || flags?.['hook:gridon'] ? 'generator_on' : 'generator_on#dim'),
+    glow: (flags) => ((+flags?.['hook:grid'] || 0) > GRID.order.indexOf(i) || flags?.['hook:gridon'] ? [0, -14, 16, '120,200,255'] : null),
   })),
   ironvale: [
     {
       x: FORGE.x,
       y: FORGE.y,
       w: FORGE.w,
-      img: (f) => (f?.['hook:forge'] ? 'forge_lit' : 'forge_cold'),
-      glow: (f) => (f?.['hook:forge'] ? [0, -14, 22, '255,140,50'] : null),
+      img: (flags) => (flags?.['hook:forge'] ? 'forge_lit' : 'forge_cold'),
+      glow: (flags) => (flags?.['hook:forge'] ? [0, -14, 22, '255,140,50'] : null),
     },
   ],
   brackwater: [{ x: TIDE.x, y: TIDE.y, w: TIDE.w, img: () => 'tide_pool_rocks', here: () => lowTide(ctx.hour ?? 12) }],
@@ -767,13 +788,13 @@ const AREA = {
     { x: KITE.stall[0], y: KITE.stall[1], w: 2, img: () => 'kite_stall' },
     { x: KITE.sock[0], y: KITE.sock[1], w: 1, img: () => 'wind_sock' },
   ],
-  route8: STEAM.vents.map((v) => ({
-    x: v.x,
-    y: v.y,
+  route8: STEAM.vents.map((vent) => ({
+    x: vent.x,
+    y: vent.y,
     w: 1,
     pass: true,
     img: () => 'steam_vent_active',
-    here: () => ventBlasting(v),
+    here: () => ventBlasting(vent),
     glow: () => [0, -20, 18, '255,240,225'],
   })), // (pass: never solid, you stand on it)
 };
@@ -783,22 +804,24 @@ AREA.route5 = BOTTLE.shore.map(([x, y], i) => ({
   y,
   w: 1,
   img: () => 'bottle',
-  here: (f) => bottleAt() === i && f?.['hook:bottle'] !== today(),
+  here: (flags) => bottleAt() === i && flags?.['hook:bottle'] !== today(),
 }));
-BOTTLE.digs.forEach((d, i) =>
-  (AREA[d.map] ||= []).push({
-    x: d.x,
-    y: d.y,
+BOTTLE.digs.forEach((dig, i) =>
+  (AREA[dig.map] ||= []).push({
+    x: dig.x,
+    y: dig.y,
     w: 1,
     img: () => 'dig_spot',
-    here: (f) => digOf() === i && f?.['hook:bottle'] === today() && f?.['hook:dig'] !== today(),
+    here: (flags) => digOf() === i && flags?.['hook:bottle'] === today() && flags?.['hook:dig'] !== today(),
   }),
 );
 
 const propsBase = propsFor;
+// every hook prop on a map: the threads' (propsFor), their ends' (ENDS) and the area hooks' (AREA)
 export const propsOn = (mapId) => [...propsBase(mapId), ...(ENDS[mapId] || []), ...(AREA[mapId] || [])];
 export const ctx = { flags: null, hour: null, sing: null, raise: 0, notes: [] }; // (sing, raise: the frog chorus's frog that croaks now and when its path rose, for ow.js to draw)   // (the page keeps the player's flags and the hour here, so a thing that comes and goes is solid only while it is there)
-export const propHere = (p) => !p.here || p.here(ctx.flags);
+// whether a prop is there now (one with no here() always is)
+export const propHere = (prop) => !prop.here || prop.here(ctx.flags);
 
 // Sourmire B: the frog chorus. The old frog by the south-west pool croaks the day's tune (four calls); four frogs sit on lily
 // pads round the pool, each with its own call. Press A on their pads in the tune's order (a wrong one and they all go quiet:
@@ -826,32 +849,33 @@ export const FROGS = {
 }; // (the giant pad: in open view, the islet further south sits under the edge trees)
 export function frogSong(day = today()) {
   // the day's tune: pad indexes, never the same pad twice in a row
-  const out = [];
+  const song = [];
   for (let i = 0; i < FROGS.len; i++) {
-    let n = pickDay(day, 'frog' + i, [0, 1, 2, 3]);
-    if (n === out[i - 1]) n = (n + 1) % 4;
-    out.push(n);
+    let pad = pickDay(day, 'frog' + i, [0, 1, 2, 3]);
+    if (pad === song[i - 1]) pad = (pad + 1) % 4;
+    song.push(pad);
   }
-  return out;
+  return song;
 }
+// how many calls of today's tune were sung right; and whether a tile is on the frogs' path once it has risen
 export const frogSung = (flags, day = today()) => {
-  const [d, n] = String(flags?.['hook:frog'] || '').split(':');
-  return +d === day ? +n || 0 : 0;
+  const [savedDay, sung] = String(flags?.['hook:frog'] || '').split(':');
+  return +savedDay === day ? +sung || 0 : 0;
 };
 export const frogWalk = (mapId, x, y, flags) =>
-  mapId === FROGS.map && !!flags?.['hook:frogpath'] && FROGS.path.some(([a, b]) => a === x && b === y);
+  mapId === FROGS.map && !!flags?.['hook:frogpath'] && FROGS.path.some(([pathX, pathY]) => pathX === x && pathY === y);
 SPOTS.push(
   { id: 'frog_sourmire', map: FROGS.map, x: FROGS.boss[0], y: FROGS.boss[1], run: 'frogBoss' },
-  ...FROGS.pads.map((p, i) => ({ id: 'lily_sourmire_' + i, map: FROGS.map, x: p.x, y: p.y, run: 'lilyPad' })),
+  ...FROGS.pads.map((pad, i) => ({ id: 'lily_sourmire_' + i, map: FROGS.map, x: pad.x, y: pad.y, run: 'lilyPad' })),
   { id: 'king_sourmire', map: FROGS.map, x: FROGS.king[0], y: FROGS.king[1], run: 'frogKing' },
 );
 EVENTS.king_sourmire = { keys: ['politoed', 'toxicroak', 'seismitoad'], level: [23, 26], repeat: 'once', arena: 'route103', biome: 'rain' };
 // drawn by ow.js in code (no sprite): the singing frogs on their pads, and the big one on its giant pad until it is met.
 // code: ['frog', colour, size]; a prop is solid where it stands (the big frog: you face it to meet it)
 AREA.sourmire = [
-  ...FROGS.pads.map((p) => ({ x: p.x, y: p.y, w: 1, code: ['frog', p.col, 1], pad: true })),
+  ...FROGS.pads.map((pad) => ({ x: pad.x, y: pad.y, w: 1, code: ['frog', pad.col, 1], pad: true })),
   { x: FROGS.boss[0], y: FROGS.boss[1], w: 1, code: ['frog', 'green', 1.35], boss: true },
-  { x: FROGS.king[0], y: FROGS.king[1], w: 1, code: ['frog', 'gold', 1.6], pad: true, here: (f) => !f?.['hookev:king_sourmire'] },
+  { x: FROGS.king[0], y: FROGS.king[1], w: 1, code: ['frog', 'gold', 1.6], pad: true, here: (flags) => !flags?.['hookev:king_sourmire'] },
 ];
 
 // Route 6 B: the buoy race (F6, the mini-game base: a clock and a count on the screen, a result at the end). Coach Marisol, on
@@ -887,37 +911,39 @@ export const BUOYS = {
   ], // (a clean bot run: 24.8 s)
   firstGold: ['waterstone', 1],
 };
-export const buoyTier = (frames) => BUOYS.tiers.findIndex((t) => frames <= t.frames); // (-1: finished, but too slow for a prize)
+export const buoyTier = (frames) => BUOYS.tiers.findIndex((tier) => frames <= tier.frames); // (-1: finished, but too slow for a prize)
+// the best prize tier won today (99: none yet)
 export const buoyToday = (flags, day = today()) => {
-  const [d, t] = String(flags?.['hook:buoy'] || '').split(':');
-  return +d === day && t !== '' ? +t : 99;
+  const [savedDay, tier] = String(flags?.['hook:buoy'] || '').split(':');
+  return +savedDay === day && tier !== '' ? +tier : 99;
 };
 // has the player reached the course's i-th mark: a buoy (within a tile of it), or last, the gate (the tiles between its buoys)
 export function buoyReached(i, x, y) {
-  const B = BUOYS;
-  if (i < B.buoys.length) {
-    const [bx, by] = B.buoys[i];
-    return Math.max(Math.abs(x - bx), Math.abs(y - by)) <= 1;
+  const course = BUOYS;
+  if (i < course.buoys.length) {
+    const [buoyX, buoyY] = course.buoys[i];
+    return Math.max(Math.abs(x - buoyX), Math.abs(y - buoyY)) <= 1;
   }
-  const [[gx, g0], [, g1]] = B.gate;
-  return i === B.buoys.length && x === gx && y > g0 && y < g1;
+  const [[gateX, gateTop], [, gateBottom]] = course.gate;
+  return i === course.buoys.length && x === gateX && y > gateTop && y < gateBottom;
 }
 export const buoyMark = (i) => (i < BUOYS.buoys.length ? BUOYS.buoys[i] : [BUOYS.gate[0][0], (BUOYS.gate[0][1] + BUOYS.gate[1][1]) / 2]); // (where the i-th mark is, for the ring and the arrow)
 // the fewest frames the course could take: straight lines from mark to mark, a tile short at each, at the surf speed
 // (ow.js SURF, 1.5 px a frame, 16 px tiles). The server takes nothing faster than this.
 export function buoyMinFrames() {
-  let at = BUOYS.start,
-    d = 0;
+  let from = BUOYS.start,
+    tiles = 0;
   for (let i = 0; i <= BUOYS.buoys.length; i++) {
-    const m = buoyMark(i);
-    d += Math.max(0, Math.hypot(m[0] - at[0], m[1] - at[1]) - 1);
-    at = m;
+    const mark = buoyMark(i);
+    tiles += Math.max(0, Math.hypot(mark[0] - from[0], mark[1] - from[1]) - 1);
+    from = mark;
   }
-  return Math.floor((d * 16) / 1.5);
+  return Math.floor((tiles * 16) / 1.5);
 }
+// frames as a race time, m:ss.s (60 frames a second)
 export const raceTime = (frames) => {
-  const s = frames / 60;
-  return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  const seconds = frames / 60;
+  return `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`;
 };
 NPCS.hook_buoy_marshal = {
   name: 'Marisol',
@@ -984,11 +1010,11 @@ SPOTS.push({ id: 'bench_garden', map: CAT.garden, x: 21, y: 8, w: 2, run: 'garde
 // the door: open ground in the map, solid but for its two door tiles, which are a warp that opens once the cat has led you there
 (AREA.corriden ||= []).push({ x: CAT.gate.x, y: CAT.gate.y, w: CAT.gate.w, holes: CAT.gate.door, img: () => 'garden_gate' });
 export const WARPS = {
-  corriden: CAT.gate.door.map((i) => ({
-    x: CAT.gate.x + i,
+  corriden: CAT.gate.door.map((offset) => ({
+    x: CAT.gate.x + offset,
     y: CAT.gate.y,
     to: CAT.garden,
-    tx: CAT.enter[0] + i - 1,
+    tx: CAT.enter[0] + offset - 1,
     ty: CAT.enter[1],
     face: 'up',
     flag: 'hook:cat',
@@ -1062,22 +1088,24 @@ export const BELLS = {
     ['bigpearl', 1],
   ],
 };
+// the day's tune: chime indexes, never the same chime twice in a row
 export function bellTune(day = today()) {
-  const out = [];
+  const tune = [];
   for (let i = 0; i < BELLS.len; i++) {
-    let n = pickDay(day, 'bell' + i, [0, 1, 2, 3]);
-    if (n === out[i - 1]) n = (n + 1) % 4;
-    out.push(n);
+    let chime = pickDay(day, 'bell' + i, [0, 1, 2, 3]);
+    if (chime === tune[i - 1]) chime = (chime + 1) % 4;
+    tune.push(chime);
   }
-  return out;
+  return tune;
 }
+// how many notes of today's tune were rung right
 export const bellRung = (flags, day = today()) => {
-  const [d, n] = String(flags?.['hook:bell'] || '').split(':');
-  return +d === day ? +n || 0 : 0;
+  const [savedDay, rung] = String(flags?.['hook:bell'] || '').split(':');
+  return +savedDay === day ? +rung || 0 : 0;
 };
 SPOTS.push(
   { id: 'bell_mistral', map: BELLS.map, x: BELLS.bell.x, y: BELLS.bell.y, w: BELLS.bell.w, run: 'bellTower' },
-  ...BELLS.chimes.map((c, i) => ({ id: 'chime_mistral_' + i, map: BELLS.map, x: c.x, y: c.y, run: 'windChime' })),
+  ...BELLS.chimes.map((chime, i) => ({ id: 'chime_mistral_' + i, map: BELLS.map, x: chime.x, y: chime.y, run: 'windChime' })),
 );
 
 // Route 11 A: the ice slide (F7; code only: the route's frozen pond and the kit's ice crystals). A Nugget lies out on the pond, frozen

@@ -44,7 +44,8 @@ export default function northMaps({ build, center, mart, gym }) {
       { kind: 'bench', x: 0, y: 6, w: 3, h: 1 },
     ],
   };
-  const house = (id, town, ex, ey, npcs, name = 'House', furn = 0) =>
+  // furnitureLayout shifts which of the five furnished rooms below a house gets: [(furnitureLayout + id length) % 5]
+  const house = (id, town, ex, ey, npcs, name = 'House', furnitureLayout = 0) =>
     build({
       id,
       name,
@@ -54,9 +55,9 @@ export default function northMaps({ build, center, mart, gym }) {
       fill: '_',
       room: 'house',
       roomFloor: { emberfall_bath: 'tile', mistral_tower: 'stone', frostmere_house1: 'frost' }[id], // (room: Gemini's town house template)
-      paint(r) {
-        r('W', 0, 0, 9, 2);
-        r('D', 4, 8, 1, 1);
+      paint(rect) {
+        rect('W', 0, 0, 9, 2);
+        rect('D', 4, 8, 1, 1);
       },
       // (2026-12-06: furniture at the size of the people who live here, roomart.js; five rooms, each filled: a study, a bedroom, a hearth
       //  room, a kitchen, a sitting room. Row 2 is against the back wall; the middle of the floor stays open for whoever lives here.)
@@ -107,11 +108,12 @@ export default function northMaps({ build, center, mart, gym }) {
             { kind: 'table', x: 1, y: 7, w: 2, h: 1 },
             { kind: 'plant', x: 8, y: 6, w: 1, h: 1 },
           ],
-        ][(furn + id.length) % 5]
+        ][(furnitureLayout + id.length) % 5]
       ).concat([{ kind: 'mat', x: 3, y: 8, w: 2, h: 1, flat: true }]),
       npcs,
       warps: [{ x: 4, y: 8, to: town, tx: ex, ty: ey, face: 'down' }],
     });
+  // the marts' stock: SHOP_MID in Emberfall and Ironvale, SHOP_HIGH in Mistral and Frostmere, each with its town's own items added
   const SHOP_MID = [
     'greatball',
     'ultraball',
@@ -136,10 +138,11 @@ export default function northMaps({ build, center, mart, gym }) {
     'timerball',
     'repeatball',
   ];
-  const M = {};
+  // the maps built here, by id: returned to maps.js, which adds them to MAPS
+  const maps = {};
 
   // ---------------------------------------------------------------- Route 8 "Scorch Ridge": the ash road climbing to Emberfall
-  M.route8 = build({
+  maps.route8 = build({
     scale: 1.25,
     id: 'route8',
     name: 'Route 8',
@@ -149,11 +152,11 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'volcano',
     weather: 'ash',
     arena: 'spearpillar',
-    paint(r, { blob, line }) {
-      r('x', 0, 0, 40, 60);
+    paint(rect, { blob, line }) {
+      rect('x', 0, 0, 40, 60);
       blob('.', 20, 30, 15.5, 29.5, 4, 0.16);
-      r('.', 18, 56, 3.2, 4);
-      r('.', 18, 0, 4, 4); // the ridge: a ragged valley between rock walls (3.2: at scale 1.25 the south mouth stays 4 tiles, columns 23-26, onto Thornwick's 4-tile gate)
+      rect('.', 18, 56, 3.2, 4);
+      rect('.', 18, 0, 4, 4); // the ridge: a ragged valley between rock walls (3.2: at scale 1.25 the south mouth stays 4 tiles, columns 23-26, onto Thornwick's 4-tile gate)
       blob('x', 6, 12, 3, 4, 1);
       blob('x', 33, 44, 3, 5, 2);
       blob('x', 31, 8, 3, 3, 3);
@@ -184,8 +187,8 @@ export default function northMaps({ build, center, mart, gym }) {
         2,
       );
       blob('x', 33, 28, 3, 2.5, 5);
-      r('D', 34, 30, 1, 1);
-      r('p', 34, 31, 1, 1); // the side path up to Cinderhorn's lower mouth
+      rect('D', 34, 30, 1, 1);
+      rect('p', 34, 31, 1, 1); // the side path up to Cinderhorn's lower mouth
       blob('a', 9, 50, 4.5, 3.5, 6);
       blob('a', 26, 40, 4, 3, 7);
       blob('a', 17, 17, 4, 3, 8);
@@ -205,9 +208,9 @@ export default function northMaps({ build, center, mart, gym }) {
         ],
         1.6,
       ); // (1.6: two tiles wide at scale 1.25, as Gemini's stream)
-      r('L', 13, 43, 6, 1);
-      r('S', 21, 56);
-      r('S', 21, 3);
+      rect('L', 13, 43, 6, 1);
+      rect('S', 21, 56);
+      rect('S', 21, 3);
     },
     objects: [
       { kind: 'spire', x: 6, y: 41, w: 1, h: 1 },
@@ -252,7 +255,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Mt. Cinderhorn: inside and up the volcano to the crater
-  M.cinderhorn = build({
+  maps.cinderhorn = build({
     scale: 1.25,
     id: 'cinderhorn',
     name: 'Mt. Cinderhorn',
@@ -263,11 +266,11 @@ export default function northMaps({ build, center, mart, gym }) {
     weather: 'ash',
     onEnter: 'calmCrater',
     arena: 'stevencave',
-    paint(r, { blob, line }) {
-      r('x', 0, 0, 44, 44);
+    paint(rect, { blob, line }) {
+      rect('x', 0, 0, 44, 44);
       blob('v', 22, 23, 19.5, 19.5, 2, 0.14);
-      r('v', 4, 40, 3, 4);
-      r('v', 1, 24, 4, 3);
+      rect('v', 4, 40, 3, 4);
+      rect('v', 1, 24, 4, 3);
       line(
         'l',
         [
@@ -318,16 +321,16 @@ export default function northMaps({ build, center, mart, gym }) {
       blob('x', 22, 9, 11, 6.5, 3, 0.12);
       blob('v', 22, 9, 9, 5, 3, 0.1);
       blob('l', 22, 8, 6, 3, 4, 0.3);
-      r('v', 21, 13, 3, 4); // the crater: its rim, its floor, the lava lake, the way in from the south
+      rect('v', 21, 13, 3, 4); // the crater: its rim, its floor, the lava lake, the way in from the south
       blob('u', 9, 37, 5, 2.5, 5);
       blob('u', 30, 37, 5, 3, 6);
       blob('u', 9, 24, 5, 2.5, 7);
       blob('u', 34, 24, 4, 3, 8);
       blob('u', 8, 11, 2.5, 4, 9);
-      r('D', 5, 42, 1, 1);
-      r('v', 5, 41, 1, 1);
-      r('D', 2, 25, 1, 1);
-      r('v', 3, 25, 2, 1);
+      rect('D', 5, 42, 1, 1);
+      rect('v', 5, 41, 1, 1);
+      rect('D', 2, 25, 1, 1);
+      rect('v', 3, 25, 2, 1);
     },
     objects: [
       { kind: 'spire', x: 17, y: 38, w: 1, h: 1 },
@@ -423,7 +426,7 @@ export default function northMaps({ build, center, mart, gym }) {
   // egg-boiling pool, the mine gate west. The spring terrace (rows 3-17): the Spring Keeper's pool (it heals) spilling over the lip,
   // the lookout under the lava seep (a ledge down), the cave east into Mt. Cinderhorn; above it the gym, set into a niche in the
   // rock face up its own stairs.
-  M.emberfall = build({
+  maps.emberfall = build({
     scale: 1.25,
     id: 'emberfall',
     name: 'Emberfall',
@@ -432,59 +435,59 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'volcano',
     arena: 'templesinnoh',
     fly: { x: 9, y: 39 },
-    paint(r, { blob }) {
-      r('x', 0, 0, 54, 3);
-      r('x', 0, 0, 2, 44);
-      r('x', 52, 0, 2, 44);
-      r('x', 0, 42, 54, 2); // the mountain behind, the town's rock rim
-      r('Q', 25, 40, 4, 4);
-      r('x', 0, 21, 4, 4);
-      r('Q', 0, 25, 2, 3); // the gates: south to Route 8 (x 25-28), west into Rustvein Mine (rows 25-27, cut under the rock)
+    paint(rect, { blob }) {
+      rect('x', 0, 0, 54, 3);
+      rect('x', 0, 0, 2, 44);
+      rect('x', 52, 0, 2, 44);
+      rect('x', 0, 42, 54, 2); // the mountain behind, the town's rock rim
+      rect('Q', 25, 40, 4, 4);
+      rect('x', 0, 21, 4, 4);
+      rect('Q', 0, 25, 2, 3); // the gates: south to Route 8 (x 25-28), west into Rustvein Mine (rows 25-27, cut under the rock)
       // the gym's niche in the rock face, its apron, the ledge's face and stairs down to the spring terrace
-      r('x', 17, 0, 20, 12);
-      r('.', 22, 3, 10, 7);
-      r('Q', 18, 10, 18, 2);
-      r('x', 17, 12, 20, 3);
-      r('=', 26, 12, 3, 3);
+      rect('x', 17, 0, 20, 12);
+      rect('.', 22, 3, 10, 7);
+      rect('Q', 18, 10, 18, 2);
+      rect('x', 17, 12, 20, 3);
+      rect('=', 26, 12, 3, 3);
       // the spring terrace: the Spring Keeper's pool in a black stone surround, its overflow running to the lip
-      r('Q', 4, 7, 10, 9);
-      r('w', 5, 8, 8, 7);
-      r('w', 8, 15, 2, 3);
+      rect('Q', 4, 7, 10, 9);
+      rect('w', 5, 8, 8, 7);
+      rect('w', 8, 15, 2, 3);
       blob('l', 40, 4, 2.8, 1.5, 7, 0.3);
-      r('f', 37, 6, 7, 1); // the lava seep under the mountain, a rail along it
-      r('L', 37, 14, 11, 1); // the lookout under the seep: hop down to the street (the way up is by the cave path)
-      r('x', 46, 3, 6, 6);
-      r('D', 49, 8, 1, 1);
-      r('Q', 48, 9, 2, 6); // the cave into Mt. Cinderhorn, its path down
-      r('Q', 14, 15, 37, 2);
-      r('Q', 21, 17, 3, 1);
-      r('Q', 48, 17, 3, 1); // the terrace street, to the two stairs
+      rect('f', 37, 6, 7, 1); // the lava seep under the mountain, a rail along it
+      rect('L', 37, 14, 11, 1); // the lookout under the seep: hop down to the street (the way up is by the cave path)
+      rect('x', 46, 3, 6, 6);
+      rect('D', 49, 8, 1, 1);
+      rect('Q', 48, 9, 2, 6); // the cave into Mt. Cinderhorn, its path down
+      rect('Q', 14, 15, 37, 2);
+      rect('Q', 21, 17, 3, 1);
+      rect('Q', 48, 17, 3, 1); // the terrace street, to the two stairs
       // the terrace's face: stairs down west and east, the hot fall between
-      r('x', 2, 18, 50, 3);
-      r('=', 21, 18, 3, 3);
-      r('=', 48, 18, 3, 3);
-      r('F', 8, 18, 2, 3);
+      rect('x', 2, 18, 50, 3);
+      rect('=', 21, 18, 3, 3);
+      rect('=', 48, 18, 3, 3);
+      rect('F', 8, 18, 2, 3);
       // the bath quarter: the public pool under the fall, the egg pool, the street from the mine gate east
-      r('Q', 4, 21, 10, 5);
-      r('w', 5, 21, 8, 4);
-      r('Q', 26, 21, 6, 4);
-      r('w', 27, 22, 4, 2);
-      r('Q', 0, 26, 51, 2);
-      r('Q', 21, 21, 3, 5);
-      r('Q', 48, 21, 3, 5);
-      r('Q', 25, 28, 4, 1);
+      rect('Q', 4, 21, 10, 5);
+      rect('w', 5, 21, 8, 4);
+      rect('Q', 26, 21, 6, 4);
+      rect('w', 27, 22, 4, 2);
+      rect('Q', 0, 26, 51, 2);
+      rect('Q', 21, 21, 3, 5);
+      rect('Q', 48, 21, 3, 5);
+      rect('Q', 25, 28, 4, 1);
       // the bath quarter's face and the main stairs down
-      r('x', 2, 29, 50, 3);
-      r('=', 25, 29, 4, 3);
+      rect('x', 2, 29, 50, 3);
+      rect('=', 25, 29, 4, 3);
       // the lower town: the lantern plaza with a footbath, the street, the gate road
-      r('Q', 18, 32, 17, 6);
-      r('w', 31, 34, 3, 2);
-      r('Q', 3, 38, 48, 2);
-      r('S', 24, 40);
-      r('S', 24, 11);
-      r('S', 3, 28);
-      r('S', 47, 15);
-      r('S', 14, 8);
+      rect('Q', 18, 32, 17, 6);
+      rect('w', 31, 34, 3, 2);
+      rect('Q', 3, 38, 48, 2);
+      rect('S', 24, 40);
+      rect('S', 24, 11);
+      rect('S', 3, 28);
+      rect('S', 47, 15);
+      rect('S', 14, 8);
     },
     objects: [
       { kind: 'center', x: 6, y: 33, w: 6, h: 5, door: 3 },
@@ -658,7 +661,7 @@ export default function northMaps({ build, center, mart, gym }) {
       lines: ['A miner is blocking the tunnel road.', '"The old mine roads are open only to trainers with Emberfall\'s badge."'],
     },
   });
-  Object.assign(M, {
+  Object.assign(maps, {
     emberfall_center: center('emberfall_center', 'emberfall', 9, 38, 'Emberfall Pokémon Center'),
     emberfall_mart: mart('emberfall_mart', 'emberfall', 14, 38, SHOP_MID.concat(['burnheal', 'firestone']), 'Emberfall Mart'),
     // vents in rows that puff on a beat (the beat is coming; for now they are walls of steam to wind between)
@@ -677,7 +680,7 @@ export default function northMaps({ build, center, mart, gym }) {
       indoor: true,
       fill: 'W',
       floor: 'fire',
-      paint: (r) =>
+      paint: (rect) =>
         [
           'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 0
           'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 1
@@ -707,8 +710,8 @@ export default function northMaps({ build, center, mart, gym }) {
           'WWWWWWWWWWWWWWWWWWWWWWW_____WWWWWWWWWWWWWWWWWWWWWW', // 25
           'WWWWWWWWWWWWWWWWWWWWWWWWWDWWWWWWWWWWWWWWWWWWWWWWWW', // 26
         ].forEach((row, y) =>
-          [...row].forEach((ch, x) => {
-            if (ch !== 'W') r(ch, x, y);
+          [...row].forEach((tile, x) => {
+            if (tile !== 'W') rect(tile, x, y);
           }),
         ),
       ring: [25, 13.5, 18.1, 9.1],
@@ -827,7 +830,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Rustvein Mine: a long old mine between Emberfall and Ironvale
-  M.rustvein = build({
+  maps.rustvein = build({
     id: 'rustvein',
     name: 'Rustvein Mine',
     w: 60,
@@ -836,8 +839,8 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'cave',
     arena: 'stevencave',
     dark: true, // (dark: the Glow Lantern, REGION)
-    paint(r, { blob, line }) {
-      r('C', 0, 0, 60, 40);
+    paint(rect, { blob, line }) {
+      rect('C', 0, 0, 60, 40);
       line(
         'c',
         [
@@ -947,7 +950,7 @@ export default function northMaps({ build, center, mart, gym }) {
         1,
       ); // the old rails
       blob('w', 40, 33, 2.5, 1.2, 11, 0.3);
-      r('R', 49, 11, 1, 1);
+      rect('R', 49, 11, 1, 1);
     },
     objects: [
       { kind: 'stalagmite', x: 22, y: 29, w: 1, h: 1 },
@@ -983,7 +986,7 @@ export default function northMaps({ build, center, mart, gym }) {
   // steel works on its own raised deck behind a 3-row wall, up its own stairs. South of the gorge, Hammer Row: the Center and Mart,
   // the forge plaza with the smithy, the rail tunnel east into Rustvein Mine. Below Hammer Row's wall (two stairs down), the lower
   // ward: workers' houses, the rail yard and the south gate to Breakstone Quarry.
-  M.ironvale = build({
+  maps.ironvale = build({
     scale: 1.25,
     id: 'ironvale',
     name: 'Ironvale City',
@@ -991,64 +994,64 @@ export default function northMaps({ build, center, mart, gym }) {
     h: 46,
     arena: 'silph51',
     fly: { x: 7, y: 31 },
-    paint(r) {
-      r('x', 0, 0, 54, 3);
-      r('x', 0, 0, 2, 46);
-      r('x', 52, 0, 2, 46);
-      r('x', 0, 43, 54, 3); // the canyon's rock rim
-      r('Q', 25, 0, 4, 16);
-      r('Q', 20, 41, 6, 5); // the gates: north to Route 9 (x 25-28), south to Breakstone (x 20-25)
+    paint(rect) {
+      rect('x', 0, 0, 54, 3);
+      rect('x', 0, 0, 2, 46);
+      rect('x', 52, 0, 2, 46);
+      rect('x', 0, 43, 54, 3); // the canyon's rock rim
+      rect('Q', 25, 0, 4, 16);
+      rect('Q', 20, 41, 6, 5); // the gates: north to Route 9 (x 25-28), south to Breakstone (x 20-25)
       // the gym deck: a raised platform north-east behind a 3-row wall, its stairs down to Foundry Row
-      r('x', 32, 3, 2, 11);
-      r('x', 32, 11, 20, 3);
-      r('Q', 36, 10, 13, 1);
-      r('=', 41, 11, 3, 3);
+      rect('x', 32, 3, 2, 11);
+      rect('x', 32, 11, 20, 3);
+      rect('Q', 36, 10, 13, 1);
+      rect('=', 41, 11, 3, 3);
       // Foundry Heights: the old foundry's yard raised behind its own wall, stairs down from its door; the street along the gorge's lip,
       // a rail along the lip
-      r('x', 23, 3, 2, 11);
-      r('x', 2, 11, 23, 3);
-      r('Q', 3, 10, 20, 1);
-      r('=', 10, 11, 3, 3);
-      r('Q', 3, 14, 48, 2);
-      r('f', 2, 16, 50, 1);
+      rect('x', 23, 3, 2, 11);
+      rect('x', 2, 11, 23, 3);
+      rect('Q', 3, 10, 20, 1);
+      rect('=', 10, 11, 3, 3);
+      rect('Q', 3, 14, 48, 2);
+      rect('f', 2, 16, 50, 1);
       // the gorge: its north wall, the canal at its foot, three iron bridges across (west, the avenue, east)
-      r('x', 0, 17, 54, 3);
-      r('w', 0, 20, 54, 3);
-      for (const [bx, bw] of [
+      rect('x', 0, 17, 54, 3);
+      rect('w', 0, 20, 54, 3);
+      for (const [bridgeX, bridgeWidth] of [
         [9, 3],
         [25, 4],
         [40, 3],
       ]) {
-        r('B', bx, 17, bw, 6);
-        r('Q', bx, 16, bw, 1);
-        r('Q', bx, 23, bw, 1);
+        rect('B', bridgeX, 17, bridgeWidth, 6);
+        rect('Q', bridgeX, 16, bridgeWidth, 1);
+        rect('Q', bridgeX, 23, bridgeWidth, 1);
       }
       // Hammer Row: the rail along the south bank, Canal Street, the forge plaza, Hammer Row's street, the rail tunnel east
-      r('f', 2, 23, 7, 1);
-      r('f', 12, 23, 13, 1);
-      r('f', 29, 23, 11, 1);
-      r('f', 43, 23, 5, 1);
-      r('Q', 3, 24, 45, 2);
-      r('Q', 17, 26, 12, 5);
-      r('Q', 3, 31, 45, 2);
-      r('x', 48, 23, 4, 3);
-      r('x', 48, 29, 4, 4);
-      r('Q', 44, 24, 4, 5);
-      r('Q', 44, 26, 10, 3);
+      rect('f', 2, 23, 7, 1);
+      rect('f', 12, 23, 13, 1);
+      rect('f', 29, 23, 11, 1);
+      rect('f', 43, 23, 5, 1);
+      rect('Q', 3, 24, 45, 2);
+      rect('Q', 17, 26, 12, 5);
+      rect('Q', 3, 31, 45, 2);
+      rect('x', 48, 23, 4, 3);
+      rect('x', 48, 29, 4, 4);
+      rect('Q', 44, 24, 4, 5);
+      rect('Q', 44, 26, 10, 3);
       // Hammer Row's wall and the two stairs down to the lower ward
-      r('x', 2, 33, 50, 3);
-      r('=', 23, 33, 3, 3);
-      r('=', 43, 33, 3, 3);
+      rect('x', 2, 33, 50, 3);
+      rect('=', 23, 33, 3, 3);
+      rect('=', 43, 33, 3, 3);
       // the lower ward: the stair foot walks, the street, the rail yard
-      r('Q', 23, 36, 3, 5);
-      r('Q', 43, 36, 3, 5);
-      r('Q', 3, 41, 48, 2);
-      r('S', 29, 3);
-      r('S', 14, 10);
-      r('S', 40, 10);
-      r('S', 16, 29);
-      r('S', 47, 29);
-      r('S', 22, 40);
+      rect('Q', 23, 36, 3, 5);
+      rect('Q', 43, 36, 3, 5);
+      rect('Q', 3, 41, 48, 2);
+      rect('S', 29, 3);
+      rect('S', 14, 10);
+      rect('S', 40, 10);
+      rect('S', 16, 29);
+      rect('S', 47, 29);
+      rect('S', 22, 40);
     },
     objects: [
       { kind: 'bighouse', style: 'foundry', x: 6, y: 4, w: 10, h: 6, door: 5, roof: 'slate' }, // the old foundry
@@ -1218,7 +1221,7 @@ export default function northMaps({ build, center, mart, gym }) {
     },
     south: { to: 'breakstone', dx: -4 },
   });
-  Object.assign(M, {
+  Object.assign(maps, {
     ironvale_center: center('ironvale_center', 'ironvale', 7, 31, 'Ironvale Pokémon Center'),
     ironvale_mart: mart('ironvale_mart', 'ironvale', 12, 31, SHOP_MID.concat(['thunderstone', 'duskstone']), 'Ironvale Mart'),
     // Ironvale Gym, a code replica of Gemini's Gym 6 screens (Sondre 2026-11-28: "I think for the gyms we should use the same gemini method
@@ -1237,7 +1240,7 @@ export default function northMaps({ build, center, mart, gym }) {
       indoor: true,
       fill: 'W',
       floor: 'steel',
-      paint: (r) =>
+      paint: (rect) =>
         [
           'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 0
           'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 1
@@ -1267,8 +1270,8 @@ export default function northMaps({ build, center, mart, gym }) {
           'W_____________W______________________W___________W', // 25
           'WWWWWWWWWWWWWWWWWWWWWWWWWDWWWWWWWWWWWWWWWWWWWWWWWW', // 26
         ].forEach((row, y) =>
-          [...row].forEach((ch, x) => {
-            if (ch !== 'W') r(ch, x, y);
+          [...row].forEach((tile, x) => {
+            if (tile !== 'W') rect(tile, x, y);
           }),
         ),
       plates: true,
@@ -1380,11 +1383,11 @@ export default function northMaps({ build, center, mart, gym }) {
       fill: '_',
       floor: 'steel',
       onEnter: 'calmFoundry',
-      paint(r) {
-        r('W', 0, 0, 15, 2);
-        r('D', 7, 12, 1, 1);
-        r('W', 3, 6, 3, 1);
-        r('W', 9, 6, 3, 1);
+      paint(rect) {
+        rect('W', 0, 0, 15, 2);
+        rect('D', 7, 12, 1, 1);
+        rect('W', 3, 6, 3, 1);
+        rect('W', 9, 6, 3, 1);
       },
       objects: [
         { kind: 'machine', x: 1, y: 2, w: 2, h: 1 },
@@ -1403,7 +1406,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Route 9 "Gale Cliffs": windy ledges up to Mistral Heights
-  M.route9 = build({
+  maps.route9 = build({
     id: 'route9',
     name: 'Route 9',
     w: 36,
@@ -1411,15 +1414,15 @@ export default function northMaps({ build, center, mart, gym }) {
     area: 'route9',
     arena: 'mtsilver',
     weather: 'fog',
-    paint(r, { blob, line }) {
+    paint(rect, { blob, line }) {
       // (art pass 2026-11-27: ragged cliff walls, ledges that wander, a winding path)
-      r('x', 0, 0, 3, 64);
-      r('x', 33, 0, 3, 64);
-      r('x', 3, 0, 13, 2);
-      r('x', 20, 0, 13, 2);
-      r('x', 3, 54, 3, 10);
-      r('x', 28, 0, 5, 12);
-      for (const [y, k] of [
+      rect('x', 0, 0, 3, 64);
+      rect('x', 33, 0, 3, 64);
+      rect('x', 3, 0, 13, 2);
+      rect('x', 20, 0, 13, 2);
+      rect('x', 3, 54, 3, 10);
+      rect('x', 28, 0, 5, 12);
+      for (const [y, seed] of [
         [8, 1],
         [18, 2],
         [30, 3],
@@ -1427,16 +1430,17 @@ export default function northMaps({ build, center, mart, gym }) {
         [52, 5],
         [60, 6],
       ]) {
-        blob('x', 3, y, 1.8, 2.5, k, 0.4);
-        blob('x', 33, y + 4, 1.8, 2.8, k + 7, 0.4);
+        blob('x', 3, y, 1.8, 2.5, seed, 0.4);
+        blob('x', 33, y + 4, 1.8, 2.8, seed + 7, 0.4);
       }
-      const ledge = (x0, n, y, k) => {
-        for (let i = 0; i < n; i++) {
-          const x = x0 + i,
-            d = Math.sin(x * 0.55 + k) > 0.35 ? 1 : 0;
-          r('x', x, y + d, 1, 1);
-          r('L', x, y + 1 + d, 1, 1);
-          if (d) r('x', x, y, 1, 1);
+      // a ledge row (L) under a rock row, running east for length tiles; where the sine says so it dips a row, rock filling above
+      const ledge = (startX, length, y, seed) => {
+        for (let i = 0; i < length; i++) {
+          const x = startX + i,
+            dip = Math.sin(x * 0.55 + seed) > 0.35 ? 1 : 0;
+          rect('x', x, y + dip, 1, 1);
+          rect('L', x, y + 1 + dip, 1, 1);
+          if (dip) rect('x', x, y, 1, 1);
         }
       };
       ledge(3, 18, 46, 1);
@@ -1472,18 +1476,18 @@ export default function northMaps({ build, center, mart, gym }) {
         3,
       );
       blob('w', 5.5, 35, 2.6, 1.8, 11, 0.2); // a waterfall and its pool
-      r('g', 26, 52, 6, 8);
-      r('g', 10, 40, 10, 5);
-      r('g', 26, 38, 6, 6);
-      r('g', 12, 27, 8, 6);
-      r('g', 25, 14, 6, 6);
-      r('g', 4, 13, 6, 7);
-      r('g', 6, 3, 8, 6);
-      r('R', 15, 57, 1, 1);
-      r('R', 29, 28, 1, 1);
-      r('S', 25, 60);
-      r('x', 3, 63, 19, 1);
-      r('x', 26, 63, 7, 1); // (south opening: columns 22-25)
+      rect('g', 26, 52, 6, 8);
+      rect('g', 10, 40, 10, 5);
+      rect('g', 26, 38, 6, 6);
+      rect('g', 12, 27, 8, 6);
+      rect('g', 25, 14, 6, 6);
+      rect('g', 4, 13, 6, 7);
+      rect('g', 6, 3, 8, 6);
+      rect('R', 15, 57, 1, 1);
+      rect('R', 29, 28, 1, 1);
+      rect('S', 25, 60);
+      rect('x', 3, 63, 19, 1);
+      rect('x', 26, 63, 7, 1); // (south opening: columns 22-25)
     },
     objects: [{ kind: 'icerock', x: 11, y: 56, w: 2, h: 1 }],
     npcs: [
@@ -1510,7 +1514,7 @@ export default function northMaps({ build, center, mart, gym }) {
   // plaza, homes, a lookout deck you hop down from); Chime Terrace (the road in from Mirrormere, the Center and Mart, Chime
   // Square); the Gale Walk (white homes, the watchers' outcrop, the Cloudway's launch pier off the east edge); the Heights (the gym
   // on its ledge, the wind garden, the Wind Keeper's hall); and above it all the bell tower on its crag, the top of the town.
-  M.mistral = build({
+  maps.mistral = build({
     scale: 1.25,
     id: 'mistral',
     name: 'Mistral Heights',
@@ -1519,77 +1523,77 @@ export default function northMaps({ build, center, mart, gym }) {
     arena: 'belltower',
     weather: 'fog',
     fly: { x: 10, y: 31 },
-    paint(r) {
-      r('~', 0, 0, 54, 48); // the sea of clouds under everything; the town's rock laid over it
-      r('x', 0, 0, 46, 3);
-      r('x', 0, 0, 2, 47); // the peak behind, the west rim
+    paint(rect) {
+      rect('~', 0, 0, 54, 48); // the sea of clouds under everything; the town's rock laid over it
+      rect('x', 0, 0, 46, 3);
+      rect('x', 0, 0, 2, 47); // the peak behind, the west rim
       // the Heights (rows 3-10): the gym's ledge, the wind garden, the Wind Keeper's hall; the bell tower's crag (rows 3-6) above
       // them up its own stairs; the Heights' face below, two stairs down
-      r('.', 2, 3, 42, 8);
-      r('x', 44, 3, 1, 8);
-      r('Q', 3, 10, 41, 1);
-      r('Q', 31, 9, 3, 1);
-      r('x', 35, 3, 1, 4);
-      r('Q', 36, 3, 8, 4);
-      r('x', 35, 7, 9, 3);
-      r('=', 36, 7, 2, 3);
-      r('x', 2, 11, 43, 3);
-      r('=', 7, 11, 3, 3);
-      r('=', 31, 11, 3, 3);
+      rect('.', 2, 3, 42, 8);
+      rect('x', 44, 3, 1, 8);
+      rect('Q', 3, 10, 41, 1);
+      rect('Q', 31, 9, 3, 1);
+      rect('x', 35, 3, 1, 4);
+      rect('Q', 36, 3, 8, 4);
+      rect('x', 35, 7, 9, 3);
+      rect('=', 36, 7, 2, 3);
+      rect('x', 2, 11, 43, 3);
+      rect('=', 7, 11, 3, 3);
+      rect('=', 31, 11, 3, 3);
       // the Gale Walk (rows 14-20): white homes, the walk east to the Cloudway's launch pier (off the east edge, rows 17-19), the
       // watchers' outcrop below the pier (rows 21-22)
-      r('.', 2, 14, 46, 7);
-      r('Q', 2, 18, 46, 2);
-      r('Q', 7, 14, 3, 4);
-      r('Q', 31, 14, 3, 4);
-      r('x', 48, 14, 2, 2);
-      r('Q', 48, 16, 2, 5);
-      r('Q', 50, 17, 4, 3); // the launch pier, out over the clouds
-      r('Q', 26, 20, 3, 1);
-      r('Q', 39, 20, 3, 1);
-      r('.', 43, 21, 6, 2);
-      r('x', 49, 21, 1, 2);
-      r('x', 2, 21, 40, 3);
-      r('x', 42, 21, 1, 2);
-      r('x', 42, 23, 8, 3);
-      r('=', 26, 21, 3, 3);
-      r('=', 39, 21, 3, 3);
+      rect('.', 2, 14, 46, 7);
+      rect('Q', 2, 18, 46, 2);
+      rect('Q', 7, 14, 3, 4);
+      rect('Q', 31, 14, 3, 4);
+      rect('x', 48, 14, 2, 2);
+      rect('Q', 48, 16, 2, 5);
+      rect('Q', 50, 17, 4, 3); // the launch pier, out over the clouds
+      rect('Q', 26, 20, 3, 1);
+      rect('Q', 39, 20, 3, 1);
+      rect('.', 43, 21, 6, 2);
+      rect('x', 49, 21, 1, 2);
+      rect('x', 2, 21, 40, 3);
+      rect('x', 42, 21, 1, 2);
+      rect('x', 42, 23, 8, 3);
+      rect('=', 26, 21, 3, 3);
+      rect('=', 39, 21, 3, 3);
       // Chime Terrace (rows 24-32): the road in from Mirrormere (west, rows 24-25), the Center and Mart, Chime Square, Chime Street
-      r('.', 2, 24, 40, 9);
-      r('.', 42, 26, 7, 7);
-      r('x', 49, 24, 1, 9);
-      r('Q', 0, 24, 6, 2);
-      r('Q', 6, 24, 14, 1);
-      r('Q', 4, 24, 2, 7);
-      r('Q', 2, 30, 47, 2);
-      r('Q', 20, 24, 13, 6);
-      r('Q', 39, 24, 3, 6);
-      r('x', 2, 33, 48, 3);
-      r('=', 29, 33, 3, 3);
+      rect('.', 2, 24, 40, 9);
+      rect('.', 42, 26, 7, 7);
+      rect('x', 49, 24, 1, 9);
+      rect('Q', 0, 24, 6, 2);
+      rect('Q', 6, 24, 14, 1);
+      rect('Q', 4, 24, 2, 7);
+      rect('Q', 2, 30, 47, 2);
+      rect('Q', 20, 24, 13, 6);
+      rect('Q', 39, 24, 3, 6);
+      rect('x', 2, 33, 48, 3);
+      rect('=', 29, 33, 3, 3);
       // the Gate Ward (rows 36-43): the gate plaza, the lookout deck east (a ledge down to the street), homes west
-      r('.', 2, 36, 44, 8);
-      r('x', 46, 36, 1, 8);
-      r('Q', 18, 36, 14, 8);
-      r('Q', 2, 41, 44, 2);
-      r('L', 32, 39, 14, 1);
+      rect('.', 2, 36, 44, 8);
+      rect('x', 46, 36, 1, 8);
+      rect('Q', 18, 36, 14, 8);
+      rect('Q', 2, 41, 44, 2);
+      rect('L', 32, 39, 14, 1);
       // the south rim: the cliff drops into the clouds; the stairs down to Route 9 (x 24-27) cut through it
-      r('x', 0, 44, 47, 3);
-      r('=', 24, 44, 4, 4);
-      r(',', 3, 15, 3, 2);
-      r(',', 15, 3, 3, 2);
-      r(',', 25, 3, 3, 2);
-      r(',', 16, 8, 2, 1);
-      r(',', 2, 28, 2, 2);
-      r(',', 39, 40, 4, 1);
-      r(',', 10, 20, 3, 1);
-      r(',', 33, 32, 3, 1);
-      r(',', 35, 38, 3, 1); // flowers
-      r('S', 21, 43);
-      r('S', 32, 43);
-      r('S', 47, 16);
-      r('S', 13, 9);
-      r('S', 28, 9);
-      r('S', 2, 26);
+      rect('x', 0, 44, 47, 3);
+      rect('=', 24, 44, 4, 4);
+      rect(',', 3, 15, 3, 2);
+      rect(',', 15, 3, 3, 2);
+      rect(',', 25, 3, 3, 2);
+      rect(',', 16, 8, 2, 1);
+      rect(',', 2, 28, 2, 2);
+      rect(',', 39, 40, 4, 1);
+      rect(',', 10, 20, 3, 1);
+      rect(',', 33, 32, 3, 1);
+      rect(',', 35, 38, 3, 1); // flowers
+      rect('S', 21, 43);
+      rect('S', 32, 43);
+      rect('S', 47, 16);
+      rect('S', 13, 9);
+      rect('S', 28, 9);
+      rect('S', 2, 26);
     },
     objects: [
       { kind: 'gym', style: 'psychic', x: 4, y: 3, w: 9, h: 7, door: 4 },
@@ -1771,7 +1775,7 @@ export default function northMaps({ build, center, mart, gym }) {
       notYet: ['Wren: Hey! Before we fly, one battle. For luck!', 'Wren is waiting by the south road.'],
     }, // (POST_GYM3.md: Wren's battle before the Cloudway can't be skipped)
   });
-  Object.assign(M, {
+  Object.assign(maps, {
     mistral_center: center('mistral_center', 'mistral', 10, 30, 'Mistral Pokémon Center'),
     mistral_mart: mart('mistral_mart', 'mistral', 15, 30, SHOP_HIGH.concat(['moonstone', 'dawnstone', 'shinystone']), 'Mistral Mart'), // (the stones the towns' clerks were written with: POST_GYM3.md)
     // the hall of teleport pads in the fog (pads: coming; for now a maze of low walls)
@@ -1780,10 +1784,10 @@ export default function northMaps({ build, center, mart, gym }) {
       w: 19,
       h: 19,
       floor: 'psychic',
-      paint: (r) => {
-        r('W', 0, 12, 19, 1);
-        r('W', 0, 7, 19, 1);
-        r('W', 0, 4, 19, 1);
+      paint: (rect) => {
+        rect('W', 0, 12, 19, 1);
+        rect('W', 0, 7, 19, 1);
+        rect('W', 0, 4, 19, 1);
         for (const [x, y] of [
           [2, 13],
           [9, 13],
@@ -1794,7 +1798,7 @@ export default function northMaps({ build, center, mart, gym }) {
           [16, 5],
           [16, 3],
         ])
-          r('*', x, y, 1, 1);
+          rect('*', x, y, 1, 1);
       },
       people: [
         {
@@ -1856,7 +1860,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // the Psychic gym's teleport pads (rooms sealed by walls; the mirrors' hints are the signs): some lead on, some send you back
-  M.mistral_gym.pads = [
+  maps.mistral_gym.pads = [
     { x: 2, y: 13, tx: 2, ty: 10 },
     { x: 9, y: 13, tx: 9, ty: 16 },
     { x: 16, y: 13, tx: 16, ty: 10 },
@@ -1866,14 +1870,14 @@ export default function northMaps({ build, center, mart, gym }) {
     { x: 16, y: 5, tx: 12, ty: 3 },
     { x: 16, y: 3, tx: 9, ty: 16 },
   ];
-  M.mistral_gym.signs = [
-    ...(M.mistral_gym.signs || []),
+  maps.mistral_gym.signs = [
+    ...(maps.mistral_gym.signs || []),
     { x: 0, y: 13, text: ['A mirror. In it, the left and right pads glow; the middle one is dark.'] },
     { x: 0, y: 8, text: ['A mirror. Only the middle pad shines in it.'] },
   ];
 
   // ---------------------------------------------------------------- Route 10 "Cloudway": the sky route, flown on a Flying-type
-  M.route10 = build({
+  maps.route10 = build({
     id: 'route10',
     name: 'Route 10 Cloudway',
     w: 80,
@@ -1884,7 +1888,7 @@ export default function northMaps({ build, center, mart, gym }) {
     // REGION step 12: wind currents carry you along fast in one direction (Gym 1's fan lanes, always running); both blow east,
     // towards Highcrest; the rows beside them are the way back
     fans: { gust1: { on: true, lanes: [['>', 1, 13, 15, 1]] }, gust2: { on: true, lanes: [['>', 43, 21, 15, 1]] } },
-    paint(r, { blob, line }) {
+    paint(rect, { blob, line }) {
       // (art pass 2026-11-27: a winding cloud road with puffy rest banks, not square corridors)
       // the tall cloud banks first (wild Pokémon hide in them), then the road and its rest platforms over them
       blob('Z', 8, 9, 6, 3, 1);
@@ -1974,7 +1978,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Highcrest Spire: the black peak above the clouds (Team Harness's base; map id stays 'stormcrest')
-  M.stormcrest = build({
+  maps.stormcrest = build({
     id: 'stormcrest',
     name: 'Highcrest Spire',
     w: 30,
@@ -1983,24 +1987,24 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'sky',
     arena: 'spearpillar',
     onEnter: 'calmSpire',
-    paint(r) {
-      r('Z', 2, 4, 26, 33);
-      r('.', 2, 4, 3, 4);
-      r('.', 25, 4, 3, 4);
-      r('.', 2, 33, 4, 4);
-      r('.', 24, 33, 4, 4);
-      r('z', 0, 18, 6, 3);
-      r('v', 8, 6, 14, 28);
-      r('v', 6, 10, 18, 20);
-      r('x', 9, 6, 12, 1);
-      r('x', 7, 12, 1, 14);
-      r('x', 22, 12, 1, 14);
-      r('p', 6, 19, 9, 1);
-      r('p', 14, 8, 2, 26);
-      r('p', 10, 28, 10, 2);
-      r('p', 9, 14, 12, 2);
-      r('D', 15, 3, 1, 1);
-      r('v', 14, 4, 3, 2);
+    paint(rect) {
+      rect('Z', 2, 4, 26, 33);
+      rect('.', 2, 4, 3, 4);
+      rect('.', 25, 4, 3, 4);
+      rect('.', 2, 33, 4, 4);
+      rect('.', 24, 33, 4, 4);
+      rect('z', 0, 18, 6, 3);
+      rect('v', 8, 6, 14, 28);
+      rect('v', 6, 10, 18, 20);
+      rect('x', 9, 6, 12, 1);
+      rect('x', 7, 12, 1, 14);
+      rect('x', 22, 12, 1, 14);
+      rect('p', 6, 19, 9, 1);
+      rect('p', 14, 8, 2, 26);
+      rect('p', 10, 28, 10, 2);
+      rect('p', 9, 14, 12, 2);
+      rect('D', 15, 3, 1, 1);
+      rect('v', 14, 4, 3, 2);
     },
     objects: [
       { kind: 'bighouse', x: 16, y: 20, w: 6, h: 5, door: 2, roof: 'slate' },
@@ -2071,7 +2075,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Route 11 "Hoarfrost Pass": snow, a frozen lake, the way down to Frostmere
-  M.route11 = build({
+  maps.route11 = build({
     id: 'route11',
     name: 'Route 11',
     w: 40,
@@ -2080,16 +2084,16 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'snow',
     weather: 'snow',
     arena: 'mtsilver',
-    paint(r, { blob, line }) {
+    paint(rect, { blob, line }) {
       // (art pass 2026-11-27: a ragged pine edge, pine clumps, a winding trail in the snow)
-      r('P', 0, 0, 40, 2);
-      r('P', 0, 0, 3, 60);
-      r('P', 37, 0, 3, 60);
-      r('P', 3, 2, 5, 6);
-      r('P', 30, 2, 7, 4);
-      r('P', 3, 50, 4, 10);
-      r('P', 33, 48, 4, 12);
-      r('P', 14, 20, 3, 4);
+      rect('P', 0, 0, 40, 2);
+      rect('P', 0, 0, 3, 60);
+      rect('P', 37, 0, 3, 60);
+      rect('P', 3, 2, 5, 6);
+      rect('P', 30, 2, 7, 4);
+      rect('P', 3, 50, 4, 10);
+      rect('P', 33, 48, 4, 12);
+      rect('P', 14, 20, 3, 4);
       blob('P', 4, 25, 2.2, 4, 1, 0.35);
       blob('P', 36, 16, 2.4, 4.5, 2, 0.35);
       blob('P', 3, 45, 2, 3, 3, 0.35);
@@ -2097,7 +2101,7 @@ export default function northMaps({ build, center, mart, gym }) {
       blob('P', 8, 6, 2, 2.5, 5, 0.3);
       blob('P', 33, 6, 2, 2, 6, 0.3);
       blob('P', 16, 22, 2.5, 2.8, 7, 0.3);
-      r('.', 18, 58, 4, 2);
+      rect('.', 18, 58, 4, 2);
       line(
         'p',
         [
@@ -2119,19 +2123,19 @@ export default function northMaps({ build, center, mart, gym }) {
       );
       blob('i', 20, 38, 6.5, 4.3, 8, 0.16); // the frozen lake: slide across
       blob('w', 28, 17, 4.3, 3.3, 9, 0.2); // the icy pond (surf)
-      r('x', 32, 20, 5, 3);
-      r('D', 34, 22, 1, 1);
-      r('p', 34, 23, 1, 7);
-      r('Y', 4, 38, 8, 8);
-      r('Y', 22, 48, 8, 6);
-      r('Y', 23, 6, 6, 5);
-      r('Y', 4, 14, 5, 8);
-      r('Y', 13, 24, 6, 4);
-      r('R', 8, 34, 1, 1);
-      r('R', 29, 40, 1, 1);
-      r('S', 21, 56);
-      r('P', 7, 59, 11, 1);
-      r('P', 22, 59, 11, 1);
+      rect('x', 32, 20, 5, 3);
+      rect('D', 34, 22, 1, 1);
+      rect('p', 34, 23, 1, 7);
+      rect('Y', 4, 38, 8, 8);
+      rect('Y', 22, 48, 8, 6);
+      rect('Y', 23, 6, 6, 5);
+      rect('Y', 4, 14, 5, 8);
+      rect('Y', 13, 24, 6, 4);
+      rect('R', 8, 34, 1, 1);
+      rect('R', 29, 40, 1, 1);
+      rect('S', 21, 56);
+      rect('P', 7, 59, 11, 1);
+      rect('P', 22, 59, 11, 1);
     },
     objects: [
       { kind: 'icerock', x: 26, y: 36, w: 2, h: 1 },
@@ -2158,7 +2162,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Hoarfrost Cavern: blue ice caves with sliding floors
-  M.hoarfrostcave = build({
+  maps.hoarfrostcave = build({
     id: 'hoarfrostcave',
     name: 'Hoarfrost Cavern',
     w: 40,
@@ -2166,26 +2170,26 @@ export default function northMaps({ build, center, mart, gym }) {
     area: 'hoarfrostcave',
     biome: 'cave',
     arena: 'snowpyramid',
-    paint(r) {
-      r('C', 0, 0, 40, 40);
-      r('c', 3, 3, 34, 34);
-      r('C', 3, 3, 6, 5);
-      r('C', 30, 3, 7, 6);
-      r('C', 3, 30, 5, 7);
-      r('C', 32, 31, 5, 6);
-      r('i', 8, 16, 24, 12);
-      r('C', 13, 19, 1, 1);
-      r('C', 22, 23, 1, 1);
-      r('C', 27, 18, 1, 1);
-      r('C', 17, 26, 1, 1); // the slide floor and its stopping rocks
-      r('u', 4, 9, 8, 6);
-      r('u', 28, 10, 8, 5);
-      r('u', 5, 28, 10, 6);
-      r('u', 24, 30, 8, 5);
-      r('w', 14, 4, 12, 4);
-      r('c', 19, 37, 3, 3);
-      r('D', 20, 39, 1, 1);
-      r('R', 33, 16, 1, 1);
+    paint(rect) {
+      rect('C', 0, 0, 40, 40);
+      rect('c', 3, 3, 34, 34);
+      rect('C', 3, 3, 6, 5);
+      rect('C', 30, 3, 7, 6);
+      rect('C', 3, 30, 5, 7);
+      rect('C', 32, 31, 5, 6);
+      rect('i', 8, 16, 24, 12);
+      rect('C', 13, 19, 1, 1);
+      rect('C', 22, 23, 1, 1);
+      rect('C', 27, 18, 1, 1);
+      rect('C', 17, 26, 1, 1); // the slide floor and its stopping rocks
+      rect('u', 4, 9, 8, 6);
+      rect('u', 28, 10, 8, 5);
+      rect('u', 5, 28, 10, 6);
+      rect('u', 24, 30, 8, 5);
+      rect('w', 14, 4, 12, 4);
+      rect('c', 19, 37, 3, 3);
+      rect('D', 20, 39, 1, 1);
+      rect('R', 33, 16, 1, 1);
     },
     objects: [
       { kind: 'icecrystal', x: 10, y: 4, w: 1, h: 1 },
@@ -2223,7 +2227,7 @@ export default function northMaps({ build, center, mart, gym }) {
   // walk along the lip) and, raised above it on its own rise, the ice gym; Hearth Square below (the Victory Road gatehouse on the
   // west road, the Center and Mart, the square with its bonfire and cocoa stand, log homes, the woodyard); and at the foot the
   // Lakeside (a home, the sledding hill with its hop-down ledge, the frozen lake with its fishing holes and the ice fisher's spit).
-  M.frostmere = build({
+  maps.frostmere = build({
     scale: 1.25,
     id: 'frostmere',
     name: 'Frostmere',
@@ -2233,57 +2237,57 @@ export default function northMaps({ build, center, mart, gym }) {
     weather: 'snow',
     arena: 'mtsilver2',
     fly: { x: 11, y: 26 },
-    paint(r, { blob }) {
-      r('P', 0, 0, 54, 2);
-      r('P', 0, 0, 2, 46);
-      r('P', 52, 0, 2, 46); // the pine woods round the valley
-      r('p', 25, 0, 4, 16); // the road down from the pass (Route 11)
+    paint(rect, { blob }) {
+      rect('P', 0, 0, 54, 2);
+      rect('P', 0, 0, 2, 46);
+      rect('P', 52, 0, 2, 46); // the pine woods round the valley
+      rect('p', 25, 0, 4, 16); // the road down from the pass (Route 11)
       // the gym's rise (rows 2-9, x 33-51): the ice gym, ice blocks; its face below (rows 10-12), its west side (x 31-32)
-      r('x', 31, 2, 2, 11);
-      r('x', 33, 10, 19, 3);
-      r('=', 39, 10, 3, 3);
-      r('p', 39, 9, 3, 1);
+      rect('x', 31, 2, 2, 11);
+      rect('x', 33, 10, 19, 3);
+      rect('=', 39, 10, 3, 3);
+      rect('p', 39, 9, 3, 1);
       // the Pass Landing (rows 2-15): the Elder's lodge, the studio, the fenced sculpture yard, the lookout walk along the lip
-      r('P', 2, 2, 3, 3);
-      r('P', 2, 5, 1, 3);
-      r('P', 29, 2, 2, 4);
-      r('P', 20, 2, 4, 2);
-      r('P', 21, 4, 2, 1);
-      r('p', 7, 8, 18, 1);
-      r('p', 2, 13, 26, 1);
-      r('p', 28, 13, 20, 2);
-      r('p', 34, 15, 3, 1);
-      r('f', 6, 9, 10, 1);
-      r('f', 18, 9, 4, 1);
-      r('f', 6, 9, 1, 4);
-      r('f', 21, 9, 1, 4);
-      r('f', 6, 12, 7, 1);
-      r('f', 15, 12, 7, 1); // the sculpture yard's fence (gates north and south)
-      r('x', 2, 16, 50, 3);
-      r('=', 25, 16, 4, 3);
-      r('=', 34, 16, 3, 3);
+      rect('P', 2, 2, 3, 3);
+      rect('P', 2, 5, 1, 3);
+      rect('P', 29, 2, 2, 4);
+      rect('P', 20, 2, 4, 2);
+      rect('P', 21, 4, 2, 1);
+      rect('p', 7, 8, 18, 1);
+      rect('p', 2, 13, 26, 1);
+      rect('p', 28, 13, 20, 2);
+      rect('p', 34, 15, 3, 1);
+      rect('f', 6, 9, 10, 1);
+      rect('f', 18, 9, 4, 1);
+      rect('f', 6, 9, 1, 4);
+      rect('f', 21, 9, 1, 4);
+      rect('f', 6, 12, 7, 1);
+      rect('f', 15, 12, 7, 1); // the sculpture yard's fence (gates north and south)
+      rect('x', 2, 16, 50, 3);
+      rect('=', 25, 16, 4, 3);
+      rect('=', 34, 16, 3, 3);
       // Hearth Square (rows 19-31): the west road to the gate (rows 24-26 at the edge), the Center and Mart, the square across the
       // street, log homes, the woodyard east
-      r('p', 0, 24, 2, 1);
-      r('p', 0, 25, 52, 2);
-      r('Q', 20, 20, 15, 12);
-      r('p', 5, 27, 3, 5);
-      r('f', 44, 20, 8, 1);
-      r('P', 47, 28, 5, 4);
-      r('P', 2, 19, 2, 2);
-      r('x', 2, 32, 50, 3);
-      r('=', 5, 32, 3, 3);
-      r('=', 26, 32, 3, 3);
+      rect('p', 0, 24, 2, 1);
+      rect('p', 0, 25, 52, 2);
+      rect('Q', 20, 20, 15, 12);
+      rect('p', 5, 27, 3, 5);
+      rect('f', 44, 20, 8, 1);
+      rect('P', 47, 28, 5, 4);
+      rect('P', 2, 19, 2, 2);
+      rect('x', 2, 32, 50, 3);
+      rect('=', 5, 32, 3, 3);
+      rect('=', 26, 32, 3, 3);
       // the Lakeside (rows 35-43): a home west, the sledding hill (a shelf under the band: stairs up, a ledge to hop down), the lake
-      r('x', 14, 35, 1, 5);
-      r('x', 24, 35, 1, 3);
-      r('x', 15, 37, 4, 3);
-      r('=', 16, 37, 2, 3);
-      r('L', 19, 37, 5, 1);
+      rect('x', 14, 35, 1, 5);
+      rect('x', 24, 35, 1, 3);
+      rect('x', 15, 37, 4, 3);
+      rect('=', 16, 37, 2, 3);
+      rect('L', 19, 37, 5, 1);
       blob('i', 38.5, 38.9, 13.2, 3.0, 11, 0.12);
-      r('.', 19, 42, 33, 2); // the frozen lake, a snow shore south of it
-      r('.', 35, 36, 3, 2);
-      r('.', 36, 38, 1, 1); // the ice fisher's spit
+      rect('.', 19, 42, 33, 2); // the frozen lake, a snow shore south of it
+      rect('.', 35, 36, 3, 2);
+      rect('.', 36, 38, 1, 1); // the ice fisher's spit
       for (const [x, y] of [
         [36, 39],
         [30, 39],
@@ -2292,22 +2296,22 @@ export default function northMaps({ build, center, mart, gym }) {
         [33, 41],
         [41, 41],
       ])
-        r('w', x, y, 1, 1); // fishing holes
-      r('p', 5, 35, 3, 6);
-      r('p', 8, 40, 3, 1);
-      r('P', 2, 42, 12, 2);
-      r('P', 2, 41, 3, 1);
-      r('P', 14, 42, 4, 2);
-      r('P', 50, 35, 2, 2);
-      r('P', 0, 44, 54, 2);
-      r('S', 24, 4);
-      r('S', 29, 7);
-      r('S', 38, 9);
-      r('S', 7, 24);
-      r('S', 32, 22);
-      r('S', 25, 31);
-      r('S', 13, 7);
-      r('S', 20, 35);
+        rect('w', x, y, 1, 1); // fishing holes
+      rect('p', 5, 35, 3, 6);
+      rect('p', 8, 40, 3, 1);
+      rect('P', 2, 42, 12, 2);
+      rect('P', 2, 41, 3, 1);
+      rect('P', 14, 42, 4, 2);
+      rect('P', 50, 35, 2, 2);
+      rect('P', 0, 44, 54, 2);
+      rect('S', 24, 4);
+      rect('S', 29, 7);
+      rect('S', 38, 9);
+      rect('S', 7, 24);
+      rect('S', 32, 22);
+      rect('S', 25, 31);
+      rect('S', 13, 7);
+      rect('S', 20, 35);
     },
     objects: [
       { kind: 'gym', style: 'ice', x: 36, y: 2, w: 9, h: 7, door: 4 },
@@ -2506,7 +2510,7 @@ export default function northMaps({ build, center, mart, gym }) {
       lines: ['A guard stands at the gate.', '"Victory Road is for trainers with all eight badges. Come back when you have them!"'],
     },
   });
-  Object.assign(M, {
+  Object.assign(maps, {
     frostmere_center: center('frostmere_center', 'frostmere', 11, 25, 'Frostmere Pokémon Center'),
     frostmere_mart: mart('frostmere_mart', 'frostmere', 17, 25, SHOP_HIGH.concat(['iceheal', 'hotcocoa', 'icestone']), 'Frostmere Mart'),
     // the ice rink: you slide until something stops you
@@ -2515,15 +2519,15 @@ export default function northMaps({ build, center, mart, gym }) {
       w: 19,
       h: 21,
       floor: 'ice',
-      paint: (r) => {
-        r('i', 1, 3, 17, 14);
-        r('W', 4, 14, 1, 1);
-        r('W', 14, 12, 1, 1);
-        r('W', 3, 8, 1, 1);
-        r('W', 12, 6, 1, 1);
-        r('W', 16, 9, 1, 1);
-        r('W', 7, 4, 1, 1);
-        r('_', 8, 3, 3, 2);
+      paint: (rect) => {
+        rect('i', 1, 3, 17, 14);
+        rect('W', 4, 14, 1, 1);
+        rect('W', 14, 12, 1, 1);
+        rect('W', 3, 8, 1, 1);
+        rect('W', 12, 6, 1, 1);
+        rect('W', 16, 9, 1, 1);
+        rect('W', 7, 4, 1, 1);
+        rect('_', 8, 3, 3, 2);
       },
       people: [
         {
@@ -2595,7 +2599,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Victory Road: the last cave
-  M.victoryroad = build({
+  maps.victoryroad = build({
     id: 'victoryroad',
     name: 'Victory Road',
     w: 60,
@@ -2604,48 +2608,48 @@ export default function northMaps({ build, center, mart, gym }) {
     biome: 'cave',
     arena: 'cerulean',
     dark: true, // (dark: Flash, REGION step 14)
-    paint(r) {
-      r('C', 0, 0, 60, 60);
-      r('c', 44, 29, 16, 5);
-      r('c', 44, 10, 4, 22);
-      r('c', 26, 10, 20, 4);
-      r('c', 26, 10, 4, 30);
-      r('c', 10, 36, 20, 4);
-      r('c', 10, 18, 4, 22);
-      r('c', 8, 2, 4, 18);
-      r('c', 10, 18, 14, 3);
-      r('c', 32, 40, 20, 12);
-      r('c', 14, 44, 14, 12);
-      r('c', 34, 16, 8, 10);
-      r('c', 49, 4, 8, 8);
-      r('c', 2, 24, 8, 10);
-      r('w', 36, 42, 12, 7);
-      r('w', 16, 47, 8, 5); // the underground lake
-      r('u', 33, 17, 6, 6);
-      r('u', 15, 45, 4, 6);
-      r('u', 50, 5, 6, 5);
-      r('u', 3, 25, 6, 7);
-      r('u', 45, 13, 2, 12);
-      r('u', 27, 24, 2, 10);
-      r('u', 12, 26, 2, 8);
-      r('R', 28, 12, 1, 1);
-      r('R', 11, 30, 1, 1);
-      r('x', 30, 36, 6, 1);
-      r('L', 30, 37, 6, 1);
-      r('D', 10, 0, 1, 1);
-      r('c', 10, 1, 1, 1);
-      r('C', 58, 29, 2, 1);
-      r('C', 58, 33, 2, 1);
-      r('c', 47, 8, 3, 2);
-      r('c', 28, 40, 5, 3);
-      r('c', 36, 14, 2, 2); // (the east mouth: rows 30-32; the chambers' passages)
+    paint(rect) {
+      rect('C', 0, 0, 60, 60);
+      rect('c', 44, 29, 16, 5);
+      rect('c', 44, 10, 4, 22);
+      rect('c', 26, 10, 20, 4);
+      rect('c', 26, 10, 4, 30);
+      rect('c', 10, 36, 20, 4);
+      rect('c', 10, 18, 4, 22);
+      rect('c', 8, 2, 4, 18);
+      rect('c', 10, 18, 14, 3);
+      rect('c', 32, 40, 20, 12);
+      rect('c', 14, 44, 14, 12);
+      rect('c', 34, 16, 8, 10);
+      rect('c', 49, 4, 8, 8);
+      rect('c', 2, 24, 8, 10);
+      rect('w', 36, 42, 12, 7);
+      rect('w', 16, 47, 8, 5); // the underground lake
+      rect('u', 33, 17, 6, 6);
+      rect('u', 15, 45, 4, 6);
+      rect('u', 50, 5, 6, 5);
+      rect('u', 3, 25, 6, 7);
+      rect('u', 45, 13, 2, 12);
+      rect('u', 27, 24, 2, 10);
+      rect('u', 12, 26, 2, 8);
+      rect('R', 28, 12, 1, 1);
+      rect('R', 11, 30, 1, 1);
+      rect('x', 30, 36, 6, 1);
+      rect('L', 30, 37, 6, 1);
+      rect('D', 10, 0, 1, 1);
+      rect('c', 10, 1, 1, 1);
+      rect('C', 58, 29, 2, 1);
+      rect('C', 58, 33, 2, 1);
+      rect('c', 47, 8, 3, 2);
+      rect('c', 28, 40, 5, 3);
+      rect('c', 36, 14, 2, 2); // (the east mouth: rows 30-32; the chambers' passages)
       // "every field item is needed" (REGION step 14; POST_GYM3.md step 9) along the one way through:
-      r('w', 44, 25, 4, 3); // an underground stream across the east corridor: Surf
-      r('C', 26, 35, 2, 1);
-      r('C', 29, 35, 1, 1);
-      r('R', 28, 35, 1, 1); // a cracked rock in a one-tile gap: the Smash Glove
-      r('C', 10, 21, 2, 1);
-      r('C', 13, 21, 1, 1); // a one-tile gap under a boulder at the top of the west climb: Strength
+      rect('w', 44, 25, 4, 3); // an underground stream across the east corridor: Surf
+      rect('C', 26, 35, 2, 1);
+      rect('C', 29, 35, 1, 1);
+      rect('R', 28, 35, 1, 1); // a cracked rock in a one-tile gap: the Smash Glove
+      rect('C', 10, 21, 2, 1);
+      rect('C', 13, 21, 1, 1); // a one-tile gap under a boulder at the top of the west climb: Strength
     },
     objects: [
       { kind: 'crystal', x: 40, y: 18, w: 1, h: 1 },
@@ -2690,7 +2694,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
 
   // ---------------------------------------------------------------- Crown Spire: the League. A lobby, then five rooms climbed in order
-  M.crownspire = build({
+  maps.crownspire = build({
     id: 'crownspire',
     name: 'Crown Spire',
     w: 30,
@@ -2699,12 +2703,12 @@ export default function northMaps({ build, center, mart, gym }) {
     fill: '_',
     floor: 'center',
     arena: 'championroom',
-    paint(r) {
-      r('W', 0, 0, 30, 2);
-      r('D', 15, 29, 1, 1);
-      r('W', 0, 2, 2, 28);
-      r('W', 28, 2, 2, 28);
-      r('D', 15, 1, 1, 1);
+    paint(rect) {
+      rect('W', 0, 0, 30, 2);
+      rect('D', 15, 29, 1, 1);
+      rect('W', 0, 2, 2, 28);
+      rect('W', 28, 2, 2, 28);
+      rect('D', 15, 1, 1, 1);
     },
     objects: [
       { kind: 'counter', x: 3, y: 5, w: 7, h: 1 },
@@ -2751,12 +2755,12 @@ export default function northMaps({ build, center, mart, gym }) {
       wall,
       banner,
       arena: 'championroom',
-      paint(r) {
-        r('W', 0, 0, 19, 2);
-        r('W', 0, 2, 1, 19);
-        r('W', 18, 2, 1, 19);
-        if (next) r('D', 9, 1, 1, 1);
-        paint?.(r);
+      paint(rect) {
+        rect('W', 0, 0, 19, 2);
+        rect('W', 0, 2, 1, 19);
+        rect('W', 18, 2, 1, 19);
+        if (next) rect('D', 9, 1, 1, 1);
+        paint?.(rect);
       },
       objects: [
         { kind: 'carpet', x: 8, y: 19, w: 3, h: 1, flat: true },
@@ -2784,7 +2788,7 @@ export default function northMaps({ build, center, mart, gym }) {
           ]
         : [],
     }); // (POST_GYM3.md: no walking past a member)
-  Object.assign(M, {
+  Object.assign(maps, {
     league_petra: room('league_petra', "Petra's Stone Hall", {
       floor: 'stone',
       wall: 'stone',
@@ -2821,9 +2825,9 @@ export default function northMaps({ build, center, mart, gym }) {
       banner: [60, 120, 200],
       who: 'elite_bryn',
       next: 'league_ottilie',
-      paint: (r) => {
-        r('w', 1, 7, 3, 12);
-        r('w', 15, 7, 3, 12);
+      paint: (rect) => {
+        rect('w', 1, 7, 3, 12);
+        rect('w', 15, 7, 3, 12);
       },
     }),
     league_ottilie: room('league_ottilie', "Ottilie's Dragon Temple", {
@@ -2850,12 +2854,12 @@ export default function northMaps({ build, center, mart, gym }) {
       wall: 'marble',
       banner: [240, 200, 72],
       arena: 'championroom',
-      paint(r) {
-        r('W', 0, 0, 19, 2);
-        r('W', 0, 2, 1, 19);
-        r('W', 18, 2, 1, 19);
-        r('w', 1, 9, 2, 8);
-        r('w', 16, 9, 2, 8);
+      paint(rect) {
+        rect('W', 0, 0, 19, 2);
+        rect('W', 0, 2, 1, 19);
+        rect('W', 18, 2, 1, 19);
+        rect('w', 1, 9, 2, 8);
+        rect('w', 16, 9, 2, 8);
       },
       objects: [
         { kind: 'carpet', x: 8, y: 19, w: 3, h: 1, flat: true },
@@ -2886,5 +2890,5 @@ export default function northMaps({ build, center, mart, gym }) {
       ],
     }), // (the Hall of Fame, then home: ow.js runScene('hof'))
   });
-  return M;
+  return maps;
 }

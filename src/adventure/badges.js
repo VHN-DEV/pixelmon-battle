@@ -5,7 +5,7 @@ export const BADGE_SIZE = 24;
 import { circle, ell, poly, any, all, not, mirror, bar, ngon, render, renderBig } from './pixart.js'; // (the shapes and the hand: shared with the item pictures)
 const N = BADGE_SIZE;
 // a ramp: [glint, light, mid, dark]
-const R = {
+const RAMPS = {
   sky: ['#ffffff', '#bfe6ff', '#6db8f2', '#3a78c8'],
   leaf: ['#f4ffd0', '#b6e86a', '#5fb83c', '#2f7a2c'],
   sea: ['#ffffff', '#9fd8ff', '#3f8fe6', '#2450a8'],
@@ -153,40 +153,43 @@ export const BADGE_TINT = {
   frostmere: '#a4e6f6',
 };
 const cache = {};
+/** A badge's picture as { w, h, data } (RGBA, BADGE_SIZE square), cached; null for an unknown id. */
 export function badgePixels(id) {
   if (cache[id]) return cache[id];
-  const L = DESIGNS[id];
-  if (!L) return null;
-  return (cache[id] = render(L, N, N, R, 2));
+  const layers = DESIGNS[id];
+  if (!layers) return null;
+  return (cache[id] = render(layers, N, N, RAMPS, 2));
 }
 // a badge on a canvas (N x N); dark: its shape alone, for a badge not yet won
 export function badgeCanvas(id, dark = false) {
-  const c = document.createElement('canvas');
-  c.width = c.height = N;
-  const B = badgePixels(id);
-  if (!B) return c;
-  const d = new Uint8ClampedArray(B.data);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const picture = badgePixels(id);
+  if (!picture) return canvas;
+  const data = new Uint8ClampedArray(picture.data);
+  // (not won yet: every painted pixel the same dark slate)
   if (dark)
-    for (let o = 0; o < d.length; o += 4)
-      if (d[o + 3]) {
-        d[o] = 38;
-        d[o + 1] = 44;
-        d[o + 2] = 68;
+    for (let offset = 0; offset < data.length; offset += 4)
+      if (data[offset + 3]) {
+        data[offset] = 38;
+        data[offset + 1] = 44;
+        data[offset + 2] = 68;
       }
-  c.getContext('2d').putImageData(new ImageData(d, N, N), 0, 0);
-  return c;
+  canvas.getContext('2d').putImageData(new ImageData(data, N, N), 0, 0);
+  return canvas;
 }
 // a badge as a hero picture: three times the grain (for the moment it is won, web/adventure/badgemoment.js)
-export const badgePixelsBig = (id, S = 3) => (DESIGNS[id] ? renderBig(DESIGNS[id], N, N, R, 2, S) : null);
-export function badgeCanvasBig(id, S = 3) {
-  const B = badgePixelsBig(id, S),
-    c = document.createElement('canvas');
-  if (!B) {
-    c.width = c.height = N;
-    return c;
+export const badgePixelsBig = (id, scale = 3) => (DESIGNS[id] ? renderBig(DESIGNS[id], N, N, RAMPS, 2, scale) : null);
+/** badgePixelsBig() on a canvas; an empty BADGE_SIZE canvas for an unknown id. */
+export function badgeCanvasBig(id, scale = 3) {
+  const picture = badgePixelsBig(id, scale),
+    canvas = document.createElement('canvas');
+  if (!picture) {
+    canvas.width = canvas.height = N;
+    return canvas;
   }
-  c.width = B.w;
-  c.height = B.h;
-  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(B.data), B.w, B.h), 0, 0);
-  return c;
+  canvas.width = picture.w;
+  canvas.height = picture.h;
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(picture.data), picture.w, picture.h), 0, 0);
+  return canvas;
 }

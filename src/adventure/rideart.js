@@ -5,7 +5,7 @@
 //   bikePixels(view, spin) -> { w, h, data }   view: 'side' (facing right) | 'front' | 'back'; spin: 0 | 1
 //   bikeCanvas(view, spin, flip) for the page (flip: the side view facing left)
 import { circle, ell, any, all, bar, box, ring, render } from './pixart.js';
-const R = {
+const RAMPS = {
   tyre: ['#c8ccd8', '#737a94', '#41465f', '#22253e'],
   red: ['#ffffff', '#ff9080', '#e8382c', '#9a1a1c'],
   steel: ['#ffffff', '#dfe6ee', '#9aa6b6', '#586474'],
@@ -60,32 +60,33 @@ const VIEWS = {
     ],
   },
 };
-const cache = {};
+const pixelCache = {};
 export function bikePixels(view, spin = 0) {
-  const V = VIEWS[view] || VIEWS.side,
-    k = view + (spin ? 1 : 0);
-  return (cache[k] ||= render(V.L(spin ? 1 : 0), V.w, V.h, R, 0));
+  const design = VIEWS[view] || VIEWS.side,
+    cacheKey = view + (spin ? 1 : 0);
+  return (pixelCache[cacheKey] ||= render(design.L(spin ? 1 : 0), design.w, design.h, RAMPS, 0));
 }
-const canv = {};
+const canvasCache = {};
 export function bikeCanvas(view, spin = 0, flip = false) {
-  const k = view + (spin ? 1 : 0) + (flip ? 'f' : '');
-  if (canv[k]) return canv[k];
-  const B = bikePixels(view, spin),
-    c = document.createElement('canvas');
-  c.width = B.w;
-  c.height = B.h;
-  const d = new Uint8ClampedArray(B.data.length);
-  for (let y = 0; y < B.h; y++)
-    for (let x = 0; x < B.w; x++) {
-      const s = (y * B.w + (flip ? B.w - 1 - x : x)) * 4,
-        o = (y * B.w + x) * 4;
-      d[o] = B.data[s];
-      d[o + 1] = B.data[s + 1];
-      d[o + 2] = B.data[s + 2];
-      d[o + 3] = B.data[s + 3];
+  const cacheKey = view + (spin ? 1 : 0) + (flip ? 'f' : '');
+  if (canvasCache[cacheKey]) return canvasCache[cacheKey];
+  const picture = bikePixels(view, spin),
+    canvas = document.createElement('canvas');
+  canvas.width = picture.w;
+  canvas.height = picture.h;
+  const data = new Uint8ClampedArray(picture.data.length);
+  // (copied pixel by pixel, mirrored left to right when flip)
+  for (let y = 0; y < picture.h; y++)
+    for (let x = 0; x < picture.w; x++) {
+      const source = (y * picture.w + (flip ? picture.w - 1 - x : x)) * 4,
+        target = (y * picture.w + x) * 4;
+      data[target] = picture.data[source];
+      data[target + 1] = picture.data[source + 1];
+      data[target + 2] = picture.data[source + 2];
+      data[target + 3] = picture.data[source + 3];
     }
-  c.getContext('2d').putImageData(new ImageData(d, B.w, B.h), 0, 0);
-  return (canv[k] = c);
+  canvas.getContext('2d').putImageData(new ImageData(data, picture.w, picture.h), 0, 0);
+  return (canvasCache[cacheKey] = canvas);
 }
 
 // ---- riding a Pokémon (the blind judges, 2026-12-06: the surf mount "a tiny icon-sized sprite at the player's waist", "reads as
@@ -102,7 +103,9 @@ export function rideScale(boxes) {
   // (seen from the side a mount is at least 2.4 riders long, from the front 1.9 wide, and 24 tall)
   const need = Math.max(
     0,
-    ...boxes.map((b, i) => (b ? Math.max((RIDER_W * (i % 2 ? 2.4 : 1.9)) / Math.max(1, b.w), 24 / Math.max(1, b.h)) : 0)),
+    ...boxes.map((bodyBox, i) =>
+      bodyBox ? Math.max((RIDER_W * (i % 2 ? 2.4 : 1.9)) / Math.max(1, bodyBox.w), 24 / Math.max(1, bodyBox.h)) : 0,
+    ),
   );
   return need <= 1.1 ? 1 : need <= 1.6 ? 1.5 : 2;
 }
@@ -113,7 +116,7 @@ export function rideScale(boxes) {
 //   rideRows(all)  all: the eight rows' boxes [{ w, h }] -> [down, right, up, left] as row numbers
 export function rideRows(all) {
   const front = Math.max(all[0]?.w || 0, all[4]?.w || 0),
-    thin = (r) => !all[r] || all[r].w < front * 0.7;
+    thin = (row) => !all[row] || all[row].w < front * 0.7;
   return [0, thin(2) && all[1] && all[1].w > all[2].w ? 1 : 2, 4, thin(6) && all[7] && all[7].w > all[6].w ? 7 : 6];
 }
 // (the rider is a big head on a small body, 23 px in all: with 7 of them cut only a head showed, "a purple tangle" with a cap in
@@ -132,12 +135,13 @@ export function ridePlan(box, face, water, s = 1) {
   let seat = Math.round(vis * (side ? 0.56 : 0.46));
   if (side && box.tops && box.cw) {
     const cx = box.cw / 2 + ((face === 'right' ? -1 : 1) * back) / s,
-      r = Math.max(2, Math.round(4 / s)),
-      hs = [];
-    for (let x = Math.round(cx - r); x <= Math.round(cx + r); x++) if (box.tops[x] >= 0) hs.push((box.feet - box.tops[x]) * s);
-    if (hs.length) {
-      hs.sort((a, b) => a - b);
-      seat = Math.round(hs[hs.length >> 1] - sink - 3);
+      radius = Math.max(2, Math.round(4 / s)),
+      heights = [];
+    for (let x = Math.round(cx - radius); x <= Math.round(cx + radius); x++)
+      if (box.tops[x] >= 0) heights.push((box.feet - box.tops[x]) * s);
+    if (heights.length) {
+      heights.sort((a, b) => a - b);
+      seat = Math.round(heights[heights.length >> 1] - sink - 3);
     }
   }
   seat = Math.max(5, Math.min(Math.round(vis), seat));
@@ -167,17 +171,17 @@ const SPARE = {
     L: [[any(ell(0, 2, 15, 4.2), circle(-8, 0, 5), circle(0, -1.5, 6), circle(8, 0.5, 4.6)), 'puff']],
   },
 };
-const spare = {};
+const spareCache = {};
 export const sparePixels = (kind) => {
-  const V = SPARE[kind];
-  return render(V.L, V.w, V.h, V.ramps, 0);
+  const design = SPARE[kind];
+  return render(design.L, design.w, design.h, design.ramps, 0);
 };
 export function spareCanvas(kind) {
-  if (spare[kind]) return spare[kind];
-  const B = sparePixels(kind),
-    c = document.createElement('canvas');
-  c.width = B.w;
-  c.height = B.h;
-  c.getContext('2d').putImageData(new ImageData(B.data, B.w, B.h), 0, 0);
-  return (spare[kind] = c);
+  if (spareCache[kind]) return spareCache[kind];
+  const picture = sparePixels(kind),
+    canvas = document.createElement('canvas');
+  canvas.width = picture.w;
+  canvas.height = picture.h;
+  canvas.getContext('2d').putImageData(new ImageData(picture.data, picture.w, picture.h), 0, 0);
+  return (spareCache[kind] = canvas);
 }

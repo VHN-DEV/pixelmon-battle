@@ -56,6 +56,7 @@ export const FISH = {
     ],
   },
 };
+/** The water a map's biome fishes in, a key of FISH[rod]: 'sea' on beach and underwater maps, else 'fresh'. */
 export const fishWater = (biome) => (['beach', 'underwater'].includes(biome) ? 'sea' : 'fresh');
 // berry trees: map, tile, berry; picked once a day (2-3 berries)
 export const BERRY_TREES = [
@@ -78,6 +79,7 @@ export const BERRY_TREES = [
   ['route11', 9, 3, 'aspearberry'],
   ['route11', 32, 28, 'sitrusberry'],
 ].map(([map, x, y, berry]) => ({ map, x, y, berry }));
+/** The day number (whole days since 1970, UTC) of a time in ms: a berry tree picked on an earlier day is ripe again. */
 export const berryDay = (now = Date.now()) => Math.floor(now / 86400000);
 // the Day-Care: one Pokémon stays and gains 1 XP for each step you walk; taking it back costs 100 plus 100 a level gained
 export const DAYCARE = { map: 'route3', x: 33, y: 12, xpPerStep: 1, base: 100, perLevel: 100 };

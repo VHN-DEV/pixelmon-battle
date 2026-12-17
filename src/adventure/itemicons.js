@@ -6,9 +6,10 @@
 //   item: the item's row in world.js ITEMS (its kind picks a stand-in for an item with no drawing of its own).
 export const ITEM_SIZE = 16;
 import { circle, ell, poly, any, all, not, bar, box, ngon, ring, star4, render, renderBig } from './pixart.js'; // (the shapes and the hand: shared with the badges)
-const N = ITEM_SIZE;
+// (the pictures are square)
+const SIDE = ITEM_SIZE;
 // a ramp: [glint, light, mid, dark]
-const R = {
+const RAMPS = {
   red: ['#ffffff', '#ff9080', '#e8382c', '#9a1a1c'],
   sea: ['#ffffff', '#9fd8ff', '#3f8fe6', '#2450a8'],
   sky: ['#ffffff', '#cfeaff', '#7cc0f4', '#3f80cc'],
@@ -37,51 +38,54 @@ const R = {
 // ---- the families
 const BALL = circle(0, 0, 6.4),
   TOP = all(BALL, (x, y) => y < -0.5);
-const ball = (top, marks = [], o = {}) => [
-  [BALL, o.bottom || 'pearl'],
+// The family bodies, each a list of layers: ball(top ramp, marks on the top [[shape, ramp]], { bottom, band } ramps),
+// spray(ramp, cap), vial(ramp, cork), can(ramp, band), stone(ramp, mark shape, mark ramp), disc(ramp), berry(ramp, body shape),
+// saddle(ramp, trim). flame, drop and bolt below are marks.
+const ball = (top, marks = [], options = {}) => [
+  [BALL, options.bottom || 'pearl'],
   [TOP, top],
-  ...marks.map(([f, r]) => [all(TOP, f), r]),
-  [all(BALL, (x, y) => Math.abs(y) <= 1), o.band || 'ink'],
-  [circle(0, 0, 2.5), o.band || 'ink'],
+  ...marks.map(([shape, ramp]) => [all(TOP, shape), ramp]),
+  [all(BALL, (x, y) => Math.abs(y) <= 1), options.band || 'ink'],
+  [circle(0, 0, 2.5), options.band || 'ink'],
   [circle(0, 0, 1.5), 'pearl'],
 ];
-const spray = (c, cap = 'steel') => [
-  [any(box(-3.6, -1.2, 3.6, 5.2), box(-2.6, 5, 2.6, 6.6), box(-2.6, -2.4, 2.6, -1)), c],
+const spray = (ramp, cap = 'steel') => [
+  [any(box(-3.6, -1.2, 3.6, 5.2), box(-2.6, 5, 2.6, 6.6), box(-2.6, -2.4, 2.6, -1)), ramp],
   [box(-3.6, 1.2, 3.6, 3.4), 'pearl'],
   [box(-1.4, -4.6, 1.4, -2.2), 'steel'],
   [any(box(-1.6, -6.6, 3.6, -4.4), box(2.4, -4.6, 3.6, -3.2)), cap],
 ];
-const vial = (c, cork = 'wood') => [
+const vial = (ramp, cork = 'wood') => [
   [any(circle(0, 2.4, 4.3), box(-1.6, -3.6, 1.6, 0)), 'ice'],
-  [all(circle(0, 2.4, 4.3), (x, y) => y > 0.6), c],
+  [all(circle(0, 2.4, 4.3), (x, y) => y > 0.6), ramp],
   [box(-2.6, -4.6, 2.6, -3.4), 'ice'],
   [box(-1.6, -6.6, 1.6, -4.6), cork],
 ];
-const can = (c, band) => [
-  [any(box(-3.6, -2.6, 3.6, 5.6), ell(0, 5.4, 3.6, 1.3)), c],
+const can = (ramp, band) => [
+  [any(box(-3.6, -2.6, 3.6, 5.6), ell(0, 5.4, 3.6, 1.3)), ramp],
   [box(-3.6, 0.2, 3.6, 2.4), band],
   [any(ell(0, -2.8, 3.6, 1.3), box(-1.4, -5, 1.4, -3)), 'steel'],
   [box(-2.4, -6.6, 1.6, -4.8), 'char'],
 ];
 const GEM = ngon(8, 6.7, Math.PI / 8),
   FACET = ngon(8, 4.5, Math.PI / 8);
-const stone = (c, mark, mc) => [
-  [GEM, c],
-  [mark, mc],
+const stone = (ramp, mark, markRamp) => [
+  [GEM, ramp],
+  [mark, markRamp],
 ];
-const disc = (c) => [
-  [circle(0, 0, 6.4), c],
+const disc = (ramp) => [
+  [circle(0, 0, 6.4), ramp],
   [all(ring(0, 0, 5.2, 1), (x, y) => x * y < 0 && Math.abs(Math.abs(x) - Math.abs(y)) < 3.2), 'pearl'],
   [circle(0, 0, 2.6), 'pearl'],
   [circle(0, 0, 1.1), 'ink'],
 ];
-const berry = (c, body) => [
-  [body, c],
+const berry = (ramp, body) => [
+  [body, ramp],
   [bar(0.4, -4.6, 1, -6.4, 0.55), 'wood'],
   [ell(-2.2, -5, 2.4, 1.3, 0.35), 'leaf'],
 ];
 // (a saddle from the side: the horn in front, the raised back, the seat dipping between them, a flap and a stirrup under it)
-const saddle = (c, trim) => [
+const saddle = (ramp, trim) => [
   [bar(0, 2, 0, 5.2, 0.5), 'wood'],
   [ring(0, 5.2, 1.9, 0.9), trim],
   [
@@ -100,7 +104,7 @@ const saddle = (c, trim) => [
       [-3.6, 1.6],
       [-6, 0.6],
     ]),
-    c,
+    ramp,
   ],
   [
     poly([
@@ -112,7 +116,7 @@ const saddle = (c, trim) => [
     trim,
   ],
 ];
-const flameS = any(
+const flame = any(
   all(circle(0, 1.4, 3.1), not(circle(-4.4, -1.6, 2.9))),
   poly([
     [-1.4, 0],
@@ -258,7 +262,7 @@ const DESIGNS = {
     [any(star4(-1, -4.6, 2.4), star4(4.6, -2.8, 1.8), circle(-0.6, 2.6, 0.7), circle(2.6, 3.8, 0.7), circle(-3.4, 3.6, 0.7)), 'pearl'],
   ],
   // stones: one cut gem, its colour and the sign inside
-  firestone: stone('red', flameS, 'ember'),
+  firestone: stone('red', flame, 'ember'),
   waterstone: stone('sea', drop, 'sky'),
   thunderstone: stone('leaf', bolt, 'gold'),
   leafstone: stone('sand', all(circle(-3.2, -3.2, 7.4), circle(3.2, 3.2, 7.4)), 'leaf'),
@@ -397,7 +401,7 @@ const DESIGNS = {
   ],
   flameorb: [
     [circle(0, 0, 6.2), 'fire'],
-    [flameS, 'ember'],
+    [flame, 'ember'],
     [circle(-2.6, -2.8, 1.1), 'pearl'],
   ],
   toxicorb: [
@@ -561,9 +565,9 @@ const DESIGNS = {
   ],
 };
 // a Mega Stone (2026-12-10): a marble, its two halves in the colours of its Pokémon, a pale wave along the seam
-const megaStone = (a, b) => [
-  [circle(0, 0, 6), a],
-  [all(circle(0, 0, 6), (x, y) => x + y > 0), b],
+const megaStone = (upperRamp, lowerRamp) => [
+  [circle(0, 0, 6), upperRamp],
+  [all(circle(0, 0, 6), (x, y) => x + y > 0), lowerRamp],
   [all(circle(0, 0, 4.8), (x, y) => Math.abs((x + y) * 0.7 - Math.sin((x - y) * 0.75) * 1.1) < 0.6), 'pearl'],
   [circle(-2.6, -2.6, 0.9), 'pearl'],
 ];
@@ -661,29 +665,33 @@ const standIn = (id, item, type) =>
             : item?.kind === 'evo'
               ? stone('slate', star4(0, 0, 4, 0.4), 'pearl')
               : POUCH;
+// every item that has a drawing of its own
 export const ITEM_IDS = Object.keys(DESIGNS);
 
-const cache = {};
+// pictures already drawn, by id and move type
+const pictureCache = {};
+/** An item's picture, { w, h, data } (16 x 16 RGBA); type: a TM's move type, for its colour. */
 export function itemPixels(id, item, type) {
-  const ck = id + '|' + (type || '');
-  if (cache[ck]) return cache[ck];
-  return (cache[ck] = render(DESIGNS[id] || standIn(id, item, type), N, N, R, 1));
+  const key = id + '|' + (type || '');
+  if (pictureCache[key]) return pictureCache[key];
+  return (pictureCache[key] = render(DESIGNS[id] || standIn(id, item, type), SIDE, SIDE, RAMPS, 1));
 }
 // an item on a canvas (16 x 16; the page scales it by a whole number)
 export function itemCanvas(id, item, type) {
-  const c = document.createElement('canvas');
-  c.width = c.height = N;
-  const B = itemPixels(id, item, type);
-  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(B.data), N, N), 0, 0);
-  return c;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIDE;
+  const pixels = itemPixels(id, item, type);
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.data), SIDE, SIDE), 0, 0);
+  return canvas;
 }
 // an item as a hero picture: three times the grain (for its own moment, web/adventure/ow.js itemScene)
 export function itemCanvasBig(id, item, type, S = 3) {
-  const B = renderBig(DESIGNS[id] || standIn(id, item, type), N, N, R, 1, S),
-    c = document.createElement('canvas');
-  c.width = B.w;
-  c.height = B.h;
-  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(B.data), B.w, B.h), 0, 0);
-  return c;
+  const pixels = renderBig(DESIGNS[id] || standIn(id, item, type), SIDE, SIDE, RAMPS, 1, S),
+    canvas = document.createElement('canvas');
+  canvas.width = pixels.w;
+  canvas.height = pixels.h;
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.w, pixels.h), 0, 0);
+  return canvas;
 }
-export const itemPixelsBig = (id, item, type, S = 3) => renderBig(DESIGNS[id] || standIn(id, item, type), N, N, R, 1, S);
+// the hero picture's pixels, without a canvas
+export const itemPixelsBig = (id, item, type, S = 3) => renderBig(DESIGNS[id] || standIn(id, item, type), SIDE, SIDE, RAMPS, 1, S);

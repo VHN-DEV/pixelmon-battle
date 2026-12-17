@@ -10,7 +10,8 @@
 
 export const TIER_AT = [null, 3, 5, 7]; // badges for tiers 1-3; tier 4 is the Hall of Fame
 export const TIER_TOP = [0, 28, 41, 49, 64]; // the top level of a rematch team at each tier (a gym leader +2)
-export const tierOf = (s) => (s?.flags?.hallOfFame ? 4 : [3, 2, 1].find((t) => (s?.badges?.length || 0) >= TIER_AT[t]) || 0);
+// the rematch tier a save has reached: 4 after the Hall of Fame, else by badges (0 to 3)
+export const tierOf = (save) => (save?.flags?.hallOfFame ? 4 : [3, 2, 1].find((tier) => (save?.badges?.length || 0) >= TIER_AT[tier]) || 0);
 export const TIER_NAME = ['', 'stronger', 'much stronger', 'at their best', 'at full power'];
 
 // tier 4: who brings a Mega or G-Max, and, when nothing on their team can, the ace they bring in (it takes the lowest one's place)
@@ -41,52 +42,56 @@ export const GIMMICK = {
 // T: the trainer; team: its resolved team; leader: its gym order (1-8) or 0
 // D: { EVOLVE, STONES, have, canMega(k) -> 'mega' | 'alt' | null, canGmax(k) -> bool }
 export function rematchTeam(id, team, tier, leader, D) {
-  const top = Math.max(...team.map((e) => e.level));
+  const top = Math.max(...team.map((mon) => mon.level));
   let target = TIER_TOP[tier] + (leader ? 2 : 0);
   if (tier === 4 && leader) target = Math.max(top + 20, 64 + leader); // (gym leaders at full power: Lv 65 to 72, as their old Hall of Fame rematch)
-  const up = Math.max(0, target - top);
-  const out = team.map((e) => {
-    const level = Math.min(100, e.level + up);
-    let key = e.key,
-      n = 0;
-    for (; n < 3; n++) {
+  const levelsUp = Math.max(0, target - top);
+  const grown = team.map((mon) => {
+    const level = Math.min(100, mon.level + levelsUp);
+    let key = mon.key,
+      steps = 0;
+    for (; steps < 3; steps++) {
       // evolve as it would have by this level (by level; by stone at tier 3 and up)
-      const ev = D.EVOLVE[key];
-      if (ev?.level && level >= ev.level && D.have(ev.to)) {
-        key = ev.to;
+      const evolution = D.EVOLVE[key];
+      if (evolution?.level && level >= evolution.level && D.have(evolution.to)) {
+        key = evolution.to;
         continue;
       }
       if (tier >= 3 && D.STONES[key]) {
-        const to = Object.values(D.STONES[key]).find((k) => D.have(k));
+        const to = Object.values(D.STONES[key]).find((evolvedKey) => D.have(evolvedKey));
         if (to) {
           key = to;
           continue;
         }
       }
-      if (tier >= 3 && ev?.to && !ev.level && D.have(ev.to)) {
-        key = ev.to;
+      if (tier >= 3 && evolution?.to && !evolution.level && D.have(evolution.to)) {
+        key = evolution.to;
         continue;
       } // (friendship, trade, time: by tier 3 it has happened)
       break;
     }
-    return { ...e, key, level, ...(key !== e.key ? { evolvedFrom: e.key } : {}) };
+    return { ...mon, key, level, ...(key !== mon.key ? { evolvedFrom: mon.key } : {}) };
   });
   let gimmick = null;
   if (tier === 4 && GIMMICK[id]) {
-    const fits = (k) => D.canMega(k) || D.canGmax(k);
-    let i = out
-      .map((e, j) => [e, j])
-      .filter(([e]) => fits(e.key))
+    const fits = (key) => D.canMega(key) || D.canGmax(key);
+    // the team's highest-level Pokémon that can Mega Evolve or Gigantamax
+    let slot = grown
+      .map((mon, index) => [mon, index])
+      .filter(([mon]) => fits(mon.key))
       .sort((a, b) => b[0].level - a[0].level)[0]?.[1];
-    if (i == null && D.have(GIMMICK[id])) {
+    if (slot == null && D.have(GIMMICK[id])) {
       // the ace comes in for the lowest
-      i = out.reduce((lo, e, j) => (e.level < out[lo].level ? j : lo), 0);
-      out[i] = { key: GIMMICK[id], level: Math.max(...out.map((e) => e.level)), ace: true };
+      slot = grown.reduce((lowest, mon, index) => (mon.level < grown[lowest].level ? index : lowest), 0);
+      grown[slot] = { key: GIMMICK[id], level: Math.max(...grown.map((mon) => mon.level)), ace: true };
     }
-    if (i != null && fits(out[i].key)) {
-      const m = D.canMega(out[i].key);
-      gimmick = m ? { kind: 'mega', mon: i, ...(m === 'alt' ? { form: 'alt' } : {}) } : { kind: 'mega', mon: i, form: 'gmax' };
+    if (slot != null && fits(grown[slot].key)) {
+      const megaKind = D.canMega(grown[slot].key);
+      // (a G-Max is sent as kind 'mega' too, with form 'gmax')
+      gimmick = megaKind
+        ? { kind: 'mega', mon: slot, ...(megaKind === 'alt' ? { form: 'alt' } : {}) }
+        : { kind: 'mega', mon: slot, form: 'gmax' };
     }
   }
-  return { team: out, gimmick };
+  return { team: grown, gimmick };
 }

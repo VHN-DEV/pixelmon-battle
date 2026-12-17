@@ -57,202 +57,207 @@ const CSS = `
   #adventure#adventure.hl-titling .hl-exit { z-index: 2; }
   #adventure.hl-titling .hl-choice:not(.yn) { right: 50%; transform: translateX(50%); }   /* (a Yes / No keeps its one home, at the speech box's right end. Round 4) */
 `;
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
+// a new element with an optional class and text
+const makeElement = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text != null) element.textContent = text;
+  return element;
 };
-const clock = (ms) => {
-  const t = Math.floor((ms || 0) / 60000);
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+// play time in ms as hours:minutes ('3:07')
+const formatPlayTime = (ms) => {
+  const minutes = Math.floor((ms || 0) / 60000);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 };
 
 // host: the adventure's wrap; before: the node the title sits under (the speech box); hero(canvas, trainerKey) and icon(canvas, monKey)
 // draw the game's own sprites; mapName(id); blip(): the menu's tick
 export function createTitle({ host, before, hero, icon, mapName, blip }) {
   if (!document.getElementById('advTitleStyle')) {
-    const s = el('style');
-    s.id = 'advTitleStyle';
-    s.textContent = CSS;
-    document.head.append(s);
+    const style = makeElement('style');
+    style.id = 'advTitleStyle';
+    style.textContent = CSS;
+    document.head.append(style);
   }
-  const coarse = matchMedia('(pointer: coarse)').matches;
-  const root = el('div', 'ht'),
+  const isTouch = matchMedia('(pointer: coarse)').matches;
+  const root = makeElement('div', 'ht'),
     logo = logoCanvas(),
-    press = el('div', 'ht-press'),
-    files = el('div', 'ht-files'),
-    hint = el('div', 'ht-hint', 'Enter: choose · Esc: back');
+    press = makeElement('div', 'ht-press'),
+    files = makeElement('div', 'ht-files'),
+    hint = makeElement('div', 'ht-hint', 'Enter: choose · Esc: back');
   logo.classList.add('ht-logo');
-  if (coarse) press.textContent = 'Tap to start';
+  if (isTouch) press.textContent = 'Tap to start';
   else {
-    press.append('Press ', el('span', '', 'Enter'));
+    press.append('Press ', makeElement('span', '', 'Enter'));
   }
   root.append(logo, press, files, hint);
   host.insertBefore(root, before);
   // the logo's pixels stay whole pixels: a whole-number scale for the size of the window, big on the first screen, small above the files
-  const size = () => {
-    const big = !root.classList.contains('files'),
+  const fitLogo = () => {
+    const isBig = !root.classList.contains('files'),
       vw = innerWidth,
       vh = innerHeight;
-    const k = big
+    const scale = isBig
       ? Math.max(2, Math.min(6, Math.floor(Math.min((vw * 0.62) / logo.width, (vh * 0.42) / logo.height))))
       : Math.max(1, Math.min(3, Math.floor(Math.min((vw * 0.3) / logo.width, (vh * 0.2) / logo.height))));
-    logo.style.width = logo.width * k + 'px';
-    logo.style.height = logo.height * k + 'px';
+    logo.style.width = logo.width * scale + 'px';
+    logo.style.height = logo.height * scale + 'px';
   };
-  size();
-  addEventListener('resize', size);
+  fitLogo();
+  addEventListener('resize', fitLogo);
   requestAnimationFrame(() => root.classList.add('on'));
+  // onKey: the key handler of the screen showing now (press or files)
   let onKey = null,
     gone = false;
-  const card = (sl, i) => {
-    const c = el('div', 'ht-card' + (sl.empty ? ' empty' : ''));
-    c.setAttribute('role', 'button');
-    const top = el('div', 'ht-top');
-    top.append(el('b', '', `FILE ${sl.slot}`));
-    c.append(top);
-    if (sl.empty) {
-      c.append(el('div', 'ht-plus', '+'), el('b', '', 'New Game'), el('small', '', 'Empty file'));
-      return c;
+  // a save file's card: FILE n, its mode, the hero, name, map and play time, the party and the badges (New Game when empty)
+  const makeCard = (slot, i) => {
+    const card = makeElement('div', 'ht-card' + (slot.empty ? ' empty' : ''));
+    card.setAttribute('role', 'button');
+    const top = makeElement('div', 'ht-top');
+    top.append(makeElement('b', '', `FILE ${slot.slot}`));
+    card.append(top);
+    if (slot.empty) {
+      card.append(makeElement('div', 'ht-plus', '+'), makeElement('b', '', 'New Game'), makeElement('small', '', 'Empty file'));
+      return card;
     }
-    const nz = sl.mode === 'nuzlocke';
+    const isNuzlocke = slot.mode === 'nuzlocke';
     top.append(
-      el(
+      makeElement(
         'i',
-        'ht-mode' + (nz ? (sl.lost || sl.over ? ' lost' : ' nz') : ''),
-        nz ? (sl.lost || sl.over ? 'Nuzlocke, lost' : 'Nuzlocke') : 'Adventure',
+        'ht-mode' + (isNuzlocke ? (slot.lost || slot.over ? ' lost' : ' nz') : ''),
+        isNuzlocke ? (slot.lost || slot.over ? 'Nuzlocke, lost' : 'Nuzlocke') : 'Adventure',
       ),
     );
-    const body = el('div', 'ht-body'),
-      hc = el('canvas', 'ht-hero');
-    hc.width = 32;
-    hc.height = 32;
-    hero(hc, sl.trainer || null);
-    const info = el('div', 'ht-info');
+    const body = makeElement('div', 'ht-body'),
+      heroCanvas = makeElement('canvas', 'ht-hero');
+    heroCanvas.width = 32;
+    heroCanvas.height = 32;
+    hero(heroCanvas, slot.trainer || null);
+    const info = makeElement('div', 'ht-info');
     info.append(
-      el('b', '', sl.name || 'Trainer'),
-      el('span', '', mapName(sl.map)),
-      el('span', 't', `${clock(sl.playMs)} played${nz ? ` · ${sl.fallen} fallen` : ''}`),
+      makeElement('b', '', slot.name || 'Trainer'),
+      makeElement('span', '', mapName(slot.map)),
+      makeElement('span', 't', `${formatPlayTime(slot.playMs)} played${isNuzlocke ? ` · ${slot.fallen} fallen` : ''}`),
     );
-    body.append(hc, info);
-    c.append(body);
-    if (Array.isArray(sl.party)) {
-      const row = el('div', 'ht-party');
+    body.append(heroCanvas, info);
+    card.append(body);
+    if (Array.isArray(slot.party)) {
+      const row = makeElement('div', 'ht-party');
       for (let k = 0; k < 6; k++) {
-        const p = sl.party[k];
-        if (!p) {
-          row.append(el('i'));
+        const mon = slot.party[k];
+        if (!mon) {
+          row.append(makeElement('i'));
           continue;
         }
-        const pc = el('canvas');
-        pc.width = 32;
-        pc.height = 32;
-        icon(pc, p.key);
-        row.append(pc);
+        const monCanvas = makeElement('canvas');
+        monCanvas.width = 32;
+        monCanvas.height = 32;
+        icon(monCanvas, mon.key);
+        row.append(monCanvas);
       }
-      c.append(row);
+      card.append(row);
     }
-    const bd = el('div', 'ht-badges'),
-      ids = Array.isArray(sl.badgeIds) ? BADGE_IDS.slice(0, 8) : null;
+    const badgeRow = makeElement('div', 'ht-badges'),
+      ids = Array.isArray(slot.badgeIds) ? BADGE_IDS.slice(0, 8) : null;
     if (ids) {
-      bd.classList.add('art');
-      const got = new Set(sl.badgeIds);
-      for (const g of ids) bd.append(badgeCanvas(g, !got.has(g)));
+      badgeRow.classList.add('art');
+      const owned = new Set(slot.badgeIds);
+      for (const badgeId of ids) badgeRow.append(badgeCanvas(badgeId, !owned.has(badgeId)));
     } // (the badges themselves, dark until won)
-    else for (let k = 0; k < 8; k++) bd.append(el('i', k < sl.badges ? 'on' : ''));
-    bd.append(el('span', '', `${sl.badges} badge${sl.badges === 1 ? '' : 's'}`));
-    c.append(bd);
-    return c;
+    else for (let k = 0; k < 8; k++) badgeRow.append(makeElement('i', k < slot.badges ? 'on' : ''));
+    badgeRow.append(makeElement('span', '', `${slot.badges} badge${slot.badges === 1 ? '' : 's'}`));
+    card.append(badgeRow);
+    return card;
   };
   return {
-    key: (k) => onKey?.(k),
+    // the overworld hands its key actions ('a', 'b', 'left', ...) here
+    key: (action) => onKey?.(action),
     // the first screen: the logo and "press start"; resolves on A / Enter / a tap anywhere
     press() {
       root.classList.remove('files', 'dim', 'bare');
-      size();
-      return new Promise((res) => {
+      fitLogo();
+      return new Promise((resolve) => {
         const done = () => {
             onKey = null;
             root.removeEventListener('pointerdown', tap);
             blip?.();
-            res();
+            resolve();
           },
-          tap = (e) => {
-            e.preventDefault();
+          tap = (event) => {
+            event.preventDefault();
             done();
           };
-        onKey = (k) => {
-          if (k === 'a') done();
+        onKey = (action) => {
+          if (action === 'a') done();
         };
         root.addEventListener('pointerdown', tap);
       });
     },
     // the save files: resolves the chosen index, or null (B: back to the first screen)
-    files(slots, at = 0) {
+    files(slots, startIndex = 0) {
       root.classList.remove('dim', 'bare');
       root.classList.add('files');
-      size();
+      fitLogo();
       files.replaceChildren();
-      return new Promise((res) => {
-        let sel = Math.max(0, Math.min(slots.length - 1, at));
-        const els = slots.map(card),
-          mark = () => els.forEach((e, i) => e.classList.toggle('sel', i === sel));
+      return new Promise((resolve) => {
+        let selected = Math.max(0, Math.min(slots.length - 1, startIndex));
+        const cards = slots.map(makeCard),
+          mark = () => cards.forEach((card, i) => card.classList.toggle('sel', i === selected));
         const done = (i) => {
           onKey = null;
-          els.forEach((e) => {
-            e.onclick = e.onpointerenter = null;
+          cards.forEach((card) => {
+            card.onclick = card.onpointerenter = null;
           });
           if (i != null) blip?.();
-          res(i);
+          resolve(i);
         };
-        els.forEach((e, i) => {
-          e.onpointerenter = (ev) => {
-            if (ev.pointerType === 'mouse') {
-              sel = i;
+        cards.forEach((card, i) => {
+          card.onpointerenter = (event) => {
+            if (event.pointerType === 'mouse') {
+              selected = i;
               mark();
             }
           };
-          e.onclick = () => {
-            sel = i;
+          card.onclick = () => {
+            selected = i;
             mark();
             done(i);
           };
         });
-        files.append(...els);
+        files.append(...cards);
         mark();
-        onKey = (k) => {
-          const n = slots.length;
-          if (k === 'left' || k === 'up') sel = (sel - 1 + n) % n;
-          else if (k === 'right' || k === 'down') sel = (sel + 1) % n;
-          else if (k === 'a') return done(sel);
-          else if (k === 'b') return done(null);
+        onKey = (action) => {
+          const count = slots.length;
+          if (action === 'left' || action === 'up') selected = (selected - 1 + count) % count;
+          else if (action === 'right' || action === 'down') selected = (selected + 1) % count;
+          else if (action === 'a') return done(selected);
+          else if (action === 'b') return done(null);
           mark();
         };
       });
     },
-    dim(on) {
-      root.classList.toggle('dim', !!on);
+    dim(isDimmed) {
+      root.classList.toggle('dim', !!isDimmed);
     }, // (a question about the chosen file is up: the cards step back)
-    bare(on) {
-      root.classList.toggle('bare', !!on);
+    bare(isBare) {
+      root.classList.toggle('bare', !!isBare);
     }, // (the new game's questions: the logo alone)
     cover() {
       onKey = null;
       root.classList.add('black');
-      return new Promise((r) => setTimeout(r, 330));
+      return new Promise((resolve) => setTimeout(resolve, 330));
     }, // (to black, before the world changes under it)
     // fades out and is gone
     close() {
       if (gone) return Promise.resolve();
       gone = true;
       onKey = null;
-      removeEventListener('resize', size);
+      removeEventListener('resize', fitLogo);
       root.classList.remove('on');
-      return new Promise((r) =>
+      return new Promise((resolve) =>
         setTimeout(() => {
           root.remove();
-          r();
+          resolve();
         }, 460),
       );
     },
