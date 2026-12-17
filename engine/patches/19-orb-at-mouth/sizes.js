@@ -14,6 +14,12 @@ module.exports = [
     replace: 'n=Math.min(sg1(e),2.2),l=this,o=tg1();o.spotRgb=[170,120',
   },
   {
+    // Psychic (meowstic:Psychic): the same; its gaze, arching from the eyes to the target (ears.js), looped over a big
+    // user's head.
+    find: 'let t=sg1(e),n=this,l=tg1();l.spotRgb=[120,230,255]',
+    replace: 'let t=Math.min(sg1(e),2.2),n=this,l=tg1();l.spotRgb=[120,230,255]',
+  },
+  {
     // Electro Ball (plusle:Electro Ball): Plusle's own size is 2.
     find: 'n=qZ1(e),l=this,o={k:0,ball:null,trail:[],',
     replace: 'n=Math.min(qZ1(e),2),l=this,o={k:0,ball:null,trail:[],',
