@@ -43,9 +43,10 @@ var PB_ARENA_ROOM_METRES = 5;
 var pbArenaLayouts = {};
 
 /**
- * The layout a ranked battle uses: its arena's, or, when a Pokémon in it stands taller than PB_ARENA_ROOM_METRES, the same arena
- * up to twice as wide and deep (in quarter steps), so that a giant drawn at its real height still fits; the camera pulls back
- * to show it all. The engine builds its arenas from this size, as it does for its own bigger battles.
+ * The layout a ranked battle uses (singles, Doubles, Tag or free-for-all): its arena's, or, when a Pokémon in it stands taller
+ * than PB_ARENA_ROOM_METRES, the same arena up to twice as wide and deep (in quarter steps), so that a giant drawn at its real
+ * height still fits; the camera pulls back to show it all. The engine builds its arenas from this size, as it does for its own
+ * bigger battles.
  * @param {object} layout     the arena's own layout (the engine's XP[arena]): F0's sizes for it
  * @param {string} arenaKey   the arena's key, for the cache
  * @param {Array<string|undefined>} dexes  the dex codes of every Pokémon in the battle, Mega forms included

@@ -1,5 +1,9 @@
 // Edits of engine patch 02-mon-size, extracted from commit e9e25b5f8 by tools/restructure/extract-engine-patches.js.
 // Each find must occur exactly once in the engine as it stands when the edit is applied (engine/build.js).
+
+/** The dex codes of every Pokémon the sides (s) of a battle bring, Mega forms included, for pbArenaLayout. */
+const BATTLE_DEXES = 's.flatMap(g=>g.mons||[]).flatMap(m=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex])';
+
 module.exports = [
   {
     find: 'p.tr&&i(p.tr.x,p.tr.y-20,32,[214,220,255],.7);le',
@@ -62,9 +66,14 @@ module.exports = [
     replace: 'y)):A,R={x:I.x,y:I.y-26*PB_TRAINER_SCALE*x};WHt(l,P,A,R,S.bodyH*x',
   },
   {
-    // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout)
-    find: 'let n=XP[t];HE0(n);let l=`rk_match_',
-    replace: 'let n=pbArenaLayout(XP[t],t,s.flatMap(g=>g.mons||[]).flatMap(m=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex]));HE0(n);let l=`rk_match_',
+    // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout): singles, and Doubles and Tag (MNa)
+    find: 'if(s.some(g=>g.slots))return MNa(a,e,s,t);let n=XP[t];HE0(n);let l=`rk_match_',
+    replace: `let n=pbArenaLayout(XP[t],t,${BATTLE_DEXES});if(s.some(g=>g.slots))return MNa(a,e,s,t,n);HE0(n);let l=\`rk_match_`,
+  },
+  {
+    // and a free-for-all (not the island, which has its own map)
+    find: 'u=MNa(a,e,f,t,XP[h])',
+    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],h,${BATTLE_DEXES}))`,
   },
   {
     // Unova League's hall is a picture: on a bigger arena (pbArenaLayout) it is drawn that much bigger, as the other arenas grow
