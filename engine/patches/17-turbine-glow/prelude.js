@@ -185,8 +185,13 @@ const PB_TB_ZEKROM = {
     ],
     rows: [[-0.45, 0.18, 0.17], [-0.23, 0.29, 0.23], [-0.22, 0.28, 0.16], [0.05, 0.2, 0.14]], // its ribbed turbine
     // its tubes' colours by tone (PB_TB_OVERDRIVE): dark red, red within, gold where they shine; its artist's Overdrive Idle
-    // has them (a frame with `drawn` of their light pixels or more)
-    tubes: { drawn: 30, colours: [[[152, 24, 56]], [[224, 96, 80]], [[232, 184, 56]]] },
+    // has them (a frame with `drawn` of their light pixels or more); `under`, the colours of its ice (its wings, arms and head,
+    // normal then shiny) that lie over its tubes on its back (pbTbHidden): its shiny body is green, its shiny ice blue
+    tubes: {
+      drawn: 30,
+      colours: [[[152, 24, 56]], [[224, 96, 80]], [[232, 184, 56]]],
+      under: [[176, 200, 184], [136, 152, 144], [80, 96, 96], [138, 192, 237], [132, 148, 230], [126, 123, 212]],
+    },
   },
   PB_TB_RESHIRAM = {
     always: 0.45, // as its Black and White sprite in battle lights its tail
@@ -221,7 +226,8 @@ const PB_TURBINES = {
  * either side of its turbine, arched close over its back: by anim, on its first frame (its Hurt, hunched, its own; the rest
  * from its Idle's); by row (5 to 7 are 3 to 1 mirrored), each pair's line and where it lies (pbTbHidden): `behind` it, or on
  * its `back`, under its wings, frame by frame as they move. Its own sprite's artist draws them in its anims `whole`, growing
- * in and drawn back, whole from one frame to another: those its tubes there, those frames' in the frames before and after.
+ * in and drawn back, whole from one frame to another: those its tubes there, those frames' in the frames before and after
+ * (from and to the frames given after them, if its others are posed otherwise; those as in its other anims).
  */
 const PB_TB_OVERDRIVE = {
   '0646-0001': { artist: '0646-0007', tubed: ['Idle', 'Hop'], stand: ['Idle', 1] },
@@ -230,7 +236,7 @@ const PB_TB_OVERDRIVE = {
     tubed: ['Charge', 'Double', 'Swing'],
     idle: true,
     stand: ['Idle', 0],
-    whole: { Attack: [3, 13], Shoot: [3, 14] },
+    whole: { Attack: [3, 13], Shoot: [3, 14], RearUp: [3, 13, 1, 15] }, // RearUp's first and last frames stand as its Idle
     drawn: {
       Idle: {
         0: [
@@ -775,26 +781,26 @@ function pbTbDrawnTubes(bundles, w) {
 
 /**
  * Whether a tube's pixel at `i` in a sheet's pixels `px` (`width` wide) is hidden by its sprite there, the tube lying `at`
- * (PB_TB_OVERDRIVE `drawn`): `behind` it, under any of it; on its `back`, under its wings, arms and head (its ice green), its
- * whites and their dark edges, over the rest of its body; else under its whites and its ice (white, light and cool, or light
- * blue) alone.
+ * (PB_TB_OVERDRIVE `drawn`): `behind` it, under any of it; on its `back`, under the colours `under` (a Set of "r,g,b": its
+ * wings, arms and head), its whites and their dark edges, over the rest of its body; else under its whites and its ice (white,
+ * light and cool, or light blue) alone.
  */
-function pbTbHidden(px, i, width, at) {
+function pbTbHidden(px, i, width, at, under) {
   const kind = (j) => {
     const [r, g, b] = px.subarray(j, j + 3),
       light = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
     if (px[j + 3] < 200) return 'clear';
     if (light > 0.9 || (light > 0.72 && b - r >= 10) || (light > 0.42 && b - r >= 25)) return 'white';
-    if (g > r + 8 && g + 4 >= b) return 'green';
+    if (under?.has(`${r},${g},${b}`)) return 'under';
     return light < 0.42 ? 'dark' : 'body';
   };
   const here = kind(i);
   if (here === 'clear') return false;
   if (at === 'behind' || here === 'white') return true;
   if (at !== 'back') return false;
-  if (here === 'green') return true;
+  if (here === 'under') return true;
   const step = 4 * width;
-  return here === 'dark' && [-step, -4, 4, step].some((d) => /white|green/.test(kind(i + d)));
+  return here === 'dark' && [-step, -4, 4, step].some((d) => /white|under/.test(kind(i + d)));
 }
 
 /** Pixels [x, y, ...] of a frame `w` wide without those in pieces (side by side) smaller than `least`: no specks of a tube
@@ -825,11 +831,14 @@ const pbTbHandTubes = (drawn, row, w) =>
     pbTbDrawnTubes([{ n: 2, points: drawn[row] ? points : points.map(([x, y]) => [w - 1 - x, y]) }], w).map((p) => [...p, at]),
   );
 
-/** In one of a fused Kyurem's own anims `whole` (`od`, its PB_TB_OVERDRIVE; `anims`, its set's), the frame whose light frame
- *  `col` of `anim` has, the nearest with its tubes whole: { name, from }; none in its other anims. */
+/** In one of a fused Kyurem's own anims `whole` (`od`, its PB_TB_OVERDRIVE; `anims`, its set's), or one drawn from the same
+ *  sheet (its Rumble is its RearUp), the frame whose light frame `col` of `anim` has, the nearest with its tubes whole:
+ *  { name, from }; none in its other anims, nor in its frames posed unlike those. */
 const pbTbWholeFrom = (od, anims, anim, col) => {
-  const name = Object.keys(od?.whole || {}).find((n) => anims?.[n] === anim);
-  return name ? { name, from: Math.max(od.whole[name][0], Math.min(od.whole[name][1], col)) } : null;
+  const name = Object.keys(od?.whole || {}).find((n) => anims?.[n] === anim || (!!anim?.sheet && anims?.[n]?.sheet === anim.sheet));
+  if (!name) return null;
+  const [first, last, start = 0, end = Infinity] = od.whole[name];
+  return col < start || col > end ? null : { name, from: Math.max(first, Math.min(last, col)) };
 };
 
 const pbTbArtists = new Map(); // by sprite set (dex): pbTbArtist's, null while loading or if it failed to
@@ -1115,7 +1124,8 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
         size = Math.hypot(vx, vy) / (Math.hypot(ux, uy) || 1),
         turn = Math.atan2(vy, vx) - Math.atan2(uy, ux),
         cos = Math.cos(turn) * size,
-        sin = Math.sin(turn) * size;
+        sin = Math.sin(turn) * size,
+        under = new Set((turbine.tubes.under || []).map((rgb) => rgb.join()));
       pixels = [];
       for (let y = 0; y < anim.h; y++)
         for (let x = 0; x < anim.w; x++) {
@@ -1123,7 +1133,7 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
             dy = y - centre.y,
             p = source.get(`${Math.round(was.x + dx * cos - dy * sin)},${Math.round(was.y + dx * sin + dy * cos)}`),
             i = ((row * anim.h + y) * sheet.width + col * anim.w + x) * 4;
-          if (p && !pbTbHidden(made.px, i, sheet.width, p[4])) pixels.push([x, y, p[2], p[3]]);
+          if (p && !pbTbHidden(made.px, i, sheet.width, p[4], under)) pixels.push([x, y, p[2], p[3]]);
         }
       if (od.drawn) pixels = pbTbWithoutSpecks(pixels, anim.w, 6);
     }
