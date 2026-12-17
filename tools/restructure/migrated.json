@@ -979,6 +979,12 @@
       "to": "src/view3d/moves/index.js",
       "check": "ast",
       "vendorSha256": "121d8b97f51b8a604cf5c6cbe6de086d04d0dd9d28dcfc7f31284d76180f42b9"
+    },
+    {
+      "from": "vendor/pixelmon-battle/view3d/index.js",
+      "to": "src/view3d/index.js",
+      "check": "ast",
+      "vendorSha256": "c96733cf6e602317438561e50f9853a1ac0f1f18129ada246af23dfeec81e5e7"
     }
   ]
 }
