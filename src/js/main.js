@@ -12,6 +12,7 @@ import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/js/hunger-switc
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/js/gulp-missile.js';
 import { installDancer } from '/js/dancer.js';
 import { DRIVE_DESC, driveType, installDrive } from '/js/drive.js';
+import { installCutIns, showCutIn } from '/js/cut-ins.js';
 import { FLOWER_GIFT_DESC, installFlowerGift } from '/js/flower-gift.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
@@ -1050,6 +1051,7 @@ async function startBattle() {
   g.hover = installHover(b);
   g.defense = installDefense(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
+  g.cutIns = installCutIns(b, { versus: fmt !== 'ffa' });   // (a Free-for-all has no two sides to face each other)
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
@@ -1068,7 +1070,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); }
+      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1255,6 +1257,7 @@ function useSig(b, f, fm) {
   f.action = run; f.actionSerial = (f.actionSerial || 0) + 1; f.play?.('Idle', { loop: true });
   fm.go = { run, to, at: b.tick + 10 }; fm.last = b.tick;
   b.text?.(f.x, f.y - H - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
+  if (!fm.sig.auto || fm.sig.once) showCutIn(b, f, `${fm.sig.name.toUpperCase()}!`, fm.specs[to]);   // (not a change that keeps coming back by itself: Forecast, Zen Mode…)
   b.sfx?.('og11ma_glint', .5, f.x, .8);
 }
 // the foe on f, and its attack: the one it is using now (its latest move, begun under 2.5 s ago, while it still acts, at f), else its

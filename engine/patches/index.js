@@ -161,4 +161,10 @@ module.exports = [
     prelude: [fileOf('19-orb-at-mouth', 'prelude.js')],
     edits: require('./19-orb-at-mouth/edits'),
   },
+  {
+    name: '20-battle-cut-ins',
+    summary: "Where the page asks for them: the trainers' VS opening (WHO WINS?) at the start of a ranked battle, held until just before FIGHT!, and a cut-in, the Pokémon's portrait in a band sliding in from its side, when it Mega Evolves, Gigantamaxes or uses its signature mechanic or move; in the 2D view and the 3D view's HUD.",
+    prelude: [fileOf('20-battle-cut-ins', 'prelude.js')],
+    edits: require('./20-battle-cut-ins/edits'),
+  },
 ];
