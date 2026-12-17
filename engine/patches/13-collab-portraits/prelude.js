@@ -2,7 +2,8 @@
 // fetched into public/assets/portraits (2026-12-16). The engine loads only the faces its roster lists for a dex (its table IE0,
 // built from the roster), so pbAddCollabFaces adds these to that table right after the engine builds it (edits.js). The engine's
 // own species that no roster file lists (Kyogre, Groudon, Dialga, Reshiram, ...) have no entry there at all and so showed only
-// their Normal face; they get one here.
+// their Normal face; they get one here. Gigantamax forms have a Normal portrait only: their Pain and Determined faces are their
+// base form's (pbGmaxFace, edits.js).
 // dex code -> faces to add (their files, <dex>_<Face>.png, are in public/assets/portraits)
 var PB_COLLAB_FACES = {
   '0015': ['Determined', 'Pain'], // Beedrill
@@ -111,3 +112,17 @@ function pbAddCollabFaces(facesByDex) {
   for (const [dex, faces] of Object.entries(PB_COLLAB_FACES))
     facesByDex[dex] = [...new Set([...(facesByDex[dex] || ['Normal']), ...faces])];
 }
+
+/** A Gigantamax form's dex ("0012g") gives its base form's ("0012"); any other dex, null. */
+const pbGmaxBase = (dex) => (/^\d{4}g$/.test(dex) ? dex.slice(0, 4) : null);
+
+/** The faces whose portraits the engine loads for a dex: those its table lists, and for a Gigantamax form the HUD's Pain and
+ *  Determined too (it has a Normal portrait only; pbGmaxFace lends it its base form's). */
+const pbFacesToLoad = (dex, facesByDex) =>
+  pbGmaxBase(dex)
+    ? [...new Set([...(facesByDex[dex] || ['Normal']), 'Pain', 'Determined'])]
+    : facesByDex[dex] || ['Normal'];
+
+/** A face a dex has no portrait of: for a Gigantamax form its base form's (G-Max Butterfree in pain shows Butterfree's face in
+ *  pain, rather than never changing); otherwise none. `load` is the engine's portrait loader (null for a missing file). */
+const pbGmaxFace = (dex, face, load) => (pbGmaxBase(dex) ? load(`assets/portraits/${pbGmaxBase(dex)}_${face}.png`) : null);
