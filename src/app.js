@@ -1,3 +1,36 @@
+// The site's app: the entry module of src/adventure.html (<script type="module" src="/app.js">; it exports nothing). It runs the
+// whole page: the welcome screen and sign-in, the team builder and roster, online battles (ranked, casual, practice bots, friendly
+// rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
+// the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
+// one WebSocket (connect, send, onMessage); battles run in the engine bundle it imports (loadEngine). Several screens are made by
+// their own modules (tower.js, dojo.js, tickets.js, multiwatch.js, hilo.js, dolledit.js, ...) from the helpers given here, and on
+// /broadcast and /stream the same module runs the championship's broadcast pages (broadcast.js, stream.js).
+//
+// The parts, in order:
+//   imports; moveIn (the move to the new address)
+//   DOM helpers (byId, el), the screens (show), the store (localStorage under 'pbr.'), stale page reload, the new version bar
+//   fighter pictures (monImage), sprite sheets and the hopping team sprites (teamSprite); type chips, toast
+//   the screens other modules make (tower, dojo, tickets, multi-watch) and the battle engine loader (loadEngine)
+//   the broadcast pages, the player (me), format, mode, arena and arena ban, who is online
+//   the profile button, own portrait, trainer picker, sign-in, the Discord link, the welcome screen
+//   emblems and badges, the daily and weekly challenges, the Season Championship (box, live banner, call, admin buttons)
+//   unlocks, mastery and win stars, looks, win effects, trophies, the account box and account deletion
+//   the connection (connect, send), local battles (tower, dojo, adventure), onMessage: every server message
+//   the profile panel and its settings, the play menu tabs, quick chat picks, calm camera, language and quality
+//   error reports and the bug report form; the newest fighters strip
+//   friendly rooms; tournaments (the new tournament form and its rules, tag-team partners, Catch & Evolve, renderCup); renderRoom
+//   friends and party, the help sheet and key hints
+//   the team: moves, held items, saved teams and their sync, team codes, team problems, reordering, gimmick and held item pickers
+//   the team builder (renderBuilder), the mini team bar, the move editor, the roster and its filters, legends and the chamber
+//   Mega and G-Max names, the gimmick check, finding a battle, practice levels
+//   the PB Grid, Higher or Lower, my fighters, the Adventure button, Solo / Online, the team preview, the trophy room, searching
+//   battles: the game state, quality, the 3D and turned views, startGame, full screen, the VS screen, quick chat, desyncs, inputs
+//   battle controls: switch, Mega, moves, actions, steering and manual, the bench, doubles; the game loop, field effects
+//   a battle's end: the free-for-all table, onGameEnd, match lost, the adventure battle bar and catches, pause, end cards, the
+//     Discord and YouTube asks, held items used, showEndCard, the rank wheel and rating, leaveBattle
+//   move previews, replays (play, seek, speed, close), votes, player cards (the Hall of Fame stage, the shareable picture)
+//   battle videos (timeline, recording, title cards), the battle history, rematch notes, the leaderboard, the sound and its panel
+
 import '/polyfills.js';
 import '/roundrect.js';
 import { rankOf, seasonName, TIERS, ptsText, eloOf, MASTER } from '/ranks.js';
@@ -97,22 +130,26 @@ import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from '/move.js';
 import { openWiki, WIKI_TOPICS } from '/wiki.js';
 import { gimmickForm, GMAX_ATTACKS } from '/gmax.js';
 import { SKINS, SKIN_MARK, skinOf } from '/skins.js';
+// On the new address, a page opened by the move (#move=code) claims the moved data and reloads; any other page goes on at once.
 await moveIn();
-const byId = (e) => document.getElementById(e),
-  el = (e, t, n) =>
+// ---------------------------------------------------------------- DOM helpers and screens
+// Short DOM helpers: an element by id, and a new element with an optional class and text (any text but null or undefined).
+const byId = (id) => document.getElementById(id),
+  el = (tag, className, text) =>
     Object.assign(
-      document.createElement(e),
-      t
+      document.createElement(tag),
+      className
         ? {
-            className: t,
+            className: className,
           }
         : {},
-      n != null
+      text != null
         ? {
-            textContent: n,
+            textContent: text,
           }
         : {},
     ),
+  // The ids of the page's screens; show() shows one and hides the others.
   SCREENS = [
     'loading',
     'welcome',
@@ -134,34 +171,42 @@ const byId = (e) => document.getElementById(e),
     'tickets',
     'adventure',
   ];
+// The Adventure overworld (adventure/ow.js) once it is opened. NO_MENU_MUSIC_SCREENS: the screens where the menu music stops.
 let adventure = null;
 const NO_MENU_MUSIC_SCREENS = new Set(['battle', 'multi']),
-  show = (e) => {
-    if (document.body.dataset.screen !== e) {
-      const t = byId(e);
-      (t.classList.remove('entering'),
-        t.offsetWidth,
-        t.classList.add('entering'),
-        clearTimeout(t.enterT),
-        (t.enterT = setTimeout(() => t.classList.remove('entering'), 900)));
+  /**
+   * Switches the page to one screen: shows it, hides the other SCREENS and sets body data-screen. A screen that was not on yet
+   * replays its .entering fade (900 ms). Going to the search scrolls to the top, leaving the tower tells the server (towerAway),
+   * and the grid's fighter picker closes outside the search and grid screens. The menu music plays except in NO_MENU_MUSIC_SCREENS.
+   * @param {string} screenId  one of SCREENS
+   */
+  show = (screenId) => {
+    if (document.body.dataset.screen !== screenId) {
+      const screenElement = byId(screenId);
+      (screenElement.classList.remove('entering'),
+        screenElement.offsetWidth,
+        screenElement.classList.add('entering'),
+        clearTimeout(screenElement.enterT),
+        (screenElement.enterT = setTimeout(() => screenElement.classList.remove('entering'), 900)));
     }
-    (e === 'searching' && document.body.dataset.screen !== e && scrollTo(0, 0),
+    (screenId === 'searching' && document.body.dataset.screen !== screenId && scrollTo(0, 0),
       document.body.dataset.screen === 'tower' &&
-        e !== 'tower' &&
+        screenId !== 'tower' &&
         send({
           t: 'towerAway',
         }),
-      SCREENS.forEach((t) => {
-        const n = byId(t);
-        n && (n.hidden = t !== e);
+      SCREENS.forEach((otherId) => {
+        const otherElement = byId(otherId);
+        otherElement && (otherElement.hidden = otherId !== screenId);
       }),
-      (document.body.dataset.screen = e),
-      e !== 'searching' && e !== 'gridScreen' && (byId('gridPick').hidden = true),
-      menuMusic(!NO_MENU_MUSIC_SCREENS.has(e)));
+      (document.body.dataset.screen = screenId),
+      screenId !== 'searching' && screenId !== 'gridScreen' && (byId('gridPick').hidden = true),
+      menuMusic(!NO_MENU_MUSIC_SCREENS.has(screenId)));
   };
-for (const e of ['pointerdown', 'keydown'])
+// Browsers start sound only after a user gesture: the first tap or key press unlocks the audio and starts the menu music.
+for (const eventType of ['pointerdown', 'keydown'])
   addEventListener(
-    e,
+    eventType,
     () => {
       (unlockAudio(), menuMusic(!NO_MENU_MUSIC_SCREENS.has(document.body.dataset.screen)));
     },
@@ -170,39 +215,53 @@ for (const e of ['pointerdown', 'keydown'])
       capture: true,
     },
   );
-const isPortugueseBrowser = [...(navigator.languages || []), navigator.language || ''].some((e) => /^pt\b/i.test(e)),
-  noTranslateEl = (e, t, n) => {
-    const a = el(e, t, n);
-    return (isPortugueseBrowser && (a.setAttribute('translate', 'no'), a.classList.add('notranslate')), a);
+// noTranslateEl: el(), but on a browser that prefers Portuguese the element is marked translate="no" (and .notranslate), so the
+// browser's page translator leaves its text alone. shake: replays the .shake animation (reading offsetWidth restarts it).
+const isPortugueseBrowser = [...(navigator.languages || []), navigator.language || ''].some((language) => /^pt\b/i.test(language)),
+  noTranslateEl = (tag, className, text) => {
+    const element = el(tag, className, text);
+    return (isPortugueseBrowser && (element.setAttribute('translate', 'no'), element.classList.add('notranslate')), element);
   },
-  shake = (e) => {
-    e && (e.classList.remove('shake'), e.offsetWidth, e.classList.add('shake'));
+  shake = (element) => {
+    element && (element.classList.remove('shake'), element.offsetWidth, element.classList.add('shake'));
   };
+// mergingTeams: mergeServerTeams is writing the teams, so store.set does not sync each write. teamSyncTimer: syncTeams' delay.
 let mergingTeams = false,
   teamSyncTimer = null;
+/**
+ * The browser's saved data: localStorage under 'pbr.' + key, as JSON. get(key, fallback) gives fallback when it is missing or
+ * unreadable; set(key, value) ignores a full or blocked storage, and setting 'teams' or 'saved' sends the teams to the account
+ * (syncTeams) unless mergeServerTeams is writing them.
+ */
 const store = {
-    get(e, t) {
+    get(key, fallback) {
       try {
-        const n = localStorage.getItem('pbr.' + e);
-        return n == null ? t : JSON.parse(n);
+        const json = localStorage.getItem('pbr.' + key);
+        return json == null ? fallback : JSON.parse(json);
       } catch {
-        return t;
+        return fallback;
       }
     },
-    set(e, t) {
+    set(key, value) {
       try {
-        localStorage.setItem('pbr.' + e, JSON.stringify(t));
+        localStorage.setItem('pbr.' + key, JSON.stringify(value));
       } catch {}
-      (e === 'teams' || e === 'saved') && !mergingTeams && syncTeams();
+      (key === 'teams' || key === 'saved') && !mergingTeams && syncTeams();
     },
   },
+  // icon sprite sheet path -> Promise of its Image (null when it fails to load), for monImage
   iconSheetCache = new Map();
+// reloadStalePage has run (it reloads once).
 let staleReloadQueued = false;
+/**
+ * The page is older than the data it got (an unknown species, a missing element): reloads it once, 1.5 s from now. It waits while a
+ * battle runs (checking every 5 s), and reloads at most once every 10 minutes per tab (sessionStorage 'pbr.stale').
+ */
 function reloadStalePage() {
   if (staleReloadQueued) return;
   staleReloadQueued = true;
-  const e = () => {
-    if (game) return setTimeout(e, 5e3);
+  const tryReload = () => {
+    if (game) return setTimeout(tryReload, 5e3);
     try {
       if (Date.now() - (+sessionStorage.getItem('pbr.stale') || 0) < 6e5) return;
       sessionStorage.setItem('pbr.stale', String(Date.now()));
@@ -211,325 +270,412 @@ function reloadStalePage() {
     }
     location.reload();
   };
-  setTimeout(e, 1500);
+  setTimeout(tryReload, 1500);
 }
+// The version this page was loaded with: the first welcome's.
 let loadedVersion = null;
-function newVersion(e) {
-  if (!e) return;
+/**
+ * The server's version, from each welcome. The first one is the page's own; a different one later shows the #updateBar with
+ * Reload (during a battle it waits for the battle's end, checking every 2 s) and Later.
+ * @param {string} version
+ */
+function newVersion(version) {
+  if (!version) return;
   if (loadedVersion == null) {
-    loadedVersion = e;
+    loadedVersion = version;
     return;
   }
-  if (e === loadedVersion || document.getElementById('updateBar')) return;
-  const t = document.createElement('div');
-  ((t.id = 'updateBar'), t.setAttribute('role', 'status'));
-  const n = document.createElement('button');
-  ((n.className = 'primary'),
-    (n.textContent = 'Reload'),
-    (n.onclick = () => {
+  if (version === loadedVersion || document.getElementById('updateBar')) return;
+  const bar = document.createElement('div');
+  ((bar.id = 'updateBar'), bar.setAttribute('role', 'status'));
+  const reloadButton = document.createElement('button');
+  ((reloadButton.className = 'primary'),
+    (reloadButton.textContent = 'Reload'),
+    (reloadButton.onclick = () => {
       if (game && !game.ended) {
         toast('Reloading when this battle is over.');
-        const s = () => (game && !game.ended ? setTimeout(s, 2e3) : location.reload());
-        s();
+        const reloadWhenOver = () => (game && !game.ended ? setTimeout(reloadWhenOver, 2e3) : location.reload());
+        reloadWhenOver();
       } else location.reload();
     }));
-  const a = document.createElement('button');
-  ((a.textContent = 'Later'),
-    (a.onclick = () => t.remove()),
-    t.append(document.createTextNode('A new version of Pixelmon Battle is out.'), n, a),
-    document.body.append(t));
+  const laterButton = document.createElement('button');
+  ((laterButton.textContent = 'Later'),
+    (laterButton.onclick = () => bar.remove()),
+    bar.append(document.createTextNode('A new version of Pixelmon Battle is out.'), reloadButton, laterButton),
+    document.body.append(bar));
 }
+// National dex numbers that the tickets screen counts as legendary.
 const LEGENDARY_DEX = new Set([144, 145, 146, 150, 377, 378, 379, 486, 894, 895]),
-  isShinyOn = (e) => !!me?.shiny?.own?.includes(e) && !me.shiny.off?.includes(e),
-  skinOn = (e) => (skinOf(e, me?.skins?.[e]) && (ROSTER.includes(e) || ownsLegend(e)) ? me.skins[e] : null),
-  keysWithLooks = (e) => e.flatMap((t) => (skinOn(t) ? [t, t + SKIN_MARK + skinOn(t)] : [isShinyOn(t) ? t + '*' : t])),
-  battleKeysOf = (e, t) => (e.battleKeys ? e.battleKeys(t) : t.flatMap((n) => n.mons));
+  // isShinyOn: the player owns this species' shiny and has not switched it off. skinOn: the player's skin for the species when it is
+  // valid and the species is in the roster or an owned legend, else null. keysWithLooks: species keys for the engine to load,
+  // each with its skin key (key + SKIN_MARK + skin) after it, or as key + '*' for a shiny. battleKeysOf: the species of a battle's
+  // teams, from the engine's battleKeys when it has one.
+  isShinyOn = (key) => !!me?.shiny?.own?.includes(key) && !me.shiny.off?.includes(key),
+  skinOn = (key) => (skinOf(key, me?.skins?.[key]) && (ROSTER.includes(key) || ownsLegend(key)) ? me.skins[key] : null),
+  keysWithLooks = (keys) =>
+    keys.flatMap((key) => (skinOn(key) ? [key, key + SKIN_MARK + skinOn(key)] : [isShinyOn(key) ? key + '*' : key])),
+  battleKeysOf = (engine, battleTeams) => (engine.battleKeys ? engine.battleKeys(battleTeams) : battleTeams.flatMap((team) => team.mons));
+// The fetch of /adventure/species.json (species only the Adventure has), made once; dropped when it fails so a later call retries.
 let adventureSpeciesRequest = null;
 const loadAdventureSpecies = () =>
     (adventureSpeciesRequest ||= fetch('/adventure/species.json')
-      .then((e) => e.json())
+      .then((response) => response.json())
       .catch(() => ((adventureSpeciesRequest = null), null))),
-  monImage = (e, t = false, n = null) => {
-    const a = INFO[e];
-    if (!a) {
-      const p = game?.local?.adv || document.body.dataset.screen === 'adventure' || !!me?.cup?.catch;
-      p || reloadStalePage();
-      const u = new Image();
+  /**
+   * A species' picture for menus and cards. A species missing from INFO is looked up in /adventure/species.json in the Adventure
+   * or a Catch & Evolve cup (its portrait shows once found), else it means the page is stale (reloadStalePage). A skin with its own
+   * portraits shows that portrait. A species with a Normal portrait (or no icon) shows its portrait img (shiny: the baked2 shiny
+   * one); the others, and skins without portraits, a 56 px canvas with the first frame of the idle sprite cropped to its
+   * pixels and fitted in 52 px.
+   * @param {string} key  species key
+   * @param {boolean} [shiny]
+   * @param {string|null} [skin]  one of the species' skins (skins.js)
+   * @returns {HTMLImageElement|HTMLCanvasElement}
+   */
+  monImage = (key, shiny = false, skin = null) => {
+    const info = INFO[key];
+    if (!info) {
+      const mayBeAdventureMon = game?.local?.adv || document.body.dataset.screen === 'adventure' || !!me?.cup?.catch;
+      mayBeAdventureMon || reloadStalePage();
+      const image = new Image();
       return (
-        (u.alt = ''),
-        (u.style.visibility = 'hidden'),
-        p &&
-          loadAdventureSpecies().then((h) => {
-            const m = h?.[e]?.dex;
-            m &&
-              ((u.onload = () => (u.style.visibility = '')),
-              (u.onerror = null),
-              (u.src = t ? `/baked2/shiny/portraits/${m}_Normal.png` : `/assets/portraits/${m}_Normal.png`),
-              t && (u.onerror = () => (u.src = `/assets/portraits/${m}_Normal.png`)));
+        (image.alt = ''),
+        (image.style.visibility = 'hidden'),
+        mayBeAdventureMon &&
+          loadAdventureSpecies().then((adventureSpecies) => {
+            const dex = adventureSpecies?.[key]?.dex;
+            dex &&
+              ((image.onload = () => (image.style.visibility = '')),
+              (image.onerror = null),
+              (image.src = shiny ? `/baked2/shiny/portraits/${dex}_Normal.png` : `/assets/portraits/${dex}_Normal.png`),
+              shiny && (image.onerror = () => (image.src = `/assets/portraits/${dex}_Normal.png`)));
           }),
-        u
+        image
       );
     }
-    const s = skinOf(e, n);
-    if (s?.portraits) {
-      const p = new Image();
+    const skinInfo = skinOf(key, skin);
+    if (skinInfo?.portraits) {
+      const image = new Image();
       return (
-        (p.src = `/assets/portraits/${s.dex}_Normal.png`),
-        (p.alt = ''),
-        p.classList.add('skinimg'),
-        (p.onerror = () => p.replaceWith(monImage(e, t))),
-        p
+        (image.src = `/assets/portraits/${skinInfo.dex}_Normal.png`),
+        (image.alt = ''),
+        image.classList.add('skinimg'),
+        (image.onerror = () => image.replaceWith(monImage(key, shiny))),
+        image
       );
     }
-    if ((s && a.icon && (t = false), !(s && a.icon) && (a.faces?.includes('Normal') || !a.icon))) {
-      const p = new Image();
+    if ((skinInfo && info.icon && (shiny = false), !(skinInfo && info.icon) && (info.faces?.includes('Normal') || !info.icon))) {
+      const image = new Image();
       return (
-        (p.src = t ? `/baked2/shiny/portraits/${a.dex}_Normal.png` : `/assets/portraits/${a.dex}_Normal.png`),
-        (p.alt = ''),
-        (p.onerror = () => (p.style.visibility = 'hidden')),
-        t && p.classList.add('shinyimg'),
-        p
+        (image.src = shiny ? `/baked2/shiny/portraits/${info.dex}_Normal.png` : `/assets/portraits/${info.dex}_Normal.png`),
+        (image.alt = ''),
+        (image.onerror = () => (image.style.visibility = 'hidden')),
+        shiny && image.classList.add('shinyimg'),
+        image
       );
     }
-    const l = document.createElement('canvas');
-    ((l.width = l.height = 56), (l.className = 'spriteicon'));
-    const r = a.icon,
-      d = (p) => {
-        const u = document.createElement('canvas');
-        ((u.width = r.w), (u.height = r.h));
-        const h = u.getContext('2d');
-        h.drawImage(p, 0, 0, r.w, r.h, 0, 0, r.w, r.h);
-        const m = h.getImageData(0, 0, r.w, r.h).data;
-        let f = r.w,
-          y = r.h,
-          k = 0,
-          g = 0;
-        for (let E = 0; E < r.h; E++)
-          for (let I = 0; I < r.w; I++)
-            m[(E * r.w + I) * 4 + 3] > 0 && ((f = Math.min(f, I)), (y = Math.min(y, E)), (k = Math.max(k, I)), (g = Math.max(g, E)));
-        if (k < f) return;
-        const $ = k - f + 1,
-          A = g - y + 1,
-          w = Math.min(52 / $, 52 / A),
-          x = l.getContext('2d');
-        ((x.imageSmoothingEnabled = false), x.drawImage(u, f, y, $, A, (56 - $ * w) / 2, (56 - A * w) / 2, $ * w, A * w));
+    const canvas = document.createElement('canvas');
+    ((canvas.width = canvas.height = 56), (canvas.className = 'spriteicon'));
+    const icon = info.icon,
+      drawIcon = (sheet) => {
+        const frameCanvas = document.createElement('canvas');
+        ((frameCanvas.width = icon.w), (frameCanvas.height = icon.h));
+        const frameCtx = frameCanvas.getContext('2d');
+        frameCtx.drawImage(sheet, 0, 0, icon.w, icon.h, 0, 0, icon.w, icon.h);
+        const pixels = frameCtx.getImageData(0, 0, icon.w, icon.h).data;
+        let minX = icon.w,
+          minY = icon.h,
+          maxX = 0,
+          maxY = 0;
+        for (let y = 0; y < icon.h; y++)
+          for (let x = 0; x < icon.w; x++)
+            pixels[(y * icon.w + x) * 4 + 3] > 0 &&
+              ((minX = Math.min(minX, x)), (minY = Math.min(minY, y)), (maxX = Math.max(maxX, x)), (maxY = Math.max(maxY, y)));
+        if (maxX < minX) return;
+        const width = maxX - minX + 1,
+          height = maxY - minY + 1,
+          scale = Math.min(52 / width, 52 / height),
+          ctx = canvas.getContext('2d');
+        ((ctx.imageSmoothingEnabled = false),
+          ctx.drawImage(
+            frameCanvas,
+            minX,
+            minY,
+            width,
+            height,
+            (56 - width * scale) / 2,
+            (56 - height * scale) / 2,
+            width * scale,
+            height * scale,
+          ));
       },
-      c = s
-        ? r.file.replace(`sprites/${a.dex}/`, `sprites/${s.dex}/`)
-        : t
-          ? `baked2/shiny/${a.dex}/${r.file.split('/').pop().replace('-Anim.png', '.png')}`
-          : r.file;
+      // the icon's sheet: the skin's sprite folder, the baked shiny sheet, or the icon file itself
+      sheetPath = skinInfo
+        ? icon.file.replace(`sprites/${info.dex}/`, `sprites/${skinInfo.dex}/`)
+        : shiny
+          ? `baked2/shiny/${info.dex}/${icon.file.split('/').pop().replace('-Anim.png', '.png')}`
+          : icon.file;
     return (
-      t && l.classList.add('shinyimg'),
-      iconSheetCache.has(c) ||
+      shiny && canvas.classList.add('shinyimg'),
+      iconSheetCache.has(sheetPath) ||
         iconSheetCache.set(
-          c,
-          new Promise((p) => {
-            const u = new Image();
-            ((u.onload = () => p(u)), (u.onerror = () => p(null)), (u.src = '/' + c));
+          sheetPath,
+          new Promise((resolve) => {
+            const image = new Image();
+            ((image.onload = () => resolve(image)), (image.onerror = () => resolve(null)), (image.src = '/' + sheetPath));
           }),
         ),
-      iconSheetCache.get(c).then((p) => p && d(p)),
-      l
+      iconSheetCache.get(sheetPath).then((sheet) => sheet && drawIcon(sheet)),
+      canvas
     );
   },
+  // ---------------------------------------------------------------- sprite sheets and team sprites
+  // Caches: sprite folder -> Promise of its parsed AnimData.xml; '[shiny/]folder/anim' -> Promise of its sheet Image (or null);
+  // sprite key ('[shiny/]folder') -> {frames: the cropped frames of its hop animation, A2: that animation}, for teamSprite.
   animDataCache = new Map(),
   sheetCache = new Map(),
   hopFramesCache = new Map(),
-  loadAnimData = (e) => (
-    animDataCache.has(e) ||
+  /**
+   * A sprite folder's AnimData.xml, cached: anim name -> {w, h: frame size, d: frame durations in 60ths of a second}. An anim that
+   * is a CopyOf another gets the other's data plus sheet: the name of the sheet to load. {} when it cannot be loaded.
+   * @param {string} folder  a folder of /assets/sprites (the dex number, or a form's folder)
+   * @returns {Promise<object>}
+   */
+  loadAnimData = (folder) => (
+    animDataCache.has(folder) ||
       animDataCache.set(
-        e,
-        fetch(`/assets/sprites/${e}/AnimData.xml`)
-          .then((t) => (t.ok ? t.text() : ''))
-          .then((t) => {
-            const n = new DOMParser().parseFromString(t, 'text/xml'),
-              a = {},
-              s = {};
-            for (const l of n.querySelectorAll('Anim')) {
-              const r = l.querySelector('Name')?.textContent,
-                d = l.querySelector('CopyOf')?.textContent;
-              if (r) {
-                if (d) {
-                  s[r] = d;
+        folder,
+        fetch(`/assets/sprites/${folder}/AnimData.xml`)
+          .then((response) => (response.ok ? response.text() : ''))
+          .then((xml) => {
+            const xmlDoc = new DOMParser().parseFromString(xml, 'text/xml'),
+              anims = {},
+              copies = {};
+            for (const animNode of xmlDoc.querySelectorAll('Anim')) {
+              const animName = animNode.querySelector('Name')?.textContent,
+                copyOf = animNode.querySelector('CopyOf')?.textContent;
+              if (animName) {
+                if (copyOf) {
+                  copies[animName] = copyOf;
                   continue;
                 }
-                a[r] = {
-                  w: +l.querySelector('FrameWidth')?.textContent || 0,
-                  h: +l.querySelector('FrameHeight')?.textContent || 0,
-                  d: [...l.querySelectorAll('Durations > Duration')].map((c) => +c.textContent || 1),
+                anims[animName] = {
+                  w: +animNode.querySelector('FrameWidth')?.textContent || 0,
+                  h: +animNode.querySelector('FrameHeight')?.textContent || 0,
+                  d: [...animNode.querySelectorAll('Durations > Duration')].map((durationNode) => +durationNode.textContent || 1),
                 };
               }
             }
-            for (const [l, r] of Object.entries(s))
-              a[r] &&
-                (a[l] = {
-                  ...a[r],
-                  sheet: a[r].sheet || r,
+            for (const [copyName, sourceName] of Object.entries(copies))
+              anims[sourceName] &&
+                (anims[copyName] = {
+                  ...anims[sourceName],
+                  sheet: anims[sourceName].sheet || sourceName,
                 });
-            return a;
+            return anims;
           })
           .catch(() => ({})),
       ),
-    animDataCache.get(e)
+    animDataCache.get(folder)
   ),
-  loadSheet = (e, t, n = false) => {
-    const a = `${n ? 'shiny/' : ''}${e}/${t}`;
+  /**
+   * An animation's sprite sheet, cached: /baked2/<folder>/<anim>.png, else /assets/sprites/<folder>/<anim>-Anim.png; null when
+   * neither loads. Shiny sheets come from loadShinySheet.
+   * @returns {Promise<HTMLImageElement|null>}
+   */
+  loadSheet = (folder, anim, shiny = false) => {
+    const cacheKey = `${shiny ? 'shiny/' : ''}${folder}/${anim}`;
     return (
-      sheetCache.has(a) ||
+      sheetCache.has(cacheKey) ||
         sheetCache.set(
-          a,
-          n
-            ? loadShinySheet(e, t)
-            : new Promise((s) => {
-                const l = new Image();
-                ((l.onload = () => s(l)),
-                  (l.onerror = () => {
-                    const r = new Image();
-                    ((r.onload = () => s(r)), (r.onerror = () => s(null)), (r.src = `/assets/sprites/${e}/${t}-Anim.png`));
+          cacheKey,
+          shiny
+            ? loadShinySheet(folder, anim)
+            : new Promise((resolve) => {
+                const bakedImage = new Image();
+                ((bakedImage.onload = () => resolve(bakedImage)),
+                  (bakedImage.onerror = () => {
+                    const spriteImage = new Image();
+                    ((spriteImage.onload = () => resolve(spriteImage)),
+                      (spriteImage.onerror = () => resolve(null)),
+                      (spriteImage.src = `/assets/sprites/${folder}/${anim}-Anim.png`));
                   }),
-                  (l.src = `/baked2/${e}/${t}.png`));
+                  (bakedImage.src = `/baked2/${folder}/${anim}.png`));
               }),
         ),
-      sheetCache.get(a)
+      sheetCache.get(cacheKey)
     );
   },
-  loadShinySheet = (e, t) =>
-    new Promise((n) => {
-      const a = new Image();
-      ((a.onload = () => n(a)), (a.onerror = () => n(null)), (a.src = `/baked2/shiny/${e}/${t}.png`));
-    }).then((n) => n || loadSheet(e, t)),
-  cropFrame = (e, t, n) => {
-    const a = document.createElement('canvas');
-    ((a.width = t.w), (a.height = t.h));
-    const s = a.getContext('2d');
-    s.drawImage(e, n * t.w, 0, t.w, t.h, 0, 0, t.w, t.h);
-    const l = s.getImageData(0, 0, t.w, t.h).data;
-    let r = t.w,
-      d = t.h,
-      c = -1,
-      p = -1;
-    for (let u = 0; u < t.h; u++)
-      for (let h = 0; h < t.w; h++)
-        l[(u * t.w + h) * 4 + 3] > 8 && (h < r && (r = h), h > c && (c = h), u < d && (d = u), u > p && (p = u));
+  /** The baked shiny sheet /baked2/shiny/<folder>/<anim>.png, or the normal sheet when it is missing. */
+  loadShinySheet = (folder, anim) =>
+    new Promise((resolve) => {
+      const image = new Image();
+      ((image.onload = () => resolve(image)), (image.onerror = () => resolve(null)), (image.src = `/baked2/shiny/${folder}/${anim}.png`));
+    }).then((sheet) => sheet || loadSheet(folder, anim)),
+  /**
+   * Draws one frame of an animation's sheet (frames side by side, anim.w x anim.h each) on its own canvas and finds the box of its
+   * visible pixels (alpha above 8).
+   * @returns {{t: HTMLCanvasElement, x0: number, y0: number, x1: number, y1: number, ok: boolean}}  ok: the frame is not empty
+   */
+  cropFrame = (sheet, anim, frameIndex) => {
+    const canvas = document.createElement('canvas');
+    ((canvas.width = anim.w), (canvas.height = anim.h));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(sheet, frameIndex * anim.w, 0, anim.w, anim.h, 0, 0, anim.w, anim.h);
+    const pixels = ctx.getImageData(0, 0, anim.w, anim.h).data;
+    let minX = anim.w,
+      minY = anim.h,
+      maxX = -1,
+      maxY = -1;
+    for (let y = 0; y < anim.h; y++)
+      for (let x = 0; x < anim.w; x++)
+        pixels[(y * anim.w + x) * 4 + 3] > 8 &&
+          (x < minX && (minX = x), x > maxX && (maxX = x), y < minY && (minY = y), y > maxY && (maxY = y));
     return {
-      t: a,
-      x0: r,
-      y0: d,
-      x1: c,
-      y1: p,
-      ok: c >= r,
+      t: canvas,
+      x0: minX,
+      y0: minY,
+      x1: maxX,
+      y1: maxY,
+      ok: maxX >= minX,
     };
   };
-function teamSprite(e, t, n = false, a = null, s = 0) {
-  const l = INFO[e],
-    r = el('span', 'tsprite'),
-    d = document.createElement('canvas');
-  if ((r.append(d), !l?.dex)) return (r.replaceChildren(monImage(e, n, a)), r);
-  const c = skinOf(e, a);
-  (c && (n = false), n && d.classList.add('shinyimg'));
-  const p = c?.dex || l.icon?.file?.match(/sprites\/([^/]+)\//)?.[1] || l.dex,
-    u = (n ? 'shiny/' : '') + p,
-    h = (!c && l.icon?.file?.match(/\/([A-Za-z0-9]+)Idle-Anim\.png$/)?.[1]) || '';
+/**
+ * A team card's fighter: a span.tsprite with a canvas of the species' idle sprite, scaled to fit the box (in whole steps from 2x),
+ * its feet on a line 12% of the box width above the bottom, and --shw (the shadow's width) set. Falls back to monImage when there
+ * is no sprite. With canHop it plays its Hop (or else Attack) animation, then stands 40 ticks, over and over (not with reduced motion).
+ * @param {string} key  species key
+ * @param {boolean} canHop  play the hop animation
+ * @param {boolean} [shiny]
+ * @param {string|null} [skin]
+ * @param {number} [phaseOffsetMs]  how far into the hop cycle it starts, to stagger several sprites
+ * @returns {HTMLSpanElement}
+ */
+function teamSprite(key, canHop, shiny = false, skin = null, phaseOffsetMs = 0) {
+  const info = INFO[key],
+    wrapper = el('span', 'tsprite'),
+    canvas = document.createElement('canvas');
+  if ((wrapper.append(canvas), !info?.dex)) return (wrapper.replaceChildren(monImage(key, shiny, skin)), wrapper);
+  const skinInfo = skinOf(key, skin);
+  (skinInfo && (shiny = false), shiny && canvas.classList.add('shinyimg'));
+  const spriteFolder = skinInfo?.dex || info.icon?.file?.match(/sprites\/([^/]+)\//)?.[1] || info.dex,
+    spriteKey = (shiny ? 'shiny/' : '') + spriteFolder,
+    animPrefix = (!skinInfo && info.icon?.file?.match(/\/([A-Za-z0-9]+)Idle-Anim\.png$/)?.[1]) || '';
   return (
     (async () => {
-      const m = await loadAnimData(p),
-        f =
-          m.Idle ||
-          (l.icon && {
-            w: l.icon.w,
-            h: l.icon.h,
+      const animData = await loadAnimData(spriteFolder),
+        idleAnim =
+          animData.Idle ||
+          (info.icon && {
+            w: info.icon.w,
+            h: info.icon.h,
             d: [1],
           }),
-        y = f && (await loadSheet(p, h + (m.Idle?.sheet || 'Idle'), n));
-      if (!y) {
-        r.replaceChildren(monImage(e, n));
+        idleSheet = idleAnim && (await loadSheet(spriteFolder, animPrefix + (animData.Idle?.sheet || 'Idle'), shiny));
+      if (!idleSheet) {
+        wrapper.replaceChildren(monImage(key, shiny));
         return;
       }
-      if ((r.isConnected || (await new Promise((X) => requestAnimationFrame(X))), !r.isConnected)) return;
-      const k = r.clientWidth || 64,
-        g = Math.min(3, devicePixelRatio || 1),
-        $ = Math.round(k * g),
-        A = Math.round(k * 1.25 * g);
-      ((d.width = $), (d.height = A));
-      const w = cropFrame(y, f, 0);
-      if (!w.ok) {
-        r.replaceChildren(monImage(e, n));
+      // the box is measured, so it must be in the page: wait one frame when it is not yet, and stop if it still is not
+      if ((wrapper.isConnected || (await new Promise((resolve) => requestAnimationFrame(resolve))), !wrapper.isConnected)) return;
+      const boxWidth = wrapper.clientWidth || 64,
+        pixelRatio = Math.min(3, devicePixelRatio || 1),
+        canvasWidth = Math.round(boxWidth * pixelRatio),
+        canvasHeight = Math.round(boxWidth * 1.25 * pixelRatio);
+      ((canvas.width = canvasWidth), (canvas.height = canvasHeight));
+      const idleFrame = cropFrame(idleSheet, idleAnim, 0);
+      if (!idleFrame.ok) {
+        wrapper.replaceChildren(monImage(key, shiny));
         return;
       }
-      const x = w.x1 - w.x0 + 1,
-        E = w.y1 - w.y0 + 1,
-        I = A - Math.round(k * 0.12 * g),
-        B = w.y1 + 1 - f.h / 2,
-        O = d.getContext('2d');
-      O.imageSmoothingEnabled = false;
-      let H = 1,
-        ne = 0,
-        q = 0;
-      const j = (X, Q) => {
-          const Te = X.filter((xt) => xt.ok),
-            Ht = Math.min(w.y0 - f.h / 2, ...Te.map((xt) => xt.y0 - Q.h / 2)),
-            bn = Math.max(x, ...Te.map((xt) => 2 * Math.max(Q.w / 2 - xt.x0, xt.x1 + 1 - Q.w / 2)));
-          ((H = Math.min(($ * 0.92) / x, $ / bn, (A * 0.68) / E, (I - 2) / (B - Ht), 3 * g)),
-            H >= 2 && (H = Math.floor(H)),
-            (ne = $ / 2 - ((w.x0 + w.x1 + 1) / 2 - f.w / 2) * H),
-            (q = I - B * H),
-            r.style.setProperty('--shw', `${Math.round(Math.min(((x * H) / g) * 0.9, k * 0.8))}px`));
+      const idleWidth = idleFrame.x1 - idleFrame.x0 + 1,
+        idleHeight = idleFrame.y1 - idleFrame.y0 + 1,
+        groundY = canvasHeight - Math.round(boxWidth * 0.12 * pixelRatio),
+        feetBelowCenter = idleFrame.y1 + 1 - idleAnim.h / 2,
+        ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      let scale = 1,
+        centerX = 0,
+        centerY = 0;
+      // fitScale: the scale and centre that fit the idle frame and every hop frame (measured from the frame's centre) in the
+      // canvas, and the shadow width. drawFrame: draws a cropped frame at that scale and centre.
+      const fitScale = (hopFrames, hopAnim) => {
+          const croppedFrames = hopFrames.filter((frame) => frame.ok),
+            highestTop = Math.min(idleFrame.y0 - idleAnim.h / 2, ...croppedFrames.map((frame) => frame.y0 - hopAnim.h / 2)),
+            widestWidth = Math.max(
+              idleWidth,
+              ...croppedFrames.map((frame) => 2 * Math.max(hopAnim.w / 2 - frame.x0, frame.x1 + 1 - hopAnim.w / 2)),
+            );
+          ((scale = Math.min(
+            (canvasWidth * 0.92) / idleWidth,
+            canvasWidth / widestWidth,
+            (canvasHeight * 0.68) / idleHeight,
+            (groundY - 2) / (feetBelowCenter - highestTop),
+            3 * pixelRatio,
+          )),
+            scale >= 2 && (scale = Math.floor(scale)),
+            (centerX = canvasWidth / 2 - ((idleFrame.x0 + idleFrame.x1 + 1) / 2 - idleAnim.w / 2) * scale),
+            (centerY = groundY - feetBelowCenter * scale),
+            wrapper.style.setProperty('--shw', `${Math.round(Math.min(((idleWidth * scale) / pixelRatio) * 0.9, boxWidth * 0.8))}px`));
         },
-        T = (X, Q) => {
-          (O.clearRect(0, 0, $, A),
-            O.drawImage(
-              X.t,
+        drawFrame = (frame, anim) => {
+          (ctx.clearRect(0, 0, canvasWidth, canvasHeight),
+            ctx.drawImage(
+              frame.t,
               0,
               0,
-              Q.w,
-              Q.h,
-              Math.round(ne - (Q.w / 2) * H),
-              Math.round(q - (Q.h / 2) * H),
-              Math.round(Q.w * H),
-              Math.round(Q.h * H),
+              anim.w,
+              anim.h,
+              Math.round(centerX - (anim.w / 2) * scale),
+              Math.round(centerY - (anim.h / 2) * scale),
+              Math.round(anim.w * scale),
+              Math.round(anim.h * scale),
             ));
         },
-        R = hopFramesCache.get(u);
-      (j(R?.frames || [], R?.A2 || f), T(w, f));
-      const U = m.Hop ? 'Hop' : m.Attack ? 'Attack' : null,
-        Y = U && m[U];
-      if (!R && Y) {
-        const X = await loadSheet(p, h + (Y.sheet || U), n);
+        cachedHop = hopFramesCache.get(spriteKey);
+      (fitScale(cachedHop?.frames || [], cachedHop?.A2 || idleAnim), drawFrame(idleFrame, idleAnim));
+      const hopName = animData.Hop ? 'Hop' : animData.Attack ? 'Attack' : null,
+        hopAnim = hopName && animData[hopName];
+      if (!cachedHop && hopAnim) {
+        const hopSheet = await loadSheet(spriteFolder, animPrefix + (hopAnim.sheet || hopName), shiny);
         if (
-          !X ||
-          (hopFramesCache.set(u, {
-            frames: Y.d.map((Q, Te) => cropFrame(X, Y, Te)),
-            A2: Y,
+          !hopSheet ||
+          (hopFramesCache.set(spriteKey, {
+            frames: hopAnim.d.map((duration, index) => cropFrame(hopSheet, hopAnim, index)),
+            A2: hopAnim,
           }),
-          !r.isConnected)
+          !wrapper.isConnected)
         )
           return;
-        (j(hopFramesCache.get(u).frames, Y), T(w, f));
+        (fitScale(hopFramesCache.get(spriteKey).frames, hopAnim), drawFrame(idleFrame, idleAnim));
       }
-      const J = hopFramesCache.get(u)?.frames || [];
-      if ((T(w, f), !t || !J.length || matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-      const G = Y.d.reduce((X, Q) => X + Q, 0),
-        le = 40,
-        me = performance.now() - s,
-        Me = (X) => {
-          if (!d.isConnected) return;
-          let Q = Math.floor((X - me) / (1e3 / 60)) % (G + le),
-            Te = 0;
-          if (Q >= G) T(w, f);
+      const hopFrames = hopFramesCache.get(spriteKey)?.frames || [];
+      if ((drawFrame(idleFrame, idleAnim), !canHop || !hopFrames.length || matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      // the hop loop, in 60ths of a second: the hop's frames, then restTicks standing
+      const hopTicks = hopAnim.d.reduce((total, duration) => total + duration, 0),
+        restTicks = 40,
+        startedAt = performance.now() - phaseOffsetMs,
+        animate = (now) => {
+          if (!canvas.isConnected) return;
+          let tick = Math.floor((now - startedAt) / (1e3 / 60)) % (hopTicks + restTicks),
+            frameIndex = 0;
+          if (tick >= hopTicks) drawFrame(idleFrame, idleAnim);
           else {
-            for (; Q >= Y.d[Te];) Q -= Y.d[Te++];
-            J[Te]?.ok && T(J[Te], Y);
+            for (; tick >= hopAnim.d[frameIndex];) tick -= hopAnim.d[frameIndex++];
+            hopFrames[frameIndex]?.ok && drawFrame(hopFrames[frameIndex], hopAnim);
           }
-          requestAnimationFrame(Me);
+          requestAnimationFrame(animate);
         };
-      requestAnimationFrame(Me);
+      requestAnimationFrame(animate);
     })(),
-    r
+    wrapper
   );
 }
-const faceUrl = (e) => `/faces/${e}.png`,
-  capitalizeWords = (e) => e.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (t, n, a) => n + a.toUpperCase()),
+// ---------------------------------------------------------------- faces, words, type chips, toast
+// faceUrl: a trainer's face picture. capitalizeWords: lower-cases a text, then capitalizes each letter after a space, a hyphen or
+// the start. TYPE_COLORS: type -> its chip colour; LIGHT_TYPES get dark text (.light).
+const faceUrl = (trainer) => `/faces/${trainer}.png`,
+  capitalizeWords = (text) => text.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (match, before, letter) => before + letter.toUpperCase()),
   TYPE_COLORS = {
     fire: '#f08030',
     water: '#4a8cf0',
@@ -551,20 +697,29 @@ const faceUrl = (e) => `/faces/${e}.png`,
     fairy: '#ee99ac',
   },
   LIGHT_TYPES = new Set(['electric', 'ground', 'steel', 'normal', 'ice', 'fairy', 'bug', 'rock', 'flying']),
-  typeChip = (e) => {
-    const t = el('span', 'type' + (LIGHT_TYPES.has(e) ? ' light' : ''), e);
-    return (t.style.setProperty('--tc', TYPE_COLORS[e]), t);
+  /** A type chip: span.type with the type's name, its colour in --tc. */
+  typeChip = (type) => {
+    const chip = el('span', 'type' + (LIGHT_TYPES.has(type) ? ' light' : ''), type);
+    return (chip.style.setProperty('--tc', TYPE_COLORS[type]), chip);
   };
+// hides the toast
 let toastTimer = null;
-function toast(e) {
-  const t = byId('toast');
-  ((t.textContent = e), (t.hidden = false), clearTimeout(toastTimer), (toastTimer = setTimeout(() => (t.hidden = true), 2600)));
+/** Shows a short message in #toast for 2.6 s (a new one replaces it). */
+function toast(text) {
+  const toastElement = byId('toast');
+  ((toastElement.textContent = text),
+    (toastElement.hidden = false),
+    clearTimeout(toastTimer),
+    (toastTimer = setTimeout(() => (toastElement.hidden = true), 2600)));
 }
+// ---------------------------------------------------------------- screens made by other modules
+// The Battle Tower (tower.js), the dojo (dojo.js), the tickets screen (tickets.js) and the multi-battle watch (multiwatch.js) are
+// built by their own modules from the helpers they are given here.
 const towerUI = createTowerUI({
     $: byId,
     el: el,
     show: show,
-    sendMsg: (e) => send(e),
+    sendMsg: (message) => send(message),
     toast: toast,
     shake: shake,
     img: monImage,
@@ -578,11 +733,12 @@ const towerUI = createTowerUI({
     toast: toast,
     store: store,
     show: show,
-    startGame: (e) => (document.getElementById('advPauseVeil')?.remove(), unlockAudio(), startGame(e)),
+    // a dojo battle first closes the Adventure's pause veil (when one is left) and unlocks the audio
+    startGame: (setup) => (document.getElementById('advPauseVeil')?.remove(), unlockAudio(), startGame(setup)),
     leaveBattle: () => leaveBattle(),
     game: () => game,
     team: () => currentTeam(),
-    movesOf: (e) => (currentTeam().mons.includes(e) ? battleMovesOf(currentTeam(), e) : savedMovesOf(e)),
+    movesOf: (key) => (currentTeam().mons.includes(key) ? battleMovesOf(currentTeam(), key) : savedMovesOf(key)),
     INFO: INFO,
     ROSTER: ROSTER,
     LEGENDS: LEGENDS,
@@ -595,21 +751,21 @@ const towerUI = createTowerUI({
     trainer: () => me?.trainer || 'red',
     shinyMine: isShinyOn,
     skinMine: skinOn,
-    pause: (e, t) => setPaused(e, t),
+    pause: (battle, paused) => setPaused(battle, paused),
   }),
   ticketsUI = createTicketsUI({
     $: byId,
     el: el,
     show: show,
-    sendMsg: (e) => send(e),
+    sendMsg: (message) => send(message),
     toast: toast,
     shake: shake,
     img: monImage,
-    name: (e) => displayName(e),
-    dexNum: (e) => INFO[e]?.num || 9999,
-    legendary: (e) => LEGENDARY_DEX.has(INFO[e]?.num),
+    name: (key) => displayName(key),
+    dexNum: (key) => INFO[key]?.num || 9999,
+    legendary: (key) => LEGENDARY_DEX.has(INFO[key]?.num),
     ball: () => ITEM[me.look?.ball] || ITEM[DEFAULTS.ball],
-    sfx: (e, t) => playSfx(e, t),
+    sfx: (name, volume) => playSfx(name, volume),
     back: () => {
       (show('builder'), renderRoster(currentTeam(), FORMATS[format]));
     },
@@ -618,51 +774,74 @@ const towerUI = createTowerUI({
     $: byId,
     el: el,
     show: show,
-    sendMsg: (e) => {
-      const t = stream ? stream.wire(e) : e;
-      t && send(t);
+    sendMsg: (message) => {
+      // on the /stream page, stream.wire turns a cupWatch into a streamWatch (and drops it for a replay)
+      const wired = stream ? stream.wire(message) : message;
+      wired && send(wired);
     },
     toast: toast,
-    engineFor: (e) => (e ? loadEngine(e) : loadCurrentEngine()),
-    calmCamera: (e) => calmCamera(e),
+    engineFor: (bundle) => (bundle ? loadEngine(bundle) : loadCurrentEngine()),
+    calmCamera: (view) => calmCamera(view),
     lite: () => liteMode,
     fullScale: () => (isBroadcastPage ? 1 : renderScale()),
-    sideName: (e, t) => sideName(e, t),
-    cap: (e) => capitalizeWords(e),
-    img: (e) => monImage(e),
-    faceUrl: (e) => faceUrl(e),
-    monName: (e) => displayName(e),
+    sideName: (battleTeams, side) => sideName(battleTeams, side),
+    cap: (text) => capitalizeWords(text),
+    img: (key) => monImage(key),
+    faceUrl: (trainer) => faceUrl(trainer),
+    monName: (key) => displayName(key),
     onLeave: () => {
       me.cup ? (show('cup'), renderCup()) : (renderBuilder(), show('builder'));
     },
   });
+// ---------------------------------------------------------------- the battle engine
+// The engine bundle the server named (in welcome or /api/version); null: the default /engine.bundle.js.
 let engineBundle = null;
+// versionRequest: /api/version, not cached: the server's current engine bundle. engineImports: bundle -> its import promise.
+// importEngine: imports a bundle; a retry adds ?r=<retry> so the browser fetches it again.
 const versionRequest = fetch('/api/version', {
     cache: 'no-store',
   })
-    .then((e) => e.json())
-    .then((e) => (engineBundle ||= e.bundle || null))
+    .then((response) => response.json())
+    .then((versionInfo) => (engineBundle ||= versionInfo.bundle || null))
     .catch(() => null),
   engineImports = {},
-  importEngine = (e, t = 0) => import((e ? `/bundles/${e}.js` : '/engine.bundle.js') + (t ? `?r=${t}` : '')),
-  sleep = (e) => new Promise((t) => setTimeout(t, e)),
-  loadEngine = (e) =>
-    (engineImports[e || ''] ||= importEngine(e)
-      .catch(() => sleep(1e3).then(() => importEngine(e, 1)))
-      .catch(() => sleep(3e3).then(() => importEngine(e, 2)))
-      .catch((t) => {
-        throw (delete engineImports[e || ''], t);
+  importEngine = (bundle, retry = 0) => import((bundle ? `/bundles/${bundle}.js` : '/engine.bundle.js') + (retry ? `?r=${retry}` : '')),
+  // a promise that resolves after ms milliseconds
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  /**
+   * Imports an engine bundle once (none: the default engine), trying again after 1 s and after 3 s more. When all three fail the
+   * promise is dropped from engineImports, so a later call starts over.
+   * @param {string|null} bundle
+   * @returns {Promise<object>}  the engine module
+   */
+  loadEngine = (bundle) =>
+    (engineImports[bundle || ''] ||= importEngine(bundle)
+      .catch(() => sleep(1e3).then(() => importEngine(bundle, 1)))
+      .catch(() => sleep(3e3).then(() => importEngine(bundle, 2)))
+      .catch((error) => {
+        throw (delete engineImports[bundle || ''], error);
       })),
+  // the engine of the server's current bundle (waits for /api/version when no bundle is known yet)
   loadCurrentEngine = async () => loadEngine(engineBundle || (await versionRequest)),
+  // a player name: 2 to 16 letters, digits, spaces and . _ ' -; squashSpaces: one space between words, none at the ends
   NAME_PATTERN = /^[\p{L}\p{N} ._'-]{2,16}$/u,
-  squashSpaces = (e) => e.replace(/\s+/g, ' ').trim();
+  squashSpaces = (text) => text.replace(/\s+/g, ' ').trim();
+// ---------------------------------------------------------------- the player, the broadcast pages, format and arena
+// The WebSocket to the server (connect).
 let socket = null;
+// /broadcast (the championship broadcast overlay) and /stream (the live stream page) run here too. Their address may carry
+// ?key=<32 or 48 hex>, the account token to use; their default name is 'PB Broadcast'.
 const isStreamPage = location.pathname === '/stream',
   isBroadcastPage = location.pathname === '/broadcast' || isStreamPage;
 if (isBroadcastPage) {
-  const e = new URLSearchParams(location.search).get('key');
-  (e && /^[a-f0-9]{32}$|^[a-f0-9]{48}$/.test(e) && store.set('token', e), store.get('name', '') || store.set('name', 'PB Broadcast'));
+  const urlKey = new URLSearchParams(location.search).get('key');
+  (urlKey && /^[a-f0-9]{32}$|^[a-f0-9]{48}$/.test(urlKey) && store.set('token', urlKey),
+    store.get('name', '') || store.set('name', 'PB Broadcast'));
 }
+/**
+ * The player: token, name and trainer (kept in the store), ladder (format -> rank and points), links (sign-in providers), and
+ * everything else the server sends about them (look, stars, shiny, skins, mastery, cup, room, party, doll, ...).
+ */
 const me = {
     token: store.get('token', null),
     name: store.get('name', ''),
@@ -670,15 +849,16 @@ const me = {
     ladder: {},
     links: [],
   },
+  // the /stream page's stream (stream.js) and the /broadcast page's broadcast (broadcast.js); null on other pages
   stream = isStreamPage
     ? startStream({
         multi: multiwatch,
         el: el,
-        img: (e) => monImage(e),
-        faceUrl: (e) => faceUrl(e),
-        monName: (e) => displayName(e),
-        sideName: (e, t) => sideName(e, t),
-        sendMsg: (e) => send(e),
+        img: (key) => monImage(key),
+        faceUrl: (trainer) => faceUrl(trainer),
+        monName: (key) => displayName(key),
+        sideName: (battleTeams, side) => sideName(battleTeams, side),
+        sendMsg: (message) => send(message),
         broadcastMix: broadcastMix,
         connected: () => socket?.readyState === 1,
       })
@@ -689,51 +869,60 @@ const me = {
           multi: multiwatch,
           me: () => me,
           el: el,
-          img: (e) => monImage(e),
-          faceUrl: (e) => faceUrl(e),
-          monName: (e) => displayName(e),
-          sideName: (e, t) => sideName(e, t),
-          sendMsg: (e) => send(e),
+          img: (key) => monImage(key),
+          faceUrl: (trainer) => faceUrl(trainer),
+          monName: (key) => displayName(key),
+          sideName: (battleTeams, side) => sideName(battleTeams, side),
+          sendMsg: (message) => send(message),
           broadcastMix: broadcastMix,
           drawBracket: drawBracket,
           connected: () => socket?.readyState === 1,
         })
       : null;
+// The chosen format ('3v3', '6v6', 'tag', ...) and online mode ('ranked' or 'casual'), and whether random teams are on (store
+// 'format', 'mode', 'random'). formatKey: a format as the server keys it, 'r' + format for random teams.
 let format = store.get('format', '3v3'),
   mode = store.get('mode', 'ranked');
 ['ranked', 'casual'].includes(mode) || (mode = 'ranked');
 let randomTeams = store.get('random', false) === true;
-const formatKey = (e = format, t = randomTeams) => (t ? 'r' + e : e);
+const formatKey = (formatId = format, isRandom = randomTeams) => (isRandom ? 'r' + formatId : formatId);
+// The chosen arena (store 'arena'), 'random' unless it is a known one.
 let arena = store.get('arena', 'random');
-arena !== 'random' && !ARENAS.some((e) => e.key === arena) && (arena = 'random');
-const fillArenaSelect = (e, t, n = 'Random arena') => {
-  (e.replaceChildren(new Option(n, 'random'), ...ARENAS.map((a) => new Option(a.name, a.key))), (e.value = t));
+arena !== 'random' && !ARENAS.some((arenaEntry) => arenaEntry.key === arena) && (arena = 'random');
+/** Fills an arena select: randomLabel first (value 'random'), then every arena; selects value. */
+const fillArenaSelect = (select, value, randomLabel = 'Random arena') => {
+  (select.replaceChildren(new Option(randomLabel, 'random'), ...ARENAS.map((arenaEntry) => new Option(arenaEntry.name, arenaEntry.key))),
+    (select.value = value));
 };
 fillArenaSelect(byId('arenaPick'), arena);
+// The arena the player bans (store 'arenaBan'): 'none', and never the chosen arena.
 let bannedArena = store.get('arenaBan', 'none');
-(bannedArena === arena || !ARENAS.some((e) => e.key === bannedArena)) && (bannedArena = 'none');
+(bannedArena === arena || !ARENAS.some((arenaEntry) => arenaEntry.key === bannedArena)) && (bannedArena = 'none');
+// arenaSum: the arena choice and the ban as one line in #arenaSum (behind the Arena button). fillArenaBan: fills the ban select,
+// the chosen arena disabled.
 const arenaSum = () => {
-    const e = byId('arenaSum');
-    e &&
-      (e.textContent =
+    const summary = byId('arenaSum');
+    summary &&
+      (summary.textContent =
         (arena === 'random' ? 'Random' : arenaName(arena)) + (bannedArena !== 'none' ? ` \xB7 no ${arenaName(bannedArena)}` : ''));
   },
   fillArenaBan = () => {
     (byId('arenaBan').replaceChildren(
       new Option('No banned arena', 'none'),
-      ...ARENAS.map((e) => {
-        const t = new Option(`Ban ${e.name}`, e.key);
-        return ((t.disabled = e.key === arena), t);
+      ...ARENAS.map((arenaEntry) => {
+        const option = new Option(`Ban ${arenaEntry.name}`, arenaEntry.key);
+        return ((option.disabled = arenaEntry.key === arena), option);
       }),
     ),
       (byId('arenaBan').value = bannedArena),
       arenaSum());
   };
+// The Arena button shows or hides #arenaBox. Choosing the banned arena as your arena lifts the ban.
 (fillArenaBan(),
   byId('arenaBtn') &&
     (byId('arenaBtn').onclick = () => {
-      const e = byId('arenaBox').hidden;
-      ((byId('arenaBox').hidden = !e), byId('arenaBtn').setAttribute('aria-expanded', String(e)));
+      const wasHidden = byId('arenaBox').hidden;
+      ((byId('arenaBox').hidden = !wasHidden), byId('arenaBtn').setAttribute('aria-expanded', String(wasHidden)));
     }),
   (byId('arenaBan').onchange = () => {
     ((bannedArena = byId('arenaBan').value), store.set('arenaBan', bannedArena), arenaSum());
@@ -748,36 +937,46 @@ const arenaSum = () => {
       fillArenaBan());
   }),
   fillArenaSelect(byId('cupArena'), 'random', 'Random arenas'));
-const formatName = (e) => FORMAT_NAME[e] || (e?.[0] === 'r' && FORMAT_NAME[e.slice(1)] ? `Random ${FORMAT_NAME[e.slice(1)]}` : e);
+// formatName: a format key's name ('Random ...' for a random-teams key). formatCounts: format key -> [playing, in line], from the
+// server's activity. formatCount: a format's [playing, in line], its random-teams twin added.
+const formatName = (key) =>
+  FORMAT_NAME[key] || (key?.[0] === 'r' && FORMAT_NAME[key.slice(1)] ? `Random ${FORMAT_NAME[key.slice(1)]}` : key);
 let formatCounts = {};
-const formatCount = (e) => [0, 1].map((t) => (formatCounts[e]?.[t] || 0) + (formatCounts['r' + e]?.[t] || 0));
+const formatCount = (key) => [0, 1].map((column) => (formatCounts[key]?.[column] || 0) + (formatCounts['r' + key]?.[column] || 0));
+/** The live counts on the format tabs: a small number (.low when 2 or fewer) and a title with who is playing and in line. */
 function renderFormatCounts() {
-  for (const e of byId('formats').children) {
-    const [t, n] = formatCount(e.dataset.f),
-      a = t + n;
-    let s = e.querySelector('.cnt');
-    if (!a) {
-      (s?.remove(), e.removeAttribute('title'));
+  for (const tab of byId('formats').children) {
+    const [playing, waiting] = formatCount(tab.dataset.f),
+      total = playing + waiting;
+    let badge = tab.querySelector('.cnt');
+    if (!total) {
+      (badge?.remove(), tab.removeAttribute('title'));
       continue;
     }
-    (s || e.append((s = el('small', 'cnt'))),
-      (s.textContent = a),
-      (e.title = `${t} playing${n ? ` \xB7 ${n} in line` : ''}`),
-      s.classList.toggle('low', a <= 2));
+    (badge || tab.append((badge = el('small', 'cnt'))),
+      (badge.textContent = total),
+      (tab.title = `${playing} playing${waiting ? ` \xB7 ${waiting} in line` : ''}`),
+      badge.classList.toggle('low', total <= 2));
   }
 }
-function renderActivity(e) {
-  const t = byId('activity'),
-    n = (formatCounts = e.f || {});
-  (t.replaceChildren(el('i', 'live', '●'), ` ${e.online} online`),
-    (t.title =
-      Object.keys(n)
-        .filter((a) => n[a][0] + n[a][1] > 0)
-        .map((a) => `${formatName(a)}: ${n[a][0]} playing${n[a][1] ? `, ${n[a][1]} in line` : ''}`)
+/**
+ * Who is online (the server's activity message): "N online" in #activity, a title with each format's counts, then the counts on
+ * the format tabs.
+ * @param {{online: number, f: object}} activity  f: format key -> [playing, in line]
+ */
+function renderActivity(activity) {
+  const activityLine = byId('activity'),
+    counts = (formatCounts = activity.f || {});
+  (activityLine.replaceChildren(el('i', 'live', '●'), ` ${activity.online} online`),
+    (activityLine.title =
+      Object.keys(counts)
+        .filter((key) => counts[key][0] + counts[key][1] > 0)
+        .map((key) => `${formatName(key)}: ${counts[key][0]} playing${counts[key][1] ? `, ${counts[key][1]} in line` : ''}`)
         .join(' · ') || 'Nobody is in a battle right now'),
-    (t.hidden = false),
+    (activityLine.hidden = false),
     renderFormatCounts());
 }
+// Battle mode -> its name. teams: format -> the team being built for it (store 'teams').
 const MODE_NAMES = {
     ranked: 'Ranked',
     casual: 'Unranked',
@@ -787,25 +986,31 @@ const MODE_NAMES = {
     tower: 'Battle Tower',
   },
   teams = store.get('teams', {});
-for (const e of Object.values(teams))
-  if (e && e.items && typeof e.items == 'object') for (const t of Object.keys(e.items)) HELD[e.items[t]] || delete e.items[t];
-const rankText = (e, t = '') => (e?.rankName ? `${e.rankName} \xB7 ${ptsText(e.pts, t)}` : ''),
-  ladderFields = (e) => ({
-    pts: e.pts,
-    streak: e.streak,
-    tier: e.tier,
-    rank: e.rank,
-    rankName: e.rankName,
-    lo: e.lo,
-    hi: e.hi,
-    next: e.next,
-    season: e.season,
-    wins: e.wins,
-    losses: e.losses,
-    games: e.games,
-    allWins: e.allWins,
-    allLosses: e.allLosses,
+// Held items that no longer exist are dropped from the saved teams.
+for (const team of Object.values(teams))
+  if (team && team.items && typeof team.items == 'object')
+    for (const slot of Object.keys(team.items)) HELD[team.items[slot]] || delete team.items[slot];
+// rankText: "rank name · points" of a ladder entry ('' without a rank). ladderFields: the rank fields of a ladder entry, to keep in
+// me.ladder.
+const rankText = (entry, formatId = '') => (entry?.rankName ? `${entry.rankName} \xB7 ${ptsText(entry.pts, formatId)}` : ''),
+  ladderFields = (entry) => ({
+    pts: entry.pts,
+    streak: entry.streak,
+    tier: entry.tier,
+    rank: entry.rank,
+    rankName: entry.rankName,
+    lo: entry.lo,
+    hi: entry.hi,
+    next: entry.next,
+    season: entry.season,
+    wins: entry.wins,
+    losses: entry.losses,
+    games: entry.games,
+    allWins: entry.allWins,
+    allLosses: entry.allLosses,
   });
+// ---------------------------------------------------------------- profile button, own portrait, trainer, sign-in, Discord
+/** The header's profile button: shown once the player has a name, with the name and the face (supporter look or own portrait when on). */
 function renderProfileButton() {
   ((byId('profileBtn').hidden = !me.name),
     (byId('who').textContent = me.name),
@@ -819,105 +1024,130 @@ function renderProfileButton() {
         (me.doll?.on && me.doll),
     ));
 }
+/**
+ * The profile's portrait rows: the own portrait (on or off, Create or Edit in the doll editor; saving sends 'doll') and, for a
+ * supporter, the supporter look (on or off: 'supLook'). A page without these rows is stale and reloads.
+ */
 function renderDollSettings() {
-  const e = !!me.doll;
+  const hasDoll = !!me.doll;
   if (!byId('profDollOn')) return reloadStalePage();
   ((byId('profDollOn').checked = !!me.doll?.on),
-    (byId('profDollOn').disabled = !e),
-    (byId('profDollText').textContent = e ? 'Use my own trainer portrait' : 'Your own trainer portrait: create one'),
-    (byId('profDollEdit').textContent = e ? 'Edit' : 'Create'),
-    (byId('profDollFace').hidden = !e),
-    e && (byId('profDollFace').src = dollUrl(me.doll)),
-    (byId('profDollOn').onchange = (a) => {
+    (byId('profDollOn').disabled = !hasDoll),
+    (byId('profDollText').textContent = hasDoll ? 'Use my own trainer portrait' : 'Your own trainer portrait: create one'),
+    (byId('profDollEdit').textContent = hasDoll ? 'Edit' : 'Create'),
+    (byId('profDollFace').hidden = !hasDoll),
+    hasDoll && (byId('profDollFace').src = dollUrl(me.doll)),
+    (byId('profDollOn').onchange = (event) => {
       me.doll &&
         send({
           t: 'doll',
           doll: {
             ...me.doll,
-            on: a.target.checked,
+            on: event.target.checked,
           },
         });
     }));
-  const t = me.sup,
-    n = byId('profSupRow');
-  (n &&
-    ((n.hidden = !t),
-    t &&
+  const supporter = me.sup,
+    supporterRow = byId('profSupRow');
+  (supporterRow &&
+    ((supporterRow.hidden = !supporter),
+    supporter &&
       ((byId('profSupFace').src = dollUrl({
         on: true,
-        sup: t.id,
+        sup: supporter.id,
       })),
-      (byId('profSupText').textContent = `Use my supporter look (${t.name})`),
-      (byId('profSupOn').checked = !!t.on),
-      (byId('profSupOn').onchange = (a) =>
+      (byId('profSupText').textContent = `Use my supporter look (${supporter.name})`),
+      (byId('profSupOn').checked = !!supporter.on),
+      (byId('profSupOn').onchange = (event) =>
         send({
           t: 'supLook',
-          on: a.target.checked,
+          on: event.target.checked,
         })))),
     (byId('profDollEdit').onclick = () =>
       openDollEditor({
         doll: me.doll,
         toast: toast,
-        onSave: (a) => {
+        onSave: (doll) => {
           (send({
             t: 'doll',
-            doll: a,
+            doll: doll,
           }),
-            toast(a ? 'Saved. Your card, the VS screen and the battle show your trainer.' : 'Portrait deleted.'));
+            toast(doll ? 'Saved. Your card, the VS screen and the battle show your trainer.' : 'Portrait deleted.'));
         },
       })));
 }
-function renderTrainerPick(e, t, n) {
-  (e.replaceChildren(
-    ...TRAINERS.filter((a) => a.key === t || !LOCKED_TRAINERS[a.key]?.only || trainerOk(a.key, unlockProgress())).map((a) => {
-      const s = el('button', 'trainer');
-      ((s.type = 'button'), s.setAttribute('role', 'radio'), s.setAttribute('aria-checked', String(a.key === t)));
-      const l = new Image();
-      ((l.src = faceUrl(a.key)), (l.alt = ''));
-      const r = a.key !== t && !trainerOk(a.key, unlockProgress()) ? LOCKED_TRAINERS[a.key] : null;
+/**
+ * Fills a trainer picker: a radio button with the face and name of each trainer. A trainer that must be unlocked shows how (and says
+ * so when tapped); one kept for named players (only) is left out unless the player may use it or it is selected. Picking one
+ * calls onPick(key) and redraws. The selected trainer is scrolled into view.
+ * @param {HTMLElement} container
+ * @param {string} selected  the selected trainer's key
+ * @param {(key: string) => void} onPick
+ */
+function renderTrainerPick(container, selected, onPick) {
+  (container.replaceChildren(
+    ...TRAINERS.filter(
+      (trainer) => trainer.key === selected || !LOCKED_TRAINERS[trainer.key]?.only || trainerOk(trainer.key, unlockProgress()),
+    ).map((trainer) => {
+      const button = el('button', 'trainer');
+      ((button.type = 'button'),
+        button.setAttribute('role', 'radio'),
+        button.setAttribute('aria-checked', String(trainer.key === selected)));
+      const face = new Image();
+      ((face.src = faceUrl(trainer.key)), (face.alt = ''));
+      const lock = trainer.key !== selected && !trainerOk(trainer.key, unlockProgress()) ? LOCKED_TRAINERS[trainer.key] : null;
       return (
-        s.append(l, el('span', '', a.name)),
-        r && (s.classList.add('locked'), s.append(el('small', 'req', unlockText(r)))),
-        (s.onclick = () => {
-          if (r) {
-            (toast(`${a.name} unlocks ${unlockText(r, true)}.`), shake(s));
+        button.append(face, el('span', '', trainer.name)),
+        lock && (button.classList.add('locked'), button.append(el('small', 'req', unlockText(lock)))),
+        (button.onclick = () => {
+          if (lock) {
+            (toast(`${trainer.name} unlocks ${unlockText(lock, true)}.`), shake(button));
             return;
           }
-          (n(a.key), renderTrainerPick(e, a.key, n));
+          (onPick(trainer.key), renderTrainerPick(container, trainer.key, onPick));
         }),
-        s
+        button
       );
     }),
   ),
     setTimeout(() => {
-      const a = e.querySelector('[aria-checked=true]');
-      a && a.offsetTop + a.offsetHeight > e.clientHeight && (e.scrollTop = a.offsetTop - e.clientHeight / 2 + a.offsetHeight / 2);
+      const checked = container.querySelector('[aria-checked=true]');
+      checked &&
+        checked.offsetTop + checked.offsetHeight > container.clientHeight &&
+        (container.scrollTop = checked.offsetTop - container.clientHeight / 2 + checked.offsetHeight / 2);
     }, 0));
 }
+// The server's sign-in options (/api/auth): providers [{id, name}] and whether guests may play.
 let authInfo = {
   providers: [],
   guests: true,
 };
+// /api/auth, read into authInfo.
 const authRequest = fetch('/api/auth')
-    .then((e) => e.json())
-    .then((e) => (authInfo = e))
+    .then((response) => response.json())
+    .then((info) => (authInfo = info))
     .catch(() => {}),
-  providerName = (e) => authInfo.providers.find((t) => t.id === e)?.name || e,
+  // a sign-in provider's name (its id when it is not known)
+  providerName = (id) => authInfo.providers.find((provider) => provider.id === id)?.name || id,
+  // a sign-in error code (the welcome's signinError) -> its message
   SIGNIN_ERRORS = {
     expired: 'That sign-in took too long. Try again.',
     browser: 'That sign-in was started in another browser. Try again here.',
     cancelled: 'Sign-in was cancelled.',
     provider: 'Sign-in did not go through. Try again in a moment.',
   },
+  // The address after a sign-in: #signin (it worked) or #signin-error=code. After the Discord link flow: #link-discord (link once
+  // signed in: store 'pendingDiscord'), #discord-linked or #discord-link-error. These hashes are taken off the address.
   signinHash = location.hash.match(/^#signin(?:-error=(\w+))?$/),
   discordHash = location.hash.match(/^#(link-discord|discord-linked|discord-link-error)$/)?.[1];
 discordHash &&
   (discordHash === 'link-discord' && store.set('pendingDiscord', true),
   history.replaceState(null, '', location.pathname + location.search));
+/** Asks the server for the Discord roles link (/auth/discord-roles/start) and goes there; on the old address it moves first. */
 async function startDiscordLink() {
   try {
     if (onOldAddress) return moveNow();
-    const e = await fetch('/auth/discord-roles/start', {
+    const response = await fetch('/auth/discord-roles/start', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -926,111 +1156,130 @@ async function startDiscordLink() {
         token: me.token,
       }),
     });
-    if (!e.ok) throw new Error(e.status === 401 ? 'Sign in first, then link Discord.' : 'Linking is not available right now.');
-    location.href = (await e.json()).url;
-  } catch (e) {
-    toast(e.message);
+    if (!response.ok)
+      throw new Error(response.status === 401 ? 'Sign in first, then link Discord.' : 'Linking is not available right now.');
+    location.href = (await response.json()).url;
+  } catch (error) {
+    toast(error.message);
   }
 }
+/** The profile's Discord box (when the account can link): "Link your rank to Discord", or what the link does and Unlink. */
 function renderDiscordBox() {
-  const e = byId('discordBox'),
-    t = me.discord;
-  if (((e.hidden = !t?.linkable), e.hidden)) return;
-  const n = el('button', t.linked ? 'ghost small' : 'small', t.linked ? 'Unlink' : 'Link your rank to Discord');
-  ((n.type = 'button'),
-    (n.onclick = () =>
-      t.linked
+  const box = byId('discordBox'),
+    discord = me.discord;
+  if (((box.hidden = !discord?.linkable), box.hidden)) return;
+  const button = el('button', discord.linked ? 'ghost small' : 'small', discord.linked ? 'Unlink' : 'Link your rank to Discord');
+  ((button.type = 'button'),
+    (button.onclick = () =>
+      discord.linked
         ? send({
             t: 'discordUnlink',
           })
         : startDiscordLink()),
-    e.replaceChildren(
+    box.replaceChildren(
       el('label', '', 'Discord'),
       el(
         'p',
         'muted small',
-        t.linked
-          ? `Linked${t.name ? ` to ${t.name}` : ''}: your rank, wins and medallions show on your Discord profile, and the PB Discord gives roles for them.`
+        discord.linked
+          ? `Linked${discord.name ? ` to ${discord.name}` : ''}: your rank, wins and medallions show on your Discord profile, and the PB Discord gives roles for them.`
           : 'Show your rank on your Discord profile and get rank roles in the PB Discord.',
       ),
-      n,
+      button,
     ));
 }
 {
-  const e = location.hash.match(/^#(room|cup)=([A-Za-z0-9]{6}|S2|s2)$/);
-  e &&
-    (store.set(e[1] === 'room' ? 'pendingRoom' : 'pendingCup', e[2].toUpperCase()),
+  // #room=CODE or #cup=CODE (6 letters and digits, or the championship's S2): kept as pendingRoom / pendingCup, opened after the
+  // welcome, and taken off the address.
+  const match = location.hash.match(/^#(room|cup)=([A-Za-z0-9]{6}|S2|s2)$/);
+  match &&
+    (store.set(match[1] === 'room' ? 'pendingRoom' : 'pendingCup', match[2].toUpperCase()),
     history.replaceState(null, '', location.pathname + location.search));
 }
+// #replay=N: a replay to play once the page is up. justSignedIn: the page came back from a sign-in that worked (hello says so).
 const hashReplayId = +(location.hash.match(/^#replay=(\d{1,9})$/)?.[1] || 0);
 hashReplayId && history.replaceState(null, '', location.pathname + location.search);
 let justSignedIn = !!signinHash && !signinHash[1];
 signinHash && history.replaceState(null, '', location.pathname + location.search);
-async function startSignIn(e) {
+/** Starts a sign-in with a provider: /auth/start gives the provider's page to go to. On the old address it moves first. */
+async function startSignIn(provider) {
   try {
     if (onOldAddress) return moveNow();
-    const n = await (
+    const answer = await (
       await fetch('/auth/start', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          provider: e,
+          provider: provider,
           token: me.token,
         }),
       })
     ).json();
-    if (!n.url) throw new Error(n.error);
-    location.href = n.url;
-  } catch (t) {
-    toast(t.message || 'Sign-in is not available right now.');
+    if (!answer.url) throw new Error(answer.error);
+    location.href = answer.url;
+  } catch (error) {
+    toast(error.message || 'Sign-in is not available right now.');
   }
 }
-const signInButton = (e, t) => {
-  const n = el('button', e.id, t);
-  return ((n.type = 'button'), (n.onclick = () => startSignIn(e.id)), n);
+// a button (its class: the provider's id) that signs in with a provider
+const signInButton = (provider, label) => {
+  const button = el('button', provider.id, label);
+  return ((button.type = 'button'), (button.onclick = () => startSignIn(provider.id)), button);
 };
-function renderSignIn(e = '') {
+/**
+ * The welcome screen's sign-in part: the guest Start button (when guests may play), why to sign in, and a button per provider
+ * that keeps the typed name (when valid) and the trainer before it signs in.
+ * @param {string} [reason]  the line to show instead of the default one
+ */
+function renderSignIn(reason = '') {
   ((byId('startBtn').hidden = !authInfo.guests),
     (byId('signinBox').hidden = !authInfo.providers.length),
     (byId('newHere').hidden = authInfo.guests || !authInfo.providers.length),
     (byId('signinWhy').textContent =
-      e ||
+      reason ||
       (authInfo.guests
         ? 'Have an account? Sign in to keep your rating on any device.'
         : 'Sign in to play. Already have an account? Sign in with the same Discord or Google and you are back where you left off.')),
     byId('signinBtns').replaceChildren(
-      ...authInfo.providers.map((t) => {
-        const n = signInButton(t, `Sign in with ${t.name}`);
+      ...authInfo.providers.map((provider) => {
+        const button = signInButton(provider, `Sign in with ${provider.name}`);
         return (
-          (n.onclick = () => {
-            const a = squashSpaces(byId('nameInput').value);
-            (NAME_PATTERN.test(a) ? ((me.name = a), store.set('name', a)) : ((me.name = ''), store.set('name', '')),
+          (button.onclick = () => {
+            const typedName = squashSpaces(byId('nameInput').value);
+            (NAME_PATTERN.test(typedName) ? ((me.name = typedName), store.set('name', typedName)) : ((me.name = ''), store.set('name', '')),
               store.set('trainer', me.trainer),
-              startSignIn(t.id));
+              startSignIn(provider.id));
           }),
-          n
+          button
         );
       }),
     ));
 }
+// A welcome screen held back while a replay plays ({note}); closeReplay shows it.
 let pendingWelcome = null;
-function showWelcome(e) {
+/**
+ * The welcome screen: the name, the trainer picker and the sign-in part. Waits in pendingWelcome while a replay plays.
+ * @param {string} [note]  why to sign in (renderSignIn's reason)
+ */
+function showWelcome(note) {
   if (game?.replay) {
     pendingWelcome = {
-      note: e,
+      note: note,
     };
     return;
   }
   (show('welcome'),
-    renderTrainerPick(byId('trainerPick'), me.trainer, (t) => {
-      me.trainer = t;
+    renderTrainerPick(byId('trainerPick'), me.trainer, (trainer) => {
+      me.trainer = trainer;
     }),
     (byId('nameInput').value = me.name || ''),
     byId('nameInput').focus(),
-    renderSignIn(e));
+    renderSignIn(note));
 }
+// ---------------------------------------------------------------- emblems and badges
+// Tier -> [ball colour, the SVG marks drawn on the ball] for the season emblems.
 const TIER_BALLS = {
     'Poké Ball': ['#e3262f', ''],
     'Great Ball': ['#2f6fe0', '<path d="M5 7.5 8 4M19 7.5 16 4" stroke="#e3262f" stroke-width="2.2" stroke-linecap="round"/>'],
@@ -1041,130 +1290,162 @@ const TIER_BALLS = {
     ],
     Champion: ['#e8b81c', '<path d="m12 3.4 1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" fill="#fff6c8"/>'],
   },
-  seasonLabel = (e) => seasonName(e);
-function tierEmblem(e, t = false) {
-  const [n, a] = TIER_BALLS[e.tier] || TIER_BALLS['Poké Ball'],
-    s = el('span', 'emblem' + (t ? ' big' : ''));
+  // a season's name (ranks.js)
+  seasonLabel = (season) => seasonName(season);
+/**
+ * A season emblem: the tier's ball as an SVG, titled with the tier, season and format.
+ * @param {{tier: string, season: number, fmt: string}} emblem
+ * @param {boolean} [big]
+ */
+function tierEmblem(emblem, big = false) {
+  const [ballColor, marks] = TIER_BALLS[emblem.tier] || TIER_BALLS['Poké Ball'],
+    badge = el('span', 'emblem' + (big ? ' big' : ''));
   return (
-    (s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.4" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/><path d="M1.6 12a10.4 10.4 0 0 1 20.8 0z" fill="${n}" stroke="#0b0d16" stroke-width="1.6"/>${a}<path d="M1.6 12h20.8" stroke="#0b0d16" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/></svg>`),
-    (s.title = `${e.tier} \xB7 ${seasonLabel(e.season)} season \xB7 ${formatName(e.fmt)}`),
-    s
+    (badge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.4" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/><path d="M1.6 12a10.4 10.4 0 0 1 20.8 0z" fill="${ballColor}" stroke="#0b0d16" stroke-width="1.6"/>${marks}<path d="M1.6 12h20.8" stroke="#0b0d16" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/></svg>`),
+    (badge.title = `${emblem.tier} \xB7 ${seasonLabel(emblem.season)} season \xB7 ${formatName(emblem.fmt)}`),
+    badge
   );
 }
+// Makes the gradient ids in cupEmblem's SVGs unique on the page.
 let svgIdCount = 0;
-function cupEmblem(e, t = false) {
-  if (e.kind === 'asterra') {
-    const s = el('span', 'emblem cup' + (t ? ' big' : '')),
-      l = 'hc' + svgIdCount++;
+/**
+ * A tournament win as an emblem: a golden trophy, or a teal shield for the Asterra cup (kind 'asterra'); titled with the cup's name.
+ * @param {{kind?: string, name: string}} win
+ * @param {boolean} [big]
+ */
+function cupEmblem(win, big = false) {
+  if (win.kind === 'asterra') {
+    const badge = el('span', 'emblem cup' + (big ? ' big' : '')),
+      idPrefix = 'hc' + svgIdCount++;
     return (
-      (s.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${l}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe0c8"/><stop offset="1" stop-color="#11706a"/></linearGradient><linearGradient id="${l}s" x1="0" x2="1"><stop offset="0" stop-color="#9aa4b4"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#b8c0cc"/></linearGradient></defs><path d="M16 2 L28 7 V16 C28 23 22 28 16 30 C10 28 4 23 4 16 V7 Z" fill="url(#${l}g)" stroke="#06302c" stroke-width="1.5"/><path d="M9 20 L10 12 L13.5 15.5 L16 10 L18.5 15.5 L22 12 L23 20 Z" fill="url(#${l}s)" stroke="#2a3340" stroke-width="1"/><rect x="9" y="20.5" width="14" height="2.4" rx="1" fill="url(#${l}s)" stroke="#2a3340" stroke-width=".8"/></svg>`),
-      (s.title = e.name),
-      s
+      (badge.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${idPrefix}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe0c8"/><stop offset="1" stop-color="#11706a"/></linearGradient><linearGradient id="${idPrefix}s" x1="0" x2="1"><stop offset="0" stop-color="#9aa4b4"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#b8c0cc"/></linearGradient></defs><path d="M16 2 L28 7 V16 C28 23 22 28 16 30 C10 28 4 23 4 16 V7 Z" fill="url(#${idPrefix}g)" stroke="#06302c" stroke-width="1.5"/><path d="M9 20 L10 12 L13.5 15.5 L16 10 L18.5 15.5 L22 12 L23 20 Z" fill="url(#${idPrefix}s)" stroke="#2a3340" stroke-width="1"/><rect x="9" y="20.5" width="14" height="2.4" rx="1" fill="url(#${idPrefix}s)" stroke="#2a3340" stroke-width=".8"/></svg>`),
+      (badge.title = win.name),
+      badge
     );
   }
-  const n = el('span', 'emblem cup' + (t ? ' big' : '')),
-    a = 'tc' + svgIdCount++;
+  const badge = el('span', 'emblem cup' + (big ? ' big' : '')),
+    idPrefix = 'tc' + svgIdCount++;
   return (
-    (n.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${a}g" x1="0" x2="1"><stop offset="0" stop-color="#a86a00"/><stop offset=".28" stop-color="#ffd84a"/><stop offset=".45" stop-color="#fff3b0"/><stop offset=".62" stop-color="#ffc21a"/><stop offset="1" stop-color="#8f5600"/></linearGradient><linearGradient id="${a}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf33"/><stop offset="1" stop-color="#b87400"/></linearGradient><linearGradient id="${a}b" x1="0" x2="1"><stop offset="0" stop-color="#3b1f5c"/><stop offset=".5" stop-color="#6a3aa0"/><stop offset="1" stop-color="#2a1545"/></linearGradient></defs><path d="M8.6 6.2H4.4v2.6c0 3.6 2.6 6 6 6.4" fill="none" stroke="#4a2c00" stroke-width="3.4" stroke-linecap="round"/><path d="M23.4 6.2h4.2v2.6c0 3.6-2.6 6-6 6.4" fill="none" stroke="#4a2c00" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 6.2H4.4v2.6c0 3.6 2.6 6 6 6.4" fill="none" stroke="url(#${a}d)" stroke-width="1.8" stroke-linecap="round"/><path d="M23.4 6.2h4.2v2.6c0 3.6-2.6 6-6 6.4" fill="none" stroke="url(#${a}d)" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 3.2h16.8v5.6c0 5.6-3.6 9.4-8.4 9.8-4.8-.4-8.4-4.2-8.4-9.8z" fill="url(#${a}g)" stroke="#4a2c00" stroke-width="1.1" stroke-linejoin="round"/><rect x="7.2" y="2.4" width="17.6" height="2.3" rx="1.1" fill="url(#${a}d)" stroke="#4a2c00" stroke-width="1"/><path d="M10 6v3c0 3.2 1.4 5.6 3.4 7" fill="none" stroke="#fffbe0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/><path d="m16 6.4 1.25 2.55 2.8.4-2.03 1.98.48 2.8L16 12.8l-2.5 1.33.48-2.8-2.03-1.98 2.8-.4z" fill="#fffbe6" stroke="#a86a00" stroke-width=".6" stroke-linejoin="round"/><path d="M14.2 18.4h3.6l-.5 3.2h-2.6z" fill="url(#${a}g)" stroke="#4a2c00" stroke-width="1"/><rect x="11.6" y="21.2" width="8.8" height="2" rx=".9" fill="url(#${a}d)" stroke="#4a2c00" stroke-width="1"/><path d="M9.4 23.6h13.2l1.2 5.6H8.2z" fill="url(#${a}b)" stroke="#1a0b2e" stroke-width="1" stroke-linejoin="round"/><rect x="12.4" y="25.2" width="7.2" height="2.4" rx=".5" fill="url(#${a}g)" stroke="#4a2c00" stroke-width=".6"/><rect x="7.4" y="28.8" width="17.2" height="1.8" rx=".8" fill="url(#${a}d)" stroke="#4a2c00" stroke-width="1"/></svg>`),
-    (n.title = e.name),
-    n
+    (badge.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="${idPrefix}g" x1="0" x2="1"><stop offset="0" stop-color="#a86a00"/><stop offset=".28" stop-color="#ffd84a"/><stop offset=".45" stop-color="#fff3b0"/><stop offset=".62" stop-color="#ffc21a"/><stop offset="1" stop-color="#8f5600"/></linearGradient><linearGradient id="${idPrefix}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf33"/><stop offset="1" stop-color="#b87400"/></linearGradient><linearGradient id="${idPrefix}b" x1="0" x2="1"><stop offset="0" stop-color="#3b1f5c"/><stop offset=".5" stop-color="#6a3aa0"/><stop offset="1" stop-color="#2a1545"/></linearGradient></defs><path d="M8.6 6.2H4.4v2.6c0 3.6 2.6 6 6 6.4" fill="none" stroke="#4a2c00" stroke-width="3.4" stroke-linecap="round"/><path d="M23.4 6.2h4.2v2.6c0 3.6-2.6 6-6 6.4" fill="none" stroke="#4a2c00" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 6.2H4.4v2.6c0 3.6 2.6 6 6 6.4" fill="none" stroke="url(#${idPrefix}d)" stroke-width="1.8" stroke-linecap="round"/><path d="M23.4 6.2h4.2v2.6c0 3.6-2.6 6-6 6.4" fill="none" stroke="url(#${idPrefix}d)" stroke-width="1.8" stroke-linecap="round"/><path d="M7.6 3.2h16.8v5.6c0 5.6-3.6 9.4-8.4 9.8-4.8-.4-8.4-4.2-8.4-9.8z" fill="url(#${idPrefix}g)" stroke="#4a2c00" stroke-width="1.1" stroke-linejoin="round"/><rect x="7.2" y="2.4" width="17.6" height="2.3" rx="1.1" fill="url(#${idPrefix}d)" stroke="#4a2c00" stroke-width="1"/><path d="M10 6v3c0 3.2 1.4 5.6 3.4 7" fill="none" stroke="#fffbe0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/><path d="m16 6.4 1.25 2.55 2.8.4-2.03 1.98.48 2.8L16 12.8l-2.5 1.33.48-2.8-2.03-1.98 2.8-.4z" fill="#fffbe6" stroke="#a86a00" stroke-width=".6" stroke-linejoin="round"/><path d="M14.2 18.4h3.6l-.5 3.2h-2.6z" fill="url(#${idPrefix}g)" stroke="#4a2c00" stroke-width="1"/><rect x="11.6" y="21.2" width="8.8" height="2" rx=".9" fill="url(#${idPrefix}d)" stroke="#4a2c00" stroke-width="1"/><path d="M9.4 23.6h13.2l1.2 5.6H8.2z" fill="url(#${idPrefix}b)" stroke="#1a0b2e" stroke-width="1" stroke-linejoin="round"/><rect x="12.4" y="25.2" width="7.2" height="2.4" rx=".5" fill="url(#${idPrefix}g)" stroke="#4a2c00" stroke-width=".6"/><rect x="7.4" y="28.8" width="17.2" height="1.8" rx=".8" fill="url(#${idPrefix}d)" stroke="#4a2c00" stroke-width="1"/></svg>`),
+    (badge.title = win.name),
+    badge
   );
 }
-const appendLeagueTags = (e, t, n = false) => {
-    const a = (t || []).map((s) => leagueTag(s?.league, n || t.length > 1)).filter(Boolean);
-    a.length && e.append(...a);
+// appendLeagueTags: appends the league tag (league.js) of each player that has one, small when asked or when there are several.
+// appendCupEmblems: appends a cupEmblem per tournament win. placingBadge: a season placing badge (#1, #2, #3), titled with the
+// season and format. appendPlacings: appends the placing badges, newest season first, then best place first.
+const appendLeagueTags = (element, players, small = false) => {
+    const tags = (players || []).map((player) => leagueTag(player?.league, small || players.length > 1)).filter(Boolean);
+    tags.length && element.append(...tags);
   },
-  appendCupEmblems = (e, t) => {
-    for (const n of t || []) e.append(cupEmblem(n));
+  appendCupEmblems = (element, wins) => {
+    for (const win of wins || []) element.append(cupEmblem(win));
   },
-  placingBadge = (e, t = false) => {
-    const n = el('span', `placing p${e.place}${t ? ' big' : ''}`, `#${e.place}`);
-    return ((n.title = `${seasonLabel(e.season)} \xB7 ${formatName(e.fmt)} \xB7 #${e.place}`), n);
+  placingBadge = (placing, big = false) => {
+    const badge = el('span', `placing p${placing.place}${big ? ' big' : ''}`, `#${placing.place}`);
+    return ((badge.title = `${seasonLabel(placing.season)} \xB7 ${formatName(placing.fmt)} \xB7 #${placing.place}`), badge);
   },
-  appendPlacings = (e, t) => {
-    for (const n of (t || []).slice().sort((a, s) => (s.season > a.season) - (s.season < a.season) || a.place - s.place))
-      e.append(placingBadge(n));
+  appendPlacings = (element, placings) => {
+    for (const placing of (placings || []).slice().sort((a, b) => (b.season > a.season) - (b.season < a.season) || a.place - b.place))
+      element.append(placingBadge(placing));
   };
+// ---------------------------------------------------------------- challenges
+// The daily and weekly challenges and the Star Road state, from the server's 'challenges' message.
 let challenges = null;
-const timeLeftText = (e) => {
-  const t = Math.max(0, Math.round((e - Date.now()) / 36e5));
-  return t >= 48 ? `${Math.round(t / 24)} days` : `${t} h`;
+// the time until a moment: "N h", or "N days" from 48 hours
+const timeLeftText = (endsAt) => {
+  const hours = Math.max(0, Math.round((endsAt - Date.now()) / 36e5));
+  return hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} h`;
 };
+/**
+ * The challenges box (#chBox): a header with the stars and title, and when open (store 'chFolded', folded at first) the next Star
+ * Road reward and two columns: today's challenges (1 star each) and this week's (3 stars each), each with its progress bar.
+ */
 function renderChallenges() {
-  const e = byId('chBox');
+  const box = byId('chBox');
   if (!challenges) {
-    e.hidden = true;
+    box.hidden = true;
     return;
   }
-  const t = (u, h) =>
-      u.map((m) => {
-        const f = el('div', 'ch ' + h + (m.done ? ' done' : '')),
-          y = el('i');
-        y.style.width = `${(m.n / m.goal) * 100}%`;
-        const k = el('span', 'prog');
-        return (k.append(y), f.append(el('span', 'txt', m.text), el('span', 'cnt', m.done ? '✓' : `${m.n}/${m.goal}`), k), f);
+  const challengeRows = (list, kind) =>
+      list.map((challenge) => {
+        const row = el('div', 'ch ' + kind + (challenge.done ? ' done' : '')),
+          fill = el('i');
+        fill.style.width = `${(challenge.n / challenge.goal) * 100}%`;
+        const bar = el('span', 'prog');
+        return (
+          bar.append(fill),
+          row.append(el('span', 'txt', challenge.text), el('span', 'cnt', challenge.done ? '✓' : `${challenge.n}/${challenge.goal}`), bar),
+          row
+        );
       }),
-    n = store.get('chFolded', true),
-    a = (u) => u.filter((h) => h.done).length,
-    s = el('button', 'chhead');
+    isFolded = store.get('chFolded', true),
+    doneCount = (list) => list.filter((challenge) => challenge.done).length,
+    header = el('button', 'chhead');
   if (
-    ((s.type = 'button'),
-    s.setAttribute('aria-expanded', String(!n)),
-    s.append(
+    ((header.type = 'button'),
+    header.setAttribute('aria-expanded', String(!isFolded)),
+    header.append(
       el('b', '', 'Challenges'),
       el('span', 'stars', `\u2605 ${challenges.stars}${challenges.title ? ` \xB7 ${challenges.title}` : ''}`),
       el(
         'span',
         'muted small',
-        n
-          ? `today ${a(challenges.day.list)}/${challenges.day.list.length} \xB7 week ${a(challenges.week.list)}/${challenges.week.list.length}`
+        isFolded
+          ? `today ${doneCount(challenges.day.list)}/${challenges.day.list.length} \xB7 week ${doneCount(challenges.week.list)}/${challenges.week.list.length}`
           : challenges.next
             ? `${challenges.next.stars - challenges.stars} \u2605 to ${challenges.next.title}`
             : '',
       ),
       el('span', 'grow'),
-      el('span', 'chev', n ? '▸' : '▾'),
+      el('span', 'chev', isFolded ? '▸' : '▾'),
     ),
-    (s.onclick = () => {
-      (store.set('chFolded', !n), renderChallenges());
+    (header.onclick = () => {
+      (store.set('chFolded', !isFolded), renderChallenges());
     }),
-    n)
+    isFolded)
   ) {
-    (e.replaceChildren(s), (e.hidden = false));
+    (box.replaceChildren(header), (box.hidden = false));
     return;
   }
-  const l = nextReward(challenges.stars),
-    r = el(
+  const reward = nextReward(challenges.stars),
+    roadLine = el(
       'div',
       'muted small chroad',
-      l ? `Next reward at ${l.stars} \u2605: ${KINDS[l.kind]} \xB7 ${l.name} (see your trainer panel)` : 'Every Star Road reward unlocked.',
+      reward
+        ? `Next reward at ${reward.stars} \u2605: ${KINDS[reward.kind]} \xB7 ${reward.name} (see your trainer panel)`
+        : 'Every Star Road reward unlocked.',
     ),
-    d = el('div', 'chcol'),
-    c = el('div', 'chcol');
-  (d.append(
+    dayColumn = el('div', 'chcol'),
+    weekColumn = el('div', 'chcol');
+  (dayColumn.append(
     el('div', 'chsub', `Today \xB7 new in ${timeLeftText(challenges.day.ends)} \xB7 1 \u2605 each`),
-    ...t(challenges.day.list, 'daily'),
+    ...challengeRows(challenges.day.list, 'daily'),
   ),
-    c.append(
+    weekColumn.append(
       el('div', 'chsub', `This week \xB7 new in ${timeLeftText(challenges.week.ends)} \xB7 3 \u2605 each`),
-      ...t(challenges.week.list, 'weekly'),
+      ...challengeRows(challenges.week.list, 'weekly'),
     ));
-  const p = el('div', 'chcols');
-  (p.append(d, c), e.replaceChildren(s, r, p), (e.hidden = false));
+  const columns = el('div', 'chcols');
+  (columns.append(dayColumn, weekColumn), box.replaceChildren(header, roadLine, columns), (box.hidden = false));
 }
+// ---------------------------------------------------------------- the Season Championship
+// The player's Season Championship state, from the server's 'champ' message (see renderChamp). dateTimeText: a short local date
+// and time (weekday, day, month, hour and minute).
 let champ = null;
-const dateTimeText = (e) =>
-  new Date(e).toLocaleString(void 0, {
+const dateTimeText = (time) =>
+  new Date(time).toLocaleString(void 0, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   });
-function onChamp(e) {
-  ((champ = e.champ),
-    e.error && toast(e.error),
-    e.ok && toast(e.ok),
+/** The server's championship answer: keeps it, shows its error or ok line, redraws, and asks again in 8 s while it is pending. */
+function onChamp(message) {
+  ((champ = message.champ),
+    message.error && toast(message.error),
+    message.ok && toast(message.ok),
     renderChamp(),
     champ.pending &&
       setTimeout(
@@ -1175,166 +1456,180 @@ function onChamp(e) {
         8e3,
       ));
 }
+/**
+ * The Season Championship box (#champBox), folded or open (store 'champFolded'). The header shows the cup's name, your standing and
+ * the next date. Open: how it works, where you stand, the team you would play with (entered, from the cut-off list, or your
+ * most-used ranked team), "Enter the team on screen" (champEnter) and back to the most-used one (champWithdraw) while entries are
+ * open, the "keep me out" box (champOptOut) before the cut-off, and the bracket button once the list is final.
+ */
 function renderChamp() {
-  const e = byId('champBox');
+  const box = byId('champBox');
   if (!champ) {
-    e.hidden = true;
+    box.hidden = true;
     return;
   }
-  const t = champ,
-    n = store.get('champFolded', false),
-    a = t.entry,
-    s = el('button', 'chhead');
-  ((s.type = 'button'), s.setAttribute('aria-expanded', String(!n)));
-  const l = t.pending
+  const state = champ,
+    isFolded = store.get('champFolded', false),
+    entry = state.entry,
+    header = el('button', 'chhead');
+  ((header.type = 'button'), header.setAttribute('aria-expanded', String(!isFolded)));
+  const standing = state.pending
     ? '…'
-    : t.optOut
+    : state.optOut
       ? 'staying out'
-      : t.place
-        ? `seed #${t.place}${t.closed ? '' : ' right now'}`
-        : t.closed
+      : state.place
+        ? `seed #${state.place}${state.closed ? '' : ' right now'}`
+        : state.closed
           ? 'not in'
           : 'not in yet';
   if (
-    (s.append(
-      el('b', '', `\u{1F3C6} ${t.name}`),
-      el('span', 'stars', l),
+    (header.append(
+      el('b', '', `\u{1F3C6} ${state.name}`),
+      el('span', 'stars', standing),
       el(
         'span',
         'muted small',
-        t.closed
-          ? t.startsAt
-            ? `${t.resumes ? 'resumes' : 'starts'} ${dateTimeText(t.startsAt)}${t.teamsOpen && t.place ? ` \xB7 change your team by ${dateTimeText(t.teamsUntil)}` : ''}`
+        state.closed
+          ? state.startsAt
+            ? `${state.resumes ? 'resumes' : 'starts'} ${dateTimeText(state.startsAt)}${state.teamsOpen && state.place ? ` \xB7 change your team by ${dateTimeText(state.teamsUntil)}` : ''}`
             : 'list is final'
-          : t.cutoff
-            ? `lock your team by ${dateTimeText(t.cutoff)}`
+          : state.cutoff
+            ? `lock your team by ${dateTimeText(state.cutoff)}`
             : 'cut-off date coming soon',
       ),
       el('span', 'grow'),
-      el('span', 'chev', n ? '▸' : '▾'),
+      el('span', 'chev', isFolded ? '▸' : '▾'),
     ),
-    (s.onclick = () => {
-      (store.set('champFolded', !n), renderChamp());
+    (header.onclick = () => {
+      (store.set('champFolded', !isFolded), renderChamp());
     }),
-    n)
+    isFolded)
   ) {
-    (e.replaceChildren(s), (e.hidden = false));
+    (box.replaceChildren(header), (box.hidden = false));
     return;
   }
-  const r = t.startsAt ? dateTimeText(t.startsAt) : 'date coming soon',
-    d = [
-      s,
+  const startText = state.startsAt ? dateTimeText(state.startsAt) : 'date coming soon',
+    parts = [
+      header,
       el(
         'p',
         'small',
-        `The top ${t.size} players of the ${formatName(t.format)} ladder ${t.closed ? 'at the cut-off play' : 'at the cut-off will play'} a live ${t.size}-player double-elimination tournament here on the site (${r}), streamed on the PB YouTube channel.${t.resumes ? ` It already started: the matches played so far count, and it resumes from where it left off with the same ${t.size} qualified players.` : ''}${t.teamsOpen ? ` Teams are open again: the qualified players can change their team until ${dateTimeText(t.teamsUntil)}. Then teams lock.` : ''} Lose once and you drop to the losers bracket; lose twice and you're out. Have the site open on the day: if you're not there, the bot plays your matches for you. ${t.closed ? (t.place ? `You play with ${t.teamsOpen ? 'the team you enter here before the deadline (first = lead, same team all tournament), or else ' : ''}your team from the cut-off list.` : '') : `You play with your locked team: the one you enter here (first = lead, same team all tournament), or else your most-used ${formatName(t.format)} ranked team this season.`}`,
+        `The top ${state.size} players of the ${formatName(state.format)} ladder ${state.closed ? 'at the cut-off play' : 'at the cut-off will play'} a live ${state.size}-player double-elimination tournament here on the site (${startText}), streamed on the PB YouTube channel.${state.resumes ? ` It already started: the matches played so far count, and it resumes from where it left off with the same ${state.size} qualified players.` : ''}${state.teamsOpen ? ` Teams are open again: the qualified players can change their team until ${dateTimeText(state.teamsUntil)}. Then teams lock.` : ''} Lose once and you drop to the losers bracket; lose twice and you're out. Have the site open on the day: if you're not there, the bot plays your matches for you. ${state.closed ? (state.place ? `You play with ${state.teamsOpen ? 'the team you enter here before the deadline (first = lead, same team all tournament), or else ' : ''}your team from the cut-off list.` : '') : `You play with your locked team: the one you enter here (first = lead, same team all tournament), or else your most-used ${formatName(state.format)} ranked team this season.`}`,
       ),
     ],
-    c = {
+    // why you are not in, by the server's blocker code (a blocker with a '/', games played of games needed, gets its own line)
+    blockerTexts = {
       banned: 'This account cannot take part.',
       'not signed in': 'Sign in with Discord or Google to take part.',
-      'no team': `Play ${formatName(t.format)} ranked battles this season so you have a team, or enter one below.`,
+      'no team': `Play ${formatName(state.format)} ranked battles this season so you have a team, or enter one below.`,
     },
-    p = t.pending
+    standText = state.pending
       ? 'Working out your place…'
-      : t.optOut
+      : state.optOut
         ? "You chose to stay out, so you won't be in the bracket."
-        : t.closed
-          ? t.place
-            ? `You're in! Seed #${t.place} of ${t.size}.${t.teamsOpen ? ` You can change your team until ${dateTimeText(t.teamsUntil)}: build it above and press "Enter the team on screen".` : ''}`
+        : state.closed
+          ? state.place
+            ? `You're in! Seed #${state.place} of ${state.size}.${state.teamsOpen ? ` You can change your team until ${dateTimeText(state.teamsUntil)}: build it above and press "Enter the team on screen".` : ''}`
             : 'You did not qualify this time.'
-          : t.place
-            ? `If the list were taken now, you'd be seed #${t.place} of ${t.size}.`
-            : t.blocker && t.blocker.includes('/')
-              ? `Play ${t.minGames} ${formatName(t.format)} ranked battles this season to qualify (${t.games}/${t.minGames}).`
-              : c[t.blocker] || `Not in the top ${t.size} right now: keep climbing the ${formatName(t.format)} ladder.`;
-  d.push(el('p', 'champstand', p));
-  const u =
-    t.team ||
-    (a && {
-      ...a,
+          : state.place
+            ? `If the list were taken now, you'd be seed #${state.place} of ${state.size}.`
+            : state.blocker && state.blocker.includes('/')
+              ? `Play ${state.minGames} ${formatName(state.format)} ranked battles this season to qualify (${state.games}/${state.minGames}).`
+              : blockerTexts[state.blocker] ||
+                `Not in the top ${state.size} right now: keep climbing the ${formatName(state.format)} ladder.`;
+  parts.push(el('p', 'champstand', standText));
+  const team =
+    state.team ||
+    (entry && {
+      ...entry,
       source: 'entered',
     });
-  if (u && !t.optOut) {
-    const h = el('div', 'champteam');
-    (u.mons.forEach((m, f) => {
-      const y = el('span', 'champmon');
-      (y.append(monImage(m), el('span', '', `${f === 0 ? 'Lead: ' : ''}${displayName(m)}${u.gimmick?.mon === f ? ' (Mega)' : ''}`)),
-        h.append(y));
+  if (team && !state.optOut) {
+    const teamRow = el('div', 'champteam');
+    (team.mons.forEach((key, index) => {
+      const chip = el('span', 'champmon');
+      (chip.append(
+        monImage(key),
+        el('span', '', `${index === 0 ? 'Lead: ' : ''}${displayName(key)}${team.gimmick?.mon === index ? ' (Mega)' : ''}`),
+      ),
+        teamRow.append(chip));
     }),
-      d.push(
+      parts.push(
         el(
           'div',
           'muted small',
-          u.source === 'entered'
-            ? `Your entered team${a ? ` (${dateTimeText(a.at)})` : ''}:`
-            : u.source === 'list'
-              ? `Your team from the cut-off list${t.teamsOpen ? ' (enter one to change it)' : ''}:`
-              : `Your most-used ${formatName(t.format)} ranked team${t.closed ? '' : ' (enter one to choose)'}:`,
+          team.source === 'entered'
+            ? `Your entered team${entry ? ` (${dateTimeText(entry.at)})` : ''}:`
+            : team.source === 'list'
+              ? `Your team from the cut-off list${state.teamsOpen ? ' (enter one to change it)' : ''}:`
+              : `Your most-used ${formatName(state.format)} ranked team${state.closed ? '' : ' (enter one to choose)'}:`,
         ),
-        h,
+        teamRow,
       ));
   }
-  if (!t.closed || (t.teamsOpen && t.place)) {
-    const h = el('div', 'row wrap');
-    if (!t.optOut && (t.closed || t.blocker !== 'not signed in')) {
-      const m = currentTeam(),
-        f = format === t.format && m.mons.length === FORMATS[t.format] && !teamProblem(m),
-        y = el('button', 'primary', a ? 'Replace with the team on screen' : 'Enter the team on screen');
+  if (!state.closed || (state.teamsOpen && state.place)) {
+    const buttonRow = el('div', 'row wrap');
+    if (!state.optOut && (state.closed || state.blocker !== 'not signed in')) {
+      const screenTeam = currentTeam(),
+        canEnter = format === state.format && screenTeam.mons.length === FORMATS[state.format] && !teamProblem(screenTeam),
+        enterButton = el('button', 'primary', entry ? 'Replace with the team on screen' : 'Enter the team on screen');
       if (
-        ((y.type = 'button'),
-        (y.disabled = !f),
-        (y.onclick = () =>
+        ((enterButton.type = 'button'),
+        (enterButton.disabled = !canEnter),
+        (enterButton.onclick = () =>
           send({
             t: 'champEnter',
-            team: teamForServer(m),
+            team: teamForServer(screenTeam),
           })),
-        h.append(y),
-        a)
+        buttonRow.append(enterButton),
+        entry)
       ) {
-        const k = el('button', 'ghost', t.closed ? 'Keep my cut-off team' : 'Use my most-used team');
-        ((k.type = 'button'),
-          (k.onclick = () =>
+        const withdrawButton = el('button', 'ghost', state.closed ? 'Keep my cut-off team' : 'Use my most-used team');
+        ((withdrawButton.type = 'button'),
+          (withdrawButton.onclick = () =>
             send({
               t: 'champWithdraw',
             })),
-          h.append(k));
+          buttonRow.append(withdrawButton));
       }
-      (d.push(h),
-        f ||
-          d.push(
+      (parts.push(buttonRow),
+        canEnter ||
+          parts.push(
             el(
               'p',
               'muted small',
-              format !== t.format
-                ? `To enter a team: switch the format above to ${formatName(t.format)} and build a full team.`
-                : `To enter this team: ${teamProblem(m) || 'build a full team above'}.`,
+              format !== state.format
+                ? `To enter a team: switch the format above to ${formatName(state.format)} and build a full team.`
+                : `To enter this team: ${teamProblem(screenTeam) || 'build a full team above'}.`,
             ),
           ));
     }
-    if (!t.closed) {
-      const m = el('label', 'champok'),
-        f = el('input');
-      ((f.type = 'checkbox'),
-        (f.checked = t.optOut),
-        (f.onchange = () =>
+    if (!state.closed) {
+      const optOutLabel = el('label', 'champok'),
+        checkbox = el('input');
+      ((checkbox.type = 'checkbox'),
+        (checkbox.checked = state.optOut),
+        (checkbox.onchange = () =>
           send({
             t: 'champOptOut',
-            out: f.checked,
+            out: checkbox.checked,
           })),
-        m.append(f, el('span', '', ' Keep me out of the championship and its stream (you will not be in the bracket).')),
-        d.push(m));
+        optOutLabel.append(checkbox, el('span', '', ' Keep me out of the championship and its stream (you will not be in the bracket).')),
+        parts.push(optOutLabel));
     }
   }
-  if (t.closed) {
-    const h = el('button', 'primary', '🏆 Open the championship bracket');
-    ((h.type = 'button'), (h.onclick = openChampBracket), d.push(h));
+  if (state.closed) {
+    const bracketButton = el('button', 'primary', '🏆 Open the championship bracket');
+    ((bracketButton.type = 'button'), (bracketButton.onclick = openChampBracket), parts.push(bracketButton));
   }
-  (e.replaceChildren(...d), (e.hidden = false));
+  (box.replaceChildren(...parts), (box.hidden = false));
 }
+// The championship runs as a tournament with this code. champLive: the server's 'champLock' message (lock: online play is closed,
+// stream: the YouTube link, name). titleBlinkTimer: blinks the tab title while your championship match is next.
 const CHAMP_CUP_CODE = 'S2';
 let champLive = null,
   titleBlinkTimer = null;
+/** Opens the championship's bracket (asks for its tournament with cupView). */
 function openChampBracket() {
   (unlockAudio(),
     (cupRequested = true),
@@ -1343,160 +1638,184 @@ function openChampBracket() {
       code: CHAMP_CUP_CODE,
     }));
 }
+/** The banner shown while the championship is live or streamed: its name, whether online play is closed, Bracket and Watch. */
 function renderChampBanner() {
-  const e = byId('champBanner');
-  if (!e) return;
-  const t = champLive;
-  if (((e.hidden = !t?.lock && !t?.stream), e.hidden)) return;
-  const n = el('button', 'primary small', 'Bracket');
-  n.onclick = openChampBracket;
-  const a = t.lock
+  const banner = byId('champBanner');
+  if (!banner) return;
+  const live = champLive;
+  if (((banner.hidden = !live?.lock && !live?.stream), banner.hidden)) return;
+  const bracketButton = el('button', 'primary small', 'Bracket');
+  bracketButton.onclick = openChampBracket;
+  const parts = live.lock
     ? [
-        el('b', '', `\u{1F3C6} The ${t.name} is live!`),
+        el('b', '', `\u{1F3C6} The ${live.name} is live!`),
         el('span', 'grow small', ' Online play is closed until it ends. Practice and the Battle Tower are open.'),
-        n,
+        bracketButton,
       ]
-    : [el('b', '', `\u{1F3C6} The ${t.name}`), el('span', 'grow small', ' Watch it live on YouTube, with chat betting.'), n];
-  if (t.stream) {
-    const s = el('a', 'button small', '▶ Watch on YouTube');
-    ((s.href = t.stream), (s.target = '_blank'), (s.rel = 'noopener'), a.splice(2, 0, s));
+    : [el('b', '', `\u{1F3C6} The ${live.name}`), el('span', 'grow small', ' Watch it live on YouTube, with chat betting.'), bracketButton];
+  if (live.stream) {
+    const watchLink = el('a', 'button small', '▶ Watch on YouTube');
+    ((watchLink.href = live.stream), (watchLink.target = '_blank'), (watchLink.rel = 'noopener'), parts.splice(2, 0, watchLink));
   }
-  e.replaceChildren(...a);
+  banner.replaceChildren(...parts);
 }
-function onChampCall(e) {
+/**
+ * Your championship match is next (the server's 'champCall'): a sound and, while it is calling, a toast and the bracket (when not
+ * in a battle). In a hidden tab the title blinks every second until the tab is shown again.
+ */
+function onChampCall(message) {
   if (
     (playSfx('ready', 1),
-    e.phase === 'calling' && (toast('Your championship match is next! Press Ready.'), game || openChampBracket()),
+    message.phase === 'calling' && (toast('Your championship match is next! Press Ready.'), game || openChampBracket()),
     !document.hidden || titleBlinkTimer)
   )
     return;
-  const t = document.title;
-  let n = false;
+  const originalTitle = document.title;
+  let blinkOn = false;
   titleBlinkTimer = setInterval(() => {
-    ((n = !n), (document.title = n ? '🏆 Your match!' : t));
+    ((blinkOn = !blinkOn), (document.title = blinkOn ? '🏆 Your match!' : originalTitle));
   }, 1e3);
-  const a = () => {
+  const stopBlinking = () => {
     document.hidden ||
-      (clearInterval(titleBlinkTimer), (titleBlinkTimer = null), (document.title = t), document.removeEventListener('visibilitychange', a));
+      (clearInterval(titleBlinkTimer),
+      (titleBlinkTimer = null),
+      (document.title = originalTitle),
+      document.removeEventListener('visibilitychange', stopBlinking));
   };
-  document.addEventListener('visibilitychange', a);
+  document.addEventListener('visibilitychange', stopBlinking);
 }
-const champAdmin = (e, t = {}) =>
+// champAdmin: sends an admin action for the championship (adminChampRun). groupMinutes: about how long a group of matches takes.
+const champAdmin = (action, extra = {}) =>
     send({
       t: 'adminChampRun',
       token: me.token,
-      act: e,
-      ...t,
+      act: action,
+      ...extra,
     }),
-  groupMinutes = (e) => (e === '3v3' ? 3 : 6);
-function renderChampStatus(e) {
-  const t = byId('cupMe'),
-    n = e.champ,
-    a = n.me,
-    s = n.group,
-    l = [],
-    r =
-      s && e.state === 'running'
-        ? `Group ${s.n} \xB7 ${s.matches.length} match${s.matches.length > 1 ? 'es' : ''} at once \xB7 ${s.phase === 'calling' ? `starting in ${Math.max(0, Math.ceil(((s.callEndsAt || Date.now()) - Date.now()) / 1e3))} s (${s.ready}/${s.of} ready)` : s.phase === 'playing' ? 'playing now' : 'done'}${n.paused ? ' · paused' : ''} \xB7 ${n.playersIn} players left`
+  groupMinutes = (formatId) => (formatId === '3v3' ? 3 : 6);
+/**
+ * The championship tournament's own box (#cupMe): before the start your seed and what to expect; while it runs your next match
+ * (how many groups until it), the Ready button when it is two groups away or less, a pause notice, the stream link; and for
+ * admins the start, pause, lock, stream link, stream view, recap and broadcast scene buttons.
+ * @param {object} cup  me.cup of a championship tournament (cup.champ: the championship's state)
+ */
+function renderChampStatus(cup) {
+  const box = byId('cupMe'),
+    champState = cup.champ,
+    myState = champState.me,
+    group = champState.group,
+    parts = [],
+    groupLine =
+      group && cup.state === 'running'
+        ? `Group ${group.n} \xB7 ${group.matches.length} match${group.matches.length > 1 ? 'es' : ''} at once \xB7 ${group.phase === 'calling' ? `starting in ${Math.max(0, Math.ceil(((group.callEndsAt || Date.now()) - Date.now()) / 1e3))} s (${group.ready}/${group.of} ready)` : group.phase === 'playing' ? 'playing now' : 'done'}${champState.paused ? ' · paused' : ''} \xB7 ${champState.playersIn} players left`
         : '';
-  if (!n.started)
-    l.push(
-      el('b', '', e.you >= 0 ? `You're in! Seed #${e.you + 1} of ${e.players.length}.` : `${e.players.length} players qualified.`),
+  if (!champState.started)
+    parts.push(
+      el('b', '', cup.you >= 0 ? `You're in! Seed #${cup.you + 1} of ${cup.players.length}.` : `${cup.players.length} players qualified.`),
       el(
         'p',
         'muted small',
-        `${n.startsAt ? `Starts ${dateTimeText(n.startsAt)}. ` : ''}${e.you >= 0 ? 'Your path is in the bracket below (Find me). Keep this page open when it starts: when your match comes up you hear a sound and get a Ready button. If you are not here, your team fights on auto.' : 'The bracket below is set: see every path to the final. Once it starts, every live match is in it to watch.'}`,
+        `${champState.startsAt ? `Starts ${dateTimeText(champState.startsAt)}. ` : ''}${cup.you >= 0 ? 'Your path is in the bracket below (Find me). Keep this page open when it starts: when your match comes up you hear a sound and get a Ready button. If you are not here, your team fights on auto.' : 'The bracket below is set: see every path to the final. Once it starts, every live match is in it to watch.'}`,
       ),
     );
-  else if (e.state === 'done') l.push(el('b', '', `\u{1F3C6} Champion: ${e.champion}`));
-  else if (e.you < 0) l.push(el('b', '', "You're watching"), el('p', 'muted small', r));
-  else if (a?.out)
-    l.push(el('b', '', 'You are out. Thanks for playing!'), el('p', 'muted small', `You can keep watching the matches below. ${r}`));
-  else if (a) {
-    const d = e.rounds.flat().find((h) => h.mine && h.winner == null && !h.empty),
-      c = d && (d.my === 0 ? d.b : d.a),
-      p = a.next,
-      u = d?.live
+  else if (cup.state === 'done') parts.push(el('b', '', `\u{1F3C6} Champion: ${cup.champion}`));
+  else if (cup.you < 0) parts.push(el('b', '', "You're watching"), el('p', 'muted small', groupLine));
+  else if (myState?.out)
+    parts.push(
+      el('b', '', 'You are out. Thanks for playing!'),
+      el('p', 'muted small', `You can keep watching the matches below. ${groupLine}`),
+    );
+  else if (myState) {
+    const myMatch = cup.rounds.flat().find((match) => match.mine && match.winner == null && !match.empty),
+      opponent = myMatch && (myMatch.my === 0 ? myMatch.b : myMatch.a),
+      next = myState.next,
+      headline = myMatch?.live
         ? 'Your match is on!'
-        : p?.groups === 0
-          ? p.phase === 'calling'
-            ? `Your match is starting${c ? ` vs ${c.name}` : ''}!`
+        : next?.groups === 0
+          ? next.phase === 'calling'
+            ? `Your match is starting${opponent ? ` vs ${opponent.name}` : ''}!`
             : 'Your match is starting!'
-          : p?.groups === 1
-            ? `You're in the next group${c ? ` (vs ${c.name})` : ''}`
-            : p
-              ? `About ${p.groups} groups until your match (about ${p.groups * groupMinutes(e.format)} min)`
+          : next?.groups === 1
+            ? `You're in the next group${opponent ? ` (vs ${opponent.name})` : ''}`
+            : next
+              ? `About ${next.groups} groups until your match (about ${next.groups * groupMinutes(cup.format)} min)`
               : 'Waiting…';
     if (
-      (l.push(el('b', '', u)),
-      l.push(
+      (parts.push(el('b', '', headline)),
+      parts.push(
         el(
           'p',
           'muted small',
-          `${a.losses === 1 ? 'Losers bracket: one more loss and you are out. ' : 'Winners bracket. '}Stay on this page: your match starts by itself, and your team fights on auto if you are away. ${r}`,
+          `${myState.losses === 1 ? 'Losers bracket: one more loss and you are out. ' : 'Winners bracket. '}Stay on this page: your match starts by itself, and your team fights on auto if you are away. ${groupLine}`,
         ),
       ),
-      p && p.groups <= 2 && !d?.live)
+      next && next.groups <= 2 && !myMatch?.live)
     ) {
-      const h = el('button', a.ready ? '' : 'primary big', a.ready ? '✓ Ready' : 'Ready');
-      ((h.disabled = a.ready),
-        (h.onclick = () => {
+      const readyButton = el('button', myState.ready ? '' : 'primary big', myState.ready ? '✓ Ready' : 'Ready');
+      ((readyButton.disabled = myState.ready),
+        (readyButton.onclick = () => {
           (unlockAudio(),
             loadCurrentEngine().catch(() => {}),
             send({
               t: 'champReady',
             }));
         }));
-      const m = el('div', 'row wrap');
-      (m.append(el('span', 'grow'), h), l.push(m));
+      const readyRow = el('div', 'row wrap');
+      (readyRow.append(el('span', 'grow'), readyButton), parts.push(readyRow));
     }
   }
   if (
-    (n.started &&
-      n.paused &&
-      n.startsAt > Date.now() &&
-      l.unshift(
-        el('p', 'champstand', `Paused: it resumes ${dateTimeText(n.startsAt)} from where it left off. The matches already played count.`),
+    (champState.started &&
+      champState.paused &&
+      champState.startsAt > Date.now() &&
+      parts.unshift(
+        el(
+          'p',
+          'champstand',
+          `Paused: it resumes ${dateTimeText(champState.startsAt)} from where it left off. The matches already played count.`,
+        ),
       ),
-    n.stream && e.state !== 'done')
+    champState.stream && cup.state !== 'done')
   ) {
-    const d = el('div', 'row wrap champwatch'),
-      c = el('a', 'button primary small', '▶ Watch the stream on YouTube');
-    ((c.href = n.stream),
-      (c.target = '_blank'),
-      (c.rel = 'noopener'),
-      d.append(c, el('span', 'muted small', 'Live with chat betting')),
-      l.push(d));
+    const watchRow = el('div', 'row wrap champwatch'),
+      watchLink = el('a', 'button primary small', '▶ Watch the stream on YouTube');
+    ((watchLink.href = champState.stream),
+      (watchLink.target = '_blank'),
+      (watchLink.rel = 'noopener'),
+      watchRow.append(watchLink, el('span', 'muted small', 'Live with chat betting')),
+      parts.push(watchRow));
   }
-  if (n.admin) {
-    const d = el('div', 'row wrap champadmin'),
-      c = (p, u, h = '') => {
-        const m = el('button', h + ' small', p);
-        ((m.type = 'button'), (m.onclick = u), d.append(m));
+  if (champState.admin) {
+    const adminRow = el('div', 'row wrap champadmin'),
+      // adds a small admin button
+      addAdminButton = (label, onClick, className = '') => {
+        const button = el('button', className + ' small', label);
+        ((button.type = 'button'), (button.onclick = onClick), adminRow.append(button));
       };
-    (d.append(el('span', 'muted small', 'Admin:')),
-      n.started
-        ? e.state === 'running' && c(n.paused ? 'Resume' : 'Pause', () => champAdmin(n.paused ? 'resume' : 'pause'))
-        : c(
+    (adminRow.append(el('span', 'muted small', 'Admin:')),
+      champState.started
+        ? cup.state === 'running' &&
+          addAdminButton(champState.paused ? 'Resume' : 'Pause', () => champAdmin(champState.paused ? 'resume' : 'pause'))
+        : addAdminButton(
             'Start the championship',
-            () => confirm(`Start the ${e.name} with ${e.players.length} players now? Online play closes.`) && champAdmin('start'),
+            () => confirm(`Start the ${cup.name} with ${cup.players.length} players now? Online play closes.`) && champAdmin('start'),
             'primary',
           ),
-      c(n.lock ? 'Open online play' : 'Close online play', () =>
+      addAdminButton(champState.lock ? 'Open online play' : 'Close online play', () =>
         champAdmin('lock', {
-          on: !n.lock,
+          on: !champState.lock,
         }),
       ),
-      c(n.stream ? 'Stream link ✓' : 'Set stream link', () => {
-        const p = prompt('YouTube stream link (https://…), empty to clear:', n.stream || '');
-        p != null &&
+      addAdminButton(champState.stream ? 'Stream link ✓' : 'Set stream link', () => {
+        const link = prompt('YouTube stream link (https://…), empty to clear:', champState.stream || '');
+        link != null &&
           champAdmin('stream', {
-            url: p.trim(),
+            url: link.trim(),
           });
       }),
-      n.started &&
-        e.state === 'running' &&
-        c(
+      champState.started &&
+        cup.state === 'running' &&
+        addAdminButton(
           '📺 Stream view',
           () => {
             (unlockAudio(),
@@ -1506,9 +1825,9 @@ function renderChampStatus(e) {
           },
           'primary',
         ),
-      n.recap &&
-        (n.recap.held
-          ? c(
+      champState.recap &&
+        (champState.recap.held
+          ? addAdminButton(
               '▶ Recap: go on',
               () =>
                 champAdmin('recap', {
@@ -1516,7 +1835,7 @@ function renderChampStatus(e) {
                 }),
               'primary',
             )
-          : (c(
+          : (addAdminButton(
               '⏸ Hold recap',
               () =>
                 champAdmin('recap', {
@@ -1524,302 +1843,351 @@ function renderChampStatus(e) {
                 }),
               'primary',
             ),
-            c('+30 s', () =>
+            addAdminButton('+30 s', () =>
               champAdmin('recap', {
                 do: 'more',
               }),
             ),
-            c('⏭ Skip recap', () =>
+            addAdminButton('⏭ Skip recap', () =>
               champAdmin('recap', {
                 do: 'skip',
               }),
             ))),
-      c(`\u{1F3AC} Broadcast: ${n.scene || 'auto'}`, () => {
-        const p = prompt('Broadcast scene: auto, soon, break or final', n.scene || 'auto');
-        p != null &&
+      addAdminButton(`\u{1F3AC} Broadcast: ${champState.scene || 'auto'}`, () => {
+        const scene = prompt('Broadcast scene: auto, soon, break or final', champState.scene || 'auto');
+        scene != null &&
           champAdmin('scene', {
-            scene: p.trim().toLowerCase() || 'auto',
+            scene: scene.trim().toLowerCase() || 'auto',
           });
       }),
-      l.push(d));
+      parts.push(adminRow));
   }
-  ((t.hidden = false), t.replaceChildren(...l));
+  ((box.hidden = false), box.replaceChildren(...parts));
 }
+// ---------------------------------------------------------------- unlocks, mastery, looks, trophies
+// The player's progress as cosmetics.js checks unlocks: stars, best rank reached, name (for items kept for named players).
 const unlockProgress = () => ({
   stars: me.stars || 0,
   best: me.best || 'Beginner',
   name: me.name || '',
 });
-function starsOn(e, t) {
-  (e.classList.add('starred'),
-    e.append(el('span', `wstars s${t}`, '★'.repeat(t))),
-    (e.querySelector('.wstars').title = `${t} win star${t > 1 ? 's' : ''}`));
+/** Puts a fighter's win stars (1 to 3) on its card, top right. */
+function starsOn(card, stars) {
+  (card.classList.add('starred'),
+    card.append(el('span', `wstars s${stars}`, '★'.repeat(stars))),
+    (card.querySelector('.wstars').title = `${stars} win star${stars > 1 ? 's' : ''}`));
 }
-function markMastery(e, t) {
-  const n = me.mastery?.[t],
-    a = masteryOf(n),
-    s = nextMastery(n),
-    l = n?.u || 0,
-    r = n?.k || 0,
-    d = n?.w || 0,
-    c = winStars(d),
-    p = nextWinStar(d);
-  ((e.title = `${displayName(t)}: used ${l}\xD7 \xB7 ${r} KO${r === 1 ? '' : 's'} \xB7 ${d} win${d === 1 ? '' : 's'}${a ? ` \xB7 ${a[0]} mastery` : ''}${s ? ` \xB7 ${s[0]} at ${s[1]} uses and ${s[2]} KOs` : ''}${p ? ` \xB7 ${'★'.repeat(c + 1)} at ${p} wins` : ''}`),
-    c && starsOn(e, c),
-    a && (e.classList.add('mastered'), e.style.setProperty('--mastery', a[3]), (e.dataset.mastery = a[0])));
+/**
+ * Marks a fighter card with the player's record of the species: a title with its uses, K.O.s, wins, mastery, the next mastery
+ * and the next win star; its win stars; and the mastery ring (.mastered, --mastery: the level's colour, data-mastery: its name).
+ */
+function markMastery(card, key) {
+  const record = me.mastery?.[key],
+    mastery = masteryOf(record),
+    nextLevel = nextMastery(record),
+    uses = record?.u || 0,
+    knockouts = record?.k || 0,
+    wins = record?.w || 0,
+    stars = winStars(wins),
+    nextStarWins = nextWinStar(wins);
+  ((card.title = `${displayName(key)}: used ${uses}\xD7 \xB7 ${knockouts} KO${knockouts === 1 ? '' : 's'} \xB7 ${wins} win${wins === 1 ? '' : 's'}${mastery ? ` \xB7 ${mastery[0]} mastery` : ''}${nextLevel ? ` \xB7 ${nextLevel[0]} at ${nextLevel[1]} uses and ${nextLevel[2]} KOs` : ''}${nextStarWins ? ` \xB7 ${'★'.repeat(stars + 1)} at ${nextStarWins} wins` : ''}`),
+    stars && starsOn(card, stars),
+    mastery && (card.classList.add('mastered'), card.style.setProperty('--mastery', mastery[3]), (card.dataset.mastery = mastery[0])));
 }
-const unlockText = (e, t) => (e.tier ? `${t ? 'when you reach ' : ''}${e.tier}` : `${t ? 'at ' : ''}${e.stars} \u2605`);
-function applyNameColor(e, t) {
-  const n = ITEM[t?.color]?.css;
-  !n ||
-    n === '#ffffff' ||
-    (n.startsWith('linear')
-      ? ((e.style.background = n), (e.style.webkitBackgroundClip = e.style.backgroundClip = 'text'), (e.style.color = 'transparent'))
-      : (e.style.color = n));
+// how a lock opens: a tier or a number of stars; inSentence adds "when you reach" / "at"
+const unlockText = (unlock, inSentence) =>
+  unlock.tier ? `${inSentence ? 'when you reach ' : ''}${unlock.tier}` : `${inSentence ? 'at ' : ''}${unlock.stars} \u2605`;
+/** Colours a name with a name colour look: a plain colour, or a gradient painted into the text. White leaves it as it is. */
+function applyNameColor(element, look) {
+  const css = ITEM[look?.color]?.css;
+  !css ||
+    css === '#ffffff' ||
+    (css.startsWith('linear')
+      ? ((element.style.background = css),
+        (element.style.webkitBackgroundClip = element.style.backgroundClip = 'text'),
+        (element.style.color = 'transparent'))
+      : (element.style.color = css));
 }
-function applyFrame(e, t) {
-  const n = ITEM[t?.frame]?.css;
-  !n || n === 'transparent' || (e.classList.add('framed'), e.style.setProperty('--frame', n));
+/** Gives a card a frame look (.framed, --frame), unless the look is none. */
+function applyFrame(card, look) {
+  const css = ITEM[look?.frame]?.css;
+  !css || css === 'transparent' || (card.classList.add('framed'), card.style.setProperty('--frame', css));
 }
-function lookSwatch(e) {
-  const t = el('span', 'swatch ' + e.kind);
+/** A look item's swatch: a ball drawing (its top, band and accent colours), a win effect's sign, or the colour itself. */
+function lookSwatch(item) {
+  const swatch = el('span', 'swatch ' + item.kind);
   return (
-    e.kind === 'ball'
-      ? (t.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/><path d="M2 12a10 10 0 0 1 20 0z" fill="${e.top}" stroke="#0b0d16" stroke-width="1.6"/>${e.accent ? `<rect x="6" y="5" width="3.4" height="3.4" fill="${e.accent}"/><rect x="14.6" y="5" width="3.4" height="3.4" fill="${e.accent}"/>` : ''}<path d="M2 12h20" stroke="${e.band}" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/></svg>`)
-      : e.kind === 'win'
-        ? (t.textContent = {
+    item.kind === 'ball'
+      ? (swatch.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/><path d="M2 12a10 10 0 0 1 20 0z" fill="${item.top}" stroke="#0b0d16" stroke-width="1.6"/>${item.accent ? `<rect x="6" y="5" width="3.4" height="3.4" fill="${item.accent}"/><rect x="14.6" y="5" width="3.4" height="3.4" fill="${item.accent}"/>` : ''}<path d="M2 12h20" stroke="${item.band}" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#f4f4f6" stroke="#0b0d16" stroke-width="1.6"/></svg>`)
+      : item.kind === 'win'
+        ? (swatch.textContent = {
             'w-none': '–',
             'w-confetti': '✦',
             'w-stars': '★',
             'w-fireworks': '✺',
             'w-crown': '♛',
-          }[e.id])
-        : (t.style.background = e.css || 'var(--panel2)'),
-    t
+          }[item.id])
+        : (swatch.style.background = item.css || 'var(--panel2)'),
+    swatch
   );
 }
+/**
+ * The looks picker: one row per kind of look with a swatch button per item. The worn one is marked; a locked one says how it
+ * unlocks; a tap equips it (equip). Above it, the Star Road line and its bar toward the next reward.
+ * @returns {HTMLElement}
+ */
 function makeLooksPicker() {
-  const e = el('div', 'looks'),
-    t = me.look || DEFAULTS,
-    n = unlockProgress();
-  for (const d of Object.keys(DEFAULTS)) {
-    const c = el('div', 'lookrow');
-    c.append(el('span', 'lk', KINDS[d]));
-    for (const p of ITEMS.filter((u) => u.kind === d)) {
-      const u = unlocked(p, n),
-        h = el('button', 'lookopt' + (t[d] === p.id ? ' on' : '') + (u ? '' : ' locked'));
-      ((h.type = 'button'),
-        (h.title = u ? p.name : `${p.name}: unlocks ${unlockText(p, true)}`),
-        h.append(lookSwatch(p)),
-        u || h.append(el('small', 'req', unlockText(p))),
-        (h.onclick = () => {
-          if (!u) {
-            toast(`${p.name} unlocks ${unlockText(p, true)}.`);
+  const picker = el('div', 'looks'),
+    look = me.look || DEFAULTS,
+    playerProgress = unlockProgress();
+  for (const kind of Object.keys(DEFAULTS)) {
+    const row = el('div', 'lookrow');
+    row.append(el('span', 'lk', KINDS[kind]));
+    for (const item of ITEMS.filter((candidate) => candidate.kind === kind)) {
+      const isUnlocked = unlocked(item, playerProgress),
+        button = el('button', 'lookopt' + (look[kind] === item.id ? ' on' : '') + (isUnlocked ? '' : ' locked'));
+      ((button.type = 'button'),
+        (button.title = isUnlocked ? item.name : `${item.name}: unlocks ${unlockText(item, true)}`),
+        button.append(lookSwatch(item)),
+        isUnlocked || button.append(el('small', 'req', unlockText(item))),
+        (button.onclick = () => {
+          if (!isUnlocked) {
+            toast(`${item.name} unlocks ${unlockText(item, true)}.`);
             return;
           }
           send({
             t: 'equip',
-            kind: d,
-            id: p.id,
+            kind: kind,
+            id: item.id,
           });
         }),
-        c.append(h));
+        row.append(button));
     }
-    e.append(c);
+    picker.append(row);
   }
-  const a = nextReward(n.stars),
-    s = el('div', 'roadbar'),
-    l = el('i'),
-    r = [...ROAD].reverse().find((d) => d.stars <= n.stars)?.stars || 0;
+  const nextItem = nextReward(playerProgress.stars),
+    roadBar = el('div', 'roadbar'),
+    fill = el('i'),
+    reachedStars = [...ROAD].reverse().find((step) => step.stars <= playerProgress.stars)?.stars || 0;
   return (
-    (l.style.width = a ? `${((n.stars - r) / (a.stars - r)) * 100}%` : '100%'),
-    s.append(l),
-    e.prepend(
+    (fill.style.width = nextItem ? `${((playerProgress.stars - reachedStars) / (nextItem.stars - reachedStars)) * 100}%` : '100%'),
+    roadBar.append(fill),
+    picker.prepend(
       el(
         'p',
         'muted small',
-        a
-          ? `Star Road: ${n.stars} \u2605 \xB7 next at ${a.stars} \u2605: ${KINDS[a.kind]} \xB7 ${a.name}`
-          : `Star Road complete: ${n.stars} \u2605`,
+        nextItem
+          ? `Star Road: ${playerProgress.stars} \u2605 \xB7 next at ${nextItem.stars} \u2605: ${KINDS[nextItem.kind]} \xB7 ${nextItem.name}`
+          : `Star Road complete: ${playerProgress.stars} \u2605`,
       ),
-      s,
+      roadBar,
     ),
-    e
+    picker
   );
 }
-function showWinEffect(e) {
-  const t = byId('endCard');
-  if ((t.querySelectorAll('.fx').forEach((s) => s.remove()), !e || e === 'w-none')) return;
-  if (e === 'w-crown') {
-    t.append(el('div', 'fx crown', '♛'));
+/**
+ * Plays a win effect on the end card: the crown stays; confetti and stars are 36 falling pieces, fireworks 3, each at a random
+ * place, delay and hue, gone after 3.5 s. Any earlier effect is removed first.
+ * @param {string} effect  a win effect look id ('w-confetti', 'w-stars', 'w-fireworks', 'w-crown', 'w-none')
+ */
+function showWinEffect(effect) {
+  const card = byId('endCard');
+  if ((card.querySelectorAll('.fx').forEach((oldEffect) => oldEffect.remove()), !effect || effect === 'w-none')) return;
+  if (effect === 'w-crown') {
+    card.append(el('div', 'fx crown', '♛'));
     return;
   }
-  const n = e === 'w-fireworks' ? 3 : 36,
-    a = el('div', 'fx ' + e);
-  for (let s = 0; s < n; s++) {
-    const l = el('i');
-    (l.style.setProperty('--x', `${Math.random() * 100}%`),
-      l.style.setProperty('--d', `${Math.random() * 0.8}s`),
-      l.style.setProperty('--h', `${Math.floor(Math.random() * 360)}`),
-      a.append(l));
+  const count = effect === 'w-fireworks' ? 3 : 36,
+    layer = el('div', 'fx ' + effect);
+  for (let i = 0; i < count; i++) {
+    const piece = el('i');
+    (piece.style.setProperty('--x', `${Math.random() * 100}%`),
+      piece.style.setProperty('--d', `${Math.random() * 0.8}s`),
+      piece.style.setProperty('--h', `${Math.floor(Math.random() * 360)}`),
+      layer.append(piece));
   }
-  (t.append(a), setTimeout(() => a.remove(), 3500));
+  (card.append(layer), setTimeout(() => layer.remove(), 3500));
 }
+/** The profile's trophies box: challenge stars and title, the looks picker, tournament wins, season top 3 places, season emblems. */
 function renderTrophies() {
-  const e = byId('trophyBox'),
-    t = me.emblems || [];
+  const box = byId('trophyBox'),
+    emblems = me.emblems || [];
   if (
-    (e.replaceChildren(
+    (box.replaceChildren(
       el('label', '', 'Trophies'),
       el('p', 'muted small', `\u2605 ${me.stars || 0} challenge stars${challenges?.title ? ` \xB7 title: ${challenges.title}` : ''}`),
     ),
-    e.append(makeLooksPicker()),
+    box.append(makeLooksPicker()),
     me.trophies?.length)
   ) {
-    const a = el('div', 'emblems');
-    for (const s of me.trophies) {
-      const l = el('div', 'emb');
-      (l.append(
-        cupEmblem(s, true),
+    const list = el('div', 'emblems');
+    for (const trophy of me.trophies) {
+      const item = el('div', 'emb');
+      (item.append(
+        cupEmblem(trophy, true),
         el(
           'span',
           'small',
-          `${s.name}
-${formatName(s.fmt)}`,
+          `${trophy.name}
+${formatName(trophy.fmt)}`,
         ),
       ),
-        a.append(l));
+        list.append(item));
     }
-    e.append(a);
+    box.append(list);
   }
   if (me.placings?.length) {
-    const a = el('div', 'emblems');
-    for (const s of me.placings.slice().reverse()) {
-      const l = el('div', 'emb');
-      (l.append(
-        placingBadge(s, true),
+    const list = el('div', 'emblems');
+    for (const placing of me.placings.slice().reverse()) {
+      const item = el('div', 'emb');
+      (item.append(
+        placingBadge(placing, true),
         el(
           'span',
           'small',
           `Season top 3
-${seasonLabel(s.season)} \xB7 ${formatName(s.fmt)}`,
+${seasonLabel(placing.season)} \xB7 ${formatName(placing.fmt)}`,
         ),
       ),
-        a.append(l));
+        list.append(item));
     }
-    e.append(a);
+    box.append(list);
   }
-  if (!t.length) {
-    e.append(
+  if (!emblems.length) {
+    box.append(
       el('p', 'muted small', 'Season emblems: reach Poké Ball or higher in a season to earn one (handed out when the season ends).'),
     );
     return;
   }
-  const n = el('div', 'emblems');
-  for (const a of t.slice().reverse()) {
-    const s = el('div', 'emb');
-    (s.append(
-      tierEmblem(a, true),
+  const list = el('div', 'emblems');
+  for (const emblem of emblems.slice().reverse()) {
+    const item = el('div', 'emb');
+    (item.append(
+      tierEmblem(emblem, true),
       el(
         'span',
         'small',
-        `${a.tier}
-${seasonLabel(a.season)} \xB7 ${formatName(a.fmt)}`,
+        `${emblem.tier}
+${seasonLabel(emblem.season)} \xB7 ${formatName(emblem.fmt)}`,
       ),
     ),
-      n.append(s));
+      list.append(item));
   }
-  e.append(n);
+  box.append(list);
 }
+// ---------------------------------------------------------------- the account
+/**
+ * The profile's account box: how you signed in, a button per other provider (Sign in with, or Also link), Sign out and Delete
+ * account. Sign out shows only for an account with a sign-in, so its warning for guests never shows.
+ */
 function renderAccount() {
-  const e = me.links.map(providerName),
-    t = authInfo.providers.filter((s) => !me.links.includes(s.id));
+  const linkedNames = me.links.map(providerName),
+    unlinked = authInfo.providers.filter((provider) => !me.links.includes(provider.id));
   ((byId('acctBox').hidden = !authInfo.providers.length && !me.links.length),
-    (byId('acctText').textContent = e.length
-      ? `Signed in with ${e.join(' and ')}.`
+    (byId('acctText').textContent = linkedNames.length
+      ? `Signed in with ${linkedNames.join(' and ')}.`
       : 'Playing as a guest: this account lives in this browser only. Sign in to keep it on any device.'));
-  const n = el('button', 'ghost', 'Sign out');
-  ((n.type = 'button'),
-    (n.onclick = () => {
-      (e.length || confirm('Sign out? A guest account cannot be got back afterwards.')) &&
+  const signOutButton = el('button', 'ghost', 'Sign out');
+  ((signOutButton.type = 'button'),
+    (signOutButton.onclick = () => {
+      (linkedNames.length || confirm('Sign out? A guest account cannot be got back afterwards.')) &&
         send({
           t: 'signout',
         });
     }));
-  const a = el('button', 'ghost delacct', 'Delete account');
-  ((a.type = 'button'),
-    (a.onclick = () => deleteAsk(e)),
+  const deleteButton = el('button', 'ghost delacct', 'Delete account');
+  ((deleteButton.type = 'button'),
+    (deleteButton.onclick = () => deleteAsk(linkedNames)),
     byId('acctBtns').replaceChildren(
-      ...t.map((s) => signInButton(s, e.length ? `Also link ${s.name}` : `Sign in with ${s.name}`)),
-      ...(e.length ? [n] : []),
-      a,
+      ...unlinked.map((provider) =>
+        signInButton(provider, linkedNames.length ? `Also link ${provider.name}` : `Sign in with ${provider.name}`),
+      ),
+      ...(linkedNames.length ? [signOutButton] : []),
+      deleteButton,
     ),
     byId('acctDel')?.remove());
 }
-function deleteAsk(e) {
+/**
+ * Opens (or, when open, closes) the box that deletes the account: what is deleted, a field where the player types DELETE, then
+ * deleteAccount. The answer comes back as the server's 'accountDeleted'.
+ * @param {string[]} linkedNames  the names of the providers the account signs in with
+ */
+function deleteAsk(linkedNames) {
   if (byId('acctDel')) return byId('acctDel').remove();
-  const t = el('div', 'acctdel');
-  t.id = 'acctDel';
-  const n = el('input');
-  ((n.placeholder = 'Type DELETE'), (n.autocomplete = 'off'), n.setAttribute('aria-label', 'Type DELETE to confirm'));
-  const a = el('button', 'danger', 'Delete my account forever');
-  ((a.type = 'button'), (a.disabled = true));
-  const s = el('p', 'err');
-  ((s.id = 'acctDelErr'), s.setAttribute('role', 'alert'));
-  const l = el('button', 'ghost', 'Keep my account');
-  ((l.type = 'button'),
-    (l.onclick = () => t.remove()),
-    (n.oninput = () => {
-      a.disabled = n.value.trim() !== 'DELETE';
+  const box = el('div', 'acctdel');
+  box.id = 'acctDel';
+  const input = el('input');
+  ((input.placeholder = 'Type DELETE'), (input.autocomplete = 'off'), input.setAttribute('aria-label', 'Type DELETE to confirm'));
+  const deleteButton = el('button', 'danger', 'Delete my account forever');
+  ((deleteButton.type = 'button'), (deleteButton.disabled = true));
+  const errorLine = el('p', 'err');
+  ((errorLine.id = 'acctDelErr'), errorLine.setAttribute('role', 'alert'));
+  const keepButton = el('button', 'ghost', 'Keep my account');
+  ((keepButton.type = 'button'),
+    (keepButton.onclick = () => box.remove()),
+    (input.oninput = () => {
+      deleteButton.disabled = input.value.trim() !== 'DELETE';
     }),
-    (a.onclick = () => {
-      n.value.trim() === 'DELETE' &&
-        ((a.disabled = true),
-        (a.textContent = 'Deleting…'),
-        (s.textContent = ''),
+    (deleteButton.onclick = () => {
+      input.value.trim() === 'DELETE' &&
+        ((deleteButton.disabled = true),
+        (deleteButton.textContent = 'Deleting…'),
+        (errorLine.textContent = ''),
         send({
           t: 'deleteAccount',
           confirm: 'DELETE',
         }) ||
-          ((s.textContent = 'Not connected. Try again in a moment.'), (a.disabled = false), (a.textContent = 'Delete my account forever')));
+          ((errorLine.textContent = 'Not connected. Try again in a moment.'),
+          (deleteButton.disabled = false),
+          (deleteButton.textContent = 'Delete my account forever')));
     }));
-  const r = el('ul', 'small');
-  for (const d of [
+  const list = el('ul', 'small');
+  for (const line of [
     'Your name, ranks and points in every format, Elo and season emblems',
     'Your Pokémon, items, looks, tickets, shinies and trophies',
     'Your teams, friends, Battle Tower runs and Asterra saves',
-    e.length ? `Your ${e.join(' and ')} sign-in${e.length > 1 ? 's' : ''}` : 'This guest account in this browser',
+    linkedNames.length
+      ? `Your ${linkedNames.join(' and ')} sign-in${linkedNames.length > 1 ? 's' : ''}`
+      : 'This guest account in this browser',
     'Your Pixelmon Battle rank role and profile card on Discord, if you linked them',
   ])
-    r.append(el('li', '', d));
-  (t.append(
+    list.append(el('li', '', line));
+  (box.append(
     el('p', '', "Delete your account? This can't be undone."),
     el('p', 'muted small', 'Deleted for good:'),
-    r,
+    list,
     el(
       'p',
       'muted small',
       `Battles you played stay in the other players' history as "Deleted player", so their records don't change. Our backups keep a copy for up to 30 days, then it is gone there too.`,
     ),
-    n,
+    input,
     el('div', 'row center-row', ''),
-    s,
+    errorLine,
   ),
-    t.querySelector('.row').append(l, a),
-    byId('acctBox').append(t),
-    n.focus());
+    box.querySelector('.row').append(keepButton, deleteButton),
+    byId('acctBox').append(box),
+    input.focus());
 }
+// ---------------------------------------------------------------- the connection and local battles
+// playingElsewhere: the account was opened in another tab ('elsewhere'): no reconnecting until Play here. accountClosed: banned or
+// deleted: no reconnecting. elsewhereTimes: when a broadcast page was told 'elsewhere' (it takes the page back up to 4 times in 2 min).
 let playingElsewhere = false,
   accountClosed = false,
   elsewhereTimes = [];
+// Opens the profile (unless in a battle) asking the player to pick a trainer name.
 const askForName = () =>
   setTimeout(() => {
     game || (byId('profileBtn').click(), (byId('profErr').textContent = 'Pick your trainer name.'));
   }, 400);
+/**
+ * Opens the WebSocket to this host and says hello (token, name, trainer, and signin after a sign-in). Each message goes to
+ * onMessage. When it closes it reconnects after 1.5 s, unless a newer socket took over, the account plays elsewhere or is closed.
+ */
 function connect() {
   serverReady = false;
-  const e = (socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`));
-  ((e.onopen = () =>
+  const connection = (socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`));
+  ((connection.onopen = () =>
     send({
       t: 'hello',
       token: me.token,
@@ -1827,11 +2195,11 @@ function connect() {
       trainer: me.trainer,
       signin: justSignedIn || void 0,
     })),
-    (e.onmessage = (t) => {
-      e === socket && onMessage(JSON.parse(t.data));
+    (connection.onmessage = (event) => {
+      connection === socket && onMessage(JSON.parse(event.data));
     }),
-    (e.onclose = () => {
-      e !== socket ||
+    (connection.onclose = () => {
+      connection !== socket ||
         playingElsewhere ||
         accountClosed ||
         (game && (byId('note').textContent = 'Connection lost, reconnecting…'), setTimeout(connect, 1500));
@@ -1840,160 +2208,206 @@ function connect() {
 byId('playHereBtn').onclick = () => {
   ((playingElsewhere = false), show('loading'), connect());
 };
-const send = (e) =>
-    game?.local && LOCAL_MESSAGES.has(e.t) ? handleLocalMessage(e) : socket?.readyState === 1 && (socket.send(JSON.stringify(e)), true),
+/**
+ * Sends a message to the server; in a local battle (tower, dojo, adventure) the LOCAL_MESSAGES go to handleLocalMessage instead.
+ * @returns {boolean}  sent (false when the socket is not open)
+ */
+const send = (message) =>
+    game?.local && LOCAL_MESSAGES.has(message.t)
+      ? handleLocalMessage(message)
+      : socket?.readyState === 1 && (socket.send(JSON.stringify(message)), true),
   LOCAL_MESSAGES = new Set(['input', 'ready', 'hash', 'surrender', 'net', 'resync']);
-function handleLocalMessage(e) {
-  const t = game;
-  if (e.t === 'input' && !t.ended) {
-    const { t: n, ...a } = e,
-      s = {
-        ...a,
-        at: (t.b?.frame ?? 0) + 1,
-        side: t.side,
+/**
+ * A local battle answers its own messages. An input is stamped for the next frame and this side and filed (addInput). A surrender
+ * ends the battle, except in the dojo and in an adventure battle (where only running from a wild one ends it). Ready starts the
+ * battle: the dojo after 0.6 s, a wild battle at once, a plain trainer after its banner (1.6 s), the rest after 3 s.
+ * @returns {true}
+ */
+function handleLocalMessage(message) {
+  const battle = game;
+  if (message.t === 'input' && !battle.ended) {
+    const { t: type, ...input } = message,
+      timedInput = {
+        ...input,
+        at: (battle.b?.frame ?? 0) + 1,
+        side: battle.side,
       };
-    (t.all.push(s), addInput(s));
+    (battle.all.push(timedInput), addInput(timedInput));
   }
   return (
-    e.t === 'surrender' &&
-      t.b &&
-      !t.ended &&
-      !t.local?.dojo &&
-      !(t.local?.adv && !(t.local.wild && e.run)) &&
-      endLocalBattle(t, {
-        surrender: t.side,
+    message.t === 'surrender' &&
+      battle.b &&
+      !battle.ended &&
+      !battle.local?.dojo &&
+      !(battle.local?.adv && !(battle.local.wild && message.run)) &&
+      endLocalBattle(battle, {
+        surrender: battle.side,
       }),
-    e.t === 'ready' &&
-      t.startAt == null &&
-      (t.local?.plain && t.advBanner && showTrainerBanner(t.advBanner),
-      (t.startAt = performance.now() + (t.local?.dojo ? 600 : t.local?.wild ? 0 : t.local?.plain ? 1600 : 3e3)),
-      scheduleStart(t)),
+    message.t === 'ready' &&
+      battle.startAt == null &&
+      (battle.local?.plain && battle.advBanner && showTrainerBanner(battle.advBanner),
+      (battle.startAt = performance.now() + (battle.local?.dojo ? 600 : battle.local?.wild ? 0 : battle.local?.plain ? 1600 : 3e3)),
+      scheduleStart(battle)),
     true
   );
 }
-function ownBattleMons(e) {
-  if (!e.dbl) return e.b.teams[e.side]?.mons || [];
-  const t = [];
-  for (const n of e.b.teams)
-    if (n.side === e.side && (e.slots || [0, 1]).includes(n.slot)) for (const a of n.mons || []) a && a.rkI != null && (t[a.rkI] = a);
-  return t;
+/** The player's battle Pokémon in team order; in doubles from the player's slots, placed by their rkI (team index). */
+function ownBattleMons(battle) {
+  if (!battle.dbl) return battle.b.teams[battle.side]?.mons || [];
+  const mons = [];
+  for (const team of battle.b.teams)
+    if (team.side === battle.side && (battle.slots || [0, 1]).includes(team.slot))
+      for (const mon of team.mons || []) mon && mon.rkI != null && (mons[mon.rkI] = mon);
+  return mons;
 }
-function endLocalBattle(e, t = {}) {
-  if (e.local.dojo) return dojo.ended(e);
-  const n = t.surrender != null ? 1 - t.surrender : (e.b.winner?.side ?? null),
-    a = !!e.b.rkTimeout;
-  if (e.local.adv) {
-    const s = t.surrender != null,
-      l = t.caught || (!s && n === e.side),
-      r = ownBattleMons(e),
-      d = e.teams[e.side]?.monIds || [],
-      c = Object.fromEntries(
-        r.map((u, h) => [d[h], u.fainted || u.hp <= 0 ? 0 : Math.round((u.hp / u.maxHp) * 1e3) / 1e3]).filter(([u]) => u != null),
+/**
+ * Ends a local battle. The dojo handles its own end. An adventure battle plays the victory or defeat jingle, shows the result
+ * (onGameEnd) and tells the overworld: won, ran, caught, each Pokémon's HP left (0 to 1) and the ones that took part (the lead,
+ * any that showed, fainted or were hurt). A tower battle shows the result and tells the tower its floor's result.
+ * @param {object} battle  the local game
+ * @param {object} [result]  surrender: the side that gave up; caught: a wild Pokémon was caught; more fields for onGameEnd
+ */
+function endLocalBattle(battle, result = {}) {
+  if (battle.local.dojo) return dojo.ended(battle);
+  const winnerSide = result.surrender != null ? 1 - result.surrender : (battle.b.winner?.side ?? null),
+    timedOut = !!battle.b.rkTimeout;
+  if (battle.local.adv) {
+    const ran = result.surrender != null,
+      won = result.caught || (!ran && winnerSide === battle.side),
+      mons = ownBattleMons(battle),
+      monIds = battle.teams[battle.side]?.monIds || [],
+      hpLeft = Object.fromEntries(
+        mons
+          .map((mon, index) => [monIds[index], mon.fainted || mon.hp <= 0 ? 0 : Math.round((mon.hp / mon.maxHp) * 1e3) / 1e3])
+          .filter(([monId]) => monId != null),
       ),
-      p = r.map((u, h) => (h === 0 || !u.hidden || u.fainted || u.hp < u.maxHp ? d[h] : null)).filter((u) => u != null);
+      used = mons
+        .map((mon, index) => (index === 0 || !mon.hidden || mon.fainted || mon.hp < mon.maxHp ? monIds[index] : null))
+        .filter((monId) => monId != null);
     document.getElementById('advBattleBar')?.remove();
-    for (const u of document.querySelectorAll('.hl-ballpick')) u.remove();
+    for (const picker of document.querySelectorAll('.hl-ballpick')) picker.remove();
     (window.__advQuit && ((window.__advQuit = null), (window.__advBattle = null)),
-      l && !t.caught ? setTimeout(() => areaJingle('victory'), 900) : !l && !s && !t.caught && setTimeout(() => areaJingle('defeat'), 150),
+      won && !result.caught
+        ? setTimeout(() => areaJingle('victory'), 900)
+        : !won && !ran && !result.caught && setTimeout(() => areaJingle('defeat'), 150),
       onGameEnd({
-        id: e.id,
-        winner: l ? e.side : s ? null : n,
-        side: e.side,
+        id: battle.id,
+        winner: won ? battle.side : ran ? null : winnerSide,
+        side: battle.side,
         mode: 'adventure',
-        timeout: a,
-        ...t,
+        timeout: timedOut,
+        ...result,
       }),
       adventure?.result({
-        id: e.id,
-        won: l,
-        ran: s,
-        caught: !!t.caught,
-        hp: c,
-        used: p,
-        frame: e.b.frame,
-        inputs: e.all,
+        id: battle.id,
+        won: won,
+        ran: ran,
+        caught: !!result.caught,
+        hp: hpLeft,
+        used: used,
+        frame: battle.b.frame,
+        inputs: battle.all,
       }));
     return;
   }
   (onGameEnd({
-    id: e.id,
-    winner: n,
-    side: e.side,
+    id: battle.id,
+    winner: winnerSide,
+    side: battle.side,
     mode: 'tower',
-    timeout: a,
-    ...t,
+    timeout: timedOut,
+    ...result,
   }),
     towerUI.result({
-      floor: e.local.floor,
-      won: n === e.side,
-      frame: e.b.frame,
-      inputs: e.all,
+      floor: battle.local.floor,
+      won: winnerSide === battle.side,
+      frame: battle.b.frame,
+      inputs: battle.all,
     }));
 }
-function onMessage(e) {
-  if (e.t === 'welcome') {
-    if (Array.isArray(e.arenas) && e.arenas.length) {
-      const a = new Set(e.arenas);
-      for (let s = ARENAS.length; s--;) a.has(ARENAS[s].key) || ARENAS.splice(s, 1);
-      (arena !== 'random' && !a.has(arena) && (arena = 'random'), bannedArena !== 'none' && !a.has(bannedArena) && (bannedArena = 'none'));
+// ---------------------------------------------------------------- server messages
+/**
+ * Handles every message from the server (message.t is its type). welcome: the player's state after hello, then the errors queued
+ * before it, the championship, the builder and any pending room or tournament. The others: rooms, tournaments and the
+ * championship; the profile, looks, nicknames, skins, mastery, legends, trophies and challenges; friends, invites and the tag-team
+ * party; queueing, rematches and errors; the account (banned, elsewhere, signed out, deleted); and the battles: match, go, tick,
+ * opp, desync, say, end, the team preview, the tower, tickets and Adventure messages, the multi-watch's matches, the history and
+ * the leaderboard.
+ * @param {{t: string}} message
+ */
+function onMessage(message) {
+  if (message.t === 'welcome') {
+    if (Array.isArray(message.arenas) && message.arenas.length) {
+      // the arenas this server has: the others are dropped, and a chosen or banned arena that is gone falls back
+      const arenaKeys = new Set(message.arenas);
+      for (let i = ARENAS.length; i--;) arenaKeys.has(ARENAS[i].key) || ARENAS.splice(i, 1);
+      (arena !== 'random' && !arenaKeys.has(arena) && (arena = 'random'),
+        bannedArena !== 'none' && !arenaKeys.has(bannedArena) && (bannedArena = 'none'));
     }
     if (
-      ((justSignedIn = false), e.adventure && addAdvButton(), newVersion(e.version), e.bundle && (engineBundle = e.bundle), e.needSignIn)
+      ((justSignedIn = false),
+      message.adventure && addAdvButton(),
+      newVersion(message.version),
+      message.bundle && (engineBundle = message.bundle),
+      message.needSignIn)
     ) {
-      authRequest.then(() => showWelcome(e.signinError && SIGNIN_ERRORS[e.signinError]));
+      // this server wants a signed-in account first: the welcome screen
+      authRequest.then(() => showWelcome(message.signinError && SIGNIN_ERRORS[message.signinError]));
       return;
     }
+    // The welcome's state is taken in this loop's first clause (the minifier's doing); the loop then sends the errors queued
+    // before the welcome.
     for (
-      e.signinError && toast(SIGNIN_ERRORS[e.signinError]),
-        e.signedIn &&
+      message.signinError && toast(SIGNIN_ERRORS[message.signinError]),
+        message.signedIn &&
           toast(
-            e.switched
-              ? `Signed in with ${providerName(e.signedIn)}. Welcome back, ${e.name}!`
-              : `Signed in with ${providerName(e.signedIn)}.`,
+            message.switched
+              ? `Signed in with ${providerName(message.signedIn)}. Welcome back, ${message.name}!`
+              : `Signed in with ${providerName(message.signedIn)}.`,
           ),
-        e.pickName && askForName(),
-        me.discord = e.discord || null,
-        me.played = e.played || 0,
-        me.discordAsked = !!e.discordAsked,
-        me.ytAsked = !!e.ytAsked,
-        mergeServerTeams(e.teams, !!e.signedIn),
+        message.pickName && askForName(),
+        me.discord = message.discord || null,
+        me.played = message.played || 0,
+        me.discordAsked = !!message.discordAsked,
+        me.ytAsked = !!message.ytAsked,
+        mergeServerTeams(message.teams, !!message.signedIn),
         discordHash === 'discord-linked' && setTimeout(() => toast('Linked! Your rank now shows on Discord.'), 600),
         discordHash === 'discord-link-error' &&
           setTimeout(() => toast("Linking to Discord didn't go through. Try again from your trainer panel."), 600),
         store.get('pendingDiscord', false) &&
-          e.discord?.linkable &&
-          !e.pickName &&
+          message.discord?.linkable &&
+          !message.pickName &&
           (store.set('pendingDiscord', false), setTimeout(startDiscordLink, 300)),
-        me.nicks = e.nicks || {},
-        me.skins = e.skins || {},
-        me.nickTier = e.nickTier || 'Master',
-        me.mastery = e.mastery || {},
-        me.showcase = e.showcase || null,
-        me.emblems = e.emblems || [],
-        me.placings = e.placings || [],
-        me.trophies = e.trophies || [],
-        me.stars = e.stars || 0,
-        me.look = e.look || {
+        me.nicks = message.nicks || {},
+        me.skins = message.skins || {},
+        me.nickTier = message.nickTier || 'Master',
+        me.mastery = message.mastery || {},
+        me.showcase = message.showcase || null,
+        me.emblems = message.emblems || [],
+        me.placings = message.placings || [],
+        me.trophies = message.trophies || [],
+        me.stars = message.stars || 0,
+        me.look = message.look || {
           ...DEFAULTS,
         },
-        me.best = e.best || 'Beginner',
-        me.token = e.token,
-        me.ladder = e.ladder,
-        me.name = e.name,
-        me.trainer = e.trainer || me.trainer,
-        me.links = e.links || [],
-        store.set('token', e.token),
+        me.best = message.best || 'Beginner',
+        me.token = message.token,
+        me.ladder = message.ladder,
+        me.name = message.name,
+        me.trainer = message.trainer || me.trainer,
+        me.links = message.links || [],
+        store.set('token', message.token),
         store.set('name', me.name),
         store.set('trainer', me.trainer),
         renderProfileButton(),
         game &&
           !game.ended &&
           !game.local &&
-          !e.inMatch &&
+          !message.inMatch &&
           showMatchLost('The match was cut off (the server restarted). It does not count.'),
         towerUI.resend(),
-        e.nameTaken && toast(`"${e.nameTaken}" is taken, so you are ${me.name}. Change it from your trainer button.`),
-        e.away && showAwayResult(e.away),
+        message.nameTaken && toast(`"${message.nameTaken}" is taken, so you are ${me.name}. Change it from your trainer button.`),
+        message.away && showAwayResult(message.away),
         serverReady = true;
       queuedErrors.length;
     )
@@ -2002,325 +2416,359 @@ function onMessage(e) {
       t: 'champ',
     }),
       multiwatch.isOpen() ? multiwatch.reconnected() : game || (renderBuilder(), show('builder')));
-    const t = store.get('pendingRoom', null);
-    t &&
+    // a room or tournament from the address (#room= / #cup=) opens now; a championship player reopens its tournament
+    const roomCode = store.get('pendingRoom', null);
+    roomCode &&
       (store.set('pendingRoom', null),
       (roomRequested = true),
       send({
         t: 'roomJoin',
-        code: t,
+        code: roomCode,
       }));
-    const n = store.get('pendingCup', null);
-    (n
+    const cupCode = store.get('pendingCup', null);
+    (cupCode
       ? (store.set('pendingCup', null),
         (cupRequested = true),
         send({
           t: 'cupView',
-          code: n,
+          code: cupCode,
         }))
       : me.cup?.champTour &&
         send({
           t: 'cupView',
           code: me.cup.code,
         }),
-      broadcast?.welcome(e),
-      stream?.welcome(e));
+      broadcast?.welcome(message),
+      stream?.welcome(message));
   }
   if (
-    (e.t === 'room' && onRoom(e.room),
-    e.t === 'cup' && onCup(e.cup),
-    e.t === 'cupPool' && (Object.assign(cupPools, e.pools || {}), document.body.dataset.screen === 'cup' && renderCup()),
-    e.t === 'champ' && onChamp(e),
-    e.t === 'champCall' && onChampCall(e),
-    e.t === 'champLock' && ((champLive = e), renderChampBanner()),
-    e.t === 'adminChampRun' && (e.error || e.ok) && toast(e.error || e.ok),
-    e.t === 'cupError' && (toast(e.msg), (byId('cupErr').textContent = e.msg)),
-    e.t === 'roomError' && (toast(e.msg), (byId('friendErr').textContent = e.msg)),
-    e.t === 'profile' &&
-      (e.error
-        ? ((byId('profErr').textContent = e.error), (byId('profile').hidden = false), profTab('me'), shake(byId('profName')))
+    (message.t === 'room' && onRoom(message.room),
+    message.t === 'cup' && onCup(message.cup),
+    message.t === 'cupPool' && (Object.assign(cupPools, message.pools || {}), document.body.dataset.screen === 'cup' && renderCup()),
+    message.t === 'champ' && onChamp(message),
+    message.t === 'champCall' && onChampCall(message),
+    message.t === 'champLock' && ((champLive = message), renderChampBanner()),
+    message.t === 'adminChampRun' && (message.error || message.ok) && toast(message.error || message.ok),
+    message.t === 'cupError' && (toast(message.msg), (byId('cupErr').textContent = message.msg)),
+    message.t === 'roomError' && (toast(message.msg), (byId('friendErr').textContent = message.msg)),
+    message.t === 'profile' &&
+      (message.error
+        ? ((byId('profErr').textContent = message.error), (byId('profile').hidden = false), profTab('me'), shake(byId('profName')))
         : (byId('profile').hidden = true),
-      (me.name = e.name),
-      (me.trainer = e.trainer),
+      (me.name = message.name),
+      (me.trainer = message.trainer),
       store.set('name', me.name),
       store.set('trainer', me.trainer),
       renderProfileButton()),
-    e.t === 'reported' &&
-      (e.error
-        ? ((byId('repErr').textContent = e.error), (byId('repSend').disabled = false), shake(byId('reportForm')))
+    message.t === 'reported' &&
+      (message.error
+        ? ((byId('repErr').textContent = message.error), (byId('repSend').disabled = false), shake(byId('reportForm')))
         : ((byId('report').hidden = true), (byId('repText').value = ''), toast('Thanks! Your report was sent.'))),
-    e.t === 'cut' && e.requeued
-      ? (game && !game.local && leaveBattle(), toast(e.msg))
-      : e.t === 'cut' && (game && !game.ended && !game.local ? showMatchLost(e.msg, e.title) : game || (toast(e.msg), show('builder'))),
-    e.t === 'pickName' && askForName(),
-    e.t === 'friends' && ((friends = e.list), renderFriends()),
-    e.t === 'discord' && ((me.discord = e), renderDiscordBox(), toast('Unlinked from Discord.')),
-    e.t === 'challenges' && ((challenges = e), (me.stars = e.stars), renderChallenges()),
-    e.t === 'look' && ((me.look = e.look), renderTrophies()),
-    e.t === 'grid' && onGrid(e),
-    e.t === 'trophies' && (clearTimeout(trophyLoadTimer), renderTrophyRoom(e.S, e.R)),
-    e.t === 'medal' && toast(`Medallion earned: ${e.name} \xB7 ${LEVELS[e.level - 1] || 'Master'}!`),
-    e.t === 'legend' && e.key)
+    message.t === 'cut' && message.requeued
+      ? (game && !game.local && leaveBattle(), toast(message.msg))
+      : message.t === 'cut' &&
+        (game && !game.ended && !game.local ? showMatchLost(message.msg, message.title) : game || (toast(message.msg), show('builder'))),
+    message.t === 'pickName' && askForName(),
+    message.t === 'friends' && ((friends = message.list), renderFriends()),
+    message.t === 'discord' && ((me.discord = message), renderDiscordBox(), toast('Unlinked from Discord.')),
+    message.t === 'challenges' && ((challenges = message), (me.stars = message.stars), renderChallenges()),
+    message.t === 'look' && ((me.look = message.look), renderTrophies()),
+    message.t === 'grid' && onGrid(message),
+    message.t === 'trophies' && (clearTimeout(trophyLoadTimer), renderTrophyRoom(message.S, message.R)),
+    message.t === 'medal' && toast(`Medallion earned: ${message.name} \xB7 ${LEVELS[message.level - 1] || 'Master'}!`),
+    message.t === 'legend' && message.key)
   ) {
-    const t = (me.legend ||= {})[e.key];
-    ((me.legend[e.key] = {
-      v: e.v,
-      own: !!e.own,
-      lit: !!e.lit,
-      label: e.label,
-      fx: e.fx || null,
-      note: e.note || (t?.v === e.v ? t.note : null),
-      bd: e.bd || null,
-      door: e.door || null,
+    // a legend's state for its roster card and chamber door; its note is kept while its version (v) stays the same
+    const oldLegend = (me.legend ||= {})[message.key];
+    ((me.legend[message.key] = {
+      v: message.v,
+      own: !!message.own,
+      lit: !!message.lit,
+      label: message.label,
+      fx: message.fx || null,
+      note: message.note || (oldLegend?.v === message.v ? oldLegend.note : null),
+      bd: message.bd || null,
+      door: message.door || null,
     }),
-      e.say && toast(e.say),
+      message.say && toast(message.say),
       document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
   }
   if (
-    (e.t === 'chamber' && e.key && onChamber(e),
-    e.t === 'rec' && import('/eventrec.js').then((t) => t.setRecording(!!e.on, send)).catch(() => {}),
-    e.t === 'evAck' && import('/eventrec.js').then((t) => t.ack(e.q)).catch(() => {}),
-    e.t === 'skins')
+    (message.t === 'chamber' && message.key && onChamber(message),
+    // rec and evAck: event recording on or off, and the server's acknowledgements (eventrec.js, loaded when needed)
+    message.t === 'rec' && import('/eventrec.js').then((eventRecorder) => eventRecorder.setRecording(!!message.on, send)).catch(() => {}),
+    message.t === 'evAck' && import('/eventrec.js').then((eventRecorder) => eventRecorder.ack(message.q)).catch(() => {}),
+    message.t === 'skins')
   ) {
-    ((me.skins = e.skins || {}), e.error && toast(e.error), byId('builder').hidden || renderBuilder());
+    ((me.skins = message.skins || {}), message.error && toast(message.error), byId('builder').hidden || renderBuilder());
     return;
   }
-  if (e.t === 'nicks') {
-    ((me.nicks = e.nicks || {}), e.error ? toast(e.error) : toast('Nickname saved.'), byId('myStats').hidden || renderMyStats());
+  if (message.t === 'nicks') {
+    ((me.nicks = message.nicks || {}),
+      message.error ? toast(message.error) : toast('Nickname saved.'),
+      byId('myStats').hidden || renderMyStats());
     return;
   }
-  if (e.t === 'mastery') {
-    const t = me.mastery || {};
-    ((me.mastery = e.mastery), byId('myStats').hidden || renderMyStats());
-    for (const n of Object.keys(e.mastery)) {
-      const a = masteryOf(t[n]),
-        s = masteryOf(e.mastery[n]);
-      s && s !== a && toast(`${displayName(n)} reached ${s[0]} mastery!`);
+  if (message.t === 'mastery') {
+    // a toast for each fighter whose mastery level changed
+    const oldMastery = me.mastery || {};
+    ((me.mastery = message.mastery), byId('myStats').hidden || renderMyStats());
+    for (const key of Object.keys(message.mastery)) {
+      const before = masteryOf(oldMastery[key]),
+        after = masteryOf(message.mastery[key]);
+      after && after !== before && toast(`${displayName(key)} reached ${after[0]} mastery!`);
     }
   }
   if (
-    (e.t === 'challengeDone' &&
-      (toast(`Challenge done: ${e.text} \xB7 +${e.stars} \u2605${e.title && e.title !== me.title ? ` \xB7 New title: ${e.title}!` : ''}`),
-      (me.title = e.title)),
-    e.t === 'friendError' && ((byId('friendErr').textContent = e.msg), toast(e.msg)),
-    e.t === 'friendAsked' && toast(`${e.name} wants to be your friend. Open Friends to accept.`),
-    e.t === 'partyInvite')
+    (message.t === 'challengeDone' &&
+      (toast(
+        `Challenge done: ${message.text} \xB7 +${message.stars} \u2605${message.title && message.title !== me.title ? ` \xB7 New title: ${message.title}!` : ''}`,
+      ),
+      (me.title = message.title)),
+    message.t === 'friendError' && ((byId('friendErr').textContent = message.msg), toast(message.msg)),
+    message.t === 'friendAsked' && toast(`${message.name} wants to be your friend. Open Friends to accept.`),
+    message.t === 'partyInvite')
   ) {
+    // a tag-team invite, answered in #inviteModal (after the battle when in one); it lapses after 2 minutes
     pendingInvite = {
-      ...e,
+      ...message,
       party: true,
     };
-    const t = pendingInvite;
-    ((byId('inviteText').textContent = `${e.from} wants to team up for Tag team battles: you'll be partners on the same side.`),
-      game ? toast(`${e.from} wants to team up: answer after your battle.`) : ((byId('inviteModal').hidden = false), playSfx('clash', 0.4)),
-      setTimeout(() => {
-        pendingInvite === t && ((pendingInvite = null), (byId('inviteModal').hidden = true));
-      }, 2 * 6e4));
-  }
-  if ((e.t === 'doll' && ((me.doll = e.doll), (me.sup = e.sup || null), renderProfileButton(), renderDollSettings()), e.t === 'party')) {
-    const t = me.party;
-    ((me.party = e.partner),
-      renderPartyBox(),
-      renderFriends(),
-      e.partner && !t
-        ? (toast(`Teamed up with ${e.partner.name}! Pick Tag team and both press Find battle.`),
-          game || ((format = 'tag'), renderBuilder()))
-        : !e.partner && t && toast(`You're no longer teamed up with ${t.name}.`));
-  }
-  if (
-    (e.t === 'invite' &&
-      ((pendingInvite = e),
-      (byId('inviteText').textContent = `${e.from} challenges you to a friendly ${formatName(e.format)} battle.`),
+    const invite = pendingInvite;
+    ((byId('inviteText').textContent = `${message.from} wants to team up for Tag team battles: you'll be partners on the same side.`),
       game
-        ? toast(`${e.from} challenged you: answer after your battle (Friends).`)
+        ? toast(`${message.from} wants to team up: answer after your battle.`)
         : ((byId('inviteModal').hidden = false), playSfx('clash', 0.4)),
       setTimeout(() => {
-        pendingInvite === e && ((pendingInvite = null), (byId('inviteModal').hidden = true));
+        pendingInvite === invite && ((pendingInvite = null), (byId('inviteModal').hidden = true));
+      }, 2 * 6e4));
+  }
+  if (
+    (message.t === 'doll' && ((me.doll = message.doll), (me.sup = message.sup || null), renderProfileButton(), renderDollSettings()),
+    message.t === 'party')
+  ) {
+    const oldPartner = me.party;
+    ((me.party = message.partner),
+      renderPartyBox(),
+      renderFriends(),
+      message.partner && !oldPartner
+        ? (toast(`Teamed up with ${message.partner.name}! Pick Tag team and both press Find battle.`),
+          game || ((format = 'tag'), renderBuilder()))
+        : !message.partner && oldPartner && toast(`You're no longer teamed up with ${oldPartner.name}.`));
+  }
+  if (
+    // invite: a friendly battle challenge, answered the same way (2 minutes)
+    (message.t === 'invite' &&
+      ((pendingInvite = message),
+      (byId('inviteText').textContent = `${message.from} challenges you to a friendly ${formatName(message.format)} battle.`),
+      game
+        ? toast(`${message.from} challenged you: answer after your battle (Friends).`)
+        : ((byId('inviteModal').hidden = false), playSfx('clash', 0.4)),
+      setTimeout(() => {
+        pendingInvite === message && ((pendingInvite = null), (byId('inviteModal').hidden = true));
       }, 2 * 6e4)),
-    e.t === 'banned' &&
+    message.t === 'banned' &&
       ((accountClosed = true),
       game && leaveBattle(),
       (byId('profile').hidden = true),
-      (byId('bannedWhy').textContent = e.reason ? `Reason: ${e.reason}` : ''),
+      (byId('bannedWhy').textContent = message.reason ? `Reason: ${message.reason}` : ''),
       show('banned')),
-    e.t === 'elsewhere' && isBroadcastPage)
+    message.t === 'elsewhere' && isBroadcastPage)
   ) {
-    const t = Date.now();
-    if (((elsewhereTimes = elsewhereTimes.filter((n) => t - n < 12e4).concat(t)), elsewhereTimes.length < 5)) {
+    // a broadcast page ignores 'elsewhere' (so it still reconnects when its socket closes) unless it is the 5th time in 2 minutes
+    const now = Date.now();
+    if (((elsewhereTimes = elsewhereTimes.filter((time) => now - time < 12e4).concat(now)), elsewhereTimes.length < 5)) {
       console.warn('[broadcast] signed in elsewhere: taking the page back');
       return;
     }
   }
   if (
-    (e.t === 'elsewhere' && ((playingElsewhere = true), game && leaveBattle(), (byId('profile').hidden = true), show('elsewhere')),
-    e.t === 'signedOut' && (store.set('token', null), store.set('name', ''), location.reload()),
-    e.t === 'accountDeleted')
+    (message.t === 'elsewhere' && ((playingElsewhere = true), game && leaveBattle(), (byId('profile').hidden = true), show('elsewhere')),
+    message.t === 'signedOut' && (store.set('token', null), store.set('name', ''), location.reload()),
+    message.t === 'accountDeleted')
   ) {
-    if (e.error) {
-      const t = byId('acctDelErr');
-      t ? (t.textContent = e.error) : toast(e.error);
-      const n = byId('acctDel')?.querySelector('.danger');
-      n && ((n.disabled = false), (n.textContent = 'Delete my account forever'));
+    if (message.error) {
+      const errorLine = byId('acctDelErr');
+      errorLine ? (errorLine.textContent = message.error) : toast(message.error);
+      const deleteButton = byId('acctDel')?.querySelector('.danger');
+      deleteButton && ((deleteButton.disabled = false), (deleteButton.textContent = 'Delete my account forever'));
       return;
     }
     ((accountClosed = true), store.set('token', null), store.set('name', ''), alert('Your account has been deleted.'), location.reload());
   }
   if (
-    (e.t === 'activity' && renderActivity(e),
-    e.t === 'queued' &&
+    (message.t === 'activity' && renderActivity(message),
+    // queued: in line for a battle: the searching screen, with a note when the server is full, an update is coming, a Master
+    // Ball search waits for its peers, or the tag-team partner has not pressed Find battle yet
+    message.t === 'queued' &&
       (game && !game.replay && game.ended && leaveBattle(),
       document.body.dataset.screen !== 'searching' && showSearching(),
-      (byId('fullNote').hidden = !e.full && !e.partnerWait && !e.masterOnly),
-      e.masterOnly &&
-        !e.full &&
-        !e.partnerWait &&
+      (byId('fullNote').hidden = !message.full && !message.partnerWait && !message.masterOnly),
+      message.masterOnly &&
+        !message.full &&
+        !message.partnerWait &&
         (byId('fullNote').textContent =
           'Master Ball: you only battle other Master Ball players here, no bots, so finding one can take a little longer. After 3 minutes an Ultra Ball player may be matched too (a win counts half, a loss 1.5x).'),
-      e.partnerWait &&
-        !e.full &&
+      message.partnerWait &&
+        !message.full &&
         (byId('fullNote').textContent =
-          `Waiting for ${e.partnerWait} to press Find battle on Tag team (${e.mode === 'casual' ? 'casual' : 'ranked'}). You'll be on the same side.`),
-      e.full &&
-        (byId('fullNote').textContent = e.update
+          `Waiting for ${message.partnerWait} to press Find battle on Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}). You'll be on the same side.`),
+      message.full &&
+        (byId('fullNote').textContent = message.update
           ? 'A quick update is coming: battles start again in a minute or two. Stay on this page.'
-          : `The server is full right now: you're #${e.position} in line. Your battle starts as soon as one ends.`)),
-    e.t === 'unqueued' && !game && show('builder'),
-    e.t === 'votes')
+          : `The server is full right now: you're #${message.position} in line. Your battle starts as soon as one ends.`)),
+    message.t === 'unqueued' && !game && show('builder'),
+    message.t === 'votes')
   ) {
-    if (((votes = e), e.error && toast(e.error), e.voted)) {
-      const t = voteCandidates?.find((n) => n.id === e.voted);
-      toast(`Voted for ${t?.name || 'it'}! Thanks.`);
+    if (((votes = message), message.error && toast(message.error), message.voted)) {
+      const voted = voteCandidates?.find((candidate) => candidate.id === message.voted);
+      toast(`Voted for ${voted?.name || 'it'}! Thanks.`);
     }
     renderVote();
   }
   if (
-    (e.t === 'showcase' &&
-      (e.error ? toast(e.error) : toast('Your player card is saved.'), (me.showcase = e.showcase), renderShowcasePick()),
-    e.t === 'playerCard' && (e.card ? showPlayerCard(e.card) : toast(`No player called ${e.name}.`)),
-    e.t === 'partyNudge' &&
+    (message.t === 'showcase' &&
+      (message.error ? toast(message.error) : toast('Your player card is saved.'), (me.showcase = message.showcase), renderShowcasePick()),
+    message.t === 'playerCard' && (message.card ? showPlayerCard(message.card) : toast(`No player called ${message.name}.`)),
+    message.t === 'partyNudge' &&
       !game &&
-      (toast(`${e.name} pressed Find battle for Tag team (${e.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`),
+      (toast(
+        `${message.name} pressed Find battle for Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`,
+      ),
       document.body.dataset.screen === 'builder' && format !== 'tag' && ((format = 'tag'), renderBuilder())),
-    e.t === 'canShare' && onCanShare(e),
-    e.t === 'rematchWait' && setRematchNote(`Waiting for ${e.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
-    e.t === 'rematchAsk' &&
+    message.t === 'canShare' && onCanShare(message),
+    message.t === 'rematchWait' && setRematchNote(`Waiting for ${message.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
+    message.t === 'rematchAsk' &&
       !byId('endCard').hidden &&
       !byId('askRematchBtn').hidden &&
-      (setRematchNote(`${e.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
-    e.t === 'rematchGone' &&
+      (setRematchNote(`${message.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
+    message.t === 'rematchGone' &&
       !byId('endCard').hidden &&
       !byId('askRematchBtn').classList.contains('asked') &&
       (setRematchNote('Your opponent moved on.', ''), (byId('askRematchBtn').disabled = true)),
-    e.t === 'rematchNo' &&
+    message.t === 'rematchNo' &&
       (game && !game.replay && leaveBattle(),
       toast(
-        e.why === 'often'
+        message.why === 'often'
           ? 'You two have battled a lot lately: finding someone new.'
-          : e.why === 'full'
+          : message.why === 'full'
             ? 'The server is full: finding you a battle as soon as there is room.'
             : 'No rematch this time: finding you a new opponent.',
       )),
-    e.t === 'error' && (toast(e.msg), game || (show('builder'), shake(byId('findBtn')))),
-    !stream?.onMsg(e))
+    message.t === 'error' && (toast(message.msg), game || (show('builder'), shake(byId('findBtn')))),
+    // the /stream page takes the messages it handles (stream.onMsg); the others go on below
+    !stream?.onMsg(message))
   ) {
-    if (e.t === 'match' && e.multi) {
-      multiwatch.add(e);
+    if (message.t === 'match' && message.multi) {
+      multiwatch.add(message);
       return;
     }
     if (
-      (e.t === 'match' && !e.multi && e.side >= 0 && legendRoom?.closeRoom(),
-      e.t === 'match' && (multiwatch.close(), (teamPreview = null), !e.rejoin && e.side >= 0 && alertBattleFound(), startGame(e)),
-      e.t === 'tower' && towerUI.update(e),
-      e.t === 'towerLive' && towerUI.live(e.live),
-      /^ticket/.test(e.t) && e.on)
+      (message.t === 'match' && !message.multi && message.side >= 0 && legendRoom?.closeRoom(),
+      message.t === 'match' &&
+        (multiwatch.close(), (teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
+      message.t === 'tower' && towerUI.update(message),
+      message.t === 'towerLive' && towerUI.live(message.live),
+      /^ticket/.test(message.t) && message.on)
     ) {
-      const t = JSON.stringify(me.shiny || null);
-      ((me.shiny = e.shiny || null), JSON.stringify(me.shiny) !== t && !byId('builder').hidden && renderBuilder());
+      const oldShiny = JSON.stringify(me.shiny || null);
+      ((me.shiny = message.shiny || null), JSON.stringify(me.shiny) !== oldShiny && !byId('builder').hidden && renderBuilder());
     }
     if (
-      (e.t === 'tickets' && ticketsUI.update(e),
-      e.t === 'ticketShinies' && ticketsUI.revealed(e),
-      e.t === 'ticketsEarned' && ticketsUI.earned(e),
-      e.t === 'ticketRolled' && ticketsUI.rolled(e),
-      e.t === 'ticketRolledAll' && ticketsUI.rolledAll(e),
-      e.t === 'ticketError' && ticketsUI.error(e),
-      e.t === 'adv' || e.t === 'advBattle' || e.t === 'advCatchResult' || e.t === 'advSlots')
+      (message.t === 'tickets' && ticketsUI.update(message),
+      message.t === 'ticketShinies' && ticketsUI.revealed(message),
+      message.t === 'ticketsEarned' && ticketsUI.earned(message),
+      message.t === 'ticketRolled' && ticketsUI.rolled(message),
+      message.t === 'ticketRolledAll' && ticketsUI.rolledAll(message),
+      message.t === 'ticketError' && ticketsUI.error(message),
+      // the Adventure's messages go to the overworld (adventure.update); advBattle also starts its battle here as a local battle,
+      // with the adventure battle bar
+      message.t === 'adv' || message.t === 'advBattle' || message.t === 'advCatchResult' || message.t === 'advSlots')
     ) {
-      if (e.t === 'advBattle')
+      if (message.t === 'advBattle')
         try {
           preloadJingles(['victory', 'defeat', 'catch']);
         } catch {}
-      (e.t === 'advBattle' &&
+      (message.t === 'advBattle' &&
         startGame({
-          id: e.id,
+          id: message.id,
           side: 0,
           me: 0,
-          format: e.format,
+          format: message.format,
           mode: 'adventure',
-          arena: e.arena,
-          seed: e.seed,
-          teams: e.teams,
-          bundle: e.bundle,
+          arena: message.arena,
+          seed: message.seed,
+          teams: message.teams,
+          bundle: message.bundle,
           startIn: null,
           local: {
             adv: true,
-            wild: e.wild,
-            trainer: e.trainer,
+            wild: message.wild,
+            trainer: message.trainer,
           },
         }),
-        e.t === 'advBattle' && addAdvBattleBar(),
-        e.t === 'advCatchResult' && onCatchResult?.(e),
-        adventure?.update(e));
+        message.t === 'advBattle' && addAdvBattleBar(),
+        message.t === 'advCatchResult' && onCatchResult?.(message),
+        adventure?.update(message));
     }
     if (
-      (e.t === 'towerBattle' &&
+      (message.t === 'towerBattle' &&
         startGame({
-          id: e.id,
+          id: message.id,
           side: 0,
           me: 0,
-          format: e.format,
+          format: message.format,
           mode: 'tower',
-          arena: e.arena,
-          seed: e.seed,
-          teams: e.teams,
-          bundle: e.bundle,
+          arena: message.arena,
+          seed: message.seed,
+          teams: message.teams,
+          bundle: message.bundle,
           startIn: null,
           local: {
-            floor: e.floor,
-            boss: e.boss,
+            floor: message.floor,
+            boss: message.boss,
           },
         }),
-      e.t === 'preview' && openTeamPreview(e),
-      e.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()),
-      (e.t === 'tick' || e.t === 'end') && e.id && multiwatch.has(e.id))
+      message.t === 'preview' && openTeamPreview(message),
+      message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()),
+      (message.t === 'tick' || message.t === 'end') && message.id && multiwatch.has(message.id))
     ) {
-      e.t === 'tick' ? multiwatch.tick(e) : multiwatch.end(e);
+      message.t === 'tick' ? multiwatch.tick(message) : multiwatch.end(message);
       return;
     }
-    if (e.t === 'say') {
-      onSay(e);
+    if (message.t === 'say') {
+      onSay(message);
       return;
     }
     if (
-      (e.t === 'go' && game?.id === e.id && ((game.startAt = performance.now() + e.startIn), scheduleStart(game)),
-      e.t === 'ffaLeft' && game?.id === e.id && byId('menuBtn').onclick(),
-      e.t === 'ffaPlaced')
+      (message.t === 'go' && game?.id === message.id && ((game.startAt = performance.now() + message.startIn), scheduleStart(game)),
+      message.t === 'ffaLeft' && game?.id === message.id && byId('menuBtn').onclick(),
+      message.t === 'ffaPlaced')
     ) {
-      e.ranked && e.format && (me.ladder[e.format] = ladderFields(e));
-      const t = byId('awayBox'),
-        n = el('button', 'small ghost', 'OK');
-      ((n.onclick = () => (t.hidden = true)),
-        t.replaceChildren(
-          el('b', '', `Your free-for-all ended: you placed ${[, '1st', '2nd', '3rd'][e.place] || `${e.place}th`} of ${e.of}`),
-          ...(e.delta != null ? [el('span', e.delta >= 0 ? 'delta up' : 'delta down', `${e.delta >= 0 ? '+' : ''}${e.delta}`)] : []),
+      message.ranked && message.format && (me.ladder[message.format] = ladderFields(message));
+      // a free-for-all the player left has ended: their place and points change
+      const box = byId('awayBox'),
+        okButton = el('button', 'small ghost', 'OK');
+      ((okButton.onclick = () => (box.hidden = true)),
+        box.replaceChildren(
+          el(
+            'b',
+            '',
+            `Your free-for-all ended: you placed ${[, '1st', '2nd', '3rd'][message.place] || `${message.place}th`} of ${message.of}`,
+          ),
+          ...(message.delta != null
+            ? [el('span', message.delta >= 0 ? 'delta up' : 'delta down', `${message.delta >= 0 ? '+' : ''}${message.delta}`)]
+            : []),
           el('span', 'grow'),
-          n,
+          okButton,
         ),
-        (t.hidden = false));
+        (box.hidden = false));
     }
-    if (e.t === 'tick' && game && (!e.id || e.id === game.id)) {
-      const t = performance.now(),
-        n = (game.net ||= {
+    if (message.t === 'tick' && game && (!message.id || message.id === game.id)) {
+      // the connection's health in this battle (game.net), while the tab is shown and the player plays: ticks, gaps over
+      // 250 ms and the longest gap; then the tick's inputs are filed
+      const now = performance.now(),
+        net = (game.net ||= {
           n: 0,
           long: 0,
           max: 0,
@@ -2328,66 +2776,79 @@ function onMessage(e) {
           worst: 0,
         });
       if (game.lastTick && !document.hidden && game.side >= 0) {
-        const a = t - game.lastTick;
-        (n.n++, a > 250 && n.long++, (n.max = Math.max(n.max, a)));
+        const gap = now - game.lastTick;
+        (net.n++, gap > 250 && net.long++, (net.max = Math.max(net.max, gap)));
       }
-      for (const a of e.inputs) addInput(a);
-      ((game.upTo = e.upTo), (game.lastTick = t));
+      for (const input of message.inputs) addInput(input);
+      ((game.upTo = message.upTo), (game.lastTick = now));
     }
-    (e.t === 'opp' &&
+    // opp: the opponent left (or is back); desync: this battle went out of step with the server's
+    (message.t === 'opp' &&
       game &&
       notice(
-        e.away ? 'Your opponent disconnected. If they are not back when the battle ends, you win.' : 'Your opponent is back.',
-        e.away ? 0 : 3e3,
+        message.away ? 'Your opponent disconnected. If they are not back when the battle ends, you win.' : 'Your opponent is back.',
+        message.away ? 0 : 3e3,
       ),
-      e.t === 'desync' && (sendDesyncSnapshot(e.frame), onDesync(e.frame)),
-      e.t === 'end' && !(e.id && e.side === -1 && game?.id !== e.id) && onGameEnd(e),
-      e.t === 'history' && renderHistory(e.list),
-      e.t === 'board' && renderBoard(e));
+      message.t === 'desync' && (sendDesyncSnapshot(message.frame), onDesync(message.frame)),
+      message.t === 'end' && !(message.id && message.side === -1 && game?.id !== message.id) && onGameEnd(message),
+      message.t === 'history' && renderHistory(message.list),
+      message.t === 'board' && renderBoard(message));
   }
 }
-byId('nameForm').onsubmit = (e) => {
-  e.preventDefault();
-  const t = squashSpaces(byId('nameInput').value);
-  if (!NAME_PATTERN.test(t)) {
+// The welcome screen's name form: a valid name is kept with the trainer, then the page connects.
+byId('nameForm').onsubmit = (event) => {
+  event.preventDefault();
+  const typedName = squashSpaces(byId('nameInput').value);
+  if (!NAME_PATTERN.test(typedName)) {
     ((byId('nameErr').textContent = 'Use 2 to 16 letters, numbers or spaces.'), shake(byId('nameInput')));
     return;
   }
-  ((me.name = t), store.set('name', t), store.set('trainer', me.trainer), renderProfileButton(), show('loading'), connect());
+  ((me.name = typedName),
+    store.set('name', typedName),
+    store.set('trainer', me.trainer),
+    renderProfileButton(),
+    show('loading'),
+    connect());
 };
-const profTab = (e) => {
+// ---------------------------------------------------------------- the profile panel, the play menu, settings
+// profTab: shows one tab of the profile panel and its pane.
+const profTab = (tab) => {
   if (byId('profTabs')) {
-    for (const t of byId('profTabs').children) t.setAttribute('aria-selected', String(t.dataset.tab === e));
-    for (const t of byId('profileForm').querySelectorAll('.profpane')) t.hidden = t.dataset.pane !== e;
+    for (const tabButton of byId('profTabs').children) tabButton.setAttribute('aria-selected', String(tabButton.dataset.tab === tab));
+    for (const pane of byId('profileForm').querySelectorAll('.profpane')) pane.hidden = pane.dataset.pane !== tab;
   }
 };
-for (const e of byId('profTabs')?.children || []) e.onclick = () => profTab(e.dataset.tab);
+for (const tabButton of byId('profTabs')?.children || []) tabButton.onclick = () => profTab(tabButton.dataset.tab);
 byId('profName').addEventListener('invalid', () => profTab('me'));
-const navTab = (e) => {
-  for (const t of byId('navTabs').children) t.setAttribute('aria-selected', String(t.dataset.nav === e));
-  for (const t of document.querySelectorAll('.playnav .navgroup')) t.hidden = t.dataset.nav !== e;
+// navTab: shows one group of the play menu.
+const navTab = (group) => {
+  for (const tabButton of byId('navTabs').children) tabButton.setAttribute('aria-selected', String(tabButton.dataset.nav === group));
+  for (const navGroup of document.querySelectorAll('.playnav .navgroup')) navGroup.hidden = navGroup.dataset.nav !== group;
 };
-for (const e of byId('navTabs')?.children || []) e.onclick = () => navTab(e.dataset.nav);
+for (const tabButton of byId('navTabs')?.children || []) tabButton.onclick = () => navTab(tabButton.dataset.nav);
+// The guide in the play menu: a button per wiki topic. The help sheet's guide button opens the battle topic.
 (byId('navGuide')?.replaceChildren(
-  ...Object.entries(WIKI_TOPICS).map(([e, t]) => {
-    const n = el('button', 'ghost', t);
-    return ((n.type = 'button'), (n.onclick = () => openWiki(e)), n);
+  ...Object.entries(WIKI_TOPICS).map(([topic, title]) => {
+    const button = el('button', 'ghost', title);
+    return ((button.type = 'button'), (button.onclick = () => openWiki(topic)), button);
   }),
 ),
   byId('helpGuide') &&
     (byId('helpGuide').onclick = () => {
       (byId('helpOk').click(), openWiki('battle'));
     }),
+  // The profile panel (not during a battle): each setting is filled from the store, and its form sends the name and trainer
+  // ('profile').
   (byId('profileBtn').onclick = () => {
     if (game) return;
     profTab('me');
-    let e = me.trainer;
+    let chosenTrainer = me.trainer;
     ((byId('profName').value = me.name),
       (byId('profErr').textContent = ''),
       renderAccount(),
       renderTrophies(),
       renderDiscordBox(),
-      renderTrainerPick(byId('profTrainers'), e, (t) => (e = t)),
+      renderTrainerPick(byId('profTrainers'), chosenTrainer, (trainer) => (chosenTrainer = trainer)),
       renderDollSettings(),
       (byId('profAutoAtk').checked = store.get('autoAtk', true)),
       (byId('profNoQueue').checked = isNoQueue()),
@@ -2405,160 +2866,183 @@ for (const e of byId('navTabs')?.children || []) e.onclick = () => navTab(e.data
       (byId('profCam3dRow').hidden = !wants3d()),
       (byId('profile').hidden = false),
       byId('profName').focus(),
-      (byId('profileForm').onsubmit = (t) => {
-        t.preventDefault();
-        const n = squashSpaces(byId('profName').value);
-        if (!NAME_PATTERN.test(n)) {
+      (byId('profileForm').onsubmit = (event) => {
+        event.preventDefault();
+        const typedName = squashSpaces(byId('profName').value);
+        if (!NAME_PATTERN.test(typedName)) {
           ((byId('profErr').textContent = 'Use 2 to 16 letters, numbers or spaces.'), profTab('me'));
           return;
         }
         send({
           t: 'profile',
-          name: n,
-          trainer: e,
+          name: typedName,
+          trainer: chosenTrainer,
         });
       }));
   }),
   (byId('profCancel').onclick = () => (byId('profile').hidden = true)),
-  (byId('profAutoAtk').onchange = (e) => store.set('autoAtk', e.target.checked)),
-  (byId('profQuickChat').onchange = (e) => {
-    (store.set('quickChat', e.target.checked), paintSayPicks());
+  (byId('profAutoAtk').onchange = (event) => store.set('autoAtk', event.target.checked)),
+  (byId('profQuickChat').onchange = (event) => {
+    (store.set('quickChat', event.target.checked), paintSayPicks());
   }));
+/**
+ * The quick chat picker: for each phase (before and after a battle) every phrase as a chip, the picked ones pressed, and the count.
+ * A tap picks or drops a phrase (store 'sayPicks'); at least one stays picked and at most SAY_SLOTS. Greyed when quick chat is off.
+ */
 function paintSayPicks() {
   byId('sayPickBox').classList.toggle('off', !isQuickChatOn());
-  for (const [e, t] of [
+  for (const [phase, listId] of [
     ['pre', 'sayPickPre'],
     ['post', 'sayPickPost'],
   ]) {
-    const n = sayPicks(store.get('sayPicks', null), e),
-      a = byId(t);
-    ((byId(t + 'N').textContent = `${n.length} / ${SAY_SLOTS}`),
-      a.replaceChildren(
-        ...PHRASES[e].map((s, l) => {
-          const r = el('button', 'saychip', s),
-            d = n.indexOf(l);
+    const picks = sayPicks(store.get('sayPicks', null), phase),
+      list = byId(listId);
+    ((byId(listId + 'N').textContent = `${picks.length} / ${SAY_SLOTS}`),
+      list.replaceChildren(
+        ...PHRASES[phase].map((phrase, index) => {
+          const chip = el('button', 'saychip', phrase),
+            pickIndex = picks.indexOf(index);
           return (
-            (r.type = 'button'),
-            r.setAttribute('aria-pressed', String(d >= 0)),
-            (r.onclick = () => {
-              if (d >= 0 ? n.length < 2 : n.length >= SAY_SLOTS) return shake(d >= 0 ? r : byId(t + 'N'));
-              const c = d >= 0 ? n.filter((p) => p !== l) : [...n, l];
+            (chip.type = 'button'),
+            chip.setAttribute('aria-pressed', String(pickIndex >= 0)),
+            (chip.onclick = () => {
+              if (pickIndex >= 0 ? picks.length < 2 : picks.length >= SAY_SLOTS) return shake(pickIndex >= 0 ? chip : byId(listId + 'N'));
+              const newPicks = pickIndex >= 0 ? picks.filter((pick) => pick !== index) : [...picks, index];
               (store.set('sayPicks', {
                 ...store.get('sayPicks', null),
-                [e]: c,
+                [phase]: newPicks,
               }),
                 paintSayPicks());
             }),
-            r
+            chip
           );
         }),
       ));
   }
 }
-((byId('profNoQueue').onchange = (e) => store.set('noQueue', e.target.checked)),
-  (byId('profAutoGuard').onchange = (e) => store.set('autoGuard', e.target.checked)),
-  (byId('profManual').onchange = (e) => store.set('manualDefault', e.target.checked)),
-  (byId('profCalm').onchange = (e) => store.set('calmCamera', e.target.checked)),
-  (byId('profFull').onchange = (e) => store.set('autoFull', e.target.checked)),
-  (byId('profView').onchange = (e) => {
-    (store.set('view3d', e.target.value === '3d'),
-      (byId('profCam3dRow').hidden = e.target.value !== '3d'),
+// The settings are saved as they change: noQueue, autoGuard, manualDefault (manual control), calmCamera, autoFull (full screen in
+// battle), view3d and cam3d (the 3D camera: chase or broadcast).
+((byId('profNoQueue').onchange = (event) => store.set('noQueue', event.target.checked)),
+  (byId('profAutoGuard').onchange = (event) => store.set('autoGuard', event.target.checked)),
+  (byId('profManual').onchange = (event) => store.set('manualDefault', event.target.checked)),
+  (byId('profCalm').onchange = (event) => store.set('calmCamera', event.target.checked)),
+  (byId('profFull').onchange = (event) => store.set('autoFull', event.target.checked)),
+  (byId('profView').onchange = (event) => {
+    (store.set('view3d', event.target.value === '3d'),
+      (byId('profCam3dRow').hidden = event.target.value !== '3d'),
       game?.b && toast('Saved: it applies from your next battle.'));
   }),
-  (byId('profCam3d').onchange = (e) => {
-    (store.set('cam3d', e.target.value), game?.b && toast('Saved: it applies from your next battle.'));
+  (byId('profCam3d').onchange = (event) => {
+    (store.set('cam3d', event.target.value), game?.b && toast('Saved: it applies from your next battle.'));
   }));
+// The calm camera setting (store 'calmCamera'), on by default when the system asks for reduced motion.
 const isCalmCamera = () => store.get('calmCamera', matchMedia('(prefers-reduced-motion: reduce)').matches);
-function calmCamera(e) {
-  const t = {
-      x: e.cam.x,
-      y: e.cam.y,
-      zoom: e.cam.zoom,
+/** Wraps a battle view's step so that after each step applyCalmCamera can hold the camera where it was when this was called. */
+function calmCamera(view) {
+  const heldCamera = {
+      x: view.cam.x,
+      y: view.cam.y,
+      zoom: view.cam.zoom,
     },
-    n = e.step;
-  e.step = function (...a) {
+    originalStep = view.step;
+  view.step = function (...args) {
     try {
-      return n.apply(this, a);
+      return originalStep.apply(this, args);
     } finally {
-      applyCalmCamera(this, t);
+      applyCalmCamera(this, heldCamera);
     }
   };
 }
-function applyCalmCamera(e, t) {
-  const n = e.cam;
+/**
+ * After a step: with the calm camera on, sets the view's offsets that undo the camera's moves and zoom since heldCamera (vzf,
+ * vdx, vdy; ox and oy to 0); with it off, resets offsets that were set.
+ */
+function applyCalmCamera(view, heldCamera) {
+  const camera = view.cam;
   isCalmCamera()
-    ? Object.assign(n, {
-        vzf: t.zoom / (n.z || n.zoom || t.zoom),
-        vdx: t.x - n.x,
-        vdy: t.y - n.y,
+    ? Object.assign(camera, {
+        vzf: heldCamera.zoom / (camera.z || camera.zoom || heldCamera.zoom),
+        vdx: heldCamera.x - camera.x,
+        vdy: heldCamera.y - camera.y,
         ox: 0,
         oy: 0,
       })
-    : n.vzf != null &&
-      Object.assign(n, {
+    : camera.vzf != null &&
+      Object.assign(camera, {
         vzf: 1,
         vdx: 0,
         vdy: 0,
       });
 }
-(byId('profLang').replaceChildren(...LANG_LIST.map(([e, t]) => new Option(t, e))),
+// The language picker (i18n.js), and the graphics quality (store 'quality'; auto stores null and clears 'autoLite').
+(byId('profLang').replaceChildren(...LANG_LIST.map(([code, languageName]) => new Option(languageName, code))),
   (byId('profLang').value = lang()),
-  (byId('profLang').onchange = (e) => setLang(e.target.value)),
-  (byId('profQuality').onchange = (e) => {
-    const t = e.target.value;
-    (t === 'auto' ? (store.set('quality', null), store.set('autoLite', false)) : store.set('quality', t),
+  (byId('profLang').onchange = (event) => setLang(event.target.value)),
+  (byId('profQuality').onchange = (event) => {
+    const quality = event.target.value;
+    (quality === 'auto' ? (store.set('quality', null), store.set('autoLite', false)) : store.set('quality', quality),
       toast('Saved: it applies from your next battle after a reload.'));
   }));
+// ---------------------------------------------------------------- error reports and the bug report form
+// "system browser WxH" of this device, sent with error and bug reports.
 const deviceLabel = (() => {
-  const e = navigator.userAgent,
-    t = /iPhone/.test(e)
+  const userAgent = navigator.userAgent,
+    system = /iPhone/.test(userAgent)
       ? 'iPhone'
-      : /iPad|Macintosh/.test(e) && navigator.maxTouchPoints > 1
+      : /iPad|Macintosh/.test(userAgent) && navigator.maxTouchPoints > 1
         ? 'iPad'
-        : /Android/.test(e)
+        : /Android/.test(userAgent)
           ? 'Android'
-          : /Mac/.test(e)
+          : /Mac/.test(userAgent)
             ? 'Mac'
-            : /Windows/.test(e)
+            : /Windows/.test(userAgent)
               ? 'Windows'
-              : /Linux/.test(e)
+              : /Linux/.test(userAgent)
                 ? 'Linux'
                 : 'other',
-    n = /Edg\//.test(e)
+    browser = /Edg\//.test(userAgent)
       ? 'Edge'
-      : /OPR\//.test(e)
+      : /OPR\//.test(userAgent)
         ? 'Opera'
-        : /Firefox|FxiOS/.test(e)
+        : /Firefox|FxiOS/.test(userAgent)
           ? 'Firefox'
-          : /Chrome|CriOS/.test(e)
+          : /Chrome|CriOS/.test(userAgent)
             ? 'Chrome'
-            : /Safari/.test(e)
+            : /Safari/.test(userAgent)
               ? 'Safari'
               : 'other';
-  return `${t} ${n} ${innerWidth}x${innerHeight}`;
+  return `${system} ${browser} ${innerWidth}x${innerHeight}`;
 })();
+// lastMatchId: the last battle's id, for reports. serverReady: the server welcomed this connection. queuedErrors: errors waiting
+// for the welcome (at most 10).
 let lastMatchId = null,
   serverReady = false;
 const queuedErrors = [];
-function reportError(e, t) {
-  if (!e || /ResizeObserver loop/.test(e)) return;
-  const n = {
+/**
+ * Sends a page error to the server ('clientError': the message cut to 300 characters, where, the match, the device), or queues it
+ * until the welcome. ResizeObserver loop warnings are ignored.
+ */
+function reportError(message, where) {
+  if (!message || /ResizeObserver loop/.test(message)) return;
+  const report = {
     t: 'clientError',
-    msg: String(e).slice(0, 300),
-    where: t ? String(t).slice(0, 200) : void 0,
+    msg: String(message).slice(0, 300),
+    where: where ? String(where).slice(0, 200) : void 0,
     match: game?.id || lastMatchId || void 0,
     device: deviceLabel,
   };
-  serverReady && socket?.readyState === 1 ? send(n) : queuedErrors.length < 10 && queuedErrors.push(n);
+  serverReady && socket?.readyState === 1 ? send(report) : queuedErrors.length < 10 && queuedErrors.push(report);
 }
-(addEventListener('error', (e) => {
-  const t = e.filename ? e.filename.split('/').pop() : null;
-  (e.filename && !e.filename.split(/[?#]/)[0].split('/').pop() && /Maximum call stack/.test(e.message)) ||
+// Every uncaught error and rejected promise is reported, with its file:line:column or the first line of its stack. A stack overflow
+// in a script whose file name ends in '/' (the page's own inline scripts) is not.
+(addEventListener('error', (event) => {
+  const file = event.filename ? event.filename.split('/').pop() : null;
+  (event.filename && !event.filename.split(/[?#]/)[0].split('/').pop() && /Maximum call stack/.test(event.message)) ||
     reportError(
-      e.message,
-      e.filename
-        ? `${t}:${e.lineno}:${e.colno}`
-        : e.error?.stack
+      event.message,
+      event.filename
+        ? `${file}:${event.lineno}:${event.colno}`
+        : event.error?.stack
             ?.split(
               `
 `,
@@ -2566,10 +3050,10 @@ function reportError(e, t) {
             ?.trim(),
     );
 }),
-  addEventListener('unhandledrejection', (e) =>
+  addEventListener('unhandledrejection', (event) =>
     reportError(
-      e.reason?.message || String(e.reason),
-      e.reason?.stack
+      event.reason?.message || String(event.reason),
+      event.reason?.stack
         ?.split(
           `
 `,
@@ -2577,21 +3061,23 @@ function reportError(e, t) {
         ?.trim(),
     ),
   ));
+/** Opens the bug report form, saying what is sent with it: the name, the match, the device and the page's errors. */
 function openReport() {
-  const e = game?.id || lastMatchId;
+  const matchId = game?.id || lastMatchId;
   ((byId('repWhat').textContent =
-    `Sent to the Pixelmon Battle team on Discord with your name, ${e ? `match ${e}` : 'no match'}, your device (${deviceLabel}) and any errors your page hit.`),
+    `Sent to the Pixelmon Battle team on Discord with your name, ${matchId ? `match ${matchId}` : 'no match'}, your device (${deviceLabel}) and any errors your page hit.`),
     (byId('repErr').textContent = ''),
     (byId('repSend').disabled = false),
     (byId('report').hidden = false),
     byId('repText').focus());
 }
+// The report form sends 'report' (5 characters at least) with the match and the device; the server answers 'reported'.
 ((byId('reportBtn').onclick = byId('reportBtn2').onclick = openReport),
   (byId('repCancel').onclick = () => (byId('report').hidden = true)),
-  (byId('reportForm').onsubmit = (e) => {
-    e.preventDefault();
-    const t = byId('repText').value.trim();
-    if (t.length < 5) {
+  (byId('reportForm').onsubmit = (event) => {
+    event.preventDefault();
+    const text = byId('repText').value.trim();
+    if (text.length < 5) {
       ((byId('repErr').textContent = 'Tell us a little more (at least a few words).'), shake(byId('repText')));
       return;
     }
@@ -2602,62 +3088,74 @@ function openReport() {
     ((byId('repSend').disabled = true),
       send({
         t: 'report',
-        text: t,
+        text: text,
         match: game?.id || lastMatchId || void 0,
         device: deviceLabel,
       }));
   }));
+// ---------------------------------------------------------------- the newest fighters
+/**
+ * The newest fighters (NEW): the builder's strip and the scrolling #newTicker (the list twice over, 4 s per fighter, 20 s at
+ * least). A chip puts the fighter's name in the roster search (the ticker's only on the builder screen).
+ */
 function renderNewStrip() {
-  const e = Object.keys(NEW),
-    t = byId('newStrip');
-  if (((t.hidden = !e.length), !e.length)) return;
-  const n = el('div', 'newnames');
-  for (const d of e) {
-    const c = el('button', 'newchip');
-    ((c.type = 'button'),
-      c.append(monImage(d), el('span', '', displayName(d))),
-      (c.onclick = () => {
-        const p = byId('search');
-        ((p.value = displayName(d)),
-          p.dispatchEvent(new Event('input')),
-          p.scrollIntoView({
+  const newKeys = Object.keys(NEW),
+    strip = byId('newStrip');
+  if (((strip.hidden = !newKeys.length), !newKeys.length)) return;
+  const chips = el('div', 'newnames');
+  for (const key of newKeys) {
+    const chip = el('button', 'newchip');
+    ((chip.type = 'button'),
+      chip.append(monImage(key), el('span', '', displayName(key))),
+      (chip.onclick = () => {
+        const search = byId('search');
+        ((search.value = displayName(key)),
+          search.dispatchEvent(new Event('input')),
+          search.scrollIntoView({
             block: 'center',
             behavior: 'smooth',
           }));
       }),
-      n.append(c));
+      chips.append(chip));
   }
-  const a = el('div', 'newhead');
-  (a.append(el('b', '', `New: ${e.length} ${e.length === 1 ? 'fighter' : 'fighters'}`), el('span', 'muted', ' just joined the game')),
-    t.replaceChildren(a, n));
-  const s = byId('newTicker'),
-    l = (d) => {
-      const c = el('button', 'tkchip');
+  const head = el('div', 'newhead');
+  (head.append(
+    el('b', '', `New: ${newKeys.length} ${newKeys.length === 1 ? 'fighter' : 'fighters'}`),
+    el('span', 'muted', ' just joined the game'),
+  ),
+    strip.replaceChildren(head, chips));
+  const ticker = byId('newTicker'),
+    tickerChip = (key) => {
+      const chip = el('button', 'tkchip');
       return (
-        (c.type = 'button'),
-        (c.title = `${displayName(d)}: new in the game`),
-        c.append(monImage(d), el('span', '', displayName(d))),
-        (c.onclick = () => {
+        (chip.type = 'button'),
+        (chip.title = `${displayName(key)}: new in the game`),
+        chip.append(monImage(key), el('span', '', displayName(key))),
+        (chip.onclick = () => {
           if (document.body.dataset.screen !== 'builder') return;
-          const p = byId('search');
-          ((p.value = displayName(d)),
-            p.dispatchEvent(new Event('input')),
-            p.scrollIntoView({
+          const search = byId('search');
+          ((search.value = displayName(key)),
+            search.dispatchEvent(new Event('input')),
+            search.scrollIntoView({
               block: 'center',
               behavior: 'smooth',
             }));
         }),
-        c
+        chip
       );
     },
-    r = el('div', 'tktrack');
-  (r.append(...e.map(l), ...e.map(l)),
-    (r.style.animationDuration = `${Math.max(20, e.length * 4)}s`),
-    s.replaceChildren(el('b', 'tktag', 'New'), el('div', 'tkwin')),
-    s.querySelector('.tkwin').append(r),
-    (s.hidden = false));
+    track = el('div', 'tktrack');
+  (track.append(...newKeys.map(tickerChip), ...newKeys.map(tickerChip)),
+    (track.style.animationDuration = `${Math.max(20, newKeys.length * 4)}s`),
+    ticker.replaceChildren(el('b', 'tktag', 'New'), el('div', 'tkwin')),
+    ticker.querySelector('.tkwin').append(track),
+    (ticker.hidden = false));
 }
+// ---------------------------------------------------------------- friendly rooms
+// The player made or joined a room: show it when the server's room state comes.
 let roomRequested = false;
+// The Friends dialog: make a room (roomCreate with the format and arena) or join one by its 6-character code (roomJoin). The
+// room's arena select sends roomArena.
 ((byId('friendBtn').onclick = () => {
   ((byId('friendErr').textContent = ''), (byId('roomCodeIn').value = ''), (byId('friend').hidden = false));
 }),
@@ -2675,45 +3173,47 @@ let roomRequested = false;
       t: 'roomArena',
       arena: byId('roomArena').value,
     })),
-  (byId('friendForm').onsubmit = (e) => {
-    e.preventDefault();
-    const t = byId('roomCodeIn')
+  (byId('friendForm').onsubmit = (event) => {
+    event.preventDefault();
+    const code = byId('roomCodeIn')
       .value.toUpperCase()
       .replace(/[^A-Z0-9]/g, '');
-    if (t.length !== 6) {
+    if (code.length !== 6) {
       ((byId('friendErr').textContent = 'A room code has 6 letters and numbers.'), shake(byId('roomCodeIn')));
       return;
     }
     ((roomRequested = true),
       send({
         t: 'roomJoin',
-        code: t,
+        code: code,
       }));
   }));
+// The invite link of the player's room. Copy shares it on touch devices, else copies it (or shows it in a toast).
 const roomLink = () => `${location.origin}/#room=${me.room.code}`;
 ((byId('roomCopy').onclick = async () => {
-  const e = roomLink();
+  const link = roomLink();
   if (navigator.share && matchMedia('(hover: none)').matches)
     try {
       await navigator.share({
         title: 'Pixelmon Battle friendly battle',
         text: `Battle me in Pixelmon Battle! Room ${me.room.code}`,
-        url: e,
+        url: link,
       });
       return;
     } catch {}
   try {
-    (await navigator.clipboard.writeText(e), toast('Invite link copied. Send it to a friend!'));
+    (await navigator.clipboard.writeText(link), toast('Invite link copied. Send it to a friend!'));
   } catch {
-    toast(e);
+    toast(link);
   }
 }),
   (byId('roomLeave').onclick = () =>
     send({
       t: 'roomLeave',
     })));
-function onRoom(e) {
-  if (((me.room = e), (byId('friend').hidden = true), !e)) {
+/** The server's room state (null: no room): keeps it in me.room, shows the room when the player asked for it, redraws. */
+function onRoom(room) {
+  if (((me.room = room), (byId('friend').hidden = true), !room)) {
     !game && document.body.dataset.screen === 'room' ? (renderBuilder(), show('builder')) : renderBuilder();
     return;
   }
@@ -2721,49 +3221,56 @@ function onRoom(e) {
     document.body.dataset.screen === 'room' && renderRoom(),
     document.body.dataset.screen === 'builder' && renderBackBar());
 }
+/** The builder's bar back to the room, or to the tournament during its sign-up or while it runs. */
 function renderBackBar() {
-  const e = byId('roomBack'),
-    t = me.room,
-    n = me.cup && (me.cup.state === 'signup' || me.cup.state === 'running') ? me.cup : null;
-  if (((e.hidden = !t && !n), !t && !n)) return;
-  const a = el('button', 'primary small', t ? 'Back to room' : 'Back to tournament');
-  ((a.onclick = () => (t ? (show('room'), renderRoom()) : (show('cup'), renderCup()))),
-    e.replaceChildren(
+  const bar = byId('roomBack'),
+    room = me.room,
+    cup = me.cup && (me.cup.state === 'signup' || me.cup.state === 'running') ? me.cup : null;
+  if (((bar.hidden = !room && !cup), !room && !cup)) return;
+  const backButton = el('button', 'primary small', room ? 'Back to room' : 'Back to tournament');
+  ((backButton.onclick = () => (room ? (show('room'), renderRoom()) : (show('cup'), renderCup()))),
+    bar.replaceChildren(
       el(
         'span',
         'grow',
-        t
-          ? `You're in friendly room ${t.code} (${formatName(t.format)}). Build your team here, then go back to get ready.`
-          : `Tournament: ${n.name} (${formatName(n.format)}). ${n.state === 'signup' ? 'Build your team here, then go back to sign up.' : 'It is running.'}`,
+        room
+          ? `You're in friendly room ${room.code} (${formatName(room.format)}). Build your team here, then go back to get ready.`
+          : `Tournament: ${cup.name} (${formatName(cup.format)}). ${cup.state === 'signup' ? 'Build your team here, then go back to sign up.' : 'It is running.'}`,
       ),
-      a,
+      backButton,
     ));
 }
+// ---------------------------------------------------------------- tournaments
+// cupRequested: the player opened a tournament: show it when its state comes. cupRefreshTimer: redraws a running tournament every
+// second (its countdowns).
 let cupRequested = false,
   cupRefreshTimer = null;
+// The new tournament dialog. Its style decides the fields: Catch & Evolve (sent as 3v3; no format or rules fields), pods (the ffa
+// format: rounds), round robin, or a bracket (best of). Player counts not meant for the style are hidden; when the chosen one is,
+// it becomes 20 (round robin), 16 (pods) or 32 (bracket).
 ((byId('cupBtn').onclick = () => {
   ((byId('cupErr').textContent = ''),
-    (byId('cupFmt').value = [...byId('cupFmt').options].some((e) => e.value === format) ? format : '3v3'),
+    (byId('cupFmt').value = [...byId('cupFmt').options].some((option) => option.value === format) ? format : '3v3'),
     byId('cupStyle').onchange(),
     (byId('cupModal').hidden = false));
 }),
   (byId('cupCancel').onclick = () => (byId('cupModal').hidden = true)),
   (byId('cupStyle').onchange = () => {
-    const e = byId('cupStyle').value === 'catch',
-      t = !e && byId('cupFmt').value === 'ffa',
-      n = !t && byId('cupStyle').value === 'robin',
-      a = t ? 'pods' : n ? 'robin' : 'bracket',
-      s = byId('cupMax');
-    ((byId('cupStyle').hidden = t),
-      (byId('cupBo').hidden = t || e),
-      (byId('cupRounds').hidden = !t),
-      (byId('cupFmt').hidden = byId('cupRulesBox').hidden = e),
-      (byId('cupCatchNote').hidden = !e));
-    for (const l of s.options) {
-      const r = l.dataset.only && !l.dataset.only.split(' ').includes(a);
-      l.hidden = l.disabled = !!r;
+    const isCatch = byId('cupStyle').value === 'catch',
+      isFfa = !isCatch && byId('cupFmt').value === 'ffa',
+      isRobin = !isFfa && byId('cupStyle').value === 'robin',
+      layout = isFfa ? 'pods' : isRobin ? 'robin' : 'bracket',
+      sizeSelect = byId('cupMax');
+    ((byId('cupStyle').hidden = isFfa),
+      (byId('cupBo').hidden = isFfa || isCatch),
+      (byId('cupRounds').hidden = !isFfa),
+      (byId('cupFmt').hidden = byId('cupRulesBox').hidden = isCatch),
+      (byId('cupCatchNote').hidden = !isCatch));
+    for (const option of sizeSelect.options) {
+      const notForLayout = option.dataset.only && !option.dataset.only.split(' ').includes(layout);
+      option.hidden = option.disabled = !!notForLayout;
     }
-    s.selectedOptions[0]?.disabled && (s.value = n ? '20' : t ? '16' : '32');
+    sizeSelect.selectedOptions[0]?.disabled && (sizeSelect.value = isRobin ? '20' : isFfa ? '16' : '32');
   }),
   (byId('cupFmt').onchange = byId('cupStyle').onchange),
   (byId('cupNew').onclick = () => {
@@ -2780,16 +3287,19 @@ let cupRequested = false,
         rules: readCupRules(),
       }));
   }));
+// cupRuleDraft: the new tournament's generations, types and banned fighters (chips; the other rules are form fields).
+// capitalize: upper-cases the first letter. chipButton: a toggle chip (.on when on) with an optional colour (--chip).
 const cupRuleDraft = {
     gens: new Set(),
     types: new Set(),
     bans: [],
   },
-  capitalize = (e) => e[0].toUpperCase() + e.slice(1),
-  chipButton = (e, t, n, a) => {
-    const s = el('button', t ? 'on' : '', e);
-    return ((s.type = 'button'), a && s.style.setProperty('--chip', a), (s.onclick = n), s);
+  capitalize = (text) => text[0].toUpperCase() + text.slice(1),
+  chipButton = (label, isOn, onClick, color) => {
+    const button = el('button', isOn ? 'on' : '', label);
+    return ((button.type = 'button'), color && button.style.setProperty('--chip', color), (button.onclick = onClick), button);
   };
+/** The new tournament's rules from the form, cleaned (cuprules.js). */
 function readCupRules() {
   return cleanRules(
     {
@@ -2807,78 +3317,87 @@ function readCupRules() {
     INFO,
   );
 }
+/** The rule chips: generations and types (tap to toggle; types in their colours) and bans (tap to lift), then the summary. */
 function renderCupRules() {
-  const e = (n, a) => () => {
-    (n.has(a) ? n.delete(a) : n.add(a), renderCupRules());
+  const toggler = (set, value) => () => {
+    (set.has(value) ? set.delete(value) : set.add(value), renderCupRules());
   };
   (byId('crGens').replaceChildren(
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => chipButton(`Gen ${n}`, cupRuleDraft.gens.has(n), e(cupRuleDraft.gens, n))),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((gen) => chipButton(`Gen ${gen}`, cupRuleDraft.gens.has(gen), toggler(cupRuleDraft.gens, gen))),
   ),
     byId('crTypes').replaceChildren(
-      ...TYPES.map((n) => chipButton(capitalize(n), cupRuleDraft.types.has(n), e(cupRuleDraft.types, n), TYPE_COLORS[n])),
+      ...TYPES.map((type) =>
+        chipButton(capitalize(type), cupRuleDraft.types.has(type), toggler(cupRuleDraft.types, type), TYPE_COLORS[type]),
+      ),
     ),
     byId('crBans').replaceChildren(
-      ...cupRuleDraft.bans.map((n) =>
-        chipButton(`${INFO[n].name} \u2715`, true, () => {
-          ((cupRuleDraft.bans = cupRuleDraft.bans.filter((a) => a !== n)), renderCupRules());
+      ...cupRuleDraft.bans.map((key) =>
+        chipButton(`${INFO[key].name} \u2715`, true, () => {
+          ((cupRuleDraft.bans = cupRuleDraft.bans.filter((banned) => banned !== key)), renderCupRules());
         }),
       ),
     ));
-  const t = rulesText(readCupRules(), INFO);
-  byId('cupRulesSum').textContent = t.length ? `\xB7 ${t.join(' · ')}` : 'any team';
+  const ruleTexts = rulesText(readCupRules(), INFO);
+  byId('cupRulesSum').textContent = ruleTexts.length ? `\xB7 ${ruleTexts.join(' · ')}` : 'any team';
 }
-for (const e of ['crMono', 'crNoParadox', 'crNoMega', 'crNoLegend', 'crBst', 'crSame', 'crTypeMode']) byId(e).onchange = renderCupRules;
+for (const id of ['crMono', 'crNoParadox', 'crNoMega', 'crNoLegend', 'crBst', 'crSame', 'crTypeMode']) byId(id).onchange = renderCupRules;
+// Every roster fighter and legend, for the tournament ban list.
 const ALL_FIGHTERS = [...ROSTER, ...LEGENDS];
+// Bans: a list of every fighter's name to pick from; Add (or Enter) bans the fighter of that exact name, else the first whose name
+// starts with it. The code form opens a tournament (cupView); Copy shares or copies its invite link (#cup= for the championship,
+// /cup/CODE for the others); Close ends it for its host; Leave asks first when it costs your next match.
 (byId('crBanList').replaceChildren(
-  ...ALL_FIGHTERS.map((e) => {
-    const t = document.createElement('option');
-    return ((t.value = INFO[e].name), t);
+  ...ALL_FIGHTERS.map((key) => {
+    const option = document.createElement('option');
+    return ((option.value = INFO[key].name), option);
   }),
 ),
   (byId('crBanAdd').onclick = () => {
-    const e = byId('crBanIn').value.trim().toLowerCase(),
-      t = ALL_FIGHTERS.find((n) => INFO[n].name.toLowerCase() === e) || ALL_FIGHTERS.find((n) => INFO[n].name.toLowerCase().startsWith(e));
-    if (!e || !t) {
+    const typed = byId('crBanIn').value.trim().toLowerCase(),
+      found =
+        ALL_FIGHTERS.find((key) => INFO[key].name.toLowerCase() === typed) ||
+        ALL_FIGHTERS.find((key) => INFO[key].name.toLowerCase().startsWith(typed));
+    if (!typed || !found) {
       shake(byId('crBanIn'));
       return;
     }
-    (cupRuleDraft.bans.includes(t) || cupRuleDraft.bans.push(t), (byId('crBanIn').value = ''), renderCupRules());
+    (cupRuleDraft.bans.includes(found) || cupRuleDraft.bans.push(found), (byId('crBanIn').value = ''), renderCupRules());
   }),
-  (byId('crBanIn').onkeydown = (e) => {
-    e.key === 'Enter' && (e.preventDefault(), byId('crBanAdd').click());
+  (byId('crBanIn').onkeydown = (event) => {
+    event.key === 'Enter' && (event.preventDefault(), byId('crBanAdd').click());
   }),
   renderCupRules(),
-  (byId('cupForm').onsubmit = (e) => {
-    e.preventDefault();
-    const t = byId('cupCodeIn')
+  (byId('cupForm').onsubmit = (event) => {
+    event.preventDefault();
+    const code = byId('cupCodeIn')
       .value.toUpperCase()
       .replace(/[^A-Z0-9]/g, '');
-    if (t.length !== 6) {
+    if (code.length !== 6) {
       ((byId('cupErr').textContent = 'A tournament code has 6 letters and numbers.'), shake(byId('cupCodeIn')));
       return;
     }
     ((cupRequested = true),
       send({
         t: 'cupView',
-        code: t,
+        code: code,
       }));
   }),
   (byId('cupCopy').onclick = async () => {
-    const e = me.cup.champTour ? `${location.origin}/#cup=${me.cup.code}` : `${location.origin}/cup/${me.cup.code}`,
-      t = rulesText(me.cup.rules, INFO);
+    const link = me.cup.champTour ? `${location.origin}/#cup=${me.cup.code}` : `${location.origin}/cup/${me.cup.code}`,
+      ruleTexts = rulesText(me.cup.rules, INFO);
     if (navigator.share && matchMedia('(hover: none)').matches)
       try {
         await navigator.share({
           title: me.cup.name,
-          text: `Join ${me.cup.name} on Pixelmon Battle!${t.length ? ` Rules: ${t.join(' · ')}.` : ''}`,
-          url: e,
+          text: `Join ${me.cup.name} on Pixelmon Battle!${ruleTexts.length ? ` Rules: ${ruleTexts.join(' · ')}.` : ''}`,
+          url: link,
         });
         return;
       } catch {}
     try {
-      (await navigator.clipboard.writeText(e), toast('Invite link copied.'));
+      (await navigator.clipboard.writeText(link), toast('Invite link copied.'));
     } catch {
-      toast(e);
+      toast(link);
     }
   }),
   (byId('cupClose').onclick = () => {
@@ -2888,20 +3407,24 @@ const ALL_FIGHTERS = [...ROSTER, ...LEGENDS];
       });
   }),
   (byId('cupLeave').onclick = () => {
-    const e = me.cup;
-    (e &&
-      !e.champTour &&
-      e.you >= 0 &&
-      e.state === 'running' &&
-      !e.players[e.you].out &&
+    const cup = me.cup;
+    (cup &&
+      !cup.champTour &&
+      cup.you >= 0 &&
+      cup.state === 'running' &&
+      !cup.players[cup.you].out &&
       !confirm('Leave the tournament? Your next match is lost.')) ||
       send({
         t: 'cupLeave',
       });
   }));
-function onCup(e) {
-  if (((me.cup = e), multiwatch.sync(e), broadcast?.onCup(e), !isBroadcastPage)) {
-    if (((byId('cupModal').hidden = true), !e)) {
+/**
+ * The server's tournament state (null: none): keeps it in me.cup, gives it to the multi-watch and the broadcast page, and on the
+ * other pages shows it when the player asked for it and redraws.
+ */
+function onCup(cup) {
+  if (((me.cup = cup), multiwatch.sync(cup), broadcast?.onCup(cup), !isBroadcastPage)) {
+    if (((byId('cupModal').hidden = true), !cup)) {
       !game && document.body.dataset.screen === 'cup' && (renderBuilder(), show('builder'));
       return;
     }
@@ -2910,1012 +3433,1142 @@ function onCup(e) {
       document.body.dataset.screen === 'builder' && renderBackBar());
   }
 }
-const roundName = (e, t) => (e === t - 1 ? 'Final' : e === t - 2 ? 'Semi-finals' : e === t - 3 ? 'Quarter-finals' : `Round ${e + 1}`);
-function cupPartnerPicker(e) {
-  const t = e.players[e.you],
-    n = el('div', 'cuppartner');
-  if (t.mate) {
-    const r = el('button', '', 'Split up');
+// a bracket round's name: Final, Semi-finals, Quarter-finals, else Round N
+const roundName = (round, roundCount) =>
+  round === roundCount - 1
+    ? 'Final'
+    : round === roundCount - 2
+      ? 'Semi-finals'
+      : round === roundCount - 3
+        ? 'Quarter-finals'
+        : `Round ${round + 1}`;
+/**
+ * The tag-team tournament's partner picker. Paired: the partner and Split up. Not yet: a select of the free players (the ones who
+ * picked you marked) and who you are waiting for; you team up once you both pick each other (cupPair).
+ */
+function cupPartnerPicker(cup) {
+  const myPlayer = cup.players[cup.you],
+    box = el('div', 'cuppartner');
+  if (myPlayer.mate) {
+    const splitButton = el('button', '', 'Split up');
     return (
-      (r.onclick = () =>
+      (splitButton.onclick = () =>
         send({
           t: 'cupPair',
           name: null,
         })),
-      n.append(el('span', 'grow', `\u{1F91D} Partner: ${t.mate}`), r),
-      n
+      box.append(el('span', 'grow', `\u{1F91D} Partner: ${myPlayer.mate}`), splitButton),
+      box
     );
   }
-  const a = e.players.filter((r, d) => d !== e.you && r.wants === me.name && !r.mate).map((r) => r.name),
-    s = e.players.filter((r, d) => d !== e.you && !r.mate).map((r) => r.name),
-    l = document.createElement('select');
+  const askers = cup.players
+      .filter((player, index) => index !== cup.you && player.wants === me.name && !player.mate)
+      .map((player) => player.name),
+    candidates = cup.players.filter((player, index) => index !== cup.you && !player.mate).map((player) => player.name),
+    select = document.createElement('select');
   return (
-    l.append(new Option('Paired at random', ''), ...s.map((r) => new Option(a.includes(r) ? `${r} (wants you!)` : r, r))),
-    (l.value = t.wants || ''),
-    l.setAttribute('aria-label', 'Partner'),
-    (l.onchange = () =>
+    select.append(
+      new Option('Paired at random', ''),
+      ...candidates.map((playerName) => new Option(askers.includes(playerName) ? `${playerName} (wants you!)` : playerName, playerName)),
+    ),
+    (select.value = myPlayer.wants || ''),
+    select.setAttribute('aria-label', 'Partner'),
+    (select.onchange = () =>
       send({
         t: 'cupPair',
-        name: l.value || null,
+        name: select.value || null,
       })),
-    n.append(
+    box.append(
       el('span', '', 'Partner:'),
-      l,
+      select,
       el(
         'span',
         'muted small grow',
-        t.wants
-          ? `Waiting for ${t.wants} to pick you too.`
-          : a.length
-            ? `${a.join(', ')} asked to team up with you.`
+        myPlayer.wants
+          ? `Waiting for ${myPlayer.wants} to pick you too.`
+          : askers.length
+            ? `${askers.join(', ')} asked to team up with you.`
             : 'Pick someone; you team up once you both pick each other.',
       ),
     ),
-    n
+    box
   );
 }
+// ---------------------------------------------------------------- Catch & Evolve tournaments
+// cupPools: species key -> its Catch & Evolve move pool (the server's 'cupPool'). ceMovesOpen: the move picker that is open:
+// {code: the tournament, i: the team index, key: the species, sel: the picked move ids}.
 const cupPools = {};
 let ceMovesOpen = null;
-const ceMonImage = (e) => {
-    const t = monImage(e.key);
-    return ((t.title = e.name || ''), t);
+// ceMonImage: a Catch & Evolve Pokémon's picture, titled with its name. ceStageDots: its evolution stage as dots. ceMoveChip: a
+// move in its type's colour, titled with its type and power. catchEvolveLabel: "Catch & Evolve NvN" for a battle of a Catch &
+// Evolve tournament, else ''. secondsLeftText: the seconds until a moment.
+const ceMonImage = (mon) => {
+    const image = monImage(mon.key);
+    return ((image.title = mon.name || ''), image);
   },
-  ceStageDots = (e) => el('span', 'cestage', e.stages > 1 ? `${'●'.repeat(e.stage)}${'○'.repeat(Math.max(0, e.stages - e.stage))}` : ''),
-  ceMoveChip = (e) => {
-    const t = el('span', 'cemove', e.name);
+  ceStageDots = (mon) =>
+    el('span', 'cestage', mon.stages > 1 ? `${'●'.repeat(mon.stage)}${'○'.repeat(Math.max(0, mon.stages - mon.stage))}` : ''),
+  ceMoveChip = (move) => {
+    const chip = el('span', 'cemove', move.name);
     return (
-      t.style.setProperty('--tc', TYPE_COLORS[e.type] || '#888'),
-      (t.title = `${e.type} \xB7 ${e.cat === 'status' ? 'status' : `${e.power} power`}`),
-      t
+      chip.style.setProperty('--tc', TYPE_COLORS[move.type] || '#888'),
+      (chip.title = `${move.type} \xB7 ${move.cat === 'status' ? 'status' : `${move.power} power`}`),
+      chip
     );
   },
-  catchEvolveLabel = (e) =>
-    e?.mode === 'cup' && me.cup?.catch && Array.isArray(e.teams)
-      ? `Catch & Evolve ${Math.max(...e.teams.map((t) => t.mons?.length || 0))}v${Math.max(...e.teams.map((t) => t.mons?.length || 0))}`
+  catchEvolveLabel = (setup) =>
+    setup?.mode === 'cup' && me.cup?.catch && Array.isArray(setup.teams)
+      ? `Catch & Evolve ${Math.max(...setup.teams.map((team) => team.mons?.length || 0))}v${Math.max(...setup.teams.map((team) => team.mons?.length || 0))}`
       : '',
-  secondsLeftText = (e) => `${Math.max(0, Math.ceil((e - Date.now()) / 1e3))} s`;
-function ceMe(e, t) {
-  const n = e.ce.pick,
-    a = e.ce.team,
-    s = e.players[e.you]?.out,
-    l = e.rounds.flat().find((f) => f.mine && f.winner == null && !f.empty),
-    r = l && (l.my === 0 ? l.b : l.a),
-    d = !!l?.live,
-    c =
-      e.state === 'done'
-        ? e.champion === me.name
+  secondsLeftText = (endsAt) => `${Math.max(0, Math.ceil((endsAt - Date.now()) / 1e3))} s`;
+/**
+ * A Catch & Evolve tournament's own box (#cupMe). A headline (your match, your pick, out or over). When the server offers a pick,
+ * its countdown and choices: catch one of the offered Pokémon (cupCatch), or evolve one of yours or unlock its gimmick
+ * (cupEvolve). Your team, the lead first: ▲ Lead moves one up a place (cupOrder), which unlocked gimmick to bring (cupGimmick),
+ * the move picker (4 moves from the species' pool, or all of a smaller one: cupMoves); not while you battle. It is rebuilt only
+ * when what it shows changed (box._ceSig); otherwise only its countdowns are updated.
+ * @param {object} cup  me.cup
+ * @param {HTMLElement} box
+ */
+function ceMe(cup, box) {
+  const pick = cup.ce.pick,
+    team = cup.ce.team,
+    isOut = cup.players[cup.you]?.out,
+    myMatch = cup.rounds.flat().find((match) => match.mine && match.winner == null && !match.empty),
+    opponent = myMatch && (myMatch.my === 0 ? myMatch.b : myMatch.a),
+    isLive = !!myMatch?.live,
+    headline =
+      cup.state === 'done'
+        ? cup.champion === me.name
           ? '🏆 You won the tournament!'
           : 'The tournament is over.'
-        : s
+        : isOut
           ? 'You are out. Thanks for playing!'
-          : n
-            ? n.step === 'catch'
-              ? n.wild
+          : pick
+            ? pick.step === 'catch'
+              ? pick.wild
                 ? 'A bye! Catch a wild Pokémon'
                 : 'You won! Catch one of their Pokémon'
               : 'Now evolve one of your Pokémon'
-            : l
-              ? d
+            : myMatch
+              ? isLive
                 ? 'Your match is on!'
-                : r
-                  ? r.picking
-                    ? `Next: you vs ${r.name} (they are still catching and evolving)`
-                    : `Next: you vs ${r.name}`
+                : opponent
+                  ? opponent.picking
+                    ? `Next: you vs ${opponent.name} (they are still catching and evolving)`
+                    : `Next: you vs ${opponent.name}`
                   : 'Waiting to see who you play next…'
               : 'You are through. Waiting for the others…';
   ceMovesOpen &&
-    (ceMovesOpen.code !== e.code || !a[ceMovesOpen.i] || a[ceMovesOpen.i].key !== ceMovesOpen.key || d || s) &&
+    (ceMovesOpen.code !== cup.code || !team[ceMovesOpen.i] || team[ceMovesOpen.i].key !== ceMovesOpen.key || isLive || isOut) &&
     (ceMovesOpen = null);
-  const p = JSON.stringify([e.code, c, e.ce, ceMovesOpen, ceMovesOpen && !!cupPools[ceMovesOpen.key], l?.waitUntil || 0]);
-  if (t._ceSig === p && t.firstChild?.classList.contains('ceme')) {
-    for (const f of t.querySelectorAll('[data-until]')) f.textContent = secondsLeftText(+f.dataset.until);
+  const signature = JSON.stringify([
+    cup.code,
+    headline,
+    cup.ce,
+    ceMovesOpen,
+    ceMovesOpen && !!cupPools[ceMovesOpen.key],
+    myMatch?.waitUntil || 0,
+  ]);
+  if (box._ceSig === signature && box.firstChild?.classList.contains('ceme')) {
+    for (const countdown of box.querySelectorAll('[data-until]')) countdown.textContent = secondsLeftText(+countdown.dataset.until);
     return;
   }
-  t._ceSig = p;
-  const u = el('div', 'ceme'),
-    h = (f, y, k) => {
-      const g = el('p', 'muted small'),
-        $ = el('b', '', secondsLeftText(f));
-      return (($.dataset.until = f), g.append(y, $, k), g);
+  box._ceSig = signature;
+  const panel = el('div', 'ceme'),
+    // a line with the seconds left until a moment, between two texts (data-until keeps it counting down)
+    countdownLine = (until, before, after) => {
+      const line = el('p', 'muted small'),
+        seconds = el('b', '', secondsLeftText(until));
+      return ((seconds.dataset.until = until), line.append(before, seconds, after), line);
     };
   if (
-    (u.append(el('b', 'cehead', c)),
-    !n && l && !d && l.waitUntil && !s
-      ? u.append(h(l.waitUntil, `Starts as soon as ${r?.name} is here (walkover in `, ').'))
-      : !n &&
-        !s &&
-        e.state === 'running' &&
-        u.append(
+    (panel.append(el('b', 'cehead', headline)),
+    !pick && myMatch && !isLive && myMatch.waitUntil && !isOut
+      ? panel.append(countdownLine(myMatch.waitUntil, `Starts as soon as ${opponent?.name} is here (walkover in `, ').'))
+      : !pick &&
+        !isOut &&
+        cup.state === 'running' &&
+        panel.append(
           el(
             'p',
             'muted small',
-            d
+            isLive
               ? 'Your team is locked while you battle.'
               : 'Stay on this page: your match starts by itself. Meanwhile you can change your moves and your lead.',
           ),
         ),
-    n && !s)
+    pick && !isOut)
   ) {
-    const f = el('div', 'cepick');
-    f.append(
-      h(
-        n.until,
-        n.step === 'catch' ? 'Pick one to add to your team. ' : 'Pick one to evolve one stage. ',
+    const pickBox = el('div', 'cepick');
+    pickBox.append(
+      countdownLine(
+        pick.until,
+        pick.step === 'catch' ? 'Pick one to add to your team. ' : 'Pick one to evolve one stage. ',
         ' left, then one is picked for you.',
       ),
     );
-    const y = el('div', 'cecards');
-    (n.step === 'catch'
-      ? n.from.forEach((k, g) => {
-          const $ = el('div', 'cecard');
-          ($.append(ceMonImage(k), el('b', '', k.name), ceStageDots(k), el('div', 'cetypes'), el('div', 'cemoves')),
-            $.children[3].append(...k.types.map(typeChip)),
-            $.children[4].append(...k.moves.map(ceMoveChip)));
-          const A = el('button', 'primary', `Catch ${k.name}!`);
-          ((A.onclick = () => {
-            ((A.disabled = true),
+    const cards = el('div', 'cecards');
+    (pick.step === 'catch'
+      ? pick.from.forEach((offer, index) => {
+          const card = el('div', 'cecard');
+          (card.append(ceMonImage(offer), el('b', '', offer.name), ceStageDots(offer), el('div', 'cetypes'), el('div', 'cemoves')),
+            card.children[3].append(...offer.types.map(typeChip)),
+            card.children[4].append(...offer.moves.map(ceMoveChip)));
+          const catchButton = el('button', 'primary', `Catch ${offer.name}!`);
+          ((catchButton.onclick = () => {
+            ((catchButton.disabled = true),
               send({
                 t: 'cupCatch',
-                i: g,
+                i: index,
               }));
           }),
-            $.append(A),
-            y.append($));
+            card.append(catchButton),
+            cards.append(card));
         })
-      : a.forEach((k, g) => {
-          const $ = n.caughtUid != null && k.uid === n.caughtUid,
-            A = $
+      : team.forEach((mon, index) => {
+          const justCaught = pick.caughtUid != null && mon.uid === pick.caughtUid,
+            choices = justCaught
               ? []
-              : k.next.length
-                ? k.next.map((x) => [`\u2192 ${x.name}`, x.key])
-                : k.gimmicks.map((x) => [`Unlock ${x.label}`, x.form]),
-            w = el('div', 'cecard' + (A.length ? '' : ' off'));
-          (w.append(ceMonImage(k), el('b', '', k.name), ceStageDots(k)),
-            A.length ||
-              w.append(el('span', 'muted small', $ ? 'Just caught' : k.gimmick ? `${k.gimmick.label} unlocked` : 'Fully evolved')));
-          for (const [x, E] of A) {
-            const I = el('button', 'primary', x);
-            ((I.onclick = () => {
-              ((I.disabled = true),
+              : mon.next.length
+                ? mon.next.map((evolution) => [`\u2192 ${evolution.name}`, evolution.key])
+                : mon.gimmicks.map((gimmick) => [`Unlock ${gimmick.label}`, gimmick.form]),
+            card = el('div', 'cecard' + (choices.length ? '' : ' off'));
+          (card.append(ceMonImage(mon), el('b', '', mon.name), ceStageDots(mon)),
+            choices.length ||
+              card.append(
+                el('span', 'muted small', justCaught ? 'Just caught' : mon.gimmick ? `${mon.gimmick.label} unlocked` : 'Fully evolved'),
+              ));
+          for (const [label, target] of choices) {
+            const button = el('button', 'primary', label);
+            ((button.onclick = () => {
+              ((button.disabled = true),
                 send({
                   t: 'cupEvolve',
-                  i: g,
-                  to: E,
+                  i: index,
+                  to: target,
                 }));
             }),
-              w.append(I));
+              card.append(button));
           }
-          y.append(w);
+          cards.append(card);
         }),
-      f.append(y),
-      u.append(f));
+      pickBox.append(cards),
+      panel.append(pickBox));
   }
-  const m = el('div', 'ceteam');
-  (m.append(el('b', '', s ? 'Your team' : `Your team (${a.length}) \xB7 the first one leads`)),
-    a.forEach((f, y) => {
-      const k = el('div', 'cemon'),
-        g = el('div', 'cepicw');
-      g.append(ceMonImage(f));
-      const $ = el('div', 'ceinfo'),
-        A = el('div', 'cename');
-      if ((A.append(el('b', '', f.name), ceStageDots(f), ...f.types.map(typeChip)), f.gimmick)) {
-        const E = el('span', 'cegim' + (f.gimmick.on ? ' on' : ''), `${f.gimmick.on ? '✦' : '○'} ${f.gimmick.label}`);
-        ((E.title = f.gimmick.on ? 'Brought into battle' : 'Unlocked, not brought (one per team)'), A.append(E));
+  const teamBox = el('div', 'ceteam');
+  (teamBox.append(el('b', '', isOut ? 'Your team' : `Your team (${team.length}) \xB7 the first one leads`)),
+    team.forEach((mon, index) => {
+      const row = el('div', 'cemon'),
+        pictureBox = el('div', 'cepicw');
+      pictureBox.append(ceMonImage(mon));
+      const info = el('div', 'ceinfo'),
+        nameLine = el('div', 'cename');
+      if ((nameLine.append(el('b', '', mon.name), ceStageDots(mon), ...mon.types.map(typeChip)), mon.gimmick)) {
+        const gimmickTag = el('span', 'cegim' + (mon.gimmick.on ? ' on' : ''), `${mon.gimmick.on ? '✦' : '○'} ${mon.gimmick.label}`);
+        ((gimmickTag.title = mon.gimmick.on ? 'Brought into battle' : 'Unlocked, not brought (one per team)'), nameLine.append(gimmickTag));
       }
-      const w = el('div', 'cemoves');
-      (w.append(...f.moves.map(ceMoveChip)), $.append(A, w));
-      const x = el('div', 'ceact');
-      if (!s && !d && e.state === 'running') {
-        if (y > 0) {
-          const I = el('button', 'small ghost', '▲ Lead');
-          ((I.title = 'Move up'),
-            (I.onclick = () =>
+      const moves = el('div', 'cemoves');
+      (moves.append(...mon.moves.map(ceMoveChip)), info.append(nameLine, moves));
+      const actions = el('div', 'ceact');
+      if (!isOut && !isLive && cup.state === 'running') {
+        if (index > 0) {
+          const leadButton = el('button', 'small ghost', '▲ Lead');
+          ((leadButton.title = 'Move up'),
+            (leadButton.onclick = () =>
               send({
                 t: 'cupOrder',
-                order: a.map((B, O) => O).map((B) => (B === y - 1 ? y : B === y ? y - 1 : B)),
+                order: team
+                  .map((member, position) => position)
+                  .map((position) => (position === index - 1 ? index : position === index ? index - 1 : position)),
               })),
-            x.append(I));
+            actions.append(leadButton));
         }
-        if (f.gimmick && a.filter((I) => I.gimmick).length > 1) {
-          const I = el('button', 'small ghost', f.gimmick.on ? 'Leave it' : 'Bring it');
-          ((I.title = 'Which unlocked Mega / G-Max the team brings (one)'),
-            (I.onclick = () =>
+        if (mon.gimmick && team.filter((member) => member.gimmick).length > 1) {
+          const gimmickButton = el('button', 'small ghost', mon.gimmick.on ? 'Leave it' : 'Bring it');
+          ((gimmickButton.title = 'Which unlocked Mega / G-Max the team brings (one)'),
+            (gimmickButton.onclick = () =>
               send({
                 t: 'cupGimmick',
-                i: y,
+                i: index,
               })),
-            x.append(I));
+            actions.append(gimmickButton));
         }
-        const E = el('button', 'small', ceMovesOpen?.i === y ? 'Close' : 'Moves');
-        ((E.onclick = () => {
-          (ceMovesOpen?.i === y
+        const movesButton = el('button', 'small', ceMovesOpen?.i === index ? 'Close' : 'Moves');
+        ((movesButton.onclick = () => {
+          (ceMovesOpen?.i === index
             ? (ceMovesOpen = null)
             : ((ceMovesOpen = {
-                code: e.code,
-                i: y,
-                key: f.key,
-                sel: f.moves.map((I) => I.id),
+                code: cup.code,
+                i: index,
+                key: mon.key,
+                sel: mon.moves.map((move) => move.id),
               }),
-              cupPools[f.key] ||
+              cupPools[mon.key] ||
                 send({
                   t: 'cupPool',
-                  keys: [f.key],
+                  keys: [mon.key],
                 })),
-            (t._ceSig = null),
+            (box._ceSig = null),
             renderCup());
         }),
-          x.append(E));
+          actions.append(movesButton));
       }
-      if ((k.append(g, $, x), m.append(k), ceMovesOpen?.i === y)) {
-        const E = cupPools[f.key],
-          I = el('div', 'cepool');
-        if (!E) I.append(el('span', 'muted small', 'Loading its moves…'));
+      if ((row.append(pictureBox, info, actions), teamBox.append(row), ceMovesOpen?.i === index)) {
+        const pool = cupPools[mon.key],
+          poolBox = el('div', 'cepool');
+        if (!pool) poolBox.append(el('span', 'muted small', 'Loading its moves…'));
         else {
-          const B = Math.min(4, E.length),
-            O = el('div', 'cepoollist');
-          for (const q of [...E].sort((j, T) => (T.cat !== 'status') - (j.cat !== 'status') || T.power - j.power)) {
-            const j = ceMovesOpen.sel.includes(q.id),
-              T = el('button', 'cemove pick' + (j ? ' on' : ''), `${q.name}${q.cat === 'status' ? '' : ` ${q.power}`}`);
-            (T.style.setProperty('--tc', TYPE_COLORS[q.type] || '#888'),
-              (T.title = q.desc),
-              (T.onclick = () => {
-                (j
-                  ? (ceMovesOpen.sel = ceMovesOpen.sel.filter((R) => R !== q.id))
-                  : ceMovesOpen.sel.length < B
-                    ? ceMovesOpen.sel.push(q.id)
-                    : shake(T),
-                  (t._ceSig = null),
+          const moveCount = Math.min(4, pool.length),
+            list = el('div', 'cepoollist');
+          for (const move of [...pool].sort((a, b) => (b.cat !== 'status') - (a.cat !== 'status') || b.power - a.power)) {
+            const isPicked = ceMovesOpen.sel.includes(move.id),
+              button = el(
+                'button',
+                'cemove pick' + (isPicked ? ' on' : ''),
+                `${move.name}${move.cat === 'status' ? '' : ` ${move.power}`}`,
+              );
+            (button.style.setProperty('--tc', TYPE_COLORS[move.type] || '#888'),
+              (button.title = move.desc),
+              (button.onclick = () => {
+                (isPicked
+                  ? (ceMovesOpen.sel = ceMovesOpen.sel.filter((id) => id !== move.id))
+                  : ceMovesOpen.sel.length < moveCount
+                    ? ceMovesOpen.sel.push(move.id)
+                    : shake(button),
+                  (box._ceSig = null),
                   renderCup());
               }),
-              O.append(T));
+              list.append(button));
           }
-          const H = el('button', 'primary', `Save moves (${ceMovesOpen.sel.length}/${B})`);
-          ((H.disabled = ceMovesOpen.sel.length !== B),
-            (H.onclick = () => {
+          const saveButton = el('button', 'primary', `Save moves (${ceMovesOpen.sel.length}/${moveCount})`);
+          ((saveButton.disabled = ceMovesOpen.sel.length !== moveCount),
+            (saveButton.onclick = () => {
               (send({
                 t: 'cupMoves',
-                i: y,
+                i: index,
                 moves: ceMovesOpen.sel,
               }),
                 (ceMovesOpen = null));
             }));
-          const ne = el('div', 'row');
-          (ne.append(el('span', 'muted small grow', 'Tap moves to pick; the number is its power.'), H), I.append(O, ne));
+          const footer = el('div', 'row');
+          (footer.append(el('span', 'muted small grow', 'Tap moves to pick; the number is its power.'), saveButton),
+            poolBox.append(list, footer));
         }
-        m.append(I);
+        teamBox.append(poolBox);
       }
     }),
-    u.append(m),
-    (t.hidden = false),
-    t.replaceChildren(u));
+    panel.append(teamBox),
+    (box.hidden = false),
+    box.replaceChildren(panel));
 }
+/**
+ * The tournament screen: its name, code, info line, rules and champion; your box (#cupMe: the championship's status, Catch &
+ * Evolve, the sign-up with your team, or your next match); the players before the first round; "Watch all" when 2 or more other
+ * matches are live; and the bracket: standings and battles for free-for-all pods, standings and matches for a round robin, the
+ * championship's double-elimination bracket (bracketview.js), the winners, losers and grand final columns of a double
+ * elimination, or a single bracket. A running tournament is redrawn every second; its bracket is rebuilt only when it changed
+ * or has a countdown, and each bracket keeps its scroll.
+ */
 function renderCup() {
-  const e = me.cup;
-  if (!e) return;
-  (clearTimeout(cupRefreshTimer), (byId('cupName').textContent = e.name), (byId('cupCode').textContent = e.code));
-  const t = e.you >= 0,
-    n = e.players.length,
-    a = e.catch
-      ? `Catch & Evolve \xB7 round 1 is 1v1, one more Pok\xE9mon each round, the final ${e.ce?.finalSize || 3}v${e.ce?.finalSize || 3}`
-      : e.pods
-        ? `${formatName(e.format)} \xB7 ${e.podRounds} rounds, groups of 4, points by place`
-        : `${formatName(e.format)}${e.double ? ' · double elimination' : e.robin ? ' · round robin' : ''}${e.bestOf === 3 ? ' · best of 3' : ''}`;
+  const cup = me.cup;
+  if (!cup) return;
+  (clearTimeout(cupRefreshTimer), (byId('cupName').textContent = cup.name), (byId('cupCode').textContent = cup.code));
+  const joined = cup.you >= 0,
+    playerCount = cup.players.length,
+    styleText = cup.catch
+      ? `Catch & Evolve \xB7 round 1 is 1v1, one more Pok\xE9mon each round, the final ${cup.ce?.finalSize || 3}v${cup.ce?.finalSize || 3}`
+      : cup.pods
+        ? `${formatName(cup.format)} \xB7 ${cup.podRounds} rounds, groups of 4, points by place`
+        : `${formatName(cup.format)}${cup.double ? ' · double elimination' : cup.robin ? ' · round robin' : ''}${cup.bestOf === 3 ? ' · best of 3' : ''}`;
   ((byId('cupInfo').textContent =
     {
-      signup: `${a} \xB7 ${n} / ${e.max} players signed up \xB7 ${e.arena === 'random' ? 'random arenas' : arenaName(e.arena)} \xB7 hosted by ${e.host}. ${e.isHost ? 'Start it when everyone is in.' : 'It starts when the host says so.'}`,
-      running: `${a} \xB7 ${n} players \xB7 ${e.arena === 'random' ? 'random arenas' : arenaName(e.arena)} \xB7 live. ${e.pods ? 'A battle starts when its players are here; a player who is not there within a minute sits it out (a bot plays the seat, no points).' : 'Matches start when both players are here; a player who is not there within a minute loses that match.'}`,
-      done: `${a} \xB7 ${n} players \xB7 finished.`,
-      closed: e.rounds.length ? 'The host closed this tournament.' : 'This tournament was closed before it started.',
-    }[e.state] || ''),
-    (byId('cupClose').hidden = !(e.isHost && (e.state === 'signup' || e.state === 'running'))),
-    e.champTour &&
+      signup: `${styleText} \xB7 ${playerCount} / ${cup.max} players signed up \xB7 ${cup.arena === 'random' ? 'random arenas' : arenaName(cup.arena)} \xB7 hosted by ${cup.host}. ${cup.isHost ? 'Start it when everyone is in.' : 'It starts when the host says so.'}`,
+      running: `${styleText} \xB7 ${playerCount} players \xB7 ${cup.arena === 'random' ? 'random arenas' : arenaName(cup.arena)} \xB7 live. ${cup.pods ? 'A battle starts when its players are here; a player who is not there within a minute sits it out (a bot plays the seat, no points).' : 'Matches start when both players are here; a player who is not there within a minute loses that match.'}`,
+      done: `${styleText} \xB7 ${playerCount} players \xB7 finished.`,
+      closed: cup.rounds.length ? 'The host closed this tournament.' : 'This tournament was closed before it started.',
+    }[cup.state] || ''),
+    (byId('cupClose').hidden = !(cup.isHost && (cup.state === 'signup' || cup.state === 'running'))),
+    cup.champTour &&
       (byId('cupInfo').textContent =
-        `${formatName(e.format)} \xB7 double elimination: lose twice and you're out \xB7 best of 1, the grand final best of 3 \xB7 ${e.players.length} players \xB7 ${e.state === 'running' ? 'live' : e.state === 'done' ? 'finished' : 'not started yet'}.`),
-    (byId('cupLeave').textContent = e.champTour ? 'Back' : 'Leave'));
-  const s = rulesText(e.rules, INFO);
-  ((byId('cupRules').hidden = !s.length),
-    byId('cupRules').replaceChildren(el('span', 'rl', 'Rules:'), ...s.map((f) => el('span', '', f))),
-    (byId('cupChamp').hidden = e.state !== 'done'),
-    e.state === 'done' && byId('cupChamp').replaceChildren(el('span', '', '🏆 Champion'), el('b', '', e.champion)));
-  const l = byId('cupMe'),
-    r = (teams[e.format] ||= {
+        `${formatName(cup.format)} \xB7 double elimination: lose twice and you're out \xB7 best of 1, the grand final best of 3 \xB7 ${cup.players.length} players \xB7 ${cup.state === 'running' ? 'live' : cup.state === 'done' ? 'finished' : 'not started yet'}.`),
+    (byId('cupLeave').textContent = cup.champTour ? 'Back' : 'Leave'));
+  const ruleTexts = rulesText(cup.rules, INFO);
+  ((byId('cupRules').hidden = !ruleTexts.length),
+    byId('cupRules').replaceChildren(el('span', 'rl', 'Rules:'), ...ruleTexts.map((text) => el('span', '', text))),
+    (byId('cupChamp').hidden = cup.state !== 'done'),
+    cup.state === 'done' && byId('cupChamp').replaceChildren(el('span', '', '🏆 Champion'), el('b', '', cup.champion)));
+  const myBox = byId('cupMe'),
+    team = (teams[cup.format] ||= {
       mons: [],
       gimmick: null,
     });
-  if (((r.moves ||= {}), e.champTour)) renderChampStatus(e);
-  else if (e.catch && e.state === 'signup') {
-    const f = el('div', 'row wrap');
-    if ((f.append(el('span', 'grow')), e.isHost)) {
-      const y = el('button', 'primary big', n < 2 ? 'Need 2+ players' : `Start with ${n} players`);
-      ((y.disabled = n < 2),
-        (y.onclick = () => {
-          confirm(`Start ${e.name} with ${n} players? Sign-up closes and everyone is dealt their Pok\xE9mon.`) &&
+  if (((team.moves ||= {}), cup.champTour)) renderChampStatus(cup);
+  else if (cup.catch && cup.state === 'signup') {
+    const buttonRow = el('div', 'row wrap');
+    if ((buttonRow.append(el('span', 'grow')), cup.isHost)) {
+      const startButton = el('button', 'primary big', playerCount < 2 ? 'Need 2+ players' : `Start with ${playerCount} players`);
+      ((startButton.disabled = playerCount < 2),
+        (startButton.onclick = () => {
+          confirm(`Start ${cup.name} with ${playerCount} players? Sign-up closes and everyone is dealt their Pok\xE9mon.`) &&
             send({
               t: 'cupStart',
             });
         }),
-        f.append(y));
+        buttonRow.append(startButton));
     }
-    if (!t) {
-      const y = el('button', 'primary big', 'Sign up');
-      ((y.disabled = n >= e.max),
-        (y.onclick = () => {
+    if (!joined) {
+      const signUpButton = el('button', 'primary big', 'Sign up');
+      ((signUpButton.disabled = playerCount >= cup.max),
+        (signUpButton.onclick = () => {
           (unlockAudio(),
             send({
               t: 'cupJoin',
             }));
         }),
-        f.append(y));
+        buttonRow.append(signUpButton));
     }
-    ((l.hidden = false),
-      l.replaceChildren(
-        el('b', '', t ? 'You are signed up!' : 'Catch & Evolve'),
+    ((myBox.hidden = false),
+      myBox.replaceChildren(
+        el('b', '', joined ? 'You are signed up!' : 'Catch & Evolve'),
         el(
           'p',
           'muted small',
           "No team needed. When it starts everyone is dealt one random unevolved Pokémon (from a line of two or three stages). Win a battle to catch one of your opponent's Pokémon and evolve one of yours. Moves and your lead can be changed between battles.",
         ),
-        f,
+        buttonRow,
       ));
-  } else if (e.catch && t && e.state !== 'closed' && e.ce?.team) ceMe(e, l);
-  else if (e.state === 'signup') {
-    const f = !!e.rules?.noMega,
-      y =
-        teamProblem(r, e.format) ||
+  } else if (cup.catch && joined && cup.state !== 'closed' && cup.ce?.team) ceMe(cup, myBox);
+  else if (cup.state === 'signup') {
+    // under noMega rules the team signs up without its gimmick, and there is no gimmick check
+    const noMega = !!cup.rules?.noMega,
+      problem =
+        teamProblem(team, cup.format) ||
         ruleProblem(
-          e.rules,
+          cup.rules,
           {
-            mons: r.mons,
-            gimmick: f ? null : r.gimmick,
+            mons: team.mons,
+            gimmick: noMega ? null : team.gimmick,
           },
           INFO,
         ),
-      k = el('div', 'mons');
-    for (const B of r.mons) k.append(monImage(B));
-    const g = el('button', '', 'Change team');
-    g.onclick = () => {
-      ((format = e.format), store.set('format', format), renderBuilder(), show('builder'));
+      monsRow = el('div', 'mons');
+    for (const key of team.mons) monsRow.append(monImage(key));
+    const changeButton = el('button', '', 'Change team');
+    changeButton.onclick = () => {
+      ((format = cup.format), store.set('format', format), renderBuilder(), show('builder'));
     };
-    const $ = el('button', 'primary big', t ? 'Update my team' : 'Sign up');
-    $.disabled = !!y || (!t && n >= e.max);
-    const A = () => {
+    const joinButton = el('button', 'primary big', joined ? 'Update my team' : 'Sign up');
+    joinButton.disabled = !!problem || (!joined && playerCount >= cup.max);
+    const join = () => {
       (unlockAudio(),
         send({
           t: 'cupJoin',
-          team: teamForServer(r, f ? null : r.gimmick),
+          team: teamForServer(team, noMega ? null : team.gimmick),
         }));
     };
-    $.onclick = () => (f ? A() : gimmickCheck(r, A));
-    const w = el('div', 'row wrap');
-    w.append(g, el('span', 'grow'));
-    const x = e.tag && (n < 4 || n % 2),
-      E = e.pods ? 4 : 2,
-      I = e.tag ? (x ? 'Need an even number, 4+' : `Start with ${n / 2} pairs`) : n < E ? `Need ${E}+ players` : `Start with ${n} players`;
-    if (e.isHost) {
-      const B = el('button', 'primary big', I);
-      ((B.disabled = e.tag ? x : n < E),
-        (B.onclick = () => {
-          confirm(`Start ${e.name} with ${n} players? Sign-up closes.`) &&
+    joinButton.onclick = () => (noMega ? join() : gimmickCheck(team, join));
+    const buttonRow = el('div', 'row wrap');
+    buttonRow.append(changeButton, el('span', 'grow'));
+    // a tag-team tournament needs an even number of players, 4 or more; free-for-all pods need 4, the others 2
+    const cannotPair = cup.tag && (playerCount < 4 || playerCount % 2),
+      minPlayers = cup.pods ? 4 : 2,
+      startLabel = cup.tag
+        ? cannotPair
+          ? 'Need an even number, 4+'
+          : `Start with ${playerCount / 2} pairs`
+        : playerCount < minPlayers
+          ? `Need ${minPlayers}+ players`
+          : `Start with ${playerCount} players`;
+    if (cup.isHost) {
+      const startButton = el('button', 'primary big', startLabel);
+      ((startButton.disabled = cup.tag ? cannotPair : playerCount < minPlayers),
+        (startButton.onclick = () => {
+          confirm(`Start ${cup.name} with ${playerCount} players? Sign-up closes.`) &&
             send({
               t: 'cupStart',
             });
         }),
-        w.append(B));
+        buttonRow.append(startButton));
     }
-    (w.append($),
-      (l.hidden = false),
-      l.replaceChildren(
-        el('b', '', `Your ${formatName(e.format)} team${t ? ' (signed up)' : ''}`),
-        k,
+    (buttonRow.append(joinButton),
+      (myBox.hidden = false),
+      myBox.replaceChildren(
+        el('b', '', `Your ${formatName(cup.format)} team${joined ? ' (signed up)' : ''}`),
+        monsRow,
         el(
           'p',
-          y ? 'err' : 'muted small',
-          y || `Your team is locked when the tournament starts.${f && r.gimmick ? ' Megas are off here: it enters without its Mega.' : ''}`,
+          problem ? 'err' : 'muted small',
+          problem ||
+            `Your team is locked when the tournament starts.${noMega && team.gimmick ? ' Megas are off here: it enters without its Mega.' : ''}`,
         ),
-        w,
+        buttonRow,
       ),
-      e.tag && t && l.append(cupPartnerPicker(e)));
-  } else if (t && e.state === 'running' && e.pods) {
-    const f = e.rounds.at(-1).find((g) => g.mine),
-      y = e.players[e.you].out,
-      k = f ? f.pod.filter((g, $) => g.name !== me.name).map((g) => g.name) : [];
-    ((l.hidden = false),
-      l.replaceChildren(
+      cup.tag && joined && myBox.append(cupPartnerPicker(cup)));
+  } else if (joined && cup.state === 'running' && cup.pods) {
+    const myBattle = cup.rounds.at(-1).find((battle) => battle.mine),
+      isOut = cup.players[cup.you].out,
+      opponents = myBattle ? myBattle.pod.filter((player, index) => player.name !== me.name).map((player) => player.name) : [];
+    ((myBox.hidden = false),
+      myBox.replaceChildren(
         el(
           'b',
           '',
-          y
+          isOut
             ? 'You left the tournament.'
-            : f && !f.done
-              ? f.live
+            : myBattle && !myBattle.done
+              ? myBattle.live
                 ? 'Your battle is on!'
-                : `Round ${e.rounds.length}: you vs ${k.join(', ')}`
-              : `Round ${e.rounds.length} played. Waiting for the other groups\u2026`,
+                : `Round ${cup.rounds.length}: you vs ${opponents.join(', ')}`
+              : `Round ${cup.rounds.length} played. Waiting for the other groups\u2026`,
         ),
         el(
           'p',
           'muted small',
-          y
+          isOut
             ? 'You can keep watching the battles below.'
-            : f && !f.done && !f.live && f.waitUntil
-              ? `Starts as soon as everyone is here (${Math.max(0, Math.ceil((f.waitUntil - Date.now()) / 1e3))} s).`
+            : myBattle && !myBattle.done && !myBattle.live && myBattle.waitUntil
+              ? `Starts as soon as everyone is here (${Math.max(0, Math.ceil((myBattle.waitUntil - Date.now()) / 1e3))} s).`
               : 'Stay on this page: your battle starts by itself.',
         ),
       ));
-  } else if (t && e.state === 'running') {
-    const f = e.rounds.flat().find(($) => $.mine && $.winner == null && !$.empty),
-      y = e.players[e.you].out,
-      k = f && (f.my === 0 ? f.b : f.a),
-      g = e.double && !y && f && e.kinds[e.rounds.findIndex(($) => $.includes(f))] === 'L';
-    ((l.hidden = false),
-      l.replaceChildren(
+  } else if (joined && cup.state === 'running') {
+    const myMatch = cup.rounds.flat().find((match) => match.mine && match.winner == null && !match.empty),
+      isOut = cup.players[cup.you].out,
+      opponent = myMatch && (myMatch.my === 0 ? myMatch.b : myMatch.a),
+      inLosers = cup.double && !isOut && myMatch && cup.kinds[cup.rounds.findIndex((round) => round.includes(myMatch))] === 'L';
+    ((myBox.hidden = false),
+      myBox.replaceChildren(
         el(
           'b',
           '',
-          y
+          isOut
             ? 'You are out. Thanks for playing!'
-            : f
-              ? f.live
+            : myMatch
+              ? myMatch.live
                 ? 'Your match is on!'
-                : k
-                  ? `Next: you vs ${k.name}`
+                : opponent
+                  ? `Next: you vs ${opponent.name}`
                   : 'Waiting to see who you play next…'
-              : e.robin
+              : cup.robin
                 ? 'All your matches are played. Waiting for the others…'
                 : 'You are through to the next round. Waiting for the others…',
         ),
         el(
           'p',
           'muted small',
-          y
+          isOut
             ? 'You can keep watching the matches below.'
-            : g && !(f.waitUntil && !f.live)
+            : inLosers && !(myMatch.waitUntil && !myMatch.live)
               ? 'You are in the losers bracket: one more loss and you are out. Stay on this page: your match starts by itself.'
-              : f && !f.live && f.waitUntil
-                ? `Starts as soon as ${k?.name} is here (walkover in ${Math.max(0, Math.ceil((f.waitUntil - Date.now()) / 1e3))} s).`
+              : myMatch && !myMatch.live && myMatch.waitUntil
+                ? `Starts as soon as ${opponent?.name} is here (walkover in ${Math.max(0, Math.ceil((myMatch.waitUntil - Date.now()) / 1e3))} s).`
                 : 'Stay on this page: your match starts by itself.',
         ),
       ));
-  } else l.hidden = true;
+  } else myBox.hidden = true;
   byId('cupPlayers').replaceChildren(
-    ...((e.state === 'signup' && !(e.champTour && e.rounds.length)) || !e.rounds.length
-      ? e.players.map((f, y) => {
-          const k = el('div', 'cupplayer' + (f.out ? ' out' : '') + (y === e.you ? ' you' : '')),
-            g = new Image();
+    ...((cup.state === 'signup' && !(cup.champTour && cup.rounds.length)) || !cup.rounds.length
+      ? cup.players.map((player, index) => {
+          const row = el('div', 'cupplayer' + (player.out ? ' out' : '') + (index === cup.you ? ' you' : '')),
+            face = new Image();
           return (
-            (g.src = faceUrl(f.trainer)),
-            (g.alt = ''),
-            k.append(g, document.createTextNode(f.name + (e.tag && f.mate ? ` \u{1F91D} ${f.mate}` : ''))),
-            k
+            (face.src = faceUrl(player.trainer)),
+            (face.alt = ''),
+            row.append(face, document.createTextNode(player.name + (cup.tag && player.mate ? ` \u{1F91D} ${player.mate}` : ''))),
+            row
           );
         })
       : []),
   );
-  const d = e.state === 'running' ? e.rounds.flat().filter((f) => f.live && !f.mine).length : 0;
-  if (((byId('cupLive').hidden = d < 2), d >= 2)) {
-    const f = el('button', 'primary', `\u25A6 Watch all ${Math.min(d, MULTI_MAX)} live matches${d > MULTI_MAX ? ` (of ${d})` : ''}`);
-    ((f.onclick = () => {
+  const liveCount = cup.state === 'running' ? cup.rounds.flat().filter((match) => match.live && !match.mine).length : 0;
+  if (((byId('cupLive').hidden = liveCount < 2), liveCount >= 2)) {
+    const watchAllButton = el(
+      'button',
+      'primary',
+      `\u25A6 Watch all ${Math.min(liveCount, MULTI_MAX)} live matches${liveCount > MULTI_MAX ? ` (of ${liveCount})` : ''}`,
+    );
+    ((watchAllButton.onclick = () => {
       (unlockAudio(), multiwatch.open(me.cup));
     }),
-      byId('cupLive').replaceChildren(f, el('span', 'muted small', 'Side by side; tap one to see it full size.')));
+      byId('cupLive').replaceChildren(watchAllButton, el('span', 'muted small', 'Side by side; tap one to see it full size.')));
   }
-  const c = (f, y) => {
-      const k = el('div', 'bround');
-      if ((k.append(el('h3', '', y)), e.pods))
-        for (const g of f) {
-          const $ = el('div', 'bmatch' + (g.mine ? ' mine' : '') + (g.live ? ' live' : '')),
-            A = g.pod.map((x, E) => E);
-          g.done && A.sort((x, E) => (g.pod[x].place || 9) - (g.pod[E].place || 9));
-          for (const x of A) {
-            const E = g.pod[x],
-              I = el('div', 'bside' + (g.done && E.place === 1 ? ' win' : ''));
-            (I.append(
-              el('span', 'nm', E.name + (E.absent ? ' (sat out)' : '')),
-              el('span', 'sc', g.done && E.place && !E.bot && !E.absent ? `+${[4, 3, 2, 1][E.place - 1]}` : ''),
+  // A column of the bracket. A free-for-all round: each pod's seats (by place once done, with the points 4, 3, 2, 1, none for
+  // a bot or an absent player). Otherwise its matches: both sides (with their Catch & Evolve teams), the score, walkovers,
+  // Watch, and for championship admins a button per side to decide a match that cannot be played.
+  const roundColumn = (matches, title) => {
+      const column = el('div', 'bround');
+      if ((column.append(el('h3', '', title)), cup.pods))
+        for (const battle of matches) {
+          const box = el('div', 'bmatch' + (battle.mine ? ' mine' : '') + (battle.live ? ' live' : '')),
+            seatOrder = battle.pod.map((seat, index) => index);
+          battle.done && seatOrder.sort((a, b) => (battle.pod[a].place || 9) - (battle.pod[b].place || 9));
+          for (const seatIndex of seatOrder) {
+            const seat = battle.pod[seatIndex],
+              seatRow = el('div', 'bside' + (battle.done && seat.place === 1 ? ' win' : ''));
+            (seatRow.append(
+              el('span', 'nm', seat.name + (seat.absent ? ' (sat out)' : '')),
+              el('span', 'sc', battle.done && seat.place && !seat.bot && !seat.absent ? `+${[4, 3, 2, 1][seat.place - 1]}` : ''),
             ),
-              $.append(I));
+              box.append(seatRow));
           }
-          const w = el('div', 'bnote');
-          if (g.live) {
-            if ((w.append(el('span', 'grow', 'Live')), !g.mine)) {
-              const x = el('button', '', 'Watch');
-              ((x.onclick = () =>
+          const note = el('div', 'bnote');
+          if (battle.live) {
+            if ((note.append(el('span', 'grow', 'Live')), !battle.mine)) {
+              const watchButton = el('button', '', 'Watch');
+              ((watchButton.onclick = () =>
                 send({
                   t: 'cupWatch',
-                  match: g.live,
+                  match: battle.live,
                 })),
-                w.append(x));
+                note.append(watchButton));
             }
           } else
-            g.full && !g.done
-              ? w.append('Waiting for a free battle slot…')
-              : !g.done &&
-                g.waitUntil &&
-                w.append(`Waiting for players\u2026 ${Math.max(0, Math.ceil((g.waitUntil - Date.now()) / 1e3))} s`);
-          (w.childNodes.length && $.append(w), k.append($));
+            battle.full && !battle.done
+              ? note.append('Waiting for a free battle slot…')
+              : !battle.done &&
+                battle.waitUntil &&
+                note.append(`Waiting for players\u2026 ${Math.max(0, Math.ceil((battle.waitUntil - Date.now()) / 1e3))} s`);
+          (note.childNodes.length && box.append(note), column.append(box));
         }
       else
-        for (const g of f) {
-          if (g.empty) continue;
-          const $ = el('div', 'bmatch' + (g.mine ? ' mine' : '') + (g.live ? ' live' : '')),
-            A = (x, E) => {
-              const I = el('div', 'bside' + (g.winner == null ? '' : g.winner === E ? ' win' : ' lose'));
-              if ((I.append(el('span', 'nm', x ? x.name : g.tbd?.[E] ? '…' : 'bye')), x?.mons)) {
-                const B = el('span', 'cemons');
-                for (const O of x.mons) B.append(ceMonImage(O));
-                (x.picking && B.append(el('span', 'cepicking', '…')), I.append(B));
+        for (const match of matches) {
+          if (match.empty) continue;
+          const box = el('div', 'bmatch' + (match.mine ? ' mine' : '') + (match.live ? ' live' : '')),
+            sideRow = (player, side) => {
+              const row = el('div', 'bside' + (match.winner == null ? '' : match.winner === side ? ' win' : ' lose'));
+              if ((row.append(el('span', 'nm', player ? player.name : match.tbd?.[side] ? '…' : 'bye')), player?.mons)) {
+                const monsBox = el('span', 'cemons');
+                for (const mon of player.mons) monsBox.append(ceMonImage(mon));
+                (player.picking && monsBox.append(el('span', 'cepicking', '…')), row.append(monsBox));
               }
-              return (I.append(el('span', 'sc', x && g.a && g.b ? String(g.score[E]) : '')), I);
+              return (row.append(el('span', 'sc', player && match.a && match.b ? String(match.score[side]) : '')), row);
             };
-          $.append(A(g.a, 0), A(g.b, 1));
-          const w = el('div', 'bnote');
-          if (g.live) {
-            if ((w.append(el('span', 'grow', g.need > 1 ? 'Live · best of 3' : 'Live')), !g.mine)) {
-              const x = el('button', '', 'Watch');
-              ((x.onclick = () =>
+          box.append(sideRow(match.a, 0), sideRow(match.b, 1));
+          const note = el('div', 'bnote');
+          if (match.live) {
+            if ((note.append(el('span', 'grow', match.need > 1 ? 'Live · best of 3' : 'Live')), !match.mine)) {
+              const watchButton = el('button', '', 'Watch');
+              ((watchButton.onclick = () =>
                 send({
                   t: 'cupWatch',
-                  match: g.live,
+                  match: match.live,
                 })),
-                w.append(x));
+                note.append(watchButton));
             }
           } else
-            g.full && g.winner == null
-              ? w.append('Waiting for a free battle slot…')
-              : g.walkover === 'noshow'
-                ? w.append('Walkover (did not show up)')
-                : g.walkover === 'left'
-                  ? w.append('Walkover (left)')
-                  : g.winner == null && g.waitUntil
-                    ? w.append(`Waiting for a player\u2026 ${Math.max(0, Math.ceil((g.waitUntil - Date.now()) / 1e3))} s`)
-                    : g.need > 1 && g.winner == null && w.append('Best of 3');
-          if (e.champTour && e.champ?.admin && g.winner == null && g.a && g.b && g.ref && (g.live || g.group))
-            for (const x of [0, 1]) {
-              const E = el('button', 'small ghost', `${x ? g.b.name : g.a.name} wins`);
-              ((E.onclick = () =>
-                confirm(`Decide this match by hand: ${x ? g.b.name : g.a.name} wins? (Only for a match that cannot be played.)`) &&
+            match.full && match.winner == null
+              ? note.append('Waiting for a free battle slot…')
+              : match.walkover === 'noshow'
+                ? note.append('Walkover (did not show up)')
+                : match.walkover === 'left'
+                  ? note.append('Walkover (left)')
+                  : match.winner == null && match.waitUntil
+                    ? note.append(`Waiting for a player\u2026 ${Math.max(0, Math.ceil((match.waitUntil - Date.now()) / 1e3))} s`)
+                    : match.need > 1 && match.winner == null && note.append('Best of 3');
+          if (cup.champTour && cup.champ?.admin && match.winner == null && match.a && match.b && match.ref && (match.live || match.group))
+            for (const side of [0, 1]) {
+              const decideButton = el('button', 'small ghost', `${side ? match.b.name : match.a.name} wins`);
+              ((decideButton.onclick = () =>
+                confirm(
+                  `Decide this match by hand: ${side ? match.b.name : match.a.name} wins? (Only for a match that cannot be played.)`,
+                ) &&
                 champAdmin('decide', {
-                  ref: g.ref,
-                  side: x,
+                  ref: match.ref,
+                  side: side,
                 })),
-                w.append(E));
+                note.append(decideButton));
             }
-          (w.childNodes.length && $.append(w), k.append($));
+          (note.childNodes.length && box.append(note), column.append(box));
         }
-      return k;
+      return column;
     },
-    p = byId('cupBracket'),
-    u = JSON.stringify([e.code, me.name, e.rounds, e.table, e.labels]),
-    h = e.rounds.flat().some((f) => f.waitUntil && f.winner == null && !f.live);
+    bracketBox = byId('cupBracket'),
+    signature = JSON.stringify([cup.code, me.name, cup.rounds, cup.table, cup.labels]),
+    hasCountdown = cup.rounds.flat().some((match) => match.waitUntil && match.winner == null && !match.live);
   if (
-    (e.state === 'running' && (cupRefreshTimer = setTimeout(() => document.body.dataset.screen === 'cup' && renderCup(), 1e3)),
-    p._sig === u && !h)
+    (cup.state === 'running' && (cupRefreshTimer = setTimeout(() => document.body.dataset.screen === 'cup' && renderCup(), 1e3)),
+    bracketBox._sig === signature && !hasCountdown)
   )
     return;
-  const m = p._code === e.code ? [...p.querySelectorAll('.bracket')].map((f) => f.scrollLeft) : [];
-  if (((p._sig = u), (p._code = e.code), e.pods && e.table)) {
-    const f = el('table', 'table cuptable'),
-      y = el('tr');
-    for (const g of ['#', 'Player', 'Pts', '1st', 'Played']) y.append(el('th', '', g));
-    (f.append(y),
-      e.table.forEach((g, $) => {
-        const A = el('tr', g.you ? 'you' : ''),
-          w = el('td', g.left ? 'muted' : ''),
-          x = new Image();
-        ((x.src = faceUrl(g.trainer)),
-          (x.alt = ''),
-          w.append(x, document.createTextNode(g.name + (g.left ? ' (left)' : ''))),
-          A.append(
-            el('td', '', String($ + 1)),
-            w,
-            el('td', '', String(g.pts)),
-            el('td', '', String(g.firsts)),
-            el('td', '', String(g.played)),
+  // each bracket's scroll, kept when the same tournament is drawn again
+  const scrollPositions =
+    bracketBox._code === cup.code ? [...bracketBox.querySelectorAll('.bracket')].map((bracket) => bracket.scrollLeft) : [];
+  if (((bracketBox._sig = signature), (bracketBox._code = cup.code), cup.pods && cup.table)) {
+    const table = el('table', 'table cuptable'),
+      headRow = el('tr');
+    for (const heading of ['#', 'Player', 'Pts', '1st', 'Played']) headRow.append(el('th', '', heading));
+    (table.append(headRow),
+      cup.table.forEach((entry, index) => {
+        const row = el('tr', entry.you ? 'you' : ''),
+          nameCell = el('td', entry.left ? 'muted' : ''),
+          face = new Image();
+        ((face.src = faceUrl(entry.trainer)),
+          (face.alt = ''),
+          nameCell.append(face, document.createTextNode(entry.name + (entry.left ? ' (left)' : ''))),
+          row.append(
+            el('td', '', String(index + 1)),
+            nameCell,
+            el('td', '', String(entry.pts)),
+            el('td', '', String(entry.firsts)),
+            el('td', '', String(entry.played)),
           ),
-          f.append(A));
+          table.append(row));
       }));
-    const k = el('div', 'bracket');
-    (k.append(...e.rounds.map((g, $) => c(g, e.labels?.[$] || `Round ${$ + 1}`))),
+    const roundsBox = el('div', 'bracket');
+    (roundsBox.append(...cup.rounds.map((round, index) => roundColumn(round, cup.labels?.[index] || `Round ${index + 1}`))),
       (byId('cupBracket').className = 'dbracket'),
       byId('cupBracket').replaceChildren(
         el('h2', 'bpart', 'Standings'),
-        f,
+        table,
         el(
           'p',
           'muted small',
-          `New groups of four every round, ${e.podRounds} rounds. 1st scores 4, 2nd 3, 3rd 2, 4th 1. Level on points: most 1st places, then most 2nd places.`,
+          `New groups of four every round, ${cup.podRounds} rounds. 1st scores 4, 2nd 3, 3rd 2, 4th 1. Level on points: most 1st places, then most 2nd places.`,
         ),
         el('h2', 'bpart', 'Battles'),
-        k,
+        roundsBox,
       ));
-  } else if (e.robin && e.table) {
-    const f = el('table', 'table cuptable'),
-      y = el('tr');
-    for (const g of ['#', 'Player', 'Pts', 'Played']) y.append(el('th', '', g));
-    (f.append(y),
-      e.table.forEach((g, $) => {
-        const A = el('tr', (g.you ?? g.name === me.name) ? 'you' : ''),
-          w = el('td', g.left ? 'muted' : ''),
-          x = new Image();
-        ((x.src = faceUrl(g.trainer)),
-          (x.alt = ''),
-          w.append(x, document.createTextNode(g.name + (g.left ? ' (left)' : ''))),
-          A.append(el('td', '', String($ + 1)), w, el('td', '', String(g.w)), el('td', '', String(g.w + g.l))),
-          f.append(A));
+  } else if (cup.robin && cup.table) {
+    const table = el('table', 'table cuptable'),
+      headRow = el('tr');
+    for (const heading of ['#', 'Player', 'Pts', 'Played']) headRow.append(el('th', '', heading));
+    (table.append(headRow),
+      cup.table.forEach((entry, index) => {
+        const row = el('tr', (entry.you ?? entry.name === me.name) ? 'you' : ''),
+          nameCell = el('td', entry.left ? 'muted' : ''),
+          face = new Image();
+        ((face.src = faceUrl(entry.trainer)),
+          (face.alt = ''),
+          nameCell.append(face, document.createTextNode(entry.name + (entry.left ? ' (left)' : ''))),
+          row.append(el('td', '', String(index + 1)), nameCell, el('td', '', String(entry.w)), el('td', '', String(entry.w + entry.l))),
+          table.append(row));
       }));
-    const k = el('div', 'bracket');
-    (k.append(...e.rounds.map((g, $) => c(g, e.labels[$]))),
+    const roundsBox = el('div', 'bracket');
+    (roundsBox.append(...cup.rounds.map((round, index) => roundColumn(round, cup.labels[index]))),
       (byId('cupBracket').className = 'dbracket'),
       byId('cupBracket').replaceChildren(
         el('h2', 'bpart', 'Standings'),
-        f,
+        table,
         el('p', 'muted small', 'A win is a point. Level on points: the battles between those players decide, then a tie-break battle.'),
         el('h2', 'bpart', 'Matches'),
-        k,
+        roundsBox,
       ));
-  } else if (e.double && e.champTour && e.rounds.length) {
-    const f = e.rounds.flat().filter((g) => g.group || g.live),
-      y = [];
-    if (f.length) {
-      const g = el('div', 'bracket nowrow');
-      (g.append(c(f, f.some(($) => $.live) ? 'Playing now' : 'Next up')), y.push(g));
+  } else if (cup.double && cup.champTour && cup.rounds.length) {
+    const nowMatches = cup.rounds.flat().filter((match) => match.group || match.live),
+      parts = [];
+    if (nowMatches.length) {
+      const nowBox = el('div', 'bracket nowrow');
+      (nowBox.append(roundColumn(nowMatches, nowMatches.some((match) => match.live) ? 'Playing now' : 'Next up')), parts.push(nowBox));
     }
-    const k = p._bkWrap || el('div', 'bkwrap');
-    ((p._bkWrap = k),
-      drawBracket(k, e, {
-        onWatch: (g) =>
+    // the championship's bracket (bracketview.js), drawn into the same wrapper each time, under the matches playing now or next
+    const bracketWrap = bracketBox._bkWrap || el('div', 'bkwrap');
+    ((bracketBox._bkWrap = bracketWrap),
+      drawBracket(bracketWrap, cup, {
+        onWatch: (matchId) =>
           send({
             t: 'cupWatch',
-            match: g,
+            match: matchId,
           }),
       }),
       (byId('cupBracket').className = 'dbracket'),
-      byId('cupBracket').replaceChildren(...y, k));
-  } else if (e.double) {
-    const f = (y, k) => {
-      const g = e.rounds.map((A, w) => (e.kinds[w] === y && A.some((x) => !x.empty) ? c(A, e.labels[w]) : null)).filter(Boolean);
-      if (!g.length) return [];
-      const $ = el('div', 'bracket');
-      return ($.append(...g), [el('h2', 'bpart', k), $]);
+      byId('cupBracket').replaceChildren(...parts, bracketWrap));
+  } else if (cup.double) {
+    // a part of a double elimination: the rounds of one kind (W winners, L losers, G grand final) that have a match
+    const bracketPart = (kind, title) => {
+      const columns = cup.rounds
+        .map((round, index) =>
+          cup.kinds[index] === kind && round.some((match) => !match.empty) ? roundColumn(round, cup.labels[index]) : null,
+        )
+        .filter(Boolean);
+      if (!columns.length) return [];
+      const box = el('div', 'bracket');
+      return (box.append(...columns), [el('h2', 'bpart', title), box]);
     };
     ((byId('cupBracket').className = 'dbracket'),
-      byId('cupBracket').replaceChildren(...f('W', 'Winners bracket'), ...f('L', 'Losers bracket'), ...f('G', 'Grand final')));
+      byId('cupBracket').replaceChildren(
+        ...bracketPart('W', 'Winners bracket'),
+        ...bracketPart('L', 'Losers bracket'),
+        ...bracketPart('G', 'Grand final'),
+      ));
   } else
     ((byId('cupBracket').className = 'bracket'),
-      byId('cupBracket').replaceChildren(...e.rounds.map((f, y) => c(f, roundName(y, Math.log2(e.rounds[0].length * 2))))));
-  p.querySelectorAll('.bracket').forEach((f, y) => {
-    m[y] && (f.scrollLeft = m[y]);
+      byId('cupBracket').replaceChildren(
+        ...cup.rounds.map((round, index) => roundColumn(round, roundName(index, Math.log2(cup.rounds[0].length * 2)))),
+      ));
+  bracketBox.querySelectorAll('.bracket').forEach((bracket, index) => {
+    scrollPositions[index] && (bracket.scrollLeft = scrollPositions[index]);
   });
 }
+// ---------------------------------------------------------------- the friendly room screen
+/**
+ * Draws the friendly room screen from me.room, the server's room state (nothing to draw without one): the code, a line on who
+ * is invited or watching, the format tabs, the arena and the Own / Random team tabs (only the host may change these, and not
+ * while a battle is on), the seats, the score and the last winners, then your own box. A watcher's box is a short note; a
+ * player's box has Ready for random teams, else their team for the room's format with Change team and Ready.
+ * Sends roomFormat, roomRandom, roomSeat, roomTeam and roomReady (the arena select sends roomArena; it is set up elsewhere).
+ */
 function renderRoom() {
-  const e = me.room;
-  if (!e) return;
-  ((byId('roomCode').textContent = e.code),
+  const room = me.room;
+  if (!room) return;
+  ((byId('roomCode').textContent = room.code),
     (byId('roomInfo').textContent =
-      (e.full ? 'The server is full right now: your battle starts as soon as one ends. ' : '') +
-      (e.you >= 0
-        ? e.format === 'ffa'
+      (room.full ? 'The server is full right now: your battle starts as soon as one ends. ' : '') +
+      (room.you >= 0
+        ? room.format === 'ffa'
           ? 'Free-for-all needs four players: invite three friends with the link. Anyone else who opens it watches.'
           : 'Invite a friend with the link. Anyone else who opens it watches.'
         : "You're watching.") +
-      (e.watchers ? ` ${e.watchers} watching now.` : '')),
+      (room.watchers ? ` ${room.watchers} watching now.` : '')),
     byId('roomFormats').replaceChildren(
-      ...Object.keys(FORMATS).map((m) => {
-        const f = el('button', '', formatName(m));
+      ...Object.keys(FORMATS).map((formatId) => {
+        const tab = el('button', '', formatName(formatId));
         return (
-          f.setAttribute('role', 'tab'),
-          f.setAttribute('aria-selected', String(m === e.format)),
-          (f.disabled = !e.isHost || !!e.battle),
-          (f.title = e.isHost ? '' : 'The host picks the format'),
-          (f.onclick = () =>
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(formatId === room.format)),
+          (tab.disabled = !room.isHost || !!room.battle),
+          (tab.title = room.isHost ? '' : 'The host picks the format'),
+          (tab.onclick = () =>
             send({
               t: 'roomFormat',
-              format: m,
+              format: formatId,
             })),
-          f
+          tab
         );
       }),
     ),
-    fillArenaSelect(byId('roomArena'), e.arena || 'random', 'Random each battle'),
-    (byId('roomArena').disabled = !e.isHost || !!e.battle),
-    (byId('roomArena').title = e.isHost ? '' : 'The host picks the arena'),
-    (byId('roomKind').hidden = byId('roomKindLabel').hidden = !e.canRandom),
+    fillArenaSelect(byId('roomArena'), room.arena || 'random', 'Random each battle'),
+    (byId('roomArena').disabled = !room.isHost || !!room.battle),
+    (byId('roomArena').title = room.isHost ? '' : 'The host picks the arena'),
+    (byId('roomKind').hidden = byId('roomKindLabel').hidden = !room.canRandom),
     byId('roomKind').replaceChildren(
       ...[
         [false, 'Own'],
         [true, 'Random'],
-      ].map(([m, f]) => {
-        const y = el('button', '', f);
+      ].map(([isRandom, label]) => {
+        const tab = el('button', '', label);
         return (
-          y.setAttribute('role', 'tab'),
-          y.setAttribute('aria-selected', String(!!e.random === m)),
-          (y.disabled = !e.isHost || !!e.battle),
-          (y.title = e.isHost
-            ? m
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(!!room.random === isRandom)),
+          (tab.disabled = !room.isHost || !!room.battle),
+          (tab.title = room.isHost
+            ? isRandom
               ? 'Every battle deals each player a new random team'
               : 'Everyone brings their own team'
             : 'The host picks'),
-          (y.onclick = () =>
+          (tab.onclick = () =>
             send({
               t: 'roomRandom',
-              random: m,
+              random: isRandom,
             })),
-          y
+          tab
         );
       }),
     ));
-  const t = (m, f) => {
-    const y = el('div', 'seat' + (m ? '' : ' empty') + (f === e.you ? ' you' : ''));
-    if (!m) {
+  // One seat: a free seat (a watcher may take it while no battle is on), or the player's face, name and state.
+  const seatCard = (seat, seatIndex) => {
+    const card = el('div', 'seat' + (seat ? '' : ' empty') + (seatIndex === room.you ? ' you' : ''));
+    if (!seat) {
       if (
-        (y.append(
+        (card.append(
           el('b', '', 'Free seat'),
-          el('span', 'small', e.you >= 0 ? (e.format === 'ffa' ? 'Waiting for a friend…' : 'Waiting for your friend…') : 'Nobody here yet'),
+          el(
+            'span',
+            'small',
+            room.you >= 0 ? (room.format === 'ffa' ? 'Waiting for a friend…' : 'Waiting for your friend…') : 'Nobody here yet',
+          ),
         ),
-        e.you < 0 && !e.battle)
+        room.you < 0 && !room.battle)
       ) {
-        const $ = el('button', 'small', 'Take this seat');
-        (($.onclick = () =>
+        const takeSeatButton = el('button', 'small', 'Take this seat');
+        ((takeSeatButton.onclick = () =>
           send({
             t: 'roomSeat',
           })),
-          y.append($));
+          card.append(takeSeatButton));
       }
-      return y;
+      return card;
     }
-    const k = new Image();
-    ((k.src = faceUrl(m.trainer)), (k.className = 'face'), (k.alt = ''), dollFaceOn(k, m.doll));
-    const g = m.online
-      ? m.ready
+    const face = new Image();
+    ((face.src = faceUrl(seat.trainer)), (face.className = 'face'), (face.alt = ''), dollFaceOn(face, seat.doll));
+    const seatStatus = seat.online
+      ? seat.ready
         ? ['ready', 'Ready']
-        : e.random
+        : room.random
           ? ['', 'Not ready']
-          : m.hasTeam
+          : seat.hasTeam
             ? ['', 'Team chosen']
             : ['', 'Choosing a team…']
       : ['off', 'Away'];
-    return (y.append(k, el('b', '', m.name + (f === e.you ? ' (you)' : '')), el('span', 'st ' + g[0], e.battle ? 'Battling' : g[1])), y);
+    return (
+      card.append(
+        face,
+        el('b', '', seat.name + (seatIndex === room.you ? ' (you)' : '')),
+        el('span', 'st ' + seatStatus[0], room.battle ? 'Battling' : seatStatus[1]),
+      ),
+      card
+    );
   };
-  if (e.format === 'ffa') byId('roomSeats').replaceChildren(...e.seats.map(t));
-  else if (e.seats.length === 4) {
-    const m = (f, y) => {
-      const k = el('div', 'seatpair');
-      return (k.append(t(e.seats[f], f), t(e.seats[y], y)), k);
+  // Free-for-all: the four seats in a row. Four seats otherwise (Tag team): seats 0 and 2 against 1 and 3. Else seat 0 against 1.
+  if (room.format === 'ffa') byId('roomSeats').replaceChildren(...room.seats.map(seatCard));
+  else if (room.seats.length === 4) {
+    const seatPair = (firstIndex, secondIndex) => {
+      const pair = el('div', 'seatpair');
+      return (pair.append(seatCard(room.seats[firstIndex], firstIndex), seatCard(room.seats[secondIndex], secondIndex)), pair);
     };
-    byId('roomSeats').replaceChildren(m(0, 2), el('div', 'vsmid', 'VS'), m(1, 3));
-  } else byId('roomSeats').replaceChildren(t(e.seats[0], 0), el('div', 'vsmid', 'VS'), t(e.seats[1], 1));
-  const n = (m) =>
-    e.seats
-      .filter((f, y) => f && y % 2 === m)
-      .map((f) => f.name)
+    byId('roomSeats').replaceChildren(seatPair(0, 2), el('div', 'vsmid', 'VS'), seatPair(1, 3));
+  } else byId('roomSeats').replaceChildren(seatCard(room.seats[0], 0), el('div', 'vsmid', 'VS'), seatCard(room.seats[1], 1));
+  // The names on one side (the seats of even or of odd index) joined with &, for the score line.
+  const sideNames = (side) =>
+    room.seats
+      .filter((seat, seatIndex) => seat && seatIndex % 2 === side)
+      .map((seat) => seat.name)
       .join(' & ');
   ((byId('roomScore').textContent =
-    e.format === 'ffa'
-      ? e.score.some(Boolean)
+    room.format === 'ffa'
+      ? room.score.some(Boolean)
         ? 'Wins: ' +
-          e.seats
-            .map((m, f) => m && `${m.name} ${e.score[f]}`)
+          room.seats
+            .map((seat, seatIndex) => seat && `${seat.name} ${room.score[seatIndex]}`)
             .filter(Boolean)
             .join(' · ')
         : ''
-      : e.seats[0] && e.seats[1] && (e.score[0] || e.score[1])
-        ? `${n(0)} ${e.score[0]} \u2013 ${e.score[1]} ${n(1)}`
+      : room.seats[0] && room.seats[1] && (room.score[0] || room.score[1])
+        ? `${sideNames(0)} ${room.score[0]} \u2013 ${room.score[1]} ${sideNames(1)}`
         : ''),
-    byId('roomSeats').classList.toggle('ffa4', e.format === 'ffa'),
-    (byId('roomWins').textContent = e.wins.length ? `Last battles: ${e.wins.map((m) => `${m.winner} won`).join(' · ')}` : ''));
-  const a = byId('roomMe');
-  if (e.you < 0) {
-    a.replaceChildren(
+    byId('roomSeats').classList.toggle('ffa4', room.format === 'ffa'),
+    (byId('roomWins').textContent = room.wins.length ? `Last battles: ${room.wins.map((win) => `${win.winner} won`).join(' · ')}` : ''));
+  const myBox = byId('roomMe');
+  if (room.you < 0) {
+    myBox.replaceChildren(
       el(
         'p',
         'muted',
-        e.battle ? 'A battle is on: it shows here as it plays.' : 'You are watching. The next battle starts when every player is ready.',
+        room.battle ? 'A battle is on: it shows here as it plays.' : 'You are watching. The next battle starts when every player is ready.',
       ),
     );
     return;
   }
-  const s = e.seats[e.you];
-  if (e.random) {
-    const m = el('button', s.ready ? '' : 'primary big', s.ready ? 'Not ready' : 'Ready');
-    ((m.disabled = !!e.battle),
-      (m.onclick = () => {
-        (s.ready || unlockAudio(),
+  const mySeat = room.seats[room.you];
+  if (room.random) {
+    const randomReadyButton = el('button', mySeat.ready ? '' : 'primary big', mySeat.ready ? 'Not ready' : 'Ready');
+    ((randomReadyButton.disabled = !!room.battle),
+      (randomReadyButton.onclick = () => {
+        (mySeat.ready || unlockAudio(),
           send({
             t: 'roomReady',
-            ready: !s.ready,
+            ready: !mySeat.ready,
           }));
       }));
-    const f = el('div', 'row wrap');
-    (f.append(el('span', 'grow'), m),
-      a.replaceChildren(
-        el('b', '', `Random ${formatName(e.format)} teams`),
+    const randomButtonRow = el('div', 'row wrap');
+    (randomButtonRow.append(el('span', 'grow'), randomReadyButton),
+      myBox.replaceChildren(
+        el('b', '', `Random ${formatName(room.format)} teams`),
         el(
           'p',
           'muted small',
-          s.ready
+          mySeat.ready
             ? 'Ready. The battle starts when everyone else is ready too.'
             : 'Each battle deals every player a new random team. Press Ready.',
         ),
-        f,
+        randomButtonRow,
       ));
     return;
   }
-  const l = (teams[e.format] ||= {
+  // Own teams: the player's team for the room's format (an empty one is made). ownSeat is the same seat as mySeat.
+  const team = (teams[room.format] ||= {
     mons: [],
     gimmick: null,
   });
-  l.moves ||= {};
-  const r = teamProblem(l, e.format),
-    d = e.seats[e.you],
-    c = el('div', 'mons');
-  for (const m of l.mons) c.append(monImage(m));
-  const p = el('button', '', 'Change team');
-  p.onclick = () => {
-    ((format = e.format), store.set('format', format), renderBuilder(), show('builder'));
+  team.moves ||= {};
+  const problem = teamProblem(team, room.format),
+    ownSeat = room.seats[room.you],
+    monsRow = el('div', 'mons');
+  for (const species of team.mons) monsRow.append(monImage(species));
+  const changeTeamButton = el('button', '', 'Change team');
+  changeTeamButton.onclick = () => {
+    ((format = room.format), store.set('format', format), renderBuilder(), show('builder'));
   };
-  const u = el('button', d.ready ? '' : 'primary big', d.ready ? 'Not ready' : 'Ready');
-  ((u.disabled = !!r || !!e.battle),
-    (u.onclick = () => {
-      if (d.ready)
+  const readyButton = el('button', ownSeat.ready ? '' : 'primary big', ownSeat.ready ? 'Not ready' : 'Ready');
+  ((readyButton.disabled = !!problem || !!room.battle),
+    (readyButton.onclick = () => {
+      if (ownSeat.ready)
         return send({
           t: 'roomReady',
           ready: false,
         });
-      if (!u.asked)
+      // The first press runs gimmickCheck, which may ask to pick a gimmick, then presses again (asked marks that second press).
+      // Then the battle assets start loading, and the team goes to the server, followed by Ready.
+      if (!readyButton.asked)
         return (
-          (u.asked = true),
-          gimmickCheck(l, () => {
-            (u.onclick(), (u.asked = false));
+          (readyButton.asked = true),
+          gimmickCheck(team, () => {
+            (readyButton.onclick(), (readyButton.asked = false));
           })
         );
-      ((u.asked = false),
+      ((readyButton.asked = false),
         unlockAudio(),
         loadCurrentEngine()
-          .then((m) => m.loadRankedAssets(keysWithLooks(l.mons)))
+          .then((engine) => engine.loadRankedAssets(keysWithLooks(team.mons)))
           .catch(() => {}),
         send({
           t: 'roomTeam',
-          team: teamForServer(l),
+          team: teamForServer(team),
         }),
         send({
           t: 'roomReady',
           ready: true,
         }));
     }));
-  const h = el('div', 'row wrap');
-  (h.append(p, el('span', 'grow'), u),
-    a.replaceChildren(
-      el('b', '', `Your ${formatName(e.format)} team`),
-      c,
+  const buttonRow = el('div', 'row wrap');
+  (buttonRow.append(changeTeamButton, el('span', 'grow'), readyButton),
+    myBox.replaceChildren(
+      el('b', '', `Your ${formatName(room.format)} team`),
+      monsRow,
       el(
         'p',
-        r ? 'err' : 'muted small',
-        r || (d.ready ? 'Ready. The battle starts when everyone else is ready too.' : 'Press Ready when you are happy with it.'),
+        problem ? 'err' : 'muted small',
+        problem ||
+          (ownSeat.ready ? 'Ready. The battle starts when everyone else is ready too.' : 'Press Ready when you are happy with it.'),
       ),
-      h,
+      buttonRow,
     ));
 }
+// ---------------------------------------------------------------- friends and Tag team partners
+// friends: the server's friends list ('friends' message): { id, name, trainer, status ('online', 'battling', ...), pending: 'in'
+// for a request to you, 'out' for one you sent }. pendingInvite: a battle challenge ('invite') or a Tag team invite
+// ('partyInvite', marked party: true) waiting for Yes or No; it is dropped after 2 minutes.
 let friends = [],
   pendingInvite = null;
+/**
+ * Draws the friends badge (how many requests wait for you) and the friends list: each friend's face, name and state, and the
+ * buttons that fit: Accept / Decline a request to you, Cancel your own, or for a friend Watch (in a battle), Challenge in the
+ * chosen format and Team up (online), Teamed up (leaves the team) and Remove. A friend's name opens their player card.
+ */
 function renderFriends() {
-  const e = friends.filter((a) => a.pending === 'in').length,
-    t = byId('friendsBadge');
-  ((t.hidden = !e), (t.textContent = e));
-  const n = byId('friendsList');
+  const incomingCount = friends.filter((friend) => friend.pending === 'in').length,
+    badge = byId('friendsBadge');
+  ((badge.hidden = !incomingCount), (badge.textContent = incomingCount));
+  const list = byId('friendsList');
   if (!friends.length) {
-    n.replaceChildren(el('p', 'muted', 'No friends yet. Add one by their trainer name above.'));
+    list.replaceChildren(el('p', 'muted', 'No friends yet. Add one by their trainer name above.'));
     return;
   }
-  n.replaceChildren(
-    ...friends.map((a) => {
-      const s = el('div', 'friend'),
-        l = new Image();
-      ((l.src = faceUrl(a.trainer)), (l.alt = ''));
-      const r = el('div', 'who');
-      r.append(
-        el('b', '', a.name),
+  list.replaceChildren(
+    ...friends.map((friend) => {
+      const row = el('div', 'friend'),
+        face = new Image();
+      ((face.src = faceUrl(friend.trainer)), (face.alt = ''));
+      const nameBox = el('div', 'who');
+      nameBox.append(
+        el('b', '', friend.name),
         el(
           'span',
-          `st ${a.pending ? '' : a.status}`,
-          a.pending === 'in'
+          `st ${friend.pending ? '' : friend.status}`,
+          friend.pending === 'in'
             ? 'wants to be friends'
-            : a.pending === 'out'
+            : friend.pending === 'out'
               ? 'request sent'
-              : a.status === 'battling'
+              : friend.status === 'battling'
                 ? 'in a battle'
-                : a.status,
+                : friend.status,
         ),
       );
-      const d = el('div', 'acts'),
-        c = (p, u, h) => {
-          const m = el('button', u, p);
-          ((m.type = 'button'), (m.onclick = h), d.append(m));
+      const actions = el('div', 'acts'),
+        addAction = (label, className, onClick) => {
+          const button = el('button', className, label);
+          ((button.type = 'button'), (button.onclick = onClick), actions.append(button));
         };
-      if (a.pending === 'in')
-        (c('Accept', 'primary small', () =>
+      if (friend.pending === 'in')
+        (addAction('Accept', 'primary small', () =>
           send({
             t: 'friendAnswer',
-            id: a.id,
+            id: friend.id,
             accept: true,
           }),
         ),
-          c('Decline', 'ghost small', () =>
+          addAction('Decline', 'ghost small', () =>
             send({
               t: 'friendAnswer',
-              id: a.id,
+              id: friend.id,
               accept: false,
             }),
           ));
-      else if (a.pending === 'out')
-        c('Cancel', 'ghost small', () =>
+      else if (friend.pending === 'out')
+        addAction('Cancel', 'ghost small', () =>
           send({
             t: 'friendRemove',
-            id: a.id,
+            id: friend.id,
           }),
         );
       else {
-        const p = format;
-        (a.status === 'battling' &&
-          c('👁 Watch', 'small', () => {
+        const challengeFormat = format;
+        (friend.status === 'battling' &&
+          addAction('👁 Watch', 'small', () => {
             ((byId('friendsModal').hidden = true),
               send({
                 t: 'watchFriend',
-                id: a.id,
+                id: friend.id,
               }));
           }),
-          a.status === 'online' &&
-            c(`Challenge (${formatName(p)})`, 'primary small', () => {
+          friend.status === 'online' &&
+            addAction(`Challenge (${formatName(challengeFormat)})`, 'primary small', () => {
               ((roomRequested = true),
                 (byId('friendsModal').hidden = true),
                 send({
                   t: 'friendChallenge',
-                  id: a.id,
-                  format: p,
+                  id: friend.id,
+                  format: challengeFormat,
                   arena: arena,
                 }));
             }),
-          me.party?.id === a.id
-            ? c('Teamed up ✓', 'small', () =>
+          me.party?.id === friend.id
+            ? addAction('Teamed up ✓', 'small', () =>
                 send({
                   t: 'partyLeave',
                 }),
               )
-            : a.status === 'online' &&
-              c('Team up', 'small', () => {
+            : friend.status === 'online' &&
+              addAction('Team up', 'small', () => {
                 (send({
                   t: 'partyInvite',
-                  id: a.id,
+                  id: friend.id,
                 }),
-                  toast(`Asked ${a.name} to team up for Tag team.`));
+                  toast(`Asked ${friend.name} to team up for Tag team.`));
               }),
-          c('Remove', 'ghost small', () => {
-            confirm(`Remove ${a.name} from your friends?`) &&
+          addAction('Remove', 'ghost small', () => {
+            confirm(`Remove ${friend.name} from your friends?`) &&
               send({
                 t: 'friendRemove',
-                id: a.id,
+                id: friend.id,
               });
           }));
       }
       return (
-        a.pending || (r.classList.add('lb-name'), (r.title = `${a.name}'s player card`), (r.onclick = () => openPlayerCard(a.name))),
-        s.append(l, r, d),
-        s
+        friend.pending ||
+          (nameBox.classList.add('lb-name'),
+          (nameBox.title = `${friend.name}'s player card`),
+          (nameBox.onclick = () => openPlayerCard(friend.name))),
+        row.append(face, nameBox, actions),
+        row
       );
     }),
   );
 }
+// The Friends window: open, close, add a friend by trainer name (friendAdd). Yes / No on the pending invite answer it
+// (partyAnswer for a Tag team invite, inviteAnswer for a battle challenge). Yes to a challenge during a battle only says to finish it.
 ((byId('friendsBtn').onclick = () => {
   ((byId('friendErr').textContent = ''), (byId('friendsModal').hidden = false), renderFriends());
 }),
   (byId('friendsClose').onclick = () => (byId('friendsModal').hidden = true)),
-  (byId('friendsForm').onsubmit = (e) => {
-    e.preventDefault();
-    const t = byId('friendName').value.trim();
-    t &&
+  (byId('friendsForm').onsubmit = (event) => {
+    event.preventDefault();
+    const friendName = byId('friendName').value.trim();
+    friendName &&
       ((byId('friendErr').textContent = ''),
       send({
         t: 'friendAdd',
-        name: t,
+        name: friendName,
       }),
       (byId('friendName').value = ''));
   }),
@@ -3959,50 +4612,62 @@ function renderFriends() {
         ),
       (pendingInvite = null));
   }));
+/** The "teamed up with" bar (#partyBox): the Tag team partner (me.party) and Leave team (partyLeave); hidden without a partner. */
 function renderPartyBox() {
-  const e = byId('partyBox'),
-    t = me.party;
-  if (((e.hidden = !t), !t)) return;
-  const n = el('button', 'small ghost', 'Leave team');
-  ((n.onclick = () =>
+  const box = byId('partyBox'),
+    partner = me.party;
+  if (((box.hidden = !partner), !partner)) return;
+  const leaveButton = el('button', 'small ghost', 'Leave team');
+  ((leaveButton.onclick = () =>
     send({
       t: 'partyLeave',
     })),
-    e.replaceChildren(
+    box.replaceChildren(
       el(
         'span',
         'grow',
-        `Teamed up with ${t.name} for Tag team: you'll battle on the same side. Both of you pick Tag team and press Find battle.`,
+        `Teamed up with ${partner.name} for Tag team: you'll battle on the same side. Both of you pick Tag team and press Find battle.`,
       ),
-      n,
+      leaveButton,
     ));
 }
+// ---------------------------------------------------------------- the help sheet
+// Runs once when the help sheet is closed (findBattle waits for it the first time), then is cleared.
 let afterHelp = null;
-function openHelp(e = null) {
-  ((afterHelp = e), renderKeyHints(), (byId('help').hidden = false));
-  const t = byId('help').querySelector('.sheet');
-  (t && (t.scrollTop = 0),
+/**
+ * Opens the help sheet at its top, with the current keys written in.
+ * @param {Function|null} onClose  runs when the sheet is closed
+ */
+function openHelp(onClose = null) {
+  ((afterHelp = onClose), renderKeyHints(), (byId('help').hidden = false));
+  const sheet = byId('help').querySelector('.sheet');
+  (sheet && (sheet.scrollTop = 0),
     byId('helpOk').focus({
       preventScroll: true,
     }));
 }
+/** Writes the keys of each [data-keys] element's actions (the first key of each) after it as " (<kbd>…)"; nothing if none. */
 function renderKeyHints() {
-  for (const e of document.querySelectorAll('[data-keys]')) {
-    const t = keysText(e.dataset.keys.split(' '));
-    e.replaceChildren(...(t.length ? [' (', ...t.flatMap((n, a) => [...(a ? [' '] : []), el('kbd', '', n)]), ')'] : []));
+  for (const hint of document.querySelectorAll('[data-keys]')) {
+    const keyLabels = keysText(hint.dataset.keys.split(' '));
+    hint.replaceChildren(
+      ...(keyLabels.length ? [' (', ...keyLabels.flatMap((label, i) => [...(i ? [' '] : []), el('kbd', '', label)]), ')'] : []),
+    );
   }
 }
+// The Controls and help buttons. OK closes the help sheet, notes it was seen (store 'seenHelp') and runs afterHelp. Escape
+// closes the help sheet (through OK) and the other windows; "?" opens the help sheet, unless the key goes into a field.
 ((byId('controlsBtn').onclick = () => openControls()),
   (byId('helpControls').onclick = () => openControls()),
   (byId('helpBtn').onclick = () => openHelp()),
   (byId('helpBtn2').onclick = () => openHelp()),
   (byId('helpOk').onclick = () => {
     ((byId('help').hidden = true), store.set('seenHelp', true));
-    const e = afterHelp;
-    ((afterHelp = null), e?.());
+    const onClose = afterHelp;
+    ((afterHelp = null), onClose?.());
   }),
-  addEventListener('keydown', (e) => {
-    (e.key === 'Escape' &&
+  addEventListener('keydown', (event) => {
+    (event.key === 'Escape' &&
       (byId('help').hidden || byId('helpOk').click(),
       (byId('profile').hidden = true),
       (byId('report').hidden = true),
@@ -4012,40 +4677,58 @@ function renderKeyHints() {
       (byId('friendsModal').hidden = true),
       (byId('historyModal').hidden = true),
       (byId('gridPick').hidden = true)),
-      e.key === '?' && !e.target.closest?.('input, select, textarea') && openHelp());
+      event.key === '?' && !event.target.closest?.('input, select, textarea') && openHelp());
   }));
+// ---------------------------------------------------------------- teams and their moves
+// A team: { mons: species keys, the lead first; moves: species -> move ids; gimmick: { kind: 'mega', mon: the member's index,
+// form: 'alt' or 'gmax' for a gimmick that is not the first Mega } or null; items: species -> held item key }. teams keeps one per
+// format (store 'teams'); setting 'teams' or 'saved' in the store syncs them to the account.
+/** The team being built for the chosen format (an empty one is made). */
 function currentTeam() {
-  const e = (teams[format] ||= {
+  const team = (teams[format] ||= {
     mons: [],
     gimmick: null,
   });
-  return ((e.moves ||= {}), e);
+  return ((team.moves ||= {}), team);
 }
-const savedMovesOf = (e) => {
-    const t = store.get('monMoves', {})[e];
-    return Array.isArray(t) && t.length ? currentMoves(e, t) : null;
+// The moves last picked for each species, whatever the team or format (store 'monMoves': species -> move ids). savedMovesOf
+// gives a species' saved moves made valid by currentMoves, or null. teamMovesOf: a copy of a member's moves (its own, else the
+// saved ones, else legalMoves' default set), which are kept on the team. battleMovesOf: the legal moves it battles with.
+// teamItems: the held items by team slot (null for the gimmick's member and for unknown items), or undefined when there is none.
+// teamForServer: the team as the server takes it (mons, moves, gimmick, items).
+const savedMovesOf = (species) => {
+    const moves = store.get('monMoves', {})[species];
+    return Array.isArray(moves) && moves.length ? currentMoves(species, moves) : null;
   },
-  saveMovesOf = (e, t) => {
-    const n = store.get('monMoves', {});
-    ((n[e] = t.slice()), store.set('monMoves', n));
+  saveMovesOf = (species, moves) => {
+    const movesBySpecies = store.get('monMoves', {});
+    ((movesBySpecies[species] = moves.slice()), store.set('monMoves', movesBySpecies));
   },
-  teamMovesOf = (e, t) => (e.moves[t] = e.moves[t] ? currentMoves(t, e.moves[t]) : savedMovesOf(t) || legalMoves(t, null)).slice(),
-  battleMovesOf = (e, t) => legalMoves(t, e.moves[t] || savedMovesOf(t)),
-  teamItems = (e, t = e.gimmick) => {
-    const n = e.mons.map((a, s) => (t?.mon === s || !HELD[e.items?.[a]] ? null : e.items[a]));
-    return n.some(Boolean) ? n : void 0;
+  teamMovesOf = (team, species) =>
+    (team.moves[species] = team.moves[species]
+      ? currentMoves(species, team.moves[species])
+      : savedMovesOf(species) || legalMoves(species, null)).slice(),
+  battleMovesOf = (team, species) => legalMoves(species, team.moves[species] || savedMovesOf(species)),
+  teamItems = (team, gimmick = team.gimmick) => {
+    const items = team.mons.map((species, slot) => (gimmick?.mon === slot || !HELD[team.items?.[species]] ? null : team.items[species]));
+    return items.some(Boolean) ? items : void 0;
   },
-  teamForServer = (e, t = e.gimmick) => ({
-    mons: e.mons,
-    moves: e.mons.map((n) => battleMovesOf(e, n)),
-    gimmick: t,
-    items: teamItems(e, t),
+  teamForServer = (team, gimmick = team.gimmick) => ({
+    mons: team.mons,
+    moves: team.mons.map((species) => battleMovesOf(team, species)),
+    gimmick: gimmick,
+    items: teamItems(team, gimmick),
   });
+// ---------------------------------------------------------------- saved teams, and syncing the teams with the account
+// editingMon: the member whose moves the editor shows. peekMon: a roster fighter shown in the editor without being on the team,
+// only in peekFormat (the format it was opened in). savedTeams: format -> the saved teams { id, name, mons, moves, gimmick, items }
+// (store 'saved'). loadedTeamIds: format -> the id of the saved team in the builder (store 'loaded').
 let editingMon = null,
   peekMon = null,
   peekFormat = null;
 const savedTeams = store.get('saved', {}),
   loadedTeamIds = store.get('loaded', {});
+/** Notes the time of this change (store 'teamsAt'), and 1.5 s after the last change sends the teams and saved teams ('teams'). */
 function syncTeams() {
   (store.set('teamsAt', Date.now()),
     clearTimeout(teamSyncTimer),
@@ -4060,467 +4743,568 @@ function syncTeams() {
       1500,
     )));
 }
-function mergeServerTeams(e, t) {
-  const n = store.get('teamsAt', 0),
-    a = (s, l) => {
-      for (const r of Object.keys(s)) delete s[r];
-      Object.assign(s, JSON.parse(JSON.stringify(l || {})));
+/**
+ * Takes the account's copy of the teams from the server's welcome. Right after a sign-in, or when this browser never changed its
+ * teams, the two are merged: in each format the account's saved teams come first, then the local ones it lacks (by id), and the
+ * account's team wins. Otherwise the newer copy wins by its time ('teamsAt'): the same time changes nothing, and without an
+ * account copy the local teams stay. Then stores the result (mergingTeams: no sync per write), sends it (syncTeams) and redraws.
+ * @param {{teams: object, saved: object, at: number}|null} accountTeams  the account's copy, if any
+ * @param {boolean} signedIn  the player has just signed in
+ */
+function mergeServerTeams(accountTeams, signedIn) {
+  const localAt = store.get('teamsAt', 0),
+    // Empties target and fills it with a deep copy of source, so savedTeams and teams stay the same objects.
+    replaceContents = (target, source) => {
+      for (const key of Object.keys(target)) delete target[key];
+      Object.assign(target, JSON.parse(JSON.stringify(source || {})));
     };
-  if (e && (t || !n)) {
-    const s = {
+  if (accountTeams && (signedIn || !localAt)) {
+    const mergedSaved = {
       ...savedTeams,
     };
-    for (const [l, r] of Object.entries(e.saved || {}))
-      s[l] = [...r, ...(savedTeams[l] || []).filter((d) => !r.some((c) => c.id === d.id))];
-    (a(savedTeams, s),
-      a(teams, {
+    for (const [formatId, accountList] of Object.entries(accountTeams.saved || {}))
+      mergedSaved[formatId] = [
+        ...accountList,
+        ...(savedTeams[formatId] || []).filter((localTeam) => !accountList.some((accountTeam) => accountTeam.id === localTeam.id)),
+      ];
+    (replaceContents(savedTeams, mergedSaved),
+      replaceContents(teams, {
         ...teams,
-        ...e.teams,
+        ...accountTeams.teams,
       }));
-  } else if (e && e.at > n) (a(savedTeams, e.saved), a(teams, e.teams));
-  else if (e && e.at === n) return;
+  } else if (accountTeams && accountTeams.at > localAt)
+    (replaceContents(savedTeams, accountTeams.saved), replaceContents(teams, accountTeams.teams));
+  else if (accountTeams && accountTeams.at === localAt) return;
   ((mergingTeams = true), store.set('teams', teams), store.set('saved', savedTeams), (mergingTeams = false), syncTeams(), renderBuilder());
 }
+// savedTeamsOfFormat: the saved teams of the chosen format (an empty list is made). teamSnapshot: a team's copy for saving, its
+// moves filled in. isSameTeam: a team equals a saved team (members in order, moves, gimmick and items).
 const savedTeamsOfFormat = () => (savedTeams[format] ||= []),
-  teamSnapshot = (e) => ({
-    mons: e.mons.slice(),
-    moves: Object.fromEntries(e.mons.map((t) => [t, teamMovesOf(e, t)])),
-    gimmick: e.gimmick
+  teamSnapshot = (team) => ({
+    mons: team.mons.slice(),
+    moves: Object.fromEntries(team.mons.map((species) => [species, teamMovesOf(team, species)])),
+    gimmick: team.gimmick
       ? {
-          ...e.gimmick,
+          ...team.gimmick,
         }
       : null,
-    items: Object.fromEntries(e.mons.filter((t) => e.items?.[t]).map((t) => [t, e.items[t]])),
+    items: Object.fromEntries(team.mons.filter((species) => team.items?.[species]).map((species) => [species, team.items[species]])),
   }),
-  isSameTeam = (e, t) =>
-    JSON.stringify(teamSnapshot(e)) ===
+  isSameTeam = (team, savedTeam) =>
+    JSON.stringify(teamSnapshot(team)) ===
     JSON.stringify(
       teamSnapshot({
         moves: {},
-        ...t,
+        ...savedTeam,
       }),
     );
+// namingTeam: the "Team name" box of Save as new is open. confirmDeleteTeamId: the saved team whose × asks "Delete?" (for 3 s).
 let namingTeam = false,
   confirmDeleteTeamId = null;
-function saveTeam(e, t) {
-  const n = currentTeam(),
-    a = savedTeamsOfFormat(),
-    s = !e && a.find((l) => l.id === loadedTeamIds[format]);
-  if (s) (Object.assign(s, teamSnapshot(n)), toast(`Saved "${s.name}"`));
+/**
+ * Saves the chosen format's team: over the loaded saved team, or (asNew, or none loaded) as a new saved team named teamName,
+ * cut to 24 characters ("Team N" if empty; " (2)" is added while the name is taken). A team that is already saved is not saved
+ * again: that saved team becomes the loaded one.
+ */
+function saveTeam(asNew, teamName) {
+  const team = currentTeam(),
+    savedList = savedTeamsOfFormat(),
+    loadedTeam = !asNew && savedList.find((savedTeam) => savedTeam.id === loadedTeamIds[format]);
+  if (loadedTeam) (Object.assign(loadedTeam, teamSnapshot(team)), toast(`Saved "${loadedTeam.name}"`));
   else {
-    const l = a.find((r) => isSameTeam(n, r));
-    if (l) ((loadedTeamIds[format] = l.id), toast(`This team is already saved as "${l.name}"`));
+    const sameTeam = savedList.find((savedTeam) => isSameTeam(team, savedTeam));
+    if (sameTeam) ((loadedTeamIds[format] = sameTeam.id), toast(`This team is already saved as "${sameTeam.name}"`));
     else {
-      let r = (t || '').trim().slice(0, 24) || `Team ${a.length + 1}`;
-      for (; a.some((c) => c.name === r);) r = `${r} (2)`;
-      const d = {
+      let newName = (teamName || '').trim().slice(0, 24) || `Team ${savedList.length + 1}`;
+      for (; savedList.some((savedTeam) => savedTeam.name === newName);) newName = `${newName} (2)`;
+      const newTeam = {
         id: Math.random().toString(36).slice(2, 10),
-        name: r,
-        ...teamSnapshot(n),
+        name: newName,
+        ...teamSnapshot(team),
       };
-      (a.push(d), (loadedTeamIds[format] = d.id), toast(`Saved "${r}"`));
+      (savedList.push(newTeam), (loadedTeamIds[format] = newTeam.id), toast(`Saved "${newName}"`));
     }
   }
   ((namingTeam = false), store.set('saved', savedTeams), store.set('loaded', loadedTeamIds), renderBuilder());
 }
-function loadSavedTeam(e) {
+/** Puts a copy of a saved team in the builder as the chosen format's team, and marks it loaded. */
+function loadSavedTeam(savedTeam) {
   ((teams[format] = {
-    mons: e.mons.slice(),
-    moves: JSON.parse(JSON.stringify(e.moves || {})),
-    gimmick: e.gimmick
+    mons: savedTeam.mons.slice(),
+    moves: JSON.parse(JSON.stringify(savedTeam.moves || {})),
+    gimmick: savedTeam.gimmick
       ? {
-          ...e.gimmick,
+          ...savedTeam.gimmick,
         }
       : null,
     items: {
-      ...(e.items || {}),
+      ...(savedTeam.items || {}),
     },
   }),
-    (loadedTeamIds[format] = e.id),
+    (loadedTeamIds[format] = savedTeam.id),
     (editingMon = null),
     store.set('loaded', loadedTeamIds),
     renderBuilder());
 }
+/**
+ * Draws the chosen format's saved teams (load, Battle, and × that asks "Delete?" for 3 s), then the save buttons (#saveBox): the
+ * Team name box while naming; "Saved as" and Save as new when the loaded team is unchanged; else Save changes (or Save team) and
+ * Save as new. Saving needs a full team with no problem.
+ */
 function renderSavedTeams() {
-  const e = savedTeamsOfFormat(),
-    t = currentTeam(),
-    n = e.find((c) => c.id === loadedTeamIds[format]);
+  const savedList = savedTeamsOfFormat(),
+    team = currentTeam(),
+    loadedTeam = savedList.find((savedTeam) => savedTeam.id === loadedTeamIds[format]);
   byId('saved').replaceChildren(
-    ...e.map((c) => {
-      const p = el('div', 'saved' + (c.id === loadedTeamIds[format] ? ' on' : '')),
-        u = el('button', 'open'),
-        h = el('span', 'sprites');
-      for (const k of c.mons) INFO[k] && h.append(monImage(k));
-      (u.append(el('b', '', c.name), h), (u.title = 'Load this team'), (u.onclick = () => loadSavedTeam(c)));
-      const m = el('button', 'play', 'Battle');
-      ((m.title = 'Load it and find a battle'),
-        (m.onclick = () => {
-          (loadSavedTeam(c), findBattle());
+    ...savedList.map((savedTeam) => {
+      const row = el('div', 'saved' + (savedTeam.id === loadedTeamIds[format] ? ' on' : '')),
+        openButton = el('button', 'open'),
+        sprites = el('span', 'sprites');
+      for (const species of savedTeam.mons) INFO[species] && sprites.append(monImage(species));
+      (openButton.append(el('b', '', savedTeam.name), sprites),
+        (openButton.title = 'Load this team'),
+        (openButton.onclick = () => loadSavedTeam(savedTeam)));
+      const battleButton = el('button', 'play', 'Battle');
+      ((battleButton.title = 'Load it and find a battle'),
+        (battleButton.onclick = () => {
+          (loadSavedTeam(savedTeam), findBattle());
         }));
-      const f = confirmDeleteTeamId === c.id,
-        y = el('button', 'del' + (f ? ' sure' : ''), f ? 'Delete?' : '×');
+      const isConfirming = confirmDeleteTeamId === savedTeam.id,
+        deleteButton = el('button', 'del' + (isConfirming ? ' sure' : ''), isConfirming ? 'Delete?' : '×');
       return (
-        y.setAttribute('aria-label', f ? `Really delete ${c.name}` : `Delete ${c.name}`),
-        (y.onclick = () => {
-          if (!f) {
-            ((confirmDeleteTeamId = c.id),
+        deleteButton.setAttribute('aria-label', isConfirming ? `Really delete ${savedTeam.name}` : `Delete ${savedTeam.name}`),
+        (deleteButton.onclick = () => {
+          if (!isConfirming) {
+            ((confirmDeleteTeamId = savedTeam.id),
               renderSavedTeams(),
               setTimeout(() => {
-                confirmDeleteTeamId === c.id && ((confirmDeleteTeamId = null), renderSavedTeams());
+                confirmDeleteTeamId === savedTeam.id && ((confirmDeleteTeamId = null), renderSavedTeams());
               }, 3e3));
             return;
           }
-          (e.splice(e.indexOf(c), 1),
-            loadedTeamIds[format] === c.id && delete loadedTeamIds[format],
+          (savedList.splice(savedList.indexOf(savedTeam), 1),
+            loadedTeamIds[format] === savedTeam.id && delete loadedTeamIds[format],
             (confirmDeleteTeamId = null),
             store.set('saved', savedTeams),
             store.set('loaded', loadedTeamIds),
-            toast(`Deleted "${c.name}"`),
+            toast(`Deleted "${savedTeam.name}"`),
             renderBuilder());
         }),
-        p.append(u, m, y),
-        p
+        row.append(openButton, battleButton, deleteButton),
+        row
       );
     }),
-    ...(e.length ? [] : [el('span', 'muted', 'No saved teams yet. Build one below and save it.')]),
+    ...(savedList.length ? [] : [el('span', 'muted', 'No saved teams yet. Build one below and save it.')]),
   );
-  const a = byId('saveBox'),
-    s = t.mons.length === FORMATS[format] && !teamProblem(t);
+  const saveBox = byId('saveBox'),
+    canSave = team.mons.length === FORMATS[format] && !teamProblem(team);
   if (namingTeam) {
-    const c = el('input');
-    ((c.placeholder = 'Team name'), (c.maxLength = 24), (c.value = `Team ${e.length + 1}`), c.setAttribute('aria-label', 'Team name'));
-    const p = el('button', 'small primary', 'Save'),
-      u = el('button', 'small ghost', 'Cancel');
-    ((p.onclick = () => saveTeam(true, c.value)),
-      (u.onclick = () => {
+    const nameInput = el('input');
+    ((nameInput.placeholder = 'Team name'),
+      (nameInput.maxLength = 24),
+      (nameInput.value = `Team ${savedList.length + 1}`),
+      nameInput.setAttribute('aria-label', 'Team name'));
+    const saveNameButton = el('button', 'small primary', 'Save'),
+      cancelNameButton = el('button', 'small ghost', 'Cancel');
+    ((saveNameButton.onclick = () => saveTeam(true, nameInput.value)),
+      (cancelNameButton.onclick = () => {
         ((namingTeam = false), renderSavedTeams());
       }),
-      (c.onkeydown = (h) => {
-        (h.key === 'Enter' && saveTeam(true, c.value), h.key === 'Escape' && ((namingTeam = false), renderSavedTeams()));
+      (nameInput.onkeydown = (event) => {
+        (event.key === 'Enter' && saveTeam(true, nameInput.value), event.key === 'Escape' && ((namingTeam = false), renderSavedTeams()));
       }),
-      a.replaceChildren(c, p, u),
-      setTimeout(() => c.select(), 0));
+      saveBox.replaceChildren(nameInput, saveNameButton, cancelNameButton),
+      setTimeout(() => nameInput.select(), 0));
     return;
   }
-  const l = n && !isSameTeam(t, n);
-  if (n && !l) {
-    const c = el('button', 'small ghost', 'Save as new');
-    ((c.hidden = !s),
-      (c.onclick = () => {
+  const isChanged = loadedTeam && !isSameTeam(team, loadedTeam);
+  if (loadedTeam && !isChanged) {
+    const asNewButton = el('button', 'small ghost', 'Save as new');
+    ((asNewButton.hidden = !canSave),
+      (asNewButton.onclick = () => {
         ((namingTeam = true), renderSavedTeams());
       }),
-      a.replaceChildren(c, el('span', 'saved-ok', `\u2713 Saved as "${n.name}"`)));
+      saveBox.replaceChildren(asNewButton, el('span', 'saved-ok', `\u2713 Saved as "${loadedTeam.name}"`)));
     return;
   }
-  const r = el('button', 'small', n ? `Save changes to "${n.name}"` : 'Save team');
-  ((r.disabled = !s), (r.onclick = () => (n ? saveTeam(false) : ((namingTeam = true), renderSavedTeams()))));
-  const d = el('button', 'small ghost', 'Save as new');
-  ((d.hidden = !n || !s),
-    (d.onclick = () => {
+  const saveButton = el('button', 'small', loadedTeam ? `Save changes to "${loadedTeam.name}"` : 'Save team');
+  ((saveButton.disabled = !canSave),
+    (saveButton.onclick = () => (loadedTeam ? saveTeam(false) : ((namingTeam = true), renderSavedTeams()))));
+  const saveAsNewButton = el('button', 'small ghost', 'Save as new');
+  ((saveAsNewButton.hidden = !loadedTeam || !canSave),
+    (saveAsNewButton.onclick = () => {
       ((namingTeam = true), renderSavedTeams());
     }),
-    a.replaceChildren(d, r));
+    saveBox.replaceChildren(saveAsNewButton, saveButton));
 }
-const base64UrlEncode = (e) =>
-    btoa(String.fromCharCode(...e))
+// ---------------------------------------------------------------- team codes, and the team tools
+// Bytes as base64url text and back; pipeBytes runs bytes through a CompressionStream or DecompressionStream.
+const base64UrlEncode = (bytes) =>
+    btoa(String.fromCharCode(...bytes))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/, ''),
-  base64UrlDecode = (e) => Uint8Array.from(atob(e.replace(/-/g, '+').replace(/_/g, '/')), (t) => t.charCodeAt(0)),
-  pipeBytes = async (e, t, n) => new Uint8Array(await new Response(new Blob([e]).stream().pipeThrough(new t(n))).arrayBuffer());
-async function encodeTeamCode(e, t) {
-  const n = new TextEncoder().encode(
+  base64UrlDecode = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0)),
+  pipeBytes = async (bytes, streamClass, algorithm) =>
+    new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new streamClass(algorithm))).arrayBuffer());
+/**
+ * A team as a code to copy: the JSON { f: format, m: species, v: moves per member, g: [gimmick member, form or 0] or null, i: items
+ * by slot (only when there are any) }, deflated as "PBR1.<base64url>" when the browser can compress, else "PBR0.<base64url>".
+ * @returns {Promise<string>}
+ */
+async function encodeTeamCode(team, teamFormat) {
+  const bytes = new TextEncoder().encode(
     JSON.stringify({
-      f: t,
-      m: e.mons,
-      v: e.mons.map((a) => teamMovesOf(e, a)),
-      g: e.gimmick ? [e.gimmick.mon, e.gimmick.form || 0] : null,
-      ...(teamItems(e)
+      f: teamFormat,
+      m: team.mons,
+      v: team.mons.map((species) => teamMovesOf(team, species)),
+      g: team.gimmick ? [team.gimmick.mon, team.gimmick.form || 0] : null,
+      ...(teamItems(team)
         ? {
-            i: teamItems(e),
+            i: teamItems(team),
           }
         : {}),
     }),
   );
   if (typeof CompressionStream == 'function')
     try {
-      return 'PBR1.' + base64UrlEncode(await pipeBytes(n, CompressionStream, 'deflate-raw'));
+      return 'PBR1.' + base64UrlEncode(await pipeBytes(bytes, CompressionStream, 'deflate-raw'));
     } catch {}
-  return 'PBR0.' + base64UrlEncode(n);
+  return 'PBR0.' + base64UrlEncode(bytes);
 }
-async function decodeTeamCode(e) {
-  const t = (e || '').trim().replace(/\s+/g, ''),
-    n = t.match(/^PBR([01])\.([A-Za-z0-9_-]+)$/);
-  if (!n) return null;
+/** Reads a PBR0 or PBR1 team code (spaces ignored) back into the JSON encodeTeamCode packed, or null if it is not one. */
+async function decodeTeamCode(code) {
+  const compactCode = (code || '').trim().replace(/\s+/g, ''),
+    match = compactCode.match(/^PBR([01])\.([A-Za-z0-9_-]+)$/);
+  if (!match) return null;
   try {
-    let a = base64UrlDecode(n[2]);
-    n[1] === '1' && (a = await pipeBytes(a, DecompressionStream, 'deflate-raw'));
-    const s = JSON.parse(new TextDecoder().decode(a));
-    return Array.isArray(s?.m) ? s : null;
+    let bytes = base64UrlDecode(match[2]);
+    match[1] === '1' && (bytes = await pipeBytes(bytes, DecompressionStream, 'deflate-raw'));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    return Array.isArray(data?.m) ? data : null;
   } catch {
     return null;
   }
 }
-function importTeam(e, t, n, a, s = () => null) {
-  const l = FORMATS[e],
-    r = [...new Set(t)].filter((p) => INFO[p] && (ROSTER.includes(p) || LEGENDS.includes(p))).slice(0, l),
-    d = Object.fromEntries(r.map((p) => [p, legalMoves(p, n(p) || [])])),
-    c =
-      a && r.includes(t[a[0]])
+/**
+ * Sets a format's team from species keys: repeats and keys that are not roster fighters or legends are dropped, and the rest cut
+ * to the format's size. Each member gets the legal moves of movesOf(species), saved as its last-picked moves too. The gimmick is
+ * kept if its member made it in and can use one; items are kept if they are held items.
+ * @param {string} targetFormat
+ * @param {string[]} speciesKeys
+ * @param {(species: string) => string[]|undefined} movesOf
+ * @param {Array|null} gimmickChoice  [index in speciesKeys, form: 'alt', 'gmax' or 0]
+ * @param {(species: string) => string|undefined} itemOf
+ * @returns {{kept: number, dropped: number}} how many fighters made it in, and how many did not
+ */
+function importTeam(targetFormat, speciesKeys, movesOf, gimmickChoice, itemOf = () => null) {
+  const teamSize = FORMATS[targetFormat],
+    mons = [...new Set(speciesKeys)]
+      .filter((species) => INFO[species] && (ROSTER.includes(species) || LEGENDS.includes(species)))
+      .slice(0, teamSize),
+    moves = Object.fromEntries(mons.map((species) => [species, legalMoves(species, movesOf(species) || [])])),
+    gimmick =
+      gimmickChoice && mons.includes(speciesKeys[gimmickChoice[0]])
         ? {
             kind: 'mega',
-            mon: r.indexOf(t[a[0]]),
-            ...(a[1] === 'alt' || a[1] === 'gmax'
+            mon: mons.indexOf(speciesKeys[gimmickChoice[0]]),
+            ...(gimmickChoice[1] === 'alt' || gimmickChoice[1] === 'gmax'
               ? {
-                  form: a[1],
+                  form: gimmickChoice[1],
                 }
               : {}),
           }
         : null;
-  teams[e] = {
-    mons: r,
-    moves: d,
-    gimmick: c && canMega(r[c.mon]) ? c : null,
-    items: Object.fromEntries(r.map((p) => [p, s(p)]).filter(([, p]) => HELD[p])),
+  teams[targetFormat] = {
+    mons: mons,
+    moves: moves,
+    gimmick: gimmick && canMega(mons[gimmick.mon]) ? gimmick : null,
+    items: Object.fromEntries(mons.map((species) => [species, itemOf(species)]).filter(([, item]) => HELD[item])),
   };
-  for (const p of r) saveMovesOf(p, d[p]);
+  for (const species of mons) saveMovesOf(species, moves[species]);
   return {
-    kept: r.length,
-    dropped: t.length - r.length,
+    kept: mons.length,
+    dropped: speciesKeys.length - mons.length,
   };
 }
+/**
+ * The team tools (#teamTools; empty with random teams): Copy team code (to the clipboard, else shown in a prompt), Paste a team
+ * code (from the clipboard, else asked for) into the chosen format, and a select that starts a bigger format's team from this
+ * one, with its moves, gimmick and items. Both ask before they replace a team that has fighters.
+ */
 function renderTeamTools() {
-  const e = byId('teamTools');
-  if (!e) return;
-  const t = currentTeam(),
-    n = [];
+  const box = byId('teamTools');
+  if (!box) return;
+  const team = currentTeam(),
+    controls = [];
   if (randomTeams) {
-    e.replaceChildren();
+    box.replaceChildren();
     return;
   }
-  const a = el('button', 'small ghost', 'Copy team code');
-  ((a.type = 'button'),
-    (a.disabled = !t.mons.length),
-    (a.title = 'A short code for this team: paste it here, on another device or for a friend'),
-    (a.onclick = async () => {
-      const r = await encodeTeamCode(t, format);
+  const copyButton = el('button', 'small ghost', 'Copy team code');
+  ((copyButton.type = 'button'),
+    (copyButton.disabled = !team.mons.length),
+    (copyButton.title = 'A short code for this team: paste it here, on another device or for a friend'),
+    (copyButton.onclick = async () => {
+      const code = await encodeTeamCode(team, format);
       try {
-        (await navigator.clipboard.writeText(r), toast('Team code copied. Paste it with "Paste a team code".'));
+        (await navigator.clipboard.writeText(code), toast('Team code copied. Paste it with "Paste a team code".'));
       } catch {
-        prompt('Your team code (copy it):', r);
+        prompt('Your team code (copy it):', code);
       }
     }));
-  const s = el('button', 'small ghost', 'Paste a team code');
-  ((s.type = 'button'),
-    (s.title = 'Load a team from a code into this format'),
-    (s.onclick = async () => {
-      let r = '';
+  const pasteButton = el('button', 'small ghost', 'Paste a team code');
+  ((pasteButton.type = 'button'),
+    (pasteButton.title = 'Load a team from a code into this format'),
+    (pasteButton.onclick = async () => {
+      let code = '';
       try {
-        r = await navigator.clipboard.readText();
+        code = await navigator.clipboard.readText();
       } catch {}
-      if ((/^\s*PBR[01]\./.test(r) || (r = prompt('Paste a team code (it starts with PBR):', '') || ''), !r.trim())) return;
-      const d = await decodeTeamCode(r);
-      if (!d) {
+      if ((/^\s*PBR[01]\./.test(code) || (code = prompt('Paste a team code (it starts with PBR):', '') || ''), !code.trim())) return;
+      const decoded = await decodeTeamCode(code);
+      if (!decoded) {
         toast('That is not a team code.');
         return;
       }
-      if (t.mons.length && !confirm(`Replace your ${formatName(format)} team with the pasted one?`)) return;
-      const c = importTeam(
+      if (team.mons.length && !confirm(`Replace your ${formatName(format)} team with the pasted one?`)) return;
+      const result = importTeam(
         format,
-        d.m,
-        (p) => d.v?.[d.m.indexOf(p)],
-        d.g,
-        (p) => d.i?.[d.m.indexOf(p)],
+        decoded.m,
+        (species) => decoded.v?.[decoded.m.indexOf(species)],
+        decoded.g,
+        (species) => decoded.i?.[decoded.m.indexOf(species)],
       );
       ((editingMon = null),
         delete loadedTeamIds[format],
         store.set('loaded', loadedTeamIds),
         renderBuilder(),
         toast(
-          c.dropped
-            ? `Team pasted: ${c.kept} fighters (${c.dropped} did not fit ${formatName(format)}).`
+          result.dropped
+            ? `Team pasted: ${result.kept} fighters (${result.dropped} did not fit ${formatName(format)}).`
             : `Team pasted into ${formatName(format)}.`,
         ));
     }),
-    n.push(a, s));
-  const l = Object.keys(FORMATS).filter((r) => r !== format && FORMATS[r] > FORMATS[format] && FORMATS[r] > t.mons.length);
-  if (t.mons.length && l.length) {
-    const r = el('select', 'small');
-    (r.setAttribute('aria-label', 'Start a bigger team from this one'),
-      r.append(new Option('Use in a bigger format…', ''), ...l.map((d) => new Option(`Start a ${formatName(d)} team from this`, d))),
-      (r.onchange = () => {
-        const d = r.value;
-        if (!d) return;
-        const c = teams[d]?.mons?.length;
-        if (c && !confirm(`Replace your ${formatName(d)} team (${c} fighters) with these ${t.mons.length}?`)) {
-          r.value = '';
+    controls.push(copyButton, pasteButton));
+  const biggerFormats = Object.keys(FORMATS).filter(
+    (formatId) => formatId !== format && FORMATS[formatId] > FORMATS[format] && FORMATS[formatId] > team.mons.length,
+  );
+  if (team.mons.length && biggerFormats.length) {
+    const select = el('select', 'small');
+    (select.setAttribute('aria-label', 'Start a bigger team from this one'),
+      select.append(
+        new Option('Use in a bigger format…', ''),
+        ...biggerFormats.map((formatId) => new Option(`Start a ${formatName(formatId)} team from this`, formatId)),
+      ),
+      (select.onchange = () => {
+        const targetFormat = select.value;
+        if (!targetFormat) return;
+        const existingCount = teams[targetFormat]?.mons?.length;
+        if (
+          existingCount &&
+          !confirm(`Replace your ${formatName(targetFormat)} team (${existingCount} fighters) with these ${team.mons.length}?`)
+        ) {
+          select.value = '';
           return;
         }
         (importTeam(
-          d,
-          t.mons,
-          (p) => teamMovesOf(t, p),
-          t.gimmick ? [t.gimmick.mon, t.gimmick.form || 0] : null,
-          (p) => t.items?.[p],
+          targetFormat,
+          team.mons,
+          (species) => teamMovesOf(team, species),
+          team.gimmick ? [team.gimmick.mon, team.gimmick.form || 0] : null,
+          (species) => team.items?.[species],
         ),
-          (format = d),
+          (format = targetFormat),
           (editingMon = null),
           (namingTeam = false),
-          delete loadedTeamIds[d],
+          delete loadedTeamIds[targetFormat],
           store.set('loaded', loadedTeamIds),
           renderBuilder(),
-          toast(`${formatName(d)}: your ${t.mons.length} are in, with their moves. Pick ${FORMATS[d] - t.mons.length} more.`));
+          toast(
+            `${formatName(targetFormat)}: your ${team.mons.length} are in, with their moves. Pick ${FORMATS[targetFormat] - team.mons.length} more.`,
+          ));
       }),
-      n.push(r));
+      controls.push(select));
   }
-  e.replaceChildren(...n);
+  box.replaceChildren(...controls);
 }
-function showAwayResult(e) {
-  const t = byId('awayBox'),
-    n = el('button', 'small ghost', 'OK');
-  (t.replaceChildren(
-    el('b', '', `While you were away: ${e.won ? 'Victory' : 'Defeat'} against ${e.opp} (${formatName(e.format)})`),
-    el('span', e.delta >= 0 ? 'delta up' : 'delta down', `${e.delta >= 0 ? '+' : ''}${e.delta}`),
-    el('span', 'muted', `now ${rankText(e, e.format)}`),
+/** "While you were away" (from the welcome): a battle that ended without you, the rating change and the new rank; updates me.ladder. */
+function showAwayResult(result) {
+  const box = byId('awayBox'),
+    okButton = el('button', 'small ghost', 'OK');
+  (box.replaceChildren(
+    el('b', '', `While you were away: ${result.won ? 'Victory' : 'Defeat'} against ${result.opp} (${formatName(result.format)})`),
+    el('span', result.delta >= 0 ? 'delta up' : 'delta down', `${result.delta >= 0 ? '+' : ''}${result.delta}`),
+    el('span', 'muted', `now ${rankText(result, result.format)}`),
     el('span', 'grow'),
-    n,
+    okButton,
   ),
-    (n.onclick = () => (t.hidden = true)),
-    (t.hidden = false),
-    (me.ladder[e.format] = ladderFields(e)));
+    (okButton.onclick = () => (box.hidden = true)),
+    (box.hidden = false),
+    (me.ladder[result.format] = ladderFields(result)));
 }
-function teamProblem(e, t = format) {
-  const n = FORMATS[t];
-  if (e.mons.length < n) return `Pick ${n - e.mons.length} more ${n - e.mons.length === 1 ? 'fighter' : 'fighters'}`;
-  const a = e.mons.find((s) => teamMovesOf(e, s).length < movesWanted(s));
-  if (a) return `${displayName(a)} needs ${movesWanted(a)} moves (${teamMovesOf(e, a).length} picked)`;
-  if (t === 'mono' && !sharedTypes(e.mons).length) return 'Monotype: all six must share a type';
+/**
+ * Why a team cannot battle yet in a format: too few fighters, a fighter short of moves, a Monotype team with no shared type, or
+ * more than one legendary or mythical of 600+.
+ * @returns {string|null} the reason, or null when it can battle
+ */
+function teamProblem(team, teamFormat = format) {
+  const teamSize = FORMATS[teamFormat];
+  if (team.mons.length < teamSize)
+    return `Pick ${teamSize - team.mons.length} more ${teamSize - team.mons.length === 1 ? 'fighter' : 'fighters'}`;
+  const shortOfMoves = team.mons.find((species) => teamMovesOf(team, species).length < movesWanted(species));
+  if (shortOfMoves)
+    return `${displayName(shortOfMoves)} needs ${movesWanted(shortOfMoves)} moves (${teamMovesOf(team, shortOfMoves).length} picked)`;
+  if (teamFormat === 'mono' && !sharedTypes(team.mons).length) return 'Monotype: all six must share a type';
   {
-    const s = extraGimmicks(e.mons);
-    if (s) return `Only one legendary or mythical of 600+ per team: ${s.map(displayName).join(' and ')}`;
+    const extras = extraGimmicks(team.mons);
+    if (extras) return `Only one legendary or mythical of 600+ per team: ${extras.map(displayName).join(' and ')}`;
   }
   return null;
 }
+// ---------------------------------------------------------------- usage tiers
+// From /api/usage: format -> species -> usage tier (OU, UU, RU, NU), for the formats with enough battles; the builder is redrawn
+// when it arrives. usageTagOf: a species' tier in the chosen format, or null for NU and unknown ones.
 let usageTiers = null;
 fetch('/api/usage')
-  .then((e) => e.json())
-  .then((e) => {
+  .then((response) => response.json())
+  .then((usage) => {
     ((usageTiers = Object.fromEntries(
-      Object.entries(e.formats)
-        .filter(([, t]) => t.enough)
-        .map(([t, n]) => [t, Object.fromEntries(n.list.map((a) => [a.key, a.tier]))]),
+      Object.entries(usage.formats)
+        .filter(([, formatUsage]) => formatUsage.enough)
+        .map(([formatId, formatUsage]) => [formatId, Object.fromEntries(formatUsage.list.map((entry) => [entry.key, entry.tier]))]),
     )),
       document.body.dataset.screen === 'builder' && renderBuilder());
   })
   .catch(() => {});
-const usageTagOf = (e) => {
-  const t = usageTiers?.[format]?.[e];
-  return t && t !== 'NU' ? t : null;
+const usageTagOf = (species) => {
+  const tier = usageTiers?.[format]?.[species];
+  return tier && tier !== 'NU' ? tier : null;
 };
+// The usage stats page (of the chosen format) and the tier list.
 ((byId('usageBtn').onclick = () => {
   location.href = `/usage?format=${format}`;
 }),
   (byId('tierBtn').onclick = () => {
     location.href = '/tierlist';
   }));
+// ---------------------------------------------------------------- team order: move, remove, drag
+// The team as renderBuilder last drew it: a member that was not in it gets the .arrive animation.
 let lastTeamMons = null;
-function moveTeamMember(e, t, n) {
-  if (t === n || !e.mons[t]) return;
-  const a = e.gimmick ? e.mons[e.gimmick.mon] : null,
-    [s] = e.mons.splice(t, 1);
-  (e.mons.splice(Math.min(n, e.mons.length), 0, s),
-    e.gimmick &&
-      (e.gimmick = {
-        ...e.gimmick,
-        mon: e.mons.indexOf(a),
+/** Moves a team member to another place; the gimmick stays with its member. Redraws the builder. */
+function moveTeamMember(team, fromIndex, toIndex) {
+  if (fromIndex === toIndex || !team.mons[fromIndex]) return;
+  const gimmickMon = team.gimmick ? team.mons[team.gimmick.mon] : null,
+    [member] = team.mons.splice(fromIndex, 1);
+  (team.mons.splice(Math.min(toIndex, team.mons.length), 0, member),
+    team.gimmick &&
+      (team.gimmick = {
+        ...team.gimmick,
+        mon: team.mons.indexOf(gimmickMon),
       }),
     renderBuilder());
 }
-function removeTeamMember(e, t) {
-  const n = e.mons[t];
-  n &&
-    (e.mons.splice(t, 1),
-    e.gimmick &&
-      (e.gimmick =
-        e.gimmick.mon === t
+/** Takes a member off the team: its gimmick goes, or the gimmick's index follows its member. Closes the editor if it was open on it. */
+function removeTeamMember(team, index) {
+  const species = team.mons[index];
+  species &&
+    (team.mons.splice(index, 1),
+    team.gimmick &&
+      (team.gimmick =
+        team.gimmick.mon === index
           ? null
           : {
-              ...e.gimmick,
-              mon: e.gimmick.mon - (e.gimmick.mon > t),
+              ...team.gimmick,
+              mon: team.gimmick.mon - (team.gimmick.mon > index),
             }),
-    editingMon === n && (editingMon = null),
+    editingMon === species && (editingMon = null),
     renderBuilder());
 }
-function removeButton(e, t, n = 'button') {
-  const a = el(n, 'rmx', '×'),
-    s = displayName(e.mons[t]);
+/**
+ * The × that takes a member off the team. Made as another tag than a button (a span in the mini bar), it acts as one for the
+ * keyboard (Enter, Space). Pressing it never starts a drag.
+ */
+function removeButton(team, index, tag = 'button') {
+  const button = el(tag, 'rmx', '×'),
+    monName = displayName(team.mons[index]);
   return (
-    (a.title = `Remove ${s}`),
-    a.setAttribute('aria-label', `Remove ${s} from the team`),
-    n !== 'button' &&
-      (a.setAttribute('role', 'button'),
-      (a.tabIndex = 0),
-      (a.onkeydown = (l) => {
-        (l.key === 'Enter' || l.key === ' ') && (l.preventDefault(), l.stopPropagation(), removeTeamMember(e, t));
+    (button.title = `Remove ${monName}`),
+    button.setAttribute('aria-label', `Remove ${monName} from the team`),
+    tag !== 'button' &&
+      (button.setAttribute('role', 'button'),
+      (button.tabIndex = 0),
+      (button.onkeydown = (event) => {
+        (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), event.stopPropagation(), removeTeamMember(team, index));
       })),
-    (a.onpointerdown = (l) => l.stopPropagation()),
-    (a.onclick = (l) => {
-      (l.preventDefault(), l.stopPropagation(), removeTeamMember(e, t));
+    (button.onpointerdown = (event) => event.stopPropagation()),
+    (button.onclick = (event) => {
+      (event.preventDefault(), event.stopPropagation(), removeTeamMember(team, index));
     }),
-    a
+    button
   );
 }
-function sortable(e, t) {
-  let n = null,
-    a = 0;
-  const s = (u) => [u.left + u.width / 2, u.top + u.height / 2],
-    l = () => {
-      ((n.on = true),
-        n.item.classList.add('dragging'),
-        e.classList.add('sorting'),
+/**
+ * Lets the [data-k] items of a list be reordered by dragging: with a mouse once it moves 8 px, on touch after a 280 ms hold (a
+ * touch that moves first is a scroll). While dragging, the other items slide to show where it will land (the slot whose centre is
+ * nearest the pointer). On release onMove(from, to) is called, and the item glides into its new place. Clicks right after a drag
+ * are swallowed.
+ * @param {HTMLElement} list
+ * @param {(fromIndex: number, toIndex: number) => void} onMove  moves the member (and redraws the list)
+ */
+function sortable(list, onMove) {
+  let drag = null,
+    ignoreClicksUntil = 0;
+  const centerOf = (rect) => [rect.left + rect.width / 2, rect.top + rect.height / 2],
+    startDrag = () => {
+      ((drag.on = true),
+        drag.item.classList.add('dragging'),
+        list.classList.add('sorting'),
         navigator.vibrate?.(15),
-        (n.items = [...e.querySelectorAll('[data-k]')]),
-        (n.slots = n.items.map((u) => u.getBoundingClientRect())),
-        (n.from = n.to = n.items.indexOf(n.item)));
-      for (const u of n.items) u !== n.item && u.classList.add('shifting');
+        (drag.items = [...list.querySelectorAll('[data-k]')]),
+        (drag.slots = drag.items.map((item) => item.getBoundingClientRect())),
+        (drag.from = drag.to = drag.items.indexOf(drag.item)));
+      for (const item of drag.items) item !== drag.item && item.classList.add('shifting');
     },
-    r = (u) => {
-      ((n.to = u),
-        n.items.forEach((h, m) => {
-          if (h === n.item) return;
-          const f = m - (m > n.from) + (m - (m > n.from) >= u),
-            [y, k] = s(n.slots[m]),
-            [g, $] = s(n.slots[f]);
-          h.style.translate = f === m ? '' : `${g - y}px ${$ - k}px`;
+    // Each other item slides to the slot it will have once the dragged item moves to toIndex.
+    previewDrop = (toIndex) => {
+      ((drag.to = toIndex),
+        drag.items.forEach((item, i) => {
+          if (item === drag.item) return;
+          const newIndex = i - (i > drag.from) + (i - (i > drag.from) >= toIndex),
+            [fromX, fromY] = centerOf(drag.slots[i]),
+            [toX, toY] = centerOf(drag.slots[newIndex]);
+          item.style.translate = newIndex === i ? '' : `${toX - fromX}px ${toY - fromY}px`;
         }));
     },
-    d = (u) => {
-      for (const h of u.items || []) ((h.style.translate = ''), h.classList.remove('shifting', 'dragging'));
-      e.classList.remove('sorting');
+    clearDragStyles = (dragState) => {
+      for (const item of dragState.items || []) ((item.style.translate = ''), item.classList.remove('shifting', 'dragging'));
+      list.classList.remove('sorting');
     },
-    c = (u) => {
-      if (!n) return;
-      clearTimeout(n.hold);
-      const h = n;
-      if (((n = null), !h.on)) return;
-      a = performance.now() + 120;
-      const m = h.item.dataset.k,
-        f = h.item.getBoundingClientRect();
-      if ((d(h), !u || h.to === h.from)) {
-        p(m, f);
+    // Ends a press or a drag; with commit (a release) a real move calls onMove. Clicks in the next 120 ms are ignored.
+    endDrag = (commit) => {
+      if (!drag) return;
+      clearTimeout(drag.hold);
+      const endedDrag = drag;
+      if (((drag = null), !endedDrag.on)) return;
+      ignoreClicksUntil = performance.now() + 120;
+      const key = endedDrag.item.dataset.k,
+        rect = endedDrag.item.getBoundingClientRect();
+      if ((clearDragStyles(endedDrag), !commit || endedDrag.to === endedDrag.from)) {
+        animateArrival(key, rect);
         return;
       }
-      (t(h.from, h.to), p(m, f));
+      (onMove(endedDrag.from, endedDrag.to), animateArrival(key, rect));
     },
-    p = (u, h) => {
-      const m = e.querySelector(`[data-k="${u}"]`);
-      if (!m) return;
-      const f = m.getBoundingClientRect();
-      (m.classList.remove('arrive'),
-        m.animate(
+    // The item with this data-k (drawn anew by onMove) glides from where it was dropped into its place, in 220 ms.
+    animateArrival = (key, fromRect) => {
+      const item = list.querySelector(`[data-k="${key}"]`);
+      if (!item) return;
+      const rect = item.getBoundingClientRect();
+      (item.classList.remove('arrive'),
+        item.animate(
           [
             {
-              translate: `${h.left - f.left}px ${h.top - f.top}px`,
+              translate: `${fromRect.left - rect.left}px ${fromRect.top - rect.top}px`,
               scale: 1.06,
             },
             {
@@ -4534,192 +5318,229 @@ function sortable(e, t) {
           },
         ));
     };
-  (e.addEventListener(
+  (list.addEventListener(
     'click',
-    (u) => {
-      performance.now() < a && (u.stopPropagation(), u.preventDefault());
+    (event) => {
+      performance.now() < ignoreClicksUntil && (event.stopPropagation(), event.preventDefault());
     },
     true,
   ),
-    e.addEventListener('pointerdown', (u) => {
-      if ((n?.on && c(true), u.button > 0 || n)) return;
-      const h = u.target.closest('[data-k]');
-      !h ||
-        !e.contains(h) ||
-        ((n = {
-          item: h,
-          x: u.clientX,
-          y: u.clientY,
+    list.addEventListener('pointerdown', (event) => {
+      if ((drag?.on && endDrag(true), event.button > 0 || drag)) return;
+      const item = event.target.closest('[data-k]');
+      !item ||
+        !list.contains(item) ||
+        ((drag = {
+          item: item,
+          x: event.clientX,
+          y: event.clientY,
           on: false,
-          touch: u.pointerType !== 'mouse',
+          touch: event.pointerType !== 'mouse',
         }),
-        n.touch && (n.hold = setTimeout(() => n && !n.on && l(), 280)));
+        drag.touch && (drag.hold = setTimeout(() => drag && !drag.on && startDrag(), 280)));
     }),
-    addEventListener('pointermove', (u) => {
-      if (!n) return;
-      const h = u.clientX - n.x,
-        m = u.clientY - n.y;
-      if (!n.on) {
-        if (Math.hypot(h, m) < 8) return;
-        if (n.touch) {
-          n = null;
+    addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x,
+        dy = event.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (drag.touch) {
+          drag = null;
           return;
         }
-        l();
+        startDrag();
       }
-      n.item.style.translate = `${h}px ${m}px`;
-      let f = n.to,
-        y = 1 / 0;
-      (n.slots.forEach((k, g) => {
-        const [$, A] = s(k),
-          w = ($ - u.clientX) ** 2 + (A - u.clientY) ** 2;
-        w < y && ((y = w), (f = g));
+      drag.item.style.translate = `${dx}px ${dy}px`;
+      let nearest = drag.to,
+        nearestDistance = 1 / 0;
+      (drag.slots.forEach((slotRect, i) => {
+        const [x, y] = centerOf(slotRect),
+          distance = (x - event.clientX) ** 2 + (y - event.clientY) ** 2;
+        distance < nearestDistance && ((nearestDistance = distance), (nearest = i));
       }),
-        f !== n.to && r(f));
+        nearest !== drag.to && previewDrop(nearest));
     }),
-    addEventListener('pointerup', () => c(true)),
-    addEventListener('pointercancel', () => c(false)),
-    addEventListener('blur', () => c(false)),
-    e.addEventListener('dragstart', (u) => u.preventDefault()),
-    e.addEventListener(
+    addEventListener('pointerup', () => endDrag(true)),
+    addEventListener('pointercancel', () => endDrag(false)),
+    addEventListener('blur', () => endDrag(false)),
+    list.addEventListener('dragstart', (event) => event.preventDefault()),
+    list.addEventListener(
       'touchmove',
-      (u) => {
-        n?.on && u.preventDefault();
+      (event) => {
+        drag?.on && event.preventDefault();
       },
       {
         passive: false,
       },
     ),
-    e.addEventListener('contextmenu', (u) => {
-      n && u.preventDefault();
+    list.addEventListener('contextmenu', (event) => {
+      drag && event.preventDefault();
     }));
 }
+// ---------------------------------------------------------------- the gimmick slot and held items
+// The gimmick picker's title (out of date: G-Max is in the game). gimmickTakerText: why a 600+ legendary or mythical takes the
+// team's gimmick slot, with its base stat total.
 const GIMMICK_NOTE = 'One per battle. Z-Moves and Gigantamax are coming later',
-  gimmickTakerText = (e) =>
-    `${displayName(e)} is so strong (base stats ${Object.values(INFO[e].stats).reduce((t, n) => t + n, 0)}) that it takes your team's gimmick slot (one per team): ` +
-    (INFO[e].mega
-      ? `only ${displayName(e)} itself may Mega Evolve, and only when no other legendary or mythical of 600+ is on the team.`
+  gimmickTakerText = (species) =>
+    `${displayName(species)} is so strong (base stats ${Object.values(INFO[species].stats).reduce((total, stat) => total + stat, 0)}) that it takes your team's gimmick slot (one per team): ` +
+    (INFO[species].mega
+      ? `only ${displayName(species)} itself may Mega Evolve, and only when no other legendary or mythical of 600+ is on the team.`
       : 'no Mega Evolution or Battle Bond on a team that brings it.') +
     ' Legendary and mythical Pokémon with base stats of 600 or more take it; everything else is a regular pick.';
-function cleanTeamItems(e, t = FORMATS[format]) {
-  e.items ||= {};
-  const n = heldLimit(t);
-  let a = 0;
-  for (const l of Object.keys(e.items)) {
-    const r = e.mons.indexOf(l);
-    (r < 0 || !HELD[e.items[l]] || cantHold(l, r, e.gimmick?.mon ?? null, INFO) || cantUse(l, e.items[l], INFO)) && delete e.items[l];
+/**
+ * Drops the held items a team may not keep: items of non-members, unknown items, items on a member that may hold none (the
+ * gimmick's member, or one with its own item) or that do nothing on it, a second copy of an item, and those over the limit
+ * (heldLimit: 2 for teams of 6+, else 1).
+ */
+function cleanTeamItems(team, teamSize = FORMATS[format]) {
+  team.items ||= {};
+  const limit = heldLimit(teamSize);
+  let heldCount = 0;
+  for (const species of Object.keys(team.items)) {
+    const slot = team.mons.indexOf(species);
+    (slot < 0 ||
+      !HELD[team.items[species]] ||
+      cantHold(species, slot, team.gimmick?.mon ?? null, INFO) ||
+      cantUse(species, team.items[species], INFO)) &&
+      delete team.items[species];
   }
-  const s = new Set();
-  for (const l of e.mons) e.items[l] && (s.has(e.items[l]) || ++a > n) ? delete e.items[l] : e.items[l] && s.add(e.items[l]);
+  const seenItems = new Set();
+  for (const species of team.mons)
+    team.items[species] && (seenItems.has(team.items[species]) || ++heldCount > limit)
+      ? delete team.items[species]
+      : team.items[species] && seenItems.add(team.items[species]);
 }
-const heldItemIcon = (e) => {
-  const t = HELD[e] || {
-      name: String(e || 'Item'),
+/** A held item's icon (img.helditem) with its name and text as its title; an unknown key still gets an icon and a note. */
+const heldItemIcon = (itemKey) => {
+  const item = HELD[itemKey] || {
+      name: String(itemKey || 'Item'),
       text: 'A held item (reload the page for its details).',
     },
-    n = new Image();
-  return ((n.src = itemIconURL(e)), (n.alt = t.name), (n.title = `${t.name}: ${t.text}`), (n.className = 'helditem'), n);
-};
-function heldItemPicker(e, t) {
-  const n = el('div', 'heldpick'),
-    a = heldLimit(FORMATS[format]),
-    s = e.mons.indexOf(t),
-    l = cantHold(t, s, e.gimmick?.mon ?? null, INFO),
-    r = e.mons.filter((h) => h !== t && e.items[h]),
-    d = r.length >= a,
-    c = e.items[t] || null;
-  n.append(
-    el('b', '', 'Held item'),
-    el('span', 'muted small', ` ${e.mons.filter((h) => e.items[h]).length} / ${a} on this team \xB7 not the gimmick`),
+    icon = new Image();
+  return (
+    (icon.src = itemIconURL(itemKey)),
+    (icon.alt = item.name),
+    (icon.title = `${item.name}: ${item.text}`),
+    (icon.className = 'helditem'),
+    icon
   );
-  const p = el(
+};
+/**
+ * The editor's held item grid for one team member: the count against the team's limit, a button per item (HELD_KEYS order) and
+ * a note (the item's text on hover or focus). A button is off when the member may hold none (the gimmick's member, or one with
+ * its own item), the item does nothing on it, another member holds that item, or the team's limit is reached. Tapping gives the
+ * item, or takes it back.
+ */
+function heldItemPicker(team, species) {
+  const picker = el('div', 'heldpick'),
+    limit = heldLimit(FORMATS[format]),
+    slot = team.mons.indexOf(species),
+    holdProblem = cantHold(species, slot, team.gimmick?.mon ?? null, INFO),
+    otherHolders = team.mons.filter((member) => member !== species && team.items[member]),
+    isFull = otherHolders.length >= limit,
+    heldKey = team.items[species] || null;
+  picker.append(
+    el('b', '', 'Held item'),
+    el('span', 'muted small', ` ${team.mons.filter((member) => team.items[member]).length} / ${limit} on this team \xB7 not the gimmick`),
+  );
+  const note = el(
       'p',
-      'small heldnote' + (l ? ' muted' : ''),
-      l ||
-        (c
-          ? `${HELD[c].name}: ${HELD[c].text}`
-          : d
-            ? `Your team already has ${a === 1 ? 'its item' : `its ${a} items`} (${r.map((h) => `${displayName(h)}: ${HELD[e.items[h]].name}`).join(', ')}). Take one off to give ${displayName(t)} one.`
-            : `Tap an item to give it to ${displayName(t)}.`),
+      'small heldnote' + (holdProblem ? ' muted' : ''),
+      holdProblem ||
+        (heldKey
+          ? `${HELD[heldKey].name}: ${HELD[heldKey].text}`
+          : isFull
+            ? `Your team already has ${limit === 1 ? 'its item' : `its ${limit} items`} (${otherHolders.map((member) => `${displayName(member)}: ${HELD[team.items[member]].name}`).join(', ')}). Take one off to give ${displayName(species)} one.`
+            : `Tap an item to give it to ${displayName(species)}.`),
     ),
-    u = el('div', 'heldgrid');
-  for (const h of HELD_KEYS) {
-    const m = c === h,
-      f = el('button', 'heldbtn' + (m ? ' on' : '')),
-      y = !m && e.mons.find(($) => $ !== t && e.items[$] === h),
-      k = cantUse(t, h, INFO) || (y ? `${displayName(y)} already holds the ${HELD[h].name}: one of each item a team.` : null);
-    ((f.type = 'button'),
-      f.setAttribute('aria-pressed', String(m)),
-      (f.title = k || `${HELD[h].name}: ${HELD[h].text}`),
-      (f.disabled = !!l || !!k || (d && !m)));
-    const g = new Image();
-    ((g.src = itemIconURL(h)),
-      (g.alt = ''),
-      f.append(g, el('span', '', HELD[h].name)),
-      (f.onmouseenter = f.onfocus =
+    itemGrid = el('div', 'heldgrid');
+  for (const itemKey of HELD_KEYS) {
+    const isHeld = heldKey === itemKey,
+      button = el('button', 'heldbtn' + (isHeld ? ' on' : '')),
+      holder = !isHeld && team.mons.find((member) => member !== species && team.items[member] === itemKey),
+      useProblem =
+        cantUse(species, itemKey, INFO) ||
+        (holder ? `${displayName(holder)} already holds the ${HELD[itemKey].name}: one of each item a team.` : null);
+    ((button.type = 'button'),
+      button.setAttribute('aria-pressed', String(isHeld)),
+      (button.title = useProblem || `${HELD[itemKey].name}: ${HELD[itemKey].text}`),
+      (button.disabled = !!holdProblem || !!useProblem || (isFull && !isHeld)));
+    const icon = new Image();
+    ((icon.src = itemIconURL(itemKey)),
+      (icon.alt = ''),
+      button.append(icon, el('span', '', HELD[itemKey].name)),
+      (button.onmouseenter = button.onfocus =
         () => {
-          l || (p.textContent = k || `${HELD[h].name}: ${HELD[h].text}`);
+          holdProblem || (note.textContent = useProblem || `${HELD[itemKey].name}: ${HELD[itemKey].text}`);
         }),
-      (f.onclick = () => {
-        (m ? delete e.items[t] : (e.items[t] = h), store.set('teams', teams), renderBuilder());
+      (button.onclick = () => {
+        (isHeld ? delete team.items[species] : (team.items[species] = itemKey), store.set('teams', teams), renderBuilder());
       }),
-      u.append(f));
+      itemGrid.append(button));
   }
-  return (n.append(u, p), n);
+  return (picker.append(itemGrid, note), picker);
 }
+// ---------------------------------------------------------------- the team builder
+/**
+ * Draws the team builder for the chosen format. First tidies the team and stores it: unknown species out, cut to the format's
+ * size, a gimmick its member may not use dropped (a 600+ legend may block it), items cleaned, editor and peek closed when they no
+ * longer fit. Then the format, team kind and mode tabs, the rank, the format note, the team slots, the editor, the saved teams,
+ * the team tools, the gimmick picker and the status line, then the roster, the new fighters strip, the back bar and the mini bar.
+ */
 function renderBuilder() {
-  const e = FORMATS[format],
-    t = currentTeam();
+  const teamSize = FORMATS[format],
+    team = currentTeam();
   (queueMicrotask(renderChamp),
-    (t.mons = t.mons.filter((c) => INFO[c]).slice(0, e)),
-    t.gimmick && !canMega(t.mons[t.gimmick.mon]) && (t.gimmick = null));
-  const n = gimmickTaker(t.mons);
-  (n && !(t.gimmick && megaAllowed(t.mons, t.gimmick.mon)) && (t.gimmick = null),
-    cleanTeamItems(t, e),
-    t.mons.includes(editingMon) || (editingMon = null),
-    (editingMon || peekFormat !== format || !INFO[peekMon] || t.mons.includes(peekMon)) && (peekMon = null),
+    (team.mons = team.mons.filter((species) => INFO[species]).slice(0, teamSize)),
+    team.gimmick && !canMega(team.mons[team.gimmick.mon]) && (team.gimmick = null));
+  const gimmickLegend = gimmickTaker(team.mons);
+  (gimmickLegend && !(team.gimmick && megaAllowed(team.mons, team.gimmick.mon)) && (team.gimmick = null),
+    cleanTeamItems(team, teamSize),
+    team.mons.includes(editingMon) || (editingMon = null),
+    (editingMon || peekFormat !== format || !INFO[peekMon] || team.mons.includes(peekMon)) && (peekMon = null),
     store.set('teams', teams),
     store.set('format', format),
     byId('formats').replaceChildren(
-      ...Object.keys(FORMATS).map((c) => {
-        const p = el('button', '', formatName(c));
+      ...Object.keys(FORMATS).map((formatId) => {
+        const tab = el('button', '', formatName(formatId));
         return (
-          p.setAttribute('role', 'tab'),
-          p.setAttribute('aria-selected', String(c === format)),
-          (p.dataset.f = c),
-          (p.onclick = () => {
-            ((format = c), (editingMon = null), (namingTeam = false), renderBuilder());
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(formatId === format)),
+          (tab.dataset.f = formatId),
+          (tab.onclick = () => {
+            ((format = formatId), (editingMon = null), (namingTeam = false), renderBuilder());
           }),
-          p
+          tab
         );
       }),
     ),
     renderFormatCounts(),
     byId('teamKind').replaceChildren(
-      ...[false, true].map((c) => {
-        const p = el('button', '', c ? 'Random' : 'My team');
+      ...[false, true].map((isRandom) => {
+        const tab = el('button', '', isRandom ? 'Random' : 'My team');
         return (
-          p.setAttribute('role', 'tab'),
-          p.setAttribute('aria-selected', String(c === randomTeams)),
-          (p.title = c ? 'Random battle: both sides get a random team, on a ladder of its own' : 'Battle with the team you build'),
-          (p.onclick = () => {
-            ((randomTeams = c), store.set('random', randomTeams), renderBuilder());
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(isRandom === randomTeams)),
+          (tab.title = isRandom ? 'Random battle: both sides get a random team, on a ladder of its own' : 'Battle with the team you build'),
+          (tab.onclick = () => {
+            ((randomTeams = isRandom), store.set('random', randomTeams), renderBuilder());
           }),
-          p
+          tab
         );
       }),
     ),
     byId('modes').replaceChildren(
-      ...['ranked', 'casual'].map((c) => {
-        const p = el('button', '', MODE_NAMES[c]);
+      ...['ranked', 'casual'].map((modeId) => {
+        const tab = el('button', '', MODE_NAMES[modeId]);
         return (
-          p.setAttribute('role', 'tab'),
-          p.setAttribute('aria-selected', String(c === mode)),
-          (p.title = c === 'ranked' ? 'Your rating is on the line' : 'Test teams: nothing counts toward your rating'),
-          (p.onclick = () => {
-            ((mode = c), store.set('mode', mode), renderBuilder());
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(modeId === mode)),
+          (tab.title = modeId === 'ranked' ? 'Your rating is on the line' : 'Test teams: nothing counts toward your rating'),
+          (tab.onclick = () => {
+            ((mode = modeId), store.set('mode', mode), renderBuilder());
           }),
-          p
+          tab
         );
       }),
     ),
@@ -4742,38 +5563,55 @@ function renderBuilder() {
       'battle',
       randomTeams ? 'random battle' : 'battle',
     )),
-    (byId('teamCount').textContent = `${t.mons.length} / ${e}`),
-    (byId('team').style.gridTemplateColumns = `repeat(${Math.min(e, innerWidth <= 700 ? 3 : 6)}, minmax(0, 1fr))`));
-  const a = lastTeamMons;
-  ((lastTeamMons = t.mons.slice()),
+    (byId('teamCount').textContent = `${team.mons.length} / ${teamSize}`),
+    (byId('team').style.gridTemplateColumns = `repeat(${Math.min(teamSize, innerWidth <= 700 ? 3 : 6)}, minmax(0, 1fr))`));
+  // The team slots: a member (sprite, name, Lead, held item, its moves or how many are missing; tap to edit its moves, × to
+  // remove, drag to reorder) or an empty slot that takes you to the search box.
+  const previousMons = lastTeamMons;
+  ((lastTeamMons = team.mons.slice()),
     byId('team').replaceChildren(
       ...Array.from(
         {
-          length: e,
+          length: teamSize,
         },
-        (c, p) => {
-          const u = el('li'),
-            h = t.mons[p],
-            m = el('button');
-          if (((u.dataset.i = p), h && (u.dataset.k = h), h && a && !a.includes(h) && u.classList.add('arrive'), h)) {
-            const f = teamMovesOf(t, h),
-              y = f.length < movesWanted(h);
-            ((u.className = 'filled' + (editingMon === h ? ' editing' : '') + (y ? ' incomplete' : '')),
-              m.setAttribute('aria-label', `${displayName(h)}: edit moves`),
-              m.append(teamSprite(h, editingMon === h, isShinyOn(h), skinOn(h)), el('div', 'nm', displayName(h))),
-              markMastery(m, h),
-              p === 0 && m.append(el('div', 'lead', 'Lead')),
-              t.items[h] && m.append(heldItemIcon(t.items[h])));
-            const k = el('div', 'mlist');
-            for (const g of f) k.append(noTranslateEl('span', '', moveName(g)));
-            (y && k.append(el('span', 'missing', `${movesWanted(h) - f.length} more move${movesWanted(h) - f.length > 1 ? 's' : ''}`)),
-              m.append(k),
-              (m.onclick = () => {
-                ((editingMon = editingMon === h ? null : h), renderBuilder());
+        (_, slot) => {
+          const slotItem = el('li'),
+            species = team.mons[slot],
+            cardButton = el('button');
+          if (
+            ((slotItem.dataset.i = slot),
+            species && (slotItem.dataset.k = species),
+            species && previousMons && !previousMons.includes(species) && slotItem.classList.add('arrive'),
+            species)
+          ) {
+            const moves = teamMovesOf(team, species),
+              lacksMoves = moves.length < movesWanted(species);
+            ((slotItem.className = 'filled' + (editingMon === species ? ' editing' : '') + (lacksMoves ? ' incomplete' : '')),
+              cardButton.setAttribute('aria-label', `${displayName(species)}: edit moves`),
+              cardButton.append(
+                teamSprite(species, editingMon === species, isShinyOn(species), skinOn(species)),
+                el('div', 'nm', displayName(species)),
+              ),
+              markMastery(cardButton, species),
+              slot === 0 && cardButton.append(el('div', 'lead', 'Lead')),
+              team.items[species] && cardButton.append(heldItemIcon(team.items[species])));
+            const moveList = el('div', 'mlist');
+            for (const moveId of moves) moveList.append(noTranslateEl('span', '', moveName(moveId)));
+            (lacksMoves &&
+              moveList.append(
+                el(
+                  'span',
+                  'missing',
+                  `${movesWanted(species) - moves.length} more move${movesWanted(species) - moves.length > 1 ? 's' : ''}`,
+                ),
+              ),
+              cardButton.append(moveList),
+              (cardButton.onclick = () => {
+                ((editingMon = editingMon === species ? null : species), renderBuilder());
               }));
           } else
-            (m.append(el('span', 'add', '+'), el('span', 'empty', p === 0 ? 'Add your lead' : 'Add fighter')),
-              (m.onclick = () => {
+            (cardButton.append(el('span', 'add', '+'), el('span', 'empty', slot === 0 ? 'Add your lead' : 'Add fighter')),
+              (cardButton.onclick = () => {
                 (byId('search').scrollIntoView({
                   block: 'center',
                   behavior: 'smooth',
@@ -4786,127 +5624,143 @@ function renderBuilder() {
                     350,
                   ));
               }));
-          return (u.append(m), h && (u.append(removeButton(t, p)), (u.title = 'Drag to change the order')), u);
+          return (
+            slotItem.append(cardButton),
+            species && (slotItem.append(removeButton(team, slot)), (slotItem.title = 'Drag to change the order')),
+            slotItem
+          );
         },
       ),
     ),
-    renderEditor(t),
+    renderEditor(team),
     renderSavedTeams(),
     renderTeamTools());
-  const s = (c, p) => canMega(c) && megaAllowed(t.mons, p),
-    l = n && t.mons.some(s),
-    r = [new Option(n && !l ? `${displayName(n)} is this team's gimmick` : 'None', '')];
-  ((byId('gimmick').disabled = !!n && !l), (byId('gimmick').title = n ? gimmickTakerText(n) : GIMMICK_NOTE));
+  // The gimmick picker: an option per Mega, alt Mega and G-Max a member may use (values 'index', 'index:alt', 'index:gmax').
+  // A 600+ legend that keeps the others out disables it. Giving the gimmick to a member that holds an item takes the item off.
+  const canUseGimmick = (species, slot) => canMega(species) && megaAllowed(team.mons, slot),
+    hasGimmickPick = gimmickLegend && team.mons.some(canUseGimmick),
+    options = [new Option(gimmickLegend && !hasGimmickPick ? `${displayName(gimmickLegend)} is this team's gimmick` : 'None', '')];
+  ((byId('gimmick').disabled = !!gimmickLegend && !hasGimmickPick),
+    (byId('gimmick').title = gimmickLegend ? gimmickTakerText(gimmickLegend) : GIMMICK_NOTE));
   {
-    const c = byId('gimmickNote');
-    c && ((c.hidden = !n), (c.textContent = n ? gimmickTakerText(n) : ''));
+    const note = byId('gimmickNote');
+    note && ((note.hidden = !gimmickLegend), (note.textContent = gimmickLegend ? gimmickTakerText(gimmickLegend) : ''));
   }
-  (t.mons.forEach((c, p) => {
-    s(c, p) &&
-      (INFO[c].mega && r.push(new Option(`${megaEvolutionName(c)}: ${displayName(c)}`, String(p))),
-      INFO[c].altMega && r.push(new Option(`${gimmickName(c, true, 'Mega Evolution')}: ${displayName(c)}`, `${p}:alt`)),
-      INFO[c].gmax && r.push(new Option(`G-Max: ${displayName(c)}`, `${p}:gmax`)));
+  (team.mons.forEach((species, slot) => {
+    canUseGimmick(species, slot) &&
+      (INFO[species].mega && options.push(new Option(`${megaEvolutionName(species)}: ${displayName(species)}`, String(slot))),
+      INFO[species].altMega &&
+        options.push(new Option(`${gimmickName(species, true, 'Mega Evolution')}: ${displayName(species)}`, `${slot}:alt`)),
+      INFO[species].gmax && options.push(new Option(`G-Max: ${displayName(species)}`, `${slot}:gmax`)));
   }),
-    byId('gimmick').replaceChildren(...r),
-    (byId('gimmick').value = t.gimmick
-      ? `${t.gimmick.mon}${((c) => (c ? ':' + c : ''))(gimmickFormOf(t.mons[t.gimmick.mon], t.gimmick.form))}`
+    byId('gimmick').replaceChildren(...options),
+    (byId('gimmick').value = team.gimmick
+      ? `${team.gimmick.mon}${((form) => (form ? ':' + form : ''))(gimmickFormOf(team.mons[team.gimmick.mon], team.gimmick.form))}`
       : ''),
     (byId('gimmick').onchange = () => {
-      const c = byId('gimmick').value,
-        [p, u] = c.split(':');
-      t.gimmick =
-        c === ''
+      const value = byId('gimmick').value,
+        [slotText, form] = value.split(':');
+      team.gimmick =
+        value === ''
           ? null
           : {
               kind: 'mega',
-              mon: +p,
-              ...(u
+              mon: +slotText,
+              ...(form
                 ? {
-                    form: u,
+                    form: form,
                   }
                 : {}),
             };
-      const h = t.gimmick && t.mons[t.gimmick.mon];
-      if (h && t.items?.[h]) {
+      const species = team.gimmick && team.mons[team.gimmick.mon];
+      if (species && team.items?.[species]) {
         (toast(
-          `${displayName(h)} ${gimmickFormOf(h, t.gimmick.form) === 'gmax' ? 'Gigantamaxes' : 'Mega Evolves'}, so it gives up its ${HELD[t.items[h]].name}.`,
+          `${displayName(species)} ${gimmickFormOf(species, team.gimmick.form) === 'gmax' ? 'Gigantamaxes' : 'Mega Evolves'}, so it gives up its ${HELD[team.items[species]].name}.`,
         ),
-          delete t.items[h],
+          delete team.items[species],
           store.set('teams', teams),
           renderBuilder());
         return;
       }
       (store.set('teams', teams), renderSavedTeams());
     }));
-  const d = randomTeams ? null : teamProblem(t);
-  ((byId('findBtn').disabled = !!d),
+  // Find battle is off while the team has a problem; the status line says why, or what is ready (format, gimmick, items).
+  const problem = randomTeams ? null : teamProblem(team);
+  ((byId('findBtn').disabled = !!problem),
     (byId('teamStatus').textContent = randomTeams
       ? `Ready: ${formatName(formatKey())} \xB7 a random team each battle`
-      : d ||
-        `Ready: ${formatName(format)}${t.gimmick ? ` \xB7 ${gimmickName(t.mons[t.gimmick.mon], gimmickFormOf(t.mons[t.gimmick.mon], t.gimmick.form), 'Mega')} ${displayName(t.mons[t.gimmick.mon])}` : ''}${
-          t.mons.some((c) => t.items[c])
-            ? ` \xB7 ${t.mons
-                .filter((c) => t.items[c])
-                .map((c) => HELD[t.items[c]].name)
+      : problem ||
+        `Ready: ${formatName(format)}${team.gimmick ? ` \xB7 ${gimmickName(team.mons[team.gimmick.mon], gimmickFormOf(team.mons[team.gimmick.mon], team.gimmick.form), 'Mega')} ${displayName(team.mons[team.gimmick.mon])}` : ''}${
+          team.mons.some((species) => team.items[species])
+            ? ` \xB7 ${team.mons
+                .filter((species) => team.items[species])
+                .map((species) => HELD[team.items[species]].name)
                 .join(', ')}`
             : ''
         }`),
-    (byId('teamStatus').className = 'status' + (d ? '' : ' ready')),
-    renderRoster(t, e),
+    (byId('teamStatus').className = 'status' + (problem ? '' : ' ready')),
+    renderRoster(team, teamSize),
     renderNewStrip(),
     renderBackBar(),
-    renderTeamMini(t, e, d));
+    renderTeamMini(team, teamSize, problem));
 }
+// teamOutOfView: the team list is scrolled up out of view, so the mini team bar shows. lastMiniMons: the mini team as last drawn.
 let teamOutOfView = false,
   lastMiniMons = null;
-function renderTeamMini(e, t, n) {
-  const a = byId('teamMini'),
-    s = lastMiniMons || [];
-  lastMiniMons = e.mons.slice();
-  const l = Array.from(
+/** The mini team bar under the header (#teamMini): the slots (each with its ×), the count, and Ready or the team's problem. */
+function renderTeamMini(team, teamSize, problem) {
+  const bar = byId('teamMini'),
+    previousMons = lastMiniMons || [];
+  lastMiniMons = team.mons.slice();
+  const slotChips = Array.from(
     {
-      length: t,
+      length: teamSize,
     },
-    (r, d) => {
-      const c = e.mons[d],
-        p = el('span', 'slot' + (c ? '' : ' empty'));
+    (_, slot) => {
+      const species = team.mons[slot],
+        slotChip = el('span', 'slot' + (species ? '' : ' empty'));
       return (
-        (p.dataset.i = d),
-        c &&
-          ((p.dataset.k = c),
-          p.append(monImage(c, isShinyOn(c), skinOn(c)), removeButton(e, d, 'span')),
-          s.includes(c) || p.classList.add('arrive')),
-        p
+        (slotChip.dataset.i = slot),
+        species &&
+          ((slotChip.dataset.k = species),
+          slotChip.append(monImage(species, isShinyOn(species), skinOn(species)), removeButton(team, slot, 'span')),
+          previousMons.includes(species) || slotChip.classList.add('arrive')),
+        slotChip
       );
     },
   );
-  (a.replaceChildren(
-    el('b', '', `Your team ${e.mons.length}/${t}`),
+  (bar.replaceChildren(
+    el('b', '', `Your team ${team.mons.length}/${teamSize}`),
     el('span', 'slots'),
-    el('span', 'why ' + (n ? '' : 'ok'), n || 'Ready'),
+    el('span', 'why ' + (problem ? '' : 'ok'), problem || 'Ready'),
   ),
-    a.querySelector('.slots').append(...l),
-    (a.hidden = !teamOutOfView || document.body.dataset.screen !== 'builder'));
+    bar.querySelector('.slots').append(...slotChips),
+    (bar.hidden = !teamOutOfView || document.body.dataset.screen !== 'builder'));
 }
+// The mini bar scrolls back to the team. Both the team and the mini bar can be reordered by dragging.
 ((byId('teamMini').onclick = () =>
   byId('team').scrollIntoView({
     block: 'center',
     behavior: 'smooth',
   })),
-  sortable(byId('team'), (e, t) => moveTeamMember(currentTeam(), e, t)),
-  sortable(byId('teamMini'), (e, t) => moveTeamMember(currentTeam(), e, t)));
+  sortable(byId('team'), (fromIndex, toIndex) => moveTeamMember(currentTeam(), fromIndex, toIndex)),
+  sortable(byId('teamMini'), (fromIndex, toIndex) => moveTeamMember(currentTeam(), fromIndex, toIndex)));
+// --barH: the header bar's height, for the CSS. The observer marks the team list out of view once it is scrolled up under the
+// header bar.
 const setBarHeight = () => document.documentElement.style.setProperty('--barH', `${document.querySelector('.bar').offsetHeight}px`);
 (setBarHeight(),
   addEventListener('resize', setBarHeight),
   new IntersectionObserver(
-    ([e]) => {
-      ((teamOutOfView = !e.isIntersecting && e.boundingClientRect.top < 0),
+    ([entry]) => {
+      ((teamOutOfView = !entry.isIntersecting && entry.boundingClientRect.top < 0),
         (byId('teamMini').hidden = !teamOutOfView || document.body.dataset.screen !== 'builder'));
     },
     {
       rootMargin: `-${(document.querySelector('.bar')?.offsetHeight || 60) + 4}px 0px 0px 0px`,
     },
   ).observe(byId('team')));
+// ---------------------------------------------------------------- the move editor
+// Stat key -> name. statsFormShown: the stats tab last picked in the editor ('' base, 'mega' or 'alt').
 const STAT_NAMES = {
   hp: 'HP',
   atk: 'Attack',
@@ -4916,6 +5770,7 @@ const STAT_NAMES = {
   spe: 'Speed',
 };
 let statsFormShown = '';
+// A move's reach -> its tag in the move pool, and what it means.
 const RANGE_NAMES = {
     close: 'Close',
     mid: 'Mid range',
@@ -4926,285 +5781,333 @@ const RANGE_NAMES = {
     mid: 'Mid range: used from a short way off',
     long: 'Long range: used from across the arena',
   };
-function renderEditor(e) {
-  const t = byId('editor'),
-    n = editingMon || peekMon,
-    a = !editingMon && !!peekMon;
-  if (((t.hidden = !n), !n)) return;
-  t.classList.toggle('peek', a);
-  const s = INFO[n],
-    l = movesWanted(n),
-    r = teamMovesOf(e, n);
+/**
+ * Draws the editor (#editor) of the member being edited, or of the roster fighter being peeked at (.peek: nothing can be picked).
+ * The header: name, types, the Shiny switch (a shiny the player owns: ticketShinyLook), a switch per skin ('skin'), and Make lead /
+ * Remove from team (or Add to team / Close for a peek). Then the stats, abilities and item, the held item picker (not for a peek),
+ * and the move pool with category and order tabs: tap a move to pick or drop it; each has a ▶ Preview on a training dummy.
+ * Also starts loading the battle assets of the fighter and the training dummy, the first arena and the trainers, for a preview.
+ * @param {object} team  the chosen format's team
+ */
+function renderEditor(team) {
+  const editor = byId('editor'),
+    species = editingMon || peekMon,
+    isPeek = !editingMon && !!peekMon;
+  if (((editor.hidden = !species), !species)) return;
+  editor.classList.toggle('peek', isPeek);
+  const info = INFO[species],
+    movesNeeded = movesWanted(species),
+    pickedMoves = teamMovesOf(team, species);
   loadCurrentEngine()
-    .then((T) =>
+    .then((engine) =>
       Promise.all([
-        T.loadRankedAssets([...keysWithLooks([n]), DUMMY_KEY]),
-        T.loadArena(ARENAS[0]?.key),
-        T.loadTrainers([me.trainer || 'red', 'red']),
+        engine.loadRankedAssets([...keysWithLooks([species]), DUMMY_KEY]),
+        engine.loadArena(ARENAS[0]?.key),
+        engine.loadTrainers([me.trainer || 'red', 'red']),
       ]),
     )
     .catch(() => {});
-  const d = el('div', 'row wrap'),
-    c = el('b', '', `${s.name}`),
-    p = el('span', 'types');
+  const header = el('div', 'row wrap'),
+    title = el('b', '', `${info.name}`),
+    typesBox = el('span', 'types');
   if (
-    (s.types.forEach((T) => p.append(typeChip(T))),
-    d.append(c, p, el('span', 'muted', `Moves: ${r.length} / ${l} picked`), el('span', 'grow')),
-    !a && me.shiny?.own?.includes(n))
+    (info.types.forEach((type) => typesBox.append(typeChip(type))),
+    header.append(title, typesBox, el('span', 'muted', `Moves: ${pickedMoves.length} / ${movesNeeded} picked`), el('span', 'grow')),
+    !isPeek && me.shiny?.own?.includes(species))
   ) {
-    const T = isShinyOn(n),
-      R = el('button', 'small shinybtn' + (T ? ' on' : ''), T ? '✨ Shiny' : '✨ Shiny: off');
-    ((R.type = 'button'),
-      R.setAttribute('aria-pressed', String(T)),
-      (R.title = T ? `${s.name} battles as its shiny. Tap to use its normal colours.` : `Tap to battle with shiny ${s.name}.`),
-      (R.onclick = () => {
-        ((R.disabled = true),
+    const isShiny = isShinyOn(species),
+      shinyButton = el('button', 'small shinybtn' + (isShiny ? ' on' : ''), isShiny ? '✨ Shiny' : '✨ Shiny: off');
+    ((shinyButton.type = 'button'),
+      shinyButton.setAttribute('aria-pressed', String(isShiny)),
+      (shinyButton.title = isShiny
+        ? `${info.name} battles as its shiny. Tap to use its normal colours.`
+        : `Tap to battle with shiny ${info.name}.`),
+      (shinyButton.onclick = () => {
+        ((shinyButton.disabled = true),
           send({
             t: 'ticketShinyLook',
-            key: n,
-            shiny: !T,
+            key: species,
+            shiny: !isShiny,
           }));
       }),
-      d.append(R));
+      header.append(shinyButton));
   }
-  if (!a && SKINS[n] && (ROSTER.includes(n) || ownsLegend(n)))
-    for (const [T, R] of Object.entries(SKINS[n])) {
-      const U = skinOn(n) === T,
-        Y = el('button', 'small skinbtn' + (U ? ' on' : ''), U ? `\u{1F6E1} ${R.short}` : `\u{1F6E1} ${R.short}: off`);
-      ((Y.type = 'button'),
-        Y.setAttribute('aria-pressed', String(U)),
-        (Y.title = U
-          ? `${s.name} battles as ${R.name}. Same stats and moves. Tap for the normal look.`
-          : `Tap to battle as ${R.name}. Only the look changes: same stats, moves and ability.${isShinyOn(n) ? ' (No shiny colours for it: it shows its normal colours.)' : ''}`),
-        (Y.onclick = () => {
-          ((Y.disabled = true),
+  // Skins only for roster fighters and owned legends; a skin switch sends the skin to wear, or null for the normal look.
+  if (!isPeek && SKINS[species] && (ROSTER.includes(species) || ownsLegend(species)))
+    for (const [skinKey, skin] of Object.entries(SKINS[species])) {
+      const isSkinOn = skinOn(species) === skinKey,
+        skinButton = el(
+          'button',
+          'small skinbtn' + (isSkinOn ? ' on' : ''),
+          isSkinOn ? `\u{1F6E1} ${skin.short}` : `\u{1F6E1} ${skin.short}: off`,
+        );
+      ((skinButton.type = 'button'),
+        skinButton.setAttribute('aria-pressed', String(isSkinOn)),
+        (skinButton.title = isSkinOn
+          ? `${info.name} battles as ${skin.name}. Same stats and moves. Tap for the normal look.`
+          : `Tap to battle as ${skin.name}. Only the look changes: same stats, moves and ability.${isShinyOn(species) ? ' (No shiny colours for it: it shows its normal colours.)' : ''}`),
+        (skinButton.onclick = () => {
+          ((skinButton.disabled = true),
             send({
               t: 'skin',
-              key: n,
-              skin: U ? null : T,
+              key: species,
+              skin: isSkinOn ? null : skinKey,
             }));
         }),
-        d.append(Y));
+        header.append(skinButton));
     }
-  const u = el('button', 'ghost small', 'Make lead'),
-    h = el('button', 'ghost small', 'Remove from team');
+  // Make lead moves the member to the front, Remove takes it off; the gimmick follows its member (or goes with it).
+  const leadButton = el('button', 'ghost small', 'Make lead'),
+    removeMonButton = el('button', 'ghost small', 'Remove from team');
   if (
-    ((u.disabled = e.mons[0] === n),
-    (u.onclick = () => {
-      const T = e.mons.indexOf(n);
-      (e.mons.splice(T, 1),
-        e.mons.unshift(n),
-        e.gimmick &&
-          (e.gimmick = {
-            ...e.gimmick,
-            mon: e.gimmick.mon === T ? 0 : e.gimmick.mon < T ? e.gimmick.mon + 1 : e.gimmick.mon,
+    ((leadButton.disabled = team.mons[0] === species),
+    (leadButton.onclick = () => {
+      const slot = team.mons.indexOf(species);
+      (team.mons.splice(slot, 1),
+        team.mons.unshift(species),
+        team.gimmick &&
+          (team.gimmick = {
+            ...team.gimmick,
+            mon: team.gimmick.mon === slot ? 0 : team.gimmick.mon < slot ? team.gimmick.mon + 1 : team.gimmick.mon,
           }),
         renderBuilder());
     }),
-    (h.onclick = () => {
-      const T = e.mons.indexOf(n);
-      (e.mons.splice(T, 1),
-        e.gimmick &&
-          (e.gimmick =
-            e.gimmick.mon === T
+    (removeMonButton.onclick = () => {
+      const slot = team.mons.indexOf(species);
+      (team.mons.splice(slot, 1),
+        team.gimmick &&
+          (team.gimmick =
+            team.gimmick.mon === slot
               ? null
               : {
-                  ...e.gimmick,
-                  mon: e.gimmick.mon - (e.gimmick.mon > T),
+                  ...team.gimmick,
+                  mon: team.gimmick.mon - (team.gimmick.mon > slot),
                 }),
         (editingMon = null),
         renderBuilder());
     }),
-    a)
+    isPeek)
   ) {
-    const T = FORMATS[format],
-      R = el('button', 'small', e.mons.length >= T ? `Team full (${T}/${T})` : 'Add to team'),
-      U = el('button', 'ghost small', 'Close');
-    ((R.type = U.type = 'button'),
-      (R.onclick = () => {
-        if (e.mons.length >= T) {
-          (toast(`Your team is full (${T}/${T}). Remove a fighter first.`), shake(R));
+    const teamSize = FORMATS[format],
+      addButton = el('button', 'small', team.mons.length >= teamSize ? `Team full (${teamSize}/${teamSize})` : 'Add to team'),
+      closeButton = el('button', 'ghost small', 'Close');
+    ((addButton.type = closeButton.type = 'button'),
+      (addButton.onclick = () => {
+        if (team.mons.length >= teamSize) {
+          (toast(`Your team is full (${teamSize}/${teamSize}). Remove a fighter first.`), shake(addButton));
           return;
         }
         {
-          const Y = blocksGimmick(e.mons, n);
-          if (Y) {
-            (toast(`Only one legendary or mythical of 600+ per team: ${displayName(Y)} is already on it.`), shake(R));
+          const blocker = blocksGimmick(team.mons, species);
+          if (blocker) {
+            (toast(`Only one legendary or mythical of 600+ per team: ${displayName(blocker)} is already on it.`), shake(addButton));
             return;
           }
         }
-        (e.mons.push(n),
+        (team.mons.push(species),
           (peekMon = null),
-          (editingMon = n),
+          (editingMon = species),
           renderBuilder(),
-          toast(`${s.name} joined your team${e.mons.length < T ? ` (${e.mons.length}/${T})` : ''}. Pick its moves below.`));
+          toast(
+            `${info.name} joined your team${team.mons.length < teamSize ? ` (${team.mons.length}/${teamSize})` : ''}. Pick its moves below.`,
+          ));
       }),
-      (U.onclick = () => {
+      (closeButton.onclick = () => {
         ((peekMon = null), renderBuilder());
       }),
-      d.append(R, U));
-  } else d.append(u, h);
-  const m = [['', 'Base', s.stats, s.types]];
-  (s.megaStats && m.push(['mega', megaLabel(s), s.megaStats, s.megaTypes]),
-    s.altMegaStats && m.push(['alt', megaLabel(s, true), s.altMegaStats, s.altMegaTypes]));
-  const f = el('div', 'statbox'),
-    y = el('div', 'stats'),
-    k = (T) => {
-      const [, , R, U] = m.find((le) => le[0] === T) || m[0],
-        Y = s.stats || {};
-      (p.replaceChildren(...(U || s.types).map(typeChip)), y.replaceChildren());
-      for (const [le, me] of Object.entries(STAT_NAMES)) {
-        const Me = R?.[le] ?? 0,
-          X = Me - (Y[le] ?? 0),
-          Q = el('div', 'stat'),
-          Te = el('div', 'sbar'),
-          Ht = el('i');
+      header.append(addButton, closeButton));
+  } else header.append(leadButton, removeMonButton);
+  // The stats tabs: [form, label, stats, types] of the base form, and of the Mega and alt Mega if any. showStats draws one form:
+  // a bar per stat (full at 160; coloured good from 110, accent from 75, else bad), its change from the base form, the balance
+  // boosts (STAT_BUFF, base form only), and the total.
+  const statForms = [['', 'Base', info.stats, info.types]];
+  (info.megaStats && statForms.push(['mega', megaLabel(info), info.megaStats, info.megaTypes]),
+    info.altMegaStats && statForms.push(['alt', megaLabel(info, true), info.altMegaStats, info.altMegaTypes]));
+  const statBox = el('div', 'statbox'),
+    statsList = el('div', 'stats'),
+    showStats = (form) => {
+      const [, , formStats, formTypes] = statForms.find((statForm) => statForm[0] === form) || statForms[0],
+        baseStats = info.stats || {};
+      (typesBox.replaceChildren(...(formTypes || info.types).map(typeChip)), statsList.replaceChildren());
+      for (const [statKey, statName] of Object.entries(STAT_NAMES)) {
+        const value = formStats?.[statKey] ?? 0,
+          delta = value - (baseStats[statKey] ?? 0),
+          row = el('div', 'stat'),
+          bar = el('div', 'sbar'),
+          fill = el('i');
         if (
-          ((Ht.style.width = `${Math.min(100, Me / 1.6)}%`),
-          (Ht.style.background = Me >= 110 ? 'var(--good)' : Me >= 75 ? 'var(--accent)' : 'var(--bad)'),
-          Te.append(Ht),
-          Q.append(el('b', '', me), document.createTextNode(String(Me))),
-          T && X && Q.append(el('span', 'sdelta ' + (X > 0 ? 'up' : 'down'), (X > 0 ? ' +' : ' ') + X)),
-          !T && STAT_BUFF[n]?.[le])
+          ((fill.style.width = `${Math.min(100, value / 1.6)}%`),
+          (fill.style.background = value >= 110 ? 'var(--good)' : value >= 75 ? 'var(--accent)' : 'var(--bad)'),
+          bar.append(fill),
+          row.append(el('b', '', statName), document.createTextNode(String(value))),
+          form && delta && row.append(el('span', 'sdelta ' + (delta > 0 ? 'up' : 'down'), (delta > 0 ? ' +' : ' ') + delta)),
+          !form && STAT_BUFF[species]?.[statKey])
         ) {
-          const bn = el('span', 'sdelta buff', ` +${STAT_BUFF[n][le]}`);
-          ((bn.title = 'A balance boost on top of the base stat'), Q.append(bn));
+          const buffTag = el('span', 'sdelta buff', ` +${STAT_BUFF[species][statKey]}`);
+          ((buffTag.title = 'A balance boost on top of the base stat'), row.append(buffTag));
         }
-        (Q.append(Te), y.append(Q));
+        (row.append(bar), statsList.append(row));
       }
-      const J = Object.values(R || {}).reduce((le, me) => le + me, 0),
-        G = Object.values(Y).reduce((le, me) => le + me, 0);
-      y.append(el('div', 'stattot muted', `Total ${J}${T && J !== G ? ` (${J > G ? '+' : ''}${J - G})` : ''}`));
+      const total = Object.values(formStats || {}).reduce((sum, value) => sum + value, 0),
+        baseTotal = Object.values(baseStats).reduce((sum, value) => sum + value, 0);
+      statsList.append(
+        el(
+          'div',
+          'stattot muted',
+          `Total ${total}${form && total !== baseTotal ? ` (${total > baseTotal ? '+' : ''}${total - baseTotal})` : ''}`,
+        ),
+      );
     };
-  let g = m.some((T) => T[0] === statsFormShown) ? statsFormShown : '';
-  if (m.length > 1) {
-    const T = el('div', 'seg statform');
-    (T.setAttribute('role', 'tablist'), T.setAttribute('aria-label', 'Stats of'));
-    for (const [R, U] of m) {
-      const Y = el('button', '', U);
-      (Y.setAttribute('role', 'tab'),
-        Y.setAttribute('aria-selected', String(R === g)),
-        (Y.onclick = () => {
-          g = statsFormShown = R;
-          for (const J of T.children) J.setAttribute('aria-selected', String(J === Y));
-          k(R);
+  let shownForm = statForms.some((statForm) => statForm[0] === statsFormShown) ? statsFormShown : '';
+  if (statForms.length > 1) {
+    const formTabs = el('div', 'seg statform');
+    (formTabs.setAttribute('role', 'tablist'), formTabs.setAttribute('aria-label', 'Stats of'));
+    for (const [form, label] of statForms) {
+      const tab = el('button', '', label);
+      (tab.setAttribute('role', 'tab'),
+        tab.setAttribute('aria-selected', String(form === shownForm)),
+        (tab.onclick = () => {
+          shownForm = statsFormShown = form;
+          for (const otherTab of formTabs.children) otherTab.setAttribute('aria-selected', String(otherTab === tab));
+          showStats(form);
         }),
-        T.append(Y));
+        formTabs.append(tab));
     }
-    f.append(T);
+    statBox.append(formTabs);
   }
-  (f.append(y), k(g));
-  const $ = el('div', 'abilities'),
-    A = (T, R, U) => {
-      if (!R) return;
-      const Y = el('div', 'abil'),
-        J = abilityText(R);
-      (Y.append(el('b', '', `${T}: ${R}`), el('span', J ? '' : 'muted', J || 'No effect in ranked yet.')),
-        !J && U && (Y.title = U),
-        $.append(Y));
+  (statBox.append(statsList), showStats(shownForm));
+  // The abilities with what they do in ranked (the game's text as a hint when they do nothing yet), the G-Max move, and the item.
+  const abilitiesBox = el('div', 'abilities'),
+    addAbility = (label, ability, description) => {
+      if (!ability) return;
+      const row = el('div', 'abil'),
+        rankedEffect = abilityText(ability);
+      (row.append(el('b', '', `${label}: ${ability}`), el('span', rankedEffect ? '' : 'muted', rankedEffect || 'No effect in ranked yet.')),
+        !rankedEffect && description && (row.title = description),
+        abilitiesBox.append(row));
     };
   if (
-    (A('Ability', s.ability, s.abilityDesc),
-    s.mega && A(`${megaLabel(s)} ability`, s.megaAbility, s.megaAbilityDesc),
-    s.altMega && A(`${megaLabel(s, true)} ability`, s.altMegaAbility, s.altMegaAbilityDesc),
-    s.gmax &&
-      A(
+    (addAbility('Ability', info.ability, info.abilityDesc),
+    info.mega && addAbility(`${megaLabel(info)} ability`, info.megaAbility, info.megaAbilityDesc),
+    info.altMega && addAbility(`${megaLabel(info, true)} ability`, info.altMegaAbility, info.altMegaAbilityDesc),
+    info.gmax &&
+      addAbility(
         'G-Max',
-        s.gmaxMove,
-        `Its gimmick can be G-Max instead of a Mega: press the button in battle and it grows giant with +50% HP. Every move becomes the Max move of its type (its ${s.types[0]} moves: ${s.gmaxMove}), status moves too. After ${GMAX_ATTACKS} attacks it shrinks back. Switched out, it is back to normal, but it keeps the Max attacks it has left and comes back in as the giant.`,
+        info.gmaxMove,
+        `Its gimmick can be G-Max instead of a Mega: press the button in battle and it grows giant with +50% HP. Every move becomes the Max move of its type (its ${info.types[0]} moves: ${info.gmaxMove}), status moves too. After ${GMAX_ATTACKS} attacks it shrinks back. Switched out, it is back to normal, but it keeps the Max attacks it has left and comes back in as the giant.`,
       ),
-    s.item)
+    info.item)
   ) {
-    const T = el('div', 'abil');
-    (T.append(el('b', '', `Item: ${s.item}`), el('span', '', s.itemDesc || '')), $.append(T));
+    const itemRow = el('div', 'abil');
+    (itemRow.append(el('b', '', `Item: ${info.item}`), el('span', '', info.itemDesc || '')), abilitiesBox.append(itemRow));
   }
-  const w = [
+  // The move pool's category tabs (store 'mvCat'; each shows its count and is off at 0) and order tabs (store 'mvOrder').
+  // Picked moves stay in the list whatever the category.
+  const categoryTabs = [
       ['', 'All'],
       ['phys', 'Physical'],
       ['spec', 'Special'],
       ['status', 'Status'],
     ],
-    x = [
+    orderTabs = [
       ['', 'List order'],
       ['pow', 'Strongest first'],
     ],
-    E = (T) => (T.cat === 'phys' || T.cat === 'spec' ? T.cat : 'status'),
-    I = (T, R, U, Y, J) => {
-      const G = el('div', 'seg movesort');
-      (G.setAttribute('role', 'tablist'), G.setAttribute('aria-label', Y));
-      for (const [le, me] of T) {
-        const Me = J?.(le),
-          X = el('button', '', Me == null ? me : `${me} ${Me}`);
-        (X.setAttribute('role', 'tab'),
-          X.setAttribute('aria-selected', String(le === R)),
-          Me === 0 && (X.disabled = true),
-          (X.onclick = () => {
-            (store.set(U, le), renderEditor(e));
+    categoryOf = (move) => (move.cat === 'phys' || move.cat === 'spec' ? move.cat : 'status'),
+    sortTabs = (tabs, selected, storeKey, label, countOf) => {
+      const group = el('div', 'seg movesort');
+      (group.setAttribute('role', 'tablist'), group.setAttribute('aria-label', label));
+      for (const [tabValue, tabLabel] of tabs) {
+        const count = countOf?.(tabValue),
+          button = el('button', '', count == null ? tabLabel : `${tabLabel} ${count}`);
+        (button.setAttribute('role', 'tab'),
+          button.setAttribute('aria-selected', String(tabValue === selected)),
+          count === 0 && (button.disabled = true),
+          (button.onclick = () => {
+            (store.set(storeKey, tabValue), renderEditor(team));
           }),
-          G.append(X));
+          group.append(button));
       }
-      return G;
+      return group;
     },
-    B = store.get('mvCat', ''),
-    O = store.get('mvOrder', ''),
-    H = el('div', 'row wrap movesorts');
-  H.append(
-    I(w, B, 'mvCat', 'Move category', (T) => (T ? s.pool.filter((R) => E(R) === T).length : null)),
-    I(x, O, 'mvOrder', 'Move order'),
+    chosenCategory = store.get('mvCat', ''),
+    chosenOrder = store.get('mvOrder', ''),
+    sortRow = el('div', 'row wrap movesorts');
+  sortRow.append(
+    sortTabs(categoryTabs, chosenCategory, 'mvCat', 'Move category', (category) =>
+      category ? info.pool.filter((move) => categoryOf(move) === category).length : null,
+    ),
+    sortTabs(orderTabs, chosenOrder, 'mvOrder', 'Move order'),
   );
-  let ne = s.pool.filter((T) => !B || E(T) === B || r.includes(T.id));
-  O === 'pow' && (ne = ne.slice().sort((T, R) => (R.power || 0) - (T.power || 0)));
-  const q = el('div', 'pool');
-  for (const T of ne) {
-    const R = r.includes(T.id),
-      U = el('button', 'pmove' + (R ? ' on' : ''));
-    (U.style.setProperty('--tc', TYPE_COLORS[T.type] || '#888'), U.setAttribute('aria-pressed', String(R)));
-    const Y = T.cat === 'phys' ? 'Physical' : T.cat === 'spec' ? 'Special' : 'Status',
-      J = el('span', 'meta');
-    if ((J.append(el('span', 'mt', T.type), el('span', 'mc', Y)), T.power && J.append(el('span', 'mp', `${T.power} pow`)), T.cd)) {
-      const G = el('span', 'ma', `${(T.cd / 60).toFixed(1)} s`);
-      ((G.title = 'Cooldown: how long before it can be used again'), J.append(G));
+  let shownMoves = info.pool.filter((move) => !chosenCategory || categoryOf(move) === chosenCategory || pickedMoves.includes(move.id));
+  chosenOrder === 'pow' && (shownMoves = shownMoves.slice().sort((a, b) => (b.power || 0) - (a.power || 0)));
+  const poolBox = el('div', 'pool');
+  // A button per move: type, category, power, cooldown (cd is in frames, 60 a second), reach, its text and ▶ Preview.
+  for (const move of shownMoves) {
+    const isPicked = pickedMoves.includes(move.id),
+      poolMoveButton = el('button', 'pmove' + (isPicked ? ' on' : ''));
+    (poolMoveButton.style.setProperty('--tc', TYPE_COLORS[move.type] || '#888'),
+      poolMoveButton.setAttribute('aria-pressed', String(isPicked)));
+    const categoryName = move.cat === 'phys' ? 'Physical' : move.cat === 'spec' ? 'Special' : 'Status',
+      meta = el('span', 'meta');
+    if (
+      (meta.append(el('span', 'mt', move.type), el('span', 'mc', categoryName)),
+      move.power && meta.append(el('span', 'mp', `${move.power} pow`)),
+      move.cd)
+    ) {
+      const cooldownTag = el('span', 'ma', `${(move.cd / 60).toFixed(1)} s`);
+      ((cooldownTag.title = 'Cooldown: how long before it can be used again'), meta.append(cooldownTag));
     }
-    if (T.reach) {
-      const G = el('span', 'ma', RANGE_NAMES[T.reach]);
-      ((G.title = RANGE_HINTS[T.reach]), J.append(G));
+    if (move.reach) {
+      const rangeTag = el('span', 'ma', RANGE_NAMES[move.reach]);
+      ((rangeTag.title = RANGE_HINTS[move.reach]), meta.append(rangeTag));
     }
-    (U.append(noTranslateEl('span', 'nm', T.name), J), T.desc && U.append(el('span', 'desc', T.desc)));
+    (poolMoveButton.append(noTranslateEl('span', 'nm', move.name), meta),
+      move.desc && poolMoveButton.append(el('span', 'desc', move.desc)));
     {
-      const G = el('span', 'pvbtn', '▶ Preview');
-      (G.setAttribute('role', 'button'), (G.tabIndex = 0), (G.title = `Watch ${s.name} use ${T.name} on a training dummy`));
-      const le = (me) => {
-        (me.stopPropagation(), me.preventDefault(), previewMove(U, n, T.id, T.name, T.cd));
+      const previewButton = el('span', 'pvbtn', '▶ Preview');
+      (previewButton.setAttribute('role', 'button'),
+        (previewButton.tabIndex = 0),
+        (previewButton.title = `Watch ${info.name} use ${move.name} on a training dummy`));
+      const startPreview = (event) => {
+        (event.stopPropagation(), event.preventDefault(), previewMove(poolMoveButton, species, move.id, move.name, move.cd));
       };
-      ((G.onclick = le),
-        (G.onkeydown = (me) => {
-          (me.key === 'Enter' || me.key === ' ') && le(me);
+      ((previewButton.onclick = startPreview),
+        (previewButton.onkeydown = (event) => {
+          (event.key === 'Enter' || event.key === ' ') && startPreview(event);
         }),
-        U.append(G));
+        poolMoveButton.append(previewButton));
     }
-    ((U.onclick = () => {
-      if (a) {
-        toast(`Add ${s.name} to your team to pick its moves.`);
+    ((poolMoveButton.onclick = () => {
+      if (isPeek) {
+        toast(`Add ${info.name} to your team to pick its moves.`);
         return;
       }
-      const G = (e.moves[n] = teamMovesOf(e, n));
-      if (G.includes(T.id)) G.splice(G.indexOf(T.id), 1);
-      else if (G.length < l) G.push(T.id);
+      // Picks or drops the move (up to movesNeeded); a full set is also saved as the species' last-picked moves.
+      const teamMoves = (team.moves[species] = teamMovesOf(team, species));
+      if (teamMoves.includes(move.id)) teamMoves.splice(teamMoves.indexOf(move.id), 1);
+      else if (teamMoves.length < movesNeeded) teamMoves.push(move.id);
       else {
-        (toast(`${s.name} already knows ${l} moves. Tap one of them to drop it first.`), shake(U));
+        (toast(`${info.name} already knows ${movesNeeded} moves. Tap one of them to drop it first.`), shake(poolMoveButton));
         return;
       }
-      (G.length === l && saveMovesOf(n, G), store.set('teams', teams), renderBuilder());
+      (teamMoves.length === movesNeeded && saveMovesOf(species, teamMoves), store.set('teams', teams), renderBuilder());
     }),
-      q.append(U));
+      poolBox.append(poolMoveButton));
   }
-  const j = el(
+  const footNote = el(
     'p',
     'muted small',
-    a ? `A preview: ${s.name} is not on your team. Add it to pick its moves and item.` : s.mega ? 'Its Mega form keeps these moves.' : '',
+    isPeek
+      ? `A preview: ${info.name} is not on your team. Add it to pick its moves and item.`
+      : info.mega
+        ? 'Its Mega form keeps these moves.'
+        : '',
   );
-  t.replaceChildren(d, $, ...(a ? [] : [heldItemPicker(e, n)]), f, H, q, j);
+  editor.replaceChildren(header, abilitiesBox, ...(isPeek ? [] : [heldItemPicker(team, species)]), statBox, sortRow, poolBox, footNote);
 }
+// ---------------------------------------------------------------- the roster picker
+// Generation -> region name and Roman numeral, for the generation tabs and headings.
 const REGION_NAMES = {
     1: 'Kanto',
     2: 'Johto',
@@ -5217,287 +6120,339 @@ const REGION_NAMES = {
     9: 'Paldea',
   },
   ROMAN_NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+// The roster filters, each kept in the store: generation (0: all; 'gen'), usage tier ('usageFilter'), up to two types
+// ('typeFilter'), only fighters with a Mega ('megaOnly') or a G-Max ('gmaxOnly'). The search text is not kept.
 let genFilter = store.get('gen', 0),
   usageFilter = store.get('usageFilter', ''),
   searchText = '',
   typeFilter = []
     .concat(store.get('typeFilter', []))
-    .filter((e) => TYPES.includes(e))
+    .filter((type) => TYPES.includes(type))
     .slice(-2),
   megaOnly = !!store.get('megaOnly', false),
   gmaxOnly = !!store.get('gmaxOnly', false);
-const hasMega = (e) => !!INFO[e]?.mega && (!INFO[e].bond || !!INFO[e].altMega),
-  passesTypeFilters = (e) =>
-    typeFilter.every((t) => INFO[e].types.includes(t)) && (!megaOnly || hasMega(e)) && (!gmaxOnly || !!INFO[e]?.gmax),
+// hasMega: a real Mega Evolution (a Battle Bond species counts only with an alt Mega too). passesTypeFilters: the type, Mega and
+// G-Max filters. usageTierOf: the tier in the chosen format ('NU' if unknown). ownsLegend: the player has unlocked the legend.
+const hasMega = (species) => !!INFO[species]?.mega && (!INFO[species].bond || !!INFO[species].altMega),
+  passesTypeFilters = (species) =>
+    typeFilter.every((type) => INFO[species].types.includes(type)) &&
+    (!megaOnly || hasMega(species)) &&
+    (!gmaxOnly || !!INFO[species]?.gmax),
   USAGE_TIERS = ['OU', 'UU', 'RU', 'NU'],
-  usageTierOf = (e) => usageTiers?.[format]?.[e] || 'NU',
-  ownsLegend = (e) => !!me.legend?.[e]?.own;
-function legendCard(e) {
-  const t = INFO[e],
-    n = me.legend?.[e] || {},
-    a = el('button', 'card legend' + (n.lit ? ' lit' : ''));
+  usageTierOf = (species) => usageTiers?.[format]?.[species] || 'NU',
+  ownsLegend = (species) => !!me.legend?.[species]?.own;
+/**
+ * A locked legend's roster card: number, picture, name and how to unlock it (me.legend), an effect the server asks for (fx, 3.5 s), its
+ * note in braille, and when the server shows a door, the chamber door: it enters (chamberEnter) with a ready 3v3 team, else it
+ * says why not. Tapping the card sends legendTap.
+ */
+function legendCard(species) {
+  const info = INFO[species],
+    legendState = me.legend?.[species] || {},
+    card = el('button', 'card legend' + (legendState.lit ? ' lit' : ''));
   if (
-    (a.append(
-      el('span', 'num', `#${String(t.num).padStart(3, '0')}`),
-      monImage(e),
-      el('div', 'nm', t.name),
-      el('small', 'req', n.label || 'Not unlocked yet'),
+    (card.append(
+      el('span', 'num', `#${String(info.num).padStart(3, '0')}`),
+      monImage(species),
+      el('div', 'nm', info.name),
+      el('small', 'req', legendState.label || 'Not unlocked yet'),
     ),
-    n.fx && ((n.fxAt ??= Date.now()), Date.now() - n.fxAt < 3500 ? a.classList.add('fx-' + n.fx) : (n.fx = n.fxAt = null)),
-    n.note && a.append(setBraille(el('div', 'lnote'), n.note)),
-    n.door)
+    legendState.fx &&
+      ((legendState.fxAt ??= Date.now()),
+      Date.now() - legendState.fxAt < 3500 ? card.classList.add('fx-' + legendState.fx) : (legendState.fx = legendState.fxAt = null)),
+    legendState.note && card.append(setBraille(el('div', 'lnote'), legendState.note)),
+    legendState.door)
   ) {
-    const s = currentTeam(),
-      l =
-        format !== '3v3' ? 'Only three may enter the chamber.' : randomTeams || teamProblem(s) ? 'Pick a full team first.' : n.why || null;
-    if (l) a.append(el('small', 'ldoor-why', l));
+    const team = currentTeam(),
+      doorProblem =
+        format !== '3v3'
+          ? 'Only three may enter the chamber.'
+          : randomTeams || teamProblem(team)
+            ? 'Pick a full team first.'
+            : legendState.why || null;
+    if (doorProblem) card.append(el('small', 'ldoor-why', doorProblem));
     else {
-      const r = el('span', 'ldoor', n.door.label);
-      (r.setAttribute('role', 'button'), (r.tabIndex = 0));
-      const d = (c) => {
-        (c.stopPropagation(),
-          c.preventDefault(),
+      const door = el('span', 'ldoor', legendState.door.label);
+      (door.setAttribute('role', 'button'), (door.tabIndex = 0));
+      const enterChamber = (event) => {
+        (event.stopPropagation(),
+          event.preventDefault(),
           unlockAudio(),
-          preloadPortrait(e),
+          preloadPortrait(species),
           send({
             t: 'chamberEnter',
-            key: e,
+            key: species,
             format: format,
-            team: teamForServer(s),
+            team: teamForServer(team),
           }));
       };
-      ((r.onclick = d),
-        (r.onkeydown = (c) => {
-          (c.key === 'Enter' || c.key === ' ') && d(c);
+      ((door.onclick = enterChamber),
+        (door.onkeydown = (event) => {
+          (event.key === 'Enter' || event.key === ' ') && enterChamber(event);
         }),
-        a.append(r));
+        card.append(door));
     }
   }
   return (
-    (a.onclick = () => {
+    (card.onclick = () => {
       (send({
         t: 'legendTap',
-        key: e,
+        key: species,
       }),
-        shake(a));
+        shake(card));
     }),
-    a
+    card
   );
 }
-const preloadPortrait = (e) => {
-  const t = INFO[e]?.dex;
-  if (!t) return;
-  const n = new Image();
-  ((n.fetchPriority = 'high'), (n.src = `/assets/portraits/${t}_Normal.png`), (preloadPortrait.keep ||= []).push(n));
+/** Starts loading a species' portrait; the images are kept in preloadPortrait.keep so they are not dropped before use. */
+const preloadPortrait = (species) => {
+  const dex = INFO[species]?.dex;
+  if (!dex) return;
+  const image = new Image();
+  ((image.fetchPriority = 'high'), (image.src = `/assets/portraits/${dex}_Normal.png`), (preloadPortrait.keep ||= []).push(image));
 };
+// The chamber puzzles (lroom.js), imported when the server first opens a room.
 let legendRoom = null;
-function onChamber(e) {
-  if (e.room) {
+/**
+ * The server's 'chamber' answer. With a room: imports lroom.js and opens it (a toast if that fails). Otherwise lroom.js takes an
+ * answer for its open room; any other error shows as a toast and on the legend's card for 4 s.
+ */
+function onChamber(answer) {
+  if (answer.room) {
     import('/lroom.js')
-      .then((t) => ((legendRoom = t), t.openRoom(e, send)))
-      .then((t) => {
-        t || toast('That did not open. Try again.');
+      .then((roomModule) => ((legendRoom = roomModule), roomModule.openRoom(answer, send)))
+      .then((opened) => {
+        opened || toast('That did not open. Try again.');
       })
       .catch(() => toast('That did not open. Try again.'));
     return;
   }
-  if (!legendRoom?.onChamber(e) && e.error) {
-    const t = me.legend?.[e.key];
-    (t &&
-      ((t.why = e.error),
+  if (!legendRoom?.onChamber(answer) && answer.error) {
+    const legendState = me.legend?.[answer.key];
+    (legendState &&
+      ((legendState.why = answer.error),
       setTimeout(() => {
-        t.why === e.error &&
-          ((t.why = null), document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
+        legendState.why === answer.error &&
+          ((legendState.why = null), document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
       }, 4e3)),
-      toast(e.error),
+      toast(answer.error),
       document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
   }
 }
-function renderRoster(e, t) {
-  const n = [...new Set(ROSTER.map((w) => INFO[w].gen))].sort((w, x) => w - x);
+/**
+ * Draws the roster picker: generation tabs, usage tier tabs (when the format has usage), the count of filters on, the type and
+ * Mega / G-Max chips, then the fighters that pass the filters and the search, by generation and dex number. Locked legends show
+ * as legendCard. A fighter's card adds it to the team, opens its moves if it is on the team, or previews it when the team is full;
+ * its "i" previews it.
+ * @param {object} team  the chosen format's team
+ * @param {number} teamSize  the format's team size
+ */
+function renderRoster(team, teamSize) {
+  const gens = [...new Set(ROSTER.map((species) => INFO[species].gen))].sort((a, b) => a - b);
   byId('gens').replaceChildren(
-    ...[0, ...n].map((w) => {
-      const x = el('button', '', w ? `Gen ${ROMAN_NUMERALS[w]}` : 'All');
+    ...[0, ...gens].map((gen) => {
+      const tab = el('button', '', gen ? `Gen ${ROMAN_NUMERALS[gen]}` : 'All');
       return (
-        x.setAttribute('role', 'tab'),
-        x.setAttribute('aria-selected', String(w === genFilter)),
-        (x.title = w ? `${REGION_NAMES[w]} \xB7 ${ROSTER.filter((E) => INFO[E].gen === w).length} fighters` : `${ROSTER.length} fighters`),
-        (x.onclick = () => {
-          ((genFilter = w), store.set('gen', w), renderRoster(currentTeam(), FORMATS[format]));
+        tab.setAttribute('role', 'tab'),
+        tab.setAttribute('aria-selected', String(gen === genFilter)),
+        (tab.title = gen
+          ? `${REGION_NAMES[gen]} \xB7 ${ROSTER.filter((species) => INFO[species].gen === gen).length} fighters`
+          : `${ROSTER.length} fighters`),
+        (tab.onclick = () => {
+          ((genFilter = gen), store.set('gen', gen), renderRoster(currentTeam(), FORMATS[format]));
         }),
-        x
+        tab
       );
     }),
   );
-  const a = !!usageTiers?.[format],
-    s = a && USAGE_TIERS.includes(usageFilter) ? usageFilter : '';
-  ((byId('usageTiers').hidden = !a),
-    a &&
+  const hasUsage = !!usageTiers?.[format],
+    activeTier = hasUsage && USAGE_TIERS.includes(usageFilter) ? usageFilter : '';
+  ((byId('usageTiers').hidden = !hasUsage),
+    hasUsage &&
       byId('usageTiers').replaceChildren(
-        ...['', ...USAGE_TIERS].map((w) => {
-          const x = el('button', '', w || 'All tiers');
+        ...['', ...USAGE_TIERS].map((tier) => {
+          const tab = el('button', '', tier || 'All tiers');
           return (
-            x.setAttribute('role', 'tab'),
-            x.setAttribute('aria-selected', String(w === s)),
-            (x.title = w
-              ? `${ROSTER.filter((E) => usageTierOf(E) === w).length} fighters in ${formatName(format)}`
+            tab.setAttribute('role', 'tab'),
+            tab.setAttribute('aria-selected', String(tier === activeTier)),
+            (tab.title = tier
+              ? `${ROSTER.filter((species) => usageTierOf(species) === tier).length} fighters in ${formatName(format)}`
               : `Every fighter, whatever its usage in ${formatName(format)}`),
-            (x.onclick = () => {
-              ((usageFilter = w), store.set('usageFilter', w), renderRoster(currentTeam(), FORMATS[format]));
+            (tab.onclick = () => {
+              ((usageFilter = tier), store.set('usageFilter', tier), renderRoster(currentTeam(), FORMATS[format]));
             }),
-            x
+            tab
           );
         }),
       ));
-  const l = byId('filterCount'),
-    r = (genFilter ? 1 : 0) + (s ? 1 : 0) + typeFilter.length + (megaOnly ? 1 : 0) + (gmaxOnly ? 1 : 0);
-  l &&
-    ((l.hidden = !r),
-    (l.textContent = r),
-    byId('filterBtn').classList.toggle('on', r > 0),
-    (byId('filterBtn').title = r
-      ? `${r} filter${r > 1 ? 's' : ''} on: not every fighter is shown`
+  const countBadge = byId('filterCount'),
+    activeFilterCount = (genFilter ? 1 : 0) + (activeTier ? 1 : 0) + typeFilter.length + (megaOnly ? 1 : 0) + (gmaxOnly ? 1 : 0);
+  countBadge &&
+    ((countBadge.hidden = !activeFilterCount),
+    (countBadge.textContent = activeFilterCount),
+    byId('filterBtn').classList.toggle('on', activeFilterCount > 0),
+    (byId('filterBtn').title = activeFilterCount
+      ? `${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''} on: not every fighter is shown`
       : 'Filter by generation, usage tier, type, Mega or G-Max'));
-  const d = byId('typeFilters');
-  if (d) {
-    const w = () => {
+  const typeFilterBox = byId('typeFilters');
+  if (typeFilterBox) {
+    const applyFilters = () => {
         (store.set('typeFilter', typeFilter),
           store.set('megaOnly', megaOnly),
           store.set('gmaxOnly', gmaxOnly),
           renderRoster(currentTeam(), FORMATS[format]));
       },
-      x = (B, O) => (B.setAttribute('aria-pressed', String(O)), B),
-      E = [
-        x(
+      markPressed = (button, isPressed) => (button.setAttribute('aria-pressed', String(isPressed)), button),
+      chips = [
+        markPressed(
           chipButton('Has a Mega', megaOnly, () => {
-            ((megaOnly = !megaOnly), w());
+            ((megaOnly = !megaOnly), applyFilters());
           }),
           megaOnly,
         ),
-        x(
+        markPressed(
           chipButton('Has G-Max', gmaxOnly, () => {
-            ((gmaxOnly = !gmaxOnly), w());
+            ((gmaxOnly = !gmaxOnly), applyFilters());
           }),
           gmaxOnly,
         ),
-        ...TYPES.map((B) =>
-          x(
+        ...TYPES.map((type) =>
+          markPressed(
             chipButton(
-              capitalize(B),
-              typeFilter.includes(B),
+              capitalize(type),
+              typeFilter.includes(type),
               () => {
-                ((typeFilter = typeFilter.includes(B) ? typeFilter.filter((O) => O !== B) : [...typeFilter, B].slice(-2)), w());
+                ((typeFilter = typeFilter.includes(type)
+                  ? typeFilter.filter((chosen) => chosen !== type)
+                  : [...typeFilter, type].slice(-2)),
+                  applyFilters());
               },
-              TYPE_COLORS[B],
+              TYPE_COLORS[type],
             ),
-            typeFilter.includes(B),
+            typeFilter.includes(type),
           ),
         ),
       ];
     if (megaOnly || gmaxOnly || typeFilter.length) {
-      const B = chipButton('Clear', false, () => {
-        ((typeFilter = []), (megaOnly = gmaxOnly = false), w());
+      const clearButton = chipButton('Clear', false, () => {
+        ((typeFilter = []), (megaOnly = gmaxOnly = false), applyFilters());
       });
-      (B.classList.add('tfclear'), B.setAttribute('aria-label', 'Clear the type and Mega filters'), E.push(B));
+      (clearButton.classList.add('tfclear'),
+        clearButton.setAttribute('aria-label', 'Clear the type and Mega filters'),
+        chips.push(clearButton));
     }
-    const I = d.scrollLeft;
-    (d.replaceChildren(...E), (d.scrollLeft = I));
+    const scrollPosition = typeFilterBox.scrollLeft;
+    (typeFilterBox.replaceChildren(...chips), (typeFilterBox.scrollLeft = scrollPosition));
   }
-  const c = searchText.trim().toLowerCase(),
-    p = c.split(/\s+/).filter(Boolean),
-    u = (w) => INFO[w].pool.find((x) => x.name.toLowerCase().includes(c))?.name,
-    h = (w) => ROSTER.some((x) => INFO[x].types.some((E) => E.startsWith(w))),
-    m = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    f = c.length >= 3 && ROSTER.some((w) => INFO[w].pool.some((x) => m(x.name) === m(c))),
-    y = (w) => INFO[w].pool.find((x) => m(x.name) === m(c))?.name,
-    k = f || (c.length >= 3 && !p.every(h) && ROSTER.some((w) => u(w)) && !ROSTER.some((w) => INFO[w].name.toLowerCase().includes(c))),
-    g = (w) => (f ? y(w) : u(w)),
-    $ = ROSTER.filter(
-      (w) =>
-        (!genFilter || INFO[w].gen === genFilter) &&
-        (!s || usageTierOf(w) === s) &&
-        passesTypeFilters(w) &&
-        (k
-          ? !!g(w) || (f && INFO[w].name.toLowerCase().includes(c))
-          : p.every(
-              (x) =>
-                INFO[w].name.toLowerCase().includes(x) ||
-                INFO[w].types.some((E) => E.startsWith(x)) ||
-                (x.length >= 3 &&
-                  !h(x) &&
-                  !ROSTER.some((E) => INFO[E].name.toLowerCase().includes(x)) &&
-                  INFO[w].pool.some((E) => E.name.toLowerCase().includes(x))),
+  // The search. A move search (the query, 3+ letters, is a move's whole name, or is in a move name but in no fighter's name and
+  // its words are not all type starts) shows the fighters that learn the move, with a "Learns" line. Otherwise each word must
+  // match the fighter's name, the start of one of its types, or (3+ letters that are no type and in no fighter's name) one of its
+  // moves. Legends never show in a move search; with a usage tier picked, only owned legends show.
+  const query = searchText.trim().toLowerCase(),
+    words = query.split(/\s+/).filter(Boolean),
+    moveMatchOf = (species) => INFO[species].pool.find((move) => move.name.toLowerCase().includes(query))?.name,
+    isTypePrefix = (word) => ROSTER.some((species) => INFO[species].types.some((type) => type.startsWith(word))),
+    simplify = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    isMoveName = query.length >= 3 && ROSTER.some((species) => INFO[species].pool.some((move) => simplify(move.name) === simplify(query))),
+    exactMoveOf = (species) => INFO[species].pool.find((move) => simplify(move.name) === simplify(query))?.name,
+    searchesMoves =
+      isMoveName ||
+      (query.length >= 3 &&
+        !words.every(isTypePrefix) &&
+        ROSTER.some((species) => moveMatchOf(species)) &&
+        !ROSTER.some((species) => INFO[species].name.toLowerCase().includes(query))),
+    foundMoveOf = (species) => (isMoveName ? exactMoveOf(species) : moveMatchOf(species)),
+    shown = ROSTER.filter(
+      (species) =>
+        (!genFilter || INFO[species].gen === genFilter) &&
+        (!activeTier || usageTierOf(species) === activeTier) &&
+        passesTypeFilters(species) &&
+        (searchesMoves
+          ? !!foundMoveOf(species) || (isMoveName && INFO[species].name.toLowerCase().includes(query))
+          : words.every(
+              (word) =>
+                INFO[species].name.toLowerCase().includes(word) ||
+                INFO[species].types.some((type) => type.startsWith(word)) ||
+                (word.length >= 3 &&
+                  !isTypePrefix(word) &&
+                  !ROSTER.some((otherSpecies) => INFO[otherSpecies].name.toLowerCase().includes(word)) &&
+                  INFO[species].pool.some((move) => move.name.toLowerCase().includes(word))),
             )),
     );
-  for (const w of LEGENDS)
-    (!genFilter || INFO[w].gen === genFilter) &&
-      (!s || ownsLegend(w)) &&
-      passesTypeFilters(w) &&
-      !k &&
-      p.every((x) => INFO[w].name.toLowerCase().includes(x) || INFO[w].types.some((E) => E.startsWith(x))) &&
-      $.push(w);
-  $.sort((w, x) => INFO[w].num - INFO[x].num);
-  const A = [];
-  for (const w of [...new Set([...n, ...LEGENDS.map((x) => INFO[x].gen)])].sort((x, E) => x - E)) {
-    const x = $.filter((B) => INFO[B].gen === w);
-    if (!x.length) continue;
-    const E = el('section', 'gen');
-    E.append(el('h3', '', `Generation ${ROMAN_NUMERALS[w]} \xB7 ${REGION_NAMES[w]}`));
-    const I = el('div', 'roster');
-    for (const B of x) {
-      if (LEGENDS.includes(B) && !ownsLegend(B)) {
-        I.append(legendCard(B));
+  for (const legend of LEGENDS)
+    (!genFilter || INFO[legend].gen === genFilter) &&
+      (!activeTier || ownsLegend(legend)) &&
+      passesTypeFilters(legend) &&
+      !searchesMoves &&
+      words.every((word) => INFO[legend].name.toLowerCase().includes(word) || INFO[legend].types.some((type) => type.startsWith(word))) &&
+      shown.push(legend);
+  shown.sort((a, b) => INFO[a].num - INFO[b].num);
+  const sections = [];
+  for (const gen of [...new Set([...gens, ...LEGENDS.map((legend) => INFO[legend].gen)])].sort((a, b) => a - b)) {
+    const genMons = shown.filter((species) => INFO[species].gen === gen);
+    if (!genMons.length) continue;
+    const section = el('section', 'gen');
+    section.append(el('h3', '', `Generation ${ROMAN_NUMERALS[gen]} \xB7 ${REGION_NAMES[gen]}`));
+    const rosterGrid = el('div', 'roster');
+    for (const species of genMons) {
+      if (LEGENDS.includes(species) && !ownsLegend(species)) {
+        rosterGrid.append(legendCard(species));
         continue;
       }
-      const O = INFO[B],
-        H = el('button', 'card' + (e.mons.includes(B) ? ' on' : '') + (peekMon === B ? ' peeking' : ''));
-      H.setAttribute('aria-pressed', String(e.mons.includes(B)));
-      const ne = el('div', 'types');
-      for (const j of O.types) ne.append(typeChip(j));
-      (H.append(el('span', 'num', `#${String(O.num).padStart(3, '0')}`), monImage(B, isShinyOn(B), skinOn(B)), el('div', 'nm', O.name), ne),
-        isShinyOn(B) && H.append(el('span', 'shinytag', '✨')));
-      const q = usageTagOf(B);
+      const info = INFO[species],
+        card = el('button', 'card' + (team.mons.includes(species) ? ' on' : '') + (peekMon === species ? ' peeking' : ''));
+      card.setAttribute('aria-pressed', String(team.mons.includes(species)));
+      const typesBox = el('div', 'types');
+      for (const type of info.types) typesBox.append(typeChip(type));
+      (card.append(
+        el('span', 'num', `#${String(info.num).padStart(3, '0')}`),
+        monImage(species, isShinyOn(species), skinOn(species)),
+        el('div', 'nm', info.name),
+        typesBox,
+      ),
+        isShinyOn(species) && card.append(el('span', 'shinytag', '✨')));
+      const usageTag = usageTagOf(species);
       if (
-        (q && H.append(el('span', `tiertag t-${q}`, q)),
-        B in NEW && H.append(el('span', 'newtag', 'NEW')),
-        canMega(B) &&
-          H.append(
+        (usageTag && card.append(el('span', `tiertag t-${usageTag}`, usageTag)),
+        species in NEW && card.append(el('span', 'newtag', 'NEW')),
+        canMega(species) &&
+          card.append(
             el(
               'div',
               'badge',
               [
-                INFO[B].mega &&
-                  (INFO[B].altMega
-                    ? INFO[B].bond
+                INFO[species].mega &&
+                  (INFO[species].altMega
+                    ? INFO[species].bond
                       ? 'Battle Bond or Mega'
-                      : twoMegasText(INFO[B])
-                    : INFO[B].bond
+                      : twoMegasText(INFO[species])
+                    : INFO[species].bond
                       ? 'Battle Bond'
                       : 'Can Mega Evolve'),
-                INFO[B].gmax && (INFO[B].mega ? 'G-Max' : 'Can G-Max'),
+                INFO[species].gmax && (INFO[species].mega ? 'G-Max' : 'Can G-Max'),
               ]
                 .filter(Boolean)
                 .join(' or '),
             ),
           ),
-        k && g(B))
+        searchesMoves && foundMoveOf(species))
       ) {
-        const j = el('div', 'movehit', 'Learns ');
-        (j.append(noTranslateEl('span', '', g(B))), H.append(j));
+        const learnsTag = el('div', 'movehit', 'Learns ');
+        (learnsTag.append(noTranslateEl('span', '', foundMoveOf(species))), card.append(learnsTag));
       }
-      if ((markMastery(H, B), !e.mons.includes(B))) {
-        const j = el('span', 'infobtn' + (peekMon === B ? ' on' : ''), 'i');
-        (j.setAttribute('role', 'button'),
-          (j.tabIndex = 0),
-          j.setAttribute('aria-label', `Preview ${O.name}: moves, stats and ability`),
-          (j.title = `Preview ${O.name}`));
-        const T = (R) => {
-          if ((R.stopPropagation(), R.preventDefault(), peekMon === B)) {
+      if ((markMastery(card, species), !team.mons.includes(species))) {
+        const infoButton = el('span', 'infobtn' + (peekMon === species ? ' on' : ''), 'i');
+        (infoButton.setAttribute('role', 'button'),
+          (infoButton.tabIndex = 0),
+          infoButton.setAttribute('aria-label', `Preview ${info.name}: moves, stats and ability`),
+          (infoButton.title = `Preview ${info.name}`));
+        const togglePeek = (event) => {
+          if ((event.stopPropagation(), event.preventDefault(), peekMon === species)) {
             ((peekMon = null), renderBuilder());
             return;
           }
           ((editingMon = null),
-            (peekMon = B),
+            (peekMon = species),
             (peekFormat = format),
             renderBuilder(),
             byId('editor').scrollIntoView({
@@ -5505,15 +6460,15 @@ function renderRoster(e, t) {
               behavior: 'smooth',
             }));
         };
-        ((j.onclick = T),
-          (j.onkeydown = (R) => {
-            (R.key === 'Enter' || R.key === ' ') && T(R);
+        ((infoButton.onclick = togglePeek),
+          (infoButton.onkeydown = (event) => {
+            (event.key === 'Enter' || event.key === ' ') && togglePeek(event);
           }),
-          H.append(j));
+          card.append(infoButton));
       }
-      ((H.onclick = () => {
-        if (e.mons.includes(B)) {
-          ((editingMon = B),
+      ((card.onclick = () => {
+        if (team.mons.includes(species)) {
+          ((editingMon = species),
             renderBuilder(),
             byId('editor').scrollIntoView({
               block: 'nearest',
@@ -5522,27 +6477,27 @@ function renderRoster(e, t) {
           return;
         }
         {
-          const j = e.mons.length < t && blocksGimmick(e.mons, B);
-          if (j) {
-            (toast(`Only one legendary or mythical of 600+ per team: ${displayName(j)} is already on it.`), shake(H));
+          const blocker = team.mons.length < teamSize && blocksGimmick(team.mons, species);
+          if (blocker) {
+            (toast(`Only one legendary or mythical of 600+ per team: ${displayName(blocker)} is already on it.`), shake(card));
             return;
           }
         }
-        if (e.mons.length < t) {
+        if (team.mons.length < teamSize) {
           ((peekMon = null),
-            e.mons.push(B),
+            team.mons.push(species),
             renderBuilder(),
             toast(
-              `${O.name} joined your team${e.mons.length < t ? ` (${e.mons.length}/${t})` : ''}. Tap it in your team to change its moves.`,
+              `${info.name} joined your team${team.mons.length < teamSize ? ` (${team.mons.length}/${teamSize})` : ''}. Tap it in your team to change its moves.`,
             ));
           return;
         }
-        if (peekMon === B) {
+        if (peekMon === species) {
           ((peekMon = null), renderBuilder());
           return;
         }
         ((editingMon = null),
-          (peekMon = B),
+          (peekMon = species),
           (peekFormat = format),
           renderBuilder(),
           byId('editor').scrollIntoView({
@@ -5550,13 +6505,13 @@ function renderRoster(e, t) {
             behavior: 'smooth',
           }));
       }),
-        I.append(H));
+        rosterGrid.append(card));
     }
-    (E.append(I), A.push(E));
+    (section.append(rosterGrid), sections.push(section));
   }
   byId('roster').replaceChildren(
-    ...(A.length
-      ? A
+    ...(sections.length
+      ? sections
       : [
           el(
             'p',
@@ -5568,112 +6523,142 @@ function renderRoster(e, t) {
         ]),
   );
 }
-byId('search').oninput = (e) => {
-  ((searchText = e.target.value),
+// The roster follows the search box; the new fighters strip gets .searching while there is text.
+byId('search').oninput = (event) => {
+  ((searchText = event.target.value),
     byId('newStrip').classList.toggle('searching', !!searchText.trim()),
     renderRoster(currentTeam(), FORMATS[format]));
 };
 {
-  const e = byId('search'),
-    t = matchMedia('(pointer: coarse)'),
-    n = () => {
-      if (!t.matches) return;
-      const a = e.getBoundingClientRect(),
-        s = byId('teamMini').hidden ? document.querySelector('.bar')?.offsetHeight || 0 : byId('teamMini').getBoundingClientRect().bottom;
-      Math.abs(a.top - s - 8) > 12 &&
+  // On touch screens: body.typing while the search box has focus, and while typing the box is scrolled to just under the header
+  // (or the mini team bar) so the results have room. Enter closes the keyboard.
+  const searchInput = byId('search'),
+    coarsePointer = matchMedia('(pointer: coarse)'),
+    keepSearchInView = () => {
+      if (!coarsePointer.matches) return;
+      const rect = searchInput.getBoundingClientRect(),
+        coveredTop = byId('teamMini').hidden
+          ? document.querySelector('.bar')?.offsetHeight || 0
+          : byId('teamMini').getBoundingClientRect().bottom;
+      Math.abs(rect.top - coveredTop - 8) > 12 &&
         scrollBy({
-          top: a.top - s - 8,
+          top: rect.top - coveredTop - 8,
         });
     };
-  (e.addEventListener('focus', () => {
-    t.matches && document.body.classList.add('typing');
+  (searchInput.addEventListener('focus', () => {
+    coarsePointer.matches && document.body.classList.add('typing');
   }),
-    e.addEventListener('blur', () => document.body.classList.remove('typing')),
-    e.addEventListener('keydown', (a) => {
-      a.key === 'Enter' && (a.preventDefault(), e.blur());
+    searchInput.addEventListener('blur', () => document.body.classList.remove('typing')),
+    searchInput.addEventListener('keydown', (event) => {
+      event.key === 'Enter' && (event.preventDefault(), searchInput.blur());
     }),
-    e.addEventListener('input', () => {
-      t.matches && document.activeElement === e && n();
+    searchInput.addEventListener('input', () => {
+      coarsePointer.matches && document.activeElement === searchInput && keepSearchInView();
     }));
 }
-const setFiltersOpen = (e) => {
-  ((byId('filterBox').hidden = !e), byId('filterBtn').setAttribute('aria-expanded', String(e)));
+// The filter box opens and closes with the filter button; open or closed is kept (store 'filtersOpen').
+const setFiltersOpen = (isOpen) => {
+  ((byId('filterBox').hidden = !isOpen), byId('filterBtn').setAttribute('aria-expanded', String(isOpen)));
 };
 byId('filterBtn') &&
   (setFiltersOpen(store.get('filtersOpen', false) === true),
   (byId('filterBtn').onclick = () => {
-    const e = byId('filterBox').hidden;
-    (store.set('filtersOpen', e), setFiltersOpen(e));
+    const opening = byId('filterBox').hidden;
+    (store.set('filtersOpen', opening), setFiltersOpen(opening));
   }));
-function megaLabel(e, t = false) {
-  return (t ? e?.altMegaLabel : e?.megaLabel) || (!t && e?.bond ? 'Ash-Greninja' : 'Mega');
+// ---------------------------------------------------------------- gimmick names
+/** A species' Mega form label (its alt Mega's with isAlt): its own label, else 'Ash-Greninja' for Battle Bond, else 'Mega'. */
+function megaLabel(info, isAlt = false) {
+  return (isAlt ? info?.altMegaLabel : info?.megaLabel) || (!isAlt && info?.bond ? 'Ash-Greninja' : 'Mega');
 }
-function gimmickName(e, t, n) {
-  return t === 'gmax'
+/**
+ * A gimmick's name: 'G-Max' for form 'gmax'; 'Battle Bond' for a Battle Bond species' first form; else its Mega label with a
+ * leading "Mega" swapped for megaWord. form 'alt' or true means the alt Mega.
+ */
+function gimmickName(species, form, megaWord) {
+  return form === 'gmax'
     ? 'G-Max'
-    : ((t = t === true || t === 'alt'), !t && INFO[e]?.bond ? 'Battle Bond' : megaLabel(INFO[e], t).replace(/^Mega\b/, n));
+    : ((form = form === true || form === 'alt'),
+      !form && INFO[species]?.bond ? 'Battle Bond' : megaLabel(INFO[species], form).replace(/^Mega\b/, megaWord));
 }
-const gimmickFormOf = (e, t) => gimmickForm(e, t, INFO);
-function twoMegasText(e) {
-  const t = [megaLabel(e), megaLabel(e, true)].map((n) => n.replace(/^Mega ?/, ''));
-  return t.every(Boolean) ? `Can Mega Evolve (${t.join(' or ')})` : 'Can Mega Evolve (two forms)';
+// The gimmick form a team member uses (gmax.js gimmickForm, with the roster's INFO).
+const gimmickFormOf = (species, form) => gimmickForm(species, form, INFO);
+/** "Can Mega Evolve (X or Y)" from the two Mega labels without "Mega", or "(two forms)" when a label is missing. */
+function twoMegasText(info) {
+  const labels = [megaLabel(info), megaLabel(info, true)].map((label) => label.replace(/^Mega ?/, ''));
+  return labels.every(Boolean) ? `Can Mega Evolve (${labels.join(' or ')})` : 'Can Mega Evolve (two forms)';
 }
-const megaEvolutionName = (e) => gimmickName(e, false, 'Mega Evolution'),
-  isGmaxMon = (e) => !!(e?.spec?.rkGmax || e?.rkGmaxLeft != null || /GMX_\d+$/.test(e?.spec?.mega || '')),
-  gmaxStatusText = (e, t, n) =>
-    t === 'gone'
-      ? `G-Max: ${n} fainted`
-      : t === 'ready'
-        ? `G-Max ${n}`
-        : e.gmax17 && e.spec?.rkGmax
-          ? e.rkGmaxLeft > 0
-            ? `G-Max: ${e.rkGmaxLeft} attack${e.rkGmaxLeft === 1 ? '' : 's'} left`
+// megaEvolutionName: a species' first gimmick: 'Battle Bond', or its Mega label with "Mega" spelled "Mega Evolution". isGmaxMon:
+// a battle Pokémon is Gigantamaxed or can be. gmaxStatusText: the G-Max button's text when the gimmick is 'gone' (fainted),
+// 'ready', or used: the attacks left (gmax17), else a tick.
+const megaEvolutionName = (species) => gimmickName(species, false, 'Mega Evolution'),
+  isGmaxMon = (fighter) => !!(fighter?.spec?.rkGmax || fighter?.rkGmaxLeft != null || /GMX_\d+$/.test(fighter?.spec?.mega || '')),
+  gmaxStatusText = (fighter, gimmickState, fighterName) =>
+    gimmickState === 'gone'
+      ? `G-Max: ${fighterName} fainted`
+      : gimmickState === 'ready'
+        ? `G-Max ${fighterName}`
+        : fighter.gmax17 && fighter.spec?.rkGmax
+          ? fighter.rkGmaxLeft > 0
+            ? `G-Max: ${fighter.rkGmaxLeft} attack${fighter.rkGmaxLeft === 1 ? '' : 's'} left`
             : 'G-Max: shrinking back'
           : 'G-Max ✓';
-function gimmickCheck(e, t) {
-  const n = e.mons.map((r, d) => [r, d]).filter(([r, d]) => canMega(r) && megaAllowed(e.mons, d));
-  if (e.gimmick || !n.length || store.get('noGimmickAsk', false)) return t();
-  const a = byId('gimmickAsk'),
-    s = byId('gimmickOpts');
+// ---------------------------------------------------------------- finding a battle, practice
+/**
+ * Before a battle: when the team has no gimmick but members that could use one, asks (#gimmickAsk) with a button per gimmick
+ * and No ("don't ask again": store 'noGimmickAsk'). Then, or at once when there is nothing to ask, proceed().
+ */
+function gimmickCheck(team, proceed) {
+  const choices = team.mons
+    .map((species, slot) => [species, slot])
+    .filter(([species, slot]) => canMega(species) && megaAllowed(team.mons, slot));
+  if (team.gimmick || !choices.length || store.get('noGimmickAsk', false)) return proceed();
+  const askBox = byId('gimmickAsk'),
+    optionsBox = byId('gimmickOpts');
   byId('gimmickText').textContent =
-    `${n.map(([r]) => displayName(r)).join(' and ')} can ${n.length > 1 ? 'each ' : ''}use a gimmick in battle, but none is picked for this team.`;
-  const l = (r, d, c, p) => {
-    const u = el('button', 'primary', `${c}: ${displayName(r)}`);
+    `${choices.map(([species]) => displayName(species)).join(' and ')} can ${choices.length > 1 ? 'each ' : ''}use a gimmick in battle, but none is picked for this team.`;
+  const pickButton = (species, slot, label, form) => {
+    const button = el('button', 'primary', `${label}: ${displayName(species)}`);
     return (
-      (u.type = 'button'),
-      (u.onclick = () => {
-        ((e.gimmick = {
+      (button.type = 'button'),
+      (button.onclick = () => {
+        ((team.gimmick = {
           kind: 'mega',
-          mon: d,
-          ...(p
+          mon: slot,
+          ...(form
             ? {
-                form: p,
+                form: form,
               }
             : {}),
         }),
           store.set('teams', teams),
-          (a.hidden = true),
+          (askBox.hidden = true),
           renderBuilder(),
-          t());
+          proceed());
       }),
-      u
+      button
     );
   };
-  (s.replaceChildren(
-    ...n.flatMap(([r, d]) => [
-      ...(INFO[r].mega ? [l(r, d, gimmickName(r, false, 'Mega Evolve'))] : []),
-      ...(INFO[r].altMega ? [l(r, d, gimmickName(r, true, 'Mega Evolve'), 'alt')] : []),
-      ...(INFO[r].gmax ? [l(r, d, 'G-Max', 'gmax')] : []),
+  (optionsBox.replaceChildren(
+    ...choices.flatMap(([species, slot]) => [
+      ...(INFO[species].mega ? [pickButton(species, slot, gimmickName(species, false, 'Mega Evolve'))] : []),
+      ...(INFO[species].altMega ? [pickButton(species, slot, gimmickName(species, true, 'Mega Evolve'), 'alt')] : []),
+      ...(INFO[species].gmax ? [pickButton(species, slot, 'G-Max', 'gmax')] : []),
     ]),
   ),
     (byId('gimmickNo').onclick = () => {
-      (byId('gimmickNever').checked && store.set('noGimmickAsk', true), (a.hidden = true), t());
+      (byId('gimmickNever').checked && store.set('noGimmickAsk', true), (askBox.hidden = true), proceed());
     }),
     (byId('gimmickNever').checked = false),
-    (a.hidden = false),
-    s.querySelector('button')?.focus());
+    (askBox.hidden = false),
+    optionsBox.querySelector('button')?.focus());
 }
-function findBattle(e = false) {
+/**
+ * Queues for an online battle in the chosen format, mode and arena ('queue'). Random teams go at once; an own team must have no
+ * problem and passes gimmickCheck first, and its battle assets start loading. The first time, the help sheet comes first.
+ * @param {boolean} gimmickChecked  gimmickCheck has run (it calls back with true)
+ */
+function findBattle(gimmickChecked = false) {
   if (randomTeams) {
     if (!store.get('seenHelp', false)) {
       openHelp(() => findBattle());
@@ -5692,17 +6677,17 @@ function findBattle(e = false) {
       }));
     return;
   }
-  const t = currentTeam(),
-    n = teamProblem(t);
-  if (n) {
-    toast(n);
+  const team = currentTeam(),
+    problem = teamProblem(team);
+  if (problem) {
+    toast(problem);
     return;
   }
   if (!store.get('seenHelp', false)) {
     openHelp(() => findBattle());
     return;
   }
-  if (e !== true) return gimmickCheck(t, () => findBattle(true));
+  if (gimmickChecked !== true) return gimmickCheck(team, () => findBattle(true));
   (unlockAudio(),
     send({
       t: 'queue',
@@ -5711,22 +6696,24 @@ function findBattle(e = false) {
       arena: arena,
       ban: bannedArena,
       ...anonOption(format),
-      team: (queuedTeam = teamForServer(t)),
+      team: (queuedTeam = teamForServer(team)),
     }),
     loadCurrentEngine()
-      .then((a) => a.loadRankedAssets(keysWithLooks(t.mons)))
+      .then((engine) => engine.loadRankedAssets(keysWithLooks(team.mons)))
       .catch(() => {}));
 }
+// Practice: a battle against a bot of the picked level (1-5; 'queue' with mode 'practice'), with a random team or the player's
+// own (after gimmickCheck). The two lists of level buttons are built the same way.
 const PRACTICE_LEVELS = ['Easy', 'Casual', 'Normal', 'Hard', 'Hardest'];
 ((byId('practiceBtn').onclick = () => {
   if (randomTeams) {
     (byId('pracLevels').replaceChildren(
-      ...PRACTICE_LEVELS.map((n, a) => {
-        const s = el('button', '');
+      ...PRACTICE_LEVELS.map((levelName, levelIndex) => {
+        const button = el('button', '');
         return (
-          (s.type = 'button'),
-          s.append(el('b', '', String(a + 1)), el('span', '', n)),
-          (s.onclick = () => {
+          (button.type = 'button'),
+          button.append(el('b', '', String(levelIndex + 1)), el('span', '', levelName)),
+          (button.onclick = () => {
             ((byId('practice').hidden = true),
               unlockAudio(),
               (queuedTeam = null),
@@ -5734,55 +6721,56 @@ const PRACTICE_LEVELS = ['Easy', 'Casual', 'Normal', 'Hard', 'Hardest'];
                 t: 'queue',
                 format: format,
                 mode: 'practice',
-                level: a + 1,
+                level: levelIndex + 1,
                 arena: arena,
                 ban: bannedArena,
                 random: true,
               }));
           }),
-          s
+          button
         );
       }),
     ),
       (byId('practice').hidden = false));
     return;
   }
-  const e = currentTeam(),
-    t = teamProblem(e);
-  if (t) {
-    (toast(t), shake(byId('practiceBtn')));
+  const team = currentTeam(),
+    problem = teamProblem(team);
+  if (problem) {
+    (toast(problem), shake(byId('practiceBtn')));
     return;
   }
-  gimmickCheck(e, () => {
+  gimmickCheck(team, () => {
     (byId('pracLevels').replaceChildren(
-      ...PRACTICE_LEVELS.map((n, a) => {
-        const s = el('button', '');
+      ...PRACTICE_LEVELS.map((levelName, levelIndex) => {
+        const button = el('button', '');
         return (
-          (s.type = 'button'),
-          s.append(el('b', '', String(a + 1)), el('span', '', n)),
-          (s.onclick = () => {
+          (button.type = 'button'),
+          button.append(el('b', '', String(levelIndex + 1)), el('span', '', levelName)),
+          (button.onclick = () => {
             ((byId('practice').hidden = true),
               unlockAudio(),
               send({
                 t: 'queue',
                 format: format,
                 mode: 'practice',
-                level: a + 1,
+                level: levelIndex + 1,
                 arena: arena,
                 ban: bannedArena,
-                team: (queuedTeam = teamForServer(e)),
+                team: (queuedTeam = teamForServer(team)),
               }),
               loadCurrentEngine()
-                .then((l) => l.loadRankedAssets(keysWithLooks(e.mons)))
+                .then((engine) => engine.loadRankedAssets(keysWithLooks(team.mons)))
                 .catch(() => {}));
           }),
-          s
+          button
         );
       }),
     ),
       (byId('practice').hidden = false));
   });
 }),
+  // Cancel practice; the dojo; Find battle; cancel the search ('cancel'); Royale; the leaderboard ('board').
   (byId('pracCancel').onclick = () => (byId('practice').hidden = true)),
   (byId('dojoBtn').onclick = () => dojo.open()),
   (byId('findBtn').onclick = () => findBattle()),
@@ -5798,148 +6786,188 @@ const PRACTICE_LEVELS = ['Easy', 'Casual', 'Normal', 'Hard', 'Hardest'];
       t: 'board',
       format: formatKey(),
     })));
+// ---------------------------------------------------------------- PB Grid (the daily puzzle)
+// The server's grid ('grid' message): n (its number), day, rows and cols (the rules: a type, or a label), picks (9 cells, row by
+// row: null or {key, pct}), left (guesses left), done, players, answers once done (per cell: n, keys, top) and last (the last guess:
+// ok, key, cell). gridHelpOpen: the rules text is shown above the grid.
 let grid = null,
   gridHelpOpen = false;
-const gridHosts = () => ['gridHost'].map(byId).filter((e) => !e.hidden && !e.closest('[hidden]')),
-  gridRarity = (e) => e.picks.reduce((t, n) => t + (n ? n.pct : 100), 0),
-  gridRule = (e) => {
-    const t = el('div', 'gridrule');
-    return (t.append(e.type ? typeChip(e.type) : el('span', '', e.label)), (t.title = e.label), t);
+// The grid's hosts that are in view. A list of one: the code is written for several hosts (renderGrid shows the rules only in
+// #gridHost), but #gridHost is the only one left. gridRarity: the sum of the pick percentages, an empty cell counting 100.
+// gridRule: a row or column header, the type's chip or the rule's label.
+const gridHosts = () => ['gridHost'].map(byId).filter((host) => !host.hidden && !host.closest('[hidden]')),
+  gridRarity = (gridState) => gridState.picks.reduce((sum, pick) => sum + (pick ? pick.pct : 100), 0),
+  gridRule = (rule) => {
+    const header = el('div', 'gridrule');
+    return (header.append(rule.type ? typeChip(rule.type) : el('span', '', rule.label)), (header.title = rule.label), header);
   };
-function renderGrid(e) {
-  const t = grid;
-  if (!t) {
-    e.replaceChildren(el('p', 'muted', 'Loading…'));
+/**
+ * Draws the PB Grid into a host: the header (number, then guesses left or the score and rarity), the 3x3 cells under their rules
+ * (a pick with its percentage; once done, how many answers a cell has; else a + to pick) and the footer (how to play, or the
+ * player count and Share once done). Shows "Loading…" until the server's grid comes.
+ * @param {HTMLElement} host
+ */
+function renderGrid(host) {
+  const gridState = grid;
+  if (!gridState) {
+    host.replaceChildren(el('p', 'muted', 'Loading…'));
     return;
   }
-  const n = t.picks.filter(Boolean).length,
-    a = el('div', 'gridhead');
-  a.append(
-    el('b', '', `#${t.n}`),
-    el('span', 'muted', t.done ? `${n}/9 \xB7 rarity ${gridRarity(t)}` : `${t.left} guess${t.left === 1 ? '' : 'es'} left`),
+  const filledCount = gridState.picks.filter(Boolean).length,
+    head = el('div', 'gridhead');
+  head.append(
+    el('b', '', `#${gridState.n}`),
+    el(
+      'span',
+      'muted',
+      gridState.done
+        ? `${filledCount}/9 \xB7 rarity ${gridRarity(gridState)}`
+        : `${gridState.left} guess${gridState.left === 1 ? '' : 'es'} left`,
+    ),
   );
-  const s = el('div', 'grid3');
-  s.append(el('div', 'gridcorner', 'PB'));
-  for (const d of t.cols) s.append(gridRule(d));
-  t.rows.forEach((d, c) => {
-    s.append(gridRule(d));
-    for (let p = 0; p < 3; p++) {
-      const u = c * 3 + p,
-        h = t.picks[u],
-        m = el('button', 'gridcell' + (h ? ' got' : ''));
-      ((m.type = 'button'),
-        (m.dataset.cell = u),
-        h
-          ? (m.append(monImage(h.key), el('span', 'gridname', displayName(h.key)), el('span', 'gridpct', `${h.pct}%`)),
-            m.setAttribute('aria-label', `${displayName(h.key)}, picked by ${h.pct}%`))
-          : t.done
-            ? (m.append(el('span', 'muted small', `${t.answers?.[u]?.n ?? '?'} answers`)),
-              m.setAttribute('aria-label', `${d.label} and ${t.cols[p].label}: see the answers`))
-            : (m.append(el('span', 'gridplus', '+')), m.setAttribute('aria-label', `${d.label} and ${t.cols[p].label}`)),
-        h && !t.done ? (m.disabled = true) : (m.onclick = () => openGridPick(u)),
-        s.append(m));
+  const board = el('div', 'grid3');
+  board.append(el('div', 'gridcorner', 'PB'));
+  for (const column of gridState.cols) board.append(gridRule(column));
+  gridState.rows.forEach((row, rowIndex) => {
+    board.append(gridRule(row));
+    for (let columnIndex = 0; columnIndex < 3; columnIndex++) {
+      const cellIndex = rowIndex * 3 + columnIndex,
+        pick = gridState.picks[cellIndex],
+        cell = el('button', 'gridcell' + (pick ? ' got' : ''));
+      ((cell.type = 'button'),
+        (cell.dataset.cell = cellIndex),
+        pick
+          ? (cell.append(monImage(pick.key), el('span', 'gridname', displayName(pick.key)), el('span', 'gridpct', `${pick.pct}%`)),
+            cell.setAttribute('aria-label', `${displayName(pick.key)}, picked by ${pick.pct}%`))
+          : gridState.done
+            ? (cell.append(el('span', 'muted small', `${gridState.answers?.[cellIndex]?.n ?? '?'} answers`)),
+              cell.setAttribute('aria-label', `${row.label} and ${gridState.cols[columnIndex].label}: see the answers`))
+            : (cell.append(el('span', 'gridplus', '+')),
+              cell.setAttribute('aria-label', `${row.label} and ${gridState.cols[columnIndex].label}`)),
+        pick && !gridState.done ? (cell.disabled = true) : (cell.onclick = () => openGridPick(cellIndex)),
+        board.append(cell));
     }
   });
-  const l = el('div', 'gridfoot');
-  if (t.done) {
-    const d = el('button', 'primary', 'Share');
-    ((d.type = 'button'),
-      (d.onclick = shareGrid),
-      l.append(
+  const foot = el('div', 'gridfoot');
+  if (gridState.done) {
+    const shareButton = el('button', 'primary', 'Share');
+    ((shareButton.type = 'button'),
+      (shareButton.onclick = shareGrid),
+      foot.append(
         el(
           'span',
           'muted small',
-          `${t.players} player${t.players === 1 ? '' : 's'} today \xB7 tap a cell for its answers \xB7 a new grid at midnight UTC`,
+          `${gridState.players} player${gridState.players === 1 ? '' : 's'} today \xB7 tap a cell for its answers \xB7 a new grid at midnight UTC`,
         ),
-        d,
+        shareButton,
       ));
   } else
-    l.append(
+    foot.append(
       el(
         'span',
         'muted small',
         'Pick a fighter for each cell that fits its row and its column. Each fighter once. The rarer your pick, the better: lower rarity wins.',
       ),
     );
-  const r = [a, s, l];
+  const parts = [head, board, foot];
   (gridHelpOpen &&
-    e.id === 'gridHost' &&
-    r.unshift(
+    host.id === 'gridHost' &&
+    parts.unshift(
       el(
         'p',
         'gridhelp',
         `Each row and column is a rule. Tap a cell and pick a fighter from the Pixelmon Battle roster that fits both. ${GUESSES} guesses for the day, right or wrong; each fighter in one cell only. The percentage is how many players picked the same one there: your rarity is the sum (an empty cell counts 100), so lower is better. Everyone gets the same grid, and a new one comes at midnight UTC. Usage rules (OU, Wins 50%+) use the usage stats as they were when the day's grid was made, counting fighter with 20 or more battles, so they can differ from the live Usage page.`,
       ),
     ),
-    e.replaceChildren(...r));
+    host.replaceChildren(...parts));
 }
-function onGrid(e) {
-  const t = grid;
-  ((grid = e), e.done && store.set('gridDone', e.day));
-  for (const n of gridHosts()) renderGrid(n);
-  if (e.last && !e.last.ok) {
-    toast(`${displayName(e.last.key)} doesn't fit there.`);
-    for (const n of gridHosts()) shake(n.querySelector(`[data-cell="${e.last.cell}"]`));
+/**
+ * The server's 'grid' message: keeps it, redraws every host, shakes the cell of a guess that did not fit, and says the score when
+ * this message finishes the grid. The day of a finished grid is stored ('gridDone'; nothing in src/ reads it).
+ * @param {object} nextGrid
+ */
+function onGrid(nextGrid) {
+  const previousGrid = grid;
+  ((grid = nextGrid), nextGrid.done && store.set('gridDone', nextGrid.day));
+  for (const host of gridHosts()) renderGrid(host);
+  if (nextGrid.last && !nextGrid.last.ok) {
+    toast(`${displayName(nextGrid.last.key)} doesn't fit there.`);
+    for (const host of gridHosts()) shake(host.querySelector(`[data-cell="${nextGrid.last.cell}"]`));
   }
-  e.done && t && !t.done && toast(`Done: ${e.picks.filter(Boolean).length}/9, rarity ${gridRarity(e)}.`);
+  nextGrid.done &&
+    previousGrid &&
+    !previousGrid.done &&
+    toast(`Done: ${nextGrid.picks.filter(Boolean).length}/9, rarity ${gridRarity(nextGrid)}.`);
 }
-function openGridPick(e) {
-  const t = grid;
-  if (!t) return;
-  const n = t.rows[Math.floor(e / 3)],
-    a = t.cols[e % 3];
-  byId('gridPickTitle').textContent = `${n.label} + ${a.label}`;
-  const s = new Set(t.picks.filter(Boolean).map((d) => d.key)),
-    l = t.done ? t.answers?.[e] : null;
-  ((byId('gridSearch').hidden = !!l), (byId('gridSearch').value = ''));
-  const r = () => {
-    const d = byId('gridSearch').value.trim().toLowerCase(),
-      c = l ? l.keys : ROSTER.filter((p) => !s.has(p) && (!d || displayName(p).toLowerCase().includes(d)));
+/**
+ * Opens the fighter picker (#gridPick) for a cell: the roster fighters not picked yet, filtered by the search box (60 at most);
+ * choosing one sends a 'gridPick' message. Once the grid is done it lists the cell's answers instead, the most picked one marked.
+ * @param {number} cellIndex  0-8, row by row
+ */
+function openGridPick(cellIndex) {
+  const gridState = grid;
+  if (!gridState) return;
+  const row = gridState.rows[Math.floor(cellIndex / 3)],
+    column = gridState.cols[cellIndex % 3];
+  byId('gridPickTitle').textContent = `${row.label} + ${column.label}`;
+  const pickedKeys = new Set(gridState.picks.filter(Boolean).map((pick) => pick.key)),
+    answers = gridState.done ? gridState.answers?.[cellIndex] : null;
+  ((byId('gridSearch').hidden = !!answers), (byId('gridSearch').value = ''));
+  const renderList = () => {
+    const query = byId('gridSearch').value.trim().toLowerCase(),
+      keys = answers
+        ? answers.keys
+        : ROSTER.filter((key) => !pickedKeys.has(key) && (!query || displayName(key).toLowerCase().includes(query)));
     (byId('gridPickList').replaceChildren(
-      ...c.slice(0, 60).map((p) => {
-        const u = el('button', 'gridopt' + (l && p === l.top ? ' top' : ''));
+      ...keys.slice(0, 60).map((key) => {
+        const option = el('button', 'gridopt' + (answers && key === answers.top ? ' top' : ''));
         return (
-          (u.type = 'button'),
-          u.append(monImage(p), el('span', '', displayName(p))),
-          l
-            ? ((u.disabled = true), p === l.top && (u.title = 'Picked most'))
-            : (u.onclick = () => {
+          (option.type = 'button'),
+          option.append(monImage(key), el('span', '', displayName(key))),
+          answers
+            ? ((option.disabled = true), key === answers.top && (option.title = 'Picked most'))
+            : (option.onclick = () => {
                 ((byId('gridPick').hidden = true),
                   send({
                     t: 'gridPick',
-                    cell: e,
-                    key: p,
+                    cell: cellIndex,
+                    key: key,
                   }));
               }),
-          u
+          option
         );
       }),
     ),
-      c.length || byId('gridPickList').replaceChildren(el('p', 'muted', 'No fighters by that name.')));
+      keys.length || byId('gridPickList').replaceChildren(el('p', 'muted', 'No fighters by that name.')));
   };
-  ((byId('gridSearch').oninput = r),
-    r(),
+  ((byId('gridSearch').oninput = renderList),
+    renderList(),
     (byId('gridPick').hidden = false),
-    !l && !matchMedia('(pointer: coarse)').matches && byId('gridSearch').focus());
+    !answers && !matchMedia('(pointer: coarse)').matches && byId('gridSearch').focus());
 }
+/**
+ * Shares the grid result: its number, score and rarity, a green or black square per cell, and the site address. Uses the share
+ * sheet on touch devices, else copies it to the clipboard. Errors (a cancelled share) are ignored.
+ */
 async function shareGrid() {
-  const e = grid;
-  if (!e) return;
-  const t = [0, 1, 2].map((a) => [0, 1, 2].map((s) => (e.picks[a * 3 + s] ? '🟩' : '⬛')).join('')).join(`
+  const gridState = grid;
+  if (!gridState) return;
+  const squares = [0, 1, 2].map((row) => [0, 1, 2].map((column) => (gridState.picks[row * 3 + column] ? '🟩' : '⬛')).join('')).join(`
 `),
-    n = `PB Grid #${e.n} \xB7 ${e.picks.filter(Boolean).length}/9 \xB7 rarity ${gridRarity(e)}
-${t}
+    text = `PB Grid #${gridState.n} \xB7 ${gridState.picks.filter(Boolean).length}/9 \xB7 rarity ${gridRarity(gridState)}
+${squares}
 ${location.origin}`;
   try {
     navigator.share && matchMedia('(pointer: coarse)').matches
       ? await navigator.share({
-          text: n,
+          text: text,
         })
-      : (await navigator.clipboard.writeText(n), toast('Copied: paste it in Discord.'));
+      : (await navigator.clipboard.writeText(text), toast('Copied: paste it in Discord.'));
   } catch {}
 }
-const openGrid = (e) => {
-  (renderGrid(byId(e)),
+/** Draws the grid (or "Loading…") into the host with that id and asks the server for today's grid. */
+const openGrid = (hostId) => {
+  (renderGrid(byId(hostId)),
     send({
       t: 'grid',
     }));
@@ -5951,6 +6979,8 @@ const openGrid = (e) => {
   (byId('gridHelpBtn').onclick = () => {
     ((gridHelpOpen = !gridHelpOpen), renderGrid(byId('gridHost')));
   }));
+// ---------------------------------------------------------------- Higher or Lower (on the searching screen), the trophy room button
+// The Higher or Lower game (hilo.js) on the searching screen. showHiLo(visible) shows or hides it and scrolls it into view.
 const hiLo = createHiLo({
     host: byId('searchHilo'),
     el: el,
@@ -5959,14 +6989,14 @@ const hiLo = createHiLo({
     ROSTER: ROSTER,
     store: store,
   }),
-  showHiLo = (e) => {
-    const t = byId('searchHilo');
-    ((t.hidden = !e),
-      (byId('searchHiloBtn').textContent = e ? 'Hide Higher or Lower' : hiLo.label()),
-      e &&
+  showHiLo = (visible) => {
+    const host = byId('searchHilo');
+    ((host.hidden = !visible),
+      (byId('searchHiloBtn').textContent = visible ? 'Hide Higher or Lower' : hiLo.label()),
+      visible &&
         (hiLo.start(),
         requestAnimationFrame(() =>
-          t.scrollIntoView({
+          host.scrollIntoView({
             block: 'nearest',
             behavior: 'smooth',
           }),
@@ -5974,6 +7004,8 @@ const hiLo = createHiLo({
   };
 ((byId('searchHiloBtn').onclick = () => showHiLo(byId('searchHilo').hidden)),
   (byId('gridPickClose').onclick = () => (byId('gridPick').hidden = true)));
+// The trophy room asks the server ('trophies'; the answer goes to renderTrophyRoom). If the list still says "Loading…" after 8 s,
+// an error replaces it.
 let trophyLoadTimer = null;
 ((byId('trophyBtn').onclick = () => {
   (byId('trophyHead').replaceChildren(),
@@ -5989,97 +7021,118 @@ let trophyLoadTimer = null;
     }, 8e3)));
 }),
   (byId('trophyBack').onclick = () => show('builder')));
+// ---------------------------------------------------------------- my fighters
+// Mastery tiers, highest first: a fighter at the server's nickname tier (me.nickTier, else Master) or higher may get a nickname.
 const MASTERY_TIERS = ['Master', 'Platinum', 'Gold', 'Silver', 'Bronze'];
+/**
+ * The "my fighters" screen (#myStatsList), from me.mastery: species -> u (battles), k (K.O.s), w (wins), f (battles by format)
+ * and m (uses by move). Sorted by #myStatsSort: k (K.O.s), kpb (K.O.s a battle), wr (win rate), else battles; ties by battles.
+ * Each card: picture, name and nickname, types, mastery, the send-out shout (unlocked at Master mastery with three win stars),
+ * the nickname button (sends 'nick'), the numbers, the formats played and the four most used moves with their share.
+ */
 function renderMyStats() {
-  const e = me.mastery || {},
-    t = byId('myStatsSort').value,
-    n = Object.entries(e)
-      .filter(([a, s]) => INFO[a] && s.u > 0)
-      .map(([a, s]) => {
-        const l = Object.values(s.f || {}).reduce((r, d) => r + d, 0);
+  const masteryByKey = me.mastery || {},
+    sortBy = byId('myStatsSort').value,
+    fighters = Object.entries(masteryByKey)
+      .filter(([key, stats]) => INFO[key] && stats.u > 0)
+      .map(([key, stats]) => {
+        // f, w and m are counted only since 31 October, so the win rate is wins over the battles in f (-1: none counted yet).
+        const countedBattles = Object.values(stats.f || {}).reduce((sum, count) => sum + count, 0);
         return {
-          k: a,
-          m: s,
-          u: s.u,
-          ko: s.k || 0,
-          kpb: (s.k || 0) / s.u,
-          wr: l ? (s.w || 0) / l : -1,
-          since: l,
+          k: key,
+          m: stats,
+          u: stats.u,
+          ko: stats.k || 0,
+          kpb: (stats.k || 0) / stats.u,
+          wr: countedBattles ? (stats.w || 0) / countedBattles : -1,
+          since: countedBattles,
         };
       });
   if (
-    (n.sort(
-      (a, s) => (t === 'k' ? s.ko - a.ko : t === 'kpb' ? s.kpb - a.kpb : t === 'wr' ? s.wr - a.wr || s.since - a.since : 0) || s.u - a.u,
+    (fighters.sort(
+      (a, b) =>
+        (sortBy === 'k' ? b.ko - a.ko : sortBy === 'kpb' ? b.kpb - a.kpb : sortBy === 'wr' ? b.wr - a.wr || b.since - a.since : 0) ||
+        b.u - a.u,
     ),
-    (byId('myStatsNote').textContent = n.length
+    (byId('myStatsNote').textContent = fighters.length
       ? `Every battle but practice counts. Wins, formats and moves are counted from 31 October. Reach ${me.nickTier || 'Master'} mastery with a fighter to give it a nickname.`
       : ''),
-    !n.length)
+    !fighters.length)
   ) {
     byId('myStatsList').replaceChildren(el('p', 'muted', 'Play a battle and your fighters show up here.'));
     return;
   }
   byId('myStatsList').replaceChildren(
-    ...n.map((a) => {
-      const s = el('div', 'mscard'),
-        l = el('div', 'mshead'),
-        r = el('span', 'types');
-      for (const g of INFO[a.k].types || []) r.append(typeChip(g));
-      const d = el('div', 'msname');
-      (d.append(el('b', '', me.nicks?.[a.k] ? `${me.nicks[a.k]} (${displayName(a.k)})` : displayName(a.k)), r),
-        l.append(monImage(a.k, isShinyOn(a.k), skinOn(a.k)), d),
-        markMastery(l, a.k));
-      const c = masteryOf(a.m),
-        p = !!c && MASTERY_TIERS.indexOf(c[0]) <= MASTERY_TIERS.indexOf(me.nickTier || 'Master'),
-        u = shoutOf(a.k);
-      if (u) {
-        const g = c?.[0] === 'Master' && winStars(a.m.w) >= 3;
-        d.append(
-          el('div', 'small ' + (g ? 'msshout' : 'muted'), g ? `\u{1F5E3} "${u}"` : '🗣 Send-out shout: unlocks at Master mastery and ★★★'),
+    ...fighters.map((fighter) => {
+      const card = el('div', 'mscard'),
+        head = el('div', 'mshead'),
+        typeChips = el('span', 'types');
+      for (const type of INFO[fighter.k].types || []) typeChips.append(typeChip(type));
+      const nameBox = el('div', 'msname');
+      (nameBox.append(
+        el('b', '', me.nicks?.[fighter.k] ? `${me.nicks[fighter.k]} (${displayName(fighter.k)})` : displayName(fighter.k)),
+        typeChips,
+      ),
+        head.append(monImage(fighter.k, isShinyOn(fighter.k), skinOn(fighter.k)), nameBox),
+        markMastery(head, fighter.k));
+      const mastery = masteryOf(fighter.m),
+        canNickname = !!mastery && MASTERY_TIERS.indexOf(mastery[0]) <= MASTERY_TIERS.indexOf(me.nickTier || 'Master'),
+        shout = shoutOf(fighter.k);
+      if (shout) {
+        const shoutUnlocked = mastery?.[0] === 'Master' && winStars(fighter.m.w) >= 3;
+        nameBox.append(
+          el(
+            'div',
+            'small ' + (shoutUnlocked ? 'msshout' : 'muted'),
+            shoutUnlocked ? `\u{1F5E3} "${shout}"` : '🗣 Send-out shout: unlocks at Master mastery and ★★★',
+          ),
         );
       }
-      if (p) {
-        const g = el('button', 'small msnick', me.nicks?.[a.k] ? '✎ Nickname' : '✎ Give a nickname');
-        ((g.onclick = () => {
-          const $ = prompt(`A nickname for ${displayName(a.k)} (up to 12 letters; empty to remove it):`, me.nicks?.[a.k] || '');
-          $ != null &&
+      if (canNickname) {
+        const nickButton = el('button', 'small msnick', me.nicks?.[fighter.k] ? '✎ Nickname' : '✎ Give a nickname');
+        ((nickButton.onclick = () => {
+          const nickname = prompt(
+            `A nickname for ${displayName(fighter.k)} (up to 12 letters; empty to remove it):`,
+            me.nicks?.[fighter.k] || '',
+          );
+          nickname != null &&
             send({
               t: 'nick',
-              key: a.k,
-              name: $,
+              key: fighter.k,
+              name: nickname,
             });
         }),
-          d.append(g));
+          nameBox.append(nickButton));
       }
-      const h = el('div', 'msnums'),
-        m = (g, $) => {
-          const A = el('div', 'msnum');
-          return (A.append(el('b', '', g), el('span', '', $)), A);
+      const numbers = el('div', 'msnums'),
+        numberBox = (value, label) => {
+          const box = el('div', 'msnum');
+          return (box.append(el('b', '', value), el('span', '', label)), box);
         };
-      (h.append(
-        m(String(a.u), a.u === 1 ? 'battle' : 'battles'),
-        m(a.wr < 0 ? '–' : `${Math.round(a.wr * 100)}%`, 'won'),
-        m(String(a.ko), a.ko === 1 ? 'K.O.' : 'K.O.s'),
-        m(a.kpb.toFixed(1), 'K.O.s a battle'),
+      (numbers.append(
+        numberBox(String(fighter.u), fighter.u === 1 ? 'battle' : 'battles'),
+        numberBox(fighter.wr < 0 ? '–' : `${Math.round(fighter.wr * 100)}%`, 'won'),
+        numberBox(String(fighter.ko), fighter.ko === 1 ? 'K.O.' : 'K.O.s'),
+        numberBox(fighter.kpb.toFixed(1), 'K.O.s a battle'),
       ),
-        s.append(l, h));
-      const f = Object.entries(a.m.f || {}).sort((g, $) => $[1] - g[1]);
-      f.length && s.append(el('div', 'msfmt', f.map(([g, $]) => `${formatName(g)} ${$}`).join(' · ')));
-      const y = Object.entries(a.m.m || {}).sort((g, $) => $[1] - g[1]),
-        k = y.reduce((g, [, $]) => g + $, 0);
-      if (y.length) {
-        const g = el('div', 'msmoves');
-        for (const [$, A] of y.slice(0, 4)) {
-          const w = el('div', 'msmove'),
-            x = el('i');
-          ((x.style.width = `${Math.round((100 * A) / k)}%`),
-            w.append(noTranslateEl('span', '', $), el('span', 'msbar'), el('em', '', `${Math.round((100 * A) / k)}%`)),
-            w.children[1].append(x),
-            g.append(w));
+        card.append(head, numbers));
+      const formats = Object.entries(fighter.m.f || {}).sort((a, b) => b[1] - a[1]);
+      formats.length && card.append(el('div', 'msfmt', formats.map(([formatId, count]) => `${formatName(formatId)} ${count}`).join(' · ')));
+      const moves = Object.entries(fighter.m.m || {}).sort((a, b) => b[1] - a[1]),
+        totalUses = moves.reduce((sum, [, count]) => sum + count, 0);
+      if (moves.length) {
+        const moveList = el('div', 'msmoves');
+        for (const [move, uses] of moves.slice(0, 4)) {
+          const row = el('div', 'msmove'),
+            bar = el('i');
+          ((bar.style.width = `${Math.round((100 * uses) / totalUses)}%`),
+            row.append(noTranslateEl('span', '', move), el('span', 'msbar'), el('em', '', `${Math.round((100 * uses) / totalUses)}%`)),
+            row.children[1].append(bar),
+            moveList.append(row));
         }
-        s.append(g);
+        card.append(moveList);
       }
-      return s;
+      return card;
     }),
   );
 }
@@ -6087,26 +7140,32 @@ function renderMyStats() {
   (renderMyStats(), show('myStats'));
 }),
   (byId('towerBtn').onclick = () => towerUI.open()));
+// ---------------------------------------------------------------- solo modes: the Adventure button and the play page halves
+/**
+ * Adds the Adventure button once: in place of the solo page's "Play" label (#soloAdvCta), else after the Battle Tower button.
+ * Its first press imports adventure/ow.js and makes the overworld (kept in adventure), then each press opens it. Called on the
+ * server's welcome when the Adventure is open to the player, and below for ?adventure=1.
+ */
 function addAdvButton() {
   if (document.getElementById('advBtn')) return;
-  const e = document.getElementById('soloAdvCta'),
-    t = el('button', e ? 'solocta' : 'ghost', e ? 'Play' : 'Adventure');
-  ((t.id = 'advBtn'),
-    e ? e.replaceWith(t) : byId('towerBtn').after(t),
-    (t.onclick = async () => {
+  const soloCta = document.getElementById('soloAdvCta'),
+    button = el('button', soloCta ? 'solocta' : 'ghost', soloCta ? 'Play' : 'Adventure');
+  ((button.id = 'advBtn'),
+    soloCta ? soloCta.replaceWith(button) : byId('towerBtn').after(button),
+    (button.onclick = async () => {
       ((adventure ||= (await import('/adventure/ow.js')).createAdventureUI({
         $: byId,
         show: show,
-        sendMsg: (n) => send(n),
+        sendMsg: (message) => send(message),
         toast: toast,
         me: () => me,
         engine: loadCurrentEngine,
         linkDiscord: () => startDiscordLink(),
         trainers: () =>
-          TRAINERS.filter((n) => trainerOk(n.key, unlockProgress())).map((n) => ({
-            key: n.key,
-            name: n.name,
-            face: faceUrl(n.key),
+          TRAINERS.filter((trainer) => trainerOk(trainer.key, unlockProgress())).map((trainer) => ({
+            key: trainer.key,
+            name: trainer.name,
+            face: faceUrl(trainer.key),
           })),
       })),
         adventure.open());
@@ -6114,20 +7173,30 @@ function addAdvButton() {
 }
 (new URLSearchParams(location.search).get('adventure') === '1' && addAdvButton(),
   byId('ticketsBtn') && (byId('ticketsBtn').onclick = () => ticketsUI.open()));
-function playSplit(e) {
-  if (!(e !== 'solo' && e !== 'online')) {
-    ((byId('builder').dataset.split = e), (byId('soloPane').hidden = e !== 'solo'));
-    for (const t of byId('playSplit').querySelectorAll('[data-split]')) t.setAttribute('aria-selected', String(t.dataset.split === e));
+/**
+ * Shows the Solo or the Online half of the play page (#builder data-split, #soloPane) and marks its tab; remembered in
+ * localStorage 'pbr.split'. Any other value is ignored.
+ * @param {string} half  'solo' or 'online'
+ */
+function playSplit(half) {
+  if (!(half !== 'solo' && half !== 'online')) {
+    ((byId('builder').dataset.split = half), (byId('soloPane').hidden = half !== 'solo'));
+    for (const tab of byId('playSplit').querySelectorAll('[data-split]'))
+      tab.setAttribute('aria-selected', String(tab.dataset.split === half));
     try {
-      localStorage.setItem('pbr.split', e);
+      localStorage.setItem('pbr.split', half);
     } catch {}
   }
 }
-for (const e of byId('playSplit').querySelectorAll('[data-split]')) e.onclick = () => playSplit(e.dataset.split);
-for (const e of byId('soloPane').querySelectorAll('[data-click]')) e.onclick = () => byId(e.dataset.click)?.click();
-((byId('soloAdv').onclick = (e) => {
-  const t = document.getElementById('advBtn');
-  e.target === t || e.target.closest('a') || (t ? t.click() : toast('The Adventure is not open right now.'));
+for (const tab of byId('playSplit').querySelectorAll('[data-split]')) tab.onclick = () => playSplit(tab.dataset.split);
+// The solo page's cards press the button their data-click names. The Adventure card presses the Adventure button if there is
+// one (not when the press was on that button or a link). The page opens on Solo with ?adventure=1, else on the remembered half.
+for (const button of byId('soloPane').querySelectorAll('[data-click]')) button.onclick = () => byId(button.dataset.click)?.click();
+((byId('soloAdv').onclick = (event) => {
+  const advButton = document.getElementById('advBtn');
+  event.target === advButton ||
+    event.target.closest('a') ||
+    (advButton ? advButton.click() : toast('The Adventure is not open right now.'));
 }),
   playSplit(
     new URLSearchParams(location.search).get('adventure') === '1'
@@ -6142,38 +7211,46 @@ for (const e of byId('soloPane').querySelectorAll('[data-click]')) e.onclick = (
   ),
   (byId('myStatsSort').onchange = renderMyStats),
   (byId('myStatsBack').onclick = () => show('builder')));
+// ---------------------------------------------------------------- team preview (pick which fighters to bring)
 let teamPreview = null;
-function openTeamPreview(e) {
+/**
+ * The server's 'preview' message: both trainers see each other's team and pick the ones to bring. Keeps the offer as teamPreview
+ * (plus chosen: the picked team indexes in order, sent, ends: when the time runs out, oppReady), leaves any battle and shows the
+ * preview screen: their team, and your team as buttons that pick or drop.
+ * @param {object} offer  id, mode, format, bring (how many to bring), endsIn (ms), picked (already sent), theirs ({name, mons})
+ *   and mine ({mons, items, gimmick})
+ */
+function openTeamPreview(offer) {
   (game && leaveBattle(),
     (byId('endCard').hidden = true),
     (teamPreview = {
-      ...e,
+      ...offer,
       chosen: [],
-      sent: e.picked,
-      ends: performance.now() + e.endsIn,
+      sent: offer.picked,
+      ends: performance.now() + offer.endsIn,
       oppReady: false,
     }),
     (byId('pvInfo').textContent =
-      `${MODE_NAMES[e.mode] || 'Ranked'} ${formatName(e.format)}: you both see each other's six. Bring ${e.bring}; the other trainer doesn't see which until the battle.`),
-    (byId('pvTheirName').textContent = `${e.theirs.name}'s team`));
-  const t = (n, a) => {
-    const s = el('div', 'pvmon'),
-      l = el('span', 'pvtx'),
-      r = el('div', 'types');
-    for (const d of INFO[n]?.types || []) r.append(typeChip(d));
-    return (l.append(el('b', '', displayName(n)), r), s.append(monImage(n), l), a && s.append(a), s);
+      `${MODE_NAMES[offer.mode] || 'Ranked'} ${formatName(offer.format)}: you both see each other's six. Bring ${offer.bring}; the other trainer doesn't see which until the battle.`),
+    (byId('pvTheirName').textContent = `${offer.theirs.name}'s team`));
+  const monCard = (key, extra) => {
+    const card = el('div', 'pvmon'),
+      text = el('span', 'pvtx'),
+      types = el('div', 'types');
+    for (const type of INFO[key]?.types || []) types.append(typeChip(type));
+    return (text.append(el('b', '', displayName(key)), types), card.append(monImage(key), text), extra && card.append(extra), card);
   };
-  (byId('pvTheirs').replaceChildren(...e.theirs.mons.map((n) => t(n))),
+  (byId('pvTheirs').replaceChildren(...offer.theirs.mons.map((key) => monCard(key))),
     byId('pvMine').replaceChildren(
-      ...e.mine.mons.map((n, a) => {
-        const s = el('button', 'pvmon pick');
+      ...offer.mine.mons.map((key, index) => {
+        const button = el('button', 'pvmon pick');
         return (
-          (s.type = 'button'),
-          s.append(...t(n).childNodes, el('span', 'pvnum')),
-          e.mine.items?.[a] && s.append(heldItemIcon(e.mine.items[a])),
-          markMastery(s, n),
-          (s.onclick = () => togglePreviewPick(a)),
-          s
+          (button.type = 'button'),
+          button.append(...monCard(key).childNodes, el('span', 'pvnum')),
+          offer.mine.items?.[index] && button.append(heldItemIcon(offer.mine.items[index])),
+          markMastery(button, key),
+          (button.onclick = () => togglePreviewPick(index)),
+          button
         );
       }),
     ),
@@ -6182,122 +7259,145 @@ function openTeamPreview(e) {
     renderTeamPreview(),
     tickPreviewClock());
 }
-function togglePreviewPick(e) {
+/** Picks or drops your team member at an index; when enough are picked, a toast asks to drop one first. */
+function togglePreviewPick(index) {
   if (!teamPreview || teamPreview.sent) return;
-  const t = teamPreview.chosen.indexOf(e);
-  if (t >= 0) teamPreview.chosen.splice(t, 1);
-  else if (teamPreview.chosen.length < teamPreview.bring) teamPreview.chosen.push(e);
+  const position = teamPreview.chosen.indexOf(index);
+  if (position >= 0) teamPreview.chosen.splice(position, 1);
+  else if (teamPreview.chosen.length < teamPreview.bring) teamPreview.chosen.push(index);
   else {
     toast(`Bring ${teamPreview.bring}: tap one of your picks to drop it first.`);
     return;
   }
   renderTeamPreview();
 }
+/** The preview's picks (numbered, the first one leads), the gimmick row when its member is picked, Ready and the status line. */
 function renderTeamPreview() {
-  const e = teamPreview;
-  if (!e) return;
-  [...byId('pvMine').children].forEach((a, s) => {
-    const l = e.chosen.indexOf(s);
-    (a.classList.toggle('on', l >= 0),
-      (a.querySelector('.pvnum').textContent = l >= 0 ? String(l + 1) : ''),
-      a.querySelector('.pvnum').classList.toggle('lead', l === 0),
-      (a.disabled = e.sent));
+  const preview = teamPreview;
+  if (!preview) return;
+  [...byId('pvMine').children].forEach((button, index) => {
+    const order = preview.chosen.indexOf(index);
+    (button.classList.toggle('on', order >= 0),
+      (button.querySelector('.pvnum').textContent = order >= 0 ? String(order + 1) : ''),
+      button.querySelector('.pvnum').classList.toggle('lead', order === 0),
+      (button.disabled = preview.sent));
   });
-  const t = e.mine.gimmick,
-    n = t && e.chosen.includes(t.mon);
-  ((byId('pvMegaRow').hidden = !n),
-    n &&
+  const gimmick = preview.mine.gimmick,
+    gimmickBrought = gimmick && preview.chosen.includes(gimmick.mon);
+  ((byId('pvMegaRow').hidden = !gimmickBrought),
+    gimmickBrought &&
       (byId('pvMegaTxt').textContent =
-        `${gimmickName(e.mine.mons[t.mon], gimmickFormOf(e.mine.mons[t.mon], t.form), 'Mega Evolve')}: ${displayName(e.mine.mons[t.mon])}`),
-    (byId('pvGo').disabled = e.sent || e.chosen.length !== e.bring),
-    (byId('pvGo').textContent = e.sent ? 'Ready ✓' : 'Ready'),
-    (byId('pvState').textContent = e.sent
-      ? e.oppReady
+        `${gimmickName(preview.mine.mons[gimmick.mon], gimmickFormOf(preview.mine.mons[gimmick.mon], gimmick.form), 'Mega Evolve')}: ${displayName(preview.mine.mons[gimmick.mon])}`),
+    (byId('pvGo').disabled = preview.sent || preview.chosen.length !== preview.bring),
+    (byId('pvGo').textContent = preview.sent ? 'Ready ✓' : 'Ready'),
+    (byId('pvState').textContent = preview.sent
+      ? preview.oppReady
         ? 'Both ready: starting…'
         : 'Waiting for the other trainer…'
-      : e.oppReady
+      : preview.oppReady
         ? 'The other trainer is ready.'
-        : `Pick ${e.bring - e.chosen.length} more`));
+        : `Pick ${preview.bring - preview.chosen.length} more`));
 }
+/** The preview's countdown, every 250 ms while the preview screen shows. At 0 it locks the picks (sent) but sends nothing. */
 function tickPreviewClock() {
-  const e = teamPreview;
-  if (!e || document.body.dataset.screen !== 'preview') return;
-  const t = Math.max(0, Math.ceil((e.ends - performance.now()) / 1e3));
-  ((byId('pvClock').textContent = `0:${String(t).padStart(2, '0')}`),
-    byId('pvClock').classList.toggle('warn', t <= 10),
-    t === 0 && !e.sent && ((e.sent = true), renderTeamPreview()),
+  const preview = teamPreview;
+  if (!preview || document.body.dataset.screen !== 'preview') return;
+  const secondsLeft = Math.max(0, Math.ceil((preview.ends - performance.now()) / 1e3));
+  ((byId('pvClock').textContent = `0:${String(secondsLeft).padStart(2, '0')}`),
+    byId('pvClock').classList.toggle('warn', secondsLeft <= 10),
+    secondsLeft === 0 && !preview.sent && ((preview.sent = true), renderTeamPreview()),
     setTimeout(tickPreviewClock, 250));
 }
+// Ready: sends 'pick' with the chosen team indexes (in order) and the gimmick member's index if it is brought and the box is ticked.
 byId('pvGo').onclick = () => {
-  const e = teamPreview;
-  if (!e || e.sent || e.chosen.length !== e.bring) return;
-  e.sent = true;
-  const t = e.mine.gimmick;
+  const preview = teamPreview;
+  if (!preview || preview.sent || preview.chosen.length !== preview.bring) return;
+  preview.sent = true;
+  const gimmick = preview.mine.gimmick;
   (send({
     t: 'pick',
-    id: e.id,
-    mons: e.chosen,
-    mega: t && e.chosen.includes(t.mon) && byId('pvMega').checked ? t.mon : null,
+    id: preview.id,
+    mons: preview.chosen,
+    mega: gimmick && preview.chosen.includes(gimmick.mon) && byId('pvMega').checked ? gimmick.mon : null,
   }),
     renderTeamPreview());
 };
-function medalIcon(e, t) {
-  const n = el('span', 'medal' + (e ? '' : ' locked')),
-    a = e ? LEVEL_COLORS[Math.min(e, LEVEL_COLORS.length) - 1] : '#3a3766',
-    s = `mg${e}`;
+// ---------------------------------------------------------------- trophy room (medallions)
+/**
+ * A medallion drawing (SVG) in its level's colour, grey when locked. maxLevel is not used. Medallions of one level share their
+ * gradient id (mg + level); the gradients are the same, so it does no harm.
+ * @param {number} level  0 (locked) to the medallion's highest level
+ * @param {number} maxLevel
+ * @returns {HTMLElement}
+ */
+function medalIcon(level, maxLevel) {
+  const medal = el('span', 'medal' + (level ? '' : ' locked')),
+    color = level ? LEVEL_COLORS[Math.min(level, LEVEL_COLORS.length) - 1] : '#3a3766',
+    gradientId = `mg${level}`;
   return (
-    (n.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${s}" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#fff" stop-opacity="${e ? 0.9 : 0.15}"/><stop offset=".38" stop-color="${a}"/><stop offset="1" stop-color="${a}" stop-opacity=".6"/></radialGradient></defs><path d="M13 1h9l-4 17h-9zM26 1h9l3 17h-9z" fill="${e ? '#e3262f' : '#2a2850'}"/><path d="M17 1h5l-4 17h-5z" fill="${e ? '#ff6b72' : '#34315e'}"/><circle cx="24" cy="31" r="16" fill="#0b0a15"/><circle cx="24" cy="31" r="14" fill="url(#${s})"/><circle cx="24" cy="31" r="10" fill="none" stroke="#0b0a15" stroke-opacity=".3" stroke-width="1.5"/><path d="M24 24l2 4.1 4.5.6-3.3 3.1.8 4.5-4-2.1-4 2.1.8-4.5-3.3-3.1 4.5-.6z" fill="${e ? '#fff' : '#4d4a80'}" fill-opacity="${e ? 0.92 : 1}"/></svg>`),
-    n
+    (medal.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${gradientId}" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#fff" stop-opacity="${level ? 0.9 : 0.15}"/><stop offset=".38" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".6"/></radialGradient></defs><path d="M13 1h9l-4 17h-9zM26 1h9l3 17h-9z" fill="${level ? '#e3262f' : '#2a2850'}"/><path d="M17 1h5l-4 17h-5z" fill="${level ? '#ff6b72' : '#34315e'}"/><circle cx="24" cy="31" r="16" fill="#0b0a15"/><circle cx="24" cy="31" r="14" fill="url(#${gradientId})"/><circle cx="24" cy="31" r="10" fill="none" stroke="#0b0a15" stroke-opacity=".3" stroke-width="1.5"/><path d="M24 24l2 4.1 4.5.6-3.3 3.1.8 4.5-4-2.1-4 2.1.8-4.5-3.3-3.1 4.5-.6z" fill="${level ? '#fff' : '#4d4a80'}" fill-opacity="${level ? 0.92 : 1}"/></svg>`),
+    medal
   );
 }
-function renderTrophyRoom(e, t) {
-  const n = Math.floor(completion(e, t) * 1e3) / 10,
-    a = el('div', 'ring');
-  (a.style.setProperty('--p', n), a.append(el('b', '', `${n}%`), el('span', 'muted small', 'complete')));
-  const s = ACHIEVEMENTS.reduce((c, p) => c + progress(p, e, t).level, 0),
-    l = ACHIEVEMENTS.reduce((c, p) => c + progress(p, e, t).max, 0),
-    r = el('div');
-  (r.append(
-    el('h2', '', `${s} of ${l} medallions`),
+/**
+ * The server's 'trophies' answer: the trophy room. The completion ring and the medallion count on top, then the medallions by
+ * group, each with its level pips, a bar to the next step and the next goal (or "Complete").
+ * @param {object} stats  the player's lifetime stats (achievements.js reads them)
+ * @param {number} fighterCount  some medallion steps depend on how many fighters the game has
+ */
+function renderTrophyRoom(stats, fighterCount) {
+  const percent = Math.floor(completion(stats, fighterCount) * 1e3) / 10,
+    ring = el('div', 'ring');
+  (ring.style.setProperty('--p', percent), ring.append(el('b', '', `${percent}%`), el('span', 'muted small', 'complete')));
+  const levels = ACHIEVEMENTS.reduce((sum, achievement) => sum + progress(achievement, stats, fighterCount).level, 0),
+    maxLevels = ACHIEVEMENTS.reduce((sum, achievement) => sum + progress(achievement, stats, fighterCount).max, 0),
+    summary = el('div');
+  (summary.append(
+    el('h2', '', `${levels} of ${maxLevels} medallions`),
     el('p', 'muted', 'Lifetime goals: they never reset. Every level you earn moves the room closer to 100%.'),
   ),
-    byId('trophyHead').replaceChildren(a, r));
-  const d = [...new Set(ACHIEVEMENTS.map((c) => c.group))];
+    byId('trophyHead').replaceChildren(ring, summary));
+  const groups = [...new Set(ACHIEVEMENTS.map((achievement) => achievement.group))];
   byId('trophyList').replaceChildren(
-    ...d.map((c) => {
-      const p = el('section', 'tgroup');
-      p.append(el('h3', '', c));
-      const u = el('div', 'tgrid');
-      for (const h of ACHIEVEMENTS.filter((m) => m.group === c)) {
-        const m = progress(h, e, t),
-          f = el('div', 'tcard' + (m.level === m.max ? ' maxed' : '')),
-          y = el('div', 'tbar'),
-          k = el('i');
-        ((k.style.width = m.next == null ? '100%' : `${Math.min(100, ((m.value - m.prev) / (m.next - m.prev)) * 100)}%`), y.append(k));
-        const g = el('div', 'pips');
-        for (let A = 0; A < m.max; A++) {
-          const w = el('i');
-          (A < m.level && (w.style.background = LEVEL_COLORS[Math.min(A, LEVEL_COLORS.length - 1)]), g.append(w));
+    ...groups.map((group) => {
+      const section = el('section', 'tgroup');
+      section.append(el('h3', '', group));
+      const cardGrid = el('div', 'tgrid');
+      for (const achievement of ACHIEVEMENTS.filter((entry) => entry.group === group)) {
+        const result = progress(achievement, stats, fighterCount),
+          card = el('div', 'tcard' + (result.level === result.max ? ' maxed' : '')),
+          bar = el('div', 'tbar'),
+          fill = el('i');
+        ((fill.style.width =
+          result.next == null ? '100%' : `${Math.min(100, ((result.value - result.prev) / (result.next - result.prev)) * 100)}%`),
+          bar.append(fill));
+        const pips = el('div', 'pips');
+        for (let i = 0; i < result.max; i++) {
+          const pip = el('i');
+          (i < result.level && (pip.style.background = LEVEL_COLORS[Math.min(i, LEVEL_COLORS.length - 1)]), pips.append(pip));
         }
-        const $ = el('div', 'ttxt');
-        ($.append(
-          el('b', '', h.name),
+        const textBox = el('div', 'ttxt');
+        (textBox.append(
+          el('b', '', achievement.name),
           el(
             'span',
             'small',
-            m.next == null ? `Complete \xB7 ${h.text(m.prev, t)}` : `${m.text} \xB7 ${Math.min(m.value, m.next)}/${m.next}`,
+            result.next == null
+              ? `Complete \xB7 ${achievement.text(result.prev, fighterCount)}`
+              : `${result.text} \xB7 ${Math.min(result.value, result.next)}/${result.next}`,
           ),
-          y,
-          g,
+          bar,
+          pips,
         ),
-          f.append(medalIcon(m.level, m.max), $),
-          u.append(f));
+          card.append(medalIcon(result.level, result.max), textBox),
+          cardGrid.append(card));
       }
-      return (p.append(u), p);
+      return (section.append(cardGrid), section);
     }),
   );
 }
 byId('boardBack').onclick = () => show('builder');
+// ---------------------------------------------------------------- searching for a battle
 const SEARCH_TIPS = [
   'Your fighters fight on their own. Step in to switch, Mega Evolve or call a move.',
   'A glowing move button is ready and in range: press it (or 1–4) and it fires as soon as the current attack ends.',
@@ -6310,55 +7410,64 @@ const SEARCH_TIPS = [
 ];
 let searchStartedAt = 0,
   searchRun = 0;
-function showSearching(e) {
-  (show('searching'), (searchStartedAt = Date.now()), renderSearching(e), showHiLo(true));
+/** Shows the searching screen (with Higher or Lower) for a team's species keys (default: the team being built). */
+function showSearching(mons) {
+  (show('searching'), (searchStartedAt = Date.now()), renderSearching(mons), showHiLo(true));
 }
-function renderSearching(e = currentTeam().mons) {
-  const t = ++searchRun;
-  (byId('searchTeam').replaceChildren(...e.map((a) => monImage(a, isShinyOn(a), skinOn(a)))),
+/** The searching screen's team pictures, a random tip, then each second the format, the rank and the time searching. */
+function renderSearching(mons = currentTeam().mons) {
+  const run = ++searchRun;
+  (byId('searchTeam').replaceChildren(...mons.map((key) => monImage(key, isShinyOn(key), skinOn(key)))),
     (byId('searchTip').textContent = SEARCH_TIPS[Math.floor(Math.random() * SEARCH_TIPS.length)]));
-  const n = () => {
-    if (byId('searching').hidden || t !== searchRun) return;
-    const a = Math.floor((Date.now() - searchStartedAt) / 1e3);
+  // stops when the screen is hidden or a newer search started; a new tip every 6 s
+  const tick = () => {
+    if (byId('searching').hidden || run !== searchRun) return;
+    const seconds = Math.floor((Date.now() - searchStartedAt) / 1e3);
     (byId('searchInfo').replaceChildren(
       el('span', 'schip', formatName(formatKey())),
       el('span', 'schip', mode === 'ranked' ? rankText(me.ladder[formatKey()], formatKey()) || 'Ranked' : 'Unranked'),
-      el('b', 'stime', minutesText(a)),
+      el('b', 'stime', minutesText(seconds)),
     ),
-      a &&
-        a % 6 === 0 &&
+      seconds &&
+        seconds % 6 === 0 &&
         (byId('searchTip').textContent = SEARCH_TIPS[(SEARCH_TIPS.indexOf(byId('searchTip').textContent) + 1) % SEARCH_TIPS.length]),
-      setTimeout(n, 1e3));
+      setTimeout(tick, 1e3));
   };
-  n();
+  tick();
 }
+// ---------------------------------------------------------------- the battle view: quality, 2D, 3D and the turned view
 let game = null,
   lastBattleSetup = null,
   queuedTeam = null;
+// ?q=low or ?q=high in the address sets the graphics quality (store 'quality'). Without a setting, light graphics (liteMode) are
+// guessed: 'autoLite' (set after slow frames, see noteSlowFrame), else 4 cores or less, 4 GB or less, or Android with 6 GB or less.
 const qualityParam = new URLSearchParams(location.search).get('q');
 (qualityParam === 'low' || qualityParam === 'high') && store.set('quality', qualityParam);
 let oddFrame = 0,
   liteMode = (() => {
-    const e = store.get('quality', null);
-    return e
-      ? e === 'low'
+    const quality = store.get('quality', null);
+    return quality
+      ? quality === 'low'
       : store.get('autoLite', false)
         ? true
         : (navigator.hardwareConcurrency || 8) <= 4 ||
           (navigator.deviceMemory || 8) <= 4 ||
           (/Android/.test(navigator.userAgent) && (navigator.deviceMemory || 8) <= 6);
   })();
+// renderScale: the 2D view's drawing scale. useTurnedView: the turned view for upright phones (never: TURNED_VIEW_ENABLED is false,
+// so setRender's makeTurnedView branch, turnedViewHeight and the turned half of onViewportResize never run).
 const renderScale = () => {
-    const e = store.get('quality', null);
-    if (e === 'low') return 0.5;
-    if (e === 'high') return 1;
+    const quality = store.get('quality', null);
+    if (quality === 'low') return 0.5;
+    if (quality === 'high') return 1;
     if (store.get('autoLite', false)) return 0.5;
-    const t = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4,
-      n = Math.min(screen.width, screen.height) * devicePixelRatio < 1300;
-    return t || n ? 0.5 : 1;
+    const weakDevice = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4,
+      smallScreen = Math.min(screen.width, screen.height) * devicePixelRatio < 1300;
+    return weakDevice || smallScreen ? 0.5 : 1;
   },
   TURNED_VIEW_ENABLED = false,
   useTurnedView = () => TURNED_VIEW_ENABLED && innerWidth <= 700 && innerHeight > innerWidth * 1.15;
+// ?3d=1 in the address turns the 3D view on (store 'view3d'). isOverworld25D: the adventure's 2.5D look (localStorage 'pbr.hl25').
 /[?&]3d=1\b/.test(location.search) && store.set('view3d', true);
 const wants3d = () => store.get('view3d', false),
   isOverworld25D = () => {
@@ -6368,186 +7477,224 @@ const wants3d = () => store.get('view3d', false),
       return false;
     }
   };
+// view3dImport: the import of view3d/index.js. view3d: the 3D view on screen (also window.pb3d, for debugging).
 let view3dImport = null,
   view3d = null;
 const dispose3dView = () => {
-  const e = view3d;
-  ((view3d = null), e?.dispose?.());
+  const oldView = view3d;
+  ((view3d = null), oldView?.dispose?.());
 };
-async function start3dView(e, t) {
-  const n = (e.tok3d = (e.tok3d || 0) + 1);
+/**
+ * Loads view3d/index.js and puts a 3D view over the battle canvas. match.tok3d counts view changes: a view that finishes loading
+ * after another change, or for a battle no longer on screen, is thrown away. If it fails, the battle goes back to 2D.
+ * @param {object} match  the battle being played or watched (game)
+ * @param {object} viewOptions  the view's options (banner text, viewer, winner, scale, plates)
+ */
+async function start3dView(match, viewOptions) {
+  const token = (match.tok3d = (match.tok3d || 0) + 1);
   try {
-    const a = await (view3dImport ||= import('/view3d/index.js'));
-    if (!a.supported()) return;
-    const s = await a.make3DView(byId('c'), e.b, e.E, {
-      ...t,
-      camera: e.cam3d || 'chase',
-      cardsOnly: !!e.cards3d,
+    const view3dModule = await (view3dImport ||= import('/view3d/index.js'));
+    if (!view3dModule.supported()) return;
+    const view = await view3dModule.make3DView(byId('c'), match.b, match.E, {
+      ...viewOptions,
+      camera: match.cam3d || 'chase',
+      cardsOnly: !!match.cards3d,
     });
-    if (game !== e || e.tok3d !== n || !e.view3d) {
-      (s.dispose(), game === e && e.tok3d === n && setRender(e));
+    if (game !== match || match.tok3d !== token || !match.view3d) {
+      (view.dispose(), game === match && match.tok3d === token && setRender(match));
       return;
     }
-    (dispose3dView(), (view3d = e.render = s), (window.pb3d = s));
-  } catch (a) {
-    (console.warn('[3d] back to 2D:', a), game === e && e.tok3d === n && ((e.view3d = false), setRender(e)));
+    (dispose3dView(), (view3d = match.render = view), (window.pb3d = view));
+  } catch (error) {
+    (console.warn('[3d] back to 2D:', error), game === match && match.tok3d === token && ((match.view3d = false), setRender(match)));
   }
 }
-const viewModeLabel = (e) => (e.render?.is3d ? `3d-${e.render.camera?.() || 'chase'}` : '2d') + (liteMode ? '-lite' : '');
+// The battle's view as text ('2d' or '3d-<camera>', '-lite' on light graphics); sent with the 'hash' checks.
+const viewModeLabel = (match) => (match.render?.is3d ? `3d-${match.render.camera?.() || 'chase'}` : '2d') + (liteMode ? '-lite' : '');
+// An empty function that nothing calls.
 function unusedNoop() {}
-function setRender(e) {
-  (e.render?.dispose?.(), dispose3dView(), (e.tok3d = (e.tok3d || 0) + 1));
-  const t = e.E,
-    n = useTurnedView() && !!t.makeTurnedView,
-    a = {
-      bannerText: () => e.bannerText,
-      viewer: () => (e.replay ? -1 : e.side),
-      winner: () => e.ended?.winner,
+/**
+ * Makes the battle's view on #c: the turned view on upright phones (never, see useTurnedView), else the 2D view, then a 3D view
+ * over it if wanted and the engine can (not in doubles). Adventure battles use 3D when the overworld's 2.5D look is on (cards
+ * only), with the broadcast camera; other battles use store 'view3d' and 'cam3d' (default chase).
+ * @param {object} match
+ */
+function setRender(match) {
+  (match.render?.dispose?.(), dispose3dView(), (match.tok3d = (match.tok3d || 0) + 1));
+  const engine = match.E,
+    turned = useTurnedView() && !!engine.makeTurnedView,
+    viewOptions = {
+      bannerText: () => match.bannerText,
+      viewer: () => (match.replay ? -1 : match.side),
+      winner: () => match.ended?.winner,
     },
-    s = e.side < 0 ? 0 : e.side;
-  ((e.turned = n ? (s === 0 ? -Math.PI / 2 : Math.PI / 2) : 0),
-    document.body.classList.toggle('tallplay', n),
-    n
-      ? (e.render = t.makeTurnedView(byId('c'), e.b, {
-          ...a,
-          bottom: s,
+    bottomSide = match.side < 0 ? 0 : match.side;
+  ((match.turned = turned ? (bottomSide === 0 ? -Math.PI / 2 : Math.PI / 2) : 0),
+    document.body.classList.toggle('tallplay', turned),
+    turned
+      ? (match.render = engine.makeTurnedView(byId('c'), match.b, {
+          ...viewOptions,
+          bottom: bottomSide,
           height: turnedViewHeight(),
         }))
-      : (e.render = t.makeView(byId('c'), e.b, {
-          ...a,
+      : (match.render = engine.makeView(byId('c'), match.b, {
+          ...viewOptions,
           scale: renderScale(),
           plates: () => innerWidth > 700,
         })),
-    e.local?.adv && e.view3d === void 0 && ((e.view3d = isOverworld25D()), (e.cards3d = e.view3d), (e.cam3d = 'broadcast')),
-    (e.view3d ??= wants3d()),
-    (e.cam3d ??= store.get('cam3d', 'chase')),
-    !n &&
-      !e.dbl &&
-      t.makeBridge3D &&
-      e.view3d &&
-      start3dView(e, {
-        ...a,
+    match.local?.adv &&
+      match.view3d === void 0 &&
+      ((match.view3d = isOverworld25D()), (match.cards3d = match.view3d), (match.cam3d = 'broadcast')),
+    (match.view3d ??= wants3d()),
+    (match.cam3d ??= store.get('cam3d', 'chase')),
+    !turned &&
+      !match.dbl &&
+      engine.makeBridge3D &&
+      match.view3d &&
+      start3dView(match, {
+        ...viewOptions,
         scale: renderScale(),
         plates: () => innerWidth > 700,
       }),
-    (e.tall = n));
+    (match.tall = turned));
 }
+// The turned view's canvas height (in its 1080-wide drawing space) that fits between the stage bar and the controls: at least 40%
+// of the screen. The observer below and onViewportResize keep it fitted; onViewportResize also switches between the views.
 const turnedViewHeight = () => {
-  const e = byId('stage').clientWidth || innerWidth,
-    t = document.querySelector('#battle .stagebar')?.offsetHeight || 40,
-    n = byId('controls').hidden ? 0 : byId('controls').offsetHeight,
-    a = window.visualViewport?.height || innerHeight,
-    s = Math.max(a * 0.4, a - t - n - 2);
-  return Math.round((1080 * s) / e);
+  const stageWidth = byId('stage').clientWidth || innerWidth,
+    barHeight = document.querySelector('#battle .stagebar')?.offsetHeight || 40,
+    controlsHeight = byId('controls').hidden ? 0 : byId('controls').offsetHeight,
+    viewportHeight = window.visualViewport?.height || innerHeight,
+    canvasHeight = Math.max(viewportHeight * 0.4, viewportHeight - barHeight - controlsHeight - 2);
+  return Math.round((1080 * canvasHeight) / stageWidth);
 };
 new ResizeObserver(() => {
-  const e = game;
-  if (e?.tall && e.render?.resize) {
-    const t = turnedViewHeight();
-    Math.abs(t - byId('c').height) > 4 && e.render.resize(t);
+  const match = game;
+  if (match?.tall && match.render?.resize) {
+    const height = turnedViewHeight();
+    Math.abs(height - byId('c').height) > 4 && match.render.resize(height);
   }
 }).observe(byId('controls'));
 const onViewportResize = () => {
-  const e = game;
-  !e?.b ||
-    !e.render ||
-    (useTurnedView() !== !!e.tall ? (setRender(e), e.side >= 0 && buildBench()) : e.tall && e.render.resize?.(turnedViewHeight()));
+  const match = game;
+  !match?.b ||
+    !match.render ||
+    (useTurnedView() !== !!match.tall
+      ? (setRender(match), match.side >= 0 && buildBench())
+      : match.tall && match.render.resize?.(turnedViewHeight()));
 };
 (addEventListener('resize', onViewportResize), window.visualViewport?.addEventListener('resize', onViewportResize));
+// ---------------------------------------------------------------- starting a battle
 const READY_ANYWAY_MS = 3e4;
-async function startGame(e, t) {
+/**
+ * Starts a battle: online (the server's 'match'), local (tower, dojo, adventure) or a replay. Makes the game object (id, side: -1
+ * when watching, me: own seat, teams, inputs by frame, upTo: the frame the server has reached, the wishes not yet confirmed,
+ * ended, resyncs, ...), sends the player's settings that differ from the defaults (auto-attack off, auto-guard off, manual on),
+ * shows the battle screen and the VS screen,
+ * says 'ready' to the server, loads the engine and assets (3 tries), builds the battle, its view and its sound, and the YOU tag.
+ * @param {object} setup  the match message: id, side, me, teams, format, mode, arena, seed, inputs, upTo, startIn, rejoin, replay,
+ *   local, series, bundle, random, quiet
+ * @param {object} [preloadedEngine]  an engine already loaded (replays)
+ */
+async function startGame(setup, preloadedEngine) {
   game?.audio?.stop();
-  const n = game?.id === e.id ? game.resyncs : resyncCount(e.id),
-    a =
-      game?.id === e.id
+  const resyncs = game?.id === setup.id ? game.resyncs : resyncCount(setup.id),
+    keptView =
+      game?.id === setup.id
         ? {
             view3d: game.view3d,
             cam3d: game.cam3d,
           }
         : {};
-  ((lastMatchId = e.id),
+  ((lastMatchId = setup.id),
     (game = {
-      id: e.id,
-      side: e.side,
-      me: e.me ?? e.side,
+      id: setup.id,
+      side: setup.side,
+      me: setup.me ?? setup.side,
       b: null,
-      teams: e.teams,
+      teams: setup.teams,
       inputs: new Map(),
-      upTo: e.upTo || 0,
+      upTo: setup.upTo || 0,
       wantSwitch: null,
       wantMega: false,
       ended: null,
       post: 0,
-      format: e.format,
-      lk: formatKey(e.format, !!e.random),
-      resyncs: n,
-      ...a,
-      quietTo: (e.rejoin && e.upTo) || 0,
-      replay: e.replay || null,
-      local: e.local || null,
-      series: e.series || null,
+      format: setup.format,
+      lk: formatKey(setup.format, !!setup.random),
+      resyncs: resyncs,
+      ...keptView,
+      // after a rejoin, desyncs up to the frame the battle was at are ignored (onDesync)
+      quietTo: (setup.rejoin && setup.upTo) || 0,
+      replay: setup.replay || null,
+      local: setup.local || null,
+      series: setup.series || null,
+      // every input of a local battle (handleLocalMessage), handed on with the result (endLocalBattle)
       all: [],
     }),
-    (game.seat = e.me ?? e.side),
-    (game.mine = e.side >= 0 ? e.teams[e.me ?? e.side] : null),
-    (game.dbl = !!e.teams[0]?.slots),
-    (game.ffa = e.format === 'ffa'),
+    (game.seat = setup.me ?? setup.side),
+    (game.mine = setup.side >= 0 ? setup.teams[setup.me ?? setup.side] : null),
+    (game.dbl = !!setup.teams[0]?.slots),
+    (game.ffa = setup.format === 'ffa'),
     (game.slots = game.mine?.slots || [0]),
     (game.spot = game.slots[0]),
     (game.aim = {}),
-    e.side >= 0 &&
-      !e.local &&
+    setup.side >= 0 &&
+      !setup.local &&
+      // kept for "play again"; Pick 4 keeps the whole team that was queued, not the four that were brought
       (lastBattleSetup = {
-        format: e.format,
+        format: setup.format,
         team:
-          e.format === 'pick4' && queuedTeam?.mons.length > (game.mine?.mons.length || 0)
+          setup.format === 'pick4' && queuedTeam?.mons.length > (game.mine?.mons.length || 0)
             ? queuedTeam
-            : e.format === 'pick4' &&
+            : setup.format === 'pick4' &&
                 lastBattleSetup?.format === 'pick4' &&
                 lastBattleSetup.team.mons.length > (game.mine?.mons.length || 0)
               ? lastBattleSetup.team
               : game.mine,
-        mode: e.mode || 'ranked',
-        level: e.mode === 'practice' ? e.teams.find((m) => m.bot)?.level : void 0,
-        random: !!e.random,
+        mode: setup.mode || 'ranked',
+        level: setup.mode === 'practice' ? setup.teams.find((team) => team.bot)?.level : void 0,
+        random: !!setup.random,
       }));
-  for (const m of e.inputs || []) addInput(m);
-  const s = (m, f, y) => (e.local?.adv ? store.get('adv' + m, store.get(f, y)) : store.get(f, y)),
-    l = e.local?.adv && game.dbl ? game.slots.slice(0, 1) : game.slots;
-  if (e.side >= 0 && !e.replay && !s('AutoAtk', 'autoAtk', true))
-    for (const m of l)
+  for (const input of setup.inputs || []) addInput(input);
+  // The adventure has its own auto-attack, auto-guard and manual settings ('advAutoAtk', ...), falling back to the main ones.
+  // In adventure doubles they are sent for the first slot only.
+  const setting = (advKey, key, fallback) =>
+      setup.local?.adv ? store.get('adv' + advKey, store.get(key, fallback)) : store.get(key, fallback),
+    settingSlots = setup.local?.adv && game.dbl ? game.slots.slice(0, 1) : game.slots;
+  if (setup.side >= 0 && !setup.replay && !setting('AutoAtk', 'autoAtk', true))
+    for (const slot of settingSlots)
       send({
         t: 'input',
         kind: 'autoatk',
         on: false,
         ...(game.dbl
           ? {
-              slot: m,
+              slot: slot,
             }
           : {}),
       });
-  if (e.side >= 0 && !e.replay && !s('AutoGuard', 'autoGuard', true))
-    for (const m of l)
+  if (setup.side >= 0 && !setup.replay && !setting('AutoGuard', 'autoGuard', true))
+    for (const slot of settingSlots)
       send({
         t: 'input',
         kind: 'autoguard',
         on: false,
         ...(game.dbl
           ? {
-              slot: m,
+              slot: slot,
             }
           : {}),
       });
-  if (e.side >= 0 && !e.replay && !e.rejoin && s('Manual', 'manualDefault', false))
-    for (const m of l)
-      (((game.manualWish ||= {})[game.dbl ? m : 0] = true),
+  if (setup.side >= 0 && !setup.replay && !setup.rejoin && setting('Manual', 'manualDefault', false))
+    for (const slot of settingSlots)
+      (((game.manualWish ||= {})[game.dbl ? slot : 0] = true),
         send({
           t: 'input',
           kind: 'manual',
           on: true,
           ...(game.dbl
             ? {
-                slot: m,
+                slot: slot,
               }
             : {}),
         }));
@@ -6558,9 +7705,9 @@ async function startGame(e, t) {
     autoFullscreen(),
     (byId('endCard').hidden = true),
     (byId('surrenderBtn').hidden = true),
-    (byId('replayBar').hidden = !e.replay),
+    (byId('replayBar').hidden = !setup.replay),
     byId('stage').classList.remove('dim'),
-    (byId('controls').hidden = e.side < 0),
+    (byId('controls').hidden = setup.side < 0),
     (byId('notice').hidden = true),
     (byId('youTag').hidden = true),
     (byId('clock').hidden = true),
@@ -6573,72 +7720,82 @@ async function startGame(e, t) {
     byId('bench').replaceChildren(),
     (byId('megaBtn').hidden = true),
     byId('mini').replaceChildren());
-  const r = game;
-  r.startAt = e.startIn == null ? null : performance.now() + e.startIn;
-  const d = e.local?.adv && e.local.trainer,
-    c = !!d && MAJOR_TRAINER.test(d.id || '');
-  (e.local && (e.local.plain = !!d && !c),
-    (e.quiet || e.local?.wild || e.local?.plain) && (byId('vs').hidden = true),
-    e.local?.plain ? (game.advBanner = e) : e.rejoin ? ((byId('vs').hidden = true), (byId('reconnect').hidden = false)) : renderVsIntro(e));
-  const p = () => {
-    game !== r ||
-      r.side < 0 ||
-      r.replay ||
-      r.startAt != null ||
-      ((r.readyWanted = true),
+  const match = game;
+  match.startAt = setup.startIn == null ? null : performance.now() + setup.startIn;
+  // Adventure trainers not in MAJOR_TRAINER are "plain": no VS screen, a banner when the battle is ready (advBanner).
+  // Wild battles, plain trainers and quiet starts hide the VS screen; a rejoin shows "reconnecting" instead.
+  const advTrainer = setup.local?.adv && setup.local.trainer,
+    isMajorTrainer = !!advTrainer && MAJOR_TRAINER.test(advTrainer.id || '');
+  (setup.local && (setup.local.plain = !!advTrainer && !isMajorTrainer),
+    (setup.quiet || setup.local?.wild || setup.local?.plain) && (byId('vs').hidden = true),
+    setup.local?.plain
+      ? (game.advBanner = setup)
+      : setup.rejoin
+        ? ((byId('vs').hidden = true), (byId('reconnect').hidden = false))
+        : renderVsIntro(setup));
+  // 'ready' is sent once the battle is loaded, and again every 5 s until the server sends the start time ('go' sets startAt).
+  // A battle still loading after READY_ANYWAY_MS in a visible tab says ready anyway, and reports it.
+  const sayReady = () => {
+    game !== match ||
+      match.side < 0 ||
+      match.replay ||
+      match.startAt != null ||
+      ((match.readyWanted = true),
       send({
         t: 'ready',
-        id: e.id,
+        id: setup.id,
       }));
   };
-  r.side >= 0 &&
-    !r.replay &&
-    !e.rejoin &&
-    !e.local &&
-    ((r.readyEarly = setTimeout(() => {
-      game === r &&
-        !r.b &&
+  match.side >= 0 &&
+    !match.replay &&
+    !setup.rejoin &&
+    !setup.local &&
+    ((match.readyEarly = setTimeout(() => {
+      game === match &&
+        !match.b &&
         !document.hidden &&
-        (reportError(`battle still loading after ${READY_ANYWAY_MS / 1e3} s: said ready anyway`), p());
+        (reportError(`battle still loading after ${READY_ANYWAY_MS / 1e3} s: said ready anyway`), sayReady());
     }, READY_ANYWAY_MS)),
-    (r.readyAgain = setInterval(() => {
-      if (game !== r || r.startAt != null) {
-        clearInterval(r.readyAgain);
+    (match.readyAgain = setInterval(() => {
+      if (game !== match || match.startAt != null) {
+        clearInterval(match.readyAgain);
         return;
       }
-      r.readyWanted && p();
+      match.readyWanted && sayReady();
     }, 5e3)));
-  let u;
-  for (let m = 0; ; m++)
+  // Loads the engine and the battle's assets, trying 3 times 1.5 s apart. Then it reports the error (with the first file:line of
+  // the stack): a replay closes, a battle reloads the page.
+  let engine;
+  for (let attempt = 0; ; attempt++)
     try {
-      ((u = t || (e.bundle ? await loadEngine(e.bundle) : await loadCurrentEngine())),
+      ((engine = preloadedEngine || (setup.bundle ? await loadEngine(setup.bundle) : await loadCurrentEngine())),
         await Promise.all([
-          u.loadRankedAssets(battleKeysOf(u, e.teams)),
-          u.loadTrainers(e.teams.map((f) => (f.doll ? f : f.trainer))),
-          u.loadArena(e.arena),
+          engine.loadRankedAssets(battleKeysOf(engine, setup.teams)),
+          engine.loadTrainers(setup.teams.map((team) => (team.doll ? team : team.trainer))),
+          engine.loadArena(setup.arena),
         ]));
       break;
-    } catch (f) {
-      if (game !== r) return;
-      if (m < 2) {
-        await new Promise((y) => setTimeout(y, 1500));
+    } catch (error) {
+      if (game !== match) return;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
         continue;
       }
       if (
         (reportError(
-          `battle failed to load: ${f?.message || f}${
-            (f?.stack || '')
+          `battle failed to load: ${error?.message || error}${
+            (error?.stack || '')
               .split(
                 `
 `,
               )
-              .map((y) => y.trim())
-              .find((y) => /\.js:\d+/.test(y))
+              .map((line) => line.trim())
+              .find((line) => /\.js:\d+/.test(line))
               ?.replace(/^at /, ' @ ')
               .slice(0, 140) || ''
           }`,
         ),
-        r.replay)
+        match.replay)
       ) {
         (leaveBattle(), closeReplay(), toast('The replay did not load. Check your connection and try again.'));
         return;
@@ -6646,94 +7803,99 @@ async function startGame(e, t) {
       (notice('Loading the battle failed. Reconnecting…', 0), setTimeout(() => location.reload(), 1500));
       return;
     }
-  if (game !== r) return;
-  ((r.E = u),
-    (r.b = u.createBattle(await u.loadRankedAssets([]), e.seed, e.teams, e.arena)),
-    calmCamera(r.b),
-    r.local?.dojo && dojo.setup(r));
+  if (game !== match) return;
+  ((match.E = engine),
+    (match.b = engine.createBattle(await engine.loadRankedAssets([]), setup.seed, setup.teams, setup.arena)),
+    calmCamera(match.b),
+    match.local?.dojo && dojo.setup(match));
   try {
-    setRender(r);
-  } catch (m) {
-    reportError(`battle view failed: ${m?.message || m}`);
+    setRender(match);
+  } catch (error) {
+    reportError(`battle view failed: ${error?.message || error}`);
   }
   if (
-    (r.local?.adv && /[?&]advdebug=1/.test(location.search) && (window.__advBattle = r.b),
-    r.local?.adv &&
+    // ?advdebug=1: window.__advBattle is the adventure battle and window.__advQuit() gives it up. A roaming legend flees after 15 s
+    // unless a ball is in the air (onCatchResult).
+    (match.local?.adv && /[?&]advdebug=1/.test(location.search) && (window.__advBattle = match.b),
+    match.local?.adv &&
       /[?&]advdebug=1/.test(location.search) &&
       (window.__advQuit = () => {
-        game === r &&
-          r.b &&
-          !r.ended &&
-          endLocalBattle(r, {
-            surrender: r.side,
+        game === match &&
+          match.b &&
+          !match.ended &&
+          endLocalBattle(match, {
+            surrender: match.side,
           });
       }),
-    r.local?.adv &&
-      r.local.wild?.kind === 'roam' &&
+    match.local?.adv &&
+      match.local.wild?.kind === 'roam' &&
       setTimeout(() => {
-        game === r &&
-          r.b &&
-          !r.ended &&
+        game === match &&
+          match.b &&
+          !match.ended &&
           !onCatchResult &&
-          (toast(`${r.local.wild.key[0].toUpperCase() + r.local.wild.key.slice(1)} fled!`),
-          endLocalBattle(r, {
-            surrender: r.side,
+          (toast(`${match.local.wild.key[0].toUpperCase() + match.local.wild.key.slice(1)} fled!`),
+          endLocalBattle(match, {
+            surrender: match.side,
           }));
       }, 15e3),
-    r.local?.adv)
+    match.local?.adv)
   ) {
-    const m = r.local.trainer,
-      f = m?.id || '';
-    r.b.advTrack = r.local.wild
+    const trainer = match.local.trainer,
+      trainerId = trainer?.id || '';
+    // the adventure music, the first track that exists: wild, gym or league, rival, calm trainers, else the trainer theme
+    match.b.advTrack = match.local.wild
       ? ['battle_wild']
-      : m?.gym || /^leader_|^elite|^league_|champion/.test(f)
+      : trainer?.gym || /^leader_|^elite|^league_|champion/.test(trainerId)
         ? ['battle_leader', 'battle_trainer']
-        : /^rival_/.test(f)
+        : /^rival_/.test(trainerId)
           ? ['battle_rival', 'battle_trainer']
-          : /^calm_/.test(f)
+          : /^calm_/.test(trainerId)
             ? ['battle_harness', 'battle_trainer']
             : ['battle_trainer'];
   }
   try {
-    r.audio = battleAudio(r.b);
+    match.audio = battleAudio(match.b);
   } catch {
-    r.audio = {
+    match.audio = {
       startMusic() {},
       update() {},
       ko() {},
       stop() {},
     };
   }
-  (clearTimeout(r.readyEarly), r.side >= 0 && !r.replay && p(), scheduleStart(r), (byId('note').textContent = ''));
-  const h = byId('youTag');
-  ((h.hidden = false),
-    (h.className = `youtag ${r.side === 0 ? 'left' : r.side === 1 ? 'right' : 'watch'}`),
-    !r.ffa && (r.side === 0 || r.side === 1)
-      ? h.replaceChildren(
-          r.side === 0 ? '◀ YOU' : 'YOU',
-          el('span', 'ytside', r.side === 0 ? ' · left side' : ' · right side'),
-          r.side === 1 ? ' ▶' : '',
+  (clearTimeout(match.readyEarly), match.side >= 0 && !match.replay && sayReady(), scheduleStart(match), (byId('note').textContent = ''));
+  // The YOU tag: your side (or seat colour in a free-for-all), else PREVIEW, REPLAY or WATCHING with the trainer names. Phones held
+  // upright get the "turn your phone" hint until it is dismissed ('rotOk').
+  const youTag = byId('youTag');
+  ((youTag.hidden = false),
+    (youTag.className = `youtag ${match.side === 0 ? 'left' : match.side === 1 ? 'right' : 'watch'}`),
+    !match.ffa && (match.side === 0 || match.side === 1)
+      ? youTag.replaceChildren(
+          match.side === 0 ? '◀ YOU' : 'YOU',
+          el('span', 'ytside', match.side === 0 ? ' · left side' : ' · right side'),
+          match.side === 1 ? ' ▶' : '',
         )
-      : (h.textContent =
-          r.ffa && r.side >= 0
-            ? `YOU \xB7 ${['red', 'blue', 'green', 'yellow'][e.me ?? 0]}`
-            : r.side === 0
+      : (youTag.textContent =
+          match.ffa && match.side >= 0
+            ? `YOU \xB7 ${['red', 'blue', 'green', 'yellow'][setup.me ?? 0]}`
+            : match.side === 0
               ? '◀ YOU · left side'
-              : r.side === 1
+              : match.side === 1
                 ? 'YOU · right side ▶'
-                : r.replay?.preview
-                  ? `PREVIEW \xB7 ${r.replay.preview.name}`
-                  : `${r.replay ? 'REPLAY' : 'WATCHING'} \xB7 ${sideName(r.teams, 0)} vs ${sideName(r.teams, 1)}`),
-    (byId('reconnect').hidden = !e.rejoin),
-    r.side >= 0 ? buildBench() : (byId('controls').hidden = true),
-    (byId('watchLeave').hidden = !(r.side < 0 && !r.replay)),
-    document.body.classList.toggle('sideplay', r.side >= 0 && !r.replay && (!r.dbl || r.ffa)),
-    document.body.classList.toggle('ffaplay', !!r.ffa),
-    document.body.classList.toggle('watching', r.side < 0 && !r.replay),
+                : match.replay?.preview
+                  ? `PREVIEW \xB7 ${match.replay.preview.name}`
+                  : `${match.replay ? 'REPLAY' : 'WATCHING'} \xB7 ${sideName(match.teams, 0)} vs ${sideName(match.teams, 1)}`),
+    (byId('reconnect').hidden = !setup.rejoin),
+    match.side >= 0 ? buildBench() : (byId('controls').hidden = true),
+    (byId('watchLeave').hidden = !(match.side < 0 && !match.replay)),
+    document.body.classList.toggle('sideplay', match.side >= 0 && !match.replay && (!match.dbl || match.ffa)),
+    document.body.classList.toggle('ffaplay', !!match.ffa),
+    document.body.classList.toggle('watching', match.side < 0 && !match.replay),
     innerWidth <= 700 &&
       innerHeight > innerWidth &&
-      !r.turned &&
-      !r.ffa &&
+      !match.turned &&
+      !match.ffa &&
       !store.get('rotOk', false) &&
       (byId('rotateHint').hidden = false),
     (lastFrameAt = performance.now()),
@@ -6742,25 +7904,29 @@ async function startGame(e, t) {
 byId('rotateOk').onclick = () => {
   ((byId('rotateHint').hidden = true), store.set('rotOk', true));
 };
+// ---------------------------------------------------------------- full screen
+// No long-press menu on the battle controls and court, and no pinch gestures on the battle screen (Safari's gesture events).
 const canFullscreen = !!document.fullscreenEnabled;
-document.addEventListener('contextmenu', (e) => {
-  e.target.closest?.('#controls, #stage, .pad') && e.preventDefault();
+document.addEventListener('contextmenu', (event) => {
+  event.target.closest?.('#controls, #stage, .pad') && event.preventDefault();
 });
-for (const e of ['gesturestart', 'gesturechange'])
+for (const gesture of ['gesturestart', 'gesturechange'])
   document.addEventListener(
-    e,
-    (t) => {
-      document.body.dataset.screen === 'battle' && t.preventDefault();
+    gesture,
+    (event) => {
+      document.body.dataset.screen === 'battle' && event.preventDefault();
     },
     {
       passive: false,
     },
   );
+// iPhone Safari has no full screen API: full screen only from an app on the home screen.
 const needsHomeScreenForFullscreen =
   !canFullscreen &&
   /iP(hone|ad|od)/.test(navigator.userAgent) &&
   !navigator.standalone &&
   !matchMedia('(display-mode: standalone)').matches;
+/** Goes full screen and locks the screen sideways where the browser can; failures are ignored. */
 async function enterFullscreen() {
   try {
     (await document.documentElement.requestFullscreen({
@@ -6770,6 +7936,10 @@ async function enterFullscreen() {
   } catch {}
 }
 const autoFullscreenOn = () => canFullscreen && store.get('autoFull', false);
+/**
+ * With the "full screen in battle" setting ('autoFull'), goes full screen for a battle. A browser that needs a user gesture
+ * refuses; then the first tap or key press (once, autoFullscreen.armed) goes full screen if a battle is still on.
+ */
 function autoFullscreen() {
   !autoFullscreenOn() ||
     document.fullscreenElement ||
@@ -6780,13 +7950,15 @@ function autoFullscreen() {
       .then(() => screen.orientation?.lock?.('landscape').catch(() => {}))
       .catch(() => {
         if (autoFullscreen.armed) return;
-        const e = () => {
+        const enterOnInput = () => {
           ((autoFullscreen.armed = false),
-            removeEventListener('pointerdown', e, true),
-            removeEventListener('keydown', e, true),
+            removeEventListener('pointerdown', enterOnInput, true),
+            removeEventListener('keydown', enterOnInput, true),
             game && autoFullscreenOn() && !document.fullscreenElement && enterFullscreen());
         };
-        ((autoFullscreen.armed = true), addEventListener('pointerdown', e, true), addEventListener('keydown', e, true));
+        ((autoFullscreen.armed = true),
+          addEventListener('pointerdown', enterOnInput, true),
+          addEventListener('keydown', enterOnInput, true));
       });
 }
 ((byId('fsBtn').onclick = () =>
@@ -6800,459 +7972,570 @@ function autoFullscreen() {
       byId('fsBtn').setAttribute('aria-label', document.fullscreenElement ? 'Leave full screen' : 'Full screen'),
       fitFull());
   }));
+/** In full screen: --fsbelow, the height the controls and replay bar take under the court; removed outside full screen. */
 function fitFull() {
   if (!document.fullscreenElement) {
     document.body.style.removeProperty('--fsbelow');
     return;
   }
   if (document.body.dataset.screen !== 'battle' || (byId('controls').hidden && byId('replayBar').hidden)) return;
-  const e = document.querySelector('main').getBoundingClientRect(),
-    t = byId('stage').getBoundingClientRect(),
-    n = `${Math.ceil(e.height - t.height) + 2}px`;
-  document.body.style.getPropertyValue('--fsbelow') !== n && document.body.style.setProperty('--fsbelow', n);
+  const mainBox = document.querySelector('main').getBoundingClientRect(),
+    stageBox = byId('stage').getBoundingClientRect(),
+    below = `${Math.ceil(mainBox.height - stageBox.height) + 2}px`;
+  document.body.style.getPropertyValue('--fsbelow') !== below && document.body.style.setProperty('--fsbelow', below);
 }
+// fitFull runs (at most once a frame) when the controls, the replay bar, the stage bar or the window change size.
 {
-  let e = 0;
-  const t = new ResizeObserver(() => {
-    (cancelAnimationFrame(e), (e = requestAnimationFrame(fitFull)));
+  let frameRequest = 0;
+  const observer = new ResizeObserver(() => {
+    (cancelAnimationFrame(frameRequest), (frameRequest = requestAnimationFrame(fitFull)));
   });
-  for (const n of ['controls', 'replayBar']) t.observe(byId(n));
-  (t.observe(document.querySelector('#battle .stagebar')),
+  for (const id of ['controls', 'replayBar']) observer.observe(byId(id));
+  (observer.observe(document.querySelector('#battle .stagebar')),
     addEventListener('resize', () => {
-      (cancelAnimationFrame(e), (e = requestAnimationFrame(fitFull)));
+      (cancelAnimationFrame(frameRequest), (frameRequest = requestAnimationFrame(fitFull)));
     }));
 }
-function scheduleStart(e) {
-  if (!e.b || e.startAt == null || e.begun) return;
-  e.begun = true;
-  const t = () => {
-    game === e && ((byId('vs').hidden = true), e.audio.startMusic());
+// ---------------------------------------------------------------- the start, the clock and the VS screen
+/** Once the battle is built and its start time known (startAt), hides the VS screen and starts the music at that time (once). */
+function scheduleStart(match) {
+  if (!match.b || match.startAt == null || match.begun) return;
+  match.begun = true;
+  const begin = () => {
+    game === match && ((byId('vs').hidden = true), match.audio.startMusic());
   };
-  performance.now() >= e.startAt ? t() : setTimeout(t, e.startAt - performance.now());
+  performance.now() >= match.startAt ? begin() : setTimeout(begin, match.startAt - performance.now());
 }
-function seriesScore(e, t, n = '') {
-  const a = el('span', t, n);
+/**
+ * A best of 3's score: games won by each side ("1-0"), titled with the game number.
+ * @param {object} series  game, bestOf, score: [side 0, side 1]
+ * @param {string} className
+ * @param {string} [prefix]  text before the score
+ * @returns {HTMLElement}
+ */
+function seriesScore(series, className, prefix = '') {
+  const score = el('span', className, prefix);
   return (
-    (a.title = `Game ${e.game} of ${e.bestOf} \xB7 games won`),
-    a.append(el('b', 's0', String(e.score[0])), '-', el('b', 's1', String(e.score[1]))),
-    a
+    (score.title = `Game ${series.game} of ${series.bestOf} \xB7 games won`),
+    score.append(el('b', 's0', String(series.score[0])), '-', el('b', 's1', String(series.score[1]))),
+    score
   );
 }
-function setClock(e, t) {
-  const n = game?.series,
-    a = n ? `${n.score}|${t}` : t;
-  e.dataset.key !== a && ((e.dataset.key = a), n ? e.replaceChildren(seriesScore(n, 'series'), t) : (e.textContent = t));
+/** Sets a clock element's text (only when it changes), with the series score in front in a best of 3. */
+function setClock(clock, text) {
+  const series = game?.series,
+    key = series ? `${series.score}|${text}` : text;
+  clock.dataset.key !== key &&
+    ((clock.dataset.key = key), series ? clock.replaceChildren(seriesScore(series, 'series'), text) : (clock.textContent = text));
 }
-function renderVsIntro(e) {
-  const t = byId('vs'),
-    n = (r) => {
-      const d = e.teams.filter((g, $) => (g.side ?? $) === r && !g.ghost),
-        c = r === e.side,
-        p = el('div', `iside s${r}`);
-      if (!c && d.length >= 1 && d.every((g) => g.boons?.includes('wild')) && (INFO[d[0].mons[0]] || e.local?.adv)) {
-        const g = d[0].mons[0],
-          $ = monImage(g);
-        ($.classList.add('face', 'wildface'), $.tagName === 'IMG' && ($.fetchPriority = 'high'));
-        const A = el('div', 'ifaces');
-        return (A.append($), p.append(A, el('div', 'iname', INFO[g]?.name || d[0].name || ''), el('div', 'istand', '')), p);
+/**
+ * The VS screen before a battle: each side's trainer faces (or the wild Pokémon), names with league tags, cup and season emblems,
+ * rank, and team (your own team's pictures; the others as balls). A free-for-all shows four seats. Then the format line, the quick
+ * chat bar, a clash sound and a countdown (Loading… / Waiting for everyone / 3, 2, 1 / FIGHT!) updated every 50 ms.
+ * @param {object} setup  the match message (see startGame)
+ */
+function renderVsIntro(setup) {
+  const vsScreen = byId('vs'),
+    sideBox = (side) => {
+      const sideTeams = setup.teams.filter((team, index) => (team.side ?? index) === side && !team.ghost),
+        isMine = side === setup.side,
+        box = el('div', `iside s${side}`);
+      if (
+        !isMine &&
+        sideTeams.length >= 1 &&
+        sideTeams.every((team) => team.boons?.includes('wild')) &&
+        (INFO[sideTeams[0].mons[0]] || setup.local?.adv)
+      ) {
+        const wildKey = sideTeams[0].mons[0],
+          picture = monImage(wildKey);
+        (picture.classList.add('face', 'wildface'), picture.tagName === 'IMG' && (picture.fetchPriority = 'high'));
+        const wildFaces = el('div', 'ifaces');
+        return (
+          wildFaces.append(picture),
+          box.append(wildFaces, el('div', 'iname', INFO[wildKey]?.name || sideTeams[0].name || ''), el('div', 'istand', '')),
+          box
+        );
       }
-      const h = el('div', 'ifaces');
-      for (const g of d) {
-        const $ = new Image();
-        (($.src = faceUrl(g.trainer || (r ? 'blue' : 'red'))),
-          ($.className = 'face'),
-          ($.alt = ''),
-          applyFrame($, g.look),
-          dollFaceOn($, g.doll),
-          h.append($));
+      const faces = el('div', 'ifaces');
+      for (const team of sideTeams) {
+        const face = new Image();
+        ((face.src = faceUrl(team.trainer || (side ? 'blue' : 'red'))),
+          (face.className = 'face'),
+          (face.alt = ''),
+          applyFrame(face, team.look),
+          dollFaceOn(face, team.doll),
+          faces.append(face));
       }
-      d.length === 1 && ITEM[d[0].look?.intro]?.css && (p.style.background = ITEM[d[0].look.intro].css);
-      const m = el('div', 'imons');
-      for (const g of d)
-        (g.intro || g.mons).forEach(($) =>
-          m.append(
-            c && (g === e.teams[e.me ?? e.side] || d.length > 1)
-              ? monImage($, !!g.shiny?.[g.mons.indexOf($)], g.skin?.[g.mons.indexOf($)])
+      sideTeams.length === 1 && ITEM[sideTeams[0].look?.intro]?.css && (box.style.background = ITEM[sideTeams[0].look.intro].css);
+      const monRow = el('div', 'imons');
+      for (const team of sideTeams)
+        (team.intro || team.mons).forEach((key) =>
+          monRow.append(
+            isMine && (team === setup.teams[setup.me ?? setup.side] || sideTeams.length > 1)
+              ? monImage(key, !!team.shiny?.[team.mons.indexOf(key)], team.skin?.[team.mons.indexOf(key)])
               : el('i', 'ball'),
           ),
         );
-      c && p.append(el('span', 'you', d.length > 1 ? 'YOUR TEAM' : 'YOU'));
-      const f = c
-          ? (me.emblems || []).reduce((g, $) => (!g || TIERS.indexOf($.tier) > TIERS.indexOf(g.tier) ? $ : g), null)
-          : e.opp?.emblem,
-        y = el('div', 'iname'),
-        k = el('span', '', d.map((g) => g.name).join(' & '));
+      isMine && box.append(el('span', 'you', sideTeams.length > 1 ? 'YOUR TEAM' : 'YOU'));
+      // your best season emblem (the highest tier), or the one the server sends for the opponent
+      const emblem = isMine
+          ? (me.emblems || []).reduce(
+              (best, candidate) => (!best || TIERS.indexOf(candidate.tier) > TIERS.indexOf(best.tier) ? candidate : best),
+              null,
+            )
+          : setup.opp?.emblem,
+        nameBox = el('div', 'iname'),
+        names = el('span', '', sideTeams.map((team) => team.name).join(' & '));
       return (
-        d.length === 1 && applyNameColor(k, d[0].look),
-        y.append(k),
-        appendLeagueTags(y, d),
-        d.length === 1 && appendCupEmblems(y, c ? me.trophies : e.opp?.trophies),
-        f && d.length === 1 && y.append(tierEmblem(f)),
-        p.append(
-          h,
-          y,
+        sideTeams.length === 1 && applyNameColor(names, sideTeams[0].look),
+        nameBox.append(names),
+        appendLeagueTags(nameBox, sideTeams),
+        sideTeams.length === 1 && appendCupEmblems(nameBox, isMine ? me.trophies : setup.opp?.trophies),
+        emblem && sideTeams.length === 1 && nameBox.append(tierEmblem(emblem)),
+        box.append(
+          faces,
+          nameBox,
           el(
             'div',
             'istand',
-            (e.mode && e.mode !== 'ranked') || d.length > 1
+            (setup.mode && setup.mode !== 'ranked') || sideTeams.length > 1
               ? ''
-              : rankText(c ? me.ladder[formatKey(e.format, !!e.random)] : e.opp, formatKey(e.format, !!e.random)),
+              : rankText(isMine ? me.ladder[formatKey(setup.format, !!setup.random)] : setup.opp, formatKey(setup.format, !!setup.random)),
           ),
-          m,
+          monRow,
         ),
-        p
+        box
       );
     };
-  ((t.className = 'vs intro'), (t.hidden = false));
-  const a = el(
+  ((vsScreen.className = 'vs intro'), (vsScreen.hidden = false));
+  const formatLine = el(
     'div',
     'iformat',
-    e.local?.dojo
+    setup.local?.dojo
       ? 'Dojo · practice, nothing counts'
-      : e.local?.adv
-        ? e.local.trainer
-          ? `${e.local.trainer.cls ? e.local.trainer.cls + ' ' : ''}${e.local.trainer.name}${e.local.trainer.gym ? ' · Gym battle' : ''}`
-          : `Wild ${e.teams[1]?.name?.replace(/^Wild /, '') || ''} \xB7 Lv. ${e.local.wild?.level ?? ''}${e.local.wild?.shiny ? ' · ✨ Shiny!' : ''}`
-        : e.local
-          ? `Battle Tower \xB7 Floor ${e.local.floor}${e.local.boss ? ' · Boss' : ''} \xB7 ${formatName(e.format)}`
-          : `${catchEvolveLabel(e) || `${MODE_NAMES[e.mode] || 'Ranked'} ${formatName(e.format)}`}${e.arena ? ` \xB7 ${arenaName(e.arena)}` : ''}`,
+      : setup.local?.adv
+        ? setup.local.trainer
+          ? `${setup.local.trainer.cls ? setup.local.trainer.cls + ' ' : ''}${setup.local.trainer.name}${setup.local.trainer.gym ? ' · Gym battle' : ''}`
+          : `Wild ${setup.teams[1]?.name?.replace(/^Wild /, '') || ''} \xB7 Lv. ${setup.local.wild?.level ?? ''}${setup.local.wild?.shiny ? ' · ✨ Shiny!' : ''}`
+        : setup.local
+          ? `Battle Tower \xB7 Floor ${setup.local.floor}${setup.local.boss ? ' · Boss' : ''} \xB7 ${formatName(setup.format)}`
+          : `${catchEvolveLabel(setup) || `${MODE_NAMES[setup.mode] || 'Ranked'} ${formatName(setup.format)}`}${setup.arena ? ` \xB7 ${arenaName(setup.arena)}` : ''}`,
   );
-  e.series && a.append(' · ', seriesScore(e.series, 'iseries', `Game ${e.series.game} \xB7 `));
-  const s = (r) => {
-    const d = e.teams[r],
-      c = r === e.me && e.side >= 0,
-      p = el('div', `iside iseat q${r}`),
-      u = new Image();
-    ((u.src = faceUrl(d.trainer || 'red')),
-      (u.className = 'face'),
-      (u.alt = ''),
-      (u.style.borderColor = SEAT_COLORS[r]),
-      applyFrame(u, d.look),
-      d.anon || dollFaceOn(u, d.doll));
-    const h = el('div', 'ifaces');
-    h.append(u);
-    const m = el('div', 'iname'),
-      f = el('span', '', d.name);
-    (d.anon || applyNameColor(f, d.look), m.append(f));
-    const y = el('div', 'imons');
+  setup.series && formatLine.append(' · ', seriesScore(setup.series, 'iseries', `Game ${setup.series.game} \xB7 `));
+  // a free-for-all seat: face framed in the seat's colour, name and team (an anonymous player shows no own portrait or name colour)
+  const seatBox = (seat) => {
+    const team = setup.teams[seat],
+      isMine = seat === setup.me && setup.side >= 0,
+      box = el('div', `iside iseat q${seat}`),
+      face = new Image();
+    ((face.src = faceUrl(team.trainer || 'red')),
+      (face.className = 'face'),
+      (face.alt = ''),
+      (face.style.borderColor = SEAT_COLORS[seat]),
+      applyFrame(face, team.look),
+      team.anon || dollFaceOn(face, team.doll));
+    const faces = el('div', 'ifaces');
+    faces.append(face);
+    const nameBox = el('div', 'iname'),
+      name = el('span', '', team.name);
+    (team.anon || applyNameColor(name, team.look), nameBox.append(name));
+    const monRow = el('div', 'imons');
     return (
-      d.mons.forEach((k, g) => y.append(c ? monImage(k, !!d.shiny?.[g], d.skin?.[g]) : el('i', 'ball'))),
-      c && p.append(el('span', 'you', 'YOU')),
-      p.append(h, m, y),
-      p
+      team.mons.forEach((key, index) => monRow.append(isMine ? monImage(key, !!team.shiny?.[index], team.skin?.[index]) : el('i', 'ball'))),
+      isMine && box.append(el('span', 'you', 'YOU')),
+      box.append(faces, nameBox, monRow),
+      box
     );
   };
-  (t.classList.toggle('ffa', e.format === 'ffa'),
-    e.format === 'ffa'
-      ? t.replaceChildren(a, s(0), el('div', 'vsmark', 'VS'), s(1), s(2), s(3), el('div', 'icount', ''))
-      : t.replaceChildren(a, n(0), el('div', 'vsmark', 'VS'), n(1), el('div', 'icount', '')),
-    canQuickChat(e) && t.append(makeSayBar('pre', e)),
+  (vsScreen.classList.toggle('ffa', setup.format === 'ffa'),
+    setup.format === 'ffa'
+      ? vsScreen.replaceChildren(
+          formatLine,
+          seatBox(0),
+          el('div', 'vsmark', 'VS'),
+          seatBox(1),
+          seatBox(2),
+          seatBox(3),
+          el('div', 'icount', ''),
+        )
+      : vsScreen.replaceChildren(formatLine, sideBox(0), el('div', 'vsmark', 'VS'), sideBox(1), el('div', 'icount', '')),
+    canQuickChat(setup) && vsScreen.append(makeSayBar('pre', setup)),
     setTimeout(() => playSfx('clash', 0.7), 450));
-  const l = () => {
-    if (t.hidden) return;
-    const r = game?.startAt,
-      d = r == null ? null : Math.ceil((r - performance.now()) / 1e3),
-      c = t.querySelector('.icount'),
-      p =
-        d == null
+  // the countdown, every 50 ms while the VS screen shows; reading offsetWidth restarts the 'beat' animation on each new text
+  const tickCountdown = () => {
+    if (vsScreen.hidden) return;
+    const startAt = game?.startAt,
+      secondsLeft = startAt == null ? null : Math.ceil((startAt - performance.now()) / 1e3),
+      countdown = vsScreen.querySelector('.icount'),
+      text =
+        secondsLeft == null
           ? game?.b
-            ? e.teams.some((u) => u.bot) && e.teams.filter((u) => !u.bot).length < 2
+            ? setup.teams.some((team) => team.bot) && setup.teams.filter((team) => !team.bot).length < 2
               ? 'Get ready…'
               : 'Waiting for everyone to load…'
             : 'Loading…'
-          : d >= 1 && d <= 3
-            ? String(d)
-            : d <= 0
+          : secondsLeft >= 1 && secondsLeft <= 3
+            ? String(secondsLeft)
+            : secondsLeft <= 0
               ? game?.b
                 ? 'FIGHT!'
                 : 'Get ready…'
               : '';
-    (c.classList.toggle('wait', d == null),
-      c.textContent !== p && ((c.textContent = p), c.classList.remove('beat'), c.offsetWidth, c.classList.add('beat')),
-      setTimeout(l, 50));
+    (countdown.classList.toggle('wait', secondsLeft == null),
+      countdown.textContent !== text &&
+        ((countdown.textContent = text), countdown.classList.remove('beat'), countdown.offsetWidth, countdown.classList.add('beat')),
+      setTimeout(tickCountdown, 50));
   };
-  l();
+  tickCountdown();
 }
+// ---------------------------------------------------------------- quick chat (phrases before and after a battle)
+// canQuickChat: the setting is on, the player takes part, online (not local, not a replay), the mode and format allow it, and the
+// other side is not wild.
 const isQuickChatOn = () => store.get('quickChat', true),
-  canQuickChat = (e) =>
+  canQuickChat = (setup) =>
     isQuickChatOn() &&
-    e.side >= 0 &&
-    !e.local &&
-    !e.replay &&
-    sayAllowed(e.mode, e.format) &&
-    !e.teams.some((t, n) => (t.side ?? n) !== e.side && t.boons?.includes('wild'));
-function makeSayBar(e, t) {
-  const n = el('div', 'saybar');
-  let a = SAY_MAX;
+    setup.side >= 0 &&
+    !setup.local &&
+    !setup.replay &&
+    sayAllowed(setup.mode, setup.format) &&
+    !setup.teams.some((team, index) => (team.side ?? index) !== setup.side && team.boons?.includes('wild'));
+/**
+ * The quick chat buttons of a phase: the player's picked phrases (store 'sayPicks'). A press sends 'say' (the phrase's index) and
+ * shows it as your own. SAY_MAX presses per phase; after each, the buttons wait 700 ms.
+ * @param {string} phase  'pre' or 'post'
+ * @param {object} setup  the battle (id, side, me)
+ * @returns {HTMLElement}
+ */
+function makeSayBar(phase, setup) {
+  const bar = el('div', 'saybar');
+  let sendsLeft = SAY_MAX;
   return (
-    sayPicks(store.get('sayPicks', null), e).forEach((s) => {
-      const l = el('button', 'saychip', PHRASES[e][s]);
-      ((l.type = 'button'),
-        (l.onclick = () => {
-          if (!(a <= 0 || game?.id !== t.id)) {
-            (a--,
+    sayPicks(store.get('sayPicks', null), phase).forEach((phraseIndex) => {
+      const chip = el('button', 'saychip', PHRASES[phase][phraseIndex]);
+      ((chip.type = 'button'),
+        (chip.onclick = () => {
+          if (!(sendsLeft <= 0 || game?.id !== setup.id)) {
+            (sendsLeft--,
               send({
                 t: 'say',
-                id: t.id,
-                p: s,
+                id: setup.id,
+                p: phraseIndex,
               }),
               showSay(
                 {
-                  from: t.me ?? t.side,
-                  phase: e,
-                  p: s,
+                  from: setup.me ?? setup.side,
+                  phase: phase,
+                  p: phraseIndex,
                 },
                 true,
               ));
-            for (const r of n.children) r.disabled = true;
-            a > 0 &&
+            for (const barButton of bar.children) barButton.disabled = true;
+            sendsLeft > 0 &&
               setTimeout(() => {
-                for (const r of n.children) r.disabled = false;
+                for (const barButton of bar.children) barButton.disabled = false;
               }, 700);
           }
         }),
-        n.append(l));
+        bar.append(chip));
     }),
-    n
+    bar
   );
 }
-function showSay(e, t = false) {
-  const n = game,
-    a = PHRASES[e.phase]?.[e.p],
-    s = n?.teams?.[e.from];
-  if (!(!n || !a || !s)) {
-    if (e.phase === 'pre') {
-      const l = byId('vs');
-      if (l.hidden || !l.classList.contains('intro')) return;
-      const r = l.querySelector(n.format === 'ffa' ? `.iseat.q${e.from}` : `.iside.s${s.side ?? e.from}`);
-      if (!r) return;
-      r.querySelector('.saybub')?.remove();
-      const d = el('div', 'saybub' + (t ? ' own' : ''));
-      (n.teams.filter((p, u) => (p.side ?? u) === (s.side ?? e.from) && !p.ghost).length > 1 &&
-        n.format !== 'ffa' &&
-        d.append(el('b', '', s.name), ' '),
-        d.append(el('span', '', a)),
-        r.append(d),
-        setTimeout(() => d.remove(), 3200));
+/**
+ * Shows a quick chat phrase. Before the battle: a bubble for 3.2 s over the sender's side on the VS screen (with the name when the
+ * side has several trainers). After it: a line in #sayFeed (the last 4 stay). Others' phrases make a sound.
+ * @param {object} say  phase, p (the phrase's index), from (the sender's team index)
+ * @param {boolean} [isOwn]
+ */
+function showSay(say, isOwn = false) {
+  const match = game,
+    phrase = PHRASES[say.phase]?.[say.p],
+    team = match?.teams?.[say.from];
+  if (!(!match || !phrase || !team)) {
+    if (say.phase === 'pre') {
+      const vsScreen = byId('vs');
+      if (vsScreen.hidden || !vsScreen.classList.contains('intro')) return;
+      const sideBox = vsScreen.querySelector(match.format === 'ffa' ? `.iseat.q${say.from}` : `.iside.s${team.side ?? say.from}`);
+      if (!sideBox) return;
+      sideBox.querySelector('.saybub')?.remove();
+      const bubble = el('div', 'saybub' + (isOwn ? ' own' : ''));
+      (match.teams.filter((sideTeam, index) => (sideTeam.side ?? index) === (team.side ?? say.from) && !sideTeam.ghost).length > 1 &&
+        match.format !== 'ffa' &&
+        bubble.append(el('b', '', team.name), ' '),
+        bubble.append(el('span', '', phrase)),
+        sideBox.append(bubble),
+        setTimeout(() => bubble.remove(), 3200));
     } else {
-      const l = byId('sayFeed'),
-        r = el('div', 'sayline' + (t ? ' own' : ''));
-      for (r.append(el('b', '', t ? 'You' : s.name), el('span', '', a)), l.append(r), l.hidden = false; l.children.length > 4;)
-        l.firstChild.remove();
+      const feed = byId('sayFeed'),
+        line = el('div', 'sayline' + (isOwn ? ' own' : ''));
+      for (
+        line.append(el('b', '', isOwn ? 'You' : team.name), el('span', '', phrase)), feed.append(line), feed.hidden = false;
+        feed.children.length > 4;
+      )
+        feed.firstChild.remove();
       placeEndCard();
     }
-    t || playSfx('twinkle', 0.3);
+    isOwn || playSfx('twinkle', 0.3);
   }
 }
-function onSay(e) {
-  const t = game;
-  if (!(!t || t.id !== e.id || t.replay || !isQuickChatOn())) {
-    if (e.phase === 'post' && byId('endCard').hidden) {
-      (t.sayQ ||= []).push(e);
+/** The server's 'say': ignored for another battle, a replay, or with quick chat off. After-battle phrases wait for the end card (sayQ). */
+function onSay(say) {
+  const match = game;
+  if (!(!match || match.id !== say.id || match.replay || !isQuickChatOn())) {
+    if (say.phase === 'post' && byId('endCard').hidden) {
+      (match.sayQ ||= []).push(say);
       return;
     }
-    showSay(e);
+    showSay(say);
   }
 }
-function renderEndSayBar(e, t) {
-  const n = byId('sayBar'),
-    a = byId('sayFeed');
+/**
+ * The end card's quick chat: clears the feed, then (unless the result is from a replay or the tower, or quick chat is not allowed)
+ * puts the after-battle phrase bar in #sayBar's place and shows the phrases that waited.
+ * @param {object} match
+ * @param {object} result  the battle's result (match.ended)
+ */
+function renderEndSayBar(match, result) {
+  const sayBar = byId('sayBar'),
+    sayFeed = byId('sayFeed');
   if (
-    (a.replaceChildren(),
-    (a.hidden = true),
-    n.replaceChildren(),
-    (n.hidden = true),
+    (sayFeed.replaceChildren(),
+    (sayFeed.hidden = true),
+    sayBar.replaceChildren(),
+    (sayBar.hidden = true),
     !(
-      !e ||
-      t.replay ||
-      t.mode === 'tower' ||
+      !match ||
+      result.replay ||
+      result.mode === 'tower' ||
       !canQuickChat({
-        ...t,
-        id: e.id,
-        teams: e.teams,
-        format: e.format,
-        me: e.me,
-        local: e.local,
+        ...result,
+        id: match.id,
+        teams: match.teams,
+        format: match.format,
+        me: match.me,
+        local: match.local,
       })
     ))
   ) {
-    n.replaceWith(
+    sayBar.replaceWith(
       Object.assign(
         makeSayBar('post', {
-          id: e.id,
-          me: e.me,
-          side: t.side,
+          id: match.id,
+          me: match.me,
+          side: result.side,
         }),
         {
           id: 'sayBar',
         },
       ),
     );
-    for (const s of e.sayQ || []) showSay(s);
-    e.sayQ = [];
+    for (const say of match.sayQ || []) showSay(say);
+    match.sayQ = [];
   }
 }
+// ---------------------------------------------------------------- out of step with the server (desync)
+// A desync is fixed by rebuilding the battle (a 'resync' request) the first time, then by reloading the page; after MAX_RESYNCS the
+// server's battle decides. The count is kept per battle in sessionStorage ('pbr.resync.<id>'), so it survives the reload.
+// battleSnapshot: a battle's state as text (each fighter, the random number states, the tick, each team's Pokémon), to compare.
 const MAX_RESYNCS = 2,
-  resyncKey = (e) => `pbr.resync.${e}`,
-  resyncCount = (e) => {
+  resyncKey = (matchId) => `pbr.resync.${matchId}`,
+  resyncCount = (matchId) => {
     try {
-      return +(sessionStorage.getItem(resyncKey(e)) || 0);
+      return +(sessionStorage.getItem(resyncKey(matchId)) || 0);
     } catch {
       return 0;
     }
   },
-  battleSnapshot = (e) =>
-    e.fighters
+  battleSnapshot = (battle) =>
+    battle.fighters
       .map(
-        (t) =>
-          t &&
-          `${t.side}:${t.name}|${Math.round(t.hp)}|${t.x.toFixed(1)},${t.y.toFixed(1)}|${t.lastMove?.name || ''}|${t.action ? (t.actionIsMove ? 'm' : 'a') : '-'}|${t.status || ''}|${Object.entries(
-            t.stages || {},
+        (fighter) =>
+          fighter &&
+          `${fighter.side}:${fighter.name}|${Math.round(fighter.hp)}|${fighter.x.toFixed(1)},${fighter.y.toFixed(1)}|${fighter.lastMove?.name || ''}|${fighter.action ? (fighter.actionIsMove ? 'm' : 'a') : '-'}|${fighter.status || ''}|${Object.entries(
+            fighter.stages || {},
           )
-            .filter(([, n]) => n)
-            .map(([n, a]) => n + a)
+            .filter(([, stage]) => stage)
+            .map(([stat, stage]) => stat + stage)
             .join(',')}`,
       )
       .join(' ; ') +
-    ` | rng ${e.rng.get?.()} vrng ${e.vrng?.get?.()} tick ${e.tick} | teams ${e.teams.map((t) => t.mons.map((n) => `${Math.round(n.hp)},${Math.round(n.x)},${Math.round(n.y)}${n.fainted ? 'x' : ''}`).join(' ')).join(' / ')}`;
-function recordSnapshot(e) {
+    ` | rng ${battle.rng.get?.()} vrng ${battle.vrng?.get?.()} tick ${battle.tick} | teams ${battle.teams.map((team) => team.mons.map((mon) => `${Math.round(mon.hp)},${Math.round(mon.x)},${Math.round(mon.y)}${mon.fainted ? 'x' : ''}`).join(' ')).join(' / ')}`;
+/** Keeps the snapshot of the battle's current frame; snapshots older than 1500 frames are dropped. */
+function recordSnapshot(match) {
   try {
-    ((e.snaps ||= new Map()).set(e.b.frame, battleSnapshot(e.b)), e.snaps.delete(e.b.frame - 1500));
+    ((match.snaps ||= new Map()).set(match.b.frame, battleSnapshot(match.b)), match.snaps.delete(match.b.frame - 1500));
   } catch {}
 }
-function sendDesyncSnapshot(e) {
-  const t = game;
-  !t?.b ||
-    t.snapSent ||
-    t.replay ||
-    t.side < 0 ||
-    ((t.snapSent = true),
+/**
+ * The server saw a desync at a frame: sends our snapshot of that frame ('desyncSnap', at most 3000 characters) with our frame,
+ * screen and resync count. Once per battle, players only.
+ * @param {number} frame
+ */
+function sendDesyncSnapshot(frame) {
+  const match = game;
+  !match?.b ||
+    match.snapSent ||
+    match.replay ||
+    match.side < 0 ||
+    ((match.snapSent = true),
     send({
       t: 'desyncSnap',
-      id: t.id,
-      frame: e,
-      now: t.b.frame,
-      snap: String(t.snaps?.get(e) ?? '').slice(0, 3e3),
+      id: match.id,
+      frame: frame,
+      now: match.b.frame,
+      snap: String(match.snaps?.get(frame) ?? '').slice(0, 3e3),
       dpr: devicePixelRatio,
       w: innerWidth,
       h: innerHeight,
       hidden: document.hidden,
-      resyncs: t.resyncs || 0,
+      resyncs: match.resyncs || 0,
     }));
 }
-function onDesync(e) {
-  const t = game;
-  if (!(!t?.b || t.ended || t.resyncing || e <= t.quietTo)) {
-    if (t.resyncs >= MAX_RESYNCS) {
-      t.toldOff || ((t.toldOff = true), notice("Your screen is out of step with the server. The server's battle decides the result.", 6e3));
+/**
+ * The server says we are out of step at a frame: rebuild the battle, then reload, then a notice that the server's battle decides.
+ * Ignored after the end, while a rebuild runs, or for frames up to quietTo (a rejoin's catch-up).
+ * @param {number} frame
+ */
+function onDesync(frame) {
+  const match = game;
+  if (!(!match?.b || match.ended || match.resyncing || frame <= match.quietTo)) {
+    if (match.resyncs >= MAX_RESYNCS) {
+      match.toldOff ||
+        ((match.toldOff = true), notice("Your screen is out of step with the server. The server's battle decides the result.", 6e3));
       return;
     }
-    (t.resyncs++, (t.resyncing = true));
+    (match.resyncs++, (match.resyncing = true));
     try {
-      sessionStorage.setItem(resyncKey(t.id), String(t.resyncs));
+      sessionStorage.setItem(resyncKey(match.id), String(match.resyncs));
     } catch {}
     (console.warn(
-      `desync at frame ${e}: ${t.resyncs === 1 ? 'rebuilding the battle' : 'reloading the page'} (${t.resyncs}/${MAX_RESYNCS})`,
+      `desync at frame ${frame}: ${match.resyncs === 1 ? 'rebuilding the battle' : 'reloading the page'} (${match.resyncs}/${MAX_RESYNCS})`,
     ),
-      t.resyncs === 1
+      match.resyncs === 1
         ? send({
             t: 'resync',
-            id: t.id,
+            id: match.id,
           })
         : location.reload());
   }
 }
+// debugging: the current battle
 window.pbrGame = () => game;
-function addInput(e) {
-  ((game.inputs.get(e.at) || game.inputs.set(e.at, []).get(e.at)).push(e),
-    e.kind === 'manual' &&
-      e.quiet &&
-      e.side === game.side &&
+/**
+ * Files an input (from the server, or a local battle) under its frame. One of your own inputs clears the matching wish (switch,
+ * Mega, called or cancelled move). A quiet 'manual' input for your side means the server put your fighter back on Auto.
+ * @param {object} input  at (frame), side, kind, slot, ...
+ */
+function addInput(input) {
+  ((game.inputs.get(input.at) || game.inputs.set(input.at, []).get(input.at)).push(input),
+    input.kind === 'manual' &&
+      input.quiet &&
+      input.side === game.side &&
       !game.replay &&
-      (game.manualWish && (game.manualWish[game.dbl ? e.slot : 0] = false),
+      (game.manualWish && (game.manualWish[game.dbl ? input.slot : 0] = false),
       notice('Your connection paused, so your fighter went back to Auto. Press Manual to steer again.', 5e3)),
-    e.side === game.side &&
-      (!game.dbl || game.slots.includes(e.slot)) &&
-      (e.kind === 'switch' && (game.wantSwitch = null),
-      e.kind === 'mega' && (game.wantMega = false),
-      e.kind === 'move' &&
+    input.side === game.side &&
+      (!game.dbl || game.slots.includes(input.slot)) &&
+      (input.kind === 'switch' && (game.wantSwitch = null),
+      input.kind === 'mega' && (game.wantMega = false),
+      input.kind === 'move' &&
         ((game.calledMove = null),
         (game.cancelMove = null),
-        game.calledDbl && (game.calledDbl[e.slot] = null),
-        game.cancelDbl && (game.cancelDbl[e.slot] = null))));
+        game.calledDbl && (game.calledDbl[input.slot] = null),
+        game.cancelDbl && (game.cancelDbl[input.slot] = null))));
 }
+// ---------------------------------------------------------------- battle notices and key hints
 let noticeTimer = null;
-function notice(e, t = 4e3) {
-  const n = byId('notice');
-  ((n.textContent = e), (n.hidden = false), clearTimeout(noticeTimer), t && (noticeTimer = setTimeout(() => (n.hidden = true), t)));
+/** Shows a message over the battle (#notice) for a while; 0 keeps it up. */
+function notice(text, durationMs = 4e3) {
+  const box = byId('notice');
+  ((box.textContent = text),
+    (box.hidden = false),
+    clearTimeout(noticeTimer),
+    durationMs && (noticeTimer = setTimeout(() => (box.hidden = true), durationMs)));
 }
-const appendKeyHint = (e, t) => {
-    const n = el('kbd');
-    ((n.dataset.act = t), e.append(n), paintKeyHint(n));
+// Key hints: a kbd per controls action (data-act), showing its key or the pad button's glyph. Hints show only with a hover pointer
+// (a mouse) or a pad. On a pad the second spot's moves (move5-8) use the same buttons as move1-4. Redrawn when the bindings change.
+const appendKeyHint = (parent, action) => {
+    const hint = el('kbd');
+    ((hint.dataset.act = action), parent.append(hint), paintKeyHint(hint));
   },
-  paintKeyHint = (e) => {
-    const t = e.dataset.act,
-      n = usingPad() ? t.replace(/^move([5-8])$/, (l, r) => `move${r - 4}`) : t,
-      a = matchMedia('(hover: hover)').matches || usingPad() ? hintFor(n) : '',
-      s = a && hintHtml(n);
-    (s ? ((e.innerHTML = s), e.classList.add('glyph')) : ((e.textContent = a), e.classList.remove('glyph')), (e.hidden = !a));
+  paintKeyHint = (hint) => {
+    const action = hint.dataset.act,
+      shownAction = usingPad() ? action.replace(/^move([5-8])$/, (whole, number) => `move${number - 4}`) : action,
+      label = matchMedia('(hover: hover)').matches || usingPad() ? hintFor(shownAction) : '',
+      glyphHtml = label && hintHtml(shownAction);
+    (glyphHtml ? ((hint.innerHTML = glyphHtml), hint.classList.add('glyph')) : ((hint.textContent = label), hint.classList.remove('glyph')),
+      (hint.hidden = !label));
   };
 onControlsChange(() => {
-  for (const e of document.querySelectorAll('kbd[data-act]')) paintKeyHint(e);
+  for (const hint of document.querySelectorAll('kbd[data-act]')) paintKeyHint(hint);
   renderKeyHints();
 });
+// ---------------------------------------------------------------- battle input: switch, Mega, moves, controls actions
+// isNoQueue: the "no queued actions" setting ('noQueue').
 const isPlaying = () => game?.b && !game.ended && !game.lost && game.side >= 0,
   isNoQueue = () => store.get('noQueue', false);
-function blockedByNoQueue(e, t, n) {
+/**
+ * With "no queued actions" on, a move or switch is refused while the fighter is busy (an action running), and a switch also while
+ * switching is not ready. Never blocked when the fighter is out of play or the side must choose who comes in.
+ * @param {object} match
+ * @param {number} spot  the doubles spot (0 in singles)
+ * @param {boolean} isSwitch
+ * @returns {boolean}
+ */
+function blockedByNoQueue(match, spot, isSwitch) {
   if (!isNoQueue()) return false;
-  const a = e.dbl ? t * 2 + e.side : e.side,
-    s = e.b.fighters[a],
-    l = e.dbl ? e.b.rk.seats?.[a] : e.b.rk.sides[e.side];
-  return !s || s.hidden || s.fainted || l?.choosing
+  const fighterIndex = match.dbl ? spot * 2 + match.side : match.side,
+    fighter = match.b.fighters[fighterIndex],
+    sideState = match.dbl ? match.b.rk.seats?.[fighterIndex] : match.b.rk.sides[match.side];
+  return !fighter || fighter.hidden || fighter.fainted || sideState?.choosing
     ? false
-    : !!s.action || (n && (e.E.switchReady?.(e.b, e.side, e.dbl ? t : null) ?? 1) < 1);
+    : !!fighter.action || (isSwitch && (match.E.switchReady?.(match.b, match.side, match.dbl ? spot : null) ?? 1) < 1);
 }
-function requestSwitch(e) {
+/** Asks to switch to a team member (in doubles, into the chosen spot); asking for the one already wanted cancels (-1). */
+function requestSwitch(benchIndex) {
   if (!isPlaying()) return;
-  const t = game,
-    n = t.dbl ? t.b.rk.seats?.[t.spot * 2 + t.side] : t.b.rk.sides[t.side],
-    a = t.wantSwitch != null ? t.wantSwitch : n?.wantSwitch,
-    s = a === e;
-  if (!s && blockedByNoQueue(t, t.spot, true)) {
+  const match = game,
+    sideState = match.dbl ? match.b.rk.seats?.[match.spot * 2 + match.side] : match.b.rk.sides[match.side],
+    wanted = match.wantSwitch != null ? match.wantSwitch : sideState?.wantSwitch,
+    isCancel = wanted === benchIndex;
+  if (!isCancel && blockedByNoQueue(match, match.spot, true)) {
     shake(byId('bench'));
     return;
   }
-  ((t.wantSwitch = s ? -1 : e),
+  ((match.wantSwitch = isCancel ? -1 : benchIndex),
     send({
       t: 'input',
       kind: 'switch',
-      to: s ? -1 : e,
-      ...(t.dbl
+      to: isCancel ? -1 : benchIndex,
+      ...(match.dbl
         ? {
-            slot: t.spot,
+            slot: match.spot,
           }
         : {}),
     }),
     renderControls());
 }
+/** Asks to use the gimmick (Mega, Battle Bond, G-Max) if the side or seat still has it. */
 function requestMega() {
-  const e = game;
+  const match = game;
   if (isPlaying()) {
-    if (e.dbl) {
-      const t = seatOf(e)?.gimmick;
-      if (!t || t.done) return;
-      ((e.wantMega = true),
+    if (match.dbl) {
+      const gimmick = seatOf(match)?.gimmick;
+      if (!gimmick || gimmick.done) return;
+      ((match.wantMega = true),
         send({
           t: 'input',
           kind: 'mega',
-          slot: e.slots[0],
+          slot: match.slots[0],
         }),
         renderControls());
       return;
     }
-    e.b.rk.sides[e.side].megaDone ||
-      !e.b.rk.sides[e.side].gimmick ||
-      ((e.wantMega = true),
+    match.b.rk.sides[match.side].megaDone ||
+      !match.b.rk.sides[match.side].gimmick ||
+      ((match.wantMega = true),
       send({
         t: 'input',
         kind: 'mega',
@@ -7260,178 +8543,200 @@ function requestMega() {
       renderControls());
   }
 }
-function onPress(e, t) {
-  ((e.onpointerdown = (n) => {
-    n.button > 0 || e.disabled || (n.preventDefault(), t());
+/** Runs action on pointer down (main button, not disabled) and on a keyboard click, so battle buttons act at once. */
+function onPress(button, action) {
+  ((button.onpointerdown = (event) => {
+    event.button > 0 || button.disabled || (event.preventDefault(), action());
   }),
-    (e.onclick = (n) => {
-      n.detail === 0 && t();
+    (button.onclick = (event) => {
+      event.detail === 0 && action();
     }));
 }
-function callMove(e, t) {
+/**
+ * Calls a move (in doubles for a spot, at its aim). Pressing a called move again cancels it; a second press within 400 ms of
+ * the call is ignored, so a double tap does not cancel.
+ * @param {string} name  the move's name
+ * @param {number} [spot]  the doubles spot
+ */
+function callMove(name, spot) {
   if (!isPlaying()) return;
-  const n = game;
-  if (n.dbl) {
-    const l = n.b.rk.seats?.[t * 2 + n.side],
-      r = n.calledDbl?.[t] === e || (l?.wantMove?.name === e && n.cancelDbl?.[t] !== e);
-    if (r && performance.now() - (n.calledAt || 0) < 400) return;
-    if (r) {
-      (((n.calledDbl ||= {})[t] = null),
-        ((n.cancelDbl ||= {})[t] = e),
+  const match = game;
+  if (match.dbl) {
+    const seat = match.b.rk.seats?.[spot * 2 + match.side],
+      isCancel = match.calledDbl?.[spot] === name || (seat?.wantMove?.name === name && match.cancelDbl?.[spot] !== name);
+    if (isCancel && performance.now() - (match.calledAt || 0) < 400) return;
+    if (isCancel) {
+      (((match.calledDbl ||= {})[spot] = null),
+        ((match.cancelDbl ||= {})[spot] = name),
         send({
           t: 'input',
           kind: 'move',
-          name: e,
-          slot: t,
+          name: name,
+          slot: spot,
           cancel: true,
         }),
         renderMoves());
       return;
     }
-    if (blockedByNoQueue(n, t, false)) {
+    if (blockedByNoQueue(match, spot, false)) {
       shake(byId('moves'));
       return;
     }
-    ((n.calledAt = performance.now()),
-      ((n.calledDbl ||= {})[t] = e),
+    ((match.calledAt = performance.now()),
+      ((match.calledDbl ||= {})[spot] = name),
       send({
         t: 'input',
         kind: 'move',
-        name: e,
-        slot: t,
-        ...(n.aim[t] != null
+        name: name,
+        slot: spot,
+        ...(match.aim[spot] != null
           ? {
-              target: n.aim[t],
+              target: match.aim[spot],
             }
           : {}),
       }),
       renderMoves());
     return;
   }
-  const a = n.b.rk.sides[n.side],
-    s = n.calledMove === e || (a?.wantMove?.name === e && n.cancelMove !== e);
-  if (!(s && performance.now() - (n.calledAt || 0) < 400)) {
-    if (s) {
-      ((n.calledMove = null),
-        (n.cancelMove = e),
+  const sideState = match.b.rk.sides[match.side],
+    isCancel = match.calledMove === name || (sideState?.wantMove?.name === name && match.cancelMove !== name);
+  if (!(isCancel && performance.now() - (match.calledAt || 0) < 400)) {
+    if (isCancel) {
+      ((match.calledMove = null),
+        (match.cancelMove = name),
         send({
           t: 'input',
           kind: 'move',
-          name: e,
+          name: name,
           cancel: true,
         }),
         renderMoves());
       return;
     }
-    if (blockedByNoQueue(n, 0, false)) {
+    if (blockedByNoQueue(match, 0, false)) {
       shake(byId('moves'));
       return;
     }
-    ((n.calledAt = performance.now()),
-      (n.calledMove = e),
+    ((match.calledAt = performance.now()),
+      (match.calledMove = name),
       send({
         t: 'input',
         kind: 'move',
-        name: e,
+        name: name,
       }),
       renderMoves());
   }
 }
-const sideName = (e, t) => [...new Set(e.filter((n, a) => (n.side ?? a) === t && !n.ghost).map((n) => n.name))].join(' & '),
-  seatOf = (e, t = e.slots[0]) => e.b?.rk.seats?.[t * 2 + e.side];
-function runAction(e, t = false) {
+// sideName: the trainer names of one side, joined with &. seatOf: the engine's seat state of a spot of the player's (doubles).
+const sideName = (battleTeams, side) =>
+    [...new Set(battleTeams.filter((team, index) => (team.side ?? index) === side && !team.ghost).map((team) => team.name))].join(' & '),
+  seatOf = (match, spot = match.slots[0]) => match.b?.rk.seats?.[spot * 2 + match.side];
+/**
+ * Runs a controls action: move1-8 (charged moves only; in doubles move1-4 for the first slot and move5-8 for the second, but a
+ * pad's move1-4 go to the chosen spot), switchN, benchPrev / benchNext (a cursor over the bench buttons that can be pressed)
+ * and benchGo, mega, spot (the other spot), manual, aim, dodge and guard.
+ * @param {string} action
+ * @param {boolean} [fromPad]  the action came from a game controller
+ */
+function runAction(action, fromPad = false) {
   if (!isPlaying()) return;
-  const n = game;
-  if (/^move\d$/.test(e)) {
-    const a = +e.slice(4) - 1;
-    if (n.dbl) {
-      const s = t ? n.spot : n.slots[a >> 2];
-      if (s == null || (t && a > 3)) return;
-      const l = n.E.moveStatusDbl(n.b, n.side, s).moves[a % 4];
-      l && l.charge >= 1 && callMove(l.name, s);
-    } else if (a < 4) {
-      const s = n.E.moveStatus(n.b, n.side)[a];
-      s && s.charge >= 1 && callMove(s.name);
+  const match = game;
+  if (/^move\d$/.test(action)) {
+    const moveIndex = +action.slice(4) - 1;
+    if (match.dbl) {
+      const spot = fromPad ? match.spot : match.slots[moveIndex >> 2];
+      if (spot == null || (fromPad && moveIndex > 3)) return;
+      const move = match.E.moveStatusDbl(match.b, match.side, spot).moves[moveIndex % 4];
+      move && move.charge >= 1 && callMove(move.name, spot);
+    } else if (moveIndex < 4) {
+      const move = match.E.moveStatus(match.b, match.side)[moveIndex];
+      move && move.charge >= 1 && callMove(move.name);
     }
-  } else if (/^switch\d$/.test(e)) {
-    const a = +e.slice(6) - 1;
-    a < n.mine.mons.length && requestSwitch(a);
-  } else if (e === 'benchPrev' || e === 'benchNext') {
-    const a = [...byId('bench').children],
-      s = a.length,
-      l = e === 'benchNext' ? 1 : -1;
-    for (let r = 1, d = n.benchCursor ?? (l > 0 ? -1 : s); r <= s; r++) {
-      const c = (((d + l * r) % s) + s) % s;
-      if (!a[c].disabled) {
-        n.benchCursor = c;
+  } else if (/^switch\d$/.test(action)) {
+    const benchIndex = +action.slice(6) - 1;
+    benchIndex < match.mine.mons.length && requestSwitch(benchIndex);
+  } else if (action === 'benchPrev' || action === 'benchNext') {
+    const buttons = [...byId('bench').children],
+      count = buttons.length,
+      step = action === 'benchNext' ? 1 : -1;
+    for (let offset = 1, startIndex = match.benchCursor ?? (step > 0 ? -1 : count); offset <= count; offset++) {
+      const index = (((startIndex + step * offset) % count) + count) % count;
+      if (!buttons[index].disabled) {
+        match.benchCursor = index;
         break;
       }
     }
     renderControls();
   } else
-    e === 'benchGo'
-      ? n.benchCursor != null &&
-        !byId('bench').children[n.benchCursor]?.disabled &&
-        (requestSwitch(n.benchCursor), (n.benchCursor = null), renderControls())
-      : e === 'mega'
+    action === 'benchGo'
+      ? match.benchCursor != null &&
+        !byId('bench').children[match.benchCursor]?.disabled &&
+        (requestSwitch(match.benchCursor), (match.benchCursor = null), renderControls())
+      : action === 'mega'
         ? requestMega()
-        : e === 'spot'
-          ? n.dbl && n.slots.length > 1 && ((n.spot = n.slots.find((a) => a !== n.spot)), renderControls())
-          : e === 'manual'
+        : action === 'spot'
+          ? match.dbl && match.slots.length > 1 && ((match.spot = match.slots.find((slot) => slot !== match.spot)), renderControls())
+          : action === 'manual'
             ? toggleManual()
-            : e === 'aim' && n.dbl
-              ? cycleAim(n.slots.includes(n.spot) ? n.spot : n.slots[0])
-              : e === 'dodge'
+            : action === 'aim' && match.dbl
+              ? cycleAim(match.slots.includes(match.spot) ? match.spot : match.slots[0])
+              : action === 'dodge'
                 ? dodge()
-                : e === 'guard' && guard();
+                : action === 'guard' && guard();
 }
-(addEventListener('keydown', (e) => {
-  if (!isPlaying() || e.metaKey || e.ctrlKey || e.target.closest?.('input, select, textarea')) return;
-  const t = actionOfKey((e.key || '').toLowerCase());
-  if (t) {
-    if ((usedKeyboard(), STEER.includes(t))) {
-      isManual() && (e.preventDefault(), heldSteerKeys.add(t), steerFromKeys());
+// Keys in a battle (not while typing, not with Ctrl or Cmd): steering keys are held while on manual, other actions run once per
+// press. A game controller's buttons run actions too, and its stick steers.
+(addEventListener('keydown', (event) => {
+  if (!isPlaying() || event.metaKey || event.ctrlKey || event.target.closest?.('input, select, textarea')) return;
+  const action = actionOfKey((event.key || '').toLowerCase());
+  if (action) {
+    if ((usedKeyboard(), STEER.includes(action))) {
+      isManual() && (event.preventDefault(), heldSteerKeys.add(action), steerFromKeys());
       return;
     }
-    (((t === 'dodge' && isManual()) || t === 'guard') && e.preventDefault(), !e.repeat && runAction(t));
+    (((action === 'dodge' && isManual()) || action === 'guard') && event.preventDefault(), !event.repeat && runAction(action));
   }
 }),
   startPad({
-    press: (e) => runAction(e, true),
-    steer: (e, t) => {
-      isPlaying() && isManual() && ((game.moveTo = null), steer(e * 99, t * 99));
+    press: (action) => runAction(action, true),
+    steer: (x, y) => {
+      isPlaying() && isManual() && ((game.moveTo = null), steer(x * 99, y * 99));
     },
   }));
+// ---------------------------------------------------------------- manual play: Auto/Manual, guard, dodge, steering
+// ownSideState: the engine's state of the player's side (singles) or of the chosen spot's seat (doubles). isManual: the player's
+// last wish (manualWish) until the engine agrees (renderManualControls then drops the wish), else the engine's state.
 const heldSteerKeys = new Set(),
   ownSideState = () => {
-    const e = game;
-    return e?.b ? (e.dbl ? e.b.rk.seats[e.spot * 2 + e.side] : e.b.rk.sides[e.side]) : null;
+    const match = game;
+    return match?.b ? (match.dbl ? match.b.rk.seats[match.spot * 2 + match.side] : match.b.rk.sides[match.side]) : null;
   },
   isManual = () => {
-    const e = game;
-    return !!(e?.b && (e.manualWish?.[e.dbl ? e.spot : 0] ?? ownSideState()?.manual));
+    const match = game;
+    return !!(match?.b && (match.manualWish?.[match.dbl ? match.spot : 0] ?? ownSideState()?.manual));
   };
+/** Switches the player's fighter between Auto and Manual (the adventure remembers it: 'advManual'); the first time, says how to steer. */
 function toggleManual() {
-  const e = game;
+  const match = game;
   if (!isPlaying()) return;
-  const t = !isManual(),
-    n = e.dbl ? e.spot : 0;
-  (((e.manualWish ||= {})[n] = t),
-    (e.lastDir = 0),
+  const manualOn = !isManual(),
+    slotKey = match.dbl ? match.spot : 0;
+  (((match.manualWish ||= {})[slotKey] = manualOn),
+    (match.lastDir = 0),
     heldSteerKeys.clear(),
-    e.local?.adv && store.set('advManual', t),
+    match.local?.adv && store.set('advManual', manualOn),
     send({
       t: 'input',
       kind: 'manual',
-      on: t,
-      ...(e.dbl
+      on: manualOn,
+      ...(match.dbl
         ? {
-            slot: e.spot,
+            slot: match.spot,
           }
         : {}),
     }),
     renderControls(),
-    t &&
+    manualOn &&
       !store.get('manualTold', false) &&
       (store.set('manualTold', true),
       notice(
@@ -7444,237 +8749,283 @@ function toggleManual() {
       )));
 }
 byId('manualBtn').onclick = toggleManual;
+/** Guards (any mode); the button acts on pointer down or a keyboard click. */
 function guard() {
-  const e = game;
+  const match = game;
   isPlaying() &&
     (send({
       t: 'input',
       kind: 'guard',
-      ...(e.dbl
+      ...(match.dbl
         ? {
-            slot: e.spot,
+            slot: match.spot,
           }
         : {}),
     }),
     shake(byId('guardBtn')));
 }
-(byId('guardBtn').addEventListener('pointerdown', (e) => {
-  (e.preventDefault(), guard());
+(byId('guardBtn').addEventListener('pointerdown', (event) => {
+  (event.preventDefault(), guard());
 }),
-  (byId('guardBtn').onclick = (e) => {
-    e.detail === 0 && guard();
+  (byId('guardBtn').onclick = (event) => {
+    event.detail === 0 && guard();
   }));
+/** Dodges (manual only); the button acts on pointer down or a keyboard click. */
 function dodge() {
-  const e = game;
+  const match = game;
   !isPlaying() ||
     !isManual() ||
     (send({
       t: 'input',
       kind: 'dodge',
-      ...(e.dbl
+      ...(match.dbl
         ? {
-            slot: e.spot,
+            slot: match.spot,
           }
         : {}),
     }),
     shake(byId('dodgeBtn')));
 }
-(byId('dodgeBtn').addEventListener('pointerdown', (e) => {
-  (e.preventDefault(), dodge());
+(byId('dodgeBtn').addEventListener('pointerdown', (event) => {
+  (event.preventDefault(), dodge());
 }),
-  (byId('dodgeBtn').onclick = (e) => {
-    e.detail === 0 && dodge();
+  (byId('dodgeBtn').onclick = (event) => {
+    event.detail === 0 && dodge();
   }));
-function sendSteer(e) {
-  const t = game;
-  (!e && t && (t.held = null),
-    !(!isPlaying() || !isManual() || t.lastDir === e) &&
-      ((t.lastDir = e),
+/**
+ * Sends a steer direction when it changes, while playing on manual. 0 stops (and drops the held 3D vector).
+ * @param {number} direction  0 or 1-8 (see steerDirOf)
+ */
+function sendSteer(direction) {
+  const match = game;
+  (!direction && match && (match.held = null),
+    !(!isPlaying() || !isManual() || match.lastDir === direction) &&
+      ((match.lastDir = direction),
       send({
         t: 'input',
         kind: 'steer',
-        dir: e,
-        ...(t.dbl
+        dir: direction,
+        ...(match.dbl
           ? {
-              slot: t.spot,
+              slot: match.spot,
             }
           : {}),
       })));
 }
-const steerDirOf = (e, t) => (Math.hypot(e, t) < 14 ? 0 : 1 + ((Math.round(Math.atan2(t, e) / (Math.PI / 4)) + 8) % 8)),
-  viewSteerDir = (e, t) => {
-    const n = game?.render,
-      a = -(game?.turned || 0);
-    if (n?.steerDir) {
-      const s = n.steerDir(e, t);
-      return steerDirOf(s.x, s.y);
+// steerDirOf: a vector as a steer direction: 0 when shorter than 14, else 1-8 by eighths of a turn: 1 right, 3 down, 5 left, 7 up.
+// viewSteerDir: a screen vector as a direction on the court, through the 3D view's camera or turned back for the turned view.
+const steerDirOf = (x, y) => (Math.hypot(x, y) < 14 ? 0 : 1 + ((Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8)),
+  viewSteerDir = (x, y) => {
+    const view = game?.render,
+      angle = -(game?.turned || 0);
+    if (view?.steerDir) {
+      const courtVector = view.steerDir(x, y);
+      return steerDirOf(courtVector.x, courtVector.y);
     }
-    return a ? steerDirOf(e * Math.cos(a) - t * Math.sin(a), e * Math.sin(a) + t * Math.cos(a)) : steerDirOf(e, t);
+    return angle ? steerDirOf(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)) : steerDirOf(x, y);
   };
-function steer(e, t) {
-  const n = game,
-    a = viewSteerDir(e, t);
-  (n &&
-    (n.held =
-      a && n.render?.steerDir
+/** Steers along a screen vector. With a 3D view the vector is kept (held), so steerTick turns it with the camera. */
+function steer(dx, dy) {
+  const match = game,
+    direction = viewSteerDir(dx, dy);
+  (match &&
+    (match.held =
+      direction && match.render?.steerDir
         ? {
-            dx: e,
-            dy: t,
+            dx: dx,
+            dy: dy,
           }
         : null),
-    sendSteer(a));
+    sendSteer(direction));
 }
-function tapToMove(e, t) {
-  const n = game;
-  if (!isPlaying() || !isManual() || n.turned) return;
-  const a = byId('c').getBoundingClientRect(),
-    s = {
+/** Manual: a tap on the court picks the spot the fighter walks to (in the view's 1920x1080 drawing space, then on the court). */
+function tapToMove(clientX, clientY) {
+  const match = game;
+  if (!isPlaying() || !isManual() || match.turned) return;
+  const canvasBox = byId('c').getBoundingClientRect(),
+    viewSize = {
       W: 1920,
       H: 1080,
     },
-    l = ((e - a.left) * s.W) / a.width,
-    r = ((t - a.top) * s.H) / a.height;
-  ((n.moveTo = n.render?.courtAt ? n.render.courtAt(l, r) : n.E.courtAt(n.b, l, r)), n.moveTo && showTapMark(e, t));
+    viewX = ((clientX - canvasBox.left) * viewSize.W) / canvasBox.width,
+    viewY = ((clientY - canvasBox.top) * viewSize.H) / canvasBox.height;
+  ((match.moveTo = match.render?.courtAt ? match.render.courtAt(viewX, viewY) : match.E.courtAt(match.b, viewX, viewY)),
+    match.moveTo && showTapMark(clientX, clientY));
 }
+/** Each frame: walks toward the tapped spot (stops within 24), or sends a held 3D vector again as the camera turns. */
 function steerTick() {
-  const e = game,
-    t = e?.moveTo;
-  if (!t) {
-    e?.held && isPlaying() && isManual() && sendSteer(viewSteerDir(e.held.dx, e.held.dy));
+  const match = game,
+    target = match?.moveTo;
+  if (!target) {
+    match?.held && isPlaying() && isManual() && sendSteer(viewSteerDir(match.held.dx, match.held.dy));
     return;
   }
-  const n = e.dbl ? e.b.fighters[e.spot * 2 + e.side] : e.b.fighters[e.side];
-  if (!isPlaying() || !isManual() || !n || n.hidden || n.fainted) {
-    e.moveTo = null;
+  const fighter = match.dbl ? match.b.fighters[match.spot * 2 + match.side] : match.b.fighters[match.side];
+  if (!isPlaying() || !isManual() || !fighter || fighter.hidden || fighter.fainted) {
+    match.moveTo = null;
     return;
   }
-  const a = t.x - n.x,
-    s = t.y - n.y;
-  if (Math.hypot(a, s) < 24) {
-    ((e.moveTo = null), sendSteer(0));
+  const dx = target.x - fighter.x,
+    dy = target.y - fighter.y;
+  if (Math.hypot(dx, dy) < 24) {
+    ((match.moveTo = null), sendSteer(0));
     return;
   }
-  sendSteer(steerDirOf(a * 99, s * 99));
+  sendSteer(steerDirOf(dx * 99, dy * 99));
 }
-function showTapMark(e, t) {
-  const n = byId('stage').getBoundingClientRect(),
-    a = el('i', 'tapmark');
-  ((a.style.left = `${e - n.left}px`), (a.style.top = `${t - n.top}px`), byId('stage').append(a), setTimeout(() => a.remove(), 600));
+/** A mark for 600 ms where the court was tapped. */
+function showTapMark(clientX, clientY) {
+  const stageBox = byId('stage').getBoundingClientRect(),
+    mark = el('i', 'tapmark');
+  ((mark.style.left = `${clientX - stageBox.left}px`),
+    (mark.style.top = `${clientY - stageBox.top}px`),
+    byId('stage').append(mark),
+    setTimeout(() => mark.remove(), 600));
 }
+/** Steers by the held arrow (steering) keys. */
 function steerFromKeys() {
   game && (game.moveTo = null);
-  const e = (heldSteerKeys.has('right') ? 1 : 0) - (heldSteerKeys.has('left') ? 1 : 0),
-    t = (heldSteerKeys.has('down') ? 1 : 0) - (heldSteerKeys.has('up') ? 1 : 0);
-  steer(e * 99, t * 99);
+  const dx = (heldSteerKeys.has('right') ? 1 : 0) - (heldSteerKeys.has('left') ? 1 : 0),
+    dy = (heldSteerKeys.has('down') ? 1 : 0) - (heldSteerKeys.has('up') ? 1 : 0);
+  steer(dx * 99, dy * 99);
 }
-(addEventListener('keyup', (e) => {
-  const t = actionOfKey((e.key || '').toLowerCase());
-  t && heldSteerKeys.delete(t) && steerFromKeys();
+(addEventListener('keyup', (event) => {
+  const action = actionOfKey((event.key || '').toLowerCase());
+  action && heldSteerKeys.delete(action) && steerFromKeys();
 }),
   addEventListener('blur', () => {
     heldSteerKeys.size && (heldSteerKeys.clear(), sendSteer(0));
   }));
+// On manual, dragging on the court (not on a button) shows a stick under the finger and steers; the knob moves up to
+// 22 px, a full pull at 40 px. A short tap (under 300 ms, moved under 12 px) walks to that spot instead.
 {
-  const e = byId('stage'),
-    t = byId('stick');
-  let n = null,
-    a = null,
-    s = 0;
-  (e.addEventListener('pointerdown', (r) => {
-    if (!isManual() || r.target.closest('button')) return;
-    ((a = r.pointerId), e.setPointerCapture(a));
-    const d = e.getBoundingClientRect();
-    ((n = {
-      x: r.clientX,
-      y: r.clientY,
+  const stage = byId('stage'),
+    stick = byId('stick');
+  let dragStart = null,
+    pointerId = null,
+    pressedAt = 0;
+  (stage.addEventListener('pointerdown', (event) => {
+    if (!isManual() || event.target.closest('button')) return;
+    ((pointerId = event.pointerId), stage.setPointerCapture(pointerId));
+    const stageBox = stage.getBoundingClientRect();
+    ((dragStart = {
+      x: event.clientX,
+      y: event.clientY,
     }),
-      (s = performance.now()),
+      (pressedAt = performance.now()),
       (game.moveTo = null),
-      (t.style.left = `${r.clientX - d.left}px`),
-      (t.style.top = `${r.clientY - d.top}px`),
-      (t.hidden = false),
-      (t.firstChild.style.transform = ''),
-      r.preventDefault());
+      (stick.style.left = `${event.clientX - stageBox.left}px`),
+      (stick.style.top = `${event.clientY - stageBox.top}px`),
+      (stick.hidden = false),
+      (stick.firstChild.style.transform = ''),
+      event.preventDefault());
   }),
-    e.addEventListener('pointermove', (r) => {
-      if (r.pointerId !== a || !n) return;
-      const d = r.clientX - n.x,
-        c = r.clientY - n.y,
-        p = Math.min(1, Math.hypot(d, c) / 40),
-        u = Math.atan2(c, d);
-      ((t.firstChild.style.transform = `translate(${Math.cos(u) * p * 22}px, ${Math.sin(u) * p * 22}px)`), steer(d, c));
+    stage.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== pointerId || !dragStart) return;
+      const dx = event.clientX - dragStart.x,
+        dy = event.clientY - dragStart.y,
+        pull = Math.min(1, Math.hypot(dx, dy) / 40),
+        angle = Math.atan2(dy, dx);
+      ((stick.firstChild.style.transform = `translate(${Math.cos(angle) * pull * 22}px, ${Math.sin(angle) * pull * 22}px)`), steer(dx, dy));
     }));
-  const l = (r) => {
-    if (r.pointerId !== a) return;
-    const d = r.type === 'pointerup' && performance.now() - s < 300 && Math.hypot(r.clientX - n.x, r.clientY - n.y) < 12;
-    ((a = null), (n = null), (t.hidden = true), sendSteer(0), d && tapToMove(r.clientX, r.clientY));
+  const endDrag = (event) => {
+    if (event.pointerId !== pointerId) return;
+    const isTap =
+      event.type === 'pointerup' &&
+      performance.now() - pressedAt < 300 &&
+      Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) < 12;
+    ((pointerId = null), (dragStart = null), (stick.hidden = true), sendSteer(0), isTap && tapToMove(event.clientX, event.clientY));
   };
-  (e.addEventListener('pointerup', l), e.addEventListener('pointercancel', l));
+  (stage.addEventListener('pointerup', endDrag), stage.addEventListener('pointercancel', endDrag));
 }
+// The on-screen pad (phones): steers by the touch's offset from its centre; the knob moves up to 30% of the pad's width.
 {
-  const e = byId('pad'),
-    t = e.firstChild;
-  let n = null;
-  const a = (l) => {
-    const r = e.getBoundingClientRect(),
-      d = l.clientX - (r.left + r.width / 2),
-      c = l.clientY - (r.top + r.height / 2),
-      p = Math.min(1, Math.hypot(d, c) / (r.width / 2)),
-      u = Math.atan2(c, d);
-    ((t.style.transform = `translate(${Math.cos(u) * p * r.width * 0.3}px, ${Math.sin(u) * p * r.width * 0.3}px)`), steer(d, c));
+  const pad = byId('pad'),
+    knob = pad.firstChild;
+  let pointerId = null;
+  const steerToward = (event) => {
+    const padBox = pad.getBoundingClientRect(),
+      dx = event.clientX - (padBox.left + padBox.width / 2),
+      dy = event.clientY - (padBox.top + padBox.height / 2),
+      pull = Math.min(1, Math.hypot(dx, dy) / (padBox.width / 2)),
+      angle = Math.atan2(dy, dx);
+    ((knob.style.transform = `translate(${Math.cos(angle) * pull * padBox.width * 0.3}px, ${Math.sin(angle) * pull * padBox.width * 0.3}px)`),
+      steer(dx, dy));
   };
-  (e.addEventListener('pointerdown', (l) => {
-    isManual() && ((game.moveTo = null), (n = l.pointerId), e.setPointerCapture(n), a(l), l.preventDefault());
+  (pad.addEventListener('pointerdown', (event) => {
+    isManual() &&
+      ((game.moveTo = null), (pointerId = event.pointerId), pad.setPointerCapture(pointerId), steerToward(event), event.preventDefault());
   }),
-    e.addEventListener('pointermove', (l) => {
-      l.pointerId === n && a(l);
+    pad.addEventListener('pointermove', (event) => {
+      event.pointerId === pointerId && steerToward(event);
     }));
-  const s = (l) => {
-    l.pointerId === n && ((n = null), (t.style.transform = ''), sendSteer(0));
+  const release = (event) => {
+    event.pointerId === pointerId && ((pointerId = null), (knob.style.transform = ''), sendSteer(0));
   };
-  (e.addEventListener('pointerup', s), e.addEventListener('pointercancel', s));
+  (pad.addEventListener('pointerup', release), pad.addEventListener('pointercancel', release));
 }
+// ---------------------------------------------------------------- battle controls
 const phoneLandscape = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)'),
   phoneUpright = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 700px)');
+/**
+ * The Auto/Manual switch (with the spot in doubles), the dodge button (manual only) and the guard button with their cooldowns
+ * (--cd: the share still cooling, of 90 and 180), and the on-screen pad: on a phone held sideways, or upright when tall enough
+ * (not in a free-for-all). Drops the manual wish once the engine agrees.
+ */
 function renderManualControls() {
-  const e = game,
-    t = isManual(),
-    n = byId('manualBtn'),
-    a = e.dbl && e.slots.length > 1 ? (e.spot === 0 ? 'left' : 'right') : '',
-    s = `${t}|${a}`;
-  (n.dataset.k !== s &&
-    ((n.dataset.k = s),
-    n.replaceChildren(el('span', 'swa', 'Auto'), el('span', 'swm', 'Manual'), ...(a ? [el('small', 'swspot', a)] : [])),
-    n.setAttribute('aria-label', `${t ? 'Manual' : 'Auto'}${a ? ` (${a})` : ''}`)),
-    n.setAttribute('aria-pressed', String(t)),
-    n.classList.toggle('on', t));
-  const l = byId('dodgeBtn'),
-    r = t ? e.E.dodgeReadyIn(e.b, e.side, e.dbl ? e.spot : 0) : 0;
-  ((l.hidden = !t), l.classList.toggle('cooling', r > 0), l.style.setProperty('--cd', `${Math.min(1, r / 90) * 100}%`));
+  const match = game,
+    manualOn = isManual(),
+    manualButton = byId('manualBtn'),
+    spotLabel = match.dbl && match.slots.length > 1 ? (match.spot === 0 ? 'left' : 'right') : '',
+    key = `${manualOn}|${spotLabel}`;
+  (manualButton.dataset.k !== key &&
+    ((manualButton.dataset.k = key),
+    manualButton.replaceChildren(
+      el('span', 'swa', 'Auto'),
+      el('span', 'swm', 'Manual'),
+      ...(spotLabel ? [el('small', 'swspot', spotLabel)] : []),
+    ),
+    manualButton.setAttribute('aria-label', `${manualOn ? 'Manual' : 'Auto'}${spotLabel ? ` (${spotLabel})` : ''}`)),
+    manualButton.setAttribute('aria-pressed', String(manualOn)),
+    manualButton.classList.toggle('on', manualOn));
+  const dodgeButton = byId('dodgeBtn'),
+    dodgeReadyIn = manualOn ? match.E.dodgeReadyIn(match.b, match.side, match.dbl ? match.spot : 0) : 0;
+  ((dodgeButton.hidden = !manualOn),
+    dodgeButton.classList.toggle('cooling', dodgeReadyIn > 0),
+    dodgeButton.style.setProperty('--cd', `${Math.min(1, dodgeReadyIn / 90) * 100}%`));
   {
-    const h = byId('guardBtn'),
-      m = Math.min(e.E.guardReadyIn?.(e.b, e.side, e.dbl ? e.spot : 0) ?? 0, 180);
-    ((h.hidden = !(e.side >= 0 && !e.replay)), h.classList.toggle('cooling', m > 0), h.style.setProperty('--cd', `${(m / 180) * 100}%`));
+    const guardButton = byId('guardBtn'),
+      guardReadyIn = Math.min(match.E.guardReadyIn?.(match.b, match.side, match.dbl ? match.spot : 0) ?? 0, 180);
+    ((guardButton.hidden = !(match.side >= 0 && !match.replay)),
+      guardButton.classList.toggle('cooling', guardReadyIn > 0),
+      guardButton.style.setProperty('--cd', `${(guardReadyIn / 180) * 100}%`));
   }
-  const d = e.side >= 0 && !e.replay,
-    c = t && d && (phoneLandscape.matches || (phoneUpright.matches && innerHeight > 640 && !e.ffa)),
-    p = byId('pad');
-  (byId('stage').classList.toggle('steering', t),
-    (p.hidden = !c),
-    document.body.classList.toggle('thumbs', t && phoneLandscape.matches),
-    document.body.classList.toggle('manualon', t && d),
-    document.body.classList.toggle('padon', c));
-  const u = ownSideState();
-  e.manualWish && u && e.manualWish[e.dbl ? e.spot : 0] === !!u.manual && delete e.manualWish[e.dbl ? e.spot : 0];
+  const takesPart = match.side >= 0 && !match.replay,
+    showPad = manualOn && takesPart && (phoneLandscape.matches || (phoneUpright.matches && innerHeight > 640 && !match.ffa)),
+    pad = byId('pad');
+  (byId('stage').classList.toggle('steering', manualOn),
+    (pad.hidden = !showPad),
+    document.body.classList.toggle('thumbs', manualOn && phoneLandscape.matches),
+    document.body.classList.toggle('manualon', manualOn && takesPart),
+    document.body.classList.toggle('padon', showPad));
+  const sideState = ownSideState();
+  match.manualWish &&
+    sideState &&
+    match.manualWish[match.dbl ? match.spot : 0] === !!sideState.manual &&
+    delete match.manualWish[match.dbl ? match.spot : 0];
 }
-const statusOf = (e) => (!e || e.fainted || !e.status ? '' : e.toxic ? 'tox' : e.status);
-function benchStatus(e, t) {
-  const n = e.querySelector('.bst'),
-    a = statusOf(t);
-  if (!n || n.dataset.st === a) return;
-  ((n.dataset.st = a), (n.textContent = a.toUpperCase()), (n.className = 'bst' + (a ? ' st-' + a : '')), (n.hidden = !a));
-  const s = e.dataset.nm || '';
-  e.setAttribute('aria-label', a ? `Switch to ${s} (${STATUS_NAMES[a] || a})` : `Switch to ${s}`);
+const statusOf = (mon) => (!mon || mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status);
+/** A bench button's status tag and its label ("Switch to X (burned)"), updated only when the status changes. */
+function benchStatus(button, mon) {
+  const tag = button.querySelector('.bst'),
+    status = statusOf(mon);
+  if (!tag || tag.dataset.st === status) return;
+  ((tag.dataset.st = status),
+    (tag.textContent = status.toUpperCase()),
+    (tag.className = 'bst' + (status ? ' st-' + status : '')),
+    (tag.hidden = !status));
+  const name = button.dataset.nm || '';
+  button.setAttribute('aria-label', status ? `Switch to ${name} (${STATUS_NAMES[status] || status})` : `Switch to ${name}`);
 }
 const STATUS_NAMES = {
   brn: 'burned',
@@ -7684,531 +9035,642 @@ const STATUS_NAMES = {
   tox: 'badly poisoned',
   frz: 'frozen',
 };
+/**
+ * The bench: a switch button per team member (picture, name, HP bar, status tag, held item, key hint), 3 columns on narrow
+ * screens, else up to 6. The Mega button shows only for a Mega gimmick.
+ */
 function buildBench() {
-  const e = game,
-    t = e.mine;
-  (byId('bench').style.setProperty('--bench-cols', String(Math.min(t.mons.length, innerWidth <= 700 && !e.tall ? 3 : 6))),
+  const match = game,
+    team = match.mine;
+  (byId('bench').style.setProperty('--bench-cols', String(Math.min(team.mons.length, innerWidth <= 700 && !match.tall ? 3 : 6))),
     byId('bench').replaceChildren(
-      ...t.mons.map((n, a) => {
-        const s = el('button', 'mon'),
-          l = el('div', 'hp');
-        l.append(el('i'));
-        const r = el('em', 'bst');
+      ...team.mons.map((key, index) => {
+        const button = el('button', 'mon'),
+          hpBar = el('div', 'hp');
+        hpBar.append(el('i'));
+        const statusTag = el('em', 'bst');
         return (
-          (r.hidden = true),
-          (r.dataset.st = ''),
-          s.append(monImage(n, !!t.shiny?.[a], t.skin?.[a]), el('span', '', displayName(n)), l, r),
-          (s.dataset.nm = displayName(n)),
-          t.items?.[a] && s.append(heldItemIcon(t.items[a])),
-          s.setAttribute('aria-label', `Switch to ${displayName(n)}`),
-          appendKeyHint(s, `switch${a + 1}`),
-          onPress(s, () => requestSwitch(a)),
-          s
+          (statusTag.hidden = true),
+          (statusTag.dataset.st = ''),
+          button.append(monImage(key, !!team.shiny?.[index], team.skin?.[index]), el('span', '', displayName(key)), hpBar, statusTag),
+          (button.dataset.nm = displayName(key)),
+          team.items?.[index] && button.append(heldItemIcon(team.items[index])),
+          button.setAttribute('aria-label', `Switch to ${displayName(key)}`),
+          appendKeyHint(button, `switch${index + 1}`),
+          onPress(button, () => requestSwitch(index)),
+          button
         );
       }),
     ),
-    (byId('megaBtn').hidden = t.gimmick?.kind !== 'mega'),
+    (byId('megaBtn').hidden = team.gimmick?.kind !== 'mega'),
     onPress(byId('megaBtn'), requestMega));
 }
+// [highest multiplier, words] of type effectiveness: the first entry the multiplier does not pass
 const EFFECTIVENESS = [
     [0, 'No effect'],
     [0.5, 'Not very effective'],
     [1, 'Effective'],
     [99, 'Super effective'],
   ],
-  shortEffectiveness = (e) =>
-    e === 'Not very effective' && document.body.classList.contains('sideplay') && phoneLandscape.matches ? 'Not very eff.' : e;
-function moveButton(e) {
-  const t = el('button', 'move' + (LIGHT_TYPES.has(e.type) ? ' light' : ''));
+  shortEffectiveness = (text) =>
+    text === 'Not very effective' && document.body.classList.contains('sideplay') && phoneLandscape.matches ? 'Not very eff.' : text;
+/** A battle move button: type colour, type (3 letters), name, a meta line and power. */
+function moveButton(move) {
+  const button = el('button', 'move' + (LIGHT_TYPES.has(move.type) ? ' light' : ''));
   return (
-    t.style.setProperty('--tc', TYPE_COLORS[e.type] || '#888'),
-    t.append(el('i', 'cd'), el('span', 'ty', e.type.slice(0, 3)), el('span', 'tx'), el('span', 'pw', e.power ? String(e.power) : '—')),
-    t.querySelector('.tx').append(noTranslateEl('span', 'nm', e.name), el('span', 'meta')),
-    t.setAttribute('aria-label', `Use ${e.name}`),
-    t
+    button.style.setProperty('--tc', TYPE_COLORS[move.type] || '#888'),
+    button.append(
+      el('i', 'cd'),
+      el('span', 'ty', move.type.slice(0, 3)),
+      el('span', 'tx'),
+      el('span', 'pw', move.power ? String(move.power) : '—'),
+    ),
+    button.querySelector('.tx').append(noTranslateEl('span', 'nm', move.name), el('span', 'meta')),
+    button.setAttribute('aria-label', `Use ${move.name}`),
+    button
   );
 }
-function setMoveMeta(e, t) {
-  const n = t.eff == null ? null : EFFECTIVENESS.find(([a]) => t.eff <= a)[1];
-  ((e.querySelector('.meta').textContent =
-    t.held === 'gmax'
+/**
+ * A move button's line under the name: why the move is held (G-Max over, Taunt, Prankster, Torment, Encore, Choice item, Assault
+ * Vest, used up), else uses left and effectiveness (or Status, or the type); data-eff: super, weak, none or ''.
+ * @param {HTMLElement} button
+ * @param {object} move  the engine's move status
+ */
+function setMoveMeta(button, move) {
+  const effectiveness = move.eff == null ? null : EFFECTIVENESS.find(([bound]) => move.eff <= bound)[1];
+  ((button.querySelector('.meta').textContent =
+    move.held === 'gmax'
       ? 'G-Max is over'
-      : t.held === 'taunt'
+      : move.held === 'taunt'
         ? 'Taunted · no status moves'
-        : t.held === 'prankster'
+        : move.held === 'prankster'
           ? 'Prankster · fails on a Dark foe'
-          : t.held === 'torment'
+          : move.held === 'torment'
             ? 'Tormented · not twice in a row'
-            : t.held === 'encore'
-              ? `Encore \xB7 only ${t.encore}`
-              : t.held === 'choice'
+            : move.held === 'encore'
+              ? `Encore \xB7 only ${move.encore}`
+              : move.held === 'choice'
                 ? 'Choice item · locked out, switch to reset'
-                : t.held === 'vest'
+                : move.held === 'vest'
                   ? 'Assault Vest · no status moves'
-                  : t.locked
-                    ? t.heal || t.battleCap
+                  : move.locked
+                    ? move.heal || move.battleCap
                       ? 'Used up for this battle'
                       : 'Used up · switch out to reset'
-                    : (t.left != null ? `${t.left} use${t.left === 1 ? '' : 's'} left \xB7 ` : '') +
-                      (shortEffectiveness(n) || (t.cat === 'status' ? 'Status' : t.type))),
-    (e.dataset.eff = t.eff == null ? '' : t.eff > 1 ? 'super' : t.eff === 0 ? 'none' : t.eff < 1 ? 'weak' : ''));
+                    : (move.left != null ? `${move.left} use${move.left === 1 ? '' : 's'} left \xB7 ` : '') +
+                      (shortEffectiveness(effectiveness) || (move.cat === 'status' ? 'Status' : move.type))),
+    (button.dataset.eff = move.eff == null ? '' : move.eff > 1 ? 'super' : move.eff === 0 ? 'none' : move.eff < 1 ? 'weak' : ''));
 }
+/**
+ * The single battle's move buttons: rebuilt only when the moves change (data-key; placeholders when there are none), then each
+ * time their charge bar, ready, in range (near), called and the meta line.
+ */
 function renderMoves() {
   if (game.dbl) return renderDoubleMoves();
-  const e = game,
-    t = e.E.moveStatus(e.b, e.side),
-    n = byId('moves'),
-    a = t.map((s) => s.name).join('|') || 'none';
-  if (n.dataset.key !== a) {
-    if (((n.dataset.key = a), !t.length)) {
-      n.replaceChildren(
+  const match = game,
+    moves = match.E.moveStatus(match.b, match.side),
+    movesBox = byId('moves'),
+    key = moves.map((move) => move.name).join('|') || 'none';
+  if (movesBox.dataset.key !== key) {
+    if (((movesBox.dataset.key = key), !moves.length)) {
+      movesBox.replaceChildren(
         ...Array.from(
           {
             length: 4,
           },
           () => {
-            const s = el('button', 'move placeholder', '—');
-            return ((s.disabled = true), s);
+            const placeholder = el('button', 'move placeholder', '—');
+            return ((placeholder.disabled = true), placeholder);
           },
         ),
       );
       return;
     }
-    n.replaceChildren(
-      ...t.map((s, l) => {
-        const r = moveButton(s);
-        return (appendKeyHint(r, `move${l + 1}`), onPress(r, () => callMove(s.name)), r);
+    movesBox.replaceChildren(
+      ...moves.map((move, index) => {
+        const button = moveButton(move);
+        return (appendKeyHint(button, `move${index + 1}`), onPress(button, () => callMove(move.name)), button);
       }),
     );
   }
-  t.length &&
-    [...n.children].forEach((s, l) => {
-      const r = t[l],
-        d = r.charge >= 1;
-      ((s.querySelector('.cd').style.width = d ? '0%' : `${(1 - r.charge) * 100}%`),
-        s.classList.toggle('ready', d),
-        s.classList.toggle('near', r.inRange),
-        s.classList.toggle('called', (r.called && e.cancelMove !== r.name) || e.calledMove === r.name),
-        (s.disabled = !d && !r.called),
-        setMoveMeta(s, r));
+  moves.length &&
+    [...movesBox.children].forEach((button, index) => {
+      const move = moves[index],
+        isCharged = move.charge >= 1;
+      ((button.querySelector('.cd').style.width = isCharged ? '0%' : `${(1 - move.charge) * 100}%`),
+        button.classList.toggle('ready', isCharged),
+        button.classList.toggle('near', move.inRange),
+        button.classList.toggle('called', (move.called && match.cancelMove !== move.name) || match.calledMove === move.name),
+        (button.disabled = !isCharged && !move.called),
+        setMoveMeta(button, move));
     });
 }
-const minutesText = (e) => `${Math.floor(e / 60)}:${String(e % 60).padStart(2, '0')}`;
-function benchWait(e) {
-  const t = byId('bench');
-  (t.style.setProperty('--wait', String(1 - e)), t.classList.toggle('waiting', e < 1));
+const minutesText = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+/** The shade over the bench while switching is not ready (readiness 0-1). */
+function benchWait(readiness) {
+  const bench = byId('bench');
+  (bench.style.setProperty('--wait', String(1 - readiness)), bench.classList.toggle('waiting', readiness < 1));
 }
-function renderSeriesClock(e) {
-  const t = e.b,
-    n = e.E.timeLeft(t),
-    a = byId('clock'),
-    s = e.E.suddenDeath(t);
-  ((a.hidden = t.phase !== 'fight' || t.over),
-    setClock(a, s > 1 ? `Sudden death \xB7 hits \xD7${s.toFixed(1)} \xB7 ${minutesText(n)}` : `${minutesText(n)} left`),
-    a.classList.toggle('sd', s > 1),
-    a.classList.toggle('warn', n <= 30));
+/** A watcher's clock in a best of 3 (renderControls draws the players' clock). */
+function renderSeriesClock(match) {
+  const battle = match.b,
+    secondsLeft = match.E.timeLeft(battle),
+    clock = byId('clock'),
+    suddenDeath = match.E.suddenDeath(battle);
+  ((clock.hidden = battle.phase !== 'fight' || battle.over),
+    setClock(
+      clock,
+      suddenDeath > 1
+        ? `Sudden death \xB7 hits \xD7${suddenDeath.toFixed(1)} \xB7 ${minutesText(secondsLeft)}`
+        : `${minutesText(secondsLeft)} left`,
+    ),
+    clock.classList.toggle('sd', suddenDeath > 1),
+    clock.classList.toggle('warn', secondsLeft <= 30));
 }
+/**
+ * The battle controls, from the engine's state (runs from the game loop): manual controls, then the singles move buttons, bench
+ * (out, wanted, cursor, fainted, HP, items), Mega button, Surrender (not in the adventure or the dojo), the "choose your next
+ * fighter" prompt, the note about a queued Mega, the clock with sudden death, the field effects, and on phones (700 px or less)
+ * the mini bars of both sides. Doubles go to renderDoubleControls.
+ */
 function renderControls() {
-  const e = game;
-  if (!e?.b) return;
-  if (e.side < 0) {
-    e.series && !e.replay && renderSeriesClock(e);
+  const match = game;
+  if (!match?.b) return;
+  if (match.side < 0) {
+    match.series && !match.replay && renderSeriesClock(match);
     return;
   }
-  if ((renderManualControls(), e.dbl)) return renderDoubleControls();
+  if ((renderManualControls(), match.dbl)) return renderDoubleControls();
   renderMoves();
-  const t = e.b,
-    n = t.teams[e.side],
-    a = t.rk.sides[e.side],
-    s = t.fighters[e.side],
-    l = e.wantSwitch ?? a.wantSwitch;
-  (byId('bench').classList.toggle('choosing', !!a.choosing),
-    benchWait(e.E.switchReady?.(t, e.side) ?? 1),
-    [...byId('bench').children].forEach((m, f) => {
-      const y = n.mons[f],
-        k = y === s && !y.hidden && !y.fainted;
-      (m.classList.toggle('out', k),
-        m.classList.toggle('want', l === f),
-        m.classList.toggle('cursor', e.benchCursor === f),
-        (m.disabled = y.fainted || k),
-        benchStatus(m, y),
-        m.querySelector('.helditem')?.classList.toggle('gone', !!y.rkItemGone));
-      const g = Math.max(0, y.hp / y.maxHp),
-        $ = m.querySelector('.hp i');
-      (($.style.width = `${g * 100}%`), ($.style.background = g < 0.25 ? 'var(--bad)' : g < 0.5 ? 'var(--accent)' : 'var(--good)'));
+  const battle = match.b,
+    team = battle.teams[match.side],
+    sideState = battle.rk.sides[match.side],
+    activeFighter = battle.fighters[match.side],
+    wantedSwitch = match.wantSwitch ?? sideState.wantSwitch;
+  (byId('bench').classList.toggle('choosing', !!sideState.choosing),
+    benchWait(match.E.switchReady?.(battle, match.side) ?? 1),
+    [...byId('bench').children].forEach((button, index) => {
+      const mon = team.mons[index],
+        isOut = mon === activeFighter && !mon.hidden && !mon.fainted;
+      (button.classList.toggle('out', isOut),
+        button.classList.toggle('want', wantedSwitch === index),
+        button.classList.toggle('cursor', match.benchCursor === index),
+        (button.disabled = mon.fainted || isOut),
+        benchStatus(button, mon),
+        button.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone));
+      const hpShare = Math.max(0, mon.hp / mon.maxHp),
+        hpFill = button.querySelector('.hp i');
+      ((hpFill.style.width = `${hpShare * 100}%`),
+        (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'));
     }));
-  const r = byId('megaBtn');
-  if (a.gimmick) {
-    const m = n.mons[a.gimmick.mon],
-      f = capitalizeWords(m.name.replace(/^(MEGA|G-MAX) /, '')),
-      y = a.megaDone ? 'done' : m.fainted ? 'gone' : 'ready',
-      k = !!m.spec?.bond || /^ASH-/.test(m.name);
-    (r.replaceChildren(
-      isGmaxMon(m)
-        ? gmaxStatusText(m, y, f)
-        : y === 'done'
-          ? k
+  const megaButton = byId('megaBtn');
+  if (sideState.gimmick) {
+    const gimmickMon = team.mons[sideState.gimmick.mon],
+      name = capitalizeWords(gimmickMon.name.replace(/^(MEGA|G-MAX) /, '')),
+      state = sideState.megaDone ? 'done' : gimmickMon.fainted ? 'gone' : 'ready',
+      isBond = !!gimmickMon.spec?.bond || /^ASH-/.test(gimmickMon.name);
+    (megaButton.replaceChildren(
+      isGmaxMon(gimmickMon)
+        ? gmaxStatusText(gimmickMon, state, name)
+        : state === 'done'
+          ? isBond
             ? 'Battle Bond ✓'
             : 'Mega Evolved ✓'
-          : y === 'gone'
-            ? `${k ? 'Battle Bond' : 'Mega'}: ${f} fainted`
-            : k
-              ? `Battle Bond: ${f}`
-              : `Mega Evolve ${f}`,
+          : state === 'gone'
+            ? `${isBond ? 'Battle Bond' : 'Mega'}: ${name} fainted`
+            : isBond
+              ? `Battle Bond: ${name}`
+              : `Mega Evolve ${name}`,
     ),
-      y === 'ready' && appendKeyHint(r, 'mega'),
-      (r.disabled = y !== 'ready'),
-      r.classList.toggle('done', y !== 'ready'),
-      r.classList.toggle('waiting', y === 'ready' && m !== s),
-      r.classList.toggle('want', y === 'ready' && (e.wantMega || a.wantMega)));
+      state === 'ready' && appendKeyHint(megaButton, 'mega'),
+      (megaButton.disabled = state !== 'ready'),
+      megaButton.classList.toggle('done', state !== 'ready'),
+      megaButton.classList.toggle('waiting', state === 'ready' && gimmickMon !== activeFighter),
+      megaButton.classList.toggle('want', state === 'ready' && (match.wantMega || sideState.wantMega)));
   }
-  byId('surrenderBtn').hidden = t.phase !== 'fight' || t.over || !!e.ended || !!e.local?.adv || !!e.local?.dojo;
-  let d = '';
-  const c = byId('choose');
-  (a.choosing
-    ? ((c.hidden = false),
-      (c.innerHTML = ''),
-      c.append('Choose your next fighter', el('small', '', `tap one below \xB7 auto-pick in ${Math.ceil((a.chooseLeft || 0) / 60)} s`)))
-    : (c.hidden = true),
-    a.choosing
-      ? (d = '')
-      : a.gimmick &&
-        !a.megaDone &&
-        !n.mons[a.gimmick.mon].fainted &&
-        n.mons[a.gimmick.mon] !== s &&
-        (e.wantMega || a.wantMega) &&
-        (d = `Mega Evolution is queued: it happens as soon as ${capitalizeWords(n.mons[a.gimmick.mon].name)} is out.`),
-    !e.ended && byId('note').textContent !== d && !byId('note').textContent.startsWith('Connection') && (byId('note').textContent = d));
-  const p = e.E.timeLeft(t),
-    u = byId('clock'),
-    h = e.E.suddenDeath(t);
+  byId('surrenderBtn').hidden = battle.phase !== 'fight' || battle.over || !!match.ended || !!match.local?.adv || !!match.local?.dojo;
+  let note = '';
+  // chooseLeft is in frames (60 a second)
+  const choosePrompt = byId('choose');
+  (sideState.choosing
+    ? ((choosePrompt.hidden = false),
+      (choosePrompt.innerHTML = ''),
+      choosePrompt.append(
+        'Choose your next fighter',
+        el('small', '', `tap one below \xB7 auto-pick in ${Math.ceil((sideState.chooseLeft || 0) / 60)} s`),
+      ))
+    : (choosePrompt.hidden = true),
+    sideState.choosing
+      ? (note = '')
+      : sideState.gimmick &&
+        !sideState.megaDone &&
+        !team.mons[sideState.gimmick.mon].fainted &&
+        team.mons[sideState.gimmick.mon] !== activeFighter &&
+        (match.wantMega || sideState.wantMega) &&
+        (note = `Mega Evolution is queued: it happens as soon as ${capitalizeWords(team.mons[sideState.gimmick.mon].name)} is out.`),
+    !match.ended &&
+      byId('note').textContent !== note &&
+      !byId('note').textContent.startsWith('Connection') &&
+      (byId('note').textContent = note));
+  const secondsLeft = match.E.timeLeft(battle),
+    clock = byId('clock'),
+    suddenDeath = match.E.suddenDeath(battle);
   if (
-    ((u.hidden = t.phase !== 'fight' || t.over),
-    setClock(u, h > 1 ? `Sudden death \xB7 hits \xD7${h.toFixed(1)} \xB7 ${minutesText(p)}` : `${minutesText(p)} left`),
-    u.classList.toggle('sd', h > 1),
-    u.classList.toggle('warn', p <= 30),
-    h > 1 &&
-      !e.sdShown &&
-      t.phase === 'fight' &&
-      !t.over &&
-      ((e.sdShown = true), notice('Sudden death! Every hit grows stronger until the clock runs out.', 3500)),
-    renderFieldEffects(e, t),
+    ((clock.hidden = battle.phase !== 'fight' || battle.over),
+    setClock(
+      clock,
+      suddenDeath > 1
+        ? `Sudden death \xB7 hits \xD7${suddenDeath.toFixed(1)} \xB7 ${minutesText(secondsLeft)}`
+        : `${minutesText(secondsLeft)} left`,
+    ),
+    clock.classList.toggle('sd', suddenDeath > 1),
+    clock.classList.toggle('warn', secondsLeft <= 30),
+    suddenDeath > 1 &&
+      !match.sdShown &&
+      battle.phase === 'fight' &&
+      !battle.over &&
+      ((match.sdShown = true), notice('Sudden death! Every hit grows stronger until the clock runs out.', 3500)),
+    renderFieldEffects(match, battle),
     innerWidth <= 700)
   ) {
-    const m = (f) => {
-      const y = t.fighters[f],
-        k = el('div', 'side' + (f === e.side ? ' you' : '')),
-        g = el('div', 'who');
-      (g.append(el('span', 'tn', e.teams[f]?.name || '')), appendLeagueTags(g, [e.teams[f]], true));
-      const $ = el('span', 'balls');
-      for (const B of t.teams[f]?.mons || []) $.append(el('i', B.fainted ? 'out' : statusOf(B) ? 'st-' + statusOf(B) : ''));
-      if ((g.append($), k.append(g), !y || y.hidden)) return (k.append(el('div', 'nm', f === e.side ? 'You' : e.teams[f].name)), k);
-      const A = el('div', 'hp'),
-        w = el('i'),
-        x = Math.max(0, y.hp / y.maxHp);
-      ((w.style.width = `${x * 100}%`),
-        (w.style.background = x < 0.25 ? 'var(--bad)' : x < 0.5 ? 'var(--accent)' : 'var(--good)'),
-        A.append(w));
-      const E = el('div', 'nm');
-      E.append(el('span', '', capitalizeWords(y.name)), el('span', 'muted', `${Math.max(0, Math.ceil(y.hp))} HP`));
-      const I = el('div', 'tags');
-      ((y.types || []).forEach((B) => I.append(typeChip(B))),
-        y.status && I.append(el('span', 'stchip st-' + y.status, y.status.toUpperCase())));
-      for (const [B, O] of Object.entries(y.stages || {}))
-        O && I.append(el('span', 'stchip ' + (O > 0 ? 'up' : 'down'), `${B.toUpperCase()}${O > 0 ? '+' : ''}${O}`));
-      return (k.append(E, I, A), k);
+    const miniSide = (side) => {
+      const fighter = battle.fighters[side],
+        box = el('div', 'side' + (side === match.side ? ' you' : '')),
+        who = el('div', 'who');
+      (who.append(el('span', 'tn', match.teams[side]?.name || '')), appendLeagueTags(who, [match.teams[side]], true));
+      const balls = el('span', 'balls');
+      for (const mon of battle.teams[side]?.mons || [])
+        balls.append(el('i', mon.fainted ? 'out' : statusOf(mon) ? 'st-' + statusOf(mon) : ''));
+      if ((who.append(balls), box.append(who), !fighter || fighter.hidden))
+        return (box.append(el('div', 'nm', side === match.side ? 'You' : match.teams[side].name)), box);
+      const hpBar = el('div', 'hp'),
+        hpFill = el('i'),
+        hpShare = Math.max(0, fighter.hp / fighter.maxHp);
+      ((hpFill.style.width = `${hpShare * 100}%`),
+        (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'),
+        hpBar.append(hpFill));
+      const nameRow = el('div', 'nm');
+      nameRow.append(el('span', '', capitalizeWords(fighter.name)), el('span', 'muted', `${Math.max(0, Math.ceil(fighter.hp))} HP`));
+      const tags = el('div', 'tags');
+      ((fighter.types || []).forEach((type) => tags.append(typeChip(type))),
+        fighter.status && tags.append(el('span', 'stchip st-' + fighter.status, fighter.status.toUpperCase())));
+      for (const [stat, stage] of Object.entries(fighter.stages || {}))
+        stage && tags.append(el('span', 'stchip ' + (stage > 0 ? 'up' : 'down'), `${stat.toUpperCase()}${stage > 0 ? '+' : ''}${stage}`));
+      return (box.append(nameRow, tags, hpBar), box);
     };
-    byId('mini').replaceChildren(m(0), m(1));
+    byId('mini').replaceChildren(miniSide(0), miniSide(1));
   }
 }
-const spotName = (e) => (e === 0 ? 'left' : 'right'),
+// ---------------------------------------------------------------- doubles controls
+// SEAT_COLORS: the free-for-all seats' colours (red, blue, green, yellow).
+const spotName = (spot) => (spot === 0 ? 'left' : 'right'),
   SEAT_COLORS = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a'];
-function cycleAim(e) {
-  const t = game,
-    n = t.E.moveStatusDbl(t.b, t.side, e);
-  if (n.moves.length === 0) return;
-  const a = t.aim[e];
-  if (t.ffa) {
-    const s = n.foes.filter(Boolean).map((r) => r.fi),
-      l = s.indexOf(a);
-    t.aim[e] = a == null ? (s[0] ?? null) : l >= 0 && l < s.length - 1 ? s[l + 1] : null;
-  } else t.aim[e] = a == null ? 0 : a === 0 ? 1 : null;
+/** The next target of a doubles spot: auto, then each foe in turn (free-for-all: each foe seat still in), then auto again. */
+function cycleAim(spot) {
+  const match = game,
+    spotStatus = match.E.moveStatusDbl(match.b, match.side, spot);
+  if (spotStatus.moves.length === 0) return;
+  const aim = match.aim[spot];
+  if (match.ffa) {
+    const foeSeats = spotStatus.foes.filter(Boolean).map((foe) => foe.fi),
+      position = foeSeats.indexOf(aim);
+    match.aim[spot] = aim == null ? (foeSeats[0] ?? null) : position >= 0 && position < foeSeats.length - 1 ? foeSeats[position + 1] : null;
+  } else match.aim[spot] = aim == null ? 0 : aim === 0 ? 1 : null;
   renderDoubleMoves();
 }
+/**
+ * The doubles move rows, one per own spot: the spot's name button (picks the spot), the aim button and the move buttons. Rebuilt
+ * only when the moves change; then each time the spot's fighter, the aim (an aim at a foe that is gone goes back to auto), and the
+ * move buttons' state.
+ */
 function renderDoubleMoves() {
-  const e = game,
-    t = byId('moves'),
-    n = e.slots.map((s) => ({
-      slot: s,
-      st: e.E.moveStatusDbl(e.b, e.side, s),
+  const match = game,
+    movesBox = byId('moves'),
+    spots = match.slots.map((slot) => ({
+      slot: slot,
+      st: match.E.moveStatusDbl(match.b, match.side, slot),
     })),
-    a = n.map((s) => `${s.slot}:${s.st.moves.map((l) => l.name).join('|')}`).join('/');
-  (t.classList.add('dbl'),
-    t.dataset.key !== a &&
-      ((t.dataset.key = a),
-      t.replaceChildren(
-        ...n.map(({ slot: s, st: l }, r) => {
-          const d = el('div', 'spotrow'),
-            c = el('div', 'spothead'),
-            p = el('button', 'spotname'),
-            u = el('button', 'aim small');
-          ((p.onclick = () => {
-            ((e.spot = s), renderControls());
+    key = spots.map((spot) => `${spot.slot}:${spot.st.moves.map((move) => move.name).join('|')}`).join('/');
+  (movesBox.classList.add('dbl'),
+    movesBox.dataset.key !== key &&
+      ((movesBox.dataset.key = key),
+      movesBox.replaceChildren(
+        ...spots.map(({ slot: slot, st: spotStatus }, rowIndex) => {
+          const row = el('div', 'spotrow'),
+            head = el('div', 'spothead'),
+            spotButton = el('button', 'spotname'),
+            aimButton = el('button', 'aim small');
+          ((spotButton.onclick = () => {
+            ((match.spot = slot), renderControls());
           }),
-            (p.title = 'Switch into this spot'),
-            onPress(u, () => cycleAim(s)),
-            c.append(p, u));
-          const h = el('div', 'moves');
+            (spotButton.title = 'Switch into this spot'),
+            onPress(aimButton, () => cycleAim(slot)),
+            head.append(spotButton, aimButton));
+          const moveList = el('div', 'moves');
           return (
-            h.append(
-              ...(l.moves.length
-                ? l.moves
+            moveList.append(
+              ...(spotStatus.moves.length
+                ? spotStatus.moves
                 : Array.from(
                     {
                       length: 4,
                     },
                     () => null,
                   )
-              ).map((m, f) => {
-                if (!m) {
-                  const k = el('button', 'move placeholder', '—');
-                  return ((k.disabled = true), k);
+              ).map((move, index) => {
+                if (!move) {
+                  const placeholder = el('button', 'move placeholder', '—');
+                  return ((placeholder.disabled = true), placeholder);
                 }
-                const y = moveButton(m);
-                return (appendKeyHint(y, `move${r * 4 + f + 1}`), onPress(y, () => callMove(m.name, s)), y);
+                const button = moveButton(move);
+                return (appendKeyHint(button, `move${rowIndex * 4 + index + 1}`), onPress(button, () => callMove(move.name, slot)), button);
               }),
             ),
-            d.append(c, h),
-            d
+            row.append(head, moveList),
+            row
           );
         }),
       )),
-    n.forEach(({ slot: s, st: l }, r) => {
-      const d = t.children[r];
-      if (!d) return;
-      const c = e.b.fighters[s * 2 + e.side],
-        p = c && !c.hidden && !c.fainted;
-      (d.classList.toggle('picked', e.slots.length > 1 && e.spot === s),
-        (d.querySelector('.spotname').textContent =
-          `${e.slots.length > 1 ? (s === 0 ? '◀ ' : '▶ ') : ''}${p ? capitalizeWords(c.rkNick || c.name) : '—'}`),
-        e.ffa && e.aim[s] != null && !l.foes[e.aim[s]] && (e.aim[s] = null));
-      const u = d.querySelector('.aim'),
-        h = e.aim[s],
-        m = h != null ? l.foes[h] : l.foes[l.target] || l.foes.find(Boolean),
-        f = l.moves.length
-          ? h == null
-            ? `auto${m ? ` (${capitalizeWords(m.name)})` : ''}`
-            : m
-              ? capitalizeWords(m.name)
+    spots.forEach(({ slot: slot, st: spotStatus }, rowIndex) => {
+      const row = movesBox.children[rowIndex];
+      if (!row) return;
+      const fighter = match.b.fighters[slot * 2 + match.side],
+        isOut = fighter && !fighter.hidden && !fighter.fainted;
+      (row.classList.toggle('picked', match.slots.length > 1 && match.spot === slot),
+        (row.querySelector('.spotname').textContent =
+          `${match.slots.length > 1 ? (slot === 0 ? '◀ ' : '▶ ') : ''}${isOut ? capitalizeWords(fighter.rkNick || fighter.name) : '—'}`),
+        match.ffa && match.aim[slot] != null && !spotStatus.foes[match.aim[slot]] && (match.aim[slot] = null));
+      const aimButton = row.querySelector('.aim'),
+        aim = match.aim[slot],
+        target = aim != null ? spotStatus.foes[aim] : spotStatus.foes[spotStatus.target] || spotStatus.foes.find(Boolean),
+        label = spotStatus.moves.length
+          ? aim == null
+            ? `auto${target ? ` (${capitalizeWords(target.name)})` : ''}`
+            : target
+              ? capitalizeWords(target.name)
               : 'the other foe'
           : 'auto';
-      (u.dataset.t !== f && ((u.dataset.t = f), u.replaceChildren(el('span', 'aimlbl', 'Aim: '), f)),
-        u.classList.toggle('set', h != null),
-        (u.disabled = !l.moves.length));
-      const y = m ? (m.fi ?? m.slot * 2 + (1 - e.side)) : null;
-      ((u.style.boxShadow = y != null ? `inset 4px 0 0 ${SEAT_COLORS[y]}` : ''),
-        [...d.querySelector('.moves').children].forEach((k, g) => {
-          const $ = l.moves[g];
-          if (!$) return;
-          const A = $.charge >= 1;
-          ((k.querySelector('.cd').style.width = A ? '0%' : `${(1 - $.charge) * 100}%`),
-            k.classList.toggle('ready', A),
-            k.classList.toggle('near', $.inRange),
-            k.classList.toggle('called', ($.called && e.cancelDbl?.[s] !== $.name) || e.calledDbl?.[s] === $.name),
-            (k.disabled = !A && !$.called),
-            setMoveMeta(k, $));
+      (aimButton.dataset.t !== label && ((aimButton.dataset.t = label), aimButton.replaceChildren(el('span', 'aimlbl', 'Aim: '), label)),
+        aimButton.classList.toggle('set', aim != null),
+        (aimButton.disabled = !spotStatus.moves.length));
+      const targetSeat = target ? (target.fi ?? target.slot * 2 + (1 - match.side)) : null;
+      ((aimButton.style.boxShadow = targetSeat != null ? `inset 4px 0 0 ${SEAT_COLORS[targetSeat]}` : ''),
+        [...row.querySelector('.moves').children].forEach((button, index) => {
+          const move = spotStatus.moves[index];
+          if (!move) return;
+          const isCharged = move.charge >= 1;
+          ((button.querySelector('.cd').style.width = isCharged ? '0%' : `${(1 - move.charge) * 100}%`),
+            button.classList.toggle('ready', isCharged),
+            button.classList.toggle('near', move.inRange),
+            button.classList.toggle(
+              'called',
+              (move.called && match.cancelDbl?.[slot] !== move.name) || match.calledDbl?.[slot] === move.name,
+            ),
+            (button.disabled = !isCharged && !move.called),
+            setMoveMeta(button, move));
         }));
     }));
 }
+/**
+ * The doubles controls: the chosen spot (the one that must choose who comes in, else kept), the move rows, the bench, the Mega
+ * button, the prompt and note, Surrender (not in tag, free-for-all, adventure or dojo), the clock and on phones the mini bars.
+ */
 function renderDoubleControls() {
-  const e = game,
-    t = e.b,
-    n = e.slots.map((f) => t.rk.seats[f * 2 + e.side]),
-    a = n[0].list,
-    s = n.find((f) => f.choosing);
-  (s ? (e.spot = s.slot) : e.slots.includes(e.spot) || (e.spot = e.slots[0]), renderDoubleMoves());
-  const l = e.slots.map((f) => t.fighters[f * 2 + e.side]);
-  (byId('bench').classList.toggle('choosing', !!s),
-    benchWait(e.E.switchReady?.(t, e.side, e.spot) ?? 1),
-    [...byId('bench').children].forEach((f, y) => {
-      const k = a[y],
-        g = l.indexOf(k),
-        $ = g >= 0 && !k.hidden && !k.fainted;
-      (f.classList.toggle('out', $),
-        f.classList.toggle('cursor', e.benchCursor === y),
-        f.classList.toggle('want', n.some((x) => x.slot === e.spot && x.wantSwitch === y) || e.wantSwitch === y),
-        (f.disabled = k.fainted || $ || t.rk.sending.has(k)),
-        (f.dataset.spot = $ && e.slots.length > 1 ? (e.slots[g] === 0 ? '◀' : '▶') : ''),
-        benchStatus(f, k),
-        f.querySelector('.helditem')?.classList.toggle('gone', !!k.rkItemGone));
-      const A = Math.max(0, k.hp / k.maxHp),
-        w = f.querySelector('.hp i');
-      ((w.style.width = `${A * 100}%`), (w.style.background = A < 0.25 ? 'var(--bad)' : A < 0.5 ? 'var(--accent)' : 'var(--good)'));
+  const match = game,
+    battle = match.b,
+    seats = match.slots.map((slot) => battle.rk.seats[slot * 2 + match.side]),
+    teamMons = seats[0].list,
+    choosingSeat = seats.find((seat) => seat.choosing);
+  (choosingSeat ? (match.spot = choosingSeat.slot) : match.slots.includes(match.spot) || (match.spot = match.slots[0]),
+    renderDoubleMoves());
+  const activeFighters = match.slots.map((slot) => battle.fighters[slot * 2 + match.side]);
+  (byId('bench').classList.toggle('choosing', !!choosingSeat),
+    benchWait(match.E.switchReady?.(battle, match.side, match.spot) ?? 1),
+    [...byId('bench').children].forEach((button, index) => {
+      const mon = teamMons[index],
+        spotIndex = activeFighters.indexOf(mon),
+        isOut = spotIndex >= 0 && !mon.hidden && !mon.fainted;
+      (button.classList.toggle('out', isOut),
+        button.classList.toggle('cursor', match.benchCursor === index),
+        button.classList.toggle(
+          'want',
+          seats.some((seat) => seat.slot === match.spot && seat.wantSwitch === index) || match.wantSwitch === index,
+        ),
+        (button.disabled = mon.fainted || isOut || battle.rk.sending.has(mon)),
+        (button.dataset.spot = isOut && match.slots.length > 1 ? (match.slots[spotIndex] === 0 ? '◀' : '▶') : ''),
+        benchStatus(button, mon),
+        button.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone));
+      const hpShare = Math.max(0, mon.hp / mon.maxHp),
+        hpFill = button.querySelector('.hp i');
+      ((hpFill.style.width = `${hpShare * 100}%`),
+        (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'));
     }));
-  const r = byId('megaBtn'),
-    d = n[0].gimmick;
-  if (d) {
-    const f = d.mon,
-      y = capitalizeWords(f.name.replace(/^(MEGA|G-MAX) /, '')),
-      k = d.done ? 'done' : f.fainted ? 'gone' : 'ready',
-      g = !!f.spec?.bond || /^ASH-/.test(f.name);
-    (r.replaceChildren(
-      isGmaxMon(f)
-        ? gmaxStatusText(f, k, y)
-        : k === 'done'
-          ? g
+  const megaButton = byId('megaBtn'),
+    gimmick = seats[0].gimmick;
+  if (gimmick) {
+    const gimmickMon = gimmick.mon,
+      name = capitalizeWords(gimmickMon.name.replace(/^(MEGA|G-MAX) /, '')),
+      state = gimmick.done ? 'done' : gimmickMon.fainted ? 'gone' : 'ready',
+      isBond = !!gimmickMon.spec?.bond || /^ASH-/.test(gimmickMon.name);
+    (megaButton.replaceChildren(
+      isGmaxMon(gimmickMon)
+        ? gmaxStatusText(gimmickMon, state, name)
+        : state === 'done'
+          ? isBond
             ? 'Battle Bond ✓'
             : 'Mega Evolved ✓'
-          : k === 'gone'
-            ? `${g ? 'Battle Bond' : 'Mega'}: ${y} fainted`
-            : g
-              ? `Battle Bond: ${y}`
-              : `Mega Evolve ${y}`,
+          : state === 'gone'
+            ? `${isBond ? 'Battle Bond' : 'Mega'}: ${name} fainted`
+            : isBond
+              ? `Battle Bond: ${name}`
+              : `Mega Evolve ${name}`,
     ),
-      k === 'ready' && appendKeyHint(r, 'mega'),
-      (r.disabled = k !== 'ready'),
-      r.classList.toggle('done', k !== 'ready'),
-      r.classList.toggle('waiting', k === 'ready' && !l.includes(f)),
-      r.classList.toggle('want', k === 'ready' && (e.wantMega || d.want)));
+      state === 'ready' && appendKeyHint(megaButton, 'mega'),
+      (megaButton.disabled = state !== 'ready'),
+      megaButton.classList.toggle('done', state !== 'ready'),
+      megaButton.classList.toggle('waiting', state === 'ready' && !activeFighters.includes(gimmickMon)),
+      megaButton.classList.toggle('want', state === 'ready' && (match.wantMega || gimmick.want)));
   }
-  const c = byId('choose');
-  s
-    ? ((c.hidden = false),
-      (c.innerHTML = ''),
-      c.append(
-        e.ffa ? 'Choose who goes in' : `Choose who goes in on the ${spotName(s.slot)}`,
-        el('small', '', `tap one below \xB7 auto-pick in ${Math.ceil((s.chooseLeft || 0) / 60)} s`),
+  const choosePrompt = byId('choose');
+  choosingSeat
+    ? ((choosePrompt.hidden = false),
+      (choosePrompt.innerHTML = ''),
+      choosePrompt.append(
+        match.ffa ? 'Choose who goes in' : `Choose who goes in on the ${spotName(choosingSeat.slot)}`,
+        el('small', '', `tap one below \xB7 auto-pick in ${Math.ceil((choosingSeat.chooseLeft || 0) / 60)} s`),
       ))
-    : (c.hidden = true);
-  const p =
-    s || e.tall
+    : (choosePrompt.hidden = true);
+  const note =
+    choosingSeat || match.tall
       ? ''
-      : e.slots.length > 1
-        ? `Tap a fighter below to send it to the ${spotName(e.spot)} spot (tap a name above to pick the spot).`
+      : match.slots.length > 1
+        ? `Tap a fighter below to send it to the ${spotName(match.spot)} spot (tap a name above to pick the spot).`
         : '';
-  (!e.ended && byId('note').textContent !== p && !byId('note').textContent.startsWith('Connection') && (byId('note').textContent = p),
+  (!match.ended &&
+    byId('note').textContent !== note &&
+    !byId('note').textContent.startsWith('Connection') &&
+    (byId('note').textContent = note),
     (byId('surrenderBtn').hidden =
-      t.phase !== 'fight' || t.over || !!e.ended || e.format === 'tag' || e.format === 'ffa' || !!e.local?.adv || !!e.local?.dojo));
-  const u = e.E.timeLeft(t),
-    h = byId('clock'),
-    m = e.E.suddenDeath(t);
+      battle.phase !== 'fight' ||
+      battle.over ||
+      !!match.ended ||
+      match.format === 'tag' ||
+      match.format === 'ffa' ||
+      !!match.local?.adv ||
+      !!match.local?.dojo));
+  const secondsLeft = match.E.timeLeft(battle),
+    clock = byId('clock'),
+    suddenDeath = match.E.suddenDeath(battle);
   if (
-    ((h.hidden = t.phase !== 'fight' || t.over),
-    setClock(h, m > 1 ? `Sudden death \xB7 hits \xD7${m.toFixed(1)} \xB7 ${minutesText(u)}` : `${minutesText(u)} left`),
-    h.classList.toggle('sd', m > 1),
-    h.classList.toggle('warn', u <= 30),
-    m > 1 &&
-      !e.sdShown &&
-      t.phase === 'fight' &&
-      !t.over &&
-      ((e.sdShown = true), notice('Sudden death! Every hit grows stronger until the clock runs out.', 3500)),
-    renderFieldEffects(e, t),
+    ((clock.hidden = battle.phase !== 'fight' || battle.over),
+    setClock(
+      clock,
+      suddenDeath > 1
+        ? `Sudden death \xB7 hits \xD7${suddenDeath.toFixed(1)} \xB7 ${minutesText(secondsLeft)}`
+        : `${minutesText(secondsLeft)} left`,
+    ),
+    clock.classList.toggle('sd', suddenDeath > 1),
+    clock.classList.toggle('warn', secondsLeft <= 30),
+    suddenDeath > 1 &&
+      !match.sdShown &&
+      battle.phase === 'fight' &&
+      !battle.over &&
+      ((match.sdShown = true), notice('Sudden death! Every hit grows stronger until the clock runs out.', 3500)),
+    renderFieldEffects(match, battle),
     innerWidth <= 700)
   ) {
-    const f = (y) => {
-      const k = el('div', 'side' + (y === e.side ? ' you' : ''));
-      for (const g of [0, 1]) {
-        const $ = t.fighters[g * 2 + y];
-        if (!$ || $.hidden || $.fainted) continue;
-        const A = el('div', 'hp'),
-          w = el('i'),
-          x = Math.max(0, $.hp / $.maxHp);
-        ((w.style.width = `${x * 100}%`),
-          (w.style.background = x < 0.25 ? 'var(--bad)' : x < 0.5 ? 'var(--accent)' : 'var(--good)'),
-          A.append(w));
-        const E = el('div', 'nm');
-        (E.append(el('span', '', capitalizeWords($.name)), el('span', 'muted', `${Math.max(0, Math.ceil($.hp))} HP`)), k.append(E, A));
+    const miniSide = (side) => {
+      const box = el('div', 'side' + (side === match.side ? ' you' : ''));
+      for (const slot of [0, 1]) {
+        const fighter = battle.fighters[slot * 2 + side];
+        if (!fighter || fighter.hidden || fighter.fainted) continue;
+        const hpBar = el('div', 'hp'),
+          hpFill = el('i'),
+          hpShare = Math.max(0, fighter.hp / fighter.maxHp);
+        ((hpFill.style.width = `${hpShare * 100}%`),
+          (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'),
+          hpBar.append(hpFill));
+        const nameRow = el('div', 'nm');
+        (nameRow.append(el('span', '', capitalizeWords(fighter.name)), el('span', 'muted', `${Math.max(0, Math.ceil(fighter.hp))} HP`)),
+          box.append(nameRow, hpBar));
       }
-      return k;
+      return box;
     };
-    byId('mini').replaceChildren(f(0), f(1));
+    byId('mini').replaceChildren(miniSide(0), miniSide(1));
   }
 }
+// ---------------------------------------------------------------- the game loop
+// The battle runs at 60 frames a second. lastFrameAt: the last animation frame's time; pendingFrameMs: time not yet stepped.
 const VICTORY_HOP_FRAMES = 150,
   END_CARD_FRAME = 70,
   FRAME_BUFFER = 4;
 let lastFrameAt = 0,
   pendingFrameMs = 0,
   controlsDrawnAt = 0;
-function gameLoop(e) {
+/**
+ * Each animation frame: steps the battle toward the server's frame (upTo), keeping FRAME_BUFFER frames behind it: a bit slower
+ * when closer, faster when further; far behind it skips ahead. Local battles set upTo themselves. Then the end hops and the end
+ * card after the result, the view, the sound and the controls. Replays go to stepReplay.
+ * @param {number} now  the animation frame's time (ms)
+ */
+function gameLoop(now) {
   requestAnimationFrame(gameLoop);
-  const t = game;
-  if (!t?.b || t.lost) {
-    lastFrameAt = e;
+  const match = game;
+  if (!match?.b || match.lost) {
+    lastFrameAt = now;
     return;
   }
-  (t.net && !document.hidden && e - lastFrameAt > 100 && (t.net.slow++, (t.net.worst = Math.max(t.net.worst, e - lastFrameAt))),
-    !liteMode && !t.replay && !document.hidden && t.begun && e - lastFrameAt > 100 && noteSlowFrame(t, e),
-    t.local &&
-      ((t.lastTick = e),
-      (t.upTo = t.startAt != null && e >= t.startAt && !t.ended && !t.advPause && !t.userPause ? t.b.frame + FRAME_BUFFER + 2 : t.b.frame),
-      t.b.done && !t.ended && endLocalBattle(t)));
-  const n = t.upTo - t.b.frame,
-    a = n > 12,
-    s = t.replay ? 1 : n < FRAME_BUFFER ? 0.85 : n > FRAME_BUFFER + 5 ? 1.15 : 1;
-  ((pendingFrameMs += Math.min(250, e - lastFrameAt) * s), (lastFrameAt = e));
-  let l = Math.floor(pendingFrameMs / (1e3 / 60));
-  if (((pendingFrameMs -= l * (1e3 / 60)), t.replay)) {
-    stepReplay(t, l, e);
+  // Frames over 100 ms count as slow (the connection stats, noteSlowFrame). A local battle has no server: once started and not
+  // paused, the loop lets it run FRAME_BUFFER + 2 frames ahead, and ends it when the engine is done.
+  (match.net &&
+    !document.hidden &&
+    now - lastFrameAt > 100 &&
+    (match.net.slow++, (match.net.worst = Math.max(match.net.worst, now - lastFrameAt))),
+    !liteMode && !match.replay && !document.hidden && match.begun && now - lastFrameAt > 100 && noteSlowFrame(match, now),
+    match.local &&
+      ((match.lastTick = now),
+      (match.upTo =
+        match.startAt != null && now >= match.startAt && !match.ended && !match.advPause && !match.userPause
+          ? match.b.frame + FRAME_BUFFER + 2
+          : match.b.frame),
+      match.b.done && !match.ended && endLocalBattle(match)));
+  // Speed: 0.85 closer than FRAME_BUFFER, 1.15 further than FRAME_BUFFER + 5 (at most 250 ms of time per animation frame). Over
+  // 240 frames behind it jumps to 30 behind; over 12 behind it adds a quarter of the extra frames, and the sound skips late
+  // effects. Under 60 behind the "reconnecting" note goes. In a free-for-all, Leave shows once your last fighter is down.
+  const framesBehind = match.upTo - match.b.frame,
+    catchingUp = framesBehind > 12,
+    speed = match.replay ? 1 : framesBehind < FRAME_BUFFER ? 0.85 : framesBehind > FRAME_BUFFER + 5 ? 1.15 : 1;
+  ((pendingFrameMs += Math.min(250, now - lastFrameAt) * speed), (lastFrameAt = now));
+  let framesToStep = Math.floor(pendingFrameMs / (1e3 / 60));
+  if (((pendingFrameMs -= framesToStep * (1e3 / 60)), match.replay)) {
+    stepReplay(match, framesToStep, now);
     return;
   }
   if (
-    (n > 240 ? (l = n - 30) : a && (l += Math.ceil((n - 12) / 4)),
-    n < 60 && !byId('reconnect').hidden && (byId('reconnect').hidden = true),
-    t.ffa && t.side >= 0 && !t.replay && !t.ended && !t.ffaOut && t.b.royale?.out?.includes(t.seat))
+    (framesBehind > 240 ? (framesToStep = framesBehind - 30) : catchingUp && (framesToStep += Math.ceil((framesBehind - 12) / 4)),
+    framesBehind < 60 && !byId('reconnect').hidden && (byId('reconnect').hidden = true),
+    match.ffa && match.side >= 0 && !match.replay && !match.ended && !match.ffaOut && match.b.royale?.out?.includes(match.seat))
   ) {
-    t.ffaOut = true;
-    const r = byId('watchLeave');
-    ((r.textContent = '✕ Leave'),
-      (r.title = 'Your last fighter is down: leave now and keep your place'),
-      (r.hidden = false),
+    match.ffaOut = true;
+    const leaveButton = byId('watchLeave');
+    ((leaveButton.textContent = '✕ Leave'),
+      (leaveButton.title = 'Your last fighter is down: leave now and keep your place'),
+      (leaveButton.hidden = false),
       notice('Your last fighter is down. Watch to the end, or Leave: you keep your place.', 5e3));
   }
+  // while on manual, online battles send 'alive' every second
   (steerTick(),
-    !t.local &&
-      !t.replay &&
-      t.side >= 0 &&
-      !t.ended &&
+    !match.local &&
+      !match.replay &&
+      match.side >= 0 &&
+      !match.ended &&
       isManual() &&
-      e - (t.aliveAt || 0) > 1e3 &&
-      ((t.aliveAt = e),
+      now - (match.aliveAt || 0) > 1e3 &&
+      ((match.aliveAt = now),
       send({
         t: 'alive',
       })));
-  for (let r = 0; r < l && t.b.frame < t.upTo && !t.b.done; r++) {
-    const d = t.b.frame;
-    (t.E.stepRanked(t.b, t.local?.dojo ? dojo.step(t, t.inputs.get(d) || []) : t.inputs.get(d) || []),
-      t.inputs.delete(d),
-      t.b.frame % 300 === 0 &&
-        !t.local &&
+  // each frame's inputs (the dojo's step may change them); every 300 frames (5 s) online battles send a 'hash' to check they are in step
+  for (let i = 0; i < framesToStep && match.b.frame < match.upTo && !match.b.done; i++) {
+    const frame = match.b.frame;
+    (match.E.stepRanked(match.b, match.local?.dojo ? dojo.step(match, match.inputs.get(frame) || []) : match.inputs.get(frame) || []),
+      match.inputs.delete(frame),
+      match.b.frame % 300 === 0 &&
+        !match.local &&
         (send({
           t: 'hash',
-          frame: t.b.frame,
-          h: t.E.stateHash(t.b),
-          v: viewModeLabel(t),
+          frame: match.b.frame,
+          h: match.E.stateHash(match.b),
+          v: viewModeLabel(match),
         }),
-        recordSnapshot(t)));
+        recordSnapshot(match)));
   }
-  if (t.b.done && t.ended && !t.local?.dojo)
-    for (let r = 0; r < Math.min(l, 3) && t.post < VICTORY_HOP_FRAMES + 600; r++) {
+  // After the result (match.post counts its frames): the battle keeps stepping, 3 frames at most per animation frame, up to
+  // VICTORY_HOP_FRAMES + 600; the winner hops every 46 frames until VICTORY_HOP_FRAMES, and the end card comes at END_CARD_FRAME
+  // (at once after an error before it, which is reported).
+  if (match.b.done && match.ended && !match.local?.dojo)
+    for (let i = 0; i < Math.min(framesToStep, 3) && match.post < VICTORY_HOP_FRAMES + 600; i++) {
       try {
-        t.b.step();
-      } catch (c) {
-        t.post < END_CARD_FRAME && ((t.post = END_CARD_FRAME - 1), reportError(`after the result: ${c.message}`));
+        match.b.step();
+      } catch (error) {
+        match.post < END_CARD_FRAME && ((match.post = END_CARD_FRAME - 1), reportError(`after the result: ${error.message}`));
       }
-      t.post++;
-      const d = t.b.winner;
-      (d &&
-        !d.fainted &&
-        t.post % 46 === 1 &&
-        t.post < VICTORY_HOP_FRAMES &&
-        (d.face(Math.PI / 2), d.play(d.sp?.anims?.Hop ? 'Hop' : 'Attack'), t.b.sfx('land', 0.45, d.x)),
-        t.post === END_CARD_FRAME && showEndCard());
+      match.post++;
+      const winner = match.b.winner;
+      (winner &&
+        !winner.fainted &&
+        match.post % 46 === 1 &&
+        match.post < VICTORY_HOP_FRAMES &&
+        (winner.face(Math.PI / 2), winner.play(winner.sp?.anims?.Hop ? 'Hop' : 'Attack'), match.b.sfx('land', 0.45, winner.x)),
+        match.post === END_CARD_FRAME && showEndCard());
     }
-  (t.audio?.update(a),
-    (!liteMode || (oddFrame ^= 1)) && t.render(),
-    e - controlsDrawnAt > (liteMode ? 150 : 66) && (renderControls(), (controlsDrawnAt = e)));
+  // light graphics draw every other frame; the controls are redrawn every 66 ms (150 ms on light graphics)
+  (match.audio?.update(catchingUp),
+    (!liteMode || (oddFrame ^= 1)) && match.render(),
+    now - controlsDrawnAt > (liteMode ? 150 : 66) && (renderControls(), (controlsDrawnAt = now)));
 }
+// ---------------------------------------------------------------- field effects
+// weather and terrain -> [icon, name]
 const WEATHER_LABELS = {
     rain: ['🌧️', 'Rain'],
     sun: ['☀️', 'Sun'],
@@ -8221,89 +9683,133 @@ const WEATHER_LABELS = {
     psychic: ['🔮', 'Psychic Terrain'],
     misty: ['🌸', 'Misty Terrain'],
   };
-function renderFieldEffects(e, t) {
-  const n = byId('fieldFx'),
-    a = [],
-    s = (r) => Math.ceil((r - t.tick) / 60);
-  if (t.phase === 'fight' && !t.over) {
-    const r = t.rk?.weather?.until > t.tick ? t.rk.weather : t.weather14?.until > t.tick ? t.weather14 : null;
-    r && WEATHER_LABELS[r.kind] && a.push([`${WEATHER_LABELS[r.kind].join(' ')} ${s(r.until)}s${r.long ? ' ⌛' : ''}`, s(r.until) <= 3]);
-    const d = {};
-    for (const u of t.rkTerrains || []) u.until > t.tick && TERRAIN_LABELS[u.kind] && !(d[u.kind] > u.until) && (d[u.kind] = u.until);
-    for (const [u, h] of Object.entries(d)) a.push([`${TERRAIN_LABELS[u].join(' ')} ${s(h)}s`, s(h) <= 3, 'terrain-' + u]);
-    const c = t.rk?.tailwind || t.tailwind14,
-      p = (u) => (u === e.side ? 'you' : e.side < 0 ? sideName(e.teams, u) : 'foe');
-    (c &&
-      [0, 1].forEach((u) => {
-        c[u] > t.tick && a.push([`\u{1F343} Tailwind (${p(u)}) ${s(c[u])}s`, s(c[u]) <= 3]);
+/**
+ * The field effects line (#fieldFx): weather, terrains, tailwind and screens (Aurora Veil, else Reflect and Light Screen) per side,
+ * each with its seconds left (60 ticks a second), 'low' at 3 s or less, an hourglass when extended. Redrawn only when it changes.
+ * Weather and tailwind come from battle.rk, else weather14 and tailwind14; terrains keep the latest end of each kind.
+ * @param {object} match
+ * @param {object} battle  the engine's battle (match.b)
+ */
+function renderFieldEffects(match, battle) {
+  const box = byId('fieldFx'),
+    chips = [],
+    secondsUntil = (tick) => Math.ceil((tick - battle.tick) / 60);
+  if (battle.phase === 'fight' && !battle.over) {
+    const weather =
+      battle.rk?.weather?.until > battle.tick ? battle.rk.weather : battle.weather14?.until > battle.tick ? battle.weather14 : null;
+    weather &&
+      WEATHER_LABELS[weather.kind] &&
+      chips.push([
+        `${WEATHER_LABELS[weather.kind].join(' ')} ${secondsUntil(weather.until)}s${weather.long ? ' ⌛' : ''}`,
+        secondsUntil(weather.until) <= 3,
+      ]);
+    const terrainEnds = {};
+    for (const terrain of battle.rkTerrains || [])
+      terrain.until > battle.tick &&
+        TERRAIN_LABELS[terrain.kind] &&
+        !(terrainEnds[terrain.kind] > terrain.until) &&
+        (terrainEnds[terrain.kind] = terrain.until);
+    for (const [kind, until] of Object.entries(terrainEnds))
+      chips.push([`${TERRAIN_LABELS[kind].join(' ')} ${secondsUntil(until)}s`, secondsUntil(until) <= 3, 'terrain-' + kind]);
+    const tailwind = battle.rk?.tailwind || battle.tailwind14,
+      sideLabel = (side) => (side === match.side ? 'you' : match.side < 0 ? sideName(match.teams, side) : 'foe');
+    (tailwind &&
+      [0, 1].forEach((side) => {
+        tailwind[side] > battle.tick &&
+          chips.push([`\u{1F343} Tailwind (${sideLabel(side)}) ${secondsUntil(tailwind[side])}s`, secondsUntil(tailwind[side]) <= 3]);
       }),
-      (t.screens || []).forEach((u, h) => {
-        if (!u) return;
-        const m = t.rkField?.long?.[h] || {},
-          f = (y, k, g, $) => a.push([`${y} ${k} (${p(h)}) ${s(g)}s${m[$] ? ' ⌛' : ''}`, s(g) <= 3]);
-        u.m8bVeil > t.tick
-          ? f('🌌', 'Aurora Veil', u.m8bVeil, 'm8bVeil')
-          : (u.reflect > t.tick && f('🛡️', 'Reflect', u.reflect, 'reflect'), u.light > t.tick && f('✨', 'Light Screen', u.light, 'light'));
+      (battle.screens || []).forEach((sideScreens, side) => {
+        if (!sideScreens) return;
+        const longScreens = battle.rkField?.long?.[side] || {},
+          addScreen = (icon, name, until, key) =>
+            chips.push([
+              `${icon} ${name} (${sideLabel(side)}) ${secondsUntil(until)}s${longScreens[key] ? ' ⌛' : ''}`,
+              secondsUntil(until) <= 3,
+            ]);
+        sideScreens.m8bVeil > battle.tick
+          ? addScreen('🌌', 'Aurora Veil', sideScreens.m8bVeil, 'm8bVeil')
+          : (sideScreens.reflect > battle.tick && addScreen('🛡️', 'Reflect', sideScreens.reflect, 'reflect'),
+            sideScreens.light > battle.tick && addScreen('✨', 'Light Screen', sideScreens.light, 'light'));
       }));
   }
-  const l = a.map((r) => r.join()).join('|');
-  n.dataset.key !== l &&
-    ((n.dataset.key = l),
-    (n.hidden = !a.length),
-    n.replaceChildren(...a.map(([r, d, c]) => el('span', [d ? 'low' : '', c || ''].join(' ').trim(), r))));
+  const key = chips.map((chip) => chip.join()).join('|');
+  box.dataset.key !== key &&
+    ((box.dataset.key = key),
+    (box.hidden = !chips.length),
+    box.replaceChildren(
+      ...chips.map(([text, isLow, className]) => el('span', [isLow ? 'low' : '', className || ''].join(' ').trim(), text)),
+    ));
 }
-const anonOption = (e) =>
-  e === 'ffa' && store.get('ffaAnon', false)
+// ---------------------------------------------------------------- results
+// anonOption: {anon: true} for a free-for-all with "hide my name" ('ffaAnon') on, added to the queue request.
+const anonOption = (battleFormat) =>
+  battleFormat === 'ffa' && store.get('ffaAnon', false)
     ? {
         anon: true,
       }
     : {};
 byId('anonBox').onchange = () => store.set('ffaAnon', byId('anonBox').checked);
-const ordinal = (e) => ['', '1st', '2nd', '3rd', '4th'][e] || `${e}th`;
-function renderFfaTable(e, t) {
-  const n = byId('ffaTable');
-  n.hidden = false;
-  const a = el('tr');
-  for (const s of ['', 'Trainer', 'Pts', 'KOs', 'Ast']) a.append(el('th', '', s));
-  n.replaceChildren(
-    a,
-    ...t.table.map((s, l) => {
-      const r = el('tr', s.seat === t.me ? 'me' : ''),
-        d = el('td'),
-        c = el('i', 'sw');
+const ordinal = (place) => ['', '1st', '2nd', '3rd', '4th'][place] || `${place}th`;
+/**
+ * The free-for-all result table: place, seat colour and name (hidden, last standing, left), points, K.O.s and assists; your
+ * row marked. match is not used.
+ * @param {object} match
+ * @param {object} result  the result: table, me
+ */
+function renderFfaTable(match, result) {
+  const table = byId('ffaTable');
+  table.hidden = false;
+  const headRow = el('tr');
+  for (const heading of ['', 'Trainer', 'Pts', 'KOs', 'Ast']) headRow.append(el('th', '', heading));
+  table.replaceChildren(
+    headRow,
+    ...result.table.map((entry, index) => {
+      const row = el('tr', entry.seat === result.me ? 'me' : ''),
+        nameCell = el('td'),
+        swatch = el('i', 'sw');
       return (
-        (c.style.background = SEAT_COLORS[s.seat]),
-        d.append(c, `${s.name}${s.hidden ? ' (was hidden)' : ''}${s.last ? ' · last standing' : ''}${s.gone ? ' · left' : ''}`),
-        r.append(
-          el('td', '', ordinal(l + 1)),
-          d,
-          el('td', 'n', String(s.pts)),
-          el('td', 'n', String(s.kos)),
-          el('td', 'n', String(s.assists)),
+        (swatch.style.background = SEAT_COLORS[entry.seat]),
+        nameCell.append(
+          swatch,
+          `${entry.name}${entry.hidden ? ' (was hidden)' : ''}${entry.last ? ' · last standing' : ''}${entry.gone ? ' · left' : ''}`,
         ),
-        r
+        row.append(
+          el('td', '', ordinal(index + 1)),
+          nameCell,
+          el('td', 'n', String(entry.pts)),
+          el('td', 'n', String(entry.kos)),
+          el('td', 'n', String(entry.assists)),
+        ),
+        row
       );
     }),
   );
 }
-function onGameEnd(e) {
-  typeof e.played == 'number' && (me.played = e.played);
-  const t = game?.net;
-  t?.n > 20 &&
+/**
+ * The battle's result (the server's 'end', or a local battle's): sends the connection stats ('net') after more than 20 ticks,
+ * hides the controls, keeps the ladder entry from before (for the end card's rating) and takes the new one (ranked), and sets
+ * the banner when the server's winner is not the one the view shows. After a surrender or a catch the end card comes in 700 ms
+ * (the game loop brings it otherwise).
+ * @param {object} result  winner, surrender, caught, mode, ffa, table, played and the ladder fields
+ */
+function onGameEnd(result) {
+  typeof result.played == 'number' && (me.played = result.played);
+  const netStats = game?.net;
+  netStats?.n > 20 &&
     (send({
       t: 'net',
       id: game.id,
-      n: t.n,
-      long: t.long,
-      max: Math.round(t.max),
-      slow: t.slow,
-      worst: Math.round(t.worst),
+      n: netStats.n,
+      long: netStats.long,
+      max: Math.round(netStats.max),
+      slow: netStats.slow,
+      worst: Math.round(netStats.worst),
       device: deviceLabel,
     }),
     (game.net = null));
-  const n = game;
-  if (!n) return;
-  ((n.ended = e),
+  const match = game;
+  if (!match) return;
+  ((match.ended = result),
     (byId('controls').hidden = true),
     (byId('surrenderBtn').hidden = true),
     (byId('watchLeave').hidden = true),
@@ -8311,12 +9817,12 @@ function onGameEnd(e) {
     (byId('fieldFx').hidden = true),
     (byId('note').textContent = ''),
     (byId('choose').hidden = true),
-    (e.surrender != null || e.caught) &&
-      !n.b?.done &&
+    (result.surrender != null || result.caught) &&
+      !match.b?.done &&
       setTimeout(() => {
-        game === n && byId('endCard').hidden && showEndCard();
+        game === match && byId('endCard').hidden && showEndCard();
       }, 700),
-    (n.before = me.ladder[n.lk] || {
+    (match.before = me.ladder[match.lk] || {
       pts: 0,
       tier: 'Beginner',
       rankName: rankOf(0).name,
@@ -8324,87 +9830,101 @@ function onGameEnd(e) {
       wins: 0,
       losses: 0,
     }),
-    (!e.mode || e.mode === 'ranked') && (me.ladder[n.lk] = ladderFields(e)));
-  const a = n.b?.winner?.side ?? null;
-  e.ffa
-    ? e.table?.[0] && (n.bannerText = `${e.table[0].name.toUpperCase()} WINS!`)
-    : a !== e.winner &&
-      (n.bannerText = `${sideName(n.teams, e.winner).toUpperCase()} WIN${n.teams.filter((s, l) => (s.side ?? l) === e.winner).length > 1 ? '' : 'S'}!`);
+    (!result.mode || result.mode === 'ranked') && (me.ladder[match.lk] = ladderFields(result)));
+  const shownWinner = match.b?.winner?.side ?? null;
+  result.ffa
+    ? result.table?.[0] && (match.bannerText = `${result.table[0].name.toUpperCase()} WINS!`)
+    : shownWinner !== result.winner &&
+      (match.bannerText = `${sideName(match.teams, result.winner).toUpperCase()} WIN${match.teams.filter((team, index) => (team.side ?? index) === result.winner).length > 1 ? '' : 'S'}!`);
 }
-function noteSlowFrame(e, t) {
+/** A slow frame: 12 within 20 s switch to light graphics ('autoLite'), unless the quality was set by hand. */
+function noteSlowFrame(match, now) {
   store.get('quality', null) ||
-    ((e.slowAt = (e.slowAt || []).filter((n) => t - n < 2e4)),
-    e.slowAt.push(t),
-    !(e.slowAt.length < 12) &&
+    ((match.slowAt = (match.slowAt || []).filter((time) => now - time < 2e4)),
+    match.slowAt.push(now),
+    !(match.slowAt.length < 12) &&
       ((liteMode = true),
       store.set('autoLite', true),
-      setRender(e),
+      setRender(match),
       notice('Your device was struggling, so the battle switched to light graphics. You can change it in your profile.', 6e3)));
 }
 let foundBlinkTimer = null;
+/** A battle was found while the tab is hidden: a sound and a blinking tab title until the tab is shown again. */
 function alertBattleFound() {
   if (!document.hidden || foundBlinkTimer) return;
   playSfx('ready', 1);
-  const e = document.title;
-  let t = false;
+  const oldTitle = document.title;
+  let blinkOn = false;
   foundBlinkTimer = setInterval(() => {
-    ((t = !t), (document.title = t ? '⚔ Battle found!' : e));
+    ((blinkOn = !blinkOn), (document.title = blinkOn ? '⚔ Battle found!' : oldTitle));
   }, 1e3);
-  const n = () => {
+  const stopBlink = () => {
     document.hidden ||
-      (clearInterval(foundBlinkTimer), (foundBlinkTimer = null), (document.title = e), document.removeEventListener('visibilitychange', n));
+      (clearInterval(foundBlinkTimer),
+      (foundBlinkTimer = null),
+      (document.title = oldTitle),
+      document.removeEventListener('visibilitychange', stopBlink));
   };
-  document.addEventListener('visibilitychange', n);
+  document.addEventListener('visibilitychange', stopBlink);
 }
-function showMatchLost(e, t = 'Match lost') {
-  const n = game;
-  if (!n || n.lost) return;
-  ((n.lost = true), n.audio?.stop(), (byId('controls').hidden = true), byId('stage').classList.add('dim'));
-  const a = byId('endCard');
-  ((a.hidden = false),
-    (a.className = 'endcard lost'),
-    (byId('endTitle').textContent = t),
-    (byId('endSub').textContent = e),
+/** The "Match lost" end card (cut off, no server): stops the battle's sound and controls. */
+function showMatchLost(text, title = 'Match lost') {
+  const match = game;
+  if (!match || match.lost) return;
+  ((match.lost = true), match.audio?.stop(), (byId('controls').hidden = true), byId('stage').classList.add('dim'));
+  const endCard = byId('endCard');
+  ((endCard.hidden = false),
+    (endCard.className = 'endcard lost'),
+    (byId('endTitle').textContent = title),
+    (byId('endSub').textContent = text),
     (byId('ratingBox').hidden = true));
 }
+// An online battle with no word from the server ('tick') for 8 s is lost.
 setInterval(() => {
-  const e = game;
-  e?.b &&
-    !e.local &&
-    !e.ended &&
-    !e.lost &&
-    e.lastTick &&
-    performance.now() - e.lastTick > 8e3 &&
+  const match = game;
+  match?.b &&
+    !match.local &&
+    !match.ended &&
+    !match.lost &&
+    match.lastTick &&
+    performance.now() - match.lastTick > 8e3 &&
     showMatchLost('No word from the server for 8 seconds. It does not count.');
 }, 1e3);
+/** Keeps the end card centred on the court, 12 px inside the window. */
 function placeEndCard() {
-  const e = byId('endCard');
-  if (e.hidden) return;
-  const t = byId('stage').getBoundingClientRect(),
-    n = e.offsetHeight,
-    a = 12,
-    s = Math.max(n / 2 + a, Math.min(innerHeight - n / 2 - a, t.top + t.height / 2));
-  e.style.top = `${Math.round(s)}px`;
+  const endCard = byId('endCard');
+  if (endCard.hidden) return;
+  const stageBox = byId('stage').getBoundingClientRect(),
+    height = endCard.offsetHeight,
+    margin = 12,
+    centerY = Math.max(height / 2 + margin, Math.min(innerHeight - height / 2 - margin, stageBox.top + stageBox.height / 2));
+  endCard.style.top = `${Math.round(centerY)}px`;
 }
 (addEventListener('resize', placeEndCard),
   addEventListener('scroll', placeEndCard, {
     passive: true,
   }));
+// ---------------------------------------------------------------- adventure battles
 let onCatchResult = null;
-function addAdvBattleBar(e = 0) {
-  const t = game;
-  if (document.getElementById('advBattleBar') || t?.ended) return;
-  if (!t?.local?.adv || !t.b) {
-    e < 150 && setTimeout(() => addAdvBattleBar(e + 1), 300);
+/**
+ * The adventure battle's bar: Ball and Run in wild battles, Pause, and Bag. Waits for the battle (every 300 ms, 150 tries). Placed
+ * on the left of a phone held sideways, on the right of a small or touch screen, else in a row at the bottom right.
+ * @param {number} [attempt]
+ */
+function addAdvBattleBar(attempt = 0) {
+  const match = game;
+  if (document.getElementById('advBattleBar') || match?.ended) return;
+  if (!match?.local?.adv || !match.b) {
+    attempt < 150 && setTimeout(() => addAdvBattleBar(attempt + 1), 300);
     return;
   }
-  const n = el('div', 'hl-bbar');
-  n.id = 'advBattleBar';
-  const a = innerWidth < 900 || matchMedia('(pointer: coarse)').matches,
-    s = a && innerWidth > innerHeight;
+  const bar = el('div', 'hl-bbar');
+  bar.id = 'advBattleBar';
+  const compact = innerWidth < 900 || matchMedia('(pointer: coarse)').matches,
+    sideways = compact && innerWidth > innerHeight;
   Object.assign(
-    n.style,
-    s
+    bar.style,
+    sideways
       ? {
           position: 'fixed',
           left: '10px',
@@ -8414,7 +9934,7 @@ function addAdvBattleBar(e = 0) {
           flexDirection: 'column',
           gap: '6px',
         }
-      : a
+      : compact
         ? {
             position: 'fixed',
             right: '10px',
@@ -8433,34 +9953,36 @@ function addAdvBattleBar(e = 0) {
             gap: '10px',
           },
   );
-  const l = (d, c) => {
-    const p = el('button', 'primary', d);
+  const addButton = (label, onClick) => {
+    const button = el('button', 'primary', label);
     return (
-      Object.assign(p.style, {
+      Object.assign(button.style, {
         padding: '10px 18px',
         fontWeight: 900,
       }),
-      (p.onclick = c),
-      n.append(p),
-      p
+      (button.onclick = onClick),
+      bar.append(button),
+      button
     );
   };
-  t.local.wild &&
-    (l('🎒 Ball', () => {
-      if (t.ended) return;
-      if (t.advPause || !t.b.frame) {
-        toast(t.b.frame ? 'Wait for the ball in the air first!' : 'The battle is about to start: throw once it begins!');
+  match.local.wild &&
+    (addButton('🎒 Ball', () => {
+      if (match.ended) return;
+      if (match.advPause || !match.b.frame) {
+        toast(match.b.frame ? 'Wait for the ball in the air first!' : 'The battle is about to start: throw once it begins!');
         return;
       }
-      const d = adventure?.save?.(),
-        c = adventure?.items?.() || {},
-        p = Object.entries(d?.bag || {}).filter(([m, f]) => f > 0 && (c[m]?.kind === 'ball' || m.endsWith('ball')));
-      if (!p.length) {
+      const save = adventure?.save?.(),
+        itemData = adventure?.items?.() || {},
+        balls = Object.entries(save?.bag || {}).filter(
+          ([itemKey, count]) => count > 0 && (itemData[itemKey]?.kind === 'ball' || itemKey.endsWith('ball')),
+        );
+      if (!balls.length) {
         toast('You have no Poké Balls!');
         return;
       }
-      const u = el('div', 'hl-ballpick');
-      Object.assign(u.style, {
+      const picker = el('div', 'hl-ballpick');
+      Object.assign(picker.style, {
         position: 'fixed',
         ...advPickerPosition(),
         zIndex: 1600,
@@ -8471,53 +9993,61 @@ function addAdvBattleBar(e = 0) {
         padding: '10px',
         borderRadius: '12px',
       });
-      for (const [m, f] of p) {
-        const y = el('button', 'ghost', `${c[m]?.name || m} \xD7${f}`);
-        ((y.onclick = () => {
-          (u.remove(), throwAdvBall(t, m));
+      for (const [itemKey, count] of balls) {
+        const button = el('button', 'ghost', `${itemData[itemKey]?.name || itemKey} \xD7${count}`);
+        ((button.onclick = () => {
+          (picker.remove(), throwAdvBall(match, itemKey));
         }),
-          u.append(y));
+          picker.append(button));
       }
-      const h = el('button', 'ghost', 'Cancel');
-      ((h.onclick = () => u.remove()), u.append(h), document.body.append(u));
+      const cancelButton = el('button', 'ghost', 'Cancel');
+      ((cancelButton.onclick = () => picker.remove()), picker.append(cancelButton), document.body.append(picker));
     }),
-    l('🏃 Run', () => {
-      if (t.ended || t.advPause || t.userPause || !t.b.frame || performance.now() < (t.local.runLock || 0)) return;
-      for (const y of document.querySelectorAll('.hl-ballpick')) y.remove();
-      const d = (y) => {
-          const k = t.b.fighters.filter((g) => g && (y ? g.side === t.side : g.side !== t.side) && !g.fainted);
-          return k.find((g) => !g.hidden) || k[0];
+    addButton('🏃 Run', () => {
+      if (match.ended || match.advPause || match.userPause || !match.b.frame || performance.now() < (match.local.runLock || 0)) return;
+      for (const openPicker of document.querySelectorAll('.hl-ballpick')) openPicker.remove();
+      // The main games' escape rule: a lead at least as fast as the foe's always escapes, else the odds out of 256 are
+      // own speed * 128 / foe speed, plus 30 for each earlier try. A failed run waits 1.5 s.
+      const leadOf = (ownSide) => {
+          const fighters = match.b.fighters.filter(
+            (fighter) => fighter && (ownSide ? fighter.side === match.side : fighter.side !== match.side) && !fighter.fainted,
+          );
+          return fighters.find((fighter) => !fighter.hidden) || fighters[0];
         },
-        c = d(true),
-        p = d(false),
-        u = c?.st?.spe || 1,
-        h = p?.st?.spe || 1,
-        m = (t.local.runTries = (t.local.runTries || 0) + 1),
-        f = Math.floor((u * 128) / h) + 30 * (m - 1);
-      if (u >= h || Math.random() * 256 < f) {
+        ownLead = leadOf(true),
+        foeLead = leadOf(false),
+        ownSpeed = ownLead?.st?.spe || 1,
+        foeSpeed = foeLead?.st?.spe || 1,
+        tries = (match.local.runTries = (match.local.runTries || 0) + 1),
+        escapeOdds = Math.floor((ownSpeed * 128) / foeSpeed) + 30 * (tries - 1);
+      if (ownSpeed >= foeSpeed || Math.random() * 256 < escapeOdds) {
         send({
           t: 'surrender',
           run: true,
         });
         return;
       }
-      ((t.local.runLock = performance.now() + 1500), toast("Can't escape!"));
+      ((match.local.runLock = performance.now() + 1500), toast("Can't escape!"));
     }));
-  const r = l('⏸ Pause', () => setPaused(t));
-  ((r.id = 'advPauseBtn'),
-    l('💊 Bag', () => {
-      if (t.ended || t.advPause || !t.b.frame || document.querySelector('.hl-ballpick')) return;
-      const d = adventure?.save?.(),
-        c = adventure?.items?.() || {},
-        p = Object.entries(d?.bag || {}).filter(
-          ([m, f]) => f > 0 && (c[m]?.heal || c[m]?.kind === 'status') && !c[m]?.revive && !/revive/.test(m),
+  const pauseButton = addButton('⏸ Pause', () => setPaused(match));
+  ((pauseButton.id = 'advPauseBtn'),
+    addButton('💊 Bag', () => {
+      if (match.ended || match.advPause || !match.b.frame || document.querySelector('.hl-ballpick')) return;
+      const save = adventure?.save?.(),
+        itemData = adventure?.items?.() || {},
+        healingItems = Object.entries(save?.bag || {}).filter(
+          ([itemKey, count]) =>
+            count > 0 &&
+            (itemData[itemKey]?.heal || itemData[itemKey]?.kind === 'status') &&
+            !itemData[itemKey]?.revive &&
+            !/revive/.test(itemKey),
         );
-      if (!p.length) {
+      if (!healingItems.length) {
         toast('You have no healing items!');
         return;
       }
-      const u = el('div', 'hl-ballpick');
-      Object.assign(u.style, {
+      const picker = el('div', 'hl-ballpick');
+      Object.assign(picker.style, {
         position: 'fixed',
         ...advPickerPosition(),
         zIndex: 1600,
@@ -8528,48 +10058,56 @@ function addAdvBattleBar(e = 0) {
         padding: '10px',
         borderRadius: '12px',
       });
-      for (const [m, f] of p) {
-        const y = el('button', 'ghost', `${c[m]?.name || m} \xD7${f}`);
-        ((y.onclick = () => {
-          u.remove();
-          const k = t.b.fighters.find((x) => x && x.side === t.side && !x.hidden && !x.fainted),
-            g = c[m]?.cures,
-            $ = g && k && k.status && (g.includes('all') || g.includes(k.status));
-          if (!k || (g ? !$ : k.hp >= k.maxHp)) {
+      for (const [itemKey, count] of healingItems) {
+        const button = el('button', 'ghost', `${itemData[itemKey]?.name || itemKey} \xD7${count}`);
+        ((button.onclick = () => {
+          picker.remove();
+          const fighter = match.b.fighters.find(
+              (candidate) => candidate && candidate.side === match.side && !candidate.hidden && !candidate.fainted,
+            ),
+            cures = itemData[itemKey]?.cures,
+            curesStatus = cures && fighter && fighter.status && (cures.includes('all') || cures.includes(fighter.status));
+          if (!fighter || (cures ? !curesStatus : fighter.hp >= fighter.maxHp)) {
             toast('It would have no effect.');
             return;
           }
-          const A = t.teams[t.side]?.monIds || [],
-            w = ownBattleMons(t).indexOf(k);
-          (g
-            ? (k.status === 'slp' &&
-                ((k.sleepT = 0),
-                k.play?.('Idle', {
+          // the item works on the fighter now; 'advBattleItem' (battle id, item, the Pokémon's id) takes one from the bag
+          const monIds = match.teams[match.side]?.monIds || [],
+            monIndex = ownBattleMons(match).indexOf(fighter);
+          (cures
+            ? (fighter.status === 'slp' &&
+                ((fighter.sleepT = 0),
+                fighter.play?.('Idle', {
                   loop: true,
                 })),
-              (k.status = null),
-              (k.toxic = false))
-            : ((k.hp = Math.min(k.maxHp, k.hp + k.maxHp * (c[m].heal || 0.35))), (k.hpChip = Math.max(k.hpChip ?? k.hp, k.hp))),
-            t.b.text?.(k.x, k.y - 40, `${(c[m]?.name || m).toUpperCase()}!`, {
+              (fighter.status = null),
+              (fighter.toxic = false))
+            : ((fighter.hp = Math.min(fighter.maxHp, fighter.hp + fighter.maxHp * (itemData[itemKey].heal || 0.35))),
+              (fighter.hpChip = Math.max(fighter.hpChip ?? fighter.hp, fighter.hp))),
+            match.b.text?.(fighter.x, fighter.y - 40, `${(itemData[itemKey]?.name || itemKey).toUpperCase()}!`, {
               kind: 'status',
               color: '#7cf08a',
               life: 70,
             }),
             send({
               t: 'advBattleItem',
-              id: t.id,
-              item: m,
-              mon: A[w] ?? null,
+              id: match.id,
+              item: itemKey,
+              mon: monIds[monIndex] ?? null,
             }));
         }),
-          u.append(y));
+          picker.append(button));
       }
-      const h = el('button', 'ghost', 'Cancel');
-      ((h.onclick = () => u.remove()), u.append(h), document.body.append(u));
+      const cancelButton = el('button', 'ghost', 'Cancel');
+      ((cancelButton.onclick = () => picker.remove()), picker.append(cancelButton), document.body.append(picker));
     }),
-    document.body.append(n),
-    t.local.wild?.shiny && playShinySparkle(t));
+    document.body.append(bar),
+    match.local.wild?.shiny && playShinySparkle(match));
 }
+/**
+ * CSS position of the adventure's ball and bag pickers: bottom left (150 px in) on a small or touch screen held sideways, else bottom
+ * right.
+ */
 function advPickerPosition() {
   return (innerWidth < 900 || matchMedia('(pointer: coarse)').matches) && innerWidth > innerHeight
     ? {
@@ -8581,57 +10119,71 @@ function advPickerPosition() {
         bottom: '72px',
       };
 }
-async function playShinySparkle(e) {
-  for (let t = 0; t < 600 && game === e; t++) {
-    const n = e.b?.fighters?.find((a) => a && a.side !== e.side && !a.hidden && !a.fainted && (a.alpha ?? 1) > 0.9);
-    if (n && e.b.frame > 0) {
-      const { shinySparkle: a } = await import('/adventure/catch.js');
-      (e.b.text?.(n.x, n.y - 50, 'SHINY!', {
+/**
+ * A wild shiny's entrance: once the foe is in view (shown, not fainted, almost opaque, after frame 0), "SHINY!" over it and the
+ * sparkle of adventure/catch.js. Looks every 50 ms for up to 30 s (600 tries) and gives up if another battle takes over.
+ * @param {object} advGame  the adventure battle (game)
+ */
+async function playShinySparkle(advGame) {
+  for (let attempt = 0; attempt < 600 && game === advGame; attempt++) {
+    const foe = advGame.b?.fighters?.find(
+      (fighter) => fighter && fighter.side !== advGame.side && !fighter.hidden && !fighter.fainted && (fighter.alpha ?? 1) > 0.9,
+    );
+    if (foe && advGame.b.frame > 0) {
+      const { shinySparkle: shinySparkle } = await import('/adventure/catch.js');
+      (advGame.b.text?.(foe.x, foe.y - 50, 'SHINY!', {
         kind: 'status',
         color: '#ffe680',
         life: 90,
       }),
-        await a({
+        await shinySparkle({
           canvas: byId('c'),
-          b: e.b,
-          foe: n,
-          W: e.E?.LAYOUT?.W || 1920,
+          b: advGame.b,
+          foe: foe,
+          W: advGame.E?.LAYOUT?.W || 1920,
         }));
       return;
     }
-    await new Promise((a) => setTimeout(a, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
-async function throwAdvBall(e, t) {
-  const n = e.b.fighters.find((l) => l && l.side !== e.side && !l.hidden && !l.fainted);
-  if (!n) return;
-  e.advPause = true;
-  const { throwBall: a } = await import('/adventure/catch.js'),
-    s = await a({
+/**
+ * Throws a ball at the wild Pokémon; adventure/catch.js plays the throw and the shakes. The battle holds (advPause) meanwhile. The
+ * server decides the catch: 'advCatch' with the foe's HP fraction and status, answered by 'advCatchResult' (through onCatchResult);
+ * no answer in 8 s counts as a miss. Caught: the battle ends as caught; missed: it goes on.
+ * @param {object} advGame  the adventure battle (game)
+ * @param {string} ball  the ball's item key in the bag
+ */
+async function throwAdvBall(advGame, ball) {
+  const foe = advGame.b.fighters.find((fighter) => fighter && fighter.side !== advGame.side && !fighter.hidden && !fighter.fainted);
+  if (!foe) return;
+  advGame.advPause = true;
+  const { throwBall: throwBall } = await import('/adventure/catch.js'),
+    throwResult = await throwBall({
       canvas: byId('c'),
-      b: e.b,
-      foe: n,
-      side: e.side,
-      W: e.E?.LAYOUT?.W || 1920,
-      ball: t,
-      name: n.name,
+      b: advGame.b,
+      foe: foe,
+      side: advGame.side,
+      W: advGame.E?.LAYOUT?.W || 1920,
+      ball: ball,
+      name: foe.name,
       redraw: () => {
         try {
-          e.render?.();
+          advGame.render?.();
         } catch {}
       },
       ask: () =>
-        new Promise((l) => {
-          ((onCatchResult = (r) => {
-            ((onCatchResult = null), l(r));
+        new Promise((resolve) => {
+          ((onCatchResult = (catchResult) => {
+            ((onCatchResult = null), resolve(catchResult));
           }),
             send({
               t: 'advCatch',
-              id: e.id,
-              ball: t,
-              hp: n.hp / n.maxHp,
-              status: n.status || null,
-              frame: e.b.frame,
+              id: advGame.id,
+              ball: ball,
+              hp: foe.hp / foe.maxHp,
+              status: foe.status || null,
+              frame: advGame.b.frame,
             }),
             setTimeout(
               () =>
@@ -8643,23 +10195,30 @@ async function throwAdvBall(e, t) {
             ));
         }),
     });
-  game === e &&
-    (s.caught
-      ? ((e.local.caught = true),
-        endLocalBattle(e, {
+  game === advGame &&
+    (throwResult.caught
+      ? ((advGame.local.caught = true),
+        endLocalBattle(advGame, {
           caught: true,
         }))
-      : (e.advPause = false));
+      : (advGame.advPause = false));
 }
+// The adventure trainers who get the VS intro (startGame): the leader_, elite_, champion_, rival_ and brain_ trainers and four
+// calm_ ones. The other trainers are "plain" and get showTrainerBanner instead. adventure/ow.js keeps the same list (MAJOR).
 const MAJOR_TRAINER = /^(leader_|elite_|champion_|rival_|brain_|calm_(vesk|admins|dree_1|hale_1))/;
-function showTrainerBanner(e) {
-  const t = e.local.trainer,
-    n = e.teams.find((r, d) => (r.side ?? d) !== e.side),
-    a = `${t.cls ? t.cls + ' ' : ''}${t.name || n?.name || 'Trainer'}`;
+/**
+ * The "<class> <name> wants to battle!" banner for a plain adventure trainer: it slides in from the left with the foe trainer's face,
+ * stays 1.9 s, then slides out to the right and is removed.
+ * @param {object} matchInfo  the battle as startGame got it (kept in game.advBanner until the battle is ready): local.trainer, teams, side
+ */
+function showTrainerBanner(matchInfo) {
+  const trainer = matchInfo.local.trainer,
+    foeTeam = matchInfo.teams.find((team, index) => (team.side ?? index) !== matchInfo.side),
+    trainerTitle = `${trainer.cls ? trainer.cls + ' ' : ''}${trainer.name || foeTeam?.name || 'Trainer'}`;
   document.getElementById('advBanner')?.remove();
-  const s = el('div', 'adv-banner');
-  ((s.id = 'advBanner'),
-    Object.assign(s.style, {
+  const banner = el('div', 'adv-banner');
+  ((banner.id = 'advBanner'),
+    Object.assign(banner.style, {
       position: 'fixed',
       left: '0',
       right: '0',
@@ -8680,38 +10239,44 @@ function showTrainerBanner(e) {
       borderTop: '3px solid #d6f531',
       borderBottom: '3px solid #d6f531',
     }));
-  const l = new Image();
-  ((l.src = faceUrl(n?.trainer || 'blue')),
-    Object.assign(l.style, {
+  const face = new Image();
+  ((face.src = faceUrl(foeTeam?.trainer || 'blue')),
+    Object.assign(face.style, {
       width: '72px',
       height: '72px',
       imageRendering: 'pixelated',
       borderRadius: '12px',
       background: 'rgba(255,255,255,.08)',
     }),
-    (l.alt = ''),
-    s.append(l, el('span', '', `${a} wants to battle!`)),
-    document.body.append(s),
+    (face.alt = ''),
+    banner.append(face, el('span', '', `${trainerTitle} wants to battle!`)),
+    document.body.append(banner),
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        s.style.transform = 'translateX(0)';
+        banner.style.transform = 'translateX(0)';
       }),
     ),
     setTimeout(() => {
-      ((s.style.transform = 'translateX(100%)'), setTimeout(() => s.remove(), 400));
+      ((banner.style.transform = 'translateX(100%)'), setTimeout(() => banner.remove(), 400));
     }, 1900));
 }
-function setPaused(e, t = !e.userPause) {
-  if (e.ended || !e.b || (t && e.startAt == null)) return;
-  e.userPause = t;
-  const n = byId('advPauseBtn');
-  n && (n.textContent = t ? '▶ Resume' : '⏸ Pause');
-  let a = byId('advPauseVeil');
-  (t &&
-    !a &&
-    ((a = el('div')),
-    (a.id = 'advPauseVeil'),
-    Object.assign(a.style, {
+/**
+ * Pauses or resumes a local battle (adventure, dojo): the userPause flag that gameLoop obeys, the text of #advPauseBtn, a dark
+ * "PAUSED" veil (a tap on it resumes) and the music. A battle can only be paused once it has started (startAt is set).
+ * @param {object} localGame  the local battle (game)
+ * @param {boolean} [paused]  pause or resume; toggles by default
+ */
+function setPaused(localGame, paused = !localGame.userPause) {
+  if (localGame.ended || !localGame.b || (paused && localGame.startAt == null)) return;
+  localGame.userPause = paused;
+  const pauseButton = byId('advPauseBtn');
+  pauseButton && (pauseButton.textContent = paused ? '▶ Resume' : '⏸ Pause');
+  let veil = byId('advPauseVeil');
+  (paused &&
+    !veil &&
+    ((veil = el('div')),
+    (veil.id = 'advPauseVeil'),
+    Object.assign(veil.style, {
       position: 'fixed',
       inset: '0',
       zIndex: 1450,
@@ -8726,100 +10291,131 @@ function setPaused(e, t = !e.userPause) {
       letterSpacing: '2px',
       cursor: 'pointer',
     }),
-    a.append(
+    veil.append(
       el('div', '', 'PAUSED'),
       Object.assign(el('div', '', 'P, Esc or tap to go on'), {
         style: 'font: 600 15px Arial; opacity: .8; letter-spacing: 0',
       }),
     ),
-    (a.onclick = () => setPaused(e, false)),
-    document.body.append(a)),
-    t || a?.remove());
+    (veil.onclick = () => setPaused(localGame, false)),
+    document.body.append(veil)),
+    paused || veil?.remove());
   try {
-    t ? e.audio?.pauseMusic?.() : e.audio?.resumeMusic?.();
+    paused ? localGame.audio?.pauseMusic?.() : localGame.audio?.resumeMusic?.();
   } catch {}
 }
-addEventListener('keydown', (e) => {
-  const t = game;
-  !t?.local?.adv ||
-    t.ended ||
-    !t.b ||
+// Adventure battle keys: P pauses or resumes; Esc resumes, or pauses unless a ball is in the air. Not while the ball picker is open.
+addEventListener('keydown', (event) => {
+  const currentGame = game;
+  !currentGame?.local?.adv ||
+    currentGame.ended ||
+    !currentGame.b ||
     document.querySelector('.hl-ballpick') ||
-    (e.code === 'KeyP' || (e.code === 'Escape' && t.userPause)
-      ? (e.preventDefault(), setPaused(t))
-      : e.code === 'Escape' && !t.advPause && (e.preventDefault(), setPaused(t, true)));
+    (event.code === 'KeyP' || (event.code === 'Escape' && currentGame.userPause)
+      ? (event.preventDefault(), setPaused(currentGame))
+      : event.code === 'Escape' && !currentGame.advPause && (event.preventDefault(), setPaused(currentGame, true)));
 });
-function renderAdvEnd(e, t, n) {
-  const a = e.local.trainer,
-    s = e.local.wild,
-    l = a ? `${a.cls ? a.cls + ' ' : ''}${a.name}` : `the wild ${(s?.key && e.teams[1]?.name) || ''}`;
-  ((byId('endTitle').textContent = t.caught
+// ---------------------------------------------------------------- the end card
+/**
+ * The end card of an adventure battle: Gotcha!, a win, "Got away safely!" (the player ran) or a loss, and the foe, with no buttons.
+ * 1.4 s later, if the card is still up, it shows the menu button and presses "Back to the map" (#rematchBtn) by itself.
+ * @param {object} advGame  the ended battle (game)
+ * @param {object} result  game.ended: caught, surrender, timeout
+ * @param {boolean} won  the player won
+ */
+function renderAdvEnd(advGame, result, won) {
+  const trainer = advGame.local.trainer,
+    wild = advGame.local.wild,
+    foeName = trainer
+      ? `${trainer.cls ? trainer.cls + ' ' : ''}${trainer.name}`
+      : `the wild ${(wild?.key && advGame.teams[1]?.name) || ''}`;
+  ((byId('endTitle').textContent = result.caught
     ? 'Gotcha!'
-    : n
-      ? a
-        ? `You defeated ${a.name}!`
+    : won
+      ? trainer
+        ? `You defeated ${trainer.name}!`
         : 'You won!'
-      : t.surrender != null
+      : result.surrender != null
         ? 'Got away safely!'
         : 'You lost…'),
     (byId('endSub').textContent = [
-      t.timeout ? 'Time ran out: decided on remaining HP' : '',
-      a ? l : `${e.teams[1]?.name || ''} Lv. ${s?.level ?? ''}`,
+      result.timeout ? 'Time ran out: decided on remaining HP' : '',
+      trainer ? foeName : `${advGame.teams[1]?.name || ''} Lv. ${wild?.level ?? ''}`,
     ]
       .filter(Boolean)
       .join(' · ')));
-  for (const r of ['ratingBox', 'askRematchBtn', 'endShareBtn', 'replayBtn', 'rematchNote', 'endOppBtn']) byId(r).hidden = true;
+  for (const id of ['ratingBox', 'askRematchBtn', 'endShareBtn', 'replayBtn', 'rematchNote', 'endOppBtn']) byId(id).hidden = true;
   ((byId('rematchBtn').hidden = true),
     (byId('rematchBtn').textContent = 'Back to the map'),
     (byId('menuBtn').hidden = true),
     placeEndCard(),
     setTimeout(() => {
-      game === e && !byId('endCard').hidden && ((byId('menuBtn').hidden = false), byId('rematchBtn').click());
+      game === advGame && !byId('endCard').hidden && ((byId('menuBtn').hidden = false), byId('rematchBtn').click());
     }, 1400));
 }
-function renderTowerEnd(e, t, n) {
-  const a = e.local;
-  ((byId('endTitle').textContent = n ? (a.boss ? 'Boss defeated!' : 'Victory!') : 'Defeat'),
+/**
+ * The end card of a Battle Tower battle: Victory (Boss defeated!) or Defeat with the floor, the win effect on a win, and one button:
+ * "Choose your reward" after a win, "See your run" after a loss.
+ * @param {object} towerGame  the ended battle (game); its local holds floor and boss
+ * @param {object} result  game.ended: surrender, timeout
+ * @param {boolean} won  the player won
+ */
+function renderTowerEnd(towerGame, result, won) {
+  const towerRun = towerGame.local;
+  ((byId('endTitle').textContent = won ? (towerRun.boss ? 'Boss defeated!' : 'Victory!') : 'Defeat'),
     (byId('endSub').textContent = [
-      t.surrender != null ? 'You gave up' : '',
-      t.timeout ? 'Time ran out: decided on remaining HP' : '',
-      n ? `Floor ${a.floor} cleared!` : `Your run ends on floor ${a.floor}: ${a.floor - 1} cleared`,
+      result.surrender != null ? 'You gave up' : '',
+      result.timeout ? 'Time ran out: decided on remaining HP' : '',
+      won ? `Floor ${towerRun.floor} cleared!` : `Your run ends on floor ${towerRun.floor}: ${towerRun.floor - 1} cleared`,
     ]
       .filter(Boolean)
       .join(' · ')));
-  for (const s of ['ratingBox', 'askRematchBtn', 'endShareBtn', 'replayBtn', 'rematchNote']) byId(s).hidden = true;
-  (n && showWinEffect(me.look?.win),
+  for (const id of ['ratingBox', 'askRematchBtn', 'endShareBtn', 'replayBtn', 'rematchNote']) byId(id).hidden = true;
+  (won && showWinEffect(me.look?.win),
     (byId('rematchBtn').hidden = false),
     (byId('rematchBtn').className = 'primary'),
-    (byId('rematchBtn').textContent = n ? 'Choose your reward' : 'See your run'),
+    (byId('rematchBtn').textContent = won ? 'Choose your reward' : 'See your run'),
     (byId('menuBtn').textContent = 'Main menu'),
     placeEndCard(),
     byId('rematchBtn').focus({
       preventScroll: true,
     }));
 }
+// ---------------------------------------------------------------- asks after a battle: link Discord, follow on YouTube
+// Both asks are switched off: 1 / 0 is Infinity, so nobody has played enough battles. planAsk plans an ask after a battle and
+// showPlannedAsk shows it when the battle is left, at most once a page visit (askedThisVisit).
 const DISCORD_ASK_AFTER = 1 / 0;
 let discordAskDue = false;
 const YOUTUBE_ASK_AFTER = 1 / 0;
 let youtubeAskDue = false,
   askedThisVisit = false;
+// Due: never asked (on the account, or in this browser: store 'discordAsked' / 'ytAsked'), Discord not linked yet, enough battles.
 const shouldAskDiscord = () =>
     !me.discordAsked && !store.get('discordAsked', false) && !me.discord?.linked && (me.played || 0) >= DISCORD_ASK_AFTER,
   shouldAskYoutube = () => !me.ytAsked && !store.get('ytAsked', false) && (me.played || 0) >= YOUTUBE_ASK_AFTER;
-function planAsk(e) {
-  e.replay ||
-    e.side === -1 ||
-    e.mode === 'adventure' ||
-    game?.teams?.some((t) => t?.boons?.includes('wild')) ||
+/**
+ * After a battle: plans the Discord ask, else the YouTube ask, when one is due. Never after a replay, when watching, after an adventure
+ * battle or a battle with the 'wild' boon, or when an ask was shown on this page already.
+ * @param {object} result  game.ended
+ */
+function planAsk(result) {
+  result.replay ||
+    result.side === -1 ||
+    result.mode === 'adventure' ||
+    game?.teams?.some((team) => team?.boons?.includes('wild')) ||
     askedThisVisit ||
     (shouldAskDiscord() ? (discordAskDue = true) : shouldAskYoutube() && (youtubeAskDue = true));
 }
+/**
+ * Shows the planned ask if it is still due: marks it asked (account, this browser, server) and opens #ytModal or #discordModal 0.7 s
+ * later, unless a battle has started by then.
+ */
 function showPlannedAsk() {
   if (!discordAskDue && !youtubeAskDue) return;
-  const e = !discordAskDue;
-  if (((discordAskDue = youtubeAskDue = false), askedThisVisit || (e ? !shouldAskYoutube() : !shouldAskDiscord()))) return;
+  const askYoutube = !discordAskDue;
+  if (((discordAskDue = youtubeAskDue = false), askedThisVisit || (askYoutube ? !shouldAskYoutube() : !shouldAskDiscord()))) return;
   ((askedThisVisit = true),
-    e
+    askYoutube
       ? ((me.ytAsked = true),
         store.set('ytAsked', true),
         send({
@@ -8830,107 +10426,131 @@ function showPlannedAsk() {
         send({
           t: 'discordAsked',
         })));
-  const t = e ? 'ytModal' : 'discordModal';
+  const modalId = askYoutube ? 'ytModal' : 'discordModal';
   setTimeout(() => {
-    byId(t) && !game && (byId(t).hidden = false);
+    byId(modalId) && !game && (byId(modalId).hidden = false);
   }, 700);
 }
-function renderEndItems(e) {
-  let t = byId('endItems');
-  t || ((t = el('div', 'enditems')), (t.id = 'endItems'), byId('endSub').after(t));
-  const n = e.b,
-    a = n?.rkItemLog || [],
-    s = [];
-  for (const l of n?.teams || [])
-    for (const r of l.mons) {
-      if (!r?.rkItem || !HELD[r.rkItem] || s.some((h) => h.f === r)) continue;
-      const d = a.filter((h) => h.name === r.name && h.side === r.side && h.key === r.rkItem),
-        c = d.filter((h) => h.what === 'cost').length,
-        p = d.filter((h) => h.what !== 'cost'),
-        u =
-          r.rkItem === 'lifeorb'
-            ? (c ? `${c} hit${c > 1 ? 's' : ''} paid for` : 'not used') + (r.rkItemLost ? ', knocked off' : '')
-            : p.length
-              ? p
-                  .map((h) => h.what.toLowerCase() || 'used')
-                  .filter((h, m, f) => f.indexOf(h) === m)
+/**
+ * The end card's held items (#endItems, made once under #endSub): a chip per fighter with a known held item and what it did, from the
+ * battle's item log (rkItemLog). A Life Orb counts the hits it took HP for (log entries 'cost') and says when it was knocked off;
+ * other items list what they did. Hidden when nobody held an item. The player's own chips get the class mine.
+ * @param {object} endedGame  the ended battle (game)
+ */
+function renderEndItems(endedGame) {
+  let box = byId('endItems');
+  box || ((box = el('div', 'enditems')), (box.id = 'endItems'), byId('endSub').after(box));
+  const battle = endedGame.b,
+    itemLog = battle?.rkItemLog || [],
+    rows = [];
+  for (const team of battle?.teams || [])
+    for (const fighter of team.mons) {
+      if (!fighter?.rkItem || !HELD[fighter.rkItem] || rows.some((row) => row.f === fighter)) continue;
+      const uses = itemLog.filter((entry) => entry.name === fighter.name && entry.side === fighter.side && entry.key === fighter.rkItem),
+        hitsPaid = uses.filter((entry) => entry.what === 'cost').length,
+        effects = uses.filter((entry) => entry.what !== 'cost'),
+        summary =
+          fighter.rkItem === 'lifeorb'
+            ? (hitsPaid ? `${hitsPaid} hit${hitsPaid > 1 ? 's' : ''} paid for` : 'not used') + (fighter.rkItemLost ? ', knocked off' : '')
+            : effects.length
+              ? effects
+                  .map((entry) => entry.what.toLowerCase() || 'used')
+                  .filter((effect, index, list) => list.indexOf(effect) === index)
                   .join(', ')
-              : r.rkItemGone
+              : fighter.rkItemGone
                 ? 'used'
                 : '';
-      s.push({
-        f: r,
-        side: r.side,
-        what: u,
+      rows.push({
+        f: fighter,
+        side: fighter.side,
+        what: summary,
       });
     }
-  if (((t.hidden = !s.length), !s.length)) {
-    t.replaceChildren();
+  if (((box.hidden = !rows.length), !rows.length)) {
+    box.replaceChildren();
     return;
   }
-  t.replaceChildren(
+  box.replaceChildren(
     el('b', 'small', 'Items'),
-    ...s.map(({ f: l, side: r, what: d }) => {
-      const c = el('span', 'enditem' + (r === e.side ? ' mine' : ''));
+    ...rows.map(({ f: fighter, side: side, what: summary }) => {
+      const chip = el('span', 'enditem' + (side === endedGame.side ? ' mine' : ''));
       return (
-        c.append(
-          heldItemIcon(l.rkItem),
-          document.createTextNode(` ${capitalizeWords(l.name)}: ${HELD[l.rkItem].name}${d ? ` (${d})` : ''}`),
+        chip.append(
+          heldItemIcon(fighter.rkItem),
+          document.createTextNode(` ${capitalizeWords(fighter.name)}: ${HELD[fighter.rkItem].name}${summary ? ` (${summary})` : ''}`),
         ),
-        c
+        chip
       );
     }),
   );
 }
+/**
+ * The end card of the battle that just ended (game.ended): the title (victory, defeat, a free-for-all place, or who won for a
+ * spectator), surrender and timeout notes, held items, and the opponent's card button. A replay stops there. Then an ask may be
+ * planned (planAsk); the Tower and the adventure have their own cards; other battles get the record, the rating (the rank animation
+ * when ranked), the win effect, and the rematch, new opponent, share and menu buttons.
+ */
 function showEndCard() {
-  const e = game,
-    t = e.ended,
-    n = t.ffa ? t.place === 1 : t.winner === t.side,
-    a = e.before;
+  const endedGame = game,
+    result = endedGame.ended,
+    won = result.ffa ? result.place === 1 : result.winner === result.side,
+    ratingBefore = endedGame.before;
   ((byId('ffaTable').hidden = true),
-    e.b?.banner && (e.b.banner.rkHide = true),
+    endedGame.b?.banner && (endedGame.b.banner.rkHide = true),
     byId('stage').classList.add('dim'),
     (byId('rotateHint').hidden = true),
-    renderEndSayBar(e, t));
-  const s = byId('endCard');
-  ((s.hidden = false), (s.className = 'endcard ' + (n ? 'won' : 'lost')), (byId('ratingBox').hidden = false));
-  const l = !t.mode || t.mode === 'ranked',
-    r = t.side === -1;
-  ((byId('endTitle').textContent = t.ffa
-    ? r
-      ? `${t.table?.[0]?.name || '?'} wins!`
-      : n
+    renderEndSayBar(endedGame, result));
+  const card = byId('endCard');
+  ((card.hidden = false), (card.className = 'endcard ' + (won ? 'won' : 'lost')), (byId('ratingBox').hidden = false));
+  const ranked = !result.mode || result.mode === 'ranked',
+    spectator = result.side === -1;
+  ((byId('endTitle').textContent = result.ffa
+    ? spectator
+      ? `${result.table?.[0]?.name || '?'} wins!`
+      : won
         ? 'Victory! 1st place'
-        : `${ordinal(t.place)} place`
-    : r
-      ? `${sideName(e.teams, t.winner)} win${e.teams.filter((h, m) => (h.side ?? m) === t.winner).length > 1 ? '' : 's'}!`
-      : n
+        : `${ordinal(result.place)} place`
+    : spectator
+      ? `${sideName(endedGame.teams, result.winner)} win${endedGame.teams.filter((team, index) => (team.side ?? index) === result.winner).length > 1 ? '' : 's'}!`
+      : won
         ? 'Victory!'
         : 'Defeat'),
-    t.ffa && t.table && renderFfaTable(e, t),
-    renderEndItems(e),
-    t.ffa && !n && !r && (s.className = 'endcard ' + (t.place === 2 ? 'won' : 'lost')));
-  const d =
-    t.surrender == null
+    result.ffa && result.table && renderFfaTable(endedGame, result),
+    renderEndItems(endedGame),
+    result.ffa && !won && !spectator && (card.className = 'endcard ' + (result.place === 2 ? 'won' : 'lost')));
+  const surrenderText =
+    result.surrender == null
       ? ''
-      : r
-        ? `${sideName(e.teams, t.surrender)} surrendered`
-        : t.surrender === t.side
+      : spectator
+        ? `${sideName(endedGame.teams, result.surrender)} surrendered`
+        : result.surrender === result.side
           ? 'You surrendered'
           : 'Your opponent surrendered';
-  ((byId('replayBtn').hidden = !t.num), (byId('replayBtn').textContent = t.replay ? 'Watch again' : 'Watch replay'));
-  const c = e.teams.length === 2 && t.replay ? e.teams.findIndex((h) => h.name && h.name === me.name) : -1,
-    p = e.teams.length !== 2 ? null : r ? (c >= 0 ? e.teams[1 - c] : null) : e.teams.find((h, m) => (h.side ?? m) !== t.side);
+  ((byId('replayBtn').hidden = !result.num), (byId('replayBtn').textContent = result.replay ? 'Watch again' : 'Watch replay'));
+  // The opponent for the card button: in a two-team battle the other side. A spectator (side -1) gets one only in a replay of a
+  // battle they played in.
+  const myIndex =
+      endedGame.teams.length === 2 && result.replay ? endedGame.teams.findIndex((team) => team.name && team.name === me.name) : -1,
+    opponent =
+      endedGame.teams.length !== 2
+        ? null
+        : spectator
+          ? myIndex >= 0
+            ? endedGame.teams[1 - myIndex]
+            : null
+          : endedGame.teams.find((team, index) => (team.side ?? index) !== result.side);
   if (
-    ((byId('endOppBtn').hidden = !p || p.bot || !p.name),
+    ((byId('endOppBtn').hidden = !opponent || opponent.bot || !opponent.name),
     (byId('endOppBtn').onclick = null),
-    p &&
-      !p.bot &&
-      p.name &&
-      ((byId('endOppBtn').textContent = `${p.name}'s card`), (byId('endOppBtn').onclick = () => openPlayerCard(p.name))),
-    t.replay)
+    opponent &&
+      !opponent.bot &&
+      opponent.name &&
+      ((byId('endOppBtn').textContent = `${opponent.name}'s card`), (byId('endOppBtn').onclick = () => openPlayerCard(opponent.name))),
+    result.replay)
   ) {
-    ((byId('endSub').textContent = ['Replay', d, t.timeout ? 'Time ran out: decided on remaining HP' : ''].filter(Boolean).join(' · ')),
+    ((byId('endSub').textContent = ['Replay', surrenderText, result.timeout ? 'Time ran out: decided on remaining HP' : '']
+      .filter(Boolean)
+      .join(' · ')),
       (byId('ratingBox').hidden = true),
       (byId('rematchBtn').hidden = true),
       (byId('menuBtn').textContent = 'Close'),
@@ -8940,55 +10560,59 @@ function showEndCard() {
       }));
     return;
   }
-  if ((planAsk(t), t.mode === 'tower')) {
-    renderTowerEnd(e, t, n);
+  if ((planAsk(result), result.mode === 'tower')) {
+    renderTowerEnd(endedGame, result, won);
     return;
   }
-  if (t.mode === 'adventure') {
-    renderAdvEnd(e, t, n);
+  if (result.mode === 'adventure') {
+    renderAdvEnd(endedGame, result, won);
     return;
   }
   ((byId('endSub').textContent = [
-    d,
-    t.timeout ? 'Time ran out: decided on remaining HP' : '',
-    t.forfeit ? 'You were disconnected' : '',
-    t.oppForfeit ? 'Your opponent left the match' : '',
-    t.ffa && t.timeout ? 'Time ran out' : '',
-    l
-      ? `Record ${t.allWins ?? t.wins}W\u2013${t.allLosses ?? t.losses}L (${formatName(e.format)})`
+    surrenderText,
+    result.timeout ? 'Time ran out: decided on remaining HP' : '',
+    result.forfeit ? 'You were disconnected' : '',
+    result.oppForfeit ? 'Your opponent left the match' : '',
+    result.ffa && result.timeout ? 'Time ran out' : '',
+    ranked
+      ? `Record ${result.allWins ?? result.wins}W\u2013${result.allLosses ?? result.losses}L (${formatName(endedGame.format)})`
       : `${
           catchEvolveLabel({
-            mode: t.mode,
-            teams: e.teams,
-          }) || `${MODE_NAMES[t.mode]} ${formatName(e.format)}`
+            mode: result.mode,
+            teams: endedGame.teams,
+          }) || `${MODE_NAMES[result.mode]} ${formatName(endedGame.format)}`
         }: no rank points`,
   ]
     .filter(Boolean)
     .join(' · ')),
-    (byId('ratingBox').hidden = !l),
-    l &&
-      animateRank(a, me.ladder[e.lk], {
-        ...t,
-        format: e.lk,
+    (byId('ratingBox').hidden = !ranked),
+    ranked &&
+      animateRank(ratingBefore, me.ladder[endedGame.lk], {
+        ...result,
+        format: endedGame.lk,
       }),
-    n && !r && showWinEffect(me.look?.win),
-    (byId('rematchBtn').hidden = r || t.mode === 'friendly' || t.mode === 'cup'),
-    (byId('endShareBtn').hidden = r || !t.num));
-  const u = !r && (!t.mode || t.mode === 'ranked' || t.mode === 'casual') && e.teams.length === 2;
-  ((byId('askRematchBtn').hidden = !u),
+    won && !spectator && showWinEffect(me.look?.win),
+    (byId('rematchBtn').hidden = spectator || result.mode === 'friendly' || result.mode === 'cup'),
+    (byId('endShareBtn').hidden = spectator || !result.num));
+  const canAskRematch =
+    !spectator && (!result.mode || result.mode === 'ranked' || result.mode === 'casual') && endedGame.teams.length === 2;
+  ((byId('askRematchBtn').hidden = !canAskRematch),
     (byId('askRematchBtn').disabled = false),
     (byId('askRematchBtn').textContent = 'Rematch'),
     byId('askRematchBtn').classList.remove('asked'),
-    (byId('rematchBtn').innerHTML = u ? 'Find new opponent' : 'Play again <span class="muted-in">same team</span>'),
-    (byId('rematchBtn').className = u ? '' : 'primary'),
+    (byId('rematchBtn').innerHTML = canAskRematch ? 'Find new opponent' : 'Play again <span class="muted-in">same team</span>'),
+    (byId('rematchBtn').className = canAskRematch ? '' : 'primary'),
     (byId('rematchNote').hidden = true),
     (byId('menuBtn').textContent = me.room ? 'Back to room' : me.cup ? 'Back to tournament' : 'Main menu'),
     placeEndCard(),
     setTimeout(placeEndCard, 2800),
-    byId(u ? 'askRematchBtn' : 'rematchBtn').focus({
+    byId(canAskRematch ? 'askRematchBtn' : 'rematchBtn').focus({
       preventScroll: true,
     }));
 }
+// ---------------------------------------------------------------- the rank wheel and the rating
+// TIER_WHEEL_COLORS: tier -> the wheel's ball colours [top half, band, the two small accent squares (none for Beginner and Poké
+// Ball)]. WHEEL_TICKS: the ticks around the wheel, lit up to the fill.
 const TIER_WHEEL_COLORS = {
     Beginner: ['#8a90a8', '#3a3f52'],
     'Poké Ball': ['#e8341c', '#15151b'],
@@ -8998,154 +10622,202 @@ const TIER_WHEEL_COLORS = {
     Champion: ['#f4c94a', '#7a5a0a', '#fff1a8'],
   },
   WHEEL_TICKS = 36;
+// Each wheel's SVG gradient needs an id of its own: the page can have two wheels (the setup panel's and the end card's).
 let wheelGradientCount = 0;
-function drawRankWheel(e = byId('rWheel')) {
-  if (e.querySelector('svg')) return;
-  const t = `wgrad${++wheelGradientCount}`,
-    n = Array.from(
+/**
+ * Draws the rank wheel's SVG into an element, once: 36 ticks around, a track and a fill ring (pathLength 100, so its dash is a
+ * percentage), 12 separators, a Poké Ball emblem on a diamond, and the rank text. setRankWheel colours and fills it.
+ * @param {HTMLElement} [box]  the wheel's element (#rWheel, the end card's, by default)
+ */
+function drawRankWheel(box = byId('rWheel')) {
+  if (box.querySelector('svg')) return;
+  const gradientId = `wgrad${++wheelGradientCount}`,
+    ticks = Array.from(
       {
         length: WHEEL_TICKS,
       },
-      (s, l) => {
-        const r = (l / WHEEL_TICKS) * Math.PI * 2 - Math.PI / 2,
-          d = Math.cos(r),
-          c = Math.sin(r);
-        return `<line class="wt" x1="${(60 + d * 53).toFixed(1)}" y1="${(60 + c * 53).toFixed(1)}" x2="${(60 + d * 58).toFixed(1)}" y2="${(60 + c * 58).toFixed(1)}"/>`;
+      (unused, i) => {
+        const angle = (i / WHEEL_TICKS) * Math.PI * 2 - Math.PI / 2,
+          dx = Math.cos(angle),
+          dy = Math.sin(angle);
+        return `<line class="wt" x1="${(60 + dx * 53).toFixed(1)}" y1="${(60 + dy * 53).toFixed(1)}" x2="${(60 + dx * 58).toFixed(1)}" y2="${(60 + dy * 58).toFixed(1)}"/>`;
       },
     ).join(''),
-    a = Array.from(
+    separators = Array.from(
       {
         length: 12,
       },
-      (s, l) => `<line x1="60" y1="8" x2="60" y2="22" transform="rotate(${l * 30} 60 60)"/>`,
+      (unused, i) => `<line x1="60" y1="8" x2="60" y2="22" transform="rotate(${i * 30} 60 60)"/>`,
     ).join('');
-  e.insertAdjacentHTML(
+  box.insertAdjacentHTML(
     'afterbegin',
-    `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--wc, #2f6fe0)"/><stop offset="1" stop-color="#d6f531"/></linearGradient></defs>
-    <g class="wticks">${n}</g><circle cx="60" cy="60" r="44" class="wtrack"/><circle cx="60" cy="60" r="44" class="wfill" stroke="url(#${t})" pathLength="100" transform="rotate(-90 60 60)"/>
-    <g class="wseps">${a}</g><circle cx="60" cy="60" r="36" class="wcore"/>
+    `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--wc, #2f6fe0)"/><stop offset="1" stop-color="#d6f531"/></linearGradient></defs>
+    <g class="wticks">${ticks}</g><circle cx="60" cy="60" r="44" class="wtrack"/><circle cx="60" cy="60" r="44" class="wfill" stroke="url(#${gradientId})" pathLength="100" transform="rotate(-90 60 60)"/>
+    <g class="wseps">${separators}</g><circle cx="60" cy="60" r="36" class="wcore"/>
     <g class="wemblem"><rect x="41" y="38" width="38" height="38" rx="6" transform="rotate(45 60 57)" class="wdia"/>
       <path class="wtop" d="M47 57a13 13 0 0 1 26 0z"/><path class="wbot" d="M47 57a13 13 0 0 0 26 0z" fill="#f4f4f6"/><rect x="47" y="55.5" width="26" height="3" class="wband"/>
       <rect class="wacc" x="51" y="47" width="5" height="5"/><rect class="wacc" x="64" y="47" width="5" height="5"/><circle cx="60" cy="57" r="4.5" fill="#15151b"/><circle cx="60" cy="57" r="2.6" fill="#f4f4f6"/></g>
     <text x="60" y="94" text-anchor="middle" class="wrank"></text></svg>`,
   );
 }
-function setRankWheel(e, t, n = byId('rWheel')) {
-  const [a, s, l] = TIER_WHEEL_COLORS[t.tier] || TIER_WHEEL_COLORS.Beginner;
-  (n.style.setProperty('--wc', a === '#22242c' ? '#ffd21f' : a),
-    (n.querySelector('.wfill').style.strokeDasharray = `${Math.max(0, Math.min(100, e * 100)).toFixed(2)} 100`),
-    n.querySelector('.wtop').setAttribute('fill', a),
-    n.querySelector('.wband').setAttribute('fill', s),
-    n.querySelectorAll('.wacc').forEach((d) => {
-      d.setAttribute('fill', l || 'none');
+/**
+ * Fills a rank wheel: the ring and the lit ticks to a fraction, the ball in the tier's colours, and "RANK n" (when there is no rank
+ * number: "TOP 5%" for Champion, else "MASTER").
+ * @param {number} fraction  how far through the rank, 0-1
+ * @param {object} rank  rankOf(): tier and rank
+ * @param {HTMLElement} [box]  the wheel's element (#rWheel by default)
+ */
+function setRankWheel(fraction, rank, box = byId('rWheel')) {
+  const [topColor, bandColor, accentColor] = TIER_WHEEL_COLORS[rank.tier] || TIER_WHEEL_COLORS.Beginner;
+  // --wc starts the fill's gradient: the ball's top colour, but the Ultra Ball's yellow for its dark top
+  (box.style.setProperty('--wc', topColor === '#22242c' ? '#ffd21f' : topColor),
+    (box.querySelector('.wfill').style.strokeDasharray = `${Math.max(0, Math.min(100, fraction * 100)).toFixed(2)} 100`),
+    box.querySelector('.wtop').setAttribute('fill', topColor),
+    box.querySelector('.wband').setAttribute('fill', bandColor),
+    box.querySelectorAll('.wacc').forEach((accent) => {
+      accent.setAttribute('fill', accentColor || 'none');
     }),
-    (n.querySelector('.wrank').textContent = t.rank ? `RANK ${t.rank}` : t.tier === 'Champion' ? 'TOP 5%' : 'MASTER'));
-  const r = Math.round(e * WHEEL_TICKS);
-  n.querySelectorAll('.wt').forEach((d, c) => d.classList.toggle('on', c < r));
+    (box.querySelector('.wrank').textContent = rank.rank ? `RANK ${rank.rank}` : rank.tier === 'Champion' ? 'TOP 5%' : 'MASTER'));
+  const litTicks = Math.round(fraction * WHEEL_TICKS);
+  box.querySelectorAll('.wt').forEach((tick, i) => tick.classList.toggle('on', i < litTicks));
 }
+/**
+ * The setup panel's rank (#rating) in the chosen format: a small wheel, the rank's name, the points and how many are left to the next
+ * rank. Before the first ranked battle: "Unranked" with an empty wheel that reads NEW. In casual mode only a line.
+ */
 function renderRating() {
-  const e = byId('rating');
+  const box = byId('rating');
   if (mode !== 'ranked') {
-    ((e.className = 'standing'), (e.textContent = 'Unranked: no rating change'));
+    ((box.className = 'standing'), (box.textContent = 'Unranked: no rating change'));
     return;
   }
-  const t = me.ladder[formatKey()] || {
+  const standing = me.ladder[formatKey()] || {
       pts: 0,
       tier: 'Beginner',
     },
-    n = t.pts ?? 0,
-    a = rankOf(n, t.tier === 'Champion');
-  let s = e.querySelector('.rwheel');
-  s || ((e.textContent = ''), (s = el('span', 'rwheel mw')), e.append(s, el('span', 'mtx')), drawRankWheel(s));
-  const l = !t.games && !n;
-  ((e.className = 'standing mstand' + (l ? ' fresh' : '')),
-    setRankWheel(l ? 0 : a.hi == null ? 1 : (n - a.lo) / (a.hi - a.lo), a, s),
-    l && (s.querySelector('.wrank').textContent = 'NEW'),
-    e
+    points = standing.pts ?? 0,
+    rank = rankOf(points, standing.tier === 'Champion');
+  let wheel = box.querySelector('.rwheel');
+  wheel || ((box.textContent = ''), (wheel = el('span', 'rwheel mw')), box.append(wheel, el('span', 'mtx')), drawRankWheel(wheel));
+  const unranked = !standing.games && !points;
+  ((box.className = 'standing mstand' + (unranked ? ' fresh' : '')),
+    setRankWheel(unranked ? 0 : rank.hi == null ? 1 : (points - rank.lo) / (rank.hi - rank.lo), rank, wheel),
+    unranked && (wheel.querySelector('.wrank').textContent = 'NEW'),
+    box
       .querySelector('.mtx')
       .replaceChildren(
-        el('b', '', l ? 'Unranked' : t.rankName || a.name),
-        el('small', '', l ? 'No ranked battles yet' : `${ptsText(n, formatKey())}${a.hi == null ? '' : ` \xB7 ${a.hi - n} to ${a.next}`}`),
+        el('b', '', unranked ? 'Unranked' : standing.rankName || rank.name),
+        el(
+          'small',
+          '',
+          unranked
+            ? 'No ranked battles yet'
+            : `${ptsText(points, formatKey())}${rank.hi == null ? '' : ` \xB7 ${rank.hi - points} to ${rank.next}`}`,
+        ),
       ),
-    (e.title = l
+    (box.title = unranked
       ? `${formatName(formatKey())}: no ranked battles yet this season`
-      : `${formatName(formatKey())}: ${t.rankName || a.name}, ${ptsText(n, formatKey())}`));
+      : `${formatName(formatKey())}: ${standing.rankName || rank.name}, ${ptsText(points, formatKey())}`));
 }
-function animateRank(e, t, n) {
-  const a = byId('rNum'),
-    s = byId('rDelta'),
-    l = byId('rTier'),
-    r = byId('rRank'),
-    d = byId('rNews'),
-    c = byId('rDots'),
-    p = byId('rNext'),
-    u = byId('rWheel'),
-    h = byId('rGain');
+/**
+ * The end card's rating: the change (+n) at once, then from 0.5 s on the points count from before to after (1.4 s, or 2.2 s when the
+ * rank changes; eased in and out) with the tier, rank, wheel and what is left to the next rank. The wheel bursts (up) or drops
+ * (down) with a sound each time the rank changes on the way. At the end a news line says why: promotion, rank up or down, a win
+ * streak bonus, bots, or a stronger or weaker opponent.
+ * @param {object} before  the ladder entry before the battle (game.before): pts, tier, rankName
+ * @param {object} after  the ladder entry now (me.ladder[format]): pts, tier, rankName, streak
+ * @param {object} result  game.ended with the ladder's format: delta, bonus, vsBots, winner, side
+ */
+function animateRank(before, after, result) {
+  const pointsLabel = byId('rNum'),
+    deltaLabel = byId('rDelta'),
+    tierLabel = byId('rTier'),
+    rankLabel = byId('rRank'),
+    news = byId('rNews'),
+    dots = byId('rDots'),
+    nextLabel = byId('rNext'),
+    wheel = byId('rWheel'),
+    gainLabel = byId('rGain');
   drawRankWheel();
-  const m = n.delta ?? 0;
-  ((s.textContent = `${m >= 0 ? '+' : ''}${m}`),
-    (s.className = 'delta ' + (m > 0 ? 'up' : m < 0 ? 'down' : '')),
-    (h.textContent = m ? `${m > 0 ? '+' : ''}${m}` : ''),
-    (h.className = 'rgain ' + (m > 0 ? 'up' : 'down')),
-    (d.textContent = ''),
-    (d.className = 'news'),
-    (c.hidden = true));
-  const f = e.pts ?? 0,
-    y = t.pts ?? 0,
-    k = t.tier === 'Champion',
-    g = rankOf(f).name !== rankOf(y, k).name,
-    $ = performance.now() + 500,
-    A = g ? 2200 : 1400,
-    w = (B) => (B < 0.5 ? 4 * B * B * B : 1 - Math.pow(-2 * B + 2, 3) / 2);
-  let x = null;
-  const E = (B, O) => {
-    ((a.textContent = ptsText(B, n.format || '')),
-      (l.textContent = O.tier),
-      (l.dataset.tier = O.tier),
-      (r.textContent = O.rank ? `Rank ${O.rank}` : O.tier === 'Champion' ? 'Top 5%' : 'Top tier'),
-      setRankWheel(O.hi == null ? 1 : (B - O.lo) / (O.hi - O.lo), O),
-      (p.textContent =
-        O.hi == null
-          ? k
+  const delta = result.delta ?? 0;
+  ((deltaLabel.textContent = `${delta >= 0 ? '+' : ''}${delta}`),
+    (deltaLabel.className = 'delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '')),
+    (gainLabel.textContent = delta ? `${delta > 0 ? '+' : ''}${delta}` : ''),
+    (gainLabel.className = 'rgain ' + (delta > 0 ? 'up' : 'down')),
+    (news.textContent = ''),
+    (news.className = 'news'),
+    (dots.hidden = true));
+  const fromPoints = before.pts ?? 0,
+    toPoints = after.pts ?? 0,
+    isChampion = after.tier === 'Champion',
+    rankChanges = rankOf(fromPoints).name !== rankOf(toPoints, isChampion).name,
+    startTime = performance.now() + 500,
+    duration = rankChanges ? 2200 : 1400,
+    ease = (fraction) => (fraction < 0.5 ? 4 * fraction * fraction * fraction : 1 - Math.pow(-2 * fraction + 2, 3) / 2);
+  let shownRankName = null;
+  // Shows a points value with its rank. Reading wheel.offsetWidth between removing and adding a class restarts its CSS animation.
+  const showPoints = (points, rank) => {
+    ((pointsLabel.textContent = ptsText(points, result.format || '')),
+      (tierLabel.textContent = rank.tier),
+      (tierLabel.dataset.tier = rank.tier),
+      (rankLabel.textContent = rank.rank ? `Rank ${rank.rank}` : rank.tier === 'Champion' ? 'Top 5%' : 'Top tier'),
+      setRankWheel(rank.hi == null ? 1 : (points - rank.lo) / (rank.hi - rank.lo), rank),
+      (nextLabel.textContent =
+        rank.hi == null
+          ? isChampion
             ? 'Champion: the top 5% of Master Ball (at least 3)'
             : 'The top 5% of Master Ball (at least 3) become Champion'
-          : `${O.hi - B} to ${O.next}`),
-      x && x !== O.name && (u.classList.remove('burst'), u.offsetWidth, u.classList.add(y > f ? 'burst' : 'drop'), playSfx('clash', 0.35)),
-      (x = O.name));
+          : `${rank.hi - points} to ${rank.next}`),
+      shownRankName &&
+        shownRankName !== rank.name &&
+        (wheel.classList.remove('burst'),
+        wheel.offsetWidth,
+        wheel.classList.add(toPoints > fromPoints ? 'burst' : 'drop'),
+        playSfx('clash', 0.35)),
+      (shownRankName = rank.name));
   };
-  (u.classList.remove('burst', 'drop'), h.classList.remove('go'), E(f, rankOf(f)));
-  const I = (B) => {
-    const O = Math.max(0, Math.min(1, (B - $) / A)),
-      H = Math.round(f + (y - f) * w(O));
-    if ((O > 0 && !h.classList.contains('go') && m && h.classList.add('go'), E(H, O < 1 ? rankOf(H) : rankOf(y, k)), O < 1)) {
-      requestAnimationFrame(I);
+  (wheel.classList.remove('burst', 'drop'), gainLabel.classList.remove('go'), showPoints(fromPoints, rankOf(fromPoints)));
+  const step = (now) => {
+    const fraction = Math.max(0, Math.min(1, (now - startTime) / duration)),
+      points = Math.round(fromPoints + (toPoints - fromPoints) * ease(fraction));
+    if (
+      (fraction > 0 && !gainLabel.classList.contains('go') && delta && gainLabel.classList.add('go'),
+      showPoints(points, fraction < 1 ? rankOf(points) : rankOf(toPoints, isChampion)),
+      fraction < 1)
+    ) {
+      requestAnimationFrame(step);
       return;
     }
-    const ne = TIERS.indexOf(t.tier) > TIERS.indexOf(e.tier),
-      q = t.rankName !== e.rankName && y > f,
-      j = t.rankName !== e.rankName && y < f;
-    ((d.textContent = ne
-      ? `Promoted to ${t.tier}!`
-      : q
-        ? `Up to ${t.rankName}!`
-        : j
-          ? `Down to ${t.rankName}`
-          : n.bonus
-            ? `${t.streak} wins in a row: +${n.bonus} bonus`
-            : n.vsBots && n.winner === n.side
-              ? m
+    // The count is done: the news line. A win worth 13 points or more reads "a stronger player", 1 to 7 "a weaker player".
+    const promoted = TIERS.indexOf(after.tier) > TIERS.indexOf(before.tier),
+      rankedUp = after.rankName !== before.rankName && toPoints > fromPoints,
+      rankedDown = after.rankName !== before.rankName && toPoints < fromPoints;
+    ((news.textContent = promoted
+      ? `Promoted to ${after.tier}!`
+      : rankedUp
+        ? `Up to ${after.rankName}!`
+        : rankedDown
+          ? `Down to ${after.rankName}`
+          : result.bonus
+            ? `${after.streak} wins in a row: +${result.bonus} bonus`
+            : result.vsBots && result.winner === result.side
+              ? delta
                 ? 'Win against a bot: half points'
                 : 'From Master Ball up, only wins against people count'
-              : !n.vsBots && n.winner === n.side && m >= 13
+              : !result.vsBots && result.winner === result.side && delta >= 13
                 ? 'Beat a stronger player: more points'
-                : !n.vsBots && n.winner === n.side && m > 0 && m <= 7
+                : !result.vsBots && result.winner === result.side && delta > 0 && delta <= 7
                   ? 'Win against a weaker player: fewer points'
                   : ''),
-      d.textContent && (d.className = 'news pop'),
-      ne && (u.classList.remove('burst'), u.offsetWidth, u.classList.add('promo')));
+      news.textContent && (news.className = 'news pop'),
+      promoted && (wheel.classList.remove('burst'), wheel.offsetWidth, wheel.classList.add('promo')));
   };
-  requestAnimationFrame(I);
+  requestAnimationFrame(step);
 }
+/**
+ * Leaves the battle screen: shows a planned ask, leaves full screen, stops the battle's audio, drops the 3D view, clears game and the
+ * battle's body classes, puts the pad back before #mini, and hides the end card and the replay bar.
+ */
 function leaveBattle() {
   (setTimeout(showPlannedAsk, 0),
     (byId('watchLeave').hidden = true),
@@ -9161,58 +10833,72 @@ function leaveBattle() {
     (byId('rotateHint').hidden = true),
     (byId('replayBar').hidden = true));
 }
+// Surrender takes two taps within 3 s: the first one arms the button ("Tap again to give up"). Adventure battles have their own Run.
 let surrenderArmTimer = null;
 byId('surrenderBtn').onclick = () => {
   if (game?.local?.adv) return;
-  const e = byId('surrenderBtn');
+  const button = byId('surrenderBtn');
   if (isPlaying()) {
-    if (!e.classList.contains('arm')) {
-      (e.classList.add('arm'),
-        (e.textContent = 'Tap again to give up'),
+    if (!button.classList.contains('arm')) {
+      (button.classList.add('arm'),
+        (button.textContent = 'Tap again to give up'),
         clearTimeout(surrenderArmTimer),
         (surrenderArmTimer = setTimeout(() => {
-          (e.classList.remove('arm'), (e.textContent = 'Surrender'));
+          (button.classList.remove('arm'), (button.textContent = 'Surrender'));
         }, 3e3)));
       return;
     }
     (clearTimeout(surrenderArmTimer),
-      e.classList.remove('arm'),
-      (e.textContent = 'Surrender'),
-      (e.hidden = true),
+      button.classList.remove('arm'),
+      (button.textContent = 'Surrender'),
+      (button.hidden = true),
       send({
         t: 'surrender',
       }));
   }
 };
+// ---------------------------------------------------------------- move previews
+// A move preview is a short battle run on this device: the fighter uses the move again and again on a training dummy (DUMMY_KEY)
+// that never runs out of HP. PREVIEW_FRAMES: 30 s at 60 frames a second.
 const DUMMY_KEY = 'magikarpNM',
   PREVIEW_FRAMES = 60 * 30,
   DUMMY_HP = 3e3;
-function previewDummyInputs(e, t = []) {
-  const n = e.fighters?.find((s) => s && s.side === 1);
-  if (!n || n.fainted) return t;
-  (n.maxHp < DUMMY_HP && ((n.maxHp = DUMMY_HP), (n.hp = DUMMY_HP)), n.hp < n.maxHp * 0.5 && (n.hp = n.maxHp));
-  const a = e.fighters?.find((s) => s && s.side === 0);
-  if (!a || a.fainted) return t;
+/**
+ * Runs before each preview frame: keeps the dummy (side 1) at DUMMY_HP or more, and heals it and the fighter (side 0) to full when
+ * below half. A COUNTER_DUMMY that stands idle over 60 px away is put 50 px from the fighter, and it answers each new action of the
+ * fighter with its first move (battle.rkPvSeen holds the action already answered).
+ * @param {object} battle  the preview's battle
+ * @param {object[]} inputs  this frame's inputs
+ * @returns {object[]} the inputs, plus the dummy's move when it answers
+ */
+function previewDummyInputs(battle, inputs = []) {
+  const dummy = battle.fighters?.find((fighter) => fighter && fighter.side === 1);
+  if (!dummy || dummy.fainted) return inputs;
+  (dummy.maxHp < DUMMY_HP && ((dummy.maxHp = DUMMY_HP), (dummy.hp = DUMMY_HP)), dummy.hp < dummy.maxHp * 0.5 && (dummy.hp = dummy.maxHp));
+  const user = battle.fighters?.find((fighter) => fighter && fighter.side === 0);
+  if (!user || user.fainted) return inputs;
   if (
-    (a.hp < a.maxHp * 0.5 && (a.hp = a.maxHp),
-    n.rkKey === COUNTER_DUMMY.key && !n.action && !n.hidden && Math.hypot(n.x - a.x, n.y - a.y) > 60)
+    (user.hp < user.maxHp * 0.5 && (user.hp = user.maxHp),
+    dummy.rkKey === COUNTER_DUMMY.key && !dummy.action && !dummy.hidden && Math.hypot(dummy.x - user.x, dummy.y - user.y) > 60)
   ) {
-    const s = Math.atan2(n.y - a.y, n.x - a.x);
-    ((n.x = a.x + Math.cos(s) * 50), (n.y = a.y + Math.sin(s) * 50));
+    const angle = Math.atan2(dummy.y - user.y, dummy.x - user.x);
+    ((dummy.x = user.x + Math.cos(angle) * 50), (dummy.y = user.y + Math.sin(angle) * 50));
   }
-  return n.rkKey !== COUNTER_DUMMY.key || !a.action || a.action === e.rkPvSeen || n.action || n.hidden
-    ? t
-    : ((e.rkPvSeen = a.action),
+  return dummy.rkKey !== COUNTER_DUMMY.key || !user.action || user.action === battle.rkPvSeen || dummy.action || dummy.hidden
+    ? inputs
+    : ((battle.rkPvSeen = user.action),
       [
-        ...t,
+        ...inputs,
         {
-          at: e.frame,
+          at: battle.frame,
           side: 1,
           kind: 'move',
-          name: n.moves?.[0]?.name,
+          name: dummy.moves?.[0]?.name,
         },
       ]);
 }
+// Moves that only show against a foe that attacks (counters, protections, copies). Their preview uses COUNTER_DUMMY: a Snorlax that
+// attacks about every 100 frames, with a special move against Mirror Coat and a physical one otherwise.
 const REACTIVE_MOVES = new Set([
     'Counter',
     'Mirror Coat',
@@ -9245,264 +10931,325 @@ const REACTIVE_MOVES = new Set([
     spec: 'kyogre:Ice Beam',
     every: 100,
   },
-  needsAttackingDummy = (e, t) => REACTIVE_MOVES.has(e) && !!INFO[COUNTER_DUMMY.key] && t !== COUNTER_DUMMY.key;
-function previewSetup(e, t, n) {
-  const a = needsAttackingDummy(n, e),
-    s = COUNTER_DUMMY,
-    l = n === 'Mirror Coat' ? s.spec : s.phys,
-    r = a ? s.key : INFO[DUMMY_KEY] ? DUMMY_KEY : ROSTER.find((p) => p !== e),
-    d = [];
-  for (let p = 0; p < PREVIEW_FRAMES; p += 30)
-    (d.push(
+  // a reactive move, the dummy's species exists, and the fighter is not that species
+  needsAttackingDummy = (moveLabel, speciesKey) =>
+    REACTIVE_MOVES.has(moveLabel) && !!INFO[COUNTER_DUMMY.key] && speciesKey !== COUNTER_DUMMY.key;
+/**
+ * The preview battle's setup. Every half second (30 frames) the fighter's auto attack is set off and the dummy is held still (manual,
+ * no auto attack or guard); from frame 60 on the fighter uses the move. With the attacking dummy the dummy is COUNTER_DUMMY (its
+ * answering move first) and attacks about every "every" frames from frame 90; otherwise the dummy is DUMMY_KEY (or another species
+ * if that one is missing) with its default moves. Always on the first arena.
+ * @param {string} speciesKey  the fighter
+ * @param {string} moveId  the move's id
+ * @param {string} moveLabel  the move's name (the engine's move inputs name the move)
+ * @returns {{dummy: string, inputs: object[], arena: string|null, teams: object[], hits?: boolean}} (hits: true with the attacking
+ *   dummy; nothing in this file reads it)
+ */
+function previewSetup(speciesKey, moveId, moveLabel) {
+  const withAttacker = needsAttackingDummy(moveLabel, speciesKey),
+    counter = COUNTER_DUMMY,
+    counterMove = moveLabel === 'Mirror Coat' ? counter.spec : counter.phys,
+    dummyKey = withAttacker ? counter.key : INFO[DUMMY_KEY] ? DUMMY_KEY : ROSTER.find((key) => key !== speciesKey),
+    inputs = [];
+  for (let frame = 0; frame < PREVIEW_FRAMES; frame += 30)
+    (inputs.push(
       {
-        at: p,
+        at: frame,
         side: 0,
         kind: 'autoatk',
         on: false,
       },
       {
-        at: p,
+        at: frame,
         side: 1,
         kind: 'manual',
         on: true,
       },
       {
-        at: p,
+        at: frame,
         side: 1,
         kind: 'autoatk',
         on: false,
       },
       {
-        at: p,
+        at: frame,
         side: 1,
         kind: 'autoguard',
         on: false,
       },
     ),
-      p >= 60 &&
-        d.push({
-          at: p,
+      frame >= 60 &&
+        inputs.push({
+          at: frame,
           side: 0,
           kind: 'move',
-          name: n,
+          name: moveLabel,
         }),
-      a &&
-        p >= 90 &&
-        p % s.every < 30 &&
-        d.push({
-          at: p + 15,
+      withAttacker &&
+        frame >= 90 &&
+        frame % counter.every < 30 &&
+        inputs.push({
+          at: frame + 15,
           side: 1,
           kind: 'move',
-          name: moveName(l),
+          name: moveName(counterMove),
         }));
-  if (a)
+  if (withAttacker)
     return {
-      dummy: r,
-      inputs: d,
+      dummy: dummyKey,
+      inputs: inputs,
       arena: ARENAS[0]?.key || null,
       hits: true,
       teams: [
-        previewTeam(e, t),
+        previewTeam(speciesKey, moveId),
         {
           name: 'Training dummy',
           trainer: 'red',
-          mons: [r],
-          moves: [[l, s.phys, s.spec, ...(INFO[r].defaults || [])].filter((p, u, h) => h.indexOf(p) === u).slice(0, 4)],
+          mons: [dummyKey],
+          moves: [
+            [counterMove, counter.phys, counter.spec, ...(INFO[dummyKey].defaults || [])]
+              .filter((entry, index, list) => list.indexOf(entry) === index)
+              .slice(0, 4),
+          ],
           gimmick: null,
           bot: false,
         },
       ],
     };
-  const c = ARENAS[0]?.key || null;
+  const arenaKey = ARENAS[0]?.key || null;
   return {
-    dummy: r,
-    inputs: d,
-    arena: c,
+    dummy: dummyKey,
+    inputs: inputs,
+    arena: arenaKey,
     teams: [
-      previewTeam(e, t),
+      previewTeam(speciesKey, moveId),
       {
         name: 'Training dummy',
         trainer: 'red',
-        mons: [r],
-        moves: [INFO[r].defaults?.length ? INFO[r].defaults.slice(0, 4) : [INFO[r].pool[0].id]],
+        mons: [dummyKey],
+        moves: [INFO[dummyKey].defaults?.length ? INFO[dummyKey].defaults.slice(0, 4) : [INFO[dummyKey].pool[0].id]],
         gimmick: null,
         bot: false,
       },
     ],
   };
 }
-function previewTeam(e, t) {
-  const n = [t, ...(INFO[e].defaults || []).filter((a) => a !== t), ...INFO[e].pool.map((a) => a.id).filter((a) => a !== t)]
-    .filter((a, s, l) => l.indexOf(a) === s)
+/**
+ * The player's side of a preview: the species alone (with its shiny and skin if on), and its moves: the move first, then its default
+ * and pool moves, four in all.
+ */
+function previewTeam(speciesKey, moveId) {
+  const moves = [
+    moveId,
+    ...(INFO[speciesKey].defaults || []).filter((move) => move !== moveId),
+    ...INFO[speciesKey].pool.map((move) => move.id).filter((move) => move !== moveId),
+  ]
+    .filter((move, index, list) => list.indexOf(move) === index)
     .slice(0, 4);
   return {
     name: 'You',
     trainer: me?.trainer || 'red',
-    mons: [e],
-    moves: [n],
+    mons: [speciesKey],
+    moves: [moves],
     gimmick: null,
     bot: false,
-    ...(isShinyOn(e)
+    ...(isShinyOn(speciesKey)
       ? {
           shiny: [true],
         }
       : {}),
-    ...(skinOn(e)
+    ...(skinOn(speciesKey)
       ? {
-          skin: [skinOn(e)],
+          skin: [skinOn(speciesKey)],
         }
       : {}),
   };
 }
-function playMovePreview(e, t, n) {
+/**
+ * Plays a move preview full size on the battle screen, as replay 0 (mode 'preview', PREVIEW_FRAMES long) on the server's engine
+ * bundle; keeps the speed of a preview already playing.
+ * @param {string} speciesKey  the fighter
+ * @param {string} moveId  the move's id
+ * @param {string} moveLabel  the move's name
+ */
+function playMovePreview(speciesKey, moveId, moveLabel) {
   if (!engineBundle) return toast('Not connected yet. Try again in a moment.');
-  const { inputs: a, arena: s, teams: l } = previewSetup(e, t, n);
+  const { inputs: inputs, arena: arenaKey, teams: battleTeams } = previewSetup(speciesKey, moveId, moveLabel);
   playReplay(0, {
     r: {
       num: 0,
       format: '3v3',
       mode: 'preview',
-      arena: s,
+      arena: arenaKey,
       seed: 7,
       frame: PREVIEW_FRAMES,
       winner: null,
       bundle: engineBundle,
-      inputs: a,
-      teams: l,
+      inputs: inputs,
+      teams: battleTeams,
     },
     at: 0,
     preview: {
-      k: e,
-      name: n,
+      k: speciesKey,
+      name: moveLabel,
     },
     speed: game?.replay?.preview ? game.replay.speed : 1,
   });
 }
+// The move preview playing in a move card: { card, speed, dead, stop(), restart() }.
 let cardPreview = null;
+/** Stops the move card's preview and takes it out of the card. */
 function stopCardPreview() {
-  const e = cardPreview;
-  ((cardPreview = null), e?.stop());
+  const preview = cardPreview;
+  ((cardPreview = null), preview?.stop());
 }
-async function previewMove(e, t, n, a, s) {
-  if (cardPreview?.card === e) return stopCardPreview();
+/**
+ * A move card's ▶ Preview: the fighter uses the move on a training dummy in a small canvas inside the card, on a loop, with Start over,
+ * 0.5×, Full screen (playMovePreview) and Close. Pressing it again on the same card closes it. Clicks and keys inside it stay in it.
+ * (The dummy key from previewSetup is not used here.)
+ * @param {HTMLElement} card  the move card
+ * @param {string} speciesKey  the fighter
+ * @param {string} moveId  the move's id
+ * @param {string} moveLabel  the move's name
+ * @param {number} [cooldown]  the move's cooldown in frames (180 if not given): a loop lasts its seconds × 1.3 + 4, from 8 to 20 s
+ */
+async function previewMove(card, speciesKey, moveId, moveLabel, cooldown) {
+  if (cardPreview?.card === card) return stopCardPreview();
   stopCardPreview();
-  const l = {
-      card: e,
+  const preview = {
+      card: card,
       speed: 1,
       dead: false,
     },
-    r = el('div', 'pvbox'),
-    d = el('canvas', 'pvcv'),
-    c = el('div', 'pvbar'),
-    p = el('span', 'pvnote', 'Loading the preview…');
-  for (const O of ['click', 'pointerdown', 'keydown']) r.addEventListener(O, (H) => H.stopPropagation());
-  const u = (O, H, ne) => {
-    const q = el('span', 'pvctl', O);
+    box = el('div', 'pvbox'),
+    canvas = el('canvas', 'pvcv'),
+    bar = el('div', 'pvbar'),
+    note = el('span', 'pvnote', 'Loading the preview…');
+  for (const eventType of ['click', 'pointerdown', 'keydown']) box.addEventListener(eventType, (event) => event.stopPropagation());
+  // A small control: a span that acts as a button (Enter and Space press it too).
+  const makeControl = (label, title, onActivate) => {
+    const control = el('span', 'pvctl', label);
     return (
-      q.setAttribute('role', 'button'),
-      (q.tabIndex = 0),
-      (q.title = H),
-      q.setAttribute('aria-label', H),
-      (q.onclick = (j) => {
-        (j.stopPropagation(), ne(q));
+      control.setAttribute('role', 'button'),
+      (control.tabIndex = 0),
+      (control.title = title),
+      control.setAttribute('aria-label', title),
+      (control.onclick = (event) => {
+        (event.stopPropagation(), onActivate(control));
       }),
-      (q.onkeydown = (j) => {
-        (j.key === 'Enter' || j.key === ' ') && (j.preventDefault(), j.stopPropagation(), ne(q));
+      (control.onkeydown = (event) => {
+        (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), event.stopPropagation(), onActivate(control));
       }),
-      q
+      control
     );
   };
-  (c.append(
-    p,
+  (bar.append(
+    note,
     el('span', 'grow'),
-    u('↺', 'Start over', () => l.restart?.()),
-    u('0.5×', 'Slow motion', (O) => {
-      ((l.speed = l.speed === 1 ? 0.5 : 1), O.classList.toggle('on', l.speed < 1));
+    makeControl('↺', 'Start over', () => preview.restart?.()),
+    makeControl('0.5×', 'Slow motion', (control) => {
+      ((preview.speed = preview.speed === 1 ? 0.5 : 1), control.classList.toggle('on', preview.speed < 1));
     }),
-    u('⛶', 'Full screen', () => {
-      (stopCardPreview(), playMovePreview(t, n, a));
+    makeControl('⛶', 'Full screen', () => {
+      (stopCardPreview(), playMovePreview(speciesKey, moveId, moveLabel));
     }),
-    u('✕', 'Close preview', () => stopCardPreview()),
+    makeControl('✕', 'Close preview', () => stopCardPreview()),
   ),
-    r.append(d, c),
-    e.append(r),
-    e.classList.add('pvopen'),
-    (cardPreview = l),
-    (l.stop = () => {
-      ((l.dead = true), r.remove(), e.classList.remove('pvopen'));
+    box.append(canvas, bar),
+    card.append(box),
+    card.classList.add('pvopen'),
+    (cardPreview = preview),
+    (preview.stop = () => {
+      ((preview.dead = true), box.remove(), card.classList.remove('pvopen'));
     }));
-  const { dummy: h, inputs: m, arena: f, teams: y } = previewSetup(t, n, a),
-    k = new Map();
-  for (const O of m) (k.get(O.at) || k.set(O.at, []).get(O.at)).push(O);
-  let g, $;
+  const { dummy: dummy, inputs: inputs, arena: arenaKey, teams: battleTeams } = previewSetup(speciesKey, moveId, moveLabel),
+    inputsByFrame = new Map();
+  for (const input of inputs) (inputsByFrame.get(input.at) || inputsByFrame.set(input.at, []).get(input.at)).push(input);
+  let engine, assets;
   try {
-    ((g = await loadCurrentEngine()),
-      await Promise.all([g.loadRankedAssets(battleKeysOf(g, y)), g.loadTrainers(y.map((O) => O.trainer)), g.loadArena(f)]),
-      ($ = await g.loadRankedAssets([])));
+    ((engine = await loadCurrentEngine()),
+      await Promise.all([
+        engine.loadRankedAssets(battleKeysOf(engine, battleTeams)),
+        engine.loadTrainers(battleTeams.map((team) => team.trainer)),
+        engine.loadArena(arenaKey),
+      ]),
+      (assets = await engine.loadRankedAssets([])));
   } catch {
-    p.textContent = 'The preview did not load.';
+    note.textContent = 'The preview did not load.';
     return;
   }
-  if (l.dead) return;
-  const A = Math.round(60 * Math.min(20, Math.max(8, ((s || 180) / 60) * 1.3 + 4)));
-  let w,
-    x,
-    E,
-    I = 0;
-  l.restart = () => {
-    ((w = g.createBattle($, 7, y, f)), calmCamera(w));
-    for (let O = 0; w.frame < w.fightStart && !w.done && O < 2e3; O++) g.stepRanked(w, k.get(w.frame) || []);
-    ((E = w.frame + A),
-      (I = 0),
-      (x = g.makeView(d, w, {
+  if (preview.dead) return;
+  const loopFrames = Math.round(60 * Math.min(20, Math.max(8, ((cooldown || 180) / 60) * 1.3 + 4)));
+  let battle,
+    drawView,
+    endFrame,
+    stepsOwed = 0;
+  // (Re)starts the loop: a new battle, stepped to its fight start (at most 2000 frames), drawn at 0.4 scale with no name plates.
+  preview.restart = () => {
+    ((battle = engine.createBattle(assets, 7, battleTeams, arenaKey)), calmCamera(battle));
+    for (let i = 0; battle.frame < battle.fightStart && !battle.done && i < 2e3; i++)
+      engine.stepRanked(battle, inputsByFrame.get(battle.frame) || []);
+    ((endFrame = battle.frame + loopFrames),
+      (stepsOwed = 0),
+      (drawView = engine.makeView(canvas, battle, {
         scale: 0.4,
         plates: () => false,
         viewer: () => -1,
       })));
   };
   try {
-    l.restart();
+    preview.restart();
   } catch {
-    p.textContent = 'The preview did not load.';
+    note.textContent = 'The preview did not load.';
     return;
   }
-  p.textContent = `${a} \xB7 on a loop`;
-  const B = () => {
-    if (!l.dead) {
-      if (!d.isConnected) {
-        cardPreview === l && stopCardPreview();
+  note.textContent = `${moveLabel} \xB7 on a loop`;
+  // Each animation frame: steps by the speed (at 0.5× every other frame), starts over at the loop's end, stops when the card is gone.
+  const animate = () => {
+    if (!preview.dead) {
+      if (!canvas.isConnected) {
+        cardPreview === preview && stopCardPreview();
         return;
       }
       try {
-        for (I += l.speed; I >= 1;) {
-          if ((I--, w.done || w.frame >= E)) {
-            l.restart();
+        for (stepsOwed += preview.speed; stepsOwed >= 1;) {
+          if ((stepsOwed--, battle.done || battle.frame >= endFrame)) {
+            preview.restart();
             break;
           }
-          g.stepRanked(w, previewDummyInputs(w, k.get(w.frame) || []));
+          engine.stepRanked(battle, previewDummyInputs(battle, inputsByFrame.get(battle.frame) || []));
         }
-        x();
+        drawView();
       } catch {
-        p.textContent = 'The preview stopped.';
+        note.textContent = 'The preview stopped.';
         return;
       }
-      requestAnimationFrame(B);
+      requestAnimationFrame(animate);
     }
   };
-  requestAnimationFrame(B);
+  requestAnimationFrame(animate);
 }
-async function playReplay(e, t = {}) {
-  let n = t.r || null;
-  if (!n)
+// ---------------------------------------------------------------- replays
+/**
+ * Plays a replay on the battle screen with the replay bar: fetched by number (/api/replay/<num>; 410: expired), or given. Loads the
+ * battle's engine bundle and starts it as a spectator (side -1). Without options.at: the VS intro, and the server is asked if this
+ * player may share it ('canShare'); with it: no intro, straight to that frame.
+ * @param {number} num  the replay's number (0 for a move preview)
+ * @param {object} [options]  r: the replay itself; at: a frame to start at; speed; paused; canShare; preview: the move preview's
+ *   { k: species, name: move }. Some callers pass looped: true, which nothing reads.
+ */
+async function playReplay(num, options = {}) {
+  let replay = options.r || null;
+  if (!replay)
     try {
-      n = await fetch(`/api/replay/${e}`).then((s) => (s.ok || s.status === 410 ? s.json() : null));
+      replay = await fetch(`/api/replay/${num}`).then((response) => (response.ok || response.status === 410 ? response.json() : null));
     } catch {}
-  if (n?.gone) return toast('Replays are kept for 24 hours: this one has expired.');
-  if (!n) return toast('That battle could not be found.');
-  if (!n.bundle) return toast('That battle was played before replays were kept.');
-  let a;
+  if (replay?.gone) return toast('Replays are kept for 24 hours: this one has expired.');
+  if (!replay) return toast('That battle could not be found.');
+  if (!replay.bundle) return toast('That battle was played before replays were kept.');
+  let engine;
   try {
-    a = await loadEngine(n.bundle);
+    engine = await loadEngine(replay.bundle);
   } catch {
     return toast('The replay did not load. Try again in a moment.');
   }
@@ -9513,78 +11260,93 @@ async function playReplay(e, t = {}) {
     byId('rpPlay').setAttribute('aria-label', 'Pause'),
     await startGame(
       {
-        id: `replay${e}`,
+        id: `replay${num}`,
         side: -1,
-        format: n.format,
-        mode: n.mode,
-        arena: n.arena,
-        seed: n.seed,
-        teams: n.teams,
-        inputs: n.inputs,
-        upTo: n.frame,
-        startIn: t.at != null ? 0 : 1500,
-        quiet: t.at != null,
+        format: replay.format,
+        mode: replay.mode,
+        arena: replay.arena,
+        seed: replay.seed,
+        teams: replay.teams,
+        inputs: replay.inputs,
+        upTo: replay.frame,
+        startIn: options.at != null ? 0 : 1500,
+        quiet: options.at != null,
         replay: {
-          num: e,
-          end: n.frame,
-          winner: n.winner,
-          surrender: n.surrender ?? null,
-          timeout: !!n.timeout,
-          speed: t.speed || 1,
-          paused: !!t.paused,
-          r: n,
-          E: a,
-          preview: t.preview || null,
+          num: num,
+          end: replay.frame,
+          winner: replay.winner,
+          surrender: replay.surrender ?? null,
+          timeout: !!replay.timeout,
+          speed: options.speed || 1,
+          paused: !!options.paused,
+          r: replay,
+          E: engine,
+          preview: options.preview || null,
         },
       },
-      a,
+      engine,
     ),
-    t.at == null
+    options.at == null
       ? ((byId('rpShare').hidden = true),
         rpNote(false),
         send({
           t: 'canShare',
-          num: e,
+          num: num,
         }))
-      : game?.replay && ((game.replay.canShare = t.canShare), (byId('rpShare').hidden = !t.canShare), await fastForward(game, t.at)),
-    (byId('rpLink').hidden = !!t.preview),
-    t.preview &&
-      (setReplaySpeed(t.speed || 1),
+      : game?.replay &&
+        ((game.replay.canShare = options.canShare), (byId('rpShare').hidden = !options.canShare), await fastForward(game, options.at)),
+    (byId('rpLink').hidden = !!options.preview),
+    options.preview &&
+      (setReplaySpeed(options.speed || 1),
       (byId('rpNote').textContent =
-        `Preview: ${t.preview.name} on a training dummy that ${needsAttackingDummy(t.preview.name, t.preview.k) ? 'attacks now and then, so you can see it answer' : 'never fights back'}. It plays on a loop; 0.5\xD7 slows it down.`)));
+        `Preview: ${options.preview.name} on a training dummy that ${needsAttackingDummy(options.preview.name, options.preview.k) ? 'attacks now and then, so you can see it answer' : 'never fights back'}. It plays on a loop; 0.5\xD7 slows it down.`)));
 }
-async function fastForward(e, t) {
-  const n = e.replay,
-    a = e.b,
-    s = n.paused;
-  ((n.paused = true), (n.seeking = true));
+/**
+ * Steps a replay to a frame as fast as it can: 900 frames at a time, drawing and letting the page breathe in between. The replay is
+ * paused and marked seeking meanwhile. Stops if another battle takes over.
+ * @param {object} replayGame  the replay (game)
+ * @param {number} toFrame  the frame to reach
+ */
+async function fastForward(replayGame, toFrame) {
+  const replay = replayGame.replay,
+    battle = replayGame.b,
+    wasPaused = replay.paused;
+  ((replay.paused = true), (replay.seeking = true));
   try {
-    for (; a.frame < t && !a.done && game === e;) {
-      for (let l = 0; l < 900 && a.frame < t && !a.done; l++) {
-        const r = a.frame;
-        e.E.stepRanked(a, e.replay?.preview ? previewDummyInputs(a, e.inputs.get(r) || []) : e.inputs.get(r) || []);
+    for (; battle.frame < toFrame && !battle.done && game === replayGame;) {
+      for (let i = 0; i < 900 && battle.frame < toFrame && !battle.done; i++) {
+        const frame = battle.frame;
+        replayGame.E.stepRanked(
+          battle,
+          replayGame.replay?.preview ? previewDummyInputs(battle, replayGame.inputs.get(frame) || []) : replayGame.inputs.get(frame) || [],
+        );
       }
-      (e.render(), await new Promise((l) => setTimeout(l, 0)));
+      (replayGame.render(), await new Promise((resolve) => setTimeout(resolve, 0)));
     }
-    e.audio?.update(true);
+    replayGame.audio?.update(true);
   } finally {
-    ((n.seeking = false), (n.paused = s));
+    ((replay.seeking = false), (replay.paused = wasPaused));
   }
 }
 let replaySeeking = false;
-async function seekReplay(e) {
-  const t = game,
-    n = t?.replay;
-  if (!(!n || !t.b || replaySeeking)) {
-    ((e = Math.max(0, Math.min(n.end - 1, Math.round(e)))), (replaySeeking = true));
+/**
+ * Jumps the replay on screen to a frame (kept inside the replay): forward by stepping (fastForward), back by loading it again at that
+ * frame with the same pause, speed and Share button. One seek at a time.
+ * @param {number} frame
+ */
+async function seekReplay(frame) {
+  const replayGame = game,
+    replay = replayGame?.replay;
+  if (!(!replay || !replayGame.b || replaySeeking)) {
+    ((frame = Math.max(0, Math.min(replay.end - 1, Math.round(frame)))), (replaySeeking = true));
     try {
-      (e >= t.b.frame && !t.ended
-        ? await fastForward(t, e)
-        : await playReplay(n.num, {
-            at: e,
-            r: n.r,
-            paused: n.paused,
-            speed: n.speed,
+      (frame >= replayGame.b.frame && !replayGame.ended
+        ? await fastForward(replayGame, frame)
+        : await playReplay(replay.num, {
+            at: frame,
+            r: replay.r,
+            paused: replay.paused,
+            speed: replay.speed,
             canShare: !byId('rpShare').hidden,
           }),
         (byId('rpPlay').textContent = game?.replay?.paused ? '▶' : '❚❚'));
@@ -9593,173 +11355,213 @@ async function seekReplay(e) {
     }
   }
 }
+// Replay keys, before other key handlers (capture): ← / → go 5 s back or on (15 s with Shift), Space plays or pauses. Not while the
+// share dialog is open or while typing.
 addEventListener(
   'keydown',
-  (e) => {
+  (event) => {
     !game?.replay ||
       !byId('shareModal').hidden ||
-      e.target.closest?.('input, textarea, select') ||
-      (e.key === 'ArrowLeft' || e.key === 'ArrowRight'
-        ? (e.preventDefault(),
-          e.stopPropagation(),
-          seekReplay(game.b.frame + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 15 : 5) * 60))
-        : e.key === ' ' && (e.preventDefault(), byId('rpPlay').click()));
+      event.target.closest?.('input, textarea, select') ||
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+        ? (event.preventDefault(),
+          event.stopPropagation(),
+          seekReplay(game.b.frame + (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 15 : 5) * 60))
+        : event.key === ' ' && (event.preventDefault(), byId('rpPlay').click()));
   },
   true,
 );
+// Dragging on the replay bar's track: the bar and the time follow the pointer, the seek happens on release. window.rpDragging tells
+// stepReplay not to redraw the bar meanwhile.
 {
-  const e = document.querySelector('.replaybar .rptrack');
-  let t = null;
-  window.rpDragging = () => t != null;
-  const n = (a) => {
-    const s = e.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (a.clientX - s.left) / s.width));
+  const track = document.querySelector('.replaybar .rptrack');
+  let dragFraction = null;
+  window.rpDragging = () => dragFraction != null;
+  const fractionAt = (event) => {
+    const rect = track.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
   };
-  (e.addEventListener('pointerdown', (a) => {
-    game?.replay && ((t = n(a)), e.setPointerCapture(a.pointerId), (byId('rpFill').style.width = `${t * 100}%`), a.preventDefault());
+  (track.addEventListener('pointerdown', (event) => {
+    game?.replay &&
+      ((dragFraction = fractionAt(event)),
+      track.setPointerCapture(event.pointerId),
+      (byId('rpFill').style.width = `${dragFraction * 100}%`),
+      event.preventDefault());
   }),
-    e.addEventListener('pointermove', (a) => {
-      const s = game?.replay;
-      t == null ||
-        !s ||
-        ((t = n(a)),
-        (byId('rpFill').style.width = `${t * 100}%`),
-        (byId('rpTime').textContent = `${minutesText(Math.floor((t * s.end) / 60))} / ${minutesText(Math.floor(s.end / 60))}`));
+    track.addEventListener('pointermove', (event) => {
+      const replay = game?.replay;
+      dragFraction == null ||
+        !replay ||
+        ((dragFraction = fractionAt(event)),
+        (byId('rpFill').style.width = `${dragFraction * 100}%`),
+        (byId('rpTime').textContent =
+          `${minutesText(Math.floor((dragFraction * replay.end) / 60))} / ${minutesText(Math.floor(replay.end / 60))}`));
     }),
-    e.addEventListener('pointerup', () => {
-      const a = game?.replay,
-        s = t;
-      ((t = null), a && s != null && seekReplay(s * a.end));
+    track.addEventListener('pointerup', () => {
+      const replay = game?.replay,
+        fraction = dragFraction;
+      ((dragFraction = null), replay && fraction != null && seekReplay(fraction * replay.end));
     }),
-    e.addEventListener('pointercancel', () => {
-      t = null;
+    track.addEventListener('pointercancel', () => {
+      dragFraction = null;
     }));
 }
-function stepReplay(e, t, n) {
-  const a = e.replay,
-    s = e.b;
-  (byId('vs').hidden || (t = 0), a.paused ? (t = 0) : ((a.acc = (a.acc || 0) + t * a.speed), (t = Math.floor(a.acc)), (a.acc -= t)));
-  for (let l = 0; l < t && s.frame < a.end && !s.done; l++) {
-    const r = s.frame;
-    e.E.stepRanked(s, a.preview ? previewDummyInputs(s, e.inputs.get(r) || []) : e.inputs.get(r) || []);
+/**
+ * A replay's animation frame (from gameLoop): steps the battle at the replay's speed (not while paused or during the VS intro), starts
+ * a move preview over at its end, ends with the recorded result, lets the winner hop and shows the end card, draws, and updates the
+ * replay bar every 250 ms. When the recorded winner is not the replayed one, the banner names the recorded winner. (replay.endedAt
+ * is set here but read nowhere.)
+ * @param {object} replayGame  the replay (game)
+ * @param {number} frames  the frames due at normal speed
+ * @param {number} now  the animation frame's time (ms)
+ */
+function stepReplay(replayGame, frames, now) {
+  const replay = replayGame.replay,
+    battle = replayGame.b;
+  // Half frames (at 0.5×) add up in replay.acc.
+  (byId('vs').hidden || (frames = 0),
+    replay.paused
+      ? (frames = 0)
+      : ((replay.acc = (replay.acc || 0) + frames * replay.speed), (frames = Math.floor(replay.acc)), (replay.acc -= frames)));
+  for (let i = 0; i < frames && battle.frame < replay.end && !battle.done; i++) {
+    const frame = battle.frame;
+    replayGame.E.stepRanked(
+      battle,
+      replay.preview ? previewDummyInputs(battle, replayGame.inputs.get(frame) || []) : replayGame.inputs.get(frame) || [],
+    );
   }
-  if (a.preview && !e.ended && (s.done || s.frame >= a.end)) {
-    ((e.ended = {
+  if (replay.preview && !replayGame.ended && (battle.done || battle.frame >= replay.end)) {
+    ((replayGame.ended = {
       preview: true,
     }),
       playReplay(0, {
-        r: a.r,
+        r: replay.r,
         at: 0,
-        preview: a.preview,
-        speed: a.speed,
+        preview: replay.preview,
+        speed: replay.speed,
         looped: true,
       }));
     return;
   }
   if (
-    (!e.ended &&
-      (s.done || s.frame >= a.end) &&
-      ((a.endedAt = s.frame),
-      (e.ended = {
-        num: a.num,
-        winner: a.winner,
+    (!replayGame.ended &&
+      (battle.done || battle.frame >= replay.end) &&
+      ((replay.endedAt = battle.frame),
+      (replayGame.ended = {
+        num: replay.num,
+        winner: replay.winner,
         side: -1,
         replay: true,
-        surrender: a.surrender,
-        timeout: a.timeout,
+        surrender: replay.surrender,
+        timeout: replay.timeout,
       }),
-      a.winner != null && (s.winner?.side ?? null) !== a.winner && (e.bannerText = `${sideName(e.teams, a.winner).toUpperCase()} WIN!`),
-      s.done || showEndCard()),
-    s.done && e.ended)
+      replay.winner != null &&
+        (battle.winner?.side ?? null) !== replay.winner &&
+        (replayGame.bannerText = `${sideName(replayGame.teams, replay.winner).toUpperCase()} WIN!`),
+      battle.done || showEndCard()),
+    battle.done && replayGame.ended)
   )
-    for (let l = 0; l < Math.min(t, 3) && e.post < VICTORY_HOP_FRAMES + 600; l++) {
+    // After the result, up to 3 frames a call: the winner hops every 46 frames, the end card comes at END_CARD_FRAME.
+    for (let i = 0; i < Math.min(frames, 3) && replayGame.post < VICTORY_HOP_FRAMES + 600; i++) {
       try {
-        s.step();
+        battle.step();
       } catch {
-        e.post < END_CARD_FRAME && (e.post = END_CARD_FRAME - 1);
+        replayGame.post < END_CARD_FRAME && (replayGame.post = END_CARD_FRAME - 1);
       }
-      e.post++;
-      const r = s.winner;
-      (r &&
-        !r.fainted &&
-        e.post % 46 === 1 &&
-        e.post < VICTORY_HOP_FRAMES &&
-        (r.face(Math.PI / 2), r.play(r.sp?.anims?.Hop ? 'Hop' : 'Attack'), s.sfx('land', 0.45, r.x)),
-        e.post === END_CARD_FRAME && showEndCard());
+      replayGame.post++;
+      const winner = battle.winner;
+      (winner &&
+        !winner.fainted &&
+        replayGame.post % 46 === 1 &&
+        replayGame.post < VICTORY_HOP_FRAMES &&
+        (winner.face(Math.PI / 2), winner.play(winner.sp?.anims?.Hop ? 'Hop' : 'Attack'), battle.sfx('land', 0.45, winner.x)),
+        replayGame.post === END_CARD_FRAME && showEndCard());
     }
   if (
-    (e.audio?.update(a.speed > 1 || a.seeking),
-    (!liteMode || (oddFrame ^= 1)) && e.render(),
-    n - controlsDrawnAt > 250 && !window.rpDragging?.())
+    (replayGame.audio?.update(replay.speed > 1 || replay.seeking),
+    (!liteMode || (oddFrame ^= 1)) && replayGame.render(),
+    now - controlsDrawnAt > 250 && !window.rpDragging?.())
   ) {
-    ((controlsDrawnAt = n), renderFieldEffects(e, s));
-    const l = Math.min(1, s.frame / a.end);
-    ((byId('rpFill').style.width = `${(l * 100).toFixed(1)}%`),
-      (byId('rpTime').textContent = `${minutesText(Math.floor(s.frame / 60))} / ${minutesText(Math.floor(a.end / 60))}`));
+    ((controlsDrawnAt = now), renderFieldEffects(replayGame, battle));
+    const fraction = Math.min(1, battle.frame / replay.end);
+    ((byId('rpFill').style.width = `${(fraction * 100).toFixed(1)}%`),
+      (byId('rpTime').textContent = `${minutesText(Math.floor(battle.frame / 60))} / ${minutesText(Math.floor(replay.end / 60))}`));
   }
 }
-function setReplaySpeed(e) {
-  (game?.replay && (game.replay.speed = e),
+/** Sets the speed of the replay on screen and presses its button in #rpSpeed (data-s). */
+function setReplaySpeed(speed) {
+  (game?.replay && (game.replay.speed = speed),
     byId('rpSpeed')
       .querySelectorAll('button')
-      .forEach((t) => t.setAttribute('aria-pressed', String(+t.dataset.s === e))));
+      .forEach((button) => button.setAttribute('aria-pressed', String(+button.dataset.s === speed))));
 }
+// The replay bar: speed buttons, play / pause, start over (a move preview starts over as a preview), copy the link, close; and the
+// end card's Watch replay.
 (byId('rpSpeed')
   .querySelectorAll('button')
-  .forEach((e) => (e.onclick = () => setReplaySpeed(+e.dataset.s))),
+  .forEach((button) => (button.onclick = () => setReplaySpeed(+button.dataset.s))),
   (byId('rpPlay').onclick = () => {
-    const e = game?.replay;
-    e &&
-      ((e.paused = !e.paused),
-      (byId('rpPlay').textContent = e.paused ? '▶' : '❚❚'),
-      byId('rpPlay').setAttribute('aria-label', e.paused ? 'Play' : 'Pause'));
+    const replay = game?.replay;
+    replay &&
+      ((replay.paused = !replay.paused),
+      (byId('rpPlay').textContent = replay.paused ? '▶' : '❚❚'),
+      byId('rpPlay').setAttribute('aria-label', replay.paused ? 'Play' : 'Pause'));
   }),
   (byId('rpAgain').onclick = () => {
-    const e = game?.replay;
-    e?.preview
+    const replay = game?.replay;
+    replay?.preview
       ? playReplay(0, {
-          r: e.r,
+          r: replay.r,
           at: 0,
-          preview: e.preview,
-          speed: e.speed,
+          preview: replay.preview,
+          speed: replay.speed,
           looped: true,
         })
-      : e && playReplay(e.num);
+      : replay && playReplay(replay.num);
   }),
   (byId('rpLink').onclick = () => {
-    const e = game?.replay;
-    if (!e) return;
-    const t = `${location.origin}/#replay=${e.num}`;
-    (navigator.clipboard?.writeText(t) || Promise.reject()).then(
+    const replay = game?.replay;
+    if (!replay) return;
+    const link = `${location.origin}/#replay=${replay.num}`;
+    (navigator.clipboard?.writeText(link) || Promise.reject()).then(
       () => toast('Link copied: anyone can watch this battle.'),
-      () => toast(t),
+      () => toast(link),
     );
   }),
   (byId('rpClose').onclick = () => closeReplay()),
   (byId('replayBtn').onclick = () => {
-    const e = game?.ended?.num;
-    e && playReplay(e);
+    const num = game?.ended?.num;
+    num && playReplay(num);
   }));
+/**
+ * Leaves a replay for where the player was: the room, the tournament or the builder when connected with a name; the welcome screen
+ * (once sign-in is known) when not connected or a welcome waited for the replay; else the loading screen.
+ */
 function closeReplay() {
   if ((leaveBattle(), renderBuilder(), socket?.readyState === 1 && me.name))
     me.room ? (show('room'), renderRoom()) : me.cup ? (show('cup'), renderCup()) : show('builder');
   else if (!socket || pendingWelcome) {
-    const e = pendingWelcome;
-    ((pendingWelcome = null), authRequest.then(() => showWelcome(e?.note)));
+    const welcome = pendingWelcome;
+    ((pendingWelcome = null), authRequest.then(() => showWelcome(welcome?.note)));
   } else show('loading');
 }
+// ---------------------------------------------------------------- vote for the next Pokémon
+// One vote every 24 hours, once the player has played a battle. votes comes from the server ('votes': tally, canVote, next, last);
+// the candidates from /vote.json (id, name, num, gen, types, ranked).
 let votes = null,
   voteCandidates = null;
-const hoursMinutesLeft = (e) => {
-  const t = Math.ceil(Math.max(0, e - Date.now()) / 6e4),
-    n = Math.floor(t / 60),
-    a = t % 60;
-  return n ? `${n} h ${a} min` : `${a} min`;
+/** The time until a moment (ms, as Date.now()) as "h min", or "min" under an hour, rounded up to the minute. */
+const hoursMinutesLeft = (endTime) => {
+  const totalMinutes = Math.ceil(Math.max(0, endTime - Date.now()) / 6e4),
+    hours = Math.floor(totalMinutes / 60),
+    minutes = totalMinutes % 60;
+  return hours ? `${hours} h ${minutes} min` : `${minutes} min`;
 };
+// The Vote button: loads the candidates and fills the generation filter (once), opens the vote screen and asks for the votes.
 ((byId('voteBtn').onclick = async () => {
   if (!voteCandidates)
     try {
-      voteCandidates = await fetch('/vote.json').then((e) => e.json());
+      voteCandidates = await fetch('/vote.json').then((response) => response.json());
     } catch {
       toast('The vote did not load. Try again.');
       return;
@@ -9767,7 +11569,9 @@ const hoursMinutesLeft = (e) => {
   (byId('voteGen').options.length === 0 &&
     byId('voteGen').replaceChildren(
       new Option('All generations', ''),
-      ...[...new Set(voteCandidates.map((e) => e.gen))].sort((e, t) => e - t).map((e) => new Option(`Generation ${e}`, e)),
+      ...[...new Set(voteCandidates.map((candidate) => candidate.gen))]
+        .sort((a, b) => a - b)
+        .map((gen) => new Option(`Generation ${gen}`, gen)),
     ),
     show('vote'),
     send({
@@ -9778,119 +11582,142 @@ const hoursMinutesLeft = (e) => {
   (byId('voteBack').onclick = () => {
     (renderBuilder(), show('builder'));
   }));
-for (const e of ['voteSearch', 'voteGen', 'voteSort'])
-  byId(e).addEventListener(e === 'voteSearch' ? 'input' : 'change', () => renderVote());
+// The filters redraw the cards as they change.
+for (const id of ['voteSearch', 'voteGen', 'voteSort'])
+  byId(id).addEventListener(id === 'voteSearch' ? 'input' : 'change', () => renderVote());
+/** The vote screen's line: loading, play a battle first, voted (and when the next vote comes), or ready (with the last pick). */
 function voteStateText() {
-  const e = votes;
-  if (!e) return 'Loading the votes…';
-  if (!e.canVote) return 'Play one battle first: then you can vote.';
-  const t = e.last && voteCandidates?.find((n) => n.id === e.last.mon)?.name;
-  return Date.now() < e.next
-    ? `You voted for ${t || 'a fighter'}. Your next vote in ${hoursMinutesLeft(e.next)}.`
-    : t
-      ? `Your vote is ready (last time: ${t}). Pick a fighter below.`
+  const state = votes;
+  if (!state) return 'Loading the votes…';
+  if (!state.canVote) return 'Play one battle first: then you can vote.';
+  const votedName = state.last && voteCandidates?.find((candidate) => candidate.id === state.last.mon)?.name;
+  return Date.now() < state.next
+    ? `You voted for ${votedName || 'a fighter'}. Your next vote in ${hoursMinutesLeft(state.next)}.`
+    : votedName
+      ? `Your vote is ready (last time: ${votedName}). Pick a fighter below.`
       : 'Your vote is ready: pick a fighter below.';
 }
+/**
+ * The vote screen, when it is on screen: the line, the five most wanted fighters, and the cards filtered by name or type and by
+ * generation, sorted by votes or by name (else in the file's order), each with its votes and a Vote button (confirmed, then 'vote').
+ * Fighters already in ranked would show "In ranked" instead, but the filter always hides them (showRanked).
+ */
 function renderVote() {
   if (!voteCandidates || document.body.dataset.screen !== 'vote') return;
-  const e = votes?.tally || {},
-    t = votes?.canVote && Date.now() >= (votes?.next || 0);
-  ((byId('voteState').textContent = voteStateText()), byId('voteState').classList.toggle('ready', !!t));
-  const n = voteCandidates
-    .filter((c) => e[c.id] && !c.ranked)
-    .sort((c, p) => e[p.id] - e[c.id])
+  const tally = votes?.tally || {},
+    canVoteNow = votes?.canVote && Date.now() >= (votes?.next || 0);
+  ((byId('voteState').textContent = voteStateText()), byId('voteState').classList.toggle('ready', !!canVoteNow));
+  const mostWanted = voteCandidates
+    .filter((candidate) => tally[candidate.id] && !candidate.ranked)
+    .sort((a, b) => tally[b.id] - tally[a.id])
     .slice(0, 5);
   byId('voteTop').replaceChildren(
-    ...(n.length
+    ...(mostWanted.length
       ? [
           el('b', '', 'Most wanted'),
-          ...n.map((c, p) => {
-            const u = el('span', 'vt'),
-              h = new Image();
+          ...mostWanted.map((candidate, index) => {
+            const item = el('span', 'vt'),
+              picture = new Image();
             return (
-              (h.src = `/extra/vote/${c.id}.png`),
-              (h.alt = ''),
-              u.append(el('i', '', `#${p + 1}`), h, el('span', '', c.name), el('b', '', String(e[c.id]))),
-              u
+              (picture.src = `/extra/vote/${candidate.id}.png`),
+              (picture.alt = ''),
+              item.append(el('i', '', `#${index + 1}`), picture, el('span', '', candidate.name), el('b', '', String(tally[candidate.id]))),
+              item
             );
           }),
         ]
       : [el('span', 'muted small', 'No votes yet: be the first.')]),
   );
-  const a = byId('voteSearch').value.trim().toLowerCase(),
-    s = byId('voteGen').value,
-    l = byId('voteSort').value,
-    r = false;
-  let d = voteCandidates.filter(
-    (c) =>
-      (r || !c.ranked) && (!s || String(c.gen) === s) && (!a || c.name.toLowerCase().includes(a) || c.types.some((p) => p.startsWith(a))),
+  const query = byId('voteSearch').value.trim().toLowerCase(),
+    gen = byId('voteGen').value,
+    sortBy = byId('voteSort').value,
+    // a switched-off option: fighters already in ranked stay hidden
+    showRanked = false;
+  let shown = voteCandidates.filter(
+    (candidate) =>
+      (showRanked || !candidate.ranked) &&
+      (!gen || String(candidate.gen) === gen) &&
+      (!query || candidate.name.toLowerCase().includes(query) || candidate.types.some((type) => type.startsWith(query))),
   );
-  (l === 'votes'
-    ? (d = d.slice().sort((c, p) => (e[p.id] || 0) - (e[c.id] || 0) || c.num - p.num))
-    : l === 'name' && (d = d.slice().sort((c, p) => c.name.localeCompare(p.name))),
+  (sortBy === 'votes'
+    ? (shown = shown.slice().sort((a, b) => (tally[b.id] || 0) - (tally[a.id] || 0) || a.num - b.num))
+    : sortBy === 'name' && (shown = shown.slice().sort((a, b) => a.name.localeCompare(b.name))),
     byId('voteGrid').replaceChildren(
-      ...d.map((c) => {
-        const p = el('div', 'vcard' + (c.ranked ? ' inranked' : '') + (votes?.last?.mon === c.id ? ' mine' : '')),
-          u = new Image();
+      ...shown.map((candidate) => {
+        const card = el('div', 'vcard' + (candidate.ranked ? ' inranked' : '') + (votes?.last?.mon === candidate.id ? ' mine' : '')),
+          picture = new Image();
         if (
-          ((u.src = `/extra/vote/${c.id}.png`),
-          (u.alt = ''),
-          (u.loading = 'lazy'),
-          (u.width = u.height = 96),
-          p.append(u, el('b', '', c.name), el('span', 'muted small', `#${String(c.num).padStart(4, '0')} \xB7 ${c.types.join('/')}`)),
-          c.ranked)
+          ((picture.src = `/extra/vote/${candidate.id}.png`),
+          (picture.alt = ''),
+          (picture.loading = 'lazy'),
+          (picture.width = picture.height = 96),
+          card.append(
+            picture,
+            el('b', '', candidate.name),
+            el('span', 'muted small', `#${String(candidate.num).padStart(4, '0')} \xB7 ${candidate.types.join('/')}`),
+          ),
+          candidate.ranked)
         )
-          p.append(el('span', 'small inr', 'In ranked'));
+          card.append(el('span', 'small inr', 'In ranked'));
         else {
-          p.append(el('span', 'vcount', `${e[c.id] || 0} vote${e[c.id] === 1 ? '' : 's'}`));
-          const h = el('button', t ? 'primary small' : 'small', 'Vote');
-          ((h.type = 'button'),
-            (h.disabled = !t),
-            (h.onclick = () => {
-              confirm(`Vote for ${c.name}? Your next vote comes in 24 hours.`) &&
+          card.append(el('span', 'vcount', `${tally[candidate.id] || 0} vote${tally[candidate.id] === 1 ? '' : 's'}`));
+          const button = el('button', canVoteNow ? 'primary small' : 'small', 'Vote');
+          ((button.type = 'button'),
+            (button.disabled = !canVoteNow),
+            (button.onclick = () => {
+              confirm(`Vote for ${candidate.name}? Your next vote comes in 24 hours.`) &&
                 send({
                   t: 'vote',
-                  mon: c.id,
+                  mon: candidate.id,
                 });
             }),
-            p.append(h));
+            card.append(button));
         }
-        return p;
+        return card;
       }),
     ));
 }
+// Keeps the countdown in the vote line fresh (every 30 s) while the vote screen is open.
 setInterval(() => {
   document.body.dataset.screen === 'vote' && votes && (byId('voteState').textContent = voteStateText());
 }, 3e4);
+// ---------------------------------------------------------------- public profiles: the player card
+// The card shows an Ace and three favourites picked from the player's ten most-used fighters (me.mastery: u uses, k K.O.s).
 const siteOrigin = location.origin,
+  // the ten fighters used most (then most K.O.s, then by key)
   mostUsedMons = () =>
     Object.entries(me.mastery || {})
-      .filter(([e, t]) => INFO[e] && t?.u > 0)
-      .sort((e, t) => t[1].u - e[1].u || (t[1].k || 0) - (e[1].k || 0) || e[0].localeCompare(t[0]))
+      .filter(([key, stats]) => INFO[key] && stats?.u > 0)
+      .sort((a, b) => b[1].u - a[1].u || (b[1].k || 0) - (a[1].k || 0) || a[0].localeCompare(b[0]))
       .slice(0, 10)
-      .map(([e]) => e);
+      .map(([key]) => key);
 let showcasePicks = [];
+/**
+ * The profile's picker for the player card: the ten most-used fighters as buttons, the picked ones numbered (ACE first). The picks
+ * start from the saved showcase (or the first four); a tap adds or removes one (four at most) and sends the picks ('showcase').
+ */
 function renderShowcasePick() {
-  const e = mostUsedMons(),
-    t = byId('showcasePick'),
-    n = me.showcase ? [me.showcase.ace, ...(me.showcase.favs || [])].filter((a) => e.includes(a)) : [];
-  ((!showcasePicks.length || showcasePicks.some((a) => !e.includes(a))) && (showcasePicks = n.length ? n : e.slice(0, 4)),
-    (byId('showcaseNote').textContent = e.length
+  const mostUsed = mostUsedMons(),
+    box = byId('showcasePick'),
+    saved = me.showcase ? [me.showcase.ace, ...(me.showcase.favs || [])].filter((key) => mostUsed.includes(key)) : [];
+  ((!showcasePicks.length || showcasePicks.some((key) => !mostUsed.includes(key))) &&
+    (showcasePicks = saved.length ? saved : mostUsed.slice(0, 4)),
+    (byId('showcaseNote').textContent = mostUsed.length
       ? 'Tap up to four of your ten most-used fighters: the first is your Ace. Others see them on your card.'
       : 'Battle with your fighters first: your ten most-used can go on your card.'),
-    t.replaceChildren(
-      ...e.map((a) => {
-        const s = el('button');
-        s.type = 'button';
-        const l = showcasePicks.indexOf(a);
+    box.replaceChildren(
+      ...mostUsed.map((key) => {
+        const button = el('button');
+        button.type = 'button';
+        const pickIndex = showcasePicks.indexOf(key);
         return (
-          s.setAttribute('aria-pressed', String(l >= 0)),
-          s.append(monImage(a), el('span', '', displayName(a))),
-          l >= 0 && s.append(el('i', '', l === 0 ? 'ACE' : String(l + 1))),
-          (s.onclick = () => {
-            const r = showcasePicks.indexOf(a);
-            if (r >= 0) showcasePicks.splice(r, 1);
-            else if (showcasePicks.length < 4) showcasePicks.push(a);
+          button.setAttribute('aria-pressed', String(pickIndex >= 0)),
+          button.append(monImage(key), el('span', '', displayName(key))),
+          pickIndex >= 0 && button.append(el('i', '', pickIndex === 0 ? 'ACE' : String(pickIndex + 1))),
+          (button.onclick = () => {
+            const index = showcasePicks.indexOf(key);
+            if (index >= 0) showcasePicks.splice(index, 1);
+            else if (showcasePicks.length < 4) showcasePicks.push(key);
             else {
               toast('Four at most: tap one to take it off first.');
               return;
@@ -9903,221 +11730,262 @@ function renderShowcasePick() {
                   favs: showcasePicks.slice(1),
                 }));
           }),
-          s
+          button
         );
       }),
     ));
 }
 byId('viewMyCard').onclick = () => openPlayerCard(me.name);
-const openPlayerCard = (e) => {
-  e &&
+/** Asks the server for a player's card ('playerCard'); its answer opens it (showPlayerCard). */
+const openPlayerCard = (playerName) => {
+  playerName &&
     send({
       t: 'playerCard',
-      name: e,
+      name: playerName,
     });
 };
 let shownCard = null;
+// The Hall of Fame stage, left to right: indexes into the card's fighters (0: the Ace), -1 for the trainer in the middle.
 const STAGE_ORDER = [2, 0, -1, 1, 3];
-function cardTrainerSprite(e) {
-  const t = document.createElement('canvas');
-  t.className = 'pctrainer';
-  const n = (a, s) => {
-    ((t.width = 32), (t.height = s));
-    const l = t.getContext('2d');
-    ((l.imageSmoothingEnabled = false), l.drawImage(a, 0, 0, 32, s, 0, 0, 32, s));
+/**
+ * The card's trainer as its in-game sprite: a canvas 32 px wide with the first 32-px column of the trainer's sprite sheet (its full
+ * height), or of the walking strip of the player's own portrait doll when they have one. A sheet is drawn once it has loaded.
+ * @param {object} player  the card: trainer, doll
+ * @returns {HTMLCanvasElement}
+ */
+function cardTrainerSprite(player) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pctrainer';
+  const drawSheet = (sheet, height) => {
+    ((canvas.width = 32), (canvas.height = height));
+    const ctx = canvas.getContext('2d');
+    ((ctx.imageSmoothingEnabled = false), ctx.drawImage(sheet, 0, 0, 32, height, 0, 0, 32, height));
   };
-  if (e.doll && dollModule.paintDollStrip)
+  if (player.doll && dollModule.paintDollStrip)
     try {
-      const a = document.createElement('canvas');
+      const strip = document.createElement('canvas');
       return (
-        (a.width = dollModule.STRIP_W),
-        (a.height = dollModule.STRIP_H),
-        a.getContext('2d').putImageData(new ImageData(dollModule.paintDollStrip(e.doll), dollModule.STRIP_W, dollModule.STRIP_H), 0, 0),
-        n(a, dollModule.STRIP_H),
-        t
+        (strip.width = dollModule.STRIP_W),
+        (strip.height = dollModule.STRIP_H),
+        strip
+          .getContext('2d')
+          .putImageData(new ImageData(dollModule.paintDollStrip(player.doll), dollModule.STRIP_W, dollModule.STRIP_H), 0, 0),
+        drawSheet(strip, dollModule.STRIP_H),
+        canvas
       );
     } catch {}
   return (
-    loadImage(`/assets/trainers/${e.trainer || 'red'}.png`).then((a) => {
-      a && n(a, a.height);
+    loadImage(`/assets/trainers/${player.trainer || 'red'}.png`).then((sheet) => {
+      sheet && drawSheet(sheet, sheet.height);
     }),
-    t
+    canvas
   );
 }
-function runConfetti(e) {
-  const t = ['#ffcb3d', '#ff5d8f', '#5ab4ff', '#7be07b', '#b98aff', '#ffffff', '#ff8a3d'],
-    n = [];
-  let a = 0,
-    s = 0;
-  const l = () => {
-      const p = e.getBoundingClientRect(),
-        u = Math.min(2, devicePixelRatio || 1);
-      ((a = e.width = Math.round(p.width * u)), (s = e.height = Math.round(p.height * u)));
+/**
+ * Falling confetti on a canvas (46 pieces in seven colours, at up to 2× pixel density) for as long as the canvas is on the page and not
+ * hidden. Positions are fractions of the canvas; sizes scale with its width.
+ * @param {HTMLCanvasElement} canvas
+ */
+function runConfetti(canvas) {
+  const colors = ['#ffcb3d', '#ff5d8f', '#5ab4ff', '#7be07b', '#b98aff', '#ffffff', '#ff8a3d'],
+    pieces = [];
+  let width = 0,
+    height = 0;
+  const resize = () => {
+      const rect = canvas.getBoundingClientRect(),
+        scale = Math.min(2, devicePixelRatio || 1);
+      ((width = canvas.width = Math.round(rect.width * scale)), (height = canvas.height = Math.round(rect.height * scale)));
     },
-    r = (p) =>
-      n.push({
+    addPiece = (fromTop) =>
+      pieces.push({
         x: Math.random(),
-        y: p ? -Math.random() * 0.2 : Math.random(),
+        y: fromTop ? -Math.random() * 0.2 : Math.random(),
         v: 0.0012 + Math.random() * 0.0016,
         sway: Math.random() * 6.28,
         a: Math.random() * 6.28,
         spin: (Math.random() - 0.5) * 0.2,
-        c: t[Math.floor(Math.random() * t.length)],
+        c: colors[Math.floor(Math.random() * colors.length)],
         w: 4 + Math.random() * 4,
       });
-  for (let p = 0; p < 46; p++) r(false);
-  const d = e.getContext('2d'),
-    c = () => {
-      if (!e.isConnected || e.closest('[hidden]')) return;
-      (a || l(), d.clearRect(0, 0, a, s));
-      const p = a / 600;
-      for (const u of n)
-        ((u.y += u.v),
-          (u.sway += 0.03),
-          (u.a += u.spin),
-          u.y > 1.05 && ((u.y = -0.05), (u.x = Math.random())),
-          d.save(),
-          d.translate((u.x + Math.sin(u.sway) * 0.01) * a, u.y * s),
-          d.rotate(u.a),
-          (d.fillStyle = u.c),
-          d.fillRect((-u.w * p) / 2, -u.w * p * 0.35, u.w * p, u.w * p * 0.7 * Math.abs(Math.cos(u.a * 1.7)) + p),
-          d.restore());
-      requestAnimationFrame(c);
+  // (addPiece(true) would start a piece above the top; only false is used: the pieces start all over the canvas)
+  for (let i = 0; i < 46; i++) addPiece(false);
+  const ctx = canvas.getContext('2d'),
+    draw = () => {
+      if (!canvas.isConnected || canvas.closest('[hidden]')) return;
+      (width || resize(), ctx.clearRect(0, 0, width, height));
+      const unit = width / 600;
+      for (const piece of pieces)
+        ((piece.y += piece.v),
+          (piece.sway += 0.03),
+          (piece.a += piece.spin),
+          piece.y > 1.05 && ((piece.y = -0.05), (piece.x = Math.random())),
+          ctx.save(),
+          ctx.translate((piece.x + Math.sin(piece.sway) * 0.01) * width, piece.y * height),
+          ctx.rotate(piece.a),
+          (ctx.fillStyle = piece.c),
+          ctx.fillRect(
+            (-piece.w * unit) / 2,
+            -piece.w * unit * 0.35,
+            piece.w * unit,
+            piece.w * unit * 0.7 * Math.abs(Math.cos(piece.a * 1.7)) + unit,
+          ),
+          ctx.restore());
+      requestAnimationFrame(draw);
     };
   requestAnimationFrame(() => {
-    (l(), c());
+    (resize(), draw());
   });
 }
-function cardStage(e) {
-  const t = matchMedia('(prefers-reduced-motion: reduce)').matches,
-    n = e.mons.filter((d) => INFO[d.key]),
-    a = el('div', 'pcstage'),
-    s = el('div', 'pcstagerow'),
-    l = el('div', 'pcstats');
+/**
+ * The player card's Hall of Fame stage: the trainer in the middle with a past season's emblem (or a ball) under it, the four fighters
+ * around it (STAGE_ORDER) with their mastery, win stars, win rate, battles and K.O.s. Unless the player wants less motion: confetti,
+ * and the sprites move (each 260 ms behind the one before).
+ * @param {object} card  the player card from the server
+ * @returns {DocumentFragment} the stage and the row of stats (or "No battles yet.")
+ */
+function cardStage(card) {
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches,
+    mons = card.mons.filter((mon) => INFO[mon.key]),
+    stage = el('div', 'pcstage'),
+    row = el('div', 'pcstagerow'),
+    stats = el('div', 'pcstats');
   if (
-    (a.append(el('span', 'pchof', 'HALL OF FAME')),
-    STAGE_ORDER.forEach((d, c) => {
-      if (d < 0) {
-        const m = el('div', 'pcstagetr');
-        (m.append(cardTrainerSprite(e)), s.append(m));
-        const f = el('div', 'pcstatmid');
-        (f.append(e.emblem ? tierEmblem(e.emblem, true) : el('span', 'pcball')), l.append(f));
+    (stage.append(el('span', 'pchof', 'HALL OF FAME')),
+    STAGE_ORDER.forEach((monIndex, place) => {
+      if (monIndex < 0) {
+        const trainerSpot = el('div', 'pcstagetr');
+        (trainerSpot.append(cardTrainerSprite(card)), row.append(trainerSpot));
+        const emblemSpot = el('div', 'pcstatmid');
+        (emblemSpot.append(card.emblem ? tierEmblem(card.emblem, true) : el('span', 'pcball')), stats.append(emblemSpot));
         return;
       }
-      const p = n[d],
-        u = el('div', 'pcstagemon'),
-        h = el('div', 'pcstat' + (d === 0 ? ' ace' : ''));
-      if (p) {
-        (u.append(teamSprite(p.key, !t, false, null, c * 260)),
-          p.color && h.style.setProperty('--mastery', p.color),
-          d === 0 && h.append(el('span', 'lbl', e.chosen ? 'ACE' : 'MOST USED')),
-          h.append(el('b', '', displayName(p.key))));
-        const m = winStars(p.wins);
-        (m && h.append(el('span', `wstars s${m}`, '★'.repeat(m))),
-          h.append(
-            el('strong', '', p.winRate == null ? 'NEW' : `${p.winRate}% WINS`),
-            el('span', 'muted', `${p.uses} battle${p.uses === 1 ? '' : 's'} \xB7 ${p.kos} K.O.${p.kos === 1 ? '' : 's'}`),
-            el('span', 'tierlbl', p.tier ? `${p.tier} mastery` : 'No mastery yet'),
+      const mon = mons[monIndex],
+        spot = el('div', 'pcstagemon'),
+        stat = el('div', 'pcstat' + (monIndex === 0 ? ' ace' : ''));
+      if (mon) {
+        (spot.append(teamSprite(mon.key, !reducedMotion, false, null, place * 260)),
+          mon.color && stat.style.setProperty('--mastery', mon.color),
+          monIndex === 0 && stat.append(el('span', 'lbl', card.chosen ? 'ACE' : 'MOST USED')),
+          stat.append(el('b', '', displayName(mon.key))));
+        const stars = winStars(mon.wins);
+        (stars && stat.append(el('span', `wstars s${stars}`, '★'.repeat(stars))),
+          stat.append(
+            el('strong', '', mon.winRate == null ? 'NEW' : `${mon.winRate}% WINS`),
+            el('span', 'muted', `${mon.uses} battle${mon.uses === 1 ? '' : 's'} \xB7 ${mon.kos} K.O.${mon.kos === 1 ? '' : 's'}`),
+            el('span', 'tierlbl', mon.tier ? `${mon.tier} mastery` : 'No mastery yet'),
           ));
       }
-      (s.append(u), l.append(h));
+      (row.append(spot), stats.append(stat));
     }),
-    !t)
+    !reducedMotion)
   ) {
-    const d = document.createElement('canvas');
-    ((d.className = 'pcconfetti'), d.setAttribute('aria-hidden', 'true'), a.prepend(d), runConfetti(d));
+    const confetti = document.createElement('canvas');
+    ((confetti.className = 'pcconfetti'), confetti.setAttribute('aria-hidden', 'true'), stage.prepend(confetti), runConfetti(confetti));
   }
-  a.append(s);
-  const r = document.createDocumentFragment();
-  return (r.append(a, n.length ? l : el('p', 'muted center', 'No battles yet.')), r);
+  stage.append(row);
+  const fragment = document.createDocumentFragment();
+  return (fragment.append(stage, mons.length ? stats : el('p', 'muted center', 'No battles yet.')), fragment);
 }
-function showPlayerCard(e) {
-  shownCard = e;
-  const t = byId('pcard'),
-    n = el('div', 'pcplate'),
-    a = el('h2'),
-    s = el('span', '', e.name);
-  (applyNameColor(s, e.look), a.append(s), n.append(a));
-  const l = el('div', 'pcwho');
-  (appendLeagueTags(l, [e]),
-    e.title && l.append(el('span', 'ptitle', e.title)),
-    appendCupEmblems(l, e.trophies),
-    appendPlacings(l, e.placings),
-    l.append(el('span', 'muted small', `${e.battles} battle${e.battles === 1 ? '' : 's'}`)),
-    n.append(l),
-    e.record &&
-      e.record.wins + e.record.losses > 0 &&
-      n.append(
+/**
+ * Opens the player card modal: the stage, the name in its colour with league tags, title, cup wins, placings and battles, the all-time
+ * ranked record, the record against you, and the rank in each format.
+ * @param {object} card  the player card from the server ('playerCard', or /api/player/<name>)
+ */
+function showPlayerCard(card) {
+  shownCard = card;
+  const box = byId('pcard'),
+    plate = el('div', 'pcplate'),
+    heading = el('h2'),
+    nameTag = el('span', '', card.name);
+  (applyNameColor(nameTag, card.look), heading.append(nameTag), plate.append(heading));
+  const badges = el('div', 'pcwho');
+  (appendLeagueTags(badges, [card]),
+    card.title && badges.append(el('span', 'ptitle', card.title)),
+    appendCupEmblems(badges, card.trophies),
+    appendPlacings(badges, card.placings),
+    badges.append(el('span', 'muted small', `${card.battles} battle${card.battles === 1 ? '' : 's'}`)),
+    plate.append(badges),
+    card.record &&
+      card.record.wins + card.record.losses > 0 &&
+      plate.append(
         el(
           'div',
           'small pcrec',
-          `Ranked, all time: ${e.record.wins}\u2013${e.record.losses} \xB7 ${winPercent(e.record.wins, e.record.losses)}%`,
+          `Ranked, all time: ${card.record.wins}\u2013${card.record.losses} \xB7 ${winPercent(card.record.wins, card.record.losses)}%`,
         ),
       ),
-    e.vsYou && e.vsYou.w + e.vsYou.l > 0
-      ? n.append(
+    card.vsYou && card.vsYou.w + card.vsYou.l > 0
+      ? plate.append(
           el(
             'div',
             'small pcvs',
-            `You vs ${e.name}: ${e.vsYou.w} win${e.vsYou.w === 1 ? '' : 's'}, ${e.vsYou.l} loss${e.vsYou.l === 1 ? '' : 'es'}`,
+            `You vs ${card.name}: ${card.vsYou.w} win${card.vsYou.w === 1 ? '' : 's'}, ${card.vsYou.l} loss${card.vsYou.l === 1 ? '' : 'es'}`,
           ),
         )
-      : e.vsYou && n.append(el('div', 'muted small pcvs', `You haven't battled ${e.name} yet.`)));
-  const r = el('div', 'pcfmts');
-  for (const d of e.formats) {
-    const c = el('div', 'pcfmt'),
-      p = el('span', 'tier', d.rank);
-    ((p.dataset.tier = d.tier),
-      c.append(el('b', '', formatName(d.format)), p, el('span', 'muted', `${d.wins}\u2013${d.losses}`)),
-      r.append(c));
+      : card.vsYou && plate.append(el('div', 'muted small pcvs', `You haven't battled ${card.name} yet.`)));
+  const formatList = el('div', 'pcfmts');
+  for (const standing of card.formats) {
+    const row = el('div', 'pcfmt'),
+      tierTag = el('span', 'tier', standing.rank);
+    ((tierTag.dataset.tier = standing.tier),
+      row.append(el('b', '', formatName(standing.format)), tierTag, el('span', 'muted', `${standing.wins}\u2013${standing.losses}`)),
+      formatList.append(row));
   }
-  (e.formats.length || r.append(el('span', 'muted small', 'No ranked battles yet.')),
-    t.replaceChildren(cardStage(e), n, r),
+  (card.formats.length || formatList.append(el('span', 'muted small', 'No ranked battles yet.')),
+    box.replaceChildren(cardStage(card), plate, formatList),
     (byId('cardModal').hidden = false),
     byId('pcClose').focus({
       preventScroll: true,
     }));
 }
+// Close, and Copy link: the card's address /p/<name> (shown in a prompt when the clipboard fails).
 ((byId('pcClose').onclick = () => (byId('cardModal').hidden = true)),
   (byId('pcLink').onclick = async () => {
     if (!shownCard) return;
-    const e = `${siteOrigin}/p/${encodeURIComponent(shownCard.name)}`;
+    const link = `${siteOrigin}/p/${encodeURIComponent(shownCard.name)}`;
     try {
-      (await navigator.clipboard.writeText(e), toast('Link copied.'));
+      (await navigator.clipboard.writeText(link), toast('Link copied.'));
     } catch {
-      prompt("The card's link:", e);
+      prompt("The card's link:", link);
     }
   }));
-const loadImage = (e) =>
-  new Promise((t) => {
-    const n = new Image();
-    ((n.onload = () => t(n)), (n.onerror = () => t(null)), (n.src = e));
+/** An image loaded from a URL, or null if it fails. */
+const loadImage = (src) =>
+  new Promise((resolve) => {
+    const image = new Image();
+    ((image.onload = () => resolve(image)), (image.onerror = () => resolve(null)), (image.src = src));
   });
-async function makeCardPicture(e) {
-  const a = document.createElement('canvas');
-  ((a.width = 1080), (a.height = 1350));
-  const s = a.getContext('2d'),
-    l = s.createLinearGradient(0, 0, 1080, 1350);
-  (l.addColorStop(0, '#22284a'),
-    l.addColorStop(1, '#0b0d16'),
-    (s.fillStyle = l),
-    s.fillRect(0, 0, 1080, 1350),
-    (s.imageSmoothingEnabled = false),
-    (s.textBaseline = 'alphabetic'));
-  const r = (g, $) => `${g} ${$}px Rubik, system-ui, sans-serif`,
-    d = await loadImage(e.doll ? dollUrl(e.doll) : faceUrl(e.trainer || 'red'));
-  (d && ((s.imageSmoothingEnabled = false), s.drawImage(d, 60, 60, 170, 170)),
-    (s.fillStyle = '#ffffff'),
-    (s.font = r(900, 76)),
-    s.fillText(e.name, 260, 150, 760),
-    (s.fillStyle = '#c4cbe4'),
-    (s.font = r(500, 34)),
-    s.fillText(
+/**
+ * The player card as a 1080×1350 PNG to share: face or doll, name, title, battles and ranked record, up to three formats, the Ace
+ * large on the left and up to three more on the right (picture, mastery, battles, K.O.s, win rate, win stars), and the card's address.
+ * @param {object} card  the player card
+ * @returns {Promise<Blob|null>} the PNG
+ */
+async function makeCardPicture(card) {
+  const canvas = document.createElement('canvas');
+  ((canvas.width = 1080), (canvas.height = 1350));
+  const ctx = canvas.getContext('2d'),
+    gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
+  (gradient.addColorStop(0, '#22284a'),
+    gradient.addColorStop(1, '#0b0d16'),
+    (ctx.fillStyle = gradient),
+    ctx.fillRect(0, 0, 1080, 1350),
+    (ctx.imageSmoothingEnabled = false),
+    (ctx.textBaseline = 'alphabetic'));
+  const font = (weight, size) => `${weight} ${size}px Rubik, system-ui, sans-serif`,
+    face = await loadImage(card.doll ? dollUrl(card.doll) : faceUrl(card.trainer || 'red'));
+  (face && ((ctx.imageSmoothingEnabled = false), ctx.drawImage(face, 60, 60, 170, 170)),
+    (ctx.fillStyle = '#ffffff'),
+    (ctx.font = font(900, 76)),
+    ctx.fillText(card.name, 260, 150, 760),
+    (ctx.fillStyle = '#c4cbe4'),
+    (ctx.font = font(500, 34)),
+    ctx.fillText(
       [
-        e.title,
-        `${e.battles} battle${e.battles === 1 ? '' : 's'}`,
-        e.record?.wins + e.record?.losses > 0
-          ? `${e.record.wins}\u2013${e.record.losses} ranked (${winPercent(e.record.wins, e.record.losses)}%)`
+        card.title,
+        `${card.battles} battle${card.battles === 1 ? '' : 's'}`,
+        card.record?.wins + card.record?.losses > 0
+          ? `${card.record.wins}\u2013${card.record.losses} ranked (${winPercent(card.record.wins, card.record.losses)}%)`
           : '',
       ]
         .filter(Boolean)
@@ -10126,181 +11994,210 @@ async function makeCardPicture(e) {
       205,
       760,
     ));
-  let c = 300;
-  s.font = r(700, 34);
-  for (const g of e.formats.slice(0, 3))
-    ((s.fillStyle = '#d6f531'),
-      s.fillText(formatName(g.format), 60, c),
-      (s.fillStyle = '#ffffff'),
-      s.fillText(`${g.rank} \xB7 ${g.wins}\u2013${g.losses}`, 300, c),
-      (c += 52));
-  const p = Math.max(c + 10, 340),
-    u = async (g, $, A, w) => {
-      const x = INFO[g.key],
-        E = await loadImage(`/assets/portraits/${x.dex}_Normal.png`);
-      if (E) {
-        s.drawImage(E, $, A, w, w);
+  let rowY = 300;
+  ctx.font = font(700, 34);
+  for (const standing of card.formats.slice(0, 3))
+    ((ctx.fillStyle = '#d6f531'),
+      ctx.fillText(formatName(standing.format), 60, rowY),
+      (ctx.fillStyle = '#ffffff'),
+      ctx.fillText(`${standing.rank} \xB7 ${standing.wins}\u2013${standing.losses}`, 300, rowY),
+      (rowY += 52));
+  const monsY = Math.max(rowY + 10, 340),
+    // a fighter's picture: its portrait, else the first frame of its icon sheet
+    drawPortrait = async (mon, x, y, size) => {
+      const info = INFO[mon.key],
+        portrait = await loadImage(`/assets/portraits/${info.dex}_Normal.png`);
+      if (portrait) {
+        ctx.drawImage(portrait, x, y, size, size);
         return;
       }
-      const I = x.icon && (await loadImage('/' + x.icon.file));
-      I && s.drawImage(I, 0, 0, x.icon.w, x.icon.h, $, A, w, w);
+      const icon = info.icon && (await loadImage('/' + info.icon.file));
+      icon && ctx.drawImage(icon, 0, 0, info.icon.w, info.icon.h, x, y, size, size);
     },
-    h = (g, $, A, w, x) => {
-      ((s.fillStyle = 'rgba(255,255,255,.06)'),
-        (s.strokeStyle = x || 'rgba(255,255,255,.15)'),
-        (s.lineWidth = 6),
-        s.beginPath(),
-        s.roundRect(g, $, A, w, 24),
-        s.fill(),
-        s.stroke());
+    drawPanel = (x, y, width, height, border) => {
+      ((ctx.fillStyle = 'rgba(255,255,255,.06)'),
+        (ctx.strokeStyle = border || 'rgba(255,255,255,.15)'),
+        (ctx.lineWidth = 6),
+        ctx.beginPath(),
+        ctx.roundRect(x, y, width, height, 24),
+        ctx.fill(),
+        ctx.stroke());
     },
-    m = (g, $, A, w, x) => {
-      s.textAlign = x;
-      const E = w ? 420 : 255;
-      ((s.fillStyle = '#ffffff'),
-        (s.font = r(800, w ? 46 : 36)),
-        s.fillText(displayName(g.key), $, A, E),
-        (s.fillStyle = g.color || '#c4cbe4'),
-        (s.font = r(700, w ? 34 : 28)),
-        s.fillText(g.tier ? `${g.tier} mastery` : 'No mastery yet', $, A + (w ? 52 : 42), E),
-        (s.fillStyle = '#c4cbe4'),
-        (s.font = r(500, w ? 30 : 26)),
-        s.fillText(`${g.uses} battle${g.uses === 1 ? '' : 's'} \xB7 ${g.kos} K.O.${g.kos === 1 ? '' : 's'}`, $, A + (w ? 96 : 80), E),
-        s.fillText(g.winRate == null ? 'Win rate: new' : `${g.winRate}% wins`, $, A + (w ? 136 : 116), E),
-        (s.textAlign = 'left'));
+    drawMonText = (mon, x, y, big, align) => {
+      ctx.textAlign = align;
+      const maxWidth = big ? 420 : 255;
+      ((ctx.fillStyle = '#ffffff'),
+        (ctx.font = font(800, big ? 46 : 36)),
+        ctx.fillText(displayName(mon.key), x, y, maxWidth),
+        (ctx.fillStyle = mon.color || '#c4cbe4'),
+        (ctx.font = font(700, big ? 34 : 28)),
+        ctx.fillText(mon.tier ? `${mon.tier} mastery` : 'No mastery yet', x, y + (big ? 52 : 42), maxWidth),
+        (ctx.fillStyle = '#c4cbe4'),
+        (ctx.font = font(500, big ? 30 : 26)),
+        ctx.fillText(
+          `${mon.uses} battle${mon.uses === 1 ? '' : 's'} \xB7 ${mon.kos} K.O.${mon.kos === 1 ? '' : 's'}`,
+          x,
+          y + (big ? 96 : 80),
+          maxWidth,
+        ),
+        ctx.fillText(mon.winRate == null ? 'Win rate: new' : `${mon.winRate}% wins`, x, y + (big ? 136 : 116), maxWidth),
+        (ctx.textAlign = 'left'));
     },
-    f = (g, $, A, w) => {
-      const x = winStars(g.wins);
-      x &&
-        ((s.textAlign = 'right'),
-        (s.font = r(900, w ? 52 : 34)),
-        (s.lineWidth = 6),
-        (s.strokeStyle = '#3a2a00'),
-        s.strokeText('★'.repeat(x), $, A),
-        (s.fillStyle = x === 3 ? '#fff1a8' : '#ffd24a'),
-        s.fillText('★'.repeat(x), $, A),
-        (s.textAlign = 'left'));
+    drawStars = (mon, x, y, big) => {
+      const stars = winStars(mon.wins);
+      stars &&
+        ((ctx.textAlign = 'right'),
+        (ctx.font = font(900, big ? 52 : 34)),
+        (ctx.lineWidth = 6),
+        (ctx.strokeStyle = '#3a2a00'),
+        ctx.strokeText('★'.repeat(stars), x, y),
+        (ctx.fillStyle = stars === 3 ? '#fff1a8' : '#ffd24a'),
+        ctx.fillText('★'.repeat(stars), x, y),
+        (ctx.textAlign = 'left'));
     },
-    [y, ...k] = e.mons.filter((g) => INFO[g.key]);
-  y &&
-    (h(60, p, 470, 690, y.color),
-    (s.fillStyle = '#d6f531'),
-    (s.font = r(900, 30)),
-    (s.textAlign = 'center'),
-    s.fillText(e.chosen ? 'ACE' : 'MOST USED', 295, p + 48),
-    (s.textAlign = 'left'),
-    await u(y, 105, p + 70, 380),
-    m(y, 295, p + 500, true, 'center'),
-    f(y, 508, p + 60, true));
-  for (const [g, $] of k.slice(0, 3).entries()) {
-    const A = p + g * 275;
-    (h(560, A, 460, 255, $.color), await u($, 580, A + 52, 150), m($, 750, A + 70, false, 'left'), f($, 1e3, A + 38, false));
+    [ace, ...favourites] = card.mons.filter((mon) => INFO[mon.key]);
+  ace &&
+    (drawPanel(60, monsY, 470, 690, ace.color),
+    (ctx.fillStyle = '#d6f531'),
+    (ctx.font = font(900, 30)),
+    (ctx.textAlign = 'center'),
+    ctx.fillText(card.chosen ? 'ACE' : 'MOST USED', 295, monsY + 48),
+    (ctx.textAlign = 'left'),
+    await drawPortrait(ace, 105, monsY + 70, 380),
+    drawMonText(ace, 295, monsY + 500, true, 'center'),
+    drawStars(ace, 508, monsY + 60, true));
+  for (const [i, mon] of favourites.slice(0, 3).entries()) {
+    const panelY = monsY + i * 275;
+    (drawPanel(560, panelY, 460, 255, mon.color),
+      await drawPortrait(mon, 580, panelY + 52, 150),
+      drawMonText(mon, 750, panelY + 70, false, 'left'),
+      drawStars(mon, 1e3, panelY + 38, false));
   }
   return (
-    (s.fillStyle = '#d6f531'),
-    (s.font = r(900, 40)),
-    s.fillText('PIXELMON BATTLE', 60, 1280, 400),
-    (s.fillStyle = '#c4cbe4'),
-    (s.font = r(500, 30)),
-    s.fillText(siteOrigin.replace('https://', '') + '/p/' + e.name, 480, 1278),
-    new Promise((g) => a.toBlob(g, 'image/png'))
+    (ctx.fillStyle = '#d6f531'),
+    (ctx.font = font(900, 40)),
+    ctx.fillText('PIXELMON BATTLE', 60, 1280, 400),
+    (ctx.fillStyle = '#c4cbe4'),
+    (ctx.font = font(500, 30)),
+    ctx.fillText(siteOrigin.replace('https://', '') + '/p/' + card.name, 480, 1278),
+    new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   );
 }
+// Share picture: the system share sheet on a touch device that can share files, else a download.
 byId('pcShare').onclick = async () => {
   if (!shownCard) return;
-  const e = await makeCardPicture(shownCard);
-  if (!e) {
+  const blob = await makeCardPicture(shownCard);
+  if (!blob) {
     toast('The picture could not be made.');
     return;
   }
-  const t = new File([e], `${shownCard.name.replace(/[^\w-]+/g, '_')}_PB_Ranked.png`, {
+  const file = new File([blob], `${shownCard.name.replace(/[^\w-]+/g, '_')}_PB_Ranked.png`, {
     type: 'image/png',
   });
   if (
     navigator.canShare?.({
-      files: [t],
+      files: [file],
     }) &&
     matchMedia('(pointer: coarse)').matches
   )
     try {
       await navigator.share({
-        files: [t],
+        files: [file],
         title: `${shownCard.name} on Pixelmon Battle`,
       });
       return;
     } catch {}
-  const n = document.createElement('a');
-  ((n.href = URL.createObjectURL(e)),
-    (n.download = t.name),
-    document.body.append(n),
-    n.click(),
-    n.remove(),
-    setTimeout(() => URL.revokeObjectURL(n.href), 4e3));
+  const link = document.createElement('a');
+  ((link.href = URL.createObjectURL(blob)),
+    (link.download = file.name),
+    document.body.append(link),
+    link.click(),
+    link.remove(),
+    setTimeout(() => URL.revokeObjectURL(link.href), 4e3));
 };
+// An address with ?p=<name> opens that player's card (from /api/player/<name>).
 {
-  const e = new URLSearchParams(location.search).get('p');
-  e &&
-    fetch(`/api/player/${encodeURIComponent(e)}`)
-      .then((t) => (t.ok ? t.json() : null))
-      .then((t) => {
-        t ? showPlayerCard(t) : toast(`No player called ${e}.`);
+  const playerName = new URLSearchParams(location.search).get('p');
+  playerName &&
+    fetch(`/api/player/${encodeURIComponent(playerName)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((card) => {
+        card ? showPlayerCard(card) : toast(`No player called ${playerName}.`);
       })
       .catch(() => {});
 }
+// ---------------------------------------------------------------- share a replay as a video
+// Only the players in a battle may make a video of it (the server answers 'canShare'). The video is made on this device: the replay
+// plays again into a canvas that a MediaRecorder records, with the game sound.
 const siteHost = location.host,
   MAX_CLIP_SECONDS = 180;
 let shareWhenAllowed = false,
   videoJob = null;
-const rpNote = (e) => {
-  byId('rpNote').textContent = e
+/** The replay bar's note: replays are deleted 24 hours after the battle (for a player who may share: keep it with Share video). */
+const rpNote = (canShare) => {
+  byId('rpNote').textContent = canShare
     ? '⏳ Replays are deleted 24 hours after the battle. Want to keep this one? Download it with Share video.'
     : 'Replays are deleted 24 hours after the battle.';
 };
-function onCanShare(e) {
-  const t = game?.replay;
-  !t ||
-    t.num !== e.num ||
-    ((byId('rpShare').hidden = !e.ok),
-    rpNote(e.ok),
-    shareWhenAllowed && ((shareWhenAllowed = false), e.ok ? shareVideo() : toast('Only the players in a battle can make a video of it.')));
+/**
+ * The server's answer to 'canShare' for the replay on screen: shows Share video and the note, and opens the dialog if the end card's
+ * Share video waits for it (or says why not).
+ * @param {object} message  num, ok
+ */
+function onCanShare(message) {
+  const replay = game?.replay;
+  !replay ||
+    replay.num !== message.num ||
+    ((byId('rpShare').hidden = !message.ok),
+    rpNote(message.ok),
+    shareWhenAllowed &&
+      ((shareWhenAllowed = false), message.ok ? shareVideo() : toast('Only the players in a battle can make a video of it.')));
 }
+// Share video on the replay bar; the end card's one turns down a rematch offer, plays the replay and opens the dialog once the
+// server allows it.
 ((byId('rpShare').onclick = () => shareVideo()),
   (byId('endShareBtn').onclick = () => {
-    const e = game?.ended?.num;
-    e &&
+    const num = game?.ended?.num;
+    num &&
       (byId('askRematchBtn').hidden ||
         send({
           t: 'rematchNo',
         }),
       (shareWhenAllowed = true),
-      playReplay(e));
+      playReplay(num));
   }));
-const segButtons = (e) => byId(e).querySelectorAll('button'),
-  segValue = (e) => [...segButtons(e)].find((t) => t.getAttribute('aria-pressed') === 'true')?.dataset.v;
-for (const e of ['shShape', 'shPart'])
-  segButtons(e).forEach(
-    (t) =>
-      (t.onclick = () => {
-        (segButtons(e).forEach((n) => n.setAttribute('aria-pressed', String(n === t))),
+// Segmented choices (#shShape: v or h, #shPart: all or seg): buttons with aria-pressed and data-v.
+const segButtons = (id) => byId(id).querySelectorAll('button'),
+  segValue = (id) => [...segButtons(id)].find((button) => button.getAttribute('aria-pressed') === 'true')?.dataset.v;
+// A press picks one; choosing a part of the battle shows the part picker (#shSeg) and builds its timeline.
+for (const id of ['shShape', 'shPart'])
+  segButtons(id).forEach(
+    (button) =>
+      (button.onclick = () => {
+        (segButtons(id).forEach((other) => other.setAttribute('aria-pressed', String(other === button))),
           (byId('shSeg').hidden = segValue('shPart') !== 'seg'),
           byId('shSeg').hidden || buildTimeline());
       }),
   );
+/**
+ * Opens the "Share this battle" dialog for the replay on screen: the whole battle chosen, the shape from the screen (sideways: h), and
+ * for a new replay a fresh timeline with the first 30 s chosen.
+ */
 function shareVideo() {
-  const e = game?.replay;
-  if (!e) return;
-  const t = Math.ceil(e.end / 60);
-  byId('shAllLen').textContent = minutesText(t);
-  const n = innerWidth > innerHeight;
-  (segButtons('shShape').forEach((a) => a.setAttribute('aria-pressed', String(a.dataset.v === (n ? 'h' : 'v')))),
-    timeline.num !== e.num &&
+  const replay = game?.replay;
+  if (!replay) return;
+  const seconds = Math.ceil(replay.end / 60);
+  byId('shAllLen').textContent = minutesText(seconds);
+  const landscape = innerWidth > innerHeight;
+  (segButtons('shShape').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.v === (landscape ? 'h' : 'v')))),
+    timeline.num !== replay.num &&
       ((timeline.num = null),
-      (timeline.len = t),
+      (timeline.len = seconds),
       (timeline.a = 0),
-      (timeline.z = Math.min(t, 30)),
+      (timeline.z = Math.min(seconds, 30)),
       (timeline.head = 0),
       byId('tlThumbs').replaceChildren()),
-    segButtons('shPart').forEach((a) => a.setAttribute('aria-pressed', String(a.dataset.v === 'all'))),
+    segButtons('shPart').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.v === 'all'))),
     (byId('shSeg').hidden = true),
     (byId('shSetup').hidden = false),
     (byId('shWork').hidden = true),
@@ -10312,26 +12209,29 @@ function shareVideo() {
     byId('shareModal').hidden = true;
   }),
   (byId('shStop').onclick = () => videoJob?.stop(true)),
+  // Make video: the whole battle or the chosen part (seconds to frames); a failure closes the dialog with the reason.
   (byId('shGo').onclick = async () => {
-    const e = game?.replay;
-    if (!e) return;
-    const t = segValue('shPart') !== 'seg',
-      n = t ? 0 : timeline.a * 60,
-      a = t ? 1 / 0 : timeline.z * 60;
+    const replay = game?.replay;
+    if (!replay) return;
+    const whole = segValue('shPart') !== 'seg',
+      fromFrame = whole ? 0 : timeline.a * 60,
+      toFrame = whole ? 1 / 0 : timeline.z * 60;
     ((byId('shSetup').hidden = true),
       (byId('shWork').hidden = false),
       (byId('shStatus').textContent = 'Getting the battle ready…'),
       (byId('shFill').style.width = '0%'),
       unlockAudio());
     try {
-      await recordVideo(e.num, segValue('shShape'), n, a);
-    } catch (s) {
+      await recordVideo(replay.num, segValue('shShape'), fromFrame, toFrame);
+    } catch (error) {
       (quietSpeakers(false),
         game?.replay && (game.replay.seeking = false),
         (byId('shareModal').hidden = true),
-        toast(`The video could not be made: ${s.message || s}`));
+        toast(`The video could not be made: ${error.message || error}`));
     }
   }));
+// The part picker's state: num of the replay its thumbnails belong to, len (s), the part from a to z (s), the playhead (s), thumbs
+// (a picture every "every" seconds) and kos (knockout times, s).
 const timeline = {
     num: null,
     len: 0,
@@ -10342,408 +12242,501 @@ const timeline = {
     kos: [],
     every: 2,
   },
-  parseClockTime = (e) => {
-    const t = /^(\d{1,2}):?(\d{2})$/.exec(String(e).trim()) || /^(\d{1,3})$/.exec(String(e).trim());
-    return t ? (t[2] != null ? +t[1] * 60 + +t[2] : +t[1]) : null;
+  // "m:ss" or "mss" (1:30 or 130 is 90 s), or one or two digits as seconds; null if neither
+  parseClockTime = (text) => {
+    const match = /^(\d{1,2}):?(\d{2})$/.exec(String(text).trim()) || /^(\d{1,3})$/.exec(String(text).trim());
+    return match ? (match[2] != null ? +match[1] * 60 + +match[2] : +match[1]) : null;
   };
+/**
+ * Builds the part picker's thumbnails for the replay on screen, once per replay: plays it through from the start, keeping a 320×180
+ * picture every "every" seconds and the time of each knockout, then opens it again paused at the start and draws the timeline.
+ * (frameSource is called once before the run without using its picture.)
+ */
 async function buildTimeline() {
-  const e = game?.replay;
-  if (!e || timeline.num === e.num) return renderTimeline();
+  const replay = game?.replay;
+  if (!replay || timeline.num === replay.num) return renderTimeline();
   ((byId('tlLoad').hidden = false), byId('tlStrip').classList.add('loading'));
-  const t = e.num,
-    n = await openReplayAt(t, 0),
-    a = n.b,
-    s = timeline.every * 60;
-  ((n.replay.seeking = true), (timeline.thumbs = []), (timeline.kos = []), frameSource(n));
-  const l = () => {
-    const d = document.createElement('canvas');
-    ((d.width = 320), (d.height = 180), d.getContext('2d').drawImage(frameSource(n), 0, 0, 320, 180), timeline.thumbs.push(d));
+  const num = replay.num,
+    replayGame = await openReplayAt(num, 0),
+    battle = replayGame.b,
+    framesPerThumb = timeline.every * 60;
+  ((replayGame.replay.seeking = true), (timeline.thumbs = []), (timeline.kos = []), frameSource(replayGame));
+  const addThumb = () => {
+    const thumb = document.createElement('canvas');
+    ((thumb.width = 320),
+      (thumb.height = 180),
+      thumb.getContext('2d').drawImage(frameSource(replayGame), 0, 0, 320, 180),
+      timeline.thumbs.push(thumb));
   };
-  let r = a.fighters.filter((d) => d.fainted).length;
-  for (n.render(), l(); a.frame < e.end && !a.done;) {
-    for (let d = 0; d < s && a.frame < e.end && !a.done; d++) {
-      const c = a.frame;
-      n.E.stepRanked(a, n.inputs.get(c) || []);
-      const p = a.fighters.filter((u) => u.fainted).length;
-      (p > r && timeline.kos.push(a.frame / 60), (r = p));
+  let faintedCount = battle.fighters.filter((fighter) => fighter.fainted).length;
+  for (replayGame.render(), addThumb(); battle.frame < replay.end && !battle.done;) {
+    for (let i = 0; i < framesPerThumb && battle.frame < replay.end && !battle.done; i++) {
+      const frame = battle.frame;
+      replayGame.E.stepRanked(battle, replayGame.inputs.get(frame) || []);
+      const faintedNow = battle.fighters.filter((fighter) => fighter.fainted).length;
+      (faintedNow > faintedCount && timeline.kos.push(battle.frame / 60), (faintedCount = faintedNow));
     }
-    (n.render(), l(), timeline.thumbs.length % 10 === 0 && (await nextFrame()));
+    (replayGame.render(), addThumb(), timeline.thumbs.length % 10 === 0 && (await nextFrame()));
   }
-  (n.audio?.update(true),
-    (n.replay.seeking = false),
-    await openReplayAt(t, 0),
+  (replayGame.audio?.update(true),
+    (replayGame.replay.seeking = false),
+    await openReplayAt(num, 0),
     (byId('rpPlay').textContent = '▶'),
     byId('rpPlay').setAttribute('aria-label', 'Play'),
-    (timeline.num = t),
+    (timeline.num = num),
     (byId('tlLoad').hidden = true),
     byId('tlStrip').classList.remove('loading'),
     byId('tlThumbs').replaceChildren(),
     renderTimeline());
 }
 const timelineWidth = () => byId('tlStrip').clientWidth;
+/**
+ * Draws the timeline: a thumbnail per 64 px of strip, a ruler (a mark every 15, 30 or 60 s by length), knockout marks, the chosen part,
+ * the playhead and its picture, the start and end fields (not while typed in) and the part's length (a warning over 60 s).
+ */
 function renderTimeline() {
-  const e = timeline.len || 1,
-    t = timelineWidth(),
-    n = Math.max(1, Math.floor(t / 64));
-  byId('tlThumbs').childElementCount !== n &&
+  const totalSeconds = timeline.len || 1,
+    width = timelineWidth(),
+    thumbCount = Math.max(1, Math.floor(width / 64));
+  byId('tlThumbs').childElementCount !== thumbCount &&
     timeline.thumbs.length &&
     byId('tlThumbs').replaceChildren(
       ...Array.from(
         {
-          length: n,
+          length: thumbCount,
         },
-        (c, p) => {
-          const u = document.createElement('canvas');
-          ((u.width = 160), (u.height = 90));
-          const h = timeline.thumbs[Math.min(timeline.thumbs.length - 1, Math.floor((((p + 0.5) / n) * e) / timeline.every))];
-          return (h && u.getContext('2d').drawImage(h, 0, 0, 160, 90), u);
+        (unused, i) => {
+          const thumb = document.createElement('canvas');
+          ((thumb.width = 160), (thumb.height = 90));
+          const source =
+            timeline.thumbs[Math.min(timeline.thumbs.length - 1, Math.floor((((i + 0.5) / thumbCount) * totalSeconds) / timeline.every))];
+          return (source && thumb.getContext('2d').drawImage(source, 0, 0, 160, 90), thumb);
         },
       ),
     );
-  const a = e > 300 ? 60 : e > 120 ? 30 : 15,
-    s = [];
-  for (let c = 0; c <= e; c += a) {
-    const p = el('span', '', minutesText(c));
-    ((p.style.left = `${(c / e) * 100}%`), s.push(p));
+  const tickSeconds = totalSeconds > 300 ? 60 : totalSeconds > 120 ? 30 : 15,
+    ticks = [];
+  for (let second = 0; second <= totalSeconds; second += tickSeconds) {
+    const tick = el('span', '', minutesText(second));
+    ((tick.style.left = `${(second / totalSeconds) * 100}%`), ticks.push(tick));
   }
-  (byId('tlRuler').replaceChildren(...s),
+  (byId('tlRuler').replaceChildren(...ticks),
     byId('tlMarks').replaceChildren(
-      ...timeline.kos.map((c) => {
-        const p = el('i', '', '▼');
-        return ((p.style.left = `${(c / e) * 100}%`), (p.title = `Knockout at ${minutesText(Math.floor(c))}`), p);
+      ...timeline.kos.map((second) => {
+        const mark = el('i', '', '▼');
+        return (
+          (mark.style.left = `${(second / totalSeconds) * 100}%`),
+          (mark.title = `Knockout at ${minutesText(Math.floor(second))}`),
+          mark
+        );
       }),
     ));
-  const l = byId('tlSel');
-  ((l.style.left = `${(timeline.a / e) * 100}%`),
-    (l.style.width = `${((timeline.z - timeline.a) / e) * 100}%`),
-    (byId('tlHead').style.left = `${(timeline.head / e) * 100}%`),
+  const selection = byId('tlSel');
+  ((selection.style.left = `${(timeline.a / totalSeconds) * 100}%`),
+    (selection.style.width = `${((timeline.z - timeline.a) / totalSeconds) * 100}%`),
+    (byId('tlHead').style.left = `${(timeline.head / totalSeconds) * 100}%`),
     document.activeElement !== byId('tlStart') && (byId('tlStart').value = minutesText(timeline.a)),
     document.activeElement !== byId('tlEnd') && (byId('tlEnd').value = minutesText(timeline.z)));
-  const r = timeline.z - timeline.a;
-  ((byId('tlLen').textContent = `${r} s${r > 60 ? ' · too long for Snapchat' : ''}`), byId('tlLen').classList.toggle('warn', r > 60));
-  const d = timeline.thumbs[Math.min(timeline.thumbs.length - 1, Math.round(timeline.head / timeline.every))];
-  (d && byId('tlPrev').getContext('2d').drawImage(d, 0, 0, 480, 270), (byId('tlAt').textContent = minutesText(Math.floor(timeline.head))));
+  const clipSeconds = timeline.z - timeline.a;
+  ((byId('tlLen').textContent = `${clipSeconds} s${clipSeconds > 60 ? ' · too long for Snapchat' : ''}`),
+    byId('tlLen').classList.toggle('warn', clipSeconds > 60));
+  const headThumb = timeline.thumbs[Math.min(timeline.thumbs.length - 1, Math.round(timeline.head / timeline.every))];
+  (headThumb && byId('tlPrev').getContext('2d').drawImage(headThumb, 0, 0, 480, 270),
+    (byId('tlAt').textContent = minutesText(Math.floor(timeline.head))));
 }
-function setClipRange(e, t, n) {
-  const a = timeline.len;
-  if (((e = Math.round(e)), (t = Math.round(t)), n)) {
-    const s = timeline.z - timeline.a;
-    ((e = Math.max(0, Math.min(a - s, e))), (t = e + s));
+/**
+ * Sets the chosen part in whole seconds and redraws. Sliding moves the part whole, keeping its length. Otherwise the part stays inside
+ * the battle and lasts at least 1 s; past MAX_CLIP_SECONDS the start is pulled in when slide is false, else the end.
+ * @param {number} start  seconds
+ * @param {number} end  seconds (not used when sliding)
+ * @param {boolean} [slide]  true: slide the part; false: the start was moved; undefined: the end (or a field) was moved
+ */
+function setClipRange(start, end, slide) {
+  const totalSeconds = timeline.len;
+  if (((start = Math.round(start)), (end = Math.round(end)), slide)) {
+    const clipSeconds = timeline.z - timeline.a;
+    ((start = Math.max(0, Math.min(totalSeconds - clipSeconds, start))), (end = start + clipSeconds));
   } else
-    ((e = Math.max(0, Math.min(a - 1, e))),
-      (t = Math.max(e + 1, Math.min(a, t))),
-      t - e > MAX_CLIP_SECONDS && (n === false ? (e = t - MAX_CLIP_SECONDS) : (t = e + MAX_CLIP_SECONDS)));
-  ((timeline.a = e), (timeline.z = t), renderTimeline());
+    ((start = Math.max(0, Math.min(totalSeconds - 1, start))),
+      (end = Math.max(start + 1, Math.min(totalSeconds, end))),
+      end - start > MAX_CLIP_SECONDS && (slide === false ? (start = end - MAX_CLIP_SECONDS) : (end = start + MAX_CLIP_SECONDS)));
+  ((timeline.a = start), (timeline.z = end), renderTimeline());
 }
+// The timeline by pointer: a handle trims the part, the box slides it, elsewhere moves the playhead. By keys on the box: ← / → move
+// the focused handle or the box 1 s (5 s with Shift). The start and end fields take m:ss and apply on Enter or when left.
 {
-  let e = null;
-  const t = (l) => ((l - byId('tlStrip').getBoundingClientRect().left) / timelineWidth()) * timeline.len;
-  (byId('tlStrip').addEventListener('pointerdown', (l) => {
+  let drag = null;
+  const secondsAt = (clientX) => ((clientX - byId('tlStrip').getBoundingClientRect().left) / timelineWidth()) * timeline.len;
+  (byId('tlStrip').addEventListener('pointerdown', (event) => {
     if (!timeline.num) return;
-    const r = l.target.closest('.tlh'),
-      d = l.target.closest('#tlSel');
-    ((e = r
+    const handle = event.target.closest('.tlh'),
+      selection = event.target.closest('#tlSel');
+    ((drag = handle
       ? {
-          kind: r.classList.contains('l') ? 'a' : 'z',
+          kind: handle.classList.contains('l') ? 'a' : 'z',
         }
-      : d
+      : selection
         ? {
             kind: 'move',
-            off: t(l.clientX) - timeline.a,
+            off: secondsAt(event.clientX) - timeline.a,
           }
         : {
             kind: 'head',
           }),
-      e.kind === 'head' && ((timeline.head = Math.max(0, Math.min(timeline.len, t(l.clientX)))), renderTimeline()),
-      byId('tlStrip').setPointerCapture(l.pointerId),
-      l.preventDefault());
+      drag.kind === 'head' && ((timeline.head = Math.max(0, Math.min(timeline.len, secondsAt(event.clientX)))), renderTimeline()),
+      byId('tlStrip').setPointerCapture(event.pointerId),
+      event.preventDefault());
   }),
-    byId('tlStrip').addEventListener('pointermove', (l) => {
-      if (!e) return;
-      const r = t(l.clientX);
-      e.kind === 'move'
-        ? setClipRange(r - e.off, 0, true)
-        : e.kind === 'a'
-          ? (setClipRange(r, timeline.z, false), (timeline.head = timeline.a), renderTimeline())
-          : e.kind === 'z'
-            ? (setClipRange(timeline.a, r), (timeline.head = timeline.z), renderTimeline())
-            : ((timeline.head = Math.max(0, Math.min(timeline.len, r))), renderTimeline());
+    byId('tlStrip').addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const seconds = secondsAt(event.clientX);
+      drag.kind === 'move'
+        ? setClipRange(seconds - drag.off, 0, true)
+        : drag.kind === 'a'
+          ? (setClipRange(seconds, timeline.z, false), (timeline.head = timeline.a), renderTimeline())
+          : drag.kind === 'z'
+            ? (setClipRange(timeline.a, seconds), (timeline.head = timeline.z), renderTimeline())
+            : ((timeline.head = Math.max(0, Math.min(timeline.len, seconds))), renderTimeline());
     }));
-  const n = () => {
-    e = null;
+  const endDrag = () => {
+    drag = null;
   };
-  (byId('tlStrip').addEventListener('pointerup', n), byId('tlStrip').addEventListener('pointercancel', n));
-  const a = (l, r) => {
-    const d = (l.key === 'ArrowRight' ? 1 : l.key === 'ArrowLeft' ? -1 : 0) * (l.shiftKey ? 5 : 1);
-    d &&
-      (l.preventDefault(),
-      l.stopPropagation(),
-      r === 'a'
-        ? setClipRange(timeline.a + d, timeline.z, false)
-        : r === 'z'
-          ? setClipRange(timeline.a, timeline.z + d)
-          : setClipRange(timeline.a + d, 0, true));
+  (byId('tlStrip').addEventListener('pointerup', endDrag), byId('tlStrip').addEventListener('pointercancel', endDrag));
+  const nudge = (event, part) => {
+    const step = (event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0) * (event.shiftKey ? 5 : 1);
+    step &&
+      (event.preventDefault(),
+      event.stopPropagation(),
+      part === 'a'
+        ? setClipRange(timeline.a + step, timeline.z, false)
+        : part === 'z'
+          ? setClipRange(timeline.a, timeline.z + step)
+          : setClipRange(timeline.a + step, 0, true));
   };
-  byId('tlSel').addEventListener('keydown', (l) =>
-    a(l, l.target.classList.contains('l') ? 'a' : l.target.classList.contains('r') ? 'z' : 'move'),
+  byId('tlSel').addEventListener('keydown', (event) =>
+    nudge(event, event.target.classList.contains('l') ? 'a' : event.target.classList.contains('r') ? 'z' : 'move'),
   );
-  const s = (l, r) => {
-    ((l.onchange = () => {
-      const d = parseClockTime(l.value);
-      if (d == null) return renderTimeline();
-      r === 'a' ? setClipRange(d, Math.max(timeline.z, d + 1)) : setClipRange(timeline.a, d);
+  const bindTimeInput = (input, edge) => {
+    ((input.onchange = () => {
+      const seconds = parseClockTime(input.value);
+      if (seconds == null) return renderTimeline();
+      edge === 'a' ? setClipRange(seconds, Math.max(timeline.z, seconds + 1)) : setClipRange(timeline.a, seconds);
     }),
-      (l.onkeydown = (d) => {
-        d.key === 'Enter' && l.blur();
+      (input.onkeydown = (event) => {
+        event.key === 'Enter' && input.blur();
       }),
-      (l.onblur = () => l.onchange()));
+      (input.onblur = () => input.onchange()));
   };
-  (s(byId('tlStart'), 'a'),
-    s(byId('tlEnd'), 'z'),
+  (bindTimeInput(byId('tlStart'), 'a'),
+    bindTimeInput(byId('tlEnd'), 'z'),
     addEventListener('resize', () => {
       byId('shSeg').hidden || (byId('tlThumbs').replaceChildren(), renderTimeline());
     }));
 }
-const frameSource = (e) => (e?.render?.is3d && e.render.still ? e.render.still() : byId('c')),
+// What a video frame is copied from: the 3D view's still picture when the 3D view is on, else the battle canvas (#c).
+const frameSource = (replayGame) => (replayGame?.render?.is3d && replayGame.render.still ? replayGame.render.still() : byId('c')),
+  // the first video type this browser can record: MP4 (H.264 and AAC), MP4, WebM (VP9 and Opus), WebM
   videoMimeType = () =>
-    ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((e) =>
-      window.MediaRecorder?.isTypeSupported?.(e),
+    ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((type) =>
+      window.MediaRecorder?.isTypeSupported?.(type),
     ),
-  nextFrame = () => new Promise((e) => requestAnimationFrame(e));
-async function openReplayAt(e, t) {
-  await playReplay(e);
-  for (let l = 0; l < 900 && !(game?.replay?.num === e && game.b && byId('vs').hidden); l++) await nextFrame();
-  const n = game;
-  if (!n?.b || !byId('vs').hidden) throw new Error('the replay did not load');
-  if ((n.view3d ?? wants3d()) && n.E.makeBridge3D && !n.dbl) {
-    for (let l = 0; l < 1200 && game === n && !n.render?.is3d; l++) await nextFrame();
-    (n.render?.ready && (await Promise.race([n.render.ready(), new Promise((l) => setTimeout(l, 2e4))])), frameSource(n));
+  nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/**
+ * Plays a replay and gets it ready for a video: waits for it to load and its VS intro to end (up to 900 frames), for the 3D view when
+ * it is used (up to 1200 frames, and its ready() up to 20 s), then pauses it at speed 1 and steps it to the frame.
+ * @param {number} num  the replay's number
+ * @param {number} toFrame  the frame to stop at
+ * @returns {Promise<object>} the replay (game); throws if it did not load
+ */
+async function openReplayAt(num, toFrame) {
+  await playReplay(num);
+  for (let i = 0; i < 900 && !(game?.replay?.num === num && game.b && byId('vs').hidden); i++) await nextFrame();
+  const replayGame = game;
+  if (!replayGame?.b || !byId('vs').hidden) throw new Error('the replay did not load');
+  if ((replayGame.view3d ?? wants3d()) && replayGame.E.makeBridge3D && !replayGame.dbl) {
+    for (let i = 0; i < 1200 && game === replayGame && !replayGame.render?.is3d; i++) await nextFrame();
+    (replayGame.render?.ready && (await Promise.race([replayGame.render.ready(), new Promise((resolve) => setTimeout(resolve, 2e4))])),
+      frameSource(replayGame));
   }
-  const a = n.replay,
-    s = n.b;
-  for (a.paused = true, a.speed = 1, setReplaySpeed(1), a.seeking = true; s.frame < Math.min(t, a.end - 1) && !s.done;) {
-    for (let l = 0; l < 900 && s.frame < t && !s.done; l++) {
-      const r = s.frame;
-      n.E.stepRanked(s, n.replay?.preview ? previewDummyInputs(s, n.inputs.get(r) || []) : n.inputs.get(r) || []);
+  const replay = replayGame.replay,
+    battle = replayGame.b;
+  for (
+    replay.paused = true, replay.speed = 1, setReplaySpeed(1), replay.seeking = true;
+    battle.frame < Math.min(toFrame, replay.end - 1) && !battle.done;
+  ) {
+    for (let i = 0; i < 900 && battle.frame < toFrame && !battle.done; i++) {
+      const frame = battle.frame;
+      replayGame.E.stepRanked(
+        battle,
+        replayGame.replay?.preview ? previewDummyInputs(battle, replayGame.inputs.get(frame) || []) : replayGame.inputs.get(frame) || [],
+      );
     }
-    (n.render(), await nextFrame());
+    (replayGame.render(), await nextFrame());
   }
-  return (n.audio?.update(true), (a.seeking = false), n);
+  return (replayGame.audio?.update(true), (replay.seeking = false), replayGame);
 }
-async function recordVideo(e, t, n, a) {
-  const s = videoMimeType();
-  if (!s) throw new Error('this browser cannot record video (try Chrome or Safari)');
-  const l = await openReplayAt(e, n),
-    r = l.replay,
-    d = l.b,
-    c = Math.min(a, r.end),
-    p = t === 'v' ? 1080 : 1920,
-    u = t === 'v' ? 1920 : 1080,
-    h = byId('shCanvas');
-  ((h.width = p), (h.height = u));
-  const m = h.getContext('2d'),
-    f =
-      TURNED_VIEW_ENABLED && t === 'v' && l.E.makeTurnedView
+/**
+ * Records a part of a replay as a video in #shCanvas, 1080×1920 (shape v) or 1920×1080 (h), 30 frames a second at 8 Mbit/s, with the
+ * game sound (the speakers stay quiet meanwhile): a 1.5 s title card ("A vs B", mode and format), the battle from fromFrame to
+ * toFrame, a 2.5 s closing card, then offerVideo. #shStop cancels it (videoJob.stop(true)): no video.
+ * @param {number} num  the replay's number
+ * @param {string} shape  'v' (upright) or 'h' (landscape)
+ * @param {number} fromFrame
+ * @param {number} toFrame  Infinity for the whole battle: then up to its end card
+ * @throws when the browser cannot record video or the replay does not load
+ */
+async function recordVideo(num, shape, fromFrame, toFrame) {
+  const mimeType = videoMimeType();
+  if (!mimeType) throw new Error('this browser cannot record video (try Chrome or Safari)');
+  const replayGame = await openReplayAt(num, fromFrame),
+    replay = replayGame.replay,
+    battle = replayGame.b,
+    endFrame = Math.min(toFrame, replay.end),
+    width = shape === 'v' ? 1080 : 1920,
+    height = shape === 'v' ? 1920 : 1080,
+    canvas = byId('shCanvas');
+  ((canvas.width = width), (canvas.height = height));
+  const ctx = canvas.getContext('2d'),
+    // the turned view for upright phones: never, TURNED_VIEW_ENABLED is false
+    turnedView =
+      TURNED_VIEW_ENABLED && shape === 'v' && replayGame.E.makeTurnedView
         ? (() => {
-            const R = document.createElement('canvas');
+            const turnedCanvas = document.createElement('canvas');
             return {
-              c: R,
-              r: l.E.makeTurnedView(R, d, {
+              c: turnedCanvas,
+              r: replayGame.E.makeTurnedView(turnedCanvas, battle, {
                 bottom: 0,
                 viewer: () => -1,
-                winner: () => r.winner,
-                bannerText: () => l.bannerText,
+                winner: () => replay.winner,
+                bannerText: () => replayGame.bannerText,
               }),
             };
           })()
         : null,
-    y = [0, 1].map((R) => sideName(l.teams, R)),
-    k = `${y[0]} vs ${y[1]}`,
-    g = `${MODE_NAMES[r.r.mode || 'ranked'] || 'Ranked'} ${formatName(l.format)}`,
-    $ = audioTap(),
-    A = h.captureStream(30);
-  $?.stream.getAudioTracks().forEach((R) => A.addTrack(R));
-  const w = new MediaRecorder(A, {
-      mimeType: s,
+    sideNames = [0, 1].map((side) => sideName(replayGame.teams, side)),
+    title = `${sideNames[0]} vs ${sideNames[1]}`,
+    subtitle = `${MODE_NAMES[replay.r.mode || 'ranked'] || 'Ranked'} ${formatName(replayGame.format)}`,
+    soundTap = audioTap(),
+    canvasStream = canvas.captureStream(30);
+  soundTap?.stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+  const recorder = new MediaRecorder(canvasStream, {
+      mimeType: mimeType,
       videoBitsPerSecond: 8e6,
     }),
-    x = [];
-  w.ondataavailable = (R) => R.data.size && x.push(R.data);
-  let E = false,
-    I = false;
+    chunks = [];
+  recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
+  let stopRequested = false,
+    cancelled = false;
   videoJob = {
-    stop: (R) => {
-      ((I = !!R), (E = true));
+    stop: (cancel) => {
+      ((cancelled = !!cancel), (stopRequested = true));
     },
   };
-  const B = (R, U, Y) => drawTitleCard(m, p, u, R, U, Y);
-  (w.start(500), quietSpeakers(true));
-  const O = async (R, U) => {
-    const Y = performance.now();
-    for (; !E && performance.now() - Y < R;) (U((performance.now() - Y) / R), await nextFrame());
+  const drawCard = (cardTitle, cardSubtitle, fraction) => drawTitleCard(ctx, width, height, cardTitle, cardSubtitle, fraction);
+  (recorder.start(500), quietSpeakers(true));
+  const runFor = async (duration, drawStep) => {
+    const startTime = performance.now();
+    for (; !stopRequested && performance.now() - startTime < duration;)
+      (drawStep((performance.now() - startTime) / duration), await nextFrame());
   };
-  (await O(1500, (R) => B(k, g, R)), (r.paused = false));
-  const H = d.frame,
-    ne = (c === 1 / 0 || c >= r.end ? r.end + 300 : c) - H;
-  for (; !E;) {
-    drawVideoFrame(m, p, u, t, k, g, f);
-    const R = d.frame - H;
+  (await runFor(1500, (fraction) => drawCard(title, subtitle, fraction)), (replay.paused = false));
+  const startFrame = battle.frame,
+    // the length for the progress bar; the whole battle counts 300 frames more for its end card
+    clipFrames = (endFrame === 1 / 0 || endFrame >= replay.end ? replay.end + 300 : endFrame) - startFrame;
+  // Records until toFrame; for the whole battle until the end card has been up 60 frames, or until the replay's end when the battle
+  // did not finish.
+  for (; !stopRequested;) {
+    drawVideoFrame(ctx, width, height, shape, title, subtitle, turnedView);
+    const elapsed = battle.frame - startFrame;
     if (
-      ((byId('shFill').style.width = `${Math.min(100, (R / ne) * 100).toFixed(1)}%`),
-      (byId('shStatus').textContent = `Recording ${minutesText(Math.floor(R / 60))} / ${minutesText(Math.ceil(ne / 60))}`),
-      d.frame >= c ||
-        (c >= r.end && l.ended && (l.post || 0) >= END_CARD_FRAME + 60) ||
-        (c >= r.end && d.frame >= r.end && !d.done && l.ended))
+      ((byId('shFill').style.width = `${Math.min(100, (elapsed / clipFrames) * 100).toFixed(1)}%`),
+      (byId('shStatus').textContent = `Recording ${minutesText(Math.floor(elapsed / 60))} / ${minutesText(Math.ceil(clipFrames / 60))}`),
+      battle.frame >= endFrame ||
+        (endFrame >= replay.end && replayGame.ended && (replayGame.post || 0) >= END_CARD_FRAME + 60) ||
+        (endFrame >= replay.end && battle.frame >= replay.end && !battle.done && replayGame.ended))
     )
       break;
     await nextFrame();
   }
-  ((r.paused = true), await O(2500, (R) => B('Play free', siteHost, R)));
-  const q = new Promise((R) => (w.onstop = R));
-  if ((w.stop(), await q, $?.close(), quietSpeakers(false), (videoJob = null), I)) {
+  ((replay.paused = true), await runFor(2500, (fraction) => drawCard('Play free', siteHost, fraction)));
+  const recorderStopped = new Promise((resolve) => (recorder.onstop = resolve));
+  if ((recorder.stop(), await recorderStopped, soundTap?.close(), quietSpeakers(false), (videoJob = null), cancelled)) {
     byId('shareModal').hidden = true;
     return;
   }
-  const j = s.includes('mp4') ? 'mp4' : 'webm',
-    T = new Blob(x, {
-      type: s.split(';')[0],
+  const extension = mimeType.includes('mp4') ? 'mp4' : 'webm',
+    blob = new Blob(chunks, {
+      type: mimeType.split(';')[0],
     });
   offerVideo(
-    new File([T], `pb-battle-${e}.${j}`, {
-      type: T.type,
+    new File([blob], `pb-battle-${num}.${extension}`, {
+      type: blob.type,
     }),
-    e,
-    k,
+    num,
+    title,
   );
 }
+// The PB logo drawn on the videos.
 const logoImage = new Image();
 logoImage.src = '/branding/logo_160.png';
-function drawVideoFrame(e, t, n, a, s, l, r) {
-  if (r) {
-    (r.r(), e.drawImage(r.c, 0, 0, t, n));
+/**
+ * Draws one video frame from the battle on screen. Landscape (h): the battle full size with the logo and the site's host at the bottom
+ * left. Upright (v): the battle across the middle between lime lines, the subtitle and the title above it, and the logo, PIXELMON
+ * BATTLE and "Play free" below.
+ * @param {CanvasRenderingContext2D} ctx  the video canvas
+ * @param {number} width
+ * @param {number} height
+ * @param {string} shape  'v' or 'h'
+ * @param {string} title  "A vs B"
+ * @param {string} subtitle  mode and format
+ * @param {object|null} turnedView  the turned view (never: TURNED_VIEW_ENABLED is false)
+ */
+function drawVideoFrame(ctx, width, height, shape, title, subtitle, turnedView) {
+  if (turnedView) {
+    (turnedView.r(), ctx.drawImage(turnedView.c, 0, 0, width, height));
     return;
   }
-  const d = frameSource(game);
-  if (a === 'h') {
-    e.drawImage(d, 0, 0, t, n);
-    const h = n / 1080,
-      m = 52 * h,
-      f = 26 * h,
-      y = n - m - 24 * h;
-    (e.save(),
-      (e.globalAlpha = 0.7),
-      logoImage.complete && e.drawImage(logoImage, f, y, m, m),
-      (e.font = `800 ${Math.round(24 * h)}px Barlow, sans-serif`),
-      (e.textAlign = 'left'),
-      (e.textBaseline = 'middle'),
-      (e.lineJoin = 'round'),
-      (e.strokeStyle = 'rgba(11,13,22,0.9)'),
-      (e.lineWidth = 6 * h),
-      e.strokeText(siteHost, f + m + 12 * h, y + m / 2),
-      (e.fillStyle = '#fff'),
-      e.fillText(siteHost, f + m + 12 * h, y + m / 2),
-      e.restore());
+  const source = frameSource(game);
+  if (shape === 'h') {
+    ctx.drawImage(source, 0, 0, width, height);
+    const scale = height / 1080,
+      logoSize = 52 * scale,
+      margin = 26 * scale,
+      logoY = height - logoSize - 24 * scale;
+    (ctx.save(),
+      (ctx.globalAlpha = 0.7),
+      logoImage.complete && ctx.drawImage(logoImage, margin, logoY, logoSize, logoSize),
+      (ctx.font = `800 ${Math.round(24 * scale)}px Barlow, sans-serif`),
+      (ctx.textAlign = 'left'),
+      (ctx.textBaseline = 'middle'),
+      (ctx.lineJoin = 'round'),
+      (ctx.strokeStyle = 'rgba(11,13,22,0.9)'),
+      (ctx.lineWidth = 6 * scale),
+      ctx.strokeText(siteHost, margin + logoSize + 12 * scale, logoY + logoSize / 2),
+      (ctx.fillStyle = '#fff'),
+      ctx.fillText(siteHost, margin + logoSize + 12 * scale, logoY + logoSize / 2),
+      ctx.restore());
     return;
   }
-  const c = e.createLinearGradient(0, 0, 0, n);
-  (c.addColorStop(0, '#1d1a3c'), c.addColorStop(0.5, '#0b0a15'), c.addColorStop(1, '#1d1a3c'), (e.fillStyle = c), e.fillRect(0, 0, t, n));
-  const p = Math.round((t * d.height) / d.width),
-    u = Math.round((n - p) / 2);
-  ((e.textAlign = 'center'),
-    (e.fillStyle = '#d6f531'),
-    (e.font = 'italic 800 46px "Barlow Condensed", sans-serif'),
-    e.fillText(l.toUpperCase(), t / 2, u - 210),
-    drawFittedTitle(e, s.toUpperCase(), t / 2, u - 110, t - 80, 92, '#ffffff'),
-    e.drawImage(d, 0, u, t, p),
-    (e.fillStyle = '#d6f531'),
-    e.fillRect(0, u - 6, t, 6),
-    e.fillRect(0, u + p, t, 6),
-    logoImage.complete && e.drawImage(logoImage, t / 2 - 60, u + p + 120, 120, 120),
-    (e.fillStyle = '#ffffff'),
-    (e.font = 'italic 800 64px "Barlow Condensed", sans-serif'),
-    e.fillText('PIXELMON BATTLE', t / 2, u + p + 320),
-    (e.fillStyle = '#c9c3ef'),
-    (e.font = '600 40px Barlow, sans-serif'),
-    e.fillText(`Play free: ${siteHost}`, t / 2, u + p + 385));
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  (gradient.addColorStop(0, '#1d1a3c'),
+    gradient.addColorStop(0.5, '#0b0a15'),
+    gradient.addColorStop(1, '#1d1a3c'),
+    (ctx.fillStyle = gradient),
+    ctx.fillRect(0, 0, width, height));
+  const battleHeight = Math.round((width * source.height) / source.width),
+    battleY = Math.round((height - battleHeight) / 2);
+  ((ctx.textAlign = 'center'),
+    (ctx.fillStyle = '#d6f531'),
+    (ctx.font = 'italic 800 46px "Barlow Condensed", sans-serif'),
+    ctx.fillText(subtitle.toUpperCase(), width / 2, battleY - 210),
+    drawFittedTitle(ctx, title.toUpperCase(), width / 2, battleY - 110, width - 80, 92, '#ffffff'),
+    ctx.drawImage(source, 0, battleY, width, battleHeight),
+    (ctx.fillStyle = '#d6f531'),
+    ctx.fillRect(0, battleY - 6, width, 6),
+    ctx.fillRect(0, battleY + battleHeight, width, 6),
+    logoImage.complete && ctx.drawImage(logoImage, width / 2 - 60, battleY + battleHeight + 120, 120, 120),
+    (ctx.fillStyle = '#ffffff'),
+    (ctx.font = 'italic 800 64px "Barlow Condensed", sans-serif'),
+    ctx.fillText('PIXELMON BATTLE', width / 2, battleY + battleHeight + 320),
+    (ctx.fillStyle = '#c9c3ef'),
+    (ctx.font = '600 40px Barlow, sans-serif'),
+    ctx.fillText(`Play free: ${siteHost}`, width / 2, battleY + battleHeight + 385));
 }
-function drawFittedTitle(e, t, n, a, s, l, r) {
-  e.font = `italic 900 ${l}px "Barlow Condensed", sans-serif`;
-  const d = e.measureText(t).width;
-  (d > s && (e.font = `italic 900 ${Math.floor((l * s) / d)}px "Barlow Condensed", sans-serif`),
-    (e.fillStyle = r),
-    (e.textAlign = 'center'),
-    e.fillText(t, n, a));
+/** Heavy italic text centred on (x, y), its font shrunk from size px when the text is wider than maxWidth. */
+function drawFittedTitle(ctx, text, x, y, maxWidth, size, color) {
+  ctx.font = `italic 900 ${size}px "Barlow Condensed", sans-serif`;
+  const textWidth = ctx.measureText(text).width;
+  (textWidth > maxWidth && (ctx.font = `italic 900 ${Math.floor((size * maxWidth) / textWidth)}px "Barlow Condensed", sans-serif`),
+    (ctx.fillStyle = color),
+    (ctx.textAlign = 'center'),
+    ctx.fillText(text, x, y));
 }
-function drawTitleCard(e, t, n, a, s, l) {
-  const r = e.createLinearGradient(0, 0, t, n);
-  (r.addColorStop(0, '#2c2862'),
-    r.addColorStop(1, '#0b0a15'),
-    (e.fillStyle = r),
-    e.fillRect(0, 0, t, n),
-    (e.fillStyle = '#d6f531'),
-    e.save(),
-    e.translate(t / 2, n / 2),
-    e.rotate(-0.05),
-    e.fillRect(-t, -6, t * 2, 12),
-    e.restore(),
-    (e.globalAlpha = Math.min(1, 0.55 + l * 3)));
-  const d = Math.min(t, n) / 1080;
-  (logoImage.complete && e.drawImage(logoImage, t / 2 - 90 * d, n / 2 - 330 * d, 180 * d, 180 * d),
-    drawFittedTitle(e, a.toUpperCase(), t / 2, n / 2 - 40 * d, t - 120, 120 * d, '#ffffff'),
-    (e.fillStyle = '#d6f531'),
-    (e.font = `italic 800 ${Math.round(56 * d)}px "Barlow Condensed", sans-serif`),
-    (e.textAlign = 'center'),
-    e.fillText(s, t / 2, n / 2 + 110 * d),
-    (e.fillStyle = '#c9c3ef'),
-    (e.font = `600 ${Math.round(44 * d)}px Barlow, sans-serif`),
-    e.fillText(siteHost, t / 2, n / 2 + 200 * d),
-    (e.globalAlpha = 1));
+/**
+ * The video's opening and closing card: a purple gradient with a tilted lime band, the logo, the title, the subtitle and the site's
+ * host. It fades in over the first 15% of its time (fraction: how far through the card, 0-1).
+ */
+function drawTitleCard(ctx, width, height, title, subtitle, fraction) {
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  (gradient.addColorStop(0, '#2c2862'),
+    gradient.addColorStop(1, '#0b0a15'),
+    (ctx.fillStyle = gradient),
+    ctx.fillRect(0, 0, width, height),
+    (ctx.fillStyle = '#d6f531'),
+    ctx.save(),
+    ctx.translate(width / 2, height / 2),
+    ctx.rotate(-0.05),
+    ctx.fillRect(-width, -6, width * 2, 12),
+    ctx.restore(),
+    (ctx.globalAlpha = Math.min(1, 0.55 + fraction * 3)));
+  const scale = Math.min(width, height) / 1080;
+  (logoImage.complete && ctx.drawImage(logoImage, width / 2 - 90 * scale, height / 2 - 330 * scale, 180 * scale, 180 * scale),
+    drawFittedTitle(ctx, title.toUpperCase(), width / 2, height / 2 - 40 * scale, width - 120, 120 * scale, '#ffffff'),
+    (ctx.fillStyle = '#d6f531'),
+    (ctx.font = `italic 800 ${Math.round(56 * scale)}px "Barlow Condensed", sans-serif`),
+    (ctx.textAlign = 'center'),
+    ctx.fillText(subtitle, width / 2, height / 2 + 110 * scale),
+    (ctx.fillStyle = '#c9c3ef'),
+    (ctx.font = `600 ${Math.round(44 * scale)}px Barlow, sans-serif`),
+    ctx.fillText(siteHost, width / 2, height / 2 + 200 * scale),
+    (ctx.globalAlpha = 1));
 }
-function offerVideo(e, t, n) {
-  const a = `${location.origin}/#replay=${t}`,
-    s = `${n} in Pixelmon Battle \u2694\uFE0F Play free: ${siteHost}`,
-    l = byId('shVideo');
-  (l.src && URL.revokeObjectURL(l.src),
-    (l.src = URL.createObjectURL(e)),
-    (byId('shCaption').textContent = s),
-    (byId('shDownload').href = l.src),
-    (byId('shDownload').download = e.name));
-  const r = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${n} in Pixelmon Battle \u2694\uFE0F`)}&url=${encodeURIComponent(a)}`;
+/**
+ * The finished video in the dialog: a preview, Download, the caption, a button per platform (it downloads, copies the caption and
+ * opens the platform: its data-url, else an X post with the replay's link), and Share where the device can share files. On a
+ * touch-only device that can, Share is the main button and the platform buttons are hidden. A WebM file gets a warning: Instagram and
+ * TikTok want MP4.
+ * @param {File} file  the video
+ * @param {number} num  the replay's number (for the link)
+ * @param {string} title  "A vs B"
+ */
+function offerVideo(file, num, title) {
+  const replayLink = `${location.origin}/#replay=${num}`,
+    caption = `${title} in Pixelmon Battle \u2694\uFE0F Play free: ${siteHost}`,
+    video = byId('shVideo');
+  (video.src && URL.revokeObjectURL(video.src),
+    (video.src = URL.createObjectURL(file)),
+    (byId('shCaption').textContent = caption),
+    (byId('shDownload').href = video.src),
+    (byId('shDownload').download = file.name));
+  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${title} in Pixelmon Battle \u2694\uFE0F`)}&url=${encodeURIComponent(replayLink)}`;
   document.querySelectorAll('.shplat .pl').forEach(
-    (p) =>
-      (p.onclick = () => {
+    (platform) =>
+      (platform.onclick = () => {
         (byId('shDownload').click(),
-          navigator.clipboard?.writeText(s).catch(() => {}),
-          window.open(p.dataset.url || r, '_blank', 'noopener'),
-          toast(`Video downloaded and caption copied: pick ${e.name} on ${p.textContent} and paste the caption.`));
+          navigator.clipboard?.writeText(caption).catch(() => {}),
+          window.open(platform.dataset.url || tweetUrl, '_blank', 'noopener'),
+          toast(`Video downloaded and caption copied: pick ${file.name} on ${platform.textContent} and paste the caption.`));
       }),
   );
-  const d = navigator.canShare?.({
-      files: [e],
+  const canShareFile = navigator.canShare?.({
+      files: [file],
     }),
-    c = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
-  ((byId('shShare').hidden = !d),
-    (byId('shShare').textContent = c ? 'Share to TikTok, Instagram, YouTube, Snapchat…' : 'More (AirDrop, Mail…)'),
-    (byId('shShare').className = c ? 'primary' : 'ghost'),
-    (document.querySelector('.shplat').hidden = c && d),
-    (document.querySelector('.shplat-hint').hidden = c && d),
+    touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
+  ((byId('shShare').hidden = !canShareFile),
+    (byId('shShare').textContent = touchOnly ? 'Share to TikTok, Instagram, YouTube, Snapchat…' : 'More (AirDrop, Mail…)'),
+    (byId('shShare').className = touchOnly ? 'primary' : 'ghost'),
+    (document.querySelector('.shplat').hidden = touchOnly && canShareFile),
+    (document.querySelector('.shplat-hint').hidden = touchOnly && canShareFile),
     (byId('shShare').onclick = () =>
       navigator
         .share({
-          files: [e],
+          files: [file],
           title: 'Pixelmon Battle battle',
-          text: s,
+          text: caption,
         })
         .catch(() => {})),
     (byId('shCopy').onclick = () =>
-      (navigator.clipboard?.writeText(s) || Promise.reject()).then(
+      (navigator.clipboard?.writeText(caption) || Promise.reject()).then(
         () => toast('Caption copied.'),
-        () => toast(s),
+        () => toast(caption),
       )),
     (byId('shWork').hidden = true),
     (byId('shDone').hidden = false),
-    e.type.includes('webm') && toast('Saved as WebM: Instagram and TikTok want MP4. Chrome (126+) or Safari makes MP4.'));
+    file.type.includes('webm') && toast('Saved as WebM: Instagram and TikTok want MP4. Chrome (126+) or Safari makes MP4.'));
 }
+// ---------------------------------------------------------------- the last battles
+// History asks the server ('history'); renderHistory draws its answer.
 ((byId('historyBtn').onclick = () => {
   (byId('historyList').replaceChildren(el('p', 'muted', 'Loading…')),
     (byId('historyModal').hidden = false),
@@ -10752,43 +12745,51 @@ function offerVideo(e, t, n) {
     }));
 }),
   (byId('historyClose').onclick = () => (byId('historyModal').hidden = true)));
-function renderHistory(e) {
-  const t = byId('historyList');
-  if (!e.length) {
-    t.replaceChildren(el('p', 'muted', 'No finished battles yet.'));
+/**
+ * The last battles list (#historyList): won or lost against whom (with their face), mode, format, and the time (today) or the date,
+ * with Watch for the battles whose replay is kept.
+ * @param {object[]} battles  from the server: won, opp, oppTrainer, mode, format, started, replay, num
+ */
+function renderHistory(battles) {
+  const list = byId('historyList');
+  if (!battles.length) {
+    list.replaceChildren(el('p', 'muted', 'No finished battles yet.'));
     return;
   }
-  t.replaceChildren(
-    ...e.map((n) => {
-      const a = el('div', 'hrow ' + (n.won ? 'won' : 'lost')),
-        s = new Image();
-      ((s.src = faceUrl(n.oppTrainer || 'blue')), (s.alt = ''), (s.onerror = () => s.remove()));
-      const l = new Date(n.started),
-        r =
-          l.toDateString() === new Date().toDateString()
-            ? l.toLocaleTimeString([], {
+  list.replaceChildren(
+    ...battles.map((entry) => {
+      const row = el('div', 'hrow ' + (entry.won ? 'won' : 'lost')),
+        face = new Image();
+      ((face.src = faceUrl(entry.oppTrainer || 'blue')), (face.alt = ''), (face.onerror = () => face.remove()));
+      const started = new Date(entry.started),
+        when =
+          started.toDateString() === new Date().toDateString()
+            ? started.toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',
               })
-            : l.toLocaleDateString([], {
+            : started.toLocaleDateString([], {
                 day: 'numeric',
                 month: 'short',
               }),
-        d = el('div', 'hinfo');
-      d.append(
-        el('b', '', `${n.won ? 'Won' : 'Lost'} vs ${n.opp || 'Trainer'}`),
-        el('span', 'muted small', `${MODE_NAMES[n.mode] || 'Ranked'} ${formatName(n.format)} \xB7 ${r}`),
+        info = el('div', 'hinfo');
+      info.append(
+        el('b', '', `${entry.won ? 'Won' : 'Lost'} vs ${entry.opp || 'Trainer'}`),
+        el('span', 'muted small', `${MODE_NAMES[entry.mode] || 'Ranked'} ${formatName(entry.format)} \xB7 ${when}`),
       );
-      const c = el('button', n.replay ? '' : 'ghost', n.replay ? 'Watch' : 'No replay');
+      const button = el('button', entry.replay ? '' : 'ghost', entry.replay ? 'Watch' : 'No replay');
       return (
-        (c.disabled = !n.replay),
-        n.replay ? (c.onclick = () => playReplay(n.num)) : (c.title = 'Played before replays were kept'),
-        a.append(s, d, c),
-        a
+        (button.disabled = !entry.replay),
+        entry.replay ? (button.onclick = () => playReplay(entry.num)) : (button.title = 'Played before replays were kept'),
+        row.append(face, info, button),
+        row
       );
     }),
   );
 }
+// ---------------------------------------------------------------- end card buttons: rematch, new opponent, leave
+// rematchBtn: an adventure battle goes back to the map, another local battle to the Tower screen, a replay (or no last setup) to the
+// menu; else the same online battle again (lastBattleSetup) against a new opponent. askRematchBtn asks this opponent for a rematch.
 ((byId('rematchBtn').onclick = () => {
   if (game?.local?.adv) {
     (leaveBattle(), adventure?.open());
@@ -10825,11 +12826,11 @@ function renderHistory(e) {
     }));
 }),
   (byId('askRematchBtn').onclick = () => {
-    const e = byId('askRematchBtn');
-    e.disabled ||
-      ((e.disabled = true),
-      e.classList.add('asked'),
-      (e.textContent = 'Waiting…'),
+    const button = byId('askRematchBtn');
+    button.disabled ||
+      ((button.disabled = true),
+      button.classList.add('asked'),
+      (button.textContent = 'Waiting…'),
       unlockAudio(),
       send({
         t: 'rematch',
@@ -10843,10 +12844,13 @@ function renderHistory(e) {
         },
       }));
   }));
-const setRematchNote = (e, t = '') => {
-  const n = byId('rematchNote');
-  ((n.textContent = e), (n.className = 'rematchnote ' + t), (n.hidden = !e), placeEndCard());
+/** The note under the end card's buttons; kind ('wait', 'ask') styles it, no text hides it. */
+const setRematchNote = (text, kind = '') => {
+  const note = byId('rematchNote');
+  ((note.textContent = text), (note.className = 'rematchnote ' + kind), (note.hidden = !text), placeEndCard());
 };
+// Leave while watching: a player out of a running free-for-all leaves it ('ffaLeave'); others stop watching ('unwatch'). The menu
+// button closes a replay, or turns down a rematch offer and goes back to the room, the tournament or the builder.
 ((byId('watchLeave').onclick = () => {
   if (game?.ffaOut && !game.ended) {
     send({
@@ -10869,176 +12873,196 @@ const setRematchNote = (e, t = '') => {
       renderBuilder(),
       me.room ? (show('room'), renderRoom()) : me.cup ? (show('cup'), renderCup()) : show('builder'));
   }));
+// ---------------------------------------------------------------- the leaderboard
 let boardFormat = format;
-const winPercent = (e, t) => (e + t > 0 ? Math.round((100 * e) / (e + t)) : null),
-  recordCell = (e, t) => {
-    const n = el('td', 'brec', `${e}\u2013${t}`),
-      a = winPercent(e, t);
-    return (a != null && n.append(el('span', 'bdot muted', ' · '), el('span', 'bpct muted', `${a}%`)), n);
+const winPercent = (wins, losses) => (wins + losses > 0 ? Math.round((100 * wins) / (wins + losses)) : null),
+  recordCell = (wins, losses) => {
+    const cell = el('td', 'brec', `${wins}\u2013${losses}`),
+      percent = winPercent(wins, losses);
+    return (percent != null && cell.append(el('span', 'bdot muted', ' · '), el('span', 'bpct muted', `${percent}%`)), cell);
   };
-function boardTrainer(e, t = '') {
-  const n = () => {
-    const l = new Image();
+/**
+ * A trainer for the leaderboard: the in-game sprite (the seventh 32-px column of the sprite sheet, the front frame, full height; the
+ * sheets are kept in trainerSheetCache), or the face picture for an own portrait doll and for a sheet that fails or is too narrow.
+ * @param {object} player  a board row: trainer, doll
+ * @param {string} [className]
+ * @returns {HTMLElement} a canvas or an image
+ */
+function boardTrainer(player, className = '') {
+  const makeFace = () => {
+    const face = new Image();
     return (
-      (l.alt = ''),
-      (l.className = t),
-      (l.src = faceUrl(e.trainer || 'red')),
-      dollFaceOn(l, e.doll),
-      (l.onerror = () => l.remove()),
-      l
+      (face.alt = ''),
+      (face.className = className),
+      (face.src = faceUrl(player.trainer || 'red')),
+      dollFaceOn(face, player.doll),
+      (face.onerror = () => face.remove()),
+      face
     );
   };
-  if (e.doll?.on) return n();
-  const a = document.createElement('canvas');
-  ((a.className = `trsprite ${t}`.trim()), (a.width = 32), (a.height = 32));
-  const s = e.trainer || 'red';
+  if (player.doll?.on) return makeFace();
+  const canvas = document.createElement('canvas');
+  ((canvas.className = `trsprite ${className}`.trim()), (canvas.width = 32), (canvas.height = 32));
+  const trainerKey = player.trainer || 'red';
   return (
-    trainerSheetCache.has(s) ||
+    trainerSheetCache.has(trainerKey) ||
       trainerSheetCache.set(
-        s,
-        new Promise((l) => {
-          const r = new Image();
-          ((r.onload = () => l(r)), (r.onerror = () => l(null)), (r.src = `/assets/trainers/${s}.png`));
+        trainerKey,
+        new Promise((resolve) => {
+          const image = new Image();
+          ((image.onload = () => resolve(image)),
+            (image.onerror = () => resolve(null)),
+            (image.src = `/assets/trainers/${trainerKey}.png`));
         }),
       ),
-    trainerSheetCache.get(s).then((l) => {
-      if (!l || l.width < 7 * 32) {
-        a.replaceWith(n());
+    trainerSheetCache.get(trainerKey).then((sheet) => {
+      if (!sheet || sheet.width < 7 * 32) {
+        canvas.replaceWith(makeFace());
         return;
       }
-      ((a.height = l.height), a.style.setProperty('--trh', l.height / 32));
-      const r = a.getContext('2d');
-      ((r.imageSmoothingEnabled = false), r.drawImage(l, 6 * 32, 0, 32, l.height, 0, 0, 32, l.height));
+      ((canvas.height = sheet.height), canvas.style.setProperty('--trh', sheet.height / 32));
+      const ctx = canvas.getContext('2d');
+      ((ctx.imageSmoothingEnabled = false), ctx.drawImage(sheet, 6 * 32, 0, 32, sheet.height, 0, 0, 32, sheet.height));
     }),
-    a
+    canvas
   );
 }
 const trainerSheetCache = new Map(),
-  boardPoints = (e) => (e.pts >= MASTER && boardFormat !== 'royale' ? eloOf(e.pts) : e.pts);
-function renderBoard(e) {
-  boardFormat = e.format;
-  const t = boardFormat[0] === 'r' && !!FORMATS[boardFormat.slice(1)],
-    n = t ? boardFormat.slice(1) : boardFormat,
-    a = Math.max(0, Math.ceil((e.ends - Date.now()) / 864e5));
-  ((byId('boardSeason').textContent = e.season
-    ? `Season: ${seasonName(e.season)} \xB7 ends in ${a} day${a === 1 ? '' : 's'} \xB7 everyone starts the next one at Beginner`
+  // the points a row shows: the Elo from Master Ball up (not in royale)
+  boardPoints = (row) => (row.pts >= MASTER && boardFormat !== 'royale' ? eloOf(row.pts) : row.pts);
+/**
+ * The leaderboard screen from the server's 'board': the season and the days left, a tab per format (and royale), own or random teams,
+ * the podium (ranks 1-3, laid out 2-1-3) and a table of the other rows (all rows when there is no podium). Names open player cards.
+ * @param {object} board  format (its key: 'r' + format for random teams), season, ends (ms), rows
+ */
+function renderBoard(board) {
+  boardFormat = board.format;
+  const randomBoard = boardFormat[0] === 'r' && !!FORMATS[boardFormat.slice(1)],
+    baseFormat = randomBoard ? boardFormat.slice(1) : boardFormat,
+    daysLeft = Math.max(0, Math.ceil((board.ends - Date.now()) / 864e5));
+  ((byId('boardSeason').textContent = board.season
+    ? `Season: ${seasonName(board.season)} \xB7 ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'} \xB7 everyone starts the next one at Beginner`
     : ''),
     byId('boardFormats').replaceChildren(
-      ...[...Object.keys(FORMATS), 'royale'].map((d) => {
-        const c = el('button', '', formatName(d));
+      ...[...Object.keys(FORMATS), 'royale'].map((formatId) => {
+        const tab = el('button', '', formatName(formatId));
         return (
-          c.setAttribute('role', 'tab'),
-          c.setAttribute('aria-selected', String(d === n)),
-          (c.onclick = () =>
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(formatId === baseFormat)),
+          (tab.onclick = () =>
             send({
               t: 'board',
-              format: d === 'royale' ? d : formatKey(d, t),
+              format: formatId === 'royale' ? formatId : formatKey(formatId, randomBoard),
             })),
-          c
+          tab
         );
       }),
     ),
-    (byId('boardKind').hidden = n === 'royale'),
+    (byId('boardKind').hidden = baseFormat === 'royale'),
     byId('boardKind').replaceChildren(
-      ...[false, true].map((d) => {
-        const c = el('button', '', d ? 'Random' : 'Own teams');
+      ...[false, true].map((random) => {
+        const tab = el('button', '', random ? 'Random' : 'Own teams');
         return (
-          c.setAttribute('role', 'tab'),
-          c.setAttribute('aria-selected', String(d === t)),
-          (c.onclick = () =>
+          tab.setAttribute('role', 'tab'),
+          tab.setAttribute('aria-selected', String(random === randomBoard)),
+          (tab.onclick = () =>
             send({
               t: 'board',
-              format: formatKey(n, d),
+              format: formatKey(baseFormat, random),
             })),
-          c
+          tab
         );
       }),
     ));
-  const s = e.rows.filter((d) => d.rank >= 1 && d.rank <= 3).sort((d, c) => d.rank - c.rank),
-    l = byId('boardPodium');
-  ((l.hidden = !s.length),
-    l.replaceChildren(
-      ...[s[1], s[0], s[2]].filter(Boolean).map((d) => {
-        const c = el('button', `pspot p${d.rank}${d.you ? ' you' : ''}`);
-        ((c.type = 'button'), (c.title = `${d.name}'s player card`), (c.onclick = () => openPlayerCard(d.name)));
-        const p = boardTrainer(d, 'pface'),
-          u = el('span', 'pname', d.name);
-        d.look && applyNameColor(u, d.look);
-        const h = leagueTag(d.league, true);
-        h && u.append(h);
-        const m = el('span', 'tier', d.rankName);
+  const podium = board.rows.filter((row) => row.rank >= 1 && row.rank <= 3).sort((a, b) => a.rank - b.rank),
+    podiumBox = byId('boardPodium');
+  ((podiumBox.hidden = !podium.length),
+    podiumBox.replaceChildren(
+      ...[podium[1], podium[0], podium[2]].filter(Boolean).map((row) => {
+        const spot = el('button', `pspot p${row.rank}${row.you ? ' you' : ''}`);
+        ((spot.type = 'button'), (spot.title = `${row.name}'s player card`), (spot.onclick = () => openPlayerCard(row.name)));
+        const face = boardTrainer(row, 'pface'),
+          nameTag = el('span', 'pname', row.name);
+        row.look && applyNameColor(nameTag, row.look);
+        const league = leagueTag(row.league, true);
+        league && nameTag.append(league);
+        const tierTag = el('span', 'tier', row.rankName);
         return (
-          (m.dataset.tier = d.tier),
-          c.append(
-            p,
-            u,
-            m,
-            el('span', 'ppts', String(boardPoints(d))),
+          (tierTag.dataset.tier = row.tier),
+          spot.append(
+            face,
+            nameTag,
+            tierTag,
+            el('span', 'ppts', String(boardPoints(row))),
             el(
               'span',
               'prec muted',
-              `${d.wins}\u2013${d.losses}${winPercent(d.wins, d.losses) != null ? ` \xB7 ${winPercent(d.wins, d.losses)}%` : ''}`,
+              `${row.wins}\u2013${row.losses}${winPercent(row.wins, row.losses) != null ? ` \xB7 ${winPercent(row.wins, row.losses)}%` : ''}`,
             ),
-            el('span', 'pblock', String(d.rank)),
+            el('span', 'pblock', String(row.rank)),
           ),
-          c
+          spot
         );
       }),
     ));
-  const r = s.length ? e.rows.filter((d) => !(d.rank >= 1 && d.rank <= 3)) : e.rows;
+  const rest = podium.length ? board.rows.filter((row) => !(row.rank >= 1 && row.rank <= 3)) : board.rows;
   (byId('boardRows').replaceChildren(
-    ...(r.length
-      ? r
-      : s.length
+    ...(rest.length
+      ? rest
+      : podium.length
         ? []
         : [
             {
               none: true,
             },
           ]
-    ).map((d) => {
-      const c = el('tr', d.you ? 'you' : '');
-      if (d.none) {
-        const y = el('td', 'muted', 'Nobody has played a ranked battle in this format this season yet.');
-        return ((y.colSpan = 4), c.append(y), c);
+    ).map((row) => {
+      const tableRow = el('tr', row.you ? 'you' : '');
+      if (row.none) {
+        const cell = el('td', 'muted', 'Nobody has played a ranked battle in this format this season yet.');
+        return ((cell.colSpan = 4), tableRow.append(cell), tableRow);
       }
-      const p = el('td', 'lb-name'),
-        u = boardTrainer(d);
-      (p.append(u, d.name + (d.you ? ' (you)' : '')),
-        (p.title = `${d.name}'s player card`),
-        (p.onclick = () => openPlayerCard(d.name)),
-        appendLeagueTags(p, [d]),
-        appendCupEmblems(p, d.trophies),
-        d.emblem && p.append(tierEmblem(d.emblem)),
-        d.title && p.append(el('span', 'ptitle', d.title)),
-        applyFrame(u, d.look));
-      const h = [...p.childNodes].find((y) => y.nodeType === 3);
-      if (h && d.look) {
-        const y = el('span', '', h.textContent);
-        (applyNameColor(y, d.look), h.replaceWith(y));
+      const nameCell = el('td', 'lb-name'),
+        face = boardTrainer(row);
+      (nameCell.append(face, row.name + (row.you ? ' (you)' : '')),
+        (nameCell.title = `${row.name}'s player card`),
+        (nameCell.onclick = () => openPlayerCard(row.name)),
+        appendLeagueTags(nameCell, [row]),
+        appendCupEmblems(nameCell, row.trophies),
+        row.emblem && nameCell.append(tierEmblem(row.emblem)),
+        row.title && nameCell.append(el('span', 'ptitle', row.title)),
+        applyFrame(face, row.look));
+      // the name's text node, in the player's name colour
+      const nameText = [...nameCell.childNodes].find((node) => node.nodeType === 3);
+      if (nameText && row.look) {
+        const coloredName = el('span', '', nameText.textContent);
+        (applyNameColor(coloredName, row.look), nameText.replaceWith(coloredName));
       }
-      const m = el('td'),
-        f = el('span', 'tier', d.rankName);
+      const pointsCell = el('td'),
+        tierTag = el('span', 'tier', row.rankName);
       return (
-        (f.dataset.tier = d.tier),
-        m.append(f, el('span', 'bpts', String(boardPoints(d)))),
-        c.append(el('td', '', d.rank), p, m, recordCell(d.wins, d.losses)),
-        c
+        (tierTag.dataset.tier = row.tier),
+        pointsCell.append(tierTag, el('span', 'bpts', String(boardPoints(row)))),
+        tableRow.append(el('td', '', row.rank), nameCell, pointsCell, recordCell(row.wins, row.losses)),
+        tableRow
       );
     }),
   ),
     show('board'));
 }
+// ---------------------------------------------------------------- sound settings
 let muted = store.get('muted', false);
-const speakerIcon = (e) =>
-    `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${e ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`,
+/** The speaker icon's SVG: with sound waves, or crossed out. */
+const speakerIcon = (soundOn) =>
+    `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${soundOn ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M16 9l5 6M21 9l-5 6"/>'}</svg>`,
+  // the two speaker buttons (#muteBtn, #muteBtn2): icon and labels; also mutes or unmutes the audio
   renderMuteButtons = () => {
-    for (const e of [byId('muteBtn'), byId('muteBtn2')])
-      ((e.innerHTML = speakerIcon(!muted)),
-        e.setAttribute('aria-pressed', String(muted)),
-        e.setAttribute('aria-label', muted ? 'Sound is off: sound settings' : 'Sound settings'),
-        e.setAttribute('aria-haspopup', 'dialog'),
-        (e.title = muted ? 'Sound off · music and effects volume' : 'Music and effects volume'));
+    for (const button of [byId('muteBtn'), byId('muteBtn2')])
+      ((button.innerHTML = speakerIcon(!muted)),
+        button.setAttribute('aria-pressed', String(muted)),
+        button.setAttribute('aria-label', muted ? 'Sound is off: sound settings' : 'Sound settings'),
+        button.setAttribute('aria-haspopup', 'dialog'),
+        (button.title = muted ? 'Sound off · music and effects volume' : 'Music and effects volume'));
     setMuted(muted);
   },
   VOLUME_KEYS = {
@@ -11058,34 +13082,39 @@ const speakerIcon = (e) =>
       cries: volumes.cries / 100,
     });
 applyVolumes();
+/** The Sound panel: the on/off button and a slider per kind of sound with its value (0: off); the sliders are off while muted. */
 function renderSoundPanel() {
   ((byId('sndToggle').textContent = muted ? 'Sound is off: turn on' : 'Sound on'),
     byId('sndToggle').setAttribute('aria-pressed', String(!muted)),
     byId('sndToggle').classList.toggle('primary', !muted));
-  for (const e in VOLUME_KEYS)
-    ((byId(`snd_${e}`).value = volumes[e]),
-      (byId(`snd_${e}_v`).textContent = volumes[e] ? `${volumes[e]}%` : 'off'),
-      (byId(`snd_${e}`).disabled = muted));
+  for (const kind in VOLUME_KEYS)
+    ((byId(`snd_${kind}`).value = volumes[kind]),
+      (byId(`snd_${kind}_v`).textContent = volumes[kind] ? `${volumes[kind]}%` : 'off'),
+      (byId(`snd_${kind}`).disabled = muted));
 }
-function openSound(e) {
-  const t = byId('soundPanel');
-  if (!t.hidden && t.dataset.from === e.id) {
-    t.hidden = true;
+/** Opens the Sound panel under a speaker button, right-aligned to it and 8 px inside the window; the same button again closes it. */
+function openSound(button) {
+  const panel = byId('soundPanel');
+  if (!panel.hidden && panel.dataset.from === button.id) {
+    panel.hidden = true;
     return;
   }
-  (unlockAudio(), renderSoundPanel(), (t.hidden = false), (t.dataset.from = e.id));
-  const n = e.getBoundingClientRect(),
-    a = t.offsetWidth;
-  ((t.style.top = `${Math.round(n.bottom + 8)}px`),
-    (t.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - a - 8, n.right - a)))}px`));
+  (unlockAudio(), renderSoundPanel(), (panel.hidden = false), (panel.dataset.from = button.id));
+  const rect = button.getBoundingClientRect(),
+    panelWidth = panel.offsetWidth;
+  ((panel.style.top = `${Math.round(rect.bottom + 8)}px`),
+    (panel.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - panelWidth - 8, rect.right - panelWidth)))}px`));
 }
-(byId('snd_track').replaceChildren(...BATTLE_TRACKS.map(([e, t]) => new Option(t, e))),
+// The battle theme picker (store 'battleMusic'; 'random' shuffles).
+(byId('snd_track').replaceChildren(...BATTLE_TRACKS.map(([trackId, trackName]) => new Option(trackName, trackId))),
   (byId('snd_track').value = store.get('battleMusic', BATTLE_DEFAULT)),
   byId('snd_track').value || (byId('snd_track').value = BATTLE_DEFAULT));
 const renderPlayPickButton = () => {
-    const e = previewing();
-    ((byId('snd_play').textContent = e ? '■' : '▶'), byId('snd_play').setAttribute('aria-label', e ? 'Stop' : 'Play a bit of this theme'));
+    const playing = previewing();
+    ((byId('snd_play').textContent = playing ? '■' : '▶'),
+      byId('snd_play').setAttribute('aria-label', playing ? 'Stop' : 'Play a bit of this theme'));
   },
+  // plays a bit of the chosen theme (for shuffle a random one, named in a toast); not while muted or in a battle
   playPick = () => {
     if (muted) {
       toast('Sound is off: turn it on to hear the theme.');
@@ -11096,18 +13125,20 @@ const renderPlayPickButton = () => {
       return;
     }
     unlockAudio();
-    let e = byId('snd_track').value;
-    if (e === 'random') {
-      const t = BATTLE_TRACKS.filter(([n]) => n !== 'random');
-      ((e = t[Math.floor(Math.random() * t.length)][0]), toast(`Shuffle, for example: ${BATTLE_TRACKS.find(([n]) => n === e)[1]}`));
+    let trackId = byId('snd_track').value;
+    if (trackId === 'random') {
+      const tracks = BATTLE_TRACKS.filter(([id]) => id !== 'random');
+      ((trackId = tracks[Math.floor(Math.random() * tracks.length)][0]),
+        toast(`Shuffle, for example: ${BATTLE_TRACKS.find(([id]) => id === trackId)[1]}`));
     }
-    (previewTrack(e, renderPlayPickButton), renderPlayPickButton());
+    (previewTrack(trackId, renderPlayPickButton), renderPlayPickButton());
   };
-((byId('snd_track').onchange = (e) => {
-  (store.set('battleMusic', e.target.value), previewing() ? playPick() : toast('From your next battle. ▶ plays a bit of it.'));
+// The theme picker, ▶ / ■, the preview stops when the panel closes, the speaker buttons open the panel, sound on / off.
+((byId('snd_track').onchange = (event) => {
+  (store.set('battleMusic', event.target.value), previewing() ? playPick() : toast('From your next battle. ▶ plays a bit of it.'));
 }),
-  (byId('snd_play').onclick = (e) => {
-    (e.preventDefault(), previewing() ? stopPreview() : playPick(), renderPlayPickButton());
+  (byId('snd_play').onclick = (event) => {
+    (event.preventDefault(), previewing() ? stopPreview() : playPick(), renderPlayPickButton());
   }),
   new MutationObserver(() => {
     byId('soundPanel').hidden && previewing() && (stopPreview(), renderPlayPickButton());
@@ -11115,27 +13146,32 @@ const renderPlayPickButton = () => {
     attributes: true,
     attributeFilter: ['hidden'],
   }),
-  (byId('muteBtn').onclick = (e) => openSound(e.currentTarget)),
-  (byId('muteBtn2').onclick = (e) => openSound(e.currentTarget)),
+  (byId('muteBtn').onclick = (event) => openSound(event.currentTarget)),
+  (byId('muteBtn2').onclick = (event) => openSound(event.currentTarget)),
   (byId('sndToggle').onclick = () => {
     ((muted = !muted), store.set('muted', muted), unlockAudio(), renderMuteButtons(), renderSoundPanel());
   }));
-for (const e in VOLUME_KEYS)
-  byId(`snd_${e}`).oninput = (t) => {
-    ((volumes[e] = +t.target.value),
-      store.set(VOLUME_KEYS[e], volumes[e]),
+// A volume slider: saves and applies the volume, and plays a sample (an effect or a cry).
+for (const kind in VOLUME_KEYS)
+  byId(`snd_${kind}`).oninput = (event) => {
+    ((volumes[kind] = +event.target.value),
+      store.set(VOLUME_KEYS[kind], volumes[kind]),
       applyVolumes(),
       renderSoundPanel(),
-      e === 'sfx' && playSfx('land', 0.6),
-      e === 'cries' && playSfx('cry_pikachu', 0.6));
+      kind === 'sfx' && playSfx('land', 0.6),
+      kind === 'cries' && playSfx('cry_pikachu', 0.6));
   };
-(document.addEventListener('pointerdown', (e) => {
-  const t = byId('soundPanel');
-  !t.hidden && !t.contains(e.target) && !e.target.closest('#muteBtn, #muteBtn2') && (t.hidden = true);
+// The Sound panel closes on a press outside it and its buttons, and on Esc. Then the page starts.
+(document.addEventListener('pointerdown', (event) => {
+  const panel = byId('soundPanel');
+  !panel.hidden && !panel.contains(event.target) && !event.target.closest('#muteBtn, #muteBtn2') && (panel.hidden = true);
 }),
-  addEventListener('keydown', (e) => {
-    e.key === 'Escape' && (byId('soundPanel').hidden = true);
+  addEventListener('keydown', (event) => {
+    event.key === 'Escape' && (byId('soundPanel').hidden = true);
   }),
+  // The page starts: translation, the speaker and profile buttons, the game loop, a sign-in error, connecting (just signed in, or a
+  // valid saved name), the "we moved" notice (after a move a toast, else the welcome screen), a #replay= address, promo.js, braille,
+  // the Pick 4 hour banner, and 0.3 s later the battle behind the menus (backdrop.js; its scene: a legend's backdrop, if one is set).
   startI18n(),
   renderMuteButtons(),
   renderProfileButton(),
@@ -11145,7 +13181,7 @@ for (const e in VOLUME_KEYS)
   moveNotice(),
   justMoved() ? toast("Welcome to Pixelmon Battle's new address. Everything came with you.") : authRequest.then(() => showWelcome()),
   hashReplayId && playReplay(hashReplayId),
-  import('/promo.js').then((e) => e.installPromo()).catch(() => {}),
+  import('/promo.js').then((promo) => promo.installPromo()).catch(() => {}),
   drawBrailleIn(),
   installPick4Banner({
     onStart: () => {
@@ -11155,13 +13191,13 @@ for (const e in VOLUME_KEYS)
   setTimeout(
     () =>
       loadCurrentEngine()
-        .then((e) =>
-          startBackdrop(byId('backdrop'), e, {
+        .then((engine) =>
+          startBackdrop(byId('backdrop'), engine, {
             active: () => !game && !multiwatch.isOpen(),
-            trainers: TRAINERS.map((t) => t.key),
-            scene: () => Object.values(me.legend || {}).find((t) => t.bd)?.bd || null,
+            trainers: TRAINERS.map((trainer) => trainer.key),
+            scene: () => Object.values(me.legend || {}).find((entry) => entry.bd)?.bd || null,
           }),
         )
-        .catch((e) => console.error('engine failed to load', e)),
+        .catch((error) => console.error('engine failed to load', error)),
     300,
   ));
