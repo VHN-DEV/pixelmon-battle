@@ -115,4 +115,28 @@ module.exports = [
     find: 'var Kn0=(a,e=5)=>X2e(a).map(s=>a5(s,a.ang,e))',
     replace: 'var Kn0=(a,e=5)=>{let s=X2e(a).map(t=>a5(t,a.ang,e));if(pbIsSpecies(a,85))return s;let m=pbLmOrbAtMouth(a,a.ang,4,!1);return s.map(t=>({x:t.x-s[1].x+m.x,y:t.y-s[1].y+m.y}))}',
   },
+  {
+    // Hyper Beam (hydreigon:Hyper Beam): Hydreigon gathers an orb at each of its three heads, the side ones feeding the main
+    // one or firing beams of their own; on anyone else the side orbs hung off the hand points, over and under the head of a
+    // species without hands. On anyone else all three sit in front of the mouth, so the beams, as many as before, leave
+    // from there.
+    find: 'function dq0(a){let e=O(a),',
+    replace: 'function dq0(a){if(!pbIsSpecies(a,635)){let m=pbLmOrbAtMouth(a,a.ang,5,!1);return[m,{x:m.x,y:m.y},{x:m.x,y:m.y}]}let e=O(a),',
+  },
+  {
+    // Ice Beam (raticate:Ice Beam): Raticate's whiskers and incisors frost over; they were drawn on anyone using it. Only
+    // Raticate's are.
+    find: 'Rp1(c,e,o.wh,d,["#0a2440","#5aa8e0","#a8e4ff","#d8f4ff","#ffffff"]),Ip1(c,e,o.k,IQs,1.05),',
+    replace: 'pbIsSpecies(e,20)&&(Rp1(c,e,o.wh,d,["#0a2440","#5aa8e0","#a8e4ff","#d8f4ff","#ffffff"]),Ip1(c,e,o.k,IQs,1.05)),',
+  },
+  {
+    // Sludge Bomb (gengar:Sludge Bomb, borrowed by some 210): the sludge bubbled and was launched from the middle of the head.
+    // It bubbles at, and is launched from, the mouth.
+    find: 'let c=dQ(e);u%2===0&&n.add(',
+    replace: 'let c=pbLmOrbAtMouth(e,e.ang,4,!1);u%2===0&&n.add(',
+  },
+  {
+    find: 'r=dQ(e),i=[];',
+    replace: 'r=pbLmOrbAtMouth(e,e.ang,4,!1),i=[];',
+  },
 ];
