@@ -61,4 +61,15 @@ module.exports = [
     find: 'y)):A,R={x:I.x,y:I.y-26*x};WHt(l,P,A,R,S.bodyH*x',
     replace: 'y)):A,R={x:I.x,y:I.y-26*PB_TRAINER_SCALE*x};WHt(l,P,A,R,S.bodyH*x',
   },
+  {
+    // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout)
+    find: 'let n=XP[t];HE0(n);let l=`rk_match_',
+    replace: 'let n=pbArenaLayout(XP[t],t,s.flatMap(g=>g.mons||[]).flatMap(m=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex]));HE0(n);let l=`rk_match_',
+  },
+  {
+    // Unova League's hall is a picture: on a bigger arena (pbArenaLayout) it is drawn that much bigger, as the other arenas grow
+    find: 'let m=Math.round(u.naturalWidth*.48),M=Math.round(u.naturalHeight*.48),k=Math.round(n+s/2-688*.48),v=Math.round(n+t/2-450*.48);h.drawImage(u,k,v,m,M)}else{let m=Math.round(u.naturalWidth*.40625),M=Math.round(u.naturalHeight*.40625),k=Math.round(n+s/2-384*.40625),v=Math.round(n+t/2-800*.40625);',
+    replace:
+      'let pbK=.48*s/XP.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-688*pbK),v=Math.round(n+t/2-450*pbK);h.drawImage(u,k,v,m,M)}else{let pbK=.40625*s/XP.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-384*pbK),v=Math.round(n+t/2-800*pbK);',
+  },
 ];
