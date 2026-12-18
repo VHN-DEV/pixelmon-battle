@@ -21,14 +21,15 @@
   let g = null, loading = null, rosterKeys = new Set();
   const load = () => loading ||= Promise.all([
     import('/adventure/data.js'), import('/adventure/world.js'), import('/adventure/side.js'), import('/adventure/hooks.js'),
-    import('/adventure/rematch.js'), import('/adventure/maps.js'), import('/shared/gmax.js'),
+    import('/adventure/rematch.js'), import('/adventure/maps.js'), import('/shared/gmax.js'), import('/adventure/legalfix.js'),
     fetch('/roster.json').then(r => r.json()), fetch('/adventure/species.json').then(r => r.json()),
-  ]).then(([D, W0, S, HK, RM, MP, GM, roster, species]) => {
+  ]).then(([D, W0, S, HK, RM, MP, GM, LF, roster, species]) => {
     D.addEarlyMoves(species);
-    const SP = { ...species }; for (const r of roster) SP[r.key] = r;
+    let SP = { ...species }; for (const r of roster) SP[r.key] = r;
+    SP = LF.advPoolFix(SP);   // (the adventure's legal moves, adventure/legalfix.js: the species list as the site's server reads it)
     rosterKeys = new Set(roster.map(r => r.key));
     const bst = r => Object.values(r.stats).reduce((a, b) => a + b, 0);
-    g = { D, S, HK, RM, MAPS: MP.MAPS, SP, GMAX: GM.GMAX, W: { ...W0, ITEMS: { ...W0.ITEMS, ...S.ITEMS, ...HK.ITEMS }, NPCS: { ...W0.NPCS, ...S.NPCS, ...HK.NPCS } },
+    g = { D, S, HK, RM, LF, MAPS: MP.MAPS, SP, GMAX: GM.GMAX, W: { ...W0, ITEMS: { ...W0.ITEMS, ...S.ITEMS, ...HK.ITEMS }, NPCS: { ...W0.NPCS, ...S.NPCS, ...HK.NPCS } },
       FE: roster.filter(r => !r.nfe).sort((a, b) => bst(a) - bst(b)) };   // (the Frontier's Pokémon: the ranked roster's fully evolved, weakest first)
   });
 
@@ -642,10 +643,18 @@
     wildFight(key, level, area, 'hook', area, { hook: ev, ...(E.biome ? { biome: E.biome } : {}) }, E.arena);
   }
 
+  // a save from before a legal-move fix: its Pokémon get the replacement moves, once per save (adventure/legalfix.js legalizeMon)
+  const legalized = new WeakSet();
+  function legalizeSave() {
+    if (!save || legalized.has(save)) return;
+    legalized.add(save);
+    for (const p of [...(save.party || []), ...(save.box || [])]) g.LF.legalizeMon(p, mon => g.D.movesAt(pool(mon.key), mon.level));
+  }
   async function handle(m) {
     if (m.t === 'hello') return emit({ t: 'welcome', adventure: true, token: 'demo', name: m.name || 'Trainer', trainer: m.trainer || 'red', teams: null, ladder: {}, links: [] });
     if (!/^adv/.test(m.t)) return;
     await load();
+    legalizeSave();
     const h = H[m.t];
     if (h) await h(m); else reply();   // (anything not handled yet: the save as it is, so the page never waits)
   }

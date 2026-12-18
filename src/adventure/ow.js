@@ -18,7 +18,8 @@ import { makeHookRun } from '/adventure/hookrun.js'; // the area hooks (docs/adv
 import * as HOOKS from '/adventure/hooks.js';
 import { undone as threadUndone, unfinishedMaps } from '/adventure/secrets.js'; // the quiet signs (the post-game plan, part 3)
 import { CAPS, capMaps } from '/adventure/cap.js'; // (the members playtest: open up to Gym 3)
-import { STARTER_LINES, PARTY_MAX } from '/adventure/data.js';
+import { STARTER_LINES, PARTY_MAX, addEarlyMoves } from '/adventure/data.js';
+import { advPoolFix } from '/adventure/legalfix.js'; // the adventure's legal moves (the server's own pools: see rosterP)
 import { tierOf, TIER_NAME } from '/adventure/rematch.js'; // every trainer, four rematch tiers (the post-game plan's r_rematch)
 import '/adventure/uiskin.js'; // (the one panel frame, the lime ring, the gold titles)
 import { menuMusic, playSfx, areaMusic, areaJingle, uiBlip } from '/shared/audio.js';
@@ -488,7 +489,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   ])
     .then(([ranked, advSpecies]) => {
       const advList = Array.isArray(advSpecies) ? advSpecies : Object.values(advSpecies);
-      roster = Object.fromEntries([...advList, ...ranked].map((species) => [species.key, species]));
+      // (built as the server builds its own: the early moves, then the legal-move fixes. Without them the menus offered moves the
+      //  server refuses: a TM said "Wimpod learned X-Scissor!" and it kept Mud Shot, Discord 2026-12-16)
+      roster = advPoolFix({
+        ...addEarlyMoves(Object.fromEntries(advList.map((species) => [species.key, species]))),
+        ...Object.fromEntries(ranked.map((species) => [species.key, species])),
+      });
     })
     .catch(() => {});
   const worldP = Promise.all([import('/adventure/world.js'), import('/adventure/side.js')])
@@ -2880,9 +2886,13 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     options.push({ label: 'No thanks' });
     const pick = await choose(options, 'Teach which move?');
     if (pick == null || pick >= offer.moves.length) return;
+    // (by name, as the server teaches it: each species has its own version of a move)
     const moveId = offer.moves[pick],
+      wantedName = moveId.split(':')[1],
       learners = save.party.filter(
-        (partyMon) => roster?.[partyMon.key]?.pool?.some((entry) => entry.id === moveId) && !partyMon.moves.includes(moveId),
+        (partyMon) =>
+          roster?.[partyMon.key]?.pool?.some((entry) => entry.id === moveId || entry.name === wantedName) &&
+          !partyMon.moves.some((id) => id === moveId || id.split(':')[1] === wantedName),
       );
     if (!learners.length) {
       await sayP(["None of your Pokémon can learn that one, I'm afraid."], who);
