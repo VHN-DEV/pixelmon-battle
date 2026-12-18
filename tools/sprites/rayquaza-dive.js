@@ -11,14 +11,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
+const { ROWS, blankSheet, readMarkers, markerGrid, editJson, editJsonEntry, addToAnimData } = require('./sheets');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SOURCE = { anim: 'Attack', w: 176, h: 144, frames: [3, 4, 5, 6, 7, 8] }; // the frames at full stretch
 const FRAME = 192; // the Dive frames are square, room for the long body pointing any way
 const ANCHOR = { x: 96, y: 124 }; // where the shadow's centre (the engine's anchor) goes in a frame
 const LIFT = 22; // the body's middle sits this far above the anchor, where the engine takes a body to be
-const DURATIONS = [3, 3, 3, 3, 3, 3];
-const ROWS = 8; // the directions of a PMD sheet: Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft
+const DIVE = { w: FRAME, h: FRAME, durations: [3, 3, 3, 3, 3, 3], rush: null, hit: null, ret: null, file: 'Dive-Anim.png' };
 
 const sprites = (dex, file) => path.join(ROOT, 'public/assets/sprites', dex, file);
 const shinyDir = (dex) => path.join(ROOT, 'public/baked2/shiny', dex);
@@ -81,25 +81,6 @@ function copyFrame(source, col, row, target, to, dx, dy, what) {
     }
 }
 
-// ---------- markers, as the engine reads them (its hte(): last pixel of each colour, centroid of all) ----------
-
-function readMarkers(img, w, h, col, row) {
-  const found = {};
-  let sx = 0, sy = 0, n = 0;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const o = (((row * h + y) * img.width) + col * w + x) * 4, [r, g, b, a] = img.data.subarray(o, o + 4);
-      if (!a) continue;
-      sx += x, sy += y, n++;
-      if (r < 60 && g < 60 && b < 60) found.head = { x, y };
-      else if (r > 180 && g < 90 && b < 90) found.lh = { x, y };
-      else if (g > 180 && r < 90 && b < 90) found.center = { x, y };
-      else if (b > 180 && r < 90 && g < 90) found.rh = { x, y };
-    }
-  found.centroid = n ? { x: sx / n, y: sy / n } : { x: w / 2, y: h / 2 };
-  return found;
-}
-
 // ---------- one version ----------
 
 function build(job) {
@@ -108,7 +89,7 @@ function build(job) {
   // a shiny sheet has its normal sheet's shape, so the normal markers serve for both
   const offsets = readPng(sprites(job.dex, `${SOURCE.anim}-Offsets.png`)), shadows = readPng(sprites(job.dex, `${SOURCE.anim}-Shadow.png`));
   if (sheet.width % SOURCE.w || sheet.height !== SOURCE.h * ROWS) throw new Error(`${job.dex}: ${SOURCE.anim} is not ${SOURCE.w}x${SOURCE.h} frames`);
-  const blank = () => ({ width: FRAME * SOURCE.frames.length, height: FRAME * ROWS, data: new Uint8Array(FRAME * SOURCE.frames.length * FRAME * ROWS * 4) });
+  const blank = () => blankSheet(FRAME * SOURCE.frames.length, FRAME * ROWS);
   const anim = blank(), offs = blank(), shad = blank(), what = `${job.shiny ? 'shiny ' : ''}${job.dex}`;
   for (let row = 0; row < ROWS; row++) {
     const box = bodyBox(sheet, row);
@@ -124,77 +105,17 @@ function build(job) {
   if (job.shiny) {
     writePng(path.join(dir, 'Dive.png'), anim);
     const file = path.join(ROOT, 'public/baked2/shiny', `${job.dex}.json`);
-    const grid = (img) => Array.from({ length: ROWS }, (_, row) => SOURCE.frames.map((__, col) => readMarkers(img, FRAME, FRAME, col, row)));
-    editJson(file, (all) => (all.Dive = { offs: grid(offs), shad: grid(shad) }));
+    editJson(file, (all) => (all.Dive = { offs: markerGrid(offs, FRAME, FRAME), shad: markerGrid(shad, FRAME, FRAME) }));
   } else {
     writePng(sprites(job.dex, 'Dive-Anim.png'), anim);
     writePng(sprites(job.dex, 'Dive-Offsets.png'), offs);
     writePng(sprites(job.dex, 'Dive-Shadow.png'), shad);
-    addToAnimData(sprites(job.dex, 'AnimData.xml'));
+    addToAnimData(sprites(job.dex, 'AnimData.xml'), 'Dive', DIVE);
     editJsonEntry(path.join(ROOT, job.table), job.dex, (entry) => {
-      entry.anims.Dive = { w: FRAME, h: FRAME, durations: DURATIONS, rush: null, hit: null, ret: null, file: 'Dive-Anim.png' };
+      entry.anims.Dive = DIVE;
     });
   }
   console.log(`${what}: Dive, ${SOURCE.frames.length} frames x ${ROWS} directions`);
-}
-
-// ---------- the data files ----------
-
-/** Rewrites a whole JSON file, only if it is compact JSON that round-trips (so nothing else in it changes). */
-function editJson(file, change) {
-  const text = fs.readFileSync(file, 'utf8'), data = JSON.parse(text);
-  if (JSON.stringify(data) !== text) throw new Error(`${file} is not compact JSON: not rewriting it`);
-  change(data);
-  fs.writeFileSync(file, JSON.stringify(data));
-}
-
-/**
- * Changes one entry of a big table in place, as text: re-writing the whole file would reorder its number-like keys ("0384").
- */
-function editJsonEntry(file, key, change) {
-  let text = fs.readFileSync(file, 'utf8');
-  const head = `"${key}":{`, start = text.indexOf(head);
-  if (start < 0 || text.indexOf(head, start + 1) >= 0) throw new Error(`${file}: "${key}" not found once`);
-  const from = start + head.length - 1;
-  let end = from, depth = 0, inString = false;
-  for (; end < text.length; end++) {
-    const c = text[end];
-    if (inString) c === '\\' ? end++ : c === '"' && (inString = false);
-    else if (c === '"') inString = true;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) break;
-  }
-  const entry = JSON.parse(text.slice(from, end + 1));
-  if (JSON.stringify(entry) !== text.slice(from, end + 1)) throw new Error(`${file}: "${key}" is not compact JSON`);
-  change(entry);
-  text = text.slice(0, from) + JSON.stringify(entry) + text.slice(end + 1);
-  JSON.parse(text);
-  fs.writeFileSync(file, text);
-}
-
-/** Lists Dive in the sheet folder's AnimData.xml (SpriteCollab's description of the sheets), replacing an older Dive. */
-function addToAnimData(file) {
-  let xml = fs.readFileSync(file, 'utf8');
-  const nl = xml.includes('\r\n') ? '\r\n' : '\n';
-  xml = xml.replace(/\s*<Anim>\s*<Name>Dive<\/Name>[\s\S]*?<\/Anim>/, '');
-  const index = Math.max(...[...xml.matchAll(/<Index>(\d+)<\/Index>/g)].map((m) => +m[1])) + 1;
-  // Some sheets indent with tabs, some with spaces: one level is whatever </Anims> is indented by.
-  const close = xml.match(/\r?\n([ \t]+)<\/Anims>/);
-  if (!close) throw new Error(`${file}: </Anims> not found`);
-  const pad = (depth) => close[1].repeat(depth);
-  const block = [
-    `${pad(2)}<Anim>`,
-    `${pad(3)}<Name>Dive</Name>`,
-    `${pad(3)}<Index>${index}</Index>`,
-    `${pad(3)}<FrameWidth>${FRAME}</FrameWidth>`,
-    `${pad(3)}<FrameHeight>${FRAME}</FrameHeight>`,
-    `${pad(3)}<Durations>`,
-    ...DURATIONS.map((d) => `${pad(4)}<Duration>${d}</Duration>`),
-    `${pad(3)}</Durations>`,
-    `${pad(2)}</Anim>`,
-  ].join(nl);
-  xml = xml.replace(close[0], `${nl}${block}${close[0]}`);
-  fs.writeFileSync(file, xml);
 }
 
 for (const job of JOBS) build(job);

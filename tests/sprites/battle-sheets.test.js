@@ -1,0 +1,42 @@
+// The species whose battle animations were added after their first sheets (tools/sprites/mega-hawlucha.js, shiny-sheets.js) have all
+// of them both ways: a frame for every duration, the markers of every frame, and a shiny sheet with markers. One missing shiny sheet
+// is enough for a shiny to fight in its normal colours. And the outline a baked sheet gets.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { readPng } = require('../../tools/sprites/png.js');
+const { readMarkers, bakeSheet } = require('../../tools/sprites/sheets.js');
+
+const publicFile = (...parts) => path.join(__dirname, '../../public', ...parts);
+const readJson = (...parts) => JSON.parse(fs.readFileSync(publicFile(...parts), 'utf8'));
+const table = readJson('adventure/anims.json');
+
+for (const [dex, name] of [['0254-0001', 'Mega Sceptile'], ['0701-0001', 'Mega Hawlucha'], ['1021', 'Raging Bolt']])
+  test(`${name} has every battle animation, normal and shiny`, () => {
+    const { anims } = table[dex], shiny = readJson('baked2/shiny', `${dex}.json`);
+    for (const key of ['Idle', 'Walk', 'Attack', 'Shoot', 'Charge', 'Swing', 'Double', 'Hop', 'Rotate', 'Hurt', 'Sleep']) assert.ok(anims[key], `no ${key}`);
+    for (const [key, { w, h, durations, file, copyOf }] of Object.entries(anims)) {
+      if (copyOf) continue;
+      const sheet = readPng(publicFile('assets/sprites', dex, file)), shinySheet = readPng(publicFile('baked2/shiny', dex, `${key}.png`));
+      assert.deepStrictEqual([shinySheet.width, shinySheet.height], [sheet.width, sheet.height], `${key}: the shiny sheet's size`);
+      assert.strictEqual(sheet.width, w * durations.length, `${key}: a frame for every duration`);
+      const offsets = readPng(publicFile('assets/sprites', dex, file.replace('-Anim', '-Offsets')));
+      for (let row = 0; row < sheet.height / h; row++)
+        for (let col = 0; col < durations.length; col++) {
+          const markers = readMarkers(offsets, w, h, col, row);
+          assert.ok(markers.center && markers.head && markers.lh && markers.rh, `${key}: markers of frame ${col}, row ${row}`);
+          assert.deepStrictEqual(shiny[key].offs[row][col].center, markers.center, `${key}: shiny markers of frame ${col}, row ${row}`);
+        }
+    }
+  });
+
+test('bakeSheet puts a line round the body and keeps it inside its frame', () => {
+  const sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
+  const paint = (x, y) => sheet.data.set([200, 0, 0, 255], (y * 8 + x) * 4);
+  paint(1, 1), paint(3, 2); // in the first 4x4 frame: one pixel inside, one on its right edge
+  const baked = bakeSheet(sheet, 4, 4), at = (x, y) => baked.data.subarray((y * 8 + x) * 4, (y * 8 + x) * 4 + 4).join();
+  assert.strictEqual(at(1, 1), '200,0,0,255');
+  assert.deepStrictEqual([at(0, 1), at(2, 1), at(1, 0), at(1, 2)], Array(4).fill('26,16,24,255'));
+  assert.deepStrictEqual([at(3, 2), at(4, 2)], ['0,0,0,0', '0,0,0,0']); // the edge pixel is gone, and the next frame untouched
+});
