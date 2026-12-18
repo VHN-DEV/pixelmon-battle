@@ -4,8 +4,9 @@
 //              beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading (fade: four
 //              frames of flare and body, thinner and thinner);
 //   hydroPump: its "Hidrobomba" beam in three frames: the orb at the mouth (orb), the jet (body tiles), the foaming head (head);
-//   shadowBall, zap (B + Down's electric lash and its crystal burst), sphere (B + Down's marking sphere and its flares) and
-//   waterPulse (the B move's ball of water): see PIECES.
+//   shadowBall, zap (B + Down's electric lash and its crystal burst), sphere (B + Down's marking sphere and its flares),
+//   waterPulse (the B move's ball of water), whirl (a whirlwind of wind and one of sand), halo (the ring rising off the head) and
+//   shock (a cyan shock wave): see PIECES.
 // The sheet draws each beam from the left (the mouth) to the right. A piece is [atlas x, y, w, h, pivot x, y]: its pivot is the point
 // put on the beam's line: the flares', starts', orbs' and bodies' at their left end (an orb's at its middle), a head's where it meets
 // the target, a spark's at its middle.
@@ -71,6 +72,24 @@ const PIECES = {
   // the B move's Hydro Pump, a ball of water with its trail behind it (Water Pulse): four frames, pivot in the middle of the ball at
   // its front
   waterPulse: { blob: [[194, 1608, 68, 22], [291, 1607, 106, 34], [423, 1609, 106, 30], [564, 1609, 96, 26]].map((r) => [r, [r[0] + r[2] - r[3] / 2, r[1] + r[3] / 2]]) },
+  // two whirlwinds of the same three frames, one of wind and water (Twister), one of sand (Sandstorm): pivot in the middle of the
+  // bottom, where it stands
+  whirl: {
+    wind: [[2424, 1248, 73, 48], [2524, 1249, 71, 47], [2613, 1248, 74, 48]].map((r) => [r, [r[0] + r[2] / 2, 1296]]),
+    sand: [[2496, 1310, 73, 48], [2596, 1311, 71, 47], [2685, 1310, 74, 48]].map((r) => [r, [r[0] + r[2] / 2, 1358]]),
+  },
+  // the halo over Lugia's head, eight frames rising off it and shrinking (Calm Mind): pivot on the top of the head under it, in the
+  // middle of the ring. Lugia's pose under it is the same in every frame and in the bare one at x 654: the halo is what differs
+  // from that one.
+  halo: {
+    ring: [103, 172, 241, 310, 378, 447, 516, 585].map((x) => [[x, 1195, 64, 48], [x + 32, 1237], 654 - x]),
+  },
+  // a cyan shock wave, six frames running out to the right, growing, then breaking up (Hyper Voice): pivot in the middle
+  shock: {
+    arc: [[1348, 812, 29, 33], [1410, 799, 38, 60], [1468, 774, 50, 110], [1531, 766, 59, 126], [1596, 766, 38, 126], [1644, 788, 13, 82]].map(
+      (r) => [r, [r[0] + r[2] / 2, 829]],
+    ),
+  },
 };
 
 const sheet = readPng(SHEET);
@@ -79,12 +98,20 @@ const isBackground = (x, y) => {
   return sheet.data[o] === BACKGROUND[0] && sheet.data[o + 1] === BACKGROUND[1] && sheet.data[o + 2] === BACKGROUND[2];
 };
 
-/** The region [x, y, w, h] cut tight to the pixels in it that are not the background. */
-function tight([x, y, w, h]) {
+const samePixel = (x, y, x2) => {
+  const o = (y * sheet.width + x) * 4, o2 = (y * sheet.width + x2) * 4;
+  return [0, 1, 2].every((c) => sheet.data[o + c] === sheet.data[o2 + c]);
+};
+/** Whether the sheet's pixel (x, y) is the effect's: not the background, nor (with `bare`) the same as the pixel `bare` to its
+ *  right, in a copy of the frame without the effect. */
+const isEffect = (x, y, bare) => !isBackground(x, y) && !(bare && samePixel(x, y, x + bare));
+
+/** The region [x, y, w, h] cut tight to the effect's pixels in it. */
+function tight([x, y, w, h], bare) {
   let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
   for (let yy = y; yy < y + h; yy++)
     for (let xx = x; xx < x + w; xx++)
-      if (!isBackground(xx, yy)) [x0, y0, x1, y1] = [Math.min(x0, xx), Math.min(y0, yy), Math.max(x1, xx), Math.max(y1, yy)];
+      if (isEffect(xx, yy, bare)) [x0, y0, x1, y1] = [Math.min(x0, xx), Math.min(y0, yy), Math.max(x1, xx), Math.max(y1, yy)];
   if (x1 < 0) throw new Error(`nothing in [${x}, ${y}, ${w}, ${h}]`);
   return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
 }
@@ -92,7 +119,7 @@ function tight([x, y, w, h]) {
 // Shelf packing, in the order above, 1 px apart.
 const cuts = [];
 for (const [move, kinds] of Object.entries(PIECES))
-  for (const [kind, list] of Object.entries(kinds)) list.forEach(([region, pivot]) => cuts.push({ move, kind, from: tight(region), pivot }));
+  for (const [kind, list] of Object.entries(kinds)) list.forEach(([region, pivot, bare]) => cuts.push({ move, kind, from: tight(region, bare), pivot, bare }));
 let shelfX = 0, shelfY = 0, shelfH = 0;
 for (const cut of cuts) {
   const [, , w, h] = cut.from;
@@ -103,10 +130,10 @@ for (const cut of cuts) {
 }
 const atlas = { width: ATLAS_W, height: shelfY + shelfH, data: new Uint8Array(ATLAS_W * (shelfY + shelfH) * 4) };
 const json = {};
-for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], at: [ax, ay] } of cuts) {
+for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, ay] } of cuts) {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      if (isBackground(sx + x, sy + y)) continue;
+      if (!isEffect(sx + x, sy + y, bare)) continue;
       const o = ((sy + y) * sheet.width + sx + x) * 4;
       atlas.data.set(sheet.data.subarray(o, o + 3), ((ay + y) * ATLAS_W + ax + x) * 4);
       atlas.data[((ay + y) * ATLAS_W + ax + x) * 4 + 3] = 255;

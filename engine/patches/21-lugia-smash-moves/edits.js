@@ -80,4 +80,35 @@ module.exports = [
     find: 'let m=O(x),M=m.y-66*n;if(g<0){',
     replace: 'let m=O(x),M=m.y-66*n;if(pbLsSmash(e)){pbLsFutureStrike(y,e,m,g,p);return}if(g<0){',
   },
+  {
+    // Twister (dragonair's): the sheet's whirlwind of wind in place of the engine's twisting funnel, its back half and its front
+    // (the swirl on the ground and the whip of the tail stay).
+    find: 'y:()=>i.y-.7,draw:(p,g)=>{i.on&&Cna(p,i,n,g,-1)}',
+    replace: 'y:()=>i.y-.7,draw:(p,g)=>{i.on&&!pbLsSmash(e)&&Cna(p,i,n,g,-1)}',
+  },
+  {
+    find: 'y:()=>i.y+.7,draw:(p,g)=>{i.on&&Cna(p,i,n,g,1)}',
+    replace: 'y:()=>i.y+.7,draw:(p,g)=>{i.on&&(pbLsSmash(e)?pbLsTwister(p,i,g):Cna(p,i,n,g,1))}',
+  },
+  {
+    // Sandstorm (dugtrio's): the sheet's whirlwind of sand in place of the engine's funnel.
+    find: 'draw:(u,c)=>kss(u,o,c)})',
+    replace: 'draw:(u,c)=>pbLsSmash(e)?pbLsSandstorm(u,o,c):kss(u,o,c)})',
+  },
+  {
+    // Calm Mind (articunoGRG's): how far it has gathered (o.pbK), for the sheet's halo, drawn over the dimming (the pool, the
+    // drops, the eyes and the ring of light stay).
+    find: 'let c=(u+1)/f;o.pool=V0(_1(u,0,14))',
+    replace: 'let c=(u+1)/f;o.pbK=c,o.pool=V0(_1(u,0,14))',
+  },
+  {
+    find: 'h=a.visual({layer:"top",draw:f=>{ps(f,[40,24,90],.12*o.dim)}})',
+    replace: 'h=a.visual({layer:"top",draw:f=>{ps(f,[40,24,90],.12*o.dim);pbLsSmash(e)&&pbLsCalmMind(f,e,o,a.tick)}})',
+  },
+  {
+    // Hyper Voice (gardevoirD's): the sheet's shock wave running at the target in place of each of the engine's rings (the dust,
+    // the pebbles and the hits stay).
+    find: 'for(let g of h)G3s(y,g,r,l,p);',
+    replace: 'for(let g of h)pbLsSmash(e)?pbLsShock(y,e,s,g):G3s(y,g,r,l,p);',
+  },
 ];

@@ -15,6 +15,9 @@
 //   Future Sight (articunoGRG's): B + Down's marking sphere grows at the mouth and flies on an arc to the target, flaring there
 //     (in place of the engine's afterimages rising); as the strike comes, the sphere hangs high over the target, drops onto it and
 //     bursts, its flares spreading.
+//   Twister (dragonair's) and Sandstorm (dugtrio's): the sheet's whirlwind, of wind and of sand, in place of the engine's funnel.
+//   Calm Mind (articunoGRG's): the sheet's halo comes down onto the head as it gathers and rises off it as the eyes flash.
+//   Hyper Voice (gardevoirD's): the sheet's shock wave runs at the target in place of each of the engine's rings.
 // Rules, timing, sounds, particles and hits stay the engine's; only the drawing changes, and only for the skin. Until the atlas has
 // loaded the engine draws its own.
 // The pieces are drawn at the sprite's own scale (the fighter's scale: battle units a sheet pixel), as the sheet's artist sized them
@@ -266,4 +269,79 @@ function pbLsFutureStrike(ctx, f, m, g, t) {
   pbLsPieceAt(ctx, fx.ball[g < 6 ? 2 : 4], m, k * (1.2 + 1.4 * u));
   fx.flare.forEach((flare, i) => pbLsPieceAt(ctx, flare, { x: m.x, y: m.y + (i - 1) * 9 * k * (1 + u) }, k * (1 + u)));
   ctx.restore();
+}
+
+/**
+ * One of the sheet's whirlwinds (`frames`, turning every 3 ticks) standing at (x, y), `h` high, its top `lean` across per unit up,
+ * `wide` times as wide as its height makes it.
+ */
+function pbLsWhirl(ctx, frames, x, y, h, t, lean = 0, wide = 1) {
+  const piece = pbLsFrame(frames, t, 3), s = h / piece[3];
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(x, y);
+  ctx.transform(1, 0, -lean, 1, 0, 0);
+  ctx.scale(s * wide, s);
+  pbLsPiece(ctx, piece, 0);
+  ctx.restore();
+}
+
+/** Twister's whirlwind `w` (x, y, H: its height, lean, k: how far it has risen or died down) as the sheet's whirlwind of wind. */
+function pbLsTwister(ctx, w, t) {
+  if (w.k <= 0.03 || w.H < 2) return;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, 1.5 * w.k);
+  pbLsWhirl(ctx, PB_LS_FX.data.whirl.wind, w.x, w.y, w.H, t, w.lean);
+  ctx.restore();
+}
+
+/**
+ * Sandstorm's funnel `o` (x, y, k: how far it has risen, burst: from 1 as it bursts to 2) as the sheet's whirlwind of sand, the
+ * engine's size: 50 high, as it bursts a little higher, much wider and fading.
+ */
+function pbLsSandstorm(ctx, o, t) {
+  if (o.k <= 0.02) return;
+  const burst = Math.max(0, o.burst - 1);
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, o.k * 1.2) * (o.burst > 1 ? Math.max(0, 1 - burst) : 1);
+  pbLsWhirl(ctx, PB_LS_FX.data.whirl.sand, o.x, o.y, 50 * o.k * (1 + burst * 0.3), t, 0, 1 + burst * 1.2);
+  ctx.restore();
+}
+
+/**
+ * Calm Mind's halo over the head of `f`, from the move's state `o` (pbK: how far it has gathered, ring: the tick its eyes flash or
+ * -1): while it gathers, the sheet's frames backwards, a small ring high up coming down and widening onto the head; it stays there
+ * until the eyes flash, then rises off it and shrinks away (the frames forwards).
+ */
+function pbLsCalmMind(ctx, f, o, tick) {
+  const rings = PB_LS_FX.data.halo.ring, last = rings.length - 1, k = o.pbK || 0;
+  let i, alpha = 1;
+  if (o.ring >= 0) {
+    const age = tick - o.ring;
+    if (age >= 3 * rings.length) return;
+    i = Math.floor(age / 3);
+    alpha = 1 - age / (3 * rings.length);
+  } else {
+    if (k <= 0) return;
+    i = Math.max(0, last - Math.floor(k * rings.length));
+    alpha = Math.min(1, k * 4);
+  }
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  pbLsPieceAt(ctx, rings[i], pbLmHeadTip(f, { x: 0, y: -1 }) || f.pt('head'), f.scale);
+  ctx.restore();
+}
+
+/**
+ * Hyper Voice's wave `w` (x, y: the mouth it left; fx, fy: the ground under the user; r: how far it has run; t of n ticks; j: the
+ * first, second or third) as the sheet's shock wave running at the target from the mouth, `r` out, a frame further on (bigger,
+ * then breaking up) as it runs; each wave a little bigger than the last.
+ */
+function pbLsShock(ctx, f, foe, w) {
+  const u = w.t / w.n, arcs = PB_LS_FX.data.shock.arc;
+  if (u >= 1 || w.t < 0) return;
+  w.pbAng ??= Math.atan2(foe.y - w.fy, foe.x - w.fx); // the way to the target as the wave left
+  const c = Math.cos(w.pbAng), s = Math.sin(w.pbAng) * 0.78; // the engine's waves are ellipses 0.78 as deep as wide
+  const piece = arcs[Math.min(arcs.length - 1, Math.floor(u * arcs.length))];
+  pbLsPieceTurned(ctx, piece, { x: w.x + c * w.r, y: w.y + s * w.r }, Math.atan2(s, c), f.scale * (1.2 + 0.2 * w.j));
 }
