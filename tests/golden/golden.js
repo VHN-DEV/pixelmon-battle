@@ -25,7 +25,7 @@ async function playScenarioInPage(scenario, limits) {
   const teams = scenario.teams.map((team, index) => {
     const unknown = team.mons.filter((key) => !roster.INFO[key]);
     if (unknown.length) throw new Error(`${scenario.name}: unknown species ${unknown.join(', ')}`);
-    // the shape src/js/main.js gives a bot's team
+    // the shape src/demo/js/main.js gives a bot's team
     return {
       name: `Bot ${index}`,
       trainer: team.trainer,

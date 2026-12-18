@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site');
 const BASE = (process.env.BASE || '/pixelmon-battle/').replace(/\/?$/, '/');
-const LEAVE_OUT = ['baked2/shiny/', 'models3d/'];   // 509 MB + 221 MB. Without them the builder shows no ✨ and no 3D (src/js/main.js)
+const LEAVE_OUT = ['baked2/shiny/', 'models3d/'];   // 509 MB + 221 MB. Without them the builder shows no ✨ and no 3D (src/demo/js/main.js)
 const LIMIT = 1024 ** 3;
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 

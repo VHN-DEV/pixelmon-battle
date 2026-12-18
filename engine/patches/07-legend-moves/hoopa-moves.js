@@ -3,7 +3,7 @@
 // it lowers Hoopa's Defense. Hyperspace Hole: Hoopa opens a ring before it and one behind the target, reaches into the first and
 // its glowing fist comes out of the second to strike (in the movie Hoopa cannot pass through its own rings, only reach through
 // them). Neither misses (the moves' sureHit), and both break through Protect, as in the games. (Hoopa's summoning of legendaries
-// through its rings is a battle mechanic of the game's own, on its own button: src/js/hyperspace-hole.js.)
+// through its rings is a battle mechanic of the game's own, on its own button: src/demo/js/hyperspace-hole.js.)
 
 const PB_HF = { gold: [255, 207, 58], goldDark: [168, 116, 26], hole: [70, 20, 110], arm: [92, 54, 140], armDark: [40, 18, 70] };
 const PB_HF_STOPS = {

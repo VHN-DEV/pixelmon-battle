@@ -3,7 +3,7 @@
 // - b.pbVersus: at the start, each side's trainers in a band sliding in from its edge, VS between them and WHO WINS? below; held
 //   while the intro has time, it slides out as the Pokémon come out of their balls, just before FIGHT!;
 // - b.pbCutIns: [{ side, title, name, dex, color, frame }], a smaller band with the Pokémon's portrait sliding in from its side
-//   when it Mega Evolves, Gigantamaxes or uses its signature mechanic or move (src/js/cut-ins.js lists them).
+//   when it Mega Evolves, Gigantamaxes or uses its signature mechanic or move (src/demo/js/cut-ins.js lists them).
 // Sizes are in layout px (the engine's F0: 1920x1080 landscape, 1080x1920 upright), each given as [landscape, upright].
 
 /** Back-out easing (overshoots, then settles at 1), as the engine's HUD bands land. */

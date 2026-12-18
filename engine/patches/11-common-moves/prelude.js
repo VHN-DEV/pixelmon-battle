@@ -11,7 +11,7 @@
 //
 // Shared with patch 07 (its prelude comes first): pbLmBody, pbLmAngle, pbLmStage, pbLmSay, pbLmPose, pbLmCanHit, pbHsDrawHeart, ...
 
-/** Each type's colour, [r, g, b], as the page's type badges have it (src/js/main.js TC). */
+/** Each type's colour, [r, g, b], as the page's type badges have it (src/demo/js/main.js TC). */
 const PB_CM_TYPE_RGB = {
   normal: [168, 168, 120],
   fire: [240, 128, 48],

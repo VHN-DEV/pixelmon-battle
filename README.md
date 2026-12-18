@@ -51,15 +51,16 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── chambers/          Câu đố chamber (máy chủ mở phòng, nên bản demo không dùng tới)
 │   ├── doll/              Trình tạo trainer
 │   ├── styles/            CSS của web: style.css, phone.css, looks/ (các giao diện)
-│   ├── css/
-│   │   ├── main.css       Giao diện riêng của trang chính
-│   │   ├── royale.css
-│   │   └── adventure.css
-│   └── js/
-│       ├── main.js        Logic trang chính: builder, đội bot, trận đấu, màn lật thẻ, thống kê
-│       ├── royale.js      Logic Battle Royale
-│       ├── adventure.js   Mở Adventure ngay khi vào trang
-│       └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, mọi sự kiện phụ)
+│   └── demo/              Code riêng của bản demo (khi build được nén thành bản .min)
+│       ├── css/
+│       │   ├── main.css   Giao diện riêng của trang chính
+│       │   ├── royale.css
+│       │   └── adventure.css
+│       └── js/
+│           ├── main.js    Logic trang chính: builder, đội bot, trận đấu, màn lật thẻ, thống kê
+│           ├── royale.js  Logic Battle Royale
+│           ├── adventure.js   Mở Adventure ngay khi vào trang
+│           └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, mọi sự kiện phụ)
 │
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder
@@ -95,7 +96,7 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 
 - Chỉ sửa trong `src/`, không sửa `dist/`, vì thư mục này bị xoá và tạo lại mỗi lần build.
 - Engine nạp file theo đường dẫn của web (`/assets/…`, `/audio/…`), nên các thư mục con trong `public/` phải giữ đúng tên như trên web.
-- Trang của game dùng `/css/…` và `/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
+- Trang của game dùng `/demo/css/…` và `/demo/js/…`; khi build, các đường dẫn này được đổi sang bản `.min`.
 
 ### Ghi công hình
 

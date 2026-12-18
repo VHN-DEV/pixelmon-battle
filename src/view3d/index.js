@@ -1,4 +1,4 @@
-// The 3D battle view. app.js (and the demo's src/js/main.js) import this module when the 3D view is on, check supported(), call
+// The 3D battle view. app.js (and the demo's src/demo/js/main.js) import this module when the 3D view is on, check supported(), call
 // make3DView(canvas, battle, engine, opts) and use the view it returns as the battle's renderer instead of the 2D view (app.js also keeps
 // it as window.pb3d), until they call its dispose(). The 2D battle runs as before; every frame the view copies its state into a three.js
 // scene: the floor (the 2D ground painted on a texture, or a 3D arena from arenas/), each fighter as a model (Mon) or a flat card,

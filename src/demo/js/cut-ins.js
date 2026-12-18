@@ -3,7 +3,7 @@
 // mechanic (Ultra Burst, Multitype…) or its signature move (Psystrike, Pyro Ball…). This module says when; engine patch
 // 20-battle-cut-ins draws them (b.pbVersus, b.pbCutIns).
 // Used by main.js: installCutIns at the battle's start (its tick every frame), showCutIn from useSig.
-import { SIGNATURE_MOVES } from '/js/signature-moves.js';
+import { SIGNATURE_MOVES } from '/demo/js/signature-moves.js';
 
 /** The engine's Mega sequences log each change (b.megaLog: side, the form's name, gmax for G-Max); the title each one shows. */
 function megaTitle(entry) {

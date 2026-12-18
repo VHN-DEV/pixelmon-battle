@@ -13,7 +13,7 @@ const POLL_MS = 500;
 const PAGES = [
   { name: 'builder', path: '/index.html', ready: `document.querySelectorAll('img').length > 20` },
   { name: 'royale', path: '/royale.html', ready: `document.getElementById('loading').hidden` },
-  // the adventure page opens the adventure by itself and removes its cover once the adventure screen shows (src/js/adventure.js);
+  // the adventure page opens the adventure by itself and removes its cover once the adventure screen shows (src/demo/js/adventure.js);
   // the overworld then loads behind a "Loading the adventure…" drawn on its canvas (no DOM to wait on), hence the longer settle
   { name: 'adventure', path: '/adventure.html', ready: `!document.getElementById('advDemoCover')`, settleMs: 15_000 },
 ];
