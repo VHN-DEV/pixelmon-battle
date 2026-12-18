@@ -173,4 +173,9 @@ module.exports = [
     prelude: [fileOf('21-lugia-smash-moves', 'prelude.js')],
     edits: require('./21-lugia-smash-moves/edits'),
   },
+  {
+    name: '22-aegislash-blade',
+    summary: "Aegislash is drawn in its Blade Forme while its Stance Change has it there: only its stats changed, its sheets were never loaded.",
+    edits: require('./22-aegislash-blade/edits'),
+  },
 ];
