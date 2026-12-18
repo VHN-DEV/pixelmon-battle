@@ -43,6 +43,14 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── index.html         Trang chính: chọn đội, chọn chế độ, vào trận
 │   ├── royale.html        Battle Royale (bản chép trang của web, đọc đội từ trang chính)
 │   ├── adventure.html     Asterra Adventure (bản chép trang chủ của web)
+│   ├── game/              app.js (ứng dụng của web: màn hình trận, Adventure…) và các module chỉ nó dùng: i18n, wiki, dojo…
+│   ├── shared/            Module mà code của trang chính cũng dùng: roster, audio, gmax, balance, controls…
+│   ├── online/            Phần chỉ chạy khi có máy chủ của web (league, tickets, stream, broadcast…): bản demo không dùng tới
+│   ├── adventure/         Asterra Adventure: bản đồ, cốt truyện, hình vẽ, menu
+│   ├── view3d/            Trận đấu 3D
+│   ├── chambers/          Câu đố chamber (máy chủ mở phòng, nên bản demo không dùng tới)
+│   ├── doll/              Trình tạo trainer
+│   ├── styles/            CSS của web: style.css, phone.css, looks/ (các giao diện)
 │   ├── css/
 │   │   ├── main.css       Giao diện riêng của trang chính
 │   │   ├── royale.css
