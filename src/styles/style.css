@@ -2002,13 +2002,6 @@ kbd.glyph { padding: 1px 3px; line-height: 0; } .psglyph { vertical-align: middl
 .acctdel input { width: 100%; margin: 6px 0; }
 .acctdel .danger { background: #c03030; border-color: #ff7070; color: #fff; font-weight: 800; }
 .acctdel .danger:disabled { opacity: .45; }
-/* League titles beside names (web/league.js, server/league.mjs): Gym Leader / Elite Four from the PB Discord roles */
-.league { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
-.league img { width: 1.3em; height: 1.3em; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45)); }
-.league.small { gap: 0; margin-left: 4px; }
-/* VS intro: the name and its badge on one line */
-.iname .league img { width: 1em; height: 1em; } .iname .league { margin-left: 6px; }
-.iname:has(.league) { white-space: nowrap; }
 
 /* Catch & Evolve cups (web/app.js ceMe) */
 .ceme .cehead { display: block; font-size: 1.05em; margin-bottom: 4px; }

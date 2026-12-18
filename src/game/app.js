@@ -94,7 +94,6 @@ import {
 } from '/shared/audio.js';
 import { startBroadcast } from '/online/broadcast.js';
 import { startStream } from '/online/stream.js';
-import { leagueTag } from '/online/league.js';
 import { abilityText } from '/shared/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
 import { itemIconURL } from '/shared/itemicons.js';
@@ -1330,14 +1329,9 @@ function cupEmblem(win, big = false) {
     badge
   );
 }
-// appendLeagueTags: appends the league tag (league.js) of each player that has one, small when asked or when there are several.
 // appendCupEmblems: appends a cupEmblem per tournament win. placingBadge: a season placing badge (#1, #2, #3), titled with the
 // season and format. appendPlacings: appends the placing badges, newest season first, then best place first.
-const appendLeagueTags = (element, players, small = false) => {
-    const tags = (players || []).map((player) => leagueTag(player?.league, small || players.length > 1)).filter(Boolean);
-    tags.length && element.append(...tags);
-  },
-  appendCupEmblems = (element, wins) => {
+const appendCupEmblems = (element, wins) => {
     for (const win of wins || []) element.append(cupEmblem(win));
   },
   placingBadge = (placing, big = false) => {
@@ -8071,7 +8065,6 @@ function renderVsIntro(setup) {
       return (
         sideTeams.length === 1 && applyNameColor(names, sideTeams[0].look),
         nameBox.append(names),
-        appendLeagueTags(nameBox, sideTeams),
         sideTeams.length === 1 && appendCupEmblems(nameBox, isMine ? me.trophies : setup.opp?.trophies),
         emblem && sideTeams.length === 1 && nameBox.append(tierEmblem(emblem)),
         box.append(
@@ -9279,7 +9272,7 @@ function renderControls() {
       const fighter = battle.fighters[side],
         box = el('div', 'side' + (side === match.side ? ' you' : '')),
         who = el('div', 'who');
-      (who.append(el('span', 'tn', match.teams[side]?.name || '')), appendLeagueTags(who, [match.teams[side]], true));
+      who.append(el('span', 'tn', match.teams[side]?.name || ''));
       const balls = el('span', 'balls');
       for (const mon of battle.teams[side]?.mons || [])
         balls.append(el('i', mon.fainted ? 'out' : statusOf(mon) ? 'st-' + statusOf(mon) : ''));
@@ -11881,8 +11874,7 @@ function showPlayerCard(card) {
     nameTag = el('span', '', card.name);
   (applyNameColor(nameTag, card.look), heading.append(nameTag), plate.append(heading));
   const badges = el('div', 'pcwho');
-  (appendLeagueTags(badges, [card]),
-    card.title && badges.append(el('span', 'ptitle', card.title)),
+  (card.title && badges.append(el('span', 'ptitle', card.title)),
     appendCupEmblems(badges, card.trophies),
     appendPlacings(badges, card.placings),
     badges.append(el('span', 'muted small', `${card.battles} battle${card.battles === 1 ? '' : 's'}`)),
@@ -12966,8 +12958,6 @@ function renderBoard(board) {
         const face = boardTrainer(row, 'pface'),
           nameTag = el('span', 'pname', row.name);
         row.look && applyNameColor(nameTag, row.look);
-        const league = leagueTag(row.league, true);
-        league && nameTag.append(league);
         const tierTag = el('span', 'tier', row.rankName);
         return (
           (tierTag.dataset.tier = row.tier),
@@ -13009,7 +12999,6 @@ function renderBoard(board) {
       (nameCell.append(face, row.name + (row.you ? ' (you)' : '')),
         (nameCell.title = `${row.name}'s player card`),
         (nameCell.onclick = () => openPlayerCard(row.name)),
-        appendLeagueTags(nameCell, [row]),
         appendCupEmblems(nameCell, row.trophies),
         row.emblem && nameCell.append(tierEmblem(row.emblem)),
         row.title && nameCell.append(el('span', 'ptitle', row.title)),
