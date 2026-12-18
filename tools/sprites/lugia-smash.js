@@ -4,8 +4,10 @@
 //
 // Each of the engine's anims for Lugia (0249) keeps its cell size, frame count and durations (public/assets/sprites/anims.json; the
 // skin's copy is public/adventure/anims.json 0249s; moves time their hits by frame), each frame drawn by a Smash pose (FRAMES): the
-// right-facing pose for Down, DownRight, Right and UpRight,
-// mirrored for Up, UpLeft, Left and DownLeft, as the sheet has no front or back views.
+// right-facing pose for DownRight and Right, mirrored for Left and DownLeft. The sheet has no front or back views, so Down, UpRight,
+// Up and UpLeft (PMD_ROWS) are PMD Lugia's own frames (public/assets/sprites/0249, the same table), in the sheet's colours: the sheet
+// draws Lugia in PMD's palette cut to 5 bits a channel (255 → 248), so each colour is the PMD one with its low 3 bits cleared.
+// Their markers are the engine's for PMD Lugia (public/baked2/shiny/0249.json, the normal sheets' markers).
 //
 //   normal: public/baked2/0249s/<Anim>.png and its markers in public/baked2/0249s.json
 //   shiny:  public/baked2/shiny/0249s/<Anim>.png and public/baked2/shiny/0249s.json, recoloured as the sheet's own shiny Lugia
@@ -32,6 +34,8 @@ const BREATH = new Set(['181,239,255', '41,209,224', '223,255,255']); // the gus
 const OUTLINE = [26, 16, 24];
 const LIFT = 8; // how far above the ground a flying pose's lowest pixel is
 const MIRRORED = [false, false, false, false, true, true, true, true]; // Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft
+const PMD_ROWS = new Set([0, 3, 4, 5]); // Down, UpRight, Up, UpLeft: PMD Lugia's frames
+const PMD_MARKERS = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/shiny/${SOURCE_DEX}.json`), 'utf8'));
 const SHINY_ICONS = { normal: [2344, 2896], shiny: [2394, 2896], w: 44, h: 56 }; // the sheet's normal and shiny Lugia, same pose
 
 // The poses used, [x, y, w, h] on the sheet, by the sheet's own headings.
@@ -111,11 +115,26 @@ function bakeCell(img, cx, cy, w, h) {
   for (const o of edge) img.data.set([...OUTLINE, 255], o);
 }
 
+/** PMD Lugia's frame (col, row) of an anim's sheet into the same cell of img, its colours cut to the sheet's 5 bits a channel. */
+function copyPmdCell(img, pmd, w, h, col, row) {
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const s = ((row * h + y) * pmd.width + col * w + x) * 4;
+      if (!pmd.data[s + 3]) continue;
+      const o = ((row * h + y) * img.width + col * w + x) * 4;
+      img.data.set([pmd.data[s] & 0xf8, pmd.data[s + 1] & 0xf8, pmd.data[s + 2] & 0xf8, 255], o);
+    }
+}
+
 /** An anim's baked sheet (frames across, the 8 directions down) and its markers, in the cell the table gives it. */
 function buildAnim(name, { w, h, durations }) {
   const { poses: boxes, flying } = FRAMES[name];
   if (boxes.length !== durations.length) throw new Error(`${name}: ${boxes.length} poses for ${durations.length} frames`);
   const poses = boxes.map(cutPose);
+  // PMD's frames for the rows it has 8 directions of (its Sleep is one row, the same every way: the Smash pose sleeps in all 8)
+  const pmd = readPng(path.join(ROOT, `public/assets/sprites/${SOURCE_DEX}/${name}-Anim.png`));
+  if (pmd.width !== w * poses.length) throw new Error(`${name}: PMD sheet is not ${poses.length} frames of ${w}x${h}`);
+  const pmdRows = pmd.height === h * MIRRORED.length ? PMD_ROWS : new Set();
   const ground = h - 3; // the foot line, near the cell's foot: the tallest pose stands clear of the top
   const img = { width: w * poses.length, height: h * MIRRORED.length, data: new Uint8Array(w * poses.length * h * MIRRORED.length * 4) };
   const offs = [], shad = [];
@@ -123,6 +142,13 @@ function buildAnim(name, { w, h, durations }) {
     offs.push([]);
     shad.push([]);
     poses.forEach((pose, col) => {
+      if (pmdRows.has(row)) {
+        copyPmdCell(img, pmd, w, h, col, row);
+        bakeCell(img, col * w, row * h, w, h);
+        offs[row].push(PMD_MARKERS[name].offs[row][col]);
+        shad[row].push(PMD_MARKERS[name].shad[row][col]);
+        return;
+      }
       const top = ground - (flying ? LIFT : 0) - pose.h;
       // The centroid on the cell's middle, unless that would cut the pose (a wing's sweep trailing far ahead).
       const left = Math.min(Math.max(1, Math.round(w / 2 - pose.centroid.x)), w - 1 - pose.w);
@@ -159,11 +185,14 @@ function learnShiny() {
   return new Map([...counts].map(([from, seen]) => [from, [...seen].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number)]));
 }
 
-function recolour(img, colours) {
+/** img with each colour the map has replaced; `unmapped` collects the colours it lacks (outline aside). */
+function recolour(img, colours, unmapped = new Set()) {
   const out = { ...img, data: Uint8Array.from(img.data) };
   for (let o = 0; o < out.data.length; o += 4) {
-    const to = out.data[o + 3] && colours.get(`${out.data[o]},${out.data[o + 1]},${out.data[o + 2]}`);
+    if (!out.data[o + 3]) continue;
+    const key = `${out.data[o]},${out.data[o + 1]},${out.data[o + 2]}`, to = colours.get(key);
     if (to) out.data.set(to, o);
+    else if (key !== OUTLINE.join(',')) unmapped.add(key);
   }
   return out;
 }
@@ -171,14 +200,15 @@ function recolour(img, colours) {
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[SOURCE_DEX].anims;
 const files = new Map(Object.values(table).filter((a) => a.file).map((a) => [a.file.replace('-Anim.png', ''), a]));
 const shinyColours = learnShiny();
-const markers = {};
+const markers = {}, unmapped = new Set();
 for (const dir of [`public/baked2/${DEX}`, `public/baked2/shiny/${DEX}`, `public/assets/sprites/${DEX}`]) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
 for (const [name, anim] of files) {
   const { img, markers: m } = buildAnim(name, anim);
   writePng(path.join(ROOT, `public/baked2/${DEX}/${name}.png`), img);
-  writePng(path.join(ROOT, `public/baked2/shiny/${DEX}/${name}.png`), recolour(img, shinyColours));
+  writePng(path.join(ROOT, `public/baked2/shiny/${DEX}/${name}.png`), recolour(img, shinyColours, unmapped));
   markers[name] = m;
 }
+if (unmapped.size) console.warn(`colours the shiny map lacks (left as they are): ${[...unmapped].join('  ')}`);
 fs.writeFileSync(path.join(ROOT, `public/baked2/${DEX}.json`), JSON.stringify(markers));
 fs.writeFileSync(path.join(ROOT, `public/baked2/shiny/${DEX}.json`), JSON.stringify(markers));
 fs.copyFileSync(path.join(ROOT, `public/baked2/${DEX}/Idle.png`), path.join(ROOT, `public/assets/sprites/${DEX}/Idle-Anim.png`));
