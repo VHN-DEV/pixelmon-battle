@@ -1,16 +1,18 @@
-// Mends Gouging Fire's (1020) battle sheets, which came from the site with three faults:
+// Mends Gouging Fire's (1020) battle sheets, which came from the site with four faults:
 //   - Seen from the side, Charge has the crest cut off at the top of the frame. Its head is the very drawing of Idle's, so Idle's
 //     crest goes back on top of it, in frames made taller for it.
 //   - The whites are missing: the tips of the crest and patches of the cloud on its back are see-through.
 //   - The crest is bright yellow in Idle, but dark gold when it is seen from the side and brown in some frames seen from behind.
 //     Here it gets Idle's yellow everywhere.
+//   - Some frames of Charge and Hurt are cut off above the toes. The feet are drawn on, after the whole feet of the other sheets.
 // Run it once on the site's sheets, from the repository root, then shiny-sheets.js for the shiny copies:
-//   node tools/sprites/gouging-fire-crest.js
+//   node tools/sprites/gouging-fire.js
 //   node tools/sprites/shiny-sheets.js --from-head 1020 Walk Attack Hurt Charge Hop Swing Double Shoot SpAttack
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
 const { ROWS, blankSheet, readMarkers, editJsonEntry } = require('./sheets');
+const { NEIGHBOURS, viewOf, frameOf, patch, findHoles, drawRows, closeCuts } = require('./frames');
 
 const DEX = '1020';
 const PUBLIC = path.resolve(__dirname, '..', '..', 'public');
@@ -24,42 +26,9 @@ const COLOURS = {
   tan: [191, 119, 47], brown: [159, 95, 31], umber: [111, 63, 0], // crests the site has in brown, and the fur
   pale: [215, 231, 223], slate: [143, 175, 183], // the cloud on its back
 };
-const NAMES = new Map(Object.entries(COLOURS).map(([name, rgb]) => [rgb.join(), name]));
 
-const SIDE = 2, BEHIND = 3, UP = 4; // rows Right, UpRight and Up; rows Left and UpLeft are the mirror images of the first two
-const MIRROR = { [SIDE]: 6, [BEHIND]: 5 };
+const SIDE = 2, BEHIND = 3, UP = 4; // views, as viewOf() gives them: Right and Left, UpRight and UpLeft, Up
 const ANIMS = ['Walk', 'Attack', 'Hurt', 'Charge', 'Swing', 'Double', 'Shoot', 'SpAttack']; // Hop's crest is as it should be
-
-/** One frame of a sheet, read and painted by place; a frame facing left is seen mirrored, so every frame here faces right. */
-function frameOf(img, w, h, col, row, mirrored) {
-  const offset = (x, y) => ((row * h + y) * img.width + col * w + (mirrored ? w - 1 - x : x)) * 4;
-  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
-  return {
-    w, h,
-    /** The name of a pixel's colour: undefined where the frame is empty, 'other' for a colour not listed. */
-    at(x, y) {
-      if (!inside(x, y)) return undefined;
-      const o = offset(x, y);
-      return img.data[o + 3] ? NAMES.get(img.data.subarray(o, o + 3).join()) ?? 'other' : undefined;
-    },
-    raw: (x, y) => img.data.subarray(offset(x, y), offset(x, y) + 4),
-    paint: (x, y, name) => img.data.set([...COLOURS[name], 255], offset(x, y)),
-    copy: (x, y, rgba) => img.data.set(rgba, offset(x, y)),
-  };
-}
-
-const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-
-/** The pixels reached from (x, y) over neighbours that `belongs` accepts. */
-function patch(x, y, belongs) {
-  const found = [[x, y]], seen = new Set([`${x},${y}`]);
-  for (const [px, py] of found)
-    for (const [dx, dy] of NEIGHBOURS) {
-      const next = [px + dx, py + dy];
-      if (!seen.has(next.join()) && belongs(...next)) seen.add(next.join()), found.push(next);
-    }
-  return found;
-}
 
 // ---------- 1. Charge's crest back on, seen from the side ----------
 
@@ -82,10 +51,10 @@ function restoreChargeCrest() {
   for (const part of ['Anim', 'Offsets', 'Shadow']) sheets[part] = makeTaller(readPng(sheetFile(`Charge-${part}.png`)), charge.h, CREST_ROOM);
 
   const idleImg = readPng(sheetFile('Idle-Anim.png'));
-  for (const row of [SIDE, MIRROR[SIDE]]) {
-    const mirrored = row !== SIDE, from = frameOf(idleImg, idle.w, idle.h, 0, row, mirrored);
+  for (const row of [SIDE, ROWS - SIDE]) {
+    const from = frameOf(idleImg, idle.w, idle.h, 0, row, COLOURS);
     for (let col = 0; col < charge.durations.length; col++) {
-      const to = frameOf(sheets.Anim, charge.w, h, col, row, mirrored), cut = CUT[col % 2];
+      const to = frameOf(sheets.Anim, charge.w, h, col, row, COLOURS), cut = CUT[col % 2];
       for (let y = 0; y < cut.rows; y++)
         for (let x = IDLE_CREST.left; x <= IDLE_CREST.right; x++)
           if (from.at(x, IDLE_CREST.top + y)) to.copy(x + cut.dx, CREST_ROOM + cut.top - cut.rows + y, from.raw(x, IDLE_CREST.top + y));
@@ -104,21 +73,14 @@ const CLOUD = ['pale', 'slate'], CREST = ['yellow', 'gold', 'cream', 'white'], F
 
 /** Fills every hole closed in by the drawing with what is missing there, told by the colours round it; gaps between legs stay. */
 function fillHoles(frame) {
-  const isEmpty = (x, y) => x >= 0 && y >= 0 && x < frame.w && y < frame.h && !frame.at(x, y);
-  const visited = new Set(patch(0, 0, isEmpty).map(String)); // what is round the Pokémon (every frame has its corner empty)
-  for (let y = 0; y < frame.h; y++)
-    for (let x = 0; x < frame.w; x++) {
-      if (!isEmpty(x, y) || visited.has(`${x},${y}`)) continue;
-      const hole = patch(x, y, isEmpty), around = new Map();
-      for (const [hx, hy] of hole) {
-        visited.add(`${hx},${hy}`);
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) around.set(`${hx + dx},${hy + dy}`, frame.at(hx + dx, hy + dy)); // 2: past the outline
-      }
-      const count = (names) => [...around.values()].filter((name) => names.includes(name)).length;
-      const cloud = count(CLOUD), crest = count(CREST), fur = count(FUR);
-      const missing = cloud > crest && cloud > fur ? 'pale' : fur >= 3 && fur >= crest ? null : 'white';
-      if (missing) for (const [hx, hy] of hole) frame.paint(hx, hy, missing);
-    }
+  for (const hole of findHoles(frame).holes) {
+    const around = new Map();
+    for (const [x, y] of hole) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) around.set(`${x + dx},${y + dy}`, frame.at(x + dx, y + dy)); // 2: past the outline
+    const count = (names) => [...around.values()].filter((name) => names.includes(name)).length;
+    const cloud = count(CLOUD), crest = count(CREST), fur = count(FUR);
+    const missing = cloud > crest && cloud > fur ? 'pale' : fur >= 3 && fur >= crest ? null : 'white';
+    if (missing) for (const [x, y] of hole) frame.paint(x, y, missing);
+  }
 }
 
 /** The topmost tip of the crest, where the drawing lacks its upper line too: white under a new line. */
@@ -191,13 +153,46 @@ function recolourUp(frame, lowest) {
   for (let y = 0; y <= lowest; y++) for (let x = 0; x < frame.w; x++) if (frame.at(x, y) === 'tan') frame.paint(x, y, 'gold');
 }
 
-function recolourCrest(frame, name, col, row, marker) {
-  const head = { x: row > ROWS / 2 ? frame.w - 1 - marker.x : marker.x, y: marker.y };
-  if (row === SIDE || row === MIRROR[SIDE]) recolourSide(frame, inSideCrest(head, sideReach(name, col)));
-  if (row === UP) recolourUp(frame, head.y + 8);
-  const reach = row === BEHIND || row === MIRROR[BEHIND] ? behindReach(name, col) : null;
+function recolourCrest(frame, name, col, view, head) {
+  if (view === SIDE) recolourSide(frame, inSideCrest(head, sideReach(name, col)));
+  if (view === UP) recolourUp(frame, head.y + 8);
+  const reach = view === BEHIND ? behindReach(name, col) : null;
   if (reach !== null) recolourBehind(frame, (x, y) => y <= head.y + reach && x >= head.x - 30);
 }
+
+// ---------- 4. The feet ----------
+
+const LETTERS = { '#': 'black', d: 'umber', b: 'brown', g: 'slate', w: 'pale' };
+// Where a drawing is cut off above the toes: the rows that go on it from (x, y) on (a dot keeps what is there). closeCuts() ends them.
+const EVEN = [0, 2, 4, 6, 8], ODD = [1, 3, 5, 7, 9]; // the two drawings of Charge
+const FEET = [
+  { name: 'Charge', view: BEHIND, cols: EVEN, x: 20, y: 74, rows: [
+    '....#dddd##....',
+    '....#dddddd#...',
+    '....#dddddb##..',
+    '....#ddddddg##.',
+    '##wg#dddddggw##',
+    '.##g##ddddggw##',
+    '..###.#ddddddd#',
+  ] },
+  { name: 'Charge', view: BEHIND, cols: ODD, x: 15, y: 79, rows: ['##ggggggggww##'] },
+  { name: 'Charge', view: UP, cols: EVEN, x: 16, y: 78, rows: [
+    '#g##b#b#wg#.....#g#bb#bbd#g#',
+    '###g#g##g#......####gg#gg###',
+    '#gg#ggg##.......#g#gggggg#g#',
+  ] },
+  { name: 'Charge', view: UP, cols: ODD, x: 15, y: 78, rows: [
+    '#g#b#b#wwg#.....#g#bb#bbbd#g#',
+    '###g###wg#......####gg#ggg###',
+    '#gg#gg#g#.......#g#ggggggg#g#',
+  ] },
+  { name: 'Hurt', view: BEHIND, cols: [1], x: 22, y: 70, rows: [
+    '##ddddggw##',
+    '.#ddddddd#.',
+  ] },
+];
+
+// ---------- all of it ----------
 
 if (anims().Charge.h !== 96) throw new Error('These sheets are mended already: start again from the ones of the site');
 restoreChargeCrest();
@@ -205,10 +200,12 @@ for (const name of ANIMS) {
   const { w, h, durations } = anims()[name], img = readPng(sheetFile(`${name}-Anim.png`)), offsets = readPng(sheetFile(`${name}-Offsets.png`));
   for (let row = 0; row < ROWS; row++)
     for (let col = 0; col < durations.length; col++) {
-      const frame = frameOf(img, w, h, col, row, row > ROWS / 2);
+      const frame = frameOf(img, w, h, col, row, COLOURS), view = viewOf(row);
       fillHoles(frame);
-      if (row === SIDE || row === MIRROR[SIDE]) closeTopTip(frame);
-      recolourCrest(frame, name, col, row, readMarkers(offsets, w, h, col, row).head);
+      if (view === SIDE) closeTopTip(frame);
+      recolourCrest(frame, name, col, view, frame.place(readMarkers(offsets, w, h, col, row).head));
+      for (const feet of FEET) if (feet.name === name && feet.view === view && feet.cols.includes(col)) drawRows(frame, feet.x, feet.y, feet.rows, LETTERS);
+      closeCuts(frame);
     }
   writePng(sheetFile(`${name}-Anim.png`), img);
 }

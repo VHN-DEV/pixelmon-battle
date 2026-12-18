@@ -31,7 +31,7 @@ for (const [dex, name, lacks = ''] of [['0254-0001', 'Mega Sceptile'], ['0701-00
     }
   });
 
-test('Gouging Fire keeps its whole yellow crest in every frame (tools/sprites/gouging-fire-crest.js)', () => {
+test('Gouging Fire keeps its whole yellow crest in every frame (tools/sprites/gouging-fire.js)', () => {
   for (const [key, { w, h, durations, file, copyOf }] of Object.entries(table['1020'].anims)) {
     if (copyOf) continue;
     const sheet = readPng(publicFile('assets/sprites/1020', file));
@@ -47,6 +47,26 @@ test('Gouging Fire keeps its whole yellow crest in every frame (tools/sprites/go
       }
   }
 });
+
+// The sheets mended by tools/sprites/gouging-fire.js and raging-bolt.js.
+for (const [dex, name, mended] of [['1020', 'Gouging Fire', ['Walk', 'Attack', 'Hurt', 'Charge', 'Swing', 'Double', 'Shoot', 'SpAttack']], ['1021', 'Raging Bolt', ['Walk', 'Attack', 'Hurt', 'Charge', 'Shoot']]])
+  test(`${name} stands on whole feet${dex === '1021' ? ' and has its white chest' : ''}`, () => {
+    for (const key of mended) {
+      const { w, h, durations, file } = table[dex].anims[key], sheet = readPng(publicFile('assets/sprites', dex, file));
+      for (let row = 0; row < 8; row++)
+        for (let col = 0; col < durations.length; col++) {
+          const line = (y) => Array.from({ length: w }, (_, x) => sheet.data.subarray(((row * h + y) * sheet.width + col * w + x) * 4).slice(0, 4)).filter((rgba) => rgba[3]);
+          let last = h - 1;
+          while (!line(last).length) last--;
+          assert.ok(line(last).every(([r, g, b]) => r + g + b === 0), `${key}: frame ${col}, row ${row} is cut off at the bottom`);
+          if (dex === '1021' && row === 0) {
+            let whites = 0;
+            for (let y = last - 30; y <= last - 8; y++) whites += line(y).filter((rgba) => rgba.join() === '255,255,255,255').length;
+            assert.ok(whites >= 15, `${key}: ${whites} white pixels in the chest of frame ${col}`);
+          }
+        }
+    }
+  });
 
 test('bakeSheet puts a line round the body and keeps it inside its frame', () => {
   const sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
