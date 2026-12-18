@@ -224,4 +224,10 @@ module.exports = [
     prelude: [fileOf('29-stand-in-poses', 'prelude.js')],
     edits: require('./29-stand-in-poses/edits'),
   },
+  {
+    name: '30-acted-moves',
+    summary: 'In some 97 moves the engine left their user standing in Idle while the attack was still under way (the rocks of Rock Slide, the crack of Earth Power, Amnesia, ...): it gathers strength until the attack comes, and roars while it does.',
+    prelude: [fileOf('30-acted-moves', 'prelude.js'), fileOf('30-acted-moves', 'moves.js')],
+    edits: require('./30-acted-moves/edits'),
+  },
 ];
