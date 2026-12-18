@@ -31,6 +31,23 @@ for (const [dex, name, lacks = ''] of [['0254-0001', 'Mega Sceptile'], ['0701-00
     }
   });
 
+test('Gouging Fire keeps its whole yellow crest in every frame (tools/sprites/gouging-fire-crest.js)', () => {
+  for (const [key, { w, h, durations, file, copyOf }] of Object.entries(table['1020'].anims)) {
+    if (copyOf) continue;
+    const sheet = readPng(publicFile('assets/sprites/1020', file));
+    const count = (row, col, lines, isCounted) => {
+      let n = 0;
+      for (let y = 0; y < lines; y++) for (let x = 0; x < w; x++) n += isCounted(sheet.data.subarray(((row * h + y) * sheet.width + col * w + x) * 4));
+      return n;
+    };
+    for (let row = 0; row < 8; row++)
+      for (let col = 0; col < durations.length; col++) {
+        assert.ok(count(row, col, h, ([r, g, b]) => r === 255 && g === 247 && b === 0) >= 20, `${key}: yellow in frame ${col}, row ${row}`);
+        assert.strictEqual(count(row, col, 1, ([r, g, b, a]) => a > 0 && r + g + b > 0), 0, `${key}: frame ${col}, row ${row} is cut off at the top`);
+      }
+  }
+});
+
 test('bakeSheet puts a line round the body and keeps it inside its frame', () => {
   const sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
   const paint = (x, y) => sheet.data.set([200, 0, 0, 255], (y * 8 + x) * 4);
