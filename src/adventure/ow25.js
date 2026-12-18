@@ -188,14 +188,46 @@ export function createOW25(canvas, lostCb) {
       }
     }
     if (!isIndoor) {
-      // past the map's edge: its border colour, so the far view never shows the void
-      const borderPixel = groundCtx.getImageData(1, 1, 1, 1).data,
-        edge = new T3.Color(`rgb(${borderPixel[0]},${borderPixel[1]},${borderPixel[2]})`);
-      edgeMesh = new T3.Mesh(
-        new T3.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(W / 2, -0.5, H / 2),
-        new T3.MeshBasicMaterial({ color: edge }),
+      // past the map's edge, so the far view never shows the void: each side its own colour, the one most of that edge has (one
+      // corner's grass for all of it put a green field past Brackwater's sea, "lake is green", Discord 2026-12-15)
+      const edgeColor = (x0, y0, alongX, length) => {
+        const data = groundCtx.getImageData(x0, y0, alongX ? length : 1, alongX ? 1 : length).data,
+          tally = new Map();
+        let best = null;
+        // (every third pixel, binned by the top four bits of each channel; the winning bin's average)
+        for (let i = 0; i < data.length; i += 4 * 3) {
+          const bin = `${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`,
+            entry = tally.get(bin) || { n: 0, r: 0, g: 0, b: 0 };
+          entry.n++;
+          entry.r += data[i];
+          entry.g += data[i + 1];
+          entry.b += data[i + 2];
+          tally.set(bin, entry);
+          if (!best || entry.n > best.n) best = entry;
+        }
+        return new T3.Color(`rgb(${Math.round(best.r / best.n)},${Math.round(best.g / best.n)},${Math.round(best.b / best.n)})`);
+      };
+      const FAR = 4000,
+        plane = (width, depth, centerX, centerZ, y, color) => {
+          const mesh = new T3.Mesh(
+            new T3.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(centerX, y, centerZ),
+            new T3.MeshBasicMaterial({ color }),
+          );
+          mesh.userData.base = color.clone();
+          return mesh;
+        };
+      const north = edgeColor(0, 1, true, W),
+        south = edgeColor(0, H - 2, true, W),
+        west = edgeColor(1, 0, false, H),
+        east = edgeColor(W - 2, 0, false, H);
+      edgeMesh = new T3.Group();
+      edgeMesh.add(
+        plane(9000, 9000, W / 2, H / 2, -0.6, north.clone().lerp(south, 0.5)), // (the corners: under the four sides)
+        plane(W + 2 * FAR, FAR, W / 2, -FAR / 2, -0.5, north),
+        plane(W + 2 * FAR, FAR, W / 2, H + FAR / 2, -0.5, south),
+        plane(FAR, H, -FAR / 2, H / 2, -0.5, west),
+        plane(FAR, H, W + FAR / 2, H / 2, -0.5, east),
       );
-      edgeMesh.userData.base = edge.clone();
       scene.add(edgeMesh);
     }
     // every standing thing, once: its picture packed into a shared atlas (a few 2048 sheets a map, not a texture each: a route's
@@ -378,7 +410,9 @@ export function createOW25(canvas, lostCb) {
       scene.background.copy(skyBase).multiply(color);
       scene.fog?.color.copy(skyBase).multiply(color);
     } // (the sky and the land past the map's edge darken with the night too)
-    if (edgeMesh) edgeMesh.material.color.copy(edgeMesh.userData.base).multiply(color);
+    edgeMesh?.traverse((object) => {
+      if (object.isMesh) object.material.color.copy(object.userData.base).multiply(color);
+    });
     for (const group of [statics, dynamicCards?.group])
       group?.traverse((object) => {
         if (object.isMesh && object.material.map && object.material.alphaTest) object.material.color.copy(color);

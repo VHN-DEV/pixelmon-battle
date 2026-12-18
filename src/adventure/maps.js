@@ -1934,7 +1934,9 @@ Object.assign(MAPS, {
     // (the crown's own stairs, open once Tamsin is beaten: every lane on this floor blows up, so the way you came is no way back.
     // Discord 2026-12-01, "after beating the first gym leader you cant escape the gym"; tools/advgymexit.mjs)
     warps: [
-      { x: 16, y: 17, to: 'corriden_gym_2f', tx: 5, ty: 5, face: 'down' },
+      // (the stairs down land by 2F's own way down: 2F's wind lanes all blow toward these stairs, so from the top-left cloud there
+      //  was no way back to the door before Tamsin, "Stuck in Gym", Discord 2026-12-13/14)
+      { x: 16, y: 17, to: 'corriden_gym_2f', tx: 27, ty: 14, face: 'left' },
       {
         x: 18,
         y: 2,

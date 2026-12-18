@@ -112,10 +112,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   let idleFrames = 0; // (frames the overworld has been calm: nickDue)
   let runOn = false; // (Options → Running: Toggle, flipped by the run key)
   // running: Hold (the run key or B held), Toggle (the run key flips it; B held still runs), Always (holding them walks)
+  // (Always: only the run key walks. The stick pushed all the way counts as holding run, so on a phone a full push walked: "he
+  //  doesn't want to run half the time with running set to always", Discord 2026-12-15)
   const wantRun = () => {
     const mode = CTL.runMode(),
       isHeld = held.has('run') || !!stick?.run;
-    return mode === 'always' ? !isHeld : mode === 'toggle' ? runOn || isHeld : isHeld;
+    return mode === 'always' ? !held.has('run') : mode === 'toggle' ? runOn || isHeld : isHeld;
   };
   const nickDue = () =>
     save?.mode === 'nuzlocke' &&
@@ -4013,6 +4015,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           // (advStarter: the server gives the chosen first partner; the save that comes back has save.starter)
           sendMsg({ t: 'advStarter', key });
           await waitSave();
+          if (!save.starter) {
+            // (it ended without a word: "I press the button and it won't go through", Discord 2026-12-15)
+            await sayP(['...Hmm, the lab lost its connection for a moment.', 'Try choosing again in a few seconds!'], 'Prof. Alden');
+            return;
+          }
           if (save.starter) {
             await sayP([`{player} received ${nameOf(key)}!`, 'It looks happy to meet you!']);
             await sayP(
@@ -4078,19 +4085,31 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!document.hidden) setTimeout(artCheck, 250);
   });
   window.addEventListener('pageshow', () => setTimeout(artCheck, 250));
-  function tick() {
+  // The overworld runs 60 steps a second whatever the screen's refresh: one step a frame walked at half speed on a phone at 30 fps
+  // (Low Power Mode, a busy Android: "he glides really slow") and ran twice as fast on a 120 Hz screen (Discord 2026-12-15).
+  // Several steps after a slow frame, at most 4 (a stall is not caught up all at once), and the picture drawn once.
+  const STEP_MS = 1000 / 60;
+  let tickAt = 0,
+    tickBacklog = 0;
+  function tick(now) {
     raf = requestAnimationFrame(tick);
     if (root.hidden) {
       stop();
       return;
     }
-    frameStep();
+    const elapsed = tickAt ? Math.min(now - tickAt, 4 * STEP_MS) : STEP_MS;
+    tickAt = now;
+    tickBacklog += elapsed;
+    if (tickBacklog < STEP_MS - 1) return; // (a 120 Hz screen: every other frame has nothing new to show)
+    const steps = Math.min(4, Math.floor((tickBacklog + 1) / STEP_MS));
+    tickBacklog = Math.max(0, tickBacklog - steps * STEP_MS);
+    for (let i = 0; i < steps; i++) frameStep(i < steps - 1);
   }
   /**
    * One frame: the HUD's classes; then the text box, a busy step, the race's countdown or a Nuzlocke nickname, else the player
-   * moves and acts; then the timers, the follower, the cat, the people and the picture.
+   * moves and acts; then the timers, the follower, the cat, the people and the picture (not on a catch-up step: skipDraw).
    */
-  function frameStep() {
+  function frameStep(skipDraw = false) {
     frame++;
     // (one owner per part of the screen: a menu hides the HUD under it, a race has the top to itself, and on a touch screen the
     //  stick and A/B step aside for speech and choices, which a tap answers)
@@ -4138,7 +4157,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     followStep(false);
     if (catRun && !busy && !text) stepCat();
     stepPeople();
-    draw();
+    if (!skipDraw) draw();
   }
   // Glimmer Glade's mushroom ring (hooks.js RING): an original pale toadstool, a little different each (i)
   function drawToadstool(context, x, y, i) {
@@ -4261,7 +4280,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // start: the frame loop, the play clock and the music; stop: the loop, the held keys, the stick and the music
   function start() {
-    if (!raf) raf = requestAnimationFrame(tick);
+    if (!raf) {
+      tickAt = 0;
+      tickBacklog = 0;
+      raf = requestAnimationFrame(tick);
+    }
     playTimeStart = performance.now();
     playTheme();
   }
@@ -5573,7 +5596,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             context.ellipse(centerX + 1, baseY - 2, Math.max(5, size[0] * 0.42), 3, 0, 0, Math.PI * 2);
             context.fill();
           }
-          if (image.complete) context.drawImage(image.cv || image, x, y);
+          // (naturalWidth: a broken picture is 'complete' too; one that failed to load threw every frame, live 2026-12-15)
+          if (image.complete && (image.cv || image.naturalWidth)) context.drawImage(image.cv || image, x, y);
         },
       });
     }
@@ -6707,6 +6731,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // the whole road, for the menu's Journey page (the blind visual review, 2026-12-06: "nowhere says what is next"): what to do now
   // (the goal line), then every step from the first partner to the League, each done, next or still ahead
   function journey() {
+    if (!save) return { now: '', steps: [] }; // (the menu opened before the save is back: an empty road, not a crash, live 2026-12-15)
     const hasBeaten = (id) => !!save.beaten?.[id],
       badges = new Set(save.badges || []),
       steps = [];
@@ -6998,6 +7023,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       else {
         pressB = true;
         held.add('run');
+        // (Toggle on a phone: B flips it, as the run key does; there was no way to, Discord 2026-12-15)
+        if (CTL.runMode() === 'toggle' && !text && !busy && !menu?.isOpen?.()) {
+          runOn = !runOn;
+          toast(runOn ? 'Running: on' : 'Running: off');
+        }
       }
     });
     for (const eventType of ['pointerup', 'pointercancel', 'pointerleave'])
@@ -7098,6 +7128,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // a field item from the bag (menu.js FIELD): a Repel counts down steps (save.repel, the server keeps it); an Escape Rope walks you out of a cave
   async function useField(id) {
+    if ((world.SIDE?.RODS || []).includes(id)) {
+      // a rod from the Bag: fish if you face water (A at the water's edge does the same; it had no Use: "Old Rod not working",
+      // Discord 2026-12-15)
+      const [dx, dy] = DIRV[player.face],
+        tileChar = map.at(tileOf(player.x + dx * 11), tileOf(player.y - 3 + dy * 11));
+      if (!'wqh'.includes(tileChar) || player.surf || map.biome === 'underwater')
+        return "Face some water, then use the rod. (Or just press A at the water's edge.)";
+      setTimeout(() => {
+        if (!busy) fish();
+      }, 60);
+      return 'close';
+    }
     if (id === 'bicycle') {
       // on and off the Bicycle (riding: the bike's speed without holding Run; off again indoors, in caves and on the water)
       if (riding && !bikeOk()) riding = false; // (already off: walked indoors or into a cave)
@@ -7139,6 +7181,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     return save.repel > 0 ? `${world.ITEMS?.[id]?.name || 'Repel'} sprayed! Wild Pokémon will keep away for ${save.repel} steps.` : null;
   }
   async function openMenu() {
+    if (!save) {
+      toast('Still loading your save…'); // (an empty Bag and 0 money while the save had not come yet, Discord 2026-12-15)
+      return;
+    }
     if (!(await ensureMenu())) {
       toast('The menu is not ready yet.');
       return;
@@ -8388,6 +8434,11 @@ function addStyle() {
   style.id = 'advStyle';
   style.textContent = `
   #adventure { position: fixed; inset: 0; background: #000; z-index: 1000; }
+  /* (the page under the adventure never scrolls: on an iPhone a drag on the map scrolled it, and the game slid up off the screen,
+     Discord 2026-12-15 "Mobile issues") */
+  html:has(body[data-screen="adventure"]), body[data-screen="adventure"] { overflow: hidden; overscroll-behavior: none; }
+  #adventure { overscroll-behavior: none; }
+  #advCanvas, .hl-c25 { touch-action: none; }
   #adventure.entering, #adventure.entering > * { animation: none !important; }
   .hl-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   .hl-c25 { position: absolute; width: min(100vw, calc(100vh * var(--hl-ar, 1.7778))); height: min(100vh, calc(100vw / var(--hl-ar, 1.7778))); image-rendering: pixelated; display: block; }

@@ -5,6 +5,7 @@
 // The menu never changes the save itself: it sends a message (advParty, advUseItem, advBox, advBuy, advToss), the server
 // answers with a new save and the overworld calls refresh(). (A party reorder is shown at once, until that save comes.)
 
+import { EARLY_MOVES } from '/adventure/earlymoves.js'; // the starters' own early moves (adv<Line>:Name): not in the roster's pools
 import * as CTL from '/adventure/controls.js'; // the player's key bindings and run mode (Options → Controls / Running)
 import { badgeCanvas } from '/adventure/badges.js'; // the eight badges, drawn
 import { itemCanvas } from '/adventure/itemicons.js'; // a picture for every item
@@ -185,7 +186,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     let move = roster[speciesKey]?.pool?.find((entry) => entry.id === id);
     if (!move) {
       moveIndex ||= buildMoveIndex();
-      move = moveIndex.get(id);
+      move = moveIndex.get(id) || EARLY_MOVES[id]; // (a starter's Ember showed "??? · No damage" on its summary, Discord 2026-12-15)
     }
     return move || { id, name: moveName || id || '?', type: null, cat: null, power: 0, desc: '' };
   }
@@ -893,7 +894,10 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
 
   // ---------------------------------------------------------------- bag
   function bagScreen() {
-    let pocket = 0;
+    // (opens on the first pocket with something in it: berries and potions sit in Medicine, and an empty Items pocket read as
+    //  "my items are gone", Discord 2026-12-16 "Not showing stuff in bag")
+    const hasItems = (i) => Object.entries(currentSave().bag || {}).some(([id, count]) => count > 0 && POCKETS[i].has(ITEMS()[id]?.kind));
+    let pocket = [0, 2, ...POCKETS.keys()].find(hasItems) ?? 0; // (Items, then Medicine, then the rest)
     const entries = () => {
       const bag = currentSave().bag || {},
         items = ITEMS();
@@ -1078,7 +1082,8 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     'Balls are thrown in battle. Walk into a wild Pokémon, or through tall grass, to start one, then press the Ball button. The lower its HP, the easier the catch.';
   // which party Pokémon an item can be used on
   const hasLevelCap = () => !!currentSave().levelCap; // (a Nuzlocke under the level cap: the server sends the cap's level, and its Rare Candy never runs out)
-  const FIELD = new Set(['repel', 'superrepel', 'maxrepel', 'escaperope', 'townmap', 'bicycle']); // used on the map, not on a Pokémon (ow.js useField)
+  // used on the map, not on a Pokémon (ow.js useField; a rod fishes in the water you face, Discord 2026-12-15 "Old Rod not working")
+  const FIELD = new Set(['repel', 'superrepel', 'maxrepel', 'escaperope', 'townmap', 'bicycle', 'oldrod', 'goodrod', 'superrod']);
   function itemFits(id) {
     const item = ITEMS()[id] || {},
       isRevive = !!item.revive || /revive/i.test(id);
