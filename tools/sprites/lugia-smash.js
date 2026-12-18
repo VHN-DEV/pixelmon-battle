@@ -33,6 +33,7 @@ const FACES = ['Normal', 'Determined', 'Pain']; // species.json lugiasmash faces
 const BACKGROUND = '145,142,255';
 const EYE_MASK = '48,56,136';
 const BREATH = new Set(['181,239,255', '41,209,224', '223,255,255']); // the gust drawn into the blowing poses: the moves draw their own
+const SWIPE = new Set(['233,241,245', '224,0,219', '222,141,230']); // the blows' trails (white, magenta, pink): no part of the body
 const OUTLINE = [26, 16, 24];
 const LIFT = 8; // how far above the ground a flying pose's lowest pixel is
 const MIRRORED = [false, false, false, false, true, true, true, true]; // Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft
@@ -52,6 +53,15 @@ const FLAP = [[99, 311, 73, 46], [175, 311, 73, 48], [252, 311, 85, 46], [341, 3
 const REAR = [[33, 1585, 39, 60], [96, 1597, 60, 46]]; // "B Moves": upright, a wing to the face; reared back, wings high, beak open
 const TAUNT = [[33, 2320, 39, 60], [80, 2321, 63, 56], [148, 2334, 60, 46], [214, 2335, 63, 45]]; // "Taunt": roaring, beak open
 const INTRO = [[34, 2240, 78, 46], [126, 2245, 95, 46], [226, 2247, 92, 44], [324, 2247, 87, 44], [418, 2254, 62, 37], [510, 2253, 62, 37]]; // "Intro": dive, crash into the ground, rise
+const WINGS = [...HIT, [721, 399, 71, 47], [796, 399, 69, 47], [869, 399, 70, 47]]; // "Attacks" whole: three wing blows, down, up and over
+const SOMERSAULT = [[34, 492, 65, 46], [103, 499, 72, 38], [179, 500, 72, 38], ...SPIN.slice(0, 5), [553, 492, 54, 50], [611, 499, 72, 38]]; // "Attacks (Aerial)"
+const TAIL_SWEEP = [[34, 687, 57, 46], [97, 690, 43, 45], [146, 687, 60, 54], [214, 689, 33, 51], [257, 690, 62, 53], [327, 691, 79, 48], [417, 667, 77, 71], [516, 683, 64, 54], [593, 692, 57, 46]]; // "(Tilt)"
+const TAIL_THRUST = [[32, 856, 63, 47], [100, 856, 57, 44], [166, 857, 43, 45], [213, 856, 60, 52], [281, 856, 33, 51], [323, 857, 62, 53], [395, 858, 79, 48], [481, 857, 91, 47], [581, 833, 77, 71], [683, 849, 62, 54]]; // "(Tilt) (Aerial)", its Dragon Tail: the tail strikes behind it
+const HEAD_WHIP = [[36, 1154, 52, 25], [94, 1151, 49, 28], [148, 1143, 45, 36], [199, 1111, 60, 67], [266, 1112, 63, 63], [338, 1115, 61, 61], [409, 1121, 52, 56], [471, 1124, 52, 51], [531, 1153, 65, 26], [603, 1142, 60, 38]]; // "(Up Tilt)"
+const LOW_HEADBUTT = [[35, 1438, 52, 25], [91, 1435, 49, 28], [145, 1427, 45, 36], [196, 1422, 87, 41], [289, 1421, 83, 42], [379, 1434, 83, 29], [468, 1432, 87, 31], [560, 1439, 60, 24]]; // "(Down Tilt)", its Zen Headbutt
+const TAIL_DROP = [[31, 1512, 72, 38], [108, 1497, 51, 58], [165, 1497, 60, 52], [230, 1497, 62, 57], [297, 1508, 55, 56], [356, 1515, 64, 40]]; // "Down + A (Aerial)"
+const RUN = [[32, 227, 71, 42], [119, 229, 71, 42]];
+const ROLL = [[37, 2015, 43, 60], [85, 2020, 60, 52], [150, 2025, 59, 52], [214, 2031, 54, 54]]; // "Other moves": rolling
 const pick = (poses, order) => order.map((i) => poses[i]);
 
 // Anims Lugia's table lacks that the engine plays for the skin's moves (it falls back to Idle without them): RearUp (Psyshock,
@@ -63,12 +73,22 @@ const EXTRA = {
   FlapAround: { w: 104, h: 112, durations: Array(16).fill(2), rush: null, hit: 4, ret: 15 },
   Stomp: { w: 120, h: 136, durations: [2, 2, 2, 3, 3, 2, 5, 3, 3, 3, 3], rush: null, hit: 6, ret: 8 },
   Roar: { w: 96, h: 128, durations: [3, 3, 4, 6, 6, 4, 3, 3], rush: null, hit: 3, ret: null },
+  // its basic attacks, its dash and its dodge (engine patch 24-lugia-smash-melee)
+  WingCombo: { w: 136, h: 128, durations: [3, 3, 3, 2, 2, 3, 3, 3, 2, 3, 3, 2, 3], rush: null, hit: 2, ret: null },
+  Somersault: { w: 120, h: 128, durations: [2, 2, 2, 2, 2, 2, 2, 2, 2, 3], rush: null, hit: 3, ret: null },
+  TailSweep: { w: 136, h: 128, durations: [3, 2, 2, 2, 2, 3, 3, 3, 3], rush: null, hit: 5, ret: null },
+  TailThrust: { w: 144, h: 128, durations: [2, 2, 2, 2, 2, 2, 2, 4, 3, 3], rush: null, hit: 7, ret: null },
+  HeadWhip: { w: 112, h: 128, durations: [2, 2, 2, 3, 2, 3, 2, 2, 3, 3], rush: null, hit: 3, ret: null },
+  LowHeadbutt: { w: 136, h: 128, durations: [2, 2, 2, 4, 3, 2, 2, 3], rush: null, hit: 3, ret: null },
+  TailDrop: { w: 120, h: 128, durations: [3, 3, 2, 3, 3, 3], rush: null, hit: 3, ret: null },
+  Run: { w: 96, h: 96, durations: [4, 4], rush: null, hit: null, ret: null },
+  Roll: { w: 120, h: 128, durations: [3, 3, 3, 3], rush: null, hit: null, ret: null },
 };
 const COPIES = { SpAttack: 'RearUp' };
 const WIDER = { Hover: 104 }; // the skin's cell width where its poses outgrow Lugia's (frames and timing kept)
 
 // Per sheet file (anims.json `file`; Strike draws Attack's): one pose per frame, whether the poses fly (one for all, or per frame),
-// and for the anims PMD Lugia lacks, which of its anims and frames the PMD rows take (pmd).
+// and for the anims PMD Lugia lacks, which of its anims and frames the PMD rows take (pmd). `turned`: the poses strike to the left.
 const FRAMES = {
   Idle: { poses: STAND },
   Walk: { poses: WALK, flying: true },
@@ -90,6 +110,15 @@ const FRAMES = {
   Rotate: { poses: pick(SPIN, [0, 1, 2, 3, 4, 5, 0, 1, 2]) },
   Hurt: { poses: HURT },
   Sleep: { poses: SLEEP },
+  WingCombo: { poses: WINGS, pmd: { anim: 'Attack', frames: [0, 1, 3, 5, 9, 1, 3, 5, 9, 2, 4, 5, 9] } },
+  Somersault: { poses: SOMERSAULT, flying: true, pmd: { anim: 'Swing', frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 8] } },
+  TailSweep: { poses: TAIL_SWEEP, pmd: { anim: 'Swing', frames: [0, 0, 1, 2, 3, 4, 5, 6, 8] } },
+  TailThrust: { poses: TAIL_THRUST, flying: true, turned: true, pmd: { anim: 'Swing', frames: [0, 0, 1, 2, 2, 3, 3, 4, 5, 8] } },
+  HeadWhip: { poses: HEAD_WHIP, pmd: { anim: 'Shoot', frames: [0, 0, 1, 2, 3, 4, 5, 6, 10, 10] } },
+  LowHeadbutt: { poses: LOW_HEADBUTT, pmd: { anim: 'Shoot', frames: [0, 0, 1, 2, 3, 4, 5, 10] } },
+  TailDrop: { poses: TAIL_DROP, flying: true, pmd: { anim: 'Swing', frames: [0, 2, 3, 4, 6, 8] } },
+  Run: { poses: RUN, flying: true, pmd: { anim: 'Walk', frames: [0, 1] } },
+  Roll: { poses: ROLL, flying: true, pmd: { anim: 'Swing', frames: [0, 2, 4, 6] } },
 };
 
 const sheet = readPng(SHEET);
@@ -111,6 +140,7 @@ function cutPose([x0, y0, w, h]) {
       if (colour === BACKGROUND || BREATH.has(colour)) continue;
       const o = ((y0 + y) * sheet.width + x0 + x) * 4;
       px.set(sheet.data.subarray(o, o + 4), (y * w + x) * 4);
+      if (SWIPE.has(colour)) continue;
       sumX += x;
       sumY += y;
       count++;
@@ -130,15 +160,16 @@ function cutPose([x0, y0, w, h]) {
   };
 }
 
-/** The engine's bake of one cell: its edge cleared, then every clear pixel next to an opaque one (4 ways) painted OUTLINE. */
+/** The engine's bake of one cell: its edge cleared, then every clear pixel next to an opaque one (4 ways; a blow's trail has no outline) painted OUTLINE. */
 function bakeCell(img, cx, cy, w, h) {
   const at = (x, y) => ((cy + y) * img.width + cx + x) * 4;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!x || !y || x === w - 1 || y === h - 1) img.data.fill(0, at(x, y), at(x, y) + 4);
   const opaque = (x, y) => x >= 0 && y >= 0 && x < w && y < h && img.data[at(x, y) + 3] > 0;
+  const body = (x, y) => opaque(x, y) && !SWIPE.has(img.data.slice(at(x, y), at(x, y) + 3).join(','));
   const edge = [];
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
-      if (!opaque(x, y) && (opaque(x - 1, y) || opaque(x + 1, y) || opaque(x, y - 1) || opaque(x, y + 1))) edge.push(at(x, y));
+      if (!opaque(x, y) && (body(x - 1, y) || body(x + 1, y) || body(x, y - 1) || body(x, y + 1))) edge.push(at(x, y));
   for (const o of edge) img.data.set([...OUTLINE, 255], o);
 }
 
@@ -163,7 +194,7 @@ const moveMarkers = (entry, dx, dy) =>
 
 /** An anim's baked sheet (frames across, the 8 directions down) and its markers, in the cell the table gives it. */
 function buildAnim(name, { w, h, durations }) {
-  const { poses: boxes, flying, pmd: pmdSource = { anim: name, frames: durations.map((_, i) => i) } } = FRAMES[name];
+  const { poses: boxes, flying, turned = false, pmd: pmdSource = { anim: name, frames: durations.map((_, i) => i) } } = FRAMES[name];
   if (boxes.length !== durations.length) throw new Error(`${name}: ${boxes.length} poses for ${durations.length} frames`);
   const poses = boxes.map(cutPose);
   // PMD's frames for the rows it has 8 directions of (its Sleep is one row, the same every way: the Smash pose sleeps in all 8),
@@ -176,7 +207,8 @@ function buildAnim(name, { w, h, durations }) {
   const ground = h - 3; // the foot line, near the cell's foot: the tallest pose stands clear of the top
   const img = { width: w * poses.length, height: h * MIRRORED.length, data: new Uint8Array(w * poses.length * h * MIRRORED.length * 4) };
   const offs = [], shad = [];
-  MIRRORED.forEach((mirror, row) => {
+  MIRRORED.forEach((toLeft, row) => {
+    const mirror = toLeft !== turned;
     offs.push([]);
     shad.push([]);
     poses.forEach((pose, col) => {
