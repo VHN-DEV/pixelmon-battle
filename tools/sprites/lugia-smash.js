@@ -1,15 +1,17 @@
-// Builds Lugia's battle sprites (0249) from XxAlexsmashxX's Smash-style sheet "Lugia - Sprite sheet - Credits desc"
+// Builds Lugia's "Smash" skin (0249s, species.json lugiasmash) from XxAlexsmashxX's Smash-style sheet "Lugia - Sprite sheet - Credits desc"
 // (deviantart.com/xxalexsmashxx; kept in docs/battle, not in git; its credits point to the Pokémon Mystery Dungeon: Explorers of
 // Time/Darkness sheet on The Spriters Resource). The sheet draws Lugia from the side, facing right, one pose per frame.
 //
-// Each of the engine's anims for 0249 keeps its cell size, frame count and durations (public/assets/sprites/anims.json; moves time
-// their hits by frame), each frame drawn by a Smash pose (FRAMES): the right-facing pose for Down, DownRight, Right and UpRight,
+// Each of the engine's anims for Lugia (0249) keeps its cell size, frame count and durations (public/assets/sprites/anims.json; the
+// skin's copy is public/adventure/anims.json 0249s; moves time their hits by frame), each frame drawn by a Smash pose (FRAMES): the
+// right-facing pose for Down, DownRight, Right and UpRight,
 // mirrored for Up, UpLeft, Left and DownLeft, as the sheet has no front or back views.
 //
-//   normal: public/baked2/0249/<Anim>.png and its markers in public/baked2/0249.json (a battle loads these before the PMD sheets)
-//   shiny:  public/baked2/shiny/0249/<Anim>.png and public/baked2/shiny/0249.json, recoloured as the sheet's own shiny Lugia
+//   normal: public/baked2/0249s/<Anim>.png and its markers in public/baked2/0249s.json
+//   shiny:  public/baked2/shiny/0249s/<Anim>.png and public/baked2/shiny/0249s.json, recoloured as the sheet's own shiny Lugia
+//   the builder's picture: public/assets/sprites/0249s/Idle-Anim.png (the baked Idle sheet); portraits: Lugia's own (FACES)
 //
-// The PMD sheets in public/assets/sprites/0249 stay: the overworld and the chamber walk Lugia with them, by the same table.
+// Lugia itself (0249) keeps its PMD sheets.
 // Baked as the engine bakes a sheet: each frame's edge cleared, then a 1 px outline of rgb(26,16,24) round the opaque pixels.
 // Markers: head at the front of the eye mask, center and centroid at the pose's centroid, the wings (rh, lh) at its front-most
 // point halfway down and that point mirrored, the ground (shad) under the centroid at the foot line, LIFT lower for a flying pose.
@@ -21,7 +23,9 @@ const { readPng, writePng } = require('./png');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
-const DEX = '0249';
+const SOURCE_DEX = '0249'; // the table the cells come from, and the portraits
+const DEX = '0249s';
+const FACES = ['Normal', 'Determined', 'Pain']; // species.json lugiasmash faces
 const BACKGROUND = '145,142,255';
 const EYE_MASK = '48,56,136';
 const BREATH = new Set(['181,239,255', '41,209,224', '223,255,255']); // the gust drawn into the blowing poses: the moves draw their own
@@ -164,11 +168,11 @@ function recolour(img, colours) {
   return out;
 }
 
-const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[DEX].anims;
+const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[SOURCE_DEX].anims;
 const files = new Map(Object.values(table).filter((a) => a.file).map((a) => [a.file.replace('-Anim.png', ''), a]));
 const shinyColours = learnShiny();
 const markers = {};
-for (const dir of [`public/baked2/${DEX}`, `public/baked2/shiny/${DEX}`]) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
+for (const dir of [`public/baked2/${DEX}`, `public/baked2/shiny/${DEX}`, `public/assets/sprites/${DEX}`]) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
 for (const [name, anim] of files) {
   const { img, markers: m } = buildAnim(name, anim);
   writePng(path.join(ROOT, `public/baked2/${DEX}/${name}.png`), img);
@@ -177,4 +181,7 @@ for (const [name, anim] of files) {
 }
 fs.writeFileSync(path.join(ROOT, `public/baked2/${DEX}.json`), JSON.stringify(markers));
 fs.writeFileSync(path.join(ROOT, `public/baked2/shiny/${DEX}.json`), JSON.stringify(markers));
-console.log(`0249: ${[...files.keys()].join(', ')} (normal and shiny)`);
+fs.copyFileSync(path.join(ROOT, `public/baked2/${DEX}/Idle.png`), path.join(ROOT, `public/assets/sprites/${DEX}/Idle-Anim.png`));
+for (const face of FACES)
+  fs.copyFileSync(path.join(ROOT, `public/assets/portraits/${SOURCE_DEX}_${face}.png`), path.join(ROOT, `public/assets/portraits/${DEX}_${face}.png`));
+console.log(`${DEX}: ${[...files.keys()].join(', ')} (normal and shiny)`);
