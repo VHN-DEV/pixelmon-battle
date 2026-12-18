@@ -92,19 +92,19 @@ import {
   broadcastMix,
   areaJingle,
 } from '/audio.js';
-import { startBroadcast } from '/broadcast.js';
-import { startStream } from '/stream.js';
-import { leagueTag } from '/league.js';
+import { startBroadcast } from '/online/broadcast.js';
+import { startStream } from '/online/stream.js';
+import { leagueTag } from '/online/league.js';
 import { abilityText } from '/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/helditems.js';
 import { itemIconURL } from '/itemicons.js';
-import { installPick4Banner } from '/pick4hour.js';
-import { TYPES, cleanRules, ruleProblem, rulesText } from '/cuprules.js';
-import { createTowerUI } from '/tower.js';
+import { installPick4Banner } from '/online/pick4hour.js';
+import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
+import { createTowerUI } from '/online/tower.js';
 import { createDojo } from '/dojo.js';
-import { createTicketsUI } from '/tickets.js';
-import { createMultiwatch, MULTI_MAX } from '/multiwatch.js';
-import { draw as drawBracket } from '/bracketview.js';
+import { createTicketsUI } from '/online/tickets.js';
+import { createMultiwatch, MULTI_MAX } from '/online/multiwatch.js';
+import { draw as drawBracket } from '/online/bracketview.js';
 import { createHiLo } from '/hilo.js';
 import { openDollEditor, dollFaceOn, dollUrl } from '/doll/dolledit.js';
 import * as dollModule from '/doll/doll.js';
@@ -2496,8 +2496,8 @@ function onMessage(message) {
   if (
     (message.t === 'chamber' && message.key && onChamber(message),
     // rec and evAck: event recording on or off, and the server's acknowledgements (eventrec.js, loaded when needed)
-    message.t === 'rec' && import('/eventrec.js').then((eventRecorder) => eventRecorder.setRecording(!!message.on, send)).catch(() => {}),
-    message.t === 'evAck' && import('/eventrec.js').then((eventRecorder) => eventRecorder.ack(message.q)).catch(() => {}),
+    message.t === 'rec' && import('/online/eventrec.js').then((eventRecorder) => eventRecorder.setRecording(!!message.on, send)).catch(() => {}),
+    message.t === 'evAck' && import('/online/eventrec.js').then((eventRecorder) => eventRecorder.ack(message.q)).catch(() => {}),
     message.t === 'skins')
   ) {
     ((me.skins = message.skins || {}), message.error && toast(message.error), byId('builder').hidden || renderBuilder());
@@ -13181,7 +13181,7 @@ for (const kind in VOLUME_KEYS)
   moveNotice(),
   justMoved() ? toast("Welcome to Pixelmon Battle's new address. Everything came with you.") : authRequest.then(() => showWelcome()),
   hashReplayId && playReplay(hashReplayId),
-  import('/promo.js').then((promo) => promo.installPromo()).catch(() => {}),
+  import('/online/promo.js').then((promo) => promo.installPromo()).catch(() => {}),
   drawBrailleIn(),
   installPick4Banner({
     onStart: () => {
