@@ -68,16 +68,21 @@ class FieldMarks {
     this.liquid = liquid;
     this.breakIce = breakIce;
     this.mask = document.createElement('canvas');    // opaque where the floor is liquid
-    this.mask.width = grid.width;
-    this.mask.height = grid.height;
     this.iceWash = document.createElement('canvas'); // ICE_WASH where the floor is ice
-    this.iceWash.width = grid.width;
-    this.iceWash.height = grid.height;
     this.layer = document.createElement('canvas');   // what a move draws on the floor, before the liquid is cut out of it
-    this.refresh({ x0: 0, y0: 0, x1: grid.width, y1: grid.height });
-    this.hookDecals();
+    this.layOut();
     this.hookParticles();
     this.hookVisuals();
+  }
+
+  /** The masks and the arena's layer of marks for the floor as it is: at the start, and when the arena has turned (its layer is a new one). */
+  layOut() {
+    const { width, height } = this.grid;
+    Object.assign(this.mask, { width, height });
+    Object.assign(this.iceWash, { width, height });
+    this.tester = null;
+    this.refresh({ x0: 0, y0: 0, x1: width, y1: height });
+    this.hookDecals();
   }
 
   /** After the floor changed in a box: the liquid's mask and the ice's wash there again, and the marks on what is liquid now gone. */
@@ -237,10 +242,10 @@ class FieldMarks {
  * @param {import('/offline/js/field-liquid.js').FieldLiquid} liquid its water or lava
  * @param {(x: number, y: number, radius: number) => void} breakIce a blow breaks through the ice there
  * @returns {{ refresh: (box: { x0: number, y0: number, x1: number, y1: number }) => void,
- *   drawInLiquid: (context: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void, box: object) => void }}
- *   refresh: call it when the floor changed in a box; drawInLiquid: draws something under the surface, within a box, cut off at the shore
+ *   layOut: () => void, drawInLiquid: (context: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void, box: object) => void }}
+ *   refresh: call it when the floor changed in a box; layOut: when the arena turned; drawInLiquid: draws something under the surface, within a box, cut off at the shore
  */
 export function installFieldMarks(b, grid, liquid, breakIce) {
   const marks = new FieldMarks(b, grid, liquid, breakIce);
-  return { refresh: box => marks.refresh(box), drawInLiquid: (context, draw, box) => marks.drawInLiquid(context, draw, box) };
+  return { refresh: box => marks.refresh(box), layOut: () => marks.layOut(), drawInLiquid: (context, draw, box) => marks.drawInLiquid(context, draw, box) };
 }

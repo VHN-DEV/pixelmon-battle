@@ -10,8 +10,8 @@ const W = 960, H = 480;
 
 test('the water field: the trainers stand on islands, the middle is water with islands to hop', async () => {
   const { GROUND, buildFieldGrid } = await load('field-grid.js');
-  // where the Pokémon come out (Singles and Doubles) and the trainers stand, on both of the engine's floors
-  for (const [width, height] of [[W, H], [W / 2, H / 2]]) for (let seed = 0; seed < 40; seed++) {
+  // where the Pokémon come out (Singles and Doubles) and the trainers stand, on the arena's own size, a 2D battle's and a giant's
+  for (const [width, height] of [[W / 2, H / 2], [W * 0.75, H * 0.75], [W, H]]) for (let seed = 0; seed < 40; seed++) {
     const grid = buildFieldGrid('water', width, height, seed);
     for (const [x, y] of [14, 70].flatMap(dx => [0.5, 0.3, 0.7].flatMap(part => [[dx, height * part], [width - dx, height * part]])))
       assert.strictEqual(grid.at(x, y), GROUND.LAND, `${width} x ${height}, seed ${seed}: ${x},${y}`);
@@ -45,6 +45,30 @@ test('moves change the floor: Ice freezes water, Fire melts it, Water cools lava
   assert.strictEqual(lava.at(20, 20), GROUND.LAVA);
   lava.change(20, 20, 6, 'ice');
   assert.strictEqual(lava.at(20, 20), GROUND.CRUST, 'ice cools lava too');
+});
+
+test('an upright arena (a phone held upright): the trainers at the top and the bottom stand on islands', async () => {
+  const { GROUND, buildFieldGrid } = await load('field-grid.js');
+  const width = 405, height = 675;
+  for (let seed = 0; seed < 40; seed++) {
+    const grid = buildFieldGrid('water', width, height, seed);
+    for (const [x, y] of [8, 22, 80].flatMap(dy => [0.5, 0.28, 0.72].flatMap(part => [[width * part, dy], [width * part, height - dy]])))
+      assert.strictEqual(grid.at(x, y), GROUND.LAND, `seed ${seed}: ${x},${y}`);
+  }
+});
+
+test('the arena turns: the floor goes with it, as a move left it, and back', async () => {
+  const { GROUND, buildFieldGrid } = await load('field-grid.js');
+  const grid = buildFieldGrid('water', 720, 360, 5), x = 396, y = 36;   // (in the water over the middle island)
+  grid.change(x, y, 20, 'ice');
+  grid.turn(405, 675);
+  assert.deepStrictEqual([grid.width, grid.height], [405, 675]);
+  assert.strictEqual(grid.at((y / 360) * 405, (1 - x / 720) * 675), GROUND.ICE, 'the ice, where the place turned to');
+  assert.strictEqual(grid.at(202, 660), GROUND.LAND, 'the left trainer is at the bottom');
+  grid.turn(720, 360);
+  assert.strictEqual(grid.at(x, y), GROUND.ICE);
+  assert.strictEqual(grid.at(x, y + 60), GROUND.WATER);
+  assert.ok(grid.depthAt(x, y) > 0);
 });
 
 test('depth: shallow near the shore, a frozen lake deep throughout', async () => {

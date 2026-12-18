@@ -75,7 +75,7 @@ function portrait(k) {
 // ---------- team state (same shape as the site's team) ----------
 // the site's formats (roster.js FORMATS: team size), and the demo's own 1v1; Battle Royale is the site's own page, royale.html, with its bots
 const SIZES = { '1v1': 1, ...R.FORMATS, royale: 3 };
-const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc, bạn điều khiển cả hai.',
+const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc: bạn điều khiển con bên trái, đồng đội của nó tự đánh.',
   tag: 'Tag team: bạn và 1 bot đồng minh đấu 2 bot, mỗi người 3 con.', pick4: 'Pick 4: mang 6 con, xem đội đối thủ rồi chọn 4 con để đấu.',
   mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con.',
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };
@@ -928,7 +928,7 @@ let game = null, v3 = null;
 function showBuilder() {
   game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove();
   document.body.dataset.screen = 'builder';
-  document.body.classList.remove('myfight', 'manualon', 'pair');
+  document.body.classList.remove('myfight', 'manualon', 'ffaplay');
   $('battle').hidden = true; $('builder').hidden = false;
   $('findBtn').textContent = 'Vào trận';
   drawBuilder();
@@ -974,7 +974,7 @@ async function startBattle() {
   const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
   const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
-  // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both yours), ffa = everyone on their own
+  // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both from your team), ffa = everyone on their own
   const teams = fmt === 'dbl' ? [{ ...me, side: 0, slots: [0, 1] }, bot(0, foe, { side: 1, slots: [0, 1] })]
     : fmt === 'tag' ? [{ ...me, side: 0, slots: [0] }, bot(0, fill(0, 3), { side: 0, slots: [1] }), bot(1, foe, { side: 1, slots: [0] }), bot(2, fill(2, 3), { side: 1, slots: [1] })]
     : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, fill(1, 3), { ffa: true }), bot(2, fill(2, 3), { ffa: true })]
@@ -984,6 +984,10 @@ async function startBattle() {
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
   const arena = field ? FIELD_ARENA : pick(E.ARENAS, 1)[0].key;
+  if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena, all of it on the screen)
+    if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = ARENA_GROWTH_2D;
+    teams.arenaUpright = PHONE_UPRIGHT.matches;
+  }
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
@@ -1003,7 +1007,8 @@ async function startBattle() {
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
-  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, slots: fmt === 'dbl' ? [0, 1] : [0], spot: 0, aim: {}, queue: [], manual: false, dir: 0, post: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
+  const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
+  if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: teams[1].level || 3 });   // (as good as the foe's)
   // Summoning rings: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
   // fighter → { readyAt (the tick they may be used again), want, bot, level, use (the one going on), plan (what a press would do),
   // lastKey (the last legendary called), outSince (the tick Hoopa came out), banishAt (the tick it may banish again) }
@@ -1070,7 +1075,7 @@ async function startBattle() {
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
   // the site's classes for a battle you play (app.js): phone.css lays the controls out around the arena by them
-  document.body.classList.toggle('myfight', fmt !== 'ffa'); document.body.classList.toggle('pair', g.slots.length > 1);
+  document.body.classList.toggle('myfight', fmt !== 'ffa'); document.body.classList.toggle('ffaplay', fmt === 'ffa');
   $('builder').hidden = true; $('battle').hidden = false; $('result').hidden = true;
   setManual(false);
   buildBench(g);
@@ -1082,6 +1087,8 @@ async function startBattle() {
     if (game !== g) return;
     acc += Math.min(250, now - last) * 60 / 1000; last = now;
     for (; acc >= 1; acc--) {
+      turnWithPhone(g);
+      takeOverPartner(g);
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
       if (!b.done) { g.field?.tick(); g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
@@ -1200,14 +1207,54 @@ function openRoyale() {
   location.href = '/royale.html';
 }
 
+// how much wider and deeper than the arena's own size a 2D battle's arena is (0.5: half as much again), for room to move in; the
+// smart camera (engine patch 26) keeps the Pokémon large on it
+const ARENA_GROWTH_2D = .5;
+// not these: the Lumiose Conference is that big already, and the others' floors are marked for their own size
+const OWN_SIZE_ARENAS = new Set(['lumiconf', 'lumiose', 'flarelabs', 'silph51']);
+// a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
+const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
+// The 2D canvas takes the stage's shape (16:9, or on a phone held upright all the room above the controls: main.css, flatview), so no
+// empty band is left beside the battle; the camera frames the Pokémon on any shape.
+function fitCanvas(g) {
+  const stage = $('stage'), layout = g.b.rkL;
+  if (!stage.clientWidth || !document.body.classList.contains('flatview')) return;
+  layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? 1920 : 1080;   // (the engine's two canvas widths, with plates to match)
+  layout.H = Math.round(layout.W * stage.clientHeight / stage.clientWidth);
+  g.E.inArena(g.b);   // (the engine keeps a copy of the battle's layout: LAYOUT)
+  Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H });
+  if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
+}
+new ResizeObserver(() => { if (game) fitCanvas(game); }).observe($('stage'));
+// The arena turns with the phone: between two moves (or after TURN_WAIT_TICKS, the moves going on given up), never during a send-out,
+// a Mega Evolution or a ring. Until then the canvas shows the arena as it was on the screen's new shape (fitCanvas).
+const TURN_WAIT_TICKS = 90, TURN_FADE_MS = 450;
+function turnWithPhone(g) {
+  const { b } = g, busy = f => f && !f.hidden && (f.megaing || f.appearT > 0 || f.recallT > 0);
+  if (b.rkL.landscape !== PHONE_UPRIGHT.matches || !document.body.classList.contains('flatview')) { g.turnWait = 0; return; }
+  if (b.over || b.cinematic || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use)) return;
+  if (b.fighters.some(f => f?.action) && ++g.turnWait < TURN_WAIT_TICKS) return;
+  const turned = b.pbTurnArena();
+  g.field?.turn(turned);
+  fitCanvas(g);
+  b.updateCamera();
+  $('c').animate([{ opacity: 0 }, { opacity: 1 }], TURN_FADE_MS);
+}
+// a Pokémon without a 3D model in it: the battle is in 2D whatever the setting
+const has2dOnly = teams => NO3D || teams.some(t => t.mons.some(k => INFO[k]?.flat));
+
 // 2D, or the site's 3D view on top of it (app.js on() + Wc())
 async function makeRender(g) {
   const tok = g.tok = (g.tok || 0) + 1;
   g.render?.dispose?.();
-  const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
+  const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700 || !g.E.LAYOUT.landscape, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
-  const flat = NO3D || g.teams.some(t => t.mons.some(k => INFO[k]?.flat)), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
+  const flat = has2dOnly(g.teams), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
   const view = flat || places ? '2d' : set.view;
+  g.b.pbSmartCam = g.fmt !== 'ffa';   // (until 3D is on, which has cameras of its own)
+  document.body.classList.toggle('flatview', g.b.pbSmartCam);
+  fitCanvas(g);
+  if (!g.b.cam.z) g.b.updateCamera();   // (no zoom before the first tick: the first picture would show past the arena's painted edges)
   $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
   $('viewBtn').disabled = flat || places;
   $('viewBtn').title = NO3D ? 'Bản web này không có 3D' : places ? 'Doubles và Tag team chỉ có 2D, như trên web' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
@@ -1218,6 +1265,8 @@ async function makeRender(g) {
     const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: set.view, cardsOnly: false });
     if (game !== g || g.tok !== tok) return r3.dispose();
     g.render = r3;
+    g.b.pbSmartCam = false;
+    document.body.classList.remove('flatview');
   } catch (e) { console.warn('[3d] back to 2D:', e); toast('Không bật được 3D, dùng 2D.'); }
 }
 $('viewBtn').onclick = () => {
@@ -1248,7 +1297,7 @@ function formTick(g) {
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) changeForm(b, f, fm, fm.home);   // (its time over: back, once its move is done)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
-    else if (fm.bot && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
+    else if (onItsOwn(g, f, fm.bot) && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
     fm.sig && !fm.sig.quick ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
@@ -1470,7 +1519,7 @@ function ringTick(g) {
     rg.outSince ??= b.tick;
     const out = new Set(b.fighters.map(x => x?.spec?.dex)), pool = g.summons.filter(s => !out.has(s.spec.dex) && s.k !== rg.lastKey);
     rg.plan = rg.use ? null : ringPlan(b, f, rg, foeOf(b, f), pool.length > 0);
-    if (rg.bot) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
+    if (onItsOwn(g, f, rg.bot)) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
     if (!rg.want || !rg.plan || f.hidden || f.action || f.megaing || b.cinematic || b.tick < rg.readyAt) continue;
     const summon = rg.plan.use === 'summon' && pick(pool, 1)[0];
     if (summon) rg.lastKey = summon.k;
@@ -1498,14 +1547,17 @@ function buildBench(g) {
   $('megaBtn').hidden = !t.gimmicks?.length;
   $('moves').dataset.key = '';
   $('moves').classList.toggle('dbl', g.multi);
-  $('note').textContent = g.slots.length > 1 ? 'Phím 1–4 / 5–8: chiêu của con trái / phải · Tab: đổi con đang chọn (đổi Pokémon, Guard, Manual) · Shift: Guard' : NOTE;
 }
-const NOTE = $('note').textContent;
-const seatOf = (g, slot = g.spot) => (g.multi ? slot * 2 : 0);   // (your seat: slot * 2 + side, side 0)
-function setSpot(g, s) {
-  if (s === g.spot || !g.slots.includes(s)) return;
-  if (g.manual) { send({ kind: 'manual', on: false }); g.spot = s; g.dir = 0; send({ kind: 'manual', on: true }); } else g.spot = s;
-  g.wantSwitch = null;
+const seatOf = g => (g.multi ? g.spot * 2 : 0);   // (your seat: slot * 2 + side, side 0)
+// Doubles: you command the Pokémon on the left; its partner on the right, from the same team, fights on its own as a bot's does: moves,
+// switches, Mega Evolution, forms. Once you have nobody left to send out on the left, the partner is yours to command
+const PARTNER_SEAT = 2;
+const onItsOwn = (g, f, bot) => bot || g.partner && f === g.b.fighters[PARTNER_SEAT];
+function takeOverPartner(g) {
+  if (!g.partner || !g.b.teams.find(t => t.fi === 0)?.out) return;
+  g.partner = false; g.spot = 1; g.wantSwitch = null;
+  g.b.rk.seats[PARTNER_SEAT].bot = false;
+  if (g.manual) send({ kind: 'manual', on: true });
 }
 
 const EFF = [[0, 'No effect'], [.5, 'Not very effective'], [1, 'Effective'], [99, 'Super effective']];
@@ -1533,44 +1585,36 @@ function cycleAim(g, s) {
   if (g.fmt === 'ffa') { const fis = st.foes.filter(Boolean).map(f => f.fi), i = fis.indexOf(a); g.aim[s] = a == null ? fis[0] ?? null : i >= 0 && i < fis.length - 1 ? fis[i + 1] : null; }
   else g.aim[s] = a == null ? 0 : a === 0 ? 1 : null;
 }
-// the site's bar for places (app.js Jo): a row a place you hold, its name, its aim, its four moves
+// the site's bar for places (app.js Jo), for the one you command: its name, its aim, its four moves
 function drawMovesMulti(g) {
-  const { E, b } = g, rows = g.slots.map(s => { const ms = E.moveStatusDbl(b, 0, s); return { s, ms, st: ms.moves }; }), box = $('moves');
-  const key = rows.map(r => r.s + ':' + r.st.map(m => m.name).join('|')).join('/');
+  const { E, b } = g, s = g.spot, ms = E.moveStatusDbl(b, 0, s), st = ms.moves, box = $('moves'), key = s + ':' + st.map(m => m.name).join('|');
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    box.replaceChildren(...rows.map(({ s, st }) => {
-      const row = el('div', 'spotrow'), head = el('div', 'spothead'), name = el('button', 'spotname'), aim = el('button', 'aim small'), grid = el('div', 'moves');
-      name.onclick = () => setSpot(g, s); name.title = 'Chọn con này (đổi Pokémon, Guard, Manual)';
-      aim.onclick = () => cycleAim(g, s); aim.title = 'Chọn đối thủ để nhắm chiêu'; head.append(name, aim);
-      grid.append(...(st.length ? st : [null, null, null, null]).map(m => {
-        if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
-        const btn = moveButton(m);
-        btn.onclick = () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} });
-        return btn;
-      }));
-      row.append(head, grid); return row;
+    const row = el('div', 'spotrow'), head = el('div', 'spothead'), aim = el('button', 'aim small'), grid = el('div', 'moves');
+    aim.onclick = () => cycleAim(g, s); aim.title = 'Chọn đối thủ để nhắm chiêu'; head.append(el('span', 'spotname'), aim);
+    grid.append(...(st.length ? st : [null, null, null, null]).map(m => {
+      if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
+      const btn = moveButton(m);
+      btn.onclick = () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} });
+      return btn;
     }));
+    row.append(head, grid); box.replaceChildren(row);
   }
-  rows.forEach(({ s, ms, st }, r) => {
-    const row = box.children[r], f = b.fighters[seatOf(g, s)], up = f && !f.hidden && !f.fainted;
-    row.classList.toggle('picked', g.slots.length > 1 && g.spot === s);
-    row.querySelector('.spotname').textContent = `${g.slots.length > 1 ? (s === 0 ? '◀ ' : '▶ ') : ''}${up ? f.name : '—'}`;
-    if (g.fmt === 'ffa' && g.aim[s] != null && !ms.foes[g.aim[s]]) g.aim[s] = null;   // (that foe is out)
-    const aim = row.querySelector('.aim'), a = g.aim[s], foe = a != null ? ms.foes[a] : ms.foes[ms.target] || ms.foes.find(Boolean);
-    const text = st.length ? (a == null ? `auto${foe ? ` (${foe.name})` : ''}` : foe ? foe.name : 'con kia') : 'auto';
-    if (aim.dataset.t !== text) { aim.dataset.t = text; aim.replaceChildren(el('span', 'aimlbl', 'Aim: '), text); }
-    aim.classList.toggle('set', a != null); aim.disabled = !st.length;
-    const seatHit = foe ? foe.fi ?? foe.slot * 2 + 1 : null;
-    aim.style.boxShadow = seatHit != null ? `inset 4px 0 0 ${AIM_COL[seatHit]}` : '';
-    st.forEach((m, i) => paintMove(row.querySelector('.moves').children[i], m));
-  });
+  const row = box.children[0], f = b.fighters[seatOf(g)], up = f && !f.hidden && !f.fainted;
+  row.querySelector('.spotname').textContent = up ? f.name : '—';
+  if (g.fmt === 'ffa' && g.aim[s] != null && !ms.foes[g.aim[s]]) g.aim[s] = null;   // (that foe is out)
+  const aim = row.querySelector('.aim'), a = g.aim[s], foe = a != null ? ms.foes[a] : ms.foes[ms.target] || ms.foes.find(Boolean);
+  const text = st.length ? (a == null ? `auto${foe ? ` (${foe.name})` : ''}` : foe ? foe.name : 'con kia') : 'auto';
+  if (aim.dataset.t !== text) { aim.dataset.t = text; aim.replaceChildren(el('span', 'aimlbl', 'Aim: '), text); }
+  aim.classList.toggle('set', a != null); aim.disabled = !st.length;
+  const seatHit = foe ? foe.fi ?? foe.slot * 2 + 1 : null;
+  aim.style.boxShadow = seatHit != null ? `inset 4px 0 0 ${AIM_COL[seatHit]}` : '';
+  st.forEach((m, i) => paintMove(row.querySelector('.moves').children[i], m));
 }
 function drawControls(g) {
   const { E, b } = g;
-  if (g.multi) { const ch = g.slots.find(s => b.rk.seats[seatOf(g, s)]?.choosing); if (ch != null) g.spot = ch; }   // (a place to fill after a KO gets the bench, as on the site)
   const seat = seatOf(g), side = g.multi ? b.rk.seats[seat] : b.rk.sides[0], out = b.fighters[seat];
-  const t = { mons: g.multi ? side.list : b.teams[0].mons }, mine = g.slots.map(s => b.fighters[seatOf(g, s)]);
+  const t = { mons: g.multi ? side.list : b.teams[0].mons }, ally = g.partner && b.fighters[PARTNER_SEAT];
   if (g.multi) drawMovesMulti(g);
   const st = g.st = g.multi ? [] : E.moveStatus(b, 0) || [];
   const key = st.map(m => m.name).join('|') || 'none';
@@ -1586,8 +1630,8 @@ function drawControls(g) {
     : out && !out.action && (E.switchReady(b, 0) ?? 1) >= 1)) { send({ kind: 'switch', to: g.wantSwitch }); g.wantSwitch = null; }
   $('bench').classList.toggle('choosing', !!side?.choosing);
   [...$('bench').children].forEach((btn, i) => {
-    const mon = t.mons[i], isOut = mine.includes(mon) && !mon.hidden && !mon.fainted, hp = Math.max(0, mon.hp / mon.maxHp), s = mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status;
-    btn.classList.toggle('out', isOut); btn.classList.toggle('want', g.wantSwitch === i);
+    const mon = t.mons[i], isOut = (mon === out || mon === ally) && !mon.hidden && !mon.fainted, hp = Math.max(0, mon.hp / mon.maxHp), s = mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status;
+    btn.classList.toggle('out', isOut); btn.classList.toggle('ally', isOut && mon === ally); btn.classList.toggle('want', g.wantSwitch === i);
     btn.disabled = mon.fainted || isOut || b.done;
     const bar = btn.querySelector('.hp i');
     bar.style.width = `${hp * 100}%`; bar.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
@@ -1604,7 +1648,7 @@ function drawControls(g) {
     const btn = $('megaBtn');
     btn.textContent = state === 'done' ? `${s.act === 'Mega Evolve' ? 'Mega Evolved' : s.act} ✓` : state === 'gone' ? `${s.act}: ${name} fainted` : `${s.act} ${name}`;
     btn.disabled = state !== 'ready' || b.done;
-    btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && !mine.includes(mon)); btn.classList.toggle('want', state === 'ready' && !!want);
+    btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && mon !== out); btn.classList.toggle('want', state === 'ready' && !!want);
   }
   const fh = formHere(g);
   if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
@@ -1759,8 +1803,7 @@ const keySteer = () => { let x = 0, y = 0; for (const k of held) { x += KEYS[k][
 addEventListener('keydown', e => {
   if (!game || $('battle').hidden || e.target.matches?.('input, select')) return;
   if (KEYS[e.code]) { held.add(e.code); keySteer(); e.preventDefault(); }
-  else if (/^Digit[1-8]$/.test(e.code)) $('moves').querySelectorAll('.move')[+e.code.slice(5) - 1]?.click();
-  else if (e.code === 'Tab' && game.slots.length > 1) { setSpot(game, game.slots.find(s => s !== game.spot)); e.preventDefault(); }
+  else if (/^Digit[1-4]$/.test(e.code)) $('moves').querySelectorAll('.move')[+e.code.slice(5) - 1]?.click();
   else if (e.key === 'Shift') send({ kind: 'guard' });
   else if (e.code === 'Space' && game.manual) { send({ kind: 'dodge' }); e.preventDefault(); }
 });

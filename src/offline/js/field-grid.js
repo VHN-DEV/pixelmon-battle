@@ -26,8 +26,9 @@ const MAX_DEPTH_PX = 64;
 /** The water field's islands, as fractions of the floor: the trainers' two, then the small ones between (a zig-zag a Pokémon
  *  that cannot swim can hop across, as Pokémon leap from platform to platform in the anime). r: radius at a 480 px high floor.
  *  The engine fights on a 480 x 240 floor, or 960 x 480 when a team has a giant (Onix, Lugia); on both, Pokémon come out 70 px
- *  from the sides (Doubles: at 0.3 and 0.7 of the height), so the trainers' islands reach at least minReach px in. */
-const HOME_ISLAND = { x: 24 / 960, rx: 136, ry: 150, wobbleScale: 0.5, minReach: 100 };
+ *  from the sides (Doubles: at 0.3 and 0.7 of the height; on an upright arena 80 px, at 0.28 and 0.72), so the trainers' islands
+ *  reach at least minReach px in. */
+const HOME_ISLAND = { x: 24 / 960, rx: 136, ry: 162, wobbleScale: 0.5, minReach: 116 };
 const MIDDLE_ISLANDS = [
   { x: 0.27, y: 0.34, r: 50 },
   { x: 0.39, y: 0.66, r: 48 },
@@ -78,6 +79,27 @@ export class FieldGrid {
   /** How deep the water is at a point, px (0 on the land the floor was laid with). */
   depthAt(x, y) {
     return this.depths[this.indexOf(x, y)];
+  }
+
+  /**
+   * Turns the floor, as it is now, to the arena's other layout: to stand upright, its left end at the bottom, or back.
+   * @param {number} width the turned floor's width, px
+   * @param {number} height px; more than the width: upright
+   */
+  turn(width, height) {
+    const old = { ...this }, upright = height > width;
+    this.width = Math.ceil(width);
+    this.height = Math.ceil(height);
+    this.cells = new Uint8Array(this.width * this.height);
+    this.depths = new Float32Array(this.width * this.height);
+    for (let row = 0, i = 0; row < this.height; row++) {
+      const down = (row + 0.5) / this.height, x = Math.floor((upright ? 1 - down : down) * old.width);
+      for (let column = 0; column < this.width; column++, i++) {
+        const across = (column + 0.5) / this.width, from = Math.floor((upright ? across : 1 - across) * old.height) * old.width + x;
+        this.cells[i] = old.cells[from];
+        this.depths[i] = old.depths[from];
+      }
+    }
   }
 
   indexOf(x, y) {
@@ -242,7 +264,7 @@ function layLava(grid, random) {
 }
 
 /**
- * The floor a field starts with.
+ * The floor a field starts with; on an upright arena (a phone held upright) the trainers' ends are the top and the bottom.
  * @param {'water'|'ice'|'lava'|'rock'|'grass'} kind
  * @param {number} width the floor's width, px
  * @param {number} height px
@@ -252,9 +274,11 @@ function layLava(grid, random) {
 export function buildFieldGrid(kind, width, height, seed) {
   const random = seededRandom(seed);
   const fill = { water: GROUND.WATER, ice: GROUND.ICE, grass: GROUND.GRASS }[kind] ?? GROUND.LAND;
-  const grid = new FieldGrid(width, height, fill);
+  const upright = height > width;
+  const grid = new FieldGrid(upright ? height : width, upright ? width : height, fill);
   if (kind === 'water') layWater(grid, random);
   if (kind === 'lava') layLava(grid, random);
+  if (upright) grid.turn(width, height);
   grid.measureDepth(kind === 'ice' ? GROUND.ICE : -1);
   return grid;
 }

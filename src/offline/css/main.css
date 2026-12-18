@@ -290,12 +290,8 @@ html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--a
 @media (max-width: 640px) { #stats .sface { grid-template-columns: minmax(0, 1fr); } #stats .awards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   #stats .srow, #stats .sgroup h3 { grid-template-columns: 36px minmax(0, 1fr) 52px 40px 46px; gap: 4px 6px; } #stats .srow > img, #stats .srow > canvas { width: 36px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { #stats, #stats * { animation: none !important; transition: none !important; } }
-/* Doubles held sideways on a short screen (a browser's bars take the height): the two rows of moves stay beside the arena
-   instead of running up over the top bar */
-@media (orientation: landscape) and (max-height: 300px) {
-  body.myfight.pair[data-screen=battle] #moves.dbl .move { min-height: 22px; }
-  body.myfight.pair[data-screen=battle] #moves.dbl .spothead :is(.spotname, .aim) { min-height: 16px; }
-}
+/* Doubles: the partner that fights on its own (main.js takeOverPartner), next to yours marked IN */
+.bench .mon.out.ally::after { content: 'ALLY'; background: #4aa0ff; color: #04162c; }
 /* ---- the team builder. The settings fold into one line (open, they lie over the columns on a wide screen). A wide screen
    (a phone held sideways too) has two columns that scroll on their own, the page itself staying put: the team and its editor,
    and the list with its search and filters; a narrow one has one column, the list's search staying on top as it scrolls */
@@ -392,6 +388,16 @@ html #filters .seg { flex-wrap: wrap; }
 }
 @media (orientation: portrait) and (max-width: 700px) {
   body.myfight[data-screen=battle] .sigbtns:has(#ringBtn:not([hidden])) > .mega { min-height: 40px; height: 40px; font-size: 12px; }
+}
+/* a 2D battle on a phone held upright: the arena takes all the room between the bar and the controls, the moves a fixed height (main.js
+   fitCanvas draws the battle in whatever shape that leaves; phone.css kept the arena 16:9 there, with an empty band under it) */
+@media (orientation: portrait) and (max-width: 700px) {
+  body.myfight.flatview:not(.padon)[data-screen=battle] #battle:not([hidden]) { grid-template-rows: auto minmax(0, 1fr); }   /* (the rows under it, more of them in Manual: auto) */
+  body.myfight.flatview[data-screen=battle] .stage { width: calc(100% + 16px); height: 100%; min-height: 0; align-self: stretch; aspect-ratio: auto; }
+  body.myfight.flatview[data-screen=battle] .stage canvas { position: absolute; inset: 0; }   /* (its own height must not hold the stage open) */
+  body.myfight.flatview[data-screen=battle] #moves:not(.dbl) { grid-auto-rows: clamp(52px, 9.5dvh, 84px); height: auto; max-height: none; }
+  body.myfight.flatview:not(.manualon)[data-screen=battle] #moves.dbl { height: auto; }
+  body.myfight.flatview[data-screen=battle] #note { display: none; }   /* (keys: a phone has none; the arena takes its line) */
 }
 /* the weather and the time of day, as icons under the battle clock the engine draws at the arena's top middle; name, seconds left
    and effects on hover (weather.js, day-night.js status) */

@@ -201,10 +201,22 @@ module.exports = [
     edits: require('./25-sheet-art/edits'),
   },
   {
+    name: '26-smart-camera',
+    summary: 'Where the page asks for it (2D battles): the camera follows the Pokémon, closing in while they fight close together and pulling back as they part, fly high or are big; a trainer is in the shot only while sending out, calling back or Mega Evolving.',
+    prelude: [fileOf('26-smart-camera', 'prelude.js')],
+    edits: require('./26-smart-camera/edits'),
+  },
+  {
     name: '27-hydro-pump-clash',
     summary: "Hydro Pump struggles against a beam it meets whoever uses it: Pelipper's (the one most Pokémon use), Ludicolo's, Greninja's, Kyogre's and Wailord's jets, until now only drawn, are beams of the engine's too.",
     prelude: [fileOf('27-hydro-pump-clash', 'prelude.js')],
     edits: require('./27-hydro-pump-clash/edits'),
+  },
+  {
+    name: '28-turn-arena',
+    summary: "battle.pbTurnArena(): the arena goes to its other layout (wide or upright) in the middle of a battle, with the Pokémon, the trainers, the marks and the hazards in the matching places: the phone was turned.",
+    prelude: [fileOf('28-turn-arena', 'prelude.js')],
+    edits: require('./28-turn-arena/edits'),
   },
   {
     name: '29-stand-in-poses',

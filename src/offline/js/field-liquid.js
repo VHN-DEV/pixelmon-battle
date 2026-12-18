@@ -39,19 +39,25 @@ export class FieldLiquid {
     this.b = b;
     this.grid = grid;
     this.medium = medium;
-    this.waves = new WaveSurface(grid.width, grid.height, medium === 'lava' ? LAVA_WAVES : {});
-    this.view = new SurfaceView(this.waves, grid.width, grid.height, medium);
     this.splashes = [];        // the last splashes: { x, y, tick }
     this.mouths = new Map();   // burrow mouths open in the liquid: 'x,y' → { x, y, radius, seenAt }
     this.plops = { tick: -1, count: 0 };
     this.quake = 0;
-    this.refresh({ x0: 0, y0: 0, x1: grid.width, y1: grid.height });
+    this.layOut();
     b.pbWater = { sink: (x, y, size) => this.sink(x, y, size), boil: (x, y, radius) => this.boil(x, y, radius) };
     const shakeAdd = b.shakeAdd;
     if (shakeAdd) b.shakeAdd = (amount, ...rest) => {
       if (amount >= QUAKE_MIN_SHAKE) this.quake += amount * (b.actor?.lastMove?.type === 'ground' ? QUAKE_GROUND_MOVE : 1);
       return shakeAdd.call(b, amount, ...rest);
     };
+  }
+
+  /** A still surface for the floor as it is: at the start, and when the arena has turned. */
+  layOut() {
+    const { width, height } = this.grid;
+    this.waves = new WaveSurface(width, height, this.medium === 'lava' ? LAVA_WAVES : {});
+    this.view = new SurfaceView(this.waves, width, height, this.medium);
+    this.refresh({ x0: 0, y0: 0, x1: width, y1: height });
   }
 
   isAt(x, y) {

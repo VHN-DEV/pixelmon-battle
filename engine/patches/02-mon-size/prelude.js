@@ -39,26 +39,25 @@ function pbFit(fighter, species) {
 
 /** The tallest Pokémon a ranked arena has room for, in metres: a battle with a taller one gets a bigger arena. */
 var PB_ARENA_ROOM_METRES = 5;
-/** The bigger arenas' layouts made so far, by arena and size: the same object every time, as the engine keeps its own. */
-var pbArenaLayouts = {};
+/**
+ * The arenas' layouts held upright, by arena (filled in edits.js where the engine makes its wide ones): taller than wide, the trainers
+ * at the top and the bottom, for a phone held upright. The engine draws and fights on both; its ranked battles only used the wide ones.
+ */
+var pbUprightLayouts = {};
 
 /**
- * The layout a ranked battle uses (singles, Doubles, Tag or free-for-all): its arena's, or, when a Pokémon in it stands taller
- * than PB_ARENA_ROOM_METRES, the same arena up to twice as wide and deep (in quarter steps), so that a giant drawn at its real
- * height still fits; the camera pulls back to show it all. The engine builds its arenas from this size, as it does for its own
- * bigger battles.
- * @param {object} layout     the arena's own layout (the engine's XP[arena]): F0's sizes for it
- * @param {string} arenaKey   the arena's key, for the cache
+ * The layout a ranked battle uses (singles, Doubles, Tag or free-for-all): a copy of its arena's, so a page may give it the shape of
+ * its canvas (H). When a Pokémon in it stands taller than PB_ARENA_ROOM_METRES, the arena is up to twice as wide and deep (in
+ * quarter steps), so that a giant drawn at its real height still fits; the camera pulls back to show it all. The engine builds its
+ * arenas from this size, as it does for its own bigger battles. A battle's teams' list may carry arenaGrowth (more room still) and
+ * arenaUpright (the arena's upright layout).
+ * @param {object} layout     the arena's own layout (the engine's XP[arena], or pbUprightLayouts[arena]): F0's sizes for it
  * @param {Array<string|undefined>} dexes  the dex codes of every Pokémon in the battle, Mega forms included
- * @returns {object} that layout, or a bigger copy of it
+ * @param {number} [growth]  how much more room than that the battle asks for, in arena widths (0.5: half as wide again)
+ * @returns {object} its copy, as big as the battle needs
  */
-function pbArenaLayout(layout, arenaKey, dexes) {
+function pbArenaLayout(layout, dexes, growth = 0) {
   let tallest = Math.max(0, ...dexes.map((dex) => (PB_SIZE[dex] ? pbHeightPx(PB_SIZE[dex][0]) : 0)));
-  let k = Math.min(2, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4);
-  if (k <= 1) return layout;
-  return (pbArenaLayouts[arenaKey + '*' + k] ||= {
-    ...structuredClone(layout),
-    worldW: Math.round(layout.worldW * k),
-    worldH: Math.round(layout.worldH * k),
-  });
+  let k = Math.min(2, Math.max(1, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4) + growth);
+  return { ...structuredClone(layout), worldW: Math.round(layout.worldW * k), worldH: Math.round(layout.worldH * k) };
 }

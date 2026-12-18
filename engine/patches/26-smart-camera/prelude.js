@@ -1,0 +1,82 @@
+// Engine patch 26-smart-camera: in a 2D battle the camera follows the Pokémon instead of always showing both trainers and the whole
+// arena between them. It closes in while they fight close together, pulls back as they part, fly high or are big, and takes in a
+// trainer only while that trainer sends out, calls back or Mega Evolves a Pokémon.
+//
+// It is the engine's own camera of the Lumiose Conference (cam12: it keeps everybody inside a frame free of the HP plates, ignores
+// small moves, follows bigger ones smoothly, and still plays the engine's shots for KOs, Mega Evolutions and moves), here for every
+// arena, with its own settings. The page asks for it by setting battle.pbSmartCam (src/offline/js/main.js); without it nothing changes.
+
+/**
+ * The camera's settings, in cam12's terms, px of the canvas.
+ * pad, hard: kept free round the Pokémon inside the safe frame, as a rule and at least; wide: how far the zoom of the engine's own shots
+ * is used; dead, deadPx: changes of zoom (a ratio) and place it ignores; out, in, follow: how much of the way it goes each frame,
+ * pulling back, closing in and moving; shake: of hits, next to the engine's.
+ */
+var PB_CAMERA = { pad: 80, hard: 14, wide: 1.2, dead: 0.08, deadPx: 30, out: 0.12, in: 0.04, follow: 0.1, shake: 0.7 };
+/** The canvas's edges outside the safe frame, px: at the sides, under the plates at the top, and at the bottom. */
+var PB_CAMERA_EDGES = { side: 40, top: 246, bottom: 30 };
+/** The closest it goes in, canvas px for one px of the arena: on the wide canvas (1920 px), and on the upright one (1080 px). */
+var PB_CAMERA_CLOSEST = { wide: 5.5, upright: 4.5 };
+/** The tallest Pokémon out fills at most this much of the safe frame's height, so a giant is seen whole with room round it. */
+var PB_CAMERA_TALLEST_SHARE = 0.4;
+/** The room kept round the Pokémon (PB_CAMERA.pad) is at most this much of the safe frame's height: a low canvas has little to give. */
+var PB_CAMERA_PAD_SHARE = 0.1;
+/** How much of the stands the shot may show past the arena's edges, in arena px: at the sides and below, and above (clear of the plates). */
+var PB_CAMERA_PAST_EDGE = { side: 40, top: 50, bottom: 24 };
+
+/**
+ * The camera's settings on a canvas, whatever its shape: PB_CAMERA with the safe frame, and zMax, how close it may go in: as close as
+ * it goes, or less when a big Pokémon is out.
+ * @param {{ W: number, H: number, landscape: boolean }} layout  the engine's layout (F0): the canvas's size
+ * @param {object} battle  the battle: fighters (bodyH: height in the arena, px; hidden: not out)
+ * @returns {object} cam12's settings (the engine's VMt)
+ */
+function pbCameraSettings({ W, H, landscape }, { fighters }) {
+  let { side, top, bottom } = PB_CAMERA_EDGES;
+  let high = H - top - bottom, tallest = Math.max(1, ...fighters.map((fighter) => (fighter && !fighter.hidden ? fighter.bodyH : 0)));
+  return {
+    ...PB_CAMERA,
+    pad: Math.min(PB_CAMERA.pad, high * PB_CAMERA_PAD_SHARE),
+    safe: { x0: side, x1: W - side, y0: top, y1: H - bottom },
+    zMax: Math.min(landscape ? PB_CAMERA_CLOSEST.wide : PB_CAMERA_CLOSEST.upright, (high * PB_CAMERA_TALLEST_SHARE) / tallest),
+  };
+}
+
+/**
+ * What the camera goes on to show besides the Pokémon, which alone must never be out of the frame: so it glides there, with no jump.
+ * @param {object} battle  the battle: teams (each with its trainer, tr, and ctl while the trainer is acting), camExtra11 (a move's own frame)
+ * @returns {Array<{x0: number, x1: number, y0: number, y1: number}>} boxes in the arena
+ */
+function pbCameraExtras({ over, teams, camExtra11: extra }) {
+  if (over) return [];
+  let boxes = (teams || []).filter(({ ctl, tr }) => ctl && tr).map(({ tr }) => ({ x0: tr.x - 16, x1: tr.x + 16, y0: tr.y - 48, y1: tr.y + 14 }));
+  extra && boxes.push({ x0: extra.x - extra.l, x1: extra.x + extra.l, y0: extra.y - extra.t, y1: extra.y + extra.b });
+  return boxes;
+}
+
+/**
+ * The whole arena, as cam12 asks for it (the Lumiose Conference has its own): shown when no Pokémon is out, and after the battle.
+ * @param {object} battle  the battle: W and H, the arena's size
+ * @returns {object} G: its middle and half sizes; stadiumBox(): its box
+ */
+function pbArenaFrame({ W, H }) {
+  return { G: { cx: W / 2, cy: H / 2, rx: W / 2, ry: H / 2 }, stadiumBox: () => ({ x0: -20, x1: W + 20, y0: -40, y1: H + 20 }) };
+}
+
+/**
+ * The camera's place moved so that the shot stays over the arena: a Pokémon in a corner is seen off the middle, not beside the stands.
+ * @param {object} battle  the battle: W and H, the arena's size
+ * @param {{w: number, h: number, cx: number, cy: number}} view  the canvas: its size and middle, px
+ * @param {number} zoom   canvas px for one px of the arena
+ * @param {number} x      where the middle of the canvas would look, arena px
+ * @param {number} y
+ * @returns {[number, number]} that place, kept in
+ */
+function pbCameraKeepIn({ W, H }, view, zoom, x, y) {
+  let { side, top, bottom } = PB_CAMERA_PAST_EDGE;
+  let within = (value, low, high) => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+  return [
+    within(x, view.w / 2 / zoom - side, W + side - view.w / 2 / zoom),
+    within(y, (view.cy - PB_CAMERA_EDGES.top) / zoom - top, H + bottom - (view.h - view.cy) / zoom),
+  ];
+}

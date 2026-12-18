@@ -112,12 +112,9 @@ class BattleField {
 
   /** The arena under the field: the floor painted, the Silver Conference's rocks kept as boulders (rock) or cleared, the water's splashes. */
   setUpArena() {
-    const { b } = this, arena = b.silverconf;
-    if (arena && this.kind === 'rock') {
-      this.boulders = arena.rocks;
-      this.broken = new Set();
-      arena.test = { heat: 0, steam: 0, broken: this.broken };   // (the arena draws a broken rock as rubble)
-    } else if (arena) arena.rocks = [];
+    const { b } = this;
+    if (b.silverconf && this.kind === 'rock') { this.boulders = b.silverconf.rocks; this.broken = new Set(); }
+    this.placeBoulders();
     if (this.kind === 'water' || this.kind === 'ice') b.sootoisle ??= { isWater: (x, y) => this.grid.at(x, y) === GROUND.WATER };
     if (b.ground) paintField(b.ground, this.grid, this.kind);
     if (this.kind === 'water' || this.kind === 'ice' || this.kind === 'lava') {
@@ -126,6 +123,30 @@ class BattleField {
       this.marks = installFieldMarks(b, this.grid, this.liquid, (x, y, radius) => this.breakIce(x, y, radius));
     }
     b.visual?.({ layer: 'ground', owner: 'arena', draw: (context, frame) => { this.liquid?.draw(context, frame); drawFieldMotion(context, frame, this.grid, this.sparkles, this.fires); } });
+  }
+
+  placeBoulders() {
+    const arena = this.b.silverconf;
+    if (!arena) return;
+    arena.rocks = this.boulders || [];
+    if (this.boulders) arena.test = { heat: 0, steam: 0, broken: this.broken };   // (the arena draws a broken rock as rubble)
+  }
+
+  /**
+   * The arena went to its other layout, the phone having been turned (engine patch 28-turn-arena): the floor goes with it, as the moves have left it.
+   * @param {(spot: { x: number, y: number }) => { x: number, y: number }} turned where a place of the old arena is on the new one
+   */
+  turn(turned) {
+    const { b, grid, kind } = this;
+    for (const thing of [...this.fires, ...this.boulders || []]) Object.assign(thing, turned(thing));
+    this.placeBoulders();
+    grid.turn(b.W, b.H);
+    this.sparkles = pickSparkles(grid, SPARKLE_COUNT, 7);
+    this.states = new WeakMap();   // (their moves were given up, and with them their dives and leaps)
+    this.dirty = null;
+    if (b.ground) paintField(b.ground, grid, kind);
+    this.liquid?.layOut();
+    this.marks?.layOut();
   }
 
   /** A fighter's state: safe (its last spot it may stand on), depth and medium (how sunk it is drawn), bob (how high the waves lift it), onSurface (it stands on the water), spray (how strong a runner's spray is, 0..1), landing (where its leap comes down), dive, timers. */
@@ -659,10 +680,11 @@ class BattleField {
  * Lays a field over a battle and runs its rules.
  * @param {object} b the engine's battle, made on FIELD_ARENA
  * @param {'water'|'ice'|'lava'|'rock'|'grass'} kind
- * @returns {{ tick: () => void, status: () => ({ kind: string, icon: string, label: string, seconds: null, color: string, help: string }) }}
- *   tick: once per engine tick, before it steps; status: the field for the tag over the arena
+ * @returns {{ tick: () => void, turn: (turned: (spot: { x: number, y: number }) => { x: number, y: number }) => void,
+ *   status: () => ({ kind: string, icon: string, label: string, seconds: null, color: string, help: string }) }}
+ *   tick: once per engine tick, before it steps; turn: the arena has just turned; status: the field for the tag over the arena
  */
 export function installField(b, kind) {
   const field = new BattleField(b, kind);
-  return { tick: () => field.tick(), status: () => field.status() };
+  return { tick: () => field.tick(), turn: turned => field.turn(turned), status: () => field.status() };
 }

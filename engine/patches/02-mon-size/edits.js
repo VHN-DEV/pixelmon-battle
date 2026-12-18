@@ -68,17 +68,23 @@ module.exports = [
   {
     // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout): singles, and Doubles and Tag (MNa)
     find: 'if(s.some(g=>g.slots))return MNa(a,e,s,t);let n=XP[t];HE0(n);let l=`rk_match_',
-    replace: `let n=pbArenaLayout(XP[t],t,${BATTLE_DEXES});if(s.some(g=>g.slots))return MNa(a,e,s,t,n);HE0(n);let l=\`rk_match_`,
+    replace: `let n=pbArenaLayout((s.arenaUpright?pbUprightLayouts:XP)[t],${BATTLE_DEXES},s.arenaGrowth);if(s.some(g=>g.slots))return MNa(a,e,s,t,n);HE0(n);let l=\`rk_match_`,
   },
   {
     // and a free-for-all (not the island, which has its own map)
     find: 'u=MNa(a,e,f,t,XP[h])',
-    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],h,${BATTLE_DEXES}))`,
+    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],${BATTLE_DEXES}))`,
+  },
+  {
+    // the arenas' upright layouts (pbUprightLayouts), made as the engine makes its wide ones just before
+    find: 'oh5(),XP[a.key]=Ow1();var Fw1=null',
+    replace:
+      'oh5(),XP[a.key]=Ow1();for(let a of Z0e)Object.assign(F0,structuredClone(DTt),{landscape:!1,W:1080,H:1920,pad:[90,120]}),Sae(!1),Bw1[a.key]?.(),oh5(),pbUprightLayouts[a.key]=Ow1();var Fw1=null',
   },
   {
     // Unova League's hall is a picture: on a bigger arena (pbArenaLayout) it is drawn that much bigger, as the other arenas grow
     find: 'let m=Math.round(u.naturalWidth*.48),M=Math.round(u.naturalHeight*.48),k=Math.round(n+s/2-688*.48),v=Math.round(n+t/2-450*.48);h.drawImage(u,k,v,m,M)}else{let m=Math.round(u.naturalWidth*.40625),M=Math.round(u.naturalHeight*.40625),k=Math.round(n+s/2-384*.40625),v=Math.round(n+t/2-800*.40625);',
     replace:
-      'let pbK=.48*s/XP.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-688*pbK),v=Math.round(n+t/2-450*pbK);h.drawImage(u,k,v,m,M)}else{let pbK=.40625*s/XP.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-384*pbK),v=Math.round(n+t/2-800*pbK);',
+      'let pbK=.48*s/XP.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-688*pbK),v=Math.round(n+t/2-450*pbK);h.drawImage(u,k,v,m,M)}else{let pbK=.40625*s/pbUprightLayouts.unovaleague.worldW,m=Math.round(u.naturalWidth*pbK),M=Math.round(u.naturalHeight*pbK),k=Math.round(n+s/2-384*pbK),v=Math.round(n+t/2-800*pbK);',
   },
 ];
