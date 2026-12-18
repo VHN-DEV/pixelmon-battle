@@ -1425,92 +1425,6 @@ html[data-look] .move .meta, .move .meta { white-space: nowrap; overflow: hidden
 .dollsheet .dollopt { clip-path: none !important; border-radius: 10px !important; }
 .dollsw.none { background: linear-gradient(135deg, transparent 44%, #e0504a 44% 56%, transparent 56%), #262c44; }
 
-/* tickets, rolls and shards (web/tickets.js) */
-#ticketsBody { max-width: 860px; margin: 0 auto; }
-.tix-bal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 12px; }
-.tix-num { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tix-num b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.tix-num span { color: var(--muted); font-size: 13px; font-weight: 700; }
-.tix-num.t b { color: var(--accent); } .tix-num.s b { color: #7ad1ff; } .tix-num.sh b { color: #ff7ad1; }
-.tix-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
-.tix-panel h2 { margin-top: 0; }
-.tix-rollbox { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.tix-rollbox h2 { align-self: flex-start; }
-.tix-num .tix-top { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
-.tix-ico { image-rendering: pixelated; flex: none; }
-.tix-num.bump b { animation: tixBump .45s cubic-bezier(.3,1.6,.5,1); }
-@keyframes tixBump { 40% { transform: scale(1.4); } }
-/* the roll's reveal (web/tickets.js roll, burst): the ball takes the ticket, shakes three times, opens */
-.tix-stage { position: relative; width: 100%; max-width: 420px; height: 236px; margin: 0 auto 4px; -webkit-user-select: none; user-select: none; }
-.tix-stage > * { position: absolute; left: 50%; }
-.tix-ball { bottom: 10px; width: 130px; height: 130px; margin-left: -65px; transform-origin: 50% 90%; }
-.tix-ball canvas { position: absolute; left: 0; width: 130px; image-rendering: pixelated; }
-.tix-ball-top { top: 0; height: 60px; transform-origin: 12% 100%; transition: transform .16s cubic-bezier(.3,1.6,.5,1); }
-.tix-ball-bot { top: 45px; height: 85px; }
-.tix-fed { top: 6px; width: 77px; height: 53px; margin-left: -38px; image-rendering: pixelated; filter: drop-shadow(0 5px 0 rgba(0,0,0,.35)); animation: tixBob 2.2s ease-in-out infinite; }
-.tix-fed.none { opacity: .28; filter: grayscale(1); animation: none; }
-@keyframes tixBob { 50% { transform: translateY(7px); } }
-.tix-stage.feed .tix-fed { animation: tixFeed .36s cubic-bezier(.5,0,.9,.5) forwards; }
-@keyframes tixFeed { to { transform: translateY(96px) scale(.15) rotate(-24deg); opacity: 0; } }
-.tix-stage.feed .tix-ball { animation: tixGulp .4s ease-out; }
-@keyframes tixGulp { 75% { transform: scale(1); } 88% { transform: scale(1.12, .88); } }
-.tix-stage.shake .tix-fed, .tix-stage.open .tix-fed { display: none; }
-.tix-stage.shake .tix-ball { animation: tixWobble 1.75s ease-in-out; }
-@keyframes tixWobble { 0%, 22%, 36%, 58%, 72%, 94%, 100% { transform: rotate(0); } 6% { transform: rotate(-24deg) translateX(-9px); } 14% { transform: rotate(17deg) translateX(7px); }
-  42% { transform: rotate(-24deg) translateX(-9px); } 50% { transform: rotate(17deg) translateX(7px); } 78% { transform: rotate(-24deg) translateX(-9px); } 86% { transform: rotate(17deg) translateX(7px); } }
-.tix-stage.open .tix-ball { animation: tixPopBall .32s ease-out; }
-@keyframes tixPopBall { 30% { transform: scale(1.16, .84); } 60% { transform: scale(.94, 1.08); } }
-.tix-stage.open .tix-ball-top { transform: translate(-16px, -32px) rotate(-36deg); }
-.tix-stage::before { content: ''; position: absolute; left: 50%; bottom: -34px; width: 340px; height: 340px; margin-left: -170px; border-radius: 50%; opacity: 0; pointer-events: none;
-  background: repeating-conic-gradient(rgba(150,225,255,.26) 0 8deg, transparent 8deg 22deg); -webkit-mask: radial-gradient(circle, #000 18%, transparent 66%); mask: radial-gradient(circle, #000 18%, transparent 66%); }
-.tix-stage.open::before { opacity: 1; animation: tixSpin 9s linear infinite, tixIn .35s ease-out; }
-.tix-stage.open.shiny::before { background: repeating-conic-gradient(rgba(255,150,225,.42) 0 8deg, rgba(255,222,110,.26) 8deg 13deg, transparent 13deg 24deg); }
-@keyframes tixSpin { to { transform: rotate(360deg); } }
-@keyframes tixIn { from { opacity: 0; } }
-.tix-burst { bottom: -64px; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%; opacity: 0; pointer-events: none; }
-.tix-stage.open .tix-burst { background: radial-gradient(circle, #fff 0 18%, rgba(140,222,255,.8) 32%, transparent 64%); animation: tixFlash .55s ease-out forwards; }
-.tix-stage.open.shiny .tix-burst { background: radial-gradient(circle, #fff 0 20%, rgba(255,160,228,.9) 34%, rgba(255,214,90,.45) 50%, transparent 68%); animation-duration: .75s; }
-@keyframes tixFlash { 0% { transform: scale(.1); opacity: 1; } 55% { opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
-.tix-prize { bottom: 96px; width: 0; height: 0; }
-.tix-prize > * { position: absolute; left: 0; top: 0; image-rendering: pixelated; opacity: 0; animation: tixOut .5s cubic-bezier(.2,1.45,.4,1) forwards; }
-@keyframes tixOut { 0% { transform: translate(0, 24px) scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; } }
-.tix-gem { width: 28px; height: 42px; margin: -21px 0 0 -14px; filter: drop-shadow(0 0 6px rgba(90,212,255,.85)); }
-.tix-star { width: 92px; height: 92px; margin: -46px 0 0 -46px; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 16px #ff7ad1); }
-.tix-prize > .tix-spark { width: 8px; height: 8px; margin: -4px; background: #fff; box-shadow: 0 0 8px 2px #ff9ee0; animation: tixSpark .95s ease-out forwards; }
-@keyframes tixSpark { 0% { transform: translate(0, -78px) rotate(45deg) scale(.2); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(225deg) scale(1); opacity: 0; } }
-.tix-said { margin: 0 0 12px; font-weight: 800; min-height: 1.4em; }
-.tix-said.shiny { color: #ff9ee0; }
-/* "Open all" (web/tickets.js rollAll, 2026-11-13): each ball's reveal cut short, then what they gave in all */
-.tix-stage.fast.feed .tix-fed { animation-duration: .15s; } .tix-stage.fast.feed .tix-ball { animation-duration: .16s; }
-.tix-stage.fast.shake .tix-ball { animation: tixWobble1 .26s ease-in-out; }
-@keyframes tixWobble1 { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-22deg) translateX(-8px); } 70% { transform: rotate(16deg) translateX(6px); } }
-.tix-stage.fast.open .tix-ball { animation-duration: .2s; } .tix-stage.fast .tix-ball-top { transition-duration: .08s; }
-.tix-stage.fast .tix-prize > * { animation-duration: .26s; } .tix-stage.fast.open .tix-burst { animation-duration: .32s; }
-.tix-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
-.tix-sum { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 0 0 12px; padding: 0; list-style: none; }
-.tix-sum li { display: flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.tix-sum li.shiny { border-color: #ff7ad1; color: #ff9ee0; } .tix-sum li .muted { font-weight: 700; }
-.tix-sum .tix-ico { height: 22px; width: auto; }
-@media (prefers-reduced-motion: reduce) { .tix-stage *, .tix-stage::before, .tix-num.bump b { animation: none !important; transition: none !important; } }
-.tix-roll { min-width: 220px; }
-.tix-shop { display: grid; gap: 8px; }
-.tix-item { display: flex; align-items: center; gap: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
-.tix-item img, .tix-item canvas { width: 56px; height: 56px; image-rendering: pixelated; flex: none; }
-.tix-item .grow { display: flex; flex-direction: column; min-width: 0; }
-.tix-item.owned { border-color: var(--good); }
-.tix-owned { color: var(--good); font-weight: 850; }
-.tix-warn { color: #ffd060; margin-top: 4px; line-height: 1.3; }   /* the shop's "it can also be unlocked without shards" note */
-.tix-earn { list-style: none; margin: 0; padding: 0; }
-.tix-earn li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.tix-earn li:last-child { border-bottom: 0; }
-#tickets button.arm { box-shadow: 0 0 0 3px var(--accent); }
-@media (max-width: 520px) {
-  #tickets h1 { font-size: 22px; }
-  .tix-num b { font-size: 24px; } .tix-num span { font-size: 12px; }
-  .tix-panel { padding: 12px; }
-  .tix-roll { width: 100%; min-width: 0; } .tix-btns { flex-direction: column; }
-}
-
 /* ================================================================ cleaner menus
    (2026-11-13, Sondre: "This is starting to get pretty cluttered. Can we create a cleaner UI design.")
    One path on the menu: the setup panel (format, team, ranked, arena), the team, Find battle. Everything else is quieter:
@@ -1546,7 +1460,7 @@ html[data-look] button.flat:not(:disabled):active { transform: none; box-shadow:
 .playnav .navtab[aria-selected=true], html[data-look] .playnav .navtab[aria-selected=true] { color: var(--text); box-shadow: inset 0 -2px 0 var(--sel, var(--accent)); }
 .playnav .navtab::before { content: none; }   /* (looks/cartridge.css puts a cursor before every menu button) */
 /* something new in a group that is not in view (a friend request, tickets to open): a dot on its tab */
-.playnav:has(#friendsBadge:not([hidden])) .navtab[data-nav=people]::after, .playnav:has(#ticketsBadge:not([hidden])) .navtab[data-nav=play]::after { content: ''; position: absolute; top: 7px; right: -9px; width: 6px; height: 6px; border-radius: 50%; background: var(--red, #e3262f); }
+.playnav:has(#friendsBadge:not([hidden])) .navtab[data-nav=people]::after { content: ''; position: absolute; top: 7px; right: -9px; width: 6px; height: 6px; border-radius: 50%; background: var(--red, #e3262f); }
 .playnav .navgroup, html[data-look] .playnav .navgroup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .playnav #royaleBtn { background: none; padding-left: var(--s2); font-size: 13px; }
 
@@ -1787,24 +1701,6 @@ kbd.glyph { padding: 1px 3px; line-height: 0; } .psglyph { vertical-align: middl
 /* reskins (web/skins.js: Armored Mewtwo): the builder's look switch */
 .skinbtn { border-color: #5a3a9a; }
 .skinbtn.on { background: linear-gradient(90deg, #4a2c86, #8a5ae0); color: #fff; border-color: #b08aff; font-weight: 900; }
-.tix-shinies { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 8px; }
-.tix-sh { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; text-align: center; font-size: 12px; }
-.tix-sh img, .tix-sh canvas { width: 56px; height: 56px; image-rendering: pixelated; }
-.tix-sh.own { border-color: #f0a02a; box-shadow: inset 0 0 0 1px #f0a02a55; }
-.tix-sh.locked img, .tix-sh.locked canvas { filter: grayscale(.85) brightness(.75); }
-.tix-sh button { font-size: 11px; padding: 4px 8px; min-height: 0; }
-/* a shiny given back for a shard (web/tickets.js myShinies): the button and its confirm on the card */
-.tix-sh .tix-swap { opacity: .8; }
-.tix-confirm { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; border-radius: 8px; background: #3a1414; border: 1px solid #c04040; }
-.tix-confirm p { margin: 0 0 4px; width: 100%; line-height: 1.3; }
-.tix-confirm .danger { background: #c03030; border-color: #ff7070; color: #fff; font-weight: 800; }
-.tix-sh .tix-legend { position: absolute; top: 4px; left: 6px; font-size: 10px; color: #ffd84a; font-weight: 900; }
-.tix-shfilter { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-.tix-shfilter input[type=search] { flex: 1 1 160px; min-width: 0; }
-.tix-shfilter label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.tix-shfilter input[type=checkbox] { width: auto; height: auto; flex: none; margin: 0; }
-.tix-shmon { width: 64px !important; height: 64px !important; image-rendering: pixelated; }
-.tix-sum li img, .tix-sum li canvas { width: 28px; height: 28px; image-rendering: pixelated; }
 
 /* ---- SOLO PLAY / ONLINE PLAY (Sondre 2026-12-02): two big tabs at the top of the play page; app.js playSplit */
 .playsplit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 14px; }
@@ -1815,7 +1711,7 @@ kbd.glyph { padding: 1px 3px; line-height: 0; } .psglyph { vertical-align: middl
 .playsplit button[aria-selected="true"] b { color: var(--accent); }
 /* solo: the battle setup, team and fighters stand aside; online: the solo modes leave the Play row (they have their own tab) */
 #builder[data-split="solo"] > :not(.playsplit):not(#soloPane):not(#champBanner):not(.playnav):not(#chBox):not(.away):not(.braille) { display: none !important; }
-#builder[data-split="solo"] #navPlay > button:not(#ticketsBtn) { display: none; }
+#builder[data-split="solo"] #navPlay > button { display: none; }
 #builder[data-split="online"] #navPlay > :is(#towerBtn, #advBtn, #practiceBtn, #gridBtn) { display: none; }
 .solopane { display: grid; gap: 12px; margin-bottom: 16px; }
 .solohero { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 26px 28px; min-height: 230px; border-radius: 18px; text-align: left; overflow: hidden;

@@ -3,13 +3,13 @@
 // rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
 // the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
 // one WebSocket (connect, send, onMessage); battles run in the engine bundle it imports (loadEngine). Several screens are made by
-// their own modules (tower.js, dojo.js, tickets.js, hilo.js, dolledit.js, ...) from the helpers given here.
+// their own modules (tower.js, dojo.js, hilo.js, dolledit.js, ...) from the helpers given here.
 //
 // The parts, in order:
 //   imports; moveIn (the move to the new address)
 //   DOM helpers (byId, el), the screens (show), the store (localStorage under 'pbr.'), stale page reload, the new version bar
 //   fighter pictures (monImage), sprite sheets and the hopping team sprites (teamSprite); type chips, toast
-//   the screens other modules make (tower, dojo, tickets, multi-watch) and the battle engine loader (loadEngine)
+//   the screens other modules make (tower, dojo) and the battle engine loader (loadEngine)
 //   the player (me), format, mode, arena and arena ban, who is online
 //   the profile button, own portrait, trainer picker, sign-in, the Discord link, the welcome screen
 //   emblems and badges, the daily and weekly challenges, the Season Championship (box, live banner, call, admin buttons)
@@ -96,7 +96,6 @@ import { itemIconURL } from '/shared/itemicons.js';
 import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
 import { createTowerUI } from '/online/tower.js';
 import { createDojo } from './dojo.js';
-import { createTicketsUI } from '/online/tickets.js';
 import { draw as drawBracket } from '/online/bracketview.js';
 import { createHiLo } from './hilo.js';
 import { openDollEditor, dollFaceOn, dollUrl } from '/doll/dolledit.js';
@@ -160,7 +159,6 @@ const byId = (id) => document.getElementById(id),
     'gridScreen',
     'tower',
     'vote',
-    'tickets',
     'adventure',
   ];
 // The Adventure overworld (adventure/ow.js) once it is opened. NO_MENU_MUSIC_SCREENS: the screens where the menu music stops.
@@ -296,13 +294,11 @@ function newVersion(version) {
     bar.append(document.createTextNode('A new version of Pixelmon Battle is out.'), reloadButton, laterButton),
     document.body.append(bar));
 }
-// National dex numbers that the tickets screen counts as legendary.
-const LEGENDARY_DEX = new Set([144, 145, 146, 150, 377, 378, 379, 486, 894, 895]),
-  // isShinyOn: the player owns this species' shiny and has not switched it off. skinOn: the player's skin for the species when it is
-  // valid and the species is in the roster or an owned legend, else null. keysWithLooks: species keys for the engine to load,
-  // each with its skin key (key + SKIN_MARK + skin) after it, or as key + '*' for a shiny. battleKeysOf: the species of a battle's
-  // teams, from the engine's battleKeys when it has one.
-  isShinyOn = (key) => !!me?.shiny?.own?.includes(key) && !me.shiny.off?.includes(key),
+// isShinyOn: the player owns this species' shiny and has not switched it off. skinOn: the player's skin for the species when it is
+// valid and the species is in the roster or an owned legend, else null. keysWithLooks: species keys for the engine to load,
+// each with its skin key (key + SKIN_MARK + skin) after it, or as key + '*' for a shiny. battleKeysOf: the species of a battle's
+// teams, from the engine's battleKeys when it has one.
+const isShinyOn = (key) => !!me?.shiny?.own?.includes(key) && !me.shiny.off?.includes(key),
   skinOn = (key) => (skinOf(key, me?.skins?.[key]) && (ROSTER.includes(key) || ownsLegend(key)) ? me.skins[key] : null),
   keysWithLooks = (keys) =>
     keys.flatMap((key) => (skinOn(key) ? [key, key + SKIN_MARK + skinOn(key)] : [isShinyOn(key) ? key + '*' : key])),
@@ -705,8 +701,7 @@ function toast(text) {
     (toastTimer = setTimeout(() => (toastElement.hidden = true), 2600)));
 }
 // ---------------------------------------------------------------- screens made by other modules
-// The Battle Tower (tower.js), the dojo (dojo.js) and the tickets screen (tickets.js) are built by their own modules from the
-// helpers they are given here.
+// The Battle Tower (tower.js) and the dojo (dojo.js) are built by their own modules from the helpers they are given here.
 const towerUI = createTowerUI({
     $: byId,
     el: el,
@@ -744,23 +739,6 @@ const towerUI = createTowerUI({
     shinyMine: isShinyOn,
     skinMine: skinOn,
     pause: (battle, paused) => setPaused(battle, paused),
-  }),
-  ticketsUI = createTicketsUI({
-    $: byId,
-    el: el,
-    show: show,
-    sendMsg: (message) => send(message),
-    toast: toast,
-    shake: shake,
-    img: monImage,
-    name: (key) => displayName(key),
-    dexNum: (key) => INFO[key]?.num || 9999,
-    legendary: (key) => LEGENDARY_DEX.has(INFO[key]?.num),
-    ball: () => ITEM[me.look?.ball] || ITEM[DEFAULTS.ball],
-    sfx: (name, volume) => playSfx(name, volume),
-    back: () => {
-      (show('builder'), renderRoster(currentTeam(), FORMATS[format]));
-    },
   });
 // ---------------------------------------------------------------- the battle engine
 // The engine bundle the server named (in welcome or /api/version); null: the default /engine.bundle.js.
@@ -2243,8 +2221,7 @@ function endLocalBattle(battle, result = {}) {
  * before it, the championship, the builder and any pending room or tournament. The others: rooms, tournaments and the
  * championship; the profile, looks, nicknames, skins, mastery, legends, trophies and challenges; friends, invites and the tag-team
  * party; queueing, rematches and errors; the account (banned, elsewhere, signed out, deleted); and the battles: match, go, tick,
- * opp, desync, say, end, the team preview, the tower, tickets and Adventure messages, the multi-watch's matches, the history and
- * the leaderboard.
+ * opp, desync, say, end, the team preview, the tower and Adventure messages, the history and the leaderboard.
  * @param {{t: string}} message
  */
 function onMessage(message) {
@@ -2562,15 +2539,12 @@ function onMessage(message) {
     ((me.shiny = message.shiny || null), JSON.stringify(me.shiny) !== oldShiny && !byId('builder').hidden && renderBuilder());
   }
   if (
-    (message.t === 'tickets' && ticketsUI.update(message),
-    message.t === 'ticketShinies' && ticketsUI.revealed(message),
-    message.t === 'ticketsEarned' && ticketsUI.earned(message),
-    message.t === 'ticketRolled' && ticketsUI.rolled(message),
-    message.t === 'ticketRolledAll' && ticketsUI.rolledAll(message),
-    message.t === 'ticketError' && ticketsUI.error(message),
     // the Adventure's messages go to the overworld (adventure.update); advBattle also starts its battle here as a local battle,
     // with the adventure battle bar
-    message.t === 'adv' || message.t === 'advBattle' || message.t === 'advCatchResult' || message.t === 'advSlots')
+    message.t === 'adv' ||
+    message.t === 'advBattle' ||
+    message.t === 'advCatchResult' ||
+    message.t === 'advSlots'
   ) {
     if (message.t === 'advBattle')
       try {
@@ -7024,8 +6998,7 @@ function addAdvButton() {
         adventure.open());
     }));
 }
-(new URLSearchParams(location.search).get('adventure') === '1' && addAdvButton(),
-  byId('ticketsBtn') && (byId('ticketsBtn').onclick = () => ticketsUI.open()));
+new URLSearchParams(location.search).get('adventure') === '1' && addAdvButton();
 /**
  * Shows the Solo or the Online half of the play page (#builder data-split, #soloPane) and marks its tab; remembered in
  * localStorage 'pbr.split'. Any other value is ignored.

@@ -172,7 +172,6 @@
         <button id="friendBtn" class="ghost">Friendly match</button>
         <button id="cupBtn" class="ghost">Tournaments</button>
         <button id="gridBtn" class="ghost">PB Grid</button>
-        <button id="ticketsBtn" class="ghost" hidden>Tickets <span id="ticketsBadge" class="badgecount" hidden></span></button>
         <!-- (closed for now: its check page ran the server out of memory - 2026-11-07; open again by putting this button back and ROYALE_OPEN=1) -->
         <button id="royaleBtn" class="ghost" disabled title="Battle Royale is unavailable until we get better servers">Battle Royale <span class="badgecount off">unavailable</span></button>
       </div>
@@ -313,8 +312,6 @@
   <!-- PB Grid, the daily puzzle (web/grid.js; server: todayGrid) -->
   <!-- the Battle Tower: single-player roguelite runs (server/tower.mjs, web/tower.js) -->
   <section id="tower" class="screen" hidden><div id="towerBody"></div><p class="braille" aria-hidden="true">⠛⠊⠧⠑</p></section>
-  <!-- tickets, rolls and shards (server/tickets.mjs, web/tickets.js) -->
-  <section id="tickets" class="screen" hidden><div id="ticketsBody"></div></section>
   <section id="adventure" class="screen" hidden></section>
 
   <section id="gridScreen" class="screen" hidden>
