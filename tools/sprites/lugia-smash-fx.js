@@ -5,8 +5,8 @@
 //              frames of flare and body, thinner and thinner);
 //   hydroPump: its "Hidrobomba" beam in three frames: the orb at the mouth (orb), the jet (body tiles), the foaming head (head);
 //   shadowBall, zap (B + Down's electric lash and its crystal burst), sphere (B + Down's marking sphere and its flares),
-//   waterPulse (the B move's ball of water), whirl (a whirlwind of wind and one of sand), halo (the ring rising off the head) and
-//   shock (a cyan shock wave): see PIECES.
+//   waterPulse (the B move's ball of water), whirl (a whirlwind of wind and one of sand), halo (the ring rising off the head),
+//   spin (the spinning dash and its cyan shock front), rush (Dragon Rush's shock front) and swipe (Zen Headbutt's and Dragon Tail's streaks): see PIECES.
 // The sheet draws each beam from the left (the mouth) to the right. A piece is [atlas x, y, w, h, pivot x, y]: its pivot is the point
 // put on the beam's line: the flares', starts', orbs' and bodies' at their left end (an orb's at its middle), a head's where it meets
 // the target, a spark's at its middle.
@@ -17,6 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
+const { learnShiny } = require('./lugia-smash-shiny');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
@@ -29,6 +30,9 @@ const ATLAS_W = 512;
 const AXIS = { aeroblast: 2878, fade: [2878.5, 2880.5, 2880.5, 2880.5], hydroPump: [1572.5, 1574.5, 1574.5] };
 const left = ([x], y) => [x, y];
 const middle = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3] / 2]];
+const SPIN_BODY = [[813, 671, 132, 66], [956, 672, 132, 64], [1095, 671, 132, 65], [1241, 669, 133, 66], [1382, 672, 134, 64], [1525, 672, 133, 67]].map(
+  (r) => [r, [r[0] + r[2] / 2, 704]],
+);
 const PIECES = {
   aeroblast: {
     spark: [[736, 2745, 40, 45], [790, 2737, 60, 57], [859, 2737, 60, 60], [930, 2738, 53, 60], [991, 2739, 57, 56], [1058, 2739, 57, 57]].map(
@@ -84,11 +88,27 @@ const PIECES = {
   halo: {
     ring: [103, 172, 241, 310, 378, 447, 516, 585].map((x) => [[x, 1195, 64, 48], [x + 32, 1237], 654 - x]),
   },
-  // a cyan shock wave, six frames running out to the right, growing, then breaking up (Hyper Voice): pivot in the middle
-  shock: {
-    arc: [[1348, 812, 29, 33], [1410, 799, 38, 60], [1468, 774, 50, 110], [1531, 766, 59, 126], [1596, 766, 38, 126], [1644, 788, 13, 82]].map(
+  // the spinning dash (Brave Bird): Lugia seen from above, head to the right, spinning as it charges with the wind streaming off it
+  // (body: six frames, pivot in the middle; bodyShiny: the same in the shiny colours), and the cyan shock front it charges behind
+  // (front: six frames growing, then breaking up, pivot in the middle)
+  spin: {
+    body: SPIN_BODY,
+    bodyShiny: SPIN_BODY,
+    front: [[1348, 812, 29, 33], [1410, 799, 38, 60], [1468, 774, 50, 110], [1531, 766, 59, 126], [1596, 766, 38, 126], [1644, 788, 13, 82]].map(
       (r) => [r, [r[0] + r[2] / 2, 829]],
     ),
+  },
+  // Dragon Rush (B + Left/Right): the shock front Lugia charges behind, five frames growing then breaking up: pivot in the middle
+  rush: {
+    arc: [[1095, 1674, 39, 60], [1147, 1648, 52, 112], [1215, 1640, 60, 128], [1296, 1640, 39, 128], [1345, 1662, 13, 84]].map(
+      (r) => [r, [r[0] + r[2] / 2, 1704]],
+    ),
+  },
+  // swipes, pivot in the middle: the magenta streak of the spinning aerial marked Zen Headbutt (five frames, running right) and
+  // the white streaks of Dragon Tail (three frames, running left)
+  swipe: {
+    magenta: [[2205, 1453, 25, 45], [2287, 1455, 29, 48], [2344, 1454, 47, 46], [2426, 1458, 39, 24], [2516, 1464, 19, 9]].map(middle),
+    white: [[2559, 1466, 82, 34], [2659, 1445, 48, 51], [2743, 1455, 9, 26]].map(middle),
   },
 };
 
@@ -128,6 +148,8 @@ for (const cut of cuts) {
   shelfX += w + 1;
   shelfH = Math.max(shelfH, h);
 }
+// A kind named ...Shiny is drawn in the sheet's shiny colours (a colour the shiny map lacks stays as it is).
+const shinyColours = learnShiny(sheet);
 const atlas = { width: ATLAS_W, height: shelfY + shelfH, data: new Uint8Array(ATLAS_W * (shelfY + shelfH) * 4) };
 const json = {};
 for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, ay] } of cuts) {
@@ -135,7 +157,8 @@ for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, a
     for (let x = 0; x < w; x++) {
       if (!isEffect(sx + x, sy + y, bare)) continue;
       const o = ((sy + y) * sheet.width + sx + x) * 4;
-      atlas.data.set(sheet.data.subarray(o, o + 3), ((ay + y) * ATLAS_W + ax + x) * 4);
+      const colour = sheet.data.subarray(o, o + 3);
+      atlas.data.set((kind.endsWith('Shiny') && shinyColours.get(colour.join(','))) || colour, ((ay + y) * ATLAS_W + ax + x) * 4);
       atlas.data[((ay + y) * ATLAS_W + ax + x) * 4 + 3] = 255;
     }
   ((json[move] ??= {})[kind] ??= []).push([ax, ay, w, h, px - sx, py - sy]);

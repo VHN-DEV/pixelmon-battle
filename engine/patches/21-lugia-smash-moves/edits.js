@@ -106,9 +106,66 @@ module.exports = [
     replace: 'h=a.visual({layer:"top",draw:f=>{ps(f,[40,24,90],.12*o.dim);pbLsSmash(e)&&pbLsCalmMind(f,e,o,a.tick)}})',
   },
   {
-    // Hyper Voice (gardevoirD's): the sheet's shock wave running at the target in place of each of the engine's rings (the dust,
-    // the pebbles and the hits stay).
-    find: 'for(let g of h)G3s(y,g,r,l,p);',
-    replace: 'for(let g of h)pbLsSmash(e)?pbLsShock(y,e,s,g):G3s(y,g,r,l,p);',
+    // Dragon Rush (garchomp's), as the sheet draws it: Lugia spins as it dashes, its sprite hidden (e.alpha) for the sheet's spinning
+    // body, behind the sheet's pink shock front, in place of the engine's arrow of light and the sprite's afterimages (its rings
+    // while it rears up stay) ...
+    find: 'e.play("Charge",{loop:!0,speed:2}),l.on=!0,e.melee=!0,e.ghost=!0,',
+    replace: 'e.play("Charge",{loop:!0,speed:2}),l.on=!0,e.melee=!0,e.ghost=!0,pbLsSmash(e)&&(e.alpha=0),',
+  },
+  {
+    find: 'if(h.save(),h.globalCompositeOperation="lighter",l.on){',
+    replace: 'if(l.on&&pbLsSmash(e)){l.pbAt??=f;pbLsSpinDash(h,e,PB_LS_FX.data.rush.arc,l.ang,l.pbAt,f,l.k);return}if(h.save(),h.globalCompositeOperation="lighter",l.on){',
+  },
+  {
+    find: 'h%2===0&&e.afterimage([100,150,255],10)',
+    replace: 'h%2===0&&!pbLsSmash(e)&&e.afterimage([100,150,255],10)',
+  },
+  {
+    // ... the front breaking up as it lands, and the sprite back.
+    find: 'if(o.dead=!0,e.melee=!1,e.ghost=!1,e.z=0,i){let h=O(s);',
+    replace: 'if(o.dead=!0,e.melee=!1,e.ghost=!1,e.z=0,pbLsSmash(e)&&(e.alpha=1),i){let h=O(s);pbLsSmash(e)&&pbLsFrontBreak(a,e,PB_LS_FX.data.rush.arc,r);',
+  },
+  {
+    // Brave Bird (crobat's): the same spinning dash, behind the sheet's cyan shock front, in place of the engine's arrow of wind and
+    // the sprite's afterimages ...
+    find: 'a.glint(e),e.melee=!0,e.ghost=!0,e.play("Attack")',
+    replace: 'a.glint(e),e.melee=!0,e.ghost=!0,pbLsSmash(e)&&(e.alpha=0),e.play("Attack")',
+  },
+  {
+    find: 'let r=a.visual({layer:"top",draw:(c,d)=>{let y=O(e),p=e.ang;',
+    replace: 'let pbAt=null,r=a.visual({layer:"top",draw:(c,d)=>{if(pbLsSmash(e)){pbAt??=d;pbLsSpinDash(c,e,PB_LS_FX.data.spin.front,e.ang,pbAt,d);return}let y=O(e),p=e.ang;',
+  },
+  {
+    find: 'e.kvx=e.kvy=0,e.afterimage([120,180,255],9);',
+    replace: 'e.kvx=e.kvy=0,pbLsSmash(e)||e.afterimage([120,180,255],9);',
+  },
+  {
+    // ... the front breaking up as it lands, and the sprite back.
+    find: 'f=!0;let p=(e.x+s.x)/2,g=(O(e).y+O(s).y)/2;',
+    replace: 'f=!0;let p=(e.x+s.x)/2,g=(O(e).y+O(s).y)/2;pbLsSmash(e)&&pbLsFrontBreak(a,e,PB_LS_FX.data.spin.front,h);',
+  },
+  {
+    find: 'if(r.dead=!0,e.release(),e.melee=!1,e.ghost=!1,',
+    replace: 'if(r.dead=!0,pbLsSmash(e)&&(e.alpha=1),e.release(),e.melee=!1,e.ghost=!1,',
+  },
+  {
+    // Zen Headbutt (zekrom's): as it lands, the sheet's magenta streak over the blow.
+    find: 'let d=O(s),y=r(),p=(y.x+d.x)/2,g=(y.y+d.y)/2;',
+    replace: 'let d=O(s),y=r(),p=(y.x+d.x)/2,g=(y.y+d.y)/2;pbLsSmash(e)&&pbLsSlash(a,e,PB_LS_FX.data.swipe.magenta,{x:p,y:g},u,3,!1);',
+  },
+  {
+    // Dragon Tail (rkMoves1127's): as the tail lands, the sheet's white streaks over the target.
+    find: 'let p=Math.abs((l.q-h+Math.PI*3)%oc-Math.PI);if(!u&&Rg(s)&&p<.45&&k1(e,s,l.L+s.radius+4)){u=!0;let g=O(s),x=j(e.x,e.y,s.x,s.y);',
+    replace:
+      'let p=Math.abs((l.q-h+Math.PI*3)%oc-Math.PI);if(!u&&Rg(s)&&p<.45&&k1(e,s,l.L+s.radius+4)){u=!0;let g=O(s),x=j(e.x,e.y,s.x,s.y);pbLsSmash(e)&&pbLsSlash(a,e,PB_LS_FX.data.swipe.white,g,x,4,!0);',
+  },
+  {
+    // Reflect (ribombee's): the sheet's "Guarding" panel before the user in place of the engine's curved wall and its glow.
+    find: 'l=(f,u)=>{if(t.k<=0||e.hidden)return;let c=e.radius*2.4*(1-.45*t.shrink)',
+    replace: 'l=(f,u)=>{if(t.k<=0||e.hidden)return;if(pbLsSmash(e)){u&&pbLsGuard(f,e,t,n,a.frame);return}let c=e.radius*2.4*(1-.45*t.shrink)',
+  },
+  {
+    find: 'i=a.visual({layer:"top",draw:f=>{if(e.hidden)return;let u=gx5(e);',
+    replace: 'i=a.visual({layer:"top",draw:f=>{if(e.hidden||pbLsSmash(e))return;let u=gx5(e);',
   },
 ];

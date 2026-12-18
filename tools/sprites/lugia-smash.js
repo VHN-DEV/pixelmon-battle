@@ -23,6 +23,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
+const { learnShiny } = require('./lugia-smash-shiny');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
@@ -37,7 +38,6 @@ const LIFT = 8; // how far above the ground a flying pose's lowest pixel is
 const MIRRORED = [false, false, false, false, true, true, true, true]; // Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft
 const PMD_ROWS = new Set([0, 3, 4, 5]); // Down, UpRight, Up, UpLeft: PMD Lugia's frames
 const PMD_MARKERS = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/shiny/${SOURCE_DEX}.json`), 'utf8'));
-const SHINY_ICONS = { normal: [2344, 2896], shiny: [2394, 2896], w: 44, h: 56 }; // the sheet's normal and shiny Lugia, same pose
 
 // The poses used, [x, y, w, h] on the sheet, by the sheet's own headings.
 const STAND = [[166, 47, 61, 53], [232, 45, 60, 56]];
@@ -210,21 +210,6 @@ function buildAnim(name, { w, h, durations }) {
   return { img, markers: { offs, shad } };
 }
 
-/** The sheet's shiny colours: each normal colour of its normal Lugia to the colour most often under it on its shiny Lugia. */
-function learnShiny() {
-  const counts = new Map();
-  const { normal, shiny, w, h } = SHINY_ICONS;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const from = colourAt(normal[0] + x, normal[1] + y);
-      if (from === BACKGROUND) continue;
-      const to = colourAt(shiny[0] + x, shiny[1] + y), seen = counts.get(from) || new Map();
-      seen.set(to, (seen.get(to) || 0) + 1);
-      counts.set(from, seen);
-    }
-  return new Map([...counts].map(([from, seen]) => [from, [...seen].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number)]));
-}
-
 /** img with each colour the map has replaced; `unmapped` collects the colours it lacks (outline aside). */
 function recolour(img, colours, unmapped = new Set()) {
   const out = { ...img, data: Uint8Array.from(img.data) };
@@ -248,7 +233,7 @@ const adventureAnims = JSON.parse(fs.readFileSync(ADVENTURE_ANIMS, 'utf8'));
 adventureAnims[DEX] = { ...lugia, anims: skinAnims };
 fs.writeFileSync(ADVENTURE_ANIMS, JSON.stringify(adventureAnims));
 const files = new Map(Object.values(skinAnims).filter((a) => a.file).map((a) => [a.file.replace('-Anim.png', ''), a]));
-const shinyColours = learnShiny();
+const shinyColours = learnShiny(sheet);
 const markers = {}, unmapped = new Set();
 for (const dir of [`public/baked2/${DEX}`, `public/baked2/shiny/${DEX}`, `public/assets/sprites/${DEX}`]) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
 for (const [name, anim] of files) {

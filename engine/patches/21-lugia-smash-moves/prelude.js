@@ -17,9 +17,14 @@
 //     bursts, its flares spreading.
 //   Twister (dragonair's) and Sandstorm (dugtrio's): the sheet's whirlwind, of wind and of sand, in place of the engine's funnel.
 //   Calm Mind (articunoGRG's): the sheet's halo comes down onto the head as it gathers and rises off it as the eyes flash.
-//   Hyper Voice (gardevoirD's): the sheet's shock wave runs at the target in place of each of the engine's rings.
-// Rules, timing, sounds, particles and hits stay the engine's; only the drawing changes, and only for the skin. Until the atlas has
-// loaded the engine draws its own.
+//   Brave Bird (crobat's) and Dragon Rush (garchomp's): the sheet's spinning dash: while it charges, Lugia's sprite is hidden for
+//     the sheet's body spinning as it flies (seen from above), behind the sheet's shock front, cyan for Brave Bird, pink for Dragon
+//     Rush, in place of the engine's arrow of wind or light; the front breaks up as it lands.
+//   Zen Headbutt (zekrom's) and Dragon Tail (rkMoves1127's): as the blow lands, the sheet's streaks over it, magenta (its spinning
+//     aerial, marked Zen Headbutt) and white (its Dragon Tail).
+//   Reflect (ribombee's): the sheet's "Guarding" panel before the user in place of the engine's curved wall.
+// Rules, timing, sounds, particles and hits stay the engine's; only the drawing changes (and the sprite hidden while it spins), and
+// only for the skin. Until the atlas has loaded the engine draws its own.
 // The pieces are drawn at the sprite's own scale (the fighter's scale: battle units a sheet pixel), as the sheet's artist sized them
 // against Lugia, and turned along the beam (the sheet draws them left to right).
 
@@ -332,16 +337,113 @@ function pbLsCalmMind(ctx, f, o, tick) {
   ctx.restore();
 }
 
+
+/** How far ahead of the middle of the spinning body (sheet pixels, the way it goes) the shock front sits: as the sheet draws Dragon
+ *  Rush, round the front of the body, the head poking through it. */
+const PB_LS_FRONT_AHEAD = 20;
+
+/** Where the shock front of fighter `f` spinning the way `ang` points sits. */
+function pbLsFrontAt(f, ang) {
+  const c = f.pt('center'), d = PB_LS_FRONT_AHEAD * f.scale;
+  return { x: c.x + Math.cos(ang) * d, y: c.y + Math.sin(ang) * d };
+}
+
 /**
- * Hyper Voice's wave `w` (x, y: the mouth it left; fx, fy: the ground under the user; r: how far it has run; t of n ticks; j: the
- * first, second or third) as the sheet's shock wave running at the target from the mouth, `r` out, a frame further on (bigger,
- * then breaking up) as it runs; each wave a little bigger than the last.
+ * The sheet's spinning dash of fighter `f` charging the way `ang` points, since tick `at` (`k`: its strength, 0..1): Lugia's
+ * spinning body seen from above (in the shiny colours for a shiny) in place of its sprite, which the move hides, and round its
+ * front the shock `fronts` (n frames: growing, the two full ones, then the two breaking up): the first frame, then flickering
+ * between the full ones.
  */
-function pbLsShock(ctx, f, foe, w) {
-  const u = w.t / w.n, arcs = PB_LS_FX.data.shock.arc;
-  if (u >= 1 || w.t < 0) return;
-  w.pbAng ??= Math.atan2(foe.y - w.fy, foe.x - w.fx); // the way to the target as the wave left
-  const c = Math.cos(w.pbAng), s = Math.sin(w.pbAng) * 0.78; // the engine's waves are ellipses 0.78 as deep as wide
-  const piece = arcs[Math.min(arcs.length - 1, Math.floor(u * arcs.length))];
-  pbLsPieceTurned(ctx, piece, { x: w.x + c * w.r, y: w.y + s * w.r }, Math.atan2(s, c), f.scale * (1.2 + 0.2 * w.j));
+function pbLsSpinDash(ctx, f, fronts, ang, at, t, k = 1) {
+  const fx = PB_LS_FX.data.spin, n = fronts.length;
+  ctx.save();
+  ctx.globalAlpha *= k;
+  pbLsPieceTurned(ctx, pbLsFrame(f.rkShiny ? fx.bodyShiny : fx.body, t, 2), f.pt('center'), ang, f.scale);
+  pbLsPieceTurned(ctx, t - at < 3 ? fronts[0] : pbLsFrame([fronts[n - 4], fronts[n - 3]], t, 2), pbLsFrontAt(f, ang), ang, f.scale);
+  ctx.restore();
+}
+
+/** A spinning dash of fighter `f` landing, `ang` the way it went: its shock `fronts` break up (their last two frames). */
+function pbLsFrontBreak(b, f, fronts, ang) {
+  const at = pbLsFrontAt(f, ang), n = fronts.length;
+  b.visual({
+    layer: 'top',
+    owner: 'arena',
+    life: 10,
+    draw: (ctx, t, age) => {
+      ctx.save();
+      ctx.globalAlpha *= 1 - age / 10;
+      pbLsPieceTurned(ctx, fronts[age < 5 ? n - 2 : n - 1], { x: at.x + Math.cos(ang) * age, y: at.y + Math.sin(ang) * age }, ang, f.scale);
+      ctx.restore();
+    },
+  });
+}
+
+/**
+ * The sheet's swipe `frames` played over `at` ({x, y}) as a blow lands the way `ang` points, `ticks` a frame, mirrored when the
+ * sheet's runs the other way (`runsLeft`: it runs to the left).
+ */
+function pbLsSlash(b, f, frames, at, ang, ticks, runsLeft) {
+  const k = f.scale * 1.8, flip = Math.cos(ang) < 0 !== runsLeft;
+  b.visual({
+    layer: 'top',
+    owner: 'arena',
+    life: frames.length * ticks,
+    draw: (ctx, t, age) => {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(at.x, at.y);
+      ctx.scale(flip ? -k : k, k);
+      pbLsPiece(ctx, frames[Math.min(frames.length - 1, Math.floor(age / ticks))], 0);
+      ctx.restore();
+    },
+  });
+}
+
+/** The sheet's "Guarding" panel: its size in sheet pixels and its colours (its translucent fill, its rim, its shine). */
+const PB_LS_GUARD = { w: 41, h: 27, fill: 'rgba(206,121,220,0.62)', rim: '#672675', shine: '#ffeafe' };
+
+/**
+ * Reflect's screen `t` (k: how far it is up, ring: its flash as it sets, fading; shrink: how far it has gone) as the sheet's
+ * "Guarding" panel over the front of the user, toward `ang`, drawn in sheet pixels: a pale flash of its size, growing, then the
+ * translucent pink panel with its dark rim and two shine stripes running across it; as it goes it narrows to its front edge.
+ */
+function pbLsGuard(ctx, f, t, ang, frame) {
+  const { w, h, fill, rim, shine } = PB_LS_GUARD, k = f.scale * 1.2, c = f.pt('center');
+  const front = Math.cos(ang) < 0 ? -1 : 1, left = Math.round(-w / 2 + w * t.shrink);
+  if (left >= w / 2) return;
+  ctx.save();
+  ctx.translate(c.x + Math.cos(ang) * f.radius * 0.5, c.y + Math.sin(ang) * f.radius * 0.25);
+  ctx.scale(front * k, k); // the panel's front edge at +x
+  ctx.globalAlpha *= 1 - Math.max(0, t.shrink - 0.6) / 0.4;
+  const top = -Math.round(h / 2), right = Math.round(w / 2);
+  if (t.k < 0.25) {
+    const s = 0.5 + 2 * t.k; // the flash grows to the panel's size
+    ctx.fillStyle = shine;
+    ctx.fillRect(-w * s / 2, -h * s / 2, w * s, h * s);
+  } else {
+    ctx.fillStyle = fill;
+    ctx.fillRect(left, top, right - left, h);
+    // the shine: two stripes leaning back, running across every 50 ticks
+    const run = ((frame * (w + h + 12)) / 50) % (w + h + 12) - h - 6;
+    ctx.fillStyle = shine;
+    for (let y = 0; y < h; y++) {
+      for (const [from, width] of [[0, 4], [7, 2]]) {
+        const x = -right + Math.round(run) + y + from, x0 = Math.max(left, x), x1 = Math.min(right, x + width);
+        if (x1 > x0) ctx.fillRect(x0, top + y, x1 - x0, 1);
+      }
+    }
+    if (t.ring > 0) {
+      ctx.save();
+      ctx.globalAlpha *= t.ring * 0.7;
+      ctx.fillRect(left, top, right - left, h);
+      ctx.restore();
+    }
+    ctx.fillStyle = rim;
+    ctx.fillRect(left, top, right - left, 1);
+    ctx.fillRect(left, top + h - 1, right - left, 1);
+    ctx.fillRect(left, top, 1, h);
+    ctx.fillRect(right - 1, top, 1, h);
+  }
+  ctx.restore();
 }
