@@ -3,7 +3,7 @@
 // rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
 // the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
 // one WebSocket (connect, send, onMessage); battles run in the engine bundle it imports (loadEngine). Several screens are made by
-// their own modules (tower.js, dojo.js, tickets.js, multiwatch.js, hilo.js, dolledit.js, ...) from the helpers given here.
+// their own modules (tower.js, dojo.js, tickets.js, hilo.js, dolledit.js, ...) from the helpers given here.
 //
 // The parts, in order:
 //   imports; moveIn (the move to the new address)
@@ -97,7 +97,6 @@ import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
 import { createTowerUI } from '/online/tower.js';
 import { createDojo } from './dojo.js';
 import { createTicketsUI } from '/online/tickets.js';
-import { createMultiwatch, MULTI_MAX } from '/online/multiwatch.js';
 import { draw as drawBracket } from '/online/bracketview.js';
 import { createHiLo } from './hilo.js';
 import { openDollEditor, dollFaceOn, dollUrl } from '/doll/dolledit.js';
@@ -161,13 +160,12 @@ const byId = (id) => document.getElementById(id),
     'gridScreen',
     'tower',
     'vote',
-    'multi',
     'tickets',
     'adventure',
   ];
 // The Adventure overworld (adventure/ow.js) once it is opened. NO_MENU_MUSIC_SCREENS: the screens where the menu music stops.
 let adventure = null;
-const NO_MENU_MUSIC_SCREENS = new Set(['battle', 'multi']),
+const NO_MENU_MUSIC_SCREENS = new Set(['battle']),
   /**
    * Switches the page to one screen: shows it, hides the other SCREENS and sets body data-screen. A screen that was not on yet
    * replays its .entering fade (900 ms). Going to the search scrolls to the top, leaving the tower tells the server (towerAway),
@@ -707,8 +705,8 @@ function toast(text) {
     (toastTimer = setTimeout(() => (toastElement.hidden = true), 2600)));
 }
 // ---------------------------------------------------------------- screens made by other modules
-// The Battle Tower (tower.js), the dojo (dojo.js), the tickets screen (tickets.js) and the multi-battle watch (multiwatch.js) are
-// built by their own modules from the helpers they are given here.
+// The Battle Tower (tower.js), the dojo (dojo.js) and the tickets screen (tickets.js) are built by their own modules from the
+// helpers they are given here.
 const towerUI = createTowerUI({
     $: byId,
     el: el,
@@ -762,27 +760,6 @@ const towerUI = createTowerUI({
     sfx: (name, volume) => playSfx(name, volume),
     back: () => {
       (show('builder'), renderRoster(currentTeam(), FORMATS[format]));
-    },
-  }),
-  multiwatch = createMultiwatch({
-    $: byId,
-    el: el,
-    show: show,
-    sendMsg: (message) => {
-      message && send(message);
-    },
-    toast: toast,
-    engineFor: (bundle) => (bundle ? loadEngine(bundle) : loadCurrentEngine()),
-    calmCamera: (view) => calmCamera(view),
-    lite: () => liteMode,
-    fullScale: () => renderScale(),
-    sideName: (battleTeams, side) => sideName(battleTeams, side),
-    cap: (text) => capitalizeWords(text),
-    img: (key) => monImage(key),
-    faceUrl: (trainer) => faceUrl(trainer),
-    monName: (key) => displayName(key),
-    onLeave: () => {
-      me.cup ? (show('cup'), renderCup()) : (renderBuilder(), show('builder'));
     },
   });
 // ---------------------------------------------------------------- the battle engine
@@ -1761,18 +1738,6 @@ function renderChampStatus(cup) {
             url: link.trim(),
           });
       }),
-      champState.started &&
-        cup.state === 'running' &&
-        addAdminButton(
-          '📺 Stream view',
-          () => {
-            (unlockAudio(),
-              multiwatch.open(me.cup, {
-                stream: true,
-              }));
-          },
-          'primary',
-        ),
       champState.recap &&
         (champState.recap.held
           ? addAdminButton(
@@ -2362,7 +2327,7 @@ function onMessage(message) {
     (send({
       t: 'champ',
     }),
-      multiwatch.isOpen() ? multiwatch.reconnected() : game || (renderBuilder(), show('builder')));
+      game || (renderBuilder(), show('builder')));
     // a room or tournament from the address (#room= / #cup=) opens now; a championship player reopens its tournament
     const roomCode = store.get('pendingRoom', null);
     roomCode &&
@@ -2558,41 +2523,37 @@ function onMessage(message) {
     renderVote();
   }
   (message.t === 'showcase' &&
-    (message.error ? toast(message.error) : toast('Your player card is saved.'), (me.showcase = message.showcase), renderShowcasePick()),
-  message.t === 'playerCard' && (message.card ? showPlayerCard(message.card) : toast(`No player called ${message.name}.`)),
-  message.t === 'partyNudge' &&
-    !game &&
-    (toast(
-      `${message.name} pressed Find battle for Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`,
-    ),
-    document.body.dataset.screen === 'builder' && format !== 'tag' && ((format = 'tag'), renderBuilder())),
-  message.t === 'canShare' && onCanShare(message),
-  message.t === 'rematchWait' && setRematchNote(`Waiting for ${message.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
-  message.t === 'rematchAsk' &&
-    !byId('endCard').hidden &&
-    !byId('askRematchBtn').hidden &&
-    (setRematchNote(`${message.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
-  message.t === 'rematchGone' &&
-    !byId('endCard').hidden &&
-    !byId('askRematchBtn').classList.contains('asked') &&
-    (setRematchNote('Your opponent moved on.', ''), (byId('askRematchBtn').disabled = true)),
-  message.t === 'rematchNo' &&
-    (game && !game.replay && leaveBattle(),
-    toast(
-      message.why === 'often'
-        ? 'You two have battled a lot lately: finding someone new.'
-        : message.why === 'full'
-          ? 'The server is full: finding you a battle as soon as there is room.'
-          : 'No rematch this time: finding you a new opponent.',
-    )),
-  message.t === 'error' && (toast(message.msg), game || (show('builder'), shake(byId('findBtn')))));
-  if (message.t === 'match' && message.multi) {
-    multiwatch.add(message);
-    return;
-  }
+      (message.error ? toast(message.error) : toast('Your player card is saved.'), (me.showcase = message.showcase), renderShowcasePick()),
+    message.t === 'playerCard' && (message.card ? showPlayerCard(message.card) : toast(`No player called ${message.name}.`)),
+    message.t === 'partyNudge' &&
+      !game &&
+      (toast(
+        `${message.name} pressed Find battle for Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`,
+      ),
+      document.body.dataset.screen === 'builder' && format !== 'tag' && ((format = 'tag'), renderBuilder())),
+    message.t === 'canShare' && onCanShare(message),
+    message.t === 'rematchWait' && setRematchNote(`Waiting for ${message.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
+    message.t === 'rematchAsk' &&
+      !byId('endCard').hidden &&
+      !byId('askRematchBtn').hidden &&
+      (setRematchNote(`${message.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
+    message.t === 'rematchGone' &&
+      !byId('endCard').hidden &&
+      !byId('askRematchBtn').classList.contains('asked') &&
+      (setRematchNote('Your opponent moved on.', ''), (byId('askRematchBtn').disabled = true)),
+    message.t === 'rematchNo' &&
+      (game && !game.replay && leaveBattle(),
+      toast(
+        message.why === 'often'
+          ? 'You two have battled a lot lately: finding someone new.'
+          : message.why === 'full'
+            ? 'The server is full: finding you a battle as soon as there is room.'
+            : 'No rematch this time: finding you a new opponent.',
+      )),
+    message.t === 'error' && (toast(message.msg), game || (show('builder'), shake(byId('findBtn')))));
   if (
     (message.t === 'match' &&
-      (multiwatch.close(), (teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
+      ((teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
     message.t === 'tower' && towerUI.update(message),
     message.t === 'towerLive' && towerUI.live(message.live),
     /^ticket/.test(message.t) && message.on)
@@ -2637,8 +2598,7 @@ function onMessage(message) {
       message.t === 'advCatchResult' && onCatchResult?.(message),
       adventure?.update(message));
   }
-  if (
-    (message.t === 'towerBattle' &&
+  (message.t === 'towerBattle' &&
       startGame({
         id: message.id,
         side: 0,
@@ -2656,12 +2616,7 @@ function onMessage(message) {
         },
       }),
     message.t === 'preview' && openTeamPreview(message),
-    message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()),
-    (message.t === 'tick' || message.t === 'end') && message.id && multiwatch.has(message.id))
-  ) {
-    message.t === 'tick' ? multiwatch.tick(message) : multiwatch.end(message);
-    return;
-  }
+    message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()));
   if (message.t === 'say') {
     onSay(message);
     return;
@@ -3344,15 +3299,14 @@ const ALL_FIGHTERS = [...ROSTER, ...LEGENDS];
       });
   }));
 /**
- * The server's tournament state (null: none): keeps it in me.cup, gives it to the multi-watch, shows it when the player asked for
- * it and redraws.
+ * The server's tournament state (null: none): keeps it in me.cup, shows it when the player asked for it and redraws.
  */
 function onCup(cup) {
-  if (((me.cup = cup), multiwatch.sync(cup), (byId('cupModal').hidden = true), !cup)) {
+  if (((me.cup = cup), (byId('cupModal').hidden = true), !cup)) {
     !game && document.body.dataset.screen === 'cup' && (renderBuilder(), show('builder'));
     return;
   }
-  (cupRequested && !game && !multiwatch.isOpen() && ((cupRequested = false), show('cup')),
+  (cupRequested && !game && ((cupRequested = false), show('cup')),
     document.body.dataset.screen === 'cup' && renderCup(),
     document.body.dataset.screen === 'builder' && renderBackBar());
 }
@@ -3904,18 +3858,6 @@ function renderCup() {
         })
       : []),
   );
-  const liveCount = cup.state === 'running' ? cup.rounds.flat().filter((match) => match.live && !match.mine).length : 0;
-  if (((byId('cupLive').hidden = liveCount < 2), liveCount >= 2)) {
-    const watchAllButton = el(
-      'button',
-      'primary',
-      `\u25A6 Watch all ${Math.min(liveCount, MULTI_MAX)} live matches${liveCount > MULTI_MAX ? ` (of ${liveCount})` : ''}`,
-    );
-    ((watchAllButton.onclick = () => {
-      (unlockAudio(), multiwatch.open(me.cup));
-    }),
-      byId('cupLive').replaceChildren(watchAllButton, el('span', 'muted small', 'Side by side; tap one to see it full size.')));
-  }
   // A column of the bracket. A free-for-all round: each pod's seats (by place once done, with the points 4, 3, 2, 1, none for
   // a bot or an absent player). Otherwise its matches: both sides (with their Catch & Evolve teams), the score, walkovers,
   // Watch, and for championship admins a button per side to decide a match that cannot be played.
@@ -13093,7 +13035,7 @@ for (const kind in VOLUME_KEYS)
       loadCurrentEngine()
         .then((engine) =>
           startBackdrop(byId('backdrop'), engine, {
-            active: () => !game && !multiwatch.isOpen(),
+            active: () => !game,
             trainers: TRAINERS.map((trainer) => trainer.key),
             scene: () => Object.values(me.legend || {}).find((entry) => entry.bd)?.bd || null,
           }),
