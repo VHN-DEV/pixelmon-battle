@@ -6,7 +6,11 @@ import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
 import { TERA_DESC, installTera, stellarSpec } from '/offline/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
-import { installHover } from '/offline/js/hover.js';
+import { floats, installHover } from '/offline/js/hover.js';
+import { installField } from '/offline/js/field.js';
+import { FIELD_ARENA } from '/offline/js/field-data.js';
+import { leadForField } from '/offline/js/field-fit.js';
+import { fieldBanner, fitNote, pickLead, rollField } from '/offline/js/field-roulette.js';
 import { installDefense } from '/offline/js/defense.js';
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/offline/js/hunger-switch.js';
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/offline/js/gulp-missile.js';
@@ -951,12 +955,21 @@ async function startBattle() {
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
-  const bot = (i, mons, more) => ({ name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more });
+  // the field roulette (field.js), in 2D with two sides facing (not a Free-for-all): each bot leads with the one that suits it best
+  const field = !view3d && fmt !== 'ffa' ? await rollField() : null;
+  const bot = (i, picked, more) => {
+    const mons = field ? leadForField(picked, field, fitMon) : picked;
+    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more };
+  };
   let mons = [...team.mons], foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
   if (fmt === 'pick4') {   // (both bring six and see the other's; four go in: you choose yours, the bot picks at random)
-    const four = await pickFour(foe);
+    const four = await pickFour(foe, field);
     if (!four) return showBuilder();
     mons = four; foe = pick(foe, 4);
+  } else if (field && fmt !== 'dbl' && fmt !== 'tag' && mons.length > 1) {   // (a field, one out at a time: you pick who goes out first)
+    const led = await pickLead(mons, field, k => ({ name: INFO[k].name, art: portrait(k), mon: fitMon(k) }));
+    if (!led) return showBuilder();
+    mons = led;
   }
   const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
@@ -970,7 +983,7 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
-  const arena = pick(E.ARENAS, 1)[0].key;
+  const arena = field ? FIELD_ARENA : pick(E.ARENAS, 1)[0].key;
   // the cards turn over while the battle loads
   // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
@@ -1039,6 +1052,7 @@ async function startBattle() {
     }
   };
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
+  g.field = field ? installField(b, field) : null;
   g.dayNight = installDayNight(b);
   g.tera = installTera(b);
   g.colorChange = installColorChange(b, TC);
@@ -1070,7 +1084,7 @@ async function startBattle() {
     for (; acc >= 1; acc--) {
       if (g.forms.size && !b.done) formTick(g);
       if (g.rings.size && !b.done) ringTick(g);
-      if (!b.done) { g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
+      if (!b.done) { g.field?.tick(); g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
     }
@@ -1089,19 +1103,23 @@ const onMySide = (teams, t) => t === teams[0] || (t.side === 0 && !!t.slots);
 // Free-for-all: you are player 0; else your side is 0
 const won = g => g.fmt === 'ffa' ? !g.b.royale?.out?.includes(0) && g.E.winnerSide(g.b) === 0 : g.E.winnerSide(g.b) === 0;
 
+// a Pokémon as field-fit.js reads it: its types, dex, and whether it floats over the field (Levitate, a floater)
+const fitMon = k => ({ types: INFO[k].types, dex: INFO[k].dex, flies: INFO[k].ability === 'Levitate' || floats(INFO[k].dex) });
+
 // Pick 4: your six and the bot's six; four of yours go in, in the order picked
-function pickFour(foe) {
+function pickFour(foe, field) {
   return new Promise(done => {
     const box = el('div', 'box'), mineRow = el('div', 'row'), go = el('button', 'primary', 'Vào trận'), back = el('button', 'ghost', 'Huỷ'), chosen = [];
     const wrap = el('div'); wrap.id = 'pick4'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Pick 4');
-    const card = (k, tag = 'span') => { const c = el(tag); c.append(portrait(k), el('span', '', INFO[k].name)); return c; };
+    const card = (k, tag = 'span') => { const c = el(tag), note = field && tag === 'button' && fitNote(field, fitMon(k)); c.append(portrait(k), el('span', '', INFO[k].name)); if (note) c.append(note); return c; };
     const draw = () => { go.disabled = chosen.length !== 4; go.textContent = `Vào trận (${chosen.length}/4)`;
-      [...mineRow.children].forEach((b, i) => { const n = chosen.indexOf(team.mons[i]); b.setAttribute('aria-pressed', String(n >= 0)); b.lastChild.textContent = (n >= 0 ? `${n + 1}. ` : '') + INFO[team.mons[i]].name; }); };
+      [...mineRow.children].forEach((b, i) => { const n = chosen.indexOf(team.mons[i]); b.setAttribute('aria-pressed', String(n >= 0)); b.children[1].textContent = (n >= 0 ? `${n + 1}. ` : '') + INFO[team.mons[i]].name; }); };
     for (const k of team.mons) { const b = card(k, 'button'); b.type = 'button'; b.onclick = () => { const n = chosen.indexOf(k); n >= 0 ? chosen.splice(n, 1) : chosen.length < 4 && chosen.push(k); draw(); }; mineRow.append(b); }
     const end = v => { wrap.remove(); done(v); };
     go.onclick = () => end([...chosen]); back.onclick = () => end(null);
     const foeRow = el('div', 'row'); foeRow.append(...foe.map(k => card(k)));
     const btns = el('div', 'row'); btns.append(go, back);
+    if (field) box.append(fieldBanner(field));
     box.append(el('b', '', 'Đội của đối thủ'), foeRow, el('b', '', 'Chọn 4 con của bạn (con đầu tiên ra trước)'), mineRow, btns);
     wrap.append(box); document.body.append(wrap); draw(); mineRow.firstChild?.focus();
   });
@@ -1607,6 +1625,7 @@ function drawControls(g) {
   }
   showTag($('wxTag'), g.weather.status(), 'Thời tiết');   // (the weather out and the time it has left; its effects on hover)
   showTag($('timeTag'), g.dayNight.status(), 'Thời gian');   // (day or night, when a legend brought one)
+  showTag($('fieldTag'), g.field?.status() || null, 'Sàn đấu');   // (the field the roulette picked)
   const rh = ringHere(g);   // (summoning rings: a button of its own next to Prison Bottle, naming what a press would do, or what they do)
   $('ringBtn').hidden = !rh;
   if (rh) {

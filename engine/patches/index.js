@@ -179,6 +179,11 @@ module.exports = [
     edits: require('./22-aegislash-blade/edits'),
   },
   {
+    name: '23-field-water',
+    summary: 'On a battle field with water or lava, rock chips sink where they land and a burrow coming up makes it boil, instead of rubble and soil on it.',
+    edits: require('./23-field-water/edits'),
+  },
+  {
     name: '24-lugia-smash-melee',
     summary: "Lugia's Smash skin fights up close with its sheet's basic attacks (wing combo, tail sweep, thrust and drop, somersault, headbutts): beside the foe now and then between its moves, and dashing in during the pause after one, the strike picked by types, height and the room its next move needs; it dashes in the sheet's run and dodges in its roll.",
     prelude: [fileOf('24-lugia-smash-melee', 'prelude.js')],

@@ -25,7 +25,7 @@ const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648']);
 const HOVER_HEIGHT = 12;
 
 /** @param {string} dex a spec's sprite id ('0479', '0479-0002', '0094m') */
-const floats = dex => FLOATING_FORMS.has(dex) || FLOATERS.has(parseInt(dex, 10));
+export const floats = dex => FLOATING_FORMS.has(dex) || FLOATERS.has(parseInt(dex, 10));
 
 /**
  * Lifts the floaters as they come out (and as they change form: a new spec).
