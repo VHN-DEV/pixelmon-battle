@@ -98,7 +98,6 @@ import { leagueTag } from '/online/league.js';
 import { abilityText } from '/shared/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
 import { itemIconURL } from '/shared/itemicons.js';
-import { installPick4Banner } from '/online/pick4hour.js';
 import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
 import { createTowerUI } from '/online/tower.js';
 import { createDojo } from './dojo.js';
@@ -13153,8 +13152,8 @@ for (const kind in VOLUME_KEYS)
     event.key === 'Escape' && (byId('soundPanel').hidden = true);
   }),
   // The page starts: translation, the speaker and profile buttons, the game loop, a sign-in error, connecting (just signed in, or a
-  // valid saved name), the "we moved" notice (after a move a toast, else the welcome screen), a #replay= address, promo.js, braille,
-  // the Pick 4 hour banner, and 0.3 s later the battle behind the menus (backdrop.js; its scene: a legend's backdrop, if one is set).
+  // valid saved name), the "we moved" notice (after a move a toast, else the welcome screen), a #replay= address, braille, and 0.3 s
+  // later the battle behind the menus (backdrop.js; its scene: a legend's backdrop, if one is set).
   startI18n(),
   renderMuteButtons(),
   renderProfileButton(),
@@ -13164,13 +13163,7 @@ for (const kind in VOLUME_KEYS)
   moveNotice(),
   justMoved() ? toast("Welcome to Pixelmon Battle's new address. Everything came with you.") : authRequest.then(() => showWelcome()),
   hashReplayId && playReplay(hashReplayId),
-  import('/online/promo.js').then((promo) => promo.installPromo()).catch(() => {}),
   drawBrailleIn(),
-  installPick4Banner({
-    onStart: () => {
-      ((format = 'pick4'), (mode = 'ranked'), store.set('mode', mode), renderBuilder());
-    },
-  }),
   setTimeout(
     () =>
       loadCurrentEngine()

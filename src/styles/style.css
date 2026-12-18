@@ -1645,32 +1645,6 @@ html[data-look] button.flat:not(:disabled):active { transform: none; box-shadow:
 .chbox, html[data-look] .chbox { background: var(--quiet); border: 0; border-radius: 14px; padding: 10px var(--s4); margin: var(--s3) 0; clip-path: none; }
 html[data-look] .chbox .chhead { background: none; border-radius: 0; clip-path: none; box-shadow: none; padding: 0; min-height: 28px; }
 
-/* ---- a limited-time event (web/promo.js): the menu banner, the popup, the end card's line. 2026-11-13 ---- */
-.promo { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 104px; padding: 14px 18px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.14); background: #12142a; isolation: isolate; }
-.promo-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; z-index: -2; }
-.promo-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(10,11,26,.92) 0%, rgba(10,11,26,.72) 42%, rgba(10,11,26,.25) 100%); }
-.promo-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.promo-tag { font-size: 11px; font-weight: 850; letter-spacing: .14em; color: #ffd060; }
-.promo.live .promo-tag { color: #ff4d5e; }
-.promo-title { font-family: var(--display, inherit); font-style: italic; font-weight: 900; font-size: clamp(20px, 3.2vw, 30px); line-height: 1.05; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.5); }
-.promo-sub { font-size: 14px; color: #e6e8ff; }
-.promo-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
-.promo-count { font-size: 13px; font-weight: 800; color: #fff; background: rgba(0,0,0,.55); padding: 3px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
-.promo-go { display: inline-block; background: #ff0033; color: #fff; font-weight: 850; text-decoration: none; padding: 9px 16px; border-radius: 10px; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
-.promo-go:hover, .promo-go:focus-visible { background: #ff2a55; outline: 2px solid #fff; outline-offset: 2px; }
-.promo-go.big { padding: 12px 20px; font-size: 16px; }
-.promo-pop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5,6,16,.72); }
-.promo-card { width: min(440px, 100%); border-radius: 16px; overflow: hidden; background: #171a36; border: 1px solid rgba(255,255,255,.16); box-shadow: 0 18px 60px rgba(0,0,0,.6); }
-.promo-head { position: relative; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 16px; isolation: isolate; }
-.promo-head .promo-shade { background: linear-gradient(180deg, rgba(10,11,26,.15) 0%, rgba(10,11,26,.9) 100%); }
-.promo-say { margin: 0; padding: 14px 16px 4px; color: #e6e8ff; line-height: 1.4; }
-.promo-row { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 12px 16px 16px; }
-.promo-later { background: none; border: 0; color: #b9bce0; font: inherit; font-weight: 700; cursor: pointer; padding: 8px; }
-.promo-later:hover { color: #fff; }
-.promo-end { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,0,51,.12); border: 1px solid rgba(255,0,51,.45); }
-.promo-endtxt { font-weight: 800; color: #fff; font-size: 14px; }
-@media (max-width: 560px) { .promo { flex-direction: column; align-items: flex-start; min-height: 0; } .promo-side { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; } .promo-end { flex-direction: column; align-items: stretch; text-align: center; } }
-
 /* a new version is out (app.js newVersion) */
 #updateBar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
   max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 8px 24px rgba(0,0,0,.45); font-weight: 700; }
@@ -1741,14 +1715,6 @@ body.ffaplay .mini { display: none !important; }   /* (the phones' 2-a-side name
 /* Braille (2026-11-15): a nod to the coming Regi quest, dotted faintly round the site. Readers who look it up get a surprise. */
 .braille { font-size: 18px; letter-spacing: .18em; color: var(--muted); opacity: .55; margin: 14px 0 0; text-align: center; user-select: text; -webkit-user-select: text; }
 footer .braille { display: inline-block; margin-top: 6px; font-size: 13px; }
-
-/* the Pick 4 Hour banner (web/pick4hour.js) */
-.p4hour { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; padding: 9px 14px; border-radius: 10px;
-  background: linear-gradient(90deg, rgba(122,92,255,.22), rgba(255,208,96,.12)); border: 1px solid rgba(180,150,255,.45); font-size: 13px; line-height: 1.35; }
-.p4hour .p4h-tag { font-size: 11px; font-weight: 850; letter-spacing: .14em; color: #c8b4ff; white-space: nowrap; }
-.p4hour.on { background: linear-gradient(90deg, rgba(122,92,255,.42), rgba(255,208,96,.22)); border-color: #b48cff; }
-.p4hour.on .p4h-tag { color: #ffd060; }
-.p4hour .p4h-txt { flex: 1 1 260px; min-width: 0; }
 
 /* the move to a new address (web/move.js): the notice on the old address, and the bar after "Later" */
 .movesheet { max-width: 420px; text-align: center; }
