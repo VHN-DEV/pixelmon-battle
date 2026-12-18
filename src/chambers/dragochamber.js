@@ -9,7 +9,7 @@
 // { room: { rows, keys }, types } and adds DRAGO_CSS.
 
 import { parse, newState, tryMove, look, isOpen, gateOpen, restartState, passKinds, typesOfDex, DIRS } from './dragorules.js';
-import { actionOfKey, startPad, STEER } from './controls.js';
+import { actionOfKey, startPad, STEER } from '../controls.js';
 import { loadWalker, frameAt, paintPad, CHAMBER_CSS } from './chamber.js';
 import {
   hash,

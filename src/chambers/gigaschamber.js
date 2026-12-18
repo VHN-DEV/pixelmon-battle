@@ -17,7 +17,7 @@
 // colours) is exported too.
 
 import * as rules from './gigasrules.js';
-import { actionOfKey, startPad, STEER } from './controls.js';
+import { actionOfKey, startPad, STEER } from '../controls.js';
 import { loadWalker, frameAt, paintPad, CHAMBER_CSS } from './chamber.js';
 import {
   hash,

@@ -18,7 +18,7 @@ import {
   md as wrap,
   paintMound,
   paintSnowMound,
-} from '/roompaint.js';
+} from './roompaint.js';
 const TAU = Math.PI * 2,
   // Colours of each room: the fields of THEMES in roompaint.js (ramps run from dark to light; 'r,g,b' strings are for CSS
   // rgba()), plus kind (the room's name), shaftA (the engine scales its light shafts' alpha by it) and each room's own colours.

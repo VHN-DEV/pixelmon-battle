@@ -6219,7 +6219,7 @@ let legendRoom = null;
  */
 function onChamber(answer) {
   if (answer.room) {
-    import('/lroom.js')
+    import('/chambers/lroom.js')
       .then((roomModule) => ((legendRoom = roomModule), roomModule.openRoom(answer, send)))
       .then((opened) => {
         opened || toast('That did not open. Try again.');

@@ -5,7 +5,7 @@
 // paintPad and CHAMBER_CSS.
 
 import { parseRoom, newState, tryMove, gatesOpen, isHoleOpen, DIRS } from './chamberrules.js';
-import { actionOfKey, startPad, STEER } from './controls.js';
+import { actionOfKey, startPad, STEER } from '../controls.js';
 import {
   hash,
   smooth as valueNoise,

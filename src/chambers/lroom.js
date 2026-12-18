@@ -4,7 +4,7 @@
 // the server. A solved room sends { t: 'chamberSolve', key, moves }; the server's reply goes to onChamber(). While a room is
 // open, its key, pointer and resize events are recorded with times and sent in chunks as 'roomTrace' messages.
 
-import { sendSafe } from './eventrec.js';
+import { sendSafe } from '../eventrec.js';
 import { createChamber, CHAMBER_CSS } from './chamber.js';
 import { ROWS as ROCK_ROWS } from './rockroom.js';
 import { createIceChamber, ICE_CSS } from './icechamber.js';
