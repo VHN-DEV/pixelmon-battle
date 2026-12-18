@@ -102,7 +102,7 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 - Tornadus và Thundurus dạng Therian (`public/assets/sprites/0641-0001`, `0642-0001`): cắt từ bộ "PMD custom sprites" của [PowerCristal](https://www.deviantart.com/powercristal). Tác giả để "No License" trên DeviantArt.
 - Cũng từ bộ của PowerCristal, cắt bằng `tools/sprites/powercristal.js`:
   - các hoạt ảnh của Stunfisk (`0618`), trừ Rotate (của SpriteCollab);
-  - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`), Frillish (`0592`) và Bouffalant (`0626`). Zebstrika (`0523`) từng dùng bộ này, từ 2026-12-18 dùng lại bộ hình gốc của web;
+  - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`) và Frillish (`0592`). Zebstrika (`0523`) và Bouffalant (`0626`) từng dùng bộ này, từ 2026-12-18 dùng lại bộ hình gốc của web;
   - Keldeo dạng Resolute (`0647-0001`) và hai skin của Mewtwo: Armored (`0150-0006`) và khoác áo choàng (`0150-0007`).
 - Skin "Smash" của Lugia (`0249s`, `lugiasmash`), cả bản thường và shiny (`public/baked2/0249s`, `public/baked2/shiny/0249s`): cắt bằng `tools/sprites/lugia-smash.js` từ "Lugia - Sprite sheet - Credits desc" của [XxAlexsmashxX](https://www.deviantart.com/xxalexsmashxx). Tác giả ghi nguồn là bộ hình Pokémon Mystery Dungeon: Explorers of Time/Darkness trên The Spriters Resource và không ghi giấy phép. Lugia gốc (`0249`) vẫn dùng hình PMD. Hiệu ứng Aeroblast, Hydro Pump, Shadow Ball, Water Pulse, Thunder Wave, Future Sight, Twister, Sandstorm, Calm Mind, Brave Bird, Dragon Rush, Zen Headbutt, Dragon Tail và Reflect của skin này (`public/assets/fx/lugia-smash.png`, cắt bằng `tools/sprites/lugia-smash-fx.js`) cũng lấy từ sheet đó. Đòn đánh thường của skin (cánh, đuôi, húc đầu, lộn vòng: `engine/patches/24-lugia-smash-melee`) cũng là tư thế trong sheet.
 
@@ -213,7 +213,7 @@ Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<T�
 | Beedrill | 0015 | pmd-sprites: loài | Idle |  |
 | Bellossom | 0182 | pmd-sprites: loài | Shoot |  |
 | Binacle | 0688 | pmd-sprites: loài | Shoot |  |
-| Bouffalant | 0626 | pmd-sprites: loài | Charge, Swing, Double, Hop, Rotate |  |
+| Bouffalant | 0626 | pmd-sprites: loài | Shoot, Swing, Double, Hop, Rotate |  |
 | Carbink | 0703 | pmd-sprites: loài | Shoot |  |
 | Cascoon | 0268 | pmd-sprites: loài | Idle, Shoot |  |
 | Clobbopus | 0852 | pmd-sprites: loài | Shoot |  |
