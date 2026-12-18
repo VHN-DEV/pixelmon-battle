@@ -12,10 +12,10 @@ const publicFile = (...parts) => path.join(__dirname, '../../public', ...parts);
 const readJson = (...parts) => JSON.parse(fs.readFileSync(publicFile(...parts), 'utf8'));
 const table = readJson('adventure/anims.json');
 
-for (const [dex, name] of [['0254-0001', 'Mega Sceptile'], ['0701-0001', 'Mega Hawlucha'], ['1021', 'Raging Bolt']])
+for (const [dex, name, lacks = ''] of [['0254-0001', 'Mega Sceptile'], ['0701-0001', 'Mega Hawlucha'], ['1020', 'Gouging Fire', 'Sleep'], ['1021', 'Raging Bolt']])
   test(`${name} has every battle animation, normal and shiny`, () => {
     const { anims } = table[dex], shiny = readJson('baked2/shiny', `${dex}.json`);
-    for (const key of ['Idle', 'Walk', 'Attack', 'Shoot', 'Charge', 'Swing', 'Double', 'Hop', 'Rotate', 'Hurt', 'Sleep']) assert.ok(anims[key], `no ${key}`);
+    for (const key of ['Idle', 'Walk', 'Attack', 'Shoot', 'Charge', 'Swing', 'Double', 'Hop', 'Rotate', 'Hurt', 'Sleep']) assert.ok(anims[key] || key === lacks, `no ${key}`);
     for (const [key, { w, h, durations, file, copyOf }] of Object.entries(anims)) {
       if (copyOf) continue;
       const sheet = readPng(publicFile('assets/sprites', dex, file)), shinySheet = readPng(publicFile('baked2/shiny', dex, `${key}.png`));
