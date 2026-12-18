@@ -93,9 +93,9 @@ import {
 import { abilityText } from '/shared/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
 import { itemIconURL } from '/shared/itemicons.js';
-import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
+import { TYPES, cleanRules, ruleProblem, rulesText } from '/game/cuprules.js';
 import { createDojo } from './dojo.js';
-import { draw as drawBracket } from '/online/bracketview.js';
+import { draw as drawBracket } from '/game/bracketview.js';
 import { createHiLo } from './hilo.js';
 import { openDollEditor, dollFaceOn, dollUrl } from '/doll/dolledit.js';
 import * as dollModule from '/doll/doll.js';

@@ -45,7 +45,6 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── adventure.html     Asterra Adventure (bản chép trang chủ của web)
 │   ├── game/              app.js (ứng dụng của web: màn hình trận, Adventure…) và các module chỉ nó dùng: i18n, wiki, dojo…
 │   ├── shared/            Module mà code của trang chính cũng dùng: roster, audio, gmax, balance, controls…
-│   ├── online/            Phần chỉ chạy khi có máy chủ của web (league, tickets, stream, broadcast…): bản demo không dùng tới
 │   ├── adventure/         Asterra Adventure: bản đồ, cốt truyện, hình vẽ, menu
 │   ├── view3d/            Trận đấu 3D
 │   ├── doll/              Trình tạo trainer
