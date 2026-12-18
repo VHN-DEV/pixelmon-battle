@@ -15,6 +15,7 @@ const add = (name, dex, group, anims) => {
 };
 for (const p of read('public/roster.json')) add(p.name, p.dex, 'Web: đấu hạng', siteAnims[p.dex]);
 for (const p of species) {
+  if (p.pmd && !p.skinOf && nameOf[p.key]) continue; // (the roster's own entry wins, as in the builder: its row is above)
   if (!p.pmd) add(p.name, p.dex, 'Web: Adventure', advAnims[p.dex] || siteAnims[p.dex]);
   else if (p.skinOf) add(`${nameOf[p.skinOf] || p.name} (skin ${p.skin || p.dex})`, p.dex, 'pmd-sprites: skin', advAnims[p.dex]);
   else add(p.name, p.dex, p.dex.includes('-') ? 'pmd-sprites: dạng' : 'pmd-sprites: loài', advAnims[p.dex]);
