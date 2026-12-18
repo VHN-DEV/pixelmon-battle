@@ -14,7 +14,7 @@
 <title>Pixelmon Battle</title>
 <meta name="description" content="Build a team, battle other trainers live, climb the ranked ladder. Real-time battles in your browser, free.">
 <link rel="icon" href="/branding/logo_160.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/styles/style.css">
 <!-- the look (web/looks/<name>.css): Broadcast (Sondre's pick, 2026-10-29); ?look=cartridge|card|base to preview another, remembered in this browser -->
 <script>
   (function () {
@@ -23,12 +23,12 @@
     if (l === 'base') return;   // the plain look underneath
     if (LOOKS.indexOf(l) < 0) l = 'broadcast';
     document.documentElement.dataset.look = l;
-    document.write('<link rel="stylesheet" href="/looks/' + l + '.css">');
+    document.write('<link rel="stylesheet" href="/styles/looks/' + l + '.css">');
   })();
 </script>
 <!-- phones: the battle on one screen sideways and upright, battle markers, the lobby's rank and team cards (yems's fan skin,
      built in 2026-11-25). After the look, so its rules win over a look's rule of the same weight. -->
-<link rel="stylesheet" href="/phone.css">
+<link rel="stylesheet" href="/styles/phone.css">
 <link rel="stylesheet" href="/css/adventure.css">
 </head>
 <body>

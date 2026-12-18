@@ -40,7 +40,7 @@ function startStream({
     width = vertical ? 1080 : 1920,
     height = vertical ? 1920 : 1080;
   document.body.classList.add('broadcast', 'pbstream');
-  for (const href of ['/broadcast.css', '/stream.css']) {
+  for (const href of ['/online/broadcast.css', '/online/stream.css']) {
     const link = document.createElement('link');
     ((link.rel = 'stylesheet'), (link.href = href), document.head.append(link));
   }

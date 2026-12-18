@@ -39,7 +39,7 @@ function startBroadcast({
   document.body.classList.add('broadcast');
   {
     const link = document.createElement('link');
-    ((link.rel = 'stylesheet'), (link.href = '/broadcast.css'), document.head.append(link));
+    ((link.rel = 'stylesheet'), (link.href = '/online/broadcast.css'), document.head.append(link));
   }
   document.title = 'Pixelmon Battle · Broadcast';
   const root = el('div', 'bc');
