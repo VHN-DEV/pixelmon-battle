@@ -13,6 +13,8 @@ node tests/smoke/capture.js <thư mục ảnh>/after      # sau khi sửa
 Script chụp 3 trang (builder, Royale, Adventure), mỗi trang chụp khi đã tải xong. Lỗi trang nào ném ra thì in kèm.
 So từng cặp ảnh: phải giống nhau, trừ những phần vốn ngẫu nhiên (đội bot, đảo Royale).
 
+`node tests/smoke/adventure-battle.js <thư mục ảnh> [--dist]` mở một trận hoang dã trong Adventure (save mới, starter Charmander, gặp Pokémon trong cỏ) và chụp lại. Đây là phần duy nhất của `app.js` mà bản demo chạy nhưng `capture.js` không tới được. Script in ra các nút đang hiện trên màn hình trận và các lỗi trang.
+
 ## Danh sách kiểm tay
 
 Chạy `npm run dev`, mở http://localhost:8765, và mở DevTools ở tab Console. Không được có lỗi đỏ nào trong suốt quá trình.
