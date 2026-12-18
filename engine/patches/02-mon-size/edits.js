@@ -1,4 +1,4 @@
-// Edits of engine patch 02-mon-size, extracted from commit e9e25b5f8 by tools/restructure/extract-engine-patches.js.
+// Edits of engine patch 02-mon-size, extracted from commit e9e25b5f8 by tools/restructure/extract-engine-patches.js (deleted in aff9e9681, still in git history).
 // Each find must occur exactly once in the engine as it stands when the edit is applied (engine/build.js).
 
 /** The dex codes of every Pokémon the sides (s) of a battle bring, Mega forms included, for pbArenaLayout. */

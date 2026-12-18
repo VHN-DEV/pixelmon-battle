@@ -1,4 +1,4 @@
-// Edits of engine patch 04-beam-clash, extracted from commit 0f26343fc by tools/restructure/extract-engine-patches.js.
+// Edits of engine patch 04-beam-clash, extracted from commit 0f26343fc by tools/restructure/extract-engine-patches.js (deleted in aff9e9681, still in git history).
 // Each find must occur exactly once in the engine as it stands when the edit is applied (engine/build.js).
 module.exports = [
   {

@@ -1,4 +1,4 @@
-// Edits of engine patch 03-held-gimmicks, extracted from commit 0cb1f0f30 by tools/restructure/extract-engine-patches.js.
+// Edits of engine patch 03-held-gimmicks, extracted from commit 0cb1f0f30 by tools/restructure/extract-engine-patches.js (deleted in aff9e9681, still in git history).
 // Each find must occur exactly once in the engine as it stands when the edit is applied (engine/build.js).
 module.exports = [
   {
