@@ -167,4 +167,10 @@ module.exports = [
     prelude: [fileOf('20-battle-cut-ins', 'prelude.js')],
     edits: require('./20-battle-cut-ins/edits'),
   },
+  {
+    name: '21-lugia-smash-moves',
+    summary: "Lugia's Smash skin fires Aeroblast and Hydro Pump as its Smash sheet draws them: Aeroblast's sparkle at the mouth and its Final Smash beam (flare, body, head over the target, fading thinner), Hydro Pump's orb of water at the mouth and its jet to a foaming head; the engine's rules and timing kept.",
+    prelude: [fileOf('21-lugia-smash-moves', 'prelude.js')],
+    edits: require('./21-lugia-smash-moves/edits'),
+  },
 ];

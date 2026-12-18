@@ -105,7 +105,7 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
   - các hoạt ảnh của Stunfisk (`0618`), trừ Rotate (của SpriteCollab);
   - toàn bộ hình và ảnh chân dung của Crustle (`0558`), Amoonguss (`0591`), Frillish (`0592`), Bouffalant (`0626`) và Zebstrika (`0523`);
   - Keldeo dạng Resolute (`0647-0001`) và hai skin của Mewtwo: Armored (`0150-0006`) và khoác áo choàng (`0150-0007`).
-- Skin "Smash" của Lugia (`0249s`, `lugiasmash`), cả bản thường và shiny (`public/baked2/0249s`, `public/baked2/shiny/0249s`): cắt bằng `tools/sprites/lugia-smash.js` từ "Lugia - Sprite sheet - Credits desc" của [XxAlexsmashxX](https://www.deviantart.com/xxalexsmashxx). Tác giả ghi nguồn là bộ hình Pokémon Mystery Dungeon: Explorers of Time/Darkness trên The Spriters Resource và không ghi giấy phép. Lugia gốc (`0249`) vẫn dùng hình PMD.
+- Skin "Smash" của Lugia (`0249s`, `lugiasmash`), cả bản thường và shiny (`public/baked2/0249s`, `public/baked2/shiny/0249s`): cắt bằng `tools/sprites/lugia-smash.js` từ "Lugia - Sprite sheet - Credits desc" của [XxAlexsmashxX](https://www.deviantart.com/xxalexsmashxx). Tác giả ghi nguồn là bộ hình Pokémon Mystery Dungeon: Explorers of Time/Darkness trên The Spriters Resource và không ghi giấy phép. Lugia gốc (`0249`) vẫn dùng hình PMD. Hiệu ứng Aeroblast và Hydro Pump của skin này (`public/assets/fx/lugia-smash.png`, cắt bằng `tools/sprites/lugia-smash-fx.js`) cũng lấy từ sheet đó.
 
 ### Tham số hữu ích khi thử
 
