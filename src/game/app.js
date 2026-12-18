@@ -2494,11 +2494,7 @@ function onMessage(message) {
       document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
   }
   if (
-    (message.t === 'chamber' && message.key && onChamber(message),
-    // rec and evAck: event recording on or off, and the server's acknowledgements (eventrec.js, loaded when needed)
-    message.t === 'rec' && import('/online/eventrec.js').then((eventRecorder) => eventRecorder.setRecording(!!message.on, send)).catch(() => {}),
-    message.t === 'evAck' && import('/online/eventrec.js').then((eventRecorder) => eventRecorder.ack(message.q)).catch(() => {}),
-    message.t === 'skins')
+    (message.t === 'chamber' && message.key && onChamber(message), message.t === 'skins')
   ) {
     ((me.skins = message.skins || {}), message.error && toast(message.error), byId('builder').hidden || renderBuilder());
     return;
@@ -2664,8 +2660,7 @@ function onMessage(message) {
       return;
     }
     if (
-      (message.t === 'match' && !message.multi && message.side >= 0 && legendRoom?.closeRoom(),
-      message.t === 'match' &&
+      (message.t === 'match' &&
         (multiwatch.close(), (teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
       message.t === 'tower' && towerUI.update(message),
       message.t === 'towerLive' && towerUI.live(message.live),
@@ -6211,33 +6206,21 @@ const preloadPortrait = (species) => {
   const image = new Image();
   ((image.fetchPriority = 'high'), (image.src = `/assets/portraits/${dex}_Normal.png`), (preloadPortrait.keep ||= []).push(image));
 };
-// The chamber puzzles (lroom.js), imported when the server first opens a room.
-let legendRoom = null;
 /**
- * The server's 'chamber' answer. With a room: imports lroom.js and opens it (a toast if that fails). Otherwise lroom.js takes an
- * answer for its open room; any other error shows as a toast and on the legend's card for 4 s.
+ * The server's 'chamber' answer: an error shows as a toast and on the legend's card for 4 s. An answer with a room opened one of
+ * the chamber puzzles (chambers/lroom.js), removed with the online code: it is ignored.
  */
 function onChamber(answer) {
-  if (answer.room) {
-    import('/chambers/lroom.js')
-      .then((roomModule) => ((legendRoom = roomModule), roomModule.openRoom(answer, send)))
-      .then((opened) => {
-        opened || toast('That did not open. Try again.');
-      })
-      .catch(() => toast('That did not open. Try again.'));
-    return;
-  }
-  if (!legendRoom?.onChamber(answer) && answer.error) {
-    const legendState = me.legend?.[answer.key];
-    (legendState &&
-      ((legendState.why = answer.error),
-      setTimeout(() => {
-        legendState.why === answer.error &&
-          ((legendState.why = null), document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
-      }, 4e3)),
-      toast(answer.error),
-      document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
-  }
+  if (answer.room || !answer.error) return;
+  const legendState = me.legend?.[answer.key];
+  (legendState &&
+    ((legendState.why = answer.error),
+    setTimeout(() => {
+      legendState.why === answer.error &&
+        ((legendState.why = null), document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
+    }, 4e3)),
+    toast(answer.error),
+    document.body.dataset.screen === 'builder' && !game && renderRoster(currentTeam(), FORMATS[format]));
 }
 /**
  * Draws the roster picker: generation tabs, usage tier tabs (when the format has usage), the count of filters on, the type and

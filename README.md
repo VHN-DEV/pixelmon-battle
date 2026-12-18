@@ -48,7 +48,6 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── online/            Phần chỉ chạy khi có máy chủ của web (league, tickets, stream, broadcast…): bản demo không dùng tới
 │   ├── adventure/         Asterra Adventure: bản đồ, cốt truyện, hình vẽ, menu
 │   ├── view3d/            Trận đấu 3D
-│   ├── chambers/          Câu đố chamber (máy chủ mở phòng, nên bản demo không dùng tới)
 │   ├── doll/              Trình tạo trainer
 │   ├── styles/            CSS của web: style.css, phone.css, looks/ (các giao diện)
 │   └── offline/           Code riêng của bản offline: trang chính, Royale, Adventure (khi build được nén thành bản .min)
