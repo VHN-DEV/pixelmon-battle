@@ -4,7 +4,7 @@
 // doll into an image for the rest of the page. app.js imports this module; the dolls themselves are painted by doll.js.
 // Some doll.js exports (POSES, paintDollStrip, HEAD_BOX, supOf) are read through the namespace and may be missing.
 
-import * as dollModule from '/doll.js';
+import * as dollModule from './doll.js';
 import {
   W as DOLL_SIZE,
   FACES,
@@ -21,7 +21,7 @@ import {
   DEFAULT_DOLL,
   cleanDoll,
   paintDoll,
-} from '/doll.js';
+} from './doll.js';
 // Short DOM helpers: an element by id, and a new element with an optional class and text.
 const byId = (id) => document.getElementById(id),
   makeElement = (tag, className, text) =>
