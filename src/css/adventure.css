@@ -4,3 +4,7 @@
   display: flex; align-items: center; justify-content: center;
   background: #0b0d16; color: #fff; font: 700 20px Nunito, system-ui, sans-serif;
 }
+
+/* the battle's "Report a problem" flag: the site sends the report to its team on Discord through its server; this copy has no
+   server to take it (js/adventure-offline.js answers only the adventure), so the form would wait forever */
+#reportBtn2 { display: none; }
