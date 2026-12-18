@@ -8,7 +8,7 @@
 // keyboard, gamepad and touch pad input, animation, sounds, camera. lroom.js starts it with { rows, groups } and adds MIRROR_CSS.
 
 import { parse, newState, tryMove, refusal, beams, bumpResult, standing, DIRS } from './mirrorrules.js';
-import { actionOfKey, startPad, STEER } from '../controls.js';
+import { actionOfKey, startPad, STEER } from '../shared/controls.js';
 import { loadWalker, frameAt, paintPad, CHAMBER_CSS } from './chamber.js';
 import {
   hash,

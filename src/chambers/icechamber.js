@@ -7,7 +7,7 @@
 // screen styles and touch pad come from chamber.js.
 
 import { parse, newState, tryMove, look, isOpen, restartState, DIRS, TILE } from './icerules.js';
-import { actionOfKey, startPad, STEER } from '../controls.js';
+import { actionOfKey, startPad, STEER } from '../shared/controls.js';
 import { loadWalker, frameAt, paintPad, CHAMBER_CSS } from './chamber.js';
 import {
   hash,

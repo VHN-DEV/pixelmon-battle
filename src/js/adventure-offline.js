@@ -21,7 +21,7 @@
   let g = null, loading = null, rosterKeys = new Set();
   const load = () => loading ||= Promise.all([
     import('/adventure/data.js'), import('/adventure/world.js'), import('/adventure/side.js'), import('/adventure/hooks.js'),
-    import('/adventure/rematch.js'), import('/adventure/maps.js'), import('/gmax.js'),
+    import('/adventure/rematch.js'), import('/adventure/maps.js'), import('/shared/gmax.js'),
     fetch('/roster.json').then(r => r.json()), fetch('/adventure/species.json').then(r => r.json()),
   ]).then(([D, W0, S, HK, RM, MP, GM, roster, species]) => {
     D.addEarlyMoves(species);

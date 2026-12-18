@@ -2,7 +2,7 @@
 // sends, a few frames behind it. On a stream (and the broadcast page) one main battle is shown large, the others small, with
 // the chat betting bar and the card of the group being called.
 
-import { battleAudio } from '/audio.js';
+import { battleAudio } from '/shared/audio.js';
 // MULTI_MAX panes at most; each runs TARGET_LAG frames behind the server, faster or slower to keep there. After a battle ends,
 // up to POST_MAX_FRAMES frames play on (the result shows after POST_RESULT_FRAMES), and the pane leaves RESULT_HOLD_MS after
 // its result. Catching up spends at most CATCHUP_BUDGET_MS per animation frame; a watch request is retried after PENDING_MS.

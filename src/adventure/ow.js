@@ -21,7 +21,7 @@ import { CAPS, capMaps } from '/adventure/cap.js'; // (the members playtest: ope
 import { STARTER_LINES, PARTY_MAX } from '/adventure/data.js';
 import { tierOf, TIER_NAME } from '/adventure/rematch.js'; // every trainer, four rematch tiers (the post-game plan's r_rematch)
 import '/adventure/uiskin.js'; // (the one panel frame, the lime ring, the gold titles)
-import { menuMusic, playSfx, areaMusic, areaJingle, uiBlip } from '/audio.js';
+import { menuMusic, playSfx, areaMusic, areaJingle, uiBlip } from '/shared/audio.js';
 
 const ZOOM_OUT = 3.6,
   CH = 1080;

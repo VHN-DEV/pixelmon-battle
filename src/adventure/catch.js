@@ -4,7 +4,7 @@
 // in web/adventure/data.js). Draw-only over the battle: its own canvas on top of the battle's, the only touch on the battle is
 // the wild Pokémon's alpha while it is in the ball (put back after; nothing it decides reads alpha).
 
-import { catchSound, playSfx, areaJingle } from '/audio.js';
+import { catchSound, playSfx, areaJingle } from '/shared/audio.js';
 
 const BALL_COLORS = {
   pokeball: ['#e8341c', '#f4f4f6'],

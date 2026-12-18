@@ -73,7 +73,7 @@ import {
   megaAllowed,
   extraGimmicks,
   blocksGimmick,
-} from '/roster.js';
+} from '/shared/roster.js';
 import {
   preloadJingles,
   unlockAudio,
@@ -91,13 +91,13 @@ import {
   previewing,
   broadcastMix,
   areaJingle,
-} from '/audio.js';
+} from '/shared/audio.js';
 import { startBroadcast } from '/online/broadcast.js';
 import { startStream } from '/online/stream.js';
 import { leagueTag } from '/online/league.js';
-import { abilityText } from '/abilities.js';
-import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/helditems.js';
-import { itemIconURL } from '/itemicons.js';
+import { abilityText } from '/shared/abilities.js';
+import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
+import { itemIconURL } from '/shared/itemicons.js';
 import { installPick4Banner } from '/online/pick4hour.js';
 import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
 import { createTowerUI } from '/online/tower.js';
@@ -111,7 +111,7 @@ import * as dollModule from '/doll/doll.js';
 import { PHRASES, SAY_MAX, SAY_SLOTS, sayAllowed, sayPicks } from '/phrases.js';
 import { shoutOf } from '/shouts.js';
 import { startI18n, lang, setLang, LANG_LIST } from '/i18n.js';
-import { startBackdrop } from '/backdrop.js';
+import { startBackdrop } from '/shared/backdrop.js';
 import { setBraille, drawBrailleIn } from '/braille.js';
 import { GUESSES } from '/grid.js';
 import {
@@ -125,10 +125,10 @@ import {
   startPad,
   usedKeyboard,
   usingPad,
-} from '/controls.js';
+} from '/shared/controls.js';
 import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from '/move.js';
 import { openWiki, WIKI_TOPICS } from '/wiki.js';
-import { gimmickForm, GMAX_ATTACKS } from '/gmax.js';
+import { gimmickForm, GMAX_ATTACKS } from '/shared/gmax.js';
 import { SKINS, SKIN_MARK, skinOf } from '/skins.js';
 // On the new address, a page opened by the move (#move=code) claims the moved data and reloads; any other page goes on at once.
 await moveIn();

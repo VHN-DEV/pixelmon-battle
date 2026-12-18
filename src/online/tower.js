@@ -2,8 +2,8 @@
 // floor and pick a reward after a win; beside it, the live board of who is climbing now. The server runs the tower; this screen
 // shows its state and sends the player's choices.
 
-import { HELD, HELD_KEYS, heldLimit } from '/helditems.js';
-import { itemIconURL } from '/itemicons.js';
+import { HELD, HELD_KEYS, heldLimit } from '/shared/helditems.js';
+import { itemIconURL } from '/shared/itemicons.js';
 /**
  * Creates the Battle Tower screen. $ finds an element by id, el makes one, show switches screens; img, typeChip and faceUrl draw
  * a sprite, a type and a trainer face (toast, shake and me are not used). Returns open, update (the run from the server), live

@@ -17,7 +17,7 @@ import { FLOWER_GIFT_DESC, installFlowerGift } from '/js/flower-gift.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
-const [R, H, { itemIconURL }, { abilityText }, A, { isLegend }] = await Promise.all(['/roster.js', '/helditems.js', '/itemicons.js', '/abilities.js', '/audio.js', '/balance.js'].map(u => import(u)));
+const [R, H, { itemIconURL }, { abilityText }, A, { isLegend }] = await Promise.all(['/shared/roster.js', '/shared/helditems.js', '/shared/itemicons.js', '/shared/abilities.js', '/shared/audio.js', '/shared/balance.js'].map(u => import(u)));
 const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, legalMoves, movesWanted, moveName } = R;
 // Asterra Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
@@ -909,7 +909,7 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => A.unlock
 
 usagePromise.then(u => { usage = u; drawRoster(); });
 // the live bot battle behind the menus, as on the site
-enginePromise.then(E => import('/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game, trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
+enginePromise.then(E => import('/shared/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game, trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
 drawSettings();
 drawBuilder();
 // the bars' heights for main.css: the list's search sticks under the top bar; on a wide screen the two columns end above the bottom one

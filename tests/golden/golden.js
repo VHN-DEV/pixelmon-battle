@@ -21,7 +21,7 @@ const LIMITS = {
 // Runs inside the page (sent as source text): plays one scenario to its end and returns its checkpoints.
 async function playScenarioInPage(scenario, limits) {
   const engine = await import('/engine.bundle.js');
-  const roster = await import('/roster.js');
+  const roster = await import('/shared/roster.js');
   const teams = scenario.teams.map((team, index) => {
     const unknown = team.mons.filter((key) => !roster.INFO[key]);
     if (unknown.length) throw new Error(`${scenario.name}: unknown species ${unknown.join(', ')}`);

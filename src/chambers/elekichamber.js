@@ -8,7 +8,7 @@
 // { room: { rows, wires } } and adds ELEKI_CSS.
 
 import { parse, newState, tryMove, look, refusal, isOpen, isLit, restartState, DIRS } from './elekirules.js';
-import { actionOfKey, startPad, STEER } from '../controls.js';
+import { actionOfKey, startPad, STEER } from '../shared/controls.js';
 import { loadWalker, frameAt, paintPad, CHAMBER_CSS } from './chamber.js';
 import {
   hash,

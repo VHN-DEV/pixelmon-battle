@@ -134,7 +134,7 @@ const ICONS = {
 const iconSvg = (icon) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[icon]}</svg>`;
 
-import { GMAX } from '/gmax.js'; // (Max Soup: the species that can Gigantamax)
+import { GMAX } from '/shared/gmax.js'; // (Max Soup: the species that can Gigantamax)
 /**
  * Creates the adventure's menus inside the overworld's page (ow.js makes one when the menu is first opened).
  * @param {object} options
@@ -1668,7 +1668,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     try {
       localStorage.setItem(VOLUME_KEYS[channel], JSON.stringify(value));
     } catch {}
-    import('/audio.js').then((audio) => audio.setLevels?.({ [channel]: value / 100 })).catch(() => {});
+    import('/shared/audio.js').then((audio) => audio.setLevels?.({ [channel]: value / 100 })).catch(() => {});
   };
   function optionsScreen() {
     const L = {

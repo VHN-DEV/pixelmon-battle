@@ -2,9 +2,9 @@
 // and the arenas, with the helpers the team builder and the battles use. The data is fetched once, when the module loads.
 // PICK, TIER_MIN, TIER_ORDER, canGmax and moveInfo are not imported by any client module.
 
-import { FIGHT_RELEASED, FIGHT_ARENAS } from '/fights.js';
-import { fillsGimmick, gimmickOk, tooManyGimmicks } from '/balance.js';
-import { GMAX, GMAX_DEX, GMAX_MOVE_NAME } from '/gmax.js';
+import { FIGHT_RELEASED, FIGHT_ARENAS } from './fights.js';
+import { fillsGimmick, gimmickOk, tooManyGimmicks } from './balance.js';
+import { GMAX, GMAX_DEX, GMAX_MOVE_NAME } from './gmax.js';
 const [rosterList, trainers, history, bosses, legends] = await Promise.all([
     fetch('/roster.json').then((response) => response.json()),
     fetch('/trainers.json').then((response) => response.json()),
