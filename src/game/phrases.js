@@ -38,6 +38,6 @@ function sayPicks(savedPicks, kind) {
   return picks.length ? picks : [...Array(SAY_SLOTS).keys()];
 }
 const SAY_MAX = 2,
-  /** Quick chat is off in practice and tower battles, and in Battle Royale. */
-  sayAllowed = (mode, format) => mode !== 'practice' && mode !== 'tower' && format !== 'royale';
+  /** Quick chat is off in practice battles and in Battle Royale. */
+  sayAllowed = (mode, format) => mode !== 'practice' && format !== 'royale';
 export { PHRASES, SAY_MAX, SAY_SLOTS, sayAllowed, sayPicks };

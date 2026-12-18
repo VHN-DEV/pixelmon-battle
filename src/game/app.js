@@ -1,20 +1,20 @@
 // The site's app: the entry module of src/adventure.html (<script type="module" src="/game/app.js">; it exports nothing). It runs the
 // whole page: the welcome screen and sign-in, the team builder and roster, online battles (ranked, casual, practice bots, friendly
-// rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
+// rooms, tournaments, the Season Championship), the dojo and the Adventure's battles, replays and battle videos,
 // the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
 // one WebSocket (connect, send, onMessage); battles run in the engine bundle it imports (loadEngine). Several screens are made by
-// their own modules (tower.js, dojo.js, hilo.js, dolledit.js, ...) from the helpers given here.
+// their own modules (dojo.js, hilo.js, dolledit.js, ...) from the helpers given here.
 //
 // The parts, in order:
 //   imports; moveIn (the move to the new address)
 //   DOM helpers (byId, el), the screens (show), the store (localStorage under 'pbr.'), stale page reload, the new version bar
 //   fighter pictures (monImage), sprite sheets and the hopping team sprites (teamSprite); type chips, toast
-//   the screens other modules make (tower, dojo) and the battle engine loader (loadEngine)
+//   the screen another module makes (dojo) and the battle engine loader (loadEngine)
 //   the player (me), format, mode, arena and arena ban, who is online
 //   the profile button, own portrait, trainer picker, sign-in, the Discord link, the welcome screen
 //   emblems and badges, the daily and weekly challenges, the Season Championship (box, live banner, call, admin buttons)
 //   unlocks, mastery and win stars, looks, win effects, trophies, the account box and account deletion
-//   the connection (connect, send), local battles (tower, dojo, adventure), onMessage: every server message
+//   the connection (connect, send), local battles (dojo, adventure), onMessage: every server message
 //   the profile panel and its settings, the play menu tabs, quick chat picks, calm camera, language and quality
 //   error reports and the bug report form; the newest fighters strip
 //   friendly rooms; tournaments (the new tournament form and its rules, tag-team partners, Catch & Evolve, renderCup); renderRoom
@@ -94,7 +94,6 @@ import { abilityText } from '/shared/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
 import { itemIconURL } from '/shared/itemicons.js';
 import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
-import { createTowerUI } from '/online/tower.js';
 import { createDojo } from './dojo.js';
 import { draw as drawBracket } from '/online/bracketview.js';
 import { createHiLo } from './hilo.js';
@@ -157,7 +156,6 @@ const byId = (id) => document.getElementById(id),
     'myStats',
     'preview',
     'gridScreen',
-    'tower',
     'vote',
     'adventure',
   ];
@@ -166,8 +164,8 @@ let adventure = null;
 const NO_MENU_MUSIC_SCREENS = new Set(['battle']),
   /**
    * Switches the page to one screen: shows it, hides the other SCREENS and sets body data-screen. A screen that was not on yet
-   * replays its .entering fade (900 ms). Going to the search scrolls to the top, leaving the tower tells the server (towerAway),
-   * and the grid's fighter picker closes outside the search and grid screens. The menu music plays except in NO_MENU_MUSIC_SCREENS.
+   * replays its .entering fade (900 ms). Going to the search scrolls to the top, and the grid's fighter picker closes outside the
+   * search and grid screens. The menu music plays except in NO_MENU_MUSIC_SCREENS.
    * @param {string} screenId  one of SCREENS
    */
   show = (screenId) => {
@@ -180,11 +178,6 @@ const NO_MENU_MUSIC_SCREENS = new Set(['battle']),
         (screenElement.enterT = setTimeout(() => screenElement.classList.remove('entering'), 900)));
     }
     (screenId === 'searching' && document.body.dataset.screen !== screenId && scrollTo(0, 0),
-      document.body.dataset.screen === 'tower' &&
-        screenId !== 'tower' &&
-        send({
-          t: 'towerAway',
-        }),
       SCREENS.forEach((otherId) => {
         const otherElement = byId(otherId);
         otherElement && (otherElement.hidden = otherId !== screenId);
@@ -701,45 +694,33 @@ function toast(text) {
     (toastTimer = setTimeout(() => (toastElement.hidden = true), 2600)));
 }
 // ---------------------------------------------------------------- screens made by other modules
-// The Battle Tower (tower.js) and the dojo (dojo.js) are built by their own modules from the helpers they are given here.
-const towerUI = createTowerUI({
-    $: byId,
-    el: el,
-    show: show,
-    sendMsg: (message) => send(message),
-    toast: toast,
-    shake: shake,
-    img: monImage,
-    typeChip: typeChip,
-    faceUrl: faceUrl,
-    me: () => me,
-  }),
-  dojo = createDojo({
-    $: byId,
-    el: el,
-    toast: toast,
-    store: store,
-    show: show,
-    // a dojo battle first closes the Adventure's pause veil (when one is left) and unlocks the audio
-    startGame: (setup) => (document.getElementById('advPauseVeil')?.remove(), unlockAudio(), startGame(setup)),
-    leaveBattle: () => leaveBattle(),
-    game: () => game,
-    team: () => currentTeam(),
-    movesOf: (key) => (currentTeam().mons.includes(key) ? battleMovesOf(currentTeam(), key) : savedMovesOf(key)),
-    INFO: INFO,
-    ROSTER: ROSTER,
-    LEGENDS: LEGENDS,
-    HELD: HELD,
-    HELD_KEYS: HELD_KEYS,
-    ARENAS: ARENAS,
-    canMega: canMega,
-    displayName: displayName,
-    moveName: moveName,
-    trainer: () => me?.trainer || 'red',
-    shinyMine: isShinyOn,
-    skinMine: skinOn,
-    pause: (battle, paused) => setPaused(battle, paused),
-  });
+// The dojo (dojo.js) is built by its own module from the helpers it is given here.
+const dojo = createDojo({
+  $: byId,
+  el: el,
+  toast: toast,
+  store: store,
+  show: show,
+  // a dojo battle first closes the Adventure's pause veil (when one is left) and unlocks the audio
+  startGame: (setup) => (document.getElementById('advPauseVeil')?.remove(), unlockAudio(), startGame(setup)),
+  leaveBattle: () => leaveBattle(),
+  game: () => game,
+  team: () => currentTeam(),
+  movesOf: (key) => (currentTeam().mons.includes(key) ? battleMovesOf(currentTeam(), key) : savedMovesOf(key)),
+  INFO: INFO,
+  ROSTER: ROSTER,
+  LEGENDS: LEGENDS,
+  HELD: HELD,
+  HELD_KEYS: HELD_KEYS,
+  ARENAS: ARENAS,
+  canMega: canMega,
+  displayName: displayName,
+  moveName: moveName,
+  trainer: () => me?.trainer || 'red',
+  shinyMine: isShinyOn,
+  skinMine: skinOn,
+  pause: (battle, paused) => setPaused(battle, paused),
+});
 // ---------------------------------------------------------------- the battle engine
 // The engine bundle the server named (in welcome or /api/version); null: the default /engine.bundle.js.
 let engineBundle = null;
@@ -891,7 +872,6 @@ const MODE_NAMES = {
     practice: 'Practice',
     friendly: 'Friendly',
     cup: 'Tournament',
-    tower: 'Battle Tower',
   },
   teams = store.get('teams', {});
 // Held items that no longer exist are dropped from the saved teams.
@@ -1552,7 +1532,7 @@ function renderChampBanner() {
   const parts = live.lock
     ? [
         el('b', '', `\u{1F3C6} The ${live.name} is live!`),
-        el('span', 'grow small', ' Online play is closed until it ends. Practice and the Battle Tower are open.'),
+        el('span', 'grow small', ' Online play is closed until it ends. Practice is open.'),
         bracketButton,
       ]
     : [el('b', '', `\u{1F3C6} The ${live.name}`), el('span', 'grow small', ' Watch it live on YouTube, with chat betting.'), bracketButton];
@@ -2099,7 +2079,7 @@ byId('playHereBtn').onclick = () => {
   ((playingElsewhere = false), show('loading'), connect());
 };
 /**
- * Sends a message to the server; in a local battle (tower, dojo, adventure) the LOCAL_MESSAGES go to handleLocalMessage instead.
+ * Sends a message to the server; in a local battle (dojo, adventure) the LOCAL_MESSAGES go to handleLocalMessage instead.
  * @returns {boolean}  sent (false when the socket is not open)
  */
 const send = (message) =>
@@ -2153,7 +2133,7 @@ function ownBattleMons(battle) {
 /**
  * Ends a local battle. The dojo handles its own end. An adventure battle plays the victory or defeat jingle, shows the result
  * (onGameEnd) and tells the overworld: won, ran, caught, each Pokémon's HP left (0 to 1) and the ones that took part (the lead,
- * any that showed, fainted or were hurt). A tower battle shows the result and tells the tower its floor's result.
+ * any that showed, fainted or were hurt).
  * @param {object} battle  the local game
  * @param {object} [result]  surrender: the side that gave up; caught: a wild Pokémon was caught; more fields for onGameEnd
  */
@@ -2198,22 +2178,7 @@ function endLocalBattle(battle, result = {}) {
         frame: battle.b.frame,
         inputs: battle.all,
       }));
-    return;
   }
-  (onGameEnd({
-    id: battle.id,
-    winner: winnerSide,
-    side: battle.side,
-    mode: 'tower',
-    timeout: timedOut,
-    ...result,
-  }),
-    towerUI.result({
-      floor: battle.local.floor,
-      won: winnerSide === battle.side,
-      frame: battle.b.frame,
-      inputs: battle.all,
-    }));
 }
 // ---------------------------------------------------------------- server messages
 /**
@@ -2221,7 +2186,7 @@ function endLocalBattle(battle, result = {}) {
  * before it, the championship, the builder and any pending room or tournament. The others: rooms, tournaments and the
  * championship; the profile, looks, nicknames, skins, mastery, legends, trophies and challenges; friends, invites and the tag-team
  * party; queueing, rematches and errors; the account (banned, elsewhere, signed out, deleted); and the battles: match, go, tick,
- * opp, desync, say, end, the team preview, the tower and Adventure messages, the history and the leaderboard.
+ * opp, desync, say, end, the team preview, the Adventure messages, the history and the leaderboard.
  * @param {{t: string}} message
  */
 function onMessage(message) {
@@ -2294,7 +2259,6 @@ function onMessage(message) {
           !game.local &&
           !message.inMatch &&
           showMatchLost('The match was cut off (the server restarted). It does not count.'),
-        towerUI.resend(),
         message.nameTaken && toast(`"${message.nameTaken}" is taken, so you are ${me.name}. Change it from your trainer button.`),
         message.away && showAwayResult(message.away),
         serverReady = true;
@@ -2531,8 +2495,6 @@ function onMessage(message) {
   if (
     (message.t === 'match' &&
       ((teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
-    message.t === 'tower' && towerUI.update(message),
-    message.t === 'towerLive' && towerUI.live(message.live),
     /^ticket/.test(message.t) && message.on)
   ) {
     const oldShiny = JSON.stringify(me.shiny || null);
@@ -2572,24 +2534,7 @@ function onMessage(message) {
       message.t === 'advCatchResult' && onCatchResult?.(message),
       adventure?.update(message));
   }
-  (message.t === 'towerBattle' &&
-      startGame({
-        id: message.id,
-        side: 0,
-        me: 0,
-        format: message.format,
-        mode: 'tower',
-        arena: message.arena,
-        seed: message.seed,
-        teams: message.teams,
-        bundle: message.bundle,
-        startIn: null,
-        local: {
-          floor: message.floor,
-          boss: message.boss,
-        },
-      }),
-    message.t === 'preview' && openTeamPreview(message),
+  (message.t === 'preview' && openTeamPreview(message),
     message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()));
   if (message.t === 'say') {
     onSay(message);
@@ -6963,22 +6908,20 @@ function renderMyStats() {
     }),
   );
 }
-((byId('myStatsBtn').onclick = () => {
+byId('myStatsBtn').onclick = () => {
   (renderMyStats(), show('myStats'));
-}),
-  (byId('towerBtn').onclick = () => towerUI.open()));
+};
 // ---------------------------------------------------------------- solo modes: the Adventure button and the play page halves
 /**
- * Adds the Adventure button once: in place of the solo page's "Play" label (#soloAdvCta), else after the Battle Tower button.
+ * Adds the Adventure button once, in place of the solo page's "Play" label (#soloAdvCta).
  * Its first press imports adventure/ow.js and makes the overworld (kept in adventure), then each press opens it. Called on the
  * server's welcome when the Adventure is open to the player, and below for ?adventure=1.
  */
 function addAdvButton() {
   if (document.getElementById('advBtn')) return;
-  const soloCta = document.getElementById('soloAdvCta'),
-    button = el('button', soloCta ? 'solocta' : 'ghost', soloCta ? 'Play' : 'Adventure');
+  const button = el('button', 'solocta', 'Play');
   ((button.id = 'advBtn'),
-    soloCta ? soloCta.replaceWith(button) : byId('towerBtn').after(button),
+    byId('soloAdvCta').replaceWith(button),
     (button.onclick = async () => {
       ((adventure ||= (await import('/adventure/ow.js')).createAdventureUI({
         $: byId,
@@ -7413,7 +7356,7 @@ const onViewportResize = () => {
 // ---------------------------------------------------------------- starting a battle
 const READY_ANYWAY_MS = 3e4;
 /**
- * Starts a battle: online (the server's 'match'), local (tower, dojo, adventure) or a replay. Makes the game object (id, side: -1
+ * Starts a battle: online (the server's 'match'), local (dojo, adventure) or a replay. Makes the game object (id, side: -1
  * when watching, me: own seat, teams, inputs by frame, upTo: the frame the server has reached, the wishes not yet confirmed,
  * ended, resyncs, ...), sends the player's settings that differ from the defaults (auto-attack off, auto-guard off, manual on),
  * shows the battle screen and the VS screen,
@@ -7942,9 +7885,7 @@ function renderVsIntro(setup) {
         ? setup.local.trainer
           ? `${setup.local.trainer.cls ? setup.local.trainer.cls + ' ' : ''}${setup.local.trainer.name}${setup.local.trainer.gym ? ' · Gym battle' : ''}`
           : `Wild ${setup.teams[1]?.name?.replace(/^Wild /, '') || ''} \xB7 Lv. ${setup.local.wild?.level ?? ''}${setup.local.wild?.shiny ? ' · ✨ Shiny!' : ''}`
-        : setup.local
-          ? `Battle Tower \xB7 Floor ${setup.local.floor}${setup.local.boss ? ' · Boss' : ''} \xB7 ${formatName(setup.format)}`
-          : `${catchEvolveLabel(setup) || `${MODE_NAMES[setup.mode] || 'Ranked'} ${formatName(setup.format)}`}${setup.arena ? ` \xB7 ${arenaName(setup.arena)}` : ''}`,
+        : `${catchEvolveLabel(setup) || `${MODE_NAMES[setup.mode] || 'Ranked'} ${formatName(setup.format)}`}${setup.arena ? ` \xB7 ${arenaName(setup.arena)}` : ''}`,
   );
   setup.series && formatLine.append(' · ', seriesScore(setup.series, 'iseries', `Game ${setup.series.game} \xB7 `));
   // a free-for-all seat: face framed in the seat's colour, name and team (an anonymous player shows no own portrait or name colour)
@@ -8115,7 +8056,7 @@ function onSay(say) {
   }
 }
 /**
- * The end card's quick chat: clears the feed, then (unless the result is from a replay or the tower, or quick chat is not allowed)
+ * The end card's quick chat: clears the feed, then (unless the result is from a replay, or quick chat is not allowed)
  * puts the after-battle phrase bar in #sayBar's place and shows the phrases that waited.
  * @param {object} match
  * @param {object} result  the battle's result (match.ended)
@@ -8131,7 +8072,6 @@ function renderEndSayBar(match, result) {
     !(
       !match ||
       result.replay ||
-      result.mode === 'tower' ||
       !canQuickChat({
         ...result,
         id: match.id,
@@ -10178,34 +10118,6 @@ function renderAdvEnd(advGame, result, won) {
       game === advGame && !byId('endCard').hidden && ((byId('menuBtn').hidden = false), byId('rematchBtn').click());
     }, 1400));
 }
-/**
- * The end card of a Battle Tower battle: Victory (Boss defeated!) or Defeat with the floor, the win effect on a win, and one button:
- * "Choose your reward" after a win, "See your run" after a loss.
- * @param {object} towerGame  the ended battle (game); its local holds floor and boss
- * @param {object} result  game.ended: surrender, timeout
- * @param {boolean} won  the player won
- */
-function renderTowerEnd(towerGame, result, won) {
-  const towerRun = towerGame.local;
-  ((byId('endTitle').textContent = won ? (towerRun.boss ? 'Boss defeated!' : 'Victory!') : 'Defeat'),
-    (byId('endSub').textContent = [
-      result.surrender != null ? 'You gave up' : '',
-      result.timeout ? 'Time ran out: decided on remaining HP' : '',
-      won ? `Floor ${towerRun.floor} cleared!` : `Your run ends on floor ${towerRun.floor}: ${towerRun.floor - 1} cleared`,
-    ]
-      .filter(Boolean)
-      .join(' · ')));
-  for (const id of ['ratingBox', 'askRematchBtn', 'endShareBtn', 'replayBtn', 'rematchNote']) byId(id).hidden = true;
-  (won && showWinEffect(me.look?.win),
-    (byId('rematchBtn').hidden = false),
-    (byId('rematchBtn').className = 'primary'),
-    (byId('rematchBtn').textContent = won ? 'Choose your reward' : 'See your run'),
-    (byId('menuBtn').textContent = 'Main menu'),
-    placeEndCard(),
-    byId('rematchBtn').focus({
-      preventScroll: true,
-    }));
-}
 // ---------------------------------------------------------------- asks after a battle: link Discord, follow on YouTube
 // Both asks are switched off: 1 / 0 is Infinity, so nobody has played enough battles. planAsk plans an ask after a battle and
 // showPlannedAsk shows it when the battle is left, at most once a page visit (askedThisVisit).
@@ -10385,10 +10297,7 @@ function showEndCard() {
       }));
     return;
   }
-  if ((planAsk(result), result.mode === 'tower')) {
-    renderTowerEnd(endedGame, result, won);
-    return;
-  }
+  planAsk(result);
   if (result.mode === 'adventure') {
     renderAdvEnd(endedGame, result, won);
     return;
@@ -12612,15 +12521,11 @@ function renderHistory(battles) {
   );
 }
 // ---------------------------------------------------------------- end card buttons: rematch, new opponent, leave
-// rematchBtn: an adventure battle goes back to the map, another local battle to the Tower screen, a replay (or no last setup) to the
-// menu; else the same online battle again (lastBattleSetup) against a new opponent. askRematchBtn asks this opponent for a rematch.
+// rematchBtn: an adventure battle goes back to the map, a replay (or no last setup) to the menu; else the same online battle again
+// (lastBattleSetup) against a new opponent. askRematchBtn asks this opponent for a rematch.
 ((byId('rematchBtn').onclick = () => {
   if (game?.local?.adv) {
     (leaveBattle(), adventure?.open());
-    return;
-  }
-  if (game?.local) {
-    (leaveBattle(), towerUI.open());
     return;
   }
   if (!lastBattleSetup || game?.replay) {

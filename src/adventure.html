@@ -107,7 +107,6 @@
         <span class="solocta" id="soloAdvCta">Play</span>   <!-- (app.js addAdvButton puts the Adventure button itself here) -->
       </div>
       <div class="solocards">
-        <button type="button" class="solocard" data-click="towerBtn"><b>Battle Tower</b><span>Climb floor by floor with a drafted team. One run, one life.</span></button>
         <button type="button" class="solocard" data-click="practiceBtn"><b>Practice vs bot</b><span>Your team against a bot of your level. Nothing at stake.</span><small>Uses your team from Online play (or a random one)</small></button>
         <button type="button" class="solocard" data-click="dojoBtn"><b>Dojo</b><span>Practise anything against a training dummy: stand still, repeat a move, or fight back.</span><small>Nothing counts and nothing is sent</small></button>
         <button type="button" class="solocard" data-click="gridBtn"><b>PB Grid</b><span>The daily puzzle: a Pokémon for every cell.</span></button>
@@ -166,7 +165,6 @@
         <button type="button" class="flat navtab" role="tab" data-nav="guide" aria-selected="false" aria-controls="navGuide">Guide</button>
       </div>
       <div class="navgroup" id="navPlay" role="tabpanel" data-nav="play">
-        <button id="towerBtn" class="ghost">Battle Tower</button>
         <button id="practiceBtn" class="ghost">Practice vs bot</button>
         <button id="dojoBtn" class="ghost" hidden>Dojo</button>
         <button id="friendBtn" class="ghost">Friendly match</button>
@@ -310,8 +308,6 @@
 
   <!-- the trophy room (web/achievements.js): lifetime medallions and how complete the room is -->
   <!-- PB Grid, the daily puzzle (web/grid.js; server: todayGrid) -->
-  <!-- the Battle Tower: single-player roguelite runs (server/tower.mjs, web/tower.js) -->
-  <section id="tower" class="screen" hidden><div id="towerBody"></div><p class="braille" aria-hidden="true">⠛⠊⠧⠑</p></section>
   <section id="adventure" class="screen" hidden></section>
 
   <section id="gridScreen" class="screen" hidden>
