@@ -12,6 +12,7 @@
 //   normal: public/baked2/0249s/<Anim>.png and its markers in public/baked2/0249s.json
 //   shiny:  public/baked2/shiny/0249s/<Anim>.png and public/baked2/shiny/0249s.json, recoloured as the sheet's own shiny Lugia
 //   the builder's picture: public/assets/sprites/0249s/Idle-Anim.png (the baked Idle sheet); portraits: Lugia's own (FACES)
+//   its table: public/adventure/anims.json 0249s, Lugia's and the anims in EXTRA
 //
 // Lugia itself (0249) keeps its PMD sheets.
 // Baked as the engine bakes a sheet: each frame's edge cleared, then a 1 px outline of rgb(26,16,24) round the opaque pixels.
@@ -47,13 +48,39 @@ const JUMP = [[32, 317, 63, 45], [99, 311, 73, 46], [175, 311, 73, 48], [511, 32
 const SPIN = [[255, 483, 60, 57], [319, 481, 51, 58], [376, 476, 43, 60], [424, 481, 60, 52], [489, 486, 59, 52], [553, 492, 54, 54]]; // "(Aerial)"
 const HURT = [[33, 1920, 65, 59], [112, 1917, 60, 57]]; // "Damage"
 const SLEEP = [[628, 2123, 48, 53], [688, 2124, 48, 52]]; // "Asleep"
+const FLAP = [[99, 311, 73, 46], [175, 311, 73, 48], [252, 311, 85, 46], [341, 311, 81, 46], [426, 311, 78, 46]]; // "Jump": wings down → up
+const REAR = [[33, 1585, 39, 60], [96, 1597, 60, 46]]; // "B Moves": upright, a wing to the face; reared back, wings high, beak open
+const TAUNT = [[33, 2320, 39, 60], [80, 2321, 63, 56], [148, 2334, 60, 46], [214, 2335, 63, 45]]; // "Taunt": roaring, beak open
+const INTRO = [[34, 2240, 78, 46], [126, 2245, 95, 46], [226, 2247, 92, 44], [324, 2247, 87, 44], [418, 2254, 62, 37], [510, 2253, 62, 37]]; // "Intro": dive, crash into the ground, rise
 const pick = (poses, order) => order.map((i) => poses[i]);
 
-// Per sheet file (anims.json `file`; Strike draws Attack's): one pose per frame, and whether the poses fly.
+// Anims Lugia's table lacks that the engine plays for the skin's moves (it falls back to Idle without them): RearUp (Psyshock,
+// Blizzard, Dragon Rush, Waterfall; SpAttack, for Future Sight and Calm Mind, is a copy of it as Rayquaza's is), FlapAround
+// (Facade), Stomp (Earthquake: frames 3-4 held while it rises, frame 6 the landing) and Roar (Surf). Cell sizes hold the PMD frames
+// their rows take (FRAMES pmd) and the sheet's poses.
+const EXTRA = {
+  RearUp: { w: 88, h: 128, durations: [10, 6, 2, 2, 2, 2], rush: null, hit: 1, ret: null },
+  FlapAround: { w: 104, h: 112, durations: Array(16).fill(2), rush: null, hit: 4, ret: 15 },
+  Stomp: { w: 120, h: 136, durations: [2, 2, 2, 3, 3, 2, 5, 3, 3, 3, 3], rush: null, hit: 6, ret: 8 },
+  Roar: { w: 96, h: 128, durations: [3, 3, 4, 6, 6, 4, 3, 3], rush: null, hit: 3, ret: null },
+};
+const COPIES = { SpAttack: 'RearUp' };
+const WIDER = { Hover: 104 }; // the skin's cell width where its poses outgrow Lugia's (frames and timing kept)
+
+// Per sheet file (anims.json `file`; Strike draws Attack's): one pose per frame, whether the poses fly (one for all, or per frame),
+// and for the anims PMD Lugia lacks, which of its anims and frames the PMD rows take (pmd).
 const FRAMES = {
   Idle: { poses: STAND },
   Walk: { poses: WALK, flying: true },
-  Hover: { poses: pick(WALK, [0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1]), flying: true },
+  Hover: { poses: pick(FLAP, [4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 4, 4]), flying: true }, // a wingbeat, gliding a moment with wings high
+  RearUp: { poses: pick(REAR, [0, 1, 1, 1, 0, 0]).map((p, i) => (i === 5 ? STAND[1] : p)), pmd: { anim: 'Shoot', frames: [0, 1, 2, 3, 1, 0] } },
+  FlapAround: { poses: pick(FLAP, [4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3]), flying: true, pmd: { anim: 'Hover', frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3] } },
+  Stomp: {
+    poses: [STAND[1], FLAP[1], FLAP[3], FLAP[4], FLAP[2], ...INTRO],
+    flying: [false, true, true, true, true, true, false, false, false, false, false],
+    pmd: { anim: 'Hop', frames: [0, 1, 2, 3, 4, 8, 0, 0, 0, 0, 0] },
+  },
+  Roar: { poses: [STAND[1], ...pick(TAUNT, [0, 1, 1, 2, 2, 3]), STAND[1]], pmd: { anim: 'Shoot', frames: [0, 1, 2, 3, 4, 5, 6, 0] } },
   Shoot: { poses: pick(BLOW, [0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7]) }, // held on frame 1 (rearing back) while a beam gathers
   Charge: { poses: pick(BLOW, [0, 1, 1, 1, 1, 1, 1, 1, 1, 0]) },
   Attack: { poses: pick(HIT, [0, 1, 2, 3, 4, 5, 5, 0, 0, 0]) }, // hits on frame 3, the wing's sweep
@@ -115,26 +142,37 @@ function bakeCell(img, cx, cy, w, h) {
   for (const o of edge) img.data.set([...OUTLINE, 255], o);
 }
 
-/** PMD Lugia's frame (col, row) of an anim's sheet into the same cell of img, its colours cut to the sheet's 5 bits a channel. */
-function copyPmdCell(img, pmd, w, h, col, row) {
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const s = ((row * h + y) * pmd.width + col * w + x) * 4;
+/**
+ * PMD Lugia's frame (from, row) of an anim's sheet (cells sw x sh) into the frame (to, row) of img (cells w x h), moved by (dx, dy),
+ * its colours cut to the sheet's 5 bits a channel.
+ */
+function copyPmdCell(img, pmd, { sw, sh, from }, { w, h, to }, row, dx, dy) {
+  for (let y = 0; y < sh; y++)
+    for (let x = 0; x < sw; x++) {
+      const s = ((row * sh + y) * pmd.width + from * sw + x) * 4;
       if (!pmd.data[s + 3]) continue;
-      const o = ((row * h + y) * img.width + col * w + x) * 4;
-      img.data.set([pmd.data[s] & 0xf8, pmd.data[s + 1] & 0xf8, pmd.data[s + 2] & 0xf8, 255], o);
+      const cx = x + dx, cy = y + dy;
+      if (cx < 0 || cy < 0 || cx >= w || cy >= h) throw new Error(`PMD frame ${from} does not fit a ${w}x${h} cell`); // (its edge is cleared by the bake, as the engine's)
+      img.data.set([pmd.data[s] & 0xf8, pmd.data[s + 1] & 0xf8, pmd.data[s + 2] & 0xf8, 255], ((row * h + cy) * img.width + to * w + cx) * 4);
     }
 }
 
+/** Every {x, y} point of a marker entry, moved by (dx, dy). */
+const moveMarkers = (entry, dx, dy) =>
+  Object.fromEntries(Object.entries(entry).map(([key, p]) => [key, p && { x: p.x + dx, y: p.y + dy }]));
+
 /** An anim's baked sheet (frames across, the 8 directions down) and its markers, in the cell the table gives it. */
 function buildAnim(name, { w, h, durations }) {
-  const { poses: boxes, flying } = FRAMES[name];
+  const { poses: boxes, flying, pmd: pmdSource = { anim: name, frames: durations.map((_, i) => i) } } = FRAMES[name];
   if (boxes.length !== durations.length) throw new Error(`${name}: ${boxes.length} poses for ${durations.length} frames`);
   const poses = boxes.map(cutPose);
-  // PMD's frames for the rows it has 8 directions of (its Sleep is one row, the same every way: the Smash pose sleeps in all 8)
-  const pmd = readPng(path.join(ROOT, `public/assets/sprites/${SOURCE_DEX}/${name}-Anim.png`));
-  if (pmd.width !== w * poses.length) throw new Error(`${name}: PMD sheet is not ${poses.length} frames of ${w}x${h}`);
-  const pmdRows = pmd.height === h * MIRRORED.length ? PMD_ROWS : new Set();
+  // PMD's frames for the rows it has 8 directions of (its Sleep is one row, the same every way: the Smash pose sleeps in all 8),
+  // from the PMD anim pmdSource names, its cell centred across and down in this one
+  const source = table[pmdSource.anim];
+  const pmd = readPng(path.join(ROOT, `public/assets/sprites/${SOURCE_DEX}/${source.file}`));
+  if (pmd.width !== source.w * source.durations.length) throw new Error(`${pmdSource.anim}: PMD sheet is not its table's frames`);
+  const pmdRows = pmd.height === source.h * MIRRORED.length ? PMD_ROWS : new Set();
+  const dx = Math.round((w - source.w) / 2), dy = Math.round((h - source.h) / 2);
   const ground = h - 3; // the foot line, near the cell's foot: the tallest pose stands clear of the top
   const img = { width: w * poses.length, height: h * MIRRORED.length, data: new Uint8Array(w * poses.length * h * MIRRORED.length * 4) };
   const offs = [], shad = [];
@@ -143,13 +181,15 @@ function buildAnim(name, { w, h, durations }) {
     shad.push([]);
     poses.forEach((pose, col) => {
       if (pmdRows.has(row)) {
-        copyPmdCell(img, pmd, w, h, col, row);
+        const from = pmdSource.frames[col], marks = PMD_MARKERS[source.file.replace('-Anim.png', '')];
+        copyPmdCell(img, pmd, { sw: source.w, sh: source.h, from }, { w, h, to: col }, row, dx, dy);
         bakeCell(img, col * w, row * h, w, h);
-        offs[row].push(PMD_MARKERS[name].offs[row][col]);
-        shad[row].push(PMD_MARKERS[name].shad[row][col]);
+        offs[row].push(moveMarkers(marks.offs[row][from], dx, dy));
+        shad[row].push(moveMarkers(marks.shad[row][from], dx, dy));
         return;
       }
-      const top = ground - (flying ? LIFT : 0) - pose.h;
+      const lifted = Array.isArray(flying) ? flying[col] : flying;
+      const top = ground - (lifted ? LIFT : 0) - pose.h;
       // The centroid on the cell's middle, unless that would cut the pose (a wing's sweep trailing far ahead).
       const left = Math.min(Math.max(1, Math.round(w / 2 - pose.centroid.x)), w - 1 - pose.w);
       if (top < 1 || left < 1) throw new Error(`${name}: a ${pose.w}x${pose.h} pose does not fit its ${w}x${h} cell`);
@@ -197,8 +237,17 @@ function recolour(img, colours, unmapped = new Set()) {
   return out;
 }
 
-const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[SOURCE_DEX].anims;
-const files = new Map(Object.values(table).filter((a) => a.file).map((a) => [a.file.replace('-Anim.png', ''), a]));
+const lugia = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[SOURCE_DEX];
+const table = lugia.anims;
+// The skin's table (public/adventure/anims.json 0249s): Lugia's, and the EXTRA anims and their COPIES
+const skinAnims = { ...table, ...Object.fromEntries(Object.entries(EXTRA).map(([name, a]) => [name, { ...a, file: `${name}-Anim.png` }])) };
+for (const [name, w] of Object.entries(WIDER)) skinAnims[name] = { ...skinAnims[name], w };
+for (const [name, of] of Object.entries(COPIES)) skinAnims[name] = { ...skinAnims[of], copyOf: of };
+const ADVENTURE_ANIMS = path.join(ROOT, 'public/adventure/anims.json');
+const adventureAnims = JSON.parse(fs.readFileSync(ADVENTURE_ANIMS, 'utf8'));
+adventureAnims[DEX] = { ...lugia, anims: skinAnims };
+fs.writeFileSync(ADVENTURE_ANIMS, JSON.stringify(adventureAnims));
+const files = new Map(Object.values(skinAnims).filter((a) => a.file).map((a) => [a.file.replace('-Anim.png', ''), a]));
 const shinyColours = learnShiny();
 const markers = {}, unmapped = new Set();
 for (const dir of [`public/baked2/${DEX}`, `public/baked2/shiny/${DEX}`, `public/assets/sprites/${DEX}`]) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
