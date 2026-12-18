@@ -3,15 +3,14 @@
 // rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
 // the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
 // one WebSocket (connect, send, onMessage); battles run in the engine bundle it imports (loadEngine). Several screens are made by
-// their own modules (tower.js, dojo.js, tickets.js, multiwatch.js, hilo.js, dolledit.js, ...) from the helpers given here, and on
-// /broadcast and /stream the same module runs the championship's broadcast pages (broadcast.js, stream.js).
+// their own modules (tower.js, dojo.js, tickets.js, multiwatch.js, hilo.js, dolledit.js, ...) from the helpers given here.
 //
 // The parts, in order:
 //   imports; moveIn (the move to the new address)
 //   DOM helpers (byId, el), the screens (show), the store (localStorage under 'pbr.'), stale page reload, the new version bar
 //   fighter pictures (monImage), sprite sheets and the hopping team sprites (teamSprite); type chips, toast
 //   the screens other modules make (tower, dojo, tickets, multi-watch) and the battle engine loader (loadEngine)
-//   the broadcast pages, the player (me), format, mode, arena and arena ban, who is online
+//   the player (me), format, mode, arena and arena ban, who is online
 //   the profile button, own portrait, trainer picker, sign-in, the Discord link, the welcome screen
 //   emblems and badges, the daily and weekly challenges, the Season Championship (box, live banner, call, admin buttons)
 //   unlocks, mastery and win stars, looks, win effects, trophies, the account box and account deletion
@@ -89,11 +88,8 @@ import {
   previewTrack,
   stopPreview,
   previewing,
-  broadcastMix,
   areaJingle,
 } from '/shared/audio.js';
-import { startBroadcast } from '/online/broadcast.js';
-import { startStream } from '/online/stream.js';
 import { abilityText } from '/shared/abilities.js';
 import { HELD, HELD_KEYS, heldLimit, cantHold, cantUse } from '/shared/helditems.js';
 import { itemIconURL } from '/shared/itemicons.js';
@@ -773,15 +769,13 @@ const towerUI = createTowerUI({
     el: el,
     show: show,
     sendMsg: (message) => {
-      // on the /stream page, stream.wire turns a cupWatch into a streamWatch (and drops it for a replay)
-      const wired = stream ? stream.wire(message) : message;
-      wired && send(wired);
+      message && send(message);
     },
     toast: toast,
     engineFor: (bundle) => (bundle ? loadEngine(bundle) : loadCurrentEngine()),
     calmCamera: (view) => calmCamera(view),
     lite: () => liteMode,
-    fullScale: () => (isBroadcastPage ? 1 : renderScale()),
+    fullScale: () => renderScale(),
     sideName: (battleTeams, side) => sideName(battleTeams, side),
     cap: (text) => capitalizeWords(text),
     img: (key) => monImage(key),
@@ -824,18 +818,9 @@ const versionRequest = fetch('/api/version', {
   // a player name: 2 to 16 letters, digits, spaces and . _ ' -; squashSpaces: one space between words, none at the ends
   NAME_PATTERN = /^[\p{L}\p{N} ._'-]{2,16}$/u,
   squashSpaces = (text) => text.replace(/\s+/g, ' ').trim();
-// ---------------------------------------------------------------- the player, the broadcast pages, format and arena
+// ---------------------------------------------------------------- the player, format and arena
 // The WebSocket to the server (connect).
 let socket = null;
-// /broadcast (the championship broadcast overlay) and /stream (the live stream page) run here too. Their address may carry
-// ?key=<32 or 48 hex>, the account token to use; their default name is 'PB Broadcast'.
-const isStreamPage = location.pathname === '/stream',
-  isBroadcastPage = location.pathname === '/broadcast' || isStreamPage;
-if (isBroadcastPage) {
-  const urlKey = new URLSearchParams(location.search).get('key');
-  (urlKey && /^[a-f0-9]{32}$|^[a-f0-9]{48}$/.test(urlKey) && store.set('token', urlKey),
-    store.get('name', '') || store.set('name', 'PB Broadcast'));
-}
 /**
  * The player: token, name and trainer (kept in the store), ladder (format -> rank and points), links (sign-in providers), and
  * everything else the server sends about them (look, stars, shiny, skins, mastery, cup, room, party, doll, ...).
@@ -846,37 +831,7 @@ const me = {
     trainer: store.get('trainer', 'red'),
     ladder: {},
     links: [],
-  },
-  // the /stream page's stream (stream.js) and the /broadcast page's broadcast (broadcast.js); null on other pages
-  stream = isStreamPage
-    ? startStream({
-        multi: multiwatch,
-        el: el,
-        img: (key) => monImage(key),
-        faceUrl: (trainer) => faceUrl(trainer),
-        monName: (key) => displayName(key),
-        sideName: (battleTeams, side) => sideName(battleTeams, side),
-        sendMsg: (message) => send(message),
-        broadcastMix: broadcastMix,
-        connected: () => socket?.readyState === 1,
-      })
-    : null,
-  broadcast =
-    isBroadcastPage && !isStreamPage
-      ? startBroadcast({
-          multi: multiwatch,
-          me: () => me,
-          el: el,
-          img: (key) => monImage(key),
-          faceUrl: (trainer) => faceUrl(trainer),
-          monName: (key) => displayName(key),
-          sideName: (battleTeams, side) => sideName(battleTeams, side),
-          sendMsg: (message) => send(message),
-          broadcastMix: broadcastMix,
-          drawBracket: drawBracket,
-          connected: () => socket?.readyState === 1,
-        })
-      : null;
+  };
 // The chosen format ('3v3', '6v6', 'tag', ...) and online mode ('ranked' or 'casual'), and whether random teams are on (store
 // 'format', 'mode', 'random'). formatKey: a format as the server keys it, 'r' + format for random teams.
 let format = store.get('format', '3v3'),
@@ -2164,10 +2119,9 @@ function deleteAsk(linkedNames) {
 }
 // ---------------------------------------------------------------- the connection and local battles
 // playingElsewhere: the account was opened in another tab ('elsewhere'): no reconnecting until Play here. accountClosed: banned or
-// deleted: no reconnecting. elsewhereTimes: when a broadcast page was told 'elsewhere' (it takes the page back up to 4 times in 2 min).
+// deleted: no reconnecting.
 let playingElsewhere = false,
-  accountClosed = false,
-  elsewhereTimes = [];
+  accountClosed = false;
 // Opens the profile (unless in a battle) asking the player to pick a trainer name.
 const askForName = () =>
   setTimeout(() => {
@@ -2430,9 +2384,7 @@ function onMessage(message) {
         send({
           t: 'cupView',
           code: me.cup.code,
-        }),
-      broadcast?.welcome(message),
-      stream?.welcome(message));
+        }));
   }
   if (
     (message.t === 'room' && onRoom(message.room),
@@ -2545,32 +2497,22 @@ function onMessage(message) {
           game || ((format = 'tag'), renderBuilder()))
         : !message.partner && oldPartner && toast(`You're no longer teamed up with ${oldPartner.name}.`));
   }
-  if (
-    // invite: a friendly battle challenge, answered the same way (2 minutes)
-    (message.t === 'invite' &&
-      ((pendingInvite = message),
-      (byId('inviteText').textContent = `${message.from} challenges you to a friendly ${formatName(message.format)} battle.`),
-      game
-        ? toast(`${message.from} challenged you: answer after your battle (Friends).`)
-        : ((byId('inviteModal').hidden = false), playSfx('clash', 0.4)),
-      setTimeout(() => {
-        pendingInvite === message && ((pendingInvite = null), (byId('inviteModal').hidden = true));
-      }, 2 * 6e4)),
+  // invite: a friendly battle challenge, answered the same way (2 minutes)
+  (message.t === 'invite' &&
+    ((pendingInvite = message),
+    (byId('inviteText').textContent = `${message.from} challenges you to a friendly ${formatName(message.format)} battle.`),
+    game
+      ? toast(`${message.from} challenged you: answer after your battle (Friends).`)
+      : ((byId('inviteModal').hidden = false), playSfx('clash', 0.4)),
+    setTimeout(() => {
+      pendingInvite === message && ((pendingInvite = null), (byId('inviteModal').hidden = true));
+    }, 2 * 6e4)),
     message.t === 'banned' &&
       ((accountClosed = true),
       game && leaveBattle(),
       (byId('profile').hidden = true),
       (byId('bannedWhy').textContent = message.reason ? `Reason: ${message.reason}` : ''),
-      show('banned')),
-    message.t === 'elsewhere' && isBroadcastPage)
-  ) {
-    // a broadcast page ignores 'elsewhere' (so it still reconnects when its socket closes) unless it is the 5th time in 2 minutes
-    const now = Date.now();
-    if (((elsewhereTimes = elsewhereTimes.filter((time) => now - time < 12e4).concat(now)), elsewhereTimes.length < 5)) {
-      console.warn('[broadcast] signed in elsewhere: taking the page back');
-      return;
-    }
-  }
+      show('banned')));
   if (
     (message.t === 'elsewhere' && ((playingElsewhere = true), game && leaveBattle(), (byId('profile').hidden = true), show('elsewhere')),
     message.t === 'signedOut' && (store.set('token', null), store.set('name', ''), location.reload()),
@@ -2615,173 +2557,168 @@ function onMessage(message) {
     }
     renderVote();
   }
-  if (
-    (message.t === 'showcase' &&
-      (message.error ? toast(message.error) : toast('Your player card is saved.'), (me.showcase = message.showcase), renderShowcasePick()),
-    message.t === 'playerCard' && (message.card ? showPlayerCard(message.card) : toast(`No player called ${message.name}.`)),
-    message.t === 'partyNudge' &&
-      !game &&
-      (toast(
-        `${message.name} pressed Find battle for Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`,
-      ),
-      document.body.dataset.screen === 'builder' && format !== 'tag' && ((format = 'tag'), renderBuilder())),
-    message.t === 'canShare' && onCanShare(message),
-    message.t === 'rematchWait' && setRematchNote(`Waiting for ${message.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
-    message.t === 'rematchAsk' &&
-      !byId('endCard').hidden &&
-      !byId('askRematchBtn').hidden &&
-      (setRematchNote(`${message.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
-    message.t === 'rematchGone' &&
-      !byId('endCard').hidden &&
-      !byId('askRematchBtn').classList.contains('asked') &&
-      (setRematchNote('Your opponent moved on.', ''), (byId('askRematchBtn').disabled = true)),
-    message.t === 'rematchNo' &&
-      (game && !game.replay && leaveBattle(),
-      toast(
-        message.why === 'often'
-          ? 'You two have battled a lot lately: finding someone new.'
-          : message.why === 'full'
-            ? 'The server is full: finding you a battle as soon as there is room.'
-            : 'No rematch this time: finding you a new opponent.',
-      )),
-    message.t === 'error' && (toast(message.msg), game || (show('builder'), shake(byId('findBtn')))),
-    // the /stream page takes the messages it handles (stream.onMsg); the others go on below
-    !stream?.onMsg(message))
-  ) {
-    if (message.t === 'match' && message.multi) {
-      multiwatch.add(message);
-      return;
-    }
-    if (
-      (message.t === 'match' &&
-        (multiwatch.close(), (teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
-      message.t === 'tower' && towerUI.update(message),
-      message.t === 'towerLive' && towerUI.live(message.live),
-      /^ticket/.test(message.t) && message.on)
-    ) {
-      const oldShiny = JSON.stringify(me.shiny || null);
-      ((me.shiny = message.shiny || null), JSON.stringify(me.shiny) !== oldShiny && !byId('builder').hidden && renderBuilder());
-    }
-    if (
-      (message.t === 'tickets' && ticketsUI.update(message),
-      message.t === 'ticketShinies' && ticketsUI.revealed(message),
-      message.t === 'ticketsEarned' && ticketsUI.earned(message),
-      message.t === 'ticketRolled' && ticketsUI.rolled(message),
-      message.t === 'ticketRolledAll' && ticketsUI.rolledAll(message),
-      message.t === 'ticketError' && ticketsUI.error(message),
-      // the Adventure's messages go to the overworld (adventure.update); advBattle also starts its battle here as a local battle,
-      // with the adventure battle bar
-      message.t === 'adv' || message.t === 'advBattle' || message.t === 'advCatchResult' || message.t === 'advSlots')
-    ) {
-      if (message.t === 'advBattle')
-        try {
-          preloadJingles(['victory', 'defeat', 'catch']);
-        } catch {}
-      (message.t === 'advBattle' &&
-        startGame({
-          id: message.id,
-          side: 0,
-          me: 0,
-          format: message.format,
-          mode: 'adventure',
-          arena: message.arena,
-          seed: message.seed,
-          teams: message.teams,
-          bundle: message.bundle,
-          startIn: null,
-          local: {
-            adv: true,
-            wild: message.wild,
-            trainer: message.trainer,
-          },
-        }),
-        message.t === 'advBattle' && addAdvBattleBar(),
-        message.t === 'advCatchResult' && onCatchResult?.(message),
-        adventure?.update(message));
-    }
-    if (
-      (message.t === 'towerBattle' &&
-        startGame({
-          id: message.id,
-          side: 0,
-          me: 0,
-          format: message.format,
-          mode: 'tower',
-          arena: message.arena,
-          seed: message.seed,
-          teams: message.teams,
-          bundle: message.bundle,
-          startIn: null,
-          local: {
-            floor: message.floor,
-            boss: message.boss,
-          },
-        }),
-      message.t === 'preview' && openTeamPreview(message),
-      message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()),
-      (message.t === 'tick' || message.t === 'end') && message.id && multiwatch.has(message.id))
-    ) {
-      message.t === 'tick' ? multiwatch.tick(message) : multiwatch.end(message);
-      return;
-    }
-    if (message.t === 'say') {
-      onSay(message);
-      return;
-    }
-    if (
-      (message.t === 'go' && game?.id === message.id && ((game.startAt = performance.now() + message.startIn), scheduleStart(game)),
-      message.t === 'ffaLeft' && game?.id === message.id && byId('menuBtn').onclick(),
-      message.t === 'ffaPlaced')
-    ) {
-      message.ranked && message.format && (me.ladder[message.format] = ladderFields(message));
-      // a free-for-all the player left has ended: their place and points change
-      const box = byId('awayBox'),
-        okButton = el('button', 'small ghost', 'OK');
-      ((okButton.onclick = () => (box.hidden = true)),
-        box.replaceChildren(
-          el(
-            'b',
-            '',
-            `Your free-for-all ended: you placed ${[, '1st', '2nd', '3rd'][message.place] || `${message.place}th`} of ${message.of}`,
-          ),
-          ...(message.delta != null
-            ? [el('span', message.delta >= 0 ? 'delta up' : 'delta down', `${message.delta >= 0 ? '+' : ''}${message.delta}`)]
-            : []),
-          el('span', 'grow'),
-          okButton,
-        ),
-        (box.hidden = false));
-    }
-    if (message.t === 'tick' && game && (!message.id || message.id === game.id)) {
-      // the connection's health in this battle (game.net), while the tab is shown and the player plays: ticks, gaps over
-      // 250 ms and the longest gap; then the tick's inputs are filed
-      const now = performance.now(),
-        net = (game.net ||= {
-          n: 0,
-          long: 0,
-          max: 0,
-          slow: 0,
-          worst: 0,
-        });
-      if (game.lastTick && !document.hidden && game.side >= 0) {
-        const gap = now - game.lastTick;
-        (net.n++, gap > 250 && net.long++, (net.max = Math.max(net.max, gap)));
-      }
-      for (const input of message.inputs) addInput(input);
-      ((game.upTo = message.upTo), (game.lastTick = now));
-    }
-    // opp: the opponent left (or is back); desync: this battle went out of step with the server's
-    (message.t === 'opp' &&
-      game &&
-      notice(
-        message.away ? 'Your opponent disconnected. If they are not back when the battle ends, you win.' : 'Your opponent is back.',
-        message.away ? 0 : 3e3,
-      ),
-      message.t === 'desync' && (sendDesyncSnapshot(message.frame), onDesync(message.frame)),
-      message.t === 'end' && !(message.id && message.side === -1 && game?.id !== message.id) && onGameEnd(message),
-      message.t === 'history' && renderHistory(message.list),
-      message.t === 'board' && renderBoard(message));
+  (message.t === 'showcase' &&
+    (message.error ? toast(message.error) : toast('Your player card is saved.'), (me.showcase = message.showcase), renderShowcasePick()),
+  message.t === 'playerCard' && (message.card ? showPlayerCard(message.card) : toast(`No player called ${message.name}.`)),
+  message.t === 'partyNudge' &&
+    !game &&
+    (toast(
+      `${message.name} pressed Find battle for Tag team (${message.mode === 'casual' ? 'casual' : 'ranked'}): press it too to battle together.`,
+    ),
+    document.body.dataset.screen === 'builder' && format !== 'tag' && ((format = 'tag'), renderBuilder())),
+  message.t === 'canShare' && onCanShare(message),
+  message.t === 'rematchWait' && setRematchNote(`Waiting for ${message.name}\u2026 if they pass, you'll get a new opponent.`, 'wait'),
+  message.t === 'rematchAsk' &&
+    !byId('endCard').hidden &&
+    !byId('askRematchBtn').hidden &&
+    (setRematchNote(`${message.name} wants a rematch!`, 'ask'), byId('askRematchBtn').classList.add('beckon'), playSfx('clash', 0.35)),
+  message.t === 'rematchGone' &&
+    !byId('endCard').hidden &&
+    !byId('askRematchBtn').classList.contains('asked') &&
+    (setRematchNote('Your opponent moved on.', ''), (byId('askRematchBtn').disabled = true)),
+  message.t === 'rematchNo' &&
+    (game && !game.replay && leaveBattle(),
+    toast(
+      message.why === 'often'
+        ? 'You two have battled a lot lately: finding someone new.'
+        : message.why === 'full'
+          ? 'The server is full: finding you a battle as soon as there is room.'
+          : 'No rematch this time: finding you a new opponent.',
+    )),
+  message.t === 'error' && (toast(message.msg), game || (show('builder'), shake(byId('findBtn')))));
+  if (message.t === 'match' && message.multi) {
+    multiwatch.add(message);
+    return;
   }
+  if (
+    (message.t === 'match' &&
+      (multiwatch.close(), (teamPreview = null), !message.rejoin && message.side >= 0 && alertBattleFound(), startGame(message)),
+    message.t === 'tower' && towerUI.update(message),
+    message.t === 'towerLive' && towerUI.live(message.live),
+    /^ticket/.test(message.t) && message.on)
+  ) {
+    const oldShiny = JSON.stringify(me.shiny || null);
+    ((me.shiny = message.shiny || null), JSON.stringify(me.shiny) !== oldShiny && !byId('builder').hidden && renderBuilder());
+  }
+  if (
+    (message.t === 'tickets' && ticketsUI.update(message),
+    message.t === 'ticketShinies' && ticketsUI.revealed(message),
+    message.t === 'ticketsEarned' && ticketsUI.earned(message),
+    message.t === 'ticketRolled' && ticketsUI.rolled(message),
+    message.t === 'ticketRolledAll' && ticketsUI.rolledAll(message),
+    message.t === 'ticketError' && ticketsUI.error(message),
+    // the Adventure's messages go to the overworld (adventure.update); advBattle also starts its battle here as a local battle,
+    // with the adventure battle bar
+    message.t === 'adv' || message.t === 'advBattle' || message.t === 'advCatchResult' || message.t === 'advSlots')
+  ) {
+    if (message.t === 'advBattle')
+      try {
+        preloadJingles(['victory', 'defeat', 'catch']);
+      } catch {}
+    (message.t === 'advBattle' &&
+      startGame({
+        id: message.id,
+        side: 0,
+        me: 0,
+        format: message.format,
+        mode: 'adventure',
+        arena: message.arena,
+        seed: message.seed,
+        teams: message.teams,
+        bundle: message.bundle,
+        startIn: null,
+        local: {
+          adv: true,
+          wild: message.wild,
+          trainer: message.trainer,
+        },
+      }),
+      message.t === 'advBattle' && addAdvBattleBar(),
+      message.t === 'advCatchResult' && onCatchResult?.(message),
+      adventure?.update(message));
+  }
+  if (
+    (message.t === 'towerBattle' &&
+      startGame({
+        id: message.id,
+        side: 0,
+        me: 0,
+        format: message.format,
+        mode: 'tower',
+        arena: message.arena,
+        seed: message.seed,
+        teams: message.teams,
+        bundle: message.bundle,
+        startIn: null,
+        local: {
+          floor: message.floor,
+          boss: message.boss,
+        },
+      }),
+    message.t === 'preview' && openTeamPreview(message),
+    message.t === 'previewReady' && teamPreview && ((teamPreview.oppReady = true), renderTeamPreview()),
+    (message.t === 'tick' || message.t === 'end') && message.id && multiwatch.has(message.id))
+  ) {
+    message.t === 'tick' ? multiwatch.tick(message) : multiwatch.end(message);
+    return;
+  }
+  if (message.t === 'say') {
+    onSay(message);
+    return;
+  }
+  if (
+    (message.t === 'go' && game?.id === message.id && ((game.startAt = performance.now() + message.startIn), scheduleStart(game)),
+    message.t === 'ffaLeft' && game?.id === message.id && byId('menuBtn').onclick(),
+    message.t === 'ffaPlaced')
+  ) {
+    message.ranked && message.format && (me.ladder[message.format] = ladderFields(message));
+    // a free-for-all the player left has ended: their place and points change
+    const box = byId('awayBox'),
+      okButton = el('button', 'small ghost', 'OK');
+    ((okButton.onclick = () => (box.hidden = true)),
+      box.replaceChildren(
+        el(
+          'b',
+          '',
+          `Your free-for-all ended: you placed ${[, '1st', '2nd', '3rd'][message.place] || `${message.place}th`} of ${message.of}`,
+        ),
+        ...(message.delta != null
+          ? [el('span', message.delta >= 0 ? 'delta up' : 'delta down', `${message.delta >= 0 ? '+' : ''}${message.delta}`)]
+          : []),
+        el('span', 'grow'),
+        okButton,
+      ),
+      (box.hidden = false));
+  }
+  if (message.t === 'tick' && game && (!message.id || message.id === game.id)) {
+    // the connection's health in this battle (game.net), while the tab is shown and the player plays: ticks, gaps over
+    // 250 ms and the longest gap; then the tick's inputs are filed
+    const now = performance.now(),
+      net = (game.net ||= {
+        n: 0,
+        long: 0,
+        max: 0,
+        slow: 0,
+        worst: 0,
+      });
+    if (game.lastTick && !document.hidden && game.side >= 0) {
+      const gap = now - game.lastTick;
+      (net.n++, gap > 250 && net.long++, (net.max = Math.max(net.max, gap)));
+    }
+    for (const input of message.inputs) addInput(input);
+    ((game.upTo = message.upTo), (game.lastTick = now));
+  }
+  // opp: the opponent left (or is back); desync: this battle went out of step with the server's
+  (message.t === 'opp' &&
+    game &&
+    notice(
+      message.away ? 'Your opponent disconnected. If they are not back when the battle ends, you win.' : 'Your opponent is back.',
+      message.away ? 0 : 3e3,
+    ),
+    message.t === 'desync' && (sendDesyncSnapshot(message.frame), onDesync(message.frame)),
+    message.t === 'end' && !(message.id && message.side === -1 && game?.id !== message.id) && onGameEnd(message),
+    message.t === 'history' && renderHistory(message.list),
+    message.t === 'board' && renderBoard(message));
 }
 // The welcome screen's name form: a valid name is kept with the trainer, then the page connects.
 byId('nameForm').onsubmit = (event) => {
@@ -3407,19 +3344,17 @@ const ALL_FIGHTERS = [...ROSTER, ...LEGENDS];
       });
   }));
 /**
- * The server's tournament state (null: none): keeps it in me.cup, gives it to the multi-watch and the broadcast page, and on the
- * other pages shows it when the player asked for it and redraws.
+ * The server's tournament state (null: none): keeps it in me.cup, gives it to the multi-watch, shows it when the player asked for
+ * it and redraws.
  */
 function onCup(cup) {
-  if (((me.cup = cup), multiwatch.sync(cup), broadcast?.onCup(cup), !isBroadcastPage)) {
-    if (((byId('cupModal').hidden = true), !cup)) {
-      !game && document.body.dataset.screen === 'cup' && (renderBuilder(), show('builder'));
-      return;
-    }
-    (cupRequested && !game && !multiwatch.isOpen() && ((cupRequested = false), show('cup')),
-      document.body.dataset.screen === 'cup' && renderCup(),
-      document.body.dataset.screen === 'builder' && renderBackBar());
+  if (((me.cup = cup), multiwatch.sync(cup), (byId('cupModal').hidden = true), !cup)) {
+    !game && document.body.dataset.screen === 'cup' && (renderBuilder(), show('builder'));
+    return;
   }
+  (cupRequested && !game && !multiwatch.isOpen() && ((cupRequested = false), show('cup')),
+    document.body.dataset.screen === 'cup' && renderCup(),
+    document.body.dataset.screen === 'builder' && renderBackBar());
 }
 // a bracket round's name: Final, Semi-finals, Quarter-finals, else Round N
 const roundName = (round, roundCount) =>

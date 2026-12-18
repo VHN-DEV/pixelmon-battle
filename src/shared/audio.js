@@ -117,67 +117,6 @@ function audioTap() {
     }
   );
 }
-// the levels and the master chain for streaming: compressor, make-up gain, limiter and a soft clipper
-const BROADCAST_MIX = {
-  music: 0.5,
-  sfx: 1,
-  cries: 0.8,
-  gain: 0.85,
-  duck: 0.35,
-};
-let broadcastChain = null;
-function broadcastMix(mix = BROADCAST_MIX) {
-  if ((unlockAudio(), broadcastChain)) return broadcastChain;
-  (setLevels({
-    music: mix.music,
-    sfx: mix.sfx,
-    cries: mix.cries,
-  }),
-    (duckLimit = mix.duck));
-  const compressor = ctx.createDynamicsCompressor();
-  ((compressor.threshold.value = -24),
-    (compressor.knee.value = 12),
-    (compressor.ratio.value = 3),
-    (compressor.attack.value = 0.01),
-    (compressor.release.value = 0.25));
-  const makeup = ctx.createGain();
-  makeup.gain.value = mix.gain;
-  const limiter = ctx.createDynamicsCompressor();
-  ((limiter.threshold.value = -4),
-    (limiter.knee.value = 0),
-    (limiter.ratio.value = 20),
-    (limiter.attack.value = 0.002),
-    (limiter.release.value = 0.08));
-  const clipper = ctx.createWaveShaper(),
-    size = 4096,
-    curve = new Float32Array(size);
-  for (let index = 0; index < size; index++) {
-    const input = (index / (size - 1)) * 2 - 1,
-      magnitude = Math.abs(input);
-    curve[index] = Math.sign(input) * (magnitude <= 0.6 ? magnitude : 0.6 + 0.15 * Math.tanh((magnitude - 0.6) / 0.15));
-  }
-  return (
-    (clipper.curve = curve),
-    (clipper.oversample = '4x'),
-    master.disconnect(),
-    master.connect(compressor),
-    compressor.connect(makeup),
-    makeup.connect(limiter),
-    limiter.connect(clipper),
-    clipper.connect(ctx.destination),
-    (broadcastChain = {
-      node: clipper,
-      makeup: makeup,
-      tap() {
-        const destination = ctx.createMediaStreamDestination();
-        return (clipper.connect(destination), destination.stream);
-      },
-      ctx: ctx,
-    }),
-    broadcastChain
-  );
-}
-let duckLimit = null;
 const quietSpeakers = (quiet) => {
     master && (master.gain.value = quiet || muted ? 0 : 1);
   },
@@ -542,7 +481,7 @@ function battleAudio(battle) {
       const duration = (manifest.duckLen?.[name] ?? 90) / 100,
         now = ctx.currentTime;
       (musicBus.gain.cancelScheduledValues(now),
-        musicBus.gain.setTargetAtTime(MUSIC_GAIN * (duckLimit != null ? Math.min(depth, duckLimit) : depth), now, 0.03),
+        musicBus.gain.setTargetAtTime(MUSIC_GAIN * depth, now, 0.03),
         musicBus.gain.setTargetAtTime(MUSIC_GAIN, now + duration, 0.25));
     },
     player = {
@@ -694,12 +633,10 @@ function battleAudio(battle) {
 export {
   BATTLE_DEFAULT,
   BATTLE_TRACKS,
-  BROADCAST_MIX,
   areaJingle,
   areaMusic,
   audioTap,
   battleAudio,
-  broadcastMix,
   catchSound,
   menuMusic,
   playSfx,
