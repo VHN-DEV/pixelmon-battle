@@ -3,7 +3,9 @@
 //   aeroblast: its Final Smash beam: the sparkle that gathers at the mouth (spark), the burst at the mouth as it fires (start), the
 //              beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading (fade: four
 //              frames of flare and body, thinner and thinner);
-//   hydroPump: its "Hidrobomba" beam in three frames: the orb at the mouth (orb), the jet (body tiles), the foaming head (head).
+//   hydroPump: its "Hidrobomba" beam in three frames: the orb at the mouth (orb), the jet (body tiles), the foaming head (head);
+//   shadowBall, zap (B + Down's electric lash and its crystal burst), sphere (B + Down's marking sphere and its flares) and
+//   waterPulse (the B move's ball of water): see PIECES.
 // The sheet draws each beam from the left (the mouth) to the right. A piece is [atlas x, y, w, h, pivot x, y]: its pivot is the point
 // put on the beam's line: the flares', starts', orbs' and bodies' at their left end (an orb's at its middle), a head's where it meets
 // the target, a spark's at its middle.
@@ -25,6 +27,7 @@ const ATLAS_W = 512;
 // x..x+1). A beam's line runs through the middle of its body's rows: AXIS.
 const AXIS = { aeroblast: 2878, fade: [2878.5, 2880.5, 2880.5, 2880.5], hydroPump: [1572.5, 1574.5, 1574.5] };
 const left = ([x], y) => [x, y];
+const middle = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3] / 2]];
 const PIECES = {
   aeroblast: {
     spark: [[736, 2745, 40, 45], [790, 2737, 60, 57], [859, 2737, 60, 60], [930, 2738, 53, 60], [991, 2739, 57, 56], [1058, 2739, 57, 57]].map(
@@ -45,6 +48,29 @@ const PIECES = {
     // the head meets the target at the middle of its foam, 16 px in from its right edge
     head: [[833, 1540, 39, 70], [968, 1540, 41, 70], [1098, 1540, 37, 70]].map((r, i) => [r, [r[0] + r[2] - 16, AXIS.hydroPump[i]]]),
   },
+  // Shadow Ball: its two frames, pivot in the middle
+  shadowBall: { ball: [[2332, 1323, 24, 24], [2358, 1323, 24, 24]].map(middle) },
+  // the B + Down move's electric lash (Thunder Wave): a spark with a bolt running right from it (pivot: the spark's middle), and
+  // the crystal burst where it strikes (pivot: the middle of its bottom edge)
+  zap: {
+    bolt: [
+      [[2313, 1387, 116, 31], [2327.4, 1402.6]],
+      [[2438, 1389, 116, 29], [2452.6, 1404.5]],
+      [[2563, 1393, 117, 25], [2577.3, 1405.1]],
+    ],
+    burst: [[2699, 1380, 53, 47], [2707, 1247, 53, 48]].map((r) => [r, [r[0] + r[2] / 2, r[1] + r[3]]]),
+  },
+  // the B + Down move's sphere that marks its target and strikes later (Future Sight): six frames, pivot in the middle of the ball;
+  // and its three flares, pivot in the middle
+  sphere: {
+    ball: [[519, 1846, 25, 25], [559, 1841, 25, 29], [597, 1839, 33, 34], [643, 1846, 28, 25], [681, 1845, 28, 26], [723, 1846, 26, 24]].map(
+      (r, i) => [r, [[531.5, 572, 614.5, 655.5, 695.5, 736][i], 1858.5]],
+    ),
+    flare: [[773, 1837, 90, 11], [765, 1856, 106, 7], [761, 1872, 113, 5]].map(middle),
+  },
+  // the B move's Hydro Pump, a ball of water with its trail behind it (Water Pulse): four frames, pivot in the middle of the ball at
+  // its front
+  waterPulse: { blob: [[194, 1608, 68, 22], [291, 1607, 106, 34], [423, 1609, 106, 30], [564, 1609, 96, 26]].map((r) => [r, [r[0] + r[2] - r[3] / 2, r[1] + r[3] / 2]]) },
 };
 
 const sheet = readPng(SHEET);

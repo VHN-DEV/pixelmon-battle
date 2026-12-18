@@ -36,4 +36,48 @@ module.exports = [
     find: 'let p=s30(e);if(o.k>.02&&!d&&B(g,p.x,p.y,(6+12*o.k)*sc,rgb,.7*o.k),!d||o.fire<=.02)return;',
     replace: 'let p=s30(e);if(o.k>.02&&!d&&B(g,p.x,p.y,(6+12*o.k)*sc,rgb,.7*o.k),pbLsClash(g,e,mv,o,d,fr)||!d||o.fire<=.02)return;',
   },
+  {
+    // Shadow Ball (espeon's): the sheet's dark ball, gathering and flying, in place of the engine's (gre).
+    find: '!c.fired&&c.r>0&&gre(f,c.x,c.y,c.r,u)',
+    replace: '!c.fired&&c.r>0&&(pbLsSmash(e)?pbLsShadowBall(f,c.x,c.y,c.r,u):gre(f,c.x,c.y,c.r,u))',
+  },
+  {
+    find: 'draw:(d,y)=>{f.fired&&gre(d,f.x,f.y,f.r,y)}',
+    replace: 'draw:(d,y)=>{f.fired&&(pbLsSmash(e)?pbLsShadowBall(d,f.x,f.y,f.r,y):gre(d,f.x,f.y,f.r,y))}',
+  },
+  {
+    // Water Pulse (blastoiseB's): the sheet's ball of water in place of the engine's (P1s); its rings stay.
+    find: 'f.on&&f.r>.5&&P1s(p,f.x,f.y-f.z,f.r,g)',
+    replace: 'f.on&&f.r>.5&&(pbLsSmash(e)?pbLsWaterPulse(p,e,f,g):P1s(p,f.x,f.y-f.z,f.r,g))',
+  },
+  {
+    // Thunder Wave (ampharos'): the sheet's electric lash from the mouth to the wave in place of the engine's yellow arcs, and its
+    // crystal burst on the target it strikes.
+    find: 'draw:(i,h)=>{i.save(),i.globalCompositeOperation="lighter";for(let f=0;f<3;f++){let u=f*6,c=l-.9,d=l+.9;',
+    replace: 'draw:(i,h)=>{if(pbLsSmash(e)){pbLsZap(i,e,o,h);return}i.save(),i.globalCompositeOperation="lighter";for(let f=0;f<3;f++){let u=f*6,c=l-.9,d=l+.9;',
+  },
+  {
+    find: 'o.done=!0,o.hit=!0;let h=O(s);',
+    replace: 'o.done=!0,o.hit=!0;let h=O(s);pbLsSmash(e)&&pbLsZapBurst(a,e,s);',
+  },
+  {
+    // Future Sight (articunoGRG's): while it gathers, the sheet's sphere grows at the mouth (o.pbK) in place of the user's images
+    // flying at the target (the glowing eyes and the dimming stay) ...
+    find: 'for(let y=0;y<h;y++){if(o.eyes=V0(_1(y,0,12)),o.dim=V0(_1(y,0,16)),y>=8&&y%5===3&&e.anim_){',
+    replace: 'for(let y=0;y<h;y++){if(o.pbK=(y+1)/h,o.eyes=V0(_1(y,0,12)),o.dim=V0(_1(y,0,16)),y>=8&&y%5===3&&e.anim_&&!pbLsSmash(e)){',
+  },
+  {
+    // ... then it is let go at the target (o.pbShot) in place of the user's image rising out of sight ...
+    find: '{let y=e.anim_(e.anim),p=e.dir<y.rows?e.dir:0;o.up={A:y,i:e.frameIndex(),r:p,at:a.tick,x:e.x,y:e.y-e.z-4*n,sx:e.sx*e.scale,sy:e.sy*e.scale}}',
+    replace: 'if(pbLsSmash(e))o.pbShot={at:a.tick,from:pbLmOrbAtMouth(e,e.ang,13*e.scale,!1),target:s};else{let y=e.anim_(e.anim),p=e.dir<y.rows?e.dir:0;o.up={A:y,i:e.frameIndex(),r:p,at:a.tick,x:e.x,y:e.y-e.z-4*n,sx:e.sx*e.scale,sy:e.sy*e.scale}}',
+  },
+  {
+    find: 'let u=o.up;if(u){let c=a.tick-u.at,d=Math.min(1,c/22);',
+    replace: 'pbLsSmash(e)&&pbLsFutureSight(h,e,o,f,a.tick);let u=o.up;if(u){let c=a.tick-u.at,d=Math.min(1,c/22);',
+  },
+  {
+    // ... and when it strikes, the sphere drops onto the target and bursts, in place of the user's image coming down.
+    find: 'let m=O(x),M=m.y-66*n;if(g<0){',
+    replace: 'let m=O(x),M=m.y-66*n;if(pbLsSmash(e)){pbLsFutureStrike(y,e,m,g,p);return}if(g<0){',
+  },
 ];

@@ -7,6 +7,14 @@
 //   Hydro Pump (pelipperNM's): the sheet's orb of water grows at its mouth while it draws the water up, then its jet, in three frames,
 //     runs from the orb to the foaming head at the jet's end in place of the engine's tube; as the jet ends, its tail runs out from
 //     the orb to the head.
+//   Shadow Ball (espeon's): the sheet's swirling dark ball in place of the engine's, as it gathers and as it flies.
+//   Water Pulse (blastoiseB's): the sheet's ball of water (its B move), drawn out at the mouth as it gathers and streaming behind
+//     the ball the way it flies, straight or lobbed.
+//   Thunder Wave (ampharos's): B + Down's electric lash, a spark at the mouth and the zigzag stretched to the bolt's tip, and its
+//     crystal burst over the target as the bolt lands.
+//   Future Sight (articunoGRG's): B + Down's marking sphere grows at the mouth and flies on an arc to the target, flaring there
+//     (in place of the engine's afterimages rising); as the strike comes, the sphere hangs high over the target, drops onto it and
+//     bursts, its flares spreading.
 // Rules, timing, sounds, particles and hits stay the engine's; only the drawing changes, and only for the skin. Until the atlas has
 // loaded the engine draws its own.
 // The pieces are drawn at the sprite's own scale (the fighter's scale: battle units a sheet pixel), as the sheet's artist sized them
@@ -17,7 +25,7 @@ const PB_LS_DEX = '0249s';
 /** Hydro Pump's pieces are drawn this much bigger than the sheet's: drawn to scale, its jet is a thread beside the engine's. */
 const PB_LS_HYDRO_SCALE = 1.5;
 
-/** The atlas (img) and its pieces (data: { aeroblast: {...}, hydroPump: {...} }, each piece [x, y, w, h, pivot x, pivot y]). */
+/** The atlas (img) and its pieces (data: { aeroblast: {...}, hydroPump: {...}, ... }, each piece [x, y, w, h, pivot x, pivot y]). */
 const PB_LS_FX = {};
 if (typeof Image !== 'undefined') {
   const img = new Image();
@@ -148,4 +156,114 @@ function pbLsClash(ctx, f, mv, o, d, t) {
   pbLsBeam(ctx, from, to, f.scale, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.fire });
   if (o.fire < 0.7) pbLsBeam(ctx, from, to, f.scale, { start: fx.start[0] });
   return true;
+}
+
+/** Draws `piece` turned by `angle` with its pivot at `at`, `k` battle units a sheet pixel. */
+function pbLsPieceTurned(ctx, piece, at, angle, k) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(at.x, at.y);
+  ctx.rotate(angle);
+  ctx.scale(k, k);
+  pbLsPiece(ctx, piece, 0);
+  ctx.restore();
+}
+
+/** Shadow Ball's ball of radius `r` at (x, y): the sheet's dark ball, flickering between its two frames. */
+function pbLsShadowBall(ctx, x, y, r, t) {
+  const ball = pbLsFrame(PB_LS_FX.data.shadowBall.ball, t, 4);
+  pbLsPieceAt(ctx, ball, { x, y }, (2.2 * r) / ball[2]); // a little wider than the engine's ball, as the sheet's glows past its edge
+}
+
+/**
+ * Water Pulse's ball `w` (x, y, z, r: its radius, growing while it gathers) as the sheet's ball of water with its trail behind it:
+ * pointing the way the user faces while it gathers (the sheet's small first frame), then the way it flies (its next two frames).
+ */
+function pbLsWaterPulse(ctx, f, w, t) {
+  const at = { x: w.x, y: w.y - w.z }, last = w.pbAt;
+  w.pbAt = at;
+  if (last && Math.hypot(at.x - last.x, at.y - last.y) > 2) {
+    w.pbFlying = true;
+    w.pbAng = Math.atan2(at.y - last.y, at.x - last.x);
+  }
+  const blob = PB_LS_FX.data.waterPulse.blob, piece = w.pbFlying ? blob[1 + (Math.floor(t / 4) % 2)] : blob[0];
+  pbLsPieceTurned(ctx, piece, at, w.pbFlying ? w.pbAng : f.ang, (1.2 * w.r) / (piece[3] / 2));
+}
+
+/**
+ * Thunder Wave: the sheet's electric lash, its spark at the user's mouth and its bolt stretched out to the wave `w` (x, y on the
+ * ground) as it crawls to the target, coming down from the mouth's height to a small Pokémon's middle.
+ */
+function pbLsZap(ctx, f, w, t) {
+  const bolt = pbLsFrame(PB_LS_FX.data.zap.bolt, t, 3), [ax, ay, width, height, px, py] = bolt, k = f.scale;
+  const from = pbLmOrbAtMouth(f, f.ang, 0, false), to = { x: w.x, y: w.y - Math.min(14, f.y - from.y) };
+  const length = Math.hypot(to.x - from.x, to.y - from.y) / k, cut = Math.round(px + 12); // the spark ends 12 px right of its middle
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(from.x, from.y);
+  ctx.rotate(Math.atan2(to.y - from.y, to.x - from.x));
+  ctx.scale(k, k);
+  if (length > cut - px) ctx.drawImage(PB_LS_FX.img, ax + cut, ay, width - cut, height, cut - px, -py, length - (cut - px), height);
+  ctx.drawImage(PB_LS_FX.img, ax, ay, cut, height, -px, -py, cut, height);
+  ctx.restore();
+}
+
+/** Where Thunder Wave strikes, the sheet's crystal burst on the target `s` for 24 ticks: it shoots up, flickers, and fades. */
+function pbLsZapBurst(b, f, s) {
+  b.visual({
+    layer: 'top',
+    owner: 'arena',
+    life: 24,
+    draw: (ctx, t, age) => {
+      if (s.hidden) return;
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, (24 - age) / 8);
+      pbLsPieceAt(ctx, pbLsFrame(PB_LS_FX.data.zap.burst, age, 3), { x: s.x, y: s.y - s.z + 2 }, f.scale * Math.min(1, 0.5 + age / 8));
+      ctx.restore();
+    },
+  });
+}
+
+/**
+ * Future Sight's casting (o: the move's state, pbK: how far it has gathered, 0..1; pbShot: when and at whom it was let go): the
+ * sheet's sphere grows at the mouth, spinning through its frames, then flies to the target in 14 ticks and marks it with the
+ * sheet's flares, from the widest to the thinnest. `t`: the draw's time, `tick`: the battle's.
+ */
+function pbLsFutureSight(ctx, f, o, t, tick) {
+  const fx = PB_LS_FX.data.sphere, k = f.scale, shot = o.pbShot;
+  if (!shot) {
+    const s = o.pbK || 0;
+    if (s > 0.02) pbLsPieceAt(ctx, pbLsFrame(fx.ball, t, 4), pbLmOrbAtMouth(f, f.ang, 13 * k * s, false), k * s);
+    return;
+  }
+  const age = tick - shot.at, target = { x: shot.target.x, y: shot.target.y - shot.target.z - shot.target.bodyH * 0.5 };
+  if (age < 14) {
+    const u = age / 14, from = shot.from;
+    pbLsPieceAt(ctx, pbLsFrame(fx.ball, t, 3), { x: from.x + (target.x - from.x) * u, y: from.y + (target.y - from.y) * u - 30 * k * Math.sin(u * Math.PI) }, k);
+  } else if (age < 23) {
+    pbLsPieceAt(ctx, fx.flare[Math.min(2, Math.floor((age - 14) / 3))], target, k * 1.3);
+  }
+}
+
+/**
+ * Future Sight striking the target at `m` (its body's middle), `g` ticks from the strike (from -50): the sheet's sphere appears
+ * high above it, grows and drops onto it over the last 8 ticks; then it bursts (its ringed and its bright frame) and its flares
+ * spread across the target, fading.
+ */
+function pbLsFutureStrike(ctx, f, m, g, t) {
+  const fx = PB_LS_FX.data.sphere, k = f.scale, high = m.y - 66 * k;
+  if (g < 0) {
+    const fade = Math.min(1, (g + 50) / 16), drop = Math.max(0, (g + 8) / 8);
+    ctx.save();
+    ctx.globalAlpha *= fade;
+    pbLsPieceAt(ctx, pbLsFrame(fx.ball, t, 4), { x: m.x, y: high + (m.y - high) * drop * drop }, k * (0.6 + 0.6 * fade));
+    ctx.restore();
+    return;
+  }
+  const u = g / 24;
+  ctx.save();
+  ctx.globalAlpha *= 1 - u;
+  pbLsPieceAt(ctx, fx.ball[g < 6 ? 2 : 4], m, k * (1.2 + 1.4 * u));
+  fx.flare.forEach((flare, i) => pbLsPieceAt(ctx, flare, { x: m.x, y: m.y + (i - 1) * 9 * k * (1 + u) }, k * (1 + u)));
+  ctx.restore();
 }
