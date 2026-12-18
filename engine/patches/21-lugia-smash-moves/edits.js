@@ -31,4 +31,9 @@ module.exports = [
     replace:
       'if(pbLsSmash(e)){pbLsHydroPump(z,e,r,A);return}if(r.jet<=.02||r.len<3)return;let _=Math.cos(r.ang),I=Math.sin(r.ang),R=Math.max(3,r.len-(r.cut||0)),',
   },
+  {
+    // Aeroblast as patch 04's clashing beam (pbBeam): the sheet's sparkle and beam there too (pbLsClash), not the engine's plain one.
+    find: 'let p=s30(e);if(o.k>.02&&!d&&B(g,p.x,p.y,(6+12*o.k)*sc,rgb,.7*o.k),!d||o.fire<=.02)return;',
+    replace: 'let p=s30(e);if(o.k>.02&&!d&&B(g,p.x,p.y,(6+12*o.k)*sc,rgb,.7*o.k),pbLsClash(g,e,mv,o,d,fr)||!d||o.fire<=.02)return;',
+  },
 ];

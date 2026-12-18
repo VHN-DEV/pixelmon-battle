@@ -122,3 +122,30 @@ function pbLsHydroPump(ctx, f, r, t) {
     bodyFrom: r.tail * length,
   });
 }
+
+/**
+ * Aeroblast turned into the engine's clashing beam (patch 04's pbBeam: when the foe is firing a beam at Lugia, or answers its
+ * Aeroblast with one), drawn as the sheet's too: the sparkle while it charges (`o.k`, 0..1), then the beam from the mouth to where
+ * the engine's beam `d` ends (the clash point while they struggle), opening as `o.fire` rises and thinning as it falls once `d` is
+ * spent. Returns whether it drew, so that the engine's plain beam is not drawn as well.
+ */
+function pbLsClash(ctx, f, mv, o, d, t) {
+  if (mv.name !== 'Aeroblast' || !pbLsSmash(f)) return false;
+  if (!d) {
+    if (o.k > 0.02) pbLsSpark(ctx, f, pbLmOrbAtMouth(f, f.ang, (3 + 12 * o.k) * 1.6, false), o.k, t);
+    return true;
+  }
+  const length = Math.min(d.len, d.cut, d.block ?? Infinity); // the engine's V1(d)
+  if (o.fire <= 0.02 || length < 3) return true;
+  const fx = PB_LS_FX.data.aeroblast, from = pbLmOrbAtMouth(f, f.ang, 0, false);
+  const to = { x: d.x0 + Math.cos(d.ang) * length, y: d.y0 + Math.sin(d.ang) * length };
+  if (!d.alive) {
+    const i = Math.min(3, Math.floor((1 - o.fire) * 4));
+    pbLsBeam(ctx, from, to, f.scale, { start: fx.fadeFlare[i], body: fx.fadeBody[i], alpha: Math.min(1, o.fire * 4) });
+    return true;
+  }
+  const n = Math.floor(t / 3) % 2;
+  pbLsBeam(ctx, from, to, f.scale, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.fire });
+  if (o.fire < 0.7) pbLsBeam(ctx, from, to, f.scale, { start: fx.start[0] });
+  return true;
+}
