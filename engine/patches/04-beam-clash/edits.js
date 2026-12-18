@@ -10,8 +10,10 @@ module.exports = [
     replace: '}function x5(a,e,s,t,n){e?.pbRun&&PB_MADE.add(e.pbRun);let l={id:a.nextId++,own',
   },
   {
-    find: '-o[1]+(l.y0-n.y0)*o[0])>22||n.len+l.len<i)continue',
-    replace: '-o[1]+(l.y0-n.y0)*o[0])>(this.rk?this.clashes.has(n.id+"-"+l.id)?60:34:22)||n.len+l.len<i)continue',
+    // How far off line they are is the smaller of the two beams' views: one fired up at a tall Pokémon's mouth passes it wide, though
+    // that Pokémon's own beam comes down it, and the two would meet or not by which was fired first.
+    find: 'if(Math.abs((l.x0-n.x0)*-o[1]+(l.y0-n.y0)*o[0])>22||n.len+l.len<i)continue',
+    replace: 'if(Math.min(Math.abs((l.x0-n.x0)*-o[1]+(l.y0-n.y0)*o[0]),this.rk?Math.abs((l.x0-n.x0)*-r[1]+(l.y0-n.y0)*r[0]):1/0)>(this.rk?this.clashes.has(n.id+"-"+l.id)?60:34:22)||n.len+l.len<i)continue',
   },
   {
     find: 'shes.get(f);if(!u){u={s:Y(n.len/(n.len+l.len),.2',

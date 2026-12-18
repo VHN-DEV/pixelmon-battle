@@ -200,4 +200,16 @@ module.exports = [
     prelude: [fileOf('25-sheet-art', 'prelude.js'), fileOf('25-sheet-art', 'fx-atlas.js')],
     edits: require('./25-sheet-art/edits'),
   },
+  {
+    name: '27-hydro-pump-clash',
+    summary: "Hydro Pump struggles against a beam it meets whoever uses it: Pelipper's (the one most Pokémon use), Ludicolo's, Greninja's, Kyogre's and Wailord's jets, until now only drawn, are beams of the engine's too.",
+    prelude: [fileOf('27-hydro-pump-clash', 'prelude.js')],
+    edits: require('./27-hydro-pump-clash/edits'),
+  },
+  {
+    name: '29-stand-in-poses',
+    summary: 'A Pokémon asked by a borrowed move for a pose it does not have plays the nearest one it has (SpAttack: Shoot, Strike: Attack, RearUp: Charge, ...) instead of standing idle while it fires or strikes.',
+    prelude: [fileOf('29-stand-in-poses', 'prelude.js')],
+    edits: require('./29-stand-in-poses/edits'),
+  },
 ];
