@@ -65,6 +65,7 @@ const PB_ORB = {
  * @param {Array<[string, number, number]>} [o.gatherSfx], [o.fireSfx]  [name, volume, pitch]
  * @param {(ctx, t, state) => void} [o.under]  drawn before the orb (auras)
  * @param {(i, state) => void} [o.onGather]; {(p, state) => void} [o.onFly]  per tick of each phase
+ * @param {(user) => void} [o.hold]  puts the user in its firing pose (pbLmHoldShot when left out)
  * @param {(dealt: number, at: {x, y}, state) => void} [o.onHit]
  * @returns {Generator<void, number>} the damage dealt
  */
@@ -96,7 +97,7 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
     // meet it cancel out (patch 10-orb-clash).
     const p = { ...o.from(state), r: o.radius };
     b.threat(user, target, 'proj', p);
-    pbLmHoldShot(user);
+    (o.hold || pbLmHoldShot)(user);
     for (const [name, vol, pitch] of o.fireSfx || []) b.sfx(name, vol, user.x, pitch);
     let heading = pbLmAngle(p, pbLmBody(target));
     state.flying = p;
@@ -119,6 +120,7 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
       yield;
     }
     state.flying = null;
+    state.k = 0; // it is spent: no orb at the mouth again
     if (!dealt) b.miss(target, move);
     pbLmReleaseShot(user);
     for (let i = 0; i < 12; i++) yield;

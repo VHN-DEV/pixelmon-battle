@@ -3,7 +3,8 @@
 // species.json Pokémon only had moves from the shared library. Each move is added to the pool of the Pokémon, its forms and its
 // skins (skins share their base's pool); its fields are the engine move's (type, category, power, cooldown; reach from its range).
 // Moves the engine lacks are added to it by engine patch 07-legend-moves and held by its hidden species pbLegendMoves.
-// Also common moves the engine lacks (engine patch 11-common-moves, held by pbCommonMoves), for the species that use them.
+// Also common moves the engine lacks (engine patch 11-common-moves, held by pbCommonMoves; Lugia's: patch 21-lugia-moves, held by
+// pbLugiaMoves), for the species that use them.
 // Then run tools/species/set-defaults.js: the anime lists name these moves first, so they become default moves.
 // Run: node tools/species/add-engine-moves.js (writes species.json in place; a move already in a pool is left as it is).
 'use strict';
@@ -79,6 +80,23 @@ const MOVES = {
   playNice: ['pbCommonMoves:Play Nice', 'normal', 'status', 0, 360, 220, 'Befriends the target, lowering its Attack. Never misses, even through Protect.'],
   storedPower: ['pbCommonMoves:Stored Power', 'psychic', 'spec', 20, 180, 220, 'Attacks with stored power: 20 more for each stage its stats are raised.'],
   viseGrip: ['pbCommonMoves:Vise Grip', 'normal', 'phys', 55, 150, 120, 'Grips the target from both sides with huge pincers and squeezes.'],
+  // Lugia's moves (patch 21-lugia-moves)
+  teraBlast: ['pbLugiaMoves:Tera Blast', 'normal', 'spec', 80, 270, 300, 'Crosses its wings, then fires a huge beam of crystalline light.'],
+  brine: ['pbLugiaMoves:Brine', 'water', 'spec', 65, 210, 220, 'A jet of salt water. Twice as strong on a target down to half its HP.'],
+  chillingWater: ['pbLugiaMoves:Chilling Water', 'water', 'spec', 50, 180, 240, "Shoots freezing water into the sky that comes down on the target. Lowers the target's Attack."],
+  ominousWind: ['pbLugiaMoves:Ominous Wind', 'ghost', 'spec', 60, 200, 240, 'Blasts the target with a repulsive wind. May raise all its own stats at once.'],
+  psychicNoise: ['pbLugiaMoves:Psychic Noise', 'psychic', 'spec', 75, 260, 220, 'Attacks with unpleasant sound waves. The target cannot heal for 6 s.'],
+  gust: ['pbLugiaMoves:Gust', 'flying', 'spec', 40, 120, 180, 'A whirlwind from its wings runs across and catches the target.'],
+  scaleShot: ['pbLugiaMoves:Scale Shot', 'dragon', 'phys', 25, 330, 200, 'Spins through the target 2 to 5 times. Raises its own Speed, lowers its Defense.'],
+  dive: ['pbLugiaMoves:Dive', 'water', 'phys', 80, 330, 220, 'Plunges out of sight, then bursts up under the target in a column of water.'],
+  punishment: ['pbLugiaMoves:Punishment', 'dark', 'phys', 60, 240, 140, 'The more the target has raised its stats, the stronger it is: 20 more a stage, up to 200.'],
+  secretPower: ['pbLugiaMoves:Secret Power', 'normal', 'phys', 70, 240, 150, 'Attacks with a secret power. May paralyze the target.'],
+  bulldoze: ['pbLugiaMoves:Bulldoze', 'ground', 'phys', 60, 220, 170, 'Stomps down on the ground and strikes every foe near. Lowers their Speed.'],
+  skyDrop: ['pbLugiaMoves:Sky Drop', 'flying', 'phys', 60, 300, 180, 'Takes the target into the sky, then drops it.'],
+  telekinesis: ['pbLugiaMoves:Telekinesis', 'psychic', 'status', 0, 600, 240, 'Makes the target float, helpless, for 1.5 s.'],
+  psychUp: ['pbLugiaMoves:Psych Up', 'normal', 'status', 0, 600, 400, "Takes on the target's stat changes."],
+  whirlwind: ['pbLugiaMoves:Whirlwind', 'normal', 'status', 0, 480, 200, 'Blows the target away: another of its team comes in.'],
+  safeguard: ['pbLugiaMoves:Safeguard', 'normal', 'status', 0, 900, 400, 'A mystical veil keeps its side from status conditions and confusion for 12 s.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -89,7 +107,8 @@ for (const type of HIDDEN_POWER_TYPES)
 /** Pokémon (species.json keys; their skins follow) -> the moves they get. */
 const GIVE = {
   mewtwo: ['psystrike'], mewtwomegay: ['psystrike'],
-  lugia: ['aeroblast'],
+  lugia: ['aeroblast', 'teraBlast', 'brine', 'chillingWater', 'ominousWind', 'psychicNoise', 'gust', 'scaleShot', 'dive', 'punishment', 'secretPower',
+    'bulldoze', 'skyDrop', 'telekinesis', 'psychUp', 'whirlwind', 'safeguard'],
   hooh: ['sacredFire'], entei: ['sacredFire'],
   latios: ['lusterPurge'], latiosmega: ['lusterPurge'],
   groudon: ['precipiceBlades'], groudonprimal: ['precipiceBlades'],

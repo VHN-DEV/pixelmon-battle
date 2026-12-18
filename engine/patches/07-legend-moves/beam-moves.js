@@ -86,6 +86,8 @@ const PB_BEAM_TAIL = 8;
  * @param {Array<[string, number, number]>} [o.gatherSfx], [o.fireSfx]  [name, volume, pitch]
  * @param {(ctx, t, state) => void} [o.under]  drawn under the beam (auras, rings); [o.over] over it
  * @param {(ctx, p, end, t, state) => void} [o.drawBeam]  draws the beam from p to end, in place of the plain banded beam
+ * @param {(ctx, p, r, t, state) => void} [o.drawOrb]  draws the orb at p, radius r, in place of the plain glowing one
+ * @param {(user) => void} [o.hold]  puts the user in its firing pose (pbLmHoldShot when left out)
  * @param {(i: number, state) => void} [o.onGather], [o.onFire]  per tick of each phase
  * @param {(dealt: number, state) => void} [o.onHit]  once the target is struck
  * @returns {Generator<void, number>} the damage dealt
@@ -126,7 +128,8 @@ function* pbLmChargedBeam(b, user, target, move, { glow, beams }, o) {
         glow(ctx, end.x, end.y, o.width * (state.len < state.reach ? 2.6 : 2), o.orb.colors.halo, 0.6 * state.beam);
       }
       o.over?.(ctx, t, state);
-      pbLmDrawOrb(ctx, p, o.orb.radius * state.orb, o.orb.colors, t, glow, Math.min(1, state.orb * 1.5));
+      if (o.drawOrb) o.drawOrb(ctx, p, o.orb.radius * state.orb, t, state);
+      else pbLmDrawOrb(ctx, p, o.orb.radius * state.orb, o.orb.colors, t, glow, Math.min(1, state.orb * 1.5));
     },
   });
   let dealt = 0;
@@ -144,7 +147,7 @@ function* pbLmChargedBeam(b, user, target, move, { glow, beams }, o) {
     }
     // 2. fire: the head races out to the target and stops on its body; at the end the tail runs down after it
     b.threat(user, target, 'beam');
-    pbLmHoldShot(user);
+    (o.hold || pbLmHoldShot)(user);
     state.fired = true;
     for (const [name, vol, pitch] of o.fireSfx || []) b.sfx(name, vol, user.x, pitch);
     engineBeam = beams.make(b, user, move.type, move.power, move.range[1] + 40);

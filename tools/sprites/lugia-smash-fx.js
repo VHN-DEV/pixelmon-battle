@@ -1,15 +1,14 @@
-// Cuts the move effects of Lugia's "Smash" skin (0249s) out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in
-// docs/battle, not in git; see lugia-smash.js) into an atlas for engine patch 21-lugia-smash-moves:
-//   aeroblast: its Final Smash beam: the sparkle that gathers at the mouth (spark), the burst at the mouth as it fires (start), the
-//              beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading (fade: four
-//              frames of flare and body, thinner and thinner);
-//   hydroPump: its "Hidrobomba" beam in three frames: the orb at the mouth (orb), the jet (body tiles), the foaming head (head);
-//   shadowBall, zap (B + Down's electric lash and its crystal burst), sphere (B + Down's marking sphere and its flares),
-//   waterPulse (the B move's ball of water), whirl (a whirlwind of wind and one of sand), halo (the ring rising off the head),
-//   spin (the spinning dash and its cyan shock front), rush (Dragon Rush's shock front) and swipe (Zen Headbutt's and Dragon Tail's streaks): see PIECES.
-// The sheet draws each beam from the left (the mouth) to the right. A piece is [atlas x, y, w, h, pivot x, y]: its pivot is the point
-// put on the beam's line: the flares', starts', orbs' and bodies' at their left end (an orb's at its middle), a head's where it meets
-// the target, a spark's at its middle.
+// Cuts the effects of Lugia's own moves out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in docs/battle, not in
+// git; see lugia-smash.js, which cuts its poses) into an atlas for engine patch 21-lugia-moves:
+//   aeroblast: its Final Smash beam (Tera Blast): the sparkle that gathers at the mouth (spark), the burst at the mouth as it fires
+//              (start), the beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading
+//              (four frames of flare and body, thinner and thinner);
+//   hydroPump: its "Hidrobomba" beam in three frames (Brine): the orb at the mouth, the jet (body tiles), the foaming head;
+//   shadowBall (Ominous Wind), zap (Psychic Noise: the lash and its crystal burst), sphere (Telekinesis), waterPulse and pillar
+//   (Chilling Water), whirl (Gust, Whirlwind), halo (Psych Up), spin (Dive), rush (Scale Shot), swipe (Punishment, Secret Power),
+//   breath (a basic attack): see PIECES.
+// A piece is [atlas x, y, w, h, pivot x, y]. The sheet draws beams from the left (the mouth) to the right: their pivots are on the
+// beam's line, the flares', starts' and bodies' at their left end, an orb's at its middle, a head's where it meets the target.
 //
 //   public/assets/fx/lugia-smash.png and public/assets/fx/lugia-smash.json
 //
@@ -17,7 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
-const { learnShiny } = require('./lugia-smash-shiny');
+const { learnColours } = require('./lugia-smash-colours');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
@@ -29,6 +28,7 @@ const ATLAS_W = 512;
 // x..x+1). A beam's line runs through the middle of its body's rows: AXIS.
 const AXIS = { aeroblast: 2878, fade: [2878.5, 2880.5, 2880.5, 2880.5], hydroPump: [1572.5, 1574.5, 1574.5] };
 const left = ([x], y) => [x, y];
+const onGround = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3]]]; // the middle of its bottom edge
 const middle = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3] / 2]];
 const SPIN_BODY = [[813, 671, 132, 66], [956, 672, 132, 64], [1095, 671, 132, 65], [1241, 669, 133, 66], [1382, 672, 134, 64], [1525, 672, 133, 67]].map(
   (r) => [r, [r[0] + r[2] / 2, 704]],
@@ -63,7 +63,7 @@ const PIECES = {
       [[2438, 1389, 116, 29], [2452.6, 1404.5]],
       [[2563, 1393, 117, 25], [2577.3, 1405.1]],
     ],
-    burst: [[2699, 1380, 53, 47], [2707, 1247, 53, 48]].map((r) => [r, [r[0] + r[2] / 2, r[1] + r[3]]]),
+    burst: [[2699, 1380, 53, 47], [2707, 1247, 53, 48]].map(onGround),
   },
   // the B + Down move's sphere that marks its target and strikes later (Future Sight): six frames, pivot in the middle of the ball;
   // and its three flares, pivot in the middle
@@ -89,11 +89,12 @@ const PIECES = {
     ring: [103, 172, 241, 310, 378, 447, 516, 585].map((x) => [[x, 1195, 64, 48], [x + 32, 1237], 654 - x]),
   },
   // the spinning dash (Brave Bird): Lugia seen from above, head to the right, spinning as it charges with the wind streaming off it
-  // (body: six frames, pivot in the middle; bodyShiny: the same in the shiny colours), and the cyan shock front it charges behind
+  // (body: six frames, pivot in the middle; bodyShiny, bodyShadow: the same in those colours), and the cyan shock front it charges behind
   // (front: six frames growing, then breaking up, pivot in the middle)
   spin: {
     body: SPIN_BODY,
     bodyShiny: SPIN_BODY,
+    bodyShadow: SPIN_BODY,
     front: [[1348, 812, 29, 33], [1410, 799, 38, 60], [1468, 774, 50, 110], [1531, 766, 59, 126], [1596, 766, 38, 126], [1644, 788, 13, 82]].map(
       (r) => [r, [r[0] + r[2] / 2, 829]],
     ),
@@ -110,6 +111,16 @@ const PIECES = {
     magenta: [[2205, 1453, 25, 45], [2287, 1455, 29, 48], [2344, 1454, 47, 46], [2426, 1458, 39, 24], [2516, 1464, 19, 9]].map(middle),
     white: [[2559, 1466, 82, 34], [2659, 1445, 48, 51], [2743, 1455, 9, 26]].map(middle),
   },
+  // the jet of water Up + A shoots straight up out of the mouth: a tile of it (pivot: the middle of its bottom edge), the splash at
+  // its top (three frames, the same pivot) and what is left of it as it breaks off (pivot: the middle of its top edge)
+  pillar: {
+    body: [[380, 957, 10, 48]].map(onGround),
+    splash: [[374, 941, 21, 12], [450, 940, 15, 12], [521, 940, 17, 12]].map(onGround),
+    drop: [[596, 946, 10, 46]].map((r) => [r, [r[0] + r[2] / 2, r[1]]]),
+  },
+  // "(Aerial)": a breath of dark blue and cyan, two full frames, then breaking up and thinning: pivot at the mouth. The pose is the
+  // one without a breath at x 748.
+  breath: { blast: [95, 219, 343, 471, 606].map((x, i) => [[x + 45, 778, [74, 76, 80, 86, 92][i], 47], [x + 63, 797], 748 - x]) },
 };
 
 const sheet = readPng(SHEET);
@@ -148,8 +159,8 @@ for (const cut of cuts) {
   shelfX += w + 1;
   shelfH = Math.max(shelfH, h);
 }
-// A kind named ...Shiny is drawn in the sheet's shiny colours (a colour the shiny map lacks stays as it is).
-const shinyColours = learnShiny(sheet);
+// Lugia's own body (spin's) is drawn in its colours: normal, or the look its kind is named for.
+const BODIES = { body: learnColours('normal'), bodyShiny: learnColours('shiny'), bodyShadow: learnColours('shadow') };
 const atlas = { width: ATLAS_W, height: shelfY + shelfH, data: new Uint8Array(ATLAS_W * (shelfY + shelfH) * 4) };
 const json = {};
 for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, ay] } of cuts) {
@@ -158,7 +169,7 @@ for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, a
       if (!isEffect(sx + x, sy + y, bare)) continue;
       const o = ((sy + y) * sheet.width + sx + x) * 4;
       const colour = sheet.data.subarray(o, o + 3);
-      atlas.data.set((kind.endsWith('Shiny') && shinyColours.get(colour.join(','))) || colour, ((ay + y) * ATLAS_W + ax + x) * 4);
+      atlas.data.set((move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour, ((ay + y) * ATLAS_W + ax + x) * 4);
       atlas.data[((ay + y) * ATLAS_W + ax + x) * 4 + 3] = 255;
     }
   ((json[move] ??= {})[kind] ??= []).push([ax, ay, w, h, px - sx, py - sy]);

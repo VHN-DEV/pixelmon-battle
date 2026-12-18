@@ -1,0 +1,26 @@
+// Engine patch 25-sheet-art: what a Pokémon given the art of another sprite sheet needs (docs/battle/nang-cap-pokemon.md): more poses,
+// here, and the sheet's effects, in fx-atlas.js.
+//
+// A Pokémon that keeps its own sprite can have more poses, kept under a dex of their own (public/baked2/<dex>.json and <dex>/<Pose>.png,
+// shiny ones in public/baked2/shiny; the table of their frames in public/adventure/anims.json for a species of species.json, in
+// public/assets/sprites/anims.json for a ranked one). As a battle loads its sprite, the poses join it, so a move plays one by its name:
+// f.play('FinalSmash'). They need names the engine does not use: an engine move plays any anim of its own it finds (Roar, RearUp,
+// Stomp, ...). One named Win is played by itself: by the winner, as the battle ends.
+
+/** Each dex with extra poses: the dex they are kept under. */
+const PB_EXTRA_POSES = {
+  '0249': '0249s', // Lugia: tools/sprites/lugia-smash.js
+  '0249-0001': '0249-0001s', // Shadow Lugia
+};
+
+/**
+ * A dex's sprite with its extra poses added.
+ * @param {(dex: string, tables: object, from?: string) => Promise<{anims: object}>} load  the engine's sheet loader (Bee)
+ * @param {string} dex
+ * @param {object} tables  every dex's table of anims
+ * @param {string} [from]  the folder they are in, where not the normal ones'
+ */
+async function pbWithExtraPoses(load, dex, tables, from) {
+  const extra = PB_EXTRA_POSES[dex], [own, more] = await Promise.all([load(dex, tables, from), tables[extra] && load(extra, tables, from)]);
+  return more ? { ...own, anims: { ...more.anims, ...own.anims } } : own;
+}

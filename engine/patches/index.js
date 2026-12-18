@@ -168,10 +168,15 @@ module.exports = [
     edits: require('./20-battle-cut-ins/edits'),
   },
   {
-    name: '21-lugia-smash-moves',
-    summary: "Lugia's Smash skin fires Aeroblast and Hydro Pump as its Smash sheet draws them: Aeroblast's sparkle at the mouth and its Final Smash beam (flare, body, head over the target, fading thinner), Hydro Pump's orb of water at the mouth and its jet to a foaming head, Shadow Ball's swirling dark ball, Water Pulse's streaming ball of water, Thunder Wave's zigzag lash and crystal burst, Future Sight's marking sphere that later drops onto the target and bursts, Twister's and Sandstorm's whirlwinds, Calm Mind's halo, Brave Bird's and Dragon Rush's spinning dash behind a shock front, Zen Headbutt's and Dragon Tail's streaks, Reflect's Guarding panel; the engine's rules and timing kept.",
-    prelude: [fileOf('21-lugia-smash-moves', 'prelude.js')],
-    edits: require('./21-lugia-smash-moves/edits'),
+    name: '21-lugia-moves',
+    summary: "Moves Lugia learns in the games and the engine lacks (Tera Blast, Brine, Chilling Water, Ominous Wind, Psychic Noise, Gust, Whirlwind, Scale Shot, Dive, Punishment, Secret Power, Bulldoze, Sky Drop, Telekinesis, Psych Up, Safeguard), drawn with the effects and poses of its Smash sheet, held by pbLugiaMoves.",
+    prelude: [
+      fileOf('21-lugia-moves', 'prelude.js'),
+      fileOf('21-lugia-moves', 'ranged-moves.js'),
+      fileOf('21-lugia-moves', 'close-moves.js'),
+      fileOf('21-lugia-moves', 'status-moves.js'),
+    ],
+    edits: require('./21-lugia-moves/edits'),
   },
   {
     name: '22-aegislash-blade',
@@ -184,9 +189,15 @@ module.exports = [
     edits: require('./23-field-water/edits'),
   },
   {
-    name: '24-lugia-smash-melee',
-    summary: "Lugia's Smash skin fights up close with its sheet's basic attacks (wing combo, tail sweep, thrust and drop, somersault, headbutts): beside the foe now and then between its moves, and dashing in during the pause after one, the strike picked by types, height and the room its next move needs; it dashes in the sheet's run and dodges in its roll.",
-    prelude: [fileOf('24-lugia-smash-melee', 'prelude.js')],
-    edits: require('./24-lugia-smash-melee/edits'),
+    name: '24-basic-attacks',
+    summary: "Pokémon whose sheet draws close combat fight up close with it between their moves (Lugia, Shadow Lugia: wing combo, tail sweep, thrust and drop, somersault, headbutts, an icy slam, a breath of wind): beside the foe now and then, and dashing in during the pause after a move, the strike picked by types, height and the room the next move needs; they dash and dodge in poses of their own.",
+    prelude: [fileOf('24-basic-attacks', 'prelude.js'), fileOf('24-basic-attacks', 'lugia.js')],
+    edits: require('./24-basic-attacks/edits'),
+  },
+  {
+    name: '25-sheet-art',
+    summary: "For Pokémon given the art of another sprite sheet: poses cut from it join a Pokémon's own as a battle loads them, for its basic attacks and moves to play (Lugia, Shadow Lugia: the Smash sheet's), and one named Win once it has won; its effects, as an atlas moves draw from.",
+    prelude: [fileOf('25-sheet-art', 'prelude.js'), fileOf('25-sheet-art', 'fx-atlas.js')],
+    edits: require('./25-sheet-art/edits'),
   },
 ];
