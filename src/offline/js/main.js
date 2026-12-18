@@ -1,19 +1,19 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js (built from engine/).
-import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_RINGS, ringPlan, startRingUse } from '/demo/js/hyperspace-hole.js';
-import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/demo/js/weather.js';
-import { installDayNight, timeSetterOf } from '/demo/js/day-night.js';
-import { COMMANDER_DESC, installCommander } from '/demo/js/commander.js';
-import { TERA_DESC, installTera, stellarSpec } from '/demo/js/tera.js';
-import { COLOR_CHANGE_DESC, installColorChange } from '/demo/js/color-change.js';
-import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/demo/js/shields-down.js';
-import { installHover } from '/demo/js/hover.js';
-import { installDefense } from '/demo/js/defense.js';
-import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/demo/js/hunger-switch.js';
-import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/demo/js/gulp-missile.js';
-import { installDancer } from '/demo/js/dancer.js';
-import { DRIVE_DESC, driveType, installDrive } from '/demo/js/drive.js';
-import { installCutIns, showCutIn } from '/demo/js/cut-ins.js';
-import { FLOWER_GIFT_DESC, installFlowerGift } from '/demo/js/flower-gift.js';
+import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_RINGS, ringPlan, startRingUse } from '/offline/js/hyperspace-hole.js';
+import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/offline/js/weather.js';
+import { installDayNight, timeSetterOf } from '/offline/js/day-night.js';
+import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
+import { TERA_DESC, installTera, stellarSpec } from '/offline/js/tera.js';
+import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
+import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
+import { installHover } from '/offline/js/hover.js';
+import { installDefense } from '/offline/js/defense.js';
+import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/offline/js/hunger-switch.js';
+import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/offline/js/gulp-missile.js';
+import { installDancer } from '/offline/js/dancer.js';
+import { DRIVE_DESC, driveType, installDrive } from '/offline/js/drive.js';
+import { installCutIns, showCutIn } from '/offline/js/cut-ins.js';
+import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 

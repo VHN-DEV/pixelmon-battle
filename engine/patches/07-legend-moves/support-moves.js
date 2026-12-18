@@ -2,7 +2,7 @@
 // light erupts from the ground round it as it absorbs power; Sp. Atk, Sp. Def and Speed +2), Manaphy's Tail Glow (its tail flickers
 // with light; Sp. Atk +3) and Heart Swap (pink energy from its antennae swaps its stat changes with the target's), Meloetta's Relic
 // Song (it sings an ancient song in a glowing sphere, notes and rings of sound go out to every foe near; 10% sleep each; then
-// Meloetta changes form: the page's form system, src/demo/js/main.js, does that once the move marks it sang, pbRelicSongAt). Status
+// Meloetta changes form: the page's form system, src/offline/js/main.js, does that once the move marks it sang, pbRelicSongAt). Status
 // moves give the AI their worth (utility), as the engine's own do.
 
 /** The worth of a stat-raising move to the AI, as the engine's Nasty Plot has it: none once raised enough or when it is low on HP. */
@@ -355,7 +355,7 @@ function* pbRelicSong(b, user, target, move, { glow }) {
       yield;
     }
     if (!dealt) b.miss(target, move);
-    user.pbRelicSongAt = b.tick; // (Meloetta changes form once the move ends: src/demo/js/main.js relicSongForm)
+    user.pbRelicSongAt = b.tick; // (Meloetta changes form once the move ends: src/offline/js/main.js relicSongForm)
     // 2. The song ends and its sphere fades.
     user.play('Idle', { loop: true });
     for (let i = 0; i < 14; i++) {

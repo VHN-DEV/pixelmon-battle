@@ -1,4 +1,4 @@
-// Builds src/ into dist/: every file in src/demo/js and src/demo/css minified to .min.js / .min.css, and the pages pointed at them; every
+// Builds src/ into dist/: every file in src/offline/js and src/offline/css minified to .min.js / .min.css, and the pages pointed at them; every
 // other file of src/ (served at the web's original URL path) minified (.js, .css) or copied, keeping its name; and
 // engine.bundle.js built from engine/ (engine/build.js).
 // public/ is not copied: the dev server (--dist) and the APK serve it next to dist/.
@@ -10,13 +10,13 @@ const kb = n => (n / 1024).toFixed(1).padStart(7) + ' KB';
 
 fs.rmSync(DIST, { recursive: true, force: true });
 for (const loader of ['js', 'css']) {
-  const dir = `demo/${loader}`;
+  const dir = `offline/${loader}`;
   fs.mkdirSync(path.join(DIST, dir), { recursive: true });
   for (const f of fs.readdirSync(path.join(SRC, dir))) {
-    // a module of ours imported from another ('/demo/js/name.js') is pointed at its .min file too, as the pages are below
-    const src = fs.readFileSync(path.join(SRC, dir, f), 'utf8').replace(/(['"])\/demo\/js\/([\w-]+)\.js\1/g, (spec, q, name) => {
-      if (!fs.existsSync(path.join(SRC, 'demo', 'js', `${name}.js`))) throw new Error(`${f}: ${spec} has no file in src/demo/js`);
-      return `${q}/demo/js/${name}.min.js${q}`;
+    // a module of ours imported from another ('/offline/js/name.js') is pointed at its .min file too, as the pages are below
+    const src = fs.readFileSync(path.join(SRC, dir, f), 'utf8').replace(/(['"])\/offline\/js\/([\w-]+)\.js\1/g, (spec, q, name) => {
+      if (!fs.existsSync(path.join(SRC, 'offline', 'js', `${name}.js`))) throw new Error(`${f}: ${spec} has no file in src/offline/js`);
+      return `${q}/offline/js/${name}.min.js${q}`;
     }), out = f.replace(/\.(js|css)$/, '.min.$1');
     // no bundling and no format: imports stay as they are (the site's modules load at run time), top-level names are kept
     const { code } = transformSync(src, { loader, minify: true, sourcefile: f });
@@ -25,9 +25,9 @@ for (const loader of ['js', 'css']) {
   }
 }
 for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.html'))) {
-  const html = fs.readFileSync(path.join(SRC, f), 'utf8').replace(/"\/demo\/(js|css)\/([\w-]+)\.(js|css)"/g, (tag, dir, name, ext) => {
-    const min = `/demo/${dir}/${name}.min.${ext}`;
-    if (!fs.existsSync(path.join(DIST, min))) throw new Error(`${f}: ${tag} has no file in src/demo/${dir}`);
+  const html = fs.readFileSync(path.join(SRC, f), 'utf8').replace(/"\/offline\/(js|css)\/([\w-]+)\.(js|css)"/g, (tag, dir, name, ext) => {
+    const min = `/offline/${dir}/${name}.min.${ext}`;
+    if (!fs.existsSync(path.join(DIST, min))) throw new Error(`${f}: ${tag} has no file in src/offline/${dir}`);
     return `"${min}"`;
   });
   fs.writeFileSync(path.join(DIST, f), html);
@@ -37,7 +37,7 @@ for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.html'))) {
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const rest = walk(SRC).filter(file => {
   const [top, ...below] = path.relative(SRC, file).split(path.sep);
-  return below.length ? !(top === 'demo' && ['js', 'css'].includes(below[0])) : !top.endsWith('.html');   // the pages and src/demo/js, src/demo/css are built above
+  return below.length ? !(top === 'offline' && ['js', 'css'].includes(below[0])) : !top.endsWith('.html');   // the pages and src/offline/js, src/offline/css are built above
 });
 for (const file of rest) {
   const rel = path.relative(SRC, file), out = path.join(DIST, rel), loader = path.extname(file).slice(1);

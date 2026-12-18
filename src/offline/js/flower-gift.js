@@ -1,7 +1,7 @@
 // Flower Gift (Cherrim), as in the games: in harsh sunlight it opens into its Sunshine Form, and its Attack and Sp. Def are 1.5 times as
 // high. The form change is main.js's signature mechanic (SIGS.cherrim: auto, by the weather); this module gives the boost.
 // Used by main.js: FLOWER_GIFT_DESC, installFlowerGift (wraps b.hit).
-import { weatherOf } from '/demo/js/weather.js';
+import { weatherOf } from '/offline/js/weather.js';
 
 const CHERRIM_DEX = /^0421/;
 const SUN_BOOST = 1.5;
