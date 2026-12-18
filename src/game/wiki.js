@@ -1,8 +1,8 @@
 // The Guide window: tabs on ranks, win streaks, mastery, stars, status effects and battle rules. The rank numbers come from
 // ranks.js and cosmetics.js; the battle numbers are in RULES.
 
-import { rankOf, score, MASTER, CHAMPION_SHARE, CHAMPION_MIN, TIERS, ELO_FLOOR, eloK } from '/ranks.js';
-import { MASTERY, WIN_STARS, ROAD, KINDS } from '/cosmetics.js';
+import { rankOf, score, MASTER, CHAMPION_SHARE, CHAMPION_MIN, TIERS, ELO_FLOOR, eloK } from './ranks.js';
+import { MASTERY, WIN_STARS, ROAD, KINDS } from './cosmetics.js';
 // the battle numbers the guide quotes (seconds and percentages)
 const RULES = {
     timeLimit: {

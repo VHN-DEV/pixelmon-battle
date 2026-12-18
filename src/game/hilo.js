@@ -1,4 +1,4 @@
-import { STAT_BUFF } from '/buff1206.js';
+import { STAT_BUFF } from './buff1206.js';
 // Higher or Lower, a mini game for waiting: is this Pokémon's stat higher or lower than that one's? A right answer (a tie counts)
 // adds to the streak and the next round compares against the revealed Pokémon. The run and the best streak are kept in the store.
 

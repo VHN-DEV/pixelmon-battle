@@ -1,4 +1,4 @@
-// The site's app: the entry module of src/adventure.html (<script type="module" src="/app.js">; it exports nothing). It runs the
+// The site's app: the entry module of src/adventure.html (<script type="module" src="/game/app.js">; it exports nothing). It runs the
 // whole page: the welcome screen and sign-in, the team builder and roster, online battles (ranked, casual, practice bots, friendly
 // rooms, tournaments, the Season Championship), the Battle Tower, the dojo and the Adventure's battles, replays and battle videos,
 // the profile and its settings, looks and trophies, the PB Grid, votes, the leaderboard and the sound. It talks to the server over
@@ -31,11 +31,11 @@
 //   move previews, replays (play, seek, speed, close), votes, player cards (the Hall of Fame stage, the shareable picture)
 //   battle videos (timeline, recording, title cards), the battle history, rematch notes, the leaderboard, the sound and its panel
 
-import '/polyfills.js';
-import '/roundrect.js';
-import { rankOf, seasonName, TIERS, ptsText, eloOf, MASTER } from '/ranks.js';
-import { STAT_BUFF } from '/buff1206.js';
-import { ACHIEVEMENTS, LEVELS, LEVEL_COLORS, progress, completion } from '/achievements.js';
+import './polyfills.js';
+import './roundrect.js';
+import { rankOf, seasonName, TIERS, ptsText, eloOf, MASTER } from './ranks.js';
+import { STAT_BUFF } from './buff1206.js';
+import { ACHIEVEMENTS, LEVELS, LEVEL_COLORS, progress, completion } from './achievements.js';
 import {
   ITEMS,
   ITEM,
@@ -50,7 +50,7 @@ import {
   nextMastery,
   winStars,
   nextWinStar,
-} from '/cosmetics.js';
+} from './cosmetics.js';
 import {
   INFO,
   ROSTER,
@@ -101,19 +101,19 @@ import { itemIconURL } from '/shared/itemicons.js';
 import { installPick4Banner } from '/online/pick4hour.js';
 import { TYPES, cleanRules, ruleProblem, rulesText } from '/online/cuprules.js';
 import { createTowerUI } from '/online/tower.js';
-import { createDojo } from '/dojo.js';
+import { createDojo } from './dojo.js';
 import { createTicketsUI } from '/online/tickets.js';
 import { createMultiwatch, MULTI_MAX } from '/online/multiwatch.js';
 import { draw as drawBracket } from '/online/bracketview.js';
-import { createHiLo } from '/hilo.js';
+import { createHiLo } from './hilo.js';
 import { openDollEditor, dollFaceOn, dollUrl } from '/doll/dolledit.js';
 import * as dollModule from '/doll/doll.js';
-import { PHRASES, SAY_MAX, SAY_SLOTS, sayAllowed, sayPicks } from '/phrases.js';
-import { shoutOf } from '/shouts.js';
-import { startI18n, lang, setLang, LANG_LIST } from '/i18n.js';
+import { PHRASES, SAY_MAX, SAY_SLOTS, sayAllowed, sayPicks } from './phrases.js';
+import { shoutOf } from './shouts.js';
+import { startI18n, lang, setLang, LANG_LIST } from './i18n.js';
 import { startBackdrop } from '/shared/backdrop.js';
-import { setBraille, drawBrailleIn } from '/braille.js';
-import { GUESSES } from '/grid.js';
+import { setBraille, drawBrailleIn } from './braille.js';
+import { GUESSES } from './grid.js';
 import {
   STEER,
   actionOfKey,
@@ -126,10 +126,10 @@ import {
   usedKeyboard,
   usingPad,
 } from '/shared/controls.js';
-import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from '/move.js';
-import { openWiki, WIKI_TOPICS } from '/wiki.js';
+import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from './move.js';
+import { openWiki, WIKI_TOPICS } from './wiki.js';
 import { gimmickForm, GMAX_ATTACKS } from '/shared/gmax.js';
-import { SKINS, SKIN_MARK, skinOf } from '/skins.js';
+import { SKINS, SKIN_MARK, skinOf } from './skins.js';
 // On the new address, a page opened by the move (#move=code) claims the moved data and reloads; any other page goes on at once.
 await moveIn();
 // ---------------------------------------------------------------- DOM helpers and screens

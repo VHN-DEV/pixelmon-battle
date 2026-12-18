@@ -1,7 +1,7 @@
 // The adventure's server, inside the page: a stand-in for the game's server/adventure.mjs (not public).
 // app.js opens a WebSocket to its own host; this swaps that one socket for an object that answers the way the server does for
 // the adventure (hello -> welcome, adv* -> adv / advBattle / advCatchResult / advSlots). Saves live in localStorage.
-// Loaded by adventure.html before /app.js. Rules and data are the game's own shared files (adventure/data.js, world.js,
+// Loaded by adventure.html before /game/app.js. Rules and data are the game's own shared files (adventure/data.js, world.js,
 // side.js, hooks.js, rematch.js), so levels, XP, learnsets, catching and evolutions follow the game.
 // shortcut: trusts the page (no anti-cheat checks), fine for a single-player local copy.
 (() => {
