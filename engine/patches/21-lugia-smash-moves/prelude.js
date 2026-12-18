@@ -13,7 +13,7 @@
 //   Thunder Wave (ampharos's): B + Down's electric lash, a spark at the mouth and the zigzag stretched to the bolt's tip, and its
 //     crystal burst over the target as the bolt lands.
 //   Future Sight (articunoGRG's): B + Down's marking sphere grows at the mouth and flies on an arc to the target, flaring there
-//     (in place of the engine's afterimages rising); as the strike comes, the sphere hangs high over the target, drops onto it and
+//     (in place of the engine's afterimages rising); as the strike comes, the sphere hangs over the target, drops onto it and
 //     bursts, its flares spreading.
 //   Twister (dragonair's) and Sandstorm (dugtrio's): the sheet's whirlwind, of wind and of sand, in place of the engine's funnel.
 //   Calm Mind (articunoGRG's): the sheet's halo comes down onto the head as it gathers and rises off it as the eyes flash.
@@ -26,12 +26,13 @@
 // Rules, timing, sounds, particles and hits stay the engine's; only the drawing changes (and the sprite hidden while it spins), and
 // only for the skin. Until the atlas has loaded the engine draws its own.
 // The pieces are drawn at the sprite's own scale (the fighter's scale: battle units a sheet pixel), as the sheet's artist sized them
-// against Lugia, and turned along the beam (the sheet draws them left to right).
+// against Lugia (the beams smaller, see their scales below), and turned along the beam (the sheet draws them left to right).
 
 const PB_LS_DEX = '0249s';
 
-/** Hydro Pump's pieces are drawn this much bigger than the sheet's: drawn to scale, its jet is a thread beside the engine's. */
-const PB_LS_HYDRO_SCALE = 1.5;
+/** The beams are drawn this much smaller than the sheet's: drawn to scale, they fill half the arena. */
+const PB_LS_AEROBLAST_SCALE = 0.6;
+const PB_LS_HYDRO_SCALE = 0.9;
 
 /** The atlas (img) and its pieces (data: { aeroblast: {...}, hydroPump: {...}, ... }, each piece [x, y, w, h, pivot x, pivot y]). */
 const PB_LS_FX = {};
@@ -69,10 +70,12 @@ function pbLsPieceAt(ctx, piece, at, k) {
 /**
  * A beam of the sheet's pieces on the line from `from` to `to` ({x, y}), `k` battle units a sheet pixel, `sy` times the sheet's
  * thickness: `start` with its pivot on `from`, `body` tiled from the start's right end (or `bodyFrom` sheet pixels along, if
- * further) to the end's left end, `end` with its pivot on `to`, `endScale` times its size. Any of the three may be left out.
+ * further) to the end's left end, `end` with its pivot on `to`, `endScale` times its size (smaller on a beam too short for it, so
+ * that it does not reach back behind `from`). Any of the three may be left out.
  */
 function pbLsBeam(ctx, from, to, k, { start, body, end, sy = 1, alpha = 1, endScale = 1, bodyFrom = 0 }) {
   const len = Math.hypot(to.x - from.x, to.y - from.y) / k;
+  if (end) endScale = Math.min(endScale, len / end[4]);
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.imageSmoothingEnabled = false;
@@ -102,15 +105,16 @@ function pbLsSpark(ctx, f, at, s, t) {
  * to 0; W: its width, opening to 21, 23 in the dive; ex, ey: its end).
  */
 function pbLsAeroblast(ctx, f, o, t) {
-  const fx = PB_LS_FX.data.aeroblast, from = pbLmOrbAtMouth(f, f.ang, 0, false), to = { x: o.ex, y: o.ey };
+  const fx = PB_LS_FX.data.aeroblast, k = f.scale * PB_LS_AEROBLAST_SCALE;
+  const from = pbLmOrbAtMouth(f, f.ang, 0, false), to = { x: o.ex, y: o.ey };
   if (o.jet < 1) {
     const i = Math.min(3, Math.floor((1 - o.jet) * 4));
-    pbLsBeam(ctx, from, to, f.scale, { start: fx.fadeFlare[i], body: fx.fadeBody[i], alpha: Math.min(1, o.jet * 4) });
+    pbLsBeam(ctx, from, to, k, { start: fx.fadeFlare[i], body: fx.fadeBody[i], alpha: Math.min(1, o.jet * 4) });
     return;
   }
   const n = Math.floor(t / 3) % 2;
-  pbLsBeam(ctx, from, to, f.scale, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.W / 21 });
-  if (o.W < 16) pbLsBeam(ctx, from, to, f.scale, { start: fx.start[0] }); // the burst at the mouth as it opens
+  pbLsBeam(ctx, from, to, k, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.W / 21 });
+  if (o.W < 16) pbLsBeam(ctx, from, to, k, { start: fx.start[0] }); // the burst at the mouth as it opens
 }
 
 /**
@@ -153,16 +157,16 @@ function pbLsClash(ctx, f, mv, o, d, t) {
   }
   const length = Math.min(d.len, d.cut, d.block ?? Infinity); // the engine's V1(d)
   if (o.fire <= 0.02 || length < 3) return true;
-  const fx = PB_LS_FX.data.aeroblast, from = pbLmOrbAtMouth(f, f.ang, 0, false);
+  const fx = PB_LS_FX.data.aeroblast, from = pbLmOrbAtMouth(f, f.ang, 0, false), k = f.scale * PB_LS_AEROBLAST_SCALE;
   const to = { x: d.x0 + Math.cos(d.ang) * length, y: d.y0 + Math.sin(d.ang) * length };
   if (!d.alive) {
     const i = Math.min(3, Math.floor((1 - o.fire) * 4));
-    pbLsBeam(ctx, from, to, f.scale, { start: fx.fadeFlare[i], body: fx.fadeBody[i], alpha: Math.min(1, o.fire * 4) });
+    pbLsBeam(ctx, from, to, k, { start: fx.fadeFlare[i], body: fx.fadeBody[i], alpha: Math.min(1, o.fire * 4) });
     return true;
   }
   const n = Math.floor(t / 3) % 2;
-  pbLsBeam(ctx, from, to, f.scale, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.fire });
-  if (o.fire < 0.7) pbLsBeam(ctx, from, to, f.scale, { start: fx.start[0] });
+  pbLsBeam(ctx, from, to, k, { start: fx.flare[n], body: fx.body[n], end: fx.head[n], sy: o.fire });
+  if (o.fire < 0.7) pbLsBeam(ctx, from, to, k, { start: fx.start[0] });
   return true;
 }
 
@@ -255,11 +259,11 @@ function pbLsFutureSight(ctx, f, o, t, tick) {
 
 /**
  * Future Sight striking the target at `m` (its body's middle), `g` ticks from the strike (from -50): the sheet's sphere appears
- * high above it, grows and drops onto it over the last 8 ticks; then it bursts (its ringed and its bright frame) and its flares
+ * over it, grows and drops onto it over the last 8 ticks; then it bursts (its ringed and its bright frame) and its flares
  * spread across the target, fading.
  */
 function pbLsFutureStrike(ctx, f, m, g, t) {
-  const fx = PB_LS_FX.data.sphere, k = f.scale, high = m.y - 66 * k;
+  const fx = PB_LS_FX.data.sphere, k = f.scale, high = m.y - 32 * k;
   if (g < 0) {
     const fade = Math.min(1, (g + 50) / 16), drop = Math.max(0, (g + 8) / 8);
     ctx.save();
@@ -384,7 +388,7 @@ function pbLsFrontBreak(b, f, fronts, ang) {
  * sheet's runs the other way (`runsLeft`: it runs to the left).
  */
 function pbLsSlash(b, f, frames, at, ang, ticks, runsLeft) {
-  const k = f.scale * 1.8, flip = Math.cos(ang) < 0 !== runsLeft;
+  const k = f.scale, flip = Math.cos(ang) < 0 !== runsLeft;
   b.visual({
     layer: 'top',
     owner: 'arena',
