@@ -241,4 +241,16 @@ module.exports = [
     summary: 'A Free-for-all is won by the last trainer with a Pokémon standing, not by the most points (which could name no one).',
     edits: require('./32-ffa-winner/edits'),
   },
+  {
+    name: '33-fire-blast',
+    summary: "The Fire Blast most Pokémon borrow (Moltres's), after the anime: a ball of fire grows in front of the mouth, unfolds into 大 as it flies and bursts open over the target, in soft streaming pixel fire; no ribbons from the paws, no spiked star.",
+    prelude: [fileOf('33-fire-blast', 'prelude.js')],
+    edits: require('./33-fire-blast/edits'),
+  },
+  {
+    name: '34-living-flames',
+    summary: "The Fire moves' flames live: what they draw in fire colours is the fuel of a fire that climbs, sways and burns out in the soft bands of Fire Blast's, instead of outlined tongues, spiked stars and ribbons; a list of moves that stay as drawn.",
+    prelude: [fileOf('34-living-flames', 'moves.js'), fileOf('34-living-flames', 'prelude.js')],
+    edits: require('./34-living-flames/edits'),
+  },
 ];

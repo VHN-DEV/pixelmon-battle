@@ -1,0 +1,48 @@
+// Edits of engine patch 34-living-flames (what and why: prelude.js). Each find must occur exactly once (engine/build.js).
+module.exports = [
+  // ---- marking ----
+  // every species is in the table by now
+  { find: 'pbAddActedMoves(ca);', replace: 'pbAddActedMoves(ca),pbMarkFlameMoves(ca);' },
+  // what a Pokémon's move adds as it runs
+  {
+    find: 'e.actor=this;let s=this.action.next();e.actor=null,s.done&&this.action&&(e.demo?',
+    replace:
+      'e.actor=this,pbFlameNow=this.lastMove?.pbFlame??null;let s=this.action.next();e.actor=pbFlameNow=null,s.done&&this.action&&(e.demo?',
+  },
+  // what a visual adds as it runs
+  {
+    find: 'for(let s of this.visuals)s.age++,s.update&&s.update(s.age)&&(s.dead=!0),s.life&&s.age>=s.life&&(s.dead=!0);if(',
+    replace:
+      'for(let s of this.visuals)pbFlameNow=s.pbFlame,s.age++,s.update&&s.update(s.age)&&(s.dead=!0),s.life&&s.age>=s.life&&(s.dead=!0);if(pbFlameNow=null,',
+  },
+  { find: 'visual(e){return e.age=0,', replace: 'visual(e){return e.age=0,e.pbFlame??=pbFlameNow,' },
+  { find: 'add(e){let s=Object.assign({x:0,y:0,z:0,vx:0,', replace: 'add(e){let s=Object.assign({pbFlame:pbFlameNow,x:0,y:0,z:0,vx:0,' },
+  // ---- drawing ----
+  {
+    find: 'this.fx.draw(e,"ground");for(let h of this.visuals)if(h.layer==="ground"&&h.draw){let f=qH1(e,h,this);h.draw(e,this.frame,h.age),f&&e.restore()}',
+    replace:
+      'pbFlameParticles(this,e,"ground",sh5);for(let h of this.visuals)h.layer==="ground"&&h.draw&&pbFlameVisual(this,e,"ground",h,qH1);pbFlamesBurn(this,e,"ground");',
+  },
+  {
+    find: '[...n.map(h=>({y:h.y,draw:()=>h.draw(e,this.scratch)}))',
+    replace: '[...n.map(h=>({y:h.y,draw:()=>{pbFlamesBehind(this,e),h.draw(e,this.scratch)}}))',
+  },
+  {
+    find: 'draw:()=>{let f=qH1(e,h,this);h.draw(e,this.frame,h.age),f&&e.restore()}})),...this.props.crates.filter(h=>h.alive).map(h=>({y:h.y,draw:()=>this.props.draw(e,[h])}))].sort((h,f)=>h.y-f.y).forEach(h=>h.draw()),',
+    replace:
+      'draw:()=>pbFlameVisual(this,e,pbFlameAmong(this),h,qH1)})),...this.props.crates.filter(h=>h.alive).map(h=>({y:h.y,draw:()=>this.props.draw(e,[h])}))].sort((h,f)=>h.y-f.y).forEach(h=>h.draw()),pbFlamesInFront(this,e),',
+  },
+  {
+    find: 'this.fx.draw(e,"top");for(let h of this.visuals)if(h.layer==="top"&&h.draw){let f=qH1(e,h,this);h.draw(e,this.frame,h.age),f&&e.restore()}',
+    replace:
+      'pbFlameParticles(this,e,"top",sh5);for(let h of this.visuals)h.layer==="top"&&h.draw&&pbFlameVisual(this,e,"top",h,qH1);pbFlamesBurn(this,e,"top");',
+  },
+  // a painting made out of sight
+  { find: 'a.drawImage(e.cv,-wQ,-wQ),a.restore())}', replace: '(a.fuel?pbFlamePainting(a,e,wQ):a.drawImage(e.cv,-wQ,-wQ)),a.restore())}' },
+  // a Pokémon washed in the colour of its fire: it is seen through the fire that burns on it now
+  {
+    find: 'a.scale(e.sx*e.scale*o,e.sy*e.scale*o),a.globalAlpha=t,a.drawImage(u,0,0,r.w,r.h,-f.x,-f.y,r.w,r.h),a.restore()}function ffe(',
+    replace:
+      'a.scale(e.sx*e.scale*o,e.sy*e.scale*o),a.globalAlpha=a.fuel?t*.3:t,a.drawImage(u,0,0,r.w,r.h,-f.x,-f.y,r.w,r.h),a.restore()}function ffe(',
+  },
+];
