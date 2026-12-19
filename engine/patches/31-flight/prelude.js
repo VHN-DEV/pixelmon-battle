@@ -79,8 +79,12 @@ var PB_WINGBEATS = new Map(
     [[1, 2, 3, 4, 5, 0], 226, 717, '0334m', '0334-0001'], // Mantine, Yveltal, Mega Altaria
     [[0, 1, 2, 3, 4], 6, 250], // Charizard, Ho-Oh
     [[0, 1], 17, 18, 277, 581, 663], // Pidgeotto, Pidgeot, Swellow, Swanna, Talonflame
-    [[1, 0], 397, 398, 430, 521, 628, 823, 1016], // Staravia, Staraptor, Honchkrow, Unfezant, Braviary, Corviknight, Fezandipiti
+    [[1, 0], 397, 398, 430, 520, 521, 628, 823, 1016], // Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Braviary, Corviknight, Fezandipiti
     [[0, 1, 2, 3], 962], // Bombirdier
+    [[3, 5, 0, 5], 178], // Xatu
+    [[1, 2], 722], // Rowlet
+    [[0, 3], 723], // Dartrix
+    [[4, 5], 845], // Cramorant
     [[3, 4, 6, 7], 22], // Fearow
     [[3, 4, 5, 0, 1, 2], 149], // Dragonite
     [[2, 3], 176], // Togetic
@@ -97,13 +101,23 @@ var PB_WINGBEATS = new Map(
   ].flatMap(([beat, ...who]) => who.map((id) => [id, beat])),
 );
 
-/** Their Walk is steps and they have no Hover, but another sheet shows them flying. FlapAround turns about: only its first beat faces ahead. */
+/** Their Walk is steps and they have no Hover, but another sheet shows them flying: all of it, or on these frames only, with the wings
+ *  down, then up. (FlapAround turns about: only its first beat faces ahead.) */
 var PB_FLIGHT_SHEETS = new Map(
   [
-    ['FlapAround', 16, 17, 276, 519, 580, 581, 627, 661, 821, 940], // Pidgey, Pidgeotto, Taillow, Pidove, Ducklett, Swanna, Rufflet, Fletchling, Rookidee, Wattrel
-    ['Special0', 149],
-    ['Shake', '0249-0001'],
-  ].flatMap(([sheet, ...who]) => who.map((id) => [id, sheet])),
+    ['FlapAround', [0, 1], 16, 17, 276, 519, 580, 581, 627, 661, 821, 940], // Pidgey, Pidgeotto, Taillow, Pidove, Ducklett, Swanna, Rufflet, Fletchling, Rookidee, Wattrel
+    ['Attack', [0, 1], 520], // Tranquill
+    ['Attack', [0, 3], 723], // Dartrix
+    ['Shoot', [0, 3, 5], 178], // Xatu
+    ['Shoot', [0, 1], 441], // Chatot
+    ['Shoot', [1, 2], 163], // Hoothoot
+    ['Shoot', [4, 5], 845], // Cramorant
+    ['Shoot', [1, 5], 741], // Oricorio, Baile and Sensu Style
+    ['Shoot', [17, 18], '0741-0001'], // Pom-Pom Style
+    ['Shoot', [8, 9], '0741-0002'], // Pa'u Style
+    ['Shake', null, 722, '0249-0001'], // Rowlet, Shadow Lugia
+    ['Special0', null, 149], // Dragonite
+  ].flatMap(([pose, frames, ...who]) => who.map((id) => [id, { pose, frames }])),
 );
 
 /** One turn of the flight of those who glide, in beats: they beat their wings up to 2, glide up to 5, beat them up to 6, glide up to 9. */
@@ -118,9 +132,12 @@ const pbBeatTicks = (fighter) => 24 + 0.4 * fighter.bodyH;
 
 /** Gives a species its missing Hover from the sheet that shows it flying. */
 function pbAddHover({ dex, anims }) {
-  const sheet = anims.Hover ? null : anims[pbByDex(PB_FLIGHT_SHEETS, dex)];
+  const { pose, frames } = pbByDex(PB_FLIGHT_SHEETS, dex) || {};
+  const sheet = anims.Hover ? null : anims[pose];
   if (!sheet) return;
-  anims.Hover = sheet === anims.FlapAround ? { ...sheet, durations: [5, 5], total: 10, hit: null } : sheet;
+  // A frame of no ticks is never shown
+  const durations = sheet.durations.map((ticks, i) => (!frames ? ticks : frames.includes(i) ? 5 : 0));
+  anims.Hover = { ...sheet, durations, total: durations.reduce((sum, ticks) => sum + ticks, 0), hit: null };
 }
 
 /**

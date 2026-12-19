@@ -171,8 +171,8 @@ test('every glider has the frames of its beat on its flight sheet', () => {
     for (const dex of dexes) {
       const anims = { ...sheets[dex].anims };
       pbAddHover({ dex, anims });
-      const frames = anims[pbPoseFor({ sp: { anims }, spec: { dex } }, 'Hover')].durations.length;
-      if (beat?.some((frame) => frame >= frames)) wrong.push(`${dex}: ${beat} of ${frames}`);
+      const { durations } = anims[pbPoseFor({ sp: { anims }, spec: { dex } }, 'Hover')];
+      if (beat?.some((frame) => !durations[frame])) wrong.push(`${dex}: ${beat} of ${durations}`);
     }
   }
   assert.deepEqual(wrong, []);
@@ -181,5 +181,5 @@ test('every glider has the frames of its beat on its flight sheet', () => {
 test('Pidgeotto flies on the first beat of its FlapAround, which then turns about', () => {
   const anims = { Walk: {}, FlapAround: { w: 40, durations: [2, 2, 2, 2], total: 8 } };
   pbAddHover({ dex: '0017', anims });
-  assert.deepEqual(anims.Hover, { w: 40, durations: [5, 5], total: 10, hit: null });
+  assert.deepEqual(anims.Hover, { w: 40, durations: [5, 5, 0, 0], total: 10, hit: null });
 });
