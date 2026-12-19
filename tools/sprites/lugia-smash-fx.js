@@ -16,7 +16,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
-const { learnColours } = require('./lugia-smash-colours');
+const { shrink } = require('./sheets');
+const { LARGE_SCALE, learnColours } = require('./lugia-smash-colours');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
@@ -33,6 +34,7 @@ const middle = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3] / 2]];
 const SPIN_BODY = [[813, 671, 132, 66], [956, 672, 132, 64], [1095, 671, 132, 65], [1241, 669, 133, 66], [1382, 672, 134, 64], [1525, 672, 133, 67]].map(
   (r) => [r, [r[0] + r[2] / 2, 704]],
 );
+const LARGE = new Set(['spin', 'rush']); // drawn with the sheet's large Lugia, so cut down with it
 const PIECES = {
   aeroblast: {
     spark: [[736, 2745, 40, 45], [790, 2737, 60, 57], [859, 2737, 60, 60], [930, 2738, 53, 60], [991, 2739, 57, 56], [1058, 2739, 57, 57]].map(
@@ -147,32 +149,38 @@ function tight([x, y, w, h], bare) {
   return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
 }
 
+// Lugia's own body (spin's) is drawn in its colours: normal, or the look its kind is named for.
+const BODIES = { body: learnColours('normal'), bodyShiny: learnColours('shiny'), bodyShadow: learnColours('shadow') };
+
+/** A piece cut out: its pixels and its pivot in them. */
+function cutPiece(move, kind, [region, [pivotX, pivotY], bare]) {
+  const [sx, sy, w, h] = tight(region, bare), px = new Uint8Array(w * h * 4), scale = LARGE.has(move) ? LARGE_SCALE : 1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!isEffect(sx + x, sy + y, bare)) continue;
+      const o = ((sy + y) * sheet.width + sx + x) * 4, colour = sheet.data.subarray(o, o + 3);
+      px.set([...((move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour), 255], (y * w + x) * 4);
+    }
+  return { move, kind, ...(scale === 1 ? { px, w, h } : shrink({ px, w, h }, scale)), pivot: [(pivotX - sx) * scale, (pivotY - sy) * scale] };
+}
+
 // Shelf packing, in the order above, 1 px apart.
 const cuts = [];
 for (const [move, kinds] of Object.entries(PIECES))
-  for (const [kind, list] of Object.entries(kinds)) list.forEach(([region, pivot, bare]) => cuts.push({ move, kind, from: tight(region, bare), pivot, bare }));
+  for (const [kind, list] of Object.entries(kinds)) list.forEach((piece) => cuts.push(cutPiece(move, kind, piece)));
 let shelfX = 0, shelfY = 0, shelfH = 0;
 for (const cut of cuts) {
-  const [, , w, h] = cut.from;
+  const { w, h } = cut;
   if (shelfX + w > ATLAS_W) [shelfX, shelfY, shelfH] = [0, shelfY + shelfH + 1, 0];
   cut.at = [shelfX, shelfY];
   shelfX += w + 1;
   shelfH = Math.max(shelfH, h);
 }
-// Lugia's own body (spin's) is drawn in its colours: normal, or the look its kind is named for.
-const BODIES = { body: learnColours('normal'), bodyShiny: learnColours('shiny'), bodyShadow: learnColours('shadow') };
 const atlas = { width: ATLAS_W, height: shelfY + shelfH, data: new Uint8Array(ATLAS_W * (shelfY + shelfH) * 4) };
 const json = {};
-for (const { move, kind, from: [sx, sy, w, h], pivot: [px, py], bare, at: [ax, ay] } of cuts) {
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      if (!isEffect(sx + x, sy + y, bare)) continue;
-      const o = ((sy + y) * sheet.width + sx + x) * 4;
-      const colour = sheet.data.subarray(o, o + 3);
-      atlas.data.set((move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour, ((ay + y) * ATLAS_W + ax + x) * 4);
-      atlas.data[((ay + y) * ATLAS_W + ax + x) * 4 + 3] = 255;
-    }
-  ((json[move] ??= {})[kind] ??= []).push([ax, ay, w, h, px - sx, py - sy]);
+for (const { move, kind, px, w, h, pivot, at: [ax, ay] } of cuts) {
+  for (let y = 0; y < h; y++) atlas.data.set(px.subarray(y * w * 4, (y + 1) * w * 4), ((ay + y) * ATLAS_W + ax) * 4);
+  ((json[move] ??= {})[kind] ??= []).push([ax, ay, w, h, ...pivot]);
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 writePng(`${OUT}.png`, atlas);

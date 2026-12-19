@@ -20,7 +20,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
-const { learnColours } = require('./lugia-smash-colours');
+const { shrink } = require('./sheets');
+const { LARGE_SCALE, learnColours } = require('./lugia-smash-colours');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
@@ -69,8 +70,8 @@ const TAUNT = [[33, 2320, 39, 60], [80, 2321, 63, 56], [148, 2334, 60, 46], [214
 const RISE_SPIN = at(1813, [[33, 1768, 63, 45], [102, 1751, 39, 60], [149, 1754, 49, 54], [203, 1754, 42, 58], [254, 1755, 30, 60], [291, 1751, 42, 58], [338, 1751, 49, 54], [395, 1748, 39, 60], [439, 1749, 33, 59], [478, 1752, 70, 53]]); // "(B + Up)"
 const GUARD = [[676, 2026, 63, 45]]; // "(Guarding)", without its panel
 const WIN = [[33, 2470, 55, 52], [93, 2479, 33, 43], [130, 2467, 70, 55], [208, 2472, 79, 50]];
-// The large poses, at PMD Lugia's own size, right of the page and under "Final Smash": wings beating, wings crossed then thrown open
-// with a roar, gliding, and spinning upwards wrapped in water, seen from above.
+// The large poses, cut down to PMD Lugia's size (LARGE_SCALE), right of the page and under "Final Smash": wings beating, wings crossed
+// then thrown open with a roar, gliding, and spinning upwards wrapped in water, seen from above.
 const FLAP = {
   front: at(1617, [[2683, 1522, 93, 95], [2305, 1533, 103, 86], [2421, 1557, 102, 74], [2555, 1558, 124, 76]]),
   back: at(1872, [[2688, 1776, 91, 94], [2299, 1784, 102, 96], [2416, 1783, 96, 99], [2530, 1784, 119, 87]], { left: true }),
@@ -157,7 +158,7 @@ function keepLargest({ px, w, h }) {
  * pixel is above the ground (`rise`, negative below it).
  */
 function cutPose([x0, y0, w, h], { base = y0 + h, left = false, behind = false, large = false, clean = false }) {
-  const px = new Uint8Array(w * h * 4);
+  let px = new Uint8Array(w * h * 4), rise = base - (y0 + h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       let colour = colourAt(x0 + x, y0 + y);
@@ -166,6 +167,7 @@ function cutPose([x0, y0, w, h], { base = y0 + h, left = false, behind = false, 
       px.set([...colour.split(',').map(Number), 255], (y * w + x) * 4);
     }
   if (clean) keepLargest({ px, w, h });
+  if (large) ({ px, w, h } = shrink({ px, w, h }, LARGE_SCALE)), (rise = Math.round(rise * LARGE_SCALE));
   const body = new Uint8Array(w * h), mask = [], top = [];
   let sumX = 0, sumY = 0, count = 0, wing = null;
   for (let y = 0; y < h; y++)
@@ -184,7 +186,7 @@ function cutPose([x0, y0, w, h], { base = y0 + h, left = false, behind = false, 
   const front = Math.max(...mask.map(([x]) => x)), eye = behind ? top : mask.filter(([x]) => x >= front - 6);
   if (!eye.length) throw new Error(`pose ${[x0, y0]}: no head found`);
   const mean = (i) => eye.reduce((sum, p) => sum + p[i], 0) / eye.length;
-  return { w, h, px, body, left, rise: base - (y0 + h), centroid: { x: sumX / count, y: sumY / count }, head: { x: mean(0), y: mean(1) + (behind ? 4 : 0) }, wing };
+  return { w, h, px, body, left, rise, centroid: { x: sumX / count, y: sumY / count }, head: { x: mean(0), y: mean(1) + (behind ? 4 : 0) }, wing };
 }
 
 /** The engine's bake of one cell: its edge cleared, then every clear pixel next to one of the body (4 ways) painted OUTLINE. */

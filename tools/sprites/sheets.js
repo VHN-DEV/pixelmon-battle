@@ -109,4 +109,25 @@ function addToAnimData(file, name, anim) {
   fs.writeFileSync(file, xml);
 }
 
-module.exports = { ROWS, blankSheet, readMarkers, markerGrid, bakeSheet, editJson, editJsonEntry, addToAnimData };
+/**
+ * A drawing made smaller: each pixel takes the colour that covers most of its place on the old one, dark lines counting
+ * double so that a thin one does not break.
+ */
+function shrink({ px, w, h }, scale) {
+  const small = { w: Math.ceil(w * scale), h: Math.ceil(h * scale) };
+  small.px = new Uint8Array(small.w * small.h * 4);
+  const cover = (at, i) => Math.min((at + 1) / scale, i + 1) - Math.max(at / scale, i); // how much of old pixel i is under new pixel `at`
+  for (let y = 0; y < small.h; y++)
+    for (let x = 0; x < small.w; x++) {
+      const votes = new Map();
+      for (let sy = Math.floor(y / scale); sy < Math.min(h, (y + 1) / scale); sy++)
+        for (let sx = Math.floor(x / scale); sx < Math.min(w, (x + 1) / scale); sx++) {
+          const rgba = px.slice((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), isLine = rgba[3] && rgba[0] + rgba[1] + rgba[2] < 60;
+          votes.set(rgba.join(), (votes.get(rgba.join()) || 0) + cover(x, sx) * cover(y, sy) * (isLine ? 2 : 1));
+        }
+      small.px.set([...votes].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), (y * small.w + x) * 4);
+    }
+  return small;
+}
+
+module.exports = { ROWS, blankSheet, readMarkers, markerGrid, bakeSheet, shrink, editJson, editJsonEntry, addToAnimData };

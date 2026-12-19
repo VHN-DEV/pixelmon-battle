@@ -11,8 +11,8 @@ function pbLsStreaks(b, frames, f, way, k, { ticks = 3, leftward = false, dx = 0
 
 /* ------------------------------------------------------------------------------------------------- The sheet's spinning dash */
 
-/** How far ahead of the middle of the spinning body (sheet pixels) its shock front sits: the head pokes through it, as in the sheet. */
-const PB_LS_FRONT_AHEAD = 20;
+/** How far ahead of the middle of the spinning body (atlas pixels) its shock front sits: the head pokes through it, as in the sheet. */
+const PB_LS_FRONT_AHEAD = 14;
 
 /** The frames of the user's body spinning, seen from above, in its own colours. */
 const pbLsSpinBody = (f, fx) => (f.spec.dex === '0249-0001' ? fx.spin.bodyShadow : f.rkShiny ? fx.spin.bodyShiny : fx.spin.body);

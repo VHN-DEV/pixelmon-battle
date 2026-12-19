@@ -1,7 +1,7 @@
-// Lugia's colours for what is cut out of XxAlexsmashxX's Smash-style sheet, shared by lugia-smash.js (poses) and lugia-smash-fx.js
-// (effects). The sheet draws Lugia in the Pokémon Mystery Dungeon palette cut to 5 bits a channel (255 → 248); the game's normal,
-// shiny and Shadow Lugia are the same drawing in three palettes, so each of the sheet's body colours is learnt from them: the colour
-// the game's Lugia has on the pixels where PMD Lugia has that one.
+// Lugia's colours, and the size of its large drawings, for what is cut out of XxAlexsmashxX's Smash-style sheet: shared by
+// lugia-smash.js (poses) and lugia-smash-fx.js (effects). The sheet draws Lugia in the Pokémon Mystery Dungeon palette cut to 5 bits a
+// channel (255 → 248); the game's normal, shiny and Shadow Lugia are the same drawing in three palettes, so each of the sheet's body
+// colours is learnt from them: the colour the game's Lugia has on the pixels where PMD Lugia has that one.
 const path = require('node:path');
 const { readPng } = require('./png');
 
@@ -14,6 +14,9 @@ const LOOKS = {
   shadow: (anim) => path.join(ROOT, `public/assets/sprites/0249-0001/${anim}-Anim.png`),
 };
 const ANIMS = ['Idle', 'Walk', 'Attack', 'Hop', 'Shoot', 'Swing', 'Charge'];
+
+/** Brings the sheet's large drawings of Lugia to the size of PMD Lugia: the gliding one is 97 px from tail to head, PMD's Hover 69. */
+const LARGE_SCALE = 0.7;
 
 /** The sheet's few body colours PMD Lugia lacks, to the nearest it has: the mouth, and the shades of the large flying poses. */
 const SAME_AS = {
@@ -48,4 +51,4 @@ function learnColours(look) {
   return colours;
 }
 
-module.exports = { learnColours };
+module.exports = { LARGE_SCALE, learnColours };

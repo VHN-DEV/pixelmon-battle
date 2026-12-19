@@ -68,6 +68,20 @@ for (const [dex, name, mended] of [['1020', 'Gouging Fire', ['Walk', 'Attack', '
     }
   });
 
+test("Lugia's large Smash poses are as large as it is flying (tools/sprites/lugia-smash.js)", () => {
+  const size = (sheet, { w, h, durations }, row) => {
+    let n = 0;
+    for (let y = row * h; y < (row + 1) * h; y++) for (let x = 0; x < sheet.width; x++) n += sheet.data[(y * sheet.width + x) * 4 + 3] > 0;
+    return n / durations.length;
+  };
+  const { Hover } = readJson('assets/sprites/anims.json')['0249'].anims, own = bakeSheet(readPng(publicFile('assets/sprites/0249', Hover.file)), Hover.w, Hover.h);
+  for (const key of ['Glide', 'Flap', 'FinalSmash'])
+    for (let row = 0; row < 8; row++) {
+      const ratio = size(readPng(publicFile('baked2/0249s', `${key}.png`)), table['0249s'].anims[key], row) / size(own, Hover, row);
+      assert.ok(ratio > 0.8 && ratio < 1.4, `${key}, row ${row}: ${ratio.toFixed(2)} times the pixels of Hover`);
+    }
+});
+
 test('bakeSheet puts a line round the body and keeps it inside its frame', () => {
   const sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
   const paint = (x, y) => sheet.data.set([200, 0, 0, 255], (y * 8 + x) * 4);
