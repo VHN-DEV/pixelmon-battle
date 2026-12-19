@@ -54,12 +54,29 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 - **Bóng:** con nào cũng có, nằm ở vị trí thật trên mặt đất. Càng lên cao bóng càng nhỏ và mờ (mất 20% ở độ cao bay, nhiều nhất 60%), tính theo độ cao bay của chính con đó. Bóng mờ quá thì mắt không nhận ra là đang bay.
 - **Tư thế khi bay** (`engine/patches/29-stand-in-poses/prelude.js`): có `Hover` thì dùng `Hover`; không có thì dùng `Walk` nếu `Walk` là vỗ cánh hoặc lướt; `Walk` là bước chân thì dùng `Idle` và ghi con đó vào `PB_WALKS_ON_LEGS`. Phải mở sheet ra xem mới biết.
 
+### Vỗ cánh rồi lướt
+
+Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, vỗ một nhịp, lại lướt**; chỉ con nhỏ và côn trùng mới vỗ suốt. Trước đây engine chạy sheet liên tục nên Lugia vỗ 5 nhịp mỗi giây.
+
+| Cách bay | Pokémon | Căn cứ |
+|---|---|---|
+| Vỗ ít, lướt nhiều | Lugia, Ho-Oh, Articuno, Zapdos, Moltres, Yveltal, Lunala; Charizard, Dragonite, Salamence, Altaria, Aerodactyl, Archeops, Noivern, Hydreigon, Iron Jugulis, Roaring Moon; Pidgeotto, Pidgeot, Fearow, Noctowl, Swellow, Wingull, Pelipper, Staravia, Staraptor, Honchkrow, Unfezant, Swanna, Braviary, Mandibuzz, Talonflame, Corviknight, Kilowattrel, Bombirdier, Skarmory, Togetic, Togekiss, Fezandipiti; Gligar, Gliscor, Mantine | Pokédex: Gliscor bay vòng quanh trái đất mà không vỗ cánh lần nào, Aerodactyl dang cánh lướt, Wingull và Altaria nương luồng khí, Togetic ít vỗ cánh, Lugia chỉ khẽ vỗ cánh đã thổi bay nhà. Các con còn lại xếp theo cỡ, như chim thật |
+| Vỗ liên tục | Butterfree, Beautifly, Masquerain, Ninjask, Yanma, Volcarona, Vivillon, Zubat, Golbat, Crobat, Woobat, Noibat, Flygon, Tropius; chim nhỏ như Pidgey, Spearow, Taillow, Starly, Murkrow | Pokédex: Spearow phải vỗ cánh ngắn thật nhanh mới ở được trên không, Tropius vỗ lá để bay, Flygon vỗ cánh tung cát |
+| Không vỗ cánh | Latias, Latios, Dialga, Palkia, Giratina, Arceus, Solgaleo, Kyurem, Rayquaza, bốn vị thần mây, Drifblim, Minior | Không có cánh, hoặc sheet không vẽ vỗ cánh |
+
+- **Nhịp vỗ:** càng lớn càng chậm, như chim thật: `24 + 0,4 × chiều cao thân` tick. Lugia một nhịp khoảng 1 giây, Wingull nửa giây. Lướt dài bằng 3 nhịp; đứng tại chỗ thì ngắn đi một nửa.
+- **Độ cao:** vỗ thì thân nâng lên, lướt thì hạ dần, mỗi phía 8% chiều cao thân.
+- **Đang ra chiêu** thì giữ nguyên nhịp vỗ của chiêu đó.
+- **Khai báo** (`engine/patches/31-flight/prelude.js`): `PB_WINGBEATS` ghi các khung của một nhịp vỗ, khung cuối là khung dang cánh để lướt. Phải mở sheet bay ra xem từng khung; bỏ khung cất cánh và hạ cánh (Roaring Moon có), không thì thân giật xuống đất. Không ghi thì nó vỗ liên tục.
+- Không có `Hover` mà `Walk` là bước chân thì ghi vào `PB_FLIGHT_SHEETS` tên sheet khác có vẽ nó bay. `FlapAround` là vừa vỗ vừa xoay tròn, nên chỉ lấy hai khung đầu. Tranquill, Rowlet, Dartrix, Xatu, Hoothoot, Emolga, Chatot, Oricorio, Cramorant chưa có sheet nào dùng được, nên trên không vẫn là dáng bước chân.
+
 ## 6. Chưa xác nhận được
 
 | Pokémon | Đang để | Điều cần biết |
 |---|---|---|
 | Genesect | Đi bộ | Chỉ bay ở dạng gập người High-Speed Flight; game chưa có hình đó. Có hình thì cho dạng đó bay |
 | Zygarde Complete | Đi bộ | Chưa thấy nguồn chính thức cho bay |
+| Lugia trong phim thứ hai | Vỗ nhẹ mà lực, chậm, rồi lướt | Theo trí nhớ của người làm game; không tìm được bài viết nào tả cảnh này |
 | Ting-Lu, Munkidori, Ogerpon, Terapagos; Wo-Chien, Chien-Pao, Okidogi (chưa có trong game) | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
 
 ## 7. Thêm một Pokémon mới
@@ -67,7 +84,7 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 1. Tra trang SV ở mục 9: "Fly" thì bay hoặc lơ lửng, "Swim" thì bơi, đứng trên phao thì đi bộ.
 2. Không có ở SV thì xem danh sách Sky Battle, rồi Pokédex, rồi anime.
 3. Phân biệt bay với lơ lửng: có cánh, hoặc được tả là bay nhanh, bay xa thì **bay**; chỉ nổi tại chỗ, trôi nhẹ thì **lơ lửng**. Trong trận, khác nhau ở chỗ con bay nhanh hơn và bị đánh rớt được.
-4. Khai báo ở nơi ghi trong mục 2. Con bay thì xem thêm `Hover` và `Walk` của nó (mục 5).
+4. Khai báo ở nơi ghi trong mục 2. Con bay thì xem thêm `Hover` và `Walk` của nó, và chọn vỗ liên tục hay vỗ rồi lướt (mục 5).
 5. Chạy `node --test tests/patches/flight.test.js tests/patches/stand-in-poses.test.js tests/field/field-rules.test.js`. Huyền thoại chưa được xếp nhóm thì test thứ nhất báo lỗi và nêu tên.
 6. Chụp một trận thật để nhìn. Cho bay thêm một loài là đổi cách đánh của nó, nên phải ghi lại trận mẫu: `npm run golden:record`.
 7. Thêm nó vào bảng ở mục 3 hoặc 4.
@@ -96,3 +113,5 @@ Hai chỗ bản thiết kế ghi khác nguồn: Palkia được xếp "đi trên
 - [Serebii: Sky Battle ở X và Y](https://www.serebii.net/xy/skybattles.shtml): những con đánh được trên không.
 - [PokéAPI](https://pokeapi.co): lời tả Pokédex của mọi phiên bản. Latios bay nhanh hơn máy bay phản lực; Cresselia bay qua trời đêm; Suicune chạy khắp mặt đất; Keldeo chạy trên mặt nước.
 - [Bulbapedia: Genesect](https://bulbapedia.bulbagarden.net/wiki/Genesect_(Pok%C3%A9mon)): dạng High-Speed Flight.
+- Chim lớn vỗ chậm và hay lướt, chim nhỏ vỗ liên tục: [Morphology, velocity and intermittent flight in birds](https://umimpact.umt.edu/en/publications/morphology-velocity-and-intermittent-flight-in-birds/), [phys.org: nhịp vỗ cánh theo cân nặng](https://phys.org/news/2024-06-frequency-birds-insects-whales-body.html).
+- [Pokémon Database: Lugia](https://pokemondb.net/pokedex/lugia), [veekun: Gliscor](https://veekun.com/dex/pokemon/Gliscor/flavor): lời tả Pokédex về cách bay.

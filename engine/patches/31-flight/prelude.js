@@ -18,10 +18,10 @@ var PB_GROUNDED = new Set([
 ]);
 
 /** Not Flying types, some without wings, but they have the power to fly: Latias, Latios, Dialga, Palkia, Arceus, Solgaleo, Lunala,
- *  Fezandipiti; Giratina's Altered Forme (its Origin Forme floats: hover.js), Black and White Kyurem (Kyurem alone does not fly). */
+ *  Fezandipiti, Mega Altaria; Giratina's Altered Forme (its Origin Forme floats: hover.js), Black and White Kyurem (Kyurem alone does not fly). */
 var PB_OTHER_FLIERS = new Set([
   380, 381, 483, 484, 493, 791, 792, 1016,
-  '0487', '0487-0002',
+  '0334-0001', '0487', '0487-0002',
   '0646-0001', '0646-0002', '0646-0006', '0646-0007', '0646-0102', '0646-0103',
 ]);
 
@@ -63,4 +63,93 @@ function pbFlightClock(fighter) {
   fighter.setFlying(!fighter.flying);
   fighter.flyT = rng.int(...PB_FLY_TICKS);
   if (!fighter.flying) fighter.pbUpAt = tick + rng.int(...PB_TOUCHDOWN_TICKS);
+  fighter.pbWings = 0; // it takes off on a beat of its wings
+}
+
+// How it flies. The engine ran a flier's sheet round and round: Lugia beat its wings five times a second. The big ones beat them once or
+// twice, slowly, then glide with the wings spread, as birds do: the bigger one is, the slower its beat, and only small birds and insects
+// beat all the time. Who glides, by their Pokédex entries, and the sources: docs/battle/bay-luon.md.
+
+/** One beat of the wings of those who glide: its frames on their flight sheet, the last with the wings spread, the one they glide on.
+ *  By number, or by sprite id for a form with a sheet of its own (null: it only walks). */
+var PB_WINGBEATS = new Map(
+  [
+    // Aerodactyl, Articuno, Zapdos, Moltres, Noctowl, Lugia, Wingull, Altaria, Archeops, Hisuian Braviary, Mandibuzz, Noivern, Lunala
+    [[1, 2, 3, 0], 142, 144, 145, 146, 164, 249, 278, 334, 567, '0628-0001', 630, 715, 792, '0149m'],
+    [[1, 2, 3, 4, 5, 0], 226, 717, '0334m', '0334-0001'], // Mantine, Yveltal, Mega Altaria
+    [[0, 1, 2, 3, 4], 6, 250], // Charizard, Ho-Oh
+    [[0, 1], 17, 18, 277, 581, 663], // Pidgeotto, Pidgeot, Swellow, Swanna, Talonflame
+    [[1, 0], 397, 398, 430, 521, 628, 823, 1016], // Staravia, Staraptor, Honchkrow, Unfezant, Braviary, Corviknight, Fezandipiti
+    [[0, 1, 2, 3], 962], // Bombirdier
+    [[3, 4, 6, 7], 22], // Fearow
+    [[3, 4, 5, 0, 1, 2], 149], // Dragonite
+    [[2, 3], 176], // Togetic
+    [[6, 7, 0], 207], // Gligar
+    [[4, 5], 227], // Skarmory
+    [[3, 0, 1, 2], 279], // Pelipper
+    [[3, 0, 2, 5], 373], // Salamence
+    [[5, 6, 7, 4], 468], // Togekiss
+    [[2, 3, 4], 472], // Gliscor
+    [[2, 3, 4, 5, 0], 635, 993], // Hydreigon, Iron Jugulis
+    [[1, 2, 3, 4, 5], 941], // Kilowattrel
+    [[3, 8], 1005], // Roaring Moon (the rest of its sheet takes off and lands)
+    [null, '0006-0003', '0006-0004', '0567-0001'],
+  ].flatMap(([beat, ...who]) => who.map((id) => [id, beat])),
+);
+
+/** Their Walk is steps and they have no Hover, but another sheet shows them flying. FlapAround turns about: only its first beat faces ahead. */
+var PB_FLIGHT_SHEETS = new Map(
+  [
+    ['FlapAround', 16, 17, 276, 519, 580, 581, 627, 661, 821, 940], // Pidgey, Pidgeotto, Taillow, Pidove, Ducklett, Swanna, Rufflet, Fletchling, Rookidee, Wattrel
+    ['Special0', 149],
+    ['Shake', '0249-0001'],
+  ].flatMap(([sheet, ...who]) => who.map((id) => [id, sheet])),
+);
+
+/** One turn of the flight of those who glide, in beats: they beat their wings up to 2, glide up to 5, beat them up to 6, glide up to 9. */
+var PB_FLIGHT_STAGES = [2, 5, 6, 9];
+/** How far they rise on the beats and sink as they glide, each way, of their body; and px, the engine's own bob. */
+var PB_FLIGHT_LIFT_OF_BODY = 0.08;
+var PB_FLIGHT_LIFT = 1.4;
+
+const pbByDex = (map, dex) => map.get(map.has(dex) ? dex : parseInt(dex, 10));
+/** Ticks a beat takes: 1 s for Lugia, half as long for Wingull. */
+const pbBeatTicks = (fighter) => 24 + 0.4 * fighter.bodyH;
+
+/** Gives a species its missing Hover from the sheet that shows it flying. */
+function pbAddHover({ dex, anims }) {
+  const sheet = anims.Hover ? null : anims[pbByDex(PB_FLIGHT_SHEETS, dex)];
+  if (!sheet) return;
+  anims.Hover = sheet === anims.FlapAround ? { ...sheet, durations: [5, 5], total: 10, hit: null } : sheet;
+}
+
+/**
+ * The pose of a fighter in the air and free to move, once a tick. Hanging in one place it glides half as long.
+ * pbWings: how far through a turn it is, in beats; it goes on from there after a move.
+ */
+function pbFly(fighter, moving) {
+  pbAddHover(fighter.sp);
+  const beat = pbByDex(PB_WINGBEATS, fighter.sp.dex);
+  if (!beat) {
+    fighter.ensure('Hover', { loop: true, speed: moving ? 1.2 : 0.8 });
+    return;
+  }
+  const at = (fighter.pbWings || 0) % PB_FLIGHT_STAGES[3];
+  const stage = PB_FLIGHT_STAGES.findIndex((end) => at < end);
+  const from = PB_FLIGHT_STAGES[stage - 1] || 0;
+  const gliding = stage % 2 === 1;
+  const lift = ((at - from) / (PB_FLIGHT_STAGES[stage] - from)) * 2 - 1;
+  fighter.pbLift = gliding ? -lift : lift;
+  fighter.pbWings = at + (gliding && !moving ? 2 : 1) / pbBeatTicks(fighter);
+
+  const frame = gliding ? beat[beat.length - 1] : beat[Math.floor((at % 1) * beat.length)];
+  // Held on its frame: the engine moves the sheet on by `speed`, and takes 0 for 1
+  fighter.ensure('Hover', { loop: true, speed: 1e-6 });
+  fighter.animT = fighter.sp.anims[fighter.anim].durations.slice(0, frame).reduce((sum, ticks) => sum + ticks, 0);
+}
+
+/** @returns {number} px above or below the height it cruises at */
+function pbBob(fighter) {
+  if (fighter.action || !pbByDex(PB_WINGBEATS, fighter.sp.dex)) return Math.sin(fighter.b.frame * 0.2 + fighter.side) * PB_FLIGHT_LIFT;
+  return (fighter.pbLift || 0) * Math.max(PB_FLIGHT_LIFT, fighter.bodyH * PB_FLIGHT_LIFT_OF_BODY);
 }
