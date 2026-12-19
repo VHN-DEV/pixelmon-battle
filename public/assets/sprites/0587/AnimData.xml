@@ -522,5 +522,15 @@
         <Duration>2</Duration>
       </Durations>
     </Anim>
+    <Anim>
+      <Name>Hover</Name>
+      <Index>35</Index>
+      <FrameWidth>40</FrameWidth>
+      <FrameHeight>48</FrameHeight>
+      <Durations>
+        <Duration>5</Duration>
+        <Duration>5</Duration>
+      </Durations>
+    </Anim>
   </Anims>
 </AnimData>

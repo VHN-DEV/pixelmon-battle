@@ -78,7 +78,7 @@ var PB_WINGBEATS = new Map(
     [[1, 2, 3, 0], 142, 144, 145, 146, 164, 249, 278, 334, 567, '0628-0001', 630, 715, 792, '0149m'],
     [[1, 2, 3, 4, 5, 0], 226, 717, '0334m', '0334-0001'], // Mantine, Yveltal, Mega Altaria
     [[0, 1, 2, 3, 4], 6, 250], // Charizard, Ho-Oh
-    [[0, 1], 17, 18, 277, 581, 663], // Pidgeotto, Pidgeot, Swellow, Swanna, Talonflame
+    [[0, 1], 17, 18, 277, 581, 587, 663], // Pidgeotto, Pidgeot, Swellow, Swanna, Emolga, Talonflame
     [[1, 0], 397, 398, 430, 520, 521, 628, 823, 1016], // Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Braviary, Corviknight, Fezandipiti
     [[0, 1, 2, 3], 962], // Bombirdier
     [[3, 5, 0, 5], 178], // Xatu

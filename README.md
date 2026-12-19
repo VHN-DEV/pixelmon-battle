@@ -108,6 +108,7 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 - Cột nước bắn lên và vệt nước sau chân trên các sàn đấu (`public/assets/fx/water-splash.png`, cắt và đổi màu bằng `tools/sprites/water-splash.js`): từ "Blastoise - Sprite sheet - Credits desc", cũng của XxAlexsmashxX.
 - Các hoạt ảnh đánh của Raging Bolt (`1021`), Gouging Fire (`1020`, kể cả Walk) và Mega Sceptile (`0254-0001`, lấy từ bộ `0254m`): hình gốc của web. Tấm shiny của chúng tô bằng `tools/sprites/shiny-sheets.js`, theo màu của các tấm shiny đã có. Chóp mào và bàn chân sau bị cắt cụt, màu mào và các mảng trắng bị thủng của Gouging Fire được vá bằng `tools/sprites/gouging-fire.js`; ngực, mào và móng trắng cùng bàn chân bị cắt của Raging Bolt bằng `tools/sprites/raging-bolt.js`, đều theo hình Idle của chúng.
 - Attack, Kick, Charge, Shoot, Hop, Hurt và Sleep của Mega Hawlucha (`0701-0001`): chưa ai vẽ, `tools/sprites/mega-hawlucha.js` dựng từ các khung Idle của chính nó (SpriteCollab), theo chuyển động của Hawlucha thường.
+- Hover của Emolga (`0587`): chưa ai vẽ, `tools/sprites/emolga-glide.js` vẽ màng dang rộng lên khung Idle của chính nó (SpriteCollab).
 
 ### Tham số hữu ích khi thử
 
