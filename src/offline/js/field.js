@@ -18,7 +18,7 @@ import { drawSwimming, loadSplashArt, sprayBehind } from '/offline/js/field-swim
 
 /** Higher than this, a Pokémon is off the ground (a hop, a jump) and may pass over anything, px. */
 const AIRBORNE_Z = 2;
-/** How high a Flying type the engine walks glides over a field (hover.js's floaters' height), px. */
+/** How high a Pokémon that crosses water in the air, but walks on land, glides over it (hover.js's floaters' height), px. */
 const GLIDE_HEIGHT = 12;
 /** The engine's own pull down on a jump (vz lost a tick). */
 const ENGINE_GRAVITY = 0.3;
@@ -87,9 +87,9 @@ function traitsOf(f) {
   };
 }
 
-/** A flier the engine walks (Scyther, Aerodactyl, Gengar…) glides low over a field instead of setting foot in its water or lava; one
- *  that swims (Gyarados) stays in the water. */
-const shouldGlide = spec => !spec.flies && !spec.soar && !spec.hover && fliesOver(spec) && !canSwim(spec);
+/** One that walks on land but crosses water in the air (Gengar, Hawlucha…) glides low over a field's water or lava instead of setting
+ *  foot in it; one that swims (Gyarados) stays in the water. */
+const shouldGlide = ({ flies, spec }) => !flies && !spec.soar && !spec.hover && fliesOver(spec) && !canSwim(spec);
 
 class BattleField {
   constructor(b, kind) {
@@ -227,10 +227,10 @@ class BattleField {
   /**
    * A fighter's own hooks on the field, once each: drawn sunk when it swims; a flier does not set down where it cannot stand (the
    * engine's wish to land waits for land, except in a cut-in: a Mega Evolution lands it); one that swims too (Lugia) bursts out of
-   * the water as it takes off; a Flying type the engine walks glides.
+   * the water as it takes off; one that walks but can cross water in the air glides.
    */
   hookFighter(f) {
-    if (f.spec && !this.hooked.has(f.spec) && (this.liquid || f.spec.types.includes('flying')) && shouldGlide(f.spec)) f.spec.hover = GLIDE_HEIGHT;
+    if (f.spec && !this.hooked.has(f.spec) && this.liquid && shouldGlide(f)) f.spec.hover = GLIDE_HEIGHT;
     if (f.spec) this.hooked.add(f.spec);
     if (this.hooked.has(f)) return;
     this.hooked.add(f);

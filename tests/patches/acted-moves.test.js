@@ -118,8 +118,8 @@ test("the engine's own moves", { timeout: 180000 }, async () => {
     assert.deepEqual(missing, [], 'every move of the list is in the engine');
     for (const [use, { whole, broken }] of Object.entries(results)) {
       assert.ok(whole.ended && broken.ended, `${use}: ends`);
-      assert.ok((whole.seen.Idle || 0) < 5, `${use}: hardly a moment of standing idle (${JSON.stringify(whole.seen)})`);
-      assert.equal(whole.then, 'Idle', `${use}: stands again after it`);
+      assert.ok((whole.seen.Idle || 0) + (whole.seen.Hover || 0) < 5, `${use}: hardly a moment of standing idle (${JSON.stringify(whole.seen)})`);
+      assert.ok(['Idle', 'Hover'].includes(whole.then), `${use}: stands, or flies on, after it (${whole.then})`);
       assert.ok(!whole.held && !broken.held, `${use}: no pose is held on after it, broken off or not`);
     }
   } finally {

@@ -22,9 +22,18 @@ const PB_STAND_IN_POSES = {
   Pain: 'Hurt', Cringe: 'Hurt',
 };
 
+/** Fliers whose Walk is steps, not flight: Dialga, Palkia, Giratina, Arceus, Kyurem, Solgaleo, Landorus's Therian Forme. */
+const PB_WALKS_ON_LEGS = new Set([483, 484, 487, 493, 646, 791, '0645-0001']);
+
 /** @returns {string} the pose the fighter plays for `pose`: its own, else a stand-in it has, else `pose` (the engine then plays Idle) */
 function pbPoseFor(fighter, pose) {
-  const { anims } = fighter.sp;
+  const { sp: { anims }, spec } = fighter;
+  // Flying with no Hover of its own: its Walk, where it beats its wings or glides; one that would step on air hangs in Idle. Named here,
+  // or the engine starts Hover again every tick and it stays on one frame.
+  if (pose === 'Hover' && !anims.Hover) {
+    const steps = PB_WALKS_ON_LEGS.has(spec.dex) || PB_WALKS_ON_LEGS.has(parseInt(spec.dex, 10));
+    return anims.Walk && !steps ? 'Walk' : 'Idle';
+  }
   let found = pose;
   while (found && !anims[found]) found = PB_STAND_IN_POSES[found];
   return found || pose;

@@ -10,7 +10,7 @@ const { PB_STAND_IN_POSES, pbPoseFor, pbHeldPoseFor, pbPlayedPose } = new Functi
 )();
 
 // Its Shoot: frames 0 to 2 wind up, 3 to 5 fire
-const fighter = (anims) => ({ sp: { anims: { Idle: {}, ...anims } } });
+const fighter = (anims, dex = '0143') => ({ sp: { anims: { Idle: {}, ...anims } }, spec: { dex } });
 const shooter = fighter({ Shoot: { hit: 2, ret: 5 }, Attack: { hit: 1, ret: 3 } });
 
 test('a pose of its own is played as asked', () => {
@@ -24,7 +24,15 @@ test('a missing one is played by the nearest it has', () => {
   assert.equal(pbPoseFor(shooter, 'SpAttack'), 'Shoot');
   assert.equal(pbPoseFor(shooter, 'MultiStrike'), 'Attack', 'by the stand-in of a stand-in it lacks too');
   assert.equal(pbPoseFor(shooter, 'RearUp'), 'RearUp', 'none fits: the engine plays Idle');
-  assert.equal(pbPoseFor(shooter, 'Hover'), 'Hover');
+});
+
+test('flying with no Hover of its own, it beats the wings of its Walk; one whose Walk is steps hangs in Idle', () => {
+  const walker = { Walk: {} };
+  assert.equal(pbPoseFor(fighter(walker, '0144'), 'Hover'), 'Walk');
+  assert.equal(pbPoseFor(fighter(walker, '0483-0001'), 'Hover'), 'Idle');
+  assert.equal(pbPoseFor(fighter(walker, '0645-0001'), 'Hover'), 'Idle', 'a tiger: its Walk is steps');
+  assert.equal(pbPoseFor(fighter({ ...walker, Hover: {} }, '0146'), 'Hover'), 'Hover');
+  assert.equal(pbPoseFor(fighter({}, '0733'), 'Hover'), 'Idle', 'no Walk either');
 });
 
 test('held, it keeps the wind-up and the shot where its own sheet has them', () => {

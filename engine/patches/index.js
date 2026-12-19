@@ -230,4 +230,10 @@ module.exports = [
     prelude: [fileOf('30-acted-moves', 'prelude.js'), fileOf('30-acted-moves', 'moves.js')],
     edits: require('./30-acted-moves/edits'),
   },
+  {
+    name: '31-flight',
+    summary: 'Pokémon that can fly, most legendaries included, spend a battle in the air and walk when they are knocked down, on Auto and on Manual.',
+    prelude: [fileOf('31-flight', 'prelude.js')],
+    edits: require('./31-flight/edits'),
+  },
 ];
