@@ -131,46 +131,90 @@ html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--a
 .teamhead.on h2 { color: var(--sel, var(--accent)); }
 .team li img.helditem { top: 32px; }   /* (under the × on its corner) */
 .stage.steering { touch-action: none; }
-#pick4 { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72); display: grid; place-items: center; }
-#pick4 .box { background: var(--panel); border: 1px solid var(--line); padding: 18px; border-radius: 12px; width: min(640px, 94vw); }
-#pick4 .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
-#pick4 .row > * { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; padding: 6px; border-radius: 8px; }
-#pick4 .row img, #pick4 .row canvas { width: 56px; height: 56px; image-rendering: pixelated; }
-#pick4 .row button[aria-pressed=true] { outline: 2px solid var(--accent); background: var(--panel2); }
-/* before a battle on a field (field-roulette.js): the roulette's tiles, the field's name and effects, your lead picked for it;
-   in a box that scrolls when a short (sideways phone) screen cannot hold it */
-#fieldRoll, #fieldLead { position: fixed; inset: 0; z-index: 50; display: flex; overflow: auto; padding: 10px; background: rgba(0,0,0,.78); }
-:is(#fieldRoll, #fieldLead) .box { display: grid; gap: 12px; justify-items: center; width: min(560px, 94vw); margin: auto; padding: 16px; box-sizing: border-box;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: center; }
-#fieldRoll .title { font-family: 'Pixel', monospace; font-size: 13px; letter-spacing: 1px; }
-#fieldRoll .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-#fieldRoll .tile { display: grid; place-items: center; gap: 4px; padding: 10px 4px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 13px;
-  opacity: .5; transition: opacity .08s, transform .08s; }
-#fieldRoll .tile i { font-style: normal; font-size: 28px; line-height: 1; }
-#fieldRoll .tile.lit { opacity: 1; border-color: var(--fc); box-shadow: 0 0 14px var(--fc); transform: scale(1.05); }
-#fieldRoll .tile.won { animation: fieldwon .5s ease-out 2; }
-@keyframes fieldwon { 50% { transform: scale(1.14); } }
-#fieldRoll .info { width: 100%; }
-.fieldbanner { width: 100%; box-sizing: border-box; padding: 8px 12px; border-left: 4px solid var(--fc); border-radius: 8px; background: var(--panel2); text-align: left; }
-.fieldbanner b { font-size: 15px; }
-.fieldbanner p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-#pick4 .fieldbanner { margin-bottom: 10px; }
-#fieldLead .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-#fieldLead .leadcard { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 104px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px;
-  background: var(--panel2); font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform .1s; }
-#fieldLead .leadcard:is(:hover, :focus-visible) { outline: 2px solid var(--accent); transform: translateY(-2px); }
-:is(#fieldLead, #pick4) :is(.leadcard, .row) :is(img, canvas) { width: 56px; height: 56px; image-rendering: pixelated; }
-.fieldnote { color: var(--muted); font-size: 10.5px; line-height: 1.25; }
+/* before a battle (map-select.js): the map wheel, then the map it stopped on with your Pokémon to pick from. On a sideways phone
+   each is laid out in two columns, so nothing has to be scrolled to */
+.mapshade { position: fixed; inset: 0; z-index: 50; display: flex; overflow: auto; overscroll-behavior: contain; outline: none; background: rgba(5,6,9,.88);
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+.mapshade .box { box-sizing: border-box; margin: auto; }
+.mapshade .no { padding: 3px 14px 4px; background: var(--red); color: #fff; clip-path: var(--slant); font: italic 800 18px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+#mapWheel { --s: min(620px, 92vw, 100dvh - 200px); overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; animation: mapfade .25s;
+  background: radial-gradient(circle at 50% 46%, rgba(58,64,82,.9), rgba(11,12,16,.96) 62%); transition: opacity .26s; }
+#mapWheel .box { display: grid; justify-items: center; gap: 12px; transition: transform .26s ease-in; }
+#mapWheel.gone { opacity: 0; pointer-events: none; }
+#mapWheel.gone .box { transform: scale(1.12); }
+#mapWheel .title { margin: 0 0 26px; font: italic 800 26px/1 var(--display); text-transform: uppercase; letter-spacing: .06em; }
+#mapWheel .wheel { position: relative; width: var(--s); height: var(--s); border-radius: 50%; box-shadow: 0 0 0 5px #2c303b, 0 0 0 8px #0b0c10, 0 20px 70px #000; }
+#mapWheel .disc { display: block; width: 100%; height: 100%; border-radius: 50%; will-change: transform; }
+#mapWheel .hub { position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: calc(var(--hub) * 100%); aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #0b0c10; border-radius: 50%;
+  background-color: var(--panel); box-shadow: 0 0 0 2px var(--accent), 0 4px 24px rgba(0,0,0,.8), inset 0 0 26px rgba(0,0,0,.55); }
+#mapWheel .arrow { position: absolute; left: 50%; top: -35px; width: 34px; height: 46px; transform: translateX(-50%); transform-origin: 50% 20%; filter: drop-shadow(0 3px 3px rgba(0,0,0,.75)); }
+#mapWheel .arrow::before { content: ''; position: absolute; inset: 0; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 42%, 50% 100%, 0 42%); }
+#mapWheel .arrow::after { content: ''; position: absolute; inset: 3px 3px 5px; background: linear-gradient(180deg, #ff5a61, var(--red) 55%, #a5141b); clip-path: polygon(0 0, 100% 0, 100% 42%, 50% 100%, 0 42%); }
+#mapWheel .now { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 66px; margin-top: 6px; text-align: center; }
+#mapWheel .now b { padding: 2px 14px 3px; background: var(--panel2); clip-path: var(--slant); color: var(--accent); font: italic 800 17px/1.15 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+#mapWheel .now span { font: italic 800 30px/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+#mapWheel .hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+#mapWheel.won .now b { background: var(--red); color: #fff; }
+#mapWheel.won .now { animation: mapwon .45s cubic-bezier(.2,1.6,.4,1); }
+#mapWheel.won .hub { animation: maphub .7s ease-out 2; }
+#mapWheel.won .hint { visibility: hidden; }
+@keyframes mapfade { from { opacity: 0; } }
+@keyframes mapwon { from { transform: scale(.7); } }
+@keyframes maphub { 40% { box-shadow: 0 0 0 5px var(--accent), 0 0 50px 8px rgba(255,210,63,.65), inset 0 0 26px rgba(0,0,0,.2); } }
+#mapIntro .box { display: grid; width: min(760px, 100%); background: var(--panel); clip-path: var(--cut); animation: mapin .38s cubic-bezier(.2,.9,.3,1.1); }
+#mapIntro .mappic { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; max-height: 42dvh; margin: 0; background: var(--mc); }
+#mapIntro .mappic img { display: block; width: 100%; height: 100%; object-fit: cover; animation: mapzoom 1.6s cubic-bezier(.1,.7,.2,1); }
+#mapIntro figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 46px 16px 12px; background: linear-gradient(transparent, rgba(11,12,16,.92) 70%); }
+#mapIntro figcaption strong { font: italic 800 clamp(24px, 5vw, 36px)/1 var(--display); text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+#mapIntro figcaption span { color: #d5d8e0; font-size: 14px; }
+#mapIntro .mapinfo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 12px 16px; border-left: 4px solid var(--mc); background: var(--panel2); }
+#mapIntro .mapinfo p { flex: 1 1 300px; margin: 0; font-size: 14px; line-height: 1.45; }
+#mapIntro .effect { padding: 3px 10px; background: rgba(255,255,255,.08); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+#mapIntro .effect.on { background: var(--mc); color: #10131a; }
+#mapIntro .mapchoose { display: grid; gap: 10px; padding: 14px 16px 0; min-width: 0; }
+#mapIntro h3 { margin: 0; text-align: center; font: italic 800 18px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+#mapIntro .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; }
+html #mapIntro button.mapcard { position: relative; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 104px; min-height: 0; padding: 10px 6px 8px; background: var(--panel2); box-shadow: none; clip-path: var(--cut);
+  color: var(--text); font: 700 12.5px/1.2 Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+html #mapIntro button.mapcard:hover { background: #2a2e39; }
+html #mapIntro button.mapcard[aria-pressed=true] { background: #2a2e39; box-shadow: inset 0 0 0 2px #fff, inset 0 -5px 0 var(--red); }
+html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+#mapIntro :is(.mapcard, .foes) :is(img, canvas) { width: 56px; height: 56px; image-rendering: pixelated; }
+#mapIntro .order { position: absolute; left: 0; top: 0; min-width: 24px; padding: 4px 0; background: var(--red); color: #fff; font: italic 800 16px/1 var(--display); text-align: center; }
+#mapIntro .order:empty { display: none; }
+#mapIntro .foes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#mapIntro .foes span { display: grid; place-items: center; padding: 3px; background: var(--panel2); }
+#mapIntro .foes :is(img, canvas) { width: 44px; height: 44px; }
+#mapIntro .go { position: sticky; bottom: calc(-1 * max(10px, env(safe-area-inset-bottom))); display: flex; justify-content: flex-end; gap: 10px; margin: 0 -16px; padding: 10px 16px 14px; background: var(--panel); }
+#mapIntro .go .primary { flex: 0 1 280px; }
+.fieldnote { color: var(--muted); font-size: 10.5px; font-weight: 600; line-height: 1.25; }
 .fieldnote.good { color: #7ee08a; }
 .fieldnote.bad { color: #ff9a8a; }
-@media (max-height: 520px) and (orientation: landscape) {   /* (a sideways phone: the six tiles on one row, the box wider) */
-  :is(#fieldRoll, #fieldLead) .box { width: min(760px, 96vw); gap: 8px; padding: 10px 14px; }
-  #fieldRoll .tiles { grid-template-columns: repeat(6, 1fr); }
-  #fieldRoll .tile { padding: 6px 2px; font-size: 11.5px; }
-  #fieldRoll .tile i { font-size: 22px; }
-  .fieldbanner p { font-size: 11.5px; line-height: 1.35; }
-  #fieldLead .fieldbanner p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* (read in full on the roulette) */
+@keyframes mapin { from { opacity: 0; transform: translateY(26px) scale(.96); } }
+@keyframes mapzoom { from { transform: scale(1.18); } }
+@media (max-width: 480px) {
+  #mapIntro .mappic { aspect-ratio: 2 / 1; }
+  #mapIntro .mapinfo p { font-size: 13px; line-height: 1.4; }
+  #mapIntro .foes { gap: 4px; }
+  #mapIntro .foes :is(img, canvas) { width: 42px; height: 42px; }
 }
+@media (max-height: 520px) and (orientation: landscape) {
+  #mapWheel { --s: min(52vw, 100dvh - 66px); }
+  #mapWheel .box { grid-template: "wheel title" auto "wheel now" auto "wheel hint" auto / auto minmax(0, 1fr); align-content: center; gap: 8px 34px; width: min(820px, 100%); padding-top: 30px; }
+  #mapWheel .wheel { grid-area: wheel; }
+  #mapWheel .title { align-self: end; margin: 0 0 6px; }
+  #mapIntro .box { grid-template: "pic choose" auto "info choose" 1fr / minmax(0, 44%) minmax(0, 1fr); width: min(900px, 100%); }
+  #mapIntro .mappic { grid-area: pic; max-height: 52dvh; }
+  #mapIntro .mapinfo { grid-area: info; padding: 8px 12px; }
+  #mapIntro .mapinfo p { font-size: 12.5px; line-height: 1.35; }
+  #mapIntro .mapchoose { grid-area: choose; align-content: start; gap: 6px; padding-top: 8px; }
+  html #mapIntro button.mapcard { width: calc((100% - 16px) / 3); padding: 6px 4px; }
+  #mapIntro .mapcard :is(img, canvas) { width: 42px; height: 42px; }
+  #mapIntro .foes :is(img, canvas) { width: 32px; height: 32px; }
+  #mapIntro .go { padding: 4px 16px 8px; }
+  html #mapIntro .go button { min-height: 40px; padding-block: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .mapshade, .mapshade * { animation: none !important; } }
 /* before a battle: both teams' cards face down, turned over one by one; your team on the blue half, the other on the red */
 :root { --hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48'%3E%3Cpath d='M14 0L28 8V24L14 32L0 24V8ZM14 32V48' fill='none' stroke='%23fff' stroke-opacity='.1' stroke-width='1.4'/%3E%3C/svg%3E"); }
 @font-face { font-family: 'Pixel'; src: url(/assets/fonts/PressStart2P.ttf); font-display: block; }

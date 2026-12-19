@@ -8,9 +8,9 @@ import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
 import { floats, installHover } from '/offline/js/hover.js';
 import { installField } from '/offline/js/field.js';
-import { FIELD_ARENA } from '/offline/js/field-data.js';
 import { leadForField } from '/offline/js/field-fit.js';
-import { fieldBanner, fitNote, pickLead, rollField } from '/offline/js/field-roulette.js';
+import { allMaps } from '/offline/js/map-data.js';
+import { introduceMap, spinForMap } from '/offline/js/map-select.js';
 import { installDefense } from '/offline/js/defense.js';
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/offline/js/hunger-switch.js';
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/offline/js/gulp-missile.js';
@@ -955,22 +955,20 @@ async function startBattle() {
   const fill = (i, n) => take(n, picks(i).slice(0, n));
   const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
-  // the field roulette (field.js), in 2D with two sides facing (not a Free-for-all): each bot leads with the one that suits it best
-  const field = !view3d && fmt !== 'ffa' ? await rollField() : null;
+  // the map wheel: every map that suits the battle. A battle field (field.js) is for 2D with two sides facing (not a Free-for-all):
+  // each bot leads with the one that suits it best
+  const map = await spinForMap(allMaps(E.ARENAS).filter(m => !m.field || (!view3d && fmt !== 'ffa'))), { field, arena } = map;
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
     return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more };
   };
-  let mons = [...team.mons], foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
-  if (fmt === 'pick4') {   // (both bring six and see the other's; four go in: you choose yours, the bot picks at random)
-    const four = await pickFour(foe, field);
-    if (!four) return showBuilder();
-    mons = four; foe = pick(foe, 4);
-  } else if (field && fmt !== 'dbl' && fmt !== 'tag' && mons.length > 1) {   // (a field, one out at a time: you pick who goes out first)
-    const led = await pickLead(mons, field, k => ({ name: INFO[k].name, art: portrait(k), mon: fitMon(k) }));
-    if (!led) return showBuilder();
-    mons = led;
-  }
+  let foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
+  // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random
+  const four = fmt === 'pick4', cardOf = k => ({ name: INFO[k].name, art: portrait(k), mon: fitMon(k) });
+  const chosen = await introduceMap(map, { mine: team.mons, count: four ? 4 : fmt === 'dbl' ? 2 : 1, foe: four ? foe : null, cardOf });
+  if (!chosen) return showBuilder();
+  const mons = four ? chosen : [...chosen, ...team.mons.filter(k => !chosen.includes(k))];
+  if (four) foe = pick(foe, 4);
   const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
   const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
@@ -983,7 +981,6 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
-  const arena = field ? FIELD_ARENA : pick(E.ARENAS, 1)[0].key;
   if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena, all of it on the screen)
     if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = ARENA_GROWTH_2D;
     teams.arenaUpright = PHONE_UPRIGHT.matches;
@@ -1113,25 +1110,6 @@ const won = g => g.fmt === 'ffa' ? !g.b.royale?.out?.includes(0) && g.E.winnerSi
 
 // a Pokémon as field-fit.js reads it: its types, dex, and whether it floats over the field (Levitate, a floater)
 const fitMon = k => ({ types: INFO[k].types, dex: INFO[k].dex, flies: INFO[k].ability === 'Levitate' || floats(INFO[k].dex) });
-
-// Pick 4: your six and the bot's six; four of yours go in, in the order picked
-function pickFour(foe, field) {
-  return new Promise(done => {
-    const box = el('div', 'box'), mineRow = el('div', 'row'), go = el('button', 'primary', 'Vào trận'), back = el('button', 'ghost', 'Huỷ'), chosen = [];
-    const wrap = el('div'); wrap.id = 'pick4'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Pick 4');
-    const card = (k, tag = 'span') => { const c = el(tag), note = field && tag === 'button' && fitNote(field, fitMon(k)); c.append(portrait(k), el('span', '', INFO[k].name)); if (note) c.append(note); return c; };
-    const draw = () => { go.disabled = chosen.length !== 4; go.textContent = `Vào trận (${chosen.length}/4)`;
-      [...mineRow.children].forEach((b, i) => { const n = chosen.indexOf(team.mons[i]); b.setAttribute('aria-pressed', String(n >= 0)); b.children[1].textContent = (n >= 0 ? `${n + 1}. ` : '') + INFO[team.mons[i]].name; }); };
-    for (const k of team.mons) { const b = card(k, 'button'); b.type = 'button'; b.onclick = () => { const n = chosen.indexOf(k); n >= 0 ? chosen.splice(n, 1) : chosen.length < 4 && chosen.push(k); draw(); }; mineRow.append(b); }
-    const end = v => { wrap.remove(); done(v); };
-    go.onclick = () => end([...chosen]); back.onclick = () => end(null);
-    const foeRow = el('div', 'row'); foeRow.append(...foe.map(k => card(k)));
-    const btns = el('div', 'row'); btns.append(go, back);
-    if (field) box.append(fieldBanner(field));
-    box.append(el('b', '', 'Đội của đối thủ'), foeRow, el('b', '', 'Chọn 4 con của bạn (con đầu tiên ra trước)'), mineRow, btns);
-    wrap.append(box); document.body.append(wrap); draw(); mineRow.firstChild?.focus();
-  });
-}
 
 // Before a battle: every team's cards dealt face down, turned over one at a time, a side each in turn, under a VS. A click or a
 // key turns the rest at once. Your team on top (with your Tag team ally), the others below. Resolves with the screen, which stays
@@ -1670,7 +1648,7 @@ function drawControls(g) {
   }
   showTag($('wxTag'), g.weather.status(), 'Thời tiết');   // (the weather out and the time it has left; its effects on hover)
   showTag($('timeTag'), g.dayNight.status(), 'Thời gian');   // (day or night, when a legend brought one)
-  showTag($('fieldTag'), g.field?.status() || null, 'Sàn đấu');   // (the field the roulette picked)
+  showTag($('fieldTag'), g.field?.status() || null, 'Sàn đấu');   // (the field the map wheel stopped on)
   const rh = ringHere(g);   // (summoning rings: a button of its own next to Prison Bottle, naming what a press would do, or what they do)
   $('ringBtn').hidden = !rh;
   if (rh) {

@@ -53,9 +53,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     await page.evaluate(`[...document.querySelectorAll('#views button')].find(b => b.textContent === '2D')?.click()`);
     await until(`!document.getElementById('findBtn').disabled`, 120000);
-    await page.evaluate(`window.__r = Math.random; Math.random = () => 0.999; true`);
+    await page.evaluate(`window.__r = Math.random; Math.random = () => 0.04; true`); // (the map wheel stops on map 3, the plain stadium)
     await click('#findBtn');
-    const step = async () => page.evaluate(`(() => { const sh = document.querySelector('#fieldRoll'); if (sh) { Math.random = window.__r; sh.querySelector('.tiles') && sh.click(); const go = sh.querySelector('button.primary'); if (go && !go.hidden) go.click(); } document.querySelector('#fieldLead .leadcard')?.click(); return [!!sh, !!document.querySelector('#fieldLead'), !!window.__game]; })()`);
+    const step = async () => page.evaluate(`(() => { const wheel = document.querySelector('#mapWheel'), go = document.querySelector('#mapIntro .go .primary'); if (wheel) { Math.random = window.__r; wheel.click(); } go?.click(); return [!!wheel, !!go, !!window.__game]; })()`);
     for (let i = 0; i < 20; i++) { console.log(JSON.stringify(await step())); await sleep(500); if (await page.evaluate(`!!(window.__game && __game.b)`)) break; }
     await until(`!!(window.__game && __game.b && __game.b.phase === 'fight' && __game.b.fighters[1])`, 120000);
     await page.evaluate(`(() => { const b = __game.b; for (const t of [...b.teams, ...(b.rk?.sides || [])]) { t.lastSwitch = 1e12; t.enteredAt = 1e12; } for (const f of b.fighters) { f.think = () => {}; b.abort(f); } return true; })()`);

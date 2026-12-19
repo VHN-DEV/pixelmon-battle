@@ -1,14 +1,11 @@
 // The battle fields' names, colours and effects as the page shows them, and the numbers of their rules. Data only: field.js runs
-// the rules, field-roulette.js and main.js show the names and effects.
+// the rules, map-data.js and main.js show the names and effects.
 
 /** The Silver Conference stadium every field is laid on: a plain floor with the trainers at both ends, as the anime's
- *  Pokémon League stadiums whose field the roulette picks. */
+ *  Pokémon League stadiums whose field a roulette picks. */
 export const FIELD_ARENA = 'silverconf';
 
-/** What the roulette can land on: the five fields, or a plain battle on a random arena (null). */
-export const ROULETTE = ['water', 'ice', 'lava', 'rock', 'grass', null];
-
-/** Each field as the page shows it: name, icon, colour (the tag's border, the roulette tile), effects (the tag's hover text). */
+/** Each field as the page shows it: name, icon, colour (the tag's border, its slice of the map wheel), effects (the tag's hover text). */
 export const FIELDS = {
   water: {
     name: 'Sân nước',
@@ -46,9 +43,6 @@ export const FIELDS = {
       'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa.',
   },
 };
-
-/** The roulette's tile for a plain battle. */
-export const PLAIN_FIELD = { name: 'Sân thường', icon: '🏟', color: '#b8b8c8', help: 'Sân đấu ngẫu nhiên, không có hiệu ứng gì.' };
 
 /** The rules' numbers (ticks: 60 a second). */
 export const FIELD_RULES = {
