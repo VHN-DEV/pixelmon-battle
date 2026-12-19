@@ -1,0 +1,83 @@
+# Pokémon còn thiếu hoạt ảnh — ghi chú để bổ sung sau
+
+Kiểm tra ngày 2026-12-15, trên toàn bộ roster (1204 mục, không tính skin).
+
+**Cách kiểm tra:** với mỗi con, đọc `public/assets/sprites/<dex>/AnimData.xml` và lần theo `CopyOf`. Một hoạt ảnh chỉ được tính là có khi tìm thấy tấm sprite của nó ở một trong hai nơi:
+- `assets/sprites/<dex>/<Tên>-Anim.png`
+- `public/baked2/<dex>/<Tên>.png`
+
+Tên file có thể có tiền tố `v2`. Đã đối chiếu 40 con với dữ liệu engine thực sự nạp khi chơi (`E.loadRankedAssets`): khớp 40/40.
+
+**Tiêu chí "chưa thật sự động":**
+- đứng yên (Idle) chỉ có 1 khung hình;
+- không có hoạt ảnh đi (Walk);
+- không có hoạt ảnh tấn công nào (Attack, Strike, Swing, Shoot, Charge…).
+
+Kết quả: **31 con** chưa đạt. Đã sửa 7 con (nhóm A, Therian và Stunfisk), còn 24.
+
+## A. Sửa được ngay từ SpriteCollab (cùng nét vẽ, giấy phép rõ) — **đã làm 2026-12-15**
+
+Game chỉ có tư thế đứng yên, trong khi SpriteCollab đã có đủ bộ.
+
+Đã tải các tấm còn thiếu vào `public/assets/sprites/<dex>/` và điền tên file vào `public/assets/sprites/anims.json`. Bảng này đã có sẵn kích thước khung và thời lượng; chúng khớp đúng với bản SpriteCollab hiện tại.
+
+| Pokémon | Dex | Game đang có | SpriteCollab có |
+|---|---|---|---|
+| Zubat | 0041 | Idle 8 khung, Walk 8 | thêm Attack 11, Hurt, Sleep (13 hoạt ảnh) |
+| Gastly | 0092 | Idle 6 | thêm Walk 12, Attack 13, Hurt, Sleep (13) |
+| Haunter | 0093 | Idle 4 | thêm Walk 10, Attack 12, Hurt, Sleep (13) |
+| Duskull | 0355 | Idle 6 | thêm Walk 8, Attack 10, Hurt, Sleep (14) |
+
+## B. Bổ sung được từ kho PowerCristal
+
+Kho nằm ở `C:\Users\Asus\Downloads\PowerCristal - PMD custom sprites`.
+
+> Giấy phép "No License": tác giả giữ toàn quyền. Nên xin phép tác giả trước khi phát hành công khai, và ghi công trong README (như Tornadus/Thundurus Therian).
+
+- **Stunfisk (0618) — đã làm 2026-12-15:** có Idle, Walk, Attack, Shoot, Hurt, Sleep cắt từ tấm PowerCristal (giữ Rotate của SpriteCollab).
+- **Pokémon mới — đã làm 2026-12-15:** Amoonguss (0591), Bouffalant (0626), Crustle (0558), Frillish (0592, bản xanh), Zebstrika (0523). SpriteCollab chưa có hình nào của 5 con này. Công cụ cắt: `tools/sprites/powercristal.js` (kế hoạch cắt trong `powercristal.json`). Frillish hồng (cái) còn trong tấm, chưa dùng.
+- **Dạng mới — đã làm 2026-12-15:**
+  - Keldeo Resolute (0647-0001): cơ chế đặc trưng Resolute Form, tự hoá khi máu < 50%, một lần mỗi trận. Chưa làm chiêu Secret Sword (game chưa có).
+  - Mewtwo Armored (0150-0006) và Mewtwo khoác áo choàng (0150-0007): skin của Mewtwo, chỉ khác hình.
+- **Tornadus/Thundurus Therian (0641-0001, 0642-0001):**
+  - Tấm gốc chỉ có 1 khung đứng yên và 1 khung bị đánh mỗi hướng.
+  - Đã sửa 2026-12-15: đứng yên dùng lại khung "di chuyển" (Walk, 3 và 2 khung), vì chúng luôn bay.
+
+Không dùng từ kho này:
+- các tấm Shiny: game đã có shiny;
+- tấm Kyurem: ảnh JPEG bị nhòe, các dạng đã có;
+- tấm Groudon+Kyogre: bản tô màu tự chế;
+- Darmanitan Zen: PowerCristal cũng chỉ có 1 khung;
+- các dạng Genesect, Sawsbuck, Meloetta, Landorus, Magikarp: game đã có.
+
+## C. Chưa có nguồn: cả game lẫn SpriteCollab chỉ có Idle 1 khung (và Rotate)
+
+Chờ SpriteCollab cập nhật hoặc tìm nguồn khác.
+
+| Pokémon | Dex | Đang có |
+|---|---|---|
+| Aromatisse | 0683 | Idle 1, Rotate |
+| Toucannon | 0733 | Idle 1, Rotate |
+| Dolliv | 0929 | Idle 1, Rotate |
+| Grafaiai | 0945 | Idle 1, Rotate |
+| Ting-Lu | 1003 | Idle 1, Rotate |
+| Iron Treads | 0990 | Idle 1, Sleep, Rotate |
+| Copperajah | 0879 | Idle 1, Walk, Rotate (không có tấn công) |
+| Toedscool | 0948 | Idle 1, Walk, Sleep, Swing, Double, Rotate |
+| Chimecho Mega (+ màu khác) | 0358-0001, 0358-0003 | Idle 1, Rotate |
+| Scrafty Mega | 0560-0001 | Idle 1, không có Hurt |
+| Eternatus Eternamax | 0890-0001 | Walk 1 khung, không có Hurt, Sleep |
+
+Đã bổ sung ngày 2026-12-18: Raging Bolt và Gouging Fire (bộ gốc của web; Gouging Fire còn thiếu Sleep, web cũng chưa có), Sceptile Mega (bộ `0254m` của web), Mega Hawlucha (dựng từ khung của chính nó bằng `tools/sprites/mega-hawlucha.js`).
+
+## D. Chỉ thiếu đứng yên (Idle 1 khung), các hoạt ảnh khác đủ
+
+SpriteCollab cũng chỉ có 1 khung. Khi đứng yên trông bất động, còn lúc đi và đánh vẫn bình thường:
+
+Persian (0053), Persian Alola (0053-0001), Arcanine (0059), Arcanine Hisui (0059h), Sudowoodo (0185), Liepard (0510), Darmanitan Zen (0555-0001), Rillaboom (0812), Iron Thorns (0995).
+
+Liepard có bản PowerCristal với 2 khung đứng yên, nhưng khác nét vẽ với các hoạt ảnh còn lại.
+
+## E. Lỗi nhỏ: chỉ thiếu bị đánh (Hurt) hoặc ngủ (Sleep)
+
+Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'd (0865), Stonjourner (0874), Arctovish (0883), Orthworm (0968, không có Hurt), Mega Slowbro (0080-0002, 0080-0004), Mega Sharpedo (0319-0001).

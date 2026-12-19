@@ -1,0 +1,184 @@
+# Nâng cấp một Pokémon bằng sheet trong docs/battle
+
+Cách đã làm với Lugia (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Mewtwo, Shadow Mewtwo, Pikachu, Snivy, Snorlax, Talonflame, Zeraora… Những sheet còn thiếu có link trong `can-tai.txt`.
+
+Thư mục `docs/` không lên git, nên tài liệu này, các sheet và các công cụ trong `docs/battle/cong-cu/` chỉ có trên máy.
+
+## 1. Nguyên tắc đã chốt
+
+1. **Một bản duy nhất, không tách skin.** Skin riêng chỉ có một hướng nhìn và trông kém cân đối hơn hình PMD.
+2. **Thân PMD giữ cho lúc đứng, đi, bay.** Tư thế của sheet chỉ dùng cho đòn đánh thường và chiêu mới.
+3. **Chiêu engine đang có thì giữ nguyên hiệu ứng.** Hiệu ứng của sheet thành **chiêu mới**: chiêu có trong game Pokémon mà engine chưa có. Nhờ vậy không mất hiệu ứng nào.
+4. **Dùng hết sheet.** Mỗi hàng của sheet phải có chỗ dùng, hoặc có lý do bỏ ghi ở mục 8.
+5. **Chiêu mới chỉ thêm cho chế độ dựng đội**, không thêm vào Adventure.
+6. **Skin cùng dáng (Shadow, shiny…) được đổi màu theo**, không cắt lại.
+
+## 2. Các bước
+
+| Bước | Việc | Kiểm tra xong bằng |
+|---|---|---|
+| 1 | Xem sheet, lập bảng "hàng nào dùng vào đâu" (mục 3) | Không còn hàng nào chưa có chỗ |
+| 2 | Cắt tư thế, đổi màu (mục 4) | Xem bảng xếp tư thế đủ hướng, đủ màu |
+| 3 | Cắt hiệu ứng thành atlas (mục 5) | Xem ảnh atlas, không dính viền và chữ |
+| 4 | Đòn đánh thường (mục 6) | `tests/patches/basic-attacks.test.js` |
+| 5 | Chiêu mới (mục 7) | Test kiểu `tests/patches/lugia-moves.test.js`, và ảnh chụp từng chiêu |
+| 6 | Ghi nguồn trong README, chạy `npm test`, commit | Tất cả test qua |
+
+Công cụ có sẵn (chạy từ thư mục gốc của dự án, cách dùng ghi ở đầu mỗi file):
+
+| File trong `docs/battle/cong-cu/` | Để làm gì |
+|---|---|
+| `do-khung.js` | Dò khung `[x, y, w, h]` của từng hình trong một vùng sheet, kèm ảnh phóng to có viền đỏ |
+| `xep-tu-the.js` | Xếp các hàng tư thế đã cắt lên nền xanh để soi lỗi cắt và màu |
+| `chup-chieu.js` | Chụp một chiêu trong trận thật ở từng tick (có shiny, có skin) |
+| `dau-thu.js` | Cho bot đánh 8 trận: chiêu nào được dùng, gây bao nhiêu sát thương, có lỗi không |
+| `tim-engine.js` | Tìm một đoạn chữ trong engine (file nén một dòng), in kèm phần xung quanh |
+
+## 3. Đọc sheet
+
+Các sheet của XxAlexsmashxX theo bộ đòn Smash: Attacks, Tilt, Smash, Aerial, B, Grab, Taunt, Rolling, Guarding, Win, Final Smash. Bên phải thường còn khung cỡ lớn và hiệu ứng để riêng.
+
+Lugia đã chia như sau:
+
+| Phần của sheet | Dùng làm |
+|---|---|
+| Attacks, Tilt, Down Tilt, Up Tilt, Aerial, Down + A | Đòn đánh thường |
+| Rolling, khung lượn cỡ lớn | Né và lao tới |
+| Final Smash, các chiêu B, Smash, Up + A, Grab | Chiêu mới |
+| Guarding | Safeguard |
+| Taunt | Tiếng kêu của Psychic Noise và Whirlwind |
+| Win | Tư thế thắng (tự chạy nếu có tư thế tên `Win`) |
+
+Xem kỹ hình trước khi đặt tên chiêu. Hàng "xoáy thân" của Lugia từng bị hiểu nhầm là tia bắn, thật ra là thân Lugia xoay và lao tới.
+
+## 4. Tư thế
+
+Mẫu: `tools/sprites/lugia-smash.js`. Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt.
+
+- **Nơi lưu:** một dex riêng có đuôi `s` (`0249s`), gồm `public/baked2/<dex>s/<Tư thế>.png`, `public/baked2/<dex>s.json` (điểm đầu, tay, bóng), bản `shiny/`, và bảng khung trong `public/adventure/anims.json` (loài của `species.json`) hoặc `public/assets/sprites/anims.json` (loài của web).
+- **Nối vào loài:** thêm một dòng trong `PB_EXTRA_POSES` ở `engine/patches/25-sheet-art/prelude.js`. Từ đó chiêu gọi được `f.play('TênTưThế')`.
+- **Hướng:** engine cần 8 hàng hướng. Tư thế vẽ ngang dùng cho DownRight và Right, lật lại cho Left và DownLeft. Bốn hướng còn lại lấy khung PMD của một động tác gần giống (`pmd`). Tư thế nhìn thẳng (`viewer`) dùng cho cả 8 hướng.
+- **Màu:** sheet dùng màu PMD bị làm tròn xuống bội số của 8. `lugia-smash-colours.js` học bảng màu bằng cách so từng điểm ảnh của hình PMD thường với hình shiny hoặc Shadow. Cách này chỉ đúng khi các bản đó vẽ giống nhau từng điểm ảnh; công cụ báo lỗi nếu khác kích thước.
+- **Viền:** engine vẽ viền 1 px quanh thân. Không viền quanh vệt, nước, băng, đất.
+- **Cỡ thật:** tư thế mới dùng chung cỡ của loài trong `engine/patches/02-mon-size/heights.js`. Đừng thêm dex có đuôi `s` vào đó. Nếu khung của sheet vẽ to hoặc nhỏ hơn PMD thì chỉnh lúc cắt, nếu không Pokémon sẽ phình ra rồi co lại mỗi khi đổi dáng. Khung bay cỡ lớn và khung xoắn mình của Lugia vẽ to gấp rưỡi: `shrink` trong `tools/sprites/sheets.js` thu chúng lại theo `LARGE_SCALE` (0,7). Cách đo: so chiều dài từ đầu đến đuôi và số điểm ảnh thân với Hover/Idle cùng hướng. Nhớ cả hình thân nằm trong tấm hiệu ứng (`spin`), không chỉ tấm tư thế.
+
+**Tên tư thế không được trùng tên engine đang dùng.** Engine tự chạy bất kỳ động tác nào nó biết tên, nên đặt `Roar`, `RearUp` hay `Stomp` sẽ làm đổi chiêu cũ. Trước khi đặt, tra cả hai dạng: `tim-engine.js 'anims.TênTưThế'` và `tim-engine.js '"TênTưThế"'`.
+
+## 5. Hiệu ứng
+
+Mẫu: `tools/sprites/lugia-smash-fx.js`. Nó cắt các mảnh thành `public/assets/fx/<tên>.png` và `.json`, mỗi mảnh là `[x, y, w, h, tâm x, tâm y]`.
+
+Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `engine/patches/25-sheet-art/fx-atlas.js`:
+
+| Hàm | Vẽ gì |
+|---|---|
+| `pbFxFrame(list, t, ticks)` | Chọn khung, chạy lặp |
+| `pbFxOnce(list, u)` | Chọn khung, chạy một lần (`u` từ 0 đến 1) |
+| `pbFxPieceAt(ctx, piece, at, k, …)` | Vẽ một mảnh, có xoay, mờ, lật |
+| `pbFxBeam(ctx, from, to, k, …)` | Vẽ tia: phần ở miệng, thân lặp, phần đầu tia |
+| `pbFxBurst(b, frames, at, …)` | Vụ nổ hay bắn tung một lần rồi tự mất |
+
+Đặt tâm của quả cầu ở giữa, tâm của tia trên đường tia, tâm của cột và cơn lốc ở giữa cạnh dưới.
+
+**Quả cầu tích tụ** phải ở trước miệng, không che đầu, và to dần đều từ một chấm. **Tia** vẽ từ `user.pt('head')` nên dính miệng; khung tư thế phải đứng yên lúc bắn (`pbLsHold`).
+
+**Dãy khung "nhỏ → nở → vỡ"** là vòng đời của một vòng (hay một sóng), không phải hoạt ảnh lặp. Đừng dán một vòng vào thân rồi lặp mấy khung giữa: hãy thả nhiều vòng dọc đường bay, mỗi vòng chạy trọn dãy khung một lần và đứng yên chỗ nó sinh ra. Khi đó tự nhiên có vòng nhỏ ở mỏ, vòng rộng quanh thân, vòng vỡ sau đuôi. Nửa xa của vòng vẽ sau thân, nửa gần vẽ trước thân, nhờ vậy thấy thân chui qua vòng. Mẫu: `pbLsRing`, `pbLsRingTrail` trong `engine/patches/21-lugia-moves/close-moves.js`.
+
+## 6. Đòn đánh thường
+
+Phần chung ở `engine/patches/24-basic-attacks/prelude.js`. Cho loài mới:
+
+1. Tạo file `<loài>.js` cạnh `lugia.js`, gồm danh sách đòn: `{ anim, type, power, hits: [[khung, phần sát thương, lực đẩy]] }`. Tổng phần sát thương của một đòn phải bằng 1.
+2. Thêm loài vào `PB_BASIC_ATTACKS` (hiện nằm ở cuối `lugia.js`), và thêm file vào `engine/patches/index.js`.
+
+Các lựa chọn của một đòn:
+
+| Trường | Nghĩa |
+|---|---|
+| `air`, `ground` | Chỉ dùng khi đang bay, hoặc khi đang đứng |
+| `up` | Ưu tiên khi đối thủ ở cao hơn |
+| `push` | Ưu tiên khi chiêu kế tiếp cần khoảng cách |
+| `reach` | Tầm đánh riêng, đánh tại chỗ |
+| `effect` | Hiệu ứng thêm lúc trúng (băng, gió…) |
+| `fx`, `sfx`, `cat` | Kiểu tia lửa, âm thanh, vật lý hay đặc biệt |
+
+`quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh.
+
+## 7. Chiêu mới
+
+**Chọn chiêu.** Lấy danh sách chiêu loài đó học được (trang learnset của pokemondb.net, đủ các thế hệ), bỏ những chiêu engine đã có (`tim-engine.js 'name:"Brine"'`), rồi chọn chiêu hợp với hình nhất. Nếu hình là tia nước thì tìm chiêu nước dạng tia.
+
+**Sức mạnh.** Lấy đúng hệ, loại và sức mạnh của game. Tầm và thời gian hồi (tính bằng tick, 60 tick là 1 giây) thì lấy theo chiêu engine cùng cỡ. Chiêu mới của Lugia: sức mạnh 40 hồi 120, 60 hồi 200 đến 240, 80 hồi 270 đến 330, chiêu trạng thái hồi 480 đến 900.
+
+**Nơi viết.** Mẫu: `engine/patches/21-lugia-moves/`.
+
+1. Tạo patch mới với một "loài giữ chiêu" ẩn (`pbLugiaMoves`), mỗi chiêu là một generator `function*(b, user, target, move, helpers)`.
+2. Khai báo patch trong `engine/patches/index.js`.
+3. Thêm chiêu vào `MOVES` và `GIVE` của `tools/species/add-engine-moves.js`, rồi chạy nó. Dạng và skin của loài nhận theo. **Không** chạy lại `set-defaults.js` nếu không muốn đổi bộ chiêu mặc định.
+
+**Hàm dùng lại được:**
+
+| Hàm | Ở đâu | Dùng cho |
+|---|---|---|
+| `pbLmChargedBeam` (`drawOrb`, `hold`) | patch 07 `beam-moves.js` | Tia có tích tụ, có giằng co |
+| `pbLmChargedOrb` (`hold`) | patch 07 `orb-moves.js` | Quả cầu tích tụ rồi ném |
+| `pbLsPlay`, `pbLsHold` | patch 21 `prelude.js` | Chạy một tư thế theo khung, hoặc giữ một khung |
+| `pbLsCarry`, `pbLsLift` | patch 21 | Nhấc đối thủ lên |
+| `pbLsSplash` | patch 21 | Nước bắn tung |
+
+Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co được với tia khác, quả cầu cần `projectile: true`. Chiêu trạng thái cần hàm `utility` cho máy biết khi nào đáng dùng.
+
+## 8. Điều đã biết về engine, và lỗi đã gặp
+
+**Trạng thái phải dọn sạch.** Chiêu có thể bị ngắt ở bất kỳ tick nào (bị choáng, bị hạ, đổi con). Mọi thay đổi trên Pokémon (`alpha`, `sink`, `freezeFrame`, `underground`, `z`) phải trả lại trong `finally` hoặc trong visual tự dọn. Test ngắt chiêu ở tick 12, 30 và 50 để bắt lỗi này.
+
+| Lỗi hoặc điều lạ | Cách xử lý |
+|---|---|
+| Quả cầu hiện lại ở miệng sau khi đã trúng | `state.k = 0` sau lúc bay (đã sửa trong `orb-moves.js`) |
+| Lặn xuống mà chân đi trước | Dùng hình thân xoay, đầu chúc xuống, cắt ngang mặt nước |
+| Cột nước trông cứng và không dính miệng | Bắt đầu từ `user.pt('head')`, ghép nhiều dải lệch nhau và thêm bọt |
+| Ảnh chụp thấy tia lệch đầu | Xem tên trên thanh máu trước: tia có thể là của đối thủ |
+| `b.applyStatus` | Tham số đầu là trận: `b.applyStatus(b, f, 'par')` |
+| `f.stages` | Là `undefined` cho tới khi chỉ số thay đổi lần đầu |
+| Tự gọi chiêu trong test bị lỗi | Tăng `user.actionSerial` trước khi gán `user.action` |
+| Đẩy đối thủ ra sân (Whirlwind) | Dùng cơ chế của Dragon Tail: `rkDragOut`, `rkDragBy`, `rkDragUse`. Chỉ chạy trong `stepRanked`, không chạy trong `b.step` |
+| Đòn tóm trượt khi đối thủ Guard | Đúng luật của engine (`rkNoGrab`) |
+| Hai file prelude dùng chung hằng số | Hàm gọi được từ mọi file, `const` thì phải khai báo ở file đứng trước |
+| `find` của một edit | Phải xuất hiện đúng một lần trong engine, nếu không thì build báo lỗi |
+| Test trên Windows báo `EBUSY` lúc đóng Chrome | Gọi `server.stop()` trước `chrome.close()` |
+| Pokémon đứng im khi tung chiêu mượn | Chiêu đòi tư thế của loài gốc (`SpAttack` của Pelipper...) mà loài mượn không có. Patch `29-stand-in-poses` chọn tư thế gần nhất (bảng `PB_STAND_IN_POSES`). Gặp tên tư thế mới còn thiếu thì thêm vào bảng đó |
+| Pokémon về dáng đứng im trong khi đòn còn đang diễn ra (đá còn rơi, đất còn nứt) | Chính chiêu của engine cho về `Idle` quá sớm. Patch `30-acted-moves`, file `moves.js`: thêm mã chiêu kèm dáng và số tick (`Charge` lúc gom lực, `Shoot` lúc đòn tới). Xem bằng `cong-cu/dai-phim.js`. Đổi dáng có thể dời gốc tia (`pt('head')`), nên phải so lại sát thương trước và sau |
+| Đo nhầm chiêu trùng tên | Một loài có thể có hai chiêu cùng tên từ hai nguồn. Khi đo thì lấy chiêu theo mã (`engine.moveObj(id)`), đừng tìm theo tên |
+| Tia nước vẽ đẹp nhưng xuyên qua tia đối thủ | Nó chỉ là hình vẽ. Muốn giằng co thì phải có tia thật của engine (`x5`) đứng sau: `pbJetBeam` và `pbJetFlow` trong patch `27-hydro-pump-clash` |
+| Giằng co hay không tuỳ ai bắn trước | Đã sửa trong patch 04: độ lệch giữa hai tia đo từ cả hai phía, lấy số nhỏ hơn |
+
+**Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
+
+## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
+
+Tìm nguồn theo thứ tự này:
+
+1. **Bộ gốc của web**: so `https://pbranked.com/assets/sprites/anims.json` với bảng của mình. Web vẫn bổ sung dần (đã lấy Raging Bolt và Gouging Fire ngày 2026-12-18, khi đó không còn loài nào khác lấy thêm được). Chép `-Anim`, `-Offsets`, `-Shadow`, `AnimData.xml` vào `public/assets/sprites/<dex>/` và mục của nó vào bảng.
+2. **Bộ khác của cùng con** trong game: Mega đứng riêng (`0254-0001`) lấy được từ bộ của Mega tiến hoá trong trận (`0254m`). Đừng đổi `dex` của loài sang bộ kia, vì phần phiêu lưu đọc thẳng `assets/sprites/<dex>/`.
+3. **Dựng từ khung của chính nó**: xem `tools/sprites/mega-hawlucha.js`. Lấy chuyển động, thời gian, tia va chạm và giọt mồ hôi của dạng thường; tư thế thì xoay khung Idle (lao đầu: khung nhìn từ lưng; đá: khung chính diện, chân hướng về đối thủ). Xoay chéo phải phóng to 8 lần bằng Scale2x rồi mới xoay, nếu không nét sẽ vỡ.
+
+Tấm shiny: `node tools/sprites/shiny-sheets.js <dex> <Anim> ...` tô theo màu của các tấm shiny đã có. Công cụ in ra các màu nó không biết (giữ nguyên): xem lại chúng có đúng là hiệu ứng không. Nếu hai phần thân cùng màu gốc mà shiny khác màu (mào và hông của Gouging Fire) thì thêm `--from-head`, rồi so hai cách bằng mắt: với Mega Sceptile cách này lại làm sai màu miệng.
+
+Sheet gốc của web cũng có thể lỗi. Phóng to từng thế của cả 8 hướng và đặt cạnh Idle để tìm: phần bị khung cắt cụt (ghép lại từ Idle, rồi nâng `h` của `-Anim`, `-Offsets`, `-Shadow`, bảng và `AnimData.xml` cùng lúc), màu đổi giữa các hoạt ảnh, và màu trắng bị mất nên nhìn xuyên xuống đất. Các bước dùng chung nằm ở `tools/sprites/frames.js` (tìm lỗ thủng, khép viền, vẽ thêm vài hàng điểm ảnh); ví dụ: `gouging-fire.js`, `raging-bolt.js`. Không phải lỗ nào cũng là màu trắng bị mất: khe giữa hai chân, cạnh đuôi, sau gáy là nền thật, phải để trống. Sửa xong phải dựng lại tấm shiny.
+
+Lỗi đã gặp:
+
+- Engine neo mỗi khung theo tâm bóng của khung đó. Muốn thấy thân rung hay nhích tới thì bóng phải đứng yên.
+- Cùng một màu thường có thể thành nhiều màu shiny tuỳ chỗ (dải đỏ và chóp đuôi của Mega Sceptile). Đổi màu theo bảng sẽ sai, phải xét vùng xung quanh.
+- Bộ shiny của `0254m` tô sai hạt lưng và chóp đuôi so với hình chính thức. Trước khi lấy màu từ một bộ, đối chiếu với hình Pokémon HOME.
+
+## 10. Trước khi báo xong
+
+- [ ] Mọi hàng của sheet đã dùng, hoặc đã ghi lý do bỏ.
+- [ ] Đã chụp từng chiêu mới ở bản thường; chụp vài chiêu ở shiny và ở các skin cùng dáng.
+- [ ] Đã so lại với anime và game: đúng màu, đúng hướng, hiệu ứng dính vào thân.
+- [ ] Chiêu cũ không đổi. Nếu có đổi thì phải có ảnh trước và sau.
+- [ ] `dau-thu.js`: chiêu nào cũng được máy dùng, không có lỗi trang, tỉ lệ thắng không lệch hẳn.
+- [ ] Có test cho chiêu mới, và `npm test` qua hết.
+- [ ] README đã ghi tác giả và nguồn của sheet.
+- [ ] Đã bổ sung vào mục 8 những lỗi mới gặp.
