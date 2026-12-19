@@ -11,27 +11,78 @@ function pbLsStreaks(b, frames, f, way, k, { ticks = 3, leftward = false, dx = 0
 
 /* ------------------------------------------------------------------------------------------------- The sheet's spinning dash */
 
-/** How far ahead of the middle of the spinning body (atlas pixels) its shock front sits: the head pokes through it, as in the sheet. */
-const PB_LS_FRONT_AHEAD = 14;
+/** How long each of the sheet's six frames of a ring of water shows: it bursts out small (two), opens wide (two), breaks up (two). */
+const PB_LS_RING_TICKS = [2, 2, 3, 3, 3, 3];
+/** In atlas pixels: how far Lugia flies from one ring to the next, and where they burst out, ahead of its middle: at the beak. */
+const PB_LS_RING_STEP = 18, PB_LS_RING_AHEAD = 36;
 
 /** The frames of the user's body spinning, seen from above, in its own colours. */
 const pbLsSpinBody = (f, fx) => (f.spec.dex === '0249-0001' ? fx.spin.bodyShadow : f.rkShiny ? fx.spin.bodyShiny : fx.spin.body);
 
-/**
- * The user spinning like a drill the way `spin.way` points, seen from above, in place of its sprite (which the move hides), behind a
- * shock front: `fronts`, the front's frames: growing, two full, two breaking up. spin: {on, way, at: the tick it began}.
- */
-function pbLsSpin(b, f, spin, fronts) {
-  return pbLsVisual(b, {
+/** The user spinning like a drill the way `spin.way` points, seen from above, in place of its sprite (which the move hides). */
+const pbLsSpin = (b, f, spin) =>
+  pbLsVisual(b, {
     layer: 'top',
-    draw: (ctx, t, age, fx) => {
-      if (!spin.on || f.hidden) return;
-      const c = pbLmBody(f), ahead = PB_LS_FRONT_AHEAD * f.scale, list = fronts(fx), n = list.length;
-      pbFxPieceAt(ctx, pbFxFrame(pbLsSpinBody(f, fx), t, 2), c, f.scale, { angle: spin.way });
-      const front = b.tick - spin.at < 3 ? list[0] : pbFxFrame([list[n - 4], list[n - 3]], t, 2);
-      pbFxPieceAt(ctx, front, { x: c.x + Math.cos(spin.way) * ahead, y: c.y + Math.sin(spin.way) * ahead }, f.scale, { angle: spin.way });
-    },
+    draw: (ctx, t, age, fx) => spin.on && !f.hidden && pbFxPieceAt(ctx, pbFxFrame(pbLsSpinBody(f, fx), t, 2), pbLmBody(f), f.scale, { angle: spin.way }),
   });
+
+/**
+ * One ring of water that `f` drills through the way `way` points. It stays where it burst out, at the screen point `at`, while the
+ * body goes through it: its far side is drawn behind the body, its near one, the lower on the screen, before it.
+ * @param {{k?: number, rise?: number, floor?: number}} [how]  rise: how fast it goes up; floor: the surface (y) it is cut at
+ */
+function pbLsRing(b, f, at, way, { k = f.scale, rise = 0, floor = Infinity } = {}) {
+  const rng = b.vrng, life = PB_LS_RING_TICKS.reduce((sum, n) => sum + n), rim = 10 * k * Math.abs(Math.cos(way)), size = 100 * k;
+  const side = (near) =>
+    pbLsVisual(b, {
+      layer: near ? 'top' : 'depth',
+      y: () => f.y - 2,
+      owner: 'arena',
+      life,
+      draw: (ctx, t, age, fx) => {
+        let frame = 0;
+        for (let left = age; frame < 5 && left >= PB_LS_RING_TICKS[frame]; frame++) left -= PB_LS_RING_TICKS[frame];
+        const y = at.y - rise * age, top = near ? y + rim : y - size, bottom = Math.min(floor, near ? y + size : y + rim);
+        if (bottom <= top) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(at.x - size, top, 2 * size, bottom - top);
+        ctx.clip();
+        pbFxPieceAt(ctx, fx.spin.front[frame], { x: at.x, y }, k * (0.8 + 0.025 * age), { angle: way });
+        ctx.restore();
+      },
+    });
+  side(false);
+  side(true);
+  // the drops it throws off, outwards and back
+  for (const out of [-1, 1, -1, 1]) {
+    const v = out * rng.range(1.5, 3.4), back = rng.range(0, 1.6);
+    b.fx.add({
+      x: at.x,
+      y: at.y,
+      vx: -Math.sin(way) * v - Math.cos(way) * back,
+      vy: Math.cos(way) * v - Math.sin(way) * back,
+      life: rng.int(14, 24),
+      size: rng.range(1.4, 2.6),
+      stops: PB_SS_STOPS.water,
+      shape: 'px',
+      glow: 0.6,
+    });
+  }
+}
+
+/** The rings `f` leaves as it drills on, one every PB_LS_RING_STEP: call it each tick with the middle of its body and its way. */
+function pbLsRingTrail(b, f, how) {
+  const step = PB_LS_RING_STEP * f.scale, ahead = PB_LS_RING_AHEAD * f.scale;
+  let last, flown = step, tilt = 0.1;
+  return (at, way) => {
+    flown += last ? Math.hypot(at.x - last.x, at.y - last.y) : 0;
+    last = { ...at };
+    if (flown < step) return;
+    flown %= step;
+    tilt = -tilt; // each leans the other way: the water swirls
+    pbLsRing(b, f, { x: at.x + Math.cos(way) * ahead, y: at.y + Math.sin(way) * ahead }, way + tilt, how);
+  };
 }
 
 /* ------------------------------------------------------------------------------------------------------------ Scale Shot */
@@ -43,22 +94,23 @@ function pbLsTwoToFive(rng) {
 }
 
 function* pbScaleShot(b, user, target, move) {
-  const rng = b.vrng, spin = { on: false, way: pbLmAngle(user, target), at: b.tick }, hits = pbLsTwoToFive(b.rng);
-  const vis = pbLsSpin(b, user, spin, (fx) => fx.rush.arc);
+  const rng = b.vrng, spin = { on: false, way: pbLmAngle(user, target) }, hits = pbLsTwoToFive(b.rng);
+  const vis = pbLsSpin(b, user, spin), trail = pbLsRingTrail(b, user);
   let landed = 0, missed = false;
   user.melee = true;
   try {
-    // It tucks its wings in, the air turning pink round it...
+    // It tucks its wings in and spins up, water whirling up round it...
     b.sfx('dragon_charge', 0.8, user.x);
     for (let i = 0; i < 18; i++) {
       pbLsHold(user, 'Spiral', Math.floor(i / 3) % 6);
       spin.way = pbLmTurnTo(user, target, spin.way, 0.3);
-      pbLmInflow(b, pbLmBody(user), PB_LS_ROSE, { near: 24, far: 50 });
+      pbLmInflow(b, pbLmBody(user), PB_SS_STOPS.water, { near: 24, far: 50 });
+      if (i % 5 === 0) pbLsRing(b, user, { x: user.x, y: user.y - user.z }, -Math.PI / 2, { k: user.scale * 0.8, rise: 6 });
       yield;
     }
-    // ...and shoots through the target, turning and coming back for each strike.
+    // ...and drills through the target, turning and coming back for each strike.
     user.alpha = 0;
-    Object.assign(spin, { on: true, at: b.tick });
+    spin.on = true;
     for (let n = 0; n < hits && !missed && pbLmCanHit(target); n++) {
       b.threat(user, target, 'dash');
       b.sfx('dash', 0.8, user.x, 1 + n * 0.06);
@@ -68,11 +120,13 @@ function* pbScaleShot(b, user, target, move) {
         user.face(spin.way);
         pbLmStep(b, user, spin.way, n && i < 5 ? 5 : 13);
         user.kvx = user.kvy = 0;
+        trail(pbLmBody(user), spin.way);
         if (!struck && pbLmCanHit(target) && pbLmDistance(user, target) <= target.radius + 20) {
           struck = true;
           if (b.hit(user, target, move, { frac: 1, kb: 1, kbAng: spin.way, hitstop: 4, shake: 0.4, fx: 'dragon' })) {
             landed++;
             pbLmSparks(b, pbLmBody(target), PB_LS_ROSE, 10);
+            if (PB_LS_FX.ready) pbFxBurst(b, PB_LS_FX.rush.arc, pbLmBody(target), { k: user.scale * 0.6, angle: spin.way, grow: 0.3 });
             b.sfx('skull_impact', 0.6, target.x, 1.1 + n * 0.08);
           }
         }
@@ -103,6 +157,7 @@ function* pbScaleShot(b, user, target, move) {
 
 function* pbDive(b, user, target, move) {
   const k = user.scale, z0 = user.z, jet = { x: user.x, y: user.y, top: 0, alpha: 0 };
+  const trail = pbLsRingTrail(b, user, { floor: user.y });
   const plunge = { on: false, high: 0 }; // it goes in head first: the sheet's spinning body in place of its sprite, cut at the surface
   const vis = pbLsVisual(b, {
     layer: 'depth',
@@ -145,6 +200,7 @@ function* pbDive(b, user, target, move) {
         user.alpha = 0;
         plunge.on = true;
         plunge.high = pbLmLerp(top + user.bodyH * 0.5, -70 * k, ((i - 13) / 14) ** 1.4);
+        trail({ x: jet.x, y: jet.y - plunge.high }, Math.PI / 2);
       }
       if (i === 18) {
         pbLsSplash(b, user, k);
@@ -183,6 +239,7 @@ function* pbDive(b, user, target, move) {
       user.vz = 0;
       jet.top = Math.min(user.z + user.bodyH * 0.5, 100) * (i < 20 ? 1 : 1 - (i - 20) / 14);
       jet.alpha = i < 20 ? 1 : 1 - (i - 20) / 14;
+      if (i < 20 && i % 3 === 0) pbLsRing(b, user, { x: jet.x, y: jet.y - 8 * k }, -Math.PI / 2, { rise: 11, floor: jet.y });
       if (i === 3 && pbLmCanHit(target) && pbLmDistance(user, target) <= target.radius + 26)
         dealt = b.hit(user, target, move, { frac: 1, kb: 2, kbAng: user.ang, hitstop: 10, shake: 0.9, punch: 0.24, fx: 'water', launch: 2.4 }) || 0;
       yield;

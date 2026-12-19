@@ -5,8 +5,8 @@
 //              (four frames of flare and body, thinner and thinner);
 //   hydroPump: its "Hidrobomba" beam in three frames (Brine): the orb at the mouth, the jet (body tiles), the foaming head;
 //   shadowBall (Ominous Wind), zap (Psychic Noise: the lash and its crystal burst), sphere (Telekinesis), waterPulse and pillar
-//   (Chilling Water), whirl (Gust, Whirlwind), halo (Psych Up), spin (Dive), rush (Scale Shot), swipe (Punishment, Secret Power),
-//   breath (a basic attack): see PIECES.
+//   (Chilling Water), whirl (Gust, Whirlwind), halo (Psych Up), spin (Scale Shot, Dive), rush (Scale Shot's hits),
+//   swipe (Punishment, Secret Power), breath (a basic attack): see PIECES.
 // A piece is [atlas x, y, w, h, pivot x, y]. The sheet draws beams from the left (the mouth) to the right: their pivots are on the
 // beam's line, the flares', starts' and bodies' at their left end, an orb's at its middle, a head's where it meets the target.
 //
@@ -91,8 +91,8 @@ const PIECES = {
     ring: [103, 172, 241, 310, 378, 447, 516, 585].map((x) => [[x, 1195, 64, 48], [x + 32, 1237], 654 - x]),
   },
   // the spinning dash (Brave Bird): Lugia seen from above, head to the right, spinning as it charges with the wind streaming off it
-  // (body: six frames, pivot in the middle; bodyShiny, bodyShadow: the same in those colours), and the cyan shock front it charges behind
-  // (front: six frames growing, then breaking up, pivot in the middle)
+  // (body: six frames, pivot in the middle; bodyShiny, bodyShadow: the same in those colours), and the cyan ring of water it drills
+  // through (front: six frames, the life of one ring: it bursts out, opens wide, breaks up; pivot in the middle)
   spin: {
     body: SPIN_BODY,
     bodyShiny: SPIN_BODY,

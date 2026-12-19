@@ -12,8 +12,9 @@
 //     Psychic Noise   an electric lash with its cry that bursts in crystals on the target, which cannot heal for 6 s.
 //     Gust            a whirlwind from its wings runs across and catches the target.
 //   up close (close-moves.js)
-//     Scale Shot      spinning like a drill behind a pink shock front, it shoots through the target 2 to 5 times. Speed +1, Defense -1.
-//     Dive            it plunges out of sight, comes up under the target in a column of water.
+//     Scale Shot      spinning like a drill through ring after ring of water, it shoots through the target 2 to 5 times. Speed +1,
+//                     Defense -1.
+//     Dive            it drills down out of sight through rings of water, comes up under the target in a column of them.
 //     Punishment      it rushes in and lashes with its head: 60 power, 20 more for each raised stage of the target's, up to 200.
 //     Secret Power    a somersault with white streaks. 30% paralysis.
 //     Bulldoze        it stamps down: every foe near is struck, their Speed -1.
