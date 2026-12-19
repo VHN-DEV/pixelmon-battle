@@ -432,6 +432,7 @@ function pbFlamesBurn(battle, ctx, layer) {
 
 /** Draws one of the battle's visuals: as fuel if it is a Fire move's, else as it is. `wipe` is the engine's own clipping of it. */
 function pbFlameVisual(battle, ctx, layer, visual, wipe) {
+  if (visual.pbFlame === 'water' || visual.pbFlame === 'mud') return pbWaterVisual(battle, ctx, visual, wipe);
   const brush = visual.pbFlame ? pbFlameBrushFor(battle, ctx, layer, visual.pbFlame) : ctx,
     wiped = wipe(brush, visual, battle);
   visual.draw(brush, battle.frame, visual.age);
@@ -443,7 +444,7 @@ function pbFlameParticles(battle, ctx, layer, drawParticle) {
   for (const p of battle.fx.list) {
     if (p.layer !== layer) continue;
     const size = p.size + (p.size1 - p.size) * (p.t / p.life),
-      burns = p.pbFlame && p.shape !== 'glow' && (p.shape !== 'px' || size > PB_FLAME_SPARK);
+      burns = p.pbFlame && PB_FLAME_COLORS[p.pbFlame] && p.shape !== 'glow' && (p.shape !== 'px' || size > PB_FLAME_SPARK);
     if (!burns) drawParticle(ctx, p);
     // A square of fire is a puff of it: rounder, and wide enough to hold its heat.
     else if (p.shape === 'px') drawParticle(pbFlameBrushFor(battle, ctx, layer, p.pbFlame), { ...p, shape: 'pxball', size, size1: size });

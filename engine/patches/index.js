@@ -253,4 +253,10 @@ module.exports = [
     prelude: [fileOf('34-living-flames', 'moves.js'), fileOf('34-living-flames', 'prelude.js')],
     edits: require('./34-living-flames/edits'),
   },
+  {
+    name: '35-water-shapes',
+    summary: 'Water moves drawn as water, each kind with its own shape (jets, streams, waves, splashes), where the engine drew ribbed tubes, thorns and flat strips.',
+    prelude: [fileOf('35-water-shapes', 'moves.js'), fileOf('35-water-shapes', 'prelude.js')],
+    edits: require('./35-water-shapes/edits'),
+  },
 ];
