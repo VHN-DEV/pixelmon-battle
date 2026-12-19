@@ -1,5 +1,5 @@
 {
- "recordedAt": "47521c3fd",
+ "recordedAt": "c16e67ca0",
  "limits": {
   "maxTicks": 54000,
   "ticksPerCheckpoint": 60,
@@ -820,7 +820,7 @@
   "free-for-all": {
    "ticks": 7195,
    "finished": true,
-   "winnerSide": null,
+   "winnerSide": 2,
    "checkpoints": [
     1730657152,
     3321529655,

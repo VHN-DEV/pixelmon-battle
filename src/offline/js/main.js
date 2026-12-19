@@ -77,7 +77,7 @@ function portrait(k) {
 const SIZES = { '1v1': 1, ...R.FORMATS, royale: 3 };
 const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc: bạn điều khiển con bên trái, đồng đội của nó tự đánh.',
   tag: 'Tag team: bạn và 1 bot đồng minh đấu 2 bot, mỗi người 3 con.', pick4: 'Pick 4: mang 6 con, xem đội đối thủ rồi chọn 4 con để đấu.',
-  mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con.',
+  mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con, người trụ lại cuối cùng thắng.',
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };
 let SIZE = 3;
 // stone: the members holding a Mega Stone, an Orb or Max Soup (key → the form it takes: '' its Mega, 'alt' its other one, 'gmax')
@@ -1106,7 +1106,7 @@ async function startBattle() {
 // your side: your team, and your Tag team ally
 const onMySide = (teams, t) => t === teams[0] || (t.side === 0 && !!t.slots);
 // Free-for-all: you are player 0; else your side is 0
-const won = g => g.fmt === 'ffa' ? !g.b.royale?.out?.includes(0) && g.E.winnerSide(g.b) === 0 : g.E.winnerSide(g.b) === 0;
+const won = g => g.E.winnerSide(g.b) === 0;
 
 // a Pokémon as field-fit.js reads it: its types, dex, and whether it floats over the field (Levitate, a floater)
 const fitMon = k => ({ types: INFO[k].types, dex: INFO[k].dex, flies: INFO[k].ability === 'Levitate' || floats(INFO[k].dex) });

@@ -236,4 +236,9 @@ module.exports = [
     prelude: [fileOf('31-flight', 'prelude.js')],
     edits: require('./31-flight/edits'),
   },
+  {
+    name: '32-ffa-winner',
+    summary: 'A Free-for-all is won by the last trainer with a Pokémon standing, not by the most points (which could name no one).',
+    edits: require('./32-ffa-winner/edits'),
+  },
 ];
