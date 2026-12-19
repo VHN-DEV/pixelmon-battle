@@ -1,8 +1,12 @@
 // Edits of engine patch 02-mon-size, extracted from commit e9e25b5f8 by tools/restructure/extract-engine-patches.js (deleted in aff9e9681, still in git history).
 // Each find must occur exactly once in the engine as it stands when the edit is applied (engine/build.js).
 
-/** The dex codes of every Pokémon the sides (s) of a battle bring, Mega forms included, for pbArenaLayout. */
-const BATTLE_DEXES = 's.flatMap(g=>g.mons||[]).flatMap(m=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex])';
+/**
+ * The dex codes of every Pokémon the sides (s) of a battle bring, for pbArenaLayout: their Mega forms, the G-Max form of those that
+ * hold Max Soup, and the page's own forms (arenaForms) included.
+ */
+const BATTLE_DEXES =
+  '[...s.flatMap(g=>(g.mons||[]).flatMap((m,i)=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex,pbGimmicks(g).some(c=>c.mon===i&&M0e(m,c.form,yi)==="gmax")?jd0[nO[m]]?.dex:void 0])),...(s.arenaForms||[]).map(k=>yi[k]?.dex)]';
 
 module.exports = [
   {
@@ -64,6 +68,26 @@ module.exports = [
   {
     find: 'y)):A,R={x:I.x,y:I.y-26*x};WHt(l,P,A,R,S.bodyH*x',
     replace: 'y)):A,R={x:I.x,y:I.y-26*PB_TRAINER_SCALE*x};WHt(l,P,A,R,S.bodyH*x',
+  },
+  {
+    // a Pokémon grows into its G-Max form's real size...
+    find: 'let M={scale:o.scale||s.scale*2.5,radius:o.radius,bodyH:o.bodyH};',
+    replace: 'let M=pbSizeOf(o);',
+  },
+  {
+    // ...comes back on the field at that size after a switch...
+    find: 'e.gmax17=!0,e.radius=s.radius,e.bodyH=s.bodyH,e.scale=s.scale||1,',
+    replace: 'e.gmax17=!0,',
+  },
+  {
+    // ...and shrinks back to its own real size
+    find: 'let o=s.scale,r=l.scale||1,i={k:0,burst:0}',
+    replace: 'let o=s.scale,r=pbSizeOf(l).scale,i={k:0,burst:0}',
+  },
+  {
+    // (the same in the engine's battles of its own, whose G-Max lasts some moves)
+    find: 'let h=l.scale||1;for(let f=0;f<24;f++)s.scale=T(o,h*.9',
+    replace: 'let h=pbSizeOf(l).scale;for(let f=0;f<24;f++)s.scale=T(o,h*.9',
   },
   {
     // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout): singles, and Doubles and Tag (MNa)

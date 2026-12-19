@@ -3,6 +3,8 @@
 //   sprite shows now. Without it, it is drawn at the wrong size;
 // - an adventure species' `from`, the species the engine copies to build it, is a ranked one: from another adventure species it is
 //   never built, and its battles do not start.
+// A Mega or Primal picked as a Pokémon of its own has its form's height, not its base species'; a G-Max form is as tall as an arena
+// has room for, with a body that still lets two of them reach each other.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,7 +13,10 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const { PB_SIZE } = vm.runInNewContext(`${read('engine/patches/02-mon-size/heights.js')}; ({ PB_SIZE })`);
+const { PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf } = vm.runInNewContext(
+  ['heights.js', 'prelude.js'].map((file) => read(`engine/patches/02-mon-size/${file}`)).join('\n') +
+    '; ({ PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf })',
+);
 const roster = JSON.parse(read('public/roster.json'));
 const adventure = Object.values(JSON.parse(read('public/adventure/species.json')));
 
@@ -36,4 +41,29 @@ test('every adventure species is built from a ranked one', () => {
     adventure.filter((mon) => !ranked.has(mon.key) && !ranked.has(mon.from)).map((mon) => `${mon.key} from ${mon.from}`),
     [],
   );
+});
+
+test('a Mega picked as a Pokémon of its own is as tall as the one its stone gives', () => {
+  const megaOf = new Map(roster.filter((mon) => mon.megaDex && !mon.altMegaDex).map((mon) => [mon.num, mon.megaDex]));
+  const own = adventure.filter((mon) => /\(Mega\b/.test(mon.name) && megaOf.has(mon.num));
+  assert.ok(own.length > 5, 'some to check');
+  assert.deepStrictEqual(
+    own.filter((mon) => PB_SIZE[mon.dex][0] !== PB_SIZE[megaOf.get(mon.num)][0]).map((mon) => `${mon.key} '${mon.dex}'`),
+    [],
+  );
+});
+
+test('Primal Kyogre and Groudon outgrow their base forms', () => {
+  assert.ok(PB_SIZE['0382-0001'][0] > 2 * PB_SIZE['0382'][0]);
+  assert.ok(PB_SIZE['0383-0001'][0] > PB_SIZE['0383'][0]);
+});
+
+test('every G-Max form is drawn as a giant, at most as tall as an arena has room for', async () => {
+  const { GMAX_DEX } = await import('../../src/shared/gmax.js');
+  for (const dex of Object.values(GMAX_DEX)) {
+    const { scale, radius } = pbSizeOf({ dex, scale: 1, radius: 40, bodyH: 70 });
+    const drawn = scale * PB_SIZE[dex][1];
+    assert.ok(drawn >= pbHeightPx(17) - 0.01 && drawn <= pbHeightPx(PB_TALLEST_METRES) + 0.01, `${dex}: ${drawn} px`);
+    assert.ok(radius <= PB_WIDEST_RADIUS, `${dex}: its body ${radius}`);
+  }
 });

@@ -999,6 +999,7 @@ async function startBattle() {
     return alsoShiny(t, i, ['minior', core]);
   }));
   const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || [])), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4)]))]).concat(miniorKeys);
+  teams.arenaForms = formKeys;   // (the arena has room for them: Primal Kyogre, Mega Rayquaza)
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
