@@ -125,6 +125,7 @@ export default function northMaps({ build, center, mart, gym }) {
     'superrepel',
     'netball',
     'duskball',
+    'sitrusberry',
   ];
   const SHOP_HIGH = [
     'ultraball',
@@ -137,6 +138,7 @@ export default function northMaps({ build, center, mart, gym }) {
     'quickball',
     'timerball',
     'repeatball',
+    'sitrusberry',
   ];
   // the maps built here, by id: returned to maps.js, which adds them to MAPS
   const maps = {};
@@ -263,6 +265,7 @@ export default function northMaps({ build, center, mart, gym }) {
     h: 44,
     area: 'cinderhorn',
     biome: 'volcano',
+    rope: true,
     weather: 'ash',
     onEnter: 'calmCrater',
     arena: 'stevencave',
@@ -331,6 +334,8 @@ export default function northMaps({ build, center, mart, gym }) {
       rect('v', 5, 41, 1, 1);
       rect('D', 2, 25, 1, 1);
       rect('v', 3, 25, 2, 1);
+      rect('S', 4, 42);
+      rect('S', 2, 24); // (the posts by the two ways out: signs below)
     },
     objects: [
       { kind: 'spire', x: 17, y: 38, w: 1, h: 1 },
@@ -416,6 +421,14 @@ export default function northMaps({ build, center, mart, gym }) {
     warps: [
       { x: 5, y: 42, to: 'route8', tx: 34, ty: 31, face: 'down' },
       { x: 2, y: 25, to: 'emberfall', tx: 49, ty: 9, face: 'down' },
+    ],
+    // stairs from Route 8's way in up onto the plateau: at scale 1.25 the rock between them closed, so the cave mouth only led
+    // into a walled pocket and back, and nobody inside could get to it ("Cave entrance vanished", forum 2026-12-18..20)
+    carve: [['=', 5, 39, 2, 1]],
+    // the two ways out are worn stones in the floor, and players walked past them ("the grey rock, they teleport you"): a post at each
+    signs: [
+      { x: 4, y: 42, text: ['WAY OUT: ROUTE 8', 'Step on the worn stone to go back down to Scorch Ridge.'] },
+      { x: 2, y: 24, text: ['WAY OUT: EMBERFALL', 'Step on the worn stone to go down to Emberfall.'] },
     ],
   });
 
@@ -1223,7 +1236,7 @@ export default function northMaps({ build, center, mart, gym }) {
   });
   Object.assign(maps, {
     ironvale_center: center('ironvale_center', 'ironvale', 7, 31, 'Ironvale Pokémon Center'),
-    ironvale_mart: mart('ironvale_mart', 'ironvale', 12, 31, SHOP_MID.concat(['thunderstone', 'duskstone']), 'Ironvale Mart'),
+    ironvale_mart: mart('ironvale_mart', 'ironvale', 12, 31, SHOP_MID.concat(['thunderstone', 'duskstone', 'lightball']), 'Ironvale Mart'),
     // Ironvale Gym, a code replica of Gemini's Gym 6 screens (Sondre 2026-11-28: "I think for the gyms we should use the same gemini method
     // for creating the rooms and stuff"): Vale's steel works, Gemini's 33 x 18 screen spaced 1.5x as Gyms 1-5 and drawn straight onto the
     // 50 x 27 grid. The entrance hall under a catwalk; the furnace room west (an open scrap pit); the press room in the middle; the
@@ -2398,7 +2411,10 @@ export default function northMaps({ build, center, mart, gym }) {
           'West of here is the gate to Victory Road. Only trainers with all eight badges go through.',
           'The last one who tried with seven came back wearing a Snorunt as a hat.',
         ],
-        says: [{ if: { badges: 8 }, lines: ['Eight badges. I counted twice. The road west is yours. Good luck up there.'] }],
+        says: [
+          { if: { badges: 8 }, lines: ['Eight badges. I counted twice. The road west is yours. Good luck up there.'] },
+          { if: { beaten: 'champion_calder' }, lines: ["The Champion, through my gate. I'll be telling that one for years."] },
+        ],
       },
       {
         id: 'frostmere_skater',
@@ -2473,7 +2489,10 @@ export default function northMaps({ build, center, mart, gym }) {
           'Every house in Frostmere burns pine. I split enough for the bonfire every night.',
           'The cocoa stand gets the first armful. Priorities.',
         ],
-        says: [{ if: { badges: 8 }, lines: ['Heading for Victory Road? Take a warm coat. The cave is colder than the lake.'] }],
+        says: [
+          { if: { badges: 8 }, lines: ['Heading for Victory Road? Take a warm coat. The cave is colder than the lake.'] },
+          { if: { beaten: 'champion_calder' }, lines: ['Back from the League, Champion? Sit by the bonfire. Even you look cold.'] },
+        ],
       },
     ],
     items: [
@@ -2571,7 +2590,10 @@ export default function northMaps({ build, center, mart, gym }) {
           face: 'left',
           walk: 'turn',
           sprite: 'npc_gentleman',
-          lines: ['We keep the fire going all winter. And winter is all year.', 'Want some soup? No? More for the Snorunt, then.'],
+          lines: [
+            'We keep the fire going day and night. The Snorunt sit closer to it than we do.',
+            'Want some soup? No? More for the Snorunt, then.',
+          ],
         },
       ],
       'House',
@@ -2686,7 +2708,7 @@ export default function northMaps({ build, center, mart, gym }) {
         ty: 27,
         face: 'up',
         beaten: 'rival_6',
-        lines: ['Wren: Hey! Not so fast.', "Wren: You don't get to the League without going through me. One last time!"],
+        lines: ["Wren: There you are. I've been waiting.", "Wren: You don't get to the League without going through me. One last time!"],
       },
     ], // (Wren's last battle can't be stepped round: POST_GYM3.md)
     boulders: [{ x: 12, y: 20 }], // (Strength: push it up out of the gap, then go round)

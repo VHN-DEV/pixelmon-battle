@@ -2156,6 +2156,21 @@ function endLocalBattle(battle, result = {}) {
         .filter((monId) => monId != null);
     document.getElementById('advBattleBar')?.remove();
     for (const picker of document.querySelectorAll('.hl-ballpick')) picker.remove();
+    if (battle.local.practice) {
+      // (the tutorial's practice match: nothing goes to the server, the overworld takes it from here)
+      window.__advQuit && ((window.__advQuit = null), (window.__advBattle = null));
+      won && setTimeout(() => areaJingle('victory'), 900);
+      onGameEnd({
+        id: battle.id,
+        winner: won ? battle.side : winnerSide,
+        side: battle.side,
+        mode: 'adventure',
+        timeout: timedOut,
+        ...result,
+      });
+      adventure?.practiceDone?.({ won });
+      return;
+    }
     (window.__advQuit && ((window.__advQuit = null), (window.__advBattle = null)),
       won && !result.caught
         ? setTimeout(() => areaJingle('victory'), 900)
@@ -6931,6 +6946,7 @@ function addAdvButton() {
         me: () => me,
         engine: loadCurrentEngine,
         linkDiscord: () => startDiscordLink(),
+        practice: (practiceMatch) => startAdvPractice(practiceMatch),
         trainers: () =>
           TRAINERS.filter((trainer) => trainerOk(trainer.key, unlockProgress())).map((trainer) => ({
             key: trainer.key,
@@ -6940,6 +6956,44 @@ function addAdvButton() {
       })),
         adventure.open());
     }));
+}
+/**
+ * The tutorial's practice match with Maren (adventure/tutorial.js, ow.js startPractice): a local battle the page runs alone, the
+ * party at full health against the foe it is given. Nothing goes to the server; its end calls adventure.practiceDone({ won }).
+ * @param {{ foe: object, trainer: object, arena: string, party: object[], hero?: { name?: string, trainer?: string } }} practiceMatch
+ * @returns {boolean} false when there is no party to fight with
+ */
+function startAdvPractice(practiceMatch) {
+  const party = (practiceMatch.party || []).filter((mon) => mon && mon.key && !mon.egg).slice(0, 6);
+  if (!party.length) return false;
+  const player = {
+    name: practiceMatch.hero?.name || me?.name || 'Trainer',
+    trainer: practiceMatch.hero?.trainer || me?.trainer || 'red',
+    mons: party.map((mon) => mon.key),
+    moves: party.map((mon) => mon.moves),
+    monIds: party.map((mon) => mon.id),
+    monBoons: party.map((mon) => [`lv:${mon.level}`]),
+    monHp: party.map(() => 1),
+    gimmick: null,
+    ...(party.some((mon) => mon.shiny) ? { shiny: party.map((mon) => !!mon.shiny) } : {}),
+  };
+  try {
+    preloadJingles(['victory', 'defeat']);
+  } catch {}
+  startGame({
+    id: `practice${Date.now().toString(36)}`,
+    side: 0,
+    me: 0,
+    format: `${player.mons.length}v${practiceMatch.foe.mons.length}`,
+    mode: 'adventure',
+    arena: practiceMatch.arena,
+    seed: 1 + Math.floor(Math.random() * 2147483645),
+    teams: [player, practiceMatch.foe],
+    startIn: null,
+    local: { adv: true, practice: true, trainer: practiceMatch.trainer },
+  });
+  addAdvBattleBar();
+  return true;
 }
 new URLSearchParams(location.search).get('adventure') === '1' && addAdvButton();
 /**
@@ -9795,8 +9849,13 @@ function addAdvBattleBar(attempt = 0) {
       ((match.local.runLock = performance.now() + 1500), toast("Can't escape!"));
     }));
   const pauseButton = addButton('⏸ Pause', () => setPaused(match));
-  ((pauseButton.id = 'advPauseBtn'),
-    addButton('💊 Bag', () => {
+  pauseButton.id = 'advPauseBtn';
+  if (match.local.practice) {
+    // (the practice match: Pause only, its Bag would spend the save's items)
+    document.body.append(bar);
+    return;
+  }
+  (addButton('💊 Bag', () => {
       if (match.ended || match.advPause || !match.b.frame || document.querySelector('.hl-ballpick')) return;
       const save = adventure?.save?.(),
         itemData = adventure?.items?.() || {},

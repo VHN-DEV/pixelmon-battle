@@ -58,7 +58,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │           ├── main.js    Logic trang chính: builder, đội bot, trận đấu, màn lật thẻ, thống kê
 │           ├── royale.js  Logic Battle Royale
 │           ├── adventure.js   Mở Adventure ngay khi vào trang
-│           └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, mọi sự kiện phụ)
+│           └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, DexNav, Move Relearner, mọi sự kiện phụ)
 │
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder

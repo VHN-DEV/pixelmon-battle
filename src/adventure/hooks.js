@@ -678,7 +678,7 @@ export const BOTTLE = {
       y: 21,
       note: [
         '"I buried my best find on this very beach: Route 5, on the sand just west of the tall grass by the old pylon."',
-        '-Tobin, beachcomber',
+        '-Sully, beachcomber',
       ],
     },
     {
@@ -710,7 +710,7 @@ export const BOTTLE = {
       x: 22,
       y: 44,
       note: [
-        '"Pearl Cove\'s long south beach, toward its west end. X marks the spot... well, it would, if I\'d drawn one."',
+        '"Pearlcove\'s long south beach, toward its west end. X marks the spot... well, it would, if I\'d drawn one."',
         '-Captain Fen',
       ],
     },

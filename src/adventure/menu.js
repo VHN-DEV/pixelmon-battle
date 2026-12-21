@@ -123,6 +123,9 @@ const ICONS = {
   bug: '<path d="M9 8V6a3 3 0 0 1 6 0v2"/><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 12v6M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>', // small line icons for the main menu (24 x 24)
   party: '<circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/>',
   dex: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3.2"/><path d="M8 17h8"/>',
+  dexnav:
+    '<rect x="5" y="2.5" width="14" height="19" rx="3"/><rect x="7.5" y="5" width="9" height="8" rx="1.5"/><circle cx="11.5" cy="9" r="2"/><path d="M13 10.5l1.8 1.8M9 17.5h6"/>',
+  heal: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 10v5M9.5 12.5h5"/>',
   bag: '<path d="M5 9h14l-1 11H6z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/><path d="M9 14h6"/>',
   journey: '<path d="M6 21V4"/><path d="M6 5h11l-2.5 3.5L17 12H6"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13.5h3"/>',
@@ -136,6 +139,7 @@ const iconSvg = (icon) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[icon]}</svg>`;
 
 import { GMAX } from '/shared/gmax.js'; // (Max Soup: the species that can Gigantamax)
+import { areaSpecies, areasOf } from '/adventure/dexnav.js'; // the DexNav and the Pokédex's area map (Sondre 2026-12-19)
 /**
  * Creates the adventure's menus inside the overworld's page (ow.js makes one when the menu is first opened).
  * @param {object} options
@@ -150,10 +154,12 @@ import { GMAX } from '/shared/gmax.js'; // (Max Soup: the species that can Gigan
  * @param {() => void} options.onBug opens the bug report
  * @param {() => {now: string, steps: object[]}} options.journey what to do next and the road so far
  * @param {(canvas: HTMLCanvasElement) => void} options.hero draws the trainer on a 32 x 32 canvas
+ * @param {{ here: () => object, search: (key: string, kind: string) => void, areaMap: (key: string) => void, visitedAreas: () => Set<string> }} [options.dexnav]
+ *   the DexNav (ow.js): the area the player is in, a search for a species there, the Pokédex's area map, the areas visited
  * @returns {object} open(screen), close(), key(event), refresh(), the prompts chooseMon, forgetMove, levelUp and learned,
  *   isOpen(), shop(itemIds, { bp }) and box()
  */
-export function createMenu({ host, getSave, world, roster, iconOf, send, onClose, onField, onBug, journey, hero }) {
+export function createMenu({ host, getSave, world, roster, iconOf, send, onClose, onField, onBug, journey, hero, dexnav }) {
   world = world || {};
   roster = roster || {};
   addStyle();
@@ -214,9 +220,9 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
 
   // ---------------------------------------------------------------- pictures
   const crops = {}; // key -> Promise<canvas|null>: the idle sheet's first frame, cropped to the Pokémon
-  function cropOf(key) {
-    return (crops[key] ??= Promise.resolve()
-      .then(() => iconOf?.(key))
+  function cropOf(key, shiny = false) {
+    return (crops[key + (shiny ? '*' : '')] ??= Promise.resolve()
+      .then(() => iconOf?.(key, shiny))
       .catch(() => null)
       .then((image) => {
         const species = roster[key];
@@ -257,7 +263,8 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       }));
   }
   // a Pokémon's picture in a box (sized by CSS); sil = a black silhouette (seen, not caught)
-  function monPic(key, className = '', sil = false) {
+  function monPic(key, className = '', sil = false, shiny = false) {
+    // (shiny: its shiny colours, 2026-12-18)
     const box = makeElement('div', 'am-pic ' + className);
     if (!roster[key]) {
       box.append(makeElement('span', 'am-pic-key', key || '?'));
@@ -267,7 +274,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     canvas.width = canvas.height = 1;
     box.append(canvas);
     box.classList.add('wait'); // (until its picture is in: a soft shape, never a named cell with nothing in it. The blind judges, 2026-12-06)
-    cropOf(key).then((picture) => {
+    cropOf(key, shiny).then((picture) => {
       box.classList.remove('wait');
       if (!picture) {
         box.replaceChildren(makeElement('span', 'am-pic-key', nameOf(key)));
@@ -344,6 +351,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   // L: { kind: 'screen' | 'side' | 'modal', build(ui), back(), sel, onDir?(dir), onSel?(i), wrap?, done?(value) }
   function push(L) {
     L.sel ??= 0;
+    L.at ??= performance.now();
     layers.push(L);
     if (root.hidden) {
       root.hidden = false;
@@ -398,10 +406,10 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
           });
           element.addEventListener('click', (event) => {
             event.stopPropagation();
-            if (top() !== L) return;
+            if (top() !== L || (L.kind === 'modal' && performance.now() - L.at < 450)) return;
             setSelection(index);
             activate();
-          });
+          }); // (a modal's buttons: not the tap that opened it, as the dim below)
           return element;
         },
         head(title, right) {
@@ -427,9 +435,11 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       const panel = L.build(ui, isTop);
       wrap.append(panel);
       stage.append(wrap);
+      // (not the tap that opened it: the click that closed "grew to Lv. N!" landed on the new card's dim and closed it at once, "the
+      //  level-up popup closes instantly when I click the dialogue box", 2026-12-17)
       if (L.kind === 'modal')
         wrap.querySelector('.am-dim')?.addEventListener('click', () => {
-          if (top() === L) back();
+          if (top() === L && performance.now() - L.at > 450) back();
         });
       L.sel = L.items.length ? clamp(L.sel, 0, L.items.length - 1) : 0;
       showSelection(L);
@@ -617,7 +627,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       hpFraction = clamp(mon.hp ?? 1, 0, 1),
       hpMax = maxHp(mon);
     if (!isHealthy(mon)) row.classList.add('fnt');
-    row.append(monPic(mon.key, 'am-pic-row'));
+    row.append(monPic(mon.key, 'am-pic-row', false, !!mon.shiny));
     const info = makeElement('div', 'am-pc-t');
     const line1 = makeElement('div', 'am-l1');
     line1.append(makeElement('b', 'am-nm', monName(mon)));
@@ -660,6 +670,18 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
           ['party', 'Pokémon', () => push(partyScreen())],
           ['dex', 'Pokédex', () => push(dexScreen())],
           ['bag', 'Bag', () => push(bagScreen())],
+          ...(onField && (save.party || []).length
+            ? [
+                [
+                  'heal',
+                  'Heal party',
+                  () => {
+                    close();
+                    onField('healparty');
+                  },
+                ],
+              ]
+            : []), // (Sondre 2026-12-16: heal anywhere, free, as a Pokémon Center does; never in a battle, where this menu is not open)
           ...(save.bag?.townmap > 0 && onField
             ? [
                 [
@@ -671,7 +693,8 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
                   },
                 ],
               ]
-            : []), // (the map in the main menu, once Mom has given it: the blind visual review, 2026-12-06)
+            : []),
+          ...(save.bag?.dexnav > 0 && dexnav ? [['dexnav', 'DexNav', () => push(dexnavScreen())]] : []), // (the DexNav, once Prof. Alden has given it: 10 caught)   // (the map in the main menu, once Mom has given it: the blind visual review, 2026-12-06)
           ...(journey ? [['journey', 'Journey', () => push(journeyScreen())]] : []), // (what is next, and the whole road)
           ['card', 'Trainer card', () => push(cardScreen())],
           ['options', 'Options', () => push(optionsScreen())],
@@ -721,7 +744,16 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         if (!team.length) list.append(makeElement('div', 'am-empty', 'No Pokémon yet.'));
         body.append(list);
         panel.append(body);
-        panel.append(makeElement('div', 'am-foot', swapFrom != null ? `Move ${monName(team[swapFrom])} to where?` : 'Choose a Pokémon.'));
+        // (where the box is: 6 players could not find how to change their party, 2026-12-15..18)
+        panel.append(
+          makeElement(
+            'div',
+            'am-foot',
+            swapFrom != null
+              ? `Move ${monName(team[swapFrom])} to where?`
+              : `Choose a Pokémon.${((s) => ((s.box || []).length || team.length >= PARTY_MAX ? ' To swap with your box, use the PC in any Pokémon Center.' : ''))(currentSave())}`,
+          ),
+        );
         return panel;
       },
       back() {
@@ -763,6 +795,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
 
   // ---------------------------------------------------------------- summary
   function summaryScreen(list, id) {
+    let moveFrom = null; // (the move order: tap a move, then the one to swap it with. Sondre 2026-12-18, forum)
     const L = {
       kind: 'screen',
       build(ui) {
@@ -799,7 +832,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         // the Pokémon
         const monCard = makeElement('div', 'am-card am-sum-a' + (isHealthy(mon) ? '' : ' fnt')); // (a fainted one is grey on its summary too, as in the party list. Round 4)
         const stagePic = makeElement('div', 'am-sum-stage');
-        stagePic.append(monPic(mon.key, 'am-pic-big'));
+        stagePic.append(monPic(mon.key, 'am-pic-big', false, !!mon.shiny));
         if (mon.shiny) stagePic.append(makeElement('span', 'am-shiny big', '✨'));
         monCard.append(stagePic);
         const nameRow = makeElement('div', 'am-sum-name');
@@ -855,9 +888,9 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         // moves
         const movesCard = makeElement('div', 'am-card am-sum-c');
         movesCard.append(makeElement('div', 'am-ctitle', 'Moves'));
-        for (const moveId of mon.moves || []) {
+        (mon.moves || []).forEach((moveId, k) => {
           const move = moveOf(moveId),
-            moveCard = makeElement('div', 'am-move');
+            moveCard = makeElement('div', 'am-move' + (moveFrom === k ? ' swap' : ''));
           moveCard.style.setProperty('--tc', TYPE_COLORS[move.type] || '#666');
           const titleRow = makeElement('div', 'am-mv-t');
           titleRow.append(makeElement('b', null, move.name), typeChip(move.type));
@@ -868,27 +901,63 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
           );
           moveCard.append(titleRow, meta);
           if (move.desc) moveCard.append(makeElement('div', 'am-mv-d', move.desc));
-          movesCard.append(moveCard);
-        }
+          movesCard.append(mon.moves.length > 1 ? ui.item(moveCard, () => swapMove(mon, k)) : moveCard);
+        });
         if (!(mon.moves || []).length) movesCard.append(makeElement('div', 'am-sub', 'No moves.'));
+        else if (mon.moves.length > 1)
+          movesCard.append(
+            makeElement(
+              'div',
+              'am-sub',
+              moveFrom != null
+                ? `Swap ${moveOf(mon.moves[moveFrom]).name} with which move?`
+                : 'Choose a move, then another, to swap their places.',
+            ),
+          );
         body.append(monCard, statsCard, movesCard);
         panel.append(body);
         return panel;
       },
       onDir(dir) {
         if (dir === 'up' || dir === 'down') {
+          if (L.items?.length) return false;
           const scroller = L.el?.querySelector('.am-body');
           if (scroller) scroller.scrollBy({ top: dir === 'down' ? 120 : -120 });
           return true;
-        }
+        } // (with moves to choose: up and down pick a move)
         const mons = list();
         if (mons.length < 2) return true;
         const i = mons.findIndex((candidate) => candidate.id === id);
+        moveFrom = null;
         id = mons[(i + (dir === 'right' ? 1 : -1) + mons.length) % mons.length].id;
         render();
         return true;
       },
+      back() {
+        if (moveFrom != null) {
+          moveFrom = null;
+          render();
+        } else pop();
+      },
     };
+    function swapMove(m, k) {
+      if (moveFrom == null) {
+        moveFrom = k;
+        render();
+        return;
+      }
+      const a = moveFrom;
+      moveFrom = null;
+      if (a !== k) {
+        const order = m.moves.slice();
+        [order[a], order[k]] = [order[k], order[a]];
+        const s = currentSave(),
+          put = (arr) => (arr || []).map((p) => (p.id === m.id ? { ...p, moves: order } : p)); // (shown at once; the server's save follows)
+        override = { ...(override || {}), party: put(s.party), box: put(s.box) };
+        send?.({ t: 'advMoves', id: m.id, order });
+      }
+      render();
+    }
     return L;
   }
 
@@ -977,7 +1046,12 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     };
     async function itemMenu(entry) {
       // (status heals cure in battle: outside, Pokémon carry no status here)
-      const isUsable = entry.it.kind === 'heal' || entry.it.kind === 'evo' || FIELD.has(entry.id) || entry.id === 'rarecandy';
+      const isUsable =
+        entry.it.kind === 'heal' ||
+        entry.it.kind === 'evo' ||
+        FIELD.has(entry.id) ||
+        entry.id === 'rarecandy' ||
+        (entry.id === 'dexnav' && !!dexnav);
       const options = [];
       if (isUsable || entry.it.kind === 'ball') options.push({ label: 'Use', value: 'use' }); // (a ball: Use says how catching works. Discord 2026-12-01, "cant use pokeball": with only Toss on offer it looked broken)
       if (entry.it.kind === 'tm') options.push({ label: 'Teach', value: 'teach' });
@@ -996,7 +1070,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         );
         if (mon) giveHeld(mon, entry.id);
       } else if (choice === 'toss') {
-        const count = entry.n > 1 ? await quantity({ title: `Toss how many ${entry.it.name || pretty(entry.id)}?`, max: entry.n }) : 1;
+        const count = entry.n > 1 ? await quantity({ title: `Toss ${entry.it.name || pretty(entry.id)}: how many?`, max: entry.n }) : 1;
         if (!count) return;
         if (
           entry.n === 1 &&
@@ -1026,7 +1100,8 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         : !(item.form === 'alt' ? species?.altMega : species?.mega)
           ? `${nameOf(speciesKey)} can't Mega Evolve here.`
           : null;
-    if (species?.item) return `${nameOf(speciesKey)} already holds its ${species.item}.`;
+    if (hold === 'lightball') return /^pikachu/.test(speciesKey) ? null : 'Only Pikachu can use the Light Ball.'; // (server holdWhy: Pikachu holds anything here)
+    if (species?.item && !/^pikachu/.test(speciesKey)) return `${nameOf(speciesKey)} already holds its ${species.item}.`;
     if (hold === 'eviolite' && !(world.EVOLVE?.[speciesKey]?.to || world.STONES?.[speciesKey]))
       return `${nameOf(speciesKey)} can't evolve any further, so Eviolite would do nothing.`;
     if (hold === 'boosterenergy' && !PARADOX_ABILITIES.has(species?.ability)) return 'Only a paradox Pokémon can use Booster Energy.';
@@ -1096,6 +1171,10 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
   }
   async function useItem(id) {
     const label = itemName(id);
+    if (id === 'dexnav' && dexnav) {
+      push(dexnavScreen());
+      return;
+    } // (the DexNav from the Bag: its screen)
     if (FIELD.has(id)) {
       const result = onField ? await onField(id) : null;
       if (result === 'close') close();
@@ -1103,7 +1182,16 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       return;
     }
     if (ITEMS()[id]?.kind === 'evo' && !party().some(itemFits(id))) {
-      say('None of your Pokémon would react to it.');
+      // (and which stones your own would react to: "Eevee + Water Stone: No Pokémon would react", 4 reports 2026-12-15..18. Vaporeon, Flareon, Leafeon, Glaceon are not in Asterra; Eevee takes the Thunder, Dawn, Dusk and Shiny Stones)
+      const st = party()
+        .filter((m) => isHealthy(m) && world.STONES?.[m.key])
+        .map((m) => [m, Object.keys(world.STONES[m.key]).filter((k) => roster[world.STONES[m.key][k]])])
+        .filter(([, ks]) => ks.length)[0];
+      say(
+        st
+          ? `None of your Pokémon would react to the ${label}. ${monName(st[0])} would react to ${st[1].length > 1 ? 'a ' + st[1].slice(0, -1).map(itemName).join(', a ') + ' or a ' + itemName(st[1][st[1].length - 1]) : 'a ' + itemName(st[1][0])}.`
+          : `None of your Pokémon would react to the ${label}.`,
+      );
       return;
     }
     if (ITEMS()[id]?.gmaxSoup && !party().some(itemFits(id))) {
@@ -1141,7 +1229,11 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       if (forget == null) return;
     }
     send?.({ t: 'advTM', item: id, id: mon.id, forget });
-    say(`${monName(mon)} learned ${move.name}!`);
+    // (said once the save shows it, as the tutors: the menu said "learned" before the server had answered, and also when it refused, 2026-12-18)
+    const knows = () =>
+      (currentSave().party || []).find((p) => p.id === mon.id)?.moves?.some((x) => x === item.move || String(x).split(':')[1] === moveName);
+    for (let t = 0; t < 30 && !knows(); t++) await new Promise((r) => setTimeout(r, 100));
+    say(knows() ? `${monName(mon)} learned ${move.name}!` : `${monName(mon)} didn't learn ${move.name}. Its moves are as they were.`);
   }
 
   // ---------------------------------------------------------------- Pokédex
@@ -1346,21 +1438,114 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         topRow.append(info);
         panel.append(topRow);
         if (isCaught && entry?.text) panel.append(makeElement('div', 'am-de-text', entry.text));
+        // where it lives, as Gen 3's Pokédex: only the places the player has been (Sondre 2026-12-19); a species met only in trainer
+        // battles says it is not found in the wild; one that lives only where the player has not been yet says so, and no map
+        const wild = areasOf(key, world.AREAS, { champion: !!currentSave().beaten?.champion_calder }),
+          been = dexnav?.visitedAreas?.() || null;
+        const known = been ? wild.filter((x) => been.has(x.area)) : wild,
+          names = [...new Set(known.map((x) => placeName(x.area)))];
         panel.append(
           makeElement(
             'div',
             'am-de-where',
-            where.length
-              ? `Lives in: ${where.slice(0, 6).join(', ')}${where.length > 6 ? ', ...' : ''}`
-              : 'Lives in: not found in the wild in Asterra.',
+            !wild.length
+              ? 'Lives in: not found in the wild in Asterra.'
+              : !names.length
+                ? 'Lives in: area unknown. Explore more of Asterra!'
+                : `Lives in: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ', ...' : ''}`,
           ),
         );
         const buttons = makeElement('div', 'am-btns');
+        if (names.length && dexnav?.areaMap)
+          buttons.append(
+            ui.item(makeElement('div', 'am-btn am-btn-go', 'Area map'), () => {
+              pop();
+              dexnav.areaMap(key);
+            }),
+          );
         buttons.append(ui.item(makeElement('div', 'am-btn', 'OK'), () => pop()));
         panel.append(buttons);
         return panel;
       },
     });
+  }
+
+  // ---------------------------------------------------------------- the DexNav (web/adventure/dexnav.js; Sondre 2026-12-19)
+  // This area's Pokémon: caught here in colour with how many, met here in colour, not met here a black silhouette. Choose one met
+  // here to search for it: the menu closes and it hides nearby (ow.js dnStart). The chain, as the server keeps it, on top.
+  const DN_KIND = { grass: 'Grass', cave: 'Cave', surf: 'Water', sky: 'Clouds', dive: 'Deep water' };
+  function dexnavScreen() {
+    const L = {
+      kind: 'screen',
+      build(ui) {
+        const s = currentSave(),
+          here = dexnav?.here?.() || {},
+          A = world.AREAS?.[here.area],
+          at = s.dexAt?.[here.area] || {},
+          C = s.dexnav || {};
+        const list = A ? areaSpecies(A, { champion: !!s.beaten?.champion_calder, have: (k) => !!roster[k] }) : [];
+        const p = makeElement('div', 'am-panel am-screen am-dexnav');
+        const nC = list.filter((x) => at[x.key] > 0).length,
+          cnt = makeElement('div', 'am-dexcount');
+        cnt.innerHTML = list.length ? `<span>Caught here <b>${nC}</b> of ${list.length}</span>` : '';
+        if (C.chain > 0 && C.key) {
+          const ch = makeElement('span', 'am-dnchain');
+          ch.append(makeElement('b', null, `Chain ${C.chain}`), ` ${nameOf(C.key)}`);
+          cnt.append(ch);
+        }
+        p.append(ui.head(`DexNav · ${here.name || placeName(here.area || '') || 'here'}`, cnt));
+        const body = makeElement('div', 'am-body'),
+          g = makeElement('div', 'am-dex'),
+          shown = [];
+        for (const sp of list) {
+          const n = at[sp.key] || 0,
+            st = n > 0 ? 'caught' : sp.key in at ? 'seen' : 'none',
+            kind = sp.kinds.find((k) => here.kinds?.has?.(k)) || null;
+          shown.push({ ...sp, st, n, kind });
+          const c = makeElement('div', 'am-dc am-dnc ' + st);
+          c.append(monPic(sp.key, 'am-pic-dex', st === 'none'), makeElement('span', 'am-dnm', st === 'none' ? '???' : nameOf(sp.key)));
+          if (st === 'caught') c.append(makeElement('span', 'am-dncount', '×' + n));
+          if (C.chain > 0 && C.key === sp.key) c.append(makeElement('span', 'am-dnlink', '⛓ ' + C.chain));
+          g.append(
+            ui.item(c, () => {
+              if (st === 'none')
+                return say('You have not met this Pokémon here yet. Battle one in this area first, then the DexNav can find it.', 4000);
+              if (!kind)
+                return say(
+                  sp.kinds.includes('surf') && sp.kinds.length === 1
+                    ? `${nameOf(sp.key)} lives in the water here. Surf, then search!`
+                    : `${nameOf(sp.key)} lives in the ${sp.kinds.map((k) => DN_KIND[k].toLowerCase()).join(' or ')} here. Stand closer to it, then search.`,
+                  4000,
+                );
+              close();
+              dexnav.search(sp.key, kind);
+            }),
+          );
+        }
+        if (!list.length)
+          g.append(
+            makeElement(
+              'div',
+              'am-empty',
+              A ? 'No wild Pokémon here for the DexNav.' : 'No wild Pokémon live here. Try a route, a cave or the water.',
+            ),
+          );
+        body.append(g);
+        p.append(body);
+        const foot = makeElement('div', 'am-foot');
+        p.append(foot);
+        L.onSel = (i) => {
+          const x = shown[i];
+          foot.textContent = !x
+            ? ''
+            : x.st === 'none'
+              ? '??? · not met here yet'
+              : `${nameOf(x.key)} · ${x.st === 'caught' ? `caught here ×${x.n}` : 'met here'} · ${x.kinds.map((k) => DN_KIND[k]).join(', ')} · Lv. ${x.min}${x.max > x.min ? '–' + x.max : ''}${x.kind ? '' : ' · not here'}`;
+        };
+        return p;
+      },
+    };
+    return L;
   }
 
   // ---------------------------------------------------------------- the quiet signs (web/adventure/secrets.js)
@@ -2045,7 +2230,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       const count =
         entry.n > 1
           ? await quantity({
-              title: `Sell how many ${entry.it.name || pretty(entry.id)}?`,
+              title: `Sell ${entry.it.name || pretty(entry.id)}: how many?`,
               max: entry.n,
               price: Math.floor(entry.it.price / 2),
             })
@@ -2114,7 +2299,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         }
         onPage.forEach((mon) => {
           const cell = makeElement('div', 'am-bc');
-          cell.append(monPic(mon.key, 'am-pic-box'), makeElement('span', 'am-bc-lv', `Lv. ${mon.level || 1}`));
+          cell.append(monPic(mon.key, 'am-pic-box', false, !!mon.shiny), makeElement('span', 'am-bc-lv', `Lv. ${mon.level || 1}`));
           if (mon.shiny) cell.append(makeElement('span', 'am-shiny sm', '✨'));
           boxGrid.append(ui.item(cell, () => boxMonMenu(mon)));
           slots.push({ m: mon, where: 'box' });
@@ -2129,7 +2314,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
           const slot = slots[i],
             mon = slot?.m;
           foot.textContent = mon
-            ? `${monName(mon)}${mon.shiny ? ' ✨' : ''} · Lv. ${mon.level || 1} · ${(roster[mon.key]?.types || []).join(' / ') || '?'} (${slot.where})`
+            ? `${monName(mon)}${mon.shiny ? ' ✨' : ''} · Lv. ${mon.level || 1} · ${(roster[mon.key]?.types || []).map((t) => t[0].toUpperCase() + t.slice(1)).join(' / ') || '?'} (${slot.where})`
             : slot?.tip || (stored.length ? '' : 'The box is empty.');
         };
         return panel;
@@ -2159,11 +2344,21 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       const choice = await choices(monName(mon), [
         { label: 'Withdraw', value: 'wd', dis: isPartyFull, why: 'Your party is full.' },
         { label: 'Summary', value: 'sum' },
+        { label: 'Release', value: 'rel' },
         { label: 'Cancel', value: null },
       ]);
       if (choice === 'wd') {
         send?.({ t: 'advBox', op: 'withdraw', id: mon.id });
         say(`${monName(mon)} joined your party.`);
+      } else if (
+        choice === 'rel' &&
+        (await choices(`Release ${monName(mon)}? You can't get it back.`, [
+          { label: 'No', value: null },
+          { label: 'Yes, release it', value: 'yes' },
+        ])) === 'yes'
+      ) {
+        send?.({ t: 'advBox', op: 'release', id: mon.id });
+        say(`${monName(mon)} was released. Bye, ${monName(mon)}!`);
       } else if (choice === 'sum') push(summaryScreen(() => currentSave().box || [], mon.id));
     }
     return L;
@@ -2205,7 +2400,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       build(ui) {
         const panel = makeElement('div', 'am-panel am-modal am-forget');
         const header = makeElement('div', 'am-lvhead');
-        header.append(monPic(mon.key, 'am-pic-big'));
+        header.append(monPic(mon.key, 'am-pic-big', false, !!mon.shiny));
         header.append(
           makeElement(
             'div',
@@ -2278,7 +2473,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       build(ui) {
         const panel = makeElement('div', 'am-panel am-modal am-lvl'),
           header = makeElement('div', 'am-lvhead');
-        header.append(monPic(mon.key, 'am-pic-big'));
+        header.append(monPic(mon.key, 'am-pic-big', false, !!mon.shiny));
         const info = makeElement('div', 'am-lvt');
         info.append(
           makeElement('b', 'am-lvnm', monName(mon)),
@@ -2317,7 +2512,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
       build(ui) {
         const panel = makeElement('div', 'am-panel am-modal am-lvl'),
           header = makeElement('div', 'am-lvhead');
-        header.append(monPic(mon.key, 'am-pic-big'));
+        header.append(monPic(mon.key, 'am-pic-big', false, !!mon.shiny));
         const info = makeElement('div', 'am-lvt');
         info.append(makeElement('b', 'am-lvnm', `${monName(mon)} learned ${move.name}!`));
         header.append(info);
@@ -2348,6 +2543,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
     bag: bagScreen,
     dex: dexScreen,
     pokedex: dexScreen,
+    dexnav: dexnavScreen,
     card: cardScreen,
     trainer: cardScreen,
     journey: journeyScreen,
@@ -2483,6 +2679,7 @@ function addStyle() {
   .hl-menu .am-pc.fnt .am-hpn { color: #ff6b5b; }
   .hl-menu .am-lead { position: absolute; top: -8px; left: 12px; background: #fff6dc; color: #181b3a; font: 900 10px/1 Nunito, sans-serif; letter-spacing: .1em; padding: 3px 7px; border-radius: 5px; }
   .hl-menu .am-pc.swap { border-color: #d6f531; border-style: dashed; }
+  .hl-menu .am-move.swap { outline: 2px dashed #d6f531; outline-offset: 1px; }
   .hl-menu .am-pc-sm { padding: 6px 10px; gap: 10px; }
   .hl-menu .am-pc-sm .am-pic-row { width: 48px; height: 48px; }
   .hl-menu .am-pc-sm .am-nm { font-size: 17px; }
@@ -2566,6 +2763,13 @@ function addStyle() {
   .hl-menu .am-dnm { font-weight: 800; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hl-menu .am-dc.seen .am-dnm { color: #a9aec6; }
   .hl-menu .am-dc.none .am-dnm { color: #5e6380; }
+  /* the DexNav (2026-12-19): how many caught here, the chain */
+  .hl-menu .am-dnc.seen .am-dnm { color: #fff; }
+  .hl-menu .am-dncount { position: absolute; top: 5px; right: 7px; font-weight: 900; font-size: 14px; color: #d6f531; }
+  .hl-menu .am-dnlink { position: absolute; top: 5px; left: 7px; font-weight: 900; font-size: 12px; color: #ffd24a; }
+  .hl-menu .am-dnchain { padding: 2px 10px; border-radius: 99px; background: #3a2f0c; color: #ffd24a; font-weight: 800; }
+  .hl-menu .am-dnchain b { color: #ffe27a; }
+  .hl-menu .am-btn.am-btn-go { background: #d6f531; color: #151a06; }
   .hl-menu .am-q { font-size: 30px; font-weight: 900; color: #3b4060; }
   .hl-menu .am-ball { position: absolute; top: 6px; right: 7px; width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(#e8341c 0 45%, #111 45% 55%, #fff 55%); box-shadow: 0 0 0 1.5px #111; }
   .hl-menu .am-dexentry { width: min(520px, 100%); padding: 18px; display: flex; flex-direction: column; gap: 12px; }

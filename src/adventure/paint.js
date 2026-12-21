@@ -2088,6 +2088,21 @@ const KIND_NAME = Object.fromEntries(Object.entries(GL).map(([name, layer]) => [
 
 // ---------------------------------------------------------------- sprites
 let SPR = null;
+// (the shared tree, tuft and prop pictures are canvases too: a lost picture repainted only the map, so its trees and props stayed
+//  blank, "after a white flash trees, objects and Pokémon vanish", 4 + 4 reports 2026-12-15..18. ow.js artCheck drops them as well)
+export const dropSprites = () => {
+  SPR = null;
+};
+// (a phone's GPU can drop these small canvases after a battle and keep the ground: one tree's trunk pixel says so. ow.js artLost)
+export const spritesLost = () => {
+  try {
+    const t = SPR?.trees?.[0];
+    if (!t?.cv?.width) return false;
+    return t.cv.getContext('2d').getImageData(Math.round(t.cw / 2) - 1, t.hh - 7, 1, 1).data[3] === 0;
+  } catch {
+    return false;
+  }
+};
 /**
  * The shared sprites, made once and kept in SPR: tree crowns (the default set, Route 1, 2 and 3's and Mossgrove's), the tall-grass
  * tufts, a hedge bush, a sign, a mailbox, pines, a cactus, a boulder, a small tree and coral.

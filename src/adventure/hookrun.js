@@ -81,19 +81,26 @@ export function makeHookRun(A) {
         need = H.BREW.needs,
         [brewItem, brewCount] = H.brewOf();
       if (save.flags['hook:brew'] === H.today()) return A.sayP(['The cauldron needs a day to settle. Come back tomorrow.'], who);
-      const needList = Object.entries(need)
-        .map(([item, count]) => `${count > 1 ? count + ' ' : ''}${itemName(item)}`)
-        .join(', ');
+      const each = Object.entries(need).map(([item, count]) => {
+          const nm = itemName(item);
+          return count > 1
+            ? `${count} ${/y$/.test(nm) ? nm.slice(0, -1) + 'ies' : nm + 's'}`
+            : `${/^[AEIOU]/i.test(nm) ? 'an' : 'a'} ${nm}`;
+        }),
+        needList = each.length > 1 ? each.slice(0, -1).join(', ') + ' and ' + each.at(-1) : each[0] || ''; // ("a Bog Cap, an Odd Root and a Pecha Berry")
       await A.sayP(
         [
           'Heh. A visitor. The bog sends me so few.',
-          `Bring me a ${needList.replace(/, ([^,]*)$/, ' and $1')}, and I'll brew you something special.`,
+          `Bring me ${needList}, and I'll brew you something special.`,
           `Today the bubbles say... ${itemName(brewItem)}${brewCount > 1 ? ` ×${brewCount}` : ''}.`,
         ],
         who,
       );
       if (!Object.entries(need).every(([item, count]) => (save.bag?.[item] || 0) >= count))
-        return A.sayP(['Bog Caps grow in the mud, Odd Roots hide by the water. Look for a glint.'], who);
+        return A.sayP(
+          ["Bog Caps grow in the mud, Odd Roots hide by the water. Look for a glint. The rest you'll find on your travels."],
+          who,
+        );
       if (!(await A.yesNo('Hand them over for the brew?'))) return;
       const reply = await ask(spot.id, 'brew');
       if (!reply) return;
@@ -161,7 +168,7 @@ export function makeHookRun(A) {
         return A.sayP(['The partner stone glows softly.', `Partner stones lit: ${H.stonesLit(flags)} of ${Object.keys(H.STONES).length}.`]);
       await A.sayP([
         'An old carved stone: a person and a Pokémon, side by side.',
-        `The Pokémon in the carving looks like a ${typeName} type. Its grooves are dark.`,
+        `The Pokémon in the carving looks like ${/^[AEIOU]/i.test(typeName) ? 'an' : 'a'} ${typeName}-type. Its grooves are dark.`,
       ]);
       const reply = await ask(spot.id, 'touch');
       if (!reply) return A.sayP([`Nothing happens. Maybe with a healthy ${typeName}-type partner along...`]);
@@ -328,8 +335,8 @@ export function makeHookRun(A) {
       const flags = A.save().flags;
       if (flags['hook:rainstop']) return A.sayP(["Team Harness's cloud tanks, switched off for good.", 'The sky over Route 4 is clear.']);
       await A.sayP([
-        'Big humming tanks with a Team Harness badge, pumping mist up into the clouds.',
-        "So that's why it never stops raining on Route 4!",
+        'Big humming tanks with a Team Harness badge, sucking the rain out of the clouds and storing it.',
+        "So that's why Route 4 is drying up!",
       ]);
       if (!(await A.yesNo('Open the release valve?'))) return;
       const reply = await ask(spot.id, 'valve');
@@ -388,8 +395,8 @@ export function makeHookRun(A) {
         return A.sayP(['My kites have never flown so well! Come back tomorrow, the wind will have turned.'], who);
       await A.sayP(
         [
-          `A ${wind} wind today! Perfect for testing kites.`,
-          `Do you have a Flying Pokémon that's part ${typeName} type? Its wings know this wind. I'll pay ₽${H.KITE.pay} for a test flight!`,
+          `The wind's from the ${wind} today! Perfect for testing kites.`,
+          `Do you have a Flying-type Pokémon that's part ${typeName}-type? Its wings know this wind. I'll pay ₽${H.KITE.pay} for a test flight!`,
         ],
         who,
       );
@@ -771,7 +778,7 @@ export function makeHookRun(A) {
       A.gameResult({ frames: result.frames, tier: result.tier, best: result.best });
       await A.sayP([
         `Marisol: "${H.raceTime(result.frames)}! ${result.tier >= 0 ? `That's ${tiers[result.tier].name}!` : 'You made it round, but no medal this time.'}${result.best ? ' A new best!' : ''}"`,
-        ...(result.tier >= 0 && !result.item ? ['"You\'ve had that prize today already. Beat it for a better one!"'] : []),
+        ...(result.tier >= 0 && !result.item ? ['Marisol: "You\'ve had that prize today already. Beat your time for a better one!"'] : []),
       ]);
       await announceItem(result);
       if (result.item2) {

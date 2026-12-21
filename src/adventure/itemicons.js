@@ -393,6 +393,12 @@ const DESIGNS = {
     ],
     [circle(0, 1.2, 1.9), 'red'],
   ],
+  dexnav: [
+    [box(-5.6, -6.8, 5.6, 6.8), 'char'],
+    [box(-4.2, -5.4, 4.2, 1.6), 'sea'],
+    [any(ring(0, -1.9, 2.2, 0.7), bar(1.6, -0.3, 3, 1.1, 0.45)), 'pearl'],
+    [any(circle(-2.4, 4.2, 1.2), circle(2.4, 4.2, 1.2)), 'lime'],
+  ], // (the DexNav: a handheld with a lens on its screen, 2026-12-19)
   // held items (2026-12-10): orbs are one body, the mark inside tells them apart
   lifeorb: [
     [circle(0, 0, 6.2), 'violet'],

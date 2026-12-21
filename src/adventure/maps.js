@@ -1,5 +1,6 @@
 import southMaps from './maps_south.js'; // the region's south and west (Route 3 to Thornwick)
 import northMaps from './maps_north.js';
+import { MEGA_SPOTS } from './megaspots.js'; // Mega Stones and Max Soup lying in the world (Sondre 2026-12-19)
 import * as SIDE from './side.js'; // side content placed below: rod givers, the Day-Care, berry trees, hidden items   // the north and east (Route 8 to the League)
 import * as HOOKS from './hooks.js'; // the area hooks (docs/adventure/HOOKS.md): their people, finds and spots, placed below in final tiles
 import { BRAND } from './brand.js'; // (which main-game designs this build shows)
@@ -478,6 +479,29 @@ export function build(def) {
         )
           grid[y][x] = 'B';
   } // (every outdoor map with buildings)   // (polish 2026-11-27: trees off the buildings, a road to every door; the build fails on a door you can't reach)
+  // a gym's great stairs (bigstair, drawn on the wall over the floor) and its stairwells down (stairdown) lead on from every floor
+  // tile under or on their drawing, not only the one tile the warp was laid on (2026-12-18, Corriden Gym: "stairs are drawn higher
+  // than where they are", "stairs not working", "can't go downstairs": walking up into the drawing a tile beside the warp did nothing)
+  for (const o of def.objects || []) {
+    if (o.kind !== 'bigstair' && o.kind !== 'stairdown') continue;
+    const w0 = (def.warps || []).find((w) => w.x >= o.x && w.x < o.x + (o.w || 1) && w.y >= o.y && w.y <= o.y + (o.h || 1));
+    if (!w0) continue;
+    const add = [];
+    for (
+      let j = o.kind === 'bigstair' ? o.y + (o.h || 1) : o.y;
+      j <= (o.kind === 'bigstair' ? o.y + (o.h || 1) : o.y + (o.h || 1) - 1);
+      j++
+    )
+      for (let i = o.x; i < o.x + (o.w || 1); i++)
+        if (
+          grid[j]?.[i] !== undefined &&
+          !SOLID.has(grid[j][i]) &&
+          !(def.warps || []).some((w) => w.x === i && w.y === j) &&
+          !add.some((w) => w.x === i && w.y === j)
+        )
+          add.push({ ...w0, x: i, y: j, twin: true });
+    if (add.length) def = { ...def, warps: [...def.warps, ...add] };
+  }
   const solidObj = new Set();
   for (const o of def.objects || []) {
     if (o.flat || ['vent', 'lilypads', 'cavemouth', 'lightshaft', 'bird', 'cat', 'wateringcan'].includes(o.kind)) continue;
@@ -675,6 +699,18 @@ export function center(id, town, ex, ey, name) {
         sprite: 'npc_pokefan_m',
         walk: 'turn',
         lines: ['I always heal up before I head out. Wild Pokémon hit hard!'],
+      },
+      // (the Move Relearner, in every Center: Sondre 2026-12-18, forum)
+      {
+        id: `${id}_relearner`,
+        x: 11,
+        y: 7,
+        face: 'left',
+        sprite: 'npc_gentleman',
+        walk: 'still',
+        name: 'Move Relearner',
+        relearn: true,
+        lines: ["I'm the Move Relearner. A Pokémon never truly forgets a move it once knew.", 'I can remind yours of one, free of charge.'],
       },
     ],
     warps: [{ x: 6, y: 9, to: town, tx: ex, ty: ey, face: 'down' }],
@@ -1084,7 +1120,7 @@ export const MAPS = {
       ].map(([x, y]) => ({
         x,
         y,
-        text: ['A battle is on TV. The Champion of Asterra is winning.', 'A sticky note on the screen says: "ME, ONE DAY. -W"'],
+        text: ['A battle is on TV. The Champion of Asterra is winning.', 'A sticky note on the screen says: "ME, ONE DAY. -WREN"'],
       })),
       ...[
         [0, 2],
@@ -1189,6 +1225,9 @@ export const MAPS = {
       { x: 9, y: 6, text: ['A big machine. It hums happily.'] },
       { x: 0, y: 2, text: ['"Field notes: Pokémon of Asterra, volume 1."'] },
       { x: 9, y: 2, text: ['"How to raise Pokémon: start with love. Then berries."'] },
+      // (the lab's terminal opens the box as a Center's PC does: Brackwater has no Center, "lab PC doesn't work", "can't access PC box"
+      //  at Brackwater (44,20), 2026-12-15..18)
+      { x: 10, y: 6, pc: true, text: ["{player} turned on Prof. Alden's PC.", 'Accessed the Pokémon Storage System.'] },
     ],
   }),
 
@@ -1433,7 +1472,7 @@ export const MAPS = {
           {
             if: { flag: 'gift:show_eevee_daycare' },
             lines: [
-              'Clover from the Day-Care finally saw an Eevee? She wrote me a letter about it.',
+              'Clover from the Day-Care finally got to see an Eevee! She wrote me a letter about it.',
               'Six pages. Mostly drawings of ears.',
             ],
           },
@@ -1749,7 +1788,19 @@ Object.assign(MAPS, {
     'corriden',
     29,
     24,
-    ['pokeball', 'greatball', 'potion', 'superpotion', 'antidote', 'parlyzheal', 'awakening', 'escaperope', 'repel'],
+    [
+      'pokeball',
+      'greatball',
+      'potion',
+      'superpotion',
+      'antidote',
+      'parlyzheal',
+      'awakening',
+      'escaperope',
+      'repel',
+      'sitrusberry',
+      'lightball',
+    ],
     'Corriden Mart',
   ),
   // the Flying gym, "the Gale Hall": a code replica of Gemini's Gym 1 screens (Sondre 2026-11-28: "I think for the gyms we should
@@ -1937,16 +1988,9 @@ Object.assign(MAPS, {
       // (the stairs down land by 2F's own way down: 2F's wind lanes all blow toward these stairs, so from the top-left cloud there
       //  was no way back to the door before Tamsin, "Stuck in Gym", Discord 2026-12-13/14)
       { x: 16, y: 17, to: 'corriden_gym_2f', tx: 27, ty: 14, face: 'left' },
-      {
-        x: 18,
-        y: 2,
-        to: 'corriden_gym',
-        tx: 16,
-        ty: 16,
-        face: 'down',
-        beaten: 'leader_tamsin',
-        lines: ["Stairs down to the Gym's front door.", 'They are for challengers who have beaten Tamsin.'],
-      },
+      // (open before Tamsin too, 2026-12-18: every lane on this floor blows up, so a challenger on the top clouds who was not ready for
+      // her had no way out but to lose, "unable to leave the gym" at the crown's side clouds; the stairs skip nothing, they go to the door)
+      { x: 18, y: 2, to: 'corriden_gym', tx: 16, ty: 16, face: 'down' },
     ],
     gymStart: [16, 16],
     npcs: [{ id: 'leader_tamsin', x: 16, y: 2, face: 'down', trainer: true }],
@@ -2259,3 +2303,7 @@ for (const map of Object.values(MAPS)) {
   map.solid = (x, y) => wasSolid(x, y) || (propAt.has(x + ',' + y) && HOOKS.propHere(propAt.get(x + ',' + y)));
 }
 mapPeople(MAPS); // (Asterra Maker: the people Sondre moved, changed, removed or added)
+for (const sp of MEGA_SPOTS) {
+  const m = MAPS[sp.map];
+  if (m) (m.items ||= []).push({ id: sp.id, x: sp.x, y: sp.y, item: sp.item });
+} // (in the built map's tiles: megaspots.js)

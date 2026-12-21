@@ -4,6 +4,8 @@
 // labelled, with a cursor, in the main menu; Fly chosen on it" (it was a paste-up of every map, and Fly a text list).
 //   openTownMap({ mapId, tile: [x, y], outside, nz, mode: 'look' | 'fly', MAPS, gyms, visited: id => bool, flyable: id => bool, closed: id => bool })
 //     -> Promise<null | { fly: id }>
+//   dex: { name, nodes: Set(place ids) } the Pokédex's area map (Sondre 2026-12-19, "Similar to how it is done in Gen 3"): the places a
+//     species lives that the player has been to blink, the cursor starts on the first of them, and its card says so
 import * as CTL from '/adventure/controls.js';
 import { buildRegion } from '/adventure/regionmap.js';
 
@@ -48,6 +50,7 @@ export async function openTownMap({
   outside = null,
   nz = null,
   marks = null,
+  dex = null,
   mode = 'look',
   MAPS,
   gyms = {},
@@ -104,13 +107,22 @@ export async function openTownMap({
     const hint = makeElement(
         'div',
         'tm-hint',
-        isFly ? 'Arrows: choose a town · Enter: fly · Esc: back' : 'Arrows: look around · Esc: close',
+        isFly
+          ? 'Arrows: choose a town · Enter: fly · Esc: back'
+          : dex
+            ? 'Arrows: look around · Esc: back to the Pokédex'
+            : 'Arrows: look around · Esc: close',
       ),
       buttons = makeElement('div', 'tm-btns'),
       flyButton = makeElement('button', 'tm-btn go', 'Fly here'),
       closeButton = makeElement('button', 'tm-btn', isFly ? 'Cancel' : 'Close');
     buttons.append(flyButton, closeButton);
-    side.append(makeElement('div', 'tm-title', isFly ? 'Fly: where to?' : 'Town Map · Asterra'), card, buttons, hint);
+    side.append(
+      makeElement('div', 'tm-title', isFly ? 'Fly: where to?' : dex ? `Area · ${dex.name}` : 'Town Map · Asterra'),
+      card,
+      buttons,
+      hint,
+    );
     overlay.append(mapBox, side);
     document.body.append(overlay);
     // the map's pixels stay whole on the screen's own pixels, as big as the window allows beside the panel
@@ -128,6 +140,7 @@ export async function openTownMap({
     addEventListener('resize', fitToWindow);
     const nodes = isFly ? regionMap.nodes.filter((node) => flyable(node.id)) : regionMap.nodes; // (flying: the cursor steps between the towns you can fly to)
     let selected =
+        (dex ? nodes.find((n) => dex.nodes.has(n.id)) : null) ||
         (here && nodes.includes(here) ? here : null) ||
         (playerPoint
           ? nodes
@@ -153,6 +166,14 @@ export async function openTownMap({
         makeElement('div', 'tm-kind', node.kind === 'town' ? (isCity ? 'City' : 'Town') : KIND[node.kind]),
         makeElement('div', 'tm-name', node.name),
       );
+      if (dex)
+        card.append(
+          makeElement(
+            'div',
+            'tm-line ' + (dex.nodes.has(node.id) ? 'ok' : ''),
+            dex.nodes.has(node.id) ? `${dex.name} lives here` : visited(node.id) ? `No ${dex.name} here` : 'Not visited yet',
+          ),
+        );
       if (here && node.id === here.id) card.append(makeElement('div', 'tm-line here', 'You are here'));
       if (closed(node.id)) card.append(makeElement('div', 'tm-line', 'Not open yet in this playtest'));
       if (gym) {
@@ -207,6 +228,20 @@ export async function openTownMap({
         if (isFly && !flyable(node.id)) {
           ctx.fillStyle = 'rgba(16,19,40,.55)';
           ctx.fillRect(node.x - 4, node.y - 4, 9, 9);
+        }
+      }
+      if (dex) {
+        const a = 0.38 + 0.32 * ((frame >> 4) % 2); // (where it lives: flashing, as Gen 3's area map; never quite off)
+        for (const n of regionMap.nodes) {
+          if (!dex.nodes.has(n.id)) continue;
+          const [x0, y0, x1, y1] = n.kind === 'route' || n.kind === 'place' ? n.r : [n.x - 6, n.y - 6, n.x + 7, n.y + 7];
+          ctx.fillStyle = `rgba(255,64,48,${a})`;
+          ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+          ctx.fillStyle = '#ff4030';
+          ctx.fillRect(x0, y0, x1 - x0, 1);
+          ctx.fillRect(x0, y1 - 1, x1 - x0, 1);
+          ctx.fillRect(x0, y0, 1, y1 - y0);
+          ctx.fillRect(x1 - 1, y0, 1, y1 - y0);
         }
       }
       if (nz)

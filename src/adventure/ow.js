@@ -9,7 +9,7 @@
 // Battles are real ranked battles in this page (app.js startGame with local.adv); their end brings the player back here.
 
 import { MAPS } from '/adventure/maps.js';
-import { paintMap, T, WORLD_STATE, ART_LOST } from '/adventure/paint.js';
+import { paintMap, T, WORLD_STATE, ART_LOST, dropSprites, spritesLost } from '/adventure/paint.js';
 import { pushTarget } from '/adventure/push.js';
 import { BRAND } from '/adventure/brand.js';
 import { scrollCue } from '/adventure/scrollcue.js'; // (a list that runs on past its box says so)
@@ -18,11 +18,13 @@ import { makeHookRun } from '/adventure/hookrun.js'; // the area hooks (docs/adv
 import * as HOOKS from '/adventure/hooks.js';
 import { undone as threadUndone, unfinishedMaps } from '/adventure/secrets.js'; // the quiet signs (the post-game plan, part 3)
 import { CAPS, capMaps } from '/adventure/cap.js'; // (the members playtest: open up to Gym 3)
-import { STARTER_LINES, PARTY_MAX, addEarlyMoves } from '/adventure/data.js';
+import { STARTER_LINES, PARTY_MAX, addEarlyMoves, movesAt, relearnable } from '/adventure/data.js';
 import { advPoolFix } from '/adventure/legalfix.js'; // the adventure's legal moves (the server's own pools: see rosterP)
 import { tierOf, TIER_NAME } from '/adventure/rematch.js'; // every trainer, four rematch tiers (the post-game plan's r_rematch)
 import '/adventure/uiskin.js'; // (the one panel frame, the lime ring, the gold titles)
 import { menuMusic, playSfx, areaMusic, areaJingle, uiBlip } from '/shared/audio.js';
+import { DEXNAV } from '/adventure/dexnav.js'; // the DexNav (Sondre 2026-12-19): search an area, sneak up, the chain
+import { createTutorial } from '/adventure/tutorial.js'; // the story tutorial, asked at the end of a new game's welcome
 
 const ZOOM_OUT = 3.6,
   CH = 1080;
@@ -57,15 +59,16 @@ const MAJOR = /^(leader_|elite_|champion_|rival_|brain_|calm_(vesk|admins|dree_1
  * @param {() => object} page.me  the signed-in account (its name, its trainer, its Discord link)
  * @param {() => Array<{ key: string, name: string, face: string }>} page.trainers  the trainers a new file may look like
  * @param {() => void} page.linkDiscord  starts linking a Discord account (the locked screen's button)
- * @returns {{ open: Function, update: Function, result: Function, save: Function, items: Function }} open() shows the screen,
- *   update(message) takes a server message, result(r) sends the end of a battle (advResult), save() and items() read the save
- *   and the item table
+ * @param {(match: object) => boolean} [page.practice]  starts the tutorial's practice match (app.js startAdvPractice); false if it cannot
+ * @returns {{ open: Function, update: Function, result: Function, practiceDone: Function, save: Function, items: Function }} open()
+ *   shows the screen, update(message) takes a server message, result(r) sends the end of a battle (advResult), practiceDone(r)
+ *   ends the practice match, save() and items() read the save and the item table
  */
-export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkDiscord }) {
+export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkDiscord, practice }) {
   const root = $('adventure');
   document.body.append(root); // (out of the page's main column: its screen-entering animation would make a fixed layer scroll with it)
   root.innerHTML = `<div class="hl-wrap"><canvas id="advCanvas25" class="hl-c25" hidden></canvas><canvas id="advCanvas" width="${CW}" height="${CH}"></canvas><button id="adv25Btn" class="hl-25btn" title="2D / 2.5D (V)">2.5D</button>
-    <div id="advName" class="hl-name" hidden></div><div id="advGoal" class="hl-goal" hidden></div><div class="hl-tr"><div id="advParty" class="hl-party"></div><div id="advNz" class="hl-nz" hidden></div></div>
+    <div id="advName" class="hl-name" hidden></div><div id="advGoal" class="hl-goal" hidden></div><div id="advDn" class="hl-dn" hidden></div><div class="hl-tr"><div id="advParty" class="hl-party"></div><div id="advNz" class="hl-nz" hidden></div></div>
     <div id="advText" class="hl-text" hidden><b class="hl-who" hidden></b><span></span><i>▼</i></div>
     <div id="advChoice" class="hl-choice" hidden></div>
     <div id="advMenuHost" class="hl-menuhost"></div>
@@ -185,26 +188,37 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       gapX = Math.max(FOLLOW_GAP, Math.min(28, 10 + width / 2));
     return 1 / Math.hypot(unitX / gapX, unitY / gapY);
   }
+  let evoHold = {}; // party id -> the species it was, while its evolution scene is still to come (afterBattle)
   /** Loads the Walk and Idle sheets of the party's first Pokémon that can fight, whenever that Pokémon changes (every frame). */
   function loadFollowerSheets() {
     if (!anims) return; // (the sheet list is still on its way: ask again next frame. It used to note the lead as done and never load its sheets, so on a slow start no Pokémon followed for the whole session. Found in the round 4 browser check)
     const lead = (save?.party || []).find((mon) => mon.hp > 0);
-    const key = lead?.key || null,
+    const key = (lead && evoHold[lead.id]) || lead?.key || null,
       dex = ownDex(roster?.[key]?.dex, lead?.shiny);
-    if (key === follow.key && dex === follow.dex) return;
+    if (key === follow.key && dex === follow.dex && !!lead?.shiny === follow.shiny) return;
     follow.key = key;
     follow.dex = dex;
+    follow.shiny = !!lead?.shiny;
     follow.walk = follow.idle = null;
     if (!dex || !anims?.[dex]) return;
     const monAnims = anims[dex].anims,
       walkInfo = monAnims.Walk,
       idleInfo = monAnims.Idle || monAnims.Walk;
+    // (a shiny walks in its shiny colours, baked2/shiny/<dex> (the same frames as the engine's sheet), else the plain sheet: a shiny
+    //  Gyarados followed blue, 2026-12-18; a reversed sheet (Magearna) the other way round, as iconOf)
+    const rd = roster?.[key]?.dex,
+      sheetOf = (a) =>
+        shinyRev
+          .then((rev) =>
+            rd && rev.has(rd) !== !!lead?.shiny ? loadImg(`baked2/shiny/${rd}/${a.file.replace('-Anim.png', '.png')}`) : null,
+          )
+          .then((img) => img || loadImg(`assets/sprites/${dex}/${a.file}`));
     if (walkInfo)
-      loadImg(`assets/sprites/${dex}/${walkInfo.file}`).then((img) => {
+      sheetOf(walkInfo).then((img) => {
         if (follow.key === key) follow.walk = { img, ...walkInfo };
       });
     if (idleInfo)
-      loadImg(`assets/sprites/${dex}/${idleInfo.file}`).then((img) => {
+      sheetOf(idleInfo).then((img) => {
         if (follow.key === key) follow.idle = { img, ...idleInfo };
       });
   }
@@ -511,17 +525,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     .catch(() => {});
   const menuP = import('/adventure/menu.js').then((menuModule) => menuModule).catch(() => null);
   const icons = {};
-  const iconOf = (key) => {
+  // (shiny: the shiny's own colours, where the game has them, as its battles draw it. A shiny Gyarados was blue in the party and red
+  //  in battle, 2 reports 2026-12-16..18: the menus always drew the normal look, and Gyarados's normal look is the "shiny" sheet)
+  //  (a ranked fighter drawn as its shiny, web/shiny.json "reversed" (Magearna): its normal colours are the "shiny" sheet, as server/adventure.mjs looks())
+  const shinyRev = fetch('/shiny.json')
+    .then((r) => r.json())
+    .then(
+      (j) =>
+        new Set(
+          Object.entries(j.dex || {})
+            .filter(([, e]) => e.reversed)
+            .map(([d]) => d),
+        ),
+    )
+    .catch(() => new Set());
+  const iconOf = (key, shiny = false) => {
     const species = roster?.[key];
     if (!species?.icon) return Promise.resolve(null);
-    return (icons[key] ||= /s$/.test(species.dex || '')
-      ? loadImg(`baked2/shiny/${species.dex}/${species.icon.file.split('/').pop().replace('-Anim.png', '.png')}`).then(
-          (img) => img || loadImg(species.icon.file),
-        )
-      : loadImg(species.icon.file));
+    const alt = `baked2/shiny/${species.dex}/${species.icon.file.split('/').pop().replace('-Anim.png', '.png')}`;
+    return (icons[key + (shiny ? '*' : '')] ||= shinyRev.then((rev) =>
+      rev.has(species.dex) !== !!shiny ? loadImg(alt).then((img) => img || loadImg(species.icon.file)) : loadImg(species.icon.file),
+    ));
   }; // (a ranked fighter drawn as its shiny, dex '<n>s' as Gyarados: its normal colours are the "shiny" sheet, as app.js img(); server/adventure.mjs looks())
   const nameOf = (key) => roster?.[key]?.name || key;
   const monName = (mon) => mon?.nick || nameOf(mon?.key);
+  const typeCap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : ''),
+    typeList = (ts) => (ts || []).map(typeCap).join(' / '); // (roster types are lowercase: "Grass / Poison")
   // a move's shown name: its id after the first ':' (the whole id when there is none)
   const moveName = (id) =>
     String(id || '')
@@ -637,6 +666,234 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       i++;
     }
   }
+  // ---------------------------------------------------------------- the DexNav (web/adventure/dexnav.js; Sondre 2026-12-19)
+  // A search (menu.js dexnavScreen) hides the species a few tiles off on ground of its kind: rustling grass, a ripple on the water,
+  // dust in a cave. Walk to it: within DEXNAV.sneak tiles walking slows to a creep, and running or riding within DEXNAV.scare scares
+  // it off (the chain breaks); left too long it moves away. Reached: the battle, with the server's chain bonuses (server/adventure.mjs).
+  let dnHide = null;
+  const DN_TILE = {
+    grass: (ch) => ENC_TILE[ch] === 'grass',
+    cave: (ch) => ENC_TILE[ch] === 'cave',
+    sky: (ch) => ENC_TILE[ch] === 'sky',
+    dive: (ch) => ENC_TILE[ch] === 'dive',
+    surf: (ch) => WATER.has(ch),
+  };
+  const DN_GROUND = { grass: 'tall grass', cave: 'open cave floor', surf: 'open water', sky: 'cloud', dive: 'seabed' };
+  function dnTiles(kind) {
+    const c = (map._dn ||= {});
+    if (c[kind]) return c[kind];
+    const f = DN_TILE[kind],
+      out = [];
+    if (f) for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (f(map.at(x, y))) out.push([x, y]);
+    return (c[kind] = out);
+  }
+  function dnKindsHere() {
+    const k = new Set();
+    if (!map?.area || game) return k;
+    if (player.surf) return k.add('surf');
+    for (const kind of ['grass', 'cave', 'sky', 'dive']) if (dnTiles(kind).length) k.add(kind);
+    return k;
+  }
+  const dnDist = () => (dnHide ? Math.hypot(player.x - (dnHide.tx * T + T / 2), player.y - (dnHide.ty * T + T - 3)) / T : Infinity);
+  function dnHud() {
+    const e = $('advDn');
+    if (!e) return;
+    const C = save?.dexnav;
+    if (dnHide) {
+      e.className = 'hl-dn hunt';
+      e.innerHTML = '';
+      e.append('DexNav: ', Object.assign(document.createElement('b'), { textContent: nameOf(dnHide.key) }), ' is nearby. Sneak up slowly!');
+      e.hidden = false;
+    } else if (C?.chain > 0 && C.key && map?.area === C.area) {
+      e.className = 'hl-dn';
+      e.innerHTML = '';
+      e.append('⛓ Chain ', Object.assign(document.createElement('b'), { textContent: String(C.chain) }), ` · ${nameOf(C.key)}`);
+      e.hidden = false;
+    } else e.hidden = true;
+  }
+  async function dnStart(key, kind) {
+    if (busy || text || !map?.area || !(save?.bag?.dexnav > 0)) return;
+    if (!healthy().length) return say(['Your Pokémon are too tired to battle. Heal them first!']);
+    if (silent()) return say(['The DexNav found nothing. It is far too quiet here...']);
+    const me = [tileOf(player.x), tileOf(player.y)],
+      [lo, hi] = DEXNAV.near;
+    const spots = dnTiles(kind).filter(([x, y]) => {
+      const d = Math.hypot(x - me[0], y - me[1]);
+      return d >= lo && d <= hi && !map.solid(x, y) && !map.warpAt(x, y) && !personAt(x, y);
+    });
+    if (!spots.length)
+      return say([`The DexNav couldn't find ${nameOf(key)} close by.`, `Search from somewhere with more ${DN_GROUND[kind]} around you.`]);
+    busy = { kind: 'wait' };
+    sendMsg({ t: 'advDexNav', op: 'search', key, kind, area: map.area });
+    await waitSave();
+    if (busy?.kind === 'wait') busy = null;
+    if (save.dexnav?.search?.key !== key) {
+      toast('The DexNav lost the signal. Try again.');
+      return;
+    }
+    const [tx, ty] = spots[Math.floor(Math.random() * spots.length)];
+    dnHide = { key, kind, tx, ty, f: 0, mapId: map.id, area: map.area };
+    try {
+      playSfx('e18_chime', 0.3);
+    } catch {}
+    toast(`${nameOf(key)} is hiding nearby! Sneak up on it slowly.`, 3500);
+    dnHud();
+  }
+  function dnFlee(line) {
+    const had = save?.dexnav?.chain > 0;
+    dnHide = null;
+    sendMsg({ t: 'advDexNav', op: 'flee' });
+    dnHud();
+    say([line, ...(had ? ['The chain was broken.'] : [])]);
+  }
+  function dnStep() {
+    // (each frame the player is free to walk)
+    if (!dnHide) return;
+    if (dnHide.mapId !== map.id) {
+      dnHide = null;
+      dnHud();
+      return;
+    }
+    const d = dnDist();
+    if (++dnHide.f > (DEXNAV.lastMs / 1000) * 60) return dnFlee(`${nameOf(dnHide.key)} moved away...`);
+    if (player.moving && d <= DEXNAV.scare && (player.wantSp || 0) > 1.05)
+      return dnFlee(`${nameOf(dnHide.key)} heard you coming and fled!`);
+    if (d < 0.8) {
+      const k = dnHide;
+      dnHide = null;
+      dnHud();
+      grassSteps = 0;
+      grassDist = 0;
+      persist();
+      busy = { kind: 'flash', t: 0, area: map.area, enc: k.kind, want: k.key, dexnav: true, asked: false };
+    }
+  }
+  // (drawn with the map's things, ow.js dynItems: rustling grass, a ripple, a puff of dust or cloud, bubbles)
+  function drawDn(c) {
+    const H = dnHide,
+      x = H.tx * T + T / 2,
+      y = H.ty * T + T - 2,
+      f = frame,
+      k = H.kind,
+      near = dnDist() <= DEXNAV.sneak,
+      j = (f >> 2) % 2 ? 1 : -1;
+    if (k === 'grass') {
+      // (a clump that shakes in bursts, as the games' rustling grass, and throws leaves up: closer, faster)
+      const per = near ? 30 : 48,
+        ph = f % per,
+        burst = ph < 18,
+        amp = burst ? (near ? 3 : 2.2) : 0.6;
+      c.fillStyle = 'rgba(16,40,18,.45)';
+      c.beginPath();
+      c.ellipse(x, y, 11, 3.5, 0, 0, Math.PI * 2);
+      c.fill();
+      for (let i = -2; i <= 2; i++) {
+        const sw = Math.round(Math.sin(f * 0.9 + i * 1.7) * amp),
+          bx = x + i * 4,
+          ht = 17 - Math.abs(i) * 2,
+          lean = i * 1.5;
+        c.fillStyle = '#163d1a';
+        c.beginPath();
+        c.moveTo(bx - 3, y);
+        c.lineTo(bx + 3, y);
+        c.lineTo(bx + lean + sw + 1, y - ht - 1);
+        c.lineTo(bx + lean + sw - 1, y - ht - 1);
+        c.closePath();
+        c.fill();
+        c.fillStyle = i % 2 ? '#74d457' : '#9ae66c';
+        c.beginPath();
+        c.moveTo(bx - 2, y - 1);
+        c.lineTo(bx + 2, y - 1);
+        c.lineTo(bx + lean + sw, y - ht);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#c6f29a';
+        c.fillRect(Math.round(bx + lean + sw), y - ht, 1, 2);
+      }
+      if (burst)
+        for (let i = 0; i < 4; i++) {
+          const t = ph / 18,
+            lx = x + (i - 1.5) * 6 + Math.sin(ph * 0.5 + i) * 2,
+            ly = y - 14 - t * 12 - (i % 2) * 3;
+          c.fillStyle = `rgba(150,230,100,${1 - t})`;
+          c.fillRect(Math.round(lx), Math.round(ly), 3, 2);
+          c.fillStyle = `rgba(40,110,40,${1 - t})`;
+          c.fillRect(Math.round(lx) + 1, Math.round(ly) + 1, 1, 1);
+        }
+      return;
+    }
+    if (k === 'surf' || k === 'dive') {
+      for (let r = 0; r < 3; r++) {
+        const t = ((f + r * 20) % 60) / 60,
+          rad = 2 + t * 9;
+        c.strokeStyle = `rgba(230,246,255,${(1 - t) * 0.9})`;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.ellipse(x, y - 3, rad, rad * 0.45, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      if (k === 'dive') {
+        c.fillStyle = 'rgba(220,240,255,.85)';
+        c.fillRect(x - 1 + j, y - 8 - ((f >> 1) % 10), 2, 2);
+      }
+      return;
+    }
+    const col = k === 'sky' ? '255,255,255' : '176,160,128'; // (a cave's dust, a cloud's puff)
+    for (let i = 0; i < 4; i++) {
+      const t = ((f + i * 15) % 60) / 60,
+        ox = Math.sin(i * 2.1 + f / 9) * 6,
+        r = 2 + t * 4;
+      c.fillStyle = `rgba(${col},${(1 - t) * 0.8})`;
+      c.beginPath();
+      c.arc(x + ox, y - 3 - t * 8, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  // the Pokédex's area map: the places a species lives that the player has been to (townmap.js dex)
+  const dnVisited = () => {
+    const v = new Set(Object.keys(save?.visited || {}));
+    if (map) v.add(map.id);
+    return v;
+  };
+  const dnVisitedAreas = () => {
+    const out = new Set();
+    for (const id of dnVisited()) if (MAPS[id]?.area) out.add(MAPS[id].area);
+    return out;
+  };
+  async function dnAreaMap(key) {
+    const { areasOf } = await import('/adventure/dexnav.js'),
+      been = dnVisited(),
+      areas = new Set(areasOf(key, world.AREAS, { champion: !!save?.beaten?.champion_calder }).map((x) => x.area));
+    const ids = new Set(
+      Object.values(MAPS)
+        .filter((m) => m.area && areas.has(m.area) && been.has(m.id))
+        .map((m) => m.id),
+    );
+    const { buildRegion } = await import('/adventure/regionmap.js'),
+      G = (dnAreaMap.G ||= buildRegion(MAPS)),
+      nodes = new Set();
+    for (const n of G.nodes) if (ids.has(n.id) || [...ids].some((id) => n.door && id !== n.door && id.startsWith(n.id))) nodes.add(n.id); // (a cave's floors: marked at its door)
+    const { openTownMap } = await import('/adventure/townmap.js'),
+      was = busy;
+    busy = { kind: 'wait' };
+    try {
+      await openTownMap({
+        mode: 'look',
+        mapId: map.id,
+        tile: [tileOf(player.x), tileOf(player.y)],
+        outside: lastOutside,
+        MAPS,
+        gyms: world.GYMS || {},
+        dex: { name: nameOf(key), nodes },
+        visited: (id) => id === 'brackwater' || been.has(id) || !!save.flags['visit:' + id],
+        flyable: () => false,
+        closed: (id) => capped(id),
+      });
+    } finally {
+      busy = was?.kind === 'wait' ? null : was;
+    }
+    (await ensureMenu())?.open?.('dex');
+  }
   /** Walking into a visible wild Pokémon (near, or one within 18 px) starts its battle; true when one was there. */
   function touchWild(near = null) {
     const wild = near || people.find((person) => person.wildMon && Math.hypot(person.px - player.x, person.py - player.y) < 18);
@@ -662,7 +919,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!healthy().length)
       return say(
         save.party?.length
-          ? ['Your Pokémon are too tired to battle. Heal them first before you fish!']
+          ? ['Your Pokémon are too tired to battle. Heal them before you fish!']
           : [
               'You have no Pokémon to battle with yet!',
               "Whatever bites would get away. Professor Alden's lab is in the south of Brackwater.",
@@ -725,7 +982,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       await waitSave();
       if (save.flags?.[flag] === world.SIDE.berryDay()) {
         areaJingle('item');
-        await sayP([`{player} picked some ${name}s!`]);
+        await sayP([`{player} picked some ${/berries$/i.test(name) ? name : /y$/.test(name) ? name.slice(0, -1) + 'ies' : name + 's'}!`]);
       }
     }
     busy = null;
@@ -736,7 +993,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       fees = world.SIDE.DAYCARE;
     if (!boarded) {
       await sayP(person.D.lines, who);
-      if (save.party.length < 2) return sayP(['You only have one Pokémon with you. It would be lonely without you!'], who);
+      if (save.party.length < 2) return sayP(["You only have one Pokémon with you. You'd have none left to travel with!"], who);
       if (!(await yesNo('Should I raise one of your Pokémon?'))) return sayP(['Come back any time.'], who);
       const pick = await choose(
         [
@@ -762,7 +1019,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     await sayP(
       [
         `Ah, it's you! Your ${monName(boarded.mon)} is doing well.`,
-        steps > 0 ? `It has grown a bit since you left it (${steps} steps).` : 'You only just left it with me!',
+        steps > 0 ? `You've walked ${steps} step${steps === 1 ? '' : 's'} since you left it.` : 'You only just left it with me!',
       ],
       who,
     );
@@ -789,6 +1046,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!root.hidden && map) areaMusic(sceneMusic || themeOf(map));
   };
   const foughtHere = new Set(); // trainers rematched on this visit to the map
+  const ropeMap = (m) => m?.biome === 'cave' || !!m?.rope; // (an Escape Rope works in a cave, and in a map marked rope: Mt. Cinderhorn is a volcano, so it said "You can only use that in a cave" there, forum 2026-12-20)
   let caveExit = null,
     lastOutside = null,
     silentTold = false; // (lastOutside: the last outdoor spot, for the Town Map when you are indoors)   // where an Escape Rope takes you: the spot you stood on before walking into the cave
@@ -800,6 +1058,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   function enter(id, tx, ty, face) {
     const wasVista = !!vista;
     vista = null; // (from the title's backdrop: no map was "left")
+    try {
+      autoWalk = null;
+    } catch {} // (a click's walk ends at the door: its path was the old map's tiles, and went on walking on the new one, "my character walks on its own after leaving the lab", 2026-12-17)
     const from = wasVista ? null : map,
       fromAt = player && !wasVista ? [tileOf(player.x), tileOf(player.y), player.face] : null;
     map = MAPS[id] || MAPS.home || MAPS.brackwater;
@@ -807,14 +1068,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     ZOOM = zoomFor(map);
     if (from?.id !== map.id) foughtHere.clear(); // (rematches: a trainer is ready again once you have left their area and come back)
     if (from && !from.indoor && fromAt) lastOutside = { id: from.id, tile: fromAt.slice(0, 2) };
-    if (map.biome === 'cave' && from && from.biome !== 'cave' && fromAt)
+    if (ropeMap(map) && from && !ropeMap(from) && fromAt)
       caveExit = {
         map: from.id,
         x: fromAt[0],
         y: fromAt[1],
         face: { up: 'down', down: 'up', left: 'right', right: 'left' }[fromAt[2]] || 'down',
       };
-    else if (map.biome !== 'cave') caveExit = null;
+    else if (!ropeMap(map)) caveExit = null;
     if (map.solid(tx, ty) && !WATER.has(map.at(tx, ty))) {
       // (never stuck inside something: the nearest open tile, e.g. an old save on a moved table)
       let best = null;
@@ -872,11 +1133,27 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     $('advFlyBtn').hidden = !canField('fly');
     spawnWild();
+    if (dnHide && dnHide.mapId !== map.id) dnHide = null; // (the DexNav: its hidden Pokémon stays on its own map; leaving the area ends the chain)
+    if (save?.dexnav?.area && map.area !== save.dexnav.area && (save.dexnav.chain > 0 || save.dexnav.search))
+      sendMsg({ t: 'advDexNav', op: 'leave' });
+    dnHud();
     sceneMusic = null;
     playTheme();
+    // (and after it, a trainer who already sees you comes over: Sable ends the Weather Tower's scene four tiles from the door, in her
+    //  sight, but sight() only looked on a step, so she stood and waited: "a trainer stops you but the battle never starts", 2026-12-17)
+    if (save && !map.indoor && save.badges?.includes('emberfall') && !save.flags?.['gift:got_keystone'] && !(save.bag?.keystone > 0))
+      // Dr. Sefa's Key Stone, after Gym 5 (an older save: its next outdoor map)
+      setTimeout(() => {
+        if (!vista && !busy && !text && !choice && !game) runScene('keystone').catch(() => {});
+      }, 700);
     if (map.onEnter)
       setTimeout(() => {
-        if (!vista) runScene(map.onEnter);
+        if (!vista)
+          Promise.resolve(runScene(map.onEnter))
+            .then(() => {
+              if (!busy && !text && !choice && !game) sight();
+            })
+            .catch(() => {});
       }, 50); // (not under the title: the file's own place is entered again when it is chosen)
   }
   // can you walk from (x0, y0) to any warp on this map, as its puzzles stand now? (people ignored: they step aside or battle you)
@@ -888,8 +1165,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       const seen = new Set([`${x0},${y0}`]),
         queue = [[x0, y0]];
       while (queue.length) {
-        const [x, y] = queue.shift();
-        if (map.warpAt(x, y)) return true;
+        const [x, y] = queue.shift(),
+          w = map.warpAt(x, y);
+        if (w && !(w.beaten && [].concat(w.beaten).some((id) => !save?.beaten?.[id]))) return true; // (a warp still shut before its battle is no way out, 2026-12-18)
         player.x = x * T + T / 2;
         player.y = y * T + T - 3; // (Saltreach's water steps depend on where you step from)
         for (const [dx, dy] of [
@@ -917,7 +1195,15 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
   }
   // who stands on a map now (flags and beaten trainers), and the person object for a map's entry
+  // the Hall of Fame is owed after a win over Calder: the first, or a League rerun's (the server counts those in flags.leagueAgain).
+  // Alden stood in the Champion's room from the first win on, so on a rerun you could walk past Calder to him and have the Hall of
+  // Fame again with no battle (forum 2026-12-20, Nacho: "If you dodge the champion and talk to the professor, you can pass the league")
+  const hofDue = () =>
+    !!save?.beaten?.champion_calder &&
+    !Object.keys(save.flags || {}).some((k) => k.startsWith('league2:')) &&
+    (!save.flags?.hallOfFame || (+save.flags.hofRound || 0) < (+save.flags.leagueAgain || 0)); // (league2: a rerun round under way, Calder still to beat)
   const personHere = (npc) =>
+    !(npc.scene === 'hof' && !hofDue()) &&
     !(npc.hideFlag && save?.flags?.[npc.hideFlag]) &&
     !(npc.showCaught && npc.showCaught.some((speciesKey) => !save?.dex?.caught?.[speciesKey])) &&
     !(npc.showFlag && !save?.flags?.[npc.showFlag]) &&
@@ -1321,6 +1607,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // an item comes into the Bag: its picture, its name and its pocket on a small card over the text box, for as long as its line is
   // up (web/adventure/itemicons.js). Returns the function that takes the card away.
+  // the XP a battle gave, exactly (each foe gives its own note: summed per Pokémon), one line per amount, the biggest first:
+  // "Pip gained 98 XP." / "Pip and Rattata gained 98 XP." / "The rest of your party gained 49 XP." / "Your whole party gained 98 XP."
+  function gained(notes) {
+    const got = new Map();
+    for (const n of notes || []) if (n.kind === 'xp') got.set(n.id, (got.get(n.id) || 0) + (n.xp || 0));
+    if (!got.size) return [];
+    const mons = [...got].map(([id, xp]) => ({ p: (save?.party || []).find((x) => x.id === id), xp })).filter((m) => m.p);
+    if (mons.length && mons.every((m) => m.xp <= 0))
+      return save?.levelCap ? [`Your Pokémon are at the level cap (Lv. ${save.levelCap}), so they gained no XP.`] : [];
+    const groups = new Map();
+    for (const m of mons) if (m.xp > 0) (groups.get(m.xp) || groups.set(m.xp, []).get(m.xp)).push(m.p);
+    const order = [...groups].sort((a, b) => b[0] - a[0]),
+      all = (save?.party || []).length,
+      out = [];
+    let told = 0; // (all: the whole party, a fainted one, which gets nothing, included)
+    const list = (ns) => (ns.length < 3 ? ns.join(' and ') : ns.slice(0, -1).join(', ') + ' and ' + ns.at(-1));
+    order.forEach(([xp, ps], i) => {
+      const n = xp.toLocaleString('en-US');
+      if (ps.length === all && all > 1) out.push(`Your whole party gained ${n} XP.`);
+      else if (i > 0 && i === order.length - 1 && ps.length > 2 && told + ps.length === all)
+        out.push(`The rest of your party gained ${n} XP.`);
+      else out.push(`${list(ps.map((p) => monName(p)))} gained ${n} XP.`);
+      told += ps.length;
+    });
+    return out;
+  }
   const POCKET_OF = { ball: 'Balls', heal: 'Medicine', status: 'Medicine', key: 'Key items', tm: 'TMs' };
   function gotCard(id, count = 1) {
     const item = world.ITEMS?.[id];
@@ -1520,11 +1832,22 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
    */
   function autoStep() {
     if (busy || text || choice) return null;
+    if (autoWalk.going) {
+      if (autoWalk.n-- <= 0) {
+        autoWalk = null;
+        return null;
+      }
+      return { x: { west: -1, east: 1 }[autoWalk.off] || 0, y: { north: -1, south: 1 }[autoWalk.off] || 0 };
+    } // (enter() ends the walk on the next map)
     const [tx, ty] = autoWalk.path[autoWalk.i],
       dx = tx * T + T / 2 - player.x,
       dy = ty * T + T - 3 - player.y;
     if (Math.abs(dx) < 1.6 && Math.abs(dy) < 1.6) {
       if (++autoWalk.i >= autoWalk.path.length) {
+        if (autoWalk.off) {
+          autoWalk.going = true;
+          return autoStep();
+        } // (on through the edge, below)
         const finished = autoWalk;
         autoWalk = null;
         if (finished.face) player.face = finished.face;
@@ -1567,8 +1890,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
    * (two away across a counter, three at a shop or a nurse's); a warp only as the goal. False when there is no way.
    */
   function clickWalk(wx, wy) {
-    const tx = Math.floor(wx / T),
-      ty = Math.floor(wy / T),
+    const tx2 = Math.floor(wx / T),
+      ty2 = Math.floor(wy / T),
       target = clickTarget(wx, wy),
       sx = tileOf(player.x),
       sy = tileOf(player.y - 3);
@@ -1589,7 +1912,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           /* (3: across the Mart's two-tile counter) */ if (canStand(gx, gy) || (gx === sx && gy === sy)) goals.set(`${gx},${gy}`, dir);
         }
       }
-    } else if (canStand(tx, ty) || map.warpAt(tx, ty)) goals.set(`${tx},${ty}`, null);
+    }
+    // (a click at or past a map's edge walks on through it to the next map: the walk stopped on the last row and the edge never
+    //  fired, "a laptop can't pass" route1 (25,73) and route2 (64,13), forum 2026-12-18; keys and a phone's stick push on through)
+    const side = !target && (tx2 <= 0 ? 'west' : tx2 >= map.w - 1 ? 'east' : ty2 <= 0 ? 'north' : ty2 >= map.h - 1 ? 'south' : null),
+      off = side && map[side] && !Array.isArray(map[side]) ? side : null;
+    const tx = Math.max(0, Math.min(map.w - 1, tx2)),
+      ty = Math.max(0, Math.min(map.h - 1, ty2));
+    if (!target && (canStand(tx, ty) || map.warpAt(tx, ty))) goals.set(`${tx},${ty}`, null);
     if (!goals.size) return false;
     const cameFrom = new Map([[`${sx},${sy}`, null]]),
       queue = [[sx, sy]];
@@ -1614,7 +1944,15 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!end) return false;
     const path = [];
     for (let tileKey = `${end[0]},${end[1]}`; tileKey; tileKey = cameFrom.get(tileKey)) path.unshift(tileKey.split(',').map(Number));
-    autoWalk = { path: path.length > 1 ? path.slice(1) : path, i: 0, face: goals.get(`${end[0]},${end[1]}`), act: !!target, still: 0 };
+    autoWalk = {
+      path: path.length > 1 ? path.slice(1) : path,
+      i: 0,
+      face: goals.get(`${end[0]},${end[1]}`),
+      act: !!target,
+      still: 0,
+      off,
+      n: 30,
+    };
     return true;
   }
   const FIELD_ITEM = {
@@ -1668,6 +2006,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const lane = map.laneTiles?.get(`${tx},${ty}`);
     return lane && fanOn[lane.fan] ? lane.dir : null;
   };
+  let bikeOff = false; // (got off the Bicycle in the Bag: running is on foot until it is used again. With Running set to Always, running was the bike, so 'You got off' changed nothing: "can't get off the bike", Sparkfield, forum 2026-12-18)
   let riding = false;
   const bikeOk = () => !map.indoor && !['cave', 'sky', 'underwater'].includes(map.biome); // (on the Bicycle: menu Use, useField)
   const cleared = new Set(); // small trees cut and boulders smashed (for this session: they are back next time the game is opened)
@@ -2057,9 +2396,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     const canBike = save.bag?.bicycle > 0 && bikeOk();
     if (riding && (!canBike || player.surf)) riding = false; // (off the bike indoors, in a cave, on the water)   // (the Bicycle: running is twice as fast outdoors)
-    const speed =
-      (player.surf ? SURF : riding && canBike ? RUN * 1.6 : wantRun() ? (canBike ? RUN * 1.6 : RUN) : WALK) *
-      Math.min(1, Math.hypot(steer.x, steer.y)); // (riding: Use the Bicycle in the bag; Discord 2026-12-02, TheSwift: the bike seemed not to work, it only sped up a held Run)
+    const sp0 =
+      (player.surf ? SURF : riding && canBike ? RUN * 1.6 : wantRun() ? (canBike && !bikeOff ? RUN * 1.6 : RUN) : WALK) *
+      Math.min(1, Math.hypot(steer.x, steer.y));
+    player.wantSp = sp0 / (player.surf ? SURF : WALK);
+    const speed = dnHide && player.wantSp <= 1.05 && dnDist() <= DEXNAV.sneak ? sp0 * 0.5 : sp0; // (the DexNav: near its hidden Pokémon walking slows to a creep)   // (riding: Use the Bicycle in the bag; Discord 2026-12-02, TheSwift: the bike seemed not to work, it only sped up a held Run)
     player.face = Math.abs(steer.x) > Math.abs(steer.y) * 1.05 ? (steer.x > 0 ? 'right' : 'left') : steer.y > 0 ? 'down' : 'up';
     // off an edge: the next map (map.north/south/east/west), or lines saying why not
     // (the feet's box, not the foot point, meets the edge: with the point the box hit the border first and no edge was ever crossed on foot)
@@ -2148,8 +2489,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
               player.y += dy * 12;
             }
           });
+        } else if (save.bag?.surfsaddle > 0 && hasBadge(FIELD_BADGE.surf)) {
+          busy = { kind: 'wait' };
+          sayP(['The water is calm and deep.', 'A Water-type partner that can still battle could Surf across it.']).then(() => {
+            busy = null;
+          });
         }
-      } else if (tileChar === 'L' && dy > 0) {
+      } // (said, not silent: a player on the far side of Sparkfield's river with no Water-type left was stuck with no word why, forum 2026-12-18)
+      else if (tileChar === 'L' && dy > 0) {
         player.y += T + 4;
         player.dist += 16;
       } // a ledge: hop down
@@ -2697,7 +3044,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       )) &&
       (!need.beaten || !!save.beaten?.[need.beaten]) &&
       (!need.item || save.bag?.[need.item] > 0) &&
-      (!need.symbol || hasSymbol())); // (also: a trainer beaten first, an item carried)
+      (!need.symbol || hasSymbol()) &&
+      (!need.badge || !!save.badges?.includes(need.badge))); // (also: a trainer beaten first, an item carried)
   /**
    * Talking to a person, by what their data offers, the first that applies: a trainer (a battle, a rematch, the League again), a
    * scene, a legendary, a nurse, a clerk, the ferry, the Frontier's desks and Exchange, an area hook, a move tutor, the Day-Care,
@@ -2740,11 +3088,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             who,
           );
           if (await yesNo('Battle again?')) {
-            await sayP(data.before || ['Here I come!'], who);
             if (!healthy().length) {
-              await sayP(['...You have no Pokémon that can fight! Come back later.'], who);
+              await sayP(['You have no Pokémon that can fight! Come back later.'], who);
               return;
             }
+            await sayP(['Back for more? Here I come!'], who);
             persist();
             busy = { kind: 'flash', t: 0, trainer: person.id, rematch: true, asked: false };
           }
@@ -2769,11 +3117,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
                 : [`Hey, it's you again! My team is ${TIER_NAME[tier]} now.`, 'How about a rematch?'];
           await sayP(greeting, who);
           if (await yesNo('Battle again?')) {
-            await sayP(data.before || ['Here I come!'], who);
             if (!healthy().length) {
-              await sayP(['...You have no Pokémon that can fight! Come back later.'], who);
+              await sayP(['You have no Pokémon that can fight! Come back later.'], who);
               return;
             }
+            await sayP(['Back for more? Here I come!'], who);
             foughtHere.add(person.id);
             persist();
             busy = { kind: 'flash', t: 0, trainer: person.id, rematch: true, asked: false };
@@ -2801,7 +3149,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         return;
       }
       if (data.heal) {
-        await sayP(linesFor(data) || ['Welcome to the Pokémon Center!', 'Shall I heal your Pokémon?'], who);
+        await sayP(linesFor(data) || ['Welcome to the Pokémon Center!', 'Let me heal your Pokémon.'], who);
         const before = partySnap();
         sendMsg({ t: 'advHeal', at: { map: map.id, x: tileOf(player.x), y: tileOf(player.y) } });
         await waitSave();
@@ -2844,6 +3192,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       }
       if (data.hook) return await hooks.npc(person, who); // (an area hook's person: hookrun.js)
       if (data.tutor) return await tutor(person, who);
+      if (data.relearn) return await relearner(person, who);
       if (data.daycare) return await daycare(person, who);
       if (person.stageLines?.length) {
         await sayP(person.stageLines[Math.min(stageReached(), person.stageLines.length - 1)], who);
@@ -2914,7 +3263,47 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     // (advTutor: the server teaches the move to the Pokémon id, in place of the move forget picked when it knows four)
     sendMsg({ t: 'advTutor', npc: person.id, move: moveId, id: mon.id, forget });
     await waitSave();
+    // (said only once the save shows it: "said he learned it but the move doesn't show", "coins taken but the move stayed", 2026-12-15..18)
+    const now = save.party.find((p) => p.id === mon.id);
+    if (!now?.moves?.some((x) => x === moveId || x.split(':')[1] === wantedName)) {
+      await sayP([`Hm... ${monName(mon)} didn't take to ${moveName(moveId)}. Its moves are as they were.`], who);
+      return;
+    }
     await sayP([`${monName(mon)} learned ${moveName(moveId)}!`]);
+  }
+  // the Move Relearner (every Center, Sondre 2026-12-18): a Pokémon, then a move of its own level-up list at or below its level
+  async function relearner(n, who) {
+    const D = n.D;
+    await sayP(D.lines || ['I can remind your Pokémon of a move it forgot.'], who);
+    const can = (p) => relearnable(roster?.[p.key]?.pool || [], p.level || 1, p.moves || []),
+      fits = save.party.filter((p) => can(p).length);
+    if (!fits.length) {
+      await sayP(["Your Pokémon remember everything they can for now. Come back when they've grown!"], who);
+      return;
+    }
+    const j = await choose(
+      [...fits.map((p) => ({ label: monName(p), sub: `Lv. ${p.level}`, icon: p.key })), { label: 'No thanks' }],
+      'Which Pokémon?',
+    );
+    if (j == null || j >= fits.length) return;
+    const mon = fits[j],
+      list = can(mon);
+    const i = await choose([...list.map((id) => ({ label: moveName(id) })), { label: 'Never mind' }], 'Remember which move?');
+    if (i == null || i >= list.length) return;
+    const mv = list[i];
+    let forget = null;
+    if (mon.moves.length >= 4) {
+      forget = await pickForget(mon, mv);
+      if (forget == null) return;
+    }
+    sendMsg({ t: 'advRelearn', move: mv, id: mon.id, forget });
+    await waitSave();
+    const now = save.party.find((p) => p.id === mon.id);
+    if (!now?.moves?.includes(mv)) {
+      await sayP([`Hm... ${monName(mon)} couldn't remember it. Its moves are as they were.`], who);
+      return;
+    }
+    await sayP([`${monName(mon)} remembered ${moveName(mv)}!`]);
   }
   async function pickForget(mon, moveId) {
     await ensureMenu();
@@ -3019,7 +3408,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (!mons.length || run.berry || !(run.streak % 5)) return;
     await sayP(
       [
-        `Road ${Math.floor(run.streak / 5) + 1}, battle ${(run.streak % 5) + 1} of 5 next. No healing on the road: ${mons.map((mon) => `${monName(mon)} ${hp[mon.id] === 0 ? 'fainted' : percent(hp[mon.id])}`).join(', ')}.`,
+        `Next: Road ${Math.floor(run.streak / 5) + 1}, battle ${(run.streak % 5) + 1} of 5. No healing on the road.`,
+        `Your team: ${mons.map((mon) => `${monName(mon)} ${hp[mon.id] === 0 ? 'fainted' : percent(hp[mon.id]) + ' HP'}`).join(', ')}.`,
         'You may take one berry for the road.',
       ],
       who,
@@ -3127,15 +3517,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       const picks = [];
       for (let k = 0; k < 3; k++) {
         const pick = await choose(
-          six.map((entry, index) => ({
-            label: nameOf(entry.key),
-            sub: (roster?.[entry.key]?.types || []).join(' / '),
-            off: picks.includes(index),
-          })),
+          six.map((entry, index) => ({ label: nameOf(entry.key), sub: typeList(roster?.[entry.key]?.types), off: picks.includes(index) })),
           `Rent Pokémon ${k + 1} of 3`,
         );
         if (pick == null) {
-          await sayP(["Come back when you're ready. Your six will wait."], who);
+          await sayP(["Come back when you're ready. The six rentals will wait for you."], who);
           return;
         }
         picks.push(pick);
@@ -3267,7 +3653,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       map.noPokemon || [
         "Wait! Don't go into the tall grass!",
         'Wild Pokémon live there. You need a Pokémon of your own first!',
-        "Professor Alden's lab is in the south of town.",
+        "Come to my lab in the south of town and I'll give you one!",
       ],
       () => {
         busy = null;
@@ -3673,6 +4059,51 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         await walkPerson(wren, tileOf(player.x) + 2, tileOf(player.y) - 1, 1.4);
         people = people.filter((other) => other !== wren);
       });
+    if (name === 'keystone' && !save.flags['gift:got_keystone'] && !(save.bag?.keystone > 0) && save.badges?.includes('emberfall')) {
+      // Mega in the main game (Sondre 2026-12-19): Dr. Sefa and the Key Stone, after Gym 5
+      busy = { kind: 'wait' };
+      try {
+        const D = world.NPCS?.emberfall_sefa;
+        if (!D) return;
+        stripOf(D.sprite);
+        await wait(20);
+        const from = [1, -1]
+          .map((dx) => [tileOf(player.x) + dx * 4, tileOf(player.y)])
+          .find(([x, y]) => x > 0 && x < map.w - 1 && !map.solid(x, y)) || [tileOf(player.x) + 4, tileOf(player.y)];
+        const side = Math.sign(from[0] - tileOf(player.x)) || 1;
+        const sefa = {
+          id: 'scene_sefa',
+          sprite: D.sprite,
+          D: { name: D.name },
+          walk: 'still',
+          px: from[0] * T + T / 2,
+          py: from[1] * T + T - 3,
+          face: side > 0 ? 'left' : 'right',
+          home: [0, 0],
+          t: 0,
+        };
+        people.push(sefa);
+        await sayP(['"{player}! Wait! Wait up!"']);
+        await walkPerson(sefa, tileOf(player.x) + side, tileOf(player.y), 1.6);
+        sefa.face = side > 0 ? 'left' : 'right';
+        player.face = side > 0 ? 'right' : 'left';
+        await emote(sefa, '!', 35);
+        await sayP(D.lines, D.name);
+        sendMsg({ t: 'advTalk', npc: 'emberfall_sefa' });
+        await waitSave();
+        if (save.flags['gift:got_keystone']) {
+          flash(8);
+          await gotItem('keystone', 1, '{player} received the Key Stone!');
+          await sayP(D.after, D.name);
+        }
+        await emote(sefa, '♪', 30);
+        await walkPerson(sefa, tileOf(player.x) + side * 5, tileOf(player.y), 1.6);
+        people = people.filter((q) => q !== sefa);
+      } finally {
+        busy = null;
+      }
+      return;
+    }
     if (name === 'smashGlove' && person) {
       // GYM3_RELEASE.md (still open): Hiker Moss shows what the Smash Glove does on Fenmoor's cracked rock, then walks back
       busy = { kind: 'wait' };
@@ -3773,6 +4204,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     if (name === 'hof') {
       // the Hall of Fame (POST_GYM3.md): Alden, the team that won, the credits' word, then home to Mom
+      if (!hofDue()) return; // (only after a win over Calder: hofDue above)
       busy = { kind: 'wait' };
       await sayP(
         [
@@ -3812,8 +4244,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             '',
             'Partners, never engines.',
             '',
-            'Thank you for playing this look at Asterra.',
-            'More of the region is on its way!',
+            'Thank you for playing!',
+            'Asterra still has secrets to find.',
           ],
         });
         shown = true;
@@ -3824,15 +4256,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         await wait(40);
         await sayP(['HALL OF FAME', `Champion: {player}`, ...team.map((entry, i) => `${i + 1}. ${entry}`), 'Partners, never engines.']);
       }
+      save.flags.hofRound = +save.flags.leagueAgain || 0;
       setFlag('hallOfFame');
-      persist();
-      await sayP(
-        [
-          "Your Mom will want to hear all about it. Let's get you home.",
-          'Thank you for playing this look at Asterra. More of the region is on its way!',
-        ],
-        'Prof. Alden',
-      );
+      persist(); // (hofRound: this Hall of Fame is for that round's win)
+      await sayP(["Your mom will want to hear all about it. Let's get you home."], 'Prof. Alden');
       busy = null;
       warpTo('home', 4, 6, 'up');
       return;
@@ -3911,6 +4338,32 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   async function labScene() {
     busy = { kind: 'wait' };
     try {
+      // the DexNav (Sondre 2026-12-19): told of with the starter; handed over once DEXNAV.gift species are caught
+      if (save.starter && !(save.bag?.dexnav > 0) && Object.keys(save.dex?.caught || {}).length >= DEXNAV.gift) {
+        await sayP(
+          [
+            'Oh! Look at your Pokédex. You have caught ' + Object.keys(save.dex.caught).length + ' kinds of Pokémon already!',
+            'As I promised, here is something special. I built it myself.',
+          ],
+          'Prof. Alden',
+        );
+        sendMsg({ t: 'advDexNav', op: 'gift' });
+        await waitSave();
+        if (save.bag?.dexnav > 0) {
+          await gotItem('dexnav', 1, '{player} received the DexNav!');
+          await sayP(
+            [
+              'The DexNav shows every Pokémon of the place you are in. The ones you have caught there, and how many. The ones you have only met. And black shadows for the ones still hiding from you.',
+              'Choose one you have met there and the DexNav will find it nearby, hiding in the grass. Or the water, or a cave.',
+              'Then sneak up on it, slowly! Run, and it will be gone.',
+              'Find the same Pokémon again and again and you make a chain. A long chain brings rare finds: held items, moves from later... and, they say, shiny Pokémon.',
+              'You will find it in your menu and your Bag. Good luck!',
+            ],
+            'Prof. Alden',
+          );
+        }
+        return;
+      }
       if (save.starter && save.flags.hallOfFame) {
         // the post-game (POST_GYM3.md step 11): another first partner, one a day
         const left = STARTER_LINES.filter(
@@ -3934,11 +4387,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           ],
           'Prof. Alden',
         );
-        const options = left.map((evoLine) => ({
-          label: nameOf(evoLine[0]),
-          sub: (roster[evoLine[0]].types || []).join(' / '),
-          icon: evoLine[0],
-        }));
+        const options = left.map((evoLine) => ({ label: nameOf(evoLine[0]), sub: typeList(roster[evoLine[0]].types), icon: evoLine[0] }));
         const pick = await choose(options, 'Choose another partner!');
         if (pick == null) {
           await sayP(['Come back whenever you like.'], 'Prof. Alden');
@@ -3958,7 +4407,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         return;
       }
       if (save.starter) {
-        await sayP(['Take good care of your partner!', 'The Pokédex fills as you meet Pokémon. Try to see them all!'], 'Prof. Alden');
+        const n = Object.keys(save.dex?.caught || {}).length;
+        await sayP(
+          [
+            'Take good care of your partner!',
+            'The Pokédex fills as you meet Pokémon. Try to see them all!',
+            ...(save.bag?.dexnav > 0
+              ? []
+              : [`Catch ${DEXNAV.gift} kinds of Pokémon and come back. I'll have something for you! (So far: ${n} of ${DEXNAV.gift})`]),
+          ],
+          'Prof. Alden',
+        );
         return;
       }
       await sayP(
@@ -3973,7 +4432,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         const starterLines = STARTER_LINES.filter((evoLine) => evoLine[0]);
         const options = starterLines.map((evoLine) => ({
           label: nameOf(evoLine[0]),
-          sub: inRoster(evoLine[0]) ? (roster[evoLine[0]].types || []).join(' / ') : 'coming soon',
+          sub: inRoster(evoLine[0]) ? typeList(roster[evoLine[0]].types) : 'coming soon',
           icon: evoLine[0],
           off: !inRoster(evoLine[0]),
         }));
@@ -4011,7 +4470,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           await sayP(['Take your time. It is a big choice!'], 'Prof. Alden');
           return;
         }
-        if (await yesNo(`So you want ${nameOf(key)}, the ${(roster[key].types || [])[0]}-type Pokémon?`)) {
+        if (await yesNo(`So you want ${nameOf(key)}, the ${typeCap((roster[key].types || [])[0])}-type Pokémon?`)) {
           // (advStarter: the server gives the chosen first partner; the save that comes back has save.starter)
           sendMsg({ t: 'advStarter', key });
           await waitSave();
@@ -4023,7 +4482,11 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           if (save.starter) {
             await sayP([`{player} received ${nameOf(key)}!`, 'It looks happy to meet you!']);
             await sayP(
-              ['Here, take these too: your Pokédex, and five Poké Balls.', 'Weaken a wild Pokémon, then throw a ball at it to catch it!'],
+              [
+                'Here, take these too: your Pokédex, and five Poké Balls.',
+                'Weaken a wild Pokémon, then throw a ball at it to catch it!',
+                `Oh, and once you have caught ${DEXNAV.gift} kinds of Pokémon, come back and see me. I'll have something special for you!`,
+              ],
               'Prof. Alden',
             );
             const spot = [tileOf(player.x), tileOf(player.y), player.face];
@@ -4060,6 +4523,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         artLostSeen = ART_LOST.n;
         return true;
       }
+      if (spritesLost()) return true; // (the trees' and props' own pictures can go while the ground stays: 'trees vanish after a battle', forum 2026-12-18)
       const ground = art?.ground;
       if (!ground?.width) return false;
       const groundCtx = ground.getContext('2d');
@@ -4074,10 +4538,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   function artCheck() {
     if (!map || !artLost()) return;
+    dropSprites();
     for (const place of Object.values(MAPS)) delete place.art;
     art = map.art = paintMap(map);
   }
   canvas.addEventListener('contextrestored', () => {
+    dropSprites();
     for (const place of Object.values(MAPS)) delete place.art;
     if (map) art = map.art = paintMap(map);
   }); // (the screen's own canvas came back: everything cached may be gone with it)
@@ -4105,12 +4571,45 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     tickBacklog = Math.max(0, tickBacklog - steps * STEP_MS);
     for (let i = 0; i < steps; i++) frameStep(i < steps - 1);
   }
+  // A game controller on the map and in its menus (2 reports 2026-12-16..18: "the gamepad works in battles but not for walking"; only
+  // the battle screen read it, web/controls.js startPad). Its stick, D-pad and buttons are pressed as the keys bound to them (Options
+  // → Controls), so walking, talking, menus and choices all take them: A / B as A / B, Start or Y as the menu.
+  const PAD_ACTS = { 0: 'a', 1: 'b', 3: 'menu', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' },
+    padWas = {};
+  function gamepadStep() {
+    let gps;
+    try {
+      gps = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+    } catch {
+      return;
+    }
+    if (!gps.length) return;
+    const on = {};
+    for (const gp of gps) {
+      const b = gp.buttons || [],
+        ax = gp.axes?.[0] || 0,
+        ay = gp.axes?.[1] || 0;
+      for (const [i, a] of Object.entries(PAD_ACTS)) if (b[i]?.pressed || b[i]?.value > 0.5) on[a] = true;
+      if (ax < -0.5) on.left = true;
+      if (ax > 0.5) on.right = true;
+      if (ay < -0.5) on.up = true;
+      if (ay > 0.5) on.down = true;
+    }
+    for (const a of new Set([...Object.values(PAD_ACTS), ...Object.keys(padWas)])) {
+      if (!!on[a] === !!padWas[a]) continue;
+      padWas[a] = !!on[a];
+      const code = CTL.bindings()[a]?.find(Boolean) || { a: 'Enter', b: 'Escape' }[a];
+      if (!code) continue;
+      dispatchEvent(new KeyboardEvent(on[a] ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
+    }
+  }
   /**
    * One frame: the HUD's classes; then the text box, a busy step, the race's countdown or a Nuzlocke nickname, else the player
    * moves and acts; then the timers, the follower, the cat, the people and the picture (not on a catch-up step: skipDraw).
    */
   function frameStep(skipDraw = false) {
     frame++;
+    if (skipDraw !== 'nodraw') gamepadStep();
     // (one owner per part of the screen: a menu hides the HUD under it, a race has the top to itself, and on a touch screen the
     //  stick and A/B step aside for speech and choices, which a tap answers)
     root.classList.toggle('hl-inmenu', !!menu?.isOpen?.());
@@ -4144,6 +4643,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     else {
       stepPlayer();
       if (game && !busy && !text) stepGame();
+      if (!busy && !text && !game) dnStep();
       if (game) {
       } else if (!busy && player.moving && touchWild()) {
       } else if (pressA && !text && !busy) interact();
@@ -4235,7 +4735,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
               ? { t: 'advLegend', id: task.legend }
               : task.trainer
                 ? { t: 'advTrainer', id: task.trainer, map: map.id, ...(task.rematch ? { rematch: true } : {}) }
-                : { t: 'advEncounter', area: task.area, kind: task.enc, want: task.want, map: map.id },
+                : {
+                    t: 'advEncounter',
+                    area: task.area,
+                    kind: task.enc,
+                    want: task.want,
+                    map: map.id,
+                    ...(task.dexnav ? { dexnav: true } : {}),
+                  },
       );
     }
     if (task.kind === 'flash' && task.t > 50 * 8) {
@@ -5286,8 +5793,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     if (!isOn) $('advCanvas25').hidden = true;
   }
-  // (the title's backdrop is always drawn in 2D)
-  const canUse25 = () => !vista;
+  // (the puzzle gyms stay 2D: their live layers (wind lanes and fans, vines, pools, the sinking sand) are drawn in 2D only, and their side
+  //  walls lay flat in 2.5D: "first gym in 2.5D: wind tunnels missing, side walls flat on the floor, turbines stop", forum 2026-12-18)
+  const canUse25 = () => !vista && !(map?.laneTiles || map?.vineTiles || map?.pools || map?.stones || map?.switches || map?.sandPiles);
   /**
    * Draws the frame in 2.5D, then on the 2D canvas over it: the weather, a dark cave's circle of sight, the speech bubbles and
    * drawScreen(). Returns false while ow25.js is loading or after it failed; draw() then draws the frame in 2D.
@@ -5431,6 +5939,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         person: person,
         draw: (context) => drawPerson(context, person),
       });
+    if (dnHide && dnHide.mapId === map.id)
+      items.push({ y: dnHide.ty * T + T - 2, x: dnHide.tx * T + T / 2, h: 24, w: 24, draw: (c) => drawDn(c) }); // (the DexNav's hidden Pokémon)
     for (const item of map.items || []) {
       if (item.hidden || picked(item)) continue;
       const x = item.x * T + 8,
@@ -6617,7 +7127,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     // on the Bicycle (Use in the Bag, or Run with one in the Bag: the same speed, so the same sight). Standing still keeps what was
     // last seen, so the bike does not come and go with every stop; walking a step gets off it.
-    if (player.moving) isOnBike = wantRun();
+    if (player.moving) isOnBike = wantRun() && !bikeOff;
     if (rideArt && save?.bag?.bicycle > 0 && bikeOk() && (riding || isOnBike)) {
       const view = player.face === 'down' ? 'front' : player.face === 'up' ? 'back' : 'side',
         bike = rideArt.bikeCanvas(view, player.moving ? Math.floor(player.dist / 5) % 2 : 0, player.face === 'left');
@@ -6743,9 +7253,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     });
     steps.push({
       title: "Wren's first battle",
-      sub: 'Outside the lab',
+      sub: 'In the lab',
       done: hasBeaten('rival_1'),
-      way: 'Leave the lab: Wren wants to battle!',
+      way: 'Wren wants to battle before you leave the lab!',
     });
     for (const [id, gym] of Object.entries(world.GYMS || {}).sort((a, b) => a[1].order - b[1].order)) {
       if (gym.order === 8)
@@ -6775,10 +7285,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     });
     const nextStep = steps.find((step) => !step.done);
     if (nextStep) nextStep.next = true;
-    return { now: goal(), steps };
+    return {
+      now: goal(),
+      steps: steps.map((s) => ({ ...s, title: fill(s.title || ''), sub: s.sub && fill(s.sub), way: s.way && fill(s.way) })),
+    }; // (a renamed rival: dialog review 2026-12-16)
   }
   // where to go next (always shown, small): from the starter, the rival, the badges and the story
   function goal() {
+    return fill(goalRaw() || '');
+  } // (through fill: a renamed rival is not "Wren" here either)
+  function goalRaw() {
     if (!save) return '';
     const badgeCount = save.badges?.length || 0,
       hasBeaten = (id) => !!save.beaten?.[id];
@@ -6786,7 +7302,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return map?.id === 'lab'
         ? 'Talk to Professor Alden and choose your first partner.'
         : "Visit Professor Alden's lab in the south of Brackwater.";
-    if (!hasBeaten('rival_1')) return 'Leave the lab: Wren wants to battle!';
+    if (!hasBeaten('rival_1')) return 'Wren wants to battle before you leave the lab!';
     const gyms = Object.entries(world.GYMS || {}).sort((a, b) => a[1].order - b[1].order),
       next = gyms.find(([id]) => !save.badges.includes(id));
     if (badgeCount >= 7 && !hasBeaten('calm_vesk'))
@@ -6797,13 +7313,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         town = MAPS[gym.town || id]?.name || gym.town;
       const way = GYM_WAY[(gym.order || 1) - 1] || '';
       const calmHint = badgeCount === 1 && !hasBeaten('calm_grunt_w2') ? ' Something is wrong at the Big Windmill on Route 3...' : '';
-      return `${way} Next: the ${town} Gym (Leader ${leader?.name || '?'}, ${gym.type || ''}).${calmHint}`;
+      return `${way} Next: the ${town} Gym (Leader ${leader?.name || '?'}${gym.type ? `, ${typeCap(gym.type)} type` : ''}).${calmHint}`;
     }
     if (!hasBeaten('champion_calder')) return 'Go west from Frostmere through Victory Road to the Crown Spire. The League awaits!';
     const legendsLeft = ['legend_ember', 'legend_storm', 'legend_frost'].filter((key) => !save.flags['legend:' + key]);
-    if (legendsLeft.length) return 'You are the Champion! Rumour says rare Pokémon wait in Cinderhorn, Highcrest and Hoarfrost.';
-    if (!save.flags['legend:legend_sky'])
-      return "They say the sky over Highcrest Spire answers whoever has caught all three birds. And three beasts are said to run across Asterra's routes.";
+    const WING_AT = { legend_ember: 'Cinderhorn', legend_storm: 'Highcrest', legend_frost: 'Hoarfrost' },
+      at = legendsLeft.map((k) => WING_AT[k]);
+    if (legendsLeft.length)
+      return `You are the Champion! Rumour says a rare Pokémon waits in ${at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' + at.at(-1) : at[0]}.`; // (only where one still waits)
+    if (!save.flags['legend:legend_sky'] && ['moltresRG', 'zapdosRG', 'articunoRG'].every((k) => save.dex?.caught?.[k]))
+      return "They say the sky over Highcrest Spire answers whoever has caught all three birds. And three beasts are said to run across Asterra's routes."; // (only once all three are caught, as Rayquaza needs: server LEGENDS.legend_sky.caught)
+    if (!save.flags['legend:legend_sky']) return "Three beasts are said to run across Asterra's routes.";
     return ['roam_raikou', 'roam_entei', 'roam_suicune'].some((key) => !save.flags['legend:' + key])
       ? "Three beasts still run across Asterra's routes. Keep walking the grass!"
       : 'You are the Champion of Asterra. Try to fill the Pokédex!';
@@ -6839,7 +7359,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       const icon = document.createElement('canvas');
       icon.width = 64;
       icon.height = 64; // (two canvas pixels to a CSS pixel; the drawn part of the frame alone, as large as fits in half steps: the whole frame at 1x left a 14-pixel speck in the chip. Round 4)
-      iconOf(mon.key).then((img) => {
+      iconOf(mon.key, !!mon.shiny).then((img) => {
         if (!img) return;
         const w = species.icon.w,
           h = species.icon.h,
@@ -6909,7 +7429,14 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       bugReport();
       return;
     } // (F8: Report a bug)
-    if (root.hidden || event.target?.tagName === 'INPUT') return;
+    // (only a field you type in keeps the keys, and only while it is on screen: a hidden Sound slider kept the focus after Esc and took every
+    //  arrow key, "keyboard doesn't move me on the map, only in battle", forum 2026-12-18; a slider or a box ticked a moment ago lets go)
+    const tg = event.target;
+    if (root.hidden) return;
+    if (tg?.tagName === 'INPUT' || tg?.tagName === 'TEXTAREA' || tg?.isContentEditable) {
+      if (tg.offsetParent && !/^(range|checkbox|radio|button)$/.test(tg.type || '')) return;
+      tg.blur?.();
+    }
     if (menu?.isOpen?.()) {
       if (menu.key(event)) event.preventDefault();
       return;
@@ -7123,6 +7650,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       onBug: () => bugReport(),
       journey: () => journey(),
       hero: (faceCanvas) => heroFace(faceCanvas),
+      dexnav: {
+        here: () => ({
+          area: map?.area || null,
+          name: (world.AREAS?.[map?.area]?.name || map?.name || '').replace(/ ".*"$/, ''),
+          kinds: dnKindsHere(),
+        }),
+        search: (k, kind) => dnStart(k, kind),
+        visitedAreas: dnVisitedAreas,
+        areaMap: (k) => dnAreaMap(k),
+      },
     });
     return menu;
   }
@@ -7140,15 +7677,38 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       }, 60);
       return 'close';
     }
+    if (id === 'healparty') {
+      // the menu's Heal party (Sondre 2026-12-16): the server heals as a Center does (not mid-battle; the blackout point stays the last Center)
+      if (busy || !save?.party?.length) return;
+      const was = partySnap();
+      if (was.every((p) => p.hp >= 1)) {
+        toast('Your Pokémon are already fighting fit!');
+        return;
+      }
+      busy = { kind: 'wait' };
+      sendMsg({ t: 'advHeal', menu: true });
+      await waitSave();
+      busy = null;
+      if (!(save?.party || []).every((p) => p.hp >= 1)) return; // (refused: the server's note says why)
+      const off = healCard(was);
+      areaJingle('heal');
+      await off.done;
+      off();
+      toast('Your Pokémon are fighting fit!');
+      return;
+    }
     if (id === 'bicycle') {
       // on and off the Bicycle (riding: the bike's speed without holding Run; off again indoors, in caves and on the water)
       if (riding && !bikeOk()) riding = false; // (already off: walked indoors or into a cave)
-      if (riding) {
+      if (riding || (isOnBike && !bikeOff)) {
         riding = false;
+        isOnBike = false;
+        bikeOff = true;
         return 'You got off the Bicycle.';
       }
       if (!bikeOk() || player.surf) return 'There is no room to ride a Bicycle here.';
       riding = true;
+      bikeOff = false;
       return 'You got on the Bicycle! Use it again in the Bag to get off.';
     }
     if (id === 'townmap') {
@@ -7166,7 +7726,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return 'close';
     }
     if (id === 'escaperope') {
-      if (map.biome !== 'cave') return 'You can only use that in a cave.';
+      if (!ropeMap(map)) return 'You can only use that in a cave.';
       sendMsg({ t: 'advField', item: id });
       await waitSave();
       const exit = caveExit || save.lastCenter;
@@ -7317,7 +7877,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         from: [`Lv. ${lastBattle.wild.level}`, fill(place)].filter(Boolean).join(' · '),
         note:
           where === 'box'
-            ? { tag: 'PC BOX', text: 'Your party is full, so it went to the PC box.' }
+            ? { tag: 'PC BOX', text: 'Your party is full, so it went to the PC box. Swap it in at the PC in any Pokémon Center.' }
             : { tag: 'PARTY', text: 'It joined your party.' },
         sfx: () => areaJingle('catch'),
       });
@@ -7412,13 +7972,16 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       lines.push(...(world.TRAINERS?.[trainer.id]?.lose || []), `You defeated ${trainer.cls ? trainer.cls + ' ' : ''}${trainer.name}!`);
     else if (lastBattle.won) lines.push(`The wild ${wildName} fainted!`);
     else if (lastBattle.ran) lines.push('Got away safely!');
-    const gained = (lastBattle.notes || []).filter((note) => note.kind === 'xp');
-    if (gained.length && (lastBattle.won || lastBattle.caught))
-      lines.push(`Your Pokémon gained up to ${Math.max(...gained.map((note) => note.xp))} XP.`);
+    if (lastBattle.won || lastBattle.caught) lines.push(...gained(lastBattle.notes));
     if (lastBattle.money) lines.push(`You got ₽${lastBattle.money} for winning!`);
     if (lastBattle.badge) lines.push({ badge: lastBattle.badge, text: `{player} received the ${lastBattle.badge.name}!` }); // (its own moment: badgeScene; the text is the fallback)
     if (lastBattle.reward)
       lines.push({ got: lastBattle.reward, text: `{player} received ${world.ITEMS?.[lastBattle.reward]?.name || lastBattle.reward}!` }); // (with its card: gotCard)
+    if (lastBattle.gift)
+      lines.push(
+        `${trainer?.name || 'The Leader'}: And this. A Mega Stone from deep in the crater. It answers only a Camerupt... and a Key Stone, which I don't have.`,
+        { got: lastBattle.gift, text: `{player} received the ${world.ITEMS?.[lastBattle.gift]?.name || lastBattle.gift}!` },
+      ); // (Ashby's Cameruptite, 2026-12-19)
     for (const toolId of lastBattle.tools || [])
       lines.push(`${trainer?.name || 'The Leader'}: You'll need this too. Take it!`, {
         got: toolId,
@@ -7426,6 +7989,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       }); // (a badge's own key item, if you never met its giver: server toolsUp)
     const preEvolution = {};
     for (const note of lastBattle.notes || []) if (note.kind === 'evolve') preEvolution[note.id] = note.from; // (before its evolution line, it still has its old name)
+    evoHold = { ...preEvolution }; // (and on the map it follows as what it was until its scene: "the evolved Pokémon walks behind me before the evolution", 2026-12-17)
     for (const note of lastBattle.notes || []) {
       if (note.kind === 'evolve') delete preEvolution[note.id];
       const mon = [...save.party, ...save.box].find((candidate) => candidate.id === note.id),
@@ -7461,7 +8025,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (lastBattle.blackout)
       lines.push(
         'You have no more Pokémon that can fight!',
-        `You dropped ₽${lastBattle.blackout.lost} in panic...`,
+        ...(lastBattle.blackout.lost > 0 ? [`You dropped ₽${lastBattle.blackout.lost} in panic...`] : []),
         '... ... ...',
         lastBattle.blackout.boxed
           ? `You hurried back to safety. ${lastBattle.blackout.boxed} Pokémon from your box joined your party.`
@@ -7470,6 +8034,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (lastBattle.nzOver) lines.push('Your last Pokémon has fallen...', 'The Nuzlocke run is over.');
     if (lastBattle.won && trainer) refreshPeople();
     const whenDone = () => {
+      evoHold = {};
       if (lastBattle.nzOver) return runOver();
       if (lastBattle.won && trainer && capName && trainer.id === CAPS[capName]?.leader) return toBeContinued();
       if (lastBattle.caught && save.nz?.rules?.nick && save.mode === 'nuzlocke') nickAsk();
@@ -7492,6 +8057,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           batch = [];
           if (line.evolve) {
             await evolveScene(line.evolve.from, line.evolve.to);
+            delete evoHold[line.evolve.id];
             continue;
           }
           if (line.got) {
@@ -7569,10 +8135,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     busy = { kind: 'wait' };
     const fallen = save.nz?.fallen || [];
     await sayP([
-      `Badges: ${save.badges.length}. Fallen: ${fallen.length}. ${fallen
-        .slice(-6)
-        .map((mon) => mon.nick || nameOf(mon.key))
-        .join(', ')}${fallen.length ? '... rest well.' : ''}`,
+      `Badges: ${save.badges.length}. Fallen: ${fallen.length}.${fallen.length ? ` Rest well, ${((ns) => (ns.length > 1 ? ns.slice(0, -1).join(', ') + ' and ' + ns.at(-1) : ns[0]))([...fallen.slice(-6).map((mon) => mon.nick || nameOf(mon.key)), ...(fallen.length > 6 ? ['the others'] : [])])}.` : ''}`,
     ]);
     const pick = await choose(
       [
@@ -7622,6 +8185,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   async function open() {
     show('adventure');
     busy = null;
+    try {
+      const f = document.activeElement;
+      if (f && f !== document.body && !root.contains(f)) f.blur();
+    } catch {} // (a control left focused elsewhere kept the keys)
     stripOf(heroKey());
     stripOf('red');
     await Promise.all([rosterP, worldP]);
@@ -7643,6 +8210,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     } // (the Windward Tower: its own words, then the next battle)
     if (lastBattle.blackout) enter(save.map, save.x, save.y, 'down');
     else unstick();
+    setTimeout(artCheck, 250); // (a battle's pictures can push a phone's GPU over and drop the map's: looked at as soon as the map is back, 2026-12-18)
+    if (lastBattle.dexnav) {
+      const D = lastBattle.dexnav,
+        dn = lastBattle.wild?.dn; // (the DexNav: the chain, and what the caught one brought: web/adventure/dexnav.js bonuses)
+      const bits = D.chain > 0 ? [`DexNav chain: ${D.chain}!`] : D.broke > 0 ? ['The DexNav chain was broken.'] : [];
+      if (lastBattle.caught && dn?.item)
+        bits.push(
+          `It was holding ${/^[aeiou]/i.test(world.ITEMS?.[dn.item]?.name || '') ? 'an' : 'a'} ${world.ITEMS?.[dn.item]?.name || dn.item}!`,
+        );
+      if (lastBattle.caught && dn?.move) bits.push(`It already knows ${moveName(dn.move)}!`);
+      if (bits.length) setTimeout(() => toast(bits.join(' '), 4000), 900);
+    }
     tellNotes(lastBattle);
   }
   /**
@@ -7684,6 +8263,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const isFirst = !save;
     save = msg.save;
     if (msg.nz) nzMeta = msg.nz;
+    // (an evolution still to be told keeps its old species on the map from the moment the save says so, not only once the notes are
+    //  read out: the battle screen and its result card run first, and the evolved one walked beside the trainer. Forum 2026-12-18)
+    if (!isFirst && save?.last && save.last.id !== lastShown)
+      for (const n of save.last.notes || []) if (n.kind === 'evolve') evoHold[n.id] = n.from;
     if ('cap' in msg && msg.cap !== capName) {
       capName = msg.cap || null;
       capSet = null;
@@ -7697,6 +8280,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     } // (the title's town at once: no glimpse of the bedroom first)
     partyBox();
     menu?.refresh?.();
+    dnHud();
     if (msg.note && typeof msg.note === 'string') toast(msg.note);
     lastNote = msg.note && typeof msg.note === 'object' ? msg.note : null; // (what the server said about the last ask: hookrun.js reads it)
     const waiters = saveWaiters;
@@ -7751,8 +8335,9 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       shotCtx.drawImage(canvas, 0, 0, 1280, 720);
       screenshot = shotCanvas.toDataURL('image/jpeg', 0.85);
     } catch {}
-    const wasBusy = busy;
-    busy = { kind: 'wait' };
+    const wasBusy = busy,
+      mine = { kind: 'wait' };
+    busy = mine;
     const box = document.createElement('div');
     box.id = 'advBug';
     box.className = 'hl-ov';
@@ -7780,8 +8365,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     else box.querySelector('img').remove();
     const close = () => {
       box.remove();
-      busy = wasBusy;
-    };
+      if (busy === mine) busy = wasBusy;
+    }; // (only if nothing else took over meanwhile: a scene that ended while the report was open cleared its wait, and putting it back froze the player for good)
     cancelButton.onclick = close;
     box.addEventListener('keydown', (event) => {
       event.stopPropagation();
@@ -8050,7 +8635,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const mode = kind === 1 ? 'nuzlocke' : 'adventure';
     if (
       !(await yesNo(
-        `Start ${mode === 'nuzlocke' ? 'a Nuzlocke' : 'an Adventure'} in File ${slot}? A file can't switch between Adventure and Nuzlocke later.`,
+        `Start ${mode === 'nuzlocke' ? 'a Nuzlocke' : 'an Adventure'} in File ${slot}? You can't turn a file into a Nuzlocke later.`,
       ))
     )
       return newGame(slot, defaults);
@@ -8304,12 +8889,49 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       'Prof. Alden',
     );
+    await tut.offer(); // (a new game only: Maren's guided first day, yes or no)
     stage(null);
     save.flags.intro = true;
     persist();
     busy = null;
     say(['...', 'You wake up in your room in Brackwater. Mom is downstairs.']);
   }
+  // the story tutorial (web/adventure/tutorial.js): what it reads of the overworld, and what it may do
+  const tut = createTutorial({
+    practice: () => startPractice(),
+    get save() {
+      return save;
+    },
+    get map() {
+      return map;
+    },
+    get P() {
+      return player;
+    },
+    T,
+    sayP,
+    stage,
+    choose,
+    persist,
+    wait,
+    emote,
+    walkPerson,
+    stripOf,
+    tileOf,
+    toast,
+    addPerson: (n) => people.push(n),
+    removePerson: (n) => {
+      people = people.filter((q) => q !== n);
+    },
+    blocked: (x, y) => blockedTile(x, y),
+    isFree: () => !busy && !text && !choice && !root.hidden && !menu?.isOpen?.() && !vista,
+    setBusy: (b) => {
+      busy = b;
+    },
+    menuOpen: () => !!menu?.isOpen?.(),
+    titling: () => !!vista,
+    host: () => $('advText').parentNode,
+  });
   $('adv25Btn').onclick = (event) => {
     set25(!mode25.on);
     event.currentTarget.blur();
@@ -8322,6 +8944,23 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       get P() {
         return player;
       },
+      cam: () => ({ ...camera(), zoom: ZOOM, T }),
+      artItems: () => art.items.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.oh || o.h })),
+      get dn() {
+        return dnHide;
+      },
+      dnStart: (k, kind) => dnStart(k, kind),
+      dnAreaMap: (k) => dnAreaMap(k),
+      lab: () => labScene(),
+      get follow() {
+        return follow;
+      },
+      get menu() {
+        return menu;
+      },
+      ensureMenu: () => ensureMenu(),
+      xpLines: (n) => gained(n),
+      encounter: (a, k) => encounter(a, k),
       set25,
       ready25: () => !!mode25.view && mode25.map === map,
       build25: () => mode25.view?.buildMs,
@@ -8424,7 +9063,49 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         else pressB = true;
       },
     }; // (tests: an open menu box, a level-up card, takes the press too)
-  return { open, update, result, save: () => save, items: () => world.ITEMS || {} };
+  // the tutorial's practice match with Maren (web/adventure/tutorial.js): run by the page alone (app.js startAdvPractice), nothing sent
+  let practiceWaiter = null;
+  function startPractice() {
+    return new Promise((res) => {
+      const party = (save?.party || []).filter((p) => p && !p.egg),
+        lv = Math.max(2, Math.min(...party.map((p) => p.level || 5)) - 1);
+      const keys = ['skitty', 'pidgey'].filter(inRoster);
+      if (!party.length || !keys.length || !practice) {
+        res(null);
+        return;
+      }
+      const foe = {
+        name: 'Maren',
+        trainer: 'npc_school_kid_f',
+        mons: keys,
+        moves: keys.map((k) => movesAt(roster[k].pool || [], lv)),
+        gimmick: null,
+        bot: true,
+        level: 1,
+        monBoons: keys.map(() => [`lv:${lv}`]),
+      };
+      practiceWaiter = res;
+      busy = null;
+      if (
+        !practice({
+          foe,
+          trainer: { id: 'tut_maren', name: 'Maren', cls: 'Lab Aide', practice: true },
+          arena: 'route103',
+          party,
+          hero: save.hero,
+        })
+      ) {
+        practiceWaiter = null;
+        res(null);
+      }
+    });
+  }
+  function practiceDone(r) {
+    const f = practiceWaiter;
+    practiceWaiter = null;
+    f?.(r);
+  }
+  return { open, update, result, practiceDone, save: () => save, items: () => world.ITEMS || {} };
 }
 
 /** The adventure's CSS, added to the page once (style#advStyle). */
@@ -8450,6 +9131,8 @@ function addStyle() {
   .hl-name { position: absolute; top: 18px; left: 18px; padding: 8px 18px; background: rgba(11,13,22,.82); color: #fff; font: 800 20px Nunito, sans-serif; border-radius: 10px; border-left: 4px solid #e8341c; }
   .hl-goal { position: absolute; top: 64px; left: 18px; max-width: min(460px, 60vw); padding: 6px 12px; background: rgba(11,13,22,.72); color: #d6f531; font: 700 14px Nunito, sans-serif; border-radius: 8px; pointer-events: none; }
   .hl-goal::before { content: '➤ '; }
+  .hl-dn { position: absolute; top: 100px; left: 18px; max-width: min(420px, 60vw); padding: 5px 12px; background: rgba(11,13,22,.78); color: #ffd24a; font: 800 14px Nunito, sans-serif; border-radius: 8px; pointer-events: none; border: 2px solid #5a4a14; }
+  .hl-dn.hunt { color: #fff; border-color: #d6f531; } .hl-dn b { color: #ffe27a; } .hl-dn[hidden] { display: none; }
   /* the site's look slants and italicises every button; the adventure has its own, one style everywhere */
   /* (two ids on purpose: the look's pill rule carries an id and twenty classes, and has to lose here) */
   #adventure#adventure button { clip-path: none; border-radius: 10px; padding: 6px 14px; font-style: normal; text-transform: none; letter-spacing: 0; font-family: Nunito, system-ui, sans-serif; }
@@ -8465,7 +9148,7 @@ function addStyle() {
   .hl-party { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .hl-nz { display: flex; gap: 8px; align-items: center; font: 800 13px Nunito, system-ui, sans-serif; color: #fff; } .hl-nz[hidden] { display: none; }
   .hl-nzt { background: #a8211a; padding: 4px 12px; border-radius: 9px; } .hl-nzt.lost { background: #555; } .hl-nzc { background: rgba(11,13,22,.82); padding: 4px 10px; border-radius: 9px; }
-  #adventure.hl-inmenu :is(.hl-tr, .hl-name, .hl-goal, .hl-menubtn, .hl-flybtn, .hl-exit, .hl-pad), #adventure.hl-race .hl-tr { visibility: hidden; }
+  #adventure.hl-inmenu :is(.hl-tr, .hl-name, .hl-goal, .hl-dn, .hl-menubtn, .hl-flybtn, .hl-exit, .hl-pad), #adventure.hl-race .hl-tr { visibility: hidden; }
   /* (one rule for every box that takes the screen: the world dims to the same level and the HUD steps away. The blind judges, round 4: 'some dim the map, some don't; some hide the HUD, some keep it') */
   body:has(#advLocked, #advBug, #advTbc, .hl-dimmer) #adventure :is(.hl-tr, .hl-name, .hl-goal, .hl-menubtn, .hl-flybtn, .hl-exit, .hl-pad) { visibility: hidden; }
   .hl-dimmer { position: absolute; inset: 0; z-index: 3; background: rgba(5,7,14,.62); }
@@ -8526,6 +9209,9 @@ function addStyle() {
   #adventure#adventure .hl-ab button { width: 64px; height: 64px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgba(232,52,28,.75); color: #fff; font: 900 22px Nunito, sans-serif; box-shadow: none; }
   #adventure#adventure .hl-ab button[data-k="b"] { background: rgba(60,70,100,.8); margin-bottom: 30px; }
   @media (pointer: coarse) { .hl-pad { display: flex; } #adventure.hl-talk .hl-pad { visibility: hidden; } }
+  /* (a phone: the stick further in from the edge, and the 2.5D button above it, not under its lower-left: "walking left or down is
+     hard", "the joystick overlaps the 2.5D button", 2 reports 2026-12-16..18) */
+  @media (pointer: coarse) { .hl-pad { padding: 0 max(34px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(34px, env(safe-area-inset-left)); } .hl-25btn { bottom: calc(max(30px, env(safe-area-inset-bottom)) + 162px); left: max(34px, env(safe-area-inset-left)); } }
   .hl-rotate { display: none; position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(11,13,22,.86); color: #fff; font: 800 15px Nunito, sans-serif; white-space: nowrap; pointer-events: none; }
   @media (pointer: coarse) and (orientation: portrait) { .hl-rotate { display: block; } }
   @media (max-width: 700px) { .hl-party { display: none; } }

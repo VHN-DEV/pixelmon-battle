@@ -15,6 +15,7 @@
 // Conditional balls: `ball` is the bonus when the ball's condition holds (see desc), otherwise 1.
 import { worldData } from './editlayer.js';
 
+import { EXCHANGE_STONES } from './megaspots.js'; // (the Mega Stones the Exchange keeps selling; the rest lie in the world)
 export const REGION = {
   name: 'Asterra',
   towns: [
@@ -39,14 +40,14 @@ export const ITEMS = {
   ultraball: { name: 'Ultra Ball', kind: 'ball', price: 800, ball: 2, desc: 'A very good ball. Better than a Great Ball.' },
   netball: { name: 'Net Ball', kind: 'ball', price: 1000, ball: 3.5, desc: 'Works x3.5 on Water- and Bug-type Pokémon.' },
   diveball: { name: 'Dive Ball', kind: 'ball', price: 1000, ball: 3.5, desc: 'Works x3.5 on Pokémon met underwater or while surfing.' },
-  duskball: { name: 'Dusk Ball', kind: 'ball', bp: 2, price: 1000, ball: 3, desc: 'Works x3 in caves and at night.' },
+  duskball: { name: 'Dusk Ball', kind: 'ball', bp: 2, price: 1000, ball: 3, desc: 'Works x3 in caves.' },
   quickball: {
     name: 'Quick Ball',
     kind: 'ball',
     bp: 2,
     price: 1000,
     ball: 5,
-    desc: 'Works x5 if thrown in the first 10 seconds of a battle.',
+    desc: 'Works x5 if thrown in the first 6 seconds of a battle.',
   },
   timerball: {
     name: 'Timer Ball',
@@ -62,7 +63,7 @@ export const ITEMS = {
     kind: 'ball',
     price: 0,
     ball: 1,
-    desc: 'A rare red-lined ball, a gift for buying ten balls at once.',
+    desc: 'A rare red-lined ball. The Mart adds one for every ten Poké Balls you buy.',
   },
   masterball: { name: 'Master Ball', kind: 'ball', price: 0, ball: 255, desc: 'The best ball there is. It never misses.' },
   // healing
@@ -86,7 +87,7 @@ export const ITEMS = {
   sitrusberry: {
     name: 'Sitrus Berry',
     kind: 'heal',
-    price: 0,
+    price: 500,
     heal: 0.25,
     hold: 'sitrusberry',
     desc: 'A juicy berry. Restores a quarter of HP. Held: heals a quarter of its HP when it drops below half, once a battle.',
@@ -95,6 +96,15 @@ export const ITEMS = {
   // works in battle as trainers' items do. `hold`: its key in web/helditems.js, whose rules the battle runs (web/itemfx.js); never
   // used up. The weaker ones are sold in the later Marts; price 0 (Choice items, Life Orb, Assault Vest, Booster Energy): the
   // Battle Frontier's Exchange, next.
+  // (Light Ball, Sondre 2026-12-18 forum: Pikachu's own item, its Attack and Sp. Atk doubled as in ranked. Not in web/helditems.js HELD
+  //  (ranked gives Pikachu its Light Ball by itself): server/adventure.mjs gives the battle the 'lightball' boon, web/rk.js rkItem)
+  lightball: {
+    name: 'Light Ball',
+    kind: 'held',
+    hold: 'lightball',
+    price: 3000,
+    desc: 'Held by Pikachu: its Attack and Sp. Atk are doubled. Does nothing for any other Pokémon.',
+  },
   lumberry: {
     name: 'Lum Berry',
     kind: 'held',
@@ -189,7 +199,7 @@ export const ITEMS = {
     hold: 'lifeorb',
     price: 0,
     bp: 48,
-    desc: 'Held: its moves hit 25% harder; each hit costs it 5% of its HP.',
+    desc: 'Held: its moves hit 25% harder; each damaging move costs it 5% of its max HP.',
   },
   assaultvest: {
     name: 'Assault Vest',
@@ -210,7 +220,9 @@ export const ITEMS = {
   // Mega Stones (the post-game plan, Sondre 2026-12-10 "Yes, start Mega"): held by their own species only (`mega`: its key;
   // form 'alt': the second Mega, Charizard's and Raichu's Y, Mega Greninja beside Ash-Greninja). With the Key Stone (Calder, on
   // Farwind, after your first Frontier symbol), the first Pokémon in the battle party holding its own stone can Mega Evolve once a
-  // battle: server/adventure.mjs playerTeam gives it the team's gimmick slot. Sold only at the Exchange, once you have the Key Stone.
+  // battle: server/adventure.mjs playerTeam gives it the team's gimmick slot. Since 2026-12-19 (Sondre: "scatter around mega stones throughout
+  // the region") most are found in the world (megaspots.js): only EXCHANGE_STONES keep their bp, the rest lose it below. A stone can be
+  // held before the Key Stone (Dr. Sefa, after Gym 5); it only works with it.
   venusaurite: {
     name: 'Venusaurite',
     kind: 'held',
@@ -570,7 +582,7 @@ export const ITEMS = {
   rarecandy: { name: 'Rare Candy', kind: 'misc', bp: 12, price: 0, desc: "Raises a Pokémon's level by one." },
   nugget: { name: 'Nugget', kind: 'misc', price: 10000, desc: 'A lump of pure gold. Sells for a lot.' },
   pearl: { name: 'Pearl', kind: 'misc', price: 1400, desc: 'A pretty pearl. Sells for a little.' },
-  bigpearl: { name: 'Big Pearl', kind: 'misc', price: 7500, desc: 'A big, shiny pearl. Sells well in Pearlcove.' },
+  bigpearl: { name: 'Big Pearl', kind: 'misc', price: 7500, desc: 'A big, shiny pearl. It sells for a good price.' },
   stardust: { name: 'Stardust', kind: 'misc', price: 2000, desc: 'Sparkly red sand. Sells well.' },
   // evolution stones (used from the bag: later; which Pokémon each one evolves is in REGION.md)
   firestone: { name: 'Fire Stone', kind: 'evo', bp: 8, price: 3000, desc: 'Makes certain Pokémon evolve. It feels warm.' },
@@ -597,7 +609,7 @@ export const ITEMS = {
     name: 'Sky Saddle',
     kind: 'key',
     price: 0,
-    desc: 'Fly on a Flying-type: the Cloudway and towns you have seen. Needs the Mist Badge.',
+    desc: 'Fly on a Flying-type: the Cloudway and towns you have visited. Needs the Mist Badge.',
   },
   bicycle: {
     name: 'Bicycle',
@@ -606,6 +618,12 @@ export const ITEMS = {
     desc: 'A folding bike. Use it in the Bag to get on and off: twice as fast as running, outdoors.',
   },
   townmap: { name: 'Town Map', kind: 'key', price: 0, desc: 'A map of Asterra. Shows where you are.' },
+  dexnav: {
+    name: 'DexNav',
+    kind: 'key',
+    price: 0,
+    desc: "Professor Alden's device. Search this area for a Pokémon you have met here, then sneak up on it. Finding the same one in a row makes a chain.",
+  }, // (Sondre 2026-12-19: web/adventure/dexnav.js)
   letter: { name: 'Letter', kind: 'key', price: 0, desc: 'A letter for the bike shop in Saltreach City.' },
   dynamaxband: {
     name: 'Dynamax Band',
@@ -617,7 +635,7 @@ export const ITEMS = {
     name: 'Key Stone',
     kind: 'key',
     price: 0,
-    desc: 'A gift from Calder. A Pokémon holding its own Mega Stone can Mega Evolve once a battle.',
+    desc: 'Dr. Sefa found it in the Dune Ruins. A Pokémon holding its own Mega Stone can Mega Evolve once a battle.',
   },
   windchart: { name: 'Wind Chart', kind: 'key', price: 0, desc: 'An old chart of the sky winds. It shows the way to Highcrest.' },
   // TMs: teach a move to a Pokémon whose ranked pool has a move of that name (gym rewards and found items)
@@ -634,6 +652,8 @@ export const ITEMS = {
   tm_thunderbolt: { name: 'TM Thunderbolt', kind: 'tm', price: 0, move: 'magneton:Thunderbolt', desc: 'Teaches Thunderbolt.' },
   tm_earthquake: { name: 'TM Earthquake', kind: 'tm', price: 0, move: 'venusaurO:Earthquake', desc: 'Teaches Earthquake.' },
 };
+for (const [id, it] of Object.entries(ITEMS)) if (it.mega && !EXCHANGE_STONES.includes(id)) delete it.bp; // (found in the world, not sold: megaspots.js)
+
 // the Mega Stones, in dex order (ITEMS with `mega`): the Exchange sells them
 export const MEGA_STONES = Object.keys(ITEMS).filter((itemId) => ITEMS[itemId].mega);
 
@@ -1274,7 +1294,7 @@ export const TRAINERS = {
     ],
     before: ['There you are! I caught a new friend on Hollow Way.', "Let's see whose team grew more!"],
     lose: ["You're getting good. Like, annoyingly good."],
-    after: ['The gym here is all flying types. Bring something that zaps or rocks!'],
+    after: ['The gym here is all Flying types. Bring something that zaps or rocks!'],
   },
   rival_3: {
     name: 'Wren',
@@ -1310,7 +1330,7 @@ export const TRAINERS = {
     ],
     before: ['My partner just evolved! Look at it! LOOK AT IT!', "Now let's see what it can do."],
     lose: ["Even fully evolved... You're something else."],
-    after: ["Team Harness was filling crates with the crater's Pokémon up there. We can't let them win."],
+    after: ["Team Harness was filling crates with the crater's Pokémon up there. You stopped them. Next time, I'm coming with you."],
   },
   rival_5: {
     name: 'Wren',
@@ -1323,7 +1343,7 @@ export const TRAINERS = {
       { key: 'luxrayM', level: 45 },
       { key: 'espeon', level: 45 },
       { key: 'gabite', level: 46, alt: 'garchomp' },
-      { key: '$rivalStarter3', level: 47 },
+      { key: '$rivalStarter3', level: 47, mega: 1 },
     ],
     before: ['Seren says Team Harness took their Engine up Highcrest Spire.', 'Before we fly, one battle. For luck.'],
     lose: ["Okay. With you along, I'm not scared anymore. Mostly."],
@@ -1340,10 +1360,10 @@ export const TRAINERS = {
       { key: 'luxrayM', level: 58 },
       { key: 'espeon', level: 58 },
       { key: 'gyarados', level: 58 },
-      { key: 'garchomp', level: 59 },
-      { key: '$rivalStarter3', level: 61 },
+      { key: 'garchomp', level: 59, mega: 2 },
+      { key: '$rivalStarter3', level: 61, mega: 1 },
     ],
-    before: ['Remember our first battle outside the lab? I do. Every day.', 'This is the last one before the League. Give it everything!'],
+    before: ['Remember our first battle, in the lab? I do. Every day.', 'This is the last one before the League. Give it everything!'],
     lose: ["...Yeah. You're the one who should go up there.", 'Go win it. For both of us.'],
     after: ["Crown Spire is right through there. I'll be cheering the loudest."],
   },
@@ -1641,7 +1661,7 @@ export const TRAINERS = {
     after: ["Those eyes in the trees? Don't stare back."],
   },
   dusk_punk_rook: {
-    name: 'Rook',
+    name: 'Jett',
     cls: 'Punk',
     sprite: 'npc_jogger',
     money: 820,
@@ -1651,7 +1671,7 @@ export const TRAINERS = {
       { key: 'houndour', level: 21, alt: 'houndoomSP' },
       { key: 'sneasel', level: 21, alt: 'weavile' },
     ],
-    before: ['You lost? Nobody comes to Duskhollow on purpose.'],
+    before: ['Are you lost? Nobody comes to Duskhollow on purpose.'],
     lose: ['Okay. You can stay.'],
     after: ['Zorua play tricks here. That old man by the path? Might be a Zorua.'],
   },
@@ -1742,7 +1762,7 @@ export const TRAINERS = {
     after: ["Riolu can sense feelings. It knows you're tired."],
   },
   mirror_psychic_lumen: {
-    name: 'Lumen',
+    name: 'Noor',
     cls: 'Psychic',
     sprite: 'npc_psychic',
     money: 1800,
@@ -2496,7 +2516,7 @@ export const TRAINERS = {
       { key: 'excadrillM8I', level: 34 },
     ],
     before: [
-      'You switched off that pylon? Then the sandstorm will come back. Good.',
+      "That pylon out on the dunes keeps my sandstorms away. If it ever goes quiet, they'll come back. Good.",
       "The desert needs its storms. And I need a real battle. Let's go!",
     ],
     lose: ["Like a dune in the wind: I shift, I don't break. The Dune Badge is yours."],
@@ -2853,7 +2873,7 @@ export const TRAINERS = {
       { key: 'klang', level: 41, alt: 'klinklang' },
       { key: 'bronzongSP', level: 42 },
       { key: 'skarmory', level: 42 },
-      { key: 'aggron', level: 44 },
+      { key: 'aggron', level: 44, mega: 1 },
     ],
     before: ["Team Harness built their Engine in MY city. With MY city's steel.", "I'm in a mood. Let's hammer this out!"],
     lose: ['Forged in fire, tested on the anvil. You pass. The Rivet Badge is yours.'],
@@ -2991,7 +3011,7 @@ export const TRAINERS = {
       { key: 'claydol', level: 46 },
       { key: 'gardevoir', level: 47 },
       { key: 'alakazam', level: 48 },
-      { key: 'metagross', level: 49 },
+      { key: 'metagross', level: 49, mega: 1 },
     ],
     before: ['I saw you in a dream. You were opening a thousand cages.', 'Let me see if the dream was true. Show me your strength!'],
     lose: ['The dream was true. The Mist Badge is yours.', 'The Wind Keeper waits for you. The sky needs you now.'],
@@ -3024,7 +3044,10 @@ export const TRAINERS = {
       { key: 'togetic', level: 48, alt: 'togekiss' },
       { key: 'altariaL', level: 49 },
     ],
-    before: ['Riding Altaria is like sitting on a cloud that sings!', 'Oh, did your Pokémon get balloons? Cute. Mine have wings.'],
+    before: [
+      'Riding Altaria is like sitting on a cloud that sings!',
+      'Up here, Pokémon without wings get balloons. Cute. Mine have wings.',
+    ],
     lose: ['The singing stopped.'],
     after: ['The wind here is getting weaker. My Altaria has to flap more.'],
   },
@@ -3133,7 +3156,7 @@ export const TRAINERS = {
     ],
     before: ['Rusk: You again. And your friend.', 'Sable: Two against two, then. The Director must not be disturbed!'],
     lose: ["Rusk: ...Go on. Maybe he'll listen to you.", 'Sable: He never listens to us.'],
-    after: ['Sable: He just wanted Ironvale to never go hungry again. Like it did.'],
+    after: ['Sable: He only wanted Ironvale never to go hungry again. Not like when he was young.'],
   },
   calm_vesk: {
     name: 'Corran',
@@ -3148,7 +3171,7 @@ export const TRAINERS = {
       { key: 'honchkrowSP', level: 53 },
       { key: 'drapionAP', level: 53 },
       { key: 'weezingH', level: 54 },
-      { key: 'toxtricity', level: 54 },
+      { key: 'toxtricity', level: 54, mega: 'gmax' },
       { key: 'kingambitJJ', level: 56 },
     ],
     before: [
@@ -3316,7 +3339,7 @@ export const TRAINERS = {
     team: [
       { key: 'dewgong', level: 53 },
       { key: 'aurorus', level: 53 },
-      { key: 'froslassAP', level: 54 },
+      { key: 'froslassAP', level: 54, mega: 1 },
       { key: 'weavile', level: 54 },
       { key: 'walreinH', level: 55 },
       { key: 'mamoswine', level: 56 },
@@ -3419,7 +3442,7 @@ export const TRAINERS = {
       { key: 'aerodactylM8', level: 61 },
       { key: 'golemAG', level: 61 },
       { key: 'rhyperior', level: 62 },
-      { key: 'tyranitar', level: 63 },
+      { key: 'tyranitar', level: 63, mega: 1 },
     ],
     before: ['Welcome to Crown Spire. I am Petra, first of the Elite Four.', "Mountains don't move. Neither will I."],
     lose: ['The mountain moved. Well done. Go on up.'],
@@ -3437,7 +3460,7 @@ export const TRAINERS = {
       { key: 'mimikyu', level: 62 },
       { key: 'chandelure', level: 62 },
       { key: 'aegislash', level: 63 },
-      { key: 'gengar', level: 64 },
+      { key: 'gengar', level: 64, mega: 1 },
     ],
     before: ["Boo. Ha! Did I scare you? No? Good. You'll need courage.", "I am Morrow. My friends are ghosts. They don't bite. Much."],
     lose: ['Spooky strong. My ghosts approve.'],
@@ -3455,7 +3478,7 @@ export const TRAINERS = {
       { key: 'mienshaoM', level: 63 },
       { key: 'lucario', level: 63 },
       { key: 'galladeSP', level: 64 },
-      { key: 'machamp', level: 65 },
+      { key: 'machamp', level: 65, mega: 'gmax' },
     ],
     before: ['HELLO! I AM BRYN! I TRAIN UNDER WATERFALLS!', "LET'S HAVE A GREAT BATTLE!"],
     lose: ['WHAT A BATTLE! THANK YOU!'],
@@ -3473,7 +3496,7 @@ export const TRAINERS = {
       { key: 'altariaL', level: 64 },
       { key: 'haxorusI', level: 64 },
       { key: 'goodra', level: 65 },
-      { key: 'dragoniteL', level: 66 },
+      { key: 'dragoniteL', level: 66, mega: 1 },
     ],
     before: ["...Hello. I'm Ottilie. Dragons are old, and wise, and patient.", "So am I. Let's begin."],
     lose: ['...Wonderful. The Champion is waiting for you.'],
@@ -3489,7 +3512,7 @@ export const TRAINERS = {
       { key: 'corviknightM', level: 66 },
       { key: 'milotic', level: 66 },
       { key: 'volcarona', level: 67 },
-      { key: 'excadrillM8I', level: 67 },
+      { key: 'excadrillM8I', level: 67, mega: 1 },
       { key: 'togekiss', level: 68 },
       { key: 'hydreigon', level: 70 },
     ],
@@ -3582,7 +3605,7 @@ export const postWild = (area, kind, save) => (save?.beaten?.champion_calder && 
 // G-Max at once (vet: web/adventure/rematch.js GIMMICK). Rematch them like anyone, at full power.
 Object.assign(TRAINERS, {
   vet_rook: {
-    name: 'Rook',
+    name: 'Harlan',
     cls: 'Veteran',
     sprite: 'npc_gentleman',
     vet: true,
@@ -3615,7 +3638,10 @@ Object.assign(TRAINERS, {
       { key: 'greninja', level: 72, item: 'lifeorb' },
       { key: 'lapras', level: 73 },
     ],
-    before: ["They say the League's champion walks these caves now.", 'I have waited down here a long time for a real battle!'],
+    before: [
+      "They say the new Champion walks these caves now. That's you, isn't it?",
+      'I have waited down here a long time for a real battle!',
+    ],
     lose: ['The tide turns. Today it turned on me.'],
     after: ['Come back any time. The water will still be here.'],
   },
@@ -3761,7 +3787,7 @@ export const GYMS = {
     type: 'fire',
     badge: 'Cinder Badge',
     order: 5,
-    reward: { item: 'tm_flamethrower' },
+    reward: { item: 'tm_flamethrower', gift: 'cameruptite' },
     trainers: ['emberfall_gym_cole', 'emberfall_gym_saffi', 'emberfall_gym_brann'],
   },
   ironvale: {
@@ -3823,7 +3849,7 @@ export const NPCS = {
       {
         if: { badges: 3 },
         lines: [
-          'Three badges! I keep them all in the newspaper clippings box. Okay, I keep the newspaper clippings. In a box.',
+          'Look at all those badges! I keep them all in the newspaper clippings box. Okay, I keep the newspaper clippings. In a box.',
           'Rest up, sweetie. ...There! All better.',
         ],
       },
@@ -3835,14 +3861,7 @@ export const NPCS = {
         if: { badges: 8 },
         lines: [
           "Eight badges. I framed the newspaper. It's over the stove. It might be a little bit sooty.",
-          'Go on. The League is waiting. ...There! All better.',
-        ],
-      },
-      {
-        if: { beaten: 'champion_calder' },
-        lines: [
-          "The Champion of Asterra, eating soup at my table. I still can't believe it.",
-          '...There! All better. You and your Pokémon. Always.',
+          '...There! All better. Now go on. The League is waiting.',
         ],
       },
       {
@@ -3898,8 +3917,7 @@ export const NPCS = {
     lines: [
       "Forty years I've fished here. Caught a Magikarp every single day.",
       "Same one, I think. We're friends now.",
-      "A tip, since you're new. When you hook something, your Pokémon jumps in off the end of the jetty.",
-      "If it can't swim or fly, it ends up on a raft and can't move off it. A Water-type swims, and a bird flies over the water.",
+      "A tip, since you're new: hook something, and your Pokémon jumps in off the end of the jetty. Bring a swimmer!",
     ],
     says: [
       {
@@ -4013,7 +4031,7 @@ export const NPCS = {
         if: { badges: 1 },
         lines: [
           'Tamsin buys my berries for her birds now! Ever since a certain somebody won the Gale Badge.',
-          'Take a few more? ...No? Suit yourself.',
+          "Here, have a few. Tell her they're from me!",
         ],
       },
     ],
@@ -4239,7 +4257,7 @@ export const NPCS = {
     after: ['Net Balls work best on Water and Bug types. Like the ones in the marsh!'],
   },
   fenmoor_lantern_keeper: {
-    name: 'Old Lamplighter',
+    name: 'Marsh Elder',
     sprite: 'npc_gentleman',
     walk: 'still',
     lines: [
@@ -4393,8 +4411,7 @@ export const NPCS = {
     lines: [
       "Shh... I've had a bite on this line since breakfast.",
       "Probably a Tentacool. It's always a Tentacool.",
-      "Out on the open water, a Pokémon that can't swim gets a raft or a lily pad, and there it stays.",
-      'Ice-types are the clever ones. They freeze a path as they go and skate right across.',
+      'Ice-types are the clever ones out on the water. They freeze a path as they go and skate right across.',
     ],
     says: [
       {
@@ -4612,22 +4629,22 @@ export const NPCS = {
     walk: 'still',
     lines: [
       'Champion. I come out here when the League is quiet. The wind clears my head.',
-      'Win a Frontier symbol in the Tower, and come and find me. I have something that belongs to a trainer like that.',
+      'Win a Frontier symbol in any of the halls, and come and find me. I have something that belongs to a trainer like that.',
     ],
-    need: ["A symbol first. The Tower Brain waits at the 21st battle. I'll be right here."],
+    need: ["Come back with a symbol. I'll be right here."],
     give: { item: 'keystone', n: 1, flag: 'got_keystone', need: { symbol: true } },
     says: [
       {
         if: { symbol: true },
         lines: [
-          'That symbol on your bag... You beat the Tower Brain. I never got past the first floor, back then.',
+          "That symbol on your bag... You beat a Frontier Brain. I never got past the Tower's first floor, back then.",
           'Here. This Key Stone was mine. It answers a Pokémon holding its own Mega Stone.',
         ],
       },
     ],
     after: [
       'Give a Pokémon its own Mega Stone and bring it into battle. When the moment comes, press Mega Evolve.',
-      'Only one Mega a battle, mind: the first in your party holding its stone. The Exchange sells the stones for BP.',
+      'Only one Mega a battle, mind: the first in your party holding its stone. Most stones lie out in Asterra; the Exchange sells the rarest for BP.',
     ],
   },
   // the other three halls (Sondre 2026-12-10 "Yes, start them"): their desks (frontier: the hall, server/frontier.mjs HALLS) and fans
@@ -4712,9 +4729,9 @@ export const NPCS = {
       'duskball',
       'timerball',
       'repeatball',
-      ...MEGA_STONES,
+      ...EXCHANGE_STONES,
       'maxsoup',
-    ], // (the Mega Stones once you have the Key Stone, Max Soup once you have the Dynamax Band: menu.js shopScreen / server advBuy)
+    ], // (the rarest Mega Stones (the rest lie in the world: megaspots.js) once you have the Key Stone, Max Soup once you have the Dynamax Band: menu.js shopScreen / server advBuy)
     lines: ["Welcome to the Exchange! Battle Points buy what money can't."],
   },
   pearlcove_clerk: {
@@ -4740,7 +4757,7 @@ export const NPCS = {
     name: 'Pearl Buyer',
     sprite: 'npc_socialite',
     walk: 'still',
-    lines: ['Pearls! Big Pearls! I love them all!', "Sell them at the Mart and I'll make sure you get a fair price."],
+    lines: ['Pearls! Big Pearls! I love them all!', 'The Mart will buy any you find. I just like looking at them.'],
   },
   pearlcove_tutor: {
     name: 'Reef Teacher',
@@ -4759,7 +4776,12 @@ export const NPCS = {
   },
   pearlcove_kid: {
     sprite: 'npc_twin',
-    walk: 'wander',
+    walk: 'wander', // (Lopunnite: Sondre 2026-12-19)
+    give: { item: 'lopunnite', n: 1, flag: 'got_lopunnite' },
+    after: [
+      'I found it in a rock pool! It has a little swirl inside. Like an ear.',
+      'The Buneary on Gullwing Coast keep sniffing at it. You keep it.',
+    ],
     says: [
       {
         if: { beaten: 'champion_calder' },
@@ -4792,10 +4814,30 @@ export const NPCS = {
       'fullheal',
       'escaperope',
       'superrepel',
+      'sitrusberry',
       'lumberry',
       'whiteherb',
     ],
     lines: ['Welcome to the Thornwick Mart! Fresh Water is our bestseller. Obviously.'],
+  },
+  // Dr. Sefa again, after Gym 5 (Sondre 2026-12-19: Mega in the main game, "a story event after gym 5"): she walks up as you leave the
+  // Emberfall Gym (ow.js runScene 'keystone'; an older save past Gym 5 meets her on its next outdoor map). Not on any map: the scene
+  // brings her. The Key Stone she gives is the same gift as Calder's (one flag), so nobody gets two.
+  emberfall_sefa: {
+    name: 'Dr. Sefa',
+    sprite: 'npc_artist',
+    walk: 'still',
+    give: { item: 'keystone', n: 1, flag: 'got_keystone', need: { badge: 'emberfall' } },
+    lines: [
+      '{player}! I ran all the way from Thornwick. Wait till you hear!',
+      'With the pylon gone, the sand in the Dune Ruins settled, and a sealed room opened up. Its mural shows people and Pokémon shining together. Changed. Stronger.',
+      'In the wall, where the people in the mural hold out their hands, were these two stones. Key Stones, the old writing calls them.',
+    ],
+    after: [
+      'A Key Stone answers a Mega Stone, held by the one Pokémon it belongs to. The bond between you does the rest.',
+      'The old people of Asterra left Mega Stones near the places their partners lived. Keep your eyes open on every route!',
+      "One Mega a battle: the first Pokémon in your party holding its own stone. I gave the other Key Stone to Wren, by the way. They said 'finally'.",
+    ],
   },
   thornwick_archaeologist: {
     name: 'Dr. Sefa',
@@ -4803,7 +4845,7 @@ export const NPCS = {
     walk: 'still',
     give: { item: 'glowlantern', n: 1, flag: 'got_glowlantern' },
     lines: [
-      'You beat Thorne? Then take my Glow Lantern. I have spares!',
+      'Heading into the dark places? Take my Glow Lantern. I have spares!',
       'With the Dune Badge, it lights up the Dune Ruins and the old mines.',
     ],
     after: ['The ruin murals show the first people of Asterra working beside their Pokémon. Fascinating!'],
@@ -4943,7 +4985,7 @@ export const NPCS = {
     lines: [
       'You. ...I owe you more than I can say.',
       "I'm opening the foundry again. Not with crates. With partners, working beside us because they want to.",
-      "The first pour came out this morning. Take this: a piece of it. Ironvale's, not Team Harness's.",
+      "The first pour came out this morning, and look what turned up in the slag. Take it. It's Ironvale's to give, not Team Harness's.",
     ],
     after: ["Steelix carry the ore and Magnezone keep the furnace even. We stop when they're tired.", 'Funny. It runs better this way.'],
     afterSays: [
@@ -4992,7 +5034,12 @@ export const NPCS = {
   ironvale_foreman: {
     name: 'Foreman',
     sprite: 'npc_policeman',
-    walk: 'still',
+    walk: 'still', // (Steelixite, once Vale is beaten: Sondre 2026-12-19, stones given by people as well as found)
+    give: { item: 'steelixite', n: 1, flag: 'got_steelixite', need: { beaten: 'leader_vale' } },
+    after: [
+      'We cut that stone out of the deepest seam in Rustvein. Steelix sleep down there, curled round it.',
+      "Vale says it answers a Key Stone. Me, I just think it's pretty.",
+    ],
     says: [
       {
         if: { beaten: 'calm_vesk' },
@@ -5021,7 +5068,7 @@ export const NPCS = {
       },
     ], // (after Gym 3: the world reacts to the pylon, the crater, the climax and the Champion; POST_GYM3.md)
     give: { item: 'duskstone', n: 1, flag: 'got_duskstone_ironvale' },
-    lines: ['You stopped the foundry thieves! Take this Dusk Stone we dug up.'],
+    lines: ['We dug this up clearing out the old foundry. A Dusk Stone! Take it.'],
     after: ['Dusk Stones make some dark and ghostly Pokémon evolve.'],
   },
   ironvale_kid: {
@@ -5171,13 +5218,18 @@ export const NPCS = {
   frostmere_elder: {
     name: 'Snow Elder',
     sprite: 'npc_gentleman',
-    walk: 'still',
+    walk: 'still', // (Froslassite: Sondre 2026-12-19)
+    give: { item: 'froslassite', n: 1, flag: 'got_froslassite' },
+    after: [
+      'That stone was frozen in the cavern wall where the Froslass dance. My grandson pried it out with a spoon.',
+      "Hold it on a Froslass, with a Key Stone. I'm told it's quite a sight.",
+    ],
     says: [
       {
         if: { beaten: 'champion_calder' },
         lines: [
           'The new Champion, in my little town. Sit, sit. Have some cocoa.',
-          'Isolde says you were the only one who never slipped on her ice. Twice.',
+          "Isolde says you only slipped on her ice twice. That's a record.",
         ],
       },
       {
@@ -6431,7 +6483,7 @@ export const CATCH = {
 // ---------------------------------------------------------------- playtest 2026-11-27 (Route 2 to Fenmoor)
 Object.assign(TRAINERS, {
   echohollow_hiker_dale: {
-    name: 'Dale',
+    name: 'Orrin',
     cls: 'Hiker',
     sprite: 'npc_pokefan_m',
     money: 280,

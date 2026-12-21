@@ -23,8 +23,11 @@ export const STAGE_XP = [64, 142, 236];
 // XP_SCALE (balance 2026-11-27, tools/advbalance.mjs): with the games' full yield a player who beats every trainer arrives 7-10
 // levels over the leaders mid-game; at 0.75 the lead is level with each leader to 3 over, and a little short of the Champion.
 export const XP_SCALE = 0.75;
+// XP_BOOST (Sondre 2026-12-16: "increase xp gain by 20% making it less reliable on grinding"): every battle's XP x1.2, wild and
+// trainer, casual and Nuzlocke (the Nuzlocke level cap still clamps it in server giveXp); the Rare Candy does not come through here.
+export const XP_BOOST = 1.2;
 export const xpYield = (foeLevel, stage = 0, trainer = false) =>
-  Math.max(1, Math.floor(((STAGE_XP[stage] * foeLevel) / 7) * (trainer ? 1.5 : 1) * XP_SCALE));
+  Math.max(1, Math.floor(((STAGE_XP[stage] * foeLevel) / 7) * (trainer ? 1.5 : 1) * XP_SCALE * XP_BOOST));
 
 // ---------------------------------------------------------------- evolution stages
 // stage of a species: 0 first, 1 middle, 2 final (from EVOLVE: who evolves into whom)
@@ -114,6 +117,19 @@ export const newMovesAt = (pool, from, to) =>
   learnset(pool)
     .filter(([learnedAt]) => learnedAt > from && learnedAt <= to)
     .map(([, id]) => id);
+// the Move Relearner (Sondre 2026-12-18, forum): every move of its own level-up list at or below its level that it doesn't know
+// now (by name: each species has its own version of a move), lowest level first
+export function relearnable(pool, level, known = []) {
+  const nm = (id) => String(id).slice(String(id).indexOf(':') + 1),
+    had = new Set(known.map(nm)),
+    out = [];
+  for (const [l, id] of learnset(pool))
+    if (l <= level && !had.has(nm(id))) {
+      had.add(nm(id));
+      out.push(id);
+    }
+  return out;
+}
 
 // ---------------------------------------------------------------- catching (the games' formula, Gen III/IV)
 // a = (3 x maxHP - 2 x HP) x rate x ball / (3 x maxHP) x status; caught at once if a >= 255; else four shake checks, each

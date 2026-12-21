@@ -308,8 +308,12 @@ export default function southMaps({ build, center, mart, gym }) {
           { if: { badges: 2 }, lines: ['TWO BADGES! ...two badges... two badges...', 'See? Even the cave is impressed.'] },
           {
             if: { badges: 8 },
-            lines: ["CHAMPION... no wait, you're not yet. ...not yet... not yet...", 'Ha! The cave says "not yet". Go on, prove it wrong!'],
+            lines: [
+              "CHAMPION... no wait, you're not one yet. ...not yet... not yet...",
+              'Ha! The cave says "not yet". Go on, prove it wrong!',
+            ],
           },
+          { if: { beaten: 'champion_calder' }, lines: ['CHAMPION! ...champion... CHAMPION!', 'See? The cave finally agrees.'] },
         ],
       }),
       makeNpc('echohollow_quitter', 4, 4, 'down', 'still', {
@@ -577,7 +581,7 @@ export default function southMaps({ build, center, mart, gym }) {
         need: ['No Eevee? ...Okay. Dad says they hide in the tall grass on Hollow Way, back past Corriden.'],
         after: [
           "It's SO fluffy! And it can turn into seven different things! Or eight! I forget!",
-          'Keep that stone. Dad says it turns an Eevee into a fish. A nice fish.',
+          'Keep that stone. Dad says it makes some water Pokémon evolve. Not Eevee, though. Eevee is perfect already.',
         ],
       }),
       makeNpc('route3_farmer', 26, 17, 'up', 'turn', {
@@ -879,7 +883,7 @@ export default function southMaps({ build, center, mart, gym }) {
           {
             if: { beaten: 'calm_dree_1' },
             lines: [
-              'The Weather Tower lets the rain fall normally again! My letters arrive dry for the first time in months.',
+              "The Weather Tower let the rain go! The marsh is filling up again. My letters are soggy, and I've never been happier.",
               'If that was you too, I owe you a stamp. A nice one. With a Pelipper on it.',
             ],
           },
@@ -888,6 +892,13 @@ export default function southMaps({ build, center, mart, gym }) {
             lines: [
               'Eight badges! I\'ve got a letter here addressed to "the next Champion".',
               "...It's blank inside. I think it's waiting for you to write it.",
+            ],
+          },
+          {
+            if: { beaten: 'champion_calder' },
+            lines: [
+              'That letter to "the next Champion"? I\'ve delivered it. You\'re holding the pen now.',
+              'Write something good. Everyone in Asterra will read it.',
             ],
           },
         ],
@@ -1339,6 +1350,7 @@ export default function southMaps({ build, center, mart, gym }) {
     items: [{ id: 'dusk_duskstone', x: 8, y: 4, item: 'duskstone' }],
     signs: [
       { x: 30, y: 6, text: ['DUSKHOLLOW', 'The sun never quite reaches this wood.'] },
+      ...[4, 5, 6].map((x) => ({ x, y: 3, text: ['An old cave mouth, choked with fallen rock.', 'Nothing gets through.'] })), // (it looked like a way in: "a visible cave can't be reached", (7,6), forum 2026-12-18)
       locked(26, 5, 'The cottage door is locked. A candle burns in the window.'),
       locked(27, 5, 'The cottage door is locked. A candle burns in the window.'),
     ],
@@ -2403,7 +2415,7 @@ export default function southMaps({ build, center, mart, gym }) {
       makeTrainer('fenmoor_gym_wes', 29.6, 9.8, 'left'),
       guide('fenmoor_gym_guide', 13, 16, [
         "Hey, challenger! Bram's up in the canopy, in his nest at the top of the tree.",
-        'Green vines hold. Brown vines snap, and down you go! Ring a bell flower and the vines it names swap colours. Bug types hate fire and flying!',
+        'Green vines hold. Brown vines snap, and down you go! Ring a bell flower and the vines it names swap colours. Bug types hate Fire, Flying and Rock!',
       ]),
     ],
     objects: [
@@ -2697,7 +2709,7 @@ export default function southMaps({ build, center, mart, gym }) {
     ],
     signs: [
       { x: 21, y: 3, text: ['ROUTE 4 "RAINMERE MARSH"', 'North: Fenmoor.  South: Route 5.'] },
-      { x: 15, y: 56, text: ['ROUTE 4 "RAINMERE MARSH"', 'It has rained here every day for a hundred years.'] },
+      { x: 15, y: 56, text: ['ROUTE 4 "RAINMERE MARSH"', 'It used to rain here every day.'] },
       { x: 21, y: 27, text: ['RAINMERE WEATHER TOWER', "Measuring the marsh's rain since 1924."] },
     ],
     warps: [{ x: 24, y: 28, to: 'route4_tower', tx: 5, ty: 7, face: 'up' }],
@@ -3306,6 +3318,31 @@ export default function southMaps({ build, center, mart, gym }) {
       { id: 'saltreach_gym_ledge', x: 19.3, y: 8.7, item: 'netball' },
     ],
     gymStart: [16, 16],
+    // (after Maris, steps down from the foot of the east walk to the south hall, 2026-12-18 "can't leave the gym after beating the
+    // leader": with the water as she left it the red basin's crates lead only back to its north rim, and the way on from there is to
+    // drain it at the red wheel, which nothing said; the stairs skip nothing, they only lead out)
+    warps: [
+      {
+        x: 30.7,
+        y: 12.7,
+        to: 'saltreach_gym',
+        tx: 30.7,
+        ty: 15,
+        face: 'down',
+        beaten: 'leader_maris',
+        lines: ['Steps down to the hall.', 'They are for challengers who have beaten Maris.'],
+      },
+      {
+        x: 31.3,
+        y: 12.7,
+        to: 'saltreach_gym',
+        tx: 31.3,
+        ty: 15,
+        face: 'down',
+        beaten: 'leader_maris',
+        lines: ['Steps down to the hall.', 'They are for challengers who have beaten Maris.'],
+      },
+    ],
     people: [
       makeTrainer('saltreach_gym_nell', 2, 9.3, 'right'),
       makeTrainer('saltreach_gym_abe', 10.7, 8, 'left'),
@@ -3614,7 +3651,7 @@ export default function southMaps({ build, center, mart, gym }) {
         name: 'Old Diver',
         sprite: 'npc_gentleman',
         lines: [
-          'That wreck was the Gale Runner. She sank in a storm when I was a boy.',
+          'That wreck was the Marigold. She sank in a storm when I was a boy.',
           "Storms take things. But the reef grew back over her, and now it's full of life.",
         ],
         says: [
@@ -3755,8 +3792,16 @@ export default function southMaps({ build, center, mart, gym }) {
     signs: [
       { x: 15, y: 21, text: ['FARWIND ISLE', 'The Battle Frontier. Where the wind carries the strong.'] },
       { x: 22, y: 10, text: ['WINDWARD TOWER', 'Seven battles a set. Lv. 50, three Pokémon. How far can you climb?'] },
-      { x: 18, y: 15, text: ['RENTAL HALL', "Battle with Pokémon you rent. Win, and swap for your rival's."] },
-      { x: 18, y: 21, text: ['SOUTH: THE LONG ROAD and THE MIRROR HALL', 'Five battles without rest. Teams from Pixelmon Battle.'] },
+      { x: 18, y: 15, text: ['RENTAL HALL', "Battle with Pokémon you rent. Win, and swap one for your opponent's."] },
+      {
+        x: 18,
+        y: 21,
+        text: [
+          'SOUTH: THE LONG ROAD and THE MIRROR HALL',
+          'The Long Road: five battles without rest.',
+          'The Mirror Hall: teams from Pixelmon Battle.',
+        ],
+      },
     ],
   });
   maps.farwind_center = centerWithNurse('farwind_center', 'farwind', 9, 16, 'Farwind Pokémon Center', 'farwind_nurse');
@@ -4239,7 +4284,7 @@ export default function southMaps({ build, center, mart, gym }) {
       makeObject('pillar', 50, 24),
       makeObject('pillar', 47, 27),
       makeObject('ruinwall', 46, 34, 3, 1),
-      makeObject('cavearch', 54, 31, 1, 1, { block: [[-1, 0]] }),
+      makeObject('cavearch', 54, 31, 1, 1, { block: [[-1, 0]], door: 0 }),
       makeObject('lantern', 22, 15),
       makeObject('lantern', 22, 32),
       makeObject('lantern', 34, 32),
@@ -4253,7 +4298,7 @@ export default function southMaps({ build, center, mart, gym }) {
       { x: 6, y: 32, to: 'thornwick_house1', tx: 4, ty: 7, face: 'up' },
       { x: 41, y: 36, to: 'thornwick_house2', tx: 4, ty: 7, face: 'up' },
       { x: 54, y: 31, to: 'duneruins', tx: 20, ty: 38, face: 'up' },
-    ],
+    ], // (the arch's own tile is its way in, door: 0: it stood solid over its warp, "can't enter the cave" at (68,40), 2026-12-17)
     npcs: [
       makeNpc('thornwick_water_seller', 11, 19, 'down'),
       makeNpc('thornwick_elder', 21, 24, 'right'),
@@ -4268,7 +4313,7 @@ export default function southMaps({ build, center, mart, gym }) {
         sprite: 'npc_policeman',
         lines: [
           'The south gate. The desert road runs to Saltreach.',
-          "Without the sandstorms the dunes have stopped moving. Strange, isn't it?",
+          "The sandstorms are weaker every year. The dunes have nearly stopped moving. Strange, isn't it?",
         ],
       }),
       makeNpc('thornwick_ruin_kid', 47, 30, 'right', 'wander', {
