@@ -283,6 +283,32 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
   #reveal .rstat { position: absolute; left: 0; right: 0; bottom: 2.5vh; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { #reveal *, #reveal *::after { animation: none !important; } #reveal .rcard.open .rin { transform: rotateY(180deg); } }
+
+/* after your Pokémon faints: a card for each of your team, as the reveal's, to pick the next one (main.js openPick); the battle waits
+   behind. One row on a wide screen, three across on an upright one */
+#pick { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 28px); padding: 3vh 3vw;
+  --cw: min(160px, calc((94vw - (var(--cols) - 1) * 10px) / var(--cols)), calc((94vh - 70px - (var(--rows) - 1) * 10px) / (var(--rows) * 1.42)));
+  background: radial-gradient(120% 70% at 50% 0, rgba(40,90,170,.5), transparent 60%), rgba(6,8,22,.84); backdrop-filter: blur(3px); animation: pfade .25s ease-out both; }
+#pick h2 { margin: 0; font: italic 900 clamp(22px, 4.2vh, 34px)/1 system-ui, 'Segoe UI', Roboto, sans-serif; color: #fff; text-transform: uppercase; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 14px rgba(110,205,255,.7); }
+#pick .pcards { display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); gap: 10px; justify-content: center; }
+#pick .pcard { position: relative; height: calc(var(--cw) * 1.42); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 8px 9px; border-radius: 12px; clip-path: none; color: #fff; cursor: pointer;
+  border: 2px solid color-mix(in srgb, var(--tc) 55%, #fff); box-shadow: 0 6px 14px rgba(0,0,0,.4);
+  background: radial-gradient(circle at 50% 48%, rgba(255,255,255,.3), transparent 55%), var(--hex) center / calc(var(--cw) * .42) auto, linear-gradient(165deg, color-mix(in srgb, var(--tc) 80%, #fff), var(--tc) 38%, color-mix(in srgb, var(--tc) 40%, #0a0c18));
+  animation: rdeal .4s cubic-bezier(.2,.9,.3,1.15) var(--d) both; transition: transform .15s, box-shadow .15s; }
+#pick .pcard:not(:disabled):hover, #pick .pcard:focus-visible { outline: none; transform: translateY(-5px); box-shadow: 0 0 0 3px #fff, 0 0 22px color-mix(in srgb, var(--tc) 85%, transparent); }
+#pick .pcard:disabled { cursor: default; }
+#pick .pcard.gone { filter: grayscale(1) brightness(.6); }
+#pick .pcard b { font: min(10px, calc(var(--cw) * .075))/1.2 Pixel, monospace; white-space: nowrap; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 2px 0 #000; }
+#pick .types { display: flex; gap: 3px; justify-content: center; }
+#pick .type { font-size: min(8px, calc(var(--cw) * .065)); padding: 2px 5px; border-radius: 99px; box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+#pick .pcard canvas { flex: 1; min-height: 0; width: 92%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+#pick .php { width: 100%; height: 7px; flex: none; border-radius: 99px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); overflow: hidden; }
+#pick .php i { display: block; height: 100%; border-radius: inherit; }
+#pick .pnums { display: flex; align-items: center; justify-content: center; gap: 6px; font: min(7px, calc(var(--cw) * .055))/1.3 Pixel, monospace; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+#pick .pstate { font: 800 min(11px, calc(var(--cw) * .08))/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+#pick .bst { font: 800 min(9px, calc(var(--cw) * .07))/1.4 Barlow, sans-serif; font-style: normal; padding: 0 4px; border-radius: 99px; background: #2e2a55; box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+@keyframes pfade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #pick, #pick .pcard { animation: none; } }
 /* after a battle: what each Pokémon did (the engine's b.monStats): MVP, the best of the winners; SVP, the best of the losers.
    Your team first; a button turns the board over to both teams */
 #stats { position: fixed; inset: 0; z-index: 55; overflow: auto; display: grid; place-items: center; padding: 3vh 3vw;

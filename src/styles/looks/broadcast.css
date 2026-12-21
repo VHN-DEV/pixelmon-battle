@@ -220,7 +220,7 @@ html[data-look=broadcast] :is(.card-panel, .sheet, .editor, .endcard, .roomme, .
 html[data-look=broadcast] .card-panel { background-color: rgba(23,22,43,.93); }
 
 /* buttons: the pill (round left, slant right) */
-html[data-look=broadcast] :is(button, a.btn):not(.icon):not(.move):not(.mon):not(.trainer):not(.mega):not(.lookopt):not(.pvmon):not(.pmove):not(#roster .card):not(.team li > button):not(.saved button):not(.seg button):not(.rmx):not(.tkchip):not(.gridcell):not(.gridopt):not(.tw-card):not(.tw-reward):not(.linkbtn):not(.flat):not(.dodge) {   /* (.flat: a text tab or disclosure, style.css "cleaner menus" 2026-11-13) */
+html[data-look=broadcast] :is(button, a.btn):not(.icon):not(.move):not(.mon):not(.trainer):not(.mega):not(.lookopt):not(.pvmon):not(.pmove):not(#roster .card):not(.team li > button):not(.saved button):not(.seg button):not(.rmx):not(.tkchip):not(.gridcell):not(.gridopt):not(.tw-card):not(.tw-reward):not(.pcard):not(.linkbtn):not(.flat):not(.dodge) {   /* (.flat: a text tab or disclosure, style.css "cleaner menus" 2026-11-13) */
   border-radius: 999px 0 0 999px; clip-path: var(--pill); padding-left: 20px; padding-right: 24px; }
 /* Dodge and Guard: the same pill, kept apart so the phone layouts (web/phone.css) can make them round without !important */
 html[data-look=broadcast] .dodge { border-radius: 999px 0 0 999px; clip-path: var(--pill); padding-left: 20px; padding-right: 24px; }

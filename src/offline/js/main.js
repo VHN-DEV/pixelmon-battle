@@ -926,7 +926,7 @@ $('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast(
 // ---------- battle ----------
 let game = null, v3 = null;
 function showBuilder() {
-  game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove();
+  game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove(); $('pick')?.remove();
   document.body.dataset.screen = 'builder';
   document.body.classList.remove('myfight', 'manualon', 'ffaplay');
   $('battle').hidden = true; $('builder').hidden = false;
@@ -1084,6 +1084,7 @@ async function startBattle() {
   const loop = now => {
     if (game !== g) return;
     acc += Math.min(250, now - last) * 60 / 1000; last = now;
+    if (g.pick) acc = 0;   // (the battle waits while you pick your next Pokémon)
     for (; acc >= 1; acc--) {
       turnWithPhone(g);
       takeOverPartner(g);
@@ -1527,6 +1528,33 @@ function buildBench(g) {
   $('moves').dataset.key = '';
   $('moves').classList.toggle('dbl', g.multi);
 }
+// Your Pokémon fainted and you have more left (the engine's side.choosing): a card for each of your team over the battle, which waits
+// for your pick, as a game's "choose your Pokémon" screen; the one picked goes out as from the bench. Fainted ones are greyed out,
+// your Doubles partner still fighting too
+function openPick(g, mons, ally) {
+  const keys = g.teams[0].mons, shiny = g.teams[0].shiny || [], box = el('div'), row = el('div', 'pcards');
+  const cols = matchMedia('(orientation: portrait)').matches ? Math.min(3, mons.length) : mons.length;
+  box.id = 'pick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Chọn Pokémon tiếp theo');
+  box.style.cssText = `--cols:${cols};--rows:${Math.ceil(mons.length / cols)}`;
+  row.append(...mons.map((mon, i) => {
+    const k = keys[i], p = INFO[k], card = el('button', 'pcard'), types = el('div', 'types'), bar = el('div', 'php'), fill = el('i'), nums = el('div', 'pnums');
+    const hp = Math.max(0, mon.hp / mon.maxHp), fighting = mon === ally && !mon.hidden && !mon.fainted;
+    p.types.forEach(t => types.append(typeChip(t)));
+    fill.style.width = `${hp * 100}%`; fill.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)'; bar.append(fill);
+    nums.append(mon.fainted || fighting ? el('span', 'pstate', mon.fainted ? 'Đã gục' : 'Đang đấu') : el('span', '', `HP ${Math.ceil(mon.hp)} / ${mon.maxHp}`));   // (the pixel font has no Vietnamese letters)
+    if (!mon.fainted && mon.status) types.append(el('em', 'bst st-' + (mon.toxic ? 'tox' : mon.status), (mon.toxic ? 'tox' : mon.status).toUpperCase()));
+    card.append(el('b', '', p.name), types, bodyArt(k, 96, !!shiny[i]), bar, nums);
+    card.style.cssText = `--tc:${TC[p.types[0]]};--d:${0.05 + i * 0.06}s`;
+    card.classList.toggle('gone', mon.fainted); card.disabled = mon.fainted || fighting;
+    card.setAttribute('aria-label', `${p.name}, ${nums.textContent}`);
+    card.onclick = () => { g.wantSwitch = i; closePick(g); };
+    return card;
+  }));
+  box.append(el('h2', '', 'Chọn Pokémon'), row);
+  $('pick')?.remove(); document.body.append(box); g.pick = box;
+  row.querySelector('.pcard:not(:disabled)')?.focus();
+}
+const closePick = g => { g.pick?.remove(); g.pick = null; };
 const seatOf = g => (g.multi ? g.spot * 2 : 0);   // (your seat: slot * 2 + side, side 0)
 // Doubles: you command the Pokémon on the left; its partner on the right, from the same team, fights on its own as a bot's does: moves,
 // switches, Mega Evolution, forms. Once you have nobody left to send out on the left, the partner is yours to command
@@ -1608,6 +1636,9 @@ function drawControls(g) {
   if (g.wantSwitch != null && (g.multi ? !out || out.hidden || out.fainted || side.choosing || (!out.action && (E.switchReady(b, 0, g.spot) ?? 1) >= 1)
     : out && !out.action && (E.switchReady(b, 0) ?? 1) >= 1)) { send({ kind: 'switch', to: g.wantSwitch }); g.wantSwitch = null; }
   $('bench').classList.toggle('choosing', !!side?.choosing);
+  const choosing = !!side?.choosing && !b.done;
+  if (choosing && !g.wasChoosing) openPick(g, t.mons, ally);   // (once a faint: the cards close as you pick)
+  g.wasChoosing = choosing;
   [...$('bench').children].forEach((btn, i) => {
     const mon = t.mons[i], isOut = (mon === out || mon === ally) && !mon.hidden && !mon.fainted, hp = Math.max(0, mon.hp / mon.maxHp), s = mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status;
     btn.classList.toggle('out', isOut); btn.classList.toggle('ally', isOut && mon === ally); btn.classList.toggle('want', g.wantSwitch === i);
