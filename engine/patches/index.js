@@ -259,4 +259,10 @@ module.exports = [
     prelude: [fileOf('35-water-shapes', 'moves.js'), fileOf('35-water-shapes', 'prelude.js')],
     edits: require('./35-water-shapes/edits'),
   },
+  {
+    name: '36-distortion-world',
+    summary: "Giratina's world opens in place of the arena in the middle of a battle (the engine's own Distortion World, at the arena's size) and closes, the arena coming back as it was.",
+    prelude: [fileOf('36-distortion-world', 'prelude.js')],
+    edits: require('./36-distortion-world/edits'),
+  },
 ];

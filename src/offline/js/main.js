@@ -18,6 +18,9 @@ import { installDancer } from '/offline/js/dancer.js';
 import { DRIVE_DESC, driveType, installDrive } from '/offline/js/drive.js';
 import { installCutIns, showCutIn } from '/offline/js/cut-ins.js';
 import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js';
+import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withPlateJudgment } from '/offline/js/form-moves.js';
+import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
+import { withOriginMoves } from '/offline/js/origin-moves.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -120,16 +123,17 @@ const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).fin
 const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
 // a bot's: each member that has a stone holds one (of two or three, one at random); the engine's bot uses it (H51 megaAfter: sooner by level)
 const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1)[0]; return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; });
-// Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (same moves but Kyurem's - KYUREM_MOVES -, HP kept
+// Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (its moves change with
+// its form where form-moves.js says so, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
-  ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
+  ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
   ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
-  giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
+  dialga: 'Altered', palkia: 'Altered', giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
   cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill',
   keldeo: 'Ordinary' };
 // (Arceus: its 18 types; Deoxys's other colours)
@@ -157,11 +161,15 @@ const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
-    desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Hồi 8 giây.' },
+    desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
   deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
-  giratina: { name: 'Griseous Core', cd: 420, pick: other, botPick: shift, cols: ['#e8c050', '#d23030', '#40305e'],
-    desc: 'Giratina đổi qua lại giữa Altered và Origin như trong phim (Thế giới Đảo ngược): Origin để tấn công (Atk/SpA 120), Altered để chịu đòn (Def/SpD 120). Hồi 7 giây.' },
+  // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
+  dialga: { name: 'Adamant Crystal', cd: 420, pick: other, botPick: shift, cols: ['#d8ecff', '#3c6ee0', '#9adcf4'],
+    desc: 'Adamant Crystal: Dialga đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này). Origin to lớn hơn, đổi Atk 120 lấy SpD 120; cùng hệ nên giữ nguyên chiêu, Roar of Time vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: đồng hồ lớn hiện sau lưng, thế giới mất màu khi thời gian ngừng, đối thủ bị phong trong pha lê adamant rồi vỡ tung. Hồi 7 giây.' },
+  palkia: { name: 'Lustrous Globe', cd: 420, pick: other, botPick: shift, cols: ['#ffe0f4', '#d870b0', '#f6f2ff'],
+    desc: 'Lustrous Globe: Palkia đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này). Origin to lớn hơn, đổi Atk 120 lấy Speed 120: nhanh hơn, hợp với Palkia cơ động; cùng hệ nên giữ nguyên chiêu, Spacial Rend vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: không gian quanh đối thủ cong lại, ba nhát chém cắt rách không gian rồi nổ tung, cả đòn đều dễ chí mạng. Hồi 7 giây.' },
+  giratina: { ...DISTORTION_WORLD, cd: 600, pick: worldPick, botPick: worldBotPick, act: shiftWorld, cols: ['#e8c050', '#d23030', '#40305e'] },
   shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
     desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
   hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
@@ -175,9 +183,9 @@ const SIGS = {
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
     desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
   kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
-    desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa). Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
+    desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa); Black đổi chiêu đặc biệt sang chiêu vật lý cùng hệ (Dragon Pulse thành Dragon Claw), White đổi chiêu vật lý sang chiêu đặc biệt. Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
   rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
-    desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây.' },
+    desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Chiêu hệ Ghost đổi thành chiêu riêng của từng dạng: Overheat, Hydro Pump, Blizzard, Air Slash, Leaf Storm. Hồi 6 giây.' },
   castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
     desc: 'Forecast: Castform tự đổi dạng theo thời tiết như trong anime: nắng thành Sunny (Fire), mưa thành Rainy (Water), mưa đá thành Snowy (Ice), hết thời tiết lại Normal. Cần có người gọi thời tiết (Sunny Day, Rain Dance, Hail, Drought, Drizzle…).' },
   darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
@@ -239,8 +247,10 @@ const grantSigAbility = (spec, ability) => {
   const runs = ENGINE_ABILITY_AS[ability] || ability;
   if (spec && (!spec.rkAbility || spec.rkAbility === ability) && ENGINE_SIG_ABILITIES.has(runs)) Object.assign(spec, { rkAbility: runs, abilityName: ability.toUpperCase() });
 };
-const formsText = k => sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
-  : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}, giữ nguyên chiêu.`;
+const formsText = k => (sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${sigOf(k).auto || sigOf(k).engine ? 'tự động trong trận' : 'nút riêng trong trận, cố định, không chiếm chỗ 4 chiêu'}${sigOf(k).once ? ', một lần mỗi trận' : ''}.`
+  : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}${movesChange(k) ? '' : ', giữ nguyên chiêu'}.`) + (movesChange(k) ? ` ${FORM_MOVES_TEXT}` : '');
+// whether a member's moves change with its form (form-moves.js)
+const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm(INFO[k], INFO[x]));
 const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, []);
@@ -1009,6 +1019,7 @@ async function startBattle() {
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
   if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: teams[1].level || 3 });   // (as good as the foe's)
+  g.world = installDistortionWorld(b, { native: arena === DISTORTION_WORLD_ARENA, allowed: !field });   // (a field's rules hold its floor)
   // Summoning rings: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
   // fighter → { readyAt (the tick they may be used again), want, bot, level, use (the one going on), plan (what a press would do),
   // lastKey (the last legendary called), outSince (the tick Hoopa came out), banishAt (the tick it may banish again) }
@@ -1020,8 +1031,10 @@ async function startBattle() {
     t.mons.forEach((k, i) => {
       const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters?.[i];   // (Ditto: just itself, the foes it copies come later)
       if (!f || !ft) return;
-      const movesIn = x => sigOf(k) === SIGS.kyurem ? kyuremMoves(t.moves[i], f.indexOf(k), f.indexOf(x)) : t.moves[i];   // (Kyurem: each form its own)
-      const specs = f.map(x => x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, movesIn(x), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined });
+      // (Arceus: Judgment of its Plate's type; Dialga's and Palkia's Origin Formes: their signature move drawn their own way)
+      const plate = s => withOriginMoves(/^arceus/.test(k) ? withPlateJudgment(s) : s);
+      const specs = f.map(x => plate(x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, formMoves(t.moves[i], INFO[k], INFO[x]), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }));
+      if (specs[f.indexOf(k)] !== ft.spec) { ft.spec = specs[f.indexOf(k)]; ft.moves = ft.spec.moves; }   // (it comes out holding a Plate already)
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
@@ -1042,6 +1055,7 @@ async function startBattle() {
   });
   // a shiny fighter shows shiny in the forms it takes here too (rkShinyDex: engine patch 06-shiny-forms; a copy's foes stay as they are)
   for (const [f, fm] of g.forms) for (const s of fm.specs) f.rkShinyDex?.add(s.dex);
+  for (const [f, fm] of g.forms) if (fm.sig === SIGS.giratina && fm.at !== worldForm(g)) quietForm(f, fm, worldForm(g));   // (Origin only in its world)
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
   b.hit = (e, s, t, n) => {
@@ -1272,9 +1286,15 @@ function formTick(g) {
     if (f.fainted || !b.fighters.includes(f)) {   // (away: back in its ball after being out - Zero to Hero; a copy turns back to itself)
       fm.want = fm.go = null; fm.away = fm.seen; fm.entered = false;
       if (fm.sig?.copy && fm.at && !f.fainted) { asSelf(f, fm, () => f.megaEvolve(fm.specs[0])); fm.at = 0; }
+      if (fm.sig === SIGS.giratina) { if (g.world.opener() === f) g.world.closeNow(); if (!f.fainted && fm.at !== worldForm(g)) quietForm(f, fm, worldForm(g)); }
       continue;
     }
     fm.seen = true;
+    if (fm.sig === SIGS.giratina && fm.at !== worldForm(g) && !fm.go && !f.hidden && !f.action && !f.megaing) changeForm(b, f, fm, worldForm(g));
+    if (fm.sig === SIGS.giratina && g.world.opener() === f && g.world.canShift() && !fm.go && !f.hidden && !f.megaing && !b.cinematic) {
+      const broken = g.world.brokenOut();   // (hurt enough in its world: the foes break out at once, its move cut short, as in the movie)
+      if (broken || (g.world.timeLeft() <= 0 && !f.action)) { fm.want = null; if (broken) b.abort(f); shiftWorld(b, f, fm, broken); }   // (time over: everyone back, once its move is done)
+    }
     if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.onEntry(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) changeForm(b, f, fm, fm.home);   // (its time over: back, once its move is done)
@@ -1353,17 +1373,27 @@ function powerUp(b, f, fm) {
 // DNA Splicers: from the form it came out in, Black or White Kyurem - the one whose moves (Fusion Bolt: Electric, Fusion Flare: Fire)
 // and stats do best on the foe's types; nothing while fused (back once SIGS.kyurem.lasts is over: formTick)
 function dnaSplicers(b, f, fm) { return fm.at === fm.home ? powerUp(b, f, fm) : -1; }
-// DNA Splicers' moves, as in Black 2/White 2: each row one move in Kyurem's Normal, Black and White forms (FORMS order). Glaciate and
-// Scary Face turn into the fused form's own; Blizzard too (the fused forms' own sets have their Fusion move in its place)
-const KYUREM_MOVES = [['pbLegendMoves:Glaciate', 'pbLegendMoves:Freeze Shock', 'pbLegendMoves:Ice Burn'],
-  ['regiceRG:Blizzard', 'zekrom:Fusion Bolt', 'reshiram:Fusion Flare'], ['rkGrim:Scary Face', 'zekrom:Fusion Bolt', 'reshiram:Fusion Flare']];
-// a member's moves (ids) in Kyurem's form `to`, from those it has in form `from` (a move in no row, or whose swap it has already: kept)
-const kyuremMoves = (ids, from, to) => ids?.reduce((out, id) => {
-  const swap = KYUREM_MOVES.find(row => moveName(row[from]) === moveName(id))?.[to];
-  return [...out, swap && !out.includes(swap) && !ids.includes(swap) ? swap : id];
-}, []);
-// a press of Giratina's, Shaymin's, Hoopa's: the other form (the player decides when)
+// a press of Shaymin's, Hoopa's: the other form (the player decides when)
 function other(b, f, fm) { return 1 - fm.at; }
+// Distortion World (distortion-world.js): Giratina is Origin in its world and Altered outside (FORMS order), so a press that pulls the
+// battle in or takes it back out names that form; -1: the world cannot shift here now
+const GIRATINA_ORIGIN = 1;
+const worldForm = g => g.world?.isOpen() ? GIRATINA_ORIGIN : 0;
+function worldPick(b, f, fm) { return game?.world?.canShift() ? 1 - worldForm(game) : -1; }
+// a bot's: when that form has the better matchup (shift)
+function worldBotPick(b, f, fm) { const to = worldPick(b, f, fm); return to >= 0 && shift(b, f, fm) === to ? to : -1; }
+// the press: Giratina pulls everyone in (or takes them out; broken: the foes break out); as the worlds swap, every Giratina out takes
+// the world's form.
+// shortcut: no 3D view is made again on the new arena, as Giratina has no 3D model (a battle with it is 2D); do that once it has one
+function shiftWorld(b, f, fm, broken = false) {
+  const g = game;
+  if (!g.world.canShift()) return;   // (another Giratina's pull began since the press)
+  g.world.shift(f, () => {
+    for (const [x, xm] of g.forms) if (xm.sig === SIGS.giratina && xm.at !== worldForm(g) && b.fighters.includes(x) && !x.fainted && !x.hidden && (x === f || !x.action)) changeForm(b, x, xm, worldForm(g));
+  }, broken);
+}
+// a form taken with nothing shown (a member in its ball, or before the battle starts), its Mega state kept
+function quietForm(f, fm, to) { const mega = f.mega; f.megaEvolve(fm.specs[to]); f.mega = mega; fm.at = to; }
 // Relic Song: the other form once Meloetta has sung the move since its last change (engine patch 07-legend-moves marks the tick it
 // sang on, pbRelicSongAt; fm.last: the tick of its last change)
 function relicSongForm(b, f, fm) { return f.pbRelicSongAt > fm.last ? 1 - fm.at : -1; }
@@ -1668,8 +1698,9 @@ function drawControls(g) {
     btn.hidden = false;
     if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press; an ability's: shown only)
       const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
-      const left = sig.lasts && fm.at !== fm.home ? ` · ${Math.max(0, Math.ceil((sig.lasts - b.tick + fm.last) / 60))}s` : '';   // (DNA Splicers: the seconds its fusion has left)
-      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}`;
+      const ticksLeft = sig.lasts && fm.at !== fm.home ? sig.lasts - b.tick + fm.last : sig === SIGS.giratina && g.world.opener() === fh.f ? g.world.timeLeft() : null;
+      const left = ticksLeft != null ? ` · ${Math.max(0, Math.ceil(ticksLeft / 60))}s` : '';   // (DNA Splicers: the seconds its fusion has left; Distortion World: the world's)
+      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}${left}`;
       btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
       btn.disabled = b.done || fm.done || sig.auto || (none && !want);
     } else {
