@@ -59,6 +59,16 @@ test('Hoopa, Meloetta, Darmanitan, Giratina change theirs; their signature moves
   assert.deepStrictEqual(formMoves(SPECIES.giratina.defaults, SPECIES.giratina, SPECIES.giratinaorigin)[0], 'giratinaODW:Shadow Force');
 });
 
+test('Silvally, Zacian, Zamazenta: Multi-Attack stays (its type is the form\'s), Iron Head turns crowned', async () => {
+  const { formMoves } = await load();
+  const fire = formMoves(SPECIES.silvally.defaults, SPECIES.silvally, SPECIES.silvallyfire);   // Multi-Attack, Crush Claw, Air Slash, Iron Head
+  assert.deepStrictEqual(names(fire).filter((name, i) => i !== 1), ['Multi-Attack', 'Air Slash', 'Iron Head']);
+  assert.deepStrictEqual([moveOf('silvallyfire', fire[1]).type, moveOf('silvallyfire', fire[1]).cat], ['fire', 'phys']);
+  assert.strictEqual(names(formMoves(SPECIES.zacian.defaults, SPECIES.zacian, SPECIES.zaciancrownedsword))[0], 'Behemoth Blade');
+  assert.deepStrictEqual(names(formMoves(SPECIES.zamazenta.defaults, SPECIES.zamazenta, SPECIES.zamazentacrownedshield)),
+    ['Heavy Slam', 'Close Combat', 'Behemoth Bash', 'Crunch']);
+});
+
 test('families whose forms share their types keep their moves', async () => {
   const { formMoves } = await load();
   for (const [from, to] of [['landorus', 'landorustherian'], ['deoxys', 'deoxysattack'], ['zygarde10', 'zygarde'], ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin']]) {
@@ -72,7 +82,9 @@ test('every form gets legal moves, no move twice, from any form it came out in',
   const families = [['arceus', ...Object.keys(SPECIES).filter(k => /^arceus./.test(k) && !SPECIES[k].skinOf)], ['kyurem', 'kyuremblack', 'kyuremwhite'],
     ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'], ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'],
     ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'], ['shaymin', 'shayminsky'], ['hoopa', 'hoopaunbound'], ['meloetta', 'meloettapirouette'],
-    ['darmanitan', 'darmanitanzen'], ['necrozma', 'necrozmaultra'], ['giratina', 'giratinaorigin']];
+    ['darmanitan', 'darmanitanzen'], ['necrozma', 'necrozmaultra'], ['giratina', 'giratinaorigin'],
+    ['silvally', ...Object.keys(SPECIES).filter(k => /^silvally./.test(k) && !SPECIES[k].skinOf)],
+    ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield']];
   for (const family of families) for (const from of family) for (const to of family) {
     const moves = formMoves(SPECIES[from].defaults, SPECIES[from], SPECIES[to]);
     assert.strictEqual(new Set(names(moves)).size, moves.length, `${from} → ${to}: ${names(moves)}`);
@@ -80,12 +92,17 @@ test('every form gets legal moves, no move twice, from any form it came out in',
   }
 });
 
-test("Judgment takes the type of Arceus's Plate", async () => {
-  const { withPlateJudgment } = await load();
+test("Judgment, Multi-Attack, Ivy Cudgel take the type of the Plate, Memory, mask held", async () => {
+  const { withFormTypedMoves } = await load();
   const judgment = { name: 'Judgment', type: 'normal', power: 100 }, other = { name: 'Recover', type: 'normal' };
-  const fire = withPlateJudgment({ types: ['fire'], moves: [judgment, other] });
+  const fire = withFormTypedMoves({ types: ['fire'], moves: [judgment, other] });
   assert.deepStrictEqual(fire.moves.map(move => move.type), ['fire', 'normal']);
   assert.strictEqual(judgment.type, 'normal', 'the shared move is not changed');
   const normal = { types: ['normal'], moves: [judgment] };
-  assert.strictEqual(withPlateJudgment(normal), normal);
+  assert.strictEqual(withFormTypedMoves(normal), normal);
+  const multiAttack = { name: 'Multi-Attack', type: 'normal', power: 120 }, ivyCudgel = { name: 'Ivy Cudgel', type: 'grass', power: 100 };
+  assert.strictEqual(withFormTypedMoves({ types: ['dragon'], moves: [multiAttack] }).moves[0].type, 'dragon');
+  assert.strictEqual(withFormTypedMoves({ types: ['grass', 'water'], moves: [ivyCudgel] }).moves[0].type, 'water');
+  const teal = { types: ['grass'], moves: [ivyCudgel] };
+  assert.strictEqual(withFormTypedMoves(teal), teal);
 });

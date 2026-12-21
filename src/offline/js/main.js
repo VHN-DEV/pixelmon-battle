@@ -18,7 +18,7 @@ import { installDancer } from '/offline/js/dancer.js';
 import { DRIVE_DESC, driveType, installDrive } from '/offline/js/drive.js';
 import { installCutIns, showCutIn } from '/offline/js/cut-ins.js';
 import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js';
-import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withPlateJudgment } from '/offline/js/form-moves.js';
+import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves } from '/offline/js/form-moves.js';
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
 const $ = id => document.getElementById(id);
@@ -131,13 +131,14 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
   ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
-  ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute'],
+  ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
   dialga: 'Altered', palkia: 'Altered', giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
   cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill',
-  keldeo: 'Ordinary' };
-// (Arceus: its 18 types; Deoxys's other colours)
-FORMS.push(['arceus', ...Object.keys(INFO).filter(k => /^arceus./.test(k) && !INFO[k].skinOf)], ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
+  keldeo: 'Ordinary', zacian: 'Hero', zaciancrownedsword: 'Crowned', zamazenta: 'Hero', zamazentacrownedshield: 'Crowned' };
+// (Arceus, Silvally: their 18 types; Deoxys's other colours)
+FORMS.push(...['arceus', 'silvally'].map(f => [f, ...Object.keys(INFO).filter(k => k.startsWith(f) && k !== f && !INFO[k].skinOf)]), ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
 const FORM_OF = {};
 for (const f of FORMS) {
   const g = f.filter(k => INFO[k]);
@@ -162,6 +163,13 @@ const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
     desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
+  silvally: { name: 'RKS System', cd: 480, pick: multitype, cols: Object.values(TC),
+    desc: 'RKS System + Memory: Silvally lắp đĩa Memory để đổi hệ sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như Gladion ném Fire Memory cho Silvally giữa trận trong anime. Multi-Attack đổi theo hệ của Memory, chiêu hệ cũ thành chiêu hệ mới (Silvally Lửa: Crush Claw thành chiêu Lửa). Hồi 8 giây.' },
+  // (Zacian and Zamazenta take up the Rusted Sword and Shield in the middle of a battle in the anime, JN045, and keep their Crowned forms)
+  zacian: { name: 'Rusted Sword', once: true, pick: powerUp, cols: ['#4ab8f0', '#ffd23a', '#e8f4ff'],
+    desc: 'Rusted Sword: Zacian ngậm thanh kiếm gỉ, hoá Crowned Sword (Fairy/Steel, Atk 150, Spe 148) như trong anime khi cùng Zamazenta đánh Eternatus. Iron Head thành Behemoth Blade. Một lần mỗi trận, giữ đến hết trận.' },
+  zamazenta: { name: 'Rusted Shield', once: true, pick: powerUp, cols: ['#e8433a', '#ffd23a', '#fff0e0'],
+    desc: 'Rusted Shield: Zamazenta mang chiếc khiên gỉ, hoá Crowned Shield (Fighting/Steel, Def/SpD 140) như trong anime khi cùng Zacian đánh Eternatus. Iron Head thành Behemoth Bash. Một lần mỗi trận, giữ đến hết trận.' },
   deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
   // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
@@ -1030,9 +1038,13 @@ async function startBattle() {
     const fighters = g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons;
     t.mons.forEach((k, i) => {
       const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters?.[i];   // (Ditto: just itself, the foes it copies come later)
+      // (Ogerpon: the mask chosen before the battle is worn all through it, as a held item in the games, no swap in the anime; its Ivy
+      // Cudgel of the mask's type)
+      if (ft && /^ogerpon/.test(k)) { ft.spec = withFormTypedMoves(ft.spec); ft.moves = ft.spec.moves; }
       if (!f || !ft) return;
-      // (Arceus: Judgment of its Plate's type; Dialga's and Palkia's Origin Formes: their signature move drawn their own way)
-      const plate = s => withOriginMoves(/^arceus/.test(k) ? withPlateJudgment(s) : s);
+      // (Arceus, Silvally: Judgment, Multi-Attack of their Plate's, Memory's type; Dialga's and Palkia's Origin Formes: their signature
+      // move drawn their own way)
+      const plate = s => withOriginMoves(/^(arceus|silvally)/.test(k) ? withFormTypedMoves(s) : s);
       const specs = f.map(x => plate(x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, formMoves(t.moves[i], INFO[k], INFO[x]), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }));
       if (specs[f.indexOf(k)] !== ft.spec) { ft.spec = specs[f.indexOf(k)]; ft.moves = ft.spec.moves; }   // (it comes out holding a Plate already)
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });

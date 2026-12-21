@@ -1,12 +1,13 @@
 // Each form its own moves: when a Pokémon changes form in battle (main.js's form changes) its four moves change with it, worked out
 // from the four it came out with. The user's rule (2026-12-21), for every family whose forms differ in type, and for Kyurem:
 //  - a move that is one form's own in the games swaps for the other form's (FORM_MOVE_ROWS: Glaciate → Freeze Shock, Hyperspace Hole
-//    → Hyperspace Fury, Giratina's Shadow Force drawn for each form);
+//    → Hyperspace Fury, Iron Head → Behemoth Blade, Giratina's Shadow Force drawn for each form);
 //  - an attack of a type the new form lost becomes one of the type it gained (Arceus Fire: Hyper Beam → Overheat, Rotom Heat: Shadow
 //    Ball → Overheat), the new form's own default moves first, then the nearest in power;
 //  - an attack of the category the new form's stats no longer favour becomes one of the other (Black Kyurem: Dragon Pulse → Dragon
 //    Claw, Darmanitan Zen: Flare Blitz → Fire Blast);
-//  - Arceus's Judgment takes the type of its Plate (withPlateJudgment).
+//  - a move whose type is the held item's takes the form's (withFormTypedMoves: Arceus's Judgment its Plate's, Silvally's Multi-Attack
+//    its Memory's, Ogerpon's Ivy Cudgel its mask's).
 // Attacks of the other types stay. Pure: species records as roster.json and adventure/species.json have them.
 
 /** One move in each form of a family, by species key (a skin counts as its base form): a member's swaps for the form it turns into. */
@@ -15,6 +16,8 @@ export const FORM_MOVE_ROWS = [
   { kyurem: 'regiceRG:Blizzard', kyuremblack: 'zekrom:Fusion Bolt', kyuremwhite: 'reshiram:Fusion Flare' },
   { kyurem: 'rkGrim:Scary Face', kyuremblack: 'zekrom:Fusion Bolt', kyuremwhite: 'reshiram:Fusion Flare' },
   { hoopa: 'pbLegendMoves:Hyperspace Hole', hoopaunbound: 'pbLegendMoves:Hyperspace Fury' },
+  { zacian: 'aegislash:Iron Head', zaciancrownedsword: 'pbLegendMoves:Behemoth Blade' },   // (as Sword and Shield turn it, wielding the sword)
+  { zamazenta: 'aegislash:Iron Head', zamazentacrownedshield: 'pbLegendMoves:Behemoth Bash' },
   { giratina: 'giratinaDW:Shadow Force', giratinaorigin: 'giratinaODW:Shadow Force' },
 ];
 
@@ -22,8 +25,14 @@ export const FORM_MOVE_ROWS = [
 export const FORM_MOVES_TEXT =
   'Chiêu đổi theo dạng: chiêu thuộc hệ dạng mới mất đi thành chiêu tương đương của hệ nó có thêm, chiêu riêng của từng dạng đổi cho nhau, các chiêu hệ khác giữ nguyên.';
 
-/** Moves whose type follows the form or the weather by themselves (Judgment: withPlateJudgment; Weather Ball: the engine's). */
-const TYPE_FOLLOWING_MOVES = new Set(['Judgment', 'Weather Ball']);
+/** Moves whose type is the held item's, so the form's: each one's type in a form of these types. */
+const FORM_TYPED_MOVES = {
+  Judgment: types => types[0],                       // (Arceus: its Plate)
+  'Multi-Attack': types => types[0],                 // (Silvally: its Memory)
+  'Ivy Cudgel': types => types[types.length - 1],    // (Ogerpon: its mask, the type beside its Grass)
+};
+/** Moves whose type follows the form or the weather by themselves (withFormTypedMoves; Weather Ball: the engine's). */
+const TYPE_FOLLOWING_MOVES = new Set([...Object.keys(FORM_TYPED_MOVES), 'Weather Ball']);
 /** The holder of the legendaries' own moves (engine patch 07-legend-moves): a member's signature move is never traded away. */
 const SIGNATURE_HOLDER = 'pbLegendMoves:';
 /** A form favours an attack category when that attack stat is at least this many times the other. */
@@ -103,12 +112,14 @@ function matchToForm(id, from, to, used) {
 }
 
 /**
- * Arceus's spec with its Judgment of the type of the Plate it holds, its form's type (the engine colours the move by its type).
+ * A spec whose moves of the held item's type (FORM_TYPED_MOVES) are of its form's type: Judgment of Arceus's Plate, Multi-Attack of
+ * Silvally's Memory, Ivy Cudgel of Ogerpon's mask (the engine colours a move by its type too).
  * @param {object} spec  a fighter spec of the engine's ({ types, moves })
- * @returns {object} the same spec when its Judgment is of that type already (or it has none), else a copy
+ * @returns {object} the same spec when those moves are of that type already (or it has none), else a copy
  */
-export function withPlateJudgment(spec) {
-  const type = spec?.types?.[0];
-  if (!spec?.moves?.some(m => m.name === 'Judgment' && m.type !== type)) return spec;
-  return { ...spec, moves: spec.moves.map(m => (m.name === 'Judgment' ? { ...m, type } : m)) };
+export function withFormTypedMoves(spec) {
+  if (!spec?.types?.length || !spec.moves) return spec;
+  const typeOf = m => FORM_TYPED_MOVES[m.name]?.(spec.types) ?? m.type;
+  if (spec.moves.every(m => typeOf(m) === m.type)) return spec;
+  return { ...spec, moves: spec.moves.map(m => (typeOf(m) === m.type ? m : { ...m, type: typeOf(m) })) };
 }
