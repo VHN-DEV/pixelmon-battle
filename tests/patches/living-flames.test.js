@@ -62,7 +62,16 @@ test('each Fire move has one fire, also when species share it; the ones left as 
 
 test('every move named in the lists exists, in a colour there is', () => {
   const species = [...JSON.parse(read('public/roster.json')), ...Object.values(JSON.parse(read('public/adventure/species.json')))],
-    pools = new Set(species.flatMap((mon) => (mon.pool || []).map((move) => move.id)));
-  for (const id of [...PB_FLAMES_AS_DRAWN, ...Object.keys(PB_FLAME_COLOR_OF)]) assert.ok(pools.has(id), `${id} is in no pool`);
+    pools = new Set(species.flatMap((mon) => (mon.pool || []).map((move) => move.id))),
+    engine = read('engine/pb-ranked/engine.bundle.js'),
+    // another mode's Pokémon: `species:["table",…]` in the engine, and that table of moves names it
+    inEngineTable = (id) => {
+      const [key, name] = id.split(':'),
+        table = engine.match(new RegExp(`[,{]${key}:\\["(\\w+)"`))?.[1],
+        moves = table && engine.match(new RegExp(`[,{]${table}:\\{([^}]*)\\}`))?.[1];
+      return !!moves && `,${moves}`.split(',').some((move) => move.startsWith(`"${name}":`) || move.startsWith(`${name}:`));
+    };
+  for (const id of [...PB_FLAMES_AS_DRAWN, ...Object.keys(PB_FLAME_COLOR_OF)])
+    assert.ok(pools.has(id) || inEngineTable(id), `${id} is in no pool and no table of the engine`);
   for (const [id, fire] of Object.entries(PB_FLAME_COLOR_OF)) assert.ok(PB_FLAME_COLORS[fire], `${id}: no fire ${fire}`);
 });

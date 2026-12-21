@@ -19,6 +19,11 @@ module.exports = [
   { find: 'add(e){let s=Object.assign({x:0,y:0,z:0,vx:0,', replace: 'add(e){let s=Object.assign({pbFlame:pbFlameNow,x:0,y:0,z:0,vx:0,' },
   // Mega Charizard Y's sun and its shaft of sunlight down to the mouth (its Flamethrower): light, not fire (false outlasts ??=)
   { find: 'function uca(a,e,s){return a.visual({layer:"top",', replace: 'function uca(a,e,s){return a.visual({pbFlame:!1,layer:"top",' },
+  // Mega Manectric's Flamethrower: the yellow lightning down the stream is its own, so it stays lightning, over the fire
+  {
+    find: 'Ju(a,r+c*-1,i+d*-1-1.2*l,r+f*m-c*1,i+u*m-d*1-1.2*l,1.9*l,m4,n,t,501,{forks:0,jag:.035,taper:.3,rim:cs0})',
+    replace: 'pbFlameOver(a,o=>Ju(o,r+c*-1,i+d*-1-1.2*l,r+f*m-c*1,i+u*m-d*1-1.2*l,1.9*l,m4,n,t,501,{forks:0,jag:.035,taper:.3,rim:cs0}))',
+  },
   // ---- drawing ----
   {
     find: 'this.fx.draw(e,"ground");for(let h of this.visuals)if(h.layer==="ground"&&h.draw){let f=qH1(e,h,this);h.draw(e,this.frame,h.age),f&&e.restore()}',

@@ -109,7 +109,17 @@ const pbFlameBrush = (() => {
     /** Starts a frame: `fuel` is blank and drawn in the units `screen` is. */
     begin(screen, fuelFromScreen) {
       const { a, b, c, d, e, f } = this.fuel.getTransform();
-      Object.assign(this, { screen, fuelFromScreen, matrix: [a, b, c, d, e, f], saved: [], path: noBox(), box: noBox() });
+      Object.assign(this, { screen, fuelFromScreen, matrix: [a, b, c, d, e, f], saved: [], path: noBox(), box: noBox(), later: [] });
+    }
+    /** Keeps a drawing for when this frame's fire is shown, to go over it, drawn where the screen stands now. */
+    over(draw) {
+      const at = this.screen.getTransform();
+      this.later.push((ctx) => {
+        ctx.save();
+        ctx.setTransform(at);
+        draw(ctx);
+        ctx.restore();
+      });
     }
     save() {
       this.screen.save();
@@ -421,14 +431,19 @@ function pbFlamesBurn(battle, ctx, layer) {
       pbFlameBurn(field, fed ? pbFlameReadFuel(field) : null, step);
       if (field.hot) pbFlamePaint(field);
     }
-    if (!field.hot) continue;
-    const [left, top, right, bottom] = field.hot,
-      w = right - left + 1,
-      h = bottom - top + 1;
-    ctx.globalAlpha = 1;
-    ctx.drawImage(field.shown.canvas, 0, 0, w, h, left - PB_FLAME_PAD, top - PB_FLAME_PAD, w, h);
+    if (field.hot) {
+      const [left, top, right, bottom] = field.hot,
+        w = right - left + 1,
+        h = bottom - top + 1;
+      ctx.globalAlpha = 1;
+      ctx.drawImage(field.shown.canvas, 0, 0, w, h, left - PB_FLAME_PAD, top - PB_FLAME_PAD, w, h);
+    }
+    for (const draw of field.brush.later.splice(0)) draw(ctx);
   }
 }
+
+/** Draws over the living fire when `ctx` is a flame brush, else now: what a Fire move shows in front of its flames. */
+const pbFlameOver = (ctx, draw) => (ctx.fuel ? ctx.over(draw) : draw(ctx));
 
 /** Draws one of the battle's visuals: as fuel if it is a Fire move's, else as it is. `wipe` is the engine's own clipping of it. */
 function pbFlameVisual(battle, ctx, layer, visual, wipe) {
