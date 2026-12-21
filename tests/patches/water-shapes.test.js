@@ -5,12 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
-const { pbIsWater, pbWaterPath, pbIsJet, pbWaterEdgeFoam, pbWaterWave, pbMarkWaterMoves, PB_WATER_AS_DRAWN, drawing } = new Function(
-  ['09-water-moves/prelude.js', '35-water-shapes/moves.js', '35-water-shapes/prelude.js']
-    .map((file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8'))
-    .join('\n') +
-    '; return { pbIsWater, pbWaterPath, pbIsJet, pbWaterEdgeFoam, pbWaterWave, pbMarkWaterMoves, PB_WATER_AS_DRAWN, drawing: (water) => { pbWaterNow = water; } };',
-)();
+const { pbIsWater, pbWaterPath, pbIsJet, pbWaterJetsOf, pbWaterEdgeFoam, pbWaterWave, pbMarkWaterMoves, PB_WATER_AS_DRAWN, drawing } =
+  new Function(
+    ['09-water-moves/prelude.js', '35-water-shapes/moves.js', '35-water-shapes/prelude.js']
+      .map((file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8'))
+      .join('\n') +
+      '; return { pbIsWater, pbWaterPath, pbIsJet, pbWaterJetsOf, pbWaterEdgeFoam, pbWaterWave, pbMarkWaterMoves, PB_WATER_AS_DRAWN, drawing: (water) => { pbWaterNow = water; } };',
+  )();
 
 const BLUE = ['#041c3a', '#0c5aa6', '#2a9ae6', '#a2e2ff', '#f4fdff'],
   BROWN = ['#4a3016', '#76522c', '#a8824e', '#d0b07a', '#f0e0c0'],
@@ -40,6 +41,20 @@ test('a long straight tube is a jet; a bent or a stubby one is a stream', () => 
   assert.ok(pbIsJet(pbWaterPath(straight, () => 6)));
   assert.ok(!pbIsJet(pbWaterPath(bent, () => 6)));
   assert.ok(!pbIsJet(pbWaterPath(straight, () => 40)));
+});
+
+test("a jet keeps the short streams that feed it, as Blastoise's cannons feed its Hydro Pump", () => {
+  const tube = (x0, y0, x1, y1, halfWidth, alpha = 1) => ({ points: [{ x: x0, y: y0 }, { x: x1, y: y1 }], halfWidth: () => halfWidth, alpha }); // prettier-ignore
+  const main = tube(24, 0, 130, 0, 8),
+    cannons = [tube(0, -5, 24, 0, 4), tube(0, 5, 24, 0, 4)],
+    glow = tube(24, 0, 130, 0, 11, 0.5),
+    back = tube(130, 0, 24, 0, 8),
+    spray = tube(140, 20, 160, 20, 4);
+  const jets = pbWaterJetsOf([glow, main, ...cannons, back, spray]).map((jet) => [jet.line[0].x, jet.line[0].y]);
+  assert.deepStrictEqual(jets, [[24, 0], [0, -5], [0, 5]]); // prettier-ignore
+  // Two cannons firing side by side, as Blastoise's do in its adventure Hydro Pump: two jets, though they meet on the target.
+  const twins = pbWaterJetsOf([tube(0, 0, 130, 4, 5), tube(0, 10, 130, 5, 5), tube(0, 0, 130, 4, 7, 0.5)]);
+  assert.deepStrictEqual(twins.map((jet) => jet.line[0].y), [0, 10]); // prettier-ignore
 });
 
 test('water runs either way along its path', () => {

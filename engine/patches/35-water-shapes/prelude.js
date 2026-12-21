@@ -1001,20 +1001,37 @@ const pbNoCanvas = (() => {
   };
 })();
 
-/** The jets a visual draws: the widest, most solid tube of each bundle of straight tubes. */
+/** The jets a visual draws (pbWaterJetsOf). */
 function pbWaterJets(battle, visual) {
   const tubes = (pbWaterSeen = []);
   visual.draw(pbNoCanvas(), battle.frame, visual.age);
   pbWaterSeen = null;
-  const jets = [];
+  return pbWaterJetsOf(tubes);
+}
+
+/**
+ * The jets among a visual's tubes: the widest, most solid tube of each bundle of long straight tubes (drawn over each other from one
+ * place: a glow round a core), and the straight tubes that run into one of those where it starts, however short (Blastoise's two
+ * cannons feeding its Hydro Pump). Two jets fired side by side from two places stay two.
+ */
+function pbWaterJetsOf(tubes) {
+  const straight = [];
   for (const { points, halfWidth, palette, alpha, t } of tubes.sort((a, b) => b.alpha - a.alpha)) {
     const line = pbWaterPath(points, halfWidth);
-    if (!line || line.widest < 2.2 || line.long < 26 || !pbIsJet(line)) continue;
-    const middle = line[line.cuts >> 1];
-    if (jets.some((jet) => Math.hypot(jet.middle.x - middle.x, jet.middle.y - middle.y) < jet.line.widest + line.widest)) continue;
-    jets.push({ line, middle, palette, alpha, t });
+    if (line && line.widest >= 2.2 && pbIsJet(line)) straight.push({ line, middle: line[line.cuts >> 1], palette, alpha, t });
   }
-  return jets;
+  const near = (a, b, distance) => Math.hypot(a.x - b.x, a.y - b.y) < distance,
+    alongside = (jet, tube) => near(jet.middle, tube.middle, jet.line.widest + tube.line.widest),
+    bundled = (jet, tube) =>
+      alongside(jet, tube) &&
+      [jet.line[0], jet.line[jet.line.cuts]].some((end) => near(end, tube.line[0], (jet.line.widest + tube.line.widest) / 2)),
+    jets = [];
+  for (const tube of straight) if (tube.line.long >= 26 && !jets.some((jet) => bundled(jet, tube))) jets.push(tube);
+  const feeders = straight.filter(
+    (tube) =>
+      !jets.includes(tube) && jets.some((jet) => near(jet.line[0], tube.line[tube.line.cuts], jet.line.widest) && !alongside(jet, tube)),
+  );
+  return jets.concat(feeders);
 }
 
 /** Draws one of a Water move's visuals. One that holds jets is drawn as those and nothing else: what the engine put on them is left out. */
