@@ -17,6 +17,8 @@ module.exports = [
   },
   { find: 'visual(e){return e.age=0,', replace: 'visual(e){return e.age=0,e.pbFlame??=pbFlameNow,' },
   { find: 'add(e){let s=Object.assign({x:0,y:0,z:0,vx:0,', replace: 'add(e){let s=Object.assign({pbFlame:pbFlameNow,x:0,y:0,z:0,vx:0,' },
+  // Mega Charizard Y's sun and its shaft of sunlight down to the mouth (its Flamethrower): light, not fire (false outlasts ??=)
+  { find: 'function uca(a,e,s){return a.visual({layer:"top",', replace: 'function uca(a,e,s){return a.visual({pbFlame:!1,layer:"top",' },
   // ---- drawing ----
   {
     find: 'this.fx.draw(e,"ground");for(let h of this.visuals)if(h.layer==="ground"&&h.draw){let f=qH1(e,h,this);h.draw(e,this.frame,h.age),f&&e.restore()}',
