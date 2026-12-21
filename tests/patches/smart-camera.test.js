@@ -20,6 +20,7 @@ test('a battle that asks for room gets a bigger arena, at most twice as wide', (
   assert.equal(widthWith(pikachu), 480, 'its own size unless asked');
   assert.equal(widthWith(pikachu, 0.5), 720);
   assert.equal(widthWith(steelix, 0.5), 960, 'a giant: never over twice');
+  assert.equal(pbArenaLayout(LAYOUT, [steelix], 0, 'lumiconf').worldW, 480, 'the Lumiose Conference: its stadium has one size');
 });
 
 test('it goes in close on small Pokémon and stays back for a giant', () => {

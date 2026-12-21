@@ -92,12 +92,12 @@ module.exports = [
   {
     // a ranked battle with a giant in it gets a bigger arena (pbArenaLayout): singles, and Doubles and Tag (MNa)
     find: 'if(s.some(g=>g.slots))return MNa(a,e,s,t);let n=XP[t];HE0(n);let l=`rk_match_',
-    replace: `let n=pbArenaLayout((s.arenaUpright?pbUprightLayouts:XP)[t],${BATTLE_DEXES},s.arenaGrowth);if(s.some(g=>g.slots))return MNa(a,e,s,t,n);HE0(n);let l=\`rk_match_`,
+    replace: `let n=pbArenaLayout((s.arenaUpright?pbUprightLayouts:XP)[t],${BATTLE_DEXES},s.arenaGrowth,t);if(s.some(g=>g.slots))return MNa(a,e,s,t,n);HE0(n);let l=\`rk_match_`,
   },
   {
     // and a free-for-all (not the island, which has its own map)
     find: 'u=MNa(a,e,f,t,XP[h])',
-    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],${BATTLE_DEXES}))`,
+    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],${BATTLE_DEXES},0,h))`,
   },
   {
     // the arenas' upright layouts (pbUprightLayouts), made as the engine makes its wide ones just before

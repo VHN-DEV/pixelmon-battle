@@ -59,6 +59,9 @@ function pbSizeOf(species) {
 
 /** The tallest Pokémon a ranked arena has room for, in metres: a battle with a taller one gets a bigger arena. */
 var PB_ARENA_ROOM_METRES = 5;
+/** Arenas that keep their own size, giants or not: the Lumiose Conference's stadium is built at one size, and on a bigger world its
+ * trainers stood at the world's edge, far off the stadium. It is big enough already (800 x 400). */
+var PB_OWN_SIZE_ARENAS = new Set(['lumiconf']);
 /**
  * The arenas' layouts held upright, by arena (filled in edits.js where the engine makes its wide ones): taller than wide, the trainers
  * at the top and the bottom, for a phone held upright. The engine draws and fights on both; its ranked battles only used the wide ones.
@@ -75,9 +78,11 @@ var pbUprightLayouts = {};
  * @param {object} layout     the arena's own layout (the engine's XP[arena], or pbUprightLayouts[arena]): F0's sizes for it
  * @param {Array<string|undefined>} dexes  the dex codes of every Pokémon in the battle and of the forms they can take in it
  * @param {number} [growth]  how much more room than that the battle asks for, in arena widths (0.5: half as wide again)
+ * @param {string} [arena]   the arena's key: one of PB_OWN_SIZE_ARENAS keeps its own size
  * @returns {object} its copy, as big as the battle needs
  */
-function pbArenaLayout(layout, dexes, growth = 0) {
+function pbArenaLayout(layout, dexes, growth = 0, arena) {
+  if (PB_OWN_SIZE_ARENAS.has(arena)) return structuredClone(layout);
   let tallest = Math.max(0, ...dexes.map((dex) => (PB_SIZE[dex] ? pbHeightPx(PB_SIZE[dex][0]) : 0)));
   let k = Math.min(2, Math.max(1, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4) + growth);
   return { ...structuredClone(layout), worldW: Math.round(layout.worldW * k), worldH: Math.round(layout.worldH * k) };
