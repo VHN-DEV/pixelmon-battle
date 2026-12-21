@@ -137,7 +137,8 @@ const PB_VERSUS_BAND_OFFSET_PX = [92, 260];
 
 /**
  * Draws the VS opening at the battle's tick, where the page asks for it (b.pbVersus). It ends PB_VERSUS_GAP_TICKS before the
- * FIGHT! banner (8 ticks before fightStart in a ranked battle, as drawOverlay has it), as the Pokémon come out of their balls.
+ * FIGHT! banner (8 ticks before fightStart in a ranked battle, as drawOverlay has it), as the Pokémon come out of their balls; with
+ * patch 37's show, which moves the fight's start on, it ends where it would have.
  * @param {CanvasRenderingContext2D} ctx the overlay's context, in layout px
  * @param {object} b the battle
  * @param {{ W: number, landscape: boolean }} layout the engine's layout (F0)
@@ -145,7 +146,7 @@ const PB_VERSUS_BAND_OFFSET_PX = [92, 260];
  */
 function pbDrawVersus(ctx, b, layout, arena) {
   if (!b.pbVersus || b.story || b.vgc) return;
-  const end = (b.teamMode ? b.fightStart - 8 : 46) - PB_VERSUS_GAP_TICKS;
+  const end = (b.pbSendOut?.versusEnd ?? (b.teamMode ? b.fightStart - 8 : 46)) - PB_VERSUS_GAP_TICKS;
   const age = b.tick;
   if (age >= end) return;
   const at = layout.landscape ? 0 : 1;

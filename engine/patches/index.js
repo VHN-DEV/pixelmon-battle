@@ -267,4 +267,10 @@ module.exports = [
     prelude: [fileOf('36-distortion-world', 'prelude.js')],
     edits: require('./36-distortion-world/edits'),
   },
+  {
+    name: '37-send-out-show',
+    summary: "The opening as the anime stages it: each side's Pokémon comes out of its ball in turn, a red beam and a red shape, in a close-up with its name below; then the camera pulls back and 3, 2, 1, FIGHT!",
+    prelude: [fileOf('37-send-out-show', 'prelude.js')],
+    edits: require('./37-send-out-show/edits'),
+  },
 ];

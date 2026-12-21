@@ -1097,6 +1097,7 @@ async function startBattle() {
   g.defense = installDefense(b);
   g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
   g.cutIns = installCutIns(b, { versus: fmt !== 'ffa' });   // (a Free-for-all has no two sides to face each other)
+  b.pbSendOutShow = fmt !== 'ffa';   // each side's Pokémon sent out in turn, in a close-up with its name, then 3, 2, 1 (engine patch 37)
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';

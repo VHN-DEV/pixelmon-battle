@@ -774,9 +774,11 @@ class Mon {
     wobble.k += ((reversals >= 1 && samples >= 4 && travel / (samples - 2) < 8 && !fighter.dodge ? 1 : 0) - wobble.k) * 0.3;
     const settleX = wobble.k * 0.6 * (meanX - fighter.x),
       settleZ = wobble.k * 0.6 * (meanY - fighter.y);
-    // being recalled (engine patch 08-recall-beam): as the 2D sprite, red light shrinking to the middle of its body
-    const recallSize = fighter.recallT > 0 ? clamp01(fighter.recallT / 22) : 1,
-      recallRed = fighter.recallT > 0 ? (fighter.pbRecallTint ?? 0.85) : 0;
+    // being recalled (engine patch 08-recall-beam): as the 2D sprite, red light shrinking to the middle of its body; or coming out of
+    // its ball in the send-out show (engine patch 37, pbAppearLook: [colour, red, size]), red light growing to its size
+    const appear = fighter.recallT > 0 ? null : fighter.pbAppearLook,
+      recallSize = fighter.recallT > 0 ? clamp01(fighter.recallT / 22) : appear ? appear[2] : 1,
+      recallRed = fighter.recallT > 0 ? (fighter.pbRecallTint ?? 0.85) : appear ? appear[1] : 0;
     this.root.position.set(
       fighter.x + this.offX + settleX,
       altitude - sink - (fighter.fainted ? 0 : (SINK[String(this.dex)] || 0) * this.fit.scale.y) + (1 - recallSize) * height * 0.5,

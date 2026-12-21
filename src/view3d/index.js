@@ -1085,7 +1085,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
    */
   function aimCamera() {
     if (opts.camOld) {
-      (aimCameraOld(), applyMegaReveal());
+      (aimCameraOld(), applyMegaReveal(), applySendOutCloseUp());
       return;
     }
     const cam2d = battle.viewCam?.() || battle.cam,
@@ -1203,6 +1203,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         camState.set ||
           (camGoal.look.set(floorWidth / 2, 10, floorDepth / 2),
           camGoal.pos.set(viewerSide ? floorWidth + 120 : -120, 110, floorDepth / 2 + 90));
+        applySendOutCloseUp(); // (the show sends the sides out one at a time)
         return;
       }
       ((camState.me = me), (camState.foe = foe));
@@ -1242,7 +1243,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         (camGoal.fov = 48),
         clampToRoom(camGoal.pos));
     }
-    applyMegaReveal();
+    (applyMegaReveal(), applySendOutCloseUp());
   }
   const lastDex = new Map(),
     revealPos = new THREE.Vector3(),
@@ -1294,21 +1295,62 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     ((dirX /= length),
       (dirY /= length),
       reveal.sgn == null && (reveal.sgn = dirX * (camState.pos.z - fighter.y) - dirY * (camState.pos.x - fighter.x) > 0 ? 1 : -1));
-    const swing = 0.52 * reveal.sgn,
-      cosSwing = Math.cos(swing),
+    aimCloseUp(fighter, altitude, height, dirX, dirY, 0.52 * reveal.sgn, revealPos, revealLook);
+    (camGoal.pos.lerp(revealPos, weight), camGoal.look.lerp(revealLook, weight), (camGoal.fov += (40 - camGoal.fov) * weight));
+  }
+  /**
+   * A close-up of a Pokémon standing at (at.x, at.y), as the Mega Evolution's: from (dirX, dirY), the way it looks (a unit vector),
+   * swung `swing` rad, 70 + 2.2 × its height away, looking at 0.6 of its height; kept inside the arena's room. Fills pos and look.
+   */
+  function aimCloseUp(at, altitude, height, dirX, dirY, swing, pos, look) {
+    const cosSwing = Math.cos(swing),
       sinSwing = Math.sin(swing),
       aimX = dirX * cosSwing - dirY * sinSwing,
       aimY = dirX * sinSwing + dirY * cosSwing,
       distance = 70 + height * 2.2;
-    (revealPos.set(fighter.x + aimX * distance, altitude + height * 0.9 + 18, fighter.y + aimY * distance),
-      revealLook.set(fighter.x, altitude + height * 0.6, fighter.y));
+    (pos.set(at.x + aimX * distance, altitude + height * 0.9 + 18, at.y + aimY * distance), look.set(at.x, altitude + height * 0.6, at.y));
     const room = arena?.room;
-    (room &&
-      ((revealPos.x = Math.max(-room[3] + 8, Math.min(floorWidth + room[1] - 8, revealPos.x))),
-      (revealPos.z = Math.max(-room[0] + 8, Math.min(floorDepth + room[2] - 8, revealPos.z)))),
-      camGoal.pos.lerp(revealPos, weight),
-      camGoal.look.lerp(revealLook, weight),
-      (camGoal.fov += (40 - camGoal.fov) * weight));
+    room &&
+      ((pos.x = Math.max(-room[3] + 8, Math.min(floorWidth + room[1] - 8, pos.x))),
+      (pos.z = Math.max(-room[0] + 8, Math.min(floorDepth + room[2] - 8, pos.z))));
+  }
+  // The send-out show's close-up (engine patch 37, battle.pbSendOut), as the 2D camera's there: sendOut.weight eases in while a side
+  // sends its Pokémon out and out after; sendOut.turn is the turn the swing (sgn, the side the camera was on) was taken for.
+  const sendOut = { weight: 0, turn: -1, sgn: 1, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  /**
+   * Blends camGoal toward the close-up of the side whose turn it is in the send-out show: its Pokémon, or its spot before it is out,
+   * seen from the other side's spot (its face). Not with the fixed broadcast camera, as the Mega Evolution's.
+   */
+  function applySendOutCloseUp() {
+    const show = battle.pbSendOut,
+      on = !!show && (show.stage === 'send' || show.stage === 'hold') && !(camState.mode === 'broadcast' && !opts.camTurn);
+    sendOut.weight = on ? Math.min(1, sendOut.weight + 0.06) : Math.max(0, sendOut.weight - 0.04);
+    if (!sendOut.weight) return;
+    const team = on && battle.teams.find((t) => t.side === show.order[show.turn]),
+      other = team && battle.teams.find((t) => t.side !== team.side);
+    if (team && other) {
+      const mon = battle.fighters[team.fi ?? team.side],
+        out = mon && !mon.hidden,
+        at = out ? mon : team.spawn;
+      let dirX = other.spawn.x - at.x,
+        dirY = other.spawn.y - at.y;
+      const length = Math.hypot(dirX, dirY) || 1;
+      ((dirX /= length), (dirY /= length));
+      sendOut.turn !== show.turn &&
+        ((sendOut.turn = show.turn), (sendOut.sgn = dirX * (camState.pos.z - at.y) - dirY * (camState.pos.x - at.x) > 0 ? 1 : -1));
+      aimCloseUp(
+        at,
+        out ? Math.max(0, mon.z || 0) : 0,
+        (out ? mon : team.mons[0]).bodyH || 30,
+        dirX,
+        dirY,
+        0.35 * sendOut.sgn,
+        sendOut.pos,
+        sendOut.look,
+      );
+    }
+    const weight = sendOut.weight * sendOut.weight * (3 - 2 * sendOut.weight); // (smoothstep)
+    (camGoal.pos.lerp(sendOut.pos, weight), camGoal.look.lerp(sendOut.look, weight), (camGoal.fov += (40 - camGoal.fov) * weight));
   }
   // Camera shake: shakeKicks are { s: strength, at: frame }; hitSeen is the id of the last battle.rkHits entry looked at. camUp
   // holds the view direction first, then the camera's up.
