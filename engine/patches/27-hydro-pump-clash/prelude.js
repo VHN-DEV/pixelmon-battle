@@ -1,7 +1,8 @@
 // Engine patch 27-hydro-pump-clash: every Hydro Pump struggles against a beam it meets.
 //
-// The engine clashes beams of its own list (b.beams, made by x5). Most of its Hydro Pumps are such beams; five were only drawn, and passed
-// through the foe's beam: Pelipper's (the one most Pokémon use), Ludicolo's, Greninja's, Kyogre's and Wailord's. Their jets are now each
+// The engine clashes beams of its own list (b.beams, made by x5). Most of its Hydro Pumps are such beams; four are only drawn, and pass
+// through the foe's beam: Ludicolo's, Greninja's, Kyogre's and Wailord's (Pelipper's, the one most Pokémon use, has the engine's own beam
+// since its version of 2026-12-21). Their jets are now each
 // backed by a beam (edits.js), so they clash like the others (patch 04-beam-clash; with a ball, patch 10-orb-clash). They keep their
 // own drawing: where the jet starts, which way it points and how far it reaches are read from its beam, so that in a clash it ends where
 // the two meet, also while the clash holds its user still.

@@ -88,6 +88,7 @@ test('bakeSheet puts a line round the body and keeps it inside its frame', () =>
   paint(1, 1), paint(3, 2); // in the first 4x4 frame: one pixel inside, one on its right edge
   const baked = bakeSheet(sheet, 4, 4), at = (x, y) => baked.data.subarray((y * 8 + x) * 4, (y * 8 + x) * 4 + 4).join();
   assert.strictEqual(at(1, 1), '200,0,0,255');
-  assert.deepStrictEqual([at(0, 1), at(2, 1), at(1, 0), at(1, 2)], Array(4).fill('26,16,24,255'));
+  assert.deepStrictEqual([at(2, 1), at(1, 2)], Array(2).fill('26,16,24,255'));
+  assert.deepStrictEqual([at(0, 1), at(1, 0)], ['0,0,0,0', '0,0,0,0']); // no line on the frame's own edge, as the site bakes
   assert.deepStrictEqual([at(3, 2), at(4, 2)], ['0,0,0,0', '0,0,0,0']); // the edge pixel is gone, and the next frame untouched
 });

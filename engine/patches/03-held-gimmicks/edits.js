@@ -7,8 +7,8 @@ module.exports = [
       'omise.all([NJ(`${se1}/${PB_DEX_DIR[a]||a}/${o.file}`),W90(`${se1}/${PB_DEX_DIR[a]||a}/${r}-Offsets.png`),W90(`${se1}/${PB_DEX_DIR[a]||a}/${r}-Shadow.png`)]),d',
   },
   {
-    find: '(a.stats)>=Hvt;var FDa=(a,e,s)=>{let t=a.filter(n=>ODa(s[n]));return!t.length||t.length===1&&t[0]===a[e]};var[DDa,Vt2,qDa,Fvt,WDa',
-    replace: '(a.stats)>=Hvt;var FDa=()=>!0;var[DDa,Vt2,qDa,Fvt,WDa',
+    find: '(a.stats)>=Hvt;var FDa=(a,e,s)=>{let t=a.filter(n=>ODa(s[n]));return!t.length||t.length===1&&t[0]===a[e]};',
+    replace: '(a.stats)>=Hvt;var FDa=()=>!0;',
   },
   {
     find: 'ce(e+1))||null},Ai2=jDa;var Ti2=60,bGa={3:240,6:',
@@ -20,13 +20,11 @@ module.exports = [
     replace: 'sc0(`assets/portraits/${PB_DEX_DIR[a]||a}_${s}.png`)})]).catch(',
   },
   {
-    find: 'u(g,x,m,...M)};let d=g=>g.gimmick?.kind==="mega"&&V0e(g.mons,g.gimmick.mon)&&XGa(g.mons[g.gimmick.mon])?g.gimmick:null,y=Math.max(...s.map(g=>g.mons.length)),p=o.fightStart+60*(bGa[y]??60*y+60);o.rk={limitFrame:p,sdFrame:o.fightStart+Math.round((p-o.fightStart)*Hee),sides:s.map(g=>({bot:!!g.bot,level:g.bot?I51(g):null,gimmick:d(g),wantSwitch:null,wantMega:!1,megaDone:!1,lastSwitch:-1e9,wantMove:null,boons:Array.isArray(g.boons)?g.boons.slice(0,40):[]}))},o.teams.forEach((g,x)=>{let m=o.rk.sides[x].gimmick;g.mons.forEach((M,k)=>{m?.kind==="mega"&&m.mon===k?M.spec=JGa(m,M.spec,s[x',
+    // (the engine's own list of Megas, team.megas, stays unused: the page sends gimmicks; a gimmick's holder gets no other item, as
+    // the engine itself does for its list)
+    find: 'u(x,m,M,...k)};let d=x=>x.gimmick?.kind==="mega"&&V0e(x.mons,x.gimmick.mon)&&XGa(x.mons[x.gimmick.mon])?x.gimmick:null,y=x=>Array.isArray(x.megas)&&x.megas.length?x.megas.filter((m,M,k)=>m?.kind==="mega"&&Number.isInteger(m.mon)&&XGa(x.mons[m.mon])&&k.findIndex(v=>v?.mon===m.mon)===M).map(m=>({...m,done:!1})):null,p=Math.max(...s.map(x=>x.mons.length)),g=o.fightStart+60*(bGa[p]??60*p+60);o.rk={limitFrame:g,sdFrame:o.fightStart+Math.round((g-o.fightStart)*Hee),sides:s.map(x=>({bot:!!x.bot,level:x.bot?I51(x):null,...(m=>m?.length?{gimmick:m[0],gimmicks:m}:{gimmick:d(x)})(y(x)),wantSwitch:null,wantMega:!1,megaDone:!1,lastSwitch:-1e9,wantMove:null,boons:Array.isArray(x.boons)?x.boons.slice(0,40):[]}))},o.teams.forEach((x,m)=>{let M=o.rk.sides[m].gimmick,k=o.rk.sides[m].gimmicks;x.mons.forEach((v,w)=>{let S=k?k.find(P=>P.mon===w):M?.kind==="mega"&&M.mon===w?M:null;S?v.spec=JGa(S,v.spec,s[m]',
     replace:
-      'u(g,x,m,...M)};let d=g=>pbGimmicks(g).filter(m=>XGa(g.mons[m.mon])),y=Math.max(...s.map(g=>g.mons.length)),p=o.fightStart+60*(bGa[y]??60*y+60);o.rk={limitFrame:p,sdFrame:o.fightStart+Math.round((p-o.fightStart)*Hee),sides:s.map((g,x)=>pbSide({bot:!!g.bot,level:g.bot?I51(g):null,wantSwitch:null,lastSwitch:-1e9,wantMove:null,boons:Array.isArray(g.boons)?g.boons.slice(0,40):[]},d(g),()=>o.teams[x]?.mons.indexOf(o.fighters[x])))},o.teams.forEach((g,x)=>{let L=o.rk.sides[x].gimmicks;g.mons.forEach((M,k)=>{let m=L.find(n=>n.mon===k);m?M.spec=JGa(m,M.spec,s[x',
-  },
-  {
-    find: '[m,o.rk.sides[x].gimmick?.mon===M?null:GGa(s[x].mons[M],s',
-    replace: '[m,o.rk.sides[x].gimmicks.some(n=>n.mon===M)?null:GGa(s[x].mons[M],s',
+      'u(x,m,M,...k)};let d=x=>pbGimmicks(x).filter(m=>XGa(x.mons[m.mon])),p=Math.max(...s.map(x=>x.mons.length)),g=o.fightStart+60*(bGa[p]??60*p+60);o.rk={limitFrame:g,sdFrame:o.fightStart+Math.round((g-o.fightStart)*Hee),sides:s.map((x,m)=>pbSide({bot:!!x.bot,level:x.bot?I51(x):null,wantSwitch:null,lastSwitch:-1e9,wantMove:null,boons:Array.isArray(x.boons)?x.boons.slice(0,40):[]},d(x),()=>o.teams[m]?.mons.indexOf(o.fighters[m])))},o.teams.forEach((x,m)=>{let L=o.rk.sides[m].gimmicks;x.mons.forEach((v,w)=>{let S=L.find(P=>P.mon===w);S?v.spec=JGa(S,v.spec,s[m]',
   },
   {
     find: '=>y[x]=g.mons[m]);let p=d.gimmick?.kind==="mega"&&V0e(d.mons,d.gimmick.mon)&&XGa(d.mons[d.gimmick.mon])?{mon:y[d.gimmick.mon],done:!1,want:!1}:null;return p&&(p.mon.spec=JGa(d.gimmick,p.mon.spec,d.mons[d.gimmick.mon])),{side:d.side,slots:d.slo',

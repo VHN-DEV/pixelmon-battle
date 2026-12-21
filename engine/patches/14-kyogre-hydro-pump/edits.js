@@ -10,9 +10,9 @@ module.exports = [
   {
     // The ranked species builder (rk_<key>_<n>): Kyogre's Hydro Pump is a copy of the pool's move running kyogreH's animation,
     // wrapped again by Eee (the ranked checks: Torment, move use, ...).
-    find: 'S5e[a]&&(c.moves=c.moves.map(x=>lTt(a,x))),',
+    find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
     replace:
-      'S5e[a]&&(c.moves=c.moves.map(x=>lTt(a,x))),a==="kyogre"&&(c.moves=c.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),a==="kyogre"&&(d.moves=d.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
   },
   {
     // The charge: a whirlpool in front of the mouth drawing the water in (pbKyogreVortex, prelude.js) where the engine drew five

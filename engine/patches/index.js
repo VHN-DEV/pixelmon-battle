@@ -3,7 +3,9 @@
 // A patch is { name, summary, prelude?, edits }:
 // - prelude: files of readable code put at the top of the engine, before its own code (the patch's helpers and data);
 // - edits: [{ find, replace }] in the engine's minified code, each find occurring exactly once when it is applied. They name the
-//   engine's minified functions (FDa, Gi2, ...), so a new version of the PB Ranked engine means checking every patch again.
+//   engine's minified functions (FDa, Gi2, ...). A new version of the PB Ranked engine first gets the names of the one in
+//   engine/pb-ranked/ wherever its code is the same (tools/engine-update/align-names.js); then only the edits in code the site
+//   changed need anchoring again (engine/build.js names any find it misses).
 //
 // To change the engine: add a patch (or edit one) here, never engine/pb-ranked/. The dev server rebuilds the engine on the next load.
 const path = require('node:path');
@@ -208,7 +210,7 @@ module.exports = [
   },
   {
     name: '27-hydro-pump-clash',
-    summary: "Hydro Pump struggles against a beam it meets whoever uses it: Pelipper's (the one most Pokémon use), Ludicolo's, Greninja's, Kyogre's and Wailord's jets, until now only drawn, are beams of the engine's too.",
+    summary: "Hydro Pump struggles against a beam it meets whoever uses it: Ludicolo's, Greninja's, Kyogre's and Wailord's jets, until now only drawn, are beams of the engine's too (Pelipper's, the one most Pokémon use, is one of the engine's own since its version of 2026-12-21).",
     prelude: [fileOf('27-hydro-pump-clash', 'prelude.js')],
     edits: require('./27-hydro-pump-clash/edits'),
   },

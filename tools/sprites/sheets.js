@@ -29,16 +29,20 @@ function readMarkers(img, w, h, col, row) {
 const markerGrid = (img, w, h) =>
   Array.from({ length: img.height / h }, (_, row) => Array.from({ length: img.width / w }, (__, col) => readMarkers(img, w, h, col, row)));
 
-/** A baked copy of a w x h sheet: every frame's edge pixels cleared, then 1 px of OUTLINE round what is left. */
+/**
+ * A baked copy of a w x h sheet: every frame's edge pixels cleared, then 1 px of OUTLINE round what is left, never on those edge
+ * pixels (as the site's bake: a body cut off at its frame's edge has no line drawn across the cut).
+ */
 function bakeSheet(img, w, h) {
   const out = blankSheet(img.width, img.height);
-  const isBody = (x, y, left, top) =>
-    x > left && y > top && x < left + w - 1 && y < top + h - 1 && img.data[(y * img.width + x) * 4 + 3] > 0;
+  const isInside = (x, y, left, top) => x > left && y > top && x < left + w - 1 && y < top + h - 1;
+  const isBody = (x, y, left, top) => isInside(x, y, left, top) && img.data[(y * img.width + x) * 4 + 3] > 0;
   for (let y = 0; y < img.height; y++)
     for (let x = 0; x < img.width; x++) {
       const left = x - (x % w), top = y - (y % h), o = (y * img.width + x) * 4;
       if (isBody(x, y, left, top)) out.data.set(img.data.subarray(o, o + 4), o);
-      else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isBody(x + dx, y + dy, left, top))) out.data.set(OUTLINE, o);
+      else if (isInside(x, y, left, top) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isBody(x + dx, y + dy, left, top)))
+        out.data.set(OUTLINE, o);
     }
   return out;
 }

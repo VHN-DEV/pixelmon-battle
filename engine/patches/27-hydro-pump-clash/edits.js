@@ -2,15 +2,7 @@
 // `run`), its beam grows instead, made on the first tick (x5; V1 is a beam's length up to what stops it); the beam ends with the loop.
 // Each find must occur exactly once (engine/build.js).
 module.exports = [
-  // Pelipper's
-  {
-    find: 'r.len=Math.min(D,r.len+24*l)',
-    replace: 'r.beam||=pbJetBeam(r,x5(a,e,n.type,n.power,w),V1),pbJetFlow(r.beam,D-r.cut,24*l)',
-  },
-  {
-    find: 'a.loopStop("nmPHP"+e.side),a.sfx(',
-    replace: 'r.beam.alive=!1,a.loopStop("nmPHP"+e.side),a.sfx(',
-  },
+  // (Pelipper's: the engine's own beam since its 2026-12-21 version, `m`, which cuts the jet where it meets another)
   // Ludicolo's
   {
     find: 'o.len=Math.min(E,o.len+22*l)',

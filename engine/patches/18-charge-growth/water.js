@@ -19,8 +19,8 @@ module.exports = [
   {
     // Hydro Pump (Pelipper, pelipperNM:Hydro Pump): its pouch began to fill on tick 4 and eased out; it now fills evenly through
     // the whole charge, to the same size.
-    find: 'r.pouch=U(Y5(z,4,d))*1.55',
-    replace: 'r.pouch=A*1.55',
+    find: 'r.pouch=U(Y5(A,4,d))*1.55',
+    replace: 'r.pouch=_*1.55',
   },
   {
     // Hydro Cannon (Swampert, swampertNM:Hydro Cannon): the whirl's arms reached full length on tick 30 of the 46-tick charge, and

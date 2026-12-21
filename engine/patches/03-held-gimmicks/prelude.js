@@ -42,6 +42,8 @@ function pbSide(side, list, monOut) {
         let mon = monOut();
         return list.find((item) => item.mon === mon) || null;
       },
+      // the engine's own Mega list (kEt) sets the side's gimmick each tick; here it follows the Pokémon out, so that is ignored
+      set() {},
       enumerable: true,
       configurable: true,
     },

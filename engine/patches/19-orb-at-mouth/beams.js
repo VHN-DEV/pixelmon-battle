@@ -74,23 +74,23 @@ module.exports = [
     // Hydro Pump (pelipperNM:Hydro Pump, borrowed by Lugia and others): Pelipper fills the pouch under its bill and fires from
     // the bill. On anyone else the pouch hung beside the head, and the jet's foaming mouth, as wide as the jet, covered the
     // head. Only Pelipper's pouch fills; a borrower scoops the water up to its mouth and fires from just in front of it.
-    find: 'draw:(z,A)=>Rk5(z,e,r.pouch,A,l,r.wob)',
-    replace: 'draw:(z,A)=>pbIsSpecies(e,279)&&Rk5(z,e,r.pouch,A,l,r.wob)',
+    find: 'draw:(A,_)=>Rk5(A,e,r.pouch,_,l,r.wob)',
+    replace: 'draw:(A,_)=>pbIsSpecies(e,279)&&Rk5(A,e,r.pouch,_,l,r.wob)',
   },
   {
-    find: 'let N=FG(e,.9),b=[];',
-    replace: 'let N=pbIsSpecies(e,279)?FG(e,.9):pbLmOrbAtMouth(e,e.ang,0,!1),b=[];',
+    find: 'let b=FG(e,.9),$=[];',
+    replace: 'let b=pbIsSpecies(e,279)?FG(e,.9):pbLmOrbAtMouth(e,e.ang,0,!1),$=[];',
   },
   {
-    // Where the jet is drawn from (r.mx, r.my); it still hits from the bill point A. r.cut is how much nearer the target the
-    // drawn jet starts, so its end stays on the target.
-    find: 'let A=FG(e);r.mx=A.x,r.my=A.y;',
+    // Where the jet is drawn from (r.mx, r.my); it still hits from the bill point _ (as the engine's beam for a clash starts there).
+    // r.cut is how much nearer the target the drawn jet starts, so its end stays on the target.
+    find: 'let _=FG(e);r.mx=_.x,r.my=_.y;',
     replace:
-      'let A=FG(e),pbM=pbIsSpecies(e,279)?A:pbLmOrbAtMouth(e,e.ang,r.W*.85,!1);r.mx=pbM.x,r.my=pbM.y,r.cut=(pbM.x-A.x)*Math.cos(r.ang)+(pbM.y-A.y)*Math.sin(r.ang);',
+      'let _=FG(e),pbM=pbIsSpecies(e,279)?_:pbLmOrbAtMouth(e,e.ang,r.W*.85,!1);r.mx=pbM.x,r.my=pbM.y,r.cut=(pbM.x-_.x)*Math.cos(r.ang)+(pbM.y-_.y)*Math.sin(r.ang);',
   },
   {
-    find: 'if(r.jet<=.02||r.len<3)return;let _=Math.cos(r.ang),I=Math.sin(r.ang),R=r.len,',
-    replace: 'if(r.jet<=.02||r.len<3)return;let _=Math.cos(r.ang),I=Math.sin(r.ang),R=Math.max(3,r.len-(r.cut||0)),',
+    find: 'if(r.jet<=.02||r.len<3)return;let I=Math.cos(r.ang),R=Math.sin(r.ang),H=r.len,',
+    replace: 'if(r.jet<=.02||r.len<3)return;let I=Math.cos(r.ang),R=Math.sin(r.ang),H=Math.max(3,r.len-(r.cut||0)),',
   },
   {
     // Aeroblast (Lugia's own): the wind streams, the gathering orb and the beam's muzzle orb were centred 9 ahead of the head
