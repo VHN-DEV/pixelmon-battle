@@ -65,6 +65,10 @@ const PB_FLAMES_AS_DRAWN = new Set([
   'reshiram:Fusion Flare',
   'infernape:Flare Blitz',
   'pbCommonMoves:Hidden Power Fire',
+  // the site's own looks, kept over ours: Sacred Fire's sigil and rainbow-edged pillar, Gouging Fire's rush and shield of burning quills
+  'entei:Sacred Fire',
+  'gougingFire:Raging Fury',
+  'gougingFire:Burning Bulwark',
   // light, not fire
   'exeggutorD:Sunny Day',
   'lurantis:Sunny Day',

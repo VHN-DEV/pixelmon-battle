@@ -24,6 +24,19 @@ module.exports = [
     find: 'p=a.visual({layer:"top",draw:(L,C)=>{if(i.red>.02&&ps(L,[255,70,20],.1*i.red,"lighter"),i.plume<=.02)return;',
     replace: 'p=a.visual({pbFlame:!1,layer:"top",draw:(L,C)=>{if(i.red>.02&&ps(L,[255,70,20],.1*i.red,"lighter"),i.plume<=.02)return;',
   },
+  // ... and its ground stays the site's too: the glowing fissures under Entei, the molten ring and the cracks where the rocks land
+  {
+    find: 'f=["#120302",Ic[1],Ic[2],Ic[4],"rgba(140,110,90,0.5)"],u=a.visual({layer:"ground",draw:(L,C)=>{if(!(i.seam<=.02))',
+    replace: 'f=["#120302",Ic[1],Ic[2],Ic[4],"rgba(140,110,90,0.5)"],u=a.visual({pbFlame:!1,layer:"ground",draw:(L,C)=>{if(!(i.seam<=.02))',
+  },
+  {
+    find: 'a.decals.crater(m,M,12),a.visual({layer:"ground",owner:"arena",life:160,draw:(L,C,E)=>{let D=v.r,',
+    replace: 'a.decals.crater(m,M,12),a.visual({pbFlame:!1,layer:"ground",owner:"arena",life:160,draw:(L,C,E)=>{let D=v.r,',
+  },
+  {
+    find: 'let I=L=>L.s>0&&!L.done;a.visual({layer:"ground",owner:"arena",life:160,draw:(L,C)=>{for(let E of _)if(I(E)){let D=E.s/E.T,W=E.q.sh.r;if(E.hit){',
+    replace: 'let I=L=>L.s>0&&!L.done;a.visual({pbFlame:!1,layer:"ground",owner:"arena",life:160,draw:(L,C)=>{for(let E of _)if(I(E)){let D=E.s/E.T,W=E.q.sh.r;if(E.hit){',
+  },
   // Mega Manectric's Flamethrower: the yellow lightning down the stream is its own, so it stays lightning, over the fire
   {
     find: 'Ju(a,r+c*-1,i+d*-1-1.2*l,r+f*m-c*1,i+u*m-d*1-1.2*l,1.9*l,m4,n,t,501,{forks:0,jag:.035,taper:.3,rim:cs0})',
