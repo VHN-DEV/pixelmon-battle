@@ -719,7 +719,9 @@ function matches(k, q) {
     p.pool.some(m => m.name.toLowerCase() === q) || p.pool.some(m => q.length > 3 && m.name.toLowerCase().includes(q));
 }
 // The list's filters: generation, types (a Pokémon with all of those picked), kind; and its order (by dex: a section a generation)
-const KINDS = { '': 'Tất cả', legend: 'Huyền thoại', mega: 'Mega / Primal', gmax: 'G-Max', forms: 'Đổi dạng' }, KIND = { legend: isLegend, mega: p => !!p.mega, gmax: p => !!p.gmax, forms: (p, k) => !!(FORM_OF[k] || sigOf(k)) };
+// (Huyền thoại also lists the legends' Paradox Pokémon: Walking Wake, Iron Leaves, Gouging Fire, Raging Bolt, Iron Boulder, Iron Crown)
+const LEGEND_PARADOX = new Set([1009, 1010, 1020, 1021, 1022, 1023]);
+const KINDS = { '': 'Tất cả', legend: 'Huyền thoại', mega: 'Mega / Primal', gmax: 'G-Max', forms: 'Đổi dạng' }, KIND = { legend: p => isLegend(p) || LEGEND_PARADOX.has(+p.num), mega: p => !!p.mega, gmax: p => !!p.gmax, forms: (p, k) => !!(FORM_OF[k] || sigOf(k)) };
 const SORTS = { num: 'Số Pokédex', name: 'Tên A–Z', bst: 'Tổng chỉ số', ...STATS };
 const flt = { gen: 0, types: new Set(), kind: '', sort: 'num' };
 const stat = (p, s) => s === 'bst' ? Object.values(p.stats || {}).reduce((a, b) => a + b, 0) : p.stats?.[s] ?? 0;
