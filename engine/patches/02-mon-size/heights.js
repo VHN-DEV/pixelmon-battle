@@ -1834,3 +1834,65 @@ var PB_SIZE = {
   '0849g': [24, 120],
   '0851g': [75, 110],
 };
+
+// How much bigger than its line above the anime and the films draw a Pokémon (pbDrawnMetres, prelude.js), by dex number for all its
+// forms alike, or by dex code for one form. The user's rule (2026-12-21): each Pokémon as big as in the anime, and above all the ones
+// the anime shows side by side (a legendary group, two rivals, their Primal or Origin forms) as big as each other; the great
+// legendaries at most about 10 m, their Primal, Mega and Origin forms 12 to 13 m, so that they still stand at a small foe's side and
+// their beams still meet its own (bigger, the mouth reaches past it). A species missing here is the size its Pokédex gives, as the
+// anime mostly draws it. Each comment is the height reached.
+var PB_ANIME_SCALE = {
+  // the weather trio (AG; the Primal forms in the ORAS Mega special)
+  382: 9 / 3.2, // Kyogre 9 m (its 4.5 m length: ~13 m)
+  '0382-0001': 13 / 7, // Primal Kyogre 13 m
+  '0382p': 13 / 9.8, // (the engine's own Primal Kyogre)
+  383: 9 / 3.5, // Groudon 9 m, Primal Groudon 12.9 m
+  384: 10 / 7, // Rayquaza 10 m, Mega Rayquaza 12 m
+  '0384m': 12 / 10.8, // (the engine's own Mega Rayquaza)
+  // the creation trio and Arceus (films 10 to 12): 10 m; the Origin forms 12 m
+  483: 10 / 5.4, // Dialga
+  '0483-0001': 12 / 7,
+  484: 10 / 4.2, // Palkia
+  '0484-0001': 12 / 6.3,
+  487: 10 / 4.5, // Giratina
+  '0487-0001': 12 / 4.6,
+  '0487-0003': 12 / 4.6,
+  493: 10 / 3.2, // Arceus
+  // Lugia and Ho-Oh (the 2000 film, Johto): 10 m
+  249: 10 / 5.2,
+  250: 10 / 3.8,
+  // the legendary birds, alike: heads at 2.5 m
+  144: 2.5 / 1.7, // Articuno
+  145: 2.5 / 1.6, // Zapdos
+  146: 2.5 / 2, // Moltres
+  // the legendary beasts, alike: 2.5 m
+  243: 2.5 / 1.9, // Raikou
+  244: 2.5 / 2.1, // Entei
+  245: 2.5 / 2, // Suicune
+  // the Regis, alike: 2.5 m; Regigigas a giant over them (DP): 8 m
+  377: 2.5 / 1.7, // Regirock
+  378: 2.5 / 1.8, // Regice
+  379: 2.5 / 1.9, // Registeel
+  486: 8 / 3.7, // Regigigas
+  // Latias as big as Latios (the 2002 film): 2 m
+  380: 2 / 1.4,
+  // the Tao trio (film 14): heads at 8 m, alike (Black and White Kyurem 11 to 12 m)
+  643: 8 / 3.2, // Reshiram
+  644: 8 / 2.9, // Zekrom
+  646: 8 / 3, // Kyurem
+  // Kalos (film 17, XYZ): Xerneas 9 m, Yveltal 10 m, Zygarde 50% 10 m (Complete 9 m, Mega 12 m; the 10% the dog it is)
+  716: 9 / 3,
+  717: 10 / 5.8,
+  718: 10 / 5,
+  '0718-0001': 1,
+  '0718-0005': 12 / 7.7,
+  '0718-0007': 12 / 7.7,
+  // Alola (SM): Solgaleo, Lunala and Necrozma 6 m alike; Ultra Necrozma 12 m
+  791: 6 / 3.4,
+  792: 6 / 4,
+  800: 6 / 2.4,
+  '0800-0003': 12 / 7.5,
+  // Galar (Journeys): the two wolves 4 m alike; Eternatus as tall as an arena has room for already
+  888: 4 / 2.8,
+  889: 4 / 2.9,
+};

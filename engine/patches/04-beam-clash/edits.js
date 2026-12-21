@@ -10,6 +10,12 @@ module.exports = [
     replace: '}function x5(a,e,s,t,n){e?.pbRun&&PB_MADE.add(e.pbRun);let l={id:a.nextId++,own',
   },
   {
+    // Two beams meet head-on within 60° (the engine: 37°): a giant's beam comes down steeply from its mouth high above a small foe,
+    // whose own beam goes up at it nearly level.
+    find: 'if(o[0]*r[0]+o[1]*r[1]>-.8)continue;let i=X(n.x0,n.y0,l.x0,l.y0);',
+    replace: 'if(o[0]*r[0]+o[1]*r[1]>(this.rk?-.5:-.8))continue;let i=X(n.x0,n.y0,l.x0,l.y0);',
+  },
+  {
     // How far off line they are is the smaller of the two beams' views: one fired up at a tall Pokémon's mouth passes it wide, though
     // that Pokémon's own beam comes down it, and the two would meet or not by which was fired first.
     find: 'if(Math.abs((l.x0-n.x0)*-o[1]+(l.y0-n.y0)*o[0])>22||n.len+l.len<i)continue',

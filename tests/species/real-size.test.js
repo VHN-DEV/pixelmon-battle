@@ -1,6 +1,8 @@
 // What a species pulled from the site, imported, or given new sprites needs to fight, at its real size:
 // - its line in the engine's height table (engine patch 02-mon-size): its real height, and for a ranked one the height its idle
 //   sprite shows now. Without it, it is drawn at the wrong size;
+// - if the anime draws it bigger than its Pokédex says (a legendary), its line in PB_ANIME_SCALE, as big as the ones the anime shows
+//   beside it;
 // - an adventure species' `from`, the species the engine copies to build it, is a ranked one: from another adventure species it is
 //   never built, and its battles do not start.
 // A Mega or Primal picked as a Pokémon of its own has its form's height, not its base species'; a G-Max form is as tall as an arena
@@ -13,9 +15,9 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const { PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf } = vm.runInNewContext(
+const { PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf, pbDrawnMetres } = vm.runInNewContext(
   ['heights.js', 'prelude.js'].map((file) => read(`engine/patches/02-mon-size/${file}`)).join('\n') +
-    '; ({ PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf })',
+    '; ({ PB_SIZE, PB_TALLEST_METRES, PB_WIDEST_RADIUS, pbHeightPx, pbSizeOf, pbDrawnMetres })',
 );
 const roster = JSON.parse(read('public/roster.json'));
 const adventure = Object.values(JSON.parse(read('public/adventure/species.json')));
@@ -56,6 +58,22 @@ test('a Mega picked as a Pokémon of its own is as tall as the one its stone giv
 test('Primal Kyogre and Groudon outgrow their base forms', () => {
   assert.ok(PB_SIZE['0382-0001'][0] > 2 * PB_SIZE['0382'][0]);
   assert.ok(PB_SIZE['0383-0001'][0] > PB_SIZE['0383'][0]);
+});
+
+test('the Pokémon the anime shows side by side are as big as each other', () => {
+  const groups = {
+    'weather trio': ['0382', '0383', '0384'],
+    'their Primal and Mega forms': ['0382-0001', '0383-0001', '0384-0001'],
+    'creation trio': ['0483', '0484', '0487'],
+    'tower duo': ['0249', '0250'],
+    'Tao trio': ['0643', '0644', '0646'],
+  };
+  for (const [group, dexes] of Object.entries(groups)) {
+    const drawn = dexes.map((dex) => pbHeightPx(pbDrawnMetres(dex)));
+    assert.ok(Math.max(...drawn) / Math.min(...drawn) < 1.25, `${group}: ${drawn.map(Math.round)} px`);
+  }
+  assert.equal(pbDrawnMetres('0025'), PB_SIZE['0025'][0], 'Pikachu: its Pokédex height');
+  assert.ok(pbDrawnMetres('0383') > 3 * pbDrawnMetres('0006'), 'Groudon towers over Charizard');
 });
 
 test('every G-Max form is drawn as a giant, at most as tall as an arena has room for', async () => {

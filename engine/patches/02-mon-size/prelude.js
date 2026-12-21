@@ -4,6 +4,8 @@
 // beside a trainer as the anime shows them; nothing is drawn under 8 px, so tiny ones stay visible. A fighter's radius and bodyH
 // follow its drawn size. Dex codes missing from PB_SIZE (heights.js) keep the engine's own size. A form taller or shorter than its
 // base species has its own height: Primal Groudon 5 m, Hoopa Unbound 6.5 m, Shaymin Sky 0.4 m, Zygarde 10% 1.2 m / Complete 4.5 m, ...
+// One the anime draws bigger than its Pokédex height is drawn as big (PB_ANIME_SCALE, heights.js): the ones it shows side by
+// side, a legendary trio or two rivals, as big as each other.
 // Nothing is drawn over PB_TALLEST_METRES, the most an arena has room for: most G-Max forms (17 to 75 m) and Eternamax stand there.
 // Trainers are drawn PB_TRAINER_SCALE times larger to stand about 1.6 m on the same scale.
 // A ranked battle with a Pokémon taller than PB_ARENA_ROOM_METRES gets a bigger arena (pbArenaLayout), so a giant still fits.
@@ -32,6 +34,16 @@ function pbHeightPx(heightMetres) {
 }
 
 /**
+ * The height a Pokémon is drawn at, in metres: its line in PB_SIZE, times PB_ANIME_SCALE for one the anime draws bigger.
+ * @param {string|number} dex  its dex code: '0383', '0383-0001', '0384m', 1007
+ * @returns {number|undefined}  undefined for a dex code missing from PB_SIZE
+ */
+function pbDrawnMetres(dex) {
+  let size = PB_SIZE[dex];
+  return size && size[0] * (PB_ANIME_SCALE[dex] ?? PB_ANIME_SCALE[parseInt(dex, 10)] ?? 1);
+}
+
+/**
  * Rescales a fighter so its species is drawn at its real height, a giant (rkGiant) still that many times larger.
  * Does nothing for a species missing from PB_SIZE.
  * @param {object} fighter  the fighter being built: its scale, radius and bodyH are set
@@ -41,7 +53,7 @@ function pbHeightPx(heightMetres) {
 function pbFit(fighter, species) {
   let size = PB_SIZE[species?.dex]; // [real height in metres, px its idle sprite shows]
   if (!size) return fighter;
-  let factor = (pbHeightPx(size[0]) * (species.rkGiant || 1)) / (size[1] * (species.scale || 1));
+  let factor = (pbHeightPx(pbDrawnMetres(species.dex)) * (species.rkGiant || 1)) / (size[1] * (species.scale || 1));
   fighter.scale = (species.scale || 1) * factor;
   species.radius && (fighter.radius = Math.min(PB_WIDEST_RADIUS, Math.max(4, species.radius * factor)));
   species.bodyH && (fighter.bodyH = Math.max(7, species.bodyH * factor));
@@ -83,7 +95,7 @@ var pbUprightLayouts = {};
  */
 function pbArenaLayout(layout, dexes, growth = 0, arena) {
   if (PB_OWN_SIZE_ARENAS.has(arena)) return structuredClone(layout);
-  let tallest = Math.max(0, ...dexes.map((dex) => (PB_SIZE[dex] ? pbHeightPx(PB_SIZE[dex][0]) : 0)));
+  let tallest = Math.max(0, ...dexes.map((dex) => (PB_SIZE[dex] ? pbHeightPx(pbDrawnMetres(dex)) : 0)));
   let k = Math.min(2, Math.max(1, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4) + growth);
   return { ...structuredClone(layout), worldW: Math.round(layout.worldW * k), worldH: Math.round(layout.worldH * k) };
 }
