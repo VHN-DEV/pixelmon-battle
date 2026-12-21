@@ -1895,18 +1895,59 @@ var PB_ANIME_SCALE = {
   // Galar (Journeys): the two wolves 4 m alike; Eternatus as tall as an arena has room for already
   888: 4 / 2.8,
   889: 4 / 2.9,
-  // Pokémon the anime draws bigger or smaller than their Pokédex height as a species, not one giant or runt (Bulbapedia's "Size
-  // discrepancies in the animated series"); the rest it draws about as the Pokédex says
-  1: 0.5 / 0.7, // Bulbasaur about Pikachu's size: 0.5 m
+  // Pokémon the anime draws bigger or smaller than their Pokédex height (Bulbapedia, "Size discrepancies in the animated series"):
+  // where it says so of the species ("generally", "often", "in the animated series they are") or of the main character's one the
+  // species is known by (Ash's Charizard, Serena's Braixen); not one giant or runt of one episode, nor one it calls small for its
+  // kind (Ash's Glalie, Brawly's Hariyama), nor one it gives no size; never an evolution smaller than what it evolves from. A
+  // regional form keeps its own height (1). The rest the anime draws about as the Pokédex says.
+  1: 0.5 / 0.7, // Bulbasaur as tall as Pikachu (0.4 m, its bulb counted)
   6: 2.13 / 1.7, // Charizard: head at 2.13 m (Ash's)
-  9: 1.9 / 1.6, // Blastoise a foot taller: 1.9 m
+  8: 0.7 / 1, // Wartortle shorter than its Pokédex height, a bit taller than Squirtle
+  9: 1.9 / 1.6, // Blastoise 1.9 m
+  17: 0.7 / 1.1, // Pidgeotto 0.7 m (Ash's)
+  34: 1.67 / 1.4, // Nidoking 1.67 m
+  35: 0.5 / 0.6, // Clefairy as tall as Pikachu
   40: 1.3 / 1, // Wigglytuff 1.3 m (the Pokémon Centers')
+  42: 1.1 / 1.6, // Golbat 1.1 m (Brock's)
+  52: 0.8 / 0.4, // Meowth 0.8 m, standing as Team Rocket's does
+  '0052-0001': 1,
+  '0052-0002': 1,
+  68: 1.9 / 1.6, // Machamp 1.9 m
+  76: 1 / 1.4, // Golem 1 m
+  '0076-0001': 1,
+  92: 0.7 / 1.3, // Gastly really small, under Haunter
+  93: 0.8 / 1.6, // Haunter half its Pokédex height, under Gengar
+  103: 3.3 / 2, // Exeggutor 3.3 m
+  '0103-0001': 1,
+  111: 1.4 / 1, // Rhyhorn 1.4 m
+  112: 1.65 / 1.9, // Rhydon 1.65 m
+  118: 1.2 / 0.6, // Goldeen 1.2 m
+  125: 1.4 / 1.1, // Electabuzz 1.4 m
   143: 2.9 / 2.1, // Snorlax 2.9 m
-  164: 1 / 1.6, // Noctowl about 1 m (Ash's 0.6 m, others up to 1.2 m)
+  153: 1.3 / 1.2, // Bayleef 1.3 m
+  195: 1 / 1.4, // Quagsire 1 m
   206: 0.5, // Dunsparce small enough for a child to pick up
-  315: 0.75 / 0.3, // Roselia twice to three times as big
+  217: 2.1 / 1.8, // Ursaring 2.1 m
+  242: 1.3 / 1.5, // Blissey 1.3 m (the Pokémon Centers')
+  248: 2.2 / 2, // Tyranitar over 2.13 m
+  253: 1.4 / 0.9, // Grovyle almost as tall as Ash
+  256: 1.4 / 0.9, // Combusken almost as tall as May
+  315: 0.9 / 0.3, // Roselia up to a 10-year-old's waist: 0.9 m
+  324: 0.8 / 0.5, // Torkoal 0.8 m (Ash's)
+  366: 0.25 / 0.4, // Clamperl 0.25 m
+  397: 0.9 / 0.6, // Staravia 0.9 m (Ash's)
+  398: 1.6 / 1.2, // Staraptor 1.6 m, taller than Ash (Ash's)
+  418: 1 / 0.7, // Buizel 1 m (Ash's)
+  430: 1.2 / 0.9, // Honchkrow 1.2 m
+  440: 0.3 / 0.6, // Happiny 0.3 m (Brock's; its hair counted)
+  446: 1.1 / 0.6, // Munchlax almost as tall as Max (May's)
   452: 2.6 / 1.3, // Drapion 2.6 m
-  466: 2.13 / 1.8, // Electivire as big as its rival Magmortar
-  467: 2.13 / 1.6, // Magmortar 2.13 m
+  466: 2.1 / 1.8, // Electivire 2.1 m
+  467: 2.1 / 1.6, // Magmortar as big as its rival Electivire
+  500: 2.18 / 1.6, // Emboar 2.18 m, heads above Bianca (Bianca's)
+  614: 2 / 2.6, // Beartic 2 m
   654: 1.45 / 1, // Braixen almost as tall as Serena
+  656: 0.5 / 0.3, // Froakie 0.5 m (Ash's)
+  696: 1.3 / 0.8, // Tyrunt 1.3 m, far bigger than Pikachu
+  921: 0.4 / 0.3, // Pawmi 0.4 m
 };

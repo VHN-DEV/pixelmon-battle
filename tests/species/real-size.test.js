@@ -78,6 +78,20 @@ test('the Pokémon the anime shows side by side are as big as each other', () =>
   assert.ok(Math.abs(pbDrawnMetres('0143') - 2.9) < 0.01, 'Snorlax: 2.9 m, as the anime draws it');
 });
 
+test('an evolution the anime resizes is never drawn smaller than what it evolves from', () => {
+  const lines = [
+    '0001 0002', '0007 0008 0009', '0016 0017 0018', '0033 0034', '0173 0035 0036', '0041 0042 0169', '0052 0053',
+    '0066 0067 0068', '0074 0075 0076', '0092 0093 0094', '0111 0112 0464', '0118 0119', '0239 0125 0466', '0240 0126 0467',
+    '0446 0143', '0152 0153 0154', '0194 0195', '0216 0217 0901', '0440 0113 0242', '0246 0247 0248', '0252 0253 0254',
+    '0255 0256 0257', '0406 0315 0407', '0396 0397 0398', '0418 0419', '0198 0430', '0451 0452', '0498 0499 0500',
+    '0613 0614', '0653 0654 0655', '0656 0657 0658', '0696 0697', '0921 0922 0923',
+  ];
+  for (const line of lines) {
+    const metres = line.split(' ').map(pbDrawnMetres);
+    metres.slice(1).forEach((m, i) => assert.ok(m >= metres[i] - 1e-9, `${line}: ${metres.map((x) => +x.toFixed(2))} m`));
+  }
+});
+
 test('every G-Max form is drawn as a giant, at most as tall as an arena has room for', async () => {
   const { GMAX_DEX } = await import('../../src/shared/gmax.js');
   for (const dex of Object.values(GMAX_DEX)) {
