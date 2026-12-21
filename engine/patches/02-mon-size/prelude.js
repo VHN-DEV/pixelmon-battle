@@ -4,8 +4,8 @@
 // beside a trainer as the anime shows them; nothing is drawn under 8 px, so tiny ones stay visible. A fighter's radius and bodyH
 // follow its drawn size. Dex codes missing from PB_SIZE (heights.js) keep the engine's own size. A form taller or shorter than its
 // base species has its own height: Primal Groudon 5 m, Hoopa Unbound 6.5 m, Shaymin Sky 0.4 m, Zygarde 10% 1.2 m / Complete 4.5 m, ...
-// One the anime draws bigger than its Pokédex height is drawn as big (PB_ANIME_SCALE, heights.js): the ones it shows side by
-// side, a legendary trio or two rivals, as big as each other.
+// One the anime draws bigger or smaller than its Pokédex height is drawn so (PB_ANIME_SCALE, heights.js): the ones it shows side
+// by side, a legendary trio or two rivals, as big as each other.
 // Nothing is drawn over PB_TALLEST_METRES, the most an arena has room for: most G-Max forms (17 to 75 m) and Eternamax stand there.
 // Trainers are drawn PB_TRAINER_SCALE times larger to stand about 1.6 m on the same scale.
 // A ranked battle with a Pokémon taller than PB_ARENA_ROOM_METRES gets a bigger arena (pbArenaLayout), so a giant still fits.
@@ -34,7 +34,7 @@ function pbHeightPx(heightMetres) {
 }
 
 /**
- * The height a Pokémon is drawn at, in metres: its line in PB_SIZE, times PB_ANIME_SCALE for one the anime draws bigger.
+ * The height a Pokémon is drawn at, in metres: its line in PB_SIZE, times PB_ANIME_SCALE for one the anime draws bigger or smaller.
  * @param {string|number} dex  its dex code: '0383', '0383-0001', '0384m', 1007
  * @returns {number|undefined}  undefined for a dex code missing from PB_SIZE
  */

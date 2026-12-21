@@ -1,7 +1,7 @@
 // What a species pulled from the site, imported, or given new sprites needs to fight, at its real size:
 // - its line in the engine's height table (engine patch 02-mon-size): its real height, and for a ranked one the height its idle
 //   sprite shows now. Without it, it is drawn at the wrong size;
-// - if the anime draws it bigger than its Pokédex says (a legendary), its line in PB_ANIME_SCALE, as big as the ones the anime shows
+// - if the anime draws it bigger or smaller than its Pokédex says (a legendary, Snorlax), its line in PB_ANIME_SCALE, as big as the ones the anime shows
 //   beside it;
 // - an adventure species' `from`, the species the engine copies to build it, is a ranked one: from another adventure species it is
 //   never built, and its battles do not start.
@@ -67,6 +67,7 @@ test('the Pokémon the anime shows side by side are as big as each other', () =>
     'creation trio': ['0483', '0484', '0487'],
     'tower duo': ['0249', '0250'],
     'Tao trio': ['0643', '0644', '0646'],
+    'rivals Electivire and Magmortar': ['0466', '0467'],
   };
   for (const [group, dexes] of Object.entries(groups)) {
     const drawn = dexes.map((dex) => pbHeightPx(pbDrawnMetres(dex)));
@@ -74,6 +75,7 @@ test('the Pokémon the anime shows side by side are as big as each other', () =>
   }
   assert.equal(pbDrawnMetres('0025'), PB_SIZE['0025'][0], 'Pikachu: its Pokédex height');
   assert.ok(pbDrawnMetres('0383') > 3 * pbDrawnMetres('0006'), 'Groudon towers over Charizard');
+  assert.ok(Math.abs(pbDrawnMetres('0143') - 2.9) < 0.01, 'Snorlax: 2.9 m, as the anime draws it');
 });
 
 test('every G-Max form is drawn as a giant, at most as tall as an arena has room for', async () => {

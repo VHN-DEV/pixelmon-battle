@@ -18,7 +18,7 @@ module.exports = [
   },
   {
     name: '02-mon-size',
-    summary: 'Every Pokémon is drawn at its real height on one scale (1.7 m = 36 px), trainers to match, legendaries as big as the anime draws them (equals alike); a ranked battle with one taller than 5 m gets an arena up to twice as big.',
+    summary: 'Every Pokémon is drawn at its real height on one scale (1.7 m = 36 px), trainers to match, each as big as the anime draws it (equals alike); a ranked battle with one taller than 5 m gets an arena up to twice as big.',
     prelude: [fileOf('02-mon-size', 'heights.js'), fileOf('02-mon-size', 'prelude.js')],
     edits: require('./02-mon-size/edits'),
   },

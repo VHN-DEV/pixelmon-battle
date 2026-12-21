@@ -1895,4 +1895,18 @@ var PB_ANIME_SCALE = {
   // Galar (Journeys): the two wolves 4 m alike; Eternatus as tall as an arena has room for already
   888: 4 / 2.8,
   889: 4 / 2.9,
+  // Pokémon the anime draws bigger or smaller than their Pokédex height as a species, not one giant or runt (Bulbapedia's "Size
+  // discrepancies in the animated series"); the rest it draws about as the Pokédex says
+  1: 0.5 / 0.7, // Bulbasaur about Pikachu's size: 0.5 m
+  6: 2.13 / 1.7, // Charizard: head at 2.13 m (Ash's)
+  9: 1.9 / 1.6, // Blastoise a foot taller: 1.9 m
+  40: 1.3 / 1, // Wigglytuff 1.3 m (the Pokémon Centers')
+  143: 2.9 / 2.1, // Snorlax 2.9 m
+  164: 1 / 1.6, // Noctowl about 1 m (Ash's 0.6 m, others up to 1.2 m)
+  206: 0.5, // Dunsparce small enough for a child to pick up
+  315: 0.75 / 0.3, // Roselia twice to three times as big
+  452: 2.6 / 1.3, // Drapion 2.6 m
+  466: 2.13 / 1.8, // Electivire as big as its rival Magmortar
+  467: 2.13 / 1.6, // Magmortar 2.13 m
+  654: 1.45 / 1, // Braixen almost as tall as Serena
 };
