@@ -103,6 +103,19 @@ Tất cả vẽ mới bằng công cụ của game (engine/patches/43-bold-strik
 - [Free Pixel Effects Pack của CodeManu](https://opengameart.org/content/free-pixel-effects-pack): CC0.
 - [Swoosh của Buch](https://opengameart.org/content/a-platformer-in-the-forest): CC0.
 
+### Khoảnh khắc trong trận
+
+Quay từ trang của họ và từ game của mình ngày 2026-12-22. Mình đã có đủ, chủ dự án quyết định không lấy thêm.
+
+| Lúc | Họ | Mình |
+|---|---|---|
+| Mở trận | Thẻ VS đứng yên rồi đếm ngược; Pokémon đứng sẵn trên sân, không có huấn luyện viên, không ném bóng | Màn VS của hai huấn luyện viên, từng bên ném bóng, cận cảnh kèm tên, rồi 3, 2, 1 |
+| Thay Pokémon | Tia đỏ thu về quả bóng sau lưng; bóng bay vòng, nảy rồi mở (0,8 giây) | Huấn luyện viên gọi tên, thu về bằng tia đỏ rồi ném bóng (khoảng 1,3 giây) |
+| Gục | Con tiếp theo tự ra ngay | Báo tên con gục, thu về, rồi hiện thẻ để chọn con tiếp theo |
+| Hạ con cuối | "KO!" nhỏ, camera tới con thua rồi con thắng, con thắng nhảy mừng, hoa giấy, thẻ kết quả có huy hiệu | "K.O.!" lớn, quay chậm, dải "YOU WON!", camera lùi ra cả sân, bảng kết quả có MVP |
+
+Chỉ có ba thứ nhỏ là mình không có: con thắng nhảy mừng, hoa giấy và huy hiệu (PERFECT, SWEEP, CLUTCH).
+
 ## 4. Chế độ chơi họ có, mình chưa có
 
 | Chế độ | Chi tiết |
