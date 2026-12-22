@@ -15,6 +15,8 @@
 /** Between two steps of the fire: battle frames. Redrawn every other frame, as a hand-drawn flame is. */
 const PB_FLAME_STEP = 2;
 const PB_FLAME_PAD = 40; // the fire's field reaches this far past the arena's edges
+const PB_FLAME_WHOLE = 4e6; // an arena of more battle units² than this (Royale's island: a billion) has fire only in view...
+const PB_FLAME_ROUND = 300; // ... and this far round it
 const PB_FLAME_SOFTEN = 3; // how far the fuel's shape is smeared: thorns thinner than this go out
 const PB_FLAME_SPARK = 1.7; // a particle no larger than this is a spark, shown as it is
 
@@ -254,9 +256,9 @@ const pbFlamePainting = (() => {
 })();
 
 /**
- * A fire of one colour in one layer of the battle: the heat of every point of the arena, a battle unit apart.
+ * A fire of one colour in one layer of the battle: the heat of every point of the arena, or of a part of it, a battle unit apart.
  * @typedef {object} PbFlameField
- * @property {Float32Array} heat  w x h, its corner at (-PB_FLAME_PAD, -PB_FLAME_PAD) of the arena
+ * @property {Float32Array} heat  w x h, its corner at (x, y) of the arena
  * @property {number[] | null} hot  [left, top, right, bottom] of the part that burns
  * @property {{ x: number, y: number, w: number, h: number, frame: number }} view  the part on screen, which its fuel covers, and the
  *   frame that fuel was last drawn in
@@ -264,12 +266,12 @@ const pbFlamePainting = (() => {
  */
 
 /** @returns {PbFlameField} */
-function pbFlameField(battle, fire) {
-  const w = battle.W + 2 * PB_FLAME_PAD,
-    h = battle.H + 2 * PB_FLAME_PAD,
-    fuel = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
+function pbFlameField(fire, { x, y, w, h }) {
+  const fuel = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
   return {
     fire,
+    x,
+    y,
     w,
     h,
     heat: new Float32Array(w * h),
@@ -282,34 +284,70 @@ function pbFlameField(battle, fire) {
   };
 }
 
+/** The part of the arena, { x, y, w, h }, a fire needs a field for when `seen` of it is in view; `field` itself if that will do. */
+function pbFlameArea(battle, seen, field) {
+  const w = battle.W + 2 * PB_FLAME_PAD,
+    h = battle.H + 2 * PB_FLAME_PAD;
+  // (the arena may have turned: patch 28)
+  if (w * h <= PB_FLAME_WHOLE) return field?.w === w && field.h === h ? field : { x: -PB_FLAME_PAD, y: -PB_FLAME_PAD, w, h };
+  const isInside =
+    field && seen.x >= field.x && seen.y >= field.y && seen.x + seen.w <= field.x + field.w && seen.y + seen.h <= field.y + field.h;
+  if (isInside) return field;
+  const round = PB_FLAME_ROUND;
+  return { x: seen.x - round, y: seen.y - round, w: seen.w + 2 * round, h: seen.h + 2 * round };
+}
+
+/** A field moved to another part of a large arena: what burns in both goes on burning. */
+function pbFlameMove(field, area) {
+  const moved = { ...field, ...area, heat: new Float32Array(area.w * area.h), hot: null, step: -1 };
+  if (!field.hot) return moved;
+  // (the points at the edges are never burnt, so heat brought there would stay: see pbFlameBurn)
+  const dx = field.x - area.x,
+    dy = field.y - area.y,
+    left = Math.max(3, field.hot[0] + dx),
+    top = Math.max(0, field.hot[1] + dy),
+    right = Math.min(area.w - 4, field.hot[2] + dx),
+    bottom = Math.min(area.h - 3, field.hot[3] + dy);
+  if (left > right || top > bottom) return moved;
+  for (let y = top; y <= bottom; y++) {
+    const from = (y - dy) * field.w - dx;
+    moved.heat.set(field.heat.subarray(from + left, from + right + 1), y * area.w + left);
+  }
+  moved.hot = [left, top, right, bottom];
+  return moved;
+}
+
 /** The brush for what burns in that layer and colour this frame. `ctx` draws in the arena's own units. */
 function pbFlameBrushFor(battle, ctx, layer, fire) {
   const fields = (battle.pbFlames ||= new Map()),
     key = `${layer} ${fire}`;
   let field = fields.get(key);
-  if (!field || field.w !== battle.W + 2 * PB_FLAME_PAD || field.h !== battle.H + 2 * PB_FLAME_PAD)
-    fields.set(key, (field = pbFlameField(battle, fire))); // (the arena turned: patch 28)
-  const { view, fuel, brush } = field;
-  if (view.frame !== battle.frame) {
+  if (field?.view.frame !== battle.frame) {
     const toScreen = ctx.getTransform(),
       toArena = toScreen.inverse(),
       corners = [0, ctx.canvas.width].flatMap((x) => [0, ctx.canvas.height].map((y) => toArena.transformPoint({ x, y }))),
       xs = corners.map((p) => p.x),
       ys = corners.map((p) => p.y),
-      x = Math.max(0, Math.floor(Math.min(...xs)) + PB_FLAME_PAD),
-      y = Math.max(0, Math.floor(Math.min(...ys)) + PB_FLAME_PAD),
-      w = Math.max(1, Math.min(field.w, Math.ceil(Math.max(...xs)) + PB_FLAME_PAD) - x),
-      h = Math.max(1, Math.min(field.h, Math.ceil(Math.max(...ys)) + PB_FLAME_PAD) - y);
-    Object.assign(view, { x, y, w, h, frame: battle.frame });
+      left = Math.max(-PB_FLAME_PAD, Math.floor(Math.min(...xs))),
+      top = Math.max(-PB_FLAME_PAD, Math.floor(Math.min(...ys))),
+      w = Math.max(1, Math.min(battle.W + PB_FLAME_PAD, Math.ceil(Math.max(...xs))) - left),
+      h = Math.max(1, Math.min(battle.H + PB_FLAME_PAD, Math.ceil(Math.max(...ys))) - top),
+      area = pbFlameArea(battle, { x: left, y: top, w, h }, field);
+    if (area !== field) {
+      const isPart = area.w * area.h < (battle.W + 2 * PB_FLAME_PAD) * (battle.H + 2 * PB_FLAME_PAD);
+      fields.set(key, (field = field && isPart ? pbFlameMove(field, area) : pbFlameField(fire, area)));
+    }
+    const { view, fuel, brush } = field;
+    Object.assign(view, { x: left - field.x, y: top - field.y, w, h, frame: battle.frame });
     pbFlameFit(fuel.canvas, w, h);
     fuel.setTransform(1, 0, 0, 1, 0, 0);
     Object.assign(fuel, { globalCompositeOperation: 'source-over', globalAlpha: 1, fillStyle: '#000' });
     fuel.fillRect(0, 0, w, h);
     fuel.globalCompositeOperation = 'lighten'; // the hottest of what overlaps
-    fuel.translate(PB_FLAME_PAD - x, PB_FLAME_PAD - y);
+    fuel.translate(-left, -top);
     brush.begin(ctx, fuel.getTransform().multiply(toArena));
   }
-  return brush;
+  return field.brush;
 }
 
 /** The fuel drawn this frame as heat, smeared: { x, y, w, h, heat } in the field's units, or null if none was. */
@@ -436,7 +474,7 @@ function pbFlamesBurn(battle, ctx, layer) {
         w = right - left + 1,
         h = bottom - top + 1;
       ctx.globalAlpha = 1;
-      ctx.drawImage(field.shown.canvas, 0, 0, w, h, left - PB_FLAME_PAD, top - PB_FLAME_PAD, w, h);
+      ctx.drawImage(field.shown.canvas, 0, 0, w, h, field.x + left, field.y + top, w, h);
     }
     for (const draw of field.brush.later.splice(0)) draw(ctx);
   }

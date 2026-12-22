@@ -1984,6 +1984,8 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       [176, 220, 252],
       [70, 130, 214],
     ],
+    // the Kit's four (main, light, hot, dark), in the colours of the ice
+    ICE_SHARD_COLORS = [ICE_COLORS[0], ICE_COLORS[0], ICE_COLORS[0], ICE_COLORS[1]],
     frozenFighters = new Map(),
     scratchDir = new THREE.Vector3();
   /**
@@ -2003,7 +2005,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             (frozenFighters.delete(fighter),
             !fighter.fainted &&
               !fighter.hidden &&
-              kit.shards?.(kit.body(fighter), 10, 3.6, ICE_COLORS, 24, {
+              kit.shards?.(kit.body(fighter), 10, 3.6, ICE_SHARD_COLORS, 24, {
                 size: 2.6,
               }));
           continue;

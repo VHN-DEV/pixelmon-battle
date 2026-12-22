@@ -7,11 +7,21 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const { pbFlameHeat, pbFlameHeatOf, pbFlameBurn, pbMarkFlameMoves, PB_FLAME_COLORS, PB_FLAME_COLOR_OF, PB_FLAMES_AS_DRAWN } = new Function(
+const {
+  pbFlameHeat,
+  pbFlameHeatOf,
+  pbFlameBurn,
+  pbFlameArea,
+  pbFlameMove,
+  pbMarkFlameMoves,
+  PB_FLAME_COLORS,
+  PB_FLAME_COLOR_OF,
+  PB_FLAMES_AS_DRAWN,
+} = new Function(
   ['07-legend-moves/prelude.js', '33-fire-blast/prelude.js', '34-living-flames/moves.js', '34-living-flames/prelude.js']
     .map((file) => read(`engine/patches/${file}`))
     .join('\n') +
-    '; return { pbFlameHeat, pbFlameHeatOf, pbFlameBurn, pbMarkFlameMoves, PB_FLAME_COLORS, PB_FLAME_COLOR_OF, PB_FLAMES_AS_DRAWN };',
+    '; return { pbFlameHeat, pbFlameHeatOf, pbFlameBurn, pbFlameArea, pbFlameMove, pbMarkFlameMoves, PB_FLAME_COLORS, PB_FLAME_COLOR_OF, PB_FLAMES_AS_DRAWN };',
 )();
 
 test('only the colours of fire burn, the paler the hotter', () => {
@@ -45,6 +55,30 @@ test('a fire climbs above its fuel while it is fed, then burns out', () => {
   while (field.hot && step < 100) pbFlameBurn(field, null, step++);
   assert.strictEqual(field.hot, null, 'it never burns out');
   assert.ok(field.heat.every((heat) => heat === 0));
+});
+
+test("a usual arena has a field for all of it, Royale's island one for the part in view, which fire is taken along to", () => {
+  const seen = { x: 5000, y: 7000, w: 400, h: 250 },
+    stadium = pbFlameArea({ W: 880, H: 520 }, seen, null);
+  assert.deepStrictEqual(stadium, { x: -40, y: -40, w: 960, h: 600 });
+  assert.strictEqual(pbFlameArea({ W: 880, H: 520 }, seen, stadium), stadium);
+  assert.strictEqual(pbFlameArea({ W: 520, H: 880 }, seen, stadium).w, 600, 'the arena turned');
+  const island = { W: 32000, H: 32000 },
+    area = pbFlameArea(island, seen, null);
+  assert.ok(area.w * area.h < 1e6);
+  assert.strictEqual(pbFlameArea(island, { ...seen, x: 5200 }, area), area, 'still in it');
+  const next = pbFlameArea(island, { ...seen, x: 5400 }, area),
+    field = { ...area, heat: new Float32Array(area.w * area.h), hot: null },
+    // the heat of a point of the arena
+    at = ({ x, y, w, heat }, px, py) => heat[(py - y) * w + px - x];
+  assert.notStrictEqual(next, area);
+  pbFlameBurn(field, { x: 5300 - area.x, y: 7100 - area.y, w: 12, h: 12, heat: new Float32Array(144).fill(0.7) }, 0);
+  const moved = pbFlameMove(field, next);
+  assert.ok(at(field, 5306, 7106) > 0.3);
+  assert.strictEqual(at(moved, 5306, 7106), at(field, 5306, 7106));
+  assert.strictEqual(moved.x + moved.hot[0], field.x + field.hot[0]);
+  const away = pbFlameMove(field, { ...next, x: 9000 });
+  assert.ok(away.hot === null && away.heat.every((heat) => heat === 0));
 });
 
 test('each Fire move has one fire, also when species share it; the ones left as drawn have none', () => {
