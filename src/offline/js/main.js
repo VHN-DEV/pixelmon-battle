@@ -993,7 +993,7 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => A.unlock
 
 usagePromise.then(u => { usage = u; drawRoster(); });
 // the live bot battle behind the menus, as on the site
-enginePromise.then(E => import('/shared/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game, trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
+enginePromise.then(E => import('/shared/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game && !['mapWheel', 'mapIntro', 'reveal'].some($), trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
 drawSettings();
 drawBuilder();
 // the bars' heights for main.css: the list's search sticks under the top bar; on a wide screen the two columns end above the bottom one
@@ -1037,6 +1037,15 @@ async function startBattle() {
   const mine = [0, 1, 2].map(i => botTeamsShown() && others.find(t => t.key === set.bots[i].trainer)), rest = pick(others.filter(t => !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
   const drawn = Array.from({ length: bots }, (_, i) => fill(i, sizeOf(i)));
+  // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
+  const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
+  // (a shiny member's forms load in their shiny colours too: the engine's mark on a key)
+  const alsoShiny = (t, i, keys) => t.shiny?.[i] ? [...keys, ...keys.map(x => x + E.SHINY_MARK)] : keys;
+  const otherForms = t => t.mons.flatMap((k, i) => alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || []));
+  // everyone's sheets load from here on, while the wheel spins and you pick who goes out first: they are ready before the cards have
+  // turned. What fails is asked for again once the teams are set
+  const early = [{ mons: team.mons.map(worn), shiny: team.mons.map(k => !!team.shiny[k] && hasShiny(worn(k))), gimmicks: stoneList(team.mons) }, ...drawn.map(mons => ({ mons }))];
+  E.loadRankedAssets([...E.battleKeys(early), ...early.flatMap(otherForms)]).catch(() => {});
   // the map wheel: every map that suits the battle (Custom: the one you picked, when you did). On a battle field each bot leads with
   // the one that suits it best
   const maps = mapsFor(E), map = fmt === 'custom' && maps.find(m => m.key === set.custom.map) || await spinForMap(maps), { field, arena } = map;
@@ -1069,23 +1078,19 @@ async function startBattle() {
     teams.arenaUpright = PHONE_UPRIGHT.matches;
   }
   // the cards turn over while the battle loads
-  // (a member that changes form, yours or a bot's: the other forms load too; not one holding a stone)
-  const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
-  // (a shiny member's forms load in their shiny colours too: the engine's mark on a key)
-  const alsoShiny = (t, i, keys) => t.shiny?.[i] ? [...keys, ...keys.map(x => x + E.SHINY_MARK)] : keys;
   const miniorKeys = teams.flatMap(t => t.mons.flatMap((k, i) => {
     if (sigOf(k) !== SIGS.minior) return [];
     const core = (t.miniorCores ||= {})[i] = CORE_KEYS.includes(k) ? k : pick(CORE_KEYS.filter(c => INFO[c]), 1)[0];
     return alsoShiny(t, i, ['minior', core]);
   }));
-  const formKeys = teams.flatMap(t => [...t.mons.flatMap((k, i) => alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || [])), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4)]))]).concat(miniorKeys);
+  const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4)]))]).concat(miniorKeys);
   teams.arenaForms = formKeys;   // (the arena has room for them: Primal Kyogre, Mega Rayquaza)
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
-  const reveal = revealTeams(teams);
-  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena)]);
+  const { shown, turned } = revealTeams(teams);
+  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
@@ -1170,7 +1175,7 @@ async function startBattle() {
   setManual(false);
   buildBench(g);
   await makeRender(g);
-  (await reveal).remove();
+  (await turned).remove();
   g.audio.startMusic();
   let last = performance.now(), acc = 0;
   const loop = now => {
@@ -1205,9 +1210,10 @@ const won = g => g.E.winnerSide(g.b) === 0;
 const fitMon = k => ({ types: INFO[k].types, dex: INFO[k].dex, flies: INFO[k].ability === 'Levitate' || floats(INFO[k].dex) });
 
 // Before a battle: every team's cards dealt face down, turned over one at a time, a side each in turn, under a VS. A click or a
-// key turns the rest at once. Your team on top (with your Tag team ally), the others below. Resolves with the screen, which stays
-// until the battle shows
+// key turns the rest at once. Your team on top (with your Tag team ally), the others below. Two promises: shown, once the screen is
+// drawn, pictures and all; turned, once every card has, with the screen, which stays until the battle shows
 const REVEAL_FLIP_MS = 800;   // (a card's turn: main.css #reveal .rcard.open .rin, rflip .8s)
+const REVEAL_FIRST_MS = 1080, REVEAL_STEP_MS = 330;   // (when the first card turns, after the deal; the time between two)
 function revealTeams(teams) {
   const mine = t => onMySide(teams, t);
   const box = el('div'), stat = el('div', 'rstat', 'Đang lật thẻ…');
@@ -1244,13 +1250,25 @@ function revealTeams(teams) {
   box.append(sides[0].wrap, el('div', 'vsmark', 'VS'), sides[1].wrap, stat); document.body.append(box); box.focus();
   const order = [];
   for (let i = 0; i < Math.max(sides[0].cards.length, sides[1].cards.length); i++) for (const s of sides) if (s.cards[i]) order.push(s.cards[i]);
-  return new Promise(done => {
-    let i = 0, tick;
-    // (done as the last card turns: held only for its flip, REVEAL_FLIP_MS, then the battle)
-    const end = () => { clearTimeout(start); clearInterval(tick); box.onclick = box.onkeydown = null; order.forEach(c => c.classList.add('open')); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!'; setTimeout(() => done(box), REVEAL_FLIP_MS + 100); };
-    const start = setTimeout(() => { tick = setInterval(() => { order[i++].classList.add('open'); if (i >= order.length) end(); }, 330); }, 750);   // (after the deal)
-    box.onclick = box.onkeydown = end;
-  });
+  // Each card is given the time it turns at (--at) from the start, not turned by a timer: setting up the battle can hold the page up for
+  // seconds (its arena is painted), timers with it, while the browser goes on playing animations it already has
+  const dealtAt = performance.now(), lastAt = REVEAL_FIRST_MS + REVEAL_STEP_MS * (order.length - 1);
+  const turnBy = ms => order.forEach((c, i) => c.style.setProperty('--at', `${Math.min(ms, REVEAL_FIRST_MS + REVEAL_STEP_MS * i)}ms`));
+  turnBy(lastAt); order.forEach(c => c.classList.add('open'));
+  const pictures = Promise.all([...box.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  return {
+    shown: Promise.race([pictures, new Promise(late => setTimeout(late, REVEAL_FIRST_MS))]).then(() => new Promise(drawn => requestAnimationFrame(() => setTimeout(drawn)))),
+    turned: new Promise(done => {
+      // (as the last card turns, or a click turns the rest: held only for the flip, REVEAL_FLIP_MS, then the battle)
+      const end = () => {
+        const now = performance.now() - dealtAt;
+        clearTimeout(timer); box.onclick = box.onkeydown = null; turnBy(now); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!';
+        setTimeout(() => done(box), Math.min(now, lastAt) + REVEAL_FLIP_MS + 100 - now);
+      };
+      const timer = setTimeout(end, lastAt);
+      box.onclick = box.onkeydown = end;
+    }),
+  };
 }
 // a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js); the still one below for a look
 // without one, and for who asks for less motion

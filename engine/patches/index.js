@@ -310,6 +310,12 @@ module.exports = [
     edits: require('./43-bold-strikes/edits'),
   },
   {
+    name: '44-quick-sheets',
+    summary: 'The sheets of a Pokémon that has no ready-made ones are prepared in workers, several at once, so a battle with such Pokémon is ready by the time its cards have turned, and the page moves on meanwhile.',
+    prelude: [fileOf('44-quick-sheets', 'prelude.js')],
+    edits: require('./44-quick-sheets/edits'),
+  },
+  {
     name: '45-lie-down',
     summary: 'A Pokémon that faints lies on the ground at its full size, where the engine pressed those with no Faint animation flat.',
     prelude: [fileOf('45-lie-down', 'prelude.js')],
@@ -320,5 +326,11 @@ module.exports = [
     summary: 'Up to four trainers split over the two sides any way, 1 against 3 or 3 against 1: empty seats filled, and a place, colours and aiming for the third trainer of a side.',
     prelude: [fileOf('46-uneven-sides', 'prelude.js')],
     edits: require('./46-uneven-sides/edits'),
+  },
+  {
+    name: '47-quick-arenas',
+    summary: "A battle's arena is painted sooner, the same to the last pixel: with the browser's own Math functions, and without the stadium floor that the newer arenas painted theirs over.",
+    prelude: [fileOf('47-quick-arenas', 'prelude.js')],
+    edits: require('./47-quick-arenas/edits'),
   },
 ];
