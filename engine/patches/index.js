@@ -309,4 +309,10 @@ module.exports = [
     prelude: [fileOf('43-bold-strikes', 'prelude.js')],
     edits: require('./43-bold-strikes/edits'),
   },
+  {
+    name: '45-lie-down',
+    summary: 'A Pokémon that faints lies on the ground at its full size, where the engine pressed those with no Faint animation flat.',
+    prelude: [fileOf('45-lie-down', 'prelude.js')],
+    edits: require('./45-lie-down/edits'),
+  },
 ];
