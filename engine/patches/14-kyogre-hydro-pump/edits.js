@@ -12,7 +12,7 @@ module.exports = [
     // wrapped again by Eee (the ranked checks: Torment, move use, ...).
     find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
     replace:
-      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),a==="kyogre"&&(d.moves=d.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),a==="kyogre"&&(d.moves=d.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,pbOwnSize:!0,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
   },
   {
     // The charge: a whirlpool in front of the mouth drawing the water in (pbKyogreVortex, prelude.js) where the engine drew five

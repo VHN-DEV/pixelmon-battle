@@ -73,7 +73,7 @@ module.exports = [
   {
     // a big one's beam is as long as its range asks
     find: 'power:t,len:0,maxLen:n,cut:1/0,x0:0',
-    replace: 'power:t,len:0,maxLen:n*Math.max(1,a.rk?pbPaceOf(e?.spec):1),cut:1/0,x0:0',
+    replace: 'power:t,len:0,maxLen:n*Math.max(1,a.rk&&pbSpace===1?pbPaceOf(e?.spec):1),cut:1/0,x0:0',
   },
   {
     find: 'k1=(a,e,s)=>Math.hypot(e.x-a.x,e.y-a.y)<s+Math.max(0,a.radius+e.radius-25)',

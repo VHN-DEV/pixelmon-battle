@@ -88,7 +88,7 @@ async function probeInPage(jobs) {
         user.lastMove = move;
         user.lastUsed[move.name] = battle.tick;
         user.actionSerial = (user.actionSerial || 0) + 1;
-        user.action = move.run(battle, user, foe);
+        user.action = battle.pbRunMove(user, move);
         user.actionIsMove = true;
         const isHit = () => foe.hp < foe.maxHp - 0.5;
         for (let tick = 0; tick < MAX_TICKS && user.action && !isHit(); tick++) battle.step();

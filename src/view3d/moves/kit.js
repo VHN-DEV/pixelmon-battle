@@ -1390,6 +1390,7 @@ class Kit {
         life: life,
         fn: fn,
         seed: seed,
+        space: this.env.space.k,
       }),
       seed
     );
@@ -1400,7 +1401,7 @@ class Kit {
     for (const entry of this.live) {
       const age = frame - entry.t0;
       try {
-        entry.fn(age / entry.life, age, entry.seed);
+        this.env.space.run(entry.space, () => entry.fn(age / entry.life, age, entry.seed));
       } catch (error) {
         this.warned || ((this.warned = true), console.warn('[3d move] spawned', error));
       }

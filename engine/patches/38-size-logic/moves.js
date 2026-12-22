@@ -2,7 +2,8 @@
 
 /**
  * Attacks whose animation covers a set distance however far their range says they reach (a lunge of so many steps, a ring that opens
- * so wide), by pool id: a big Pokémon uses them at the engine's own range, or it would strike short of its foe.
+ * so wide), by pool id: they are used from nearer on a giant, whose edge is further from its middle (pbFarOn), and one that does not
+ * grow with its user (patch 39-effect-size) is used by a big Pokémon at the engine's own range, or it would strike short of its foe.
  * shortcut: measured on 2026-12-22 on the giants (1.25 times the usual size and more) and the moves then in the game; measure again
  * with tools/size-logic/reach-probe.js when a giant, or a move one can have, is added.
  */

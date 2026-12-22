@@ -962,7 +962,15 @@ let pbWaterSeen = null;
 
 /** The engine's tube: see pbWaterStream. */
 function pbWaterTube(ctx, points, halfWidth, palette, alpha, t) {
-  if (pbWaterSeen) pbWaterSeen.push({ points, halfWidth, palette, alpha, t });
+  // (looked over in its move's space, patch 39; drawn afterwards in the arena's)
+  if (pbWaterSeen)
+    pbWaterSeen.push({
+      points: points.map(({ x, y }) => ({ x: x * pbSpace, y: y * pbSpace })),
+      halfWidth: (at) => halfWidth(at) * pbSpace,
+      palette,
+      alpha,
+      t,
+    });
   else pbWaterStream(ctx, points, halfWidth, palette, alpha, t);
 }
 

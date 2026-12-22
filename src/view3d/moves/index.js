@@ -11,13 +11,14 @@
 // MOVES3D and kit.js's V are exported as well, but no file imports them from here.
 
 import { Kit, V } from '/view3d/moves/kit.js';
+import { MoveSpace } from '/view3d/moves/space.js';
 import { MOVES3D, MOVES3D_V2 } from '/view3d/moves/table.js';
 // Frames a use stays after its end when its def sets no linger.
 const DEFAULT_LINGER = 150;
 /**
  * The 3D move layer of one battle view.
  * this.b is the 2D battle; this.env the view's hooks (fx, vfx, lift3, anchor, recorder, blocks); this.K the Kit every def draws
- * with; this.uses the uses alive or lingering; this.byF each fighter's current use; this.lastUse each fighter's last ended use
+ * with; this.space the space each use plays in (MoveSpace); this.uses the uses alive or lingering; this.byF each fighter's current use; this.lastUse each fighter's last ended use
  * ({ name, ended }); this.hitSeen the id of the last battle.rkHits entry handled; this.serial the next use id.
  */
 class Moves3D {
@@ -34,14 +35,14 @@ class Moves3D {
       (this.byF = new Map()),
       (this.hitSeen = battle.rkHitN || 0),
       (this.serial = 1),
-      (this.K = new Kit({
+      (this.space = new MoveSpace(battle, {
         fx: env.fx,
         vfx: env.vfx,
         lift3: env.lift3,
         frame: () => battle.frame,
-        b: battle,
         anchor: env.anchor,
       })),
+      (this.K = new Kit(this.space.env)),
       (this.lastUse = new Map()));
     // Whether a 2D visual (or particle) belongs to the move its owner is using now, or to the move the owner ended less than 45
     // frames ago.
@@ -76,13 +77,20 @@ class Moves3D {
   warn(name, error) {
     ((this.warned ||= new Set()), this.warned.has(name) || (this.warned.add(name), console.warn('[3d move]', name, error)));
   }
+  /** Runs one of a use's hooks in the space its move is played in (its user's size: MoveSpace); what it throws is logged. */
+  hook(use, name, ...args) {
+    try {
+      this.space.run(use.space, () => use.def[name]?.(use, this.K, ...args));
+    } catch (error) {
+      this.warn(use.name, error);
+    }
+  }
   /**
    * One frame: ends and starts uses as the fighters' actions change, drops uses past their linger, hands new battle.rkHits
    * entries to the defs, runs every kept use's frame hook and then the Kit's timed effects (kit.run).
    */
   update() {
     const battle = this.b,
-      kit = this.K,
       frame = battle.frame;
     for (const fighter of battle.fighters) {
       if (!fighter) continue;
@@ -104,12 +112,8 @@ class Moves3D {
           this.lastUse.set(fighter, {
             name: current.name,
             ended: frame,
-          }));
-        try {
-          current.def.end?.(current, kit);
-        } catch (error) {
-          this.warn(current.name, error);
-        }
+          }),
+          this.hook(current, 'end'));
       }
       // A move with a def started: make its use. The target is the fighter's opp, else the first fighter of another side, else
       // the fighter itself. seed is (id + 1) × 7919, as serial has already moved on.
@@ -126,6 +130,7 @@ class Moves3D {
           move: fighter.lastMove,
           def: def,
           action: fighter.action,
+          space: fighter.action.pbSpace || 1,
           start: frame,
           ended: null,
           hits: [],
@@ -134,13 +139,9 @@ class Moves3D {
           blobs: [],
           parts: [],
           beam: null,
+          isCharging: !!fighter.lastMove.beam,
         };
-        (this.byF.set(fighter, use), this.uses.push(use));
-        try {
-          def.start?.(use, kit);
-        } catch (error) {
-          this.warn(use.name, error);
-        }
+        (this.byF.set(fighter, use), this.uses.push(use), this.hook(use, 'start'));
       }
     }
     // Keep uses that are live, or ended less than their linger ago (and not in the future, should the frame go back).
@@ -160,11 +161,7 @@ class Moves3D {
       if (!use || hit.at > frame + 1) continue;
       if (hit.miss) {
         use.missed = true;
-        try {
-          use.def.miss?.(use, kit, hit);
-        } catch (error) {
-          this.warn(use.name, error);
-        }
+        this.hook(use, 'miss', hit);
         continue;
       }
       // hit.n counts the use's hits from 0.
@@ -173,30 +170,24 @@ class Moves3D {
         n: use.hits.length,
       };
       use.hits.push(numberedHit);
-      try {
-        use.def.hit?.(use, kit, numberedHit);
-      } catch (error) {
-        this.warn(use.name, error);
-      }
+      this.hook(use, 'hit', numberedHit);
     }
     // Every kept use: refresh age, live, away and beam (the user's longest live 2D beam), fill blobs and parts for defs that
     // track their 2D visuals, then run the frame hook.
     for (const use of this.uses) {
       ((use.age = frame - use.start), (use.live = use.ended == null), (use.away = !!use.f.hidden), (use.beam = null));
       for (const beam of battle.beams) beam.owner === use.f && beam.alive && (!use.beam || beam.len > use.beam.len) && (use.beam = beam);
+      // (a few moves marked as beams draw a stream instead: those have fired once they hit or miss)
+      use.isCharging &&= !use.beam && !use.hits.length && !use.missed;
       use.def.track && this.marks(use);
-      try {
-        use.def.frame?.(use, kit);
-      } catch (error) {
-        this.warn(use.name, error);
-      }
+      this.hook(use, 'frame');
     }
-    kit.run();
+    this.K.run();
   }
   /**
    * Fills use.blobs with the screen boxes of the move's own 2D visuals that the 3D effect hides (skipVisual), found by recording
    * each visual's draw call (env.recorder), and use.parts with the move's own 2D particles; ground-layer ones are left out.
-   * A blob is { v: the visual, x0, y0, x1, y1, cx, cy (centre), w, h }.
+   * A blob is { v: the visual, x0, y0, x1, y1, cx, cy (centre), w, h }; both are in the use's space (MoveSpace).
    */
   marks(use) {
     const battle = this.b;
@@ -213,7 +204,7 @@ class Moves3D {
         continue;
       const recording = this.env.recorder.record((context) => visual.draw(context, battle.frame, visual.age));
       if (!recording.box) continue;
-      const [x0, y0, x1, y1] = recording.box;
+      const [x0, y0, x1, y1] = recording.box.map((edge) => edge / use.space);
       use.blobs.push({
         v: visual,
         x0: x0,
@@ -227,7 +218,10 @@ class Moves3D {
       });
     }
     for (const particle of battle.fx.list)
-      particle.own === use.f && particle.mv === use.name && particle.layer !== 'ground' && use.parts.push(particle);
+      particle.own === use.f &&
+        particle.mv === use.name &&
+        particle.layer !== 'ground' &&
+        use.parts.push(this.space.particle(particle, use.space));
   }
   /** How many uses are alive or lingering. */
   count() {

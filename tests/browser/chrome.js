@@ -156,7 +156,7 @@ async function launchChrome({ width = 1280, height = 800 } = {}) {
       await connection.send('Browser.close').catch(() => {});
       socket.close();
       await new Promise((resolve) => (chrome.exitCode === null ? chrome.on('exit', resolve) : resolve()));
-      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
+      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10 });
     },
   };
 }

@@ -279,7 +279,7 @@ function* warpMove(b, hoopa, ally, spec, move, foe, typeColor) {
     }
     else ally.play?.('Attack', { loop: true });
     ally.lastUsed[move.name] = copy.lastUsed[move.name] = b.tick;
-    Object.assign(copy, { lastMove: move, actionIsMove: true, actionSerial: (copy.actionSerial || 0) + 1, action: move.run(b, copy, foe) });
+    Object.assign(copy, { lastMove: move, actionIsMove: true, actionSerial: (copy.actionSerial || 0) + 1, action: b.pbRunMove(copy, move) });
     for (let i = 0; i < MAX_ATTACK_TICKS && copy.action; i++) {
       copy.update(); creditHoopa(b, copy, hoopa);
       if (!close) {

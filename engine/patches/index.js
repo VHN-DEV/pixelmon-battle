@@ -279,4 +279,10 @@ module.exports = [
     prelude: [fileOf('38-size-logic', 'moves.js'), fileOf('38-size-logic', 'prelude.js')],
     edits: require('./38-size-logic/edits'),
   },
+  {
+    name: '39-effect-size',
+    summary: "An attack is as big as its user (0.7 to 2.5 times): its drawing, its flight, its lunges and the area it strikes grow together, because the move runs in a space scaled to its user. Field-wide moves and those drawn for a legendary at its real size stay.",
+    prelude: [fileOf('39-effect-size', 'moves.js'), fileOf('39-effect-size', 'prelude.js')],
+    edits: require('./39-effect-size/edits'),
+  },
 ];

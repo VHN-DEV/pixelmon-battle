@@ -11,7 +11,14 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const NAMES =
   'pbPaceOf, pbStepOf, pbSpan, pbGap, pbReachOf, pbFarOn, pbAimedAt, pbTouch, pbDashOf, pbLightKnockback, pbFacing, PB_FIXED_REACH, PB_SIZE, pbHeightPx, pbDrawnMetres, pbSizeOf';
 const size = vm.runInNewContext(
-  ['02-mon-size/heights.js', '02-mon-size/prelude.js', '38-size-logic/moves.js', '38-size-logic/prelude.js']
+  [
+    '02-mon-size/heights.js',
+    '02-mon-size/prelude.js',
+    '38-size-logic/moves.js',
+    '38-size-logic/prelude.js',
+    '39-effect-size/moves.js',
+    '39-effect-size/prelude.js',
+  ]
     .map((file) => read(`engine/patches/${file}`))
     .join('\n') + `; ({ ${NAMES} })`,
 );
@@ -43,12 +50,14 @@ test('a move keeps a usable range on every Pokémon, longer on a giant, and stay
   assert.deepEqual(beam.range, [30, 160]);
 });
 
-test('a move usable from anywhere near still is, and one drawn to a set distance keeps its range on a giant only', () => {
+test('a move usable from anywhere near still is, and one drawn to a set distance keeps its range on a giant it does not grow with', () => {
   const [touch] = size.pbReachOf({ ...specOf('wailord'), moves: [{ range: [0, 40] }] });
   assert.equal(touch.range[0], 0);
-  const lunge = { range: [20, 100], pbFixedReach: true };
+  const lunge = { range: [20, 100], pbFixedReach: true, pbOwnSize: true };
   assert.equal(size.pbReachOf({ ...specOf('wailord'), moves: [lunge] })[0], lunge);
   assert.ok(size.pbReachOf({ ...specOf('pikachu'), moves: [lunge] })[0].range[1] < 100);
+  const [grown] = size.pbReachOf({ ...specOf('wailord'), moves: [{ range: [20, 100], pbFixedReach: true }] });
+  assert.ok(grown.range[1] > 100 && grown.pbFixedReach, 'as large as its user, it covers more ground');
 });
 
 test('to a big foe a move reaches its edge; a lunge of a set length goes nearer first, but never needs to stand inside it', () => {

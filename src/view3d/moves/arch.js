@@ -34,7 +34,8 @@
 // hideLights / hideParticles / keep(visual, use), hideGround(visual), hide, linger (frames kept after the end, default 150),
 // track (fill use.blobs and use.parts from the 2D visuals) and away. use is the move in progress: { id, f (user), t (target),
 // name, move, def, action, start, ended, hits, data (the def's own state), seed, blobs, parts, beam (the user's longest live
-// 2D beam), age, live, away, missed }. A palette is [main, light, hot (near white), dark], like the kit's TYPE palettes.
+// 2D beam), isCharging (a beam move that has not fired yet), age, live, away, missed }. A palette is [main, light, hot (near white),
+// dark], like the kit's TYPE palettes.
 
 import * as THREE from '/vendor/three/three.bundle.js';
 import { V as vec3, pal as paletteOf, clamp01, ease, easeOut, mixc as mixColor } from '/view3d/moves/kit.js';
@@ -254,6 +255,7 @@ function segment(use, kit) {
     const length = Math.min(beam2d.len, beam2d.cut, beam2d.block ?? 1 / 0);
     return length < 3 ? null : kit.ray(beam2d.x0, beam2d.y0, beam2d.ang, length, [target]);
   }
+  if (use.isCharging) return null; // (its glow, however large, is no beam)
   // Board points as the 2D view draws them (y moved up by height): the user's upper body and the target's body centre.
   const fromX = user.x,
     fromY = user.y - (user.z || 0) - (user.bodyH || 30) * 0.6,

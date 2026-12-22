@@ -67,9 +67,12 @@ function pbReachOf(spec) {
     span = pbSpan(pbSizeOf(spec)),
     isBig = pace > 1 || span > 0;
   return spec.moves.map((move) => {
-    if (!move.range || (isBig && move.pbFixedReach)) return move;
-    const [near, far] = move.range;
-    return Object.assign(pbWithRange(move, [near && near * Math.min(1, pace) + span, far * pace + span]), { pbPlain: move });
+    const size = pbEffectScale(spec, move);
+    // (one drawn to a set distance covers more ground if it grows with its user)
+    if (!move.range || (isBig && move.pbFixedReach && size === 1)) return move;
+    const [near, far] = move.range,
+      reach = size === 1 ? pace : Math.min(pace, size);
+    return Object.assign(pbWithRange(move, [near && near * Math.min(1, reach) + span, far * reach + span]), { pbPlain: move });
   });
 }
 
@@ -100,7 +103,7 @@ function pbAimedAt(move, foe) {
 function pbTouch(f, foe, reach) {
   const radii = f.radius + foe.radius;
   if (radii >= PB_SMALL_PAIR) return reach + Math.max(0, radii - 25);
-  return Math.max(Math.min(reach, PB_CLOSEST_TOUCH), reach - (PB_SMALL_PAIR - radii) * PB_SMALL_PAIR_SHARE);
+  return Math.max(Math.min(reach, PB_CLOSEST_TOUCH / pbSpace), reach - (PB_SMALL_PAIR - radii) * PB_SMALL_PAIR_SHARE);
 }
 
 /**
@@ -110,7 +113,7 @@ function pbTouch(f, foe, reach) {
  * @returns {number[]} [speed, len]
  */
 function pbDashOf(b, f, { speed = 4.6, len = 11, exact }) {
-  const size = !b.rk || exact ? 1 : pbBySize(f.spec, 1 / 2, 0.65, 2.2);
+  const size = !b.rk || exact || pbSpace !== 1 ? 1 : pbBySize(f.spec, 1 / 2, 0.65, 2.2);
   return size < 1 ? [speed, Math.round(len * size)] : [speed * Math.sqrt(size), Math.round(len * Math.sqrt(size))];
 }
 

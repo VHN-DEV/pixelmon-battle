@@ -410,10 +410,11 @@ function* pbFusionFlare(b, user, target, move, helpers) {
  * @param {{ glow: Function, beams: object }} helpers  the engine's glow and beam functions, as patch 07's moves get them
  */
 function pbAddReshiramFlares(table, helpers) {
-  // name -> [play, flags]: Blue Flare fires one of the engine's beams (it clashes), Fusion Flare hurls a projectile.
+  // name -> [play, flags]: Blue Flare fires one of the engine's beams (it clashes), Fusion Flare hurls a projectile;
+  // both are drawn at Reshiram's size already (pbOwnSize, patch 39).
   const flares = {
-    'Blue Flare': [pbBlueFlare, { beam: true, pbEngineBeam: true }],
-    'Fusion Flare': [pbFusionFlare, { projectile: true }],
+    'Blue Flare': [pbBlueFlare, { beam: true, pbEngineBeam: true, pbOwnSize: true }],
+    'Fusion Flare': [pbFusionFlare, { projectile: true, pbOwnSize: true }],
   };
   for (const move of table.reshiram?.moves || []) {
     const [play, flags] = flares[move.name] || [];

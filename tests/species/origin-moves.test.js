@@ -43,7 +43,7 @@ test('only the Origin Formes get their own run of their own signature move', asy
   const own = withOriginMoves(dialgaOrigin);
   assert.notStrictEqual(own, dialgaOrigin);
   assert.notStrictEqual(own.moves[0].run, engineRun);
-  assert.deepStrictEqual({ ...own.moves[0], run: null, windup: null }, { ...roar, run: null, windup: null });   // (power, type, range kept)
+  assert.deepStrictEqual({ ...own.moves[0], run: null, windup: null }, { ...roar, run: null, windup: null, pbOwnSize: true });   // (power, type, range kept)
   assert.strictEqual(own.moves[1], pulse);
   assert.notStrictEqual(withOriginMoves({ dex: '0484-0001', moves: [rend] }).moves[0].run, engineRun);
   for (const spec of [{ dex: '0483', moves: [roar] }, { dex: '0484', moves: [rend] }, { dex: '0483-0001', moves: [pulse] }, { dex: '0484-0001', moves: [roar] }]) {

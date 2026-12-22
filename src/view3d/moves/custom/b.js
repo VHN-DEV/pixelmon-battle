@@ -810,6 +810,7 @@ function segment(use, kit) {
     const length = Math.min(beam2d.len, beam2d.cut, beam2d.block ?? 1 / 0);
     return length < 3 ? null : kit.ray(beam2d.x0, beam2d.y0, beam2d.ang, length, [target]);
   }
+  if (use.isCharging) return null; // (its glow, however large, is no beam)
   const fromX = user.x,
     fromY = user.y - (user.z || 0) - (user.bodyH || 30) * 0.6,
     toX = target.x,

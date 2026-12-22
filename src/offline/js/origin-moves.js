@@ -33,8 +33,8 @@ const framing = (f, foe, pad, top = 0) => ({
 
 /** Each Origin Forme's own runs of its signature move (windup: ticks to the attack, for the bots' timing). */
 const ORIGIN_RUNS = {
-  '0483-0001': { 'Roar of Time': { run: roarOfTime, windup: 56 } },
-  '0484-0001': { 'Spacial Rend': { run: spacialRend, windup: 30 } },
+  '0483-0001': { 'Roar of Time': { run: roarOfTime, windup: 56, pbOwnSize: true } },
+  '0484-0001': { 'Spacial Rend': { run: spacialRend, windup: 30, pbOwnSize: true } },
 };
 
 /**

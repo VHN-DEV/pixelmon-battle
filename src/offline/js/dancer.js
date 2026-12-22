@@ -46,7 +46,7 @@ export function installDancer(b) {
     if (foe) o.face?.(Math.atan2(foe.y - o.y, foe.x - o.x));
     o.lastUsed[move.name] = b.tick; o.lastMove = move; o.actionIsMove = true;
     o.actionSerial = (o.actionSerial || 0) + 1;
-    o.action = move.run(b, o, foe);
+    o.action = b.pbRunMove(o, move);
     copies.set(o, b.tick);
     (seen.get(o) || seen.set(o, new Map()).get(o)).set(move.name, b.tick);
     b.text?.(o.x, o.y - (o.bodyH || 30) - 16, `DANCER! ${o.name} DANCED ${move.name.toUpperCase()} TOO!`, { kind: 'status', color: '#ffb0e0', life: 70 });
