@@ -13,7 +13,7 @@ Tên file có thể có tiền tố `v2`. Đã đối chiếu 40 con với dữ 
 - không có hoạt ảnh đi (Walk);
 - không có hoạt ảnh tấn công nào (Attack, Strike, Swing, Shoot, Charge…).
 
-Kết quả: **31 con** chưa đạt. Đã sửa 7 con (nhóm A, Therian và Stunfisk), còn 24.
+Kết quả: **31 con** chưa đạt. Đã sửa 7 con (nhóm A, Therian và Stunfisk), còn 24. Tới 2026-12-22 không con nào còn thiếu hoạt ảnh tấn công (nhóm C).
 
 ## A. Sửa được ngay từ SpriteCollab (cùng nét vẽ, giấy phép rõ) — **đã làm 2026-12-15**
 
@@ -50,9 +50,13 @@ Không dùng từ kho này:
 - Darmanitan Zen: PowerCristal cũng chỉ có 1 khung;
 - các dạng Genesect, Sawsbuck, Meloetta, Landorus, Magikarp: game đã có.
 
-## C. Chưa có nguồn: cả game lẫn SpriteCollab chỉ có Idle 1 khung (và Rotate)
+## C. SpriteCollab chỉ có Idle 1 khung (và Rotate) — **đã dựng tạm 2026-12-22**
 
-Chờ SpriteCollab cập nhật hoặc tìm nguồn khác.
+SpriteCollab vẫn chưa vẽ thêm (tra lại 2026-12-22). `tools/sprites/idle-only.js` dựng các hoạt ảnh còn thiếu từ chính khung đứng yên đó: thở, bước, lao tới, vung người, giật lùi. Hoạt ảnh vẽ tay thì giữ nguyên. Khi SpriteCollab có bản vẽ thật thì chép đè lên và bỏ tên hoạt ảnh đó khỏi bảng `DRAWN` trong file ấy.
+
+Bảng dưới là những gì đã có **trước khi** dựng. Muốn chạy lại công cụ thì lấy các tấm Idle gốc này từ git trước, vì nó dựng từ Idle đang có trong thư mục.
+
+Còn lại: Eternamax, chỉ có Walk 1 khung, thiếu Hurt và Sleep.
 
 | Pokémon | Dex | Đang có |
 |---|---|---|

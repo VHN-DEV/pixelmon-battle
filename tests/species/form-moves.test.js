@@ -82,7 +82,7 @@ test('every form gets legal moves, no move twice, from any form it came out in',
   const families = [['arceus', ...Object.keys(SPECIES).filter(k => /^arceus./.test(k) && !SPECIES[k].skinOf)], ['kyurem', 'kyuremblack', 'kyuremwhite'],
     ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'], ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'],
     ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'], ['shaymin', 'shayminsky'], ['hoopa', 'hoopaunbound'], ['meloetta', 'meloettapirouette'],
-    ['darmanitan', 'darmanitanzen'], ['necrozma', 'necrozmaultra'], ['giratina', 'giratinaorigin'],
+    ['darmanitan', 'darmanitanzen'], ['necrozma', 'necrozmaduskmane', 'necrozmadawnwings', 'necrozmaultra'], ['giratina', 'giratinaorigin'],
     ['silvally', ...Object.keys(SPECIES).filter(k => /^silvally./.test(k) && !SPECIES[k].skinOf)],
     ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield']];
   for (const family of families) for (const from of family) for (const to of family) {

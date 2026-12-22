@@ -18,10 +18,10 @@ var PB_GROUNDED = new Set([
 ]);
 
 /** Not Flying types, some without wings, but they have the power to fly: Latias, Latios, Dialga, Palkia, Arceus, Solgaleo, Lunala,
- *  Fezandipiti, Mega Altaria; Giratina's Altered Forme (its Origin Forme floats: hover.js), Black and White Kyurem (Kyurem alone does not fly). */
+ *  Fezandipiti, Mega Altaria, Dusk Mane and Dawn Wings Necrozma (Solgaleo's and Lunala's bodies); Giratina's Altered Forme (its Origin Forme floats: hover.js), Black and White Kyurem (Kyurem alone does not fly). */
 var PB_OTHER_FLIERS = new Set([
   380, 381, 483, 484, 493, 791, 792, 1016,
-  '0334-0001', '0487', '0487-0002',
+  '0334-0001', '0487', '0487-0002', '0800-0001', '0800-0002',
   '0646-0001', '0646-0002', '0646-0006', '0646-0007', '0646-0102', '0646-0103',
 ]);
 
@@ -97,7 +97,7 @@ var PB_WINGBEATS = new Map(
     [[2, 3, 4, 5, 0], 635, 993], // Hydreigon, Iron Jugulis
     [[1, 2, 3, 4, 5], 941], // Kilowattrel
     [[3, 8], 1005], // Roaring Moon (the rest of its sheet takes off and lands)
-    [null, '0006-0003', '0006-0004', '0567-0001'],
+    [null, '0006-0003', '0006-0004', '0567-0001', '0373-0001'],
   ].flatMap(([beat, ...who]) => who.map((id) => [id, beat])),
 );
 

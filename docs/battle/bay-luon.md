@@ -30,14 +30,14 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 
 | Nhóm | Pokémon |
 |---|---|
-| Bay chủ động | Articuno, Zapdos, Moltres (Zapdos Galar thì chạy), Lugia\*, Ho-Oh, Latias, Latios, Dialga, Palkia, Giratina thường, Arceus, Shaymin Sky, Tornadus, Thundurus, Landorus, Enamorus, Black và White Kyurem, Yveltal\*, Solgaleo, Lunala, Fezandipiti |
+| Bay chủ động | Articuno, Zapdos, Moltres (Zapdos Galar thì chạy), Lugia\*, Ho-Oh, Latias, Latios, Dialga, Palkia, Giratina thường, Arceus, Shaymin Sky, Tornadus, Thundurus, Landorus, Enamorus, Black và White Kyurem, Yveltal\*, Solgaleo, Lunala, Necrozma Dusk Mane và Dawn Wings\*, Fezandipiti |
 | Engine tự nâng | Mewtwo, Mew, Rayquaza, Reshiram, Zekrom |
 | Lơ lửng | Celebi\*, Jirachi, Deoxys, Uxie, Mesprit, Azelf, Giratina Origin, Cresselia, Darkrai, Meloetta Aria, Diancie, Hoopa, Cosmog, Cosmoem, Necrozma, Eternatus, Regidrago, Calyrex, Chi-Yu, Pecharunt, Victini\*, Tapu Koko\*, Lele\*, Bulu\*, Fini\* |
-| Đi bộ, SV cho đứng trên phao | Zapdos Galar, Raikou, Entei, Regirock, Regice, Registeel, Groudon, Heatran, Regigigas, Shaymin Land, Cobalion, Terrakion, Virizion, Kyurem thường, Volcanion, Magearna, Zacian, Zamazenta, Kubfu, Urshifu, Regieleki, Glastrier, Spectrier |
-| Đi bộ, theo hình dáng và Pokédex | Xerneas, Zygarde, Type: Null, Silvally, Marshadow, Zeraora, Meltan, Melmetal, Meloetta Pirouette (múa trên đất), Miraidon (game chỉ có dạng Low Power), Ting-Lu, Munkidori, Ogerpon, Terapagos, Genesect |
+| Đi bộ, SV cho đứng trên phao | Zapdos Galar, Raikou, Entei, Regirock, Regice, Registeel, Groudon, Heatran, Regigigas, Shaymin Land, Cobalion, Terrakion, Virizion, Kyurem thường, Volcanion, Magearna, Zacian, Zamazenta, Kubfu, Urshifu, Regieleki, Glastrier, Spectrier, Calyrex Ice Rider\* |
+| Đi bộ, theo hình dáng và Pokédex | Xerneas, Zygarde, Type: Null, Silvally, Marshadow, Zeraora, Meltan, Melmetal, Meloetta Pirouette (múa trên đất), Miraidon (game chỉ có dạng Low Power), Ting-Lu, Wo-Chien, Chien-Pao, Munkidori, Ogerpon, Terapagos, Genesect |
 | Bơi | Kyogre, Phione, Manaphy; Keldeo và Suicune chạy trên mặt nước; Koraidon |
 
-\* Lugia: SV cho nó bơi, nhưng nó hệ Bay và phim thứ hai cho nó vừa bay vừa lặn, nên trên cạn thì bay, trên sân nước thì lặn. Yveltal, Celebi, Victini và bốn Tapu không có ở SV: Yveltal hệ Bay, có cánh; các con còn lại nổi trên không trong game gốc của chúng.
+\* Lugia: SV cho nó bơi, nhưng nó hệ Bay và phim thứ hai cho nó vừa bay vừa lặn, nên trên cạn thì bay, trên sân nước thì lặn. Yveltal, Celebi, Victini và bốn Tapu không có ở SV: Yveltal hệ Bay, có cánh; các con còn lại nổi trên không trong game gốc của chúng. Necrozma Dusk Mane và Dawn Wings mang thân Solgaleo và Lunala nên bay như hai con đó. Calyrex Ice Rider cưỡi Glastrier nên đi bộ, dù Calyrex một mình thì lơ lửng (`STANDING_FORMS` trong `hover.js`).
 
 ## 4. Hệ Bay mà không bay
 
@@ -78,7 +78,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 | Genesect | Đi bộ | Chỉ bay ở dạng gập người High-Speed Flight; game chưa có hình đó. Có hình thì cho dạng đó bay |
 | Zygarde Complete | Đi bộ | Chưa thấy nguồn chính thức cho bay |
 | Lugia trong phim thứ hai | Vỗ nhẹ mà lực, chậm, rồi lướt | Theo trí nhớ của người làm game; không tìm được bài viết nào tả cảnh này |
-| Ting-Lu, Munkidori, Ogerpon, Terapagos; Wo-Chien, Chien-Pao, Okidogi (chưa có trong game) | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
+| Ting-Lu, Munkidori, Ogerpon, Terapagos, Wo-Chien, Chien-Pao; Okidogi (chưa có trong game) | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
 
 ## 7. Thêm một Pokémon mới
 

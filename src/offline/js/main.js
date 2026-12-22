@@ -7,6 +7,7 @@ import { TERA_DESC, installTera, stellarSpec } from '/offline/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
 import { floats, installHover } from '/offline/js/hover.js';
+import { ARENA_FLOORS } from '/offline/js/arena-floor.js';
 import { installField } from '/offline/js/field.js';
 import { leadForField } from '/offline/js/field-fit.js';
 import { allMaps } from '/offline/js/map-data.js';
@@ -130,7 +131,7 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute'],
   ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
@@ -978,6 +979,7 @@ async function startBattle() {
   // the map wheel: every map that suits the battle. A battle field (field.js) is for 2D with two sides facing (not a Free-for-all):
   // each bot leads with the one that suits it best
   const map = await spinForMap(allMaps(E.ARENAS).filter(m => !m.field || (!view3d && fmt !== 'ffa'))), { field, arena } = map;
+  const floor = !view3d && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
     return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more };
@@ -985,7 +987,7 @@ async function startBattle() {
   let foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
   // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random
   const four = fmt === 'pick4', cardOf = k => ({ name: INFO[k].name, art: portrait(k), mon: fitMon(k) });
-  const chosen = await introduceMap(map, { mine: team.mons, count: four ? 4 : fmt === 'dbl' ? 2 : 1, foe: four ? foe : null, cardOf });
+  const chosen = await introduceMap(map, { floor, mine: team.mons, count: four ? 4 : fmt === 'dbl' ? 2 : 1, foe: four ? foe : null, cardOf });
   if (!chosen) return showBuilder();
   const mons = four ? chosen : [...chosen, ...team.mons.filter(k => !chosen.includes(k))];
   if (four) foe = pick(foe, 4);
@@ -1083,7 +1085,7 @@ async function startBattle() {
     }
   };
   g.weather = installWeather(b);   // (after Ice Face: a move that fails in the weather never reaches Eiscue's ice)
-  g.field = field ? installField(b, field) : null;
+  g.field = field || floor ? installField(b, field || floor.kind, floor) : null;
   g.dayNight = installDayNight(b);
   g.tera = installTera(b);
   g.colorChange = installColorChange(b, TC);

@@ -44,3 +44,42 @@ test('every map of the wheel has its own number and name, what is known of it, a
     server.stop();
   }
 });
+
+test('the arenas painted as one picture: each has its two pictures, and a floor that moves change', async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome({ width: 800, height: 600 });
+  try {
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    const { arenas, floors, forest, deck } = await page.evaluate(`(async () => {
+      const { ARENAS } = await import('/engine.bundle.js');
+      const { ARENA_FLOORS, buildArenaGrid } = await import('/offline/js/arena-floor.js');
+      const { BREAK, GROUND } = await import('/offline/js/field-grid.js');
+      // left half green, right half bare earth
+      const picture = new ImageData(60, 40);
+      for (let i = 0; i < 60 * 40; i++) picture.data.set(i % 60 < 30 ? [90, 170, 60, 255] : [180, 140, 90, 255], i * 4);
+      const forest = buildArenaGrid(ARENA_FLOORS.forestclearing, picture), deck = buildArenaGrid(ARENA_FLOORS.seasidedeck, picture);
+      deck.change(30, 20, 12, BREAK.PLANKS);
+      return {
+        arenas: ARENAS.map((arena) => arena.key),
+        floors: Object.keys(ARENA_FLOORS),
+        forest: [forest.at(10, 20) === GROUND.GRASS, forest.at(50, 20) === GROUND.LAND],
+        deck: [deck.at(5, 20) === GROUND.WOOD, deck.at(30, 20) === GROUND.WATER, deck.depthAt(30, 20) > 40],
+      };
+    })()`);
+    const pictures = fs
+      .readdirSync(path.join(ROOT, 'public/assets/arena/poke2darena'))
+      .filter((name) => /-(wide|upright)\.webp$/.test(name));
+    assert.strictEqual(pictures.length, floors.length * 2);
+    assert.deepStrictEqual(
+      floors.filter((key) => !arenas.includes(key)),
+      [],
+      'the engine has no such arenas',
+    );
+    assert.deepStrictEqual(forest, [true, true], 'grass where the picture is green, bare ground elsewhere');
+    assert.deepStrictEqual(deck, [true, true, true], 'planks, and under them a sea deep enough to dive in');
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});

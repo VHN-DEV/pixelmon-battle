@@ -17,7 +17,7 @@ for (const p of read('public/roster.json')) add(p.name, p.dex, 'Web: đấu hạ
 for (const p of species) {
   if (!p.skinOf && nameOf[p.key]) continue; // (the roster's own entry wins, as in the builder: its row is above)
   if (!p.pmd) add(p.name, p.dex, 'Web: Adventure', advAnims[p.dex] || siteAnims[p.dex]);
-  else if (p.skinOf) add(`${nameOf[p.skinOf] || p.name} (skin ${p.skin || p.dex})`, p.dex, 'pmd-sprites: skin', advAnims[p.dex]);
+  else if (p.skinOf) add(`${nameOf[p.skinOf] || p.name} (skin ${p.skin || p.dex})`, p.dex, 'pmd-sprites: skin', advAnims[p.dex.replace(/-t$/, '')]);   // (a Totem has its species' sheets)
   else add(p.name, p.dex, p.dex.includes('-') ? 'pmd-sprites: dạng' : 'pmd-sprites: loài', advAnims[p.dex] || siteAnims[p.dex]);
 }
 const GROUPS = ['Web: đấu hạng', 'Web: Adventure', 'pmd-sprites: loài', 'pmd-sprites: dạng', 'pmd-sprites: skin'];

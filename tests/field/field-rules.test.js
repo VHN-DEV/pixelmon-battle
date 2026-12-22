@@ -143,3 +143,21 @@ test('the water surface: a drop sends a ring out, the shore stops it, and it cal
   for (let tick = 0; tick < 1500; tick++) waves.step();
   assert.ok(highest(0, 140) < 0.05, 'calm again');
 });
+
+test('a heavy blow on a picture arena: whole planks go to the sea, rock and ice break to what is under them; the floor remembers how it was laid', async () => {
+  const { BREAK, GROUND, FieldGrid } = await load('field-grid.js');
+  for (const [ground, how, under] of [[GROUND.WOOD, BREAK.PLANKS, GROUND.WATER], [GROUND.LAND, BREAK.ROCK, GROUND.LAVA], [GROUND.ICE, BREAK.ICE, GROUND.WATER]]) {
+    const grid = new FieldGrid(720, 351, ground);
+    grid.keepLaid();
+    assert.ok(grid.change(300, 170, 30, how).count > 700, how);
+    assert.strictEqual(grid.at(300, 170), under, how);
+    assert.strictEqual(grid.at(300, 220), ground, how);
+    const broken = grid.cells.filter((cell, i) => cell !== grid.laid[i]).length;
+    grid.turn(351, 720);
+    assert.strictEqual(grid.at(170, 720 - 300), under, `${how}: the hole turns with the arena`);
+    assert.ok(Math.abs(grid.cells.filter((cell, i) => cell !== grid.laid[i]).length - broken) < broken * 0.05, how);
+    grid.gone = true;
+    assert.strictEqual(grid.at(170, 420), GROUND.LAND, 'the floor is away: plain land');
+    assert.strictEqual(grid.change(100, 100, 30, how), null);
+  }
+});

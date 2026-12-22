@@ -1,0 +1,259 @@
+// Adds the Pokémon and forms the game lacked beside poke2darena.com's (2026-12-22, docs/poke2darena.md) to public/adventure/species.json,
+// with their shiny entry (public/shiny.json), portraits and real height (engine patch 02-mon-size, heights.js). An entry already there
+// is made again. Their sheets come first: tools/sprites/showdown.js and site-sheets.js; Totem Pokémon and the starters of Let's Go use their species' own.
+//
+// Run from the repository root: node tools/species/new-species.js <folder>
+//   folder: pokedex.json and learnsets.json (play.pokemonshowdown.com/data), portraits/<dex>_<Face>.png and shiny_<dex>_<Face>.png
+//   (SpriteCollab's)
+// Default moves: the rule of set-defaults.js, for these entries only (it would choose again for every Pokémon). A skin keeps its base's.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { readPng } = require('../sprites/png');
+const { SPRITES } = require('../sprites/showdown');
+const { SITE_SHEETS } = require('../sprites/site-sheets');
+const { pickDefaults, moveRarity } = require('./set-defaults');
+
+const PUBLIC = path.join(__dirname, '..', '..', 'public');
+const SPECIES_FILE = path.join(PUBLIC, 'adventure', 'species.json');
+const SHINY_FILE = path.join(PUBLIC, 'shiny.json');
+const HEIGHTS_FILE = path.join(__dirname, '..', '..', 'engine', 'patches', '02-mon-size', 'heights.js');
+const FACES = ['Normal', 'Determined', 'Pain'];
+
+// from: the ranked fighter (public/roster.json) whose build and voice the engine gives it, as every species.json Pokémon has.
+// over: px its idle sprite shows over its head (wings, an arm, spikes), which are no part of a Pokédex height.
+/** New species, by Showdown's name. */
+const SPECIES = {
+  simisear: { from: 'simipour' },
+  blitzle: { from: 'zebstrika' },
+  throh: { from: 'hariyama', over: 7 },
+  tirtouga: { from: 'carracosta' },
+  shelmet: { from: 'wormadam' },
+  trumbeak: { from: 'swellow' },
+  gumshoos: { from: 'raticate' },
+  shiinotic: { from: 'whimsicott' },
+  coalossal: { from: 'golemAG' },
+  mrrime: { from: 'mrmime' },
+  wochien: { from: 'gastrodonAP' },
+  chienpao: { from: 'persian' },
+};
+/** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has. */
+const FORMS = {
+  'beedrill-mega': { base: 'beedrill', form: 'Mega', over: 12 },
+  'ampharos-mega': { base: 'ampharos', form: 'Mega' },
+  'scizor-mega': { base: 'scizorJJ', key: 'scizormega', form: 'Mega' },
+  'salamence-mega': { base: 'salamence', form: 'Mega', over: 5 },
+  'abomasnow-mega': { base: 'abomasnow', form: 'Mega', over: 5 },
+  'mewtwo-megax': { base: 'mewtwo', form: 'Mega X' },
+  'necrozma-duskmane': { base: 'necrozma', form: 'Dusk Mane', moves: ['Sunsteel Strike', 'Iron Head', 'Metal Claw'], over: 9 },
+  'necrozma-dawnwings': { base: 'necrozma', form: 'Dawn Wings', moves: ['Moongeist Beam', 'Shadow Ball', 'Shadow Claw'] },
+  'calyrex-ice': {
+    base: 'calyrex',
+    form: 'Ice Rider',
+    from: 'gogoat',
+    moves: ['Icicle Crash', 'Icicle Spear', 'High Horsepower', 'Close Combat', 'Blizzard'],
+  },
+};
+/** The same Pokémon looking different (G-Max forms, as Charizard's and Alcremie's; Pikachu's caps): base, its key; skin, the look's name. */
+const SKINS = {
+  'meowth-gmax': { base: 'meowth', skin: 'Gigantamax' },
+  'eevee-gmax': { base: 'eevee', skin: 'Gigantamax' },
+  'garbodor-gmax': { base: 'garbodor', skin: 'Gigantamax' },
+  'cinderace-gmax': { base: 'cinderace', skin: 'Gigantamax' },
+  'orbeetle-gmax': { base: 'orbeetle', skin: 'Gigantamax' },
+  'drednaw-gmax': { base: 'drednaw', skin: 'Gigantamax' },
+  'coalossal-gmax': { base: 'coalossal', skin: 'Gigantamax' },
+  'flapple-gmax': { base: 'flapple', skin: 'Gigantamax' },
+  'appletun-gmax': { base: 'appletun', skin: 'Gigantamax' },
+  'hatterene-gmax': { base: 'hatterene', skin: 'Gigantamax' },
+  ...Object.fromEntries(
+    ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
+      `pikachu-${cap.toLowerCase()}`,
+      { base: 'pikachu', skin: `${cap} Cap` },
+    ]),
+  ),
+};
+/** Alola's Totem Pokémon: their species, larger (Showdown's height of each). Their sheets are its own: engine patch 42-new-forms. */
+const TOTEMS = [
+  'raticatealola',
+  'marowakalola',
+  'gumshoos',
+  'vikavolt',
+  'ribombee',
+  'araquanid',
+  'lurantis',
+  'togedemaru',
+  'mimikyu',
+  'kommooM',
+];
+/** Forms that look exactly as their species, with stats or an ability of their own. */
+const LOOKALIKES = {
+  pikachustarter: { base: 'pikachu', form: 'Starter' },
+  eeveestarter: { base: 'eevee', form: 'Starter' },
+  rockruffdusk: { base: 'rockruff', form: 'Own Tempo' },
+};
+
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const generation = (num) => [151, 251, 386, 493, 649, 721, 809, 905, 1025].findIndex((last) => num <= last) + 1;
+
+/** The first frame of a front sheet: its height in px, and the size of its frame. */
+function idleOf(dex, anims) {
+  const { w, h } = anims[dex].anims.Idle,
+    { width, data } = readPng(path.join(PUBLIC, 'assets/sprites', dex, 'Idle-Anim.png')),
+    rows = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * width + x) * 4 + 3]) rows.push(y);
+  return { w, h, tall: Math.max(...rows) - Math.min(...rows) + 1 };
+}
+
+/** Puts lines in one of heights.js's tables where their dex belongs (the tables go up by dex), over the older ones of that dex. */
+function setHeights(lines) {
+  let text = fs.readFileSync(HEIGHTS_FILE, 'utf8');
+  const start = text.indexOf('var PB_SIZE = {'),
+    end = text.indexOf('\n};', start),
+    order = ([, dex]) => (/^'/.test(dex) ? [1, dex] : [0, dex.padStart(5)]);
+  const table = text.slice(start, end).split('\n'),
+    dexOf = (line) => line.match(/^ {2}('[^']+'|\d+):/);
+  for (const [dex, value] of lines) {
+    const line = `  ${/^[1-9]\d*$/.test(dex) ? dex : `'${dex}'`}: ${value}`,
+      mine = order(dexOf(line)),
+      kept = table.findIndex((l) => dexOf(l)?.[1] === dexOf(line)[1]);
+    if (kept >= 0) table[kept] = line;
+    else {
+      const after = table.findIndex((l) => dexOf(l) && order(dexOf(l)).join() > mine.join());
+      table.splice(after < 0 ? table.length : after, 0, line);
+    }
+  }
+  text = text.slice(0, start) + table.join('\n') + text.slice(end);
+  fs.writeFileSync(HEIGHTS_FILE, text);
+}
+
+function main(folder) {
+  const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const dexData = read(path.join(folder, 'pokedex.json')),
+    learnsets = read(path.join(folder, 'learnsets.json'));
+  const species = read(SPECIES_FILE),
+    roster = Object.fromEntries(read(path.join(PUBLIC, 'roster.json')).map((entry) => [entry.key, entry])),
+    shiny = read(SHINY_FILE),
+    anims = read(path.join(PUBLIC, 'adventure/anims.json'));
+  const heights = [],
+    sizes = require('vm').runInNewContext(`${fs.readFileSync(HEIGHTS_FILE, 'utf8')};PB_SIZE`),
+    mine = [];
+
+  // every move by name, as most Pokémon have it (the engine has several of some, one a fighter's own)
+  const seen = {},
+    moves = {};
+  for (const { pool = [] } of [...Object.values(roster), ...Object.values(species)])
+    for (const move of pool) ((seen[move.name] ||= {})[move.id] ||= { move, times: 0 }).times++;
+  for (const [name, all] of Object.entries(seen)) moves[slug(name)] = Object.values(all).sort((a, b) => b.times - a.times)[0].move;
+  const byName = (a, b) => (a.name < b.name ? -1 : 1);
+  const learned = (id) => {
+    const own = Object.keys(learnsets[id]?.learnset || {}),
+      { prevo } = dexData[id];
+    return prevo ? [...own, ...learned(slug(prevo))] : own;
+  };
+
+  /** The portraits there are of it, put in place. */
+  const faces = (dex, isShiny) =>
+    FACES.filter((face) => {
+      const file = path.join(folder, 'portraits', `${isShiny ? 'shiny_' : ''}${dex}_${face}.png`);
+      if (!fs.existsSync(file)) return false;
+      fs.copyFileSync(file, path.join(PUBLIC, isShiny ? 'baked2/shiny/portraits' : 'assets/portraits', `${dex}_${face}.png`));
+      return true;
+    });
+  const facts = ({ types, baseStats, weightkg, abilities, evos }) => ({
+    types: types.map((type) => type.toLowerCase()),
+    stats: baseStats,
+    weight: weightkg,
+    ability: abilities[0].replace(/ \(.*/, ''),
+    abilityDesc: '',
+    nfe: !!evos,
+  });
+  const add = (entry) => {
+    species[entry.key] = { ...entry, mega: null, adventure: false, pmd: true, shiny: false };
+    mine.push(entry.key);
+  };
+  /** What a Showdown sprite gives an entry, and its shiny look and height. */
+  const drawn = (id, over = 0) => {
+    const { dex } = SPRITES[id] || SITE_SHEETS[id],
+      { w, h, tall } = idleOf(dex, anims),
+      { heightm } = dexData[slug(id)];
+    // (its height is its head's: over it, the sprite shows more)
+    heights.push([dex, `[${+((heightm * tall) / (tall - over)).toFixed(2)}, ${tall}],${over ? ` // ${heightm} m to its head` : ''}`]);
+    if (fs.existsSync(path.join(PUBLIC, 'baked2/shiny', `${dex}.json`)))
+      shiny.dex[dex] = { how: 'sprite + portrait', from: 'play.pokemonshowdown.com', faces: faces(dex, true) };
+    return { dex, faces: faces(dex), idleH: h, idleVis: tall, icon: { file: `assets/sprites/${dex}/Idle-Anim.png`, w, h } };
+  };
+  /** A species' entry without what belongs to the Adventure or to its own forms. */
+  const baseOf = (key) => {
+    const { evolvesTo, evolveLevel, evolveItem, evolveHow, catchRate, legend, credit, gmax, bond, altMega, ...base } =
+      roster[key] || species[key];
+    return { ...base, from: roster[key] ? key : base.from };
+  };
+
+  for (const [id, { from, over }] of Object.entries(SPECIES)) {
+    const { name, num } = dexData[id],
+      pool = [...new Set(learned(id))]
+        .map((move) => moves[move])
+        .filter(Boolean)
+        .sort(byName);
+    add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over), from, pool });
+  }
+  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over }] of Object.entries(FORMS)) {
+    const parent = baseOf(base),
+      extra = more.map((name) => moves[slug(name)]).filter((move) => move && !parent.pool.some((own) => own.name === move.name));
+    add({
+      key,
+      name: `${parent.name} (${form})`,
+      num: parent.num,
+      gen: parent.gen,
+      ...facts(dexData[slug(id)]),
+      nfe: false,
+      ...drawn(id, over),
+      from: from || parent.from,
+      pool: [...parent.pool, ...extra].sort(byName),
+    });
+  }
+  for (const [id, { base, skin }] of Object.entries(SKINS)) {
+    const parent = baseOf(base);
+    add({ ...parent, key: base + slug(skin), ...drawn(id), skinOf: base, skin });
+  }
+  for (const base of TOTEMS) {
+    const parent = baseOf(base),
+      id = Object.keys(dexData).find((name) => name.endsWith('totem') && dexData[name].num === parent.num),
+      dex = `${parent.dex}-t`,
+      [metres, px] =
+        sizes[parent.dex] ||
+        heights
+          .find(([own]) => own === parent.dex)[1]
+          .match(/[\d.]+/g)
+          .map(Number);
+    const usual = dexData[id.replace('totem', '')].heightm;
+    heights.push([
+      dex,
+      `[${+((metres * dexData[id].heightm) / usual).toFixed(2)}, ${px}], // Totem: ${dexData[id].heightm} m, not ${usual}`,
+    ]);
+    shiny.dex[dex] = { how: 'sprite', from: parent.dex, faces: [] };
+    add({ ...parent, key: `${base}totem`, dex, faces: [], weight: dexData[id].weightkg, skinOf: base, skin: 'Totem' });
+  }
+  for (const [id, { base, form }] of Object.entries(LOOKALIKES)) {
+    const parent = baseOf(base);
+    add({ ...parent, key: id, name: `${parent.name} (${form})`, ...facts(dexData[id]), nfe: parent.nfe });
+  }
+
+  const rarity = moveRarity([...Object.values(roster), ...Object.values(species).filter((entry) => !entry.skinOf)]);
+  for (const key of mine) if (!species[key].skinOf) species[key].defaults = pickDefaults(species[key], rarity);
+  for (const key of mine)
+    if (species[key].skinOf && mine.includes(species[key].skinOf)) species[key].defaults = species[species[key].skinOf].defaults;
+  fs.writeFileSync(SPECIES_FILE, JSON.stringify(species));
+  fs.writeFileSync(SHINY_FILE, JSON.stringify(shiny));
+  setHeights(heights);
+  for (const key of mine) {
+    const { name, skin, dex, types, pool, defaults } = species[key],
+      named = defaults.map((own) => pool.find((move) => move.id === own)?.name);
+    console.log(`${key}: ${name}${skin ? ` / ${skin}` : ''} ${dex} ${types.join('/')}, ${pool.length} moves: ${named.join(', ')}`);
+  }
+}
+
+module.exports = { TOTEMS };
+if (require.main === module) main(process.argv[2]);

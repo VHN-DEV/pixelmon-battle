@@ -87,7 +87,7 @@ function addToAnimData(file, name, anim) {
   let xml = fs.readFileSync(file, 'utf8');
   const nl = xml.includes('\r\n') ? '\r\n' : '\n';
   xml = xml.replace(new RegExp(`\\s*<Anim>\\s*<Name>${name}</Name>[\\s\\S]*?</Anim>`), '');
-  const index = Math.max(...[...xml.matchAll(/<Index>(\d+)<\/Index>/g)].map((m) => +m[1])) + 1;
+  const index = Math.max(-1, ...[...xml.matchAll(/<Index>(\d+)<\/Index>/g)].map((m) => +m[1])) + 1;
   // Some sheets indent with tabs, some with spaces: one level is whatever </Anims> is indented by.
   const close = xml.match(/\r?\n([ \t]+)<\/Anims>/);
   if (!close) throw new Error(`${file}: </Anims> not found`);

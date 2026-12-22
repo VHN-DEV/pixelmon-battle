@@ -291,4 +291,16 @@ module.exports = [
     prelude: [fileOf('40-island-moves', 'prelude.js')],
     edits: require('./40-island-moves/edits'),
   },
+  {
+    name: '41-picture-arenas',
+    summary: 'Six more arenas, each one picture by poke2darena.com (used with permission), wide and upright: a grass stadium, a forest clearing, a deck over the sea, a volcano, an ice rink and the ruins of the Unown.',
+    prelude: [fileOf('41-picture-arenas', 'prelude.js')],
+    edits: require('./41-picture-arenas/edits'),
+  },
+  {
+    name: '42-new-forms',
+    summary: "Alola's Totem Pokémon: their species' sheets under a sprite id of their own, so that they are drawn larger. Gigantamax Cinderace kicks Pyro Ball without a somersault.",
+    prelude: [fileOf('42-new-forms', 'prelude.js')],
+    edits: require('./42-new-forms/edits'),
+  },
 ];

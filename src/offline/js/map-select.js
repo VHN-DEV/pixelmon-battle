@@ -214,13 +214,14 @@ function fitNote(field, mon) {
  * Shows the map: its picture, what is known of it, and your Pokémon to pick from, in the order they go out.
  * @param {import('./map-data.js').BattleMap} map
  * @param {object} choice
+ * @param {import('./arena-floor.js').ArenaFloor} [choice.floor]  what the arena's floor does in this battle, if it does anything
  * @param {string[]} choice.mine   your team's keys, in its order
  * @param {number} choice.count    how many to pick: the first out (two in Doubles), or the four that fight in Pick 4
  * @param {string[]} [choice.foe]  the other team, shown in Pick 4, where nobody is picked for you to start with
  * @param {(key: string) => { name: string, art: Node, mon: { types: string[], dex?: string, flies?: boolean } }} choice.cardOf
  * @returns {Promise<string[] | null>} the ones picked, in order; null: cancelled
  */
-export function introduceMap(map, { mine, count, foe = null, cardOf }) {
+export function introduceMap(map, { floor = null, mine, count, foe = null, cardOf }) {
   const { shade, box } = dialog('mapIntro', `Map ${map.no}: ${map.name}`);
   const picture = element('figure', 'mappic'), image = element('img'), caption = element('figcaption');
   box.style.setProperty('--mc', map.color);
@@ -228,8 +229,9 @@ export function introduceMap(map, { mine, count, foe = null, cardOf }) {
   image.alt = '';
   caption.append(element('b', 'no', `Map ${map.no}`), element('strong', '', map.name), element('span', '', map.region));
   picture.append(image, caption);
-  const info = element('div', 'mapinfo');
-  info.append(element('p', '', map.about), element('span', 'effect' + (map.field ? ' on' : ''), map.field ? `${FIELDS[map.field].icon} Sân có hiệu ứng` : 'Không có hiệu ứng sân'));
+  const info = element('div', 'mapinfo'), effect = map.field ? FIELDS[map.field] : floor;
+  info.append(element('p', '', map.about), element('span', 'effect' + (effect ? ' on' : ''), effect ? `${effect.icon} Sân có hiệu ứng` : 'Không có hiệu ứng sân'));
+  if (floor) info.append(element('p', '', floor.help));
   const choose = element('div', 'mapchoose'), row = element('div', 'row'), buttons = element('div', 'go');
   const go = element('button', 'primary big'), back = element('button', 'ghost', 'Huỷ');
   const chosen = foe ? [] : mine.slice(0, count);
