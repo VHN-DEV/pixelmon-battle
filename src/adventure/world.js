@@ -83,7 +83,13 @@ export const ITEMS = {
   maxrevive: { name: 'Max Revive', kind: 'heal', price: 0, heal: 1, desc: 'Revives a fainted Pokémon with all its HP.' },
   freshwater: { name: 'Fresh Water', kind: 'heal', price: 200, heal: 0.35, desc: 'Cool oasis water. Restores some HP.' },
   hotcocoa: { name: 'Hot Cocoa', kind: 'heal', price: 300, heal: 0.4, desc: "Frostmere's famous cocoa. Restores some HP." },
-  oranberry: { name: 'Oran Berry', kind: 'heal', price: 0, heal: 0.1, desc: 'A small berry. Restores a little HP.' },
+  oranberry: {
+    name: 'Oran Berry',
+    kind: 'heal',
+    price: 0,
+    heal: 0.1,
+    desc: "A small berry. Use it from the Bag to restore a little HP (it can't be held: a Sitrus Berry can).",
+  }, // (forum 2026-12-19 Lost From Light: "Unable to give my Turtwig an Oran Berry")
   sitrusberry: {
     name: 'Sitrus Berry',
     kind: 'heal',

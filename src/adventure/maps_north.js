@@ -1983,9 +1983,12 @@ export default function northMaps({ build, center, mart, gym }) {
     ],
     items: [
       { id: 'maxrepel', x: 25, y: 9, item: 'maxrepel' },
-      { id: 'ultraball', x: 57, y: 22, item: 'ultraball' },
+      { id: 'ultraball', x: 58, y: 19, item: 'ultraball' },
       { id: 'rarecandy', x: 69, y: 21, item: 'rarecandy' },
     ],
+    // (the Ultra Ball was at (57,22), in the cloud pocket under the east lane's end: the lane is its only way in and carries you
+    //  past, "how tf i am supposed to collect this pokeball?", forum 2026-12-20 INDIA56; now beside the lane's end. Same id: a
+    //  save that has it keeps it, the rest can pick it up)
     west: { to: 'mistral', dy: 4 },
     east: { to: 'stormcrest', dy: 6 },
   });

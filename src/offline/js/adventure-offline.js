@@ -122,6 +122,10 @@
   function evolveTo(p, to, notes) {
     const pl = pool(to);
     notes.push({ kind: 'evolve', id: p.id, from: p.key, to });
+    if (p.key === 'nincada' && save.bag.pokeball > 0 && save.party.length < g.D.PARTY_MAX) {   // the shell it leaves is a Shedinja, with a Poké Ball and room for it
+      const shell = newMon('shedinjaNM', p.level, p.shiny ? { shiny: true } : {});
+      bag('pokeball', -1); save.party.push(shell); caught(shell.key); notes.push({ kind: 'shedinja', id: shell.id, key: shell.key });
+    }
     p.key = to; p.moves = p.moves.map(id => (pl.some(x => x.id === id) ? id : pl.find(x => x.name === nm(id))?.id || id));
     caught(to);
   }
@@ -139,7 +143,7 @@
   }
   function giveXp(f, used, notes) {   // those who fought get it all, the rest half (data.js)
     const D = g.D, total = f.foes.reduce((s, e) => s + D.xpYield(e.level, D.stageOf(e.key, g.W.EVOLVE), !!f.trainer), 0);
-    for (const p of save.party) if (p.hp > 0 && p.level < 100 && p.id !== f.caught?.id) grow(p, used.includes(p.id) ? total : Math.max(1, Math.floor(total / 2)), notes);
+    for (const p of [...save.party]) if (p.hp > 0 && p.level < 100 && p.id !== f.caught?.id) grow(p, used.includes(p.id) ? total : Math.max(1, Math.floor(total / 2)), notes);
   }
 
   // ---- what the page asks
@@ -206,7 +210,8 @@
         const id = f.trainer.id, T = g.W.TRAINERS[id], gym = gymOf(id);
         L.money = T.money || 0; save.money += L.money; save.beaten[id] = (save.beaten[id] || 0) + 1;
         if (f.rematch && LEAGUE.includes(id)) {   // the League again after the Hall of Fame, in order (ow.js); beating the Champion starts a new round
-          if (id === LEAGUE[4]) for (const k of LEAGUE) delete save.flags['league2:' + k]; else save.flags['league2:' + id] = true;
+          if (id === LEAGUE[4]) { for (const k of LEAGUE) delete save.flags['league2:' + k]; save.flags.leagueAgain = (+save.flags.leagueAgain || 0) + 1; }   // (counted: the Hall of Fame is owed again, ow.js hofDue)
+          else save.flags['league2:' + id] = true;
         }
         if (gym && !save.badges.includes(gym)) {
           const G = g.W.GYMS[gym]; save.badges.push(gym); L.badge = { gym, name: G.badge };
@@ -522,7 +527,7 @@
     return true;
   }
   // flags the page may not set back (the page sends its whole flags object with each advSave)
-  const OWN = /^(starter$|gift:|aldengift:|aldenDay$|legend:|league2:|symbol:|hook:|hookev:|thread:|berry:|pick:|field:)/;
+  const OWN = /^(starter$|gift:|aldengift:|aldenDay$|legend:|league2:|leagueAgain$|symbol:|hook:|hookev:|thread:|berry:|pick:|field:)/;
 
   // ---- Nuzlocke (docs/adventure/NUZLOCKE.md): one catch per area, fainted is gone, a level cap at the next leader's ace
   const NZ_DEFAULTS = { dupes: true, shiny: true, cap: true };

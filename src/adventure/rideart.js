@@ -99,15 +99,18 @@ export function bikeCanvas(view, spin = 0, flip = false) {
 //     feet: the rider's foot line above the mount's; cut: how much of the rider's legs is not drawn; back: the rider's shift
 //     against the way it faces
 const RIDER_W = 16;
-export function rideScale(boxes) {
+//   land (and the sky): a Pokémon carrying the player over the ground or through the air stands a size up (Sondre 2026-12-19, rides on land: the first sheet showed
+//   Arcanine no bigger than the rider), 3 riders long from the side, 2.2 wide from the front, 34 tall
+export function rideScale(boxes, land = false) {
   // (seen from the side a mount is at least 2.4 riders long, from the front 1.9 wide, and 24 tall)
+  const L = land ? [2.2, 3, 34] : [1.9, 2.4, 24];
   const need = Math.max(
     0,
     ...boxes.map((bodyBox, i) =>
-      bodyBox ? Math.max((RIDER_W * (i % 2 ? 2.4 : 1.9)) / Math.max(1, bodyBox.w), 24 / Math.max(1, bodyBox.h)) : 0,
+      bodyBox ? Math.max((RIDER_W * (i % 2 ? L[1] : L[0])) / Math.max(1, bodyBox.w), L[2] / Math.max(1, bodyBox.h)) : 0,
     ),
   );
-  return need <= 1.1 ? 1 : need <= 1.6 ? 1.5 : 2;
+  return need <= (land ? 0.95 : 1.1) ? 1 : need <= 1.6 ? 1.5 : 2;
 }
 // Which rows of its sheet carry the player facing down, right, up, left (the blind judges, round 4: "in side view Starmie collapses
 // into a thin purple vertical sliver"). A sheet has eight rows: down, down-right, right, up-right, up, up-left, left, down-left. A

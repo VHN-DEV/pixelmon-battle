@@ -2104,7 +2104,7 @@ export function createMenu({ host, getSave, world, roster, iconOf, send, onClose
         );
         const help = makeElement('div', 'am-help');
         help.innerHTML =
-          '<div>Choose a row, then press the new key. <kbd>Enter</kbd> and <kbd>Esc</kbd> always choose and go back.</div><div>The battle keys are set on the battle screen.</div>';
+          '<div>Choose a row, then press the new key. <kbd>Enter</kbd> and <kbd>Esc</kbd> always choose and go back.</div><div>The battle keys are set on the battle screen.</div><div>A controller: on the map the stick or D-pad walks, A chooses, B goes back, Y or Start opens the menu. Its battle buttons, the Poké Ball throw too, are set in a battle: pause (P or Esc), then Keys and controller.</div>'; // (forum 2026-12-19 Blader: "The Xbox or PSN buttons don't show up when trying to remap")
         body.append(help);
         panel.append(body);
         return panel;

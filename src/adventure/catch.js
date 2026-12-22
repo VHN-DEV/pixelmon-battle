@@ -75,6 +75,7 @@ export function throwBall({ canvas, b, foe, W = 1920, ball = 'pokeball', name = 
   // an overlay canvas over the battle's, at up to 2 device pixels per CSS pixel; scale: CSS pixels per battle pixel
   const overlay = document.createElement('canvas'),
     dpr = Math.min(2, devicePixelRatio || 1);
+  overlay.className = 'hl-throw'; // (web/app.js: the battle's end takes it away)
   overlay.width = Math.round(rect.width * dpr);
   overlay.height = Math.round(rect.height * dpr);
   Object.assign(overlay.style, {
@@ -256,7 +257,23 @@ export function throwBall({ canvas, b, foe, W = 1920, ball = 'pokeball', name = 
         );
         if (tick > 70) finish();
       }
-      if (phase) requestAnimationFrame(step);
+      if (phase) requestAnimationFrame(guarded);
+    };
+    const guarded = () => {
+      if (!overlay.isConnected) {
+        phase = null;
+        done(result || { shakes: 0, caught: false });
+        return;
+      }
+      try {
+        step();
+      } catch (e) {
+        console.warn('[throw]', e?.message);
+        phase = null;
+        overlay.remove();
+        foe.alpha = foeAlpha;
+        done(result || { shakes: 0, caught: false });
+      }
     };
     const finish = () => {
       phase = null;
@@ -267,7 +284,7 @@ export function throwBall({ canvas, b, foe, W = 1920, ball = 'pokeball', name = 
       overlay.remove();
       done(result);
     };
-    requestAnimationFrame(step);
+    requestAnimationFrame(guarded);
   });
 }
 

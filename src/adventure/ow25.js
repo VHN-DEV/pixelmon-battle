@@ -360,6 +360,14 @@ export function createOW25(canvas, lostCb) {
       slot.m.material.map.needsUpdate = true;
       slot.m.position.set(Math.round(item.x), 0, item.y + 0.6);
       slot.m.visible = true;
+      // (up in the air, free flight and Fly (ow.js dynItems top): over the trees and roofs, not hidden by what stands south of it)
+      const top = !!item.top;
+      if (slot.top !== top) {
+        slot.top = top;
+        slot.m.renderOrder = top ? 10 : 0;
+        slot.m.material.depthTest = !top;
+        slot.m.material.needsUpdate = true;
+      }
       slot.shadow.visible = !!(item.me || item.person);
       slot.shadow.position.set(item.x + 1, 0.3, item.y);
       used++;

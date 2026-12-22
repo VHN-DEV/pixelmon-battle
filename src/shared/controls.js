@@ -34,6 +34,7 @@ const ACTIONS = [
     ['mega', 'Mega Evolve / Battle Bond'],
     ['spot', 'Doubles: change which fighter you control'],
     ['aim', 'Doubles / Tag Team: change your target (auto, left foe, right foe)'],
+    ['ball', 'Asterra: throw a Poké Ball (wild battles; the last kind you threw)'],
   ],
   // the steering actions, which the controller does with the stick or the D-pad
   STEER = ['up', 'down', 'left', 'right'],
@@ -62,6 +63,7 @@ const ACTIONS = [
     mega: ['m'],
     spot: ['q'],
     aim: ['e'],
+    ball: ['f'],
   },
   // standard gamepad button numbers (12–15: the D-pad)
   DEFAULT_PAD = {
@@ -329,7 +331,7 @@ addEventListener(
   'keydown',
   (event) => {
     if (!waiting) {
-      event.key === 'Escape' && modal && !modal.hidden && closeControls();
+      event.key === 'Escape' && modal && !modal.hidden && (closeControls(), event.stopImmediatePropagation()); // (or a paused battle behind it goes on)
       return;
     }
     (event.preventDefault(), event.stopImmediatePropagation());

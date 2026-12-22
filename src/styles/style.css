@@ -1032,6 +1032,7 @@ body.tallplay #megaBtn { min-width: 0; }
 /* keys and controller (controls.js) */
 .linkbtn { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 #keysModal .sheet { width: min(620px, 100%); }
+#keysModal { z-index: 1500; }   /* (above the Adventure battle's pause veil, which opens it: app.js setPaused) */
 .binds { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
 .binds th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px; }
 .binds th.grp { padding-top: 14px; font-size: 13px; color: inherit; border-bottom: 1px solid var(--line); }

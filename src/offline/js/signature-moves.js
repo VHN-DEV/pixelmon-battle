@@ -28,6 +28,6 @@ export const SIGNATURE_MOVES = {
   'Drum Beating': [812], 'Pyro Ball': [815], 'Snipe Shot': [818], 'Overdrive': [849],
   'Spirit Break': [859, 860, 861], 'False Surrender': [860, 861], 'Meteor Assault': [865], 'No Retreat': [870],
   'Fishious Rend': [882, 883], 'Dragon Darts': [887], 'Psyshield Bash': [899], 'Stone Axe': [900], 'Dire Claw': [903],
-  'Double Shock': [923], 'Armor Cannon': [936], 'Bitter Blade': [937], 'Gigaton Hammer': [959], 'Rage Fist': [979],
+  'Double Shock': [923], 'Armor Cannon': [936], 'Bitter Blade': [937], 'Gigaton Hammer': [959], 'Rage Fist': [57, 979],
   'Kowtow Cleave': [983], 'Ivy Cudgel': [1017], 'Electro Shot': [1018], 'Fickle Beam': [1019],
 };

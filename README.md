@@ -58,7 +58,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │           ├── main.js    Logic trang chính: builder, đội bot, trận đấu, màn lật thẻ, thống kê
 │           ├── royale.js  Logic Battle Royale
 │           ├── adventure.js   Mở Adventure ngay khi vào trang
-│           └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, DexNav, Move Relearner, mọi sự kiện phụ)
+│           └── adventure-offline.js   Server Adventure giả lập trong trình duyệt (lưu vào localStorage): mở cả vùng Asterra (8 gym, Liên đoàn, huyền thoại, thú lang thang, Battle Frontier, DexNav, Move Relearner, bay tự do sau khi thắng Nhà vô địch, mọi sự kiện phụ)
 │
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder
@@ -118,15 +118,15 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 <!-- animations:start -->
 ## Hoạt ảnh của các loài
 
-> Phần này do `npm run animations` sinh ra (2026-12-21), đừng sửa tay.
+> Phần này do `npm run animations` sinh ra (2026-12-22), đừng sửa tay.
 
 Khi đánh, engine dùng 11 hoạt ảnh: `Idle`, `Walk`, `Attack`, `Shoot`, `Charge`, `Swing`, `Double`, `Hop`, `Rotate`, `Hurt`, `Sleep`. Loài thiếu hoạt ảnh nào thì game dùng tạm hoạt ảnh khác (vd. `Attack` thay cho `Shoot`), nên vẫn đánh được nhưng động tác ít đa dạng hơn.
 Loài không có mô hình 3D thì trận có nó chỉ chạy 2D. "Web" là các loài có sẵn trên web; "pmd-sprites" là các loài, dạng và skin bổ sung từ `docs/pmd-sprites`.
 
 | Nhóm | Số bộ hình | Đủ 11 hoạt ảnh | Thiếu | Có mô hình 3D |
 |---|---:|---:|---:|---:|
-| Web: đấu hạng | 305 | 265 | 40 | 235 |
-| Web: Adventure | 228 | 194 | 34 | 1 |
+| Web: đấu hạng | 306 | 265 | 41 | 235 |
+| Web: Adventure | 224 | 191 | 33 | 0 |
 | pmd-sprites: loài | 483 | 398 | 85 | 13 |
 | pmd-sprites: dạng | 184 | 134 | 50 | 0 |
 | pmd-sprites: skin | 554 | 468 | 86 | 1 |
@@ -168,6 +168,7 @@ Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<T�
 | Orthworm | 0968 | Web: đấu hạng | Hurt |  |
 | Pheromosa | 0795 | Web: đấu hạng | Shoot | ✓ |
 | Pinsir | 0127 | Web: đấu hạng | Shoot |  |
+| Primeape | 0057 | Web: đấu hạng | Shoot |  |
 | Sandslash (Alola) | 0028a | Web: đấu hạng | Shoot |  |
 | Scovillain | 0952 | Web: đấu hạng | Shoot |  |
 | Sudowoodo | 0185 | Web: đấu hạng | Shoot | ✓ |
@@ -193,7 +194,6 @@ Bổ sung hoạt ảnh cho một loài: chép các tấm `<Tên>-Anim.png`, `<T�
 | Mienfoo | 0619 | Web: Adventure | Shoot |  |
 | Pawniard | 0624 | Web: Adventure | Shoot |  |
 | Pichu | 0172 | Web: Adventure | Shoot |  |
-| Primeape | 0057 | Web: Adventure | Shoot |  |
 | Raboot | 0814 | Web: Adventure | Shoot |  |
 | Ralts | 0280 | Web: Adventure | Shoot |  |
 | Riolu | 0447 | Web: Adventure | Shoot |  |
@@ -441,9 +441,9 @@ Abomasnow `0460` · Absol `0359` · Accelgor `0617` · Aegislash `0681` · Aerod
 
 </details>
 
-<details><summary>Đủ 11 hoạt ảnh · Web: Adventure (194)</summary>
+<details><summary>Đủ 11 hoạt ảnh · Web: Adventure (191)</summary>
 
-Abra `0063` · Amaura `0698` · Anorith `0347` · Archen `0566` · Aron `0304` · Axew `0610` · Bagon `0371` · Baltoy `0343` · Barboach `0339` · Bayleef `0153` · Bonsly `0438` · Bronzor `0436` · Budew `0406` · Buneary `0427` · Burmy `0412` · Carvanha `0318` · Caterpie `0010` · Charcadet `0935` · Charmeleon `0005` · Chespin `0650` · Chikorita `0152` · Chimchar `0390` · Chinchou `0170` · Cleffa `0173` · Combusken `0256` · Corphish `0341` · Corvisquire `0822` · Croagunk `0453` · Croconaw `0159` · Cutiefly `0742` · Cyndaquil `0155` · Dartrix `0723` · Deino `0633` · Dewott `0502` · Doublade `0680` · Drakloak `0886` · Dratini `0147` · Dreepy `0885` · Drilbur `0529` · Drizzile `0817` · Drowzee `0096` · Duskull `0355` · Eelektrik `0603` · Eevee `0133` · Electrike `0309` · Elekid `0239` · Entei `0244` · Exeggcute `0102` · Fennekin `0653` · Flaaffy `0180` · Flabébé `0669` · Fletchinder `0662` · Fletchling `0661` · Fraxure `0611` · Froakie `0656` · Frogadier `0657` · Gabite `0444` · Gastly `0092` · Geodude `0074` · Gible `0443` · Gligar `0207` · Golbat `0042` · Goomy `0704` · Grimer `0088` · Grookey `0810` · Grotle `0388` · Grovyle `0253` · Growlithe `0058` · Hakamo-o `0783` · Haunter `0093` · Honedge `0679` · Horsea `0116` · Houndour `0228` · Impidimp `0859` · Inkay `0686` · Ivysaur `0002` · Jangmo-o `0782` · Kadabra `0064` · Klang `0600` · Klink `0599` · Koffing `0109` · Krabby `0098` · Krokorok `0552` · Lampent `0608` · Larvesta `0636` · Larvitar `0246` · Litleo `0667` · Litten `0725` · Lombre `0271` · Lotad `0270` · Loudred `0294` · Luxio `0404` · Machop `0066` · Magby `0240` · Magnemite `0081` · Makuhita `0296` · Mantyke `0458` · Mareep `0179` · Marshtomp `0259` · Meowth `0052` · Metang `0375` · Metapod `0011` · Mime Jr. `0439` · Monferno `0391` · Morgrem `0860` · Mudkip `0258` · Munchlax `0446` · Murkrow `0198` · Nidoran-F `0029` · Nidoran-M `0032` · Nidorina `0030` · Nidorino `0033` · Nincada `0290` · Noibat `0714` · Numel `0322` · Nuzleaf `0274` · Omanyte `0138` · Oshawott `0501` · Palpitoad `0536` · Panpour `0515` · Phanpy `0231` · Pidgeotto `0017` · Pidgey `0016` · Pidove `0519` · Piplup `0393` · Poliwag `0060` · Poliwhirl `0061` · Poochyena `0261` · Porygon `0137` · Prinplup `0394` · Pumpkaboo `0710` · Pupitar `0247` · Quilava `0156` · Quilladin `0651` · Raikou `0243` · Rattata `0019` · Rayquaza `0384` · Rhyhorn `0111` · Rockruff `0744` · Rookidee `0821` · Roselia `0315` · Rowlet `0722` · Rufflet `0627` · Sandile `0551` · Seadra `0117` · Sealeo `0364` · Seedot `0273` · Seel `0086` · Shelgon `0372` · Shellder `0090` · Shellos `0422` · Shinx `0403` · Shroomish `0285` · Skitty `0300` · Skorupi `0451` · Slakoth `0287` · Sliggoo `0705` · Slowpoke `0079` · Smoochum `0238` · Snorunt `0361` · Sobble `0816` · Spheal `0363` · Stantler `0234` · Staravia `0397` · Starly `0396` · Staryu `0120` · Suicune `0245` · Surskit `0283` · Swablu `0333` · Swinub `0220` · Taillow `0276` · Tentacool `0072` · Thwackey `0811` · Torchic `0255` · Torracat `0726` · Totodile `0158` · Toxel `0848` · Trapinch `0328` · Turtwig `0387` · Tyrunt `0696` · Vanillish `0583` · Vanillite `0582` · Vibrava `0329` · Vigoroth `0288` · Vulpix `0037` · Wailmer `0320` · Wartortle `0008` · Whismur `0293` · Wimpod `0767` · Wingull `0278` · Wynaut `0360` · Yamask `0562` · Zorua `0570` · Zubat `0041`
+Abra `0063` · Amaura `0698` · Anorith `0347` · Archen `0566` · Aron `0304` · Axew `0610` · Bagon `0371` · Baltoy `0343` · Barboach `0339` · Bayleef `0153` · Bonsly `0438` · Bronzor `0436` · Budew `0406` · Buneary `0427` · Burmy `0412` · Carvanha `0318` · Caterpie `0010` · Charcadet `0935` · Charmeleon `0005` · Chespin `0650` · Chikorita `0152` · Chimchar `0390` · Chinchou `0170` · Cleffa `0173` · Combusken `0256` · Corphish `0341` · Corvisquire `0822` · Croagunk `0453` · Croconaw `0159` · Cutiefly `0742` · Cyndaquil `0155` · Dartrix `0723` · Deino `0633` · Dewott `0502` · Doublade `0680` · Drakloak `0886` · Dratini `0147` · Dreepy `0885` · Drilbur `0529` · Drizzile `0817` · Drowzee `0096` · Duskull `0355` · Eelektrik `0603` · Eevee `0133` · Electrike `0309` · Elekid `0239` · Exeggcute `0102` · Fennekin `0653` · Flaaffy `0180` · Flabébé `0669` · Fletchinder `0662` · Fletchling `0661` · Fraxure `0611` · Froakie `0656` · Frogadier `0657` · Gabite `0444` · Gastly `0092` · Geodude `0074` · Gible `0443` · Gligar `0207` · Golbat `0042` · Goomy `0704` · Grimer `0088` · Grookey `0810` · Grotle `0388` · Grovyle `0253` · Growlithe `0058` · Hakamo-o `0783` · Haunter `0093` · Honedge `0679` · Horsea `0116` · Houndour `0228` · Impidimp `0859` · Inkay `0686` · Ivysaur `0002` · Jangmo-o `0782` · Kadabra `0064` · Klang `0600` · Klink `0599` · Koffing `0109` · Krabby `0098` · Krokorok `0552` · Lampent `0608` · Larvesta `0636` · Larvitar `0246` · Litleo `0667` · Litten `0725` · Lombre `0271` · Lotad `0270` · Loudred `0294` · Luxio `0404` · Machop `0066` · Magby `0240` · Magnemite `0081` · Makuhita `0296` · Mantyke `0458` · Mareep `0179` · Marshtomp `0259` · Meowth `0052` · Metang `0375` · Metapod `0011` · Mime Jr. `0439` · Monferno `0391` · Morgrem `0860` · Mudkip `0258` · Munchlax `0446` · Murkrow `0198` · Nidoran-F `0029` · Nidoran-M `0032` · Nidorina `0030` · Nidorino `0033` · Nincada `0290` · Noibat `0714` · Numel `0322` · Nuzleaf `0274` · Omanyte `0138` · Oshawott `0501` · Palpitoad `0536` · Panpour `0515` · Phanpy `0231` · Pidgeotto `0017` · Pidgey `0016` · Pidove `0519` · Piplup `0393` · Poliwag `0060` · Poliwhirl `0061` · Poochyena `0261` · Porygon `0137` · Prinplup `0394` · Pumpkaboo `0710` · Pupitar `0247` · Quilava `0156` · Quilladin `0651` · Rattata `0019` · Rayquaza `0384` · Rhyhorn `0111` · Rockruff `0744` · Rookidee `0821` · Roselia `0315` · Rowlet `0722` · Rufflet `0627` · Sandile `0551` · Seadra `0117` · Sealeo `0364` · Seedot `0273` · Seel `0086` · Shelgon `0372` · Shellder `0090` · Shellos `0422` · Shinx `0403` · Shroomish `0285` · Skitty `0300` · Skorupi `0451` · Slakoth `0287` · Sliggoo `0705` · Slowpoke `0079` · Smoochum `0238` · Snorunt `0361` · Sobble `0816` · Spheal `0363` · Stantler `0234` · Staravia `0397` · Starly `0396` · Staryu `0120` · Surskit `0283` · Swablu `0333` · Swinub `0220` · Taillow `0276` · Tentacool `0072` · Thwackey `0811` · Torchic `0255` · Torracat `0726` · Totodile `0158` · Toxel `0848` · Trapinch `0328` · Turtwig `0387` · Tyrunt `0696` · Vanillish `0583` · Vanillite `0582` · Vibrava `0329` · Vigoroth `0288` · Vulpix `0037` · Wailmer `0320` · Wartortle `0008` · Whismur `0293` · Wimpod `0767` · Wingull `0278` · Wynaut `0360` · Yamask `0562` · Zorua `0570` · Zubat `0041`
 
 </details>
 

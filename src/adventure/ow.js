@@ -154,6 +154,39 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   let anims = null,
     follow = { trail: [], x: 0, y: 0, dir: 0, t: 0, key: null, walk: null, idle: null, moving: false };
   // the engine's sheets plus the adventure's own species (web/adventure/anims.json: first and middle stages), so a Pidove follows too
+  // (seat overrides, Sondre 2026-12-20: "an agent that individually judges each trainer and pokemon ride position": where the
+  //  judges found the computed seat wrong, web/adventure/rideseats.json moves it for that mount, facing and look ("*": every look):
+  //  dx along, dy down (sinks), order 'rider' or 'mount' drawn first. A pairing without an entry sits where rideSeat puts it)
+  let SEATS = {};
+  fetch('/adventure/rideseats.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((j) => {
+      SEATS = j?.seats || {};
+    })
+    .catch(() => {});
+  // the back of every mount, marked (Sondre 2026-12-20: "All pokemon should have their back positioned and marked and the trainer
+  // should be place on top of that"): web/adventure/rideanchors.json, made by tools/rideanchors.mjs and checked frame by frame by
+  // the judges. anchors["<key>:<anim>"] = { faces: { down: row, ... }, rows: { <row>: [[x, y, x0, x1] per frame] } } in the
+  // sheet's own pixels: (x, y) the seat on top of the back, x0..x1 the stretch of back it spans. The rider's hips go there.
+  let ANCH = {},
+    noAnchor = /[?&]noanchor=1/.test(location.search);
+  fetch('/adventure/rideanchors.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((j) => {
+      ANCH = j?.anchors || {};
+    })
+    .catch(() => {}); // (?noanchor=1: the old pixel-searched seats, to compare)
+  const anchorKey = (A) => `${String(A?.key || '').replace(/~fly$/, '')}:${A?.anim || 'Walk'}`;
+  const anchorOf = (A, row, fi) => (noAnchor ? null : ANCH[anchorKey(A)]?.rows?.[row]?.[fi] || null);
+  let lastGeo = null;
+  const lookOf = (img) =>
+    decodeURIComponent(
+      String(img?.src || '')
+        .split('/')
+        .pop()
+        .split('?')[0],
+    ).replace(/\.png$/, '');
+  const seatFix = (A, img, face) => SEATS[`${A?.key}:${face}:${lookOf(img)}`] || SEATS[`${A?.key}:${face}:*`] || null;
   Promise.all([
     fetch('assets/sprites/anims.json').then((response) => response.json()),
     fetch('/adventure/anims.json')
@@ -896,6 +929,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   /** Walking into a visible wild Pokémon (near, or one within 18 px) starts its battle; true when one was there. */
   function touchWild(near = null) {
+    if (soar && !near) return false; // (flying freely: the wild Pokémon below don't reach you)
     const wild = near || people.find((person) => person.wildMon && Math.hypot(person.px - player.x, person.py - player.y) < 18);
     if (!wild) return false;
     if (!healthy().length) {
@@ -1167,7 +1201,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       while (queue.length) {
         const [x, y] = queue.shift(),
           w = map.warpAt(x, y);
-        if (w && !(w.beaten && [].concat(w.beaten).some((id) => !save?.beaten?.[id]))) return true; // (a warp still shut before its battle is no way out, 2026-12-18)
+        if (w && !beatenShut(w)) return true; // (a warp still shut before its battle is no way out, 2026-12-18)
         player.x = x * T + T / 2;
         player.y = y * T + T - 3; // (Saltreach's water steps depend on where you step from)
         for (const [dx, dy] of [
@@ -1198,6 +1232,15 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // the Hall of Fame is owed after a win over Calder: the first, or a League rerun's (the server counts those in flags.leagueAgain).
   // Alden stood in the Champion's room from the first win on, so on a rerun you could walk past Calder to him and have the Hall of
   // Fame again with no battle (forum 2026-12-20, Nacho: "If you dodge the champion and talk to the professor, you can pass the league")
+  // a warp shut until its battle is won (w.beaten). On a League rerun (after the Hall of Fame) the Elite Four's doors want this round's
+  // win (league2:<id>, the server's), not the first one: the halls stood open on a rerun, so you could walk past the Four to Calder,
+  // who only battles after all four this round, and the Champion's room has no way back (forum 2026-12-20/21, ~15 players stuck)
+  const LEAGUE_IDS = ['elite_petra', 'elite_morrow', 'elite_bryn', 'elite_ottilie', 'champion_calder'];
+  const beatenShut = (w) =>
+    !!w.beaten &&
+    []
+      .concat(w.beaten)
+      .some((id) => !save?.beaten?.[id] || (!!save?.flags?.hallOfFame && LEAGUE_IDS.includes(id) && !save.flags['league2:' + id]));
   const hofDue = () =>
     !!save?.beaten?.champion_calder &&
     !Object.keys(save.flags || {}).some((k) => k.startsWith('league2:')) &&
@@ -1996,7 +2039,13 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     while (map.switches && count < map.switches.length && save?.flags?.[`${map.id}:switch${count}`]) count++;
     return count;
   };
-  const bridgeUp = () => !!map.switches && switchesDown() === map.switches.length;
+  // (and for good once the gym's leader is beaten: the leader's platform is reached over the bridge, and a save that lost its switch
+  //  flags left the winner on the platform with the bridge sunk, "cant get out of gym after beating leader", malfak 2026-12-19)
+  const leaderDone = () => {
+    const g = world.GYMS?.[map.id.replace(/_gym.*$/, '')];
+    return !!(g && save?.beaten?.[g.leader]);
+  };
+  const bridgeUp = () => !!map.switches && (switchesDown() === map.switches.length || leaderDone());
   const pitOpenAt = (x, y) => {
     const stoneIndex = map.pitTiles?.get(`${x},${y}`);
     return stoneIndex != null && stoneOpen(stoneIndex);
@@ -2345,6 +2394,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
    * crosses map edges, takes warps, hops ledges, pushes boulders, offers to surf and dive, counts steps and starts wild battles.
    */
   function stepPlayer() {
+    if (soar) {
+      const v = wantedDirection();
+      player.moving = false;
+      if (v && !soar.busy) soarStep(v);
+      return;
+    }
     if (steamJump()) return;
     const under = laneDir(tileOf(player.x), tileOf(player.y)) || map.at(tileOf(player.x), tileOf(player.y));
     if (PUSH[under] && !(under === 'v' && !laneDir(tileOf(player.x), tileOf(player.y)))) {
@@ -2396,9 +2451,27 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     const canBike = save.bag?.bicycle > 0 && bikeOk();
     if (riding && (!canBike || player.surf)) riding = false; // (off the bike indoors, in a cave, on the water)   // (the Bicycle: running is twice as fast outdoors)
+    // (riding a Pokémon, Sondre 2026-12-19: "Movement speed based on the pokemon's speed": from the species' base Speed, so a run
+    //  goes the same every time; land and the Cloudway 2.0 (running) at 50 or less up to 3.5 at 130, the bike being 3.2; the water 1.5 to 2.4)
+    const landKey = mountKey('land'),
+      flyKey = map.biome === 'sky' && rideArt && rideSheet(carrier('flying')) ? carrier('flying') : null,
+      swimKey = player.surf && rideArt && rideSheet(carrier('water')) ? carrier('water') : null;
     const sp0 =
-      (player.surf ? SURF : riding && canBike ? RUN * 1.6 : wantRun() ? (canBike && !bikeOff ? RUN * 1.6 : RUN) : WALK) *
-      Math.min(1, Math.hypot(steer.x, steer.y));
+      (player.surf
+        ? swimKey
+          ? rideSpeed(swimKey, SURF, 2.4)
+          : SURF
+        : flyKey
+          ? rideSpeed(flyKey, RUN, 3.5)
+          : landKey
+            ? rideSpeed(landKey, RUN, 3.5)
+            : riding && canBike
+              ? RUN * 1.6
+              : wantRun()
+                ? canBike && !bikeOff
+                  ? RUN * 1.6
+                  : RUN
+                : WALK) * Math.min(1, Math.hypot(steer.x, steer.y));
     player.wantSp = sp0 / (player.surf ? SURF : WALK);
     const speed = dnHide && player.wantSp <= 1.05 && dnDist() <= DEXNAV.sneak ? sp0 * 0.5 : sp0; // (the DexNav: near its hidden Pokémon walking slows to a creep)   // (riding: Use the Bicycle in the bag; Discord 2026-12-02, TheSwift: the bike seemed not to work, it only sped up a held Run)
     player.face = Math.abs(steer.x) > Math.abs(steer.y) * 1.05 ? (steer.x > 0 ? 'right' : 'left') : steer.y > 0 ? 'down' : 'up';
@@ -2549,7 +2622,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         warp &&
         ((warp.needs && !canField(warp.needs)) ||
           (warp.badges && (save.badges?.length || 0) < warp.badges) ||
-          (warp.beaten && [].concat(warp.beaten).some((id) => !save.beaten?.[id])) ||
+          beatenShut(warp) ||
           (warp.flag && !save.flags?.[warp.flag]))
       ) {
         player.y -= DIRV[player.face][1] * 6;
@@ -2919,6 +2992,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
    * follower, an area hook's spot, a bell, a wheel, a sign, fishing, or cutting a tree or smashing a rock.
    */
   function interact() {
+    if (soar) {
+      land();
+      return;
+    } // (flying freely: A comes down)
     const [dx, dy] = DIRV[player.face],
       tx = tileOf(player.x + dx * 11),
       ty = tileOf(player.y - 3 + dy * 11);
@@ -3068,14 +3145,17 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
             return;
           }
           if (LEAGUE.slice(0, leagueIndex).some((id) => !save.flags['league2:' + id])) {
+            // (skipped someone this round: back to the lobby, never stuck in a hall with no way out)
             await sayP(
               [
                 leagueIndex === 4
                   ? 'A Champion faces the Elite Four first. Every time.'
                   : 'The League is fought in order, Champion. Start with Petra.',
+                'The guards will see you back down to the lobby.',
               ],
               who,
             );
+            warpTo('crownspire', 15, 3, 'down');
             return;
           }
           await sayP(
@@ -3299,7 +3379,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     sendMsg({ t: 'advRelearn', move: mv, id: mon.id, forget });
     await waitSave();
     const now = save.party.find((p) => p.id === mon.id);
-    if (!now?.moves?.includes(mv)) {
+    if (!now?.moves?.some((id) => moveName(id) === moveName(mv))) {
+      // (by name: the server keeps its own id for the move)
       await sayP([`Hm... ${monName(mon)} couldn't remember it. Its moves are as they were.`], who);
       return;
     }
@@ -3317,6 +3398,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   }
   // a trainer sees the player: "!", walks up, talks, battles
   function sight() {
+    if (soar) return false; // (no trainer sees you up there)
     for (const trainer of people) {
       if (
         !trainer.trainer ||
@@ -5916,12 +5998,23 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // view sorts them in with the painter's own (art.items); the 2.5D view (ow25.js) stands each on a card at x (h, w: its box)
   // (view is not used here: everything is added, on screen or not)
   function dynItems(items, view) {
-    items.push({ y: player.y, x: player.x, h: 40, w: 40, me: true, draw: (context) => drawPlayer(context) });
+    const up = soar || flyLift;
+    if (up && !player.hide) items.push({ y: player.y - 0.2, x: player.x, h: 8, w: 72, flat: true, draw: (c) => airShadow(c, up.h) }); // (on the ground, under the trees)
+    items.push({
+      y: player.y,
+      x: player.x,
+      h: up ? 40 + 200 : 40,
+      w: up ? 120 : 40,
+      me: !up,
+      top: !!up,
+      draw: (context) => drawPlayer(context),
+    }); // (top: up in the air, over the trees and roofs)
     if (player.rod && !player.hide)
       items.push({ y: player.y + (player.face === 'up' ? -0.5 : 0.5), x: player.x, h: 40, w: 64, draw: (context) => drawRod(context) }); // (fishing: the rod and its float, behind the player when facing the water up)
     if (
       !player.hide &&
       !player.surf &&
+      !soar &&
       follow.key &&
       !follow.away &&
       !map.noFollow &&
@@ -6231,7 +6324,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ctx.ellipse(x + 1, y, 7, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
     };
-    if (!player.surf && !player.hide) shadow(player.x, player.y);
+    if (!player.surf && !player.hide && !soar && !flyLift) shadow(player.x, player.y);
     for (const person of people) shadow(person.px, person.py);
     const items = art.items.filter(
       (item) =>
@@ -6239,7 +6332,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         (item.y > view.y0 - 4 && item.y - (item.h || 80) < view.y1 && (item.x == null || (item.x > view.x0 - 60 && item.x < view.x1 + 60))),
     ); // (y < 0: flat things on the ground, drawn first)
     dynItems(items, view);
-    items.sort((a, b) => a.y - b.y);
+    items.sort((a, b) => (a.top ? 1 : 0) - (b.top ? 1 : 0) || a.y - b.y);
     // behind something tall (a well, a pillar, a palm) the player is hidden, and shows through as a soft pale shape, only where they
     // are covered. The thing itself stays whole: it used to fade to half, which read as a ghost of a prop (the blind judges, 2026-12-06).
     const px0 = player.x - 9,
@@ -6248,7 +6341,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       py1 = player.y + 1,
       covering = [];
     for (const item of items) {
-      if (!player.hide && item.y > player.y + 1 && (item.oh || item.h || 0) > 18 && item.x != null) {
+      if (!player.hide && !soar && item.y > player.y + 1 && (item.oh || item.h || 0) > 18 && item.x != null) {
         const halfW = (item.w || 28) / 2,
           top = item.y - (item.oh || item.h),
           overlap = Math.min(py1, item.y) - Math.max(py0, top);
@@ -6880,7 +6973,65 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       rideArt = rideModule;
     })
     .catch(() => {});
-  const carrier = (type) => healthy().find((mon) => roster?.[mon.key]?.types?.includes(type))?.key || null; // (only one that can still go: "the player rides Crobat while its party chip shows it fainted", the blind judges, round 4. With none left the raft or the cloud carries the player, who is already out there)
+  let rideForce = null; // (debug, tools/ridesheet.mjs: { surf, fly, land } species keys that carry the player whatever the party)
+  const rideSpeed = (key, lo, hi) => lo + (hi - lo) * Math.max(0, Math.min(1, ((roster?.[key]?.stats?.spe ?? 50) - 50) / 80));
+  // (a mount too big to carry anyone on screen, Wailord: its sheet is several screens tall; the raft instead)
+  // (and one with no back to sit on, all head: too small to ride, Sondre 2026-12-20: "If that's the case then the pokemon is most likely too small";
+  //  the next fitting party member carries the player, or the raft / cloud as for Wailord)
+  const NOBACK = new Set([
+      'noibat',
+      'oshawott',
+      'lombre',
+      'ludicoloNM', // (and all head or a ball, or the rider would cover it, Sondre 2026-12-20: "All")
+      'poliwag',
+      'poliwhirl',
+      'panpour',
+      'piplup',
+      'tympole',
+      'spheal',
+      'fletchling',
+      'starly',
+      'togetic',
+      'shellos',
+      'masquerain',
+      'surskit',
+      'drakloak',
+      'froakie',
+      'pichu',
+      'mudkip',
+      'carvanha',
+      'wishiwashi',
+      'barboach',
+      'corvisquire',
+    ]),
+    NORIDE = new Set(['wailord', ...NOBACK]);
+  const rideSheet = (key) => {
+    if (NOBACK.has(key)) return null;
+    const A = key && mountSheet(key);
+    if (!A) return null;
+    const R = rideOf(A, true);
+    return Math.max(...R.boxes.map((b) => b.h)) * R.s <= 160 ? A : null;
+  }; // (Wailord 292 px; the next tallest, Gyarados, 107)
+  const airSheet = (key) => {
+    if (NOBACK.has(key)) return null;
+    const A = key && flySheet(key);
+    if (!A) return null;
+    const R = rideOf(A, true);
+    return Math.max(...R.boxes.map((b) => b.h)) * R.s <= 160 ? A : rideSheet(key);
+  }; // (the flyer as drawn in the air)
+  let rideAir = false; // (drawRide: in the air the wings beat with time, not with the ground covered)
+  const mountKey = (kind) =>
+    kind === 'land' && rideForce?.land && !player.surf && map?.biome !== 'sky' && bikeOk() && rideArt && rideSheet(rideForce.land)
+      ? rideForce.land
+      : null; // (for now only the debug ride; the Ride Saddle comes with the rest)
+  let flyLift = null; // (Fly: the flyer climbing out of sight, then coming down in the town: { h } px above the ground)
+  // (flying: one with a flight pose first, Sondre 2026-12-20: "free flight uses the next party member with a flight pose"; the rest still Fly to towns)
+  const carrier = (type) =>
+    (type === 'water' ? rideForce?.surf : type === 'flying' ? rideForce?.fly : null) ||
+    (type === 'flying' && healthy().find((p) => roster?.[p.key]?.types?.includes(type) && flyPose(p.key) && !NORIDE.has(p.key))?.key) ||
+    healthy().find((p) => roster?.[p.key]?.types?.includes(type) && !NORIDE.has(p.key))?.key ||
+    healthy().find((mon) => roster?.[mon.key]?.types?.includes(type))?.key ||
+    null; // (one that fits first; else the first, drawn as the raft / cloud)   // (only one that can still go: "the player rides Crobat while its party chip shows it fainted", the blind judges, round 4. With none left the raft or the cloud carries the player, who is already out there)
   // a mount's Walk sheet (its Idle one if it has none), loaded on the first ask; null until it is in
   const mountSheet = (key) => {
     const dex = ownDex(roster?.[key]?.dex);
@@ -6888,16 +7039,120 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     const sheetKey = key + ':Walk';
     if (!(sheetKey in monSheets)) {
       monSheets[sheetKey] = null;
-      const animSheet = anims[dex].anims.Walk || anims[dex].anims.Idle;
+      const an = anims[dex].anims.Walk ? 'Walk' : 'Idle',
+        animSheet = anims[dex].anims[an];
       if (animSheet)
         loadImg(`assets/sprites/${dex}/${animSheet.file}`).then((img) => {
-          monSheets[sheetKey] = { img, ...animSheet };
+          monSheets[sheetKey] = { img, ...animSheet, key, anim: an };
         });
     }
     return monSheets[sheetKey]?.img ? monSheets[sheetKey] : null;
   };
   // (the row of a PMD sheet that faces each way)
   const FACE_ROW = { down: 0, right: 2, up: 4, left: 6 };
+  // in the air (Sondre 2026-12-20, free flight: "looks very poor with the trainer and pokemon sprite"): the flyer in a flying pose,
+  // its own animation where the sheet has one (Hover, FlapAround's first two frames per row; a few species name theirs, FLY_ANIM), or its walk where it flies when it walks (AIRWALK); none else. The seat
+  // overrides for it go by "<key>~fly" (web/adventure/rideseats.json), and "<key>~fly" { anim } there names another animation
+  const FLY_ANIM = { dragonite: 'Special0', dragoniteL: 'Special0', salamence: 'Float', talonflame: 'Walk' }; // (Talonflame's Hover spins it round in every row, its Walk already flies; Salamence's Float glides, wings out; Pikachu's and Delibird's lie in water, so Float is not taken by default)
+  // (these fly when they walk: their walk is their flight. The rest without a flight animation get no flying pose, and no fake one)
+  const AIRWALK = new Set([
+    'crobat',
+    'golbat',
+    'zubat',
+    'articunoRG',
+    'articunoGRG',
+    'moltresRG',
+    'moltresGRG',
+    'pelipperNM',
+    'sigilyph',
+    'hydreigon',
+    'volcarona',
+    'dragapultL',
+    'ironJugulis',
+    'raichuAlola',
+    'rayquaza',
+    'vibrava',
+    'flygonNM',
+  ]);
+  const flyPose = (key) => {
+    const dex = ownDex(roster?.[key]?.dex),
+      an = anims?.[dex]?.anims;
+    return !!an && (AIRWALK.has(key) || [SEATS[`${key}~fly`]?.anim, FLY_ANIM[key], 'Hover', 'FlapAround'].some((n) => n && an[n]));
+  };
+  // (one sheet from two animations, Sondre 2026-12-20 for Salamence: "Use Hop's airborne frames (1–4) for the front and back flying
+  //  views, and Float for the sides": Float glides side-on in every row, Hop spreads the wings in all eight. Float's frames as they
+  //  are; Hop's airborne ones in the down and up rows, centred and standing on the line Float's body ends on, so it does not jump)
+  const FLY_MIX = { salamence: { side: 'Float', ends: 'Hop', frames: [1, 2, 3, 4] } };
+  const mixSheet = (key, dex, an) => {
+    const X = FLY_MIX[key],
+      S = an[X.side],
+      E = an[X.ends],
+      ck = key + ':' + X.side + X.ends;
+    if (!S || !E) return null;
+    if (!(ck in monSheets)) {
+      monSheets[ck] = null;
+      Promise.all([loadImg(`assets/sprites/${dex}/${S.file}`), loadImg(`assets/sprites/${dex}/${E.file}`)]).then(([si, ei]) => {
+        const n = S.durations.length,
+          W = Math.max(S.w, E.w),
+          H = Math.max(S.h, E.h),
+          cv = Object.assign(document.createElement('canvas'), { width: W * n, height: H * 8 }),
+          g = cv.getContext('2d');
+        const box = (img, sx, sy, fw, fh) => {
+          const t = Object.assign(document.createElement('canvas'), { width: fw, height: fh }),
+            tg = t.getContext('2d', { willReadFrequently: true });
+          tg.drawImage(img, sx, sy, fw, fh, 0, 0, fw, fh);
+          const d = tg.getImageData(0, 0, fw, fh).data;
+          let x0 = fw,
+            y0 = fh,
+            x1 = -1,
+            y1 = -1;
+          for (let y = 0; y < fh; y++)
+            for (let x = 0; x < fw; x++)
+              if (d[(y * fw + x) * 4 + 3] > 0) {
+                x0 = Math.min(x0, x);
+                x1 = Math.max(x1, x);
+                y0 = Math.min(y0, y);
+                y1 = Math.max(y1, y);
+              }
+          return x1 < 0 ? null : { t, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+        };
+        const ox = Math.floor((W - S.w) / 2),
+          oy = Math.floor((H - S.h) / 2),
+          b0 = box(si, 0, 0, S.w, S.h),
+          floor = oy + (b0 ? b0.y0 + b0.h : S.h);
+        for (let r = 0; r < 8; r++)
+          for (let f = 0; f < n; f++) {
+            if (r !== 0 && r !== 4) {
+              g.drawImage(si, f * S.w, r * S.h, S.w, S.h, f * W + ox, r * H + oy, S.w, S.h);
+              continue;
+            }
+            const b = box(ei, X.frames[f % X.frames.length] * E.w, r * E.h, E.w, E.h);
+            if (b) g.drawImage(b.t, b.x0, b.y0, b.w, b.h, f * W + Math.round((W - b.w) / 2), r * H + Math.max(0, floor - b.h), b.w, b.h);
+          }
+        monSheets[ck] = { img: cv, w: W, h: H, durations: S.durations, key: key + '~fly', anim: X.side + X.ends };
+      });
+    }
+    return monSheets[ck]?.img ? monSheets[ck] : null;
+  };
+  const flySheet = (key) => {
+    const dex = ownDex(roster?.[key]?.dex);
+    if (!dex || !anims?.[dex]) return null;
+    const an = anims[dex].anims;
+    if (FLY_MIX[key]) return mixSheet(key, dex, an);
+    const name = [SEATS[`${key}~fly`]?.anim, FLY_ANIM[key], 'Hover', 'FlapAround'].find((n) => n && an[n]);
+    if (!name) return AIRWALK.has(key) ? mountSheet(key) : null;
+    const ck = key + ':' + name;
+    // (FlapAround turns on the spot, wings folded then spread, two frames per direction from the row's own: those first two are a flap
+    //  facing that row's way, Pidgeot's only flight in the sprite set)
+    if (!(ck in monSheets)) {
+      monSheets[ck] = null;
+      const A = name === 'FlapAround' ? { ...an[name], durations: [6, 6] } : an[name];
+      loadImg(`assets/sprites/${dex}/${A.file}`).then((img) => {
+        monSheets[ck] = { img, ...A, key: key + '~fly', anim: name };
+      });
+    }
+    return monSheets[ck]?.img ? monSheets[ck] : null;
+  };
   // (the blind judges, 2026-12-06: the surf mount "a tiny icon-sized sprite at the player's waist", the flyer "a tan oval". A mount is
   //  drawn at the size that carries a person and the rider sits on it: the numbers are rideart.js ridePlan, seen offline first)
   const wideOf = (animSheet) => {
@@ -6968,10 +7223,12 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       return (animSheet.backs = []);
     }
   };
+  let rideStep = null; // (debug, tools/ridesheet.mjs: which step of its walk a mount shows)
   // (each facing row of a mount's sheet as a box: its width, height, feet and back line; rideart.js picks the rows a rider
   //  uses and the scale. Kept on the sheet)
-  const rideOf = (animSheet) => {
-    if (animSheet.ride) return animSheet.ride;
+  const rideOf = (animSheet, land = false) => {
+    const rk = land ? 'rideL' : 'ride';
+    if (animSheet[rk]) return animSheet[rk];
     const allRows = [0, 1, 2, 3, 4, 5, 6, 7].map((row) => {
       const feetAt = feetY(animSheet, row);
       return {
@@ -6984,22 +7241,309 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       };
     });
     const boxes = rideArt.rideRows(allRows).map((row) => allRows[row]);
-    return (animSheet.ride = { s: rideArt.rideScale(boxes), boxes });
+    return (animSheet[rk] = { s: rideArt.rideScale(boxes, land), boxes });
   };
+  // Seating the rider (Sondre 2026-12-20: "no clear gaps between the pokemon and the trainer sprite"): from the pixels of both
+  // sprites, frame by frame. The rider's hip columns (32 x 32 strip, feet on row 30; rows HIP_V-3..HIP_V) each come down onto the
+  // mount's own outline in that column, 2 px into it; where along the back is chosen once per mount and facing over its whole walk,
+  // on the flattest stretch (least of the rider sunk into a raised head or neck) near the usual seat behind the shoulders.
+  const HIP_V = 26,
+    SINK_IN = 1,
+    FACE_V = 18; // (FACE_V: rows 0-17 of the rider, the face and the collar, always show facing down; counted from the head's top it was mostly hair on a tall hairdo, Lillie on Arcanine)
+  const CANON_SIDE = [12, 13, 14, 15, 16, 17, 18, 19].map((u) => ({ u, low: 26 })),
+    CANON_BACK = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((u) => ({ u, low: 26 })); // (a standard rider's hips)
+  let lastSeat = null,
+    rideOnly = null; // (rideOnly: tools/ridecheck.mjs draws the two apart)
+  const alphaOf = (im) => {
+    if (im._al) return im._al;
+    try {
+      const cv = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }),
+        g = cv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, cv.width, cv.height).data,
+        a = new Uint8Array(cv.width * cv.height);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 100 ? 1 : 0;
+      return (im._al = { a, w: cv.width });
+    } catch {
+      return (im._al = { a: new Uint8Array(0), w: 0 });
+    }
+  };
+  // (the columns that must come down onto the mount: sitting, those with something at the hips; coming towards the camera, from
+  //  behind its head, every column of the body below the chin, down to its lowest pixel; and the top row of the rider, for the head)
+  const riderHips = (im, face) => {
+    const k = '_hip_' + face;
+    if (im[k]) return im[k];
+    const { a, w } = alphaOf(im),
+      x0 = (STRIP[face] || 0) * 32,
+      cols = [],
+      front = face === 'down',
+      bot = front ? 30 : HIP_V;
+    for (let u = 0; u < 32; u++) {
+      let low = -1;
+      for (let v = bot; v >= 0; v--)
+        if (a[v * w + x0 + u]) {
+          low = v;
+          break;
+        }
+      if (front ? low >= 20 : low >= HIP_V - 3) cols.push({ u, low });
+    }
+    // (side and back: only the columns over the rider's own legs; a cape or long hair hanging behind (Lance, Lysandre, Cynthia) took
+    //  the seat back towards the tail, the pilot judge 2026-12-20)
+    if (!front) {
+      let f0 = 99,
+        f1 = -1;
+      for (let u = 0; u < 32; u++)
+        for (let v = HIP_V + 2; v < 32; v++)
+          if (a[v * w + x0 + u]) {
+            f0 = Math.min(f0, u);
+            f1 = Math.max(f1, u);
+            break;
+          }
+      if (f1 >= 0) {
+        const keep = cols.filter((c) => c.u >= f0 - 1 && c.u <= f1 + 1);
+        if (keep.length) return (im[k] = keep);
+      }
+    }
+    return (im[k] = cols);
+  };
+  const riderTop = (im) => {
+    if (im._rtop != null) return im._rtop;
+    const { a, w } = alphaOf(im),
+      x0 = STRIP.down * 32;
+    for (let v = 0; v < 32; v++) for (let u = 0; u < 32; u++) if (a[v * w + x0 + u]) return (im._rtop = v);
+    return (im._rtop = 8);
+  };
+  // (the outline as it is drawn, scaled: measured from a drawing of the frame, as the browser samples it, not worked out)
+  const drawnTops = (A, row, fi, s) => {
+    const k = `${row}:${fi}:${s}`;
+    A._dtops ||= {};
+    if (A._dtops[k]) return A._dtops[k];
+    const dw = Math.round(A.w * s),
+      dh = Math.round(A.h * s),
+      t = new Int16Array(dw).fill(-1);
+    try {
+      const cv = Object.assign(document.createElement('canvas'), { width: dw, height: dh }),
+        g = cv.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingEnabled = false;
+      g.drawImage(A.img, fi * A.w, row * A.h, A.w, A.h, 0, 0, A.w * s, A.h * s);
+      const d = g.getImageData(0, 0, dw, dh).data;
+      for (let x = 0; x < dw; x++)
+        for (let y = 0; y < dh; y++)
+          if (d[(y * dw + x) * 4 + 3] > 100) {
+            t[x] = y;
+            break;
+          }
+    } catch {}
+    return (A._dtops[k] = t);
+  };
+  const mountTops = (A, row, fi) => {
+    const k = row * 64 + fi;
+    A._tops ||= {};
+    if (A._tops[k]) return A._tops[k];
+    const { a, w } = alphaOf(A.img),
+      t = new Int16Array(A.w).fill(-1);
+    for (let sx = 0; sx < A.w; sx++)
+      for (let sy = 0; sy < A.h; sy++)
+        if (a[(row * A.h + sy) * w + fi * A.w + sx]) {
+          t[sx] = sy;
+          break;
+        }
+    return (A._tops[k] = t);
+  };
+  let rideCv = null;
+  const rideTmp = (w, h) => {
+    rideCv ||= document.createElement('canvas');
+    if (rideCv.width < w || rideCv.height < h) {
+      rideCv.width = Math.max(rideCv.width, w);
+      rideCv.height = Math.max(rideCv.height, h);
+    }
+    return rideCv.getContext('2d');
+  };
+  function rideSeat(A, img2, img, fi, x, y, water, s, left, top, PL) {
+    const face = player.face,
+      dir = face === 'right' ? 1 : face === 'left' ? -1 : 0,
+      side = !!dir,
+      hips = img2?.width ? riderHips(img2, face) : [];
+    const an = anchorOf(A, img, fi);
+    if (an) {
+      // the marked back: the hips (row HIP_V of the rider) on it, 1 px into it; no search
+      const fx = seatFix(A, img2, face),
+        rx = left + an[0] * s + (fx?.dx || 0);
+      let ry = Math.round(top + an[1] * s) - HIP_V + 30 + SINK_IN + (fx?.dy || 0);
+      if (!PL.first) return { rx, ry, legs: side && !water, order: fx?.order, anchor: an };
+      // (towards the camera, Sondre 2026-12-20: "behind the pokemon head and infront of the tail": the rider sits on the back behind
+      //  the head, and the head, marked per frame as the box an[4..6] = [top row, first column, last column], is drawn over them;
+      //  only the top of the hat may show. No face rule)
+      const head = an.length >= 7 ? { y: an[4], x0: an[5], x1: an[6] } : { y: 0, x0: 0, x1: A.w - 1 };
+      return { rx, ry, legs: false, order: fx?.order, anchor: an, head };
+    }
+    const mt = (f, mx) => {
+      const T = drawnTops(A, img, f, s),
+        i = mx - left;
+      if (i < 0 || i >= T.length || T[i] < 0) return null;
+      const yy = top + T[i];
+      return water && yy > Math.round(y) + 1 ? null : yy;
+    };
+    const seat = (f, rx, H = hips) => {
+      let ry = -1e9,
+        miss = 0;
+      const need = [];
+      for (const { u, low } of H) {
+        const m = mt(f, Math.round(rx) - 16 + u);
+        if (m == null) {
+          miss++;
+          continue;
+        }
+        const n = Math.ceil(m - low + 30 + SINK_IN);
+        need.push(n);
+        if (n > ry) ry = n;
+      }
+      let depth = 0;
+      for (const n of need) depth += ry - n;
+      return { ry, miss, depth, n: need.length };
+    };
+    if (PL.first) {
+      // (towards the camera: where it was, the head and shoulders over the mount's head; each column ends where the mount begins)
+      const rx = x,
+        sp = alphaOf(img2),
+        x0 = STRIP.down * 32,
+        on = (u, v) => v >= 0 && v < 32 && sp.a[v * sp.w + x0 + u],
+        ms = [];
+      for (let u = 0; u < 32; u++) ms[u] = mt(fi, Math.round(rx) - 16 + u);
+      // (each column is drawn down to where the mount begins; it must end there, not above it with the background between: so the
+      //  rider sinks until none does, the head still 3 px clear of the top of its head)
+      const bad = (ry) => {
+        let n = 0;
+        for (let u = 0; u < 32; u++) {
+          const m = ms[u];
+          if (m == null) {
+            for (let v = 0; v <= HIP_V; v++)
+              if (on(u, v)) {
+                n++;
+                break;
+              }
+            continue;
+          }
+          const r = m - (ry - 30);
+          if (r < 0) continue;
+          let low = -1;
+          for (let v = Math.min(31, r); v >= 0; v--)
+            if (on(u, v)) {
+              low = v;
+              break;
+            }
+          if (low >= 0 && low < r - 1) n++;
+        }
+        return n;
+      };
+      // (the face and collar always show over its head, in every frame: a head that rises with the wing beat (Charizard) lifts the
+      //  rider with it that frame; it hid all but the hair, the pilot judge 2026-12-20. Measured over the rider's head columns)
+      const rt = riderTop(img2),
+        headCols = [];
+      for (let u = 0; u < 32; u++)
+        for (let v = rt; v < rt + 10; v++)
+          if (on(u, v)) {
+            headCols.push(u);
+            break;
+          }
+      const hm = headCols.map((u) => ms[u]).filter((m) => m != null),
+        mc = hm.length ? Math.min(...hm) : (ms[16] ?? Math.round(y - PL.vis));
+      const ry0 = Math.round(y - PL.feet),
+        cap = mc - Math.max(FACE_V, rt + 17) + 30;
+      let ry = ry0,
+        best = bad(ry0); // (or 17 rows below a tall hairdo's top)
+      for (let t = ry0 + 1; t <= cap && best; t++) {
+        const b = bad(t);
+        if (b < best) {
+          best = b;
+          ry = t;
+        }
+      }
+      if (ry > cap) ry = cap; // (a mount far taller than the rider, Wailord: raised until the head shows over it)
+      const fx = seatFix(A, img2, face);
+      if (fx) {
+        ry += fx.dy || 0;
+        if (fx.dx) {
+          for (let u = 0; u < 32; u++) ms[u] = mt(fi, Math.round(rx + fx.dx) - 16 + u);
+        }
+      }
+      const cut = ms.map((m) => (m == null ? Math.max(0, HIP_V + 1 - (fx?.trim || 0)) : Math.max(0, Math.min(32, m - (ry - 30) + 1)))); // (trim: the columns hanging beside the mount, with nothing under them, end that many rows higher)
+      return { rx: rx + (fx?.dx || 0), ry, cut, legs: false, order: fx?.order, float: fx ? null : bad(ry) }; // (float: columns ending in the air, for tools/ridereview.mjs)
+    }
+    // (where along the body: one place per mount and facing, found with a standard rider's hips, so every look sits in the same
+    //  spot; the look's own hips then set only the height there. Each look's hips chose the place before, and on Luxray some sat
+    //  in the hollow behind the mane and others up on the mane, the judges' sheets 2026-12-20)
+    const n = A.durations.length,
+      pk = `${img}:${face}:${Math.round(x - left)}:${water ? 1 : 0}`,
+      key = `${pk}:${img2?.src || ''}`,
+      CH = side ? CANON_SIDE : CANON_BACK;
+    A._seatDx ||= {};
+    let dx = A._seatDx[pk];
+    if (dx == null) {
+      const def = -dir * PL.back,
+        R = Math.max(3, Math.round(PL.half * (side ? 0.4 : 0.2)));
+      let best = 1e9;
+      dx = def; // (R: in the middle of the body; the outline alone does not tell a low neck or tail from the saddle)
+      const u0 = Math.min(...CH.map((h) => h.u)),
+        u1 = Math.max(...CH.map((h) => h.u)),
+        M = side ? 5 : 2; // (and the back goes on a little either side of the hips: not on the edge of the rump or the tail)
+      for (let d = -R; d <= R; d++) {
+        let cost = Math.abs(d - def) * 1.5;
+        for (let f = 0; f < n; f++) {
+          const q = seat(f, x + d, CH);
+          cost += q.miss * 400 + q.depth * 0.5 + (q.n ? 0 : 400) + (q.n ? (y - q.ry) * 1.5 : 0); // (the low of the back, the saddle, over a raised neck or mane)
+          for (const u of [u0 - M, u0 - 2, u1 + 2, u1 + M]) if (mt(f, Math.round(x + d) - 16 + u) == null) cost += 60;
+        }
+        if (cost < best) {
+          best = cost;
+          dx = d;
+        }
+      }
+      A._seatDx[pk] = dx;
+    }
+    // (a wing that beats up, or a step that lifts the back, raises the rider at most 2 px over the walk's steadiest seat: it never
+    //  rides up onto a raised wing. Lower is always fine, sinking in a little more leaves no gap)
+    A._seatLow ||= {};
+    let low = A._seatLow[key];
+    if (low == null) {
+      low = -1e9;
+      for (let f = 0; f < n; f++) {
+        const r = seat(f, x + dx);
+        if (r.n) low = Math.max(low, r.ry);
+      }
+      low -= y;
+      A._seatLow[key] = low;
+    }
+    low += y; // (kept against y: in the air y rises, and a seat kept from the ground left the rider standing there)
+    const q = seat(fi, x + dx),
+      fx = seatFix(A, img2, face);
+    return {
+      rx: x + dx + (fx?.dx || 0),
+      ry: (q.n ? Math.max(q.ry, low - 2) : Math.round(y - PL.feet)) + (fx?.dy || 0),
+      legs: side && !water,
+      miss: q.miss,
+      order: fx?.order,
+    };
+  }
   // the player on a Pokémon, the line it stands (or floats) on at y; returns the plan (half its width, for the foam and the shadow)
-  function drawRide(context, animSheet, img, x, y, isWater) {
-    const ride = rideOf(animSheet),
+  function drawRide(context, animSheet, img, x, y, isWater, still = false, land = false) {
+    const ride = rideOf(animSheet, land),
       box = ride.boxes[(FACE_ROW[player.face] ?? 0) / 2],
       row = box.row,
       scale = ride.s,
       plan = rideArt.ridePlan(box, player.face, isWater, scale),
       total = animSheet.durations.reduce((sum, duration) => sum + duration, 0);
-    let animTime = player.moving || !isWater ? (frame * 0.6) % total : 0,
-      frameIndex = 0;
+    let animTime = rideAir
+        ? (frame * 0.5) % total
+        : !still && (player.moving || !isWater)
+          ? (isWater || !player.moving ? frame * 0.6 : player.dist * 0.9) % total
+          : 0,
+      frameIndex = 0; // (on land its feet go with the ground covered)
     while (animTime >= animSheet.durations[frameIndex]) {
       animTime -= animSheet.durations[frameIndex];
       frameIndex++;
     }
+    if (rideStep != null) frameIndex = rideStep % animSheet.durations.length;
     const drawW = animSheet.w * scale,
       drawH = animSheet.h * scale,
       left = Math.round(x - drawW / 2),
@@ -7014,33 +7558,108 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       context.drawImage(animSheet.img, frameIndex * animSheet.w, row * animSheet.h, animSheet.w, animSheet.h, left, top, drawW, drawH);
       context.restore();
     };
+    const S = rideSeat(animSheet, img, row, frameIndex, x, y, isWater, scale, left, top, plan),
+      sx0 = (STRIP[player.face] || 0) * 32;
+    lastGeo = { left, top, s: scale, row, fi: frameIndex, frames: animSheet.durations.length };
     const drawRider = () => {
-      const riderY = Math.round(y - plan.feet),
-        riderX = x - (player.face === 'right' ? plan.back : player.face === 'left' ? -plan.back : 0),
-        clipBottom = plan.first ? Math.round(y - plan.vis + 6) : riderY - plan.cut + 1; // (seated: the legs are not seen; coming towards the camera, what is behind the mount's head is not either)
+      if (!img?.width) return;
+      const riderY = Math.round(S.rx),
+        riderX = S.ry;
+      if (S.head) {
+        context.drawImage(img, sx0, 0, 32, HIP_V + 1, riderY - 16, riderX - 30, 32, HIP_V + 1);
+        return;
+      } // (sitting behind its head: down to the hips)
+      if (plan.first) {
+        // (coming towards the camera: behind its head, each column cut where the mount's outline begins, so nothing of the rider hangs in the air)
+        for (let u = 0; u < 32; u++) {
+          const cut = S.cut[u];
+          if (cut <= 0) continue;
+          context.drawImage(img, sx0 + u, 0, 1, cut, riderY - 16 + u, riderX - 30, 1, cut);
+        }
+        return;
+      }
+      context.drawImage(img, sx0, 0, 32, HIP_V + 1, riderY - 16, riderX - 30, 32, HIP_V + 1); // (sitting: down to the hips, which sink into the back)
+      if (S.legs) {
+        // (from the side the near leg goes down over its flank, never past its outline: the player straddles it)
+        const g = rideTmp(drawW, drawH);
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, drawW, drawH);
+        g.drawImage(animSheet.img, frameIndex * animSheet.w, row * animSheet.h, animSheet.w, animSheet.h, 0, 0, drawW, drawH);
+        g.globalCompositeOperation = 'source-in';
+        g.drawImage(img, sx0, HIP_V + 1, 32, 31 - HIP_V, riderY - 16 - left, riderX - 30 + HIP_V + 1 - top, 32, 31 - HIP_V);
+        g.globalCompositeOperation = 'source-over';
+        context.drawImage(g.canvas, left, top);
+      }
+    };
+    // (facing down on a marked back: the mount without its head, the rider, then its head over the rider)
+    const headBox = () => {
+      const H = S.head;
+      return [left + H.x0 * scale, top + H.y * scale, (H.x1 - H.x0 + 1) * scale, drawH - H.y * scale];
+    };
+    const part = (front) => {
       context.save();
       context.beginPath();
-      context.rect(Math.round(riderX - 16), riderY - 32, 32, Math.max(0, clipBottom - (riderY - 32)));
-      context.clip();
-      drawStrip(context, img, player.face, 0, riderX, riderY);
+      const [hx, hy, hw, hh] = headBox();
+      if (front) context.rect(hx, hy, hw, hh);
+      else {
+        context.rect(left - 2, top - 2, drawW + 4, drawH + 4);
+        context.rect(hx, hy, hw, hh);
+      }
+      context.clip(front ? 'nonzero' : 'evenodd');
+      drawMount();
       context.restore();
     };
-    if (plan.first) {
+    if (S.head && !rideOnly) {
+      part(false);
+      drawRider();
+      part(true);
+    } else if (rideOnly === 'mount') drawMount();
+    else if (rideOnly === 'rider') {
+      const L = S.legs;
+      S.legs = false;
+      drawRider();
+      S.legs = L;
+    } else if (S.order === 'rider' || (plan.first && S.order !== 'mount')) {
       drawRider();
       drawMount();
     } else {
       drawMount();
       drawRider();
     }
+    lastSeat = S;
     return plan;
   }
   function drawPlayer(context) {
     if (player.hide) return; // (tools/advtiles.mjs: layout pieces without the player)
-    const img = strips[heroKey()] || strips.red;
+    // (the trainer can change after the start: this browser's stored one first, 'red' where none was stored, then the account's own from
+    //  the server. Its picture is loaded when it is first wanted; red stood in for good before. Forum 2026-12, PuppyDougan7: red on the phone)
+    const hk = heroKey();
+    if (!(hk in strips)) stripOf(hk);
+    const img = strips[hk] || strips.red;
+    const lift = flyLift || soar;
+    if (lift) {
+      const FA = rideArt && airSheet(carrier('flying')),
+        h = lift.h; // (its shadow is drawn on the ground on its own: airShadow, dynItems)
+      if (FA) {
+        rideAir = true;
+        try {
+          drawRide(context, FA, img, player.x, player.y - 4 - h, false, false, true);
+        } finally {
+          rideAir = false;
+        }
+        return;
+      }
+      if (soar) {
+        const B = rideArt && rideArt.spareCanvas('cloud');
+        if (B) context.drawImage(B, Math.round(player.x - B.width / 2), Math.round(player.y + 3 - h - B.height));
+        drawStrip(context, img, player.face, 0, player.x, player.y - 4 - h);
+        return;
+      }
+    }
     if (map.biome === 'sky') {
       // riding a flying Pokémon on the sky route: the party's own Flying-type, its shadow on the cloud below
       const bob = Math.round(Math.sin(frame * 0.08) * 2),
-        flyerSheet = rideArt && mountSheet(carrier('flying')),
+        flyerSheet = rideArt && airSheet(carrier('flying')),
         shadow = (radiusX) => {
           context.fillStyle = 'rgba(40,70,120,0.25)';
           context.beginPath();
@@ -7048,8 +7667,13 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           context.fill();
         };
       if (flyerSheet) {
-        shadow(Math.min(26, rideOf(flyerSheet).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(flyerSheet).s * 0.5));
-        drawRide(context, flyerSheet, img, player.x, player.y - 4 + bob, false);
+        shadow(Math.min(30, rideOf(flyerSheet, true).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(flyerSheet, true).s * 0.5));
+        rideAir = true;
+        try {
+          drawRide(context, flyerSheet, img, player.x, player.y - 4 + bob, false, false, true);
+        } finally {
+          rideAir = false;
+        }
         return;
       }
       shadow(14);
@@ -7079,7 +7703,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     if (player.surf) {
       // riding the water: the party's own Water-type, a third of it under the surface, foam where it breaks it, a wake behind
       const bob = Math.round(Math.sin(frame * 0.12)),
-        swimmerSheet = rideArt && mountSheet(carrier('water')),
+        swimmerSheet = rideArt && rideSheet(carrier('water')),
         DIRS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] },
         [ux, uy] = DIRS[player.face] || [0, 1];
       const foam = (half) => {
@@ -7124,6 +7748,27 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       drawStrip(context, img, player.face, 0, player.x, player.y - 4 + bob);
       foam(15);
       return;
+    }
+    // riding a Pokémon on land (Sondre 2026-12-19: "ride land based pokemon around the region"): it walks as the ground goes by,
+    // and stands still when the player does
+    {
+      const LA = mountKey('land') && rideSheet(mountKey('land'));
+      if (LA) {
+        context.fillStyle = 'rgba(24,60,32,0.26)';
+        context.beginPath();
+        context.ellipse(
+          player.x,
+          player.y,
+          Math.min(30, rideOf(LA, true).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(LA, true).s * 0.45),
+          3.5,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+        drawRide(context, LA, img, player.x, player.y, false, !player.moving, true);
+        return;
+      }
     }
     // on the Bicycle (Use in the Bag, or Run with one in the Bag: the same speed, so the same sight). Standing still keeps what was
     // last seen, so the bike does not come and go with every stop; walking a step gets off it.
@@ -7600,7 +8245,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   };
   $('advFlyBtn').onclick = () => flyMenu();
   async function flyMenu() {
+    if (soar) return land();
     if (text || busy || !canField('fly') || map.indoor || map.biome === 'cave' || map.biome === 'underwater') return;
+    if (freeFly()) {
+      busy = { kind: 'wait' };
+      const i = await choose(
+        [{ label: 'Fly freely', sub: 'Over the whole region; land where you could walk' }, { label: 'Fly to a town' }, { label: 'Cancel' }],
+        'Fly',
+      );
+      busy = null;
+      if (i === 0) return takeOff();
+      if (i !== 1) return;
+    }
     const towns = Object.values(MAPS).filter((mapDef) => mapDef.fly && save.flags['visit:' + mapDef.id] && !capped(mapDef.id));
     if (!towns.length) return say(['There is nowhere to fly to yet.']);
     busy = { kind: 'wait' };
@@ -7614,7 +8270,202 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     }
     busy = null;
     const destination = mapPick?.fly && MAPS[mapPick.fly];
-    if (destination?.fly) warpTo(destination.id, destination.fly.x, destination.fly.y, 'down');
+    if (destination?.fly) flyTo(destination);
+  }
+  // (Sondre 2026-12-19, "fly around": the flyer takes off with the player on its back, climbs out of sight, and comes down in the town)
+  // Free flight (Sondre 2026-12-20: "Free flight over the whole map should be unlocked when beating the champion"): up over
+  // everything, walls and water, across the map edges onto the next outdoor map; nothing happens below (no wild Pokémon, no doors,
+  // no trainer sees you). You come down only where you could have walked to: a tile reached on foot (or on the water) from the
+  // map's own ways in (its Fly spot, its doors, its open edges, where you took off), so no gate, puzzle or locked part of a map is
+  // skipped, and never in a wall, the water, a doorway or a trap. Old files with the Champion beaten have it at once.
+  let soar = null; // { h, busy }
+  const SOAR_H = 46;
+  const freeFly = () => !!save?.beaten?.champion_calder && canField('fly') && !!carrier('flying') && flyPose(carrier('flying')); // (only on one with a flight pose)
+  const soarMapOk = (m) => !!m && !m.indoor && !['cave', 'underwater'].includes(m.biome) && !capped(m.id);
+  async function takeOff() {
+    for (let i = 0; i < 30 && carrier('flying') && !airSheet(carrier('flying')); i++) await new Promise((r) => setTimeout(r, 50));
+    const tick = () => new Promise((r) => requestAnimationFrame(r));
+    busy = { kind: 'wait' };
+    player.surf = false;
+    riding = false;
+    soar = { h: 0, busy: true, from: [map.id, tileOf(player.x), tileOf(player.y)] };
+    for (let i = 1; i <= 50; i++) {
+      soar.h = SOAR_H * ease(i / 50);
+      await tick();
+    }
+    soar.busy = false;
+    busy = null;
+    toast('Flying freely. Press A (or Fly) to land.', 2600);
+  }
+  // where you may come down on this map: every tile walked (or surfed) to from its ways in
+  function landable() {
+    const m = map,
+      key = `${m.id}`,
+      ok = new Uint8Array(m.w * m.h),
+      q = [],
+      surf = canField('surf'),
+      cut = canField('cut'),
+      smash = canField('smash'),
+      walkable = (x, y) =>
+        x >= 0 &&
+        y >= 0 &&
+        x < m.w &&
+        y < m.h &&
+        (!blockedTile(x, y) ||
+          (surf && WATER.has(m.at(x, y)) && !boulders.has(`${x},${y}`)) ||
+          (m.at(x, y) === 't' && cut) ||
+          (m.at(x, y) === 'R' && smash)); // (a tree you could cut, a rock you could smash: walked through)
+    const seed = (x, y) => {
+      if (walkable(x, y) && !ok[y * m.w + x]) {
+        ok[y * m.w + x] = 1;
+        q.push([x, y]);
+      }
+    };
+    if (m.fly) seed(m.fly.x, m.fly.y);
+    for (const w of m.warps || [])
+      for (const [dx, dy] of [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+        [0, 0],
+      ])
+        seed(w.x + dx, w.y + dy);
+    for (const e of ['north', 'south', 'east', 'west'])
+      if (m[e] && !Array.isArray(m[e])) {
+        const n = e === 'north' || e === 'south' ? m.w : m.h;
+        for (let i = 0; i < n; i++) seed(e === 'west' ? 0 : e === 'east' ? m.w - 1 : i, e === 'north' ? 0 : e === 'south' ? m.h - 1 : i);
+      }
+    if (soar?.from?.[0] === m.id) seed(soar.from[1], soar.from[2]);
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        seed(x + dx, y + dy);
+      if (m.at(x, y + 1) === 'L') seed(x, y + 2);
+    } // (and down over a ledge, as on foot)
+    return (x, y) =>
+      x >= 0 &&
+      y >= 0 &&
+      x < m.w &&
+      y < m.h &&
+      ok[y * m.w + x] &&
+      !WATER.has(m.at(x, y)) &&
+      !blockedTile(x, y) &&
+      !m.warpAt(x, y) &&
+      !'L%!hVtR'.includes(m.at(x, y));
+  }
+  async function land() {
+    if (!soar || soar.busy) return;
+    const can = landable(),
+      x0 = tileOf(player.x),
+      y0 = tileOf(player.y);
+    let spot = null;
+    for (let r = 0; r <= 3 && !spot; r++)
+      for (let dy = -r; dy <= r && !spot; dy++)
+        for (let dx = -r; dx <= r; dx++)
+          if (Math.max(Math.abs(dx), Math.abs(dy)) === r && can(x0 + dx, y0 + dy)) {
+            spot = [x0 + dx, y0 + dy];
+            break;
+          }
+    if (!spot) {
+      toast('Nowhere to land here.', 1600);
+      return;
+    }
+    const tick = () => new Promise((r) => requestAnimationFrame(r)),
+      sx = player.x,
+      sy = player.y,
+      gx = spot[0] * T + T / 2,
+      gy = spot[1] * T + T - 3;
+    soar.busy = true;
+    busy = { kind: 'wait' };
+    for (let i = 1; i <= 46; i++) {
+      const k = ease(i / 46);
+      player.x = sx + (gx - sx) * k;
+      player.y = sy + (gy - sy) * k;
+      soar.h = SOAR_H * (1 - k);
+      await tick();
+    }
+    player.x = gx;
+    player.y = gy;
+    player.tile = [spot[0], spot[1]];
+    soar = null;
+    busy = null;
+    followStep(true);
+    persist();
+  }
+  function soarStep(v) {
+    const key = carrier('flying'),
+      sp = (key ? rideSpeed(key, RUN, 3.5) : RUN) * Math.min(1, Math.hypot(v.x, v.y));
+    player.face = Math.abs(v.x) > Math.abs(v.y) * 1.05 ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
+    let nx = player.x + v.x * sp,
+      ny = player.y + v.y * sp;
+    const edge =
+        v.y < 0 && ny < 14
+          ? 'north'
+          : v.y > 0 && ny > map.h * T - 2
+            ? 'south'
+            : v.x < 0 && nx < 8
+              ? 'west'
+              : v.x > 0 && nx > map.w * T - 8
+                ? 'east'
+                : null,
+      E = edge && map[edge]; // (the same margins it is held inside)
+    const open =
+      E &&
+      !Array.isArray(E) &&
+      soarMapOk(MAPS[E.to]) &&
+      !(E.needs && !canField(E.needs)) &&
+      !(E.badges && (save.badges?.length || 0) < E.badges) &&
+      !(E.beaten && [].concat(E.beaten).some((id) => !save.beaten?.[id])); // (the same as walking off it)
+    if (open) return goEdge(edge, E); // (over the edge onto the next outdoor map; never into a cave, a building, or a place still shut)
+    nx = Math.max(8, Math.min(map.w * T - 8, nx));
+    ny = Math.max(14, Math.min(map.h * T - 2, ny));
+    const moved = Math.hypot(nx - player.x, ny - player.y);
+    player.x = nx;
+    player.y = ny;
+    player.moving = moved > 0.05;
+    player.dist += moved;
+    player.tile = [tileOf(player.x), tileOf(player.y)];
+  }
+  // the flyer's shadow on the ground: smaller and fainter the higher it is
+  function airShadow(c, h) {
+    const FA = rideArt && airSheet(carrier('flying')),
+      w = FA ? Math.min(34, rideOf(FA, true).boxes[(FACE_ROW[player.face] ?? 0) / 2].w * rideOf(FA, true).s * 0.55) : 14,
+      k = Math.max(0, Math.min(1, h / 120));
+    c.fillStyle = `rgba(20,30,40,${0.32 - 0.2 * k})`;
+    c.beginPath();
+    c.ellipse(player.x, player.y, Math.max(5, w * (1 - 0.55 * k)), Math.max(2, 4 * (1 - 0.4 * k)), 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const ease = (t) => t * t * (3 - 2 * t); // (smoothstep: starts and ends gently)
+  async function flyTo(to) {
+    for (let i = 0; i < 30 && rideArt && carrier('flying') && !airSheet(carrier('flying')); i++)
+      await new Promise((r) => setTimeout(r, 50)); // (its sheet may still be loading)
+    if (!(rideArt && airSheet(carrier('flying')))) return warpTo(to.id, to.fly.x, to.fly.y, 'down');
+    const tick = () => new Promise((r) => requestAnimationFrame(r)),
+      N = 70;
+    busy = { kind: 'wait' };
+    flyLift = { h: 0 };
+    for (let i = 1; i <= N; i++) {
+      flyLift.h = 220 * ease(i / N) ** 1.6;
+      await tick();
+    }
+    busy = null;
+    warpTo(to.id, to.fly.x, to.fly.y, 'down');
+    while (busy) await tick();
+    busy = { kind: 'wait' };
+    player.face = 'down';
+    for (let i = N - 1; i >= 0; i--) {
+      flyLift.h = 220 * ease(i / N) ** 1.6;
+      await tick();
+    }
+    flyLift = null;
+    busy = null;
   }
   // the region map (the Town Map item, the menu's Town Map, Fly): -> null | { fly: id }
   async function regionMap(mode) {
@@ -7722,7 +8573,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       }
       busy = null;
       const destination = mapPick?.fly && MAPS[mapPick.fly];
-      if (destination?.fly) warpTo(destination.id, destination.fly.x, destination.fly.y, 'down'); // (a town you can fly to, picked on the map)
+      if (destination?.fly) flyTo(destination); // (a town you can fly to, picked on the map)
       return 'close';
     }
     if (id === 'escaperope') {
@@ -8013,6 +8864,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           { evolve: note },
           `Congratulations! Your ${nameOf(note.from)} evolved into ${nameOf(note.to)}!`,
         ); // (the scene between: evolve.js)
+      if (note.kind === 'shedinja')
+        lines.push('Something is left in the old shell...', `${nameOf(note.key)} joined your party! (a Poké Ball was used)`); // (server giveXp: Nincada's other half)
       if (note.kind === 'fallen')
         lines.push(`${note.nick || nameOf(note.key)} has fallen.`, 'Its journey ends here. It rests in your Memorial.');
     }
@@ -8032,7 +8885,10 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
           : 'You hurried back to safety. Your Pokémon were healed.',
       );
     if (lastBattle.nzOver) lines.push('Your last Pokémon has fallen...', 'The Nuzlocke run is over.');
-    if (lastBattle.won && trainer) refreshPeople();
+    if (lastBattle.won && trainer) {
+      foughtHere.add(trainer.id);
+      refreshPeople();
+    } // (a trainer just beaten waits for your next visit before a rematch: "the trainer wants to battle again right after the battle", Parkulchet 2026-12-20)
     const whenDone = () => {
       evoHold = {};
       if (lastBattle.nzOver) return runOver();
@@ -8943,6 +9799,488 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     window.__adv = {
       get P() {
         return player;
+      },
+      get lastSeat() {
+        return lastSeat;
+      },
+      rideAs: (f) => {
+        rideForce = f;
+      },
+      flyTo: (id) => flyTo(MAPS[id]),
+      get W() {
+        return world;
+      },
+      MAPS,
+      takeOff: () => takeOff(),
+      land: () => land(),
+      get soar() {
+        return soar;
+      },
+      freeFly: () => freeFly(),
+      landable: () => {
+        const f = landable();
+        return (x, y) => f(x, y);
+      },
+      bike: (on) => {
+        riding = !!on;
+        bikeOff = !on;
+      },
+      get flying() {
+        return !!flyLift;
+      },
+      mountReady: (k) => !!mountSheet(k),
+      seatSet: (j) => {
+        SEATS = { ...(j || {}) };
+      },
+      loadLook: async (l) => {
+        await stripOf(l);
+        return !!strips[l]?.width;
+      },
+      // (tools/ridereview.mjs: one rider on one mount drawn by drawRide into the given context, its feet line at (x, y))
+      rideDraw: ({ g, kind, key, face, look, step = 0, x = 144, y = 260, only = null }) => {
+        const A = kind === 'air' ? airSheet(key) : mountSheet(key),
+          img = strips[look];
+        if (!A || !rideArt || !img?.width) return null;
+        const keep = { face: player.face, dist: player.dist, moving: player.moving };
+        Object.assign(player, { face, dist: 0, moving: true });
+        rideStep = step;
+        rideOnly = only;
+        try {
+          if (kind === 'surf') drawRide(g, A, img, x, y, true);
+          else drawRide(g, A, img, x, y, false, false, true);
+        } finally {
+          rideOnly = null;
+          Object.assign(player, keep);
+          rideStep = null;
+        }
+        return { ...lastSeat, frames: A.durations.length };
+      },
+      get seats() {
+        return SEATS;
+      },
+      rideSize: (k) => {
+        const A = mountSheet(k);
+        if (!A) return null;
+        const R = rideOf(A, true);
+        return Math.max(...R.boxes.map((b) => b.h)) * R.s;
+      },
+      // (tools/rideanchors.mjs: the backs marked. anchorSeed: a first guess from the old pixel seat, for the judges to check)
+      anchorSet: (j) => {
+        ANCH = { ...(j || {}) };
+      },
+      get anchors() {
+        return ANCH;
+      },
+      anchorSeed: async ({ kind, key }) => {
+        await stripOf('red');
+        const getA = () => (kind === 'air' ? flySheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          img = strips.red;
+        if (!A || !rideArt || !img?.width) return { err: 'no sheet' };
+        if (kind === 'air' && !String(A.key).endsWith('~fly') && !AIRWALK.has(key)) return { err: 'no flying pose' };
+        const keep = { face: player.face, dist: player.dist, moving: player.moving },
+          g = document.createElement('canvas').getContext('2d'),
+          out = { key: anchorKey(A), anim: A.anim || 'Walk', w: A.w, h: A.h, frames: A.durations.length, faces: {}, rows: {} };
+        noAnchor = true;
+        rideOnly = 'mount';
+        try {
+          for (const face of ['down', 'right', 'up', 'left']) {
+            Object.assign(player, { face, dist: 0, moving: true });
+            for (let fi = 0; fi < A.durations.length; fi++) {
+              rideStep = fi;
+              drawRide(g, A, img, 144, 260, kind === 'surf', false, kind !== 'surf');
+              const S = lastSeat,
+                G = lastGeo;
+              out.faces[face] = G.row;
+              const r2 = (v) => Math.round(v * 2) / 2,
+                ax = r2((S.rx - G.left) / G.s),
+                ay = r2((S.ry - 30 + HIP_V - SINK_IN - G.top) / G.s),
+                T = mountTops(A, G.row, fi);
+              let x0 = Math.round(ax),
+                x1 = x0;
+              const ok = (x) => x >= 0 && x < A.w && T[x] >= 0 && Math.abs(T[x] - ay) <= 2.5;
+              if (ok(x0)) {
+                while (ok(x0 - 1)) x0--;
+                while (ok(x1 + 1)) x1++;
+              }
+              (out.rows[G.row] ||= [])[fi] = [ax, ay, x0, x1];
+            }
+          }
+        } finally {
+          noAnchor = false;
+          rideOnly = null;
+          rideStep = null;
+          Object.assign(player, keep);
+        }
+        return out;
+      },
+      // (facing down, a first guess for the judges: the seat behind the head, low enough that only the top of the hat shows over it,
+      //  and the head box the whole frame: everything of the mount in front of the rider)
+      anchorSeedDown: async ({ kind, key }) => {
+        await stripOf('red');
+        const getA = () => (kind === 'air' ? flySheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          E = A && ANCH[anchorKey(A)];
+        if (!E) return { err: 'not marked' };
+        const row = E.faces.down,
+          s0 = rideOf(A, kind !== 'surf').s,
+          rt = riderTop(strips.red);
+        return {
+          key: anchorKey(A),
+          row,
+          frames: E.rows[row].map((a, fi) => {
+            const T = mountTops(A, row, fi),
+              x = Math.round(a[0]);
+            let t = 1e9;
+            for (let u = x - 3; u <= x + 3; u++) if (T[u] >= 0) t = Math.min(t, T[u]);
+            if (t > 1e8) t = a[1];
+            const ay = Math.round((t + (HIP_V - rt - 4) / s0) * 2) / 2;
+            return [a[0], ay, a[2], a[3], 0, 0, A.w - 1];
+          }),
+        };
+      },
+      // (before / after, for the worst-20 sheet: the old pixel-searched seat against the marked back, per facing and frame, red)
+      anchorDiff: async ({ kind, key }) => {
+        await stripOf('red');
+        const getA = () => (kind === 'air' ? flySheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          img = strips.red;
+        if (!A || !rideArt || !ANCH[anchorKey(A)]) return { err: 'not marked' };
+        const keep = { face: player.face, dist: player.dist, moving: player.moving },
+          g = document.createElement('canvas').getContext('2d'),
+          out = [];
+        try {
+          for (const face of ['down', 'right', 'up', 'left']) {
+            Object.assign(player, { face, dist: 0, moving: true });
+            for (let fi = 0; fi < A.durations.length; fi++) {
+              rideStep = fi;
+              rideOnly = 'mount';
+              noAnchor = true;
+              drawRide(g, A, img, 144, 260, kind === 'surf', false, kind !== 'surf');
+              const o = { ...lastSeat };
+              noAnchor = false;
+              drawRide(g, A, img, 144, 260, kind === 'surf', false, kind !== 'surf');
+              const n = lastSeat;
+              out.push({ face, fi, d: Math.abs(o.rx - n.rx) + Math.abs(o.ry - n.ry) });
+            }
+          }
+        } finally {
+          noAnchor = false;
+          rideOnly = null;
+          rideStep = null;
+          Object.assign(player, keep);
+        }
+        return { key: anchorKey(A), cells: out };
+      },
+      anchorPair: async ({ kind, key, face, fi, look = 'red', k = 3 }) => {
+        await stripOf(look);
+        const getA = () => (kind === 'air' ? flySheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          img = strips[look];
+        if (!A || !rideArt) return null;
+        const s0 = rideOf(A, kind !== 'surf').s,
+          gw = Math.ceil(A.w * s0) + 24,
+          gh = Math.ceil(A.h * s0) + 40,
+          keep = { face: player.face, dist: player.dist, moving: player.moving };
+        const out = Object.assign(document.createElement('canvas'), { width: gw * k * 2 + 6, height: gh * k }),
+          og = out.getContext('2d');
+        og.imageSmoothingEnabled = false;
+        og.fillStyle = '#1a1d2a';
+        og.fillRect(0, 0, out.width, out.height);
+        const tmp = Object.assign(document.createElement('canvas'), { width: gw, height: gh }),
+          tg = tmp.getContext('2d');
+        try {
+          Object.assign(player, { face, dist: 0, moving: true });
+          rideStep = fi;
+          [true, false].forEach((old, i) => {
+            noAnchor = old;
+            tg.clearRect(0, 0, gw, gh);
+            tg.imageSmoothingEnabled = false;
+            drawRide(tg, A, img, gw / 2, gh - 14, kind === 'surf', false, kind !== 'surf');
+            og.fillStyle = kind === 'surf' ? '#5a8fd0' : '#c4c9d4';
+            og.fillRect(i * (gw * k + 6), 0, gw * k, gh * k);
+            og.drawImage(tmp, i * (gw * k + 6), 0, gw * k, gh * k);
+          });
+        } finally {
+          noAnchor = false;
+          rideStep = null;
+          Object.assign(player, keep);
+        }
+        return out.toDataURL();
+      },
+      // (one sheet: rows = facings, columns = frames; marks: the mount with its back marked; seated: the rider on it; looks: one frame, many riders)
+      anchorSheet: async ({ kind, key, mode = 'marks', look = 'red', looks = [], title = '' }) => {
+        const L = mode === 'looks' ? looks : [look];
+        await Promise.all(L.map((l) => stripOf(l)));
+        const getA = () => (kind === 'air' ? flySheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA();
+        if (!A || !rideArt) return { err: 'no sheet' };
+        if (kind === 'air' && !String(A.key).endsWith('~fly') && !AIRWALK.has(key)) return { err: 'no flying pose' };
+        const s0 = rideOf(A, kind !== 'surf').s,
+          n = mode === 'looks' ? L.length : A.durations.length;
+        const gw = Math.ceil(A.w * s0) + 24,
+          gh = Math.ceil(A.h * s0) + 40,
+          k = Math.max(2, Math.min(5, Math.floor(Math.min(190, 2200 / n) / gw))),
+          cw = gw * k,
+          chh = gh * k + 16,
+          HD = 70;
+        const sheet = Object.assign(document.createElement('canvas'), { width: cw * n + HD, height: chh * 4 + 30 }),
+          sg = sheet.getContext('2d');
+        sg.imageSmoothingEnabled = false;
+        sg.fillStyle = '#1a1d2a';
+        sg.fillRect(0, 0, sheet.width, sheet.height);
+        sg.fillStyle = '#e8ecf4';
+        sg.font = 'bold 14px sans-serif';
+        sg.fillText(
+          `${kind}: ${key}  ${A.anim || 'Walk'}  ${mode}  ${k * s0}x  red dot = seat, cyan = back span${title ? '  ' + title : ''}`,
+          6,
+          19,
+        );
+        const keep = { face: player.face, dist: player.dist, moving: player.moving },
+          tmp = Object.assign(document.createElement('canvas'), { width: gw, height: gh }),
+          tg = tmp.getContext('2d'),
+          miss = [];
+        try {
+          ['down', 'right', 'up', 'left'].forEach((face, fr) => {
+            Object.assign(player, { face, dist: 0, moving: true });
+            const Y = 30 + fr * chh;
+            sg.fillStyle = '#9aa4bc';
+            sg.font = 'bold 13px sans-serif';
+            sg.fillText(face, 6, Y + chh / 2);
+            for (let c = 0; c < n; c++) {
+              const fi = mode === 'looks' ? 0 : c,
+                lk = L[mode === 'looks' ? c : 0],
+                img = strips[lk];
+              rideStep = fi;
+              rideOnly = mode === 'marks' ? 'mount' : null;
+              tg.setTransform(1, 0, 0, 1, 0, 0);
+              tg.clearRect(0, 0, gw, gh);
+              tg.imageSmoothingEnabled = false;
+              drawRide(tg, A, img, gw / 2, gh - 14, kind === 'surf', false, kind !== 'surf');
+              const G = lastGeo,
+                S = lastSeat;
+              const X = HD + c * cw;
+              sg.fillStyle = kind === 'surf' ? '#5a8fd0' : '#c4c9d4';
+              sg.fillRect(X + 1, Y + 16, cw - 2, chh - 18);
+              if (mode === 'marks') {
+                sg.save();
+                sg.beginPath();
+                sg.rect(X + 1, Y + 16, cw - 2, chh - 18);
+                sg.clip();
+                sg.font = '9px sans-serif'; // (the sheet's own pixels: a line every 4, numbered every 8, for the judges' points)
+                for (let q = 0; q <= Math.max(A.w, A.h); q += 4) {
+                  const gx = X + (G.left + q * G.s) * k,
+                    gy = Y + 16 + (G.top + q * G.s) * k,
+                    big = q % 8 === 0;
+                  sg.fillStyle = big ? 'rgba(40,50,80,0.28)' : 'rgba(40,50,80,0.12)';
+                  if (q <= A.w) {
+                    sg.fillRect(gx, Y + 16, 1, chh - 18);
+                    if (big) {
+                      sg.fillStyle = '#3a4660';
+                      sg.fillText(q, gx + 1, Y + 26);
+                    }
+                  }
+                  sg.fillStyle = big ? 'rgba(40,50,80,0.28)' : 'rgba(40,50,80,0.12)';
+                  if (q <= A.h) {
+                    sg.fillRect(X + 1, gy, cw - 2, 1);
+                    if (big) {
+                      sg.fillStyle = '#3a4660';
+                      sg.fillText(q, X + 3, gy - 1);
+                    }
+                  }
+                }
+                sg.restore();
+              }
+              sg.drawImage(tmp, X, Y + 16, cw, gh * k);
+              const an = ANCH[anchorKey(A)]?.rows?.[G.row]?.[fi];
+              sg.fillStyle = '#e8ecf4';
+              sg.font = 'bold 12px sans-serif';
+              sg.fillText(`${face[0].toUpperCase()}${c}${mode === 'looks' ? ' ' + lk : ''}`, X + 4, Y + 12);
+              if (!an) {
+                miss.push(face[0].toUpperCase() + c);
+                sg.fillStyle = '#ff5050';
+                sg.fillText('no mark', X + 4, Y + 30);
+                continue;
+              }
+              if (mode === 'marks') {
+                const px = X + (G.left + an[0] * G.s) * k,
+                  py = Y + 16 + (G.top + an[1] * G.s) * k;
+                sg.strokeStyle = '#00e5ff';
+                sg.lineWidth = 2;
+                sg.beginPath();
+                sg.moveTo(X + (G.left + an[2] * G.s) * k, py);
+                sg.lineTo(X + (G.left + (an[3] + 1) * G.s) * k, py);
+                sg.stroke();
+                if (face === 'down' && mode === 'marks') {
+                  const H = an.length >= 7 ? an.slice(4, 7) : [0, 0, A.w - 1];
+                  sg.strokeStyle = '#ff40ff';
+                  sg.lineWidth = 2;
+                  sg.setLineDash([6, 3]);
+                  sg.strokeRect(
+                    X + (G.left + H[1] * G.s) * k,
+                    Y + 16 + (G.top + H[0] * G.s) * k,
+                    (H[2] - H[1] + 1) * G.s * k,
+                    (A.h - H[0]) * G.s * k,
+                  );
+                  sg.setLineDash([]);
+                }
+                sg.fillStyle = '#ff2030';
+                sg.strokeStyle = '#fff';
+                sg.lineWidth = 1.5;
+                sg.beginPath();
+                sg.arc(px, py, mode === 'marks' ? 4 : 2.5, 0, Math.PI * 2);
+                sg.fill();
+                sg.stroke();
+              }
+            }
+          });
+        } finally {
+          rideOnly = null;
+          rideStep = null;
+          Object.assign(player, keep);
+        }
+        return { url: sheet.toDataURL(), miss, key: anchorKey(A), frames: A.durations.length };
+      },
+      // (tools/ridesheet.mjs: one rider on one mount, drawn as the map draws it, at 1:1 on a 112 x 104 canvas; kind land | surf | fly)
+      hipGroups: async (looks) => {
+        await Promise.all(looks.map((l) => stripOf(l)));
+        const ok = looks.filter((l) => strips[l]?.width === 384 && strips[l]?.height === 32),
+          out = {};
+        for (const face of ['down', 'right', 'up', 'left']) {
+          const g = new Map();
+          for (const l of ok) {
+            const sig = JSON.stringify(riderHips(strips[l], face));
+            if (!g.has(sig)) g.set(sig, []);
+            g.get(sig).push(l);
+          }
+          out[face] = [...g.values()].map((v) => [v[0], v]);
+        }
+        return out;
+      },
+      rideCheck: async ({ kind, key, face, look, step = 0 }) => {
+        await stripOf(look);
+        const getA = () => (kind === 'air' ? flySheet(key) && airSheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          img = strips[look];
+        if (!A || !rideArt || !img?.width) return { err: 'no sheet' };
+        if (NOBACK.has(key)) return { err: 'no back' };
+        if (kind !== 'air' && !rideSheet(key)) return { err: 'too big' };
+        if (kind === 'air' && !String(A.key).endsWith('~fly')) return { err: 'no flying pose', anim: null };
+        const keep = { face: player.face, dist: player.dist, moving: player.moving };
+        Object.assign(player, { face, dist: 0, moving: true });
+        rideStep = step;
+        const W = 288,
+          H = 288,
+          put = (only) => {
+            const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }),
+              g = cv.getContext('2d', { willReadFrequently: true });
+            g.imageSmoothingEnabled = false;
+            rideOnly = only;
+            if (kind === 'surf') drawRide(g, A, img, 144, 260, true);
+            else if (kind === 'fly' || kind === 'air') drawRide(g, A, img, 144, 256, false, false, true);
+            else drawRide(g, A, img, 144, 264, false, false, true); // (room for the biggest, Wailord)
+            rideOnly = null;
+            const d = g.getImageData(0, 0, W, H).data,
+              a = new Uint8Array(W * H);
+            for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 100 ? 1 : 0;
+            return a;
+          };
+        const M = put('mount'),
+          Rr = put('rider'),
+          S = lastSeat,
+          frames = A.durations.length;
+        Object.assign(player, keep);
+        rideStep = null;
+        const gaps = [],
+          hips = riderHips(img, face);
+        let overlap = 0;
+        for (let i = 0; i < M.length; i++) if (M[i] && Rr[i]) overlap++;
+        for (const { u } of hips) {
+          const cx = Math.round(S.rx) - 16 + u;
+          if (cx < 0 || cx >= W) continue;
+          let yl = -1,
+            mt = -1;
+          for (let yy = H - 1; yy >= 0; yy--)
+            if (Rr[yy * W + cx]) {
+              yl = yy;
+              break;
+            }
+          if (yl < 0) continue;
+          for (let yy = 0; yy < H; yy++)
+            if (M[yy * W + cx]) {
+              mt = yy;
+              break;
+            }
+          if (mt < 0 || mt > yl + 1) gaps.push({ col: u, gap: mt < 0 ? 'no mount below' : mt - yl - 1 });
+        }
+        const col = {};
+        for (const { u, low } of hips) {
+          const cx = Math.round(S.rx) - 16 + u;
+          let mt = -1;
+          for (let yy = 0; yy < H; yy++)
+            if (M[yy * W + cx]) {
+              mt = yy;
+              break;
+            }
+          col[u] = [low, mt, S.ry - 30 + low];
+        }
+        let ma = 0,
+          ra = 0;
+        for (let i = 0; i < M.length; i++) {
+          ma += M[i];
+          ra += Rr[i];
+        } // (the mount's size against the rider's: too small to carry anyone?)
+        return { frames, overlap, gaps, seat: { rx: S.rx, ry: S.ry }, col, anim: A.anim || 'Walk', area: { mount: ma, rider: ra } };
+      },
+      rideShot: async ({ kind, key, face, dist = 0, moving = false, look, step = null }) => {
+        await stripOf(look);
+        const getA = () => (kind === 'air' ? flySheet(key) && airSheet(key) : mountSheet(key));
+        for (let i = 0; i < 80 && !getA(); i++) await new Promise((r) => setTimeout(r, 50));
+        const A = getA(),
+          img = strips[look];
+        if (!A || !rideArt || !img?.width) return null;
+        const keep = { face: player.face, dist: player.dist, moving: player.moving };
+        Object.assign(player, { face, dist, moving });
+        rideStep = step;
+        const cv = Object.assign(document.createElement('canvas'), { width: 112, height: 120 }),
+          g = cv.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.fillStyle = kind === 'surf' ? '#3a78c8' : kind === 'fly' ? '#bcd8f4' : kind === 'air' ? '#8cc070' : '#8cc070';
+        g.fillRect(0, 0, 112, 120);
+        if (kind === 'surf') {
+          g.fillStyle = 'rgba(255,255,255,0.5)';
+          g.beginPath();
+          g.ellipse(56, 105, 26, 4, 0, 0, Math.PI * 2);
+          g.fill();
+          drawRide(g, A, img, 56, 104, true);
+        } else if (kind === 'fly') {
+          g.fillStyle = 'rgba(40,70,120,0.25)';
+          g.beginPath();
+          g.ellipse(60, 114, 22, 4, 0, 0, Math.PI * 2);
+          g.fill();
+          drawRide(g, A, img, 56, 100, false, false, true);
+        } else if (kind === 'air') {
+          g.fillStyle = 'rgba(20,30,40,0.2)';
+          g.beginPath();
+          g.ellipse(56, 114, 16, 3, 0, 0, Math.PI * 2);
+          g.fill();
+          drawRide(g, A, img, 56, 92, false, false, true);
+        } else {
+          g.fillStyle = 'rgba(24,60,32,0.26)';
+          g.beginPath();
+          g.ellipse(56, 108, 26, 3.5, 0, 0, Math.PI * 2);
+          g.fill();
+          drawRide(g, A, img, 56, 108, false, !moving, true);
+        }
+        Object.assign(player, keep);
+        rideStep = null;
+        return cv.toDataURL();
       },
       cam: () => ({ ...camera(), zoom: ZOOM, T }),
       artItems: () => art.items.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.oh || o.h })),

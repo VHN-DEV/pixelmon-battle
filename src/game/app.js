@@ -2155,7 +2155,7 @@ function endLocalBattle(battle, result = {}) {
         .map((mon, index) => (index === 0 || !mon.hidden || mon.fainted || mon.hp < mon.maxHp ? monIds[index] : null))
         .filter((monId) => monId != null);
     document.getElementById('advBattleBar')?.remove();
-    for (const picker of document.querySelectorAll('.hl-ballpick')) picker.remove();
+    for (const overlay of document.querySelectorAll('.hl-ballpick, .hl-throw')) overlay.remove();
     if (battle.local.practice) {
       // (the tutorial's practice match: nothing goes to the server, the overworld takes it from here)
       window.__advQuit && ((window.__advQuit = null), (window.__advBattle = null));
@@ -8453,7 +8453,7 @@ const sideName = (battleTeams, side) =>
 /**
  * Runs a controls action: move1-8 (charged moves only; in doubles move1-4 for the first slot and move5-8 for the second, but a
  * pad's move1-4 go to the chosen spot), switchN, benchPrev / benchNext (a cursor over the bench buttons that can be pressed)
- * and benchGo, mega, spot (the other spot), manual, aim, dodge and guard.
+ * and benchGo, mega, ball (a wild adventure battle), spot (the other spot), manual, aim, dodge and guard.
  * @param {string} action
  * @param {boolean} [fromPad]  the action came from a game controller
  */
@@ -8493,15 +8493,17 @@ function runAction(action, fromPad = false) {
         (requestSwitch(match.benchCursor), (match.benchCursor = null), renderControls())
       : action === 'mega'
         ? requestMega()
-        : action === 'spot'
-          ? match.dbl && match.slots.length > 1 && ((match.spot = match.slots.find((slot) => slot !== match.spot)), renderControls())
-          : action === 'manual'
-            ? toggleManual()
-            : action === 'aim' && match.dbl
-              ? cycleAim(match.slots.includes(match.spot) ? match.spot : match.slots[0])
-              : action === 'dodge'
-                ? dodge()
-                : action === 'guard' && guard();
+        : action === 'ball'
+          ? match.local?.adv && match.local.wild && !match.userPause && throwLastBall(match)
+          : action === 'spot'
+            ? match.dbl && match.slots.length > 1 && ((match.spot = match.slots.find((slot) => slot !== match.spot)), renderControls())
+            : action === 'manual'
+              ? toggleManual()
+              : action === 'aim' && match.dbl
+                ? cycleAim(match.slots.includes(match.spot) ? match.spot : match.slots[0])
+                : action === 'dodge'
+                  ? dodge()
+                  : action === 'guard' && guard();
 }
 // Keys in a battle (not while typing, not with Ctrl or Cmd): steering keys are held while on manual, other actions run once per
 // press. A game controller's buttons run actions too, and its stick steers.
@@ -9786,20 +9788,10 @@ function addAdvBattleBar(attempt = 0) {
   };
   match.local.wild &&
     (addButton('🎒 Ball', () => {
-      if (match.ended) return;
-      if (match.advPause || !match.b.frame) {
-        toast(match.b.frame ? 'Wait for the ball in the air first!' : 'The battle is about to start: throw once it begins!');
-        return;
-      }
-      const save = adventure?.save?.(),
-        itemData = adventure?.items?.() || {},
-        balls = Object.entries(save?.bag || {}).filter(
-          ([itemKey, count]) => count > 0 && (itemData[itemKey]?.kind === 'ball' || itemKey.endsWith('ball')),
-        );
-      if (!balls.length) {
-        toast('You have no Poké Balls!');
-        return;
-      }
+      if (document.querySelector('.hl-ballpick')) return;
+      const balls = ballsToThrow(match),
+        itemData = adventure?.items?.() || {};
+      if (!balls) return;
       const picker = el('div', 'hl-ballpick');
       Object.assign(picker.style, {
         position: 'fixed',
@@ -9815,7 +9807,7 @@ function addAdvBattleBar(attempt = 0) {
       for (const [itemKey, count] of balls) {
         const button = el('button', 'ghost', `${itemData[itemKey]?.name || itemKey} \xD7${count}`);
         ((button.onclick = () => {
-          (picker.remove(), throwAdvBall(match, itemKey));
+          (picker.remove(), ballsToThrow(match) && (rememberBall(itemKey), throwAdvBall(match, itemKey)));
         }),
           picker.append(button));
       }
@@ -9971,6 +9963,53 @@ async function playShinySparkle(advGame) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
+/** The balls in the bag as [item key, count], or null (with a toast) when none can be thrown now. */
+function ballsToThrow(match) {
+  if (match.ended) return null;
+  if (match.advPause || !match.b.frame) {
+    toast(match.b.frame ? 'Wait until the ball lands!' : 'The battle is about to start: throw once it begins!');
+    return null;
+  }
+  const itemData = adventure?.items?.() || {},
+    balls = Object.entries(adventure?.save?.()?.bag || {}).filter(
+      ([itemKey, count]) => count > 0 && (itemData[itemKey]?.kind === 'ball' || itemKey.endsWith('ball')),
+    );
+  if (!balls.length) toast('You have no Poké Balls!');
+  return balls.length ? balls : null;
+}
+const LAST_BALL_KEY = 'hl.lastBall', // (localStorage: the last kind thrown)
+  QUICK_BALLS = [
+    'pokeball',
+    'greatball',
+    'ultraball',
+    'netball',
+    'duskball',
+    'quickball',
+    'timerball',
+    'repeatball',
+    'diveball',
+    'premierball',
+  ];
+function rememberBall(ball) {
+  try {
+    localStorage.setItem(LAST_BALL_KEY, ball);
+  } catch {}
+}
+/** The ball key (F, or a controller's button): the last kind thrown, else the plainest in the bag; a Master Ball only when it is all there is. */
+function throwLastBall(match) {
+  if (document.querySelector('.hl-ballpick')) return;
+  const balls = ballsToThrow(match);
+  if (!balls) return;
+  const has = (ball) => balls.some(([itemKey]) => itemKey === ball);
+  let last = null;
+  try {
+    last = localStorage.getItem(LAST_BALL_KEY);
+  } catch {}
+  throwAdvBall(
+    match,
+    (last && has(last) ? last : null) || QUICK_BALLS.find(has) || balls.find(([itemKey]) => itemKey !== 'masterball')?.[0] || balls[0][0],
+  );
+}
 /**
  * Throws a ball at the wild Pokémon; adventure/catch.js plays the throw and the shakes. The battle holds (advPause) meanwhile. The
  * server decides the catch: 'advCatch' with the foe's HP fraction and status, answered by 'advCatchResult' (through onCatchResult);
@@ -9979,8 +10018,12 @@ async function playShinySparkle(advGame) {
  * @param {string} ball  the ball's item key in the bag
  */
 async function throwAdvBall(advGame, ball) {
+  if (advGame.ended || advGame.advPause) return;
   const foe = advGame.b.fighters.find((fighter) => fighter && fighter.side !== advGame.side && !fighter.hidden && !fighter.fainted);
-  if (!foe) return;
+  if (!foe) {
+    toast("Wait until it's out!");
+    return;
+  }
   advGame.advPause = true;
   const { throwBall: throwBall } = await import('/adventure/catch.js'),
     throwResult = await throwBall({
@@ -10020,6 +10063,7 @@ async function throwAdvBall(advGame, ball) {
         }),
     });
   game === advGame &&
+    !advGame.ended &&
     (throwResult.caught
       ? ((advGame.local.caught = true),
         endLocalBattle(advGame, {
@@ -10086,7 +10130,7 @@ function showTrainerBanner(matchInfo) {
 }
 /**
  * Pauses or resumes a local battle (adventure, dojo): the userPause flag that gameLoop obeys, the text of #advPauseBtn, a dark
- * "PAUSED" veil (a tap on it resumes) and the music. A battle can only be paused once it has started (startAt is set).
+ * "PAUSED" veil (a tap on it resumes; its button opens the Controls window) and the music. A battle can only be paused once it has started (startAt is set).
  * @param {object} localGame  the local battle (game)
  * @param {boolean} [paused]  pause or resume; toggles by default
  */
@@ -10096,6 +10140,14 @@ function setPaused(localGame, paused = !localGame.userPause) {
   const pauseButton = byId('advPauseBtn');
   pauseButton && (pauseButton.textContent = paused ? '▶ Resume' : '⏸ Pause');
   let veil = byId('advPauseVeil');
+  const keysButton = el('button', 'ghost', 'Keys and controller');
+  keysButton.type = 'button';
+  keysButton.style =
+    'margin-top: 14px; font: 800 16px Arial; letter-spacing: 0; padding: 8px 16px; border-radius: 10px; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); cursor: pointer';
+  keysButton.onclick = (event) => {
+    event.stopPropagation(); // (not the veil's tap, which resumes)
+    openControls();
+  };
   (paused &&
     !veil &&
     ((veil = el('div')),
@@ -10120,6 +10172,7 @@ function setPaused(localGame, paused = !localGame.userPause) {
       Object.assign(el('div', '', 'P, Esc or tap to go on'), {
         style: 'font: 600 15px Arial; opacity: .8; letter-spacing: 0',
       }),
+      keysButton,
     ),
     (veil.onclick = () => setPaused(localGame, false)),
     document.body.append(veil)),
@@ -10128,13 +10181,15 @@ function setPaused(localGame, paused = !localGame.userPause) {
     paused ? localGame.audio?.pauseMusic?.() : localGame.audio?.resumeMusic?.();
   } catch {}
 }
-// Adventure battle keys: P pauses or resumes; Esc resumes, or pauses unless a ball is in the air. Not while the ball picker is open.
+// Adventure battle keys: P pauses or resumes; Esc resumes, or pauses unless a ball is in the air. Not while the ball picker or
+// the Controls window is open.
 addEventListener('keydown', (event) => {
   const currentGame = game;
   !currentGame?.local?.adv ||
     currentGame.ended ||
     !currentGame.b ||
     document.querySelector('.hl-ballpick') ||
+    byId('keysModal')?.hidden === false ||
     (event.code === 'KeyP' || (event.code === 'Escape' && currentGame.userPause)
       ? (event.preventDefault(), setPaused(currentGame))
       : event.code === 'Escape' && !currentGame.advPause && (event.preventDefault(), setPaused(currentGame, true)));
