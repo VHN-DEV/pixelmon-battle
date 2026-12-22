@@ -31,6 +31,8 @@ const ENGINE_GRAVITY = 0.3;
 const HOP_OVERSHOOT_PX = 8;
 /** A hop farther than RULES.hopRangePx (from platform to platform on the water arena) rises this much faster for each px more. */
 const LONG_HOP_LIFT = 0.018;
+/** One that lives in the water leaps from a platform back into it this fast upwards, px a tick. */
+const LEAP_ON_LIFT = 3.6;
 /** A Pokémon coming down from a leap over water or lava steers to ground this near, px. */
 const LANDING_REACH_PX = 70;
 /** How far a Pokémon in the water or lava looks for the shore, px. */
@@ -114,7 +116,10 @@ class BattleField {
   constructor(b, kind, floor) {
     this.b = b;
     this.shown = FIELDS[kind];         // how the page shows it
-    this.pool = kind === 'pool' ? new PoolArena(b) : null;   // the water arena, the water field's rules on a floor of its own
+    this.pool = kind === 'pool' ? new PoolArena(b, {   // the water arena, the water field's rules on a floor of its own
+      freeze: (x, y, radius) => this.touchGround(x, y, radius, 'ice'), changed: box => this.markDirty(box),
+      dive: f => this.startDive(f, this.stateOf(f), null, false, f.action), surface: f => this.endDive(f, this.stateOf(f), true),
+    }) : null;
     this.kind = kind = this.pool ? 'water' : kind;
     this.floor = floor;                // a picture arena's floor (arena-floor.js), none on the fields laid on FIELD_ARENA
     this.grid = this.pool?.grid ?? (floor ? buildArenaGrid(floor, this.arenaPicture()) : buildFieldGrid(kind, b.W, b.H, (Math.random() * 2 ** 31) >>> 0));
@@ -243,9 +248,9 @@ class BattleField {
     const traits = traitsOf(f), state = this.stateOf(f);
     if (f.underground && !state.dive) return;   // (the engine's own Dig or Dive: under the floor, it comes up where it will)
     if (this.boulders) this.pushOutOfBoulders(f);
-    if (f.z > AIRBORNE_Z) { state.wasAirborne = true; if (!traits.flies) this.steerLanding(f, traits, state); return; }
+    if (f.z > AIRBORNE_Z) { state.wasAirborne = true; if (!traits.flies || state.landing) this.steerLanding(f, traits, state); return; }
     state.landing = null;
-    if (this.pool && traits.finned && this.pool.keepInWater(f)) return;
+    if (this.pool && traits.finned && this.pool.swimmers.isOut(f)) return this.leapOn(f, state);
     if (traits.makesLand) this.makeLand(f, state);
     const kind = this.grid.at(f.x, f.y);
     if (this.mayStand(f, traits, kind, f.x, f.y)) return this.walkOn(f, traits, state, kind);
@@ -280,6 +285,7 @@ class BattleField {
     state.shore = null;
     if (f.action) return;
     const inWater = kind === GROUND.WATER;
+    if (this.pool && inWater && traits.dives && !traits.runs) return this.pool.swimmers.swim(f, !!state.dive, traits.finned);
     const change = inWater && traits.runs ? RULES.runSpeedBonus
       : inWater && traits.dives ? RULES.swimSpeedBonus
       : inWater && traits.swims ? -RULES.paddleSlowdown
@@ -350,8 +356,18 @@ class BattleField {
     state.landing = landing;
     f.vz = RULES.hopLiftSpeed;
     f.z = AIRBORNE_Z + 1;
-    this.liquid?.splash(f.x, f.y, this.splashOf(f) * 0.6, 'leap');
+    if (isLiquid(this.grid.at(f.x, f.y))) this.liquid?.splash(f.x, f.y, this.splashOf(f) * 0.6, 'leap');   // (it may have come down on a platform's side)
     return true;
+  }
+
+  /** One that lives in the water has come down on a platform of the water arena: once its move is over it leaps on, back into the water. */
+  leapOn(f, state) {
+    if (f.action || f.stagger > 0 || Math.hypot(f.kvx || 0, f.kvy || 0) > RULES.thrownSpeed) return;
+    const landing = this.pool.swimmers.waterAhead(f, state.safe);
+    if (!landing) return;
+    state.landing = landing;
+    f.vz = LEAP_ON_LIFT;
+    f.z = AIRBORNE_Z + 1;
   }
 
   /** Knocked (or set down) where it cannot stand: it struggles to the nearest shore; lava burns it on the way. */
@@ -477,9 +493,9 @@ class BattleField {
   updateDive(f, traits, state) {
     const { b } = this, overWater = this.grid.at(f.x, f.y) === GROUND.WATER, inWater = f.z <= AIRBORNE_Z && overWater, depth = this.grid.depthAt(f.x, f.y);
     if (state.dive) {
-      const { owner, ownerAction, minUntil } = state.dive, attackOver = owner && b.tick >= minUntil && owner.action !== ownerAction;
+      const { owner, ownerAction, minUntil, move } = state.dive, attackOver = owner && b.tick >= minUntil && owner.action !== ownerAction;
       const tooShallow = depth < RULES.diveMinDepthPx / 2;
-      if (b.tick >= state.dive.until || attackOver || tooShallow || f.action || !inWater || f.frozen > 0) this.endDive(f, state, true);
+      if (b.tick >= state.dive.until || attackOver || tooShallow || (f.action ?? null) !== move || !inWater || f.frozen > 0) this.endDive(f, state, true);
       else if (b.tick % 9 === 0) this.liquid?.press(f.x + (Math.random() - 0.5) * f.radius, f.y + (Math.random() - 0.5) * 6, 5, -0.9);   // (its bubbles)
       return;
     }
@@ -502,10 +518,10 @@ class BattleField {
     this.startDive(f, state, attacker, true);
   }
 
-  /** attacker: whose attack it dives under; none when it dives of its own accord. */
-  startDive(f, state, attacker, fromAir) {
+  /** attacker: whose attack it dives under; none when it dives of its own accord. move: the action it does so in; any other ends the dive. */
+  startDive(f, state, attacker, fromAir, move = null) {
     const { b } = this, longest = attacker ? RULES.diveMaxTicks : RULES.roamDiveTicks;
-    state.dive = { owner: attacker, ownerAction: attacker?.action, minUntil: b.tick + RULES.diveMinTicks, until: b.tick + longest, fromAir };
+    state.dive = { move, owner: attacker, ownerAction: attacker?.action, minUntil: b.tick + RULES.diveMinTicks, until: b.tick + longest, fromAir };
     f.underground = true;
     f.ghost = true;
     this.liquid?.splash(f.x, f.y, this.splashOf(f) * (fromAir ? 1.3 : 0.8), fromAir ? 'fall' : 'dip');
@@ -554,10 +570,11 @@ class BattleField {
   }
 
   hookHits() {
-    const { b } = this, hit = b.hit;
+    const { b, pool } = this, hit = b.hit;
     b.hit = (attacker, target, move, opts) => {
       if (!move || !target) return hit.call(b, attacker, target, move, opts);
       if (this.boulders && this.blocksShot(attacker, target, move, opts)) return;
+      if (move.type === 'ice' && move.cat === 'spec' && attacker && attacker !== target) pool?.iceWay(attacker, Math.atan2(target.y - attacker.y, target.x - attacker.x), Math.hypot(target.x - attacker.x, target.y - attacker.y), move.power || 0);
       const factor = this.damageFactor(attacker, target, move), hpBefore = target.hp;
       const result = hit.call(b, attacker, target, move, factor === 1 ? opts : { ...opts, mul14: (opts?.mul14 ?? 1) * factor });
       if (!opts?.dry14 && target.hp < hpBefore) {
@@ -609,6 +626,7 @@ class BattleField {
 
   /** A move of a type landing on the floor: Ice freezes water, Fire melts ice and crust and lights grass, Water cools lava and puts fires out; Fighting, Ground and Rock break boulders. */
   touchGround(x, y, radius, type) {
+    if (type === 'ice') this.pool?.frost(x, y, radius);
     if (type === 'ice' || type === 'fire' || type === 'water') {
       const box = type === 'fire' && this.kind !== 'lava' ? this.grid.change(x, y, radius * THAW_SHARE, 'thaw') : this.grid.change(x, y, radius, type);
       if (box) { this.markDirty(box); this.changeEffects(x, y, radius, type); }

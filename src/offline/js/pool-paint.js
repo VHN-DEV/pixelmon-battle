@@ -10,13 +10,13 @@ const PALETTE = {
   stones: [[158, 148, 130], [168, 154, 130], [146, 143, 140], [138, 132, 126], [162, 150, 136]],
   line: [240, 238, 230], frame: [222, 216, 200], frameShade: [176, 168, 152],
   wall: [134, 142, 154], wallDark: [72, 82, 102], pipe: [186, 192, 202], pipeDark: [26, 28, 38],
-  shallow: [62, 156, 206], shallowLit: [86, 176, 220], shallowTile: [48, 138, 190], shallowEdge: [38, 118, 176],
+  shallow: [66, 156, 210], shallowLit: [80, 172, 222], shallowTile: [54, 140, 198], shallowEdge: [38, 118, 182],
   deepEdge: [30, 98, 176], deep: [16, 62, 136], deepest: [11, 47, 114],
   red: [230, 80, 54], redLit: [244, 110, 78], redDark: [198, 58, 42], cream: [244, 239, 230], creamDark: [218, 211, 200], ink: [32, 28, 34],
   side: [222, 218, 212], sideDark: [160, 156, 158],
   plank: [204, 144, 78], plankLit: [220, 164, 98], plankDark: [186, 126, 66], groove: [148, 96, 48], bark: [100, 58, 30],
-  raftSide: [122, 74, 36], raftSideDark: [86, 50, 26], stave: [130, 78, 40], staveDark: [104, 60, 32], wetWood: [62, 48, 36],
-  hoop: [84, 74, 78], hoopLit: [138, 128, 132],
+  staves: [[134, 84, 48], [112, 68, 38], [124, 76, 42], [98, 58, 32]], staveGap: [70, 42, 26], wetWood: [58, 44, 32],
+  hoop: [66, 58, 66], hoopLit: [142, 134, 144],
 };
 
 /** Outward from the pool's edge, px on a floor FINE_LONG long: where the lip, the stripes, the kerb and the deck's stones begin. */
@@ -31,10 +31,8 @@ const START_LINE = { fromPool: 19, fromEnd: 5, width: 1.6 };
 /** The deck goes on past the floor to the stadium's wall: this much of it, px, and the light frame along its edge. */
 const FRAME_PX = { from: 24, to: 32 };
 const TILE_PX = 9;
-/** The deep water's colour falls in this many steps from its edge, over this part of the arena's length; its steps meet in a weave. */
-const DEEP_STEPS = 7;
+/** The deep water's colour falls from its edge over this part of the arena's length. */
 const DEEP_FALL = 0.17;
-const WEAVE = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** Half a pipe's mouth, px. */
 export const PIPE_HALF_PX = 7;
 /** How far a stand's shadow falls on the water, px. */
@@ -101,9 +99,8 @@ function waterColour(plan, x, y, fromDeep) {
     const onJoint = Math.floor(x) % TILE_PX === 0 || Math.floor(y) % Math.round(TILE_PX * 0.7) === 0;
     return onJoint ? PALETTE.shallowTile : mix(PALETTE.shallow, PALETTE.shallowLit, noise(x, y, 14, 21) * 0.8);
   }
-  const fall = Math.min(1, -fromDeep / (plan.long * DEEP_FALL)) * 0.85 + (noise(x, y, 60, 22) - 0.5) * 0.3 + 0.08;
-  const weave = (WEAVE[(Math.floor(y) & 3) * 4 + (Math.floor(x) & 3)] + 0.5) / 16, step = Math.min(DEEP_STEPS, Math.max(0, Math.floor(fall * DEEP_STEPS + weave))) / DEEP_STEPS;
-  return step < 0.6 ? mix(PALETTE.deepEdge, PALETTE.deep, step / 0.6) : mix(PALETTE.deep, PALETTE.deepest, (step - 0.6) / 0.4);
+  const fall = Math.min(1, Math.min(1, -fromDeep / (plan.long * DEEP_FALL)) * 0.85 + (noise(x, y, 70, 22) - 0.5) * 0.3 + 0.08);
+  return fall < 0.6 ? mix(PALETTE.deepEdge, PALETTE.deep, Math.max(0, fall) / 0.6) : mix(PALETTE.deep, PALETTE.deepest, (fall - 0.6) / 0.4);
 }
 
 /** Whether a stand's shadow falls on the water at a point (the light comes from the upper left). */
@@ -149,7 +146,13 @@ const PLANK_PX = 8;
 /** The dark notches in a Poké Ball's side, by where they are across it (-1 to 1), and how wide. */
 const NOTCHES = [-0.76, 0, 0.76];
 const NOTCH_HALF = 0.07;
-const STAVE_PX = 7.5;
+/** A barrel's side, or a raft's: staves this wide, px, on the round of it; two hoops, this far below its top's edge and above its foot, and
+ *  how wide, px; the wood is wet this far up. A side lower than this has no hoops. */
+const STAVE_PX = 14;
+const HOOP = { below: 4, above: 9, wide: 3, leastSide: 14 };
+const WET_PX = 4;
+/** How many flat faces a Poké Ball's side is drawn in. */
+const BALL_FACES = 24;
 
 /** The top of a Poké Ball platform at a point of it (across, down: -1 to 1; out: 0 in the middle, 1 at its edge). */
 function ballTop(across, down, out, pixelsDown) {
@@ -169,42 +172,78 @@ function woodTop(x, y, seed) {
   return noise(x * 3, y * 0.5, 4, seed + 32) > 0.72 ? mix(colour, PALETTE.groove, 0.28) : colour;
 }
 
-/** The side of a platform below its top (down: 0 at the top's edge, 1 at the water). */
-function sideColour(kind, x, across, down) {
-  const turned = Math.abs(across);   // (the side turns away from you to the left and the right)
-  if (kind === 'ball') return NOTCHES.some(at => Math.abs(across - at) < NOTCH_HALF * Math.sqrt(1 - at * at)) ? PALETTE.ink : mix(PALETTE.side, PALETTE.sideDark, turned ** 3 + (down > 0.75 ? 0.4 : 0));
-  if (kind === 'raft') return down < 0.2 ? PALETTE.stave : mix(PALETTE.raftSide, PALETTE.raftSideDark, turned ** 3 + (down > 0.7 ? 0.5 : 0));
-  // (a barrel: staves, two hoops round it, dark where it is wet)
-  for (const hoop of [0.14, 0.66]) if (down > hoop && down < hoop + 0.13) return down < hoop + 0.05 ? PALETTE.hoopLit : PALETTE.hoop;
-  const stave = Math.floor(Math.asin(across) * 45 / STAVE_PX), colour = hash(stave, 3, 41) > 0.5 ? PALETTE.stave : PALETTE.staveDark;
-  return down > 0.84 ? PALETTE.wetWood : mix(colour, PALETTE.staveDark, turned ** 4 * 0.8);
+const css = ([r, g, b]) => `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+
+/**
+ * A platform's side, from its top's edge down to the water: its foot lies level there however its top leans, so the side is drawn out where
+ * the top stands higher. Stave by stave, each going up and down by itself: the hoop under the top's edge breaks into steps when it leans.
+ * @param {CanvasRenderingContext2D} context in px from the middle of its top as it lies still
+ * @param {import('/offline/js/pool-plan.js').Platform} platform
+ * @param {number} seed for its wood
+ * @param {{ sink: number, roll: number, pitch: number }} [lean] how far its top is down, px, and lower for each px to the right and towards you
+ */
+export function drawSide(context, { kind, rx, ry, wall }, seed, { sink, roll, pitch } = { sink: 0, roll: 0, pitch: 0 }) {
+  const isBall = kind === 'ball', count = isBall ? BALL_FACES : Math.max(7, Math.round((Math.PI * rx) / STAVE_PX));
+  const across = i => Math.sin((i / count - 0.5) * Math.PI) * rx, edge = i => Math.sin((i / count) * Math.PI) * ry;
+  const lower = i => sink + roll * across(i) + pitch * edge(i);
+  /** What lies between two heights on a stave: a height is [px down, whether from its foot (or its top's edge)]. */
+  const strip = (i, colour, [from, isFromFoot], [to, isToFoot]) => {
+    const down = lower(i + 0.5), y = (at, isFoot, side) => edge(i + side) + at + (isFoot ? wall : down);
+    context.fillStyle = css(colour);
+    context.beginPath();
+    context.moveTo(across(i), y(from, isFromFoot, 0));
+    context.lineTo(across(i + 1), y(from, isFromFoot, 1));
+    context.lineTo(across(i + 1) + 0.15, y(to, isToFoot, 1));
+    context.lineTo(across(i) - 0.15, y(to, isToFoot, 0));
+    context.fill();
+  };
+  for (let i = 0; i < count; i++) {
+    const at = across(i + 0.5) / rx, turned = Math.abs(at), high = wall - lower(i + 0.5);   // (the side turns away from you to the left and the right)
+    if (high <= 0) continue;
+    const isNotch = isBall && NOTCHES.some(notch => Math.abs(at - notch) < NOTCH_HALF * Math.sqrt(1 - notch * notch) + 0.02);
+    const plain = isBall ? (isNotch ? PALETTE.ink : mix(PALETTE.side, PALETTE.sideDark, turned ** 3)) : mix(PALETTE.staves[Math.floor(hash(i, seed, 41) * PALETTE.staves.length)], PALETTE.staveGap, turned ** 4 * 0.6);
+    // (from a little under its top, whose own edge lies over it)
+    strip(i, isBall ? plain : PALETTE.staveGap, [-2, false], [0, true]);
+    if (!isBall) {
+      context.save();
+      context.translate(0.35, 0);
+      strip(i, plain, [-2, false], [0, true]);
+      context.restore();
+    }
+    if (!isNotch) strip(i, isBall ? mix(plain, PALETTE.sideDark, 0.45) : PALETTE.wetWood, [-Math.min(WET_PX, high * 0.3), true], [0, true]);
+    if (isBall || high < HOOP.leastSide) continue;
+    strip(i, PALETTE.hoop, [HOOP.below, false], [HOOP.below + HOOP.wide, false]);
+    strip(i, PALETTE.hoopLit, [HOOP.below, false], [HOOP.below + 1, false]);
+    if (high < HOOP.leastSide + HOOP.above) continue;
+    strip(i, PALETTE.hoop, [-HOOP.above, true], [HOOP.wide - HOOP.above, true]);
+    strip(i, PALETTE.hoopLit, [-HOOP.above, true], [1 - HOOP.above, true]);
+  }
 }
 
 /**
- * A platform's picture, PLATFORM_FINE pixels a floor px.
+ * A platform's pictures, PLATFORM_FINE pixels a floor px: its top alone, and all of it as it lies still.
  * @param {import('/offline/js/pool-plan.js').Platform} platform
  * @param {number} seed for its wood
- * @returns {{ canvas: HTMLCanvasElement, x: number, y: number }} x, y: from the picture's upper left corner to the middle of its top, floor px
+ * @returns {{ top: HTMLCanvasElement, whole: HTMLCanvasElement, x: number, y: number }} x, y: from a picture's upper left corner to the middle of its top, floor px
  */
-export function drawPlatform({ kind, rx, ry, wall }, seed) {
-  const middleX = Math.ceil(rx) + 2, middleY = Math.ceil(ry) + 2, canvas = document.createElement('canvas');
-  canvas.width = 2 * middleX * PLATFORM_FINE;
-  canvas.height = Math.ceil(2 * middleY + wall) * PLATFORM_FINE;
-  const context = canvas.getContext('2d'), image = context.createImageData(canvas.width, canvas.height), { data } = image;
-  const top = kind === 'ball' ? ballTop : (across, down) => woodTop(across * rx + rx, down * ry, seed), rim = kind === 'ball' ? PALETTE.ink : PALETTE.bark;
-  for (let row = 0, i = 0; row < canvas.height; row++)
-    for (let column = 0; column < canvas.width; column++, i += 4) {
-      const x = (column + 0.5) / PLATFORM_FINE - middleX, y = (row + 0.5) / PLATFORM_FINE - middleY, across = x / rx;
-      if (Math.abs(across) >= 1) continue;
-      const half = ry * Math.sqrt(1 - across * across);
-      if (y < -half || y > half + wall) continue;
-      const out = Math.hypot(across, y / ry), fromEdge = (1 - out) * (rx * ry) / Math.hypot(ry * across, rx * (y / ry) || 1e-6);   // (px, near enough at the edge)
-      let colour;
-      if (y < half) colour = fromEdge < OUTLINE_PX * (kind === 'ball' ? 1 : 1.5) ? rim : top(across, y / ry, out, y);
-      else if (y > half + wall - 0.5 || rx - Math.abs(x) < 0.5) colour = rim;
-      else colour = sideColour(kind, x, across, (y - half) / wall);
+export function drawPlatform(platform, seed) {
+  const { kind, rx, ry, wall } = platform, middleX = Math.ceil(rx) + 2, middleY = Math.ceil(ry) + 2;
+  const [top, whole] = [0, wall].map(more => Object.assign(document.createElement('canvas'), { width: 2 * middleX * PLATFORM_FINE, height: Math.ceil(2 * middleY + more) * PLATFORM_FINE }));
+  const context = top.getContext('2d'), image = context.createImageData(top.width, top.height), { data } = image;
+  const colourAt = kind === 'ball' ? ballTop : (across, down) => woodTop(across * rx + rx, down * ry, seed), rim = kind === 'ball' ? PALETTE.ink : PALETTE.bark;
+  for (let row = 0, i = 0; row < top.height; row++)
+    for (let column = 0; column < top.width; column++, i += 4) {
+      const x = (column + 0.5) / PLATFORM_FINE - middleX, y = (row + 0.5) / PLATFORM_FINE - middleY, across = x / rx, down = y / ry, out = Math.hypot(across, down);
+      if (out >= 1) continue;
+      const fromEdge = (1 - out) * (rx * ry) / Math.hypot(ry * across, rx * down || 1e-6);   // (px, near enough at the edge)
+      const colour = fromEdge < OUTLINE_PX * (kind === 'ball' ? 1 : 1.5) ? rim : colourAt(across, down, out, y);
       data[i] = colour[0]; data[i + 1] = colour[1]; data[i + 2] = colour[2]; data[i + 3] = 255;
     }
   context.putImageData(image, 0, 0);
-  return { canvas, x: middleX, y: middleY };
+  const all = whole.getContext('2d');
+  all.scale(PLATFORM_FINE, PLATFORM_FINE);
+  all.translate(middleX, middleY);
+  drawSide(all, platform, seed);
+  all.drawImage(top, -middleX, -middleY, top.width / PLATFORM_FINE, top.height / PLATFORM_FINE);
+  return { top, whole, x: middleX, y: middleY };
 }

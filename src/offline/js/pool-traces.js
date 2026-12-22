@@ -3,6 +3,8 @@
 // an Electric move does to the water, a jagged yellow ring running out from where it strikes, the water inside it shimmering.
 // The wakes and rings are drawn by pool.js on the water, under its platforms.
 
+import { PIXEL } from '/offline/js/pool-pixels.js';
+
 /** The floor is seen at a slant: what lies on the water is this much shorter up and down. */
 const SLANT = 0.62;
 /** A wake's marks: one every so many px of the way, for each px of the body's radius and at least; how long they last, ticks; how far its rows
@@ -76,7 +78,7 @@ export class PoolTraces {
         if (part < from || part >= until) continue;
         const parted = age * WAKE.parting;
         for (const { side, out, along, dx, dy } of strokes) pixelLine(context, x + ux * along - uy * side * (out + parted), y + (uy * along + ux * side * (out + parted)) * SLANT, dx * (1 - part * 0.5), dy * (1 - part * 0.5) * SLANT);
-        if (dash) context.rect(Math.round(x + dash.x), Math.round(y + dash.y), Math.max(1, Math.round(dash.wide * (1 - part * 0.6))), 1);
+        if (dash) dashAt(context, x + dash.x, y + dash.y, dash.wide * (1 - part * 0.6));
       }
       context.fillStyle = colour;
       context.fill();
@@ -91,8 +93,8 @@ export class PoolTraces {
         const wide = radius * (out + 0.05 * Math.sin(frame * 0.05 + ring * 2 + x)), turn = Math.floor(frame / 9);
         for (let i = 0; i < bits; i++) {
           if (((i * 7 + turn * 3 + ring * 5) * 37) % 100 >= shown * 100) continue;
-          const angle = (i / bits) * Math.PI * 2, flat = Math.abs(Math.sin(angle)) > 0.6 ? 3 : 2;
-          context.rect(Math.round(x + Math.cos(angle) * wide), Math.round(y + 1 + Math.sin(angle) * wide * 0.46), flat, 1);
+          const angle = (i / bits) * Math.PI * 2;
+          dashAt(context, x + Math.cos(angle) * wide, y + 1 + Math.sin(angle) * wide * 0.46, Math.abs(Math.sin(angle)) > 0.6 ? 2 * PIXEL : PIXEL);
         }
       });
     context.fillStyle = 'rgba(214, 236, 255, 0.8)';
@@ -112,10 +114,13 @@ export class PoolTraces {
   }
 }
 
-/** Adds a line one pixel wide to a path, from a point so far across and down. */
-function pixelLine(context, x, y, dx, dy) {
-  const steps = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy))));
-  for (let i = 0; i < steps; i++) context.rect(Math.round(x + (dx * i) / steps), Math.round(y + (dy * i) / steps), 1, 1);
+/** Adds a flat dash to a path, a PIXEL high and so wide, px. */
+const dashAt = (path, x, y, wide) => path.rect(Math.round(x / PIXEL) * PIXEL, Math.round(y / PIXEL) * PIXEL, Math.max(1, Math.round(wide / PIXEL)) * PIXEL, PIXEL);
+
+/** Adds a line a PIXEL wide to a path, from a point so far across and down. */
+function pixelLine(path, x, y, dx, dy) {
+  const steps = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy)) / PIXEL));
+  for (let i = 0; i < steps; i++) dashAt(path, x + (dx * i) / steps, y + (dy * i) / steps, PIXEL);
 }
 
 /** The sparks round a strike while its ring is so wide, as paths: the broken jagged ring with bits standing on it, faint arcs from its middle, flat dashes of light inside. */
@@ -138,7 +143,7 @@ function sparksOf(x, y, wide) {
   }
   for (let i = 0; i < SHOCK.dashes; i++) {
     const [atX, atY] = pointAt(random(0, Math.PI * 2), Math.sqrt(Math.random()) * 0.97);
-    dashes[i % 3 ? 0 : 1].rect(Math.round(atX), Math.round(atY), Math.round(random(2, 9)), 1);
+    dashAt(dashes[i % 3 ? 0 : 1], atX, atY, random(3, 12));
   }
   return { ring, arcs, dashes };
 }

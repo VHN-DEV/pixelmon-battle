@@ -1,5 +1,6 @@
 // The water arena (src/offline/js/pool-plan.js, pool-grid.js): its plan on every size of arena, held either way, for one to three
-// Pokémon a side; where those that swim come out; its water freezing, thawing and turning by whole floes.
+// Pokémon a side; where those that swim come out, how fast they go, and their blows from under the water; its water freezing, thawing and
+// turning by whole floes; Surf and Whirlpool on it.
 const test = require('node:test');
 const assert = require('node:assert');
 const { register } = require('node:module');
@@ -88,4 +89,104 @@ test('who lives in the water, and never climbs out of it', async () => {
   const { livesInWater } = await load('field-fit.js');
   for (const dex of ['0129', '0130', '0321', '0382']) assert.ok(livesInWater({ dex }), dex);
   for (const dex of ['0009', '0025', '0249', '0245']) assert.ok(!livesInWater({ dex }), dex);
+});
+
+/** A pool and two Pokémon for a move to be played on, without an engine: what the move asks of them does nothing, but blows are kept. */
+async function stage({ user = {}, foe = {} } = {}) {
+  const { planPool } = await load('pool-plan.js'), nothing = () => {}, blows = [], misses = [];
+  const mon = more => ({ radius: 16, bodyH: 40, z: 0, vz: 0, tilt: 0, stagger: 0, ang: 0, side: 0, sp: { anims: {} }, face: nothing, play: nothing, release: nothing, ...more });
+  const b = { tick: 0, fx: { add: nothing }, bounds: { minX: 0, minY: 0, maxX: 1440, maxY: 720 }, sfx: nothing, shakeAdd: nothing, loopStart: nothing, loopStop: nothing, threat: nothing, hit: (...blow) => blows.push(blow), miss: (...miss) => misses.push(miss) };
+  const splashes = Object.fromEntries(['drops', 'mist', 'cloud', 'burst', 'stand'].map(name => [name, nothing]));
+  const pool = { b, splashes, plan: planPool(1440, 720), waves: { press: nothing, drop: nothing }, field: { freeze: nothing }, surfs: [], isAfloat: () => true, addWave: wave => { pool.surfs.push({ wave }); return wave; } };
+  return { pool, blows, misses, user: mon({ x: 560, y: 330, ...user }), foe: mon({ x: 720, y: 360, side: 1, ...foe }) };
+}
+
+test('Surf: a hill of water that runs past the foe, throws it once, and sets its rider down in the deep water', async () => {
+  const { surf, SurfWave } = await load('pool-surf.js'), { deepAt } = await load('pool-plan.js'), { pool, blows, misses, user, foe } = await stage(), move = { name: 'Surf' };
+  let ticks = 0, highest = 0, thrown = 0;
+  for (const step of surf(pool, user, foe, move)) { ticks++; highest = Math.max(highest, user.z); thrown = Math.max(thrown, foe.z); assert.strictEqual(step, undefined); }
+  assert.ok(ticks > 90 && ticks < 200, `${ticks} ticks`);
+  assert.strictEqual(blows.length, 1);
+  assert.deepStrictEqual(blows[0].slice(0, 3), [user, foe, move]);
+  assert.strictEqual(misses.length, 0);
+  assert.ok(highest > 30 && thrown > 30, `ridden ${highest}, thrown ${thrown}`);
+  assert.deepStrictEqual([user.z, user.ghost, user.freezeFrame, foe.tilt], [0, false, null, 0]);
+  assert.ok(user.x > 640 && deepAt(pool.plan, user.x, user.y) < 0, 'its rider has come along');
+  const wave = new SurfWave({ x: 0, y: 0, dx: 1, dy: 0, radius: 16 });
+  Object.assign(wave, { strength: 1, broken: 1, front: 300 });
+  wave.form();
+  assert.ok(wave.heightAt(280, 0) > 40 && wave.heightAt(200, 0) > 40 && wave.heightAt(200, 0) > wave.heightAt(60, 0));
+  assert.deepStrictEqual([wave.heightAt(345, 0), wave.heightAt(-50, 0), wave.heightAt(250, wave.half + 1)], [0, 0, 0]);
+});
+
+test('Whirlpool: a funnel in open water that takes the foe off its platform, or misses one that got away', async () => {
+  const { whirlpool } = await load('pool-whirl.js'), { roomBeside, partOfPlatform } = await load('pool-plan.js');
+  const caught = await stage(), barrel = caught.pool.plan.platforms.find(({ kind }) => kind === 'barrel');
+  assert.strictEqual(partOfPlatform(barrel, caught.foe.x, caught.foe.y), 'top');
+  let highest = 0;
+  for (const step of whirlpool(caught.pool, caught.user, caught.foe, { name: 'Whirlpool' })) { highest = Math.max(highest, caught.foe.z); assert.strictEqual(step, undefined); }
+  const [{ wave: funnel }] = caught.pool.surfs;
+  assert.strictEqual(caught.blows.length, 1);
+  assert.ok(highest > 100, `carried up ${highest} px`);
+  for (const platform of caught.pool.plan.platforms) assert.ok(roomBeside(platform, funnel.x, funnel.y) > funnel.radius * 0.3, 'clear of the platforms');
+  Object.assign(funnel, { strength: 1 });
+  assert.ok(funnel.heightAt(funnel.x, funnel.y) < -40 && Math.abs(funnel.heightAt(funnel.x + funnel.radius, funnel.y)) < 0.01);
+
+  const away = await stage();
+  let tick = 0;
+  for (const step of whirlpool(away.pool, away.user, away.foe, { name: 'Whirlpool' })) if (++tick === 24) away.foe.x += 200; else assert.strictEqual(step, undefined);
+  assert.deepStrictEqual([away.blows.length, away.misses.length], [0, 1]);
+});
+
+/** A pool with its floor and a swimmer beside the barrel, its foe on it; where the swimmer goes is kept. */
+async function swimmingStage(at = {}) {
+  const { PoolGrid } = await load('pool-grid.js'), { PoolSwimmers } = await load('pool-swim.js'), { partOfPlatform, planPool } = await load('pool-plan.js'), plan = planPool(1440, 720);
+  const barrel = plan.platforms.find(({ kind }) => kind === 'barrel'), foe = { x: barrel.x, y: barrel.y, radius: 16 };
+  const user = { x: barrel.x - 200, y: barrel.y + 60, z: 0, vz: 0, radius: 16, mvx: 0, mvy: 0, foe, spec: { dex: '0130' }, face() {}, moveAnim() {}, ...at };
+  const pool = { plan, platforms: plan.platforms, grid: new PoolGrid(plan), b: { fighters: [user, foe], bounds: { minX: 0, minY: 0, maxX: 1440, maxY: 720 } }, dives: () => true, field: { dive() { user.underground = true; }, surface() { user.underground = false; } } };
+  pool.platformAt = (x, y) => pool.platforms.find(platform => partOfPlatform(platform, x, y) === 'top');
+  pool.swimmers = new PoolSwimmers(pool);
+  return { pool, barrel, user, foe };
+}
+
+test('one under the water is far faster than afloat, and never leaves the deep water nor comes up under a platform', async () => {
+  const { roomBeside } = await load('pool-plan.js'), { GROUND } = await load('field-grid.js'), gone = { afloat: 0, under: 0 };
+  for (const way of ['afloat', 'under']) {
+    const { pool, user } = await swimmingStage({ x: 420, y: 560 });
+    for (let tick = 0; tick < 24; tick++) { Object.assign(user, { mvx: 1, mvy: 0 }); const from = user.x; pool.swimmers.swim(user, way === 'under', true); gone[way] += user.x - from; }
+  }
+  assert.ok(gone.under > 4 * gone.afloat && gone.under > 100, JSON.stringify(gone));
+  // steered straight at everything, for a long time
+  const { pool, user } = await swimmingStage();
+  for (let tick = 0; tick < 1500; tick++) {
+    const angle = Math.floor(tick / 60) * 2.4;
+    Object.assign(user, { mvx: Math.cos(angle), mvy: Math.sin(angle) });
+    pool.swimmers.swim(user, true, true);
+    assert.strictEqual(pool.grid.at(user.x, user.y), GROUND.WATER);
+    assert.ok(pool.grid.depthAt(user.x, user.y) >= 14 && pool.platforms.every(platform => roomBeside(platform, user.x, user.y) > 5), `${user.x}, ${user.y}`);
+  }
+});
+
+test('a blow of the body by a diver: round the foe\'s platform under the water, out of it beside that, and then the move', async () => {
+  const { runOnPool } = await load('pool-moves.js'), { roomBeside, deepAt } = await load('pool-plan.js'), { pool, barrel, user, foe } = await swimmingStage(), from = { x: user.x, y: user.y };
+  let under = 0, struckAt = null;
+  function* blow() { struckAt = { x: user.x, y: user.y, lift: user.vz, under: user.underground }; yield; }
+  for (const step of runOnPool(pool, { name: 'Waterfall', cat: 'phys' }, user, foe, blow)) { under += user.underground ? 1 : 0; assert.strictEqual(step, undefined); }
+  assert.ok(under > 5 && under < 50, `${under} ticks under the water`);
+  assert.ok(struckAt.lift > 3 && !struckAt.under && Math.hypot(struckAt.x - from.x, struckAt.y - from.y) > 60);
+  assert.ok(deepAt(pool.plan, struckAt.x, struckAt.y) < 0 && roomBeside(barrel, struckAt.x, struckAt.y) < 40, 'beside the platform');
+  // and back into the water, on over the platform
+  Object.assign(user, { x: barrel.x + 20, y: barrel.y });
+  const landing = pool.swimmers.waterAhead(user, { x: barrel.x - 120, y: barrel.y });
+  assert.ok(landing.x > barrel.x + barrel.rx && pool.grid.depthAt(landing.x, landing.y) > 14);
+});
+
+test('the engine asks the pool for each move it starts: Surf, Muddy Water and Whirlpool are the pool\'s, the others stay the engine\'s', async () => {
+  const { runOnPool } = await load('pool-moves.js'), { pool, blows, user, foe } = await stage(), move = { name: 'Muddy Water', power: 90 }, engineRun = () => 'the engine\'s';
+  for (const step of runOnPool(pool, move, user, foe, engineRun)) assert.strictEqual(step, undefined);
+  assert.deepStrictEqual([blows.length, blows[0][2]], [1, move]);
+  assert.ok(runOnPool(pool, { name: 'Surf' }, user, foe, engineRun).next && runOnPool(pool, { name: 'Whirlpool' }, user, foe, engineRun).next);
+  assert.deepStrictEqual([runOnPool(pool, { name: 'Tackle', cat: 'spec' }, user, foe, engineRun), runOnPool(pool, { name: 'Surf' }, user, null, engineRun)], ['the engine\'s', 'the engine\'s']);
+  const engine = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../engine/patches/23-field-water/edits.js'), 'utf8');
+  assert.match(engine, /s\.pbMoveRun\?s\.pbMoveRun\(a,t,n,\(\)=>s\.rk&&t\?pbRun/);
 });

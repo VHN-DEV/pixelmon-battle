@@ -7,6 +7,8 @@ import { GROUND } from '/offline/js/field-grid.js';
 
 /** A sheet lies whole this long, each piece of it a little longer or shorter, then its pieces part over so many ticks. */
 const SHEET = { ticks: 34, uneven: 26, parting: 18 };
+/** The sheet's white rim is ragged: a tooth every so many px along its edge, up to this much longer than the piece, and loose squares of frost round it. */
+const FROST = { every: 7, teeth: 0.26, squares: 26, far: 0.5 };
 /** A floe's size beside its place in the sheet, how far it drifts, px, and how far it turns, radians; how thick it is, px. */
 const FLOE = { least: 0.84, most: 0.95, drift: 2.6, turn: 0.13, thick: 5 };
 /** Growing over the water, and shrinking as it melts, ticks. */
@@ -83,6 +85,19 @@ export class PoolIce {
     }
   }
 
+  /**
+   * Ice melts after a while, a floe a tick at most, none that somebody stands on.
+   * @param {{ least: number, more: number }} lasts ticks
+   * @returns {object | null} what of the floor changed, as PoolGrid.change gives it
+   */
+  meltOld(now, { least, more }) {
+    for (const piece of this.pieces.values()) {
+      piece.goneAt ??= now + least + Math.random() * more;
+      if (piece.kind === GROUND.ICE && now >= piece.goneAt && !piece.load && piece.meltsAt === Infinity) return this.grid.change(piece.floe.x, piece.floe.y, 0, 'thaw');
+    }
+    return null;
+  }
+
   /** How far what stands at a point is lowered with its floe, px. */
   sinkAt(x, y) {
     const piece = this.pieces.get(this.grid.floeAt(x, y));
@@ -125,12 +140,32 @@ export class PoolIce {
     context.translate(0, 2.4);
     for (const piece of pieces) { this.outline(context, piece, this.sizeOf(piece, now) * 1.03, 0, now); context.fillStyle = context.strokeStyle = LOOKS[piece.kind].under; context.lineWidth = 2.5; context.fill(); context.stroke(); }
     context.restore();
-    for (const piece of pieces) { this.outline(context, piece, this.sizeOf(piece, now) * 1.02, 0, now); context.strokeStyle = LOOKS[piece.kind].rim; context.lineWidth = 3; context.stroke(); }
+    for (const piece of pieces) { context.fillStyle = LOOKS[piece.kind].rim; this.drawFrost(context, piece, this.sizeOf(piece, now), now); }
     for (const piece of pieces) {
       this.outline(context, piece, this.sizeOf(piece, now) * 1.02, 0, now);
       context.fillStyle = LOOKS[piece.kind].sheet; context.fill();
       this.drawFacets(context, piece, now);
     }
+  }
+
+  /** The ragged white rim round a piece: the pieces beside it cover it where the sheet goes on. */
+  drawFrost(context, piece, size, now) {
+    const { floe } = piece, corners = this.outline(context, piece, 1, 0, now), y0 = floe.y - piece.lift, part = n => hash(floe.column * 64 + n, floe.row, 107);
+    context.beginPath();
+    corners.forEach(([ax, ay], i) => {
+      const [bx, by] = corners[(i + 1) % corners.length], teeth = Math.max(1, Math.round(Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2) / FROST.every));
+      for (let n = 0; n < teeth; n++) {
+        const at = n / teeth, out = size * (1.04 + (n % 2 ? part(i * 9 + n) * FROST.teeth : 0.03)), x = floe.x + (ax + (bx - ax) * at - floe.x) * out, y = y0 + (ay + (by - ay) * at - y0) * out;
+        if (i || n) context.lineTo(x, y); else context.moveTo(x, y);
+      }
+    });
+    context.closePath();
+    for (let n = 0; n < FROST.squares; n++) {
+      const [x, y] = corners[Math.floor(part(80 + n) * corners.length)], [nextX, nextY] = corners[Math.floor(part(110 + n) * corners.length)], along = part(140 + n), out = size * (1.02 + part(170 + n) ** 2 * FROST.far);
+      const px = floe.x + (x + (nextX - x) * along - floe.x) * out, py = y0 + (y + (nextY - y) * along - y0) * out;
+      context.rect(Math.round(px / 2) * 2, Math.round(py / 2) * 2, 2, 2);
+    }
+    context.fill();
   }
 
   /** The sheet's frost: a paler facet or two in each piece, in a weave of small squares, as pixel art shades. */

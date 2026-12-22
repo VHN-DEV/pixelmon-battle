@@ -6,9 +6,11 @@ import { GROUND } from '/offline/js/field-grid.js';
 import { WaveSurface } from '/offline/js/field-waves.js';
 import { PoolGrid } from '/offline/js/pool-grid.js';
 import { PoolIce } from '/offline/js/pool-ice.js';
-import { drawPlatform, paintPool, PLATFORM_FINE } from '/offline/js/pool-paint.js';
-import { partOfPlatform, planPool, roomBeside, waterBeside } from '/offline/js/pool-plan.js';
+import { runOnPool } from '/offline/js/pool-moves.js';
+import { drawPlatform, drawSide, paintPool, PLATFORM_FINE } from '/offline/js/pool-paint.js';
+import { partOfPlatform, planPool, waterBeside } from '/offline/js/pool-plan.js';
 import { PoolSplashes } from '/offline/js/pool-splash.js';
+import { PoolSwimmers } from '/offline/js/pool-swim.js';
 import { PoolTraces } from '/offline/js/pool-traces.js';
 import { PoolSurface } from '/offline/js/pool-water.js';
 
@@ -19,6 +21,10 @@ const TRAINER_AT = { alone: 0.045, together: 0.027 };
 /** How a platform follows the water round it: how fast, a tick; the most it rises or sinks, px, rolls (px down for each px to the right)
  *  and pitches (for each px towards you). */
 const RIDE = { ease: 0.12, most: 5, roll: 0.09, pitch: 0.22 };
+/** A surfed wave (pool-surf.js) does more: a platform's foot rises with this part of the wave's height and its top with all of it, faster, and leans this far. */
+const SURF_RIDE = { foot: 0.55, ease: 0.4, roll: 0.5, pitch: 0.45 };
+/** One whose surfer gave it up falls, this much of its height a tick. */
+const SURF_FALL = 0.06;
 /** A Pokémon on it presses it down, px for each px of its radius and at most, and its side lower the farther from the middle it stands. */
 const WEIGHT = { sink: 0.05, most: 3, roll: 0.02 };
 /** Left alone it bobs this much, px, once in so many ticks. */
@@ -27,13 +33,12 @@ const IDLE = { height: 0.8, ticks: 190 };
 const LANDING = { perRadius: 0.13, most: 4.5, speed: 0.32, spring: 0.055, damping: 0.9 };
 /** The foam round a platform where it stands in the water, and its shadow. */
 const RING = { colour: 'rgba(226, 243, 255, 0.95)', faint: 'rgba(170, 214, 248, 0.5)', shadow: 'rgba(5, 22, 66, 0.38)' };
+/** It leans that little, px, that its picture as a whole will do. */
+const LEVEL_PX = 1.2;
 /** What stands on a platform rides with it up to this height off it, px. */
 const ON_IT_PX = 12;
 /** A hop to a platform that is not straight ahead: how far off its way it may lie (the cosine), and where on it one lands (part of its radius). */
 const ASIDE = { least: 0.68, inside: 0.5 };
-/** One that lives in the water keeps this far off the platforms, px for each px of its radius and at most, and slides back in from one it
- *  was thrown on, or lunged on, this fast, px a tick, looking for the water this far, px. */
-const KEEP_OFF = { perRadius: 0.6, most: 38, speed: 1.6, reach: 200 };
 
 /** A splash of size 1 (a Charizard falling in, field.js): its crown's ring, and the body a column of water rises after, px; the bigger, the less
  *  it grows with its size. One that goes under from the surface makes a smaller ring; one smaller than `drops` throws up drops only. */
@@ -42,19 +47,34 @@ const SPLASH = { ring: 36, ringGrowth: 0.75, dip: 0.62, body: 26, bodyGrowth: 0.
 const STRIKE = { perPower: 0.32, least: 14, most: 46 };
 /** An explosion's radius over this is its splash's size, and at most. */
 const EXPLOSION = { perSize: 28, most: 1.6 };
+/** An Ice move freezes a way over the water from its user to where it strikes: so wide to each side, px, wider by its power, growing this
+ *  fast, px a tick, from this far before the user, px over its radius. The ice melts again after so many ticks, each floe in its time. */
+const ICE_WAY = { half: 32, perPower: 0.08, speed: 13, step: 12, from: 10 };
+const ICE_LASTS = { least: 1700, more: 900 };
 /** A puff of steam's width beside the circle that boils, and at most, px. */
 const STEAM = { width: 1.7, most: 46 };
 
 const clamp = (value, most) => Math.max(-most, Math.min(most, value));
 
 export class PoolArena {
-  /** @param {object} b the engine's battle, just made */
-  constructor(b) {
+  /**
+   * @param {object} b the engine's battle, just made
+   * @param {object} field what it asks of the field
+   * @param {(x: number, y: number, radius: number) => void} field.freeze the water in a circle freezes
+   * @param {(box: object) => void} field.changed ice melted in a box of the floor
+   * @param {(fighter: object) => void} field.dive it goes under, for as long as its move lasts or until surface
+   * @param {(fighter: object) => void} field.surface it bursts out again
+   */
+  constructor(b, field) {
     this.b = b;
+    this.field = field;
     this.teams = b.teams.filter(team => !team.rkGhost);
     this.splashes = new PoolSplashes(b, (x, y) => this.grid.at(x, y) === GROUND.WATER);
     this.traces = new PoolTraces(b, context => this.clipToWater(context));
+    this.swimmers = new PoolSwimmers(this);
     this.floating = [];            // the Pokémon afloat in the water now
+    this.iceWays = [];             // growing now: { x, y, dx, dy, at, far, half, beam }
+    this.surfs = [];               // waves running through the pool, and funnels open in it: { wave (pool-surf.js, pool-whirl.js), rider, action (its move) }
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
     this.plan = this.makePlan();
     this.grid = new PoolGrid(this.plan);
@@ -62,6 +82,7 @@ export class PoolArena {
     this.layOut();
     for (const team of this.teams) for (const mon of team.mons) if (mon.hidden !== false) Object.assign(mon, team.spawn);
     b.pbBeforeSendOut = (team, mon) => this.placeFor(team, mon);   // (engine patch 37)
+    b.pbMoveRun = (move, user, foe, engineRun) => runOnPool(this, move, user, foe, engineRun);   // (engine patch 23)
   }
 
   /** The plan for the arena as it is held now, a ball for each team. */
@@ -74,7 +95,7 @@ export class PoolArena {
   layOut() {
     const { b, plan, teams } = this, stadium = b.silverconf, upright = plan.height > plan.width;
     paintPool(b.ground, plan, stadium?.S ? (x, y) => stadium.place(x, y).d : (x, y) => Math.max(0, -x, -y, x - plan.width, y - plan.height));
-    this.platforms = plan.platforms.map((platform, i) => ({ ...platform, picture: drawPlatform(platform, i), afloat: 0, sink: 0, roll: 0, pitch: 0, dip: 0, dipSpeed: 0, phase: i * 1.7 }));
+    this.platforms = plan.platforms.map((platform, i) => ({ ...platform, seed: i, picture: drawPlatform(platform, i), afloat: 0, sink: 0, roll: 0, pitch: 0, dip: 0, dipSpeed: 0, phase: i * 1.7, lift: 0 }));
     teams.forEach((team, i) => {
       const alone = teams.filter(({ side }) => side === team.side).length === 1, along = (alone ? TRAINER_AT.alone : TRAINER_AT.together) * plan.long;
       this.placeFor(team, b.fighters.find(mon => mon && !mon.hidden && team.mons.includes(mon)) ?? team.mons[0]);
@@ -91,6 +112,8 @@ export class PoolArena {
   /** The arena has turned with the phone: whoever stood on a platform stands on the same one, where it floats now. */
   turn() {
     this.plan = this.makePlan();
+    this.surfs = [];   // (their moves were given up)
+    this.iceWays = [];
     this.grid.turnTo(this.plan);
     this.ice.layOut(this.plan);
     this.layOut();
@@ -108,6 +131,11 @@ export class PoolArena {
 
   makeView(waves) {
     return new PoolSurface(waves, this.plan, this.grid);
+  }
+
+  /** Whether a Pokémon swims under the water too. */
+  dives(fighter) {
+    return canDive({ types: fighter.spec?.types || fighter.types || [], dex: fighter.spec?.dex });
   }
 
   /** Whether waves pass at a point: over the water and under the ice on it. */
@@ -138,6 +166,38 @@ export class PoolArena {
     else this.splash(x, y, Math.min(EXPLOSION.most, radius / EXPLOSION.perSize));
   }
 
+  /**
+   * An Ice move goes over the water: it freezes under it, from its user on.
+   * @param {object} user
+   * @param {number} angle
+   * @param {number} far how far it goes, px
+   * @param {number} power the move's
+   * @param {object} [beam] the engine's, if it is one: the ice keeps up with it
+   */
+  iceWay(user, angle, far, power, beam = null) {
+    const { action } = user, known = this.iceWays.find(way => way.user === user && way.action === action);
+    if (known) { known.far = Math.max(known.far, far); return; }
+    this.iceWays.push({ user, action, beam, x: user.x, y: user.y, dx: Math.cos(angle), dy: Math.sin(angle), at: user.radius + ICE_WAY.from, far, half: ICE_WAY.half + power * ICE_WAY.perPower });
+  }
+
+  /** Ice reaches the water in a circle: a funnel there freezes with its spout. */
+  frost(x, y, radius) {
+    for (const { wave } of this.surfs) if (wave.freeze && Math.hypot(wave.x - x, wave.y - y) < wave.radius + radius) wave.freeze();
+  }
+
+  growIceWays() {
+    for (const beam of this.b.beams || [])
+      if (beam.alive && beam.owner?.lastMove?.type === 'ice' && beam.len > ICE_WAY.step) this.iceWay(beam.owner, beam.ang, beam.len, beam.owner.lastMove.power || 0, beam);
+    for (const way of this.iceWays) {
+      const to = Math.min(way.far, way.at + ICE_WAY.speed);
+      for (; way.at < to; way.at += ICE_WAY.step) this.field.freeze(way.x + way.dx * way.at, way.y + way.dy * way.at, way.half);
+    }
+    this.iceWays = this.iceWays.filter(({ user, action, at, far }) => at < far || (action && user.action === action));
+    // (one floe at a time looked at, so that the ice melts here and there, not all at once)
+    const box = this.ice.meltOld(this.b.tick, ICE_LASTS);
+    if (box) this.field.changed(box);
+  }
+
   /** An Electric move strikes the water. */
   shock(x, y, power) {
     this.traces.shock(x, y, power);
@@ -147,6 +207,19 @@ export class PoolArena {
   steam(x, y, radius) {
     const angle = Math.random() * Math.PI * 2, out = Math.sqrt(Math.random()) * radius * 0.7;
     this.splashes.steam(x + Math.cos(angle) * out, y + Math.sin(angle) * out * 0.6, Math.min(STEAM.most, radius * STEAM.width));
+  }
+
+  /** A wave to run through the pool: it is the move's that made it as long as the rider is at it. */
+  addWave(wave, rider) {
+    this.surfs.push({ wave, rider, action: rider.action });
+    return wave;
+  }
+
+  /** How high the surfed waves raise the water at a point, or a funnel lowers it (below 0), px. */
+  swellAt(x, y) {
+    let height = 0;
+    for (const { wave } of this.surfs) height += wave.heightAt(x, y);
+    return height;
   }
 
   // ---------- its platforms ----------
@@ -179,13 +252,16 @@ export class PoolArena {
   /** How far what stands at a point is lowered with its platform, or its floe, px (below 0: raised). */
   sinkAt(x, y) {
     const kind = this.grid.at(x, y), platform = kind === GROUND.LAND && this.platformAt(x, y);
-    return platform ? platform.sink + platform.roll * (x - platform.x) + platform.pitch * (y - platform.y) : kind === GROUND.ICE || kind === GROUND.CRUST ? this.ice.sinkAt(x, y) : 0;
+    if (platform) return platform.sink - platform.lift + platform.roll * (x - platform.x) + platform.pitch * (y - platform.y);
+    const isIce = kind === GROUND.ICE || kind === GROUND.CRUST;
+    return (isIce ? this.ice.sinkAt(x, y) : 0) - (isIce || kind === GROUND.WATER ? this.swellAt(x, y) : 0);
   }
 
   /** Cuts what is drawn next off where a platform stands, for what is drawn over everything. */
   clipToWater(context) {
     const { width, height } = this.plan;
-    for (const { x, y, rx, ry, wall, sink } of this.platforms) {
+    for (const { x, y: middle, rx, ry, wall, sink, lift } of this.platforms) {
+      const y = middle - lift;
       context.beginPath();
       context.rect(-width, -height, 3 * width, 3 * height);
       context.moveTo(x + rx, y + sink);
@@ -201,27 +277,6 @@ export class PoolArena {
     if (!platform) return;
     platform.dipSpeed += Math.min(LANDING.most, radius * LANDING.perRadius) * LANDING.speed;
     for (const [dx, dy] of [[-1.12, 0], [1.12, 0], [0, 1.2]]) this.waves?.press(platform.x + dx * platform.rx, platform.y + platform.wall + dy * platform.ry, radius * 0.9, 2);
-  }
-
-  /**
-   * One that lives in the water goes round the platforms, and slides back into the water from one it was thrown on, or lunged on.
-   * @returns {boolean} it is out of the water
-   */
-  keepInWater(fighter) {
-    const { x, y, radius, action } = fighter, kind = this.grid.at(x, y), isDry = kind === GROUND.LAND || kind === GROUND.WALL;
-    if (action) return isDry;
-    const slideTo = (toX, toY) => { const far = Math.hypot(toX - x, toY - y) || 1, step = Math.min(1, KEEP_OFF.speed / far); fighter.x += (toX - x) * step; fighter.y += (toY - y) * step; };
-    if (isDry) {
-      const water = this.grid.nearest(x, y, ground => ground === GROUND.WATER, KEEP_OFF.reach);
-      if (water) slideTo(water.x, water.y);
-      return true;
-    }
-    const least = Math.min(KEEP_OFF.most, radius * KEEP_OFF.perRadius);
-    for (const platform of this.platforms) {
-      const room = roomBeside(platform, x, y);
-      if (room < least) { const dx = x - platform.x, dy = y - platform.y, away = Math.hypot(dx, dy) || 1; slideTo(x + (dx / away) * (least - room), y + (dy / away) * (least - room)); }
-    }
-    return false;
   }
 
   /** Makes a fighter ride up and down with the platform or the floe it stands on. Done once per fighter. */
@@ -240,8 +295,11 @@ export class PoolArena {
 
   tick() {
     const { b, waves } = this, standing = b.fighters.filter(f => f && !f.hidden && f.z <= 2);
+    this.growIceWays();
     this.ice.tick(b.tick, waves, standing);
-    this.floating = standing.filter(f => !f.flying && !runsOnWater(f.spec) && this.grid.at(f.x, f.y) === GROUND.WATER);
+    for (const { wave, rider, action } of this.surfs) if (rider.action !== action) wave.strength -= SURF_FALL;
+    this.surfs = this.surfs.filter(({ wave, rider, action }) => rider.action === action || wave.strength > 0);
+    this.floating = standing.filter(f => !f.flying && !runsOnWater(f.spec) && this.grid.at(f.x, f.y) === GROUND.WATER && Math.abs(this.swellAt(f.x, f.y)) < 2);
     for (const fighter of this.floating) this.traces.wake(fighter);
     for (const fighter of standing) this.stands.delete(fighter);
     for (const platform of this.platforms) {
@@ -252,10 +310,13 @@ export class PoolArena {
       const weight = Math.min(WEIGHT.most, on.reduce((sum, f) => sum + f.radius * WEIGHT.sink, 0)), aside = on.reduce((sum, f) => sum + ((f.x - x) / rx) * Math.min(1, f.radius / 30) * WEIGHT.roll, 0);
       platform.dipSpeed = (platform.dipSpeed - platform.dip * LANDING.spring) * LANDING.damping;
       platform.dip += platform.dipSpeed;
-      platform.afloat += (weight - clamp((left + right + far + near) * 0.6, RIDE.most) - platform.afloat) * RIDE.ease;
+      const swell = this.swellAt(x, y), isLifted = this.surfs.length > 0, ease = isLifted || platform.lift > 0.5 ? SURF_RIDE.ease : RIDE.ease;
+      const [swellLeft, swellRight, swellFar, swellNear] = isLifted ? [this.swellAt(x - rx, y), this.swellAt(x + rx, y), this.swellAt(x, y - ry), this.swellAt(x, y + ry)] : [0, 0, 0, 0];
+      platform.lift += (swell * SURF_RIDE.foot - platform.lift) * ease;
+      platform.afloat += (weight - clamp((left + right + far + near) * 0.6, RIDE.most) - swell * (1 - SURF_RIDE.foot) - platform.afloat) * ease;
       platform.sink = platform.afloat + platform.dip + Math.sin((b.tick / IDLE.ticks) * Math.PI * 2 + platform.phase) * IDLE.height;
-      platform.roll += (clamp((left - right) / rx + aside, RIDE.roll) - platform.roll) * RIDE.ease;
-      platform.pitch += (clamp((far - near) / ry, RIDE.pitch) - platform.pitch) * RIDE.ease;
+      platform.roll += (clamp((left - right) / rx + aside, RIDE.roll) + clamp((swellLeft - swellRight) / (2 * rx), SURF_RIDE.roll) - platform.roll) * ease;
+      platform.pitch += (clamp((far - near) / ry, RIDE.pitch) + clamp((swellFar - swellNear) / (2 * ry), SURF_RIDE.pitch) - platform.pitch) * ease;
     }
   }
 
@@ -264,15 +325,29 @@ export class PoolArena {
     this.ice.draw(context, this.b.tick);
     this.traces.draw(context, frame, this.floating);
     this.splashes.drawFlat(context);
+    if (this.surfs.length) this.drawSurfs(context);
     const smoothing = context.imageSmoothingEnabled;
     context.imageSmoothingEnabled = true;
     for (const platform of this.platforms) this.drawAfloat(context, platform, frame);
     context.imageSmoothingEnabled = smoothing;
   }
 
+  /** The waves, within the pool's walls. */
+  drawSurfs(context) {
+    const { x0, y0, x1, y1 } = this.plan.pool;
+    context.save();
+    context.beginPath();
+    context.roundRect(x0, y0, x1 - x0, y1 - y0, this.plan.corner);
+    context.clip();
+    context.imageSmoothingEnabled = false;
+    for (const { wave } of this.surfs) wave.draw(context, this.b.tick);
+    context.restore();
+  }
+
   /** A platform with its shadow on the water and the foam round it: its foot stays at the water while its top rises, sinks and leans. The
    *  marks that moves have left on it lean with it. */
-  drawAfloat(context, { x, y, rx, ry, wall, sink, roll, pitch, picture, phase }, frame) {
+  drawAfloat(context, platform, frame) {
+    const { x, y: still, rx, ry, wall, sink, roll, pitch, picture, seed, phase, lift } = platform, y = still - lift;
     const wash = 0.5 + 0.5 * Math.sin(frame * 0.045 + phase), { decals } = this.b;
     const ellipse = (grow, colour, width) => {
       context.beginPath();
@@ -282,7 +357,7 @@ export class PoolArena {
     ellipse(5, RING.shadow);
     ellipse(2.4 + wash * 2.2, RING.faint, 0.8);
     ellipse(1.1 + wash * 0.5, RING.colour, 2);
-    const { canvas, x: middleX, y: middleY } = picture, draw = () => context.drawImage(canvas, -middleX, -middleY, canvas.width / PLATFORM_FINE, canvas.height / PLATFORM_FINE);
+    const { x: middleX, y: middleY } = picture, isLevel = Math.abs(roll) * rx + Math.abs(pitch) * ry + Math.max(0, -sink) < LEVEL_PX, canvas = isLevel ? picture.whole : picture.top;
     context.save();
     context.beginPath();
     context.ellipse(x, y + wall, rx + 1, ry + 0.5, 0, 0, Math.PI);
@@ -290,10 +365,10 @@ export class PoolArena {
     context.lineTo(x + rx + 1, y - 3 * ry);
     context.clip();
     context.translate(x, y);
-    draw();   // (as it lies in still water: its side, where it now stands higher)
+    if (!isLevel) drawSide(context, platform, seed, platform);
     context.transform(1, roll, 0, 1 + pitch, 0, sink);
-    draw();
-    if (decals?.canvas) context.drawImage(decals.canvas, x - rx, y - ry, 2 * rx, 2 * ry, -rx, -ry, 2 * rx, 2 * ry);
+    context.drawImage(canvas, -middleX, -middleY, canvas.width / PLATFORM_FINE, canvas.height / PLATFORM_FINE);
+    if (decals?.canvas) context.drawImage(decals.canvas, x - rx, still - ry, 2 * rx, 2 * ry, -rx, -ry, 2 * rx, 2 * ry);
     context.restore();
   }
 }

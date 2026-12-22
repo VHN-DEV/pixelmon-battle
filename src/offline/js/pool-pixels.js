@@ -1,5 +1,8 @@
 // Pictures made pixel by pixel, for what moves on the water arena: its surface (pool-water.js) and its effects (pool-splash.js…).
 
+/** The water and what happens in it are drawn in pixels this big, floor px: on the screen as big as those of the Pokémon beside it. */
+export const PIXEL = 2;
+
 /** A colour as a picture's pixels hold it: little-endian RGBA, an ImageData's bytes read as 32-bit numbers. r, g, b: 0..255; a: 0..1. */
 export const packed = (r, g, b, a = 1) => ((Math.round(a * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0;
 

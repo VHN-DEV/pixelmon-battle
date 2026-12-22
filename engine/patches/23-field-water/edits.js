@@ -1,7 +1,9 @@
 // Edits of engine patch 23-field-water: the battle fields with water or lava (src/offline/js/field-liquid.js) give the battle a.pbWater:
 //   sink(x, y, size): a chip of rock reached the floor at (x, y); true: liquid took it (it splashes there);
 //   boil(x, y, radius): a burrow's mouth is open at (x, y); true: it is in liquid, which boils there.
-// Without it (every other battle) nothing changes. Each find must occur exactly once (engine/build.js).
+// The water arena (src/offline/js/pool.js) also gives it a.pbMoveRun(move, user, foe, engineRun): the generator of a move as it is played
+// there; engineRun(): as the engine plays it, in every other battle.
+// Without them nothing changes. Each find must occur exactly once (engine/build.js).
 
 /** The engine's rock chips (w0, and ve, its copy for later moves): where they land, before they bounce or come to rest. r = 0: not drawn. */
 const chipLands = (chip) => ({
@@ -21,5 +23,11 @@ module.exports = [
     // The same of its copy for later moves (aV1).
     find: 'if(!(h<=.02||f<=.02)){i.save(),i.globalAlpha=f;for(let u of t){let c=Math.sin(u.a);(r?c<0:c>=0)||ma(i,e.x+Math.cos(u.a)*(e.r*h+1.5),',
     replace: 'if(!(h<=.02||f<=.02||a.pbWater?.boil(e.x,e.y,e.r*h))){i.save(),i.globalAlpha=f;for(let u of t){let c=Math.sin(u.a);(r?c<0:c>=0)||ma(i,e.x+Math.cos(u.a)*(e.r*h+1.5),',
+  },
+  {
+    // Every move, whoever uses it and whichever look it has, runs through this wrapper (Eee), after the rules that can stop it. (pbRun:
+    // patch 04-beam-clash.)
+    find: ':s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n),o=s.rk',
+    replace: ':s.pbMoveRun?s.pbMoveRun(a,t,n,()=>s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n)):s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n),o=s.rk',
   },
 ];
