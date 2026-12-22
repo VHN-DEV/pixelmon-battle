@@ -2,7 +2,7 @@
 
 Kiểm tra ngày 2026-12-22, đọc từ trang web và mã game của họ, chưa chơi thử.
 
-**Kết luận:** đây là game khác, chạy engine khác. Pokémon, dạng và sàn đấu họ hơn mình đã được thêm vào game cùng ngày. Còn lại là chế độ chơi (mục 4), 8 chiêu nên làm đẹp hơn và 10 chiêu mình chưa có (mục 3).
+**Kết luận:** đây là game khác, chạy engine khác. Pokémon, dạng và sàn đấu họ hơn mình đã được thêm vào game cùng ngày, và 8 chiêu đã làm đẹp hơn. Còn lại là chế độ chơi (mục 4) và 10 chiêu mình chưa có (mục 3).
 
 | | Họ | Mình, trước | Mình, sau |
 |---|---:|---:|---:|
@@ -64,22 +64,24 @@ Chiêu làm sàn phản ứng theo đúng chất liệu, như các sàn có sẵ
 
 63 chiêu của họ có hiệu ứng riêng. Mình đã có đủ 63 chiêu này.
 
-### 8 chiêu nên làm đẹp hơn
+### 8 chiêu đã làm đẹp hơn (2026-12-22, chỉ ở 2D)
 
 Đã đặt 30 chiêu bộ mới của họ cạnh chiêu của mình. Phần lớn của mình hơn, vì có diễn xuất riêng: Crunch, Power Whip, Surf, Waterfall, Earth Power, Blizzard, Hurricane, Heat Wave, Draco Meteor. Tám chiêu sau thì họ rõ và đẹp hơn. Mỗi chiêu mới xem trên một Pokémon dùng nó, nên trước khi sửa phải xem lại trên vài con khác.
 
-| Ưu tiên | Chiêu | Mình đang có (xem trên) | Họ làm hay ở chỗ | Đề xuất |
+| Ưu tiên | Chiêu | Trước đây của mình (xem trên) | Họ làm hay ở chỗ | Đã làm |
 |---:|---|---|---|---|
-| 1 | Power Gem | Tia mảnh, hạt ngọc nhỏ (Persian) | Khối đá quý lớn, có mặt cắt, bay kèm mảnh tinh thể | Ngọc lớn dần quanh thân rồi bắn thành chùm, trúng thì vỡ thành mảnh |
-| 2 | Iron Tail | Chỉ thấy chớp trắng (Raichu) | Lưỡi thép cong, có ánh lóe ở đầu | Đuôi hóa thép sáng, vệt quét màu thép theo đuôi, tia lửa khi trúng |
-| 3 | Bug Buzz | Vài vòng cung màu vàng xanh (Masquerain) | Sóng răng cưa hai màu, tỏa ra từ cánh | Cánh rung mờ, sóng răng cưa hai màu, tỏa rộng dần |
-| 4 | Seed Bomb | Hạt nhỏ, khó thấy (Chesnaught) | Hạt lớn có đuôi lửa, nổ bung vỏ | Hạt to theo cỡ người dùng, nổ ra mảnh vỏ và khói |
-| 5 | Aqua Tail | Vệt nước ngắn (Nidoking) | Lưỡi nước cong trọn vòng quét | Nước cuộn quanh đuôi, quét thành vòng cung, bắn nước khi trúng |
-| 6 | Iron Head | Chớp trắng (Mawile) | Mũi thép bọc phía trước lúc lao tới | Đầu hóa thép, sóng rẽ hai bên khi lao |
-| 7 | Take Down | Vệt gió mảnh (Luvdisc) | Mũi sóng vàng lớn dần theo tốc độ | Mũi sóng rẽ, bụi đất hai bên |
-| 8 | Poison Jab | Vệt tím ngắn (Nidoking) | Ba mũi đâm, giọt độc văng | Mũi đâm tím dài hơn, giọt độc đọng lại trên mục tiêu |
+| 1 | Power Gem | Tia mảnh, hạt ngọc nhỏ (Persian) | Khối đá quý lớn, có mặt cắt, bay kèm mảnh tinh thể | Sáu viên ngọc hồng và xanh lớn dần thành vòng quanh thân, bay mũi trước, trúng thì vỡ thành mảnh |
+| 2 | Iron Tail | Chỉ thấy chớp trắng (Raichu) | Lưỡi thép cong, có ánh lóe ở đầu | Đuôi hóa lưỡi thép, vệt thép cong theo cú quất, tia lửa khi trúng |
+| 3 | Bug Buzz | Vài vòng cung màu vàng xanh (Masquerain) | Sóng răng cưa hai màu, tỏa ra từ cánh | Sóng răng cưa xanh và hổ phách tỏa rộng dần, hai bên mục tiêu rung theo |
+| 4 | Seed Bomb | Hạt nhỏ, khó thấy (Chesnaught) | Hạt lớn có đuôi lửa, nổ bung vỏ | Hạt to có đuôi lửa, nổ sáng ra mảnh vỏ |
+| 5 | Aqua Tail | Vệt nước ngắn (Nidoking) | Lưỡi nước cong trọn vòng quét | Lưỡi nước cong theo vòng quét của Nidoking, bắn giọt ra ngoài (loài khác đã đẹp từ bản sửa 35) |
+| 6 | Iron Head | Chớp trắng (Mawile) | Mũi thép bọc phía trước lúc lao tới | Mũi thép trước đầu, rẽ gió hai bên khi lao |
+| 7 | Take Down | Vệt gió mảnh (Luvdisc) | Mũi sóng vàng lớn dần theo tốc độ | Mũi sóng vàng lớn dần theo tốc độ |
+| 8 | Poison Jab | Vệt tím ngắn (Nidoking) | Ba mũi đâm, giọt độc văng | Ba mũi độc xuyên qua mục tiêu, giọt độc đọng lại rồi chảy xuống |
 
-Cột đề xuất là hướng làm, chưa tra lại anime; phải tra trước khi vẽ. Nên vẽ mới bằng công cụ sẵn có của game, không chép hình của họ. Muốn dùng thẳng hình thì phải xin phép riêng cho phần hiệu ứng.
+Tất cả vẽ mới bằng công cụ của game (engine/patches/43-bold-strikes), không chép hình của họ; muốn dùng thẳng hình thì phải xin phép riêng cho phần hiệu ứng. Không tìm được mô tả cảnh anime của các chiêu này, nên hình dựa vào mô tả chiêu trong game gốc. Sát thương, thời điểm và diễn biến trận không đổi. Loài có hình vẽ riêng vẫn giữ hình riêng.
+
+2.5D và 3D giữ nguyên hiệu ứng cũ: khung nhìn đó đánh dấu `pbIs3DView` lên trận đấu, và mỗi chỗ vẽ chọn hình cũ khi có dấu này.
 
 ### Danh sách chiêu của họ
 
@@ -116,9 +118,8 @@ Battle Frontier của mình cũng tính chuỗi thắng, nhưng chỉ có trong 
 
 ## 5. Đề xuất
 
-1. **Tám chiêu ở mục 3**, theo thứ tự ưu tiên.
-2. **Leo tháp cho trang chính:** dùng lại trận đấu, bot và sàn sẵn có. Daily Challenge làm sau, chỉ cần cố định đội và đối thủ theo ngày.
-3. **Heal Order cho Vespiquen:** mình đã có Attack Order và Defend Order của nó.
+1. **Leo tháp cho trang chính:** dùng lại trận đấu, bot và sàn sẵn có. Daily Challenge làm sau, chỉ cần cố định đội và đối thủ theo ngày.
+2. **Heal Order cho Vespiquen:** mình đã có Attack Order và Defend Order của nó.
 
 Chưa mục nào ở đây được làm.
 

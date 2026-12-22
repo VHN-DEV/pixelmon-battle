@@ -2315,6 +2315,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
    */
   function view() {
     if (isDisposed) return;
+    battle.pbIs3DView = true; // (moves drawn anew for the 2D view keep their old drawing here: engine patch 43)
     const steps = stepsToRun();
     steps &&
       ((view.steps += steps),
@@ -2357,6 +2358,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     (view.dispose = () => {
       isDisposed ||
         ((isDisposed = true),
+        (battle.pbIs3DView = false),
         vfx.dispose(),
         renderer.dispose(),
         renderer.forceContextLoss(),

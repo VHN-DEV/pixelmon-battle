@@ -303,4 +303,10 @@ module.exports = [
     prelude: [fileOf('42-new-forms', 'prelude.js')],
     edits: require('./42-new-forms/edits'),
   },
+  {
+    name: '43-bold-strikes',
+    summary: 'Eight moves most Pokémon borrow are drawn boldly, pixel by pixel: Power Gem as cut crystals, Iron Tail as a blade of steel, Bug Buzz as saw-toothed sound, Seed Bomb, Aqua Tail (Nidoking), Iron Head and Take Down with a prow of parted air, Poison Jab as three spikes of venom.',
+    prelude: [fileOf('43-bold-strikes', 'prelude.js')],
+    edits: require('./43-bold-strikes/edits'),
+  },
 ];
