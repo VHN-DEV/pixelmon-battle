@@ -23,6 +23,10 @@ class DevToolsConnection {
     this.pendingRequests = new Map();
     this.eventListeners = new Set();
     socket.addEventListener('message', ({ data }) => this.handleMessage(JSON.parse(data)));
+    // Chrome may quit before it answers the last request (Browser.close): without this its caller would wait for ever
+    socket.addEventListener('close', () => {
+      for (const { method, reject } of this.pendingRequests.values()) reject(new Error(`${method}: Chrome has quit`));
+    });
   }
 
   handleMessage(message) {

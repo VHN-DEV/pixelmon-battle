@@ -1,8 +1,8 @@
 // Engine patch 24-basic-attacks: a Pokémon whose sheet draws close combat (PB_BASIC_ATTACKS, at the end of lugia.js) fights up close
 // with it between its moves.
 //
-// The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle, where a big
-// Pokémon's own body keeps it out, and never to a player's own Pokémon. These have their own rule instead (pbBaMelee, asked each time
+// The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle (a big Pokémon
+// from its body's edge: patch 38), and never to a player's own Pokémon. These have their own rule instead (pbBaMelee, asked each time
 // one thinks, before the engine's jab), for whoever plays it, as long as it picks its moves itself:
 //   beside the foe    it strikes now and then while a move is ready (as often as the engine's jab), at once while all are recharging;
 //   away from it      in the pause after a move it may dash in and strike, the likelier the more of its moves are recharging (surely
@@ -100,7 +100,7 @@ function* pbBaRush(b, f, engine) {
   const foe = f.opp, to = pbBaStand(f, foe), far = Math.hypot(to.x - f.x, to.y - f.y), len = Math.round(Math.min(34, Math.max(8, far / 6)));
   b.threat(f, foe, 'dash');
   // the engine's dash slows from its speed to a third of it: 0.675 of it on average
-  yield* engine.dash(b, f, Math.atan2(to.y - f.y, to.x - f.x), { speed: far / (len * 0.675), len, faceTarget: true });
+  yield* engine.dash(b, f, Math.atan2(to.y - f.y, to.x - f.x), { speed: far / (len * 0.675), len, exact: true, faceTarget: true });
   if (foe.fainted || foe.hidden || foe.underground) return;
   const strike = pbBaPickStrike(b, f, false, engine, 1.5);
   if (strike) yield* pbBaStrike(b, f, strike, engine);

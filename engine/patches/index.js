@@ -273,4 +273,10 @@ module.exports = [
     prelude: [fileOf('37-send-out-show', 'prelude.js')],
     edits: require('./37-send-out-show/edits'),
   },
+  {
+    name: '38-size-logic',
+    summary: "A Pokémon's steps, the reach of its moves, its dodges and how far a blow throws it follow its size: a giant takes long slow steps and reaches further, a small one takes short quick ones and has to come close.",
+    prelude: [fileOf('38-size-logic', 'moves.js'), fileOf('38-size-logic', 'prelude.js')],
+    edits: require('./38-size-logic/edits'),
+  },
 ];

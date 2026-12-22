@@ -1441,7 +1441,7 @@ function sketch(b, f, fm) {
   const m = fm.sketch, moves = [...f.moves];
   if (!m || moves.some(x => x.name === m.name)) return;
   const at = moves.length < 4 ? moves.length : moves.reduce((w, x, i) => ((x.power || 0) < (moves[w].power || 0) ? i : w), 0);
-  moves[at] = m; f.moves = moves; fm.sketch = null; fm.want = null;
+  moves[at] = m.pbPlain || m; f.moves = moves; fm.sketch = null; fm.want = null;   // (its reach not stretched to its first user's size, engine patch 38)
   const y = f.y - (f.bodyH || 30) - 12, cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   b.text?.(f.x, y, `SKETCH! ${f.name} LEARNED ${m.name.toUpperCase()}!`, { kind: 'status', color: '#ffe6a0', life: 80 });
   for (let i = 0; i < 18; i++) {   // (paint splashes off its tail)
