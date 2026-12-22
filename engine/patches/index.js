@@ -344,4 +344,10 @@ module.exports = [
     prelude: [fileOf('49-mega-evolution', 'prelude.js')],
     edits: require('./49-mega-evolution/edits'),
   },
+  {
+    name: '50-quick-crowd',
+    summary: "The stadium's crowd is drawn from pictures of the stands, a few of them painted again each frame, instead of person by person.",
+    prelude: [fileOf('50-quick-crowd', 'prelude.js')],
+    edits: require('./50-quick-crowd/edits'),
+  },
 ];
