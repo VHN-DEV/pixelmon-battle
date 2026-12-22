@@ -1,23 +1,23 @@
-// The water arena ("Đấu trường nước"): a stadium's pool with floating platforms (pool-plan.js), its floor painted (pool-paint.js), its
-// water in motion (pool-water.js), its ice in floes (pool-ice.js), its platforms riding the waves with whoever stands on them. Its rules
-// are the water field's: field.js keeps one of these on that arena and asks it for the floor, the water's look and the platforms.
+// The pool of the water arena, under the grass pitch the battle begins on: a stadium's pool with floating platforms (pool-plan.js), its
+// floor painted (pool-paint.js), its water in motion (pool-water.js), its ice in floes (pool-ice.js), its platforms riding the waves with
+// whoever stands on them. Its rules are the water field's: once the pitch has opened (pool-change.js), field.js keeps one of these and
+// asks it for the floor, the water's look and the platforms.
 import { canDive, livesInWater, runsOnWater } from '/offline/js/field-fit.js';
 import { GROUND } from '/offline/js/field-grid.js';
 import { WaveSurface } from '/offline/js/field-waves.js';
 import { PoolGrid } from '/offline/js/pool-grid.js';
 import { PoolIce } from '/offline/js/pool-ice.js';
 import { runOnPool } from '/offline/js/pool-moves.js';
-import { drawPlatform, drawSide, paintPool, PLATFORM_FINE } from '/offline/js/pool-paint.js';
-import { partOfPlatform, planPool, waterBeside } from '/offline/js/pool-plan.js';
+import { atOnce, drawPlatform, drawSide, layFloor, PLATFORM_FINE } from '/offline/js/pool-paint.js';
+import { partOfPlatform, waterBeside } from '/offline/js/pool-plan.js';
 import { PoolSplashes } from '/offline/js/pool-splash.js';
+import { paintingOf, placeTrainers, planOf, teamsOf } from '/offline/js/pool-stage.js';
 import { PoolSwimmers } from '/offline/js/pool-swim.js';
 import { PoolTraces } from '/offline/js/pool-traces.js';
 import { PoolSurface } from '/offline/js/pool-water.js';
 
 /** The arena is big: its waves are worked out in so many cells along it. */
 const WAVE_CELLS = 380;
-/** Where the trainers stand, along the arena, part of its length: one alone on the stand, two or three on the deck beside the pool. */
-const TRAINER_AT = { alone: 0.045, together: 0.027 };
 /** How a platform follows the water round it: how fast, a tick; the most it rises or sinks, px, rolls (px down for each px to the right)
  *  and pitches (for each px towards you). */
 const RIDE = { ease: 0.12, most: 5, roll: 0.09, pitch: 0.22 };
@@ -56,19 +56,40 @@ const STEAM = { width: 1.7, most: 46 };
 
 const clamp = (value, most) => Math.max(-most, Math.min(most, value));
 
+/** The parts of a pool that take long to make, for its plan: its floor's painting and its platforms' pictures, in steps. */
+function* poolPictures(b, plan) {
+  const painting = yield* paintingOf(b, plan, true), platforms = [];
+  for (const platform of plan.platforms) { platforms.push(drawPlatform(platform, platforms.length)); yield; }
+  return { painting, platforms };
+}
+
+/**
+ * Makes the pool for a battle in small steps, so that it can be done while the battle goes on over it.
+ * @param {object} b the engine's battle
+ * @param {import('/offline/js/pool-plan.js').PoolPlan} plan
+ * @yields {undefined} after each step
+ * @returns {Generator<undefined, object>} the made pool, for PoolArena
+ */
+export function* makePool(b, plan) {
+  const grid = new PoolGrid(plan);
+  yield;
+  return { plan, grid, pictures: yield* poolPictures(b, plan) };
+}
+
 export class PoolArena {
   /**
-   * @param {object} b the engine's battle, just made
+   * @param {object} b the engine's battle
+   * @param {{ plan: object, grid: PoolGrid, pictures: object }} made from makePool; the floor is not laid yet (showFloor)
    * @param {object} field what it asks of the field
    * @param {(x: number, y: number, radius: number) => void} field.freeze the water in a circle freezes
    * @param {(box: object) => void} field.changed ice melted in a box of the floor
    * @param {(fighter: object) => void} field.dive it goes under, for as long as its move lasts or until surface
    * @param {(fighter: object) => void} field.surface it bursts out again
    */
-  constructor(b, field) {
+  constructor(b, { plan, grid, pictures }, field) {
     this.b = b;
     this.field = field;
-    this.teams = b.teams.filter(team => !team.rkGhost);
+    this.teams = teamsOf(b);
     this.splashes = new PoolSplashes(b, (x, y) => this.grid.at(x, y) === GROUND.WATER);
     this.traces = new PoolTraces(b, context => this.clipToWater(context));
     this.swimmers = new PoolSwimmers(this);
@@ -76,31 +97,27 @@ export class PoolArena {
     this.iceWays = [];             // growing now: { x, y, dx, dy, at, far, half, beam }
     this.surfs = [];               // waves running through the pool, and funnels open in it: { wave (pool-surf.js, pool-whirl.js), rider, action (its move) }
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
-    this.plan = this.makePlan();
-    this.grid = new PoolGrid(this.plan);
-    this.ice = new PoolIce(this.grid, this.plan);
-    this.layOut();
+    this.plan = plan;
+    this.grid = grid;
+    this.ice = new PoolIce(grid, plan);
+    this.layOut(pictures);
     for (const team of this.teams) for (const mon of team.mons) if (mon.hidden !== false) Object.assign(mon, team.spawn);
     b.pbBeforeSendOut = (team, mon) => this.placeFor(team, mon);   // (engine patch 37)
     b.pbMoveRun = (move, user, foe, engineRun) => runOnPool(this, move, user, foe, engineRun);   // (engine patch 23)
   }
 
-  /** The plan for the arena as it is held now, a ball for each team. */
-  makePlan() {
-    const { W, H } = this.b, upright = H > W;
-    return planPool(W, H, this.teams.map(({ side, spawn }) => ({ side, across: upright ? spawn.x / W : spawn.y / H })));
+  /** The platforms afloat, the trainers and their Pokémon's balls in their places. */
+  layOut({ painting, platforms }) {
+    const { b, plan } = this;
+    this.painting = painting;
+    this.platforms = plan.platforms.map((platform, i) => ({ ...platform, seed: i, picture: platforms[i], afloat: 0, sink: 0, roll: 0, pitch: 0, dip: 0, dipSpeed: 0, phase: i * 1.7, lift: 0 }));
+    for (const team of this.teams) this.placeFor(team, b.fighters.find(mon => mon && !mon.hidden && team.mons.includes(mon)) ?? team.mons[0]);
+    placeTrainers(b, plan);
   }
 
-  /** The floor painted, the platforms afloat, the trainers and their Pokémon's balls in their places. */
-  layOut() {
-    const { b, plan, teams } = this, stadium = b.silverconf, upright = plan.height > plan.width;
-    paintPool(b.ground, plan, stadium?.S ? (x, y) => stadium.place(x, y).d : (x, y) => Math.max(0, -x, -y, x - plan.width, y - plan.height));
-    this.platforms = plan.platforms.map((platform, i) => ({ ...platform, seed: i, picture: drawPlatform(platform, i), afloat: 0, sink: 0, roll: 0, pitch: 0, dip: 0, dipSpeed: 0, phase: i * 1.7, lift: 0 }));
-    teams.forEach((team, i) => {
-      const alone = teams.filter(({ side }) => side === team.side).length === 1, along = (alone ? TRAINER_AT.alone : TRAINER_AT.together) * plan.long;
-      this.placeFor(team, b.fighters.find(mon => mon && !mon.hidden && team.mons.includes(mon)) ?? team.mons[0]);
-      if (upright) team.tr.y = team.side ? along + 8 : plan.height - along; else team.tr.x = team.side ? plan.width - along : along;
-    });
+  /** Lays the deck and the still pool as the arena's floor. */
+  showFloor() {
+    layFloor(this.b.ground, this.painting);
   }
 
   /** Where a team's Pokémon comes out: on the team's ball, or in the water beside it when it is one that swims and dives. */
@@ -111,12 +128,13 @@ export class PoolArena {
 
   /** The arena has turned with the phone: whoever stood on a platform stands on the same one, where it floats now. */
   turn() {
-    this.plan = this.makePlan();
+    this.plan = planOf(this.b);
     this.surfs = [];   // (their moves were given up)
     this.iceWays = [];
     this.grid.turnTo(this.plan);
     this.ice.layOut(this.plan);
-    this.layOut();
+    this.layOut(atOnce(poolPictures(this.b, this.plan)));
+    this.showFloor();
     for (const fighter of this.b.fighters) {
       const spot = fighter && this.stands.get(fighter), platform = spot && this.platforms[spot.platform];
       if (platform) { fighter.x = platform.x + spot.across * platform.rx; fighter.y = platform.y + spot.down * platform.ry; }

@@ -333,4 +333,9 @@ module.exports = [
     prelude: [fileOf('47-quick-arenas', 'prelude.js')],
     edits: require('./47-quick-arenas/edits'),
   },
+  {
+    name: '48-field-change',
+    summary: "The water arena's field may change in the middle of a battle: meanwhile nobody is sent out, the battle stands still, and the page has the camera and draws over the arena.",
+    edits: require('./48-field-change/edits'),
+  },
 ];

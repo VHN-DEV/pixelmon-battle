@@ -24,8 +24,8 @@ const LOOKS = {
   [GROUND.CRUST]: { sheet: 'rgb(74, 56, 50)', facet: 'rgb(92, 72, 62)', rim: 'rgb(124, 98, 84)', under: 'rgb(36, 26, 26)', top: 'rgb(96, 76, 66)', side: 'rgb(58, 43, 39)', sideDark: 'rgb(42, 31, 30)', line: 'rgb(28, 20, 20)', scratch: 'rgba(52, 38, 34, 0.8)', foam: 'rgba(214, 232, 246, 0.8)' },
 };
 
-/** The pool's water as a path to cut a drawing by: the pool below its far wall, without the trainers' stands. */
-function waterPath({ pool, wall, corner, stands }) {
+/** The pool's water as a path to cut a drawing by, 'evenodd': the pool below its far wall, without the trainers' stands. */
+export function waterPath({ pool, wall, corner, stands }) {
   const path = new Path2D(), y0 = pool.y0 + wall;
   path.moveTo(pool.x0 + corner, y0);
   path.arcTo(pool.x1, y0, pool.x1, pool.y1, corner);

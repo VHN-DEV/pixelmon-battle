@@ -181,6 +181,15 @@ test('a blow of the body by a diver: round the foe\'s platform under the water, 
   assert.ok(landing.x > barrel.x + barrel.rx && pool.grid.depthAt(landing.x, landing.y) > 14);
 });
 
+test('the field changes once a side has lost half its team, and has some left to go on in the pool', async () => {
+  const { FieldChange } = await load('pool-change.js'), team = (count, fallen) => Array.from({ length: count }, (_, i) => ({ fainted: i < fallen }));
+  const isDue = (first, second, phase = 'fight') => FieldChange.prototype.isDue.call({ b: { phase }, sides: [team(...first), team(...second)] });
+  // (so many fallen of a team of so many: from how many on)
+  for (const [count, from] of [[1, 2], [2, 1], [3, 1], [4, 2], [5, 2], [6, 3]]) for (let fallen = 0; fallen <= count; fallen++)
+    for (const sides of [[[count, fallen], [6, 0]], [[6, 0], [count, fallen]]]) assert.strictEqual(isDue(...sides), fallen >= from && fallen < count, `${fallen} of ${count}`);
+  assert.strictEqual(isDue([2, 1], [2, 0], 'intro'), false);
+});
+
 test('the engine asks the pool for each move it starts: Surf, Muddy Water and Whirlpool are the pool\'s, the others stay the engine\'s', async () => {
   const { runOnPool } = await load('pool-moves.js'), { pool, blows, user, foe } = await stage(), move = { name: 'Muddy Water', power: 90 }, engineRun = () => 'the engine\'s';
   for (const step of runOnPool(pool, move, user, foe, engineRun)) assert.strictEqual(step, undefined);

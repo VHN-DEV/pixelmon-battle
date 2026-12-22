@@ -25,13 +25,21 @@ export class PoolGrid extends FieldGrid {
   /** @param {import('/offline/js/pool-plan.js').PoolPlan} plan */
   constructor(plan) {
     super(plan.width, plan.height, GROUND.WATER);
-    this.forEachIn(0, 0, this.width, this.height, (column, row, index) => {
-      const x = column + 0.5, y = row + 0.5;
-      if (deepAt(plan, x, y) < 0) this.depths[index] = DEEP_PX;   // (first: most of the floor, and nothing else is there)
-      else if (deckAt(plan, x, y) >= 0) this.cells[index] = GROUND.LAND;
-      else if (shoreAt(plan, x, y) >= 0) this.cells[index] = GROUND.WALL;
-      else this.depths[index] = SHALLOW_PX;
-    });
+    for (let row = 0; row < this.height; row++) {
+      // (the deep water first, in one run: most of the row, and nothing else is there)
+      const y = row + 0.5, start = row * this.width;
+      let from = Math.floor(plan.deep.x0), to = Math.ceil(plan.deep.x1);
+      while (from < to && deepAt(plan, from + 0.5, y) >= 0) from++;
+      while (from < to && deepAt(plan, to - 0.5, y) >= 0) to--;
+      this.depths.fill(DEEP_PX, start + from, start + to);
+      for (let column = 0; column < this.width; column++) {
+        if (column === from) column = to;
+        const x = column + 0.5;
+        if (deckAt(plan, x, y) >= 0) this.cells[start + column] = GROUND.LAND;
+        else if (shoreAt(plan, x, y) >= 0) this.cells[start + column] = GROUND.WALL;
+        else this.depths[start + column] = SHALLOW_PX;
+      }
+    }
     for (const platform of plan.platforms) {
       const { x, y, rx, ry, wall } = platform;
       this.forEachIn(x - rx, y - ry, x + rx, y + ry + wall, (column, row, index) => {

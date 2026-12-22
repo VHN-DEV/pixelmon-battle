@@ -4,7 +4,8 @@
 // moves change the field (Ice freezes water into floes, Fire melts ice and crust and burns grass, Water cools lava). Swimmers swim
 // half under and dive to dodge; Suicune and its kind run on the water; Groudon boils away the water it steps on, its magma cooling into rock.
 // The water answers all of it (field-liquid.js): splashes, waves, wakes; a heavy blow breaks through ice.
-// The water arena ('pool') is the water field in a stadium's pool with floating platforms (pool.js): its rules, a floor and a look of its own.
+// The water arena ('pool') is two fields, one after the other (pool-change.js): the grass field on a stadium's pitch (pool-pitch.js), then,
+// once that has opened, the water field in the pool under it, with floating platforms (pool.js): their rules, floors and a look of their own.
 // The arenas painted as one picture (engine patch 41) are battle fields too: their floor is the picture itself, of grass, planks, ice or
 // rock (arena-floor.js), which burns, breaks through to the water or the lava under it, and lights up.
 // Used by main.js: installField once the battle is made on FIELD_ARENA or on one of those, its tick each engine tick, its status for the field tag.
@@ -20,6 +21,8 @@ import { installFieldMarks } from '/offline/js/field-marks.js';
 import { drawFieldMotion, paintField, paintOnPicture, pickSparkles } from '/offline/js/field-paint.js';
 import { drawSwimming, loadSplashArt, sprayBehind } from '/offline/js/field-swim.js';
 import { PoolArena } from '/offline/js/pool.js';
+import { FieldChange } from '/offline/js/pool-change.js';
+import { PitchArena } from '/offline/js/pool-pitch.js';
 
 /** Higher than this, a Pokémon is off the ground (a hop, a jump) and may pass over anything, px. */
 const AIRBORNE_Z = 2;
@@ -113,16 +116,18 @@ function traitsOf(f) {
 const shouldGlide = ({ flies, spec }) => !flies && !spec.soar && !spec.hover && fliesOver(spec) && !canSwim(spec);
 
 class BattleField {
-  constructor(b, kind, floor) {
+  /** @param {object} [made] the water arena's pool, made beforehand (pool.js, makePool) */
+  constructor(b, kind, floor, made) {
     this.b = b;
-    this.shown = FIELDS[kind];         // how the page shows it
-    this.pool = kind === 'pool' ? new PoolArena(b, {   // the water arena, the water field's rules on a floor of its own
+    this.shown = FIELDS[kind] ?? FIELDS.pool;   // how the page shows it
+    this.pitch = kind === 'pitch' ? new PitchArena(b) : null;   // the water arena's two fields: the grass field's rules on a pitch, then the water field's in a pool
+    this.pool = kind === 'pool' ? new PoolArena(b, made, {
       freeze: (x, y, radius) => this.touchGround(x, y, radius, 'ice'), changed: box => this.markDirty(box),
       dive: f => this.startDive(f, this.stateOf(f), null, false, f.action), surface: f => this.endDive(f, this.stateOf(f), true),
     }) : null;
-    this.kind = kind = this.pool ? 'water' : kind;
+    this.kind = kind = this.pool ? 'water' : this.pitch ? 'grass' : kind;
     this.floor = floor;                // a picture arena's floor (arena-floor.js), none on the fields laid on FIELD_ARENA
-    this.grid = this.pool?.grid ?? (floor ? buildArenaGrid(floor, this.arenaPicture()) : buildFieldGrid(kind, b.W, b.H, (Math.random() * 2 ** 31) >>> 0));
+    this.grid = (this.pool ?? this.pitch)?.grid ?? (floor ? buildArenaGrid(floor, this.arenaPicture()) : buildFieldGrid(kind, b.W, b.H, (Math.random() * 2 ** 31) >>> 0));
     this.holes = [];                   // broken in a picture arena's floor: { x, y, r, until } (until: a hole of lava has cooled)
     this.nextHoleAt = 0;
     this.states = new WeakMap();      // fighter → its state on the field (see stateOf)
@@ -145,7 +150,7 @@ class BattleField {
     if (b.silverconf && this.kind === 'rock') { this.boulders = b.silverconf.rocks; this.broken = new Set(); }
     this.placeBoulders();
     if (this.kind === 'water' || this.kind === 'ice') b.sootoisle ??= { isWater: (x, y) => this.grid.at(x, y) === GROUND.WATER };
-    if (b.ground && !this.floor && !this.pool) paintField(b.ground, this.grid, this.kind);
+    if (b.ground && !this.floor && !this.pool && !this.pitch) paintField(b.ground, this.grid, this.kind);
     if (this.kind === 'water' || this.kind === 'ice' || this.kind === 'lava') {
       loadSplashArt();
       this.liquid = new FieldLiquid(b, this.grid, this.kind === 'lava' ? 'lava' : 'water', this.floor?.ground === GROUND.WOOD ? 'hole' : undefined, this.pool);
@@ -210,6 +215,7 @@ class BattleField {
     this.states = new WeakMap();   // (their moves were given up, and with them their dives and leaps)
     this.dirty = null;
     if (this.floor) return this.takeArena();
+    if (this.pitch) { this.pitch.layOut(); this.markDirty({ x0: 0, y0: 0, x1: grid.width, y1: grid.height }); return this.repaint(); }
     if (b.ground && !this.pool) paintField(b.ground, grid, kind);
     this.liquid?.layOut();
     this.marks?.layOut();
@@ -338,10 +344,15 @@ class BattleField {
     state.hopReadyAt = this.b.tick + RULES.hopCooldownTicks;
     f.x = safe.x; f.y = safe.y;
     const past = { x: safe.x + dx * (gap + HOP_OVERSHOOT_PX), y: safe.y + dy * (gap + HOP_OVERSHOOT_PX) };
-    state.landing = aside ?? (this.mayStand(f, traits, this.grid.at(past.x, past.y), past.x, past.y) ? past : { x: safe.x + dx * gap, y: safe.y + dy * gap });
-    f.vz = RULES.hopLiftSpeed + Math.max(0, Math.hypot(state.landing.x - safe.x, state.landing.y - safe.y) - RULES.hopRangePx) * LONG_HOP_LIFT;
-    f.sx = 0.85; f.sy = 1.2;
+    this.leapTo(f, aside ?? (this.mayStand(f, traits, this.grid.at(past.x, past.y), past.x, past.y) ? past : { x: safe.x + dx * gap, y: safe.y + dy * gap }));
     return true;
+  }
+
+  /** It leaps from where it is to a spot, as high as that is far (also off its trainer's stand, once the water arena's field has changed). */
+  leapTo(f, landing) {
+    this.stateOf(f).landing = landing;
+    f.vz = RULES.hopLiftSpeed + Math.max(0, Math.hypot(landing.x - f.x, landing.y - f.y) - RULES.hopRangePx) * LONG_HOP_LIFT;
+    f.sx = 0.85; f.sy = 1.2;
   }
 
   /**
@@ -438,6 +449,7 @@ class BattleField {
   /** The floor drawn again where it changed, and its water, marks and waves with it. */
   repaint() {
     if (this.floor) paintOnPicture([this.arena.ground, this.arena.clean], this.grid, this.kind, this.sheet, this.dirty);
+    else if (this.pitch) paintOnPicture([this.b.ground], this.grid, this.kind, this.pitch.sheet, this.dirty);
     else if (!this.pool) paintField(this.b.ground, this.grid, this.kind, this.dirty);
     this.marks?.refresh(this.dirty);
     this.liquid?.refresh(this.dirty);
@@ -814,10 +826,12 @@ class BattleField {
  * @param {'water'|'ice'|'lava'|'rock'|'grass'|'pool'|'stone'} kind
  * @param {import('/offline/js/arena-floor.js').ArenaFloor} [floor] a picture arena's own floor
  * @returns {{ tick: () => void, turn: (turned: (spot: { x: number, y: number }) => { x: number, y: number }) => void,
- *   status: () => ({ kind: string, icon: string, label: string, seconds: null, color: string, help: string }) }}
- *   tick: once per engine tick, before it steps; turn: the arena has just turned; status: the field for the tag over the arena
+ *   status: () => ({ kind: string, icon: string, label: string, seconds: null, color: string, help: string }), isChanging: boolean,
+ *   openAtOnce?: () => void }}
+ *   tick: once per engine tick, before it steps; turn: the arena has just turned; status: the field for the tag over the arena;
+ *   isChanging: one field is giving way to another, the arena is not to be turned; openAtOnce: of an arena of two fields, its second one
  */
 export function installField(b, kind, floor) {
-  const field = new BattleField(b, kind, floor);
-  return { tick: () => field.tick(), turn: turned => field.turn(turned), status: () => field.status() };
+  const field = kind === 'pool' ? new FieldChange(b, (stage, made) => new BattleField(b, stage, null, made)) : new BattleField(b, kind, floor);
+  return { tick: () => field.tick(), turn: turned => field.turn(turned), status: () => field.status(), get isChanging() { return !!field.isChanging; }, openAtOnce: field.openAtOnce && (() => field.openAtOnce()) };
 }

@@ -1,7 +1,8 @@
-// The plan of the water arena ("Đấu trường nước"): a stadium's pool with a stone deck round it, shallows along its sides, deep water in
-// the middle, and platforms floating on that: a Poké Ball for each trainer's Pokémon to come out on, wooden rafts and a barrel. The
-// idea is the pool of the Pokémon Arena 2D trailer (Big Kid Nation), planned for our arena's sizes and for a phone held upright.
-// Pure: no DOM, no engine, so it is testable. pool-grid.js makes the battle's floor of it, pool-paint.js paints it, pool.js runs it.
+// The plan of the arena with two fields (pool-change.js): a stadium's pool with a stone deck round it, closed at first by a grass pitch
+// (pool-pitch.js), and under that shallows along its sides, deep water in the middle, and platforms floating on it: a Poké Ball for each
+// trainer's Pokémon to come out on, wooden rafts and a barrel. The idea is the arena of the Pokémon Arena 2D trailer (Big Kid Nation),
+// planned for our arena's sizes and for a phone held upright. Pure: no DOM, no engine, so it is testable. pool-grid.js makes the
+// battle's floor of the water, pool-paint.js paints it all, pool.js runs the water.
 
 // Places are fractions of the arena along it (0: the first trainer's end, 1: the other's) and across it; sizes are parts of its long
 // side. The floor is seen at a slant: what lies flat on it is this much shorter up and down.
@@ -10,8 +11,9 @@ const SLANT = 0.62;
 const RIM = { ends: 0.055, sides: 0.016, corner: 0.08, wall: 0.0085 };
 /** The shallows along the sides, and the corners of the deep water inside them. */
 const SHALLOWS = { width: 0.055, corner: 0.055 };
-/** The trainers' stands, built out into the pool but not to the deep water: how far along the arena, and how wide to each side of its middle (across). */
-const STANDS = { reach: 0.099, half: 0.134 };
+/** The trainers' stands, built out into the pool but not to the deep water: how far along the arena (the shallows are narrower at the ends of
+ *  an upright one), and how wide to each side of its middle (across). */
+const STANDS = { reach: { wide: 0.099, upright: 0.08 }, half: 0.134 };
 /** How far along the arena a side's balls float, in their order across it, for one, two or three Pokémon out at once. */
 const BALLS_ALONG = [[0.27], [0.235, 0.235], [0.2, 0.28, 0.2]];
 /** The platforms' half widths, and how high they stand out of the water. The rafts are stepping stones between the balls and the barrel. */
@@ -65,7 +67,7 @@ export function planPool(width, height, seats = [{ side: 0, across: 0.5 }, { sid
   const boxBetween = (a, b) => ({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
   const [rimX, rimY] = upright ? [RIM.sides * long, RIM.ends * long] : [RIM.ends * long, RIM.sides * long];
   const pool = { x0: rimX, y0: rimY, x1: width - rimX, y1: height - rimY }, wall = RIM.wall * long;
-  const shallowX = SHALLOWS.width * long, shallowY = shallowX * SLANT;
+  const reach = STANDS.reach[upright ? 'upright' : 'wide'], shallowX = SHALLOWS.width * long, shallowY = shallowX * SLANT;
   const deep = { x0: pool.x0 + shallowX, y0: pool.y0 + wall + shallowY, x1: pool.x1 - shallowX, y1: pool.y1 - shallowY };
   const platform = (kind, along, across, radius, high) => {
     const { x, y } = place(along, across), rx = radius * long, ry = rx * SLANT, clear = CLEAR_OF_SHALLOWS * long;
@@ -80,7 +82,7 @@ export function planPool(width, height, seats = [{ side: 0, across: 0.5 }, { sid
     width, height, long, pool, wall,
     corner: RIM.corner * long,
     deep, deepCorner: SHALLOWS.corner * long,
-    stands: [0, 1].map(side => boxBetween(place(side ? 1.02 : -0.02, 0.5 - STANDS.half), place(side ? 1 - STANDS.reach : STANDS.reach, 0.5 + STANDS.half))),
+    stands: [0, 1].map(side => boxBetween(place(side ? 1.02 : -0.02, 0.5 - STANDS.half), place(side ? 1 - reach : reach, 0.5 + STANDS.half))),
     platforms: [...balls, platform('barrel', BARREL.along, BARREL.across, BARREL.radius, BARREL.wall),
       ...RAFTS.map(({ along, across, radius }) => platform('raft', along, across, radius, RAFT_WALL))],
     pipes: PIPES[upright ? 'upright' : 'wide'].map(across => ({ x: across * width, y: pool.y0 })),
@@ -94,8 +96,16 @@ function outsideBox(x, y, { x0, y0, x1, y1 }, corner = 0) {
   return (dx > 0 && dy > 0 ? Math.sqrt(dx * dx + dy * dy) : Math.max(dx, dy)) - corner;
 }
 
+/** How far a point is from the hole in the deck, the trainers' stands over it left out, px: below 0 in the hole. */
+export const holeAt = (plan, x, y) => outsideBox(x, y, plan.pool, plan.corner);
+/** How far a point is inside the edge of a trainer's stand, px: below 0 off them. */
+export function standAt({ stands }, x, y) {
+  let outside = Infinity;
+  for (const stand of stands) outside = Math.min(outside, outsideBox(x, y, stand));
+  return -outside;
+}
 /** How far a point is up on the deck from the pool's edge, px: below 0 out over the pool. */
-export const deckAt = (plan, x, y) => Math.max(outsideBox(x, y, plan.pool, plan.corner), -outsideBox(x, y, plan.stands[0]), -outsideBox(x, y, plan.stands[1]));
+export const deckAt = (plan, x, y) => Math.max(holeAt(plan, x, y), standAt(plan, x, y));
 /** The same from the water's edge, which is lower than the deck's where the pool's wall shows: below 0 in the water. */
 export const shoreAt = (plan, x, y) => Math.max(deckAt(plan, x, y), deckAt(plan, x, y - plan.wall));
 /** How far a point is from the edge of the deep water, px: below 0 in it. */

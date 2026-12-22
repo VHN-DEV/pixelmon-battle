@@ -1,8 +1,9 @@
-// Paints what stands still in the water arena (pool-plan.js): the stone deck with the pool's striped rim, the tiled shallows and the
-// deep water, once into the arena's ground canvas; and the floating platforms, each on a canvas of its own, for pool-water.js to set
-// on the water every frame. All drawn here, pixel by pixel, in the arena's pixel-art style.
+// Paints what stands still in the arena with two fields (pool-plan.js): the stone deck with the pool's striped rim, and inside it the
+// grass pitch that closes the pool at first, or the tiled shallows and the deep water; and the floating platforms, each on a canvas of
+// its own, for pool.js to set on the water every frame. All drawn here, pixel by pixel, in the arena's pixel-art style.
 import { hash, isCrack, mix, noise, smoothstep } from '/offline/js/field-paint.js';
-import { deckAt, deepAt, shoreAt } from '/offline/js/pool-plan.js';
+import { PIXEL } from '/offline/js/pool-pixels.js';
+import { deckAt, deepAt, holeAt, shoreAt, standAt } from '/offline/js/pool-plan.js';
 
 const PALETTE = {
   lip: [214, 222, 226], outline: [34, 30, 34], stripe: [232, 180, 54], stripeLit: [250, 208, 92], stripeDark: [44, 34, 32],
@@ -17,6 +18,9 @@ const PALETTE = {
   plank: [204, 144, 78], plankLit: [220, 164, 98], plankDark: [186, 126, 66], groove: [148, 96, 48], bark: [100, 58, 30],
   staves: [[134, 84, 48], [112, 68, 38], [124, 76, 42], [98, 58, 32]], staveGap: [70, 42, 26], wetWood: [58, 44, 32],
   hoop: [66, 58, 66], hoopLit: [142, 134, 144],
+  // (the pitch: a stripe mown towards you, then one mown away; single dark blades, then tufts from dark to light)
+  grassLight: [[38, 72, 36], [47, 86, 41], [55, 95, 48], [62, 102, 54], [70, 111, 61]], grassDark: [[32, 60, 30], [41, 73, 35], [47, 80, 41], [52, 87, 46], [59, 95, 53]],
+  chalk: [216, 240, 208], chalkWorn: [196, 214, 184], flowers: [[250, 252, 248], [250, 252, 248], [250, 252, 248], [238, 178, 112], [236, 160, 180]],
 };
 
 /** Outward from the pool's edge, px on a floor FINE_LONG long: where the lip, the stripes, the kerb and the deck's stones begin. */
@@ -24,8 +28,8 @@ const FINE_LONG = 720;
 const EDGE = { lip: 1.3, stripes: 2.4, outline: 8.6, kerb: 9.6, stones: 15 };
 const STRIPE_PX = 6;
 /** The deck's stones: how high a course is, and how long a stone is on average, px. */
-const COURSE_PX = 14;
-const STONE_PX = 36;
+const COURSE_PX = 23;
+const STONE_PX = 50;
 /** The start line on each stand: how far inside the stand's edges, and from the arena's end, px. */
 const START_LINE = { fromPool: 19, fromEnd: 5, width: 1.6 };
 /** The deck goes on past the floor to the stadium's wall: this much of it, px, and the light frame along its edge. */
@@ -35,8 +39,13 @@ const TILE_PX = 9;
 const DEEP_FALL = 0.17;
 /** Half a pipe's mouth, px. */
 export const PIPE_HALF_PX = 7;
-/** How far a stand's shadow falls on the water, px. */
+/** How far a stand's shadow falls on the water, px, and on the grass, which lies as high as the deck. */
 const SHADOW_PX = 7;
+const LOW_SHADOW_PX = 3;
+/** The pitch: mown in so many stripes along the pool; its circle and the spot in it, part of the pool's length; half its lines' width, px.
+ *  The chalk is worn: along a line, by a loose value (0..1) that changes every so many px, it is whole, then only every other pixel is
+ *  left from `dots` on, and none from `gone` on. A flower here and there. */
+const PITCH = { stripes: 15, circle: 0.15, spot: 0.03, line: 2, wear: 9, dots: 0.68, gone: 0.75, flowers: 0.0016 };
 
 /** The stone at a place on the deck: its colour, lit on its top and left edges, dark in the joints, some cracked. */
 function stoneColour(x, y) {
@@ -103,37 +112,116 @@ function waterColour(plan, x, y, fromDeep) {
   return fall < 0.6 ? mix(PALETTE.deepEdge, PALETTE.deep, Math.max(0, fall) / 0.6) : mix(PALETTE.deep, PALETTE.deepest, (fall - 0.6) / 0.4);
 }
 
-/** Whether a stand's shadow falls on the water at a point (the light comes from the upper left). */
-const isShaded = (plan, x, y, reach) => plan.stands.some(({ x0, y0, x1, y1 }) => x > x0 && x < x1 + reach && y > y0 + reach && y < y1 + plan.wall + reach);
+/** Whether a stand's shadow falls on what lies inside the pool's edge at a point (the light comes from the upper left). */
+const isShaded = (plan, x, y, reach, wall = plan.wall) => plan.stands.some(({ x0, y0, x1, y1 }) => x > x0 && x < x1 + reach && y > y0 + reach && y < y1 + wall + reach);
+
+/** The chalk at a place on the pitch, from its middle along and across it, px, or null: a line half way, a circle and a spot, worn. */
+function chalkAt(length, along, across, column, row) {
+  const away = Math.sqrt(along * along + across * across), circle = length * PITCH.circle, spot = length * PITCH.spot;
+  const line = Math.abs(along) < PITCH.line && away > spot ? 0 : Math.abs(away - circle) < PITCH.line ? 1 : Math.abs(away - spot) < PITCH.line ? 2 : -1;
+  if (line < 0) return null;
+  const worn = noise(line ? Math.atan2(across, along) * away + length : across + length, line * 40, PITCH.wear, 96);
+  if (worn > PITCH.gone || (worn > PITCH.dots && (column + row) % 2)) return null;
+  return hash(column, row, 97) > 0.82 ? PALETTE.chalkWorn : PALETTE.chalk;
+}
+
+/** The pitch's colour in one of its PIXELs: mown stripes across it, their grass in tufts and single blades, the chalk lines, a few flowers. */
+function pitchColour({ pool, width, height }, column, row) {
+  const x = (column + 0.5) * PIXEL - width / 2, y = (row + 0.5) * PIXEL - height / 2, upright = height > width;
+  const [along, across, length] = upright ? [y, x, pool.y1 - pool.y0] : [x, y, pool.x1 - pool.x0], chalk = chalkAt(length, along, across, column, row);
+  if (chalk) return chalk;
+  // (a flower: one pixel, or another beside it, one further on or one lower)
+  const flower = hash(column >> 2, row >> 1, 94) / PITCH.flowers;
+  if (flower < 1 && [0, flower < 0.4 ? 2 : flower < 0.7 ? 5 : 0].includes((column & 3) + 4 * (row & 1))) return PALETTE.flowers[Math.floor(hash(column >> 2, row >> 1, 95) * PALETTE.flowers.length)];
+  const shades = Math.floor((along / length + 0.5) * PITCH.stripes) % 2 ? PALETTE.grassLight : PALETTE.grassDark;
+  const blade = hash(column, row, 93), tuft = noise(column, row, 17, 91) * 0.32 + noise(column, row, 3.4, 92) * 0.52 + blade * 0.16;
+  if (hash(column, row, 90) < 0.2 * (1.25 - tuft * 2)) return shades[0];
+  return shades[tuft < 0.36 ? 1 : tuft < 0.49 ? 2 : tuft > 0.7 || blade > 0.96 ? 4 : 3];
+}
+
+/** What the arena's floor shows at a point once the pool is open: the deck, the pool's wall or its still water. */
+function openFloor(plan, scale) {
+  return (x, y, fromDeep) => {
+    // (the deep water first: most of the picture, and none of the rest to look for there)
+    const fromPool = fromDeep < 0 ? -1 : deckAt(plan, x, y);
+    if (fromPool >= 0) return deckColour(plan, x, y, fromPool, scale);
+    if (fromDeep >= 0 && shoreAt(plan, x, y) >= 0) return wallColour(plan, x, y);
+    const colour = waterColour(plan, x, y, fromDeep);
+    return isShaded(plan, x, y, SHADOW_PX * scale) ? mix(colour, [8, 30, 84], 0.4) : colour;
+  };
+}
+
+/** What it shows while the pitch closes the pool: the grass lies level with the deck, and the trainers' stands over it and over the rim. */
+function closedFloor(plan, scale) {
+  let painted = -1, line = [];   // (a row of the pitch's PIXELs is made once for the rows of pixels it is)
+  return (x, y, fromDeep) => {
+    if (fromDeep >= 0) {
+      const inStand = standAt(plan, x, y), fromHole = holeAt(plan, x, y);
+      if (inStand >= 0) return inStand < scale && fromHole < EDGE.stones * scale ? PALETTE.joint : isStartLine(plan, x, y, scale) ? PALETTE.line : stoneColour(x, y);
+      if (fromHole >= 0) return fromHole < EDGE.lip * scale ? PALETTE.outline : deckColour(plan, x, y, fromHole, scale);
+    }
+    const column = Math.floor(x / PIXEL), row = Math.floor(y / PIXEL);
+    if (row !== painted) { painted = row; line = []; }
+    const colour = (line[column] ??= pitchColour(plan, column, row));
+    return fromDeep >= 0 && isShaded(plan, x, y, LOW_SHADOW_PX * scale, 0) ? mix(colour, [18, 26, 20], 0.45) : colour;
+  };
+}
+
+/** A painting of the floor goes this far past it, px, over the deck and out to the stadium's wall, and is made so many rows at a time. */
+const PAINTED_PX = FRAME_PX.to + 12;
+const ROWS_AT_A_TIME = 4;
 
 /**
- * Paints the still pool and its deck into the arena's ground canvas, over the floor and out to the stadium's wall.
- * @param {HTMLCanvasElement} ground the arena's ground (b.ground): the floor plus an equal margin on every side
+ * Paints the arena's floor on a canvas of its own, in small steps, so that it can be done while a battle goes on.
  * @param {import('/offline/js/pool-plan.js').PoolPlan} plan
  * @param {(x: number, y: number) => number} beyondAt how far a point is past the floor, px of the stadium's track (0 on the floor)
+ * @param {boolean} isOpen the pool shows, or the pitch over it
+ * @yields {undefined} after each step
+ * @returns {Generator<undefined, HTMLCanvasElement>} the painting, for layFloor
  */
-export function paintPool(ground, plan, beyondAt) {
-  const pad = Math.round((ground.width - plan.width) / 2), scale = plan.long / FINE_LONG, reach = Math.ceil(FRAME_PX.to) + 12;
-  const width = Math.ceil(plan.width) + 2 * reach, height = Math.ceil(plan.height) + 2 * reach, context = ground.getContext('2d');
-  const image = context.getImageData(pad - reach, pad - reach, width, height), { data } = image, shadow = SHADOW_PX * scale;
-  for (let row = 0, i = 0; row < height; row++)
+export function* floorPainting(plan, beyondAt, isOpen) {
+  const width = Math.ceil(plan.width) + 2 * PAINTED_PX, height = Math.ceil(plan.height) + 2 * PAINTED_PX, scale = plan.long / FINE_LONG;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d'), image = context.createImageData(width, height), { data } = image;
+  const colourAt = (isOpen ? openFloor : closedFloor)(plan, scale);
+  for (let row = 0, i = 0; row < height; row++) {
     for (let column = 0; column < width; column++, i += 4) {
-      const x = column - reach + 0.5, y = row - reach + 0.5, fromDeep = deepAt(plan, x, y);
-      // (the deep water first: most of the picture, and none of the rest to look for there)
+      const x = column - PAINTED_PX + 0.5, y = row - PAINTED_PX + 0.5, fromDeep = deepAt(plan, x, y);
       const isOff = fromDeep > 0 && (x < 0 || y < 0 || x > plan.width || y > plan.height), beyond = isOff ? beyondAt(x, y) : 0;
       if (beyond > FRAME_PX.to) continue;
-      const fromPool = fromDeep < 0 ? -1 : deckAt(plan, x, y);
-      let colour;
-      if (beyond > FRAME_PX.from) colour = beyond < FRAME_PX.from + 1.5 ? PALETTE.outline : beyond > FRAME_PX.to - 2 ? PALETTE.frameShade : PALETTE.frame;
-      else if (fromPool >= 0) colour = deckColour(plan, x, y, fromPool, scale);
-      else if (fromDeep >= 0 && shoreAt(plan, x, y) >= 0) colour = wallColour(plan, x, y);
-      else {
-        colour = waterColour(plan, x, y, fromDeep);
-        if (isShaded(plan, x, y, shadow)) colour = mix(colour, [8, 30, 84], 0.4);
-      }
+      const colour = beyond <= FRAME_PX.from ? colourAt(x, y, fromDeep) : beyond < FRAME_PX.from + 1.5 ? PALETTE.outline : beyond > FRAME_PX.to - 2 ? PALETTE.frameShade : PALETTE.frame;
       data[i] = colour[0]; data[i + 1] = colour[1]; data[i + 2] = colour[2]; data[i + 3] = 255;
     }
-  context.putImageData(image, pad - reach, pad - reach);
+    if (row % ROWS_AT_A_TIME === 0) yield;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** The pool's still water in a box of the floor, also where a trainer's stand is over it: it shows there while it lies lower than the deck (pool-opening.js). */
+export function stillWater(plan, left, top, width, height) {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d'), image = context.createImageData(width, height), { data } = image;
+  for (let row = 0, i = 0; row < height; row++)
+    for (let column = 0; column < width; column++, i += 4) {
+      const x = left + column + 0.5, y = top + row + 0.5, colour = waterColour(plan, x, y, deepAt(plan, x, y));
+      data[i] = colour[0]; data[i + 1] = colour[1]; data[i + 2] = colour[2]; data[i + 3] = 255;
+    }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Runs a job made in steps to its end at once. */
+export function atOnce(steps) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/**
+ * Lays a painting of the floor into the arena's ground.
+ * @param {HTMLCanvasElement} ground b.ground: the floor plus an equal margin on every side
+ */
+export function layFloor(ground, painting) {
+  ground.getContext('2d').drawImage(painting, Math.round((ground.width - painting.width) / 2), Math.round((ground.height - painting.height) / 2));
 }
 
 // ---------- the platforms ----------

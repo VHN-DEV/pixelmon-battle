@@ -36,7 +36,7 @@ async function drawMapInPage({ arena, field }, shot) {
   if (field) teams.arenaGrowth = (await import('/offline/js/field-data.js')).FIELDS[field].arenaGrowth; // (the water arena is a big one)
   await Promise.all([engine.loadRankedAssets(engine.battleKeys(teams)), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
   const battle = engine.createBattle(await engine.loadRankedAssets([]), 7, teams, arena);
-  if (field) (await import('/offline/js/field.js')).installField(battle, field);
+  const laid = field && (await import('/offline/js/field.js')).installField(battle, field);
   const canvas = document.createElement('canvas');
   const draw = engine.makeView(canvas, battle, { hud: false });
   for (let i = 0; i < shot.ticks; i++) engine.stepRanked(battle, []);
@@ -47,11 +47,17 @@ async function drawMapInPage({ arena, field }, shot) {
   const { W: width, H: height } = engine.LAYOUT;
   Object.assign(battle.cam, { x: battle.W / 2, y: (battle.H - shot.above + shot.below) / 2, ox: 0, oy: 0, vzf: 1, vdx: 0, vdy: 0 });
   battle.cam.z = Math.min(width / (battle.W + 2 * shot.beside), height / (battle.H + shot.above + shot.below));
-  draw();
   const picture = Object.assign(document.createElement('canvas'), { width: shot.width, height: shot.height });
   const context = picture.getContext('2d');
   context.imageSmoothingQuality = 'high';
+  draw();
   context.drawImage(canvas, 0, 0, shot.width, shot.height);
+  if (laid?.openAtOnce) {
+    // (an arena of two fields: the first one in the left half, the second in the right)
+    laid.openAtOnce();
+    draw();
+    context.drawImage(canvas, canvas.width / 2, 0, canvas.width / 2, canvas.height, shot.width / 2, 0, shot.width / 2, shot.height);
+  }
   return picture.toDataURL('image/webp', shot.quality);
 }
 

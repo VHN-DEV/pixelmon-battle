@@ -1327,12 +1327,12 @@ function fitCanvas(g) {
 }
 new ResizeObserver(() => { if (game) fitCanvas(game); }).observe($('stage'));
 // The arena turns with the phone: between two moves (or after TURN_WAIT_TICKS, the moves going on given up), never during a send-out,
-// a Mega Evolution or a ring. Until then the canvas shows the arena as it was on the screen's new shape (fitCanvas).
+// a Mega Evolution, a ring or a change of the field. Until then the canvas shows the arena as it was on the screen's new shape (fitCanvas).
 const TURN_WAIT_TICKS = 90, TURN_FADE_MS = 450;
 function turnWithPhone(g) {
   const { b } = g, busy = f => f && !f.hidden && (f.megaing || f.appearT > 0 || f.recallT > 0);
   if (b.rkL.landscape !== PHONE_UPRIGHT.matches || !document.body.classList.contains('flatview')) { g.turnWait = 0; return; }
-  if (b.over || b.cinematic || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use)) return;
+  if (b.over || b.cinematic || g.field?.isChanging || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use)) return;
   if (b.fighters.some(f => f?.action) && ++g.turnWait < TURN_WAIT_TICKS) return;
   const turned = b.pbTurnArena();
   g.field?.turn(turned);

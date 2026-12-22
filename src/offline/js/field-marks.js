@@ -6,6 +6,7 @@
 // b.decals.crater, crack and scorch, b.fx.add (particles), b.visual (what a move draws on the floor while it runs).
 import { GROUND, isLiquid } from '/offline/js/field-grid.js';
 import { DROPS } from '/offline/js/field-swim.js';
+import { packed } from '/offline/js/pool-pixels.js';
 
 /** Moves of these types draw on the floor by breaking it (slabs, trenches, mounds, quake rings). */
 const FLOOR_BREAKERS = new Set(['ground', 'rock', 'fighting', 'normal', 'steel']);
@@ -30,8 +31,9 @@ const HOLE_SHARE = 1.1;
 const SPRAY = { water: [[0, [240, 250, 255], 0.75], [1, [176, 218, 244], 0]], lava: [[0, [255, 190, 90], 0.6], [1, [90, 40, 30], 0]] };
 const DUST_SHAPES = new Set(['pxpuff', 'pxball', 'glow', 'soft', 'fog', 'ring']);
 
-/** What a move draws on ice by breaking it is washed over with this: slabs and cracks of ice, not of soil. [r, g, b, alpha 0..255] */
-const ICE_WASH = [128, 190, 236, 196];
+/** What a move draws on ice by breaking it is washed over with this: slabs and cracks of ice, not of soil. */
+const ICE_WASH = packed(128, 190, 236, 196 / 255);
+const OPAQUE = packed(0, 0, 0);
 
 const luminance = ([r, g, b]) => (r * 0.3 + g * 0.59 + b * 0.11) / 255;
 
@@ -92,13 +94,15 @@ class FieldMarks {
     const w = Math.min(grid.width, Math.ceil(box.x1)) - x0, h = Math.min(grid.height, Math.ceil(box.y1)) - y0;
     if (w <= 0 || h <= 0) return;
     const context = this.mask.getContext('2d'), image = context.createImageData(w, h), ice = context.createImageData(w, h);
-    grid.forEachIn(x0, y0, x0 + w, y0 + h, (column, row, index) => {
-      const at = ((row - y0) * w + column - x0) * 4;
-      if (grid.cells[index] === GROUND.ICE) ice.data.set(ICE_WASH, at);
-      if (!isLiquid(grid.cells[index])) return;
-      image.data[at + 3] = 255;
-      if (marks && column < stride) marks[(row * stride + column) * 4 + 3] = 0;
-    });
+    const masked = new Uint32Array(image.data.buffer), washed = new Uint32Array(ice.data.buffer);
+    for (let row = y0, i = 0; row < y0 + h; row++)
+      for (let column = x0, index = row * grid.width + x0; column < x0 + w; column++, index++, i++) {
+        const kind = grid.cells[index];
+        if (kind === GROUND.ICE) washed[i] = ICE_WASH;
+        if (!isLiquid(kind)) continue;
+        masked[i] = OPAQUE;
+        if (marks && column < stride) marks[(row * stride + column) * 4 + 3] = 0;
+      }
     context.putImageData(image, x0, y0);
     this.iceWash.getContext('2d').putImageData(ice, x0, y0);
     this.isEarth = !grid.cells.some(kind => isLiquid(kind) || kind === GROUND.ICE);

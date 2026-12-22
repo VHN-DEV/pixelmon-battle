@@ -43,14 +43,15 @@ export const FIELDS = {
     help:
       'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa.',
   },
-  // the water arena: the water field's rules on a floor of its own (pool.js), bigger than the others: Pokémon of every size have room there
+  // the water arena: two fields, the grass field's rules on a pitch, then the water field's in a pool under it (pool-change.js); bigger than
+  // the others: Pokémon of every size have room there
   pool: {
-    name: 'Đấu trường nước',
+    name: 'Đấu trường cỏ – nước',
     icon: '🏊',
     color: '#1f7fd6',
     arenaGrowth: 2,
     help:
-      'Hồ thi đấu lớn giữa sân vận động, nước sâu ở giữa, nông ở mép. Pokémon ra sân trên bục hình Poké Ball, giữa hồ có thùng gỗ và các bè nổi, bập bềnh theo sóng. Luật như sân nước: loài sống dưới nước bơi nhanh và lặn né đòn, loài biết bay bay qua, loài không biết bơi nhảy từ bục này sang bục kia, hệ Fire không xuống nước. Chiêu Ice đóng băng nước rồi vỡ thành các mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
+      'Hai sân trong một. Trận đấu bắt đầu trên sân cỏ, luật như Sân cỏ. Khi một bên mất nửa đội, đèn tắt, mặt cỏ mở ra, nước tràn vào và trận đấu tiếp tục trên hồ nước bên dưới (mỗi bên chỉ có một Pokémon thì mở ngay từ đầu). Dưới hồ, luật như Sân nước: loài sống dưới nước bơi nhanh, lặn né đòn và lao lên đánh, loài biết bay bay qua, loài khác nhảy giữa các bục Poké Ball, bè và thùng gỗ, hệ Fire không xuống nước. Surf dâng cả mặt hồ, Whirlpool cuốn đối thủ vào xoáy. Chiêu Ice đóng băng nước rồi vỡ thành mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
 };
 
