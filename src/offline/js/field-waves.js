@@ -21,17 +21,23 @@ const MIN_BOB_SPOT = 4;
 /** A surface with every slower and lower movement than this is still. */
 const STILL = 0.004;
 const FLAT = 1e-5;
+/** How the waves made by what happens on the surface catch the light, beside the wind's: their crests all round a ring (thin lines),
+ *  their sides turned to the light, and the brightest they get. */
+const CREST_LIGHT = 2.2;
+const SIDE_LIGHT = 0.35;
+const MOST_LIGHT = 1.7;
 
 export class WaveSurface {
   /**
    * @param {number} width the floor's width, px
    * @param {number} height px
-   * @param {{ damping?: number, pull?: number }} [liquid] damping: the share of its speed a wave keeps a tick; pull: how fast waves
-   *   run beside water's (lava: slower)
+   * @param {{ damping?: number, pull?: number, cell?: number }} [liquid] damping: the share of its speed a wave keeps a tick; pull: how fast
+   *   waves run beside water's (lava: slower); cell: the simulation's, floor px (a big floor takes a bigger one)
    */
-  constructor(width, height, { damping = 0.982, pull = 1 } = {}) {
-    this.columns = Math.ceil(width / SIM_CELL_PX) + 2;   // (a border of closed cells all round: no bounds to check)
-    this.rows = Math.ceil(height / SIM_CELL_PX) + 2;
+  constructor(width, height, { damping = 0.982, pull = 1, cell = SIM_CELL_PX } = {}) {
+    this.cell = cell;
+    this.columns = Math.ceil(width / cell) + 2;          // (a border of closed cells all round: no bounds to check)
+    this.rows = Math.ceil(height / cell) + 2;
     this.damping = damping;
     this.pull = pull;
     const size = this.columns * this.rows;
@@ -43,8 +49,8 @@ export class WaveSurface {
   }
 
   indexOf(x, y) {
-    const column = Math.min(this.columns - 2, Math.max(1, Math.floor(x / SIM_CELL_PX) + 1));
-    const row = Math.min(this.rows - 2, Math.max(1, Math.floor(y / SIM_CELL_PX) + 1));
+    const column = Math.min(this.columns - 2, Math.max(1, Math.floor(x / this.cell) + 1));
+    const row = Math.min(this.rows - 2, Math.max(1, Math.floor(y / this.cell) + 1));
     return row * this.columns + column;
   }
 
@@ -54,12 +60,12 @@ export class WaveSurface {
    * @param {(x: number, y: number) => boolean} isLiquidAt
    */
   setBasin(box, isLiquidAt) {
-    const { columns, rows } = this;
-    const c0 = Math.max(1, Math.floor(box.x0 / SIM_CELL_PX) + 1), c1 = Math.min(columns - 2, Math.ceil(box.x1 / SIM_CELL_PX) + 1);
-    const r0 = Math.max(1, Math.floor(box.y0 / SIM_CELL_PX) + 1), r1 = Math.min(rows - 2, Math.ceil(box.y1 / SIM_CELL_PX) + 1);
+    const { columns, rows, cell } = this;
+    const c0 = Math.max(1, Math.floor(box.x0 / cell) + 1), c1 = Math.min(columns - 2, Math.ceil(box.x1 / cell) + 1);
+    const r0 = Math.max(1, Math.floor(box.y0 / cell) + 1), r1 = Math.min(rows - 2, Math.ceil(box.y1 / cell) + 1);
     for (let row = r0; row <= r1; row++)
       for (let column = c0; column <= c1; column++) {
-        const i = row * columns + column, liquid = isLiquidAt((column - 0.5) * SIM_CELL_PX, (row - 0.5) * SIM_CELL_PX);
+        const i = row * columns + column, liquid = isLiquidAt((column - 0.5) * cell, (row - 0.5) * cell);
         this.open[i] = liquid ? 1 : 0;
         if (!liquid) this.level[i] = this.speed[i] = 0;
       }
@@ -73,7 +79,7 @@ export class WaveSurface {
    * @param {number} depth how far down its middle goes, px (negative: the surface heaves up)
    */
   press(x, y, radius, depth) {
-    const reach = Math.max(1, radius / SIM_CELL_PX), reachY = Math.max(1, reach / 2), centre = this.indexOf(x, y);
+    const reach = Math.max(1, radius / this.cell), reachY = Math.max(1, reach / 2), centre = this.indexOf(x, y);
     const column = centre % this.columns, row = (centre - column) / this.columns;
     for (let dr = -Math.ceil(reachY); dr <= reachY; dr++)
       for (let dc = -Math.ceil(reach); dc <= reach; dc++) {
@@ -128,6 +134,25 @@ export class WaveSurface {
   levelAt(x, y) {
     return this.level[this.indexOf(x, y)];
   }
+
+  /** The light on the waves, for each of their cells (above 0: bright). */
+  light() {
+    const { level, open, columns, rows, moving } = this;
+    this.ripple ??= new Float32Array(level.length);
+    const { ripple } = this;
+    if (!moving) { if (this.rippled) ripple.fill(0); this.rippled = false; return ripple; }
+    this.rippled = true;
+    for (let row = 1; row < rows - 1; row++)
+      for (let i = row * columns + 1, end = i + columns - 2; i < end; i++) {
+        if (!open[i]) continue;
+        const h = level[i], left = open[i - 1] ? level[i - 1] : h, right = open[i + 1] ? level[i + 1] : h;
+        const up = open[i - columns] ? level[i - columns] : h, down = open[i + columns] ? level[i + columns] : h;
+        // (rows are twice as far apart as columns, so a ring is steeper along y: that side counts for less)
+        const light = (2 * h - left - right + (2 * h - up - down) * 0.4) * CREST_LIGHT + (down - up + (right - left) * 0.6) * SIDE_LIGHT;
+        ripple[i] = light / (1 + Math.abs(light) / MOST_LIGHT);
+      }
+    return ripple;
+  }
 }
 
 /** The wind's waves come from tiles of smooth noise that repeat without a seam, this many cells a side (shade() reads them by bits). */
@@ -139,11 +164,6 @@ const FINE_PIXELS = 200000;
 /** The surface is drawn again every 2 frames, or every 3 or 4 on a device that takes longer over it than these, ms. */
 const REDRAW_EVERY_FRAMES = 2;
 const SLOW_MS = [5, 9];
-/** How the waves made by what happens on the surface catch the light, beside the wind's: their crests all round a ring (thin lines),
- *  their sides turned to the light, and the brightest they get. */
-const CREST_LIGHT = 2.2;
-const SIDE_LIGHT = 0.35;
-const MOST_LIGHT = 1.7;
 /** Foam is looked for this far from a shore, px. */
 const SHORE_REACH_PX = 14;
 
@@ -256,29 +276,10 @@ export class SurfaceView {
     context.imageSmoothingEnabled = smoothing;
   }
 
-  /** The light on the simulated waves, for each of their cells (above 0: bright). */
-  lightRipples() {
-    const { level, open, columns, rows, moving } = this.waves;
-    this.ripple ??= new Float32Array(level.length);
-    const { ripple } = this;
-    if (!moving) { if (this.rippled) ripple.fill(0); this.rippled = false; return ripple; }
-    this.rippled = true;
-    for (let row = 1; row < rows - 1; row++)
-      for (let i = row * columns + 1, end = i + columns - 2; i < end; i++) {
-        if (!open[i]) continue;
-        const h = level[i], left = open[i - 1] ? level[i - 1] : h, right = open[i + 1] ? level[i + 1] : h;
-        const up = open[i - columns] ? level[i - columns] : h, down = open[i + columns] ? level[i + columns] : h;
-        // (rows are twice as far apart as columns, so a ring is steeper along y: that side counts for less)
-        const light = (2 * h - left - right + (2 * h - up - down) * 0.4) * CREST_LIGHT + (down - up + (right - left) * 0.6) * SIDE_LIGHT;
-        ripple[i] = light / (1 + Math.abs(light) / MOST_LIGHT);
-      }
-    return ripple;
-  }
-
   /** Every cell's shade: the light on its slope, foam by the shore, the web of light over the shallows. */
   shade(frame) {
     const { pixels, shore, columns, rows, waves, chop, cross, swell, web, shades, foam, caustics } = this;
-    const { level } = waves, time = frame * this.look.drift, ripple = this.lightRipples(), [webA, webB] = web;
+    const { level } = waves, time = frame * this.look.drift, ripple = waves.light(), [webA, webB] = web;
     const [limit0, limit1, limit2, limit3, limit4] = this.look.limits, [shade0, shade1, shade2, shade3, shade4, shade5] = shades;
     const chopX = Math.floor(time), chopPart = time - chopX, crossX = Math.floor(time * 0.62), crossY = Math.floor(time * 0.4);
     const swellX = Math.floor(time * 0.9), webX = Math.floor(time * 0.7), toSim = this.cell === 1 ? 1 : 0;   // (cell >> toSim: its simulation cell)

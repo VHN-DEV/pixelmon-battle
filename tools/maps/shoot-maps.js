@@ -33,6 +33,7 @@ async function drawMapInPage({ arena, field }, shot) {
     bot: true,
     level: 1,
   }));
+  if (field) teams.arenaGrowth = (await import('/offline/js/field-data.js')).FIELDS[field].arenaGrowth; // (the water arena is a big one)
   await Promise.all([engine.loadRankedAssets(engine.battleKeys(teams)), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
   const battle = engine.createBattle(await engine.loadRankedAssets([]), 7, teams, arena);
   if (field) (await import('/offline/js/field.js')).installField(battle, field);

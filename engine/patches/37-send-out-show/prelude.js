@@ -4,6 +4,7 @@
 // the trainer's hand and the camera closes in on the Pokémon, its name standing large below it. Then the camera pulls back over the
 // field, 3, 2, 1 count down, and FIGHT! starts the battle.
 // The page asks for it (b.pbSendOutShow, src/offline/js/main.js); without it the opening stays the engine's (both sides at once).
+// A page's field may choose the spot of each send-out, in the show or later: b.pbBeforeSendOut(team, mon) sets team.spawn for it.
 // The 3D view reads the same state (b.pbSendOut, fighter.pbAppearLook) for its own close-up and red shape (src/view3d).
 //
 // How: at tick 50 the engine gives each team a generator that sends its lead out (team.ctl, stepped by Jxe). pbSendOutBegin starts

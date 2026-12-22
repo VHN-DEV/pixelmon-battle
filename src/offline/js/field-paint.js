@@ -30,26 +30,26 @@ const PALETTE = {
 };
 const FLOWERS = [[250, 250, 244], [252, 222, 88], [244, 150, 180]];
 
-const mix = (a, b, t) => {
+export const mix = (a, b, t) => {
   const k = Math.min(1, Math.max(0, t));
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 };
-const smoothstep = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+export const smoothstep = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** A number in [0, 1) fixed for a pixel and a seed. */
-const hash = (x, y, seed) => {
+export const hash = (x, y, seed) => {
   let t = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
   t = Math.imul(t ^ (t >>> 13), 1274126177);
   return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
 };
 /** Smooth value noise in [0, 1): features about `size` px across. */
-const noise = (x, y, size, seed) => {
+export const noise = (x, y, size, seed) => {
   const gx = x / size, gy = y / size, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = smoothstep(gx - x0), fy = smoothstep(gy - y0);
   const top = hash(x0, y0, seed) + (hash(x0 + 1, y0, seed) - hash(x0, y0, seed)) * fx;
   const bottom = hash(x0, y0 + 1, seed) + (hash(x0 + 1, y0 + 1, seed) - hash(x0, y0 + 1, seed)) * fx;
   return top + (bottom - top) * fy;
 };
 /** A thin line where a noise field crosses its middle: cracks in ice and rock. */
-const isCrack = (x, y, size, seed, width) => Math.abs(noise(x, y, size, seed) - 0.5) < width;
+export const isCrack = (x, y, size, seed, width) => Math.abs(noise(x, y, size, seed) - 0.5) < width;
 
 /**
  * Distance from each cell of a box to the nearest cell of another ground (two-pass chamfer), capped at EDGE_REACH_PX.

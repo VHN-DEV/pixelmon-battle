@@ -9,6 +9,7 @@ import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/o
 import { floats, installHover } from '/offline/js/hover.js';
 import { ARENA_FLOORS } from '/offline/js/arena-floor.js';
 import { installField } from '/offline/js/field.js';
+import { FIELDS } from '/offline/js/field-data.js';
 import { leadForField } from '/offline/js/field-fit.js';
 import { allMaps } from '/offline/js/map-data.js';
 import { introduceMap, spinForMap } from '/offline/js/map-select.js';
@@ -1074,7 +1075,7 @@ async function startBattle() {
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
   if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena, all of it on the screen)
-    if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = ARENA_GROWTH_2D;
+    if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = PHONE_UPRIGHT.matches;
   }
   // the cards turn over while the battle loads

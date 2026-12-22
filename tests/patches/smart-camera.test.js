@@ -15,11 +15,13 @@ const { pbArenaLayout, pbCameraSettings, pbCameraExtras, pbCameraKeepIn, PB_CAME
 const LAYOUT = { worldW: 480, worldH: 240 };
 const widthWith = (dex, growth) => pbArenaLayout(LAYOUT, [dex], growth).worldW;
 
-test('a battle that asks for room gets a bigger arena, at most twice as wide', () => {
+test('a battle that asks for room gets a bigger arena, at most twice as wide, or twice as much as it asks for', () => {
   const pikachu = '0025', steelix = '0208';
   assert.equal(widthWith(pikachu), 480, 'its own size unless asked');
   assert.equal(widthWith(pikachu, 0.5), 720);
   assert.equal(widthWith(steelix, 0.5), 960, 'a giant: never over twice');
+  assert.equal(widthWith(pikachu, 2), 1440, 'the water arena');
+  assert.equal(widthWith(steelix, 2), 1920, 'a giant there');
   assert.equal(pbArenaLayout(LAYOUT, [steelix], 0, 'lumiconf').worldW, 480, 'the Lumiose Conference: its stadium has one size');
 });
 

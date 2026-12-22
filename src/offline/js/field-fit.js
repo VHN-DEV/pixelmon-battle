@@ -32,6 +32,10 @@ const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 174, 182, 205, 214, 334, 376, 
 const FLIGHTLESS = new Set([84, 85, 177, 566, 629]);
 const FLIGHTLESS_FORMS = new Set(['0145ga']);
 
+/** Fishes, whales, sea serpents and jellyfish: with no legs to stand on, they stay in the water where there is enough of it (the water arena). */
+const FINNED = new Set([72, 73, 86, 87, 90, 91, 116, 117, 118, 119, 129, 130, 131, 147, 148, 170, 171, 211, 223, 226, 230, 318, 319, 320, 321, 339, 340, 349, 350,
+  366, 367, 368, 369, 370, 382, 456, 457, 458, 550, 592, 593, 594, 690, 691, 746, 779, 781, 846, 847, 902, 904, 963, 976, 977]);
+
 const dexOf = mon => parseInt(mon.dex, 10);
 /**
  * @param {{ types: string[], dex?: string|number }} mon its own types: one turned into a Water type by a move still cannot swim
@@ -42,6 +46,8 @@ export const canSwim = mon => SWIMMERS.has(dexOf(mon)) || (mon.types.includes('w
 export const canDive = mon => canSwim(mon) && !PADDLERS.has(dexOf(mon));
 /** @returns {boolean} it stands and runs on the water's surface */
 export const runsOnWater = mon => SURFACE_RUNNERS.has(dexOf(mon));
+/** @returns {boolean} it lives in the water and does not leave it of its own accord */
+export const livesInWater = mon => FINNED.has(dexOf(mon));
 /** @returns {boolean} it keeps out of the water, even where it is shallow: a Fire type that does not swim, or one of WATER_HATERS */
 export const shunsWater = mon => !canSwim(mon) && (WATER_HATERS.has(dexOf(mon)) || (mon.types.includes('fire') && !mon.types.includes('water')));
 /** @returns {boolean} it turns water it steps on into land */
@@ -95,10 +101,13 @@ const EXTRA_POINTS = {
   water: m => (m.types.includes('electric') ? 1 : 0) + (m.types.includes('ice') ? 1 : 0),
   lava: m => (m.types.includes('ice') ? -1 : 0),
 };
+/** The water arena's rules are the water field's (its islands are platforms). */
+REASONS.pool = REASONS.water;
+EXTRA_POINTS.pool = EXTRA_POINTS.water;
 
 /**
  * How well a Pokémon suits a field.
- * @param {'water'|'ice'|'lava'|'rock'|'grass'} kind
+ * @param {'water'|'ice'|'lava'|'rock'|'grass'|'pool'} kind
  * @param {{ types: string[], dex?: string|number, flies?: boolean }} mon flies: it floats (Levitate, a floater); fliesOver knows the rest
  * @returns {{ score: number, note: string, good: boolean, bad: boolean }} score: higher suits it better; note: the main reason
  */
@@ -115,7 +124,7 @@ export function fieldFit(kind, mon) {
 /**
  * A team with the Pokémon that suits the field best moved to the front (the one that goes out first); the rest keep their order.
  * @param {string[]} keys the team's roster keys
- * @param {'water'|'ice'|'lava'|'rock'|'grass'} kind
+ * @param {'water'|'ice'|'lava'|'rock'|'grass'|'pool'} kind
  * @param {(key: string) => { types: string[], dex?: string|number, flies?: boolean }} monOf
  * @returns {string[]}
  */

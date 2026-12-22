@@ -5,7 +5,8 @@
  *  Pokémon League stadiums whose field a roulette picks. */
 export const FIELD_ARENA = 'silverconf';
 
-/** Each field as the page shows it: name, icon, colour (the tag's border, its slice of the map wheel), effects (the tag's hover text). */
+/** Each field as the page shows it: name, icon, colour (the tag's border, its slice of the map wheel), effects (the tag's hover text).
+ *  arenaGrowth: how much bigger than its own size its arena is, when not as much as every 2D battle's (main.js: ARENA_GROWTH_2D). */
 export const FIELDS = {
   water: {
     name: 'Sân nước',
@@ -41,6 +42,15 @@ export const FIELDS = {
     color: '#6ccf5a',
     help:
       'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa.',
+  },
+  // the water arena: the water field's rules on a floor of its own (pool.js), bigger than the others: Pokémon of every size have room there
+  pool: {
+    name: 'Đấu trường nước',
+    icon: '🏊',
+    color: '#1f7fd6',
+    arenaGrowth: 2,
+    help:
+      'Hồ thi đấu lớn giữa sân vận động, nước sâu ở giữa, nông ở mép. Pokémon ra sân trên bục hình Poké Ball, giữa hồ có thùng gỗ và các bè nổi, bập bềnh theo sóng. Luật như sân nước: loài sống dưới nước bơi nhanh và lặn né đòn, loài biết bay bay qua, loài không biết bơi nhảy từ bục này sang bục kia, hệ Fire không xuống nước. Chiêu Ice đóng băng nước rồi vỡ thành các mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
 };
 

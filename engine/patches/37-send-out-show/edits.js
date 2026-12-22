@@ -13,6 +13,8 @@ module.exports = [
     replace: 'function Jxe(a){for(let e of a.teams)pbSendOutHeld(a,e)||e.ctl&&e.ctl.next().done&&(e.ctl=null),e.tr.t++;pbSendOutStep(a);',
   },
   // ---- the send-out (__) ----
+  // the field first says where this Pokémon comes out (src/offline/js/pool.js)
+  { find: 'function*__(a,e,s,t=!1,n={}){s.spec.giant&&(', replace: 'function*__(a,e,s,t=!1,n={}){a.pbBeforeSendOut?.(e,s),s.spec.giant&&(' },
   // the ball flies all the way out to the spot
   {
     find: 'h.x=T(f.x,i.x,y),h.y=T(f.y,i.y,y),h.z=14+Math.sin(y*Math.PI)*46-y*14',

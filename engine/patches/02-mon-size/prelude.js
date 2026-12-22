@@ -84,9 +84,9 @@ var pbUprightLayouts = {};
  * The layout a ranked battle uses (singles, Doubles, Tag or free-for-all): a copy of its arena's, so a page may give it the shape of
  * its canvas (H). When a Pokémon in it stands taller than PB_ARENA_ROOM_METRES, the arena is up to twice as wide and deep (in
  * quarter steps), so that a giant drawn at its real height still fits; the camera pulls back to show it all. The engine builds its
- * arenas from this size, as it does for its own bigger battles. A battle's teams' list may carry arenaGrowth (more room still),
- * arenaUpright (the arena's upright layout) and arenaForms (the species ids of the forms its Pokémon can take that the engine is not
- * told of: Primal Kyogre).
+ * arenas from this size, as it does for its own bigger battles. A battle's teams' list may carry arenaGrowth (more room still, and past
+ * twice the arena's own size when it asks for more than one arena more: up to twice what it asks for), arenaUpright (the arena's upright
+ * layout) and arenaForms (the species ids of the forms its Pokémon can take that the engine is not told of: Primal Kyogre).
  * @param {object} layout     the arena's own layout (the engine's XP[arena], or pbUprightLayouts[arena]): F0's sizes for it
  * @param {Array<string|undefined>} dexes  the dex codes of every Pokémon in the battle and of the forms they can take in it
  * @param {number} [growth]  how much more room than that the battle asks for, in arena widths (0.5: half as wide again)
@@ -96,6 +96,6 @@ var pbUprightLayouts = {};
 function pbArenaLayout(layout, dexes, growth = 0, arena) {
   if (PB_OWN_SIZE_ARENAS.has(arena)) return structuredClone(layout);
   let tallest = Math.max(0, ...dexes.map((dex) => (PB_SIZE[dex] ? pbHeightPx(pbDrawnMetres(dex)) : 0)));
-  let k = Math.min(2, Math.max(1, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4) + growth);
+  let k = Math.min(Math.max(2, 2 * growth), Math.max(1, Math.ceil((tallest / pbHeightPx(PB_ARENA_ROOM_METRES)) * 4) / 4) + growth);
   return { ...structuredClone(layout), worldW: Math.round(layout.worldW * k), worldH: Math.round(layout.worldH * k) };
 }

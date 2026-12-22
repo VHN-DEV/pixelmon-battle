@@ -3,8 +3,8 @@
 // and crust, Water cools lava, a heavy blow breaks planks and rock on the picture arenas: arena-floor.js). Pure: no DOM, no engine, so its rules are testable. field.js keeps one grid per battle,
 // field-paint.js draws it.
 
-/** What a spot of the floor is. */
-export const GROUND = Object.freeze({ LAND: 0, WATER: 1, ICE: 2, LAVA: 3, CRUST: 4, GRASS: 5, SCORCHED: 6, WOOD: 7 });
+/** What a spot of the floor is. WALL: the side of something that stands out of the water (pool-plan.js); nobody stands there. */
+export const GROUND = Object.freeze({ LAND: 0, WATER: 1, ICE: 2, LAVA: 3, CRUST: 4, GRASS: 5, SCORCHED: 6, WOOD: 7, WALL: 8 });
 
 /** What a heavy blow does to a floor that breaks: planks and ice give way to the water under them, rock to the lava. */
 export const BREAK = Object.freeze({ PLANKS: 'planks', ROCK: 'rock', ICE: 'shatter' });
@@ -23,6 +23,9 @@ const CHANGES_BY_ELEMENT = {
   [BREAK.ICE]: [[GROUND.ICE, GROUND.WATER]],
   [BREAK.ROCK]: [[GROUND.LAND, GROUND.LAVA], [GROUND.CRUST, GROUND.LAVA]],
 };
+
+/** What a GROUND becomes under a move's element (change); undefined: it stays as it is. */
+export const changedBy = (element, kind) => CHANGES_BY_ELEMENT[element]?.find(([from]) => from === kind)?.[1];
 
 /** The planks of the Seaside Deck, along its floor's longer side, measured in its picture (678 px across them): joint n is
  *  first + each * n + grow * n * n px from the floor's far side, for they are drawn a little wider near you. */

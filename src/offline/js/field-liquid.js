@@ -35,12 +35,14 @@ export class FieldLiquid {
    * @param {import('/offline/js/field-grid.js').FieldGrid} grid
    * @param {'water'|'lava'} medium
    * @param {'water'|'hole'|'lava'} [look]  of its surface (field-waves.js)
+   * @param {import('/offline/js/pool.js').PoolArena} [pool]  the water arena, whose water has a look of its own
    */
-  constructor(b, grid, medium, look = medium) {
+  constructor(b, grid, medium, look = medium, pool = null) {
     this.b = b;
     this.grid = grid;
     this.medium = medium;
     this.look = look;
+    this.pool = pool;
     this.splashes = [];        // the last splashes: { x, y, tick }
     this.mouths = new Map();   // burrow mouths open in the liquid: 'x,y' → { x, y, radius, seenAt }
     this.plops = { tick: -1, count: 0 };
@@ -57,8 +59,8 @@ export class FieldLiquid {
   /** A still surface for the floor as it is: at the start, and when the arena has turned. */
   layOut() {
     const { width, height } = this.grid;
-    this.waves = new WaveSurface(width, height, this.medium === 'lava' ? LAVA_WAVES : {});
-    this.view = new SurfaceView(this.waves, width, height, this.look);
+    this.waves = this.pool ? this.pool.makeWaves() : new WaveSurface(width, height, this.medium === 'lava' ? LAVA_WAVES : {});
+    this.view = this.pool ? this.pool.makeView(this.waves) : new SurfaceView(this.waves, width, height, this.look);
     this.refresh({ x0: 0, y0: 0, x1: width, y1: height });
   }
 
@@ -69,7 +71,7 @@ export class FieldLiquid {
   /** After the floor changed in a box. */
   refresh(box) {
     const isLiquidAt = (x, y) => this.isAt(x, y);
-    this.waves.setBasin(box, isLiquidAt);
+    this.waves.setBasin(box, this.pool ? (x, y) => this.pool.isAfloat(x, y) : isLiquidAt);
     this.exists = this.grid.cells.some(isLiquid);
     if (this.exists) this.view.measureShore(isLiquidAt);
   }
