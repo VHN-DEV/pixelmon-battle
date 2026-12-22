@@ -338,4 +338,10 @@ module.exports = [
     summary: "The water arena's field may change in the middle of a battle: meanwhile nobody is sent out, the battle stands still, and the page has the camera and draws over the arena.",
     edits: require('./48-field-change/edits'),
   },
+  {
+    name: '49-mega-evolution',
+    summary: "Mega Evolution as in the anime: strands of light from the Key Stone and the Mega Stone curl out, join and are drawn into the Pokémon, which changes shape as a body of light, then breaks out of it under the Mega symbol; the page's own Mega forms play it too.",
+    prelude: [fileOf('49-mega-evolution', 'prelude.js')],
+    edits: require('./49-mega-evolution/edits'),
+  },
 ];

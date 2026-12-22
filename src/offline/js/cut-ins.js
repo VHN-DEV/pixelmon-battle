@@ -45,7 +45,7 @@ export function installCutIns(b, { versus }) {
       const log = b.megaLog || [];
       for (; megasSeen < log.length; megasSeen++) {
         const entry = log[megasSeen], f = b.fighters.find(x => x?.megaing && x.side === entry.side);
-        if (f) showCutIn(b, f, megaTitle(entry), b.speciesTable[f.spec.mega] || { name: entry.name });   // (the form it takes)
+        if (f) showCutIn(b, f, megaTitle(entry), entry.form || b.speciesTable[f.spec.mega] || { name: entry.name });   // (the form it takes)
       }
       // a signature move begun by its owner: lastUsed holds the tick each move began (as Dancer reads it, dancer.js); only one
       // begun this tick or the last counts, not a cooldown the engine shifts nor a move from before the fighter was first seen

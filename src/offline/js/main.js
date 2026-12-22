@@ -245,7 +245,7 @@ const SIGS = {
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
-const MEGA_SIG = { name: 'Mega Evolution', once: true, pick: megaPick, cols: ['#ff7ad9', '#7ab8ff', '#ffe07a'],
+const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick,
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 // Rayquaza's needs no stone: Dragon Ascent among its four moves, as in the games (Omega Ruby / Alpha Sapphire)
 const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
@@ -1412,6 +1412,10 @@ function formTick(g) {
 // nothing to change: the press is dropped
 function useSig(b, f, fm) {
   const to = fm.sig.pick(b, f, fm), H = f.bodyH || 30;
+  if (to >= 0 && fm.sig.mega) {   // (the engine's own Mega Evolution, engine patch 49; asked again next tick while a trainer is busy)
+    if (game.E.megaEvolveInto(b, f, fm.specs[to])) Object.assign(fm, { at: to, last: b.tick, want: null, done: true });
+    return;
+  }
   fm.want = null;
   if (to < 0 || to === fm.at) return;
   if (fm.sig.once || to === fm.sig.final) fm.done = true;
