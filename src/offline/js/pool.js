@@ -8,6 +8,8 @@ import { PoolGrid } from '/offline/js/pool-grid.js';
 import { PoolIce } from '/offline/js/pool-ice.js';
 import { drawPlatform, paintPool, PLATFORM_FINE } from '/offline/js/pool-paint.js';
 import { partOfPlatform, planPool, roomBeside, waterBeside } from '/offline/js/pool-plan.js';
+import { PoolSplashes } from '/offline/js/pool-splash.js';
+import { PoolTraces } from '/offline/js/pool-traces.js';
 import { PoolSurface } from '/offline/js/pool-water.js';
 
 /** The arena is big: its waves are worked out in so many cells along it. */
@@ -33,6 +35,16 @@ const ASIDE = { least: 0.68, inside: 0.5 };
  *  was thrown on, or lunged on, this fast, px a tick, looking for the water this far, px. */
 const KEEP_OFF = { perRadius: 0.6, most: 38, speed: 1.6, reach: 200 };
 
+/** A splash of size 1 (a Charizard falling in, field.js): its crown's ring, and the body a column of water rises after, px; the bigger, the less
+ *  it grows with its size. One that goes under from the surface makes a smaller ring; one smaller than `drops` throws up drops only. */
+const SPLASH = { ring: 36, ringGrowth: 0.75, dip: 0.62, body: 26, bodyGrowth: 0.8, drops: 0.35 };
+/** A blow's burst of water by the move's power, px, at least and at most. */
+const STRIKE = { perPower: 0.32, least: 14, most: 46 };
+/** An explosion's radius over this is its splash's size, and at most. */
+const EXPLOSION = { perSize: 28, most: 1.6 };
+/** A puff of steam's width beside the circle that boils, and at most, px. */
+const STEAM = { width: 1.7, most: 46 };
+
 const clamp = (value, most) => Math.max(-most, Math.min(most, value));
 
 export class PoolArena {
@@ -40,6 +52,9 @@ export class PoolArena {
   constructor(b) {
     this.b = b;
     this.teams = b.teams.filter(team => !team.rkGhost);
+    this.splashes = new PoolSplashes(b, (x, y) => this.grid.at(x, y) === GROUND.WATER);
+    this.traces = new PoolTraces(b, context => this.clipToWater(context));
+    this.floating = [];            // the Pokémon afloat in the water now
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
     this.plan = this.makePlan();
     this.grid = new PoolGrid(this.plan);
@@ -101,6 +116,39 @@ export class PoolArena {
     return kind === GROUND.WATER || kind === GROUND.ICE;
   }
 
+  // ---------- what happens on its water ----------
+
+  /** @param {number} size 1: as a Pokémon falling in. kind: see field-liquid.js, splash. */
+  splash(x, y, size, kind = 'fall') {
+    const ring = SPLASH.ring * size ** SPLASH.ringGrowth;
+    if (size < SPLASH.drops) this.splashes.drops(x, y, ring, Math.round(2 + size * 12), 0.8);
+    else if (kind === 'leap') this.splashes.leap(x, y, SPLASH.body * size ** SPLASH.bodyGrowth);
+    else this.splashes.fall(x, y, ring * (kind === 'dip' ? SPLASH.dip : 1), kind === 'dip');
+  }
+
+  /** A blow on a Pokémon in the water: water flies the way it was struck. */
+  strike(attacker, target, move) {
+    const dx = target.x - (attacker?.x ?? target.x), dy = target.y - (attacker?.y ?? target.y - 1), away = Math.hypot(dx, dy) || 1;
+    this.splashes.burst(target.x, target.y, dx / away, dy / away, Math.min(STRIKE.most, Math.max(STRIKE.least, (move.power || 40) * STRIKE.perPower)));
+  }
+
+  /** An explosion on the water: fire boils it, anything else throws it up. radius: the explosion's, px. */
+  explode(x, y, radius, type) {
+    if (type === 'fire') for (let i = 0; i < 4; i++) this.steam(x, y, radius);
+    else this.splash(x, y, Math.min(EXPLOSION.most, radius / EXPLOSION.perSize));
+  }
+
+  /** An Electric move strikes the water. */
+  shock(x, y, power) {
+    this.traces.shock(x, y, power);
+  }
+
+  /** The water in a circle boils: a puff of steam somewhere in it. */
+  steam(x, y, radius) {
+    const angle = Math.random() * Math.PI * 2, out = Math.sqrt(Math.random()) * radius * 0.7;
+    this.splashes.steam(x + Math.cos(angle) * out, y + Math.sin(angle) * out * 0.6, Math.min(STEAM.most, radius * STEAM.width));
+  }
+
   // ---------- its platforms ----------
 
   /** The platform a point of the floor is on. */
@@ -132,6 +180,19 @@ export class PoolArena {
   sinkAt(x, y) {
     const kind = this.grid.at(x, y), platform = kind === GROUND.LAND && this.platformAt(x, y);
     return platform ? platform.sink + platform.roll * (x - platform.x) + platform.pitch * (y - platform.y) : kind === GROUND.ICE || kind === GROUND.CRUST ? this.ice.sinkAt(x, y) : 0;
+  }
+
+  /** Cuts what is drawn next off where a platform stands, for what is drawn over everything. */
+  clipToWater(context) {
+    const { width, height } = this.plan;
+    for (const { x, y, rx, ry, wall, sink } of this.platforms) {
+      context.beginPath();
+      context.rect(-width, -height, 3 * width, 3 * height);
+      context.moveTo(x + rx, y + sink);
+      context.ellipse(x, y + wall, rx, ry, 0, 0, Math.PI);
+      context.ellipse(x, y + sink, rx, ry, 0, Math.PI, Math.PI * 2);
+      context.clip('evenodd');
+    }
   }
 
   /** Something of a radius comes down on a platform: it dips, and the water round it is pushed away. */
@@ -180,6 +241,8 @@ export class PoolArena {
   tick() {
     const { b, waves } = this, standing = b.fighters.filter(f => f && !f.hidden && f.z <= 2);
     this.ice.tick(b.tick, waves, standing);
+    this.floating = standing.filter(f => !f.flying && !runsOnWater(f.spec) && this.grid.at(f.x, f.y) === GROUND.WATER);
+    for (const fighter of this.floating) this.traces.wake(fighter);
     for (const fighter of standing) this.stands.delete(fighter);
     for (const platform of this.platforms) {
       const { x, y, rx, ry, wall } = platform, reach = 5, on = standing.filter(f => partOfPlatform(platform, f.x, f.y) === 'top');
@@ -199,6 +262,8 @@ export class PoolArena {
   /** The ice and the platforms on the water. context: in floor px. */
   draw(context, frame) {
     this.ice.draw(context, this.b.tick);
+    this.traces.draw(context, frame, this.floating);
+    this.splashes.drawFlat(context);
     const smoothing = context.imageSmoothingEnabled;
     context.imageSmoothingEnabled = true;
     for (const platform of this.platforms) this.drawAfloat(context, platform, frame);

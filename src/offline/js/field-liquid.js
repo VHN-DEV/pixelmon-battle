@@ -26,6 +26,8 @@ const QUAKE_MIN_SHAKE = 0.2;
 const FURROW_EVERY_TICKS = 3;
 const FURROW_STEP_PX = 9;
 const FURROW_DROPS = 0.3;
+/** On the water arena a beam of fire leaves puffs of steam over its furrow instead: one at a spot this often, over a circle this big, px. */
+const FURROW_STEAM = { chance: 0.07, radius: 13 };
 /** Electricity on the surface: arcs, how far they reach, px, and how long they last, ticks. */
 const SHOCK = { arcs: 7, reach: 62, life: 18, stepPx: 7 };
 
@@ -113,13 +115,14 @@ export class FieldLiquid {
    * @param {number} x
    * @param {number} y
    * @param {number} size 1: as a Pokémon falling in
+   * @param {'fall'|'dip'|'leap'} [kind] it falls in, goes under from the surface, or leaps out: they look different on the water arena
    */
-  splash(x, y, size) {
+  splash(x, y, size, kind) {
     const { b, medium } = this;
     this.splashes = this.splashes.filter(s => b.tick - s.tick < SPLASH_GAP_TICKS);
     if (this.splashes.some(s => Math.hypot(s.x - x, s.y - y) < SPLASH_GAP_PX && s.size >= size * 0.8)) return;
     this.splashes.push({ x, y, size, tick: b.tick });
-    splashAt(b, x, y, size, medium);
+    if (this.pool) this.pool.splash(x, y, size, kind); else splashAt(b, x, y, size, medium);
     this.waves.drop(x, y, SPLASH_REACH_PX * (0.4 + size * 0.6), SPLASH_DEPTH_PX * Math.min(1.5, size));
     b.sfx?.(medium === 'lava' ? 'lm17_sizzle' : 'splash', Math.min(0.8, 0.45 * size), x, 1.25 - 0.2 * size);
   }
@@ -136,7 +139,7 @@ export class FieldLiquid {
     this.waves.drop(x, y, size, Math.min(2.6, 0.5 + size * 0.5));
     const { plops, b } = this;
     if (plops.tick !== b.tick) { plops.tick = b.tick; plops.count = 0; }
-    if (plops.count++ < PLOPS_PER_TICK) splashAt(b, x, y, Math.min(0.6, 0.14 + size * 0.1), this.medium);
+    if (plops.count++ < PLOPS_PER_TICK) { const splash = Math.min(0.6, 0.14 + size * 0.1); if (this.pool) this.pool.splash(x, y, splash); else splashAt(b, x, y, splash, this.medium); }
     return true;
   }
 
@@ -165,6 +168,7 @@ export class FieldLiquid {
       const x = owner.x + dx * at, y = owner.y + dy * at;
       if (!this.isAt(x, y)) continue;
       this.waves.press(x, y, 9, 1.4);
+      if (this.pool && owner.lastMove?.type === 'fire') { if (Math.random() < FURROW_STEAM.chance) this.pool.steam(x, y, FURROW_STEAM.radius); continue; }
       if (Math.random() > FURROW_DROPS) continue;
       const side = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random());
       this.b.fx?.add({ x, y, z: 1, vx: dx * 0.8 - dy * side, vy: (dy * 0.8 + dx * side) * 0.5, vz: 1 + Math.random() * 1.8, grav: 0.18,
@@ -173,8 +177,9 @@ export class FieldLiquid {
   }
 
   /** An Electric move on a Pokémon in the water: arcs crawl out over the surface, stopping at the shores and the ice. */
-  shock(x, y) {
+  shock(x, y, power = 80) {
     if (this.grid.at(x, y) !== GROUND.WATER) return;
+    if (this.pool) return this.pool.shock(x, y, power);
     let arcs = [], drawnAt = -1;
     this.b.visual?.({
       layer: 'ground', owner: 'arena', life: SHOCK.life,

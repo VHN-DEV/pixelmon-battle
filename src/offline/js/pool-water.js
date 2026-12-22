@@ -4,10 +4,8 @@
 // it where another field has its SurfaceView.
 import { hash } from '/offline/js/field-paint.js';
 import { GROUND } from '/offline/js/field-grid.js';
+import { packed, pixelPicture } from '/offline/js/pool-pixels.js';
 import { deepAt, shoreAt } from '/offline/js/pool-plan.js';
-
-/** Little-endian RGBA, as an ImageData's bytes read as 32-bit numbers. */
-const packed = (r, g, b, a = 1) => ((Math.round(a * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0;
 
 /** The web of light: cells set loosely on a net of so many columns and rows, each so wide and deep, px, swaying a little; the whole a tile
  *  that repeats without a seam, in a loop of so many pictures, each shown this long, ticks. Along a line the light is this wide, px. */
@@ -105,20 +103,11 @@ export class PoolSurface {
     web ??= webPictures();
     wavelets ??= waveletSheet();
     Object.assign(this, { waves, plan, grid });
-    this.shallows = this.layer();
-    this.ripples = this.layer();
+    this.shallows = pixelPicture(grid.width, grid.height);
+    this.ripples = pixelPicture(grid.width, grid.height);
     this.webShown = -1;
     this.ripplesAt = -9;
     this.measure();
-  }
-
-  /** A picture as big as the floor, and its pixels as 32-bit numbers. */
-  layer() {
-    const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
-    canvas.width = this.grid.width;
-    canvas.height = this.grid.height;
-    const image = context.createImageData(canvas.width, canvas.height);
-    return { canvas, context, image, pixels: new Uint32Array(image.data.buffer) };
   }
 
   /** The cells of the shallows, and those near the water's edge with how far from it they are. */
@@ -156,13 +145,13 @@ export class PoolSurface {
   }
 
   lightShallows(picture, frame) {
-    const { pixels, context, image } = this.shallows, { shallowCells, edgeCells } = this;
+    const { pixels } = this.shallows, { shallowCells, edgeCells } = this;
     for (let n = 0; n < shallowCells.length; n += 2) pixels[shallowCells[n]] = picture[shallowCells[n + 1]];
     for (const [i, out, phase] of edgeCells) {
       const front = EDGE_FOAM.width + EDGE_FOAM.wash * Math.sin(phase + frame * 0.05);
       if (out < front) pixels[i] = FOAM; else if (out < front + 1) pixels[i] = FOAM_THIN;
     }
-    context.putImageData(image, 0, 0);
+    this.shallows.show();
   }
 
   /** The waves as lines: broken strokes of white along their crests, blue beside them, dark in their troughs. Drawn again only where they

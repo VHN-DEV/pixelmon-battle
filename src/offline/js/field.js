@@ -38,9 +38,10 @@ const SHORE_SEARCH_PX = 240;
 /** A diver: this much of its body under the surface; one that is attacking rises to this much. */
 const DIVE_DEPTH_OF_BODY = 1.8;
 const ACTING_DEPTH_OF_BODY = 0.14;
-/** A Pokémon this big (the engine's radius, px) makes a splash of size 1; heavier ones bigger, lighter ones smaller, within limits. */
+/** A Pokémon this big (the engine's radius, px) makes a splash of size 1; heavier ones bigger, lighter ones smaller, within limits: the
+ *  water arena's splashes grow with its giants. */
 const SPLASH_BODY_RADIUS = 15;
-const splashOf = f => Math.min(1.5, Math.max(0.7, (f.radius || SPLASH_BODY_RADIUS) / SPLASH_BODY_RADIUS));
+const SPLASH_SIZES = { least: 0.7, most: 1.5, mostInPool: 4 };
 /** A flier lower than this over the water beats rings into it, this often: px, ticks. */
 const DOWNWASH_HEIGHT = 60;
 const DOWNWASH_EVERY_TICKS = 14;
@@ -209,10 +210,15 @@ class BattleField {
     this.marks?.layOut();
   }
 
-  /** A fighter's state: safe (its last spot it may stand on), depth and medium (how sunk it is drawn), bob (how high the waves lift it), onSurface (it stands on the water), spray (how strong a runner's spray is, 0..1), landing (where its leap comes down), dive, timers. */
+  /** How big a splash a fighter makes. */
+  splashOf(f) {
+    return Math.min(this.pool ? SPLASH_SIZES.mostInPool : SPLASH_SIZES.most, Math.max(SPLASH_SIZES.least, (f.radius || SPLASH_BODY_RADIUS) / SPLASH_BODY_RADIUS));
+  }
+
+  /** A fighter's state: safe (its last spot it may stand on), depth and medium (how sunk it is drawn), isClear (the water is: a diver shows in it), bob (how high the waves lift it), onSurface (it stands on the water), spray (how strong a runner's spray is, 0..1), landing (where its leap comes down), dive, timers. */
   stateOf(f) {
     let state = this.states.get(f);
-    if (!state) this.states.set(f, (state = { safe: null, depth: 0, medium: 'water', bob: 0, spray: 0, onSurface: false, landing: null, dive: null, plunge: null, action: null, actionAt: 0, floundering: false, wasAirborne: false }));
+    if (!state) this.states.set(f, (state = { safe: null, depth: 0, medium: 'water', isClear: !!this.pool, bob: 0, spray: 0, onSurface: false, landing: null, dive: null, plunge: null, action: null, actionAt: 0, floundering: false, wasAirborne: false }));
     return state;
   }
 
@@ -266,7 +272,7 @@ class BattleField {
 
   /** On ground it may stand on: remembered as safe; faster or slower by what the ground is to it. Coming down in water, a splash. */
   walkOn(f, traits, state, kind) {
-    if (state.wasAirborne && kind === GROUND.WATER) this.liquid?.splash(f.x, f.y, splashOf(f) * (traits.runs ? 0.6 : 1));
+    if (state.wasAirborne && kind === GROUND.WATER) this.liquid?.splash(f.x, f.y, this.splashOf(f) * (traits.runs ? 0.6 : 1));
     else if (state.wasAirborne) this.pool?.land(f.x, f.y, f.radius);
     state.safe = { x: f.x, y: f.y };
     state.wasAirborne = false;
@@ -305,7 +311,7 @@ class BattleField {
     f.setFlying = function (on) {
       const kind = field.grid.at(this.x, this.y), traits = traitsOf(this);
       if (!on && this.flying && !field.b.cinematic && !field.mayStand(this, traits, kind, this.x, this.y)) return;
-      if (on && !this.flying && this.z <= AIRBORNE_Z + 4 && isLiquid(kind)) field.liquid?.splash(this.x, this.y, splashOf(this) * 1.3);
+      if (on && !this.flying && this.z <= AIRBORNE_Z + 4 && isLiquid(kind)) field.liquid?.splash(this.x, this.y, field.splashOf(this) * 1.3, 'leap');
       return setFlying.call(this, on);
     };
   }
@@ -344,7 +350,7 @@ class BattleField {
     state.landing = landing;
     f.vz = RULES.hopLiftSpeed;
     f.z = AIRBORNE_Z + 1;
-    this.liquid?.splash(f.x, f.y, splashOf(f) * 0.6);
+    this.liquid?.splash(f.x, f.y, this.splashOf(f) * 0.6, 'leap');
     return true;
   }
 
@@ -365,7 +371,7 @@ class BattleField {
 
   fallIn(f, state, medium) {
     const { b } = this, y = f.y - (f.bodyH || 30) - 14;
-    this.liquid?.splash(f.x, f.y, splashOf(f));
+    this.liquid?.splash(f.x, f.y, this.splashOf(f));
     if (medium === 'water') {
       b.text?.(f.x, y, 'IT FELL INTO THE WATER!', { kind: 'status', color: '#8fd0ff', life: 60 });
       return;
@@ -385,7 +391,7 @@ class BattleField {
     const box = unionBox(this.grid.change(f.x, f.y, radius, 'magma'), this.grid.change(ahead.x, ahead.y, radius, 'magma'));
     if (!box) return;
     this.markDirty(box);
-    this.puff(ahead.x, ahead.y, radius, STEAM, 4);
+    this.steam(ahead.x, ahead.y, radius, 4);
     this.sound('steam', 'steam', 0.5, f.x);
   }
 
@@ -502,7 +508,7 @@ class BattleField {
     state.dive = { owner: attacker, ownerAction: attacker?.action, minUntil: b.tick + RULES.diveMinTicks, until: b.tick + longest, fromAir };
     f.underground = true;
     f.ghost = true;
-    this.liquid?.splash(f.x, f.y, splashOf(f) * (fromAir ? 1.3 : 0.8));
+    this.liquid?.splash(f.x, f.y, this.splashOf(f) * (fromAir ? 1.3 : 0.8), fromAir ? 'fall' : 'dip');
     if (attacker) b.text?.(f.x, f.y - (f.bodyH || 30) * 0.5 - 20, 'DIVE!', { kind: 'status', color: '#8fd0ff', life: 45 });
   }
 
@@ -526,7 +532,7 @@ class BattleField {
     f.underground = false;
     f.ghost = false;
     if (!burst) return;
-    this.liquid?.splash(f.x, f.y, splashOf(f) * 1.5);
+    this.liquid?.splash(f.x, f.y, this.splashOf(f) * 1.5, 'leap');
     this.b.shakeAdd?.(0.15);
     if (fromAir && !f.action) f.setFlying?.(true);
   }
@@ -557,16 +563,17 @@ class BattleField {
       if (!opts?.dry14 && target.hp < hpBefore) {
         this.touchGround(target.x, target.y, landingRadius(move), move.type);
         this.air?.answer(move.type);
-        if (target.z <= AIRBORNE_Z) this.stirByHit(target, move);
+        if (target.z <= AIRBORNE_Z) this.stirByHit(attacker, target, move);
       }
       return result;
     };
   }
 
   /** A blow on a Pokémon in the water: the water round it heaves, harder the stronger the move; electricity runs out over it. */
-  stirByHit(target, move) {
+  stirByHit(attacker, target, move) {
     this.liquid?.press(target.x, target.y, target.radius * 1.4, Math.min(4, (move.power || 20) / 28));
-    if (move.type === 'electric' && this.b.tick - (this.shockedAt ?? -1e9) > SHOCK_GAP_TICKS) { this.shockedAt = this.b.tick; this.liquid?.shock(target.x, target.y); }
+    if (this.grid.at(target.x, target.y) === GROUND.WATER) this.pool?.strike(attacker, target, move);
+    if (move.type === 'electric' && this.b.tick - (this.shockedAt ?? -1e9) > SHOCK_GAP_TICKS) { this.shockedAt = this.b.tick; this.liquid?.shock(target.x, target.y, move.power); }
   }
 
   /** How the field changes a move's damage. */
@@ -594,7 +601,10 @@ class BattleField {
     after('wet', (x, y, r) => this.touchGround(x, y, Math.max(12, r * 1.6), 'water'));
     after('fireAt', (x, y, r) => this.touchGround(x, y, Math.max(10, r), 'fire'));
     if (this.boulders) after('impactAt', (x, y, r) => r >= RULES.boulderSmashImpactPx && this.smashBouldersNear(x, y, r));
-    if (this.liquid) after('impactAt', (x, y, r) => this.liquid.isAt(x, y) && this.liquid.splash(x, y, Math.min(2, r / IMPACT_PER_SPLASH)));
+    if (this.liquid) after('impactAt', (x, y, r) => {
+      if (!this.liquid.isAt(x, y)) return;
+      if (this.pool) this.pool.explode(x, y, r, b.actor?.lastMove?.type); else this.liquid.splash(x, y, Math.min(2, r / IMPACT_PER_SPLASH));
+    });
   }
 
   /** A move of a type landing on the floor: Ice freezes water, Fire melts ice and crust and lights grass, Water cools lava and puts fires out; Fighting, Ground and Rock break boulders. */
@@ -602,7 +612,7 @@ class BattleField {
     if (type === 'ice' || type === 'fire' || type === 'water') {
       const box = type === 'fire' && this.kind !== 'lava' ? this.grid.change(x, y, radius * THAW_SHARE, 'thaw') : this.grid.change(x, y, radius, type);
       if (box) { this.markDirty(box); this.changeEffects(x, y, radius, type); }
-      else if (type === 'fire' && this.grid.at(x, y) === GROUND.WATER && this.b.tick % STEAM_EVERY_TICKS === 0) this.puff(x, y, radius * 0.6, STEAM, 3);   // (fire on water hisses)
+      else if (type === 'fire' && this.grid.at(x, y) === GROUND.WATER && this.b.tick % STEAM_EVERY_TICKS === 0) this.steam(x, y, radius * 0.6, 3);   // (fire on water hisses)
     }
     if (type === 'fire') this.ignite(x, y, radius);
     if (type === 'water') this.douse(x, y, radius);
@@ -650,7 +660,7 @@ class BattleField {
       this.sound('ice', 'freeze', 0.5, x);
       return;
     }
-    this.puff(x, y, radius, STEAM, 6);
+    this.steam(x, y, radius, 6);
     this.sound('steam', this.kind === 'lava' && type !== 'fire' ? 'lm17_sizzle' : 'steam', 0.5, x);
   }
 
@@ -746,6 +756,11 @@ class BattleField {
       this.b.fx?.add({ x, y, z: 6, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6, vz: 1.5 + Math.random() * 3,
         grav: 0.22, bounce: 0.3, life: 40 + Math.floor(Math.random() * 40), size: 2 + Math.random() * 2, stops, shape, rot: angle, vrot: 0.2, add: false });
     }
+  }
+
+  /** Water boiling away in a circle. */
+  steam(x, y, radius, count) {
+    if (this.pool) this.pool.steam(x, y, radius); else this.puff(x, y, radius, STEAM, count);
   }
 
   /** A few particles rising in a circle: steam, ice chips. */

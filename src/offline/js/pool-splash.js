@@ -1,0 +1,282 @@
+// The water arena's splashes and clouds, after those of the Pokémon Arena 2D trailer (Big Kid Nation), drawn anew here: a body falling
+// in throws up a crown of thin spikes out of a star of light on the water; one leaping out leaves a tall ragged column behind it; a blow
+// on the water sends white water flying its way; fire over the water leaves cotton puffs of steam. Round them all drops, small plus
+// signs, and mist, pale discs that rise and widen.
+// Drawing only: field.js and field-liquid.js say what happened and where, pool.js passes it on. What stands up is a visual of the
+// engine's, sorted by depth with the Pokémon; what lies on the water (the star) is drawn by pool.js, under the platforms.
+import { hash } from '/offline/js/field-paint.js';
+import { keyed, packed, pixelPicture } from '/offline/js/pool-pixels.js';
+
+/** The floor is seen at a slant: what lies flat on the water is this much shorter up and down than across. */
+const FLAT = 0.5;
+/** Splashes with a ring smaller than this are drawn with pixels half as big, floor px. */
+const FINE_UNDER = 48;
+/** What is painted anew is so every other tick. */
+const REPAINT_TICKS = 2;
+
+/** The crown. By age in ticks, beside its ring's radius: how wide the ring is, how high its spikes stand, how far they lean out (beside their height). */
+const CROWN = {
+  spikes: 36, life: 54,
+  ring: [[0, 0.6], [12, 0.92], [18, 1], [36, 1.15], [54, 1.24]],
+  height: [[0, 0.12], [5, 0.45], [12, 1.4], [18, 1.7], [24, 1.6], [36, 1], [42, 0.75], [54, 0]],
+  lean: [[0, 0.02], [18, 0.1], [24, 0.22], [36, 0.44], [54, 0.6]],
+};
+const SPIKE = { core: packed(240, 249, 255), light: packed(164, 214, 250), edge: packed(98, 170, 236), foot: packed(250, 254, 255) };
+/** Its picture round the middle of the ring, beside the radius: to each side, above and below. */
+const CROWN_REACH = { aside: 1.9, above: 2.75, below: 0.95 };
+
+/** The star of light where a heavy body strikes: how many rays, how far they reach beside the crown's radius, how long it shows, ticks. */
+const STAR = { rays: 11, reach: 2.3, inner: 0.95, life: 12, tones: [['rgb(150, 190, 240)', 0.55, 1], ['rgb(236, 246, 255)', 0.75, 0.68]] };
+
+/** The column one leaping out draws up behind it, beside the body's width: how high (for one so wide, px; a greater one's is lower, by this power of its width) and half how wide at its foot; and by age, how much of its height stands. */
+const COLUMN = { life: 44, high: 3.1, highFor: 26, lower: 0.35, half: 0.6, standing: [[0, 0.1], [3, 0.7], [7, 1], [16, 0.94], [30, 0.5], [44, 0]], widening: [[0, 0.7], [18, 1.1], [44, 1.2]] };
+/** Its colours: its rim, then from its top to its foot, and the white specks and foam in it. */
+const FALLS = { rim: packed(216, 227, 245, 0.95), body: [packed(203, 224, 248, 0.95), packed(178, 214, 247, 0.95), packed(152, 200, 242, 0.95), packed(118, 178, 232, 0.95)], white: packed(250, 254, 255) };
+
+/** Drops: how they fall, px a tick²; how long at most, ticks. */
+const DROP = { gravity: 0.16, life: 70 };
+/** Mist: its discs' alpha at first, and how long they last, ticks. */
+const MIST = { alpha: 0.27, life: 100 };
+/** Steam: how long a puff stays, ticks; by age how big it is beside its full size; from when on it turns blue. */
+const STEAM = { life: 72, size: [[0, 0.4], [7, 1], [46, 0.95], [72, 0.3]], blueFrom: 44, rise: 0.22, across: 40, down: 36, kinds: 4 };
+
+const random = (from, to) => from + Math.random() * (to - from);
+
+// ---------- small pictures, made once ----------
+
+/** A picture from rows of signs, each a colour. */
+function stamp(rows, colours) {
+  const picture = pixelPicture(Math.max(...rows.map(row => row.length)), rows.length);
+  rows.forEach((row, y) => [...row].forEach((sign, x) => { if (colours[sign]) picture.pixels[y * picture.width + x] = colours[sign]; }));
+  picture.show();
+  return picture.canvas;
+}
+
+/** A pale disc with a stepped edge. */
+function disc(size, colour) {
+  const picture = pixelPicture(size, size), middle = size / 2;
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) if ((x + 0.5 - middle) ** 2 + (y + 0.5 - middle) ** 2 < middle * middle) picture.pixels[i] = colour;
+  picture.show();
+  return picture.canvas;
+}
+
+/** A puff of steam: a few balls of cotton, white where the light falls on them, lilac under them, with a fringe of loose pixels. blue: as it thins out. */
+function puff(blue) {
+  const { across, down } = STEAM, picture = pixelPicture(across, down);
+  const tones = blue ? [packed(196, 214, 240, 0.8), packed(158, 186, 226, 0.75), packed(128, 162, 212, 0.7)] : [packed(252, 253, 255), packed(222, 226, 240), packed(180, 188, 216)];
+  const balls = [[0.5, 0.56, 0.3], [0.29, 0.6, 0.2], [0.72, 0.6, 0.21], [0.42, 0.34, 0.2], [0.62, 0.32, 0.17]].map(([x, y, r]) => [(x + random(-0.05, 0.05)) * across, (y + random(-0.05, 0.05)) * down, r * random(0.9, 1.1) * across * 0.92]);
+  for (let y = 0, i = 0; y < down; y++)
+    for (let x = 0; x < across; x++, i++) {
+      let least = Infinity, light = 0;
+      for (const [bx, by, r] of balls) {
+        const dx = x + 0.5 - bx, dy = y + 0.5 - by, out = Math.sqrt(dx * dx + dy * dy) - r;
+        if (out < least) { least = out; light = (-dy * 0.8 - dx * 0.45) / r; }
+      }
+      if (least < 0) picture.pixels[i] = tones[light > -0.05 ? 0 : light > -0.55 ? 1 : 2];
+      else if (least < 2.4 && (x + y) % 2 === 0) picture.pixels[i] = tones[1];
+    }
+  picture.show();
+  return picture.canvas;
+}
+
+let pictures = null;
+const makePictures = () => ({
+  drop: stamp([' o ', 'oo#', ' b '], { o: packed(226, 246, 255), '#': packed(140, 206, 248), b: packed(52, 108, 190) }),
+  square: stamp(['ww', 'wl'], { w: packed(250, 254, 255), l: packed(158, 208, 248) }),
+  mist: disc(26, packed(212, 220, 238)),
+  steam: Array.from({ length: STEAM.kinds }, () => [puff(false), puff(true)]),
+});
+
+export class PoolSplashes {
+  /**
+   * @param {object} b the engine's battle; its visual() before field-marks.js hooks it, which takes some of what is drawn on the floor for marks
+   * @param {(x: number, y: number) => boolean} isWater
+   */
+  constructor(b, isWater) {
+    pictures ??= makePictures();
+    this.b = b;
+    this.isWater = isWater;
+    this.visual = b.visual.bind(b);
+    this.stars = [];   // on the water now: { x, y, radius, rays, bornAt }
+  }
+
+  /** Something drawn standing at a place: draw(context, age). y: how near it is, for the order of depth. */
+  stand(life, y, draw) {
+    this.visual({
+      layer: 'depth', owner: 'arena', life, y: () => y,
+      draw: (context, frame, age) => { context.save(); context.imageSmoothingEnabled = false; draw(context, age); context.restore(); },
+    });
+  }
+
+  /**
+   * A body falls into the water.
+   * @param {number} radius of the crown's ring, px
+   * @param {boolean} [softly] it goes under from the surface: no flash, no mist
+   */
+  fall(x, y, radius, softly) {
+    if (radius > 26 && !softly) this.stars.push({ x, y, radius, bornAt: this.b.tick, rays: Array.from({ length: STAR.rays * 2 }, (_, i) => (i % 2 ? random(0.8, 1.1) * STAR.inner : random(0.72, 1.08) * STAR.reach)), turn: random(0, 1) });
+    this.crown(x, y, radius);
+    this.drops(x, y, radius, Math.round(14 + radius * 0.5), 1);
+    if (radius > 18 && !softly) this.mist(x, y, radius, 14);
+  }
+
+  /**
+   * One leaps out of the water.
+   * @param {number} width its body's, px
+   */
+  leap(x, y, width) {
+    this.column(x, y, width);
+    this.drops(x, y, width * 0.8, Math.round(10 + width * 0.5), 1.25);
+    this.mist(x, y - width * 0.4, width * 0.8, 9);
+  }
+
+  crown(x, y, radius) {
+    const fine = radius < FINE_UNDER ? 2 : 1, R = radius * fine, aside = Math.ceil(R * CROWN_REACH.aside), above = Math.ceil(R * CROWN_REACH.above), below = Math.ceil(R * CROWN_REACH.below);
+    const halves = [0, 1].map(() => pixelPicture(2 * aside, above + below));   // (its far spikes, drawn before the body in it, and its near ones, after)
+    const spikes = Array.from({ length: CROWN.spikes }, (_, i) => {
+      const angle = ((i + random(-0.35, 0.35)) / CROWN.spikes) * Math.PI * 2, isTall = i % 7 === 3;
+      return { cos: Math.cos(angle), sin: Math.sin(angle), high: isTall ? random(0.95, 1.12) : random(0.5, 0.86), half: R * (isTall ? random(0.12, 0.15) : random(0.085, 0.125)), aside: random(-0.1, 0.1), late: random(0, 4) };
+    }).filter(({ cos, sin }) => this.isWater(x + cos * radius, y + sin * radius * FLAT)).sort((a, b) => a.sin - b.sin);
+    let painted = -1;
+    const paint = age => {
+      for (const { pixels } of halves) pixels.fill(0);
+      for (const { cos, sin, high, half, aside: sway, late } of spikes) {
+        const time = Math.max(0, age - late), ring = keyed(CROWN.ring, time) * R, height = keyed(CROWN.height, time) * R * high, lean = keyed(CROWN.lean, time) * height;
+        spike(halves[sin < 0 ? 0 : 1], aside + cos * ring, above + sin * ring * FLAT, height, half, cos * lean + sway * height, sin * lean * FLAT);
+      }
+      for (const half of halves) half.show();
+    };
+    halves.forEach(({ canvas }, near) => this.stand(CROWN.life, near ? y + radius * FLAT : y - 1, (context, age) => {
+      if (Math.floor(age / REPAINT_TICKS) !== painted) { painted = Math.floor(age / REPAINT_TICKS); paint(age); }
+      context.drawImage(canvas, x - aside / fine, y - above / fine, canvas.width / fine, canvas.height / fine);
+    }));
+  }
+
+  column(x, y, width) {
+    const fine = width < FINE_UNDER ? 2 : 1, high = Math.ceil(width * COLUMN.high * Math.min(1, COLUMN.highFor / width) ** COLUMN.lower * fine), half = Math.ceil(width * COLUMN.half * fine), aside = Math.ceil(half * 1.3), below = 4;
+    const picture = pixelPicture(2 * aside, high + below), strips = Array.from({ length: aside + 2 }, () => [random(-0.09, 0.09), random(-0.09, 0.09)]);
+    let painted = -1;
+    const paint = age => {
+      const { pixels, width: across, height: down } = picture, standing = keyed(COLUMN.standing, age), wide = half * keyed(COLUMN.widening, age), climbed = Math.round(age * 2.2 * fine);
+      pixels.fill(0);
+      for (let column = 0; column < across; column++) {
+        // (a tower of strips three pixels wide, the outer the lower, their tops ragged)
+        const strip = Math.floor(Math.abs(column + 0.5 - aside) / 3), out = (strip * 3) / wide;
+        if (out > 1) continue;
+        const top = standing * high * Math.max(0.12, (out < 0.4 ? 1 : 1 - ((out - 0.4) / 0.6) * 0.72) + strips[strip][column < aside ? 0 : 1]);
+        for (let up = -Math.round((1 - out * out) * below); up < Math.min(high, top); up++) {
+          const row = up - climbed, speck = hash(column >> 1, row >> 1, 61), grain = hash(column, row, 62), part = up / top;
+          const isFoam = up < 5 * fine && hash(column + row, row >> 1, 63) > 0.55, body = FALLS.body[Math.min(3, Math.floor((1 - part) * 3.4 + grain * 0.9))];
+          pixels[(down - below - 1 - up) * across + column] = out > 0.8 || up > top - 2 * fine ? FALLS.rim : isFoam || speck > 0.93 || grain > 0.96 ? FALLS.white : body;
+        }
+      }
+      picture.show();
+    };
+    this.stand(COLUMN.life, y - 1, (context, age) => {   // (behind the one that leaps)
+      if (Math.floor(age / REPAINT_TICKS) !== painted) { painted = Math.floor(age / REPAINT_TICKS); paint(age); }
+      context.globalAlpha = Math.min(1, (COLUMN.life - age) / 10);
+      context.drawImage(picture.canvas, x - aside / fine, y - high / fine, picture.width / fine, picture.height / fine);
+    });
+  }
+
+  /** Drops thrown up all round, each a small plus sign, light above and dark below. force: how high they fly. */
+  drops(x, y, reach, count, force) {
+    const size = reach < FINE_UNDER ? 0.75 : 1, up = Math.sqrt(reach) * 0.62 * force;
+    const drops = Array.from({ length: count }, () => {
+      const angle = random(0, Math.PI * 2), out = random(0.1, 1), vz = up * random(0.6, 1.5);
+      return { x: x + Math.cos(angle) * reach * out * 0.8, y: y + Math.sin(angle) * reach * out * 0.8 * FLAT, vx: Math.cos(angle) * random(0.1, 0.03 * reach), vy: Math.sin(angle) * random(0.05, 0.015 * reach), vz, late: random(0, 9) };
+    });
+    this.stand(DROP.life, y + reach * FLAT + 1, (context, age) => {
+      for (const { x: fromX, y: fromY, vx, vy, vz, late } of drops) {
+        const time = age - late, z = vz * time - (DROP.gravity * time * time) / 2;
+        if (time < 0 || z < 0) continue;
+        context.drawImage(pictures.drop, fromX + vx * time - 1.5 * size, fromY + vy * time - z - 1.5 * size, 3 * size, 3 * size);
+      }
+    });
+  }
+
+  /** Pale discs of mist to both sides, rising and widening. */
+  mist(x, y, reach, count) {
+    const discs = Array.from({ length: count }, (_, i) => ({ x: x + (i % 2 ? 1 : -1) * reach * random(0.35, 1.5), y: y - reach * random(-0.1, 0.75), r: reach * random(0.26, 0.46), rise: random(0.1, 0.32), drift: (i % 2 ? 1 : -1) * random(0.02, 0.16), late: random(4, 22) }));
+    this.stand(MIST.life + 22, y + reach * FLAT + 2, (context, age) => {
+      for (const { x: fromX, y: fromY, r, rise, drift, late } of discs) {
+        const time = age - late, part = time / MIST.life;
+        if (part < 0 || part >= 1) continue;
+        const wide = r * (0.7 + part * 1.1);
+        context.globalAlpha = MIST.alpha * Math.min(1, time / 6) * (1 - part);
+        context.drawImage(pictures.mist, fromX + drift * time - wide, fromY - rise * time - wide, wide * 2, wide * 2);
+      }
+    });
+  }
+
+  /**
+   * A blow strikes a body in the water: white water flies its way, square drops ahead of it.
+   * @param {number} dx the blow's way, a unit
+   * @param {number} dy
+   * @param {number} size how wide the burst is, px
+   */
+  burst(x, y, dx, dy, size) {
+    const bits = Array.from({ length: Math.round(12 + size * 0.5) }, (_, i) => {
+      const aside = random(-0.6, 0.6), speed = random(0.02, 0.085) * size, isFoam = i % 5 === 0;
+      return { vx: (dx - dy * aside) * speed, vy: (dy + dx * aside) * speed * 0.7, vz: random(0.5, 2.6), at: random(0, 0.4) * size, isFoam, wide: isFoam ? random(0.2, 0.36) * size : random(1.4, 3.4), kind: Math.floor(random(0, STEAM.kinds)) };
+    });
+    this.stand(46, y + 2, (context, age) => {
+      for (const { vx, vy, vz, at, isFoam, wide, kind } of bits) {
+        const z = 3 + vz * age - (DROP.gravity * age * age) / 2, px = x + dx * at + vx * age * (isFoam ? 0.6 : 1), py = y + dy * at + vy * age;
+        if (z < 0) continue;
+        const now = isFoam ? wide * (0.7 + age / 40) : wide;
+        context.globalAlpha = isFoam ? Math.max(0, 0.9 - age / 30) : 1;
+        context.drawImage(isFoam ? pictures.steam[kind][0] : pictures.square, px - now / 2, py - (isFoam ? 4 + z * 0.3 : z) - now / 2, now, now);
+      }
+    });
+  }
+
+  /** Fire over the water: a puff of steam. size: how wide, px. */
+  steam(x, y, size) {
+    const [white, blue] = pictures.steam[Math.floor(random(0, STEAM.kinds))], flip = Math.random() < 0.5 ? -1 : 1, drift = random(-0.08, 0.08);
+    this.stand(STEAM.life, y + size * 0.3, (context, age) => {
+      const wide = size * keyed(STEAM.size, age), high = (wide * STEAM.down) / STEAM.across, turned = Math.max(0, (age - STEAM.blueFrom) / (STEAM.life - STEAM.blueFrom));
+      context.translate(x + drift * age, y - age * STEAM.rise);
+      context.scale(flip, 1);
+      for (const [canvas, alpha] of [[white, 1 - turned], [blue, turned]]) {
+        if (alpha <= 0) continue;
+        context.globalAlpha = 0.94 * alpha * (turned > 0.7 ? (1 - turned) / 0.3 : 1);
+        context.drawImage(canvas, -wide / 2, -high * 0.8, wide, high);
+      }
+    });
+  }
+
+  /** What lies on the water: the stars. context: in floor px. */
+  drawFlat(context) {
+    const { tick } = this.b;
+    this.stars = this.stars.filter(({ bornAt }) => tick - bornAt < STAR.life);
+    for (const { x, y, radius, rays, turn, bornAt } of this.stars) {
+      const age = tick - bornAt, grown = Math.min(1, 0.55 + age / 6), fade = Math.min(1, (STAR.life - age) / 5);
+      for (const [colour, alpha, part] of STAR.tones) {
+        context.beginPath();
+        rays.forEach((reach, i) => { const angle = ((i + turn) / rays.length) * Math.PI * 2, out = radius * reach * grown * (i % 2 ? 1 : part); context.lineTo(x + Math.cos(angle) * out, y + Math.sin(angle) * out * FLAT * 1.15); });
+        context.closePath();
+        context.globalAlpha = alpha * fade;
+        context.fillStyle = colour;
+        context.fill();
+      }
+    }
+    context.globalAlpha = 1;
+  }
+}
+
+/** One spike of a crown: its foot at (x, y), so high, half so wide at the foot, its tip leaning so far; white in the middle, blue at its edges. */
+function spike({ pixels, width, height: down }, x, y, height, half, leanX, leanY) {
+  const rows = Math.ceil(height);
+  for (let row = 0, below = Math.round(y) + 1; row < rows; row++) {
+    const part = row / rows, bend = part * part, middle = x + leanX * bend, wide = Math.max(0.6, half * (1 - part) ** 0.75), top = Math.round(y - row + leanY * bend);
+    const from = Math.max(0, Math.round(middle - wide)), to = Math.min(width - 1, Math.round(middle + wide));
+    // (one that leans away from you is longer than its rows: each row reaches down to the last)
+    for (let at = Math.max(0, top); at < Math.min(down, Math.max(top + 1, below)); at++)
+      for (let column = from; column <= to; column++) {
+        const across = (column - middle) / wide;
+        pixels[at * width + column] = row < 1 ? SPIKE.foot : column === from || column === to ? (part > 0.9 ? SPIKE.light : SPIKE.edge) : across > -0.6 && across < 0.2 ? SPIKE.core : SPIKE.light;
+      }
+    below = top;
+  }
+}
