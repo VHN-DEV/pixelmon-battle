@@ -19,8 +19,9 @@ const WATER_TINT = { water: '40, 120, 200', lava: '230, 90, 20' };
 /** The foam at a waterline: rows of it, each shifted and fainter ([dx, dy, strength]), and how much of it is gaps (-2 none, 2 all). */
 const FOAM_ROWS = [[-2, 0, 0.6], [2, 0, 0.6], [0, 0, 0.95], [-1, 1, 0.5], [1, 1, 0.5]];
 const FOAM_GAPS = -0.6;
-/** The surface line across a body is drawn in steps this wide, px. */
+/** The surface line across a body is drawn in steps this wide, px, and laps this far up and down. */
 const LAP_STEP_PX = 3;
+const LAP_MOST_PX = 2;
 /** The reflection of one standing on the water: how clear, and how high beside the body. */
 const REFLECTION_ALPHA = 0.3;
 const REFLECTION_SQUASH = 0.55;
@@ -141,14 +142,15 @@ function clipAtSurface(context, x, line, reach, frame, above) {
   context.clip();
 }
 
-/** A strip of the body where the surface cuts it, for its foam: one canvas, used again by every swimmer. */
-let foamStrip = null;
+/** A strip of the body where the surface cuts it, for its foam, and the same strip lapping: used again by every swimmer. */
+let foamStrip = null, foamLine = null;
 
 /** Foam along the waterline, as wide as the body is where the surface cuts it (its sprite's own outline there), lapping and broken. */
 function drawWaterline(context, fighter, line, reach, medium, drawSprite) {
-  const width = Math.ceil(reach * 2), left = Math.round(fighter.x - reach), top = Math.round(line), frame = fighter.b?.frame ?? 0;
+  const width = Math.ceil(reach * 2), left = Math.round(fighter.x - reach), top = Math.round(line), frame = fighter.b?.frame ?? 0, high = 2 * LAP_MOST_PX + 1;
   foamStrip ??= document.createElement('canvas');
-  if (foamStrip.width < width) { foamStrip.width = width; foamStrip.height = 1; }
+  foamLine ??= document.createElement('canvas');
+  if (foamStrip.width < width) { foamStrip.width = foamLine.width = width; foamStrip.height = 1; foamLine.height = high; }
   const strip = foamStrip.getContext('2d');
   strip.save();
   strip.clearRect(0, 0, foamStrip.width, 1);
@@ -161,12 +163,16 @@ function drawWaterline(context, fighter, line, reach, medium, drawSprite) {
   strip.globalCompositeOperation = 'destination-out';
   for (let x = 0; x < width; x += 2) if (Math.sin((x + left) * 0.55 + frame * 0.06) + Math.sin((x + left) * 0.23 - frame * 0.04) < FOAM_GAPS) strip.fillRect(x, 0, 2, 1);
   strip.globalCompositeOperation = 'source-over';
+  // (its pieces are put in their places once, not for every row)
+  const lapping = foamLine.getContext('2d');
+  lapping.clearRect(0, 0, foamLine.width, high);
+  for (let x = 0; x < width; x += LAP_STEP_PX) lapping.drawImage(foamStrip, x, 0, LAP_STEP_PX, 1, x, LAP_MOST_PX + lapAt(left + x, frame), LAP_STEP_PX, 1);
   context.save();
   context.imageSmoothingEnabled = false;
   const alpha = fighter.alpha ?? 1;
   for (const [dx, dy, strength] of FOAM_ROWS) {
     context.globalAlpha = strength * alpha;
-    for (let x = 0; x < width; x += LAP_STEP_PX) context.drawImage(foamStrip, x, 0, LAP_STEP_PX, 1, left + x + dx, top + dy + lapAt(left + x, frame), LAP_STEP_PX, 1);
+    context.drawImage(foamLine, 0, 0, width, high, left + dx, top + dy - LAP_MOST_PX, width, high);
   }
   context.restore();
 }

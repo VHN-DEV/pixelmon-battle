@@ -57,6 +57,9 @@ const STEAM = { width: 1.7, most: 46 };
 
 const clamp = (value, most) => Math.max(-most, Math.min(most, value));
 
+/** An ellipse as a box with round corners: a graphics card draws and clips one by itself; the path of an ellipse is cut into triangles first. */
+const oval = (context, x, y, rx, ry) => context.roundRect(x - rx, y - ry, 2 * rx, 2 * ry, { x: rx, y: ry });
+
 /** The parts of a pool that take long to make, for its plan: its floor's painting and its platforms' pictures, in steps. */
 function* poolPictures(b, plan) {
   const painting = yield* paintingOf(b, plan, true), platforms = [];
@@ -374,7 +377,7 @@ export class PoolArena {
     const wash = 0.5 + 0.5 * Math.sin(frame * 0.045 + phase), { decals } = this.b;
     const ellipse = (grow, colour, width) => {
       context.beginPath();
-      context.ellipse(x, y + wall, rx + grow, ry + grow * 0.8, 0, 0, Math.PI * 2);
+      oval(context, x, y + wall, rx + grow, ry + grow * 0.8);
       if (width) { context.lineWidth = width; context.strokeStyle = colour; context.stroke(); } else { context.fillStyle = colour; context.fill(); }
     };
     ellipse(5, RING.shadow);
@@ -383,9 +386,7 @@ export class PoolArena {
     const { x: middleX, y: middleY } = picture, isLevel = Math.abs(roll) * rx + Math.abs(pitch) * ry + Math.max(0, -sink) < LEVEL_PX, canvas = isLevel ? picture.whole : picture.top;
     context.save();
     context.beginPath();
-    context.ellipse(x, y + wall, rx + 1, ry + 0.5, 0, 0, Math.PI);
-    context.lineTo(x - rx - 1, y - 3 * ry);
-    context.lineTo(x + rx + 1, y - 3 * ry);
+    context.roundRect(x - rx - 1, y - 3 * ry, 2 * rx + 2, wall + 4 * ry + 0.5, { x: rx + 1, y: ry + 0.5 });   // (round at its foot; its top is higher than anything of it)
     context.clip();
     context.translate(x, y);
     if (!isLevel) drawSide(context, platform, seed, platform);

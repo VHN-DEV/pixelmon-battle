@@ -1,8 +1,8 @@
 // Engine patch 50-quick-crowd: the stadium's crowd costs a fraction of what it did. The Silver Conference's stands, which all battle
 // fields are laid in (src/offline/js/field-data.js), hold thousands of people, and the engine draws each one in view anew every frame:
-// with the stands in the shot a frame took 40 ms on a laptop's own graphics and 200 on an upright phone's screen, 7 without them. Here the stands are cut into blocks, each
-// with a picture of the people in it, and every frame paints two of those in view again, by turns: everyone sways and cheers as before,
-// in slightly larger steps the more of the stands is seen.
+// with the stands in the shot a frame took 40 ms on a laptop's own graphics and 200 on an upright phone's screen, 7 without them. Here
+// the stands are cut into blocks, each with a picture of the people in it, and every frame paints two of those in view again, by turns:
+// everyone sways and cheers as before, in slightly larger steps the more of the stands is seen.
 
 /** The blocks: how wide and high, arena px; how many are painted again each frame; and how far beside, over and under their seat (sy)
  *  people reach, with arms up or a mark over the head, px. */

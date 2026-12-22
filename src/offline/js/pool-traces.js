@@ -72,7 +72,7 @@ export class PoolTraces {
     this.marks = this.marks.filter(({ bornAt }) => tick - bornAt < WAKE.life);
     let from = 0;
     for (const [until, colour] of FADING) {
-      context.beginPath();
+      context.fillStyle = colour;
       for (const { x, y, ux, uy, strokes, dash, bornAt } of this.marks) {
         const age = tick - bornAt, part = age / WAKE.life;
         if (part < from || part >= until) continue;
@@ -80,14 +80,12 @@ export class PoolTraces {
         for (const { side, out, along, dx, dy } of strokes) pixelLine(context, x + ux * along - uy * side * (out + parted), y + (uy * along + ux * side * (out + parted)) * SLANT, dx * (1 - part * 0.5), dy * (1 - part * 0.5) * SLANT);
         if (dash) dashAt(context, x + dash.x, y + dash.y, dash.wide * (1 - part * 0.6));
       }
-      context.fillStyle = colour;
-      context.fill();
       from = until;
     }
   }
 
   drawRings(context, frame, floating) {
-    context.beginPath();
+    context.fillStyle = 'rgba(214, 236, 255, 0.8)';
     for (const { x, y, radius } of floating)
       FLOAT_RINGS.forEach(({ out, bits, shown }, ring) => {
         const wide = radius * (out + 0.05 * Math.sin(frame * 0.05 + ring * 2 + x)), turn = Math.floor(frame / 9);
@@ -97,8 +95,6 @@ export class PoolTraces {
           dashAt(context, x + Math.cos(angle) * wide, y + 1 + Math.sin(angle) * wide * 0.46, Math.abs(Math.sin(angle)) > 0.6 ? 2 * PIXEL : PIXEL);
         }
       });
-    context.fillStyle = 'rgba(214, 236, 255, 0.8)';
-    context.fill();
   }
 
   drawShock(context, shock) {
@@ -106,7 +102,8 @@ export class PoolTraces {
     if (Math.floor(age / SHOCK.anew) !== shock.drawnAt) { shock.drawnAt = Math.floor(age / SHOCK.anew); Object.assign(shock, sparksOf(x, y, reach * Math.min(1, 0.16 + (age / SHOCK.runs) ** 0.8))); }
     context.save();
     context.lineJoin = 'miter';
-    shock.dashes.forEach((path, i) => { context.globalAlpha = fade; context.fillStyle = SPARK.dash[i]; context.fill(path); });
+    context.globalAlpha = fade;
+    shock.dashes.forEach((dashes, i) => { context.fillStyle = SPARK.dash[i]; for (const dash of dashes) dashAt(context, ...dash); });
     context.lineWidth = 1.2; context.strokeStyle = SPARK.arc; context.stroke(shock.arcs);
     context.lineWidth = 2.6; context.strokeStyle = SPARK.glow; context.stroke(shock.ring);
     context.lineWidth = 1.1; context.strokeStyle = SPARK.core; context.stroke(shock.ring);
@@ -114,18 +111,18 @@ export class PoolTraces {
   }
 }
 
-/** Adds a flat dash to a path, a PIXEL high and so wide, px. */
-const dashAt = (path, x, y, wide) => path.rect(Math.round(x / PIXEL) * PIXEL, Math.round(y / PIXEL) * PIXEL, Math.max(1, Math.round(wide / PIXEL)) * PIXEL, PIXEL);
+/** Draws a flat dash, a PIXEL high and so wide, px. (One by one: a path of hundreds of dashes takes the browser far longer.) */
+const dashAt = (context, x, y, wide) => context.fillRect(Math.round(x / PIXEL) * PIXEL, Math.round(y / PIXEL) * PIXEL, Math.max(1, Math.round(wide / PIXEL)) * PIXEL, PIXEL);
 
-/** Adds a line a PIXEL wide to a path, from a point so far across and down. */
-function pixelLine(path, x, y, dx, dy) {
+/** Draws a line a PIXEL wide, from a point so far across and down. */
+function pixelLine(context, x, y, dx, dy) {
   const steps = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy)) / PIXEL));
-  for (let i = 0; i < steps; i++) dashAt(path, x + (dx * i) / steps, y + (dy * i) / steps, PIXEL);
+  for (let i = 0; i < steps; i++) dashAt(context, x + (dx * i) / steps, y + (dy * i) / steps, PIXEL);
 }
 
-/** The sparks round a strike while its ring is so wide, as paths: the broken jagged ring with bits standing on it, faint arcs from its middle, flat dashes of light inside. */
+/** The sparks round a strike while its ring is so wide: the broken jagged ring with bits standing on it and faint arcs from its middle, as paths, and flat dashes of light inside, for dashAt, by their colour. */
 function sparksOf(x, y, wide) {
-  const ring = new Path2D(), arcs = new Path2D(), dashes = [new Path2D(), new Path2D()], pointAt = (angle, out) => [x + Math.cos(angle) * wide * out, y + Math.sin(angle) * wide * out * SLANT * 0.8];
+  const ring = new Path2D(), arcs = new Path2D(), dashes = [[], []], pointAt = (angle, out) => [x + Math.cos(angle) * wide * out, y + Math.sin(angle) * wide * out * SLANT * 0.8];
   let isDown = false;
   for (let i = 0; i <= SHOCK.points; i++) {
     const at = pointAt((i / SHOCK.points) * Math.PI * 2, random(0.93, 1.05));
@@ -143,7 +140,7 @@ function sparksOf(x, y, wide) {
   }
   for (let i = 0; i < SHOCK.dashes; i++) {
     const [atX, atY] = pointAt(random(0, Math.PI * 2), Math.sqrt(Math.random()) * 0.97);
-    dashAt(dashes[i % 3 ? 0 : 1], atX, atY, random(3, 12));
+    dashes[i % 3 ? 0 : 1].push([atX, atY, random(3, 12)]);
   }
   return { ring, arcs, dashes };
 }
