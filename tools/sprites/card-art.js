@@ -1,0 +1,142 @@
+// The battle cards' pictures (src/offline/js/main.js cardArt): the animated Gen 5 sprites, front view, one a Pokémon's dex, as
+// public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
+// Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (README.md credits both).
+// A look nobody has drawn (most skins) gets no file: its card keeps the idle picture. The run lists those.
+//
+// Run from the repository root: node tools/sprites/card-art.js      (fetches only the files not there yet)
+const fs = require('node:fs');
+const path = require('node:path');
+
+const PUBLIC = path.join(__dirname, '..', '..', 'public');
+const CARDS = path.join(PUBLIC, 'assets', 'cards');
+const SHOWDOWN = 'https://play.pokemonshowdown.com/sprites/';
+// PokeAPI's files go by number; this list has them by Showdown's names
+const POKEAPI_INDEX = 'https://vhn-dev.github.io/pokemon/client/pokeapi/index.json';
+const DOWNLOADS_AT_ONCE = 12;
+
+const toId = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Our names of forms that Showdown names otherwise. */
+const FORM_NAMES = {
+  midday: '',
+  p: '', // (a skin's key: SpriteCollab's drawing of the same look)
+  totem: '',
+  mtotem: '', // (kommooMtotem)
+  tealmask: '',
+  alolatotem: 'alola',
+  female: 'f',
+  alternatefemale: 'f',
+  crownedsword: 'crowned',
+  crownedshield: 'crowned',
+  icerider: 'ice',
+  sand: 'sandy',
+  savannah: 'savanna',
+};
+/** Pokémon whose name does not tell which form they are. */
+const BY_KEY = {
+  lycanrocM: 'lycanroc-midnight',
+  gastrodonAP: 'gastrodon-east',
+  minior: 'minior-meteor',
+  miniorred: 'minior',
+  maushold: 'maushold-four',
+  mausholdthree: 'maushold',
+  wishiwashi: 'wishiwashi-school', // (it fights as the school: main.js SIGS.wishiwashi)
+  basculinblue: 'basculin-bluestriped',
+  basculinwhite: 'basculin-whitestriped',
+};
+/** Their shiny files have the normal colours, unlike the game's shinies: not taken, so the card shows the game's own shiny picture. */
+const NOT_SHINY = new Set([
+  'pangoro',
+  'honedge',
+  'inkay',
+  'malamar',
+  'castform-sunny',
+  'castform-rainy',
+  'castform-snowy',
+  'minior-meteor',
+]);
+
+/**
+ * Showdown's name for a Pokémon's look, whether or not it has a sprite of it. A form is named in the brackets of its name; a skin
+ * only by its key, so one nobody else has (…altcolor) gives a name that no file goes by.
+ * @param {{ key: string, name: string, skinOf?: string }} pokemon
+ */
+function spriteName({ key, name, skinOf }) {
+  if (BY_KEY[key]) return BY_KEY[key];
+  const [, species, bracket = ''] = name.match(/^(.*?)(?: \((.+)\))?$/);
+  const base = toId(species);
+  let form = skinOf ? key.toLowerCase().slice(base.length) : toId(bracket).replace(/(skytemple|alternate|mask)$/, '');
+  form = form
+    .replace(/gigantamax$/, 'gmax')
+    .replace(/cap$/, '')
+    .replace(/creamstrawberrysweet$/, 'cream')
+    .replace(/swirlstrawberrysweet$/, 'swirl');
+  form = FORM_NAMES[form] ?? form;
+  return form ? `${base}-${form}` : base;
+}
+
+async function get(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response;
+}
+
+/** Where each sprite is: Showdown's name -> URL, normal and shiny. */
+async function findSprites() {
+  const index = await (await get(POKEAPI_INDEX)).json();
+  const listed = async (folder) => {
+    const { base, files } = index[folder];
+    const urls = new Map(Object.entries(files).map(([name, file]) => [name, base + file]));
+    const page = await (await get(`${SHOWDOWN}${folder}/`)).text();
+    for (const [, name] of page.matchAll(/href="\.\/([a-z0-9-]+)\.gif"/g)) urls.set(name, `${SHOWDOWN}${folder}/${name}.gif`);
+    return urls;
+  };
+  const [normal, shiny] = await Promise.all([listed('gen5ani'), listed('gen5ani-shiny')]);
+  return { normal, shiny };
+}
+
+/** Every Pokémon of the game, forms and skins too, the first of each dex. */
+function readPokemon() {
+  const read = (file) => Object.values(JSON.parse(fs.readFileSync(path.join(PUBLIC, file), 'utf8')));
+  const byDex = new Map();
+  for (const pokemon of [...read('roster.json'), ...read('adventure/species.json')])
+    if (!byDex.has(pokemon.dex)) byDex.set(pokemon.dex, pokemon);
+  return [...byDex.values()];
+}
+
+async function main() {
+  const sprites = await findSprites();
+  const shinyDex = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'shiny.json'), 'utf8')).dex;
+  const jobs = [];
+  const without = [];
+  for (const pokemon of readPokemon()) {
+    const name = spriteName(pokemon);
+    if (!sprites.normal.has(name)) without.push(pokemon.key);
+    else jobs.push([sprites.normal.get(name), `${pokemon.dex}.gif`]);
+    if (sprites.shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[pokemon.dex]?.how ?? 'none') !== 'none')
+      jobs.push([sprites.shiny.get(name), `shiny/${pokemon.dex}.gif`]);
+  }
+  fs.mkdirSync(path.join(CARDS, 'shiny'), { recursive: true });
+  const wanted = jobs.filter(([, file]) => !fs.existsSync(path.join(CARDS, file)));
+  const failed = [];
+  const download = async () => {
+    for (let job; (job = wanted.pop());) {
+      const [url, file] = job;
+      try {
+        const bytes = Buffer.from(await (await get(url)).arrayBuffer());
+        if (bytes.toString('latin1', 0, 3) !== 'GIF') throw new Error(`${url}: not a GIF`);
+        fs.writeFileSync(path.join(CARDS, file), bytes);
+      } catch (error) {
+        failed.push(error.message);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: DOWNLOADS_AT_ONCE }, download));
+  console.log(`${jobs.length} pictures wanted, ${failed.length} failed`, failed.slice(0, 10));
+  console.log(`${without.length} looks keep their idle picture: ${without.join(' ')}`);
+  if (failed.length) process.exitCode = 1;
+}
+
+if (require.main === module) main();
+
+module.exports = { spriteName };

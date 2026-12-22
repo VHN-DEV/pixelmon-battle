@@ -1164,7 +1164,7 @@ function revealTeams(teams) {
       if (k) {
         const p = INFO[k], types = el('div', 'types'), name = el('b', '', p.name);
         name.style.setProperty('--n', p.name.length); p.types.forEach(t => types.append(typeChip(t))); front.style.setProperty('--tc', TC[p.types[0]]);
-        front.append(bodyArt(k, 96, shiny[i]), name, types);
+        front.append(cardArt(k, shiny[i]), name, types);
         if (shiny[i]) front.append(el('i', 'rshiny', '✨'));
       } else { front.style.setProperty('--tc', side ? '#c8324a' : '#2a7fd4'); front.append(el('strong', '', `+${ks.length - 8}`), el('span', '', 'Pokémon')); }
       inner.append(el('div', 'rface rback'), front); c.append(inner); row.append(c);
@@ -1191,7 +1191,16 @@ function revealTeams(teams) {
     box.onclick = box.onkeydown = end;
   });
 }
-// a card's picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
+// a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js); the still one below for a look
+// without one, and for who asks for less motion
+function cardArt(k, shiny) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return bodyArt(k, 96, shiny);
+  const img = new Image();
+  img.alt = ''; img.onerror = () => img.replaceWith(bodyArt(k, 96, shiny));
+  img.src = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}.gif`;
+  return img;
+}
+// a still picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
 function bodyArt(k, size = 96, shiny = false) {
   const p = INFO[k];
   if (!p.icon) return portrait(k);
@@ -1590,7 +1599,7 @@ function openPick(g, mons, ally) {
     fill.style.width = `${hp * 100}%`; fill.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)'; bar.append(fill);
     nums.append(mon.fainted || fighting ? el('span', 'pstate', mon.fainted ? 'Đã gục' : 'Đang đấu') : el('span', '', `HP ${Math.ceil(mon.hp)} / ${mon.maxHp}`));   // (the pixel font has no Vietnamese letters)
     if (!mon.fainted && mon.status) types.append(el('em', 'bst st-' + (mon.toxic ? 'tox' : mon.status), (mon.toxic ? 'tox' : mon.status).toUpperCase()));
-    card.append(el('b', '', p.name), types, bodyArt(k, 96, !!shiny[i]), bar, nums);
+    card.append(el('b', '', p.name), types, cardArt(k, !!shiny[i]), bar, nums);
     card.style.cssText = `--tc:${TC[p.types[0]]};--d:${0.05 + i * 0.06}s`;
     card.classList.toggle('gone', mon.fainted); card.disabled = mon.fainted || fighting;
     card.setAttribute('aria-label', `${p.name}, ${nums.textContent}`);
