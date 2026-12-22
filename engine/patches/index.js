@@ -315,4 +315,10 @@ module.exports = [
     prelude: [fileOf('45-lie-down', 'prelude.js')],
     edits: require('./45-lie-down/edits'),
   },
+  {
+    name: '46-uneven-sides',
+    summary: 'Up to four trainers split over the two sides any way, 1 against 3 or 3 against 1: empty seats filled, and a place, colours and aiming for the third trainer of a side.',
+    prelude: [fileOf('46-uneven-sides', 'prelude.js')],
+    edits: require('./46-uneven-sides/edits'),
+  },
 ];

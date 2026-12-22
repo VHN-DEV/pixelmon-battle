@@ -24,6 +24,7 @@ Chạy `npm run dev`, mở http://localhost:8765, và mở DevTools ở tab Cons
 - [ ] **Đấu bot 3v3 (2D):** vào trận, đi lại, dùng chiêu 1–4, đổi Pokémon, Mega Evolve, đánh tới khi có kết quả.
 - [ ] **Đấu bot 3D:** như trên nhưng ở chế độ xem 3D.
 - [ ] **Doubles, Tag team, Free-for-all, Pick 4:** mỗi thể thức vào trận và đánh khoảng 30 giây.
+- [ ] **Custom:** 1 đấu 3 và 3 đấu 1 với số Pokémon mỗi đội khác nhau, chọn trainer và sàn đấu; vào đúng sàn, nút Aim đi hết các đối thủ.
 - [ ] **Đổi dạng trong trận:** các Pokémon có dạng riêng (Rotom, Castform, Darmanitan, Giratina, Arceus…) đổi dạng được.
 - [ ] **Royale:** tải xong đảo, nhảy dù, đi lại, đánh một trận.
 - [ ] **Adventure:** tạo save mới, chọn starter, đi lại, gặp Pokémon hoang dã và bắt, đấu một trainer, lưu, tải lại trang rồi load save.

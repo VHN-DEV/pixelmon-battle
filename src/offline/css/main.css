@@ -7,17 +7,18 @@
 @media (min-width: 701px) {
   #builder .setup.demosetup { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 }
-@media (min-width: 701px) and (max-width: 1000px) {   /* (a phone sideways: the nine formats fit one line with less padding, as the site's phone rule) */
-  html[data-look] #builder .demosetup #formats button { padding-left: 9px; padding-right: 9px; }
+@media (min-width: 701px) and (max-width: 1000px) {   /* (a phone sideways: the ten formats take two lines, none cut) */
+  html[data-look] #builder .demosetup #formats { flex-wrap: wrap; clip-path: none; border-radius: 0; }
+  html[data-look] #builder .demosetup #formats button { flex: none; padding-left: 9px; padding-right: 9px; }
 }
 @media (max-width: 700px) {   /* (the site's phone card hides the captions; the demo's settings need them) */
   #builder .setup.demosetup .setcol { display: flex; grid-column: 1 / -1; }
   #builder .setup.demosetup .setcap { display: block; }
   #builder .setup.demosetup :is(#botcol, #viewcol) { grid-column: auto; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views) { display: flex; gap: 3px; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views) button { flex: 1 1 0; min-width: 0; min-height: 38px; margin: 0; padding: 0 2px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 12px; letter-spacing: 0; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views) button::before { content: none; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
+  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) { display: flex; gap: 3px; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
+  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button { flex: 1 1 0; min-width: 0; min-height: 38px; margin: 0; padding: 0 2px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 12px; letter-spacing: 0; }
+  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button::before { content: none; }
+  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
 }
 #result { position: absolute; left: 0; right: 0; bottom: 12%; display: flex; justify-content: center; z-index: 6; }
 #result .primary { font-size: 20px; padding: 12px 28px; }
@@ -126,6 +127,19 @@ html #detail .pager button:disabled { opacity: .35; }
 #botTeams .team + .teamhead { margin-top: 14px; }
 #botTeams > p { margin: 10px 0 0; }
 .teamhead select { order: 1; flex: 1 1 100%; min-width: 0; min-height: 36px; margin-bottom: 6px; padding: 4px 10px; font-size: 14px; }   /* (its own line: beside the heading a narrow column cuts its name) */
+/* Custom: a team's trainer and its size share that line; the settings of its own (main.js drawCustom) */
+#myTools { display: contents; }
+.teamhead select:has(+ .teamsize) { flex-basis: 55%; }
+.teamhead select.teamsize { flex: 1 0 112px; }
+#builder .setup #customrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 22px; grid-column: 1 / -1; }
+#builder .setup #customrow[hidden] { display: none; }
+#customrow .setcol { flex: none; }
+#customrow .seg button { min-width: 44px; }
+#builder #customrow .arenacol { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1 1 260px; }
+#customrow .arenacol .setcap { grid-column: 1 / -1; }
+#customrow #arenaPick { min-width: 0; min-height: 40px; }
+@media (max-width: 700px) { #builder .setup #customrow { column-gap: 8px; } #customrow .setcol { flex: 1 1 0; } #builder #customrow .arenacol { flex-basis: 100%; } }
+#customrow #arenaPic { height: 40px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin-left: 8px; }
 html .teamhead button.penbtn { flex: none; width: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 10px; clip-path: none; color: var(--muted); }
 html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
 .teamhead.on h2 { color: var(--sel, var(--accent)); }

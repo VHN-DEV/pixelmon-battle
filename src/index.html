@@ -32,11 +32,17 @@
         <div class="setcol" id="viewcol"><span class="setcap">Góc nhìn</span><div class="seg" id="views" role="tablist" aria-label="Góc nhìn"></div></div>
         <div class="setcol"><span class="setcap">Nhạc trận</span><select id="music" aria-label="Nhạc trận"></select></div>
       </div>
+      <div id="customrow" class="row wrap setuprow customrow" hidden>
+        <div class="setcol"><span class="setcap">Số đội</span><div class="seg" id="teamsN" role="tablist" aria-label="Số đội"></div></div>
+        <div class="setcol"><span class="setcap">Đồng minh</span><div class="seg" id="alliesN" role="tablist" aria-label="Số đồng minh"></div></div>
+        <div class="setcol"><span class="setcap">Đối thủ</span><div class="seg" id="foesN" role="tablist" aria-label="Số đối thủ"></div></div>
+        <div class="setcol arenacol"><span class="setcap">Sàn đấu</span><select id="arenaPick" aria-label="Sàn đấu"></select><img id="arenaPic" alt="" hidden></div>
+      </div>
       <p id="fmtNote" class="muted small"></p>
     </div>
     </details>
 
-    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2><button id="editMine" class="ghost icon penbtn" aria-label="Chọn Pokémon cho đội của bạn" hidden></button></div>
+    <div class="row wrap teamhead"><h2 class="grow">Đội của bạn <span class="muted" id="teamCount"></span></h2><button id="editMine" class="ghost icon penbtn" aria-label="Chọn Pokémon cho đội của bạn" hidden></button><span id="myTools"></span></div>
     <ol id="team" class="team"></ol>
     <div id="botTeams" hidden></div>
     </div>

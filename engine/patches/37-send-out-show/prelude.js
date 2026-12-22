@@ -234,7 +234,7 @@ function pbSendOutCamera(b, area) {
   const side = show.order[show.turn],
     boxes = [];
   for (const team of b.teams) {
-    if (team.side !== side) continue;
+    if (team.side !== side || team.rkGhost) continue;
     const mon = b.fighters[team.fi ?? team.side];
     const out = mon && !mon.hidden,
       body = out ? mon : team.mons[0],

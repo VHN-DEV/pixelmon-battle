@@ -50,12 +50,16 @@ function pbTurnMarks(old, next, upright) {
   next.img = g.getImageData(0, 0, W, H);
 }
 
-/** The trainers, and where their Pokémon come out, in their places on the arena as it is now (the engine's own: L90, XE0). */
-function pbPlaceTrainers({ teams, W, H, rk }) {
+/**
+ * The trainers, and where their Pokémon come out, in their places on the arena as it is now (the engine's own, two a side: L90, XE0);
+ * one alone on its side, or the third of three, in the middle of it.
+ */
+function pbPlaceTrainers({ teams, W, H }) {
   let trainers = L90(W, H), spawns = XE0(W, H);
-  let middle = rk?.doubles ? {} : F0.landscape ? { y: H / 2 } : { x: W / 2 };
   for (let team of teams) {
-    let place = team.side * 2 + (team.slot || 0), { x, y, face } = trainers[place];
+    let { side, slot = 0 } = team, place = side * 2 + (slot % 2), { x, y, face } = trainers[place];
+    let alone = teams.filter((mate) => mate.side === side && !mate.rkGhost).length === 1;
+    let middle = alone || slot === 2 ? (F0.landscape ? { y: H / 2 } : { x: W / 2 }) : {};
     Object.assign(team.tr, { x, y, face }, middle);
     Object.assign(team.spawn, { x: spawns[place].x, y: spawns[place].y }, middle);
   }

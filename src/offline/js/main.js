@@ -12,6 +12,7 @@ import { installField } from '/offline/js/field.js';
 import { leadForField } from '/offline/js/field-fit.js';
 import { allMaps } from '/offline/js/map-data.js';
 import { introduceMap, spinForMap } from '/offline/js/map-select.js';
+import { MAX_MONS, MAX_TEAMS, seatOfBot, withAllies, withFoes, withTeams } from '/offline/js/custom-battle.js';
 import { installDefense } from '/offline/js/defense.js';
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/offline/js/hunger-switch.js';
 import { GULP_DESC, PREY_KEYS, installGulpMissile } from '/offline/js/gulp-missile.js';
@@ -78,11 +79,13 @@ function portrait(k) {
 
 // ---------- team state (same shape as the site's team) ----------
 // the site's formats (roster.js FORMATS: team size), and the demo's own 1v1; Battle Royale is the site's own page, royale.html, with its bots
-const SIZES = { '1v1': 1, ...R.FORMATS, royale: 3 };
+const SIZES = { '1v1': 1, ...R.FORMATS, royale: 3, custom: 3 };   // (custom: to start with, then each team has its own, sizeOf)
+const formatName = f => (f === 'custom' ? 'Custom' : R.FORMAT_NAME[f] || f);
 const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn đấu 1 bot, mỗi bên 3 con.', '6v6': 'Bạn đấu 1 bot, mỗi bên 6 con.', dbl: 'Doubles: mỗi bên 2 con trên sân cùng lúc: bạn điều khiển con bên trái, đồng đội của nó tự đánh.',
   tag: 'Tag team: bạn và 1 bot đồng minh đấu 2 bot, mỗi người 3 con.', pick4: 'Pick 4: mang 6 con, xem đội đối thủ rồi chọn 4 con để đấu.',
   mono: 'Monotype: cả 6 con cùng một hệ, bot cũng vậy.', ffa: 'Free-for-all: 4 trainer, ai cũng là đối thủ, mỗi người 3 con, người trụ lại cuối cùng thắng.',
-  royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).' };
+  royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).',
+  custom: 'Custom: tự chọn số đội, số đồng minh, số đối thủ và sàn đấu; trainer và số Pokémon chọn ngay ở từng đội. Đối thủ cùng một phe. Trận trên 2 đội chỉ có 2D.' };
 let SIZE = 3;
 // stone: the members holding a Mega Stone, an Orb or Max Soup (key → the form it takes: '' its Mega, 'alt' its other one, 'gmax')
 const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
@@ -260,7 +263,19 @@ const formsText = k => (sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${
   : `Đổi dạng trong trận (nút Đổi dạng, cách nhau 2 giây): ${FORM_OF[k].map(formLabel).join(' / ')}${movesChange(k) ? '' : ', giữ nguyên chiêu'}.`) + (movesChange(k) ? ` ${FORM_MOVES_TEXT}` : '');
 // whether a member's moves change with its form (form-moves.js)
 const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm(INFO[k], INFO[x]));
-const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })) };
+// custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
+const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
+  custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
+/** The trainers besides you: on your side, and against you (a Free-for-all has none on a side). @returns {import('./custom-battle.js').Lineup} */
+const lineup = () => (set.format === 'custom' ? set.custom : set.format === 'tag' ? { allies: 1, foes: 2 } : { allies: 0, foes: 1 });
+/** More than two trainers on two sides: a battle of places, in 2D only. */
+const manyTrainers = () => lineup().allies + lineup().foes > 1;
+/** How many Pokémon a team brings. @param {number} t -1 yours, else a bot's */
+const sizeOf = t => (set.format === 'custom' ? set.custom.sizes[t + 1] : SIZES[set.format]);
+const myTrainer = () => (set.format === 'custom' ? set.custom.trainer : 'red');
+const wants3d = () => !NO3D && set.view !== '2d' && set.format !== 'dbl' && !manyTrainers();
+/** Every map the battle may be fought on. A battle field (field.js) is for 2D with two sides facing, not a Free-for-all. */
+const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wants3d() && set.format !== 'ffa'));
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, []);
 // The team the list on the right fills: -1 yours, else a custom bot team's number (Tự chọn: the pen on a team's heading picks it)
@@ -296,6 +311,7 @@ function drawBuilder() {
   $('editMine').hidden = !botTeamsShown();
   $('editMine').setAttribute('aria-pressed', String(target < 0));
   $('editMine').parentElement.classList.toggle('on', botTeamsShown() && target < 0);
+  $('myTools').replaceChildren(...set.format === 'custom' ? [trainerSelect('đội của bạn', TRAINERS, myTrainer(), t => { set.custom.trainer = t; drawBuilder(); }), sizeSelect(-1, 'đội của bạn')] : []);
   drawBotTeams();
   drawEditor();
   drawRoster();
@@ -827,16 +843,24 @@ function drawStatus() {
   $('findBtn').disabled = true;
 }
 
-function setFormat(f) {
-  set.format = f; SIZE = SIZES[f];
+function setFormat(f) { set.format = f; fitTeams(); }
+/** After a change of the teams the battle has: each at most its size, and no Pokémon in two of them (picked while one was not shown) */
+function fitTeams() {
+  SIZE = sizeOf(-1);
   while (team.mons.length > SIZE) removeMon(team.mons[team.mons.length - 1]);
-  for (const bt of set.bots) bt.mons.splice(SIZE);
-  if (target >= botNames(f).length || !botTeamsShown()) target = -1;
+  const shown = botTeamsShown() ? botNames(set.format).length : 0, held = new Set(team.mons.map(k => BASE[k]));
+  set.bots.forEach((bt, i) => {
+    bt.mons.splice(sizeOf(i));
+    if (i < shown) bt.mons = bt.mons.filter(k => !held.has(BASE[k]) && held.add(BASE[k]));
+  });
+  if (target >= shown) target = -1;
   drawSettings(); drawBuilder();
 }
+/** Changes a Custom battle's settings. @param {Partial<typeof set.custom>} change */
+const setCustom = change => { Object.assign(set.custom, change); fitTeams(); };
 function drawSettings() {
   $('formats').replaceChildren(...Object.keys(SIZES).map(f => {
-    const b = el('button', '', R.FORMAT_NAME[f] || f);
+    const b = el('button', '', formatName(f));
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.format === f));
     b.onclick = () => setFormat(f);
     return b;
@@ -850,7 +874,8 @@ function drawSettings() {
   }));
   const views = [['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']];
   // the folded settings' line: what is picked
-  $('setsum').textContent = [R.FORMAT_NAME[set.format] || set.format, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
+  const custom = set.format === 'custom', { allies, foes } = set.custom;
+  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
   $('views').replaceChildren(...views.map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
@@ -858,15 +883,15 @@ function drawSettings() {
     return b;
   }));
   $('viewcol').hidden = NO3D;
-  $('botcol').hidden = set.format === 'royale';   // (Battle Royale: the site's page brings its own bots)
+  $('botcol').hidden = set.format === 'royale' || custom;   // (Battle Royale: the site's page brings its own bots; Custom: every team shows)
+  $('customrow').hidden = !custom;
+  if (custom) drawCustom();
   $('botmode').replaceChildren(...[[false, 'Ngẫu nhiên'], [true, 'Tự chọn']].map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.botPick === v));
     b.onclick = () => {
       set.botPick = v;
-      if (!v) target = -1;
-      else for (const bt of set.bots) bt.mons = bt.mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k]));   // (yours, picked while they were off)
-      drawSettings(); drawBuilder();
+      fitTeams();
     };
     return b;
   }));
@@ -875,8 +900,10 @@ function drawSettings() {
 // Custom bot teams (Đội đối thủ: Tự chọn), under yours and filled the same way: the pen on a team's heading (or a press on one of
 // its places) makes the list on the right fill that team. By bot as startBattle numbers them (Tag team: bot 0 is your ally); an
 // empty place: the bot picks at random. No Pokémon in two teams
-const botNames = f => f === 'tag' ? ['Đồng đội', 'Đối thủ 1', 'Đối thủ 2'] : f === 'ffa' ? ['Đối thủ 1', 'Đối thủ 2', 'Đối thủ 3'] : ['Đội đối thủ'];
-const botTeamsShown = () => set.botPick && set.format !== 'royale';
+const numbered = (name, n) => Array.from({ length: n }, (_, i) => (n > 1 ? `${name} ${i + 1}` : name));
+const botNames = f => f === 'tag' ? ['Đồng đội', 'Đối thủ 1', 'Đối thủ 2'] : f === 'ffa' ? numbered('Đối thủ', 3)
+  : f === 'custom' ? [...numbered('Đồng minh', set.custom.allies), ...numbered('Đối thủ', set.custom.foes)] : ['Đội đối thủ'];
+const botTeamsShown = () => set.format === 'custom' || set.botPick && set.format !== 'royale';
 const PEN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-4.5L15.5 5a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg>';
 $('editMine').innerHTML = PEN;
 $('editMine').onclick = () => editTeam(-1);
@@ -891,7 +918,7 @@ function toggleBotMon(k, btn) {
   const ms = set.bots[target].mons, name = botNames(set.format)[target], who = heldBy(k, target);
   if (ms.includes(k)) ms.splice(ms.indexOf(k), 1);
   else if (who) { toast(`${INFO[k].name} đã ở ${who}.`); shake(btn); return; }
-  else if (ms.length >= SIZE) { toast(`${name} đã đủ (${SIZE}/${SIZE}). Bấm một con đang chọn để bỏ bớt.`); shake(btn); return; }
+  else if (ms.length >= sizeOf(target)) { toast(`${name} đã đủ (${ms.length}/${sizeOf(target)}). Bấm một con đang chọn để bỏ bớt.`); shake(btn); return; }
   else ms.push(k);
   drawBuilder();
 }
@@ -900,19 +927,51 @@ function heldBy(k, t) {
   const teams = [[-1, 'đội của bạn', team.mons], ...botTeamsShown() ? botNames(set.format).map((name, i) => [i, name, set.bots[i].mons]) : []];
   return teams.find(([i, , ms]) => i !== t && ms.some(m => BASE[m] === BASE[k]))?.[1] || null;
 }
+/** A team's trainer, on its heading. @param {{ key: string, name: string }[]} trainers  to pick from; the first when `key` is none of them */
+function trainerSelect(name, trainers, key, onPick) {
+  const sel = el('select');
+  sel.setAttribute('aria-label', `Trainer của ${name}`);
+  sel.append(...trainers.map(t => new Option(t.name, t.key, false, t.key === key)));
+  sel.onchange = () => onPick(sel.value);
+  return sel;
+}
+/** Custom: how many Pokémon a team brings, on its heading. @param {number} t -1 yours, else a bot's */
+function sizeSelect(t, name) {
+  const sel = el('select', 'teamsize');
+  sel.setAttribute('aria-label', `Số Pokémon của ${name}`);
+  sel.append(...Array.from({ length: MAX_MONS }, (_, i) => new Option(`${i + 1} Pokémon`, i + 1, false, i + 1 === sizeOf(t))));
+  sel.onchange = () => setCustom({ sizes: set.custom.sizes.map((n, i) => (i === t + 1 ? +sel.value : n)) });
+  return sel;
+}
+let engineLoaded = null;   // (the arenas to pick from are the engine's own list)
+enginePromise.then(E => { engineLoaded = E; drawSettings(); }, () => {});
+/** Custom's row of settings: how many teams, how they split (one count changes the others: four teams at most), and the map. */
+function drawCustom() {
+  const { custom } = set, counts = (id, from, to, now, change) => $(id).replaceChildren(...Array.from({ length: to - from + 1 }, (_, i) => {
+    const n = from + i, b = el('button', '', String(n));
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(n === now)); b.onclick = () => setCustom(change(custom, n));
+    return b;
+  }));
+  counts('teamsN', 2, MAX_TEAMS, 1 + custom.allies + custom.foes, withTeams);
+  counts('alliesN', 0, MAX_TEAMS - 2, custom.allies, withAllies);
+  counts('foesN', 1, MAX_TEAMS - 1, custom.foes, withFoes);
+  const maps = engineLoaded ? mapsFor(engineLoaded) : [], map = maps.find(m => m.key === custom.map), sel = $('arenaPick');
+  sel.replaceChildren(new Option('Vòng quay ngẫu nhiên', ''), ...maps.map(m => new Option(`${m.no} · ${m.name}${m.region ? ` (${m.region})` : ''}`, m.key, false, m === map)));
+  sel.onchange = () => setCustom({ map: sel.value });
+  $('arenaPic').hidden = !map;
+  if (map) $('arenaPic').src = map.picture;
+}
 function drawBotTeams() {
   const box = $('botTeams');
   box.hidden = !botTeamsShown();
   if (box.hidden) return;
   box.replaceChildren(...botNames(set.format).flatMap((name, i) => {
-    const bt = set.bots[i], head = el('div', 'row wrap teamhead' + (target === i ? ' on' : '')), h = el('h2', 'grow', `${name} `), sel = el('select'), pen = el('button', 'ghost icon penbtn'), ol = el('ol', 'team');
-    h.append(el('span', 'muted', `(${bt.mons.length}/${SIZE})`));
-    sel.setAttribute('aria-label', `Trainer của ${name}`);
-    sel.append(new Option('Trainer ngẫu nhiên', ''), ...TRAINERS.filter(t => t.key !== 'red').map(t => new Option(t.name, t.key, false, t.key === bt.trainer)));
-    sel.onchange = () => { bt.trainer = sel.value; };
+    const bt = set.bots[i], head = el('div', 'row wrap teamhead' + (target === i ? ' on' : '')), h = el('h2', 'grow', `${name} `), pen = el('button', 'ghost icon penbtn'), ol = el('ol', 'team');
+    h.append(el('span', 'muted', `(${bt.mons.length}/${sizeOf(i)})`));
+    const sel = trainerSelect(name, [{ key: '', name: 'Trainer ngẫu nhiên' }, ...TRAINERS.filter(t => t.key !== myTrainer())], bt.trainer, t => { bt.trainer = t; });
     pen.innerHTML = PEN; pen.setAttribute('aria-label', `Chọn Pokémon cho ${name}`); pen.setAttribute('aria-pressed', String(target === i)); pen.onclick = () => editTeam(i);
-    head.append(h, sel, pen);
-    ol.append(...Array.from({ length: SIZE }, (_, j) => {
+    head.append(h, sel, ...set.format === 'custom' ? [sizeSelect(i, name)] : [], pen);
+    ol.append(...Array.from({ length: sizeOf(i) }, (_, j) => {
       const k = bt.mons[j], li = el('li', k ? 'filled' : ''), b = el('button');
       b.append(...k ? [portrait(k), el('div', 'nm', INFO[k].name)] : [el('span', 'add', '+'), el('span', 'empty', 'Ngẫu nhiên')]);
       b.setAttribute('aria-label', k ? `${name}: ${INFO[k].name}` : `${name}, ô ${j + 1}: ngẫu nhiên, bấm để chọn`);
@@ -959,7 +1018,7 @@ async function startBattle() {
   const why = teamProblem();
   if (why) return toast(why);
   stopPreview();
-  const fmt = set.format;
+  const fmt = set.format, line = { ...lineup() }, bots = fmt === 'ffa' ? 3 : line.allies + line.foes, places = manyTrainers();
   if (fmt === 'royale') return openRoyale();
   $('findBtn').disabled = true; $('findBtn').textContent = 'Đang tải trận…';
   const E = await enginePromise;
@@ -967,24 +1026,26 @@ async function startBattle() {
   // bot brings fully evolved ones); no one twice in a battle. A 3D view picked: not one without a 3D model (flat), which would turn it 2D
   // custom bot teams: their picks go in first (none of yours), the empty places at random; Monotype fills with a type the picks share
   // (by Pokémon, BASE: one of its forms at random, of the Monotype's type)
-  const picks = i => set.botPick ? set.bots[i].mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k])) : [];
-  const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)].map(k => BASE[k] || k)), p0 = picks(fmt === 'tag' ? 1 : 0);
-  const view3d = !NO3D && set.view !== '2d' && fmt !== 'dbl' && fmt !== 'tag', ok = k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat), POOL = BASES.filter(k => FAM[k].some(ok));
+  const picks = i => botTeamsShown() ? set.bots[i].mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k])) : [];
+  const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)].map(k => BASE[k] || k)), p0 = picks(line.allies);
+  const view3d = wants3d(), ok = k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat), POOL = BASES.filter(k => FAM[k].some(ok));
   const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => POOL.filter(k => FAM[k].some(m => ok(m) && INFO[m].types.includes(t))).length >= 9), 1)[0] : null;
   const formsOf = k => FAM[k].filter(m => ok(m) && (!monoType || INFO[m].types.includes(monoType)));
   const take = (n, have = []) => { const out = [...have]; for (const k of pick(POOL.filter(k => !used.has(k) && formsOf(k).length), POOL.length)) if (out.length < n) { out.push(pick(formsOf(k), 1)[0]); used.add(k); } return out; };
   const fill = (i, n) => take(n, picks(i).slice(0, n));
-  const mine = [0, 1, 2].map(i => set.botPick && TRAINERS.find(t => t.key === set.bots[i].trainer)), rest = pick(TRAINERS.filter(t => t.key !== 'red' && !mine.includes(t)), 3);
+  const others = TRAINERS.filter(t => t.key !== myTrainer());
+  const mine = [0, 1, 2].map(i => botTeamsShown() && others.find(t => t.key === set.bots[i].trainer)), rest = pick(others.filter(t => !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
-  // the map wheel: every map that suits the battle. A battle field (field.js) is for 2D with two sides facing (not a Free-for-all):
-  // each bot leads with the one that suits it best
-  const map = await spinForMap(allMaps(E.ARENAS).filter(m => !m.field || (!view3d && fmt !== 'ffa'))), { field, arena } = map;
+  const drawn = Array.from({ length: bots }, (_, i) => fill(i, sizeOf(i)));
+  // the map wheel: every map that suits the battle (Custom: the one you picked, when you did). On a battle field each bot leads with
+  // the one that suits it best
+  const maps = mapsFor(E), map = fmt === 'custom' && maps.find(m => m.key === set.custom.map) || await spinForMap(maps), { field, arena } = map;
   const floor = !view3d && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
     return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more };
   };
-  let foe = fill(fmt === 'tag' ? 1 : 0, fmt === 'pick4' ? 6 : SIZES[fmt]);
+  let foe = drawn[line.allies];
   // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random
   const four = fmt === 'pick4', cardOf = k => ({ name: INFO[k].name, art: portrait(k), mon: fitMon(k) });
   const chosen = await introduceMap(map, { floor, mine: team.mons, count: four ? 4 : fmt === 'dbl' ? 2 : 1, foe: four ? foe : null, cardOf });
@@ -993,11 +1054,11 @@ async function startBattle() {
   if (four) foe = pick(foe, 4);
   const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
-  const me = { name: 'Bạn', trainer: 'red', mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
+  const me = { name: 'Bạn', trainer: myTrainer(), mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
   // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both from your team), ffa = everyone on their own
   const teams = fmt === 'dbl' ? [{ ...me, side: 0, slots: [0, 1] }, bot(0, foe, { side: 1, slots: [0, 1] })]
-    : fmt === 'tag' ? [{ ...me, side: 0, slots: [0] }, bot(0, fill(0, 3), { side: 0, slots: [1] }), bot(1, foe, { side: 1, slots: [0] }), bot(2, fill(2, 3), { side: 1, slots: [1] })]
-    : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, fill(1, 3), { ffa: true }), bot(2, fill(2, 3), { ffa: true })]
+    : places ? [{ ...me, side: 0, slots: [0] }, ...drawn.map((mons, i) => bot(i, mons, seatOfBot(line, i)))]
+    : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, drawn[1], { ffa: true }), bot(2, drawn[2], { ffa: true })]
     : [me, bot(0, foe)];
   for (const t of teams) { t.pmdStones = (t.gimmicks || []).filter(m => isPmdStone(m.form)); t.gimmicks = (t.gimmicks || []).filter(m => !isPmdStone(m.form)); }
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
@@ -1277,7 +1338,7 @@ async function makeRender(g) {
   if (!g.b.cam.z) g.b.updateCamera();   // (no zoom before the first tick: the first picture would show past the arena's painted edges)
   $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
   $('viewBtn').disabled = flat || places;
-  $('viewBtn').title = NO3D ? 'Bản web này không có 3D' : places ? 'Doubles và Tag team chỉ có 2D, như trên web' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
+  $('viewBtn').title = NO3D ? 'Bản web này không có 3D' : places ? 'Doubles, Tag team và trận trên 2 đội chỉ có 2D' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
   if (view === '2d' || !g.E.makeBridge3D) return;
   try {
     const V = await (v3 ||= import('/view3d/index.js'));
@@ -1640,13 +1701,13 @@ function paintMove(btn, m) {
   btn.querySelector('.meta').textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
   btn.dataset.eff = m.eff == null ? '' : m.eff > 1 ? 'super' : m.eff === 0 ? 'none' : m.eff < 1 ? 'weak' : '';
 }
-// Aim, as the site's (app.js Kr): auto (the nearest foe) → one foe → the other → auto; Free-for-all: each foe in turn
-const AIM_COL = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a'];
+// Aim, as the site's (app.js Kr): auto (the nearest foe) → each foe still up in turn → auto
+const AIM_COL = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a', '#ff9fe0', '#b78bff'];
 function cycleAim(g, s) {
   const st = g.E.moveStatusDbl(g.b, 0, s), a = g.aim[s];
   if (!st.moves.length) return;
-  if (g.fmt === 'ffa') { const fis = st.foes.filter(Boolean).map(f => f.fi), i = fis.indexOf(a); g.aim[s] = a == null ? fis[0] ?? null : i >= 0 && i < fis.length - 1 ? fis[i + 1] : null; }
-  else g.aim[s] = a == null ? 0 : a === 0 ? 1 : null;
+  g.aim[s] = st.foes.findIndex((f, i) => f && i > (a ?? -1));   // (foes: by the number to aim at, null for one that is down)
+  if (g.aim[s] < 0) g.aim[s] = null;
 }
 // the site's bar for places (app.js Jo), for the one you command: its name, its aim, its four moves
 function drawMovesMulti(g) {

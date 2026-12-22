@@ -160,7 +160,7 @@ function pbDrawVersus(ctx, b, layout, arena) {
   const bandW = PB_VERSUS_BAND_W_PX[at];
   const bandH = size + 44;
   for (const side of [0, 1]) {
-    const teams = b.teams.filter((t) => t.side === side && !t.ghost).sort((p, q) => (p.slot || 0) - (q.slot || 0));
+    const teams = b.teams.filter((t) => t.side === side && !t.rkGhost).sort((p, q) => (p.slot || 0) - (q.slot || 0));
     if (!teams.length) continue;
     const isLeft = side === 0;
     const band = {
@@ -173,14 +173,21 @@ function pbDrawVersus(ctx, b, layout, arena) {
       sweep: (age - PB_VERSUS_IN_TICKS) / 26,
     };
     pbDrawBand(ctx, layout, band);
-    // a Tag team's two trainers: smaller faces, a name a line, so the names keep their size
+    // two trainers or three on a side: smaller faces, a name a line, so the names keep their size
     const names = [...new Set(teams.map((t) => t.trainer))];
     const faces = teams.map((t) => b.assets.trainers[t.key + '_face'] || null);
     const lines =
       names.length > 1
-        ? names.map((name, i) => [name, 50, '#ffffff', '#0b0d16', 10, 0.44 + i * 0.34])
+        ? names.map((name, i) => [
+            name,
+            names.length > 2 ? 40 : 50,
+            '#ffffff',
+            '#0b0d16',
+            10,
+            names.length > 2 ? 0.32 + i * 0.27 : 0.44 + i * 0.34,
+          ])
         : [[names[0], 72, '#ffffff', '#0b0d16', 12, 0.62]];
-    pbDrawBandContents(ctx, layout, band, faces, faces.length > 1 ? Math.round(size * 0.7) : size, lines);
+    pbDrawBandContents(ctx, layout, band, faces, Math.round(size * [1, 0.7, 0.5][faces.length - 1]), lines);
   }
   // VS lands in the middle, between the bands; WHO WINS? at the arena's foot
   const pop = (from) => pbEaseOutBack(Math.min(1, Math.max(0, (age - from) / PB_VERSUS_POP_TICKS)));
