@@ -1042,11 +1042,14 @@ function pbWaterJetsOf(tubes) {
   return jets.concat(feeders);
 }
 
-/** Draws one of a Water move's visuals. One that holds jets is drawn as those and nothing else: what the engine put on them is left out. */
+/**
+ * Draws one of a Water move's visuals. One that holds jets is drawn as those and nothing else: what the engine put on them is left out.
+ * A Surf's wave (wave14, the engine's mark) stays as drawn: the tubes in it are the humps of the Gyarados that rides it.
+ */
 function pbWaterVisual(battle, ctx, visual, wipe) {
-  pbWaterNow = visual.pbFlame;
+  pbWaterNow = visual.wave14 ? null : visual.pbFlame;
   const wiped = wipe(ctx, visual, battle),
-    jets = pbWaterJets(battle, visual);
+    jets = pbWaterNow ? pbWaterJets(battle, visual) : [];
   if (jets.length) for (const { line, palette, alpha, t } of jets) pbWaterJet(ctx, line, palette, alpha, t);
   else visual.draw(ctx, battle.frame, visual.age);
   if (wiped) ctx.restore();

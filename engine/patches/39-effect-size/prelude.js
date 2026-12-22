@@ -84,7 +84,8 @@ function pbSpaceThings(battle, isGlance) {
     for (const name of ['bounds', 'cam', 'camWide', 'impact']) if (battle[name]) things.push([battle[name], PB_SPACE_LENGTHS[name]]);
   }
   for (const beam of battle.beams) things.push([beam, PB_SPACE_LENGTHS.beam]);
-  for (const f of battle.fighters) things.push([f, isGlance ? PB_BODY_LENGTHS : PB_SPACE_LENGTHS.fighter]);
+  // (drawing on Royale's island, those far off are null)
+  for (const f of battle.fighters) if (f) things.push([f, isGlance ? PB_BODY_LENGTHS : PB_SPACE_LENGTHS.fighter]);
   return things;
 }
 
@@ -227,6 +228,7 @@ function pbSpaceVisual(battle, effect, k) {
       draw:
         (draw) =>
         (ctx, ...rest) => {
+          if (pbSpace === k) return draw.call(effect, ctx, ...rest); // (one the move has put round it)
           ctx.save();
           ctx.scale(k, k);
           try {
@@ -237,11 +239,18 @@ function pbSpaceVisual(battle, effect, k) {
         },
       update: (update) => (age) => pbInSpace(battle, k, () => update.call(effect, age)),
     };
-  // (a move may give its visual another drawing later on; the engine tells some visuals by the text of their drawing)
+  // A move may give its visual another drawing later on. One put round it from outside the move's space (Royale's island skips what is
+  // out of view, a battle field draws on its solid floor only) is the arena's, and stays there.
+  // (the engine tells some visuals by the text of their drawing)
   for (const name of ['draw', 'update']) {
     const wrap = (code) => code && Object.assign(enter[name](code), { toString: () => code.toString() });
     let inside = wrap(made[name]);
-    Object.defineProperty(effect, name, { get: () => inside, set: (code) => (inside = wrap(code)), configurable: true, enumerable: true });
+    Object.defineProperty(effect, name, {
+      get: () => inside,
+      set: (code) => (inside = pbSpace === 1 ? code : wrap(code)),
+      configurable: true,
+      enumerable: true,
+    });
   }
   const { y } = effect;
   if (typeof y === 'function') effect.y = () => k * pbInSpace(battle, k, y);

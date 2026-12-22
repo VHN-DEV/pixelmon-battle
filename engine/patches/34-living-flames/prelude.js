@@ -212,17 +212,19 @@ function pbFlameFit(canvas, w, h) {
 
 /**
  * Shows a painting some moves make out of sight first, its pixels snapped to a few colours: the burning ones go to the fuel.
- * @param {{ g: CanvasRenderingContext2D, w: number, h: number, box: number[] }} painting  `box`: the part painted, in battle units
+ * @param {{ g: CanvasRenderingContext2D, w: number, h: number, box: number[], pbX?: number, pbY?: number }} painting
+ *   box: the part painted, in battle units; pbX, pbY: where the arena's corner is on it, if not at its margin (patch 40)
  * @param {number} margin  the painting's, left of and above the arena
  */
 const pbFlamePainting = (() => {
   let parts = null;
-  return (brush, { g, w, h, box }, margin) => {
-    const { screen, fuel, fire } = brush;
-    const x = Math.max(0, Math.floor(box[0] + margin) - 2),
-      y = Math.max(0, Math.floor(box[1] + margin) - 2),
-      outW = Math.min(w, Math.ceil(box[2] + margin) + 2) - x,
-      outH = Math.min(h, Math.ceil(box[3] + margin) + 2) - y;
+  return (brush, painting, margin) => {
+    const { screen, fuel, fire } = brush,
+      { g, w, h, box, pbX = margin, pbY = margin } = painting;
+    const x = Math.max(0, Math.floor(box[0] + pbX) - 2),
+      y = Math.max(0, Math.floor(box[1] + pbY) - 2),
+      outW = Math.min(w, Math.ceil(box[2] + pbX) + 2) - x,
+      outH = Math.min(h, Math.ceil(box[3] + pbY) + 2) - y;
     if (outW <= 0 || outH <= 0) return;
     const rest = g.getImageData(x, y, outW, outH),
       burning = g.createImageData(outW, outH),
@@ -247,11 +249,11 @@ const pbFlamePainting = (() => {
     for (const { canvas } of parts) pbFlameFit(canvas, outW, outH);
     if (left) {
       plain.putImageData(rest, 0, 0);
-      screen.drawImage(plain.canvas, 0, 0, outW, outH, x - margin, y - margin, outW, outH);
+      screen.drawImage(plain.canvas, 0, 0, outW, outH, x - pbX, y - pbY, outW, outH);
     }
     hot.putImageData(burning, 0, 0);
     fuel.globalAlpha = screen.globalAlpha;
-    brush.burn(hot.canvas, outW, outH, x - margin, y - margin);
+    brush.burn(hot.canvas, outW, outH, x - pbX, y - pbY);
   };
 })();
 

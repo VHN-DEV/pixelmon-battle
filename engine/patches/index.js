@@ -285,4 +285,10 @@ module.exports = [
     prelude: [fileOf('39-effect-size', 'moves.js'), fileOf('39-effect-size', 'prelude.js')],
     edits: require('./39-effect-size/edits'),
   },
+  {
+    name: '40-island-moves',
+    summary: "On Royale's island every Pokémon uses its own moves, where the engine gave it another's for one move in eighteen: field-wide ones take the ground round their user, and what is drawn through a layer as large as the arena is seen there.",
+    prelude: [fileOf('40-island-moves', 'prelude.js')],
+    edits: require('./40-island-moves/edits'),
+  },
 ];

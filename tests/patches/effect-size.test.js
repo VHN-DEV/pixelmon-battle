@@ -139,6 +139,32 @@ test('what a move makes comes out in arena lengths, and what it does to its foe 
   assert.deepEqual([made.hits[0][1], made.hits[1].slice(2)], [233.7, [20, 40, 'MISS']]);
 });
 
+test("a drawing put round a visual's sees the arena from outside the move, the move's space from inside, and scales it once", () => {
+  const { battle, made } = battleOf(),
+    [user] = battle.fighters,
+    seen = [],
+    scales = [],
+    ctx = { save() {}, restore() {}, scale: (x) => scales.push(x) },
+    wrapDraw = (effect, name) => {
+      const { draw } = effect;
+      effect.draw = (...args) => (seen.push([name, user.x]), draw(...args));
+    };
+  engine.pbInSpace(battle, 2, () => {
+    const effect = battle.visual({ draw: () => seen.push(['move', user.x]) });
+    wrapDraw(effect, 'the move');
+  });
+  const [effect] = made.visuals;
+  wrapDraw(effect, 'the arena');
+  battle.fighters = [user, null]; // (as Royale's island does for the time of a drawing)
+  effect.draw(ctx, 0, 0);
+  assert.deepEqual(seen, [
+    ['the arena', 100.1],
+    ['the move', 100.1 / 2],
+    ['move', 100.1 / 2],
+  ]);
+  assert.deepEqual(scales, [2]);
+});
+
 test('what wraps a function of the battle for a step hears it all, from the space and from the arena', () => {
   const { battle } = battleOf(),
     heard = [],
