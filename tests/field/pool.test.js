@@ -1,6 +1,6 @@
 // The water arena (src/offline/js/pool-plan.js, pool-grid.js): its plan on every size of arena, held either way, for one to three
-// Pokémon a side; where those that swim come out, how fast they go, and their blows from under the water; its water freezing, thawing and
-// turning by whole floes; Surf and Whirlpool on it.
+// Pokémon a side; where and how those that swim come out, how fast they go, and their blows from under the water; its water freezing,
+// thawing and turning by whole floes; Surf and Whirlpool on it.
 const test = require('node:test');
 const assert = require('node:assert');
 const { register } = require('node:module');
@@ -63,6 +63,61 @@ test('one that swims and dives comes out in the deep water beside its ball, with
       for (const platform of plan.platforms) assert.ok(roomBeside(platform, x, y) > radius * 0.55, `${what}: clear of the ${platform.kind}`);
       assert.ok(Math.hypot(x - ball.x, y - ball.y) < ball.rx + radius + 95, `${what}: beside its ball`);
     });
+  }
+});
+
+/** A canvas on which nothing is seen, for those that paint pictures of their own. */
+const blankCanvas = () => {
+  const context = new Proxy({ createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }) }, { get: (own, name) => own[name] ?? (() => context), set: () => true });
+  return { getContext: () => context };
+};
+
+/** A pool one against one, and a Pokémon whose ball has opened over its spot: what they ask of the engine does nothing. */
+async function comingOut([width, height], dex, radius, bodyH) {
+  const { planPool, waterBeside } = await load('pool-plan.js'), plan = planPool(width, height, seatsOf(1, 1)), nothing = () => {}, visuals = [], state = {};
+  const mon = { spec: { dex }, radius, bodyH, scale: 3, flies: true, sp: { anims: {} }, face: nothing, play: nothing, draw: nothing, setFlying: isFlying => { mon.isFlying = isFlying; } };
+  const splashes = { ...Object.fromEntries(['flash', 'drops', 'cloud', 'shower'].map(name => [name, nothing])), visual: visual => { visuals.push(visual); return visual; } };
+  const b = { tick: 0, hitstopT: 0, cam: { z: 1 }, sfx: nothing, shakeAdd: nothing, loopStart: nothing, loopStop: nothing };
+  const pool = { b, plan, splashes, sunk: new Set(), waves: { press: nothing, drop: nothing }, traces: { wake: nothing }, addWave: nothing, field: { breakIce: nothing, stateOf: () => state } };
+  return { pool, mon, state, visuals, ball: { ...waterBeside(plan, plan.platforms[0], radius), z: 34 } };
+}
+
+test('one that lives in the water comes out in it, Lugia out of a twister; then nothing of that is left', async t => {
+  const { entryInWater } = await load('pool-entry.js');
+  global.document = { createElement: blankCanvas };
+  t.after(() => delete global.document);
+  for (const [dex, radius, bodyH, most] of [['0130', 40, 90, 45], ['0249', 60, 163, 180]]) for (const size of SIZES) {
+    const { pool, mon, state, visuals, ball } = await comingOut(size, dex, radius, bodyH), { b, sunk } = pool, isLugia = dex === '0249', what = `${dex} on ${size}`, context = blankCanvas().getContext();
+    const drawAll = () => { for (const draw of sunk) if (!draw(context)) sunk.delete(draw); for (const { dead, life = Infinity, draw } of visuals) if (!dead && b.tick < life) draw(context, b.tick, b.tick); };
+    let out = 0, held = 0;
+    for (const step of entryInWater(pool, mon)(ball)) {
+      if (step === 'out') { out++; Object.assign(mon, { x: ball.x, y: ball.y }); }
+      if (b.pbFieldHolds) held++;
+      mon.action?.next();
+      drawAll();
+      b.tick++;
+    }
+    assert.ok(out === 1 && b.tick <= most, `${what}: ${b.tick} ticks`);
+    assert.strictEqual(held, isLugia ? b.tick : 0, `${what}: the battle waits for Lugia only`);
+    if (isLugia) assert.deepStrictEqual([b.pbFieldHolds, mon.scripted, mon.ghost, mon.freezeFrame, mon.pbEntryView, mon.isFlying, mon.action.next().done], [false, false, false, null, null, true, true], what);
+    else assert.ok(state.depth > bodyH && state.ease === undefined && state.tint === undefined, what);
+    for (let i = 0; i < 40; i++, b.tick++) drawAll();
+    assert.ok(sunk.size === 0 && visuals.every(({ dead, life }) => dead || life < b.tick), `${what}: nothing is drawn any more`);
+  }
+});
+
+test('Lugia\'s round under the water: from its place and back to it, in the open, where it is one against one', async t => {
+  const { LugiaLeap } = await load('pool-leap.js'), { deepAt, roomBeside } = await load('pool-plan.js');
+  global.document = { createElement: blankCanvas };
+  t.after(() => delete global.document);
+  for (const size of [[1920, 960], [1080, 1800]]) {   // (the arenas one of its size gets)
+    const { pool, mon, ball } = await comingOut(size, '0249', 60, 163), leap = new LugiaLeap(pool, mon, ball), { long } = leap.round;
+    for (const far of [0, long]) { const [x, y] = leap.along(far); assert.ok(Math.hypot(x - ball.x, y - ball.y) < 1, `${size}: ${x}, ${y}`); }
+    assert.ok(long > 700, `${size}: ${long} px`);
+    for (let far = 0; far < long; far += 10) {
+      const [x, y] = leap.along(far);
+      assert.ok(deepAt(pool.plan, x, y) < -20 && pool.plan.platforms.every(platform => roomBeside(platform, x, y) > 20), `${size}: ${x}, ${y}`);
+    }
   }
 });
 

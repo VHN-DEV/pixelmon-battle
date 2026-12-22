@@ -5,7 +5,7 @@
 // PoolWhirl is the funnel: how deep the water lies anywhere (pool.js leans the platforms and lowers the Pokémon by it), its picture (the
 // floor's pixels each lowered by the depth there, far to near: its far side shows, its near side hides behind the rim) and its spout.
 import { hash } from '/offline/js/field-paint.js';
-import { keyed, packed, PIXEL, pixelPicture } from '/offline/js/pool-pixels.js';
+import { keyed, loosePatches, packed, PIXEL, pixelPicture } from '/offline/js/pool-pixels.js';
 import { deepAt, roomBeside } from '/offline/js/pool-plan.js';
 
 /** The floor is seen at a slant: what lies on the water is this much shorter up and down. */
@@ -57,22 +57,6 @@ const easeOut = part => 1 - (1 - part) ** 3;
 /** Puts a picture of PIXELs on the floor, its upper left corner there. */
 const drawPixels = (context, { canvas, width, height }, x, y) => context.drawImage(canvas, Math.round(x), Math.round(y), width * PIXEL, height * PIXEL);
 
-/** Loose soft patches, 0..255, on a tile of 128 px a side that repeats without a seam: the streaks in the spout. Made once. */
-let patches = null;
-function makePatches() {
-  const size = 128, tile = new Uint8Array(size * size), layers = [[16, 0.6], [8, 0.4]].map(([cell, weight]) => ({ cell, weight, side: size / cell, points: Array.from({ length: (size / cell) ** 2 }, () => Math.random()) }));
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      let value = 0;
-      for (const { cell, weight, side, points } of layers) {
-        const column = Math.floor(x / cell), row = Math.floor(y / cell), across = x / cell - column, down = y / cell - row, at = (c, r) => points[(r % side) * side + (c % side)];
-        value += weight * ((at(column, row) * (1 - across) + at(column + 1, row) * across) * (1 - down) + (at(column, row + 1) * (1 - across) + at(column + 1, row + 1) * across) * down);
-      }
-      tile[y * size + x] = value * 255;
-    }
-  return tile;
-}
-
 /** The colour of the frozen spout at a place on it, px round it and up it: many-sided facets of ice, cracks between them. shade: 0 where the light falls, up to 2. */
 function facetAt(round, up, shade) {
   const column = Math.floor(round / FROZEN.wide), row = Math.floor(up / FROZEN.high);
@@ -94,7 +78,6 @@ export class PoolWhirl {
     this.turned = 0;     // how far it has turned, turns
     this.paintedAt = -9;
     this.dashes = Array.from({ length: DASHES.count }, () => ({ out: random(DASHES.from, DASHES.to), at: Math.random(), wide: random(DASHES.least, DASHES.most), late: Math.random() }));
-    patches ??= makePatches();
   }
 
   /** An Ice move reached it: once its spout stands it freezes as it is. */
@@ -175,7 +158,7 @@ export class PoolWhirl {
   paintSpout() {
     const most = (SPOUT.high + this.radius * SPOUT.perRadius) / PIXEL, rx = this.spoutHalf(1) / PIXEL, middle = Math.ceil(rx * (1 + DOME.point)) + 6;
     this.tower ??= pixelPicture(2 * middle, Math.ceil(most + rx * (DOME.up + DOME.high * (1 + DOME.point) + SPOUT.flat)) + 6);
-    const { pixels, width, height } = this.tower, foot = height - 2 - Math.ceil(rx * SPOUT.flat), high = this.spoutHigh / PIXEL, spin = this.turned * SPOUT.spin, { isFrozen } = this;
+    const { pixels, width, height } = this.tower, foot = height - 2 - Math.ceil(rx * SPOUT.flat), high = this.spoutHigh / PIXEL, spin = this.turned * SPOUT.spin, { isFrozen } = this, patches = loosePatches();
     const tone = (across, down) => patches[((down | 0) & 127) * 128 + ((across | 0) & 127)], topX = middle + this.spoutLean(1) / PIXEL, topY = foot - high;
     pixels.fill(0);
     // its open top: hollow behind the lip, and the water in it, a line winding to its middle

@@ -31,3 +31,21 @@ export function keyed(keys, time) {
     }
   return keys[keys.length - 1][1];
 }
+
+/** Loose soft patches, 0..255, on a tile of 128 px a side that repeats without a seam: drawn out, the streaks in water that turns. Made once. */
+let patches = null;
+export const loosePatches = () => (patches ??= makePatches());
+
+function makePatches() {
+  const size = 128, tile = new Uint8Array(size * size), layers = [[16, 0.6], [8, 0.4]].map(([cell, weight]) => ({ cell, weight, side: size / cell, points: Array.from({ length: (size / cell) ** 2 }, () => Math.random()) }));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let value = 0;
+      for (const { cell, weight, side, points } of layers) {
+        const column = Math.floor(x / cell), row = Math.floor(y / cell), across = x / cell - column, down = y / cell - row, at = (c, r) => points[(r % side) * side + (c % side)];
+        value += weight * ((at(column, row) * (1 - across) + at(column + 1, row) * across) * (1 - down) + (at(column, row + 1) * (1 - across) + at(column + 1, row + 1) * across) * down);
+      }
+      tile[y * size + x] = value * 255;
+    }
+  return tile;
+}

@@ -44,12 +44,14 @@ function pbCameraSettings({ W, H, landscape }, { fighters }) {
 
 /**
  * What the camera goes on to show besides the Pokémon, which alone must never be out of the frame: so it glides there, with no jump.
- * @param {object} battle  the battle: teams (each with its trainer, tr, and ctl while the trainer is acting), camExtra11 (a move's own frame)
+ * @param {object} battle  the battle: teams (each with its trainer, tr, and ctl while the trainer is acting; mons, one of them perhaps coming
+ *   out its own way, in a frame of its own: pbEntryView, patch 37), camExtra11 (a move's own frame)
  * @returns {Array<{x0: number, x1: number, y0: number, y1: number}>} boxes in the arena
  */
 function pbCameraExtras({ over, teams, camExtra11: extra }) {
   if (over) return [];
   let boxes = (teams || []).filter(({ ctl, tr }) => ctl && tr).map(({ tr }) => ({ x0: tr.x - 16, x1: tr.x + 16, y0: tr.y - 48, y1: tr.y + 14 }));
+  for (let { mons } of teams || []) for (let { pbEntryView } of mons || []) pbEntryView && boxes.push(pbEntryView);
   extra && boxes.push({ x0: extra.x - extra.l, x1: extra.x + extra.l, y0: extra.y - extra.t, y1: extra.y + extra.b });
   return boxes;
 }

@@ -5,6 +5,7 @@
 import { canDive, livesInWater, runsOnWater } from '/offline/js/field-fit.js';
 import { GROUND } from '/offline/js/field-grid.js';
 import { WaveSurface } from '/offline/js/field-waves.js';
+import { entryInWater } from '/offline/js/pool-entry.js';
 import { PoolGrid } from '/offline/js/pool-grid.js';
 import { PoolIce } from '/offline/js/pool-ice.js';
 import { runOnPool } from '/offline/js/pool-moves.js';
@@ -85,6 +86,8 @@ export class PoolArena {
    * @param {(box: object) => void} field.changed ice melted in a box of the floor
    * @param {(fighter: object) => void} field.dive it goes under, for as long as its move lasts or until surface
    * @param {(fighter: object) => void} field.surface it bursts out again
+   * @param {(fighter: object) => object} field.stateOf how it is in the water: how deep, how fast it comes up (field.js)
+   * @param {(x: number, y: number, radius: number) => void} field.breakIce whatever ice there is breaks
    */
   constructor(b, { plan, grid, pictures }, field) {
     this.b = b;
@@ -94,6 +97,7 @@ export class PoolArena {
     this.traces = new PoolTraces(b, context => this.clipToWater(context));
     this.swimmers = new PoolSwimmers(this);
     this.floating = [];            // the Pokémon afloat in the water now
+    this.sunk = new Set();         // what is seen down in the water: (context) => whether it goes on (pool-entry.js)
     this.iceWays = [];             // growing now: { x, y, dx, dy, at, far, half, beam }
     this.surfs = [];               // waves running through the pool, and funnels open in it: { wave (pool-surf.js, pool-whirl.js), rider, action (its move) }
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
@@ -120,10 +124,11 @@ export class PoolArena {
     layFloor(this.b.ground, this.painting);
   }
 
-  /** Where a team's Pokémon comes out: on the team's ball, or in the water beside it when it is one that swims and dives. */
+  /** Where a team's Pokémon comes out, and how: on the team's ball, or in the water beside it when it is one that swims and dives. */
   placeFor(team, mon) {
-    const ball = this.plan.platforms[this.teams.indexOf(team)], { spec } = mon;
-    team.spawn = canDive(spec) && !runsOnWater(spec) ? waterBeside(this.plan, ball, mon.radius) : { x: ball.x, y: ball.y };
+    const ball = this.plan.platforms[this.teams.indexOf(team)], { spec } = mon, inWater = canDive(spec) && !runsOnWater(spec);
+    team.spawn = inWater ? waterBeside(this.plan, ball, mon.radius) : { x: ball.x, y: ball.y };
+    mon.pbEntry = inWater && !spec.giant ? entryInWater(this, mon) : null;   // (engine patch 37)
   }
 
   /** The arena has turned with the phone: whoever stood on a platform stands on the same one, where it floats now. */
@@ -338,27 +343,27 @@ export class PoolArena {
     }
   }
 
-  /** The ice and the platforms on the water. context: in floor px. */
+  /** What is in the water, and the ice and the platforms on it. context: in floor px. */
   draw(context, frame) {
     this.ice.draw(context, this.b.tick);
     this.traces.draw(context, frame, this.floating);
     this.splashes.drawFlat(context);
-    if (this.surfs.length) this.drawSurfs(context);
+    if (this.surfs.length) this.within(context, () => { context.imageSmoothingEnabled = false; for (const { wave } of this.surfs) wave.draw(context, this.b.tick); });
+    if (this.sunk.size) this.within(context, () => { for (const draw of this.sunk) if (!draw(context)) this.sunk.delete(draw); });
     const smoothing = context.imageSmoothingEnabled;
     context.imageSmoothingEnabled = true;
     for (const platform of this.platforms) this.drawAfloat(context, platform, frame);
     context.imageSmoothingEnabled = smoothing;
   }
 
-  /** The waves, within the pool's walls. */
-  drawSurfs(context) {
+  /** Draws something cut off at the pool's walls. */
+  within(context, draw) {
     const { x0, y0, x1, y1 } = this.plan.pool;
     context.save();
     context.beginPath();
     context.roundRect(x0, y0, x1 - x0, y1 - y0, this.plan.corner);
     context.clip();
-    context.imageSmoothingEnabled = false;
-    for (const { wave } of this.surfs) wave.draw(context, this.b.tick);
+    draw();
     context.restore();
   }
 

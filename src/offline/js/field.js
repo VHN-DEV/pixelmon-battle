@@ -124,6 +124,7 @@ class BattleField {
     this.pool = kind === 'pool' ? new PoolArena(b, made, {
       freeze: (x, y, radius) => this.touchGround(x, y, radius, 'ice'), changed: box => this.markDirty(box),
       dive: f => this.startDive(f, this.stateOf(f), null, false, f.action), surface: f => this.endDive(f, this.stateOf(f), true),
+      stateOf: f => this.stateOf(f), breakIce: (x, y, radius) => { if (this.grid.at(x, y) === GROUND.ICE) this.breakFloor(x, y, radius); },
     }) : null;
     this.kind = kind = this.pool ? 'water' : this.pitch ? 'grass' : kind;
     this.floor = floor;                // a picture arena's floor (arena-floor.js), none on the fields laid on FIELD_ARENA
@@ -226,7 +227,7 @@ class BattleField {
     return Math.min(this.pool ? SPLASH_SIZES.mostInPool : SPLASH_SIZES.most, Math.max(SPLASH_SIZES.least, (f.radius || SPLASH_BODY_RADIUS) / SPLASH_BODY_RADIUS));
   }
 
-  /** A fighter's state: safe (its last spot it may stand on), depth and medium (how sunk it is drawn), isClear (the water is: a diver shows in it), bob (how high the waves lift it), onSurface (it stands on the water), spray (how strong a runner's spray is, 0..1), landing (where its leap comes down), dive, timers. */
+  /** A fighter's state: safe (its last spot it may stand on), depth and medium (how sunk it is drawn), ease (how fast its depth follows, if not as usual), tint (its shape's colour under the water, if not as usual), isClear (the water is: a diver shows in it), bob (how high the waves lift it), onSurface (it stands on the water), spray (how strong a runner's spray is, 0..1), landing (where its leap comes down), dive, timers. */
   stateOf(f) {
     let state = this.states.get(f);
     if (!state) this.states.set(f, (state = { safe: null, depth: 0, medium: 'water', isClear: !!this.pool, bob: 0, spray: 0, onSurface: false, landing: null, dive: null, plunge: null, action: null, actionAt: 0, floundering: false, wasAirborne: false }));
@@ -475,7 +476,7 @@ class BattleField {
         : Math.min(this.grid.depthAt(f.x, f.y), f.bodyH * RULES.wadeDepthOfBody);
     else if (inLava) target = f.bodyH * RULES.swimDepthOfBody;
     state.medium = inLava ? 'lava' : 'water';
-    state.depth += (target - state.depth) * DEPTH_EASE;
+    state.depth += (target - state.depth) * (state.ease ?? DEPTH_EASE);
     if (!target && state.depth < 0.5) state.depth = 0;
     state.bob = inWater && !state.dive && this.liquid ? this.liquid.liftAt(f.x, f.y, this.b.frame ?? this.b.tick) : 0;
     state.onSurface = inWater && traits.runs && state.depth <= 0.5;
@@ -515,7 +516,7 @@ class BattleField {
     if (!traits.dives || traits.runs || !overWater || depth < RULES.diveMinDepthPx || f.action || f.frozen > 0 || b.tick < (state.diveReadyAt || 0)) return;
     if (!inWater && !f.flying) return;
     const attacker = this.attackerOf(f);
-    if (!attacker && Math.random() >= RULES.roamDiveChance) return;   // (now and then it dives of its own accord)
+    if (!attacker && (b.phase !== 'fight' || Math.random() >= RULES.roamDiveChance)) return;   // (now and then it dives of its own accord)
     if (inWater) return this.startDive(f, state, attacker, false);
     state.plunge = { attacker, until: b.tick + PLUNGE_MAX_TICKS };
     f.setFlying?.(false);

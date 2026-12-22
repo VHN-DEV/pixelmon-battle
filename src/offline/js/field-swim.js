@@ -176,7 +176,7 @@ let shadowCanvas = null;
 
 /** A diver seen from above through deep water, as in the anime: only its dark shape on the surface, lying flat, swaying with the waves.
  *  strength: 0 (none) to 1. */
-function drawDiveShadow(context, fighter, line, reach, medium, isClear, frame, strength, drawSprite) {
+function drawDiveShadow(context, fighter, line, reach, { medium, isClear, tint }, frame, strength, drawSprite) {
   const { colour, alpha, squash } = isClear ? CLEAR_DIVER : { colour: DIVE_SHADOW[medium], alpha: DIVE_SHADOW_ALPHA, squash: DIVE_SHADOW_SQUASH };
   const size = Math.ceil(reach * 2), feet = Math.ceil(reach * 1.5), left = Math.round(fighter.x - reach);
   shadowCanvas ??= document.createElement('canvas');
@@ -189,7 +189,7 @@ function drawDiveShadow(context, fighter, line, reach, medium, isClear, frame, s
   shape.restore();
   shape.save();
   shape.globalCompositeOperation = isClear ? 'source-atop' : 'source-in';
-  shape.fillStyle = colour;
+  shape.fillStyle = tint ?? colour;
   shape.fillRect(0, 0, shadowCanvas.width, shadowCanvas.height);
   shape.restore();
   context.save();
@@ -213,7 +213,8 @@ function drawDiveShadow(context, fighter, line, reach, medium, isClear, frame, s
 
 /** The sprite drawn sunk by `depth`, riding the waves (`bob`: how high they lift it): its top above the surface line; its bottom seen
  *  through the water below it, fainter the deeper it goes, then only a dark shape; never over the shore (drawInLiquid cuts it). */
-function drawSunk(fighter, context, drawSprite, { depth, medium, isClear, bob = 0 }, drawInLiquid) {
+function drawSunk(fighter, context, drawSprite, swim, drawInLiquid) {
+  const { depth, medium, bob = 0 } = swim;
   const line = fighter.y - bob * 0.5, height = fighter.z, alpha = fighter.alpha, hiddenDepth = fighter.bodyH * HIDDEN_DEPTH_OF_BODY;
   const reach = fighter.bodyH * 2, box = { x0: fighter.x - reach, y0: line, x1: fighter.x + reach, y1: line + reach };
   const deep = Math.min(1, depth / hiddenDepth), frame = fighter.b?.frame ?? 0;
@@ -234,7 +235,7 @@ function drawSunk(fighter, context, drawSprite, { depth, medium, isClear, bob = 
     }, { ...box, y0: line - 4 });
     if (deep > 0.5) {
       fighter.alpha = alpha; fighter.z = 0;
-      drawInLiquid(context, inner => drawDiveShadow(inner, fighter, line, reach, medium, isClear, frame, (deep - 0.5) * 2, drawSprite), { ...box, y0: line - reach });
+      drawInLiquid(context, inner => drawDiveShadow(inner, fighter, line, reach, swim, frame, (deep - 0.5) * 2, drawSprite), { ...box, y0: line - reach });
     }
   } finally {
     fighter.z = height; fighter.alpha = alpha;
@@ -263,7 +264,7 @@ function drawOnSurface(fighter, context, drawSprite, { bob }, drawInLiquid) {
  * Makes a fighter draw sunk in the water (or lava) whenever swimOf gives it a depth, and drop its shadow then; or on the surface.
  * Done once per fighter; the engine's own sinking (Dig, Dive: fighter.sink) is drawn as the engine draws it.
  * @param {object} fighter the engine's fighter
- * @param {(fighter: object) => { depth: number, medium: 'water'|'lava', isClear?: boolean, bob?: number, onSurface?: boolean } | null} swimOf depth: px under the surface; isClear: a diver shows as itself, not as a black shadow; bob: px the waves lift it; onSurface: it stands on the water
+ * @param {(fighter: object) => { depth: number, medium: 'water'|'lava', isClear?: boolean, tint?: string, bob?: number, onSurface?: boolean } | null} swimOf depth: px under the surface; isClear: a diver shows as itself, not as a black shadow; tint: its colour then, if not a diver's; bob: px the waves lift it; onSurface: it stands on the water
  * @param {(context: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void, box: object) => void} drawInLiquid
  *   draws something only where the liquid is (field-marks.js)
  */

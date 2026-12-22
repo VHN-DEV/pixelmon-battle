@@ -117,9 +117,9 @@ export function roomBeside({ x: middleX, y: middleY, rx, ry, wall }, x, y) {
   return part ? away * (1 - 1 / part) : -ry;
 }
 
-/** Where one that lives in the water comes out beside a ball (COME_OUT): how far from it at least and at most, px over its own radius, and
- *  the ways looked, from the one to the pool's middle outward, radians. */
-const COME_OUT = { near: 10, far: 90, step: 10, turns: [0, 1, -1, 2, -2, 3, -3, 4, -4].map(n => (n * Math.PI) / 8) };
+/** Where one that lives in the water comes out beside a ball (COME_OUT): how far from it at least and at most, px over its own radius, how
+ *  much room it wants beside that radius (its body is drawn wider), and the ways looked, from the one to the pool's middle outward, radians. */
+const COME_OUT = { near: 10, far: 90, step: 10, room: 1.6, turns: [0, 1, -1, 2, -2, 3, -3, 4, -4].map(n => (n * Math.PI) / 8) };
 
 /**
  * A place in the deep water beside a ball with the most room for a body, near the ball and towards the middle of the pool rather than not.
@@ -136,7 +136,7 @@ export function waterBeside(plan, ball, radius) {
     for (let more = COME_OUT.near; more <= COME_OUT.far; more += COME_OUT.step) {
       const x = ball.x + dx * (edge + radius * 0.6 + more), y = ball.y + dy * (edge + radius * 0.6 + more);
       const room = Math.min(-deepAt(plan, x, y), ...plan.platforms.map(platform => roomBeside(platform, x, y)));
-      const worth = Math.min(room, radius + 6) - more * 0.1 - i * 2;
+      const worth = Math.min(room, radius * COME_OUT.room + 4) - more * 0.1 - i * 2;
       if (worth > most) { most = worth; best = { x, y }; }
     }
   });

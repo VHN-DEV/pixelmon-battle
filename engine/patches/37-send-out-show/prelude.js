@@ -4,7 +4,11 @@
 // the trainer's hand and the camera closes in on the Pokémon, its name standing large below it. Then the camera pulls back over the
 // field, 3, 2, 1 count down, and FIGHT! starts the battle.
 // The page asks for it (b.pbSendOutShow, src/offline/js/main.js); without it the opening stays the engine's (both sides at once).
-// A page's field may choose the spot of each send-out, in the show or later: b.pbBeforeSendOut(team, mon) sets team.spawn for it.
+// A page's field may choose the spot of each send-out, in the show or later: b.pbBeforeSendOut(team, mon) sets team.spawn for it; and how
+// the Pokémon comes out there: mon.pbEntry(ball), a generator stepped each tick from the ball's opening on. It yields 'out' when the
+// engine is to set the Pokémon on its spot, and ends when it has come out; the ball opens low over the spot then, with the red light, and
+// flies back meanwhile. mon.pbEntryView, a box of the arena ({ x0, y0, x1, y1 }), is what the camera shows as long as it is set; one left
+// for the close-up goes when that ends.
 // The 3D view reads the same state (b.pbSendOut, fighter.pbAppearLook) for its own close-up and red shape (src/view3d).
 //
 // How: at tick 50 the engine gives each team a generator that sends its lead out (team.ctl, stepped by Jxe). pbSendOutBegin starts
@@ -32,8 +36,13 @@ const PB_SEND_OUT_BEAM_PX = [34, 16, 6];
 /** Where the name stands, as a share of the battle area's height from its top. */
 const PB_SEND_OUT_NAME_AT = 0.84;
 
+/** The height a ball opens at over a Pokémon that comes out its own way (mon.pbEntry), arena px. */
+const PB_SEND_OUT_LOW = 34;
+
 /** The show is running and the battle has not begun: the sends of now belong to it. */
 const pbSendOutOn = (b) => !!b.pbSendOut && b.phase === 'intro';
+/** The ball opens with its red light and flies back: in the show, and for a Pokémon that comes out its own way. */
+const pbSendOutRed = (b, mon) => pbSendOutOn(b) || !!mon.pbEntry;
 
 /**
  * Starts the show, once the engine has given each team its send-out (tick 50). Two sides only.
@@ -93,6 +102,7 @@ function pbSendOutStep(b) {
     if (b.teams.every((team) => team.side !== side || !team.ctl)) next('hold');
   } else if (show.stage === 'hold' && b.tick - show.at >= PB_SEND_OUT.hold) {
     show.nameAt = null;
+    for (const mon of pbSendOutMons(b, side)) mon.pbEntryView = null;
     next(++show.turn < show.order.length ? 'send' : 'out');
   } else if (show.stage === 'out' && b.tick - show.at >= PB_SEND_OUT.out) {
     next('count');
@@ -118,7 +128,7 @@ function pbSendOutStep(b) {
  * @param {object} mon  the Pokémon in it
  */
 function pbSendOutBallPath(ball, from, to, k, mon) {
-  const open = Math.min(56, 18 + mon.bodyH * 0.3); // its height when it opens
+  const open = mon.pbEntry ? PB_SEND_OUT_LOW : Math.min(56, 18 + mon.bodyH * 0.3); // its height when it opens
   ball.x = from.x + (to.x - from.x) * k;
   ball.y = from.y + (to.y - from.y) * k;
   ball.z = 14 + Math.sin(k * Math.PI) * 46 - k * 14 + k * open;
@@ -210,6 +220,22 @@ function* pbSendOutBallBack(team, ball) {
 }
 
 /**
+ * A Pokémon comes out its own way (mon.pbEntry) while its ball flies back: steps both, each tick, and hands on what the entry yields.
+ * @param {object} team
+ * @param {object} mon
+ * @param {{ x: number, y: number, z: number, rot: number, open: boolean }} ball  the open ball
+ * @param {{ dead: boolean }} shown  its picture, taken away once it is back
+ */
+function* pbSendOutEntry(team, mon, ball, shown) {
+  const back = pbSendOutBallBack(team, ball),
+    entry = mon.pbEntry(ball);
+  for (let step = entry.next(); !step.done || !shown.dead; step = step.done ? step : entry.next()) {
+    if (back.next().done) shown.dead = true;
+    yield step.value;
+  }
+}
+
+/**
  * How a Pokémon coming out is drawn (the engine's tint, its strength and the size): a red shape growing to its size, then its colours
  * coming back.
  * @param {object} mon  with pbAppearT, ticks left of it
@@ -233,6 +259,7 @@ function pbSendOutCamera(b, area) {
   const show = b.pbSendOut;
   if (!show || !(show.stage === 'send' || show.stage === 'hold') || b.over || b.camScript) return false;
   const side = show.order[show.turn],
+    isEntering = show.stage === 'send' && b.teams.some((team) => team.side === side && team.mons[0].pbEntryView),
     boxes = [];
   for (const team of b.teams) {
     if (team.side !== side || team.rkGhost) continue;
@@ -241,6 +268,11 @@ function pbSendOutCamera(b, area) {
       body = out ? mon : team.mons[0],
       at = out ? { x: mon.x, y: mon.y - Math.max(0, mon.z) } : team.spawn;
     if (!at || !body) continue;
+    if (body.pbEntryView) {
+      boxes.push(body.pbEntryView);
+      continue;
+    }
+    if (isEntering && out && !(mon.pbAppearT > 0)) continue; // (it is out: the camera is its partner's, who is still on its own way)
     const half = Math.max(body.radius || 12, (body.bodyH || 30) * 0.4);
     boxes.push({ x0: at.x - half, x1: at.x + half, y0: at.y - (body.bodyH || 30), y1: at.y + 4 });
   }

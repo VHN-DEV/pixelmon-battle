@@ -41,6 +41,8 @@ const FALLS = { rim: packed(222, 231, 246, 0.96), body: [packed(176, 210, 236, 0
 
 /** Drops: how they fall, px a tick²; how long at most, ticks. */
 const DROP = { gravity: 0.16, life: 70 };
+/** Water thrown off all round from up in the air: how fast it flies out and up, px a tick; how big its drops are, px. */
+const SHOWER = { out: [0.6, 5.4], up: [-1.2, 3.4], sizes: [2, 11], life: 90 };
 /** Mist: its discs' alpha at first, and how long they last, ticks. */
 const MIST = { alpha: 0.3, life: 92, pixels: 15 };
 /** Steam: how long a puff stays, ticks; by age how big it is beside its full size; from when on it turns blue. */
@@ -89,6 +91,7 @@ let pictures = null;
 const makePictures = () => ({
   drop: stamp([' o ', 'oo#', ' b '], { o: packed(226, 246, 255), '#': packed(140, 206, 248), b: packed(52, 108, 190) }),
   square: stamp(['ww', 'wl'], { w: packed(250, 254, 255), l: packed(158, 208, 248) }),
+  blob: stamp([' ooo ', 'owwlo', 'owllo', 'olllb', ' obb '], { o: packed(206, 240, 254, 0.95), w: packed(255, 255, 255), l: packed(126, 204, 240, 0.85), b: packed(74, 152, 214, 0.95) }),
   mist: disc(MIST.pixels, packed(208, 214, 234)),
   steam: Array.from({ length: STEAM.kinds }, () => [puff(false), puff(true)]),
 });
@@ -120,10 +123,15 @@ export class PoolSplashes {
    * @param {boolean} [softly] it goes under from the surface: no flash, no mist
    */
   fall(x, y, radius, softly) {
-    if (radius > 26 && !softly) this.stars.push({ x, y, radius, bornAt: this.b.tick, rays: Array.from({ length: STAR.rays * 2 }, (_, i) => (i % 2 ? random(0.8, 1.1) * STAR.inner : random(0.72, 1.08) * STAR.reach)), turn: random(0, 1) });
+    if (radius > 26 && !softly) this.flash(x, y, radius);
     this.crown(x, y, radius);
     this.drops(x, y, radius, Math.round(14 + radius * 0.5), 1);
     if (radius > 18 && !softly) this.mist(x, y, radius, 20);
+  }
+
+  /** The star of light on the water where something heavy strikes it. */
+  flash(x, y, radius) {
+    this.stars.push({ x, y, radius, bornAt: this.b.tick, rays: Array.from({ length: STAR.rays * 2 }, (_, i) => (i % 2 ? random(0.8, 1.1) * STAR.inner : random(0.72, 1.08) * STAR.reach)), turn: random(0, 1) });
   }
 
   /**
@@ -200,22 +208,40 @@ export class PoolSplashes {
     });
   }
 
+  /**
+   * Water thrown off all round from something that stands in the air: round drops, great and small.
+   * @param {number} reach half as wide as that is, px
+   * @param {[number, number]} high from how low to how high it stands, px over the water
+   */
+  shower(x, y, reach, high, count) {
+    const drops = Array.from({ length: count }, (_, i) => {
+      const angle = random(0, Math.PI * 2), speed = random(...SHOWER.out);
+      return { x: x + Math.cos(angle) * reach, y: y + Math.sin(angle) * reach * FLAT, z: random(...high), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * FLAT, vz: random(...SHOWER.up), size: SHOWER.sizes[0] + (SHOWER.sizes[1] - SHOWER.sizes[0]) * (i / count) ** 3 };
+    });
+    this.stand(SHOWER.life, y + reach + 3, (context, age) => {
+      for (const { x: fromX, y: fromY, z: fromZ, vx, vy, vz, size } of drops) {
+        const z = fromZ + vz * age - (DROP.gravity * age * age) / 2;
+        if (z > 0) context.drawImage(pictures.blob, Math.round(fromX + vx * age - size / 2), Math.round(fromY + vy * age - z - size / 2), size, size);
+      }
+    });
+  }
+
   /** Pale discs of mist to both sides, rising and widening. */
   mist(x, y, reach, count) {
     this.rising(y + reach * FLAT + 2, Array.from({ length: count }, (_, i) => ({ x: x + (i % 2 ? 1 : -1) * reach * random(0.35, 1.5), y: y - reach * random(-0.1, 0.75), r: reach * random(0.26, 0.46), rise: random(0.1, 0.32), drift: (i % 2 ? 1 : -1) * random(0.02, 0.16), late: random(4, 22) })));
   }
 
-  /** One soft cloud of mist, discs over one another. size: half as wide as it is, px. */
-  cloud(x, y, size) {
+  /** One soft cloud of mist, discs over one another. size: half as wide as it is, px; life: how long it lasts, ticks. */
+  cloud(x, y, size, life = MIST.life) {
     const drift = random(-0.1, 0.1);
-    this.rising(y + size, Array.from({ length: 9 }, () => ({ x: x + random(-0.6, 0.6) * size, y: y - random(-0.25, 0.45) * size, r: size * random(0.4, 0.62), rise: random(0.12, 0.22), drift: drift + random(-0.03, 0.03), late: random(0, 8) })));
+    this.rising(y + size, Array.from({ length: 9 }, () => ({ x: x + random(-0.6, 0.6) * size, y: y - random(-0.25, 0.45) * size, r: size * random(0.4, 0.62), rise: random(0.12, 0.22), drift: drift + random(-0.03, 0.03), late: random(0, 8) })), life);
   }
 
   /** Discs of mist: { x, y, r, rise and drift, px a tick, late, ticks }. */
-  rising(nearness, discs) {
-    this.stand(MIST.life + 22, nearness, (context, age) => {
+  rising(nearness, discs, life = MIST.life) {
+    this.stand(life + 22, nearness, (context, age) => {
       for (const { x: fromX, y: fromY, r, rise, drift, late } of discs) {
-        const time = age - late, part = time / MIST.life;
+        const time = age - late, part = time / life;
         if (part < 0 || part >= 1) continue;
         const wide = r * (0.7 + part * 1.1);
         context.globalAlpha = MIST.alpha * Math.min(1, time / 6) * (1 - part);
