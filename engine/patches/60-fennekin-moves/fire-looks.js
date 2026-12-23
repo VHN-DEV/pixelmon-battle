@@ -17,12 +17,12 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
   const star = pbFkVisual(b, {
     layer: 'top',
     owner: 'arena',
-    pbFlame: 'fire',
+    // (as the sheet draws it: burning, it would lose its shape; the fire is what it trails)
     draw: (ctx, t, age, fx) => {
       if (!ball.at) return;
-      const size = e * Math.min(1, 0.5 + ball.gone / 50);
+      const size = e * Math.min(1.2, 0.5 + ball.gone / 45);
       glow(ctx, ball.at.x, ball.at.y, 46 * size, PB_FIRE_GLOW, 0.6);
-      pbFxFireAt(ctx, pbFxFrame(fx.star.whole, t, 4), ball.at, size, pbFxToward(ball.way));
+      pbFxPieceAt(ctx, pbFxFrame(fx.star.whole, t, 3), ball.at, size, pbFxToward(ball.way));
     },
   });
   try {
@@ -54,8 +54,8 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
       ball.at.y += Math.sin(ball.way) * SPEED;
       ball.gone += SPEED;
       hasReached = pbLmCanHit(target) && pbLmDistance(ball.at, pbLmBody(target)) < target.radius + 10;
-      pbTfPuffs(b, ball.at, ball.way + Math.PI, 2, { speed: 1.4, spread: 8, size: [1.2, 2.6], layer: 'ground' });
-      b.dimT = 0.42;
+      pbTfPuffs(b, ball.at, ball.way + Math.PI, 4, { speed: 1.8, spread: 22 * e, size: [1.8, 3.6], layer: 'ground' });
+      b.dimT = 0.15; // (the dark would dull it)
       yield;
     }
     // Where it lands the great 大 burns, in a plume of fire.
@@ -233,8 +233,8 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
       }
     },
   });
-  /** What is left behind a wisp: ghost fire going out. */
-  const trail = ({ x, y }, vx = 0, size = rng.range(1, 2.2)) => b.fx.add({ x: x + rng.range(-2, 2), y: y - 2, vx, vy: -rng.range(0.3, 0.7), life: rng.int(12, 20), size, size1: 0.3, stops: PB_FK_STOPS.ghost, shape: 'px' });
+  /** What burns up from a wisp and is left behind it: ghost fire. */
+  const trail = ({ x, y }, vx = 0, size = rng.range(3, 4.6) * e, layer = 'ground') => b.fx.add({ x: x + rng.range(-3, 3) * e, y: y - 3 * e, vx, vy: -rng.range(0.4, 0.9), life: rng.int(10, 18), size, size1: 0.6, stops: PB_FK_STOPS.ghost, shape: 'px', pbFlame: 'blue', layer });
   const circle = (wisp, tick, { x, y }) => {
     const a = tick * 0.07 + (wisp.n / COUNT) * Math.PI * 2;
     wisp.at = { x: x + Math.cos(a) * 20 * e, y: y + Math.sin(a) * 10 * e - 2 };
@@ -251,7 +251,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
         if (i === wisp.n * 5) b.sfx('twinkle', 0.35, user.x, 0.6 + wisp.n * 0.08);
         wisp.size = Math.min(1, wisp.size + 0.12);
         circle(wisp, i, pbLmBody(user));
-        if (i % 4 === wisp.n % 4) trail(wisp.at);
+        if (i % 2 === wisp.n % 2) trail(wisp.at);
       }
       b.dimT = 0.35;
       yield;
@@ -277,7 +277,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
           wisp.gone += SPEED;
           const weave = Math.sin(wisp.gone * 0.09 + n) * 8;
           wisp.at = { x: base.x - Math.sin(wisp.way) * weave, y: base.y + Math.cos(wisp.way) * weave * 0.7 };
-          if (i % 2 === n % 2) trail(wisp.at, -Math.cos(wisp.way) * 0.5);
+          trail(wisp.at, -Math.cos(wisp.way) * 0.7);
           if (isThere && pbLmDistance(base, to) < target.radius + 6) {
             wisp.is = 'round';
             b.sfx('twinkle', 0.35, target.x, 0.7);
@@ -286,9 +286,10 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
         if (wisp.is === 'round') {
           const a = ++wisp.turn * 0.22 + (wisp.n / COUNT) * Math.PI * 2, r = Math.max(target.radius + 4, 20 - wisp.turn * 0.3);
           wisp.at = { x: to.x + Math.cos(a) * r, y: to.y + Math.sin(a) * r * 0.45 };
+          if (i % 2 === wisp.n % 2) trail(wisp.at);
         } else if (wisp.is === 'lost') wisp.size = Math.max(0, wisp.size - 0.08);
       }
-      b.dimT = 0.3;
+      b.dimT = 0.2;
       yield;
     }
     const arrived = wisps.filter(({ is }) => is === 'round'), isLit = arrived.length >= 3 && pbLmCanHit(target);
@@ -320,7 +321,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
       layer: 'top',
       owner: 'arena',
       life: 60,
-      update: () => target.hidden || (trail({ x: target.x + rng.range(-target.radius, target.radius), y: target.y - target.z - rng.range(0, target.bodyH * 0.7) }, 0, rng.range(1.5, 3.5)), false),
+      update: () => target.hidden || (rng.chance(target.radius / 14) && trail({ x: target.x + rng.range(-target.radius, target.radius), y: target.y - target.z - rng.range(0, target.bodyH * 0.7) }, 0, rng.range(2, 4), 'top'), false),
       draw: () => {},
     });
     if (target.status || !inflict(b, target, 'brn')) pbLmSay(b, target, 'BUT IT FAILED!', '#c8c8c8');

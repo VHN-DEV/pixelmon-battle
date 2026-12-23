@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame và Pikachu (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu và Fennekin (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -82,6 +82,8 @@ Mẫu: `tools/sprites/mewtwo-smash-fx.js`; phần chung ở `smash-fx.js`. Nó c
 
 **Cỡ hiệu ứng** tính theo thân người dùng, để nó to so với thân đúng như trên sheet: `pbMtScale` là `bodyH / 38` vì sheet vẽ Mewtwo cao 52 px và trận vẽ Pokémon cao 1,37 lần `bodyH`. Hiệu ứng mọc trên người đối thủ (băng của Ice Punch) thì theo cỡ đối thủ.
 
+Pokémon rất nhỏ (Fennekin cao 7 đơn vị, `scale` 0,385) thì cỡ theo thân làm hiệu ứng bé tới mức không thấy. Những gì rời khỏi người nó (quả cầu, ngôi sao, vụ nổ) lấy cỡ engine cho một con nhỏ như vậy: `pbEffectScale(f.spec, {})` của patch 39, không bao giờ dưới 0,7 (mẫu: `pbFkSize` trong `60-fennekin-moves`).
+
 Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `engine/patches/25-sheet-art/fx-atlas.js`:
 
 | Hàm | Vẽ gì |
@@ -99,7 +101,7 @@ Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `eng
 
 **Quả cầu tích tụ** phải ở trước miệng, không che đầu, và to dần đều từ một chấm. **Tia** vẽ từ `user.pt('head')` nên dính miệng; khung tư thế phải đứng yên lúc bắn (`pbLsHold`).
 
-**Lửa của sheet** vẽ thành lưỡi nhọn cứng, nên lửa cháy trên đất, vụ nổ và lửa bùng lên đều vẽ bằng `pbFxFireAt`. Lớp lửa bọc quanh thân lúc lao đi thì giữ nét vẽ của sheet cho rõ hình (con chim lửa của Flare Blitz), tới lúc tắt mới chuyển sang `pbFxFireAt` để nó cháy tàn. Đừng cho lửa mờ dần bằng `alpha`: vàng trộn với nền nâu ra xanh ô liu. Vệt lửa để lại phía sau đặt ở `layer: 'ground'`, nếu không nó che mất con đang lao.
+**Lửa của sheet** vẽ thành lưỡi nhọn cứng, nên lửa cháy trên đất, vụ nổ và lửa bùng lên đều vẽ bằng `pbFxFireAt`. Lớp lửa bọc quanh thân lúc lao đi thì giữ nét vẽ của sheet cho rõ hình (con chim lửa của Flare Blitz), tới lúc tắt mới chuyển sang `pbFxFireAt` để nó cháy tàn. Ngôi sao 大 của Fire Blast (Fennekin) cũng vậy: cho cháy thì nó thành một cục đỏ, giữ nét vẽ và thả lửa cháy phía sau (`pbTfPuffs`) mới ra hình. Lửa ma xanh thì cho hạt `pbFlame: 'blue'`. Đừng cho lửa mờ dần bằng `alpha`: vàng trộn với nền nâu ra xanh ô liu. Vệt lửa để lại phía sau đặt ở `layer: 'ground'`, nếu không nó che mất con đang lao.
 
 **Dãy khung "nhỏ → nở → vỡ"** là vòng đời của một vòng (hay một sóng), không phải hoạt ảnh lặp. Đừng dán một vòng vào thân rồi lặp mấy khung giữa: hãy thả nhiều vòng dọc đường bay, mỗi vòng chạy trọn dãy khung một lần và đứng yên chỗ nó sinh ra. Khi đó tự nhiên có vòng nhỏ ở mỏ, vòng rộng quanh thân, vòng vỡ sau đuôi. Nửa xa của vòng vẽ sau thân, nửa gần vẽ trước thân, nhờ vậy thấy thân chui qua vòng. Mẫu: `pbLsRing`, `pbLsRingTrail` trong `engine/patches/21-lugia-moves/close-moves.js`.
 
@@ -195,11 +197,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Thanh ảnh kéo dài và thân hiện cùng lúc khi trúng đòn | Lúc trúng, trận đứng hình vài tick. Cho vệt kéo dài chỉ sống vài lần vẽ và ẩn thân (`user.alpha = 0`) đúng những tick đó |
 | Dáng của Counter và Mirror Coat không đổi | Luật xếp hạng cho nó đứng chờ bằng dáng của engine, chỉ khi bị đánh mới gọi tới chiêu. Muốn chụp thì phải cho đối thủ đánh nó một đòn |
 | Lửa phụt ra từ cánh | Điểm đầu của khung đó sai (mục 4) |
-| `royale-auto`, `field-change`, `map-data` rớt khi chạy nhiều nhóm test cùng lúc | Máy quá tải: `royale-auto` đợi theo khung hình, hai test kia vốn chạy lâu. Chạy riêng từng file trước khi kết luận là lỗi |
+| `royale-auto`, `field-change`, `map-data` rớt khi chạy nhiều nhóm test cùng lúc | Máy quá tải: `royale-auto` đợi theo khung hình, hai test kia vốn chạy lâu. Chạy riêng từng file trước khi kết luận là lỗi. `buff-items` cũng có thể hết giờ tải trang vì lý do này |
+| Hai phiên cùng làm hai Pokémon, sửa chồng lên file chung (`smash-poses.js`, `anims.json`, `index.js`) | Xem `git status` ngay trước khi sửa file chung, chia số patch từ đầu, và chỉ commit dòng của mình |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
 **Hàng của sheet Pikachu không dùng.** Intro, Damage, các hàng Stand và Crouch (PMD đã có), các khung vẽ lặp lại, khung bị hỏng của lần thắng thứ hai, tranh cỡ lớn, vệt kéo dài dựng đứng (là vệt nằm ngang xoay đi), ván lướt sóng màu hồng (Surf của engine có ván riêng).
+
+**Hàng của sheet Fennekin không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run, Jump (engine và PMD đã có), các hàng vẽ lặp lại, tranh cỡ lớn và biểu tượng, các mảnh giống hệt sheet Talonflame (cơn xoáy lửa, luồng lửa ở miệng: dùng thẳng atlas `talonflame-smash`).
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 
