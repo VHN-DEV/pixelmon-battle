@@ -67,3 +67,10 @@ for (const [name, dex, folder, [least, most]] of LOOKS)
     }
     assert.deepStrictEqual(off, []);
   });
+
+test('Talonflame breathes fire out of its beak: its head marker is at the front of its body', () => {
+  const markers = readJson('baked2/0663s.json');
+  for (const pose of ['FireBreath', 'Screech', 'WingSlash'])
+    for (const row of SIDE_ROWS)
+      markers[pose].offs[row].forEach(({ head, center }, col) => assert.ok((head.x - center.x) * (row < 4 ? 1 : -1) >= 5, `${pose}, row ${row}, frame ${col}`));
+});

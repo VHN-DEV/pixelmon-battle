@@ -8,7 +8,7 @@
 //   the poses' table: public/assets/sprites/anims.json, 0663s (Talonflame is a species of the site, not of the Adventure's species.json)
 //
 // How the poses are laid out and baked: smash-poses.js. The sheet draws Talonflame at PMD's size, in flat colours of its own: they become
-// PMD's, shaded as PMD shades them. The head marker is between the eye and the beak, the hand markers at the wings' tips.
+// PMD's, shaded as PMD shades them. The head marker is at the beak, the hand markers at the wings' tips.
 //
 // Run from the repository root: node tools/sprites/talonflame-smash.js   (it writes all of the above again each time)
 const fs = require('node:fs');
@@ -33,6 +33,7 @@ const EFFECTS = {
   '240,240,240': '250,252,255', '194,194,194': '214,226,238', '151,151,151': '178,194,212', '153,153,153': '178,194,212',
   '255,161,87': '255,176,84', '255,83,208': '236,122,122', '255,0,124': '184,52,62',
 }; // prettier-ignore
+const TONGUE = new Set(['236,122,122', '184,52,62']), YELLOW = new Set(['254,218,12', '239,171,0']);
 /** PMD Talonflame's colours in its shiny sheets. */
 const SHINY_COLOURS = {
   '218,59,29': [219, 58, 58], '255,109,58': [235, 101, 91], '79,77,77': [153, 63, 63], '146,146,148': [160, 125, 88], '179,179,180': [180, 149, 106],
@@ -136,17 +137,19 @@ function drawing(frame) {
   return { width: w, height: h, data };
 }
 
-/** The head's pixels: between the eye's white and the beak, or where no eye is seen the top of the body. */
+/** The head's pixels: its tongue where the beak is open; or between the eye's white and the beak; or, the eye shut, the yellow round them; or, seen from behind, its orange. */
 function head(px, w, h, { viewer }) {
-  const eye = [], top = [];
+  const tongue = [], eye = [], beak = [], back = [];
   for (let y = 0; y < h * 0.8; y++)
     for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 4;
-      if (!px[o + 3]) continue;
-      if (px.subarray(o, o + 3).join() === WHITE) eye.push(viewer ? [x, y] : [x + 3, y + 1]);
-      if (top.length < 12) top.push([x, y + 5]);
+      const o = (y * w + x) * 4, colour = px[o + 3] && px.subarray(o, o + 3).join();
+      if (TONGUE.has(colour)) tongue.push([x + 1, y]);
+      if (colour === WHITE) eye.push(viewer ? [x, y] : [x + 3, y + 1]);
+      if (YELLOW.has(colour) && y < h * 0.65) beak.push([x + 1, y]);
+      if (colour === LIT[ORANGE] && y < h / 2) back.push([x + 2, y]);
     }
-  return eye.length ? eye : top;
+  const front = (pixels) => (viewer ? pixels : pixels.sort((a, b) => b[0] - a[0])).slice(0, 8); // (its tail is yellow too)
+  return [tongue, eye, front(beak), front(back)].find((pixels) => pixels.length) || [];
 }
 
 /** The poses of a row of the sheet. */
