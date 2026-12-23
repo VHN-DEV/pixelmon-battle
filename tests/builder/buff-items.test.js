@@ -79,6 +79,35 @@ async function pikachuInPage() {
   });
 }
 
+// Runs inside the page: what lies about a Battle Royale after thirty teams more have dropped their bags.
+async function pickupsInPage() {
+  while (!window.royale) await new Promise((done) => setTimeout(done, 100));
+  const { items, dropBag } = window.royale.royale;
+  for (let i = 0; i < 30; i++) dropBag(100, 100);
+  return { boosts: items.filter((item) => item.boost).length, revives: items.filter((item) => item.revive).length };
+}
+
+test('without items Battle Royale has no stat boosts to pick up, its revives stay', { timeout: 300_000 }, async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome();
+  try {
+    for (const noItems of [true, false]) {
+      const page = await chrome.newPage();
+      const team = JSON.stringify({ mons: ['charizard'], noItems });
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('pbrdemo.royale', '${team}')` });
+      await page.send('Page.navigate', { url: `${server.url}/royale.html?n=4` });
+      const { boosts, revives } = await page.evaluate(`(${pickupsInPage})()`);
+      assert.strictEqual(boosts === 0, noItems, `${boosts} boosts`);
+      assert.strictEqual(revives, 30);
+      assert.deepStrictEqual(page.pageErrors, []);
+      await page.close();
+    }
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
+
 test('buff items stay out of the battle until they are switched on', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
