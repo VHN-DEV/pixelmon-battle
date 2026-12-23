@@ -37,8 +37,12 @@ test('the world takes the place of the arena, and the arena comes back as it was
   assert.ok(battle.lumiconf && battle.props.crates === crates);
 });
 
+const load = () => import(pathToFileURL(path.join(__dirname, '../../src/offline/js/distortion-world.js')).href);
+/** Whether a fighter is as the engine keeps it: seen, touchable, in its own colours, and the battle going on. */
+const isItself = (b, f) => f.alpha === 1 && !f.ghost && !f.megaing && !f.heatTint && !b.cinematic;
+
 test("Giratina's pull takes every other Pokémon and every trainer, and gives the trainers' pose back", async () => {
-  const { installDistortionWorld } = await import(pathToFileURL(path.join(__dirname, '../../src/offline/js/distortion-world.js')).href);
+  const { installDistortionWorld } = await load();
   const visuals = [], swaps = [];
   let opened = 0, closed = 0;
   const foe = { side: 1, x: 600, y: 200, radius: 16, bodyH: 40 }, ally = { side: 0, x: 200, y: 260, radius: 16, bodyH: 40 };
@@ -49,18 +53,23 @@ test("Giratina's pull takes every other Pokémon and every trainer, and gives th
     pbOpenDistortionWorld: () => { opened++; return () => closed++; } };
   const world = installDistortionWorld(b, { native: false, allowed: true });
   assert.ok(world.canShift());
+  let sunk = null, alone = null;
   world.shift(giratina, open => swaps.push(open));
   assert.ok(!world.canShift(), 'not again while it pulls');
-  let sunk = null;
-  for (let t = 0; !giratina.action.next().done; t++, b.tick++) if (t === 40) sunk = { foe: foe.sy, ally: ally.sy, trainers: teams.map(team => b.trPose12(team, 0)?.sy) };
-  assert.strictEqual(visuals.filter(v => v.layer === 'ground').length, 4, 'a swirl under the foe, the partner and both trainers');
+  for (let t = 0; !giratina.action.next().done; t++, b.tick++) {
+    if (t === 40) sunk = { foe: foe.sy, ally: ally.sy, trainers: teams.map(team => b.trPose12(team, 0)?.sy) };
+    if (swaps.length) alone ??= { alpha: giratina.alpha, waits: b.cinematic };   // (as the worlds swap)
+  }
+  assert.deepStrictEqual(alone, { alpha: 0, waits: true }, 'the others are there first, Giratina still in its rift, and the battle waits');
+  assert.ok(isItself(b, giratina), 'out of its rift it is itself again');
+  assert.strictEqual(visuals.filter(v => v.layer === 'ground' && /drawSwirl/.test(v.draw)).length, 4, 'a swirl under the foe, the partner and both trainers');
   assert.ok(sunk.foe < 1 && sunk.ally < 1 && sunk.trainers.every(sy => sy < 1), JSON.stringify(sunk));
   assert.strictEqual(giratina.sy, undefined, 'Giratina itself stays up');
   assert.strictEqual(b.trPose12, arenaPose, "the trainers' pose is the arena's again");
   assert.ok(foe.sy === 1 && ally.sy === 1);
   assert.deepStrictEqual([opened, swaps, world.isOpen(), world.opener()], [1, [true], true, giratina]);
   const openFor = world.timeLeft();
-  assert.ok(openFor > 800 && openFor <= 900, `15 seconds from the swap: ${openFor} ticks left`);
+  assert.ok(openFor >= 899 && openFor <= 900, `15 seconds from when Giratina is there: ${openFor} ticks left`);
   b.tick += openFor;
   assert.strictEqual(world.timeLeft(), 0, 'its time is over');
   // the foes break out once Giratina has lost a quarter of its HP in its world
@@ -79,8 +88,28 @@ test("Giratina's pull takes every other Pokémon and every trainer, and gives th
   assert.deepStrictEqual([closed, world.isOpen(), world.opener(), world.timeLeft()], [2, false, null, Infinity]);
 });
 
+test('a pull or a way back cut short, at any moment, leaves nothing behind', async () => {
+  const { installDistortionWorld } = await load();
+  for (const back of [false, true]) for (const cutAt of [5, 30, 70, 100, 130]) {
+    let visuals = [];
+    const foe = { side: 1, x: 600, y: 200, radius: 16, bodyH: 40 }, giratina = { side: 0, x: 200, y: 180, hp: 200, maxHp: 200 };
+    const b = { tick: 0, fighters: [giratina, foe], teams: [], visual: v => visuals.push(v), pbOpenDistortionWorld: () => () => {} };
+    const world = installDistortionWorld(b, { native: false, allowed: true });
+    if (back) { world.shift(giratina, () => {}); while (!giratina.action.next().done) b.tick++; }
+    world.shift(giratina, () => {});
+    for (let t = 0; t < cutAt; t++) giratina.action.next();
+    giratina.action = null;   // (as the engine drops it when Giratina faints)
+    for (let t = 0; t < 2; t++) visuals = visuals.filter(v => !v.life && v.update() !== true);
+    const what = `${back ? 'back' : 'in'}, cut at ${cutAt}`;
+    assert.ok(isItself(b, giratina), what);
+    assert.ok(world.canShift(), `${what}: it can be used again`);
+    assert.strictEqual(foe.sy ?? 1, 1, `${what}: the foe is let go`);
+    assert.strictEqual(visuals.filter(v => !/picture\.canvas/.test(v.draw)).length, 0, `${what}: nothing stays drawn`);
+  }
+});
+
 test('a battle on the Distortion World map is in the world for good', async () => {
-  const { installDistortionWorld } = await import(pathToFileURL(path.join(__dirname, '../../src/offline/js/distortion-world.js')).href);
+  const { installDistortionWorld } = await load();
   const world = installDistortionWorld({ pbOpenDistortionWorld() {} }, { native: true, allowed: true });
   assert.ok(world.isOpen() && !world.canShift() && world.timeLeft() === Infinity, 'no time limit');
   world.closeNow();

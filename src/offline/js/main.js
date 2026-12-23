@@ -24,6 +24,7 @@ import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js'
 import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves } from '/offline/js/form-moves.js';
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
+import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -161,6 +162,7 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
 // button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch);
+// scene: its change is a scene of its own, the battle waiting (form-scenes.js), in place of the lights and the flash;
 // quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
 // lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
@@ -178,10 +180,10 @@ const SIGS = {
   deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
   // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
-  dialga: { name: 'Adamant Crystal', cd: 420, pick: other, botPick: shift, cols: ['#d8ecff', '#3c6ee0', '#9adcf4'],
-    desc: 'Adamant Crystal: Dialga đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này). Origin to lớn hơn, đổi Atk 120 lấy SpD 120; cùng hệ nên giữ nguyên chiêu, Roar of Time vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: đồng hồ lớn hiện sau lưng, thế giới mất màu khi thời gian ngừng, đối thủ bị phong trong pha lê adamant rồi vỡ tung. Hồi 7 giây.' },
-  palkia: { name: 'Lustrous Globe', cd: 420, pick: other, botPick: shift, cols: ['#ffe0f4', '#d870b0', '#f6f2ff'],
-    desc: 'Lustrous Globe: Palkia đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này). Origin to lớn hơn, đổi Atk 120 lấy Speed 120: nhanh hơn, hợp với Palkia cơ động; cùng hệ nên giữ nguyên chiêu, Spacial Rend vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: không gian quanh đối thủ cong lại, ba nhát chém cắt rách không gian rồi nổ tung, cả đòn đều dễ chí mạng. Hồi 7 giây.' },
+  dialga: { name: 'Adamant Crystal', cd: 420, pick: other, botPick: shift, scene: dialgaScene, cols: ['#d8ecff', '#3c6ee0', '#9adcf4'],
+    desc: 'Adamant Crystal: Dialga đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này): thời gian ngừng, pha lê Adamant mọc trùm lên nó, vỡ tung là nó đã đổi dạng. Origin to lớn hơn, đổi Atk 120 lấy SpD 120; cùng hệ nên giữ nguyên chiêu, Roar of Time vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: đồng hồ lớn hiện sau lưng, thế giới mất màu khi thời gian ngừng, đối thủ bị phong trong pha lê adamant rồi vỡ tung. Hồi 7 giây.' },
+  palkia: { name: 'Lustrous Globe', cd: 420, pick: other, botPick: shift, scene: palkiaScene, cols: ['#ffe0f4', '#d870b0', '#f6f2ff'],
+    desc: 'Lustrous Globe: Palkia đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này): không gian gập nó lại thành viên ngọc Lustrous Globe, ba nhát chém xé viên ngọc là nó hiện ra ở dạng kia. Origin to lớn hơn, đổi Atk 120 lấy Speed 120: nhanh hơn, hợp với Palkia cơ động; cùng hệ nên giữ nguyên chiêu, Spacial Rend vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: không gian quanh đối thủ cong lại, ba nhát chém cắt rách không gian rồi nổ tung, cả đòn đều dễ chí mạng. Hồi 7 giây.' },
   giratina: { ...DISTORTION_WORLD, cd: 600, pick: worldPick, botPick: worldBotPick, act: shiftWorld, cols: ['#e8c050', '#d23030', '#40305e'] },
   shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
     desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
@@ -1419,6 +1421,13 @@ function useSig(b, f, fm) {
   fm.want = null;
   if (to < 0 || to === fm.at) return;
   if (fm.sig.once || to === fm.sig.final) fm.done = true;
+  const say = () => b.text?.(f.x, f.y - H - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
+  if (fm.sig.scene) {   // (a scene of its own: it changes the form at its moment; cut short before that, formTick does)
+    f.action = fm.sig.scene(b, f, () => { takeForm(b, f, fm, to); fm.go = null; });
+    f.actionSerial = (f.actionSerial || 0) + 1;
+    fm.go = { run: f.action, to, at: Infinity }; fm.last = b.tick;
+    return say();
+  }
   const cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   const run = (function* () {
     for (let i = 0; i < 26; i++) {
@@ -1433,7 +1442,7 @@ function useSig(b, f, fm) {
   })();
   f.action = run; f.actionSerial = (f.actionSerial || 0) + 1; f.play?.('Idle', { loop: true });
   fm.go = { run, to, at: b.tick + 10 }; fm.last = b.tick;
-  b.text?.(f.x, f.y - H - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
+  say();
   if (!fm.sig.auto || fm.sig.once) showCutIn(b, f, `${fm.sig.name.toUpperCase()}!`, fm.specs[to]);   // (not a change that keeps coming back by itself: Forecast, Zen Mode…)
   b.sfx?.('og11ma_glint', .5, f.x, .8);
 }
@@ -1497,7 +1506,7 @@ function shiftWorld(b, f, fm, broken = false) {
   const g = game;
   if (!g.world.canShift()) return;   // (another Giratina's pull began since the press)
   g.world.shift(f, () => {
-    for (const [x, xm] of g.forms) if (xm.sig === SIGS.giratina && xm.at !== worldForm(g) && b.fighters.includes(x) && !x.fainted && !x.hidden && (x === f || !x.action)) changeForm(b, x, xm, worldForm(g));
+    for (const [x, xm] of g.forms) if (xm.sig === SIGS.giratina && xm.at !== worldForm(g) && b.fighters.includes(x) && !x.fainted && !x.hidden && (x === f || !x.action)) (x === f ? takeForm : changeForm)(b, x, xm, worldForm(g));   // (its rift shows its own)
   }, broken);
 }
 // a form taken with nothing shown (a member in its ball, or before the battle starts), its Mega state kept
@@ -1607,11 +1616,16 @@ function asSelf(f, fm, change) {
   change();
   Object.assign(f, { hp, maxHp, hpShown: hp, hpChip: hp, name }); f.st.hp = hpStat;
 }
-function changeForm(b, f, fm, to) {
-  const used = f.lastUsed, mega = f.mega, was = f.types;
+// The form itself taken, nothing shown (a scene's own effects round it: form-scenes.js, distortion-world.js)
+function takeForm(b, f, fm, to) {
+  const used = f.lastUsed, mega = f.mega;
   const swapSpec = () => { f.megaEvolve(fm.specs[to]); f.lastUsed = used; f.mega = mega; };
   if (fm.sig?.copy) asSelf(f, fm, swapSpec); else swapSpec();
   fm.at = to; fm.last = b.tick; fm.want = null;
+}
+function changeForm(b, f, fm, to) {
+  const was = f.types;
+  takeForm(b, f, fm, to);
   if (!fm.sig?.quick) b.flash?.([215, 195, 255], .45, 8);
   const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types.find(t => !was.includes(t)) || f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: the colour of the type it gained)
   b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });

@@ -4,18 +4,18 @@
 //    roars a beam of time that seals the foe in adamant crystal, then time snaps forward and the crystal bursts;
 //  - Spacial Rend: the space round the foe curls into a globe of lines; Palkia rears and slashes, three cuts slice space through the
 //    foe (each side slipping along the cut, the void showing through), then space snaps back and the cuts burst.
-// Used by main.js (withOriginMoves on each form's spec). Depends on the engine's battle (visual, fx, sfx, hit, threat, abort, camWide)
+// Used by main.js (withOriginMoves on each form's spec) and form-scenes.js (their changes of form, drawn with the same clock, crystal, globe…). Depends on the engine's battle (visual, fx, sfx, hit, threat, abort, camWide)
 // and fighter (play, pt, face, freezeFrame), as hyperspace-hole.js does.
 
 const TAU = Math.PI * 2;
 const clamp01 = t => Math.max(0, Math.min(1, t));
-const easeOut = t => 1 - (1 - clamp01(t)) ** 3;
+export const easeOut = t => 1 - (1 - clamp01(t)) ** 3;
 /** 0 before tick `from`, 1 after `to`, straight between. */
-const between = (t, from, to) => clamp01((t - from) / (to - from));
+export const between = (t, from, to) => clamp01((t - from) / (to - from));
 const angleTo = (a, c) => Math.atan2(c.y - a.y, c.x - a.x);
 const canStrike = f => !!f && !f.fainted && !f.hidden;
-const middleOf = f => ({ x: f.x, y: f.y - f.z - f.bodyH * 0.5 });
-const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
+export const middleOf = f => ({ x: f.x, y: f.y - f.z - f.bodyH * 0.5 });
+export const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
 /** Before the mouth, where the engine starts a beam. */
 function mouthOf(f) {
   const head = f.pt('head');
@@ -54,7 +54,7 @@ export function withOriginMoves(spec) {
  * Runs a move's script; `cleanup` once when it ends, however it ends: the engine drops an aborted fighter's action without
  * finishing it, so an arena watcher sees that the action is gone (the engine's own moves holding a foe do the same).
  */
-function* guarded(b, f, cleanup, script) {
+export function* guarded(b, f, cleanup, script) {
   const action = f.action;
   let over = false;
   const end = () => { if (!over) { over = true; cleanup(); } };
@@ -77,7 +77,7 @@ function holdStill(b, f) {
 }
 
 /** Stops every particle where it is (on) or lets them go on (off): time stopped. */
-function freezeParticles(b, on) {
+export function freezeParticles(b, on) {
   for (const p of b.fx.list) {
     if (!on) { if (p.stilled) { Object.assign(p, p.stilled); p.stilled = null; } continue; }
     if (p.stilled) { p.t -= 1; continue; }   // (nor do they age)
@@ -87,28 +87,44 @@ function freezeParticles(b, on) {
 }
 
 /** Specks of light drawn in to a point. */
-function inflow(b, at, reach, stops, size) {
+export function inflow(b, at, reach, stops, size) {
   const a = Math.random() * TAU, d = reach * (0.6 + Math.random() * 0.4);
   b.fx.add({ x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d * 0.7, vx: -Math.cos(a) * d / 10, vy: -Math.sin(a) * d * 0.7 / 10, life: 10, size, stops, shape: 'streak', stretch: 2.6, glow: 1 });
 }
 
 /** Sparks flying out of a point. */
-function burstSparks(b, at, count, stops, speed) {
+export function burstSparks(b, at, count, stops, speed) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * TAU, v = speed * (0.5 + Math.random());
     b.fx.add({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, drag: 0.07, life: 14 + Math.floor(Math.random() * 12), size: 1.4 + Math.random(), stops, shape: 'streak', stretch: 3, glow: 1 });
   }
 }
 
-function glow(ctx, x, y, r, rgb, a) {
+/** A round glow of each colour, drawn once: a wide one is laid from it, not worked out again for each of its pixels each frame. */
+const glowSheets = new Map();
+const GLOW_SHEET_PX = 128;
+function glowSheet(rgb) {
+  const key = rgb.join();
+  if (!glowSheets.has(key)) {
+    const sheet = document.createElement('canvas'), half = GLOW_SHEET_PX / 2, ctx = sheet.getContext('2d');
+    sheet.width = sheet.height = GLOW_SHEET_PX;
+    const g = ctx.createRadialGradient(half, half, 0, half, half, half);
+    g.addColorStop(0, rgba(rgb, 1)); g.addColorStop(1, rgba(rgb, 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, GLOW_SHEET_PX, GLOW_SHEET_PX);
+    glowSheets.set(key, sheet);
+  }
+  return glowSheets.get(key);
+}
+
+export function glow(ctx, x, y, r, rgb, a) {
   if (!(a > 0.005) || !(r > 0)) return;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, rgba(rgb, a)); g.addColorStop(1, rgba(rgb, 0));
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(1, a); ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(glowSheet(rgb), x - r, y - r, r * 2, r * 2);
+  ctx.restore();
 }
 
 /** A four-pointed glint. */
-function sparkle(ctx, x, y, r, turn, a, rgb = [255, 255, 255]) {
+export function sparkle(ctx, x, y, r, turn, a, rgb = [255, 255, 255]) {
   if (a <= 0.01) return;
   ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.fillStyle = rgba(rgb, a);
   for (const [w, h] of [[r * 0.16, r], [r, r * 0.16]]) { ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(0, -h); ctx.lineTo(w, 0); ctx.lineTo(0, h); ctx.fill(); }
@@ -148,10 +164,10 @@ const STILL_FADE_PX = 170;        // (from the clock's rim, where time is not st
 const CRYSTAL_SHARDS = 18;
 const CRYSTAL_MIN_HALF_WIDTH_PX = 16, CRYSTAL_MIN_HEIGHT_PX = 50;   // (a small foe's crystal still shows)
 const TIME_DEEP = [18, 36, 110], TIME_BLUE = [70, 130, 255], TIME_CYAN = [150, 215, 255], TIME_WHITE = [235, 248, 255];
-const TIME_SPECKS = [[0, [255, 255, 255], 1], [0.4, TIME_CYAN, 1], [1, TIME_BLUE, 0]];
+export const TIME_SPECKS = [[0, [255, 255, 255], 1], [0.4, TIME_CYAN, 1], [1, TIME_BLUE, 0]];
 
 /** Where Origin Dialga's Adamant Crystal shines: on its chest, just above the body's middle (measured on its frames). */
-function chestOf(f) {
+export function chestOf(f) {
   const head = f.pt('head'), center = f.pt('center');
   return { x: center.x + (head.x - center.x) * 0.12, y: center.y + (head.y - center.y) * 0.12 };
 }
@@ -282,7 +298,7 @@ function* roarFades(dialga, st) {
 }
 
 /** The crystal round a fighter: a long six-sided gem from the ground up, a little bigger than the body. */
-function crystalShape(f) {
+export function crystalShape(f) {
   const hw = Math.max(f.radius * 1.25, f.bodyH * 0.42, CRYSTAL_MIN_HALF_WIDTH_PX) + 6, h = Math.max(f.bodyH * 1.2 + 12, CRYSTAL_MIN_HEIGHT_PX), x = f.x, y = f.y - f.z + 3;
   const pts = [[x, y - h], [x + hw, y - h * 0.74], [x + hw * 0.9, y - h * 0.1], [x, y + hw * 0.16], [x - hw * 0.9, y - h * 0.1], [x - hw, y - h * 0.74]];
   const cracks = Array.from({ length: 7 }, (_, i) => {
@@ -311,7 +327,7 @@ function drawTimeCharge(ctx, dialga, st, frame) {
 }
 
 /** The great clock behind Dialga: rims, minute marks, adamant hour gems, a gear ring turning against the hands. */
-function drawClock(ctx, c, st) {
+export function drawClock(ctx, c, st) {
   if (st.dial <= 0.01) return;
   const r = c.r * (0.55 + 0.45 * easeOut(st.dial)), w = Math.max(1, r / 40);
   const at = (a, d) => [c.x + Math.sin(a) * d, c.y - Math.cos(a) * d];   // (a: from 12 o'clock, clockwise)
@@ -345,17 +361,26 @@ function drawClock(ctx, c, st) {
   ctx.restore();
 }
 
+/** The whole screen's shades are drawn this many times smaller, then laid over it: a gradient worked out for each of its pixels is slow. */
+const SHADE_SCALE = 8;
+let shadeSheet = null;
+
 /** The world outside the clock loses its colour, a cold blue over it: time stopped there. */
-function drawStilledWorld(ctx, clock, k) {
+export function drawStilledWorld(ctx, clock, k) {
   if (k <= 0.01) return;
   ctx.save();
   const m = ctx.getTransform(), p = m.transformPoint(new DOMPoint(clock.x, clock.y)), zoom = Math.hypot(m.a, m.b);
-  const r0 = clock.r * 1.05 * zoom, r1 = (clock.r + STILL_FADE_PX) * zoom;
+  const r0 = clock.r * 1.05 * zoom / SHADE_SCALE, r1 = (clock.r + STILL_FADE_PX) * zoom / SHADE_SCALE, x = p.x / SHADE_SCALE, y = p.y / SHADE_SCALE;
+  const w = Math.ceil(ctx.canvas.width / SHADE_SCALE), h = Math.ceil(ctx.canvas.height / SHADE_SCALE), sheet = shadeSheet ||= document.createElement('canvas');
+  if (sheet.width !== w || sheet.height !== h) Object.assign(sheet, { width: w, height: h });
+  const shade = sheet.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
   for (const [op, rgb, a] of [['saturation', [128, 128, 128], k], ['source-over', [40, 70, 150], 0.22 * k]]) {
-    const g = ctx.createRadialGradient(p.x, p.y, r0, p.x, p.y, r1);
+    const g = shade.createRadialGradient(x, y, r0, x, y, r1);
     g.addColorStop(0, rgba(rgb, 0)); g.addColorStop(1, rgba(rgb, a));
-    ctx.globalCompositeOperation = op; ctx.fillStyle = g; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    shade.clearRect(0, 0, w, h); shade.fillStyle = g; shade.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = op; ctx.drawImage(sheet, 0, 0, w * SHADE_SCALE, h * SHADE_SCALE);
   }
   ctx.restore();
 }
@@ -394,7 +419,7 @@ function drawTimeBeam(ctx, st, s, frame) {
 }
 
 /** The adamant crystal round the foe, grown from the ground up (k), cracking (crack). */
-function drawCrystal(ctx, cr, k, crack, frame) {
+export function drawCrystal(ctx, cr, k, crack, frame) {
   const outline = () => { ctx.beginPath(); cr.pts.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); };
   ctx.save();
   ctx.beginPath(); ctx.rect(cr.x - cr.hw - 4, cr.y + cr.hw, cr.hw * 2 + 8, -(cr.h + cr.hw * 1.2) * easeOut(k)); ctx.clip();
@@ -419,7 +444,7 @@ function drawCrystal(ctx, cr, k, crack, frame) {
 }
 
 /** The crystal bursts: shards fly, a ring of light runs over the ground. */
-function crystalBursts(b, cr, foe, s) {
+export function crystalBursts(b, cr, foe, s) {
   b.sfx('og11mb_rot_blast', 1, cr.x, 0.85); b.sfx('mf_b_boom', 0.8, cr.x, 0.8); b.sfx('og11_quake_sub', 0.7, cr.x);
   b.sfx('shatter', 0.6, cr.x, 0.9); b.sfx('skull_impact', 0.6, cr.x, 0.8);
   b.flash([190, 225, 255], 0.2, 7);
@@ -448,19 +473,19 @@ function crystalBursts(b, cr, foe, s) {
 
 const REND = { chargeTicks: 30, bladeTicks: 8, cutGapTicks: 6, tearTicks: 14, flareTicks: 4, closeTicks: 26 };
 /** The three cuts: their tilt (radians from level) and length against the first. */
-const REND_CUTS = [{ tilt: -0.62, size: 1 }, { tilt: 0.55, size: 1 }, { tilt: 0.04, size: 1.35 }];
+export const REND_CUTS = [{ tilt: -0.62, size: 1 }, { tilt: 0.55, size: 1 }, { tilt: 0.04, size: 1.35 }];
 const CUT_OPEN_TICKS = 6;
 const SPACE_SHARDS = 16;
 const SPACE_PINK = [255, 110, 210], SPACE_PALE = [255, 215, 245], SPACE_WHITE = [255, 250, 255], VOID_DEEP = [10, 4, 28], VOID_VIOLET = [64, 20, 110];
-const SPACE_SPECKS = [[0, [255, 255, 255], 1], [0.4, [255, 170, 230], 1], [1, SPACE_PINK, 0]];
+export const SPACE_SPECKS = [[0, [255, 255, 255], 1], [0.4, [255, 170, 230], 1], [1, SPACE_PINK, 0]];
 
 /** The Lustrous pearl on Origin Palkia's shoulder, the one the sprite shows: just above the body's middle (measured on its frames). */
-function pearlOf(f) {
+export function pearlOf(f) {
   const head = f.pt('head'), center = f.pt('center');
   return { x: center.x, y: center.y + (head.y - center.y) * 0.4 };
 }
 /** The globe of bent space round the foe. */
-const globeOf = foe => ({ ...middleOf(foe), r: Math.max(50, foe.bodyH * 0.9 + foe.radius * 0.6) });
+export const globeOf = foe => ({ ...middleOf(foe), r: Math.max(50, foe.bodyH * 0.9 + foe.radius * 0.6) });
 
 function* spacialRend(b, palkia, foe) {
   const st = { pearl: 0, globe: 0, spin: 0, center: globeOf(foe), blade: null, cuts: [], gone: false };
@@ -551,17 +576,17 @@ function* rendCloses(palkia, st) {
 }
 
 /** Stars of the void, in a cut's own frame (u: along it, -1 … 1; v: across, -1 … 1). */
-const starsFor = () => Array.from({ length: 7 }, () => ({ u: (Math.random() - 0.5) * 1.6, v: (Math.random() - 0.5) * 1.4, r: 0.5 + Math.random() }));
+export const starsFor = () => Array.from({ length: 7 }, () => ({ u: (Math.random() - 0.5) * 1.6, v: (Math.random() - 0.5) * 1.4, r: 0.5 + Math.random() }));
 
-/** Space bursts where the cuts were: pieces of it fly off, the void in them; a pink ring. */
-function spaceBursts(b, c, s) {
+/** Space bursts where the cuts were: pieces of it fly off, the void in them; a pink ring. spread: px round c the pieces start in. */
+export function spaceBursts(b, c, s, spread = 8) {
   b.sfx('mf_b_boom', 0.7, c.x, 1); b.sfx('shatter', 0.5, c.x, 1.2);
   b.flash([255, 205, 240], 0.22, 6);
   b.fx.add({ x: c.x, y: c.y, life: 20, size: 8, size1: 90 * Math.min(2, s), stops: [[0, [255, 255, 255], 0.9], [1, SPACE_PINK, 0]], shape: 'ring', width: 3 });
   burstSparks(b, c, 20, SPACE_SPECKS, 4);
   const pieces = Array.from({ length: SPACE_SHARDS }, (_, i) => {
     const a = i / SPACE_SHARDS * TAU + Math.random() * 0.4, v = 1.6 + Math.random() * 2.4;
-    return { x: c.x + Math.cos(a) * 8, y: c.y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.75, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.3, r: (4 + Math.random() * 5) * Math.min(2, Math.max(1, s)) };
+    return { x: c.x + Math.cos(a) * spread, y: c.y + Math.sin(a) * spread * 0.75, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.75, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.3, r: (4 + Math.random() * 5) * Math.min(2, Math.max(1, s)) };
   });
   flingBits(b, pieces, 40, 0.03, (ctx, p, a) => {   // (space has little weight)
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = a;
@@ -571,10 +596,10 @@ function spaceBursts(b, c, s) {
   });
 }
 
-/** Palkia's pearl glowing. */
-function drawPearl(ctx, palkia, k, frame) {
+/** Palkia's pearl glowing (p: where it is). */
+export function drawPearl(ctx, palkia, k, frame, p = pearlOf(palkia)) {
   if (k <= 0.01) return;
-  const s = Math.min(2.2, palkia.bodyH / 48), p = pearlOf(palkia), r = (2.4 + 1.6 * k + 0.6 * Math.sin(frame * 0.3)) * s;
+  const s = Math.min(2.2, palkia.bodyH / 48), r = (2.4 + 1.6 * k + 0.6 * Math.sin(frame * 0.3)) * s;
   glow(ctx, p.x, p.y, r * 7, [255, 140, 220], 0.5 * k);
   ctx.fillStyle = rgba(SPACE_PALE, 0.9 * k); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
   sparkle(ctx, p.x, p.y, r * 2.6, frame * 0.04, 0.8 * k);
@@ -589,7 +614,7 @@ function drawRend(ctx, st, s, frame) {
 }
 
 /** Space round the foe swells like a lens and shows its lines, a globe turning. */
-function drawGlobe(ctx, c, r, k, spin, frame) {
+export function drawGlobe(ctx, c, r, k, spin, frame) {
   shiftSpace(ctx, cx => cx.arc(c.x, c.y, r * 0.96, 0, TAU), 0, 0, 1 + 0.07 * k * (1 + 0.3 * Math.sin(frame * 0.25)), c.x, c.y);
   ctx.save();
   const tint = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
@@ -626,7 +651,7 @@ function drawBlade(ctx, blade, s) {
 }
 
 /** A cut through space: first a flash of a line, then the two sides slip along it and it opens on the void, stars in it. */
-function drawCut(ctx, cut, s) {
+export function drawCut(ctx, cut, s) {
   const dx = Math.cos(cut.ang), dy = Math.sin(cut.ang), nx = -dy, ny = dx, L = cut.len, open = Math.min(cut.open, 1.5);
   const at = (u, v) => [cut.x + dx * L * u + nx * v, cut.y + dy * L * u + ny * v];
   const width = u => open * L * 0.16 * (1 - u * u) ** 0.8;
