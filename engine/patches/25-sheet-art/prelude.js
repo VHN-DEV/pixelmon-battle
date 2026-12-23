@@ -11,6 +11,8 @@
 const PB_EXTRA_POSES = {
   '0249': '0249s', // Lugia: tools/sprites/lugia-smash.js
   '0249-0001': '0249-0001s', // Shadow Lugia
+  '0150': '0150s', // Mewtwo: tools/sprites/mewtwo-smash.js
+  '0150-0003': '0150-0003s', // Shadow Mewtwo
 };
 
 /**

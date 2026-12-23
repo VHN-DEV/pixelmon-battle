@@ -1,4 +1,4 @@
-// Cuts the effects of Lugia's own moves out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in docs/battle, not in
+// Cuts the effects of Lugia's own moves out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in docs/smash, not in
 // git; see lugia-smash.js, which cuts its poses) into an atlas for engine patch 21-lugia-moves:
 //   aeroblast: its Final Smash beam (Tera Blast): the sparkle that gathers at the mouth (spark), the burst at the mouth as it fires
 //              (start), the beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading
@@ -20,7 +20,7 @@ const { shrink } = require('./sheets');
 const { LARGE_SCALE, learnColours } = require('./lugia-smash-colours');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const SHEET = path.join(ROOT, 'docs/battle/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
+const SHEET = path.join(ROOT, 'docs/smash/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
 const OUT = path.join(ROOT, 'public/assets/fx/lugia-smash');
 const BACKGROUND = [145, 142, 255];
 const ATLAS_W = 512;
