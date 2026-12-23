@@ -257,12 +257,15 @@ const PB_FLOOD_TILES = {
     return { wide, high, at, frozenAt: Uint8Array.from(thread, (_, i) => PB_FROZEN_AT + PB_FREEZE_TAKES * ofPlate(i, 141)), toX, toY };
   },
 };
-/** Makes the next of the tiles (each takes some milliseconds: one a frame, while the user of the first Surf gathers its wave). Whether all are there. */
+/** Makes the next of the tiles, which takes up to a tenth of a second. Whether all are there. */
 function pbLayTiles() {
   const next = Object.keys(PB_FLOOD_TILES).find((name) => !pbFloodTiles[name]);
   if (next) pbFloodTiles[next] = PB_FLOOD_TILES[next]();
   return !next;
 }
+/** They are made while the page has nothing to do; what is not there at the first Surf (Safari does not tell) is made then, one a frame, as its wave gathers. */
+const pbLayTilesAtRest = () => pbLayTiles() || requestIdleCallback(pbLayTilesAtRest);
+globalThis.requestIdleCallback?.(pbLayTilesAtRest);
 
 /** The values between keys [tick, value], one a tick. */
 const pbByTick = (keys) =>
