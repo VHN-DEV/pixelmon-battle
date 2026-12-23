@@ -16,11 +16,12 @@ const ENGINE = {
   *K(ticks) {
     for (let t = 0; t < ticks; t++) yield;
   },
+  pbPacked: () => 0,
   pbVisual2D() {}, // (the picture of the ice: only in a browser)
 };
 const { PbWaveFrost, pbRideIce, pbIceStrikes, pbIceTouches, pbIceAnswer } = new Function(
   ...Object.keys(ENGINE),
-  `${sourceOf('10-orb-clash/prelude.js')}\n${sourceOf('09-water-moves/frozen-wave.js').replace(/\.map\(\(rgb\) => pbPacked.*\n/, ';\n')}
+  `${sourceOf('10-orb-clash/prelude.js')}\n${sourceOf('09-water-moves/frozen-wave.js')}
   return { PbWaveFrost, pbRideIce, pbIceStrikes, pbIceTouches, pbIceAnswer };`,
 )(...Object.values(ENGINE));
 
