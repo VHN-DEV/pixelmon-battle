@@ -24,6 +24,7 @@ import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js'
 import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves } from '/offline/js/form-moves.js';
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
+import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
 import { hoopaScene } from '/offline/js/scene-hoopa.js';
@@ -1116,6 +1117,7 @@ async function startBattle() {
     : places ? [{ ...me, side: 0, slots: [0] }, ...drawn.map((mons, i) => bot(i, mons, seatOfBot(line, i)))]
     : fmt === 'ffa' ? [{ ...me, ffa: true }, bot(0, foe, { ffa: true }), bot(1, drawn[1], { ffa: true }), bot(2, drawn[2], { ffa: true })]
     : [me, bot(0, foe)];
+  for (const t of teams) t.balls = t.mons.map(k => ballFor(INFO[k]));
   for (const t of teams) { t.pmdStones = (t.gimmicks || []).filter(m => isPmdStone(m.form)); t.gimmicks = (t.gimmicks || []).filter(m => !isPmdStone(m.form)); }
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
