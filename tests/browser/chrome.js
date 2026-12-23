@@ -14,6 +14,7 @@ const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ];
 const PAGE_LOAD_TIMEOUT_MS = 60_000;
+const PROFILE_PREFIX = 'pixelmon-battle-chrome-';
 
 /** One DevTools connection: numbered requests and their replies, plus event listeners. */
 class DevToolsConnection {
@@ -108,11 +109,34 @@ class BrowserPage {
   }
 }
 
+function isProcessRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+/** Removes the profiles of runs that were stopped before close(). A profile's name holds the pid of the run that made it. */
+function removeAbandonedProfiles() {
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    const pid = name.startsWith(PROFILE_PREFIX) && /^(\d+)-/.exec(name.slice(PROFILE_PREFIX.length))?.[1];
+    if (!pid || isProcessRunning(Number(pid))) continue;
+    try {
+      fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+    } catch {
+      // the stopped run's Chrome is still open and holds its files: a later run removes them
+    }
+  }
+}
+
 /** Starts headless Chrome with a throw-away profile. Call close() when done. */
 async function launchChrome({ width = 1280, height = 800 } = {}) {
   const executable = CHROME_CANDIDATES.find((candidate) => candidate && fs.existsSync(candidate));
   if (!executable) throw new Error('Chrome not found: set CHROME_PATH to its executable');
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelmon-battle-chrome-'));
+  removeAbandonedProfiles();
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), `${PROFILE_PREFIX}${process.pid}-`));
   const chrome = spawn(
     executable,
     [
@@ -123,6 +147,9 @@ async function launchChrome({ width = 1280, height = 800 } = {}) {
       '--no-first-run',
       '--no-default-browser-check',
       '--mute-audio',
+      // a new profile would download Chrome's components (some 100 MB) and leave their packages in the temp folder
+      '--disable-component-update',
+      '--disable-background-networking',
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
