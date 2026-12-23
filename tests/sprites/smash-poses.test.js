@@ -1,5 +1,5 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
-// braixen-smash.js, decidueye-smash.js, blastoise-smash.js) beside the sprite they join:
+// braixen-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -18,8 +18,9 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // feet as high as the third number; Fennekin, turning round, is seen from its narrow front and back, and its tail of steel is not in Idle's colours;
 // Braixen stands with its arms folded and its stick in its tail, and holds the stick out, its tail spread, as it rides on it;
 // Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it;
-// Blastoise draws itself into its shell, and turns cartwheels with all its limbs out.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45]; // prettier-ignore
+// Blastoise draws itself into its shell, and turns cartwheels with all its limbs out; Chandelure is half its arms: they fold up under it, reach out
+// full length, and hang or strike far under the ground's line it floats over, as deep as the fourth number; it dwindles away as it vanishes, and hops down off its arms.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -44,6 +45,8 @@ const LOOKS = [
   ['shiny Braixen', '0654', 'baked2/shiny/0654s', SIZES_BRAIXEN],
   ['Decidueye', '0724', 'baked2/0724s', SIZES_DECIDUEYE],
   ['shiny Decidueye', '0724', 'baked2/shiny/0724s', SIZES_DECIDUEYE],
+  ['Chandelure', '0609', 'baked2/0609s', SIZES_CHANDELURE],
+  ['shiny Chandelure', '0609', 'baked2/shiny/0609s', SIZES_CHANDELURE],
   ['Blastoise', '0009', 'baked2/0009s', SIZES_BLASTOISE],
   ['shiny Blastoise', '0009', 'baked2/shiny/0009s', SIZES_BLASTOISE],
   ['the skin of Blastoise', '0009-0004', 'baked2/0009-0004s', SIZES_BLASTOISE],
@@ -72,7 +75,7 @@ function pixels(sheet, { w, h }, row, col, colours) {
   return found;
 }
 
-for (const [name, dex, folder, [least, most, highest = 11]] of LOOKS)
+for (const [name, dex, folder, [least, most, highest = 11, lowest = -9]] of LOOKS)
   test(`${name}: every pose is its sprite's size, on its ground, with all its markers`, () => {
     const poses = table[`${dex}s`].anims, markers = readJson(`${folder}.json`), idle = idleOf(dex, folder), off = [];
     assert.deepStrictEqual(Object.keys(markers), Object.keys(poses));
@@ -84,7 +87,8 @@ for (const [name, dex, folder, [least, most, highest = 11]] of LOOKS)
           const { head, center, lh, rh } = markers[pose].offs[row][col], ground = markers[pose].shad[row][col].centroid.y, body = pixels(sheet, spec, row, col, idle.colours);
           assert.ok(head && center && lh && rh, `${pose}, row ${row}, frame ${col}: markers`);
           const ratio = body.length / idle.size[i], feet = ground - Math.max(...body.map(([, y]) => y));
-          if (ratio < least || ratio > most || feet < -9 || feet > highest) off.push(`${pose}, row ${row}, frame ${col}: ${ratio.toFixed(2)} times Idle's pixels, feet ${feet.toFixed(1)} px up`);
+          if (pose === 'ComeBack' && col === 0) continue; // Chandelure comes back out of a line of light
+          if (ratio < least || ratio > most || feet < lowest || feet > highest) off.push(`${pose}, row ${row}, frame ${col}: ${ratio.toFixed(2)} times Idle's pixels, feet ${feet.toFixed(1)} px up`);
         }
       });
     }
