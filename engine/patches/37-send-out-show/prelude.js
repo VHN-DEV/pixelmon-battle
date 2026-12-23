@@ -31,6 +31,8 @@ const PB_SEND_OUT_RED = [255, 64, 48];
  * 26's edge) and above the name, canvas px; and the closest the camera goes (canvas px for one px of the arena), so a small Pokémon
  * is not blown up into blocks. */
 const PB_SEND_OUT_FILL = { w: 0.7, top: 20, aboveName: 64, zoom: 12 };
+/** How far past the arena's edges the close-up may look, arena px: the engine paints 360 there, and nothing after. */
+const PB_SEND_OUT_PAST_EDGE = { side: 340, top: 340, bottom: 340 };
 /** The beam's strokes, canvas px whatever the zoom: glow, body, white-hot core. */
 const PB_SEND_OUT_BEAM_PX = [34, 16, 6];
 /** Where the name stands, as a share of the battle area's height from its top. */
@@ -260,7 +262,8 @@ function pbSendOutCamera(b, area) {
   if (!show || !(show.stage === 'send' || show.stage === 'hold') || b.over || b.camScript) return false;
   const side = show.order[show.turn],
     isEntering = show.stage === 'send' && b.teams.some((team) => team.side === side && team.mons[0].pbEntryView),
-    boxes = [];
+    boxes = [],
+    shown = [];
   for (const team of b.teams) {
     if (team.side !== side || team.rkGhost) continue;
     const mon = b.fighters[team.fi ?? team.side];
@@ -268,6 +271,7 @@ function pbSendOutCamera(b, area) {
       body = out ? mon : team.mons[0],
       at = out ? { x: mon.x, y: mon.y - Math.max(0, mon.z) } : team.spawn;
     if (!at || !body) continue;
+    shown.push(body);
     if (body.pbEntryView) {
       boxes.push(body.pbEntryView);
       continue;
@@ -284,9 +288,9 @@ function pbSendOutCamera(b, area) {
   // between the HP plates and the name
   const top = area.y + PB_CAMERA_EDGES.top + PB_SEND_OUT_FILL.top,
     bottom = area.y + area.h * PB_SEND_OUT_NAME_AT - PB_SEND_OUT_FILL.aboveName;
-  const zoom = Math.min((area.w * PB_SEND_OUT_FILL.w) / (x1 - x0), (bottom - top) / (y1 - y0), PB_SEND_OUT_FILL.zoom);
-  const x = (x0 + x1) / 2,
-    y = (y0 + y1) / 2 - ((top + bottom) / 2 - area.cy) / zoom;
+  const nearest = pbCameraNearest(F0, b, shown, PB_CAMERA_NEAREST.sendOut);
+  const zoom = Math.min((area.w * PB_SEND_OUT_FILL.w) / (x1 - x0), (bottom - top) / (y1 - y0), PB_SEND_OUT_FILL.zoom, nearest);
+  const [x, y] = pbCameraKeepIn(b, area, zoom, (x0 + x1) / 2, (y0 + y1) / 2 - ((top + bottom) / 2 - area.cy) / zoom, PB_SEND_OUT_PAST_EDGE);
   const cam = b.cam;
   cam.zoom = cam.zoom > 0 ? cam.zoom * Math.exp(Math.log(zoom / cam.zoom) * 0.1) : zoom;
   cam.x += (x - cam.x) * 0.12;

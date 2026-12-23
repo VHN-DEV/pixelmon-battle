@@ -57,7 +57,7 @@ export const FIELDS = {
 
 /** The rules' numbers (ticks: 60 a second). */
 export const FIELD_RULES = {
-  hopRangePx: 100,              // the farthest gap of water or lava a Pokémon that cannot cross it hops over
+  hopRangePx: 100,              // the farthest gap of water or lava a Pokémon that cannot cross it hops over (more on a bigger floor: hopStretch)
   hopLiftSpeed: 5,              // the hop's upward speed (the engine's gravity: 0.3 a tick), so about 33 ticks in the air
   hopCooldownTicks: 24,
   flounderSpeedPx: 1.6,         // how fast one thrown in the water or lava gets back to the shore, px a tick

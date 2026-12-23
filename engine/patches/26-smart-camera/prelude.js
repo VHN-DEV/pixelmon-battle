@@ -17,28 +17,48 @@ var PB_CAMERA = { pad: 80, hard: 14, wide: 1.2, dead: 0.08, deadPx: 30, out: 0.1
 var PB_CAMERA_EDGES = { side: 40, top: 246, bottom: 30 };
 /** The closest it goes in, canvas px for one px of the arena: on the wide canvas (1920 px), and on the upright one (1080 px). */
 var PB_CAMERA_CLOSEST = { wide: 5.5, upright: 4.5 };
-/** The tallest Pokémon out fills at most this much of the safe frame's height, so a giant is seen whole with room round it. */
-var PB_CAMERA_TALLEST_SHARE = 0.4;
+/**
+ * How near a big Pokémon is seen, in the battle and in the close-up of one sent out (patch 37). share: the most of the safe frame's
+ * height the tallest one out takes, so a giant is seen whole with room round it; block: the biggest one pixel of its sprite may look,
+ * canvas px, for a big Pokémon is a sprite drawn larger, and from as close as a small one it is all blocks.
+ */
+var PB_CAMERA_NEAREST = { battle: { share: 0.3, block: 7 }, sendOut: { share: 0.5, block: 12 } };
 /** The room kept round the Pokémon (PB_CAMERA.pad) is at most this much of the safe frame's height: a low canvas has little to give. */
 var PB_CAMERA_PAD_SHARE = 0.1;
 /** How much of the stands the shot may show past the arena's edges, in arena px: at the sides and below, and above (clear of the plates). */
 var PB_CAMERA_PAST_EDGE = { side: 40, top: 50, bottom: 24 };
 
 /**
- * The camera's settings on a canvas, whatever its shape: PB_CAMERA with the safe frame, and zMax, how close it may go in: as close as
- * it goes, or less when a big Pokémon is out.
+ * The closest the camera goes to the Pokémon in the shot, the biggest one deciding; never so far that it shows more than the arena.
+ * @param {{ W: number, H: number }} layout  the canvas's size (the engine's F0)
+ * @param {{ W: number, H: number }} arena   the arena's size (the battle)
+ * @param {Array<{ scale: number, bodyH: number }>} shown  the Pokémon: how many times larger than its sprite each is drawn, and its height
+ * @param {{ share: number, block: number }} nearest  one of PB_CAMERA_NEAREST
+ * @returns {number} canvas px for one px of the arena
+ */
+function pbCameraNearest({ W, H }, arena, shown, { share, block }) {
+  let { side, top, bottom } = PB_CAMERA_PAST_EDGE, high = H - PB_CAMERA_EDGES.top - PB_CAMERA_EDGES.bottom;
+  let wholeArena = Math.max(W / (arena.W + 2 * side), high / (arena.H + top + bottom));
+  return Math.max(wholeArena, Math.min(...shown.map(({ scale, bodyH }) => Math.min(block / scale, (high * share) / bodyH))));
+}
+
+/**
+ * The camera's settings on a canvas, whatever its shape: PB_CAMERA with the safe frame, zMax, how close it may go in: as close as
+ * it goes, or less when a big Pokémon is out, and nearest, which the engine's own close-ups (a KO, a Mega Evolution) keep to as well.
  * @param {{ W: number, H: number, landscape: boolean }} layout  the engine's layout (F0): the canvas's size
- * @param {object} battle  the battle: fighters (bodyH: height in the arena, px; hidden: not out)
+ * @param {object} battle  the battle: W and H, the arena's size, fighters (bodyH: height in the arena, px; scale; hidden: not out)
  * @returns {object} cam12's settings (the engine's VMt)
  */
-function pbCameraSettings({ W, H, landscape }, { fighters }) {
+function pbCameraSettings({ W, H, landscape }, battle) {
   let { side, top, bottom } = PB_CAMERA_EDGES;
-  let high = H - top - bottom, tallest = Math.max(1, ...fighters.map((fighter) => (fighter && !fighter.hidden ? fighter.bodyH : 0)));
+  let out = battle.fighters.filter((fighter) => fighter && !fighter.hidden);
+  let high = H - top - bottom, nearest = pbCameraNearest({ W, H }, battle, out, PB_CAMERA_NEAREST.battle);
   return {
     ...PB_CAMERA,
     pad: Math.min(PB_CAMERA.pad, high * PB_CAMERA_PAD_SHARE),
     safe: { x0: side, x1: W - side, y0: top, y1: H - bottom },
-    zMax: Math.min(landscape ? PB_CAMERA_CLOSEST.wide : PB_CAMERA_CLOSEST.upright, (high * PB_CAMERA_TALLEST_SHARE) / tallest),
+    nearest,
+    zMax: Math.min(landscape ? PB_CAMERA_CLOSEST.wide : PB_CAMERA_CLOSEST.upright, nearest),
   };
 }
 
@@ -72,10 +92,10 @@ function pbArenaFrame({ W, H }) {
  * @param {number} zoom   canvas px for one px of the arena
  * @param {number} x      where the middle of the canvas would look, arena px
  * @param {number} y
+ * @param {{side: number, top: number, bottom: number}} [past]  how much may be seen past the arena's edges, arena px
  * @returns {[number, number]} that place, kept in
  */
-function pbCameraKeepIn({ W, H }, view, zoom, x, y) {
-  let { side, top, bottom } = PB_CAMERA_PAST_EDGE;
+function pbCameraKeepIn({ W, H }, view, zoom, x, y, { side, top, bottom } = PB_CAMERA_PAST_EDGE) {
   let within = (value, low, high) => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
   return [
     within(x, view.w / 2 / zoom - side, W + side - view.w / 2 / zoom),

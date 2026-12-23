@@ -1077,7 +1077,7 @@ async function startBattle() {
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
   if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena, all of it on the screen)
-    if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
+    teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = PHONE_UPRIGHT.matches;
   }
   // the cards turn over while the battle loads
@@ -1309,11 +1309,9 @@ function openRoyale() {
   location.href = '/royale.html';
 }
 
-// how much wider and deeper than the arena's own size a 2D battle's arena is (0.5: half as much again), for room to move in; the
-// smart camera (engine patch 26) keeps the Pokémon large on it
+// how much wider and deeper than the arena's own size a 2D battle's arena is (0.5: half as much again), for room to move in, in each of
+// its three sizes (engine patch 02: PB_ARENA_SIZES, by the tallest Pokémon); the smart camera (patch 26) keeps the Pokémon large on it
 const ARENA_GROWTH_2D = .5;
-// not these: the Lumiose Conference is that big already, and the others' floors are marked for their own size
-const OWN_SIZE_ARENAS = new Set(['lumiconf', 'lumiose', 'flarelabs', 'silph51']);
 // a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
 // The 2D canvas takes the stage's shape (16:9, or on a phone held upright all the room above the controls: main.css, flatview), so no

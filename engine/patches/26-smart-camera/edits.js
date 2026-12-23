@@ -15,6 +15,10 @@ module.exports = [
     replace: 'let f=t.zMax,u=null,c=this.pbSmartCam?h.concat(pbCameraExtras(this)):h.slice();',
   },
   {
+    find: 'z=Math.min(f,P(x,t.pad));this.cam12On||',
+    replace: 'z=Math.min(f,t.nearest??1/0,P(x,t.pad));this.cam12On||',
+  },
+  {
     // (pbCameraExtras instead: the place a Pokémon comes out at would have to be in the frame at once)
     find: 'if(this.teams&&!this.over)for(let E of this.teams){let D=this.fighters[E.side];E.ctl&&!o(D)',
     replace: 'if(this.teams&&!this.over&&!this.pbSmartCam)for(let E of this.teams){let D=this.fighters[E.side];E.ctl&&!o(D)',

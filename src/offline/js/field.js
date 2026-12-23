@@ -13,7 +13,7 @@
 // (where moves touch the ground), b.props.onFrost (slippery ground), b.sootoisle.isWater (the engine splashes on water instead of
 // cracking it), a fighter's underground flag (every hit but Earthquake's misses it), the Silver Conference's rocks (the boulders).
 import { ArenaAir, buildArenaGrid } from '/offline/js/arena-floor.js';
-import { BREAK, GROUND, buildFieldGrid, isLiquid } from '/offline/js/field-grid.js';
+import { BREAK, GROUND, buildFieldGrid, hopStretch, isLiquid } from '/offline/js/field-grid.js';
 import { canDive, canSwim, fliesOver, livesInWater, makesLand, runsOnWater, shunsWater, walksOnLava } from '/offline/js/field-fit.js';
 import { FIELDS, FIELD_RULES as RULES } from '/offline/js/field-data.js';
 import { FieldLiquid } from '/offline/js/field-liquid.js';
@@ -32,7 +32,7 @@ const GLIDE_HEIGHT = 12;
 const ENGINE_GRAVITY = 0.3;
 /** A hop lands this far past the edge of the far shore, px. */
 const HOP_OVERSHOOT_PX = 8;
-/** A hop farther than RULES.hopRangePx (from platform to platform on the water arena) rises this much faster for each px more. */
+/** A hop farther than RULES.hopRangePx (on a bigger floor, from platform to platform on the water arena) rises this much faster for each px more. */
 const LONG_HOP_LIFT = 0.018;
 /** One that lives in the water leaps from a platform back into it this fast upwards, px a tick. */
 const LEAP_ON_LIFT = 3.6;
@@ -338,7 +338,7 @@ class BattleField {
   tryHop(f, traits, state) {
     const speed = Math.hypot(f.mvx || 0, f.mvy || 0);
     if (f.action || speed < 0.35 || this.b.tick < (state.hopReadyAt || 0)) return false;
-    const dx = f.mvx / speed, dy = f.mvy / speed, { safe } = state, range = this.pool?.plan.hopRange ?? RULES.hopRangePx;
+    const dx = f.mvx / speed, dy = f.mvy / speed, { safe } = state, range = this.pool?.plan.hopRange ?? RULES.hopRangePx * hopStretch(this.grid.width, this.grid.height);
     const gap = this.grid.reachAcross(safe.x, safe.y, dx, dy, range, (kind, x, y) => this.mayStand(f, traits, kind, x, y));
     const aside = gap == null ? this.pool?.platformToward(safe.x, safe.y, dx, dy) : null;
     if (gap == null && !aside) return false;

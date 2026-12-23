@@ -10,8 +10,8 @@ const W = 960, H = 480;
 
 test('the water field: the trainers stand on islands, the middle is water with islands to hop', async () => {
   const { GROUND, buildFieldGrid } = await load('field-grid.js');
-  // where the Pokémon come out (Singles and Doubles) and the trainers stand, on the arena's own size, a 2D battle's and a giant's
-  for (const [width, height] of [[W / 2, H / 2], [W * 0.75, H * 0.75], [W, H]]) for (let seed = 0; seed < 40; seed++) {
+  // where the Pokémon come out (Singles and Doubles) and the trainers stand, on the arena's own size and a 2D battle's three
+  for (const [width, height] of [[W / 2, H / 2], [W * 0.75, H * 0.75], [W, H], [W * 1.25, H * 1.25]]) for (let seed = 0; seed < 40; seed++) {
     const grid = buildFieldGrid('water', width, height, seed);
     for (const [x, y] of [14, 70].flatMap(dx => [0.5, 0.3, 0.7].flatMap(part => [[dx, height * part], [width - dx, height * part]])))
       assert.strictEqual(grid.at(x, y), GROUND.LAND, `${width} x ${height}, seed ${seed}: ${x},${y}`);
@@ -23,6 +23,26 @@ test('the water field: the trainers stand on islands, the middle is water with i
   assert.ok(grid.depthAt(W * 0.5, 20) > 0);
   // the same seed lays the same field
   assert.deepStrictEqual(buildFieldGrid('water', W, H, 42).cells, grid.cells);
+});
+
+test('the water field: one that cannot swim hops from island to island to the other side, on each size of the floor', async () => {
+  const { GROUND, buildFieldGrid, hopStretch } = await load('field-grid.js');
+  const { FIELD_RULES } = await load('field-data.js');
+  for (const [width, height] of [[720, 360], [960, 480], [1200, 600], [405, 675], [675, 1125]]) for (let seed = 1; seed <= 6; seed++) {
+    const grid = buildFieldGrid('water', width, height, seed), range = FIELD_RULES.hopRangePx * hopStretch(width, height);
+    // the land in 12 px steps; from where a Pokémon comes out, on to every spot a hop reaches
+    const spots = [];
+    for (let y = 2; y < height; y += 12) for (let x = 2; x < width; x += 12) if (grid.at(x, y) === GROUND.LAND) spots.push([x, y]);
+    const upright = height > width, start = upright ? [width / 2, height - 80] : [70, height / 2], end = upright ? [width / 2, 80] : [width - 70, height / 2];
+    let edge = [start], left = spots;
+    while (edge.length && left.length) {
+      const isNear = ([x, y]) => edge.some(([ex, ey]) => Math.hypot(x - ex, y - ey) <= range);
+      const next = left.filter(isNear);
+      left = left.filter(spot => !next.includes(spot));
+      edge = next;
+    }
+    assert.ok(!left.some(([x, y]) => Math.hypot(x - end[0], y - end[1]) < 10), `${width} x ${height}, seed ${seed}: the foe's island is out of reach`);
+  }
 });
 
 test('moves change the floor: Ice freezes water, Fire melts it, Water cools lava, Groudon makes land', async () => {

@@ -20,7 +20,7 @@ module.exports = [
   },
   {
     name: '02-mon-size',
-    summary: 'Every Pokémon is drawn at its real height on one scale (1.7 m = 36 px), trainers to match, each as big as the anime draws it (equals alike); a ranked battle with one taller than 5 m gets an arena up to twice as big.',
+    summary: 'Every Pokémon is drawn at its real height on one scale (1.7 m = 36 px), trainers to match, each as big as the anime draws it (equals alike); every arena has three sizes, and the tallest Pokémon of a ranked battle picks the one it is fought on.',
     prelude: [fileOf('02-mon-size', 'heights.js'), fileOf('02-mon-size', 'prelude.js')],
     edits: require('./02-mon-size/edits'),
   },
@@ -349,5 +349,11 @@ module.exports = [
     summary: "The stadium's crowd is drawn from pictures of the stands, a few of them painted again each frame, instead of person by person.",
     prelude: [fileOf('50-quick-crowd', 'prelude.js')],
     edits: require('./50-quick-crowd/edits'),
+  },
+  {
+    name: '51-arena-sizes',
+    summary: 'Every arena looks right in each of its three sizes: those that set their things at fixed places (the Lumiose Conference, Lumiose City, Lysandre Labs, Silph Co., Cerise Island, the Battle Pyramid, Cyllage Gym) spread them over the bigger floor.',
+    prelude: [fileOf('51-arena-sizes', 'prelude.js')],
+    edits: require('./51-arena-sizes/edits'),
   },
 ];
