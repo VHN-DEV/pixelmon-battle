@@ -15,7 +15,7 @@ Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt
 | Nhóm | Cách di chuyển | Khai báo ở |
 |---|---|---|
 | Bay chủ động | Bay gần như cả trận, nhanh hơn 25%, bị đánh rớt được | Hệ Bay: tự động. Hệ khác: `PB_OTHER_FLIERS` trong `engine/patches/31-flight/prelude.js` |
-| Lơ lửng | Luôn cách mặt đất, tốc độ như đi bộ, không bao giờ bị đánh rớt | `FLOATERS`, `FLOATING_FORMS` trong `src/offline/js/hover.js` |
+| Lơ lửng | Luôn cách mặt đất, tốc độ như đi bộ, không bao giờ bị đánh rớt | `FLOATERS`, `FLOATING_FORMS` trong `src/offline/js/hover.js`; một dạng đứng trên đất trong khi các dạng khác lơ lửng: `STANDING_FORMS` |
 | Engine tự nâng | Như lơ lửng, độ cao riêng: Mewtwo, Mew, Rayquaza; Reshiram và Zekrom bay rồi đáp theo kịch bản riêng | Có sẵn trong engine (`hover`, `soar`), không sửa |
 | Đi bộ | Không rời mặt đất | Không cần khai báo. Hệ Bay mà đi bộ: `PB_GROUNDED` trong `31-flight/prelude.js` |
 | Bơi | Trên sân nước thì bơi hoặc lặn, trên cạn thì đi bộ | `src/offline/js/field-fit.js` (`canSwim`, `canDive`, `runsOnWater`) |
@@ -34,7 +34,7 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 | Engine tự nâng | Mewtwo, Mew, Rayquaza, Reshiram, Zekrom |
 | Lơ lửng | Celebi\*, Jirachi, Deoxys, Uxie, Mesprit, Azelf, Giratina Origin, Cresselia, Darkrai, Meloetta Aria, Diancie, Hoopa, Cosmog, Cosmoem, Necrozma, Eternatus, Regidrago, Calyrex, Chi-Yu, Pecharunt, Victini\*, Tapu Koko\*, Lele\*, Bulu\*, Fini\* |
 | Đi bộ, SV cho đứng trên phao | Zapdos Galar, Raikou, Entei, Regirock, Regice, Registeel, Groudon, Heatran, Regigigas, Shaymin Land, Cobalion, Terrakion, Virizion, Kyurem thường, Volcanion, Magearna, Zacian, Zamazenta, Kubfu, Urshifu, Regieleki, Glastrier, Spectrier, Calyrex Ice Rider\* |
-| Đi bộ, theo hình dáng và Pokédex | Xerneas, Zygarde, Type: Null, Silvally, Marshadow, Zeraora, Meltan, Melmetal, Meloetta Pirouette (múa trên đất), Miraidon (game chỉ có dạng Low Power), Ting-Lu, Wo-Chien, Chien-Pao, Munkidori, Ogerpon, Terapagos, Genesect |
+| Đi bộ, theo hình dáng và Pokédex | Xerneas, Zygarde, Type: Null, Silvally, Marshadow, Zeraora, Meltan, Melmetal, Meloetta Pirouette (múa trên đất), Miraidon (game chỉ có dạng Low Power), Ting-Lu, Wo-Chien, Chien-Pao, Munkidori, Ogerpon, Terapagos, Genesect; Mega Mewtwo X (Pokédex: chạy 100 m trong 2 giây; trên sân nước nó lướt qua mặt nước) |
 | Bơi | Kyogre, Phione, Manaphy; Keldeo và Suicune chạy trên mặt nước; Koraidon |
 
 \* Lugia: SV cho nó bơi, nhưng nó hệ Bay và phim thứ hai cho nó vừa bay vừa lặn, nên trên cạn thì bay, trên sân nước thì lặn. Yveltal, Celebi, Victini và bốn Tapu không có ở SV: Yveltal hệ Bay, có cánh; các con còn lại nổi trên không trong game gốc của chúng. Necrozma Dusk Mane và Dawn Wings mang thân Solgaleo và Lunala nên bay như hai con đó. Calyrex Ice Rider cưỡi Glastrier nên đi bộ, dù Calyrex một mình thì lơ lửng (`STANDING_FORMS` trong `hover.js`).

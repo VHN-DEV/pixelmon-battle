@@ -12,28 +12,17 @@
 // so Mewtwo neither swells nor shrinks as it goes from one to the other (tests/sprites/mewtwo-poses.test.js), and takes PMD's colours.
 //
 // Run from the repository root: node tools/sprites/mewtwo-smash.js   (it writes all of the above again each time)
-const fs = require('node:fs');
-const path = require('node:path');
-const { readPng } = require('./png');
-const { markerGrid } = require('./sheets');
-const { SHEETS } = require('./mewtwo-smash-sheets');
-const { ROOT, buildPose, cutPose, writeLooks } = require('./smash-poses');
+const { SHEETS, EYE, SHADOW_BODY, shadowColour, posesOf, pmdSprite } = require('./mewtwo-smash-sheets');
+const { buildPose, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.62;
 
 // The sheets' colours to PMD Mewtwo's. Any other is an effect's (sparks, auras, outlines), which the moves draw themselves, and is
 // dropped but for those of KEPT.
-const EYE = '135,63,135';
 const NORMAL = {
   '238,230,238': '255,255,255', '246,246,246': '255,255,255', '180,172,197': '215,223,223', '131,123,156': '151,159,167', '57,57,82': '71,103,111',
   '184,128,221': '215,151,223', '137,96,165': '175,111,183', '99,69,119': EYE, '70,48,84': '0,0,0', '0,0,0': '0,0,0', '140,83,141': EYE,
 }; // prettier-ignore
-const CRYSTAL = {
-  '253,202,108': '255,216,96', '255,204,111': '255,216,96', '253,162,66': '253,162,66', '255,165,69': '253,162,66',
-  '216,98,0': '203,115,52', '214,95,0': '203,115,52', '151,68,0': '151,68,0', '246,246,246': '255,255,255', '140,83,141': EYE,
-}; // prettier-ignore
-/** The Shadow sheet's greys, by their brightest channel, to PMD Shadow Mewtwo's. */
-const GREYS = [[77, '71,94,117'], [62, '60,74,98'], [50, '52,58,85'], [40, '41,48,66'], [28, '33,38,53'], [0, '0,0,0']]; // prettier-ignore
 /** Mewtwo's colours in PMD's shiny sheets, then those of its tail's trail (drawing). */
 const SHINY = new Map(Object.entries({
   '215,151,223': [184, 232, 88], '175,111,183': [144, 200, 64], '135,63,135': [88, 144, 32],
@@ -46,13 +35,8 @@ const DARK_CLAW = ['24,2,77', '44,6,46', '60,7,137', '106,78,93', '35,4,37', '50
 /** The eye's colours: its white, then its pupil's, plain or glowing. They are put back where the shrinking lost them. */
 const EYES = ['246,246,246', '140,83,141', '0,183,239', '215,0,0', '84,15,3', '237,128,253'];
 
-const isGrey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) <= 14 && Math.max(r, g, b) <= 110;
 /** What a sheet's colour ('r,g,b') becomes in a pose, or nothing. */
-function bodyColour(sheet, colour) {
-  if (sheet !== 'shadow') return NORMAL[colour];
-  const channels = colour.split(',').map(Number);
-  return CRYSTAL[colour] || (isGrey(...channels) ? GREYS.find(([from]) => Math.max(...channels) >= from)[1] : undefined);
-}
+const bodyColour = (sheet, colour) => (sheet === 'shadow' ? shadowColour(colour) : NORMAL[colour]);
 
 // Rows of the sheets, their boxes [x, y, w, h]. `base`: the y of the ground under the row. The normal sheet comes first, then the
 // Shadow's drawing of the same.
@@ -170,12 +154,12 @@ const POSES = {
   Win: { normal: WIN, shadow: S_WIN, ticks: [5, 5, 5, 5, 5, 5, 8, 6, 6, 6, 8, 6, 40], pmd: { anim: 'Rotate', frames: [0, 1, 2, 4, 6, 7, 0, 0, 0, 0, 0, 0, 0] } },
 };
 
-const BODY = new Set([...Object.values(NORMAL), ...Object.values(CRYSTAL), ...GREYS.map(([, colour]) => colour)]);
+const BODY = new Set([...Object.values(NORMAL), ...SHADOW_BODY]);
 const isBody = (colour) => BODY.has(colour);
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // prettier-ignore
 
 /**
- * A frame cut out of its sheet, in PMD's colours: its picture, and its eyes, [x, y, colour]. The tail's trail (`swoosh`: its boxes;
+ * A frame cut out of its sheet, in PMD's colours: its picture, and its eyes, [x, y, colour, PMD's colour]. The tail's trail (`swoosh`: its boxes;
  * `trail`: the crystal's colour where no outline is round it) keeps the sheet's colours but for one shade of blue, so that it is not
  * taken for the body.
  */
@@ -201,48 +185,13 @@ function drawing({ sheet, box: [x0, y0, w, h], swoosh = [], trail, keep = [] }) 
   return { img: { width: w, height: h, data }, eyes };
 }
 
-/**
- * The middle of a pose's trunk: the body's centroid, each pixel counting as much as the body is thick there, so that a tail or an arm
- * swung out does not shift Mewtwo.
- */
-function trunk({ w, h, body }) {
-  let layer = body, x = 0, y = 0, sum = 0;
-  while (layer.some(Boolean)) {
-    layer.forEach((on, i) => on && ((x += i % w), (y += Math.floor(i / w)), sum++));
-    const inside = layer;
-    layer = inside.map((on, i) => on && i % w > 0 && i % w < w - 1 && inside[i - 1] && inside[i + 1] && inside[i - w] && inside[i + w] ? 1 : 0);
-  }
-  return { x: x / sum, y: y / sum };
-}
-
-/** The head's pixels: a little behind and above the eye, or where none is seen (from behind) under the top of the body. */
-function head(px, w, h, { eye, left }) {
-  if (eye) return [[eye.x + (left ? 1.5 : -1.5), eye.y - 2]];
-  const top = [];
-  for (let i = 0; i < w * h && top.length < 12; i++) if (px[i * 4 + 3]) top.push([i % w, Math.floor(i / w) + 4]);
-  return top;
-}
-
-/** The poses of a row of frames. */
-function poses(frames, behind, { viewer }) {
-  return frames.map((frame) => {
-    const { img, eyes } = drawing(frame), small = (v) => Math.floor((v + 0.5) * SCALE);
-    const face = eyes.filter(([, y, colour]) => colour !== '0,183,239' || y < frame.box[3] * 0.35), mean = (i) => face.reduce((sum, e) => sum + e[i], 0) / face.length;
-    const eye = face.length ? { x: (mean(0) + 0.5) * SCALE, y: (mean(1) + 0.5) * SCALE } : null;
-    const pose = cutPose({ img, toColour: (colour) => colour, isBody, head }, [0, 0, img.width, img.height], { ...frame, base: frame.base - frame.box[1], scale: SCALE, eye });
-    for (const [x, y, colour, to] of [...eyes].sort((a, b) => EYES.indexOf(a[2]) - EYES.indexOf(b[2]))) pose.px.set([...to.split(',').map(Number), 255], (small(y) * pose.w + small(x)) * 4);
-    return { ...pose, centroid: trunk(pose), ...(viewer && eye && { head: { x: eye.x, y: eye.y - 2 } }) };
-  });
-}
+const poses = posesOf(drawing, { isBody, scale: SCALE, eyes: EYES });
 
 /** A look's sheets, built: `look` names its frames in POSES, `dex` its PMD sprite, which the poses join. */
 function build(look, dex) {
-  const species = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/adventure/anims.json'), 'utf8'))[dex];
-  const picture = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
-  const markers = (anim, kind) => markerGrid(picture(anim, kind), species.anims[anim].w, species.anims[anim].h);
-  const source = { poses, table: species.anims, pmdSheet: (anim) => picture(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: markers(anim, 'Offsets'), shad: markers(anim, 'Shadow') }) };
-  const built = Object.entries(POSES).map(([name, spec]) => buildPose(name, { ...spec, [spec.viewer ? 'viewer' : 'side']: spec[look] }, source));
-  return { dex: `${dex}s`, built, species };
+  const pmd = pmdSprite(dex);
+  const built = Object.entries(POSES).map(([name, spec]) => buildPose(name, { ...spec, [spec.viewer ? 'viewer' : 'side']: spec[look] }, { poses, ...pmd }));
+  return { dex: `${dex}s`, built, species: pmd.species };
 }
 
 const normal = build('normal', '0150');

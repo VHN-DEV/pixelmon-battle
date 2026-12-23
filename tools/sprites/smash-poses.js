@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
+const { enlarge } = require('./posing');
 const { editJson, shrink } = require('./sheets');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -66,7 +67,7 @@ function cutPose({ img, toColour, isBody, head }, [x0, y0, w, h], pose = {}) {
       if (colour) px.set([...colour.split(',').map(Number), 255], (y * w + x) * 4);
     }
   if (clean) keepLargest({ px, w, h });
-  if (scale !== 1) ({ px, w, h } = shrink({ px, w, h }, scale)), (rise = Math.round(rise * scale));
+  if (scale !== 1) ({ px, w, h } = (scale < 1 ? shrink : enlarge)({ px, w, h }, scale)), (rise = Math.round(rise * scale));
   const body = new Uint8Array(w * h);
   let sumX = 0, sumY = 0, count = 0, hand = null;
   for (let y = 0; y < h; y++)
@@ -197,4 +198,4 @@ function writeLooks(looks) {
   });
 }
 
-module.exports = { ROOT, smashSheet, cutPose, buildPose, writeLooks };
+module.exports = { ROOT, smashSheet, cutPose, buildPose, recolour, writeLooks };

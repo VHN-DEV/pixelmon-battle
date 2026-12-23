@@ -15,7 +15,7 @@ const LOOKS = [
 const NEW_MOVES = ['Psywave', 'Teleport', 'Disable'];
 /** Those that land one blow up close. */
 const BLOWS = ['Thunder Punch', 'Fire Punch', 'Ice Punch', 'Drain Punch', 'Iron Tail', 'Zen Headbutt'];
-const FORMS = ['mewtwo', 'mewtwoshadow', 'mewtwoarmored', 'mewtwocloak', 'mewtwomegax', 'mewtwomegay'];
+const FORMS = ['mewtwo', 'mewtwoshadow', 'mewtwoarmored', 'mewtwocloak', 'mewtwomegax', 'mewtwomegay', 'mewtwomegaxshadow', 'mewtwomegayshadow'];
 
 // Runs inside the page (sent as source text).
 async function setUpPage(forms) {
@@ -190,7 +190,7 @@ test("Mewtwo's moves", { timeout: 600000 }, async (t) => {
           assert.deepEqual(told, now, `${form}: the pool tells what ${name} is`);
           if (now[3] > 0 && name !== 'Future Sight') assert.ok(damage > 0, `${form}: ${name} deals damage`);
           // (these have none of the sheets' poses)
-          if (BLOWS.includes(name) && ['mewtwoarmored', 'mewtwocloak', 'mewtwomegax'].includes(form)) assert.equal(struck[1], struck[2], `${form}: ${name} lands as its ${struck[0]} strikes`);
+          if (BLOWS.includes(name) && ['mewtwoarmored', 'mewtwocloak'].includes(form)) assert.equal(struck[1], struck[2], `${form}: ${name} lands as its ${struck[0]} strikes`);
         }
       }
     });

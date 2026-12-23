@@ -1,5 +1,6 @@
 // Engine patch 54-mewtwo-moves: Mewtwo's basic attacks, the close combat its sheets draw (when it strikes, dashes in and dodges: patch
 // 24-basic-attacks). Its palm, tail, claws and kicks, bursts of its power, and lightning round its body; and it dodges by blinking away.
+// So do its Mega Evolutions, with the few blows drawn of them.
 
 /** A burst of its power at `at`, on the ground. */
 function pbMtGroundBurst(b, f, at) {
@@ -42,4 +43,14 @@ function* pbMtBlinkAway(f, run, blink) {
 }
 
 const PB_MT_BASIC = { strikes: PB_MT_STRIKES, reach: 44, quick: { dodge: pbMtBlinkAway, 'dash-in': 'Drift', chase: 'PsyLunge' } };
+const pbMtStrike = (name) => PB_MT_STRIKES.find(({ anim }) => anim === name);
+const PB_MT_MEGA_BASIC = {
+  ...PB_MT_BASIC,
+  strikes: [
+    { ...pbMtStrike('PsiPalm'), hits: [[1, 0.4, 0.8], [4, 0.6, 2.4]] }, // (their palm is out twice)
+    { anim: 'PalmThrust', type: 'fighting', power: 40, hits: [[4, 1, 3.8]], push: true },
+    pbMtStrike('BodySpark'),
+  ],
+}; // prettier-ignore
 Object.assign(PB_BASIC_ATTACKS, { '0150': PB_MT_BASIC, '0150-0003': PB_MT_BASIC });
+for (const dex of ['0150-0001', '0150-0002', '0150-0004', '0150-0008']) PB_BASIC_ATTACKS[dex] = PB_MT_MEGA_BASIC;

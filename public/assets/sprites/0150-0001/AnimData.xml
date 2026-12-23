@@ -27,22 +27,6 @@
 			</Durations>
 		</Anim>
 		<Anim>
-			<Name>Walk</Name>
-			<Index>1</Index>
-			<FrameWidth>64</FrameWidth>
-			<FrameHeight>88</FrameHeight>
-			<Durations>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-				<Duration>4</Duration>
-			</Durations>
-		</Anim>
-		<Anim>
 			<Name>Attack</Name>
 			<Index>2</Index>
 			<FrameWidth>120</FrameWidth>
@@ -221,6 +205,22 @@
 				<Duration>2</Duration>
 				<Duration>2</Duration>
 				<Duration>2</Duration>
+			</Durations>
+		</Anim>
+		<Anim>
+			<Name>Walk</Name>
+			<Index>12</Index>
+			<FrameWidth>64</FrameWidth>
+			<FrameHeight>88</FrameHeight>
+			<Durations>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
+				<Duration>4</Duration>
 			</Durations>
 		</Anim>
 	</Anims>

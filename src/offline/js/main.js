@@ -98,8 +98,10 @@ const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn
 let SIZE = 3;
 // stone: the members holding a Mega Stone, an Orb or Max Soup (key → the form it takes: '' its Mega, 'alt' its other one, 'gmax')
 const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
-// what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species)
-const worn = k => (team.skin[k] && !(k in team.stone) ? team.skin[k] : k);
+// the Mega form its stone gives a member in the look of its skin (Shadow Mewtwo: Shadow Mega Mewtwo X and Y); most skins have none
+const skinMegaOf = k => isPmdStone(team.stone[k]) && (SKINS[team.stone[k].slice(4)] || []).find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
+// what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species) its skin has no form for
+const worn = k => (team.skin[k] && (!(k in team.stone) || skinMegaOf(k)) ? team.skin[k] : k);
 // The items that turn a Pokémon in battle, as in the games: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), Max
 // Soup (G-Max); Ash-Greninja's Battle Bond as one too. A member holds one in its item place; a team brings any number of them, apart
 // from the other items' limit; in battle a button turns the one out, once each
@@ -133,7 +135,7 @@ const megaLabelOf = k => INFO[k].name.match(/\((Mega[^)]*)\)/)?.[1] || 'Mega';
 const pmdMegasOf = k => (INFO[k] && !megaCard(k) && PMD_MEGAS[BASE[INFO[k].skinOf || k]]) || [];
 const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
 // the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
-const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: team.stone[k] } : {} }] : []);
+const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: skinMegaOf(k) ? `pmd:${skinMegaOf(k)}` : team.stone[k] } : {} }] : []);
 // a bot's: each member that has a stone holds one (of two or three, one at random); the engine's bot uses it (H51 megaAfter: sooner by level)
 const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1)[0]; return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; });
 // Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (its moves change with
@@ -619,7 +621,7 @@ function drawArtTab(body, sub, opts) {
   };
   draw();
 }
-const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${k in team.stone ? ' · đang cầm đá nên vào trận bằng hình gốc' : ''}`,
+const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${k in team.stone && !skinMegaOf(k) ? ' · đang cầm đá nên vào trận bằng hình gốc' : ''}`,
   [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
     pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })));
 const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,

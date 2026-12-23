@@ -24,8 +24,9 @@ const FLOATERS = new Set([
 /** Single forms that float when the species' other forms stand: Giratina's Origin Forme, Meloetta's Aria Forme. */
 const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648']);
 
-/** Single forms that stand when the species' other forms float: Calyrex on Glastrier, the Ice Rider. */
-const STANDING_FORMS = new Set(['0898-0001']);
+/** Single forms that stand when the species' other forms float: Mega Mewtwo X, all muscle, which "can sprint a hundred meters in two
+ *  seconds flat" (Pokédex), and Shadow Mewtwo's; Calyrex on Glastrier, the Ice Rider. */
+const STANDING_FORMS = new Set(['0150-0001', '0150-0004', '0898-0001']);
 
 /** How high they float, px (the engine's own floaters: Mew 10, Castform 10, Claydol 8), and for a big one the share of its body that
  *  shows it is off the ground (Giratina's Origin Forme, Eternatus; a flier's is 0.4: engine patch 31-flight). */

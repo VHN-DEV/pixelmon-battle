@@ -435,6 +435,7 @@ function side(sprite, shinySprite, spot, count) {
       ground: at(ground),
       looks: { normal: look(frames[i]), ...(shiny ? { shiny: look(shiny.frames[i]) } : {}) },
       marks: Object.fromEntries(Object.entries(marks).map(([key, p]) => [key, at(p)])),
+      isStep: sprite.areSteps,
     };
   };
   return { body, ms, drawn: chosen.map((i) => still(i, false)), turned: chosen.map((i) => still(i, true)) };
@@ -456,33 +457,46 @@ function commonShadow() {
 
 function make(folder, id) {
   const { dex, mouth, noBack } = SPRITES[id],
-    sprite = readSprite(folder, 'front', id),
-    front = side(sprite, readSprite(folder, 'front-shiny', id), mouth[0]);
-  const backs = noBack ? null : readSprite(folder, 'back', id),
-    back = backs && side(backs, readSprite(folder, 'back-shiny', id), mouth[1], front.drawn.length);
+    read = (from) => readSprite(folder, from, id);
+  writeSheets(id, { dex, mouth, front: read('front'), frontShiny: read('front-shiny'), ...(noBack ? {} : { back: read('back'), backShiny: read('back-shiny') }) });
+}
+
+/**
+ * Writes a Pokémon's sheets, their AnimData.xml and their table in anims.json out of its front and back sprites (as readSprite gives
+ * them; back: null where there is none).
+ * @param {string} id  its name, for the log
+ * @param {{ dex: string, mouth: number[][], front: object, frontShiny?: object, back?: object, backShiny?: object, only?: string[] }} look
+ *   dex, mouth: as in SPRITES; front.areSteps: its frames are the 8 of its walk (posing.js); only: just these of its animations, the others
+ *   stay as they are
+ */
+function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, backShiny, only }) {
+  const front = side(sprite, frontShiny, mouth[0]),
+    back = backs && side(backs, backShiny, mouth[1], front.drawn.length);
   // front sprites look down to the left, back ones up to the right (rows: down, then on to the right, round to down-left)
   const away = back || { drawn: front.turned, turned: front.drawn };
   const rows = [front.drawn, front.turned, front.turned, away.drawn, away.drawn, away.turned, front.drawn, front.drawn];
   const { size, feet } = front.body,
     count = front.drawn.length,
     ticks = Math.max(2, Math.round((front.ms * TICKS) / count));
-  const anims = makeAnimations(dex, rows, { size, shadow: commonShadow(), loop: { durations: Array(count).fill(ticks) } });
+  // (a lone drawing breathes: posing.js)
+  const anims = makeAnimations(dex, rows, { size, shadow: commonShadow(), loop: count > 1 ? { durations: Array(count).fill(ticks) } : null, only });
   // (the engine's shadow: 6 + 3 x shadowSize px to each side)
   const shadowSize = Math.max(0, Math.round((feet.wide * 0.42 - 6) / 3)),
     file = path.join(PUBLIC, 'assets/sprites', dex, 'AnimData.xml');
-  fs.writeFileSync(
-    file,
-    `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${Math.min(2, shadowSize)}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
-  );
+  if (!only)
+    fs.writeFileSync(
+      file,
+      `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${Math.min(2, shadowSize)}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
+    );
   for (const [name, anim] of Object.entries(anims)) addToAnimData(file, name, anim);
   const table = path.join(PUBLIC, 'adventure/anims.json'),
     all = JSON.parse(fs.readFileSync(table, 'utf8'));
-  all[dex] = { shadowSize, anims };
+  all[dex] = only ? { ...all[dex], anims: { ...all[dex].anims, ...anims } } : { shadowSize, anims };
   fs.writeFileSync(table, JSON.stringify(all));
   console.log(`${id} ${dex}: ${size} px tall, ${count} frames of ${ticks} ticks, shadow ${shadowSize}${back ? '' : ', no back'}`);
 }
 
-module.exports = { SPRITES, readSprite, coloursOf };
+module.exports = { SPRITES, readSprite, coloursOf, writeSheets };
 if (require.main === module) {
   const [folder, ...ids] = process.argv.slice(2);
   for (const id of ids.length ? ids : Object.keys(SPRITES)) make(folder, id);

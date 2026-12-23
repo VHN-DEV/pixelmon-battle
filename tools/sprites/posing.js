@@ -1,6 +1,7 @@
 // Battle animations for a Pokémon nobody has drawn them for, made out of the drawings there are of it (one standing frame a direction, or a
 // short loop): the drawing leans, sinks, leaps and lunges as Pokémon Mystery Dungeon sprites do, frame for frame at their pace.
-// Used by idle-only.js (Pokémon whose PMD sheets stop at Idle) and showdown.js (Pokémon there are only front and back sprites of).
+// Used by idle-only.js (Pokémon whose PMD sheets stop at Idle), showdown.js (Pokémon there are only front and back sprites of) and
+// mewtwo-megas.js.
 //
 // It writes what the engine reads (SpriteCollab's format):
 //   normal: public/assets/sprites/<dex>/<Anim>-Anim / -Offsets / -Shadow.png, AnimData.xml; the caller adds the table to anims.json
@@ -32,6 +33,7 @@ const SMOOTH = 8; // a drawing is turned from one this many times as large, or i
  * @property {{ normal: Uint8Array, shiny?: Uint8Array }} looks  RGBA, the same drawing in its colours
  * @property {{ x: number, y: number }} ground  where it touches the ground: its shadow's middle
  * @property {{ center: Point, head: Point, lh: Point, rh: Point }} marks  its body's middle, its mouth (moves come out there), its hands
+ * @property {boolean} [isStep]  a step of its walk, shown as it is drawn: nothing is done to it
  */
 /**
  * What is done to a drawing. lean: degrees towards the foe (back when negative). sink: rows taken out of its legs, px. stretch: its height,
@@ -77,6 +79,20 @@ function places(still, scale) {
     kept.set(still, grid);
   }
   return kept.get(still);
+}
+
+/** A picture (px: RGBA, w, h) `by` times as large, its edges kept sharp. */
+function enlarge({ px, w, h }, by) {
+  const large = places({ w, h, looks: { normal: px } }, SMOOTH),
+    out = { px: null, w: Math.round(w * by), h: Math.round(h * by) },
+    at = (v) => Math.floor(((v + 0.5) / by) * SMOOTH);
+  out.px = new Uint8Array(out.w * out.h * 4);
+  for (let y = 0; y < out.h; y++)
+    for (let x = 0; x < out.w; x++) {
+      const cell = large.cells[Math.min(at(y), large.h - 1) * large.w + Math.min(at(x), large.w - 1)];
+      if (cell) out.px.set(px.subarray((cell - 1) * 4, cell * 4), (y * out.w + x) * 4);
+    }
+  return out;
 }
 
 /**
@@ -257,6 +273,7 @@ function drawSheets(stills, { poses, rows = ROWS }, shadow) {
       const facing = (row + (pose.turn || 0) + ROWS * 4) % ROWS,
         still = stills[facing][(pose.still || 0) % stills[facing].length],
         isLone = stills[facing].length === 1;
+      if (still.isStep) return { still, ...strike(still, {}, facing) };
       const { ahead = 0, ...rest } = pose,
         sink = (pose.sink || 0) + (isLone ? pose.breath || 0 : 0);
       // (turning on itself, it still goes towards the foe)
@@ -320,10 +337,10 @@ function drawSheets(stills, { poses, rows = ROWS }, shadow) {
  * @param {string} dex
  * @param {Still[][]} stills  [row][drawing]
  * @param {{ size: number, shadow: object[], loop?: { durations: number[] }, skip?: string[], only?: string[] }} options  size: the body's height,
- *   px; loop: the drawings are its idle loop, this long each; skip: the animations it has already
+ *   px; loop: the drawings are its idle loop, this long each; skip: the animations it has already; only: none but these
  * @returns {Record<string, object>}  the animations' table, as anims.json keeps it
  */
-function makeAnimations(dex, stills, { size, shadow, loop, skip = [] }) {
+function makeAnimations(dex, stills, { size, shadow, loop, skip = [], only }) {
   const idle = loop
     ? {
         durations: loop.durations,
@@ -340,7 +357,7 @@ function makeAnimations(dex, stills, { size, shadow, loop, skip = [] }) {
     markers = {};
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, animation] of Object.entries(all)) {
-    if (skip.includes(name)) continue;
+    if (skip.includes(name) || (only && !only.includes(name))) continue;
     const { w, h, sheets } = drawSheets(stills, animation, shadow);
     writePng(path.join(dir, `${name}-Anim.png`), sheets.normal);
     writePng(path.join(dir, `${name}-Offsets.png`), sheets.offsets);
@@ -361,4 +378,4 @@ function makeAnimations(dex, stills, { size, shadow, loop, skip = [] }) {
   return table;
 }
 
-module.exports = { PUBLIC, ROWS, makeAnimations };
+module.exports = { PUBLIC, ROWS, makeAnimations, enlarge };

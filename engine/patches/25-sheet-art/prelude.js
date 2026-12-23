@@ -13,6 +13,10 @@ const PB_EXTRA_POSES = {
   '0249-0001': '0249-0001s', // Shadow Lugia
   '0150': '0150s', // Mewtwo: tools/sprites/mewtwo-smash.js
   '0150-0003': '0150-0003s', // Shadow Mewtwo
+  '0150-0001': '0150-0001s', // Mega Mewtwo X: tools/sprites/mewtwo-megas.js
+  '0150-0002': '0150-0002s', // Mega Mewtwo Y
+  '0150-0004': '0150-0004s', // Shadow Mega Mewtwo X
+  '0150-0008': '0150-0008s', // Shadow Mega Mewtwo Y
 };
 
 /**
