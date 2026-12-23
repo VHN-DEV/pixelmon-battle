@@ -142,6 +142,10 @@ const MEGA_POSES = {
   FistsCharge: { ...POSES.FistsCharge, side: pick(MEGA_STANCE, [3, 1, 1, 0, 1, 2, 3]) },
   GuardUp: { ...POSES.GuardUp, side: pick(MEGA_STANCE, [3, 1, 1, 1, 1, 3]) },
   Landing: { ...POSES.Landing, side: [...MEGA_LAND, MEGA_STANCE[3]] },
+  // (these three made up of the others' frames, for its moves: it kicks where Blaziken itself flies at the target head first)
+  BlazeSpin: { ...POSES.BlazeSpin, side: [MEGA_STANCE[1], MEGA_STANCE[2], MEGA_DIVE[0], MEGA_DIVE[1], ...Array(6).fill(MEGA_STANCE[0]), MEGA_DIVE[3], MEGA_DIVE[4], MEGA_DIVE[4], MEGA_DIVE[1], MEGA_LAND[1]] },
+  FireRoll: { ...POSES.FireRoll, side: [MEGA_LAND[1], MEGA_LAND[0], ...pick(MEGA_DIVE, [0, 1, 0, 1, 3, 4, 1]), MEGA_LAND[1], MEGA_LAND[2]] },
+  BraveDive: { ...POSES.BraveDive, side: [...pick(MEGA_DIVE, [1, 3, 1]), MEGA_LAND[1]] },
   LegUp: { side: [MEGA_STANCE[1], ...Array(4).fill(MEGA_STANCE[0]), MEGA_STANCE[1], MEGA_STANCE[2], MEGA_CRANE[0], MEGA_CRANE[0], MEGA_STANCE[3]], ticks: Array(10).fill(4), hit: 6, pmd: 'Charge' },
   Win: { side: [MEGA_STANCE[1], MEGA_STANCE[0], MEGA_STANCE[0], MEGA_STANCE[1], MEGA_STANCE[2], MEGA_CRANE[0]], ticks: [6, 10, 10, 4, 4, 40] },
 }; // prettier-ignore
@@ -255,8 +259,8 @@ const posesOf = (colours) => {
       while (last > 1 && !small.px.subarray((last - 1) * small.w * 4, last * small.w * 4).some(Boolean)) last--;
       const sheet = { img: { width: small.w, height: small.h, data: small.px }, toColour: (colour) => (colour === LINE ? BLACK : colour), isBody: (colour) => body.has(colour), head }; // prettier-ignore
       const pose = cutPose(sheet, [0, 0, small.w, last], { base: last + Math.round((frame.base - frame.box[1] - frame.box[3]) * SCALE), left, eyes });
-      const centroid = trunk(pose), ahead = left ? -1 : 1; // prettier-ignore
-      const hand = farthest(pose, arms, (x, y) => (up ? -y : ahead * x)) || pose.hand, foot = middleOf(pose, HOT) || farthest(pose, feet, (x, y) => Math.hypot(x - centroid.x, y - centroid.y) + (ahead * (x - centroid.x)) / 2) || pose.hand; // prettier-ignore
+      const centroid = trunk(pose), ahead = left ? -1 : 1, above = frame.wrists ? centroid.y + 2 : -Infinity; // (Mega Blaziken's feet are the red of the fire at its wrists, which is above them)
+      const hand = farthest(pose, arms, (x, y) => (up ? -y : ahead * x)) || pose.hand, foot = middleOf(pose, HOT) || farthest(pose, feet, (x, y) => (y < above ? -Infinity : 0) + Math.hypot(x - centroid.x, y - centroid.y) + (ahead * (x - centroid.x)) / 2) || pose.hand; // prettier-ignore
       return { ...pose, centroid, hand, marks: { foot } };
     });
 };

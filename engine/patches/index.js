@@ -463,4 +463,16 @@ module.exports = [
     ],
     edits: require('./61-braixen-moves/edits'),
   },
+  {
+    name: '62-blaziken-moves',
+    summary: "Blaziken's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Blaze Kick, Sky Uppercut, Flare Blitz, Blast Burn, Fire Spin, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('62-blaziken-moves', 'prelude.js'),
+      fileOf('62-blaziken-moves', 'rush-looks.js'),
+      fileOf('62-blaziken-moves', 'fire-looks.js'),
+      fileOf('62-blaziken-moves', 'acted-looks.js'),
+      fileOf('62-blaziken-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];

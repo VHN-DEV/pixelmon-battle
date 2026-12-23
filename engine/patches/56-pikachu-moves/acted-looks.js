@@ -78,14 +78,29 @@ const PB_PK_ACTS = {
   'Rain Dance': [{ 0: ['TurnAbout', 0, 14, 2, true] }, { 0: ['Wave', 2, 17, 3, true] }, null],
 }; // prettier-ignore
 
+/**
+ * What `acts` have it do as the engine's playing puts it in `pose`, its `plays`-th: they are listed in the order of its plays, or, for a
+ * playing that is not the same each time, by the pose's name: one act, or a list, the next each time it goes over into that pose (`turns`:
+ * how often it has).
+ */
+function pbPkNextAct(acts, pose, was, plays, turns) {
+  if (Array.isArray(acts)) return acts[plays - 1];
+  const own = pose !== was && acts[pose];
+  if (!Array.isArray(own)) return own;
+  turns[pose] = (turns[pose] || 0) + 1;
+  return own[turns[pose] - 1];
+}
+
 /** The look of a move acted out so, for any Pokémon with poses of its own: `hasPoses(user)`, without which the engine's playing stays. */
 function pbPkActing(acts, hasPoses = pbPkHasPoses) {
   function* look(b, user, target, move, { plain }) {
     if (!hasPoses(user)) return yield* plain();
     let act = null, start = 0, was = null; // (was: the pose the playing had it in before)
+    const turns = {};
     yield* pbTfActed(user, plain, ({ i, pose, since, plays }) => {
       if (since === 0) {
-        if (acts[plays - 1]) [act, start] = [acts[plays - 1], i];
+        const next = pbPkNextAct(acts, pose, was, plays, turns);
+        if (next) [act, start] = [next, i];
         else if (pose === 'Idle' && was !== 'Idle') act = pbTfRest(user);
         else if (pose === 'Hurt' || pose === 'Pain') act = user.freezeFrame = null; // (as the engine shows it)
         was = pose;
