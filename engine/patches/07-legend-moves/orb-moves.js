@@ -66,6 +66,7 @@ const PB_ORB = {
  * @param {(ctx, t, state) => void} [o.under]  drawn before the orb (auras)
  * @param {(i, state) => void} [o.onGather]; {(p, state) => void} [o.onFly]  per tick of each phase
  * @param {(user) => void} [o.hold]  puts the user in its firing pose (pbLmHoldShot when left out)
+ * @param {number} [o.follow]  how many ticks after the shot it keeps that pose, even if the orb strikes sooner
  * @param {(dealt: number, at: {x, y}, state) => void} [o.onHit]
  * @returns {Generator<void, number>} the damage dealt
  */
@@ -102,7 +103,8 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
     let heading = pbLmAngle(p, pbLmBody(target));
     state.flying = p;
     const maxTicks = Math.ceil((move.range[1] + 60) / o.speed);
-    for (let i = 0; i < maxTicks; i++) {
+    let flown = 0;
+    for (let i = 0; i < maxTicks; i++, flown++) {
       if (pbLmCanHit(target)) {
         const to = pbLmBody(target);
         heading += pbLmWrap(pbLmAngle(p, to) - heading) * 0.12;
@@ -115,13 +117,14 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
       p.x += Math.cos(heading) * o.speed;
       p.y += Math.sin(heading) * o.speed;
       o.onFly?.(p, state);
-      if (i === 4) pbLmReleaseShot(user);
+      if (i === (o.follow ?? 4)) pbLmReleaseShot(user);
       b.dimT = 0.3;
       yield;
     }
     state.flying = null;
     state.k = 0; // it is spent: no orb at the mouth again
     if (!dealt) b.miss(target, move);
+    for (let i = flown; i < (o.follow || 0); i++) yield;
     pbLmReleaseShot(user);
     for (let i = 0; i < 12; i++) yield;
   } finally {

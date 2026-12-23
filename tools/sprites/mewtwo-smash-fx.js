@@ -13,7 +13,7 @@
 //   aura         round Mewtwo's body: pink (Calm Mind) and electric (Shock Wave, basic attacks)
 //   fire, ice    Fire Punch's stream of fire from the fist, Ice Punch's arc of cold
 //   storm, bolt  Thunder: the cloud growing, the strikes, the cloud breaking up; Thunder Punch's bolt
-//   shield       Barrier, Reflect and Light Screen
+//   shield       Light Screen (hexagons), and in other colours Reflect (gold) and Barrier (violet)
 //   orb          electric: the ball over its hand (Psyshock); light: the balls of light (Future Sight)
 //   swirl        Drain Punch: the life drawn out of the foe
 //   fists        Dynamic Punch
@@ -43,6 +43,10 @@ const GROUND_LINE = ['176,176,176'];
 const PSYCHIC_GLOW = { '252,136,13': '233,160,255', '198,97,15': '164,82,226', '130,64,15': '104,42,168' };
 // its outline as it blinks away, Mewtwo's grey there, glows
 const BLINK_GLOW = { '180,172,197': '233,207,232' };
+// its shield is blue: Reflect's is gold, as the engine draws the lasting one, and Barrier's violet, as in the films
+const SHIELD_GOLD = { '102,169,255': '255,206,96', '187,216,255': '255,238,186', '0,110,255': '240,150,0', '0,68,158': '158,92,0' };
+const SHIELD_VIOLET = { '102,169,255': '188,132,255', '187,216,255': '226,204,255', '0,110,255': '140,58,236', '0,68,158': '84,28,158' };
+const SHIELD = [[2684, 2932, 35, 39], [2727, 2932, 36, 39], [2771, 2932, 38, 39], [2819, 2931, 39, 41], [2869, 2930, 41, 43], [2920, 2929, 42, 45]];
 
 /** The storm's frames stand in a row on one ground line, y 1566: [x, width]. */
 const storm = (spans) => spans.map(([x, w]) => [[x, 1382, w, 184], [x + w / 2, 1566]]);
@@ -104,7 +108,9 @@ const PIECES = {
     ground: cut('shadow', [0, 40, 80, 120].map((dx) => [[1826 + dx, 1489, 40, 78], [1843 + dx, 1566]]), { skip: GROUND_LINE }),
   },
   shield: {
-    hexagons: cut('shadow', each([[2684, 2932, 35, 39], [2727, 2932, 36, 39], [2771, 2932, 38, 39], [2819, 2931, 39, 41], [2869, 2930, 41, 43], [2920, 2929, 42, 45]], middle)),
+    hexagons: cut('shadow', each(SHIELD, middle)),
+    gold: cut('shadow', each(SHIELD, middle), { recolour: SHIELD_GOLD }),
+    violet: cut('shadow', each(SHIELD, middle), { recolour: SHIELD_VIOLET }),
   },
   orb: {
     electric: cut('shadow', each([[2062, 1855, 68, 72], [2137, 1853, 72, 74], [2213, 1853, 73, 74], [2290, 1853, 72, 74], [2366, 1854, 69, 73], [2442, 1851, 71, 76], [2517, 1852, 73, 75], [2627, 1860, 22, 11]], middle), { only: VIOLET }),

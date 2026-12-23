@@ -1,5 +1,5 @@
-// Engine patch 24-basic-attacks: a Pokémon whose sheet draws close combat (PB_BASIC_ATTACKS, at the end of lugia.js) fights up close
-// with it between its moves.
+// Engine patch 24-basic-attacks: a Pokémon whose sheet draws close combat (PB_BASIC_ATTACKS: Lugia's at the end of lugia.js, Mewtwo's in
+// patch 54) fights up close with it between its moves.
 //
 // The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle (a big Pokémon
 // from its body's edge: patch 38), and never to a player's own Pokémon. These have their own rule instead (pbBaMelee, asked each time
@@ -11,7 +11,8 @@
 // whether it needs room for its next move, and not the last one again. A strike deals what the engine's jab does, split over its hits.
 // Its dash and its dodge are drawn in its own poses for them (pbBaQuick).
 
-/** How near the foe a strike reaches, as the engine measures a blow's reach (its k1; its jab's is 32): a wing's or the tail's length. */
+/** How near the foe a strike reaches, as the engine measures a blow's reach (its k1; its jab's is 32): a wing's or the tail's length. A
+ *  Pokémon's own `reach` goes before it. */
 const PB_BA_REACH = 60;
 /** How far from the foe's middle it stands to strike, so that the wing or the tail meets the foe: this many times both their radii. */
 const PB_BA_STAND = 1.35;
@@ -29,8 +30,20 @@ function pbBaOf(f) {
   return own && f.sp?.anims?.[own.strikes[0].anim] ? own : null;
 }
 
+/** How far fighter `f` strikes: the strike's own reach, its own, or everybody's. */
+const pbBaReach = (f, strike) => strike?.reach || pbBaOf(f)?.reach || PB_BA_REACH;
+
 /** The attack a strike lands as, for the engine's hit. */
 const pbBaBlow = ({ type, cat = 'phys', power }) => ({ name: 'Strike', type, cat, power });
+
+/**
+ * The way it strikes: at the foe, but squarely sideways once the foe is more beside it than above or below. It stands a little lower than
+ * the foe (pbBaStand), which up close to a small one would turn it to the sheet's slanted rows, where a blow is hard to make out.
+ */
+function pbBaAim(f, foe) {
+  const way = Math.atan2(foe.y - f.y, foe.x - f.x);
+  return Math.abs(Math.sin(way)) > Math.SQRT1_2 ? way : Math.cos(way) < 0 ? Math.PI : 0;
+}
 
 /** Where it stands to strike the foe: beside it, as the sheet draws its blows sideways; nearer the viewer while flying, so as not to pass over it. */
 const pbBaStand = (f, foe) => ({
@@ -48,7 +61,7 @@ function pbBaPickStrike(b, f, needsRoom, engine, near = 1) {
   let best = null, bestScore = 0;
   for (const strike of pbBaOf(f).strikes) {
     if ((strike.air && !f.airborne) || (strike.ground && f.airborne)) continue;
-    if (!engine.near(f, foe, (strike.reach || PB_BA_REACH) * near) || engine.immune(pbBaBlow(strike), foe, f)) continue;
+    if (!engine.near(f, foe, pbBaReach(f, strike) * near) || engine.immune(pbBaBlow(strike), foe, f)) continue;
     const score =
       engine.effect(strike.type, foe.types) *
       b.rng.range(0.7, 1.3) *
@@ -65,18 +78,18 @@ function pbBaPickStrike(b, f, needsRoom, engine, near = 1) {
  * hit lands on its frame if the foe is in reach.
  */
 function* pbBaStrike(b, f, strike, engine) {
-  const blow = pbBaBlow(strike), { durations } = f.anim_(strike.anim), first = strike.hits[0][0], last = strike.hits[strike.hits.length - 1][0];
-  const foe = f.opp, aim = () => Math.atan2(foe.y - f.y, foe.x - f.x);
+  const blow = pbBaBlow(strike), { durations } = f.anim_(strike.anim), last = strike.hits[strike.hits.length - 1][0];
+  const foe = f.opp;
   let landed = false;
   f.pbLastStrike = strike.anim;
-  f.face(aim());
+  f.face(pbBaAim(f, foe));
   f.play(strike.anim);
   for (let frame = 0; frame < durations.length; frame++) {
-    if (frame === first) strike.effect?.(b, f, foe);
     const hit = strike.hits.find(([at]) => at === frame);
     if (hit) {
+      strike.effect?.(b, f, foe, strike.hits.indexOf(hit));
       b.sfx(strike.sfx || 'slash', 0.35, f.x, strike.push ? 0.8 : 1.2);
-      if (!foe.fainted && !foe.hidden && engine.near(f, foe, strike.reach || PB_BA_REACH)) {
+      if (!foe.fainted && !foe.hidden && engine.near(f, foe, pbBaReach(f, strike))) {
         const heavy = frame === last;
         b.hit(f, foe, blow, { frac: hit[1], kb: hit[2], kbAng: f.ang, hitstop: heavy ? 5 : 3, shake: heavy ? 0.35 : 0.15, fx: strike.fx || 'spark' });
         landed = true;
@@ -88,7 +101,7 @@ function* pbBaStrike(b, f, strike, engine) {
         const step = Math.min(1, PB_BA_GLIDE / far);
         f.x += (to.x - f.x) * step;
         f.y += (to.y - f.y) * step;
-        f.face(aim());
+        f.face(pbBaAim(f, foe));
       }
       yield;
     }
@@ -122,7 +135,7 @@ function pbBaMelee(b, f, gap, engine) {
     engine.act(f, 'jab', pbBaStrike(b, f, strike, engine));
     return true;
   }
-  if (engine.near(f, foe, PB_BA_REACH)) return false; // beside it, with nothing that hurts it
+  if (engine.near(f, foe, pbBaReach(f))) return false; // beside it, with nothing that hurts it
   const used = f.lastUsed[f.lastMove?.name]; // when its last move began: one chance to dash in per move
   if (ai.pbPause !== used) {
     ai.pbPause = used;
@@ -136,10 +149,13 @@ function pbBaMelee(b, f, gap, engine) {
   return true;
 }
 
-/** The engine's quick action `run` of kind `kind` ("dodge", "dash-in", ...) by fighter `f`, in its own pose for it if it has one. */
-function pbBaQuick(f, kind, run) {
-  const pose = pbBaOf(f)?.quick[kind];
-  return pose ? pbBaPosed(f, pose, run) : run;
+/**
+ * The engine's quick action `run` of kind `kind` ("dodge", "dash-in", ...) by fighter `f`, in its own way if it has one: a pose, or a
+ * generator function given `f`, `run` and `blink` (the engine's FNa: its Pokémon that teleport play a dodge through it).
+ */
+function pbBaQuick(f, kind, run, blink) {
+  const own = pbBaOf(f)?.quick[kind];
+  return !own ? run : typeof own === 'function' ? own(f, run, blink) : pbBaPosed(f, own, run);
 }
 
 /** `run`, its first tick's anim replaced by `pose`. */

@@ -97,6 +97,10 @@ const MOVES = {
   psychUp: ['pbLugiaMoves:Psych Up', 'normal', 'status', 0, 600, 400, "Takes on the target's stat changes."],
   whirlwind: ['pbLugiaMoves:Whirlwind', 'normal', 'status', 0, 480, 200, 'Blows the target away: another of its team comes in.'],
   safeguard: ['pbLugiaMoves:Safeguard', 'normal', 'status', 0, 900, 400, 'A mystical veil keeps its side from status conditions and confusion for 12 s.'],
+  // Mewtwo's moves (patch 54-mewtwo-moves)
+  psywave: ['pbMewtwoMoves:Psywave', 'psychic', 'spec', 0, 240, 190, "Sends a whirlwind of psychic power at the target. Takes 9 to 27% of the target's HP, by chance."],
+  teleport: ['pbMewtwoMoves:Teleport', 'psychic', 'status', 0, 240, 400, 'Vanishes, out of reach of every attack, and comes back behind the target.'],
+  disable: ['pbMewtwoMoves:Disable', 'normal', 'status', 0, 600, 260, 'Its eyes glow red: the target cannot use its last move for 8 s.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -106,7 +110,7 @@ for (const type of HIDDEN_POWER_TYPES)
 
 /** Pokémon (species.json keys; their skins follow) -> the moves they get. */
 const GIVE = {
-  mewtwo: ['psystrike'], mewtwomegay: ['psystrike'],
+  mewtwo: ['psystrike', 'psywave', 'teleport', 'disable'], mewtwomegax: ['psywave', 'teleport', 'disable'], mewtwomegay: ['psystrike', 'psywave', 'teleport', 'disable'],
   lugia: ['aeroblast', 'teraBlast', 'brine', 'chillingWater', 'ominousWind', 'psychicNoise', 'gust', 'scaleShot', 'dive', 'punishment', 'secretPower',
     'bulldoze', 'skyDrop', 'telekinesis', 'psychUp', 'whirlwind', 'safeguard'],
   hooh: ['sacredFire'], entei: ['sacredFire'],

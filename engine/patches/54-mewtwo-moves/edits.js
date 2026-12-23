@@ -1,0 +1,25 @@
+// Edits of engine patch 54-mewtwo-moves (what and why: prelude.js). Each find must occur exactly once in the engine as it stands when
+// the edit is applied (engine/build.js).
+module.exports = [
+  {
+    // $Ga, the ranked species builder: a Mewtwo's moves take their own looks (Eee seals a move in the ranked rules)
+    find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
+    replace:
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),d.moves=pbWithOwnLooks(d.dex,d.moves,{seal:Eee,glow:B,screen:nk0,foresee:$P1,defenseRatio:SAs,clash:_0,confuse:lt}),',
+  },
+  {
+    // next to patch 21's holder of moves, the one of this patch's new moves
+    find: 'pbAddLugiaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});',
+    replace: 'pbAddLugiaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});pbAddMewtwoMoves(ca,{glow:B,multiplier:(a,e)=>Io(a,e)});',
+  },
+  {
+    // P90, why a move cannot be used now (Taunt, Torment, Encore...): Disable too
+    find: 'var P90=(a,e,s)=>s.rkMax&&',
+    replace: 'var P90=(a,e,s)=>pbIsDisabled(e,s)?"disable":s.rkMax&&',
+  },
+  {
+    // a Pokémon called back is free of it, as of Taunt and Torment
+    find: 'e.tauntYT=0,e.rkTormentUntil=0,e.encoreYT=null,',
+    replace: 'e.tauntYT=0,e.rkTormentUntil=0,e.pbDisabled=null,e.encoreYT=null,',
+  },
+];

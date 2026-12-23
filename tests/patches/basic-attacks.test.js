@@ -7,14 +7,15 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
-const { pbBaMelee, pbBaPickStrike, PB_BASIC_ATTACKS, PB_EXTRA_POSES } = new Function(
-  ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js'].map(read).join('\n') +
-    '; return { pbBaMelee, pbBaPickStrike, PB_BASIC_ATTACKS, PB_EXTRA_POSES };',
+const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
+  'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js'].map(read).join('\n') +
+    '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
 const move = (ready) => ({ name: `move ${ready}`, ready, range: [0, 200] });
 
-/** A battle with Lugia `gap` from its foe, `ready` of its 4 moves ready; started: the kinds of quick action it started. */
+/** A battle with Lugia (or what `lugia` makes it) `gap` from its foe, `ready` of its 4 moves ready; started: the kinds of quick action it started. */
 function scene({ gap, ready = 0, foeTypes = ['water'], ...lugia }) {
   const foe = { x: gap, y: 0, z: 0, radius: 10, types: foeTypes };
   const f = {
@@ -66,6 +67,32 @@ test('it picks a strike that can hurt the foe, for where it stands', () => {
   assert.equal(pbBaPickStrike(under.b, under.f, false, under.engine).anim, 'HeadWhip');
 });
 
+/** ... with Mewtwo, a smaller one. */
+const mewtwoScene = (options) => scene({ spec: { dex: '0150' }, sp: { anims: { PsiPalm: {} } }, radius: 13, ...options });
+
+test('Mewtwo strikes in its own way, no further than its arms and its tail reach', () => {
+  const pick = (options) => { const { b, f, engine } = mewtwoScene(options); return pbBaPickStrike(b, f, false, engine); };
+  assert.notEqual(pick({ gap: 40, foeTypes: ['dark'] }).type, 'psychic');
+  assert.ok(PB_BASIC_ATTACKS['0150'].strikes.includes(pick({ gap: 40 })));
+  assert.equal(pick({ gap: 50 }), null, "Lugia's wing would reach it");
+});
+
+test('it faces squarely sideways to strike, unless the foe is above or below it', () => {
+  const way = (x, y) => Math.round((pbBaAim({ x: 0, y: 0 }, { x, y }) * 180) / Math.PI);
+  assert.deepEqual([way(30, 0), way(30, -25), way(-30, 25), way(5, 30), way(0, -30)], [0, 0, 180, 81, -90]);
+});
+
+test('a quick action is played in its own pose, or by its own function: Mewtwo blinks where it dodges to', () => {
+  const played = [], run = () => (function* () { played.push('begun'); yield; played.push('done'); })();
+  const quick = (dex, anim, kind) => pbBaQuick({ spec: { dex }, sp: { anims: { [anim]: {} } }, play: (pose) => played.push(pose) }, kind, run(), (b, f, dodge) => { played.push('blinks'); return dodge; });
+  [...quick('0249', 'WingCombo', 'dash-in')];
+  assert.deepEqual(played.splice(0), ['begun', PB_BASIC_ATTACKS['0249'].quick['dash-in'], 'done']);
+  [...quick('0150', 'PsiPalm', 'dodge')];
+  assert.deepEqual([...played.splice(0), ...opened], ['blinks', 'begun', 'done', true]);
+  [...quick('0250', 'PsiPalm', 'dodge')];
+  assert.deepEqual(played, ['begun', 'done'], "another species' own dodge");
+});
+
 test("the strikes' hits fall on frames their poses have, and deal one blow in all", () => {
   const tables = JSON.parse(fs.readFileSync(path.join(root, 'public/adventure/anims.json'), 'utf8'));
   for (const [dex, { strikes, quick }] of Object.entries(PB_BASIC_ATTACKS)) {
@@ -75,7 +102,7 @@ test("the strikes' hits fall on frames their poses have, and deal one blow in al
       assert.ok(Math.abs(hits.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9, anim);
     }
     const folders = [poses, `shiny/${poses}`].filter((folder) => fs.existsSync(path.join(root, `public/baked2/${folder}.json`)));
-    for (const anim of [...strikes.map((s) => s.anim), ...Object.values(quick)])
+    for (const anim of [...strikes.map((s) => s.anim), ...Object.values(quick).filter((own) => typeof own === 'string')])
       for (const folder of folders) assert.ok(fs.existsSync(path.join(root, `public/baked2/${folder}/${anim}.png`)), `${folder}/${anim}`);
   }
 });

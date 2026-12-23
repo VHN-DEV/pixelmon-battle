@@ -9,6 +9,6 @@ module.exports = [
   {
     // _j, starting a quick action: in the fighter's own pose.
     find: 'a.action=a.spec.dashFx9?pd5(t,a,s):s,a.actionIsMove=!1',
-    replace: 'a.action=a.spec.dashFx9?pd5(t,a,s):pbBaQuick(a,e,s),a.actionIsMove=!1',
+    replace: 'a.action=a.spec.dashFx9?pd5(t,a,s):pbBaQuick(a,e,s,FNa),a.actionIsMove=!1',
   },
 ];

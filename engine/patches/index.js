@@ -366,4 +366,17 @@ module.exports = [
     summary: "On Auto your Pokémon plays a Battle Royale as a bot's does (ring, pickups, last circles), and stands aside while you steer it.",
     edits: require('./53-royale-auto/edits'),
   },
+  {
+    name: '54-mewtwo-moves',
+    summary: "Mewtwo's moves in the art of a Smash-style sheet: its own looks of twenty-one moves it shares with others (Psystrike, Psychic, Shadow Ball, its punches, ...), and three it lacked: Psywave, Teleport and Disable; and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('54-mewtwo-moves', 'prelude.js'),
+      fileOf('54-mewtwo-moves', 'ranged-looks.js'),
+      fileOf('54-mewtwo-moves', 'close-looks.js'),
+      fileOf('54-mewtwo-moves', 'status-looks.js'),
+      fileOf('54-mewtwo-moves', 'new-moves.js'),
+      fileOf('54-mewtwo-moves', 'basic-attacks.js'),
+    ],
+    edits: require('./54-mewtwo-moves/edits'),
+  },
 ];
