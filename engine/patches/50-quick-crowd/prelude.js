@@ -7,6 +7,8 @@
 /** The blocks: how wide and high, arena px; how many are painted again each frame; and how far beside, over and under their seat (sy)
  *  people reach, with arms up or a mark over the head, px. */
 const PB_CROWD = { block: 160, again: 2, beside: 11, over: 42, under: 2 };
+/** The engine's three tints of those who only fill a seat (TS1.tinted). */
+const PB_CROWD_TINTS = ['rgba(150,176,214,0.22)', 'rgba(246,120,180,0.3)', 'rgba(96,150,246,0.3)'];
 
 /**
  * Cuts the stands into blocks.
@@ -38,14 +40,20 @@ function pbCrowdBlocks(seats) {
  */
 function pbTintedSheet(crowd, { sheet, tint }) {
   if (!crowd.pbSheets) {
-    const keys = new Map(crowd.seats.filter((seat) => !seat.cast).map((seat) => [seat.sheet + seat.tint, seat])),
-      pictures = [...keys].map(([key, seat]) => [key, crowd.tinted(seat.sheet, seat.tint)]).filter(([, picture]) => picture),
+    const wanted = new Map(crowd.seats.filter((seat) => !seat.cast).map((seat) => [seat.sheet + seat.tint, seat])),
+      pictures = [...wanted].map(([key, seat]) => [key, seat.tint, crowd.img(seat.sheet)]).filter(([, , picture]) => picture),
       canvas = Object.assign(document.createElement('canvas'), {
         width: pictures.length * 32,
-        height: Math.max(...pictures.map(([, { height }]) => height)),
+        height: Math.max(...pictures.map(([, , { height }]) => height)),
       }),
       context = canvas.getContext('2d');
-    pictures.forEach(([, picture], column) => context.drawImage(picture, column * 32, 0));
+    // (tinted where they lie: a canvas for each, as the engine makes them, held the battle up for a quarter of a second)
+    pictures.forEach(([, , picture], column) => context.drawImage(picture, column * 32, 0));
+    context.globalCompositeOperation = 'source-atop';
+    pictures.forEach(([, tint], column) => {
+      context.fillStyle = PB_CROWD_TINTS[tint];
+      context.fillRect(column * 32, 0, 32, canvas.height);
+    });
     crowd.pbSheets = new Map(pictures.map(([key], column) => [key, { sheet: canvas, column }]));
   }
   return crowd.pbSheets.get(sheet + tint);
