@@ -13,17 +13,11 @@
 //   public/assets/fx/lugia-smash.png and public/assets/fx/lugia-smash.json
 //
 // Run from the repository root: node tools/sprites/lugia-smash-fx.js   (it writes both again each time)
-const fs = require('node:fs');
-const path = require('node:path');
-const { readPng, writePng } = require('./png');
-const { shrink } = require('./sheets');
 const { LARGE_SCALE, learnColours } = require('./lugia-smash-colours');
+const { cutPiece, writeAtlas } = require('./smash-fx');
+const { smashSheet } = require('./smash-poses');
 
-const ROOT = path.resolve(__dirname, '..', '..');
-const SHEET = path.join(ROOT, 'docs/smash/lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
-const OUT = path.join(ROOT, 'public/assets/fx/lugia-smash');
 const BACKGROUND = [145, 142, 255];
-const ATLAS_W = 512;
 
 // Each piece: the sheet's region it is in [x, y, w, h] (cut tight to its pixels) and its pivot, in the sheet's pixels (a pixel x spans
 // x..x+1). A beam's line runs through the middle of its body's rows: AXIS.
@@ -125,64 +119,24 @@ const PIECES = {
   breath: { blast: [95, 219, 343, 471, 606].map((x, i) => [[x + 45, 778, [74, 76, 80, 86, 92][i], 47], [x + 63, 797], 748 - x]) },
 };
 
-const sheet = readPng(SHEET);
-const isBackground = (x, y) => {
-  const o = (y * sheet.width + x) * 4;
-  return sheet.data[o] === BACKGROUND[0] && sheet.data[o + 1] === BACKGROUND[1] && sheet.data[o + 2] === BACKGROUND[2];
-};
-
-const samePixel = (x, y, x2) => {
-  const o = (y * sheet.width + x) * 4, o2 = (y * sheet.width + x2) * 4;
-  return [0, 1, 2].every((c) => sheet.data[o + c] === sheet.data[o2 + c]);
-};
-/** Whether the sheet's pixel (x, y) is the effect's: not the background, nor (with `bare`) the same as the pixel `bare` to its
- *  right, in a copy of the frame without the effect. */
-const isEffect = (x, y, bare) => !isBackground(x, y) && !(bare && samePixel(x, y, x + bare));
-
-/** The region [x, y, w, h] cut tight to the effect's pixels in it. */
-function tight([x, y, w, h], bare) {
-  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
-  for (let yy = y; yy < y + h; yy++)
-    for (let xx = x; xx < x + w; xx++)
-      if (isEffect(xx, yy, bare)) [x0, y0, x1, y1] = [Math.min(x0, xx), Math.min(y0, yy), Math.max(x1, xx), Math.max(y1, yy)];
-  if (x1 < 0) throw new Error(`nothing in [${x}, ${y}, ${w}, ${h}]`);
-  return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
-}
+const sheet = smashSheet('lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
+const colourAt = (x, y) => sheet.data.subarray((y * sheet.width + x) * 4, (y * sheet.width + x) * 4 + 3);
+const isSame = (a, b) => [0, 1, 2].every((c) => a[c] === b[c]);
 
 // Lugia's own body (spin's) is drawn in its colours: normal, or the look its kind is named for.
 const BODIES = { body: learnColours('normal'), bodyShiny: learnColours('shiny'), bodyShadow: learnColours('shadow') };
 
-/** A piece cut out: its pixels and its pivot in them. */
-function cutPiece(move, kind, [region, [pivotX, pivotY], bare]) {
-  const [sx, sy, w, h] = tight(region, bare), px = new Uint8Array(w * h * 4), scale = LARGE.has(move) ? LARGE_SCALE : 1;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      if (!isEffect(sx + x, sy + y, bare)) continue;
-      const o = ((sy + y) * sheet.width + sx + x) * 4, colour = sheet.data.subarray(o, o + 3);
-      px.set([...((move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour), 255], (y * w + x) * 4);
-    }
-  return { move, kind, ...(scale === 1 ? { px, w, h } : shrink({ px, w, h }, scale)), pivot: [(pivotX - sx) * scale, (pivotY - sy) * scale] };
-}
+/** The effect's colour at a pixel of the sheet, or nothing: the background, or (with `bare`) the same as the pixel `bare` to its right,
+ *  in a copy of the frame without the effect. */
+const pixelOf = (move, kind, bare) => (x, y) => {
+  const colour = colourAt(x, y);
+  if (isSame(colour, BACKGROUND) || (bare && isSame(colour, colourAt(x + bare, y)))) return null;
+  return (move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour;
+};
 
-// Shelf packing, in the order above, 1 px apart.
-const cuts = [];
-for (const [move, kinds] of Object.entries(PIECES))
-  for (const [kind, list] of Object.entries(kinds)) list.forEach((piece) => cuts.push(cutPiece(move, kind, piece)));
-let shelfX = 0, shelfY = 0, shelfH = 0;
-for (const cut of cuts) {
-  const { w, h } = cut;
-  if (shelfX + w > ATLAS_W) [shelfX, shelfY, shelfH] = [0, shelfY + shelfH + 1, 0];
-  cut.at = [shelfX, shelfY];
-  shelfX += w + 1;
-  shelfH = Math.max(shelfH, h);
-}
-const atlas = { width: ATLAS_W, height: shelfY + shelfH, data: new Uint8Array(ATLAS_W * (shelfY + shelfH) * 4) };
-const json = {};
-for (const { move, kind, px, w, h, pivot, at: [ax, ay] } of cuts) {
-  for (let y = 0; y < h; y++) atlas.data.set(px.subarray(y * w * 4, (y + 1) * w * 4), ((ay + y) * ATLAS_W + ax) * 4);
-  ((json[move] ??= {})[kind] ??= []).push([ax, ay, w, h, ...pivot]);
-}
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-writePng(`${OUT}.png`, atlas);
-fs.writeFileSync(`${OUT}.json`, JSON.stringify(json) + '\n');
-console.log(`${cuts.length} pieces, atlas ${atlas.width}x${atlas.height}`);
+const cuts = Object.entries(PIECES).flatMap(([effect, kinds]) =>
+  Object.entries(kinds).flatMap(([part, list]) =>
+    list.map(([region, pivot, bare]) => ({ effect, part, ...cutPiece([region, pivot], pixelOf(effect, part, bare), LARGE.has(effect) ? LARGE_SCALE : 1) })),
+  ),
+);
+writeAtlas('lugia-smash', cuts);

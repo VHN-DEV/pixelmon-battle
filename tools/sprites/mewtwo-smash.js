@@ -1,5 +1,5 @@
 // Builds the poses Mewtwo and its Shadow skin have for their basic attacks and their own looks of moves (engine patches 24-basic-attacks
-// and 52-mewtwo-moves) from XxAlexsmashxX's Smash-style sheets "Mewtwo", "Mewtwo - Addons" and "Shadow Mewtwo" (deviantart.com/
+// and 54-mewtwo-moves) from XxAlexsmashxX's Smash-style sheets "Mewtwo", "Mewtwo - Addons" and "Shadow Mewtwo" (deviantart.com/
 // xxalexsmashxx; kept in docs/smash, not in git). Mewtwo (0150) and Shadow Mewtwo (0150-0003) keep their PMD sheets for everything else;
 // the engine adds these poses to them as it loads them (engine patch 25-sheet-art). How to do the same for another Pokémon:
 // docs/battle/nang-cap-pokemon.md.
@@ -16,16 +16,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { markerGrid } = require('./sheets');
-const { ROOT, buildPose, cutPose, smashSheet, writeLooks } = require('./smash-poses');
+const { SHEETS } = require('./mewtwo-smash-sheets');
+const { ROOT, buildPose, cutPose, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.62;
-
-/** The sheets: their pictures and the colours of their background and its panels. */
-const SHEETS = {
-  normal: { img: smashSheet('mewtwo_sprite_sheet_credits_desc_by_xxalexsmashxx_dll671a.png'), background: ['112,154,209', '79,118,176'] },
-  addons: { img: smashSheet('mewtwo_sprite_sheet_addons_credits_desc_by_xxalexsmashxx_dll67xl.png'), background: ['112,154,209'] },
-  shadow: { img: smashSheet('shadow_mewtwo_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcguz.png'), background: ['86,65,142'] },
-};
 
 // The sheets' colours to PMD Mewtwo's. Any other is an effect's (sparks, auras, outlines), which the moves draw themselves, and is
 // dropped but for those of KEPT.
@@ -158,7 +152,7 @@ const POSES = {
   FlipKick: { normal: FLIP_KICK, shadow: S_FLIP_KICK, ticks: [2, 2, 2, 2, 2, 2, 4, 3, 2, 2, 2, 2], hit: 6, pmd: { anim: 'Swing', frames: [0, 1, 2, 3, 4, 5, 6, 6, 7, 7, 8, 8] } },
   Drift: { normal: DRIFT, shadow: S_DRIFT, ticks: [3, 3, 3, 3, 3, 3], pmd: { anim: 'Walk', frames: [0, 1, 2, 3, 4, 5] } },
   PsyLunge: { normal: LUNGE, shadow: S_LUNGE, ticks: [4, 3, 3, 3, 3, 3, 3, 4], hit: 3, pmd: { anim: 'Punch', frames: [6, 7, 8, 10, 11, 12, 13, 14] } },
-  // its own looks of moves (patch 52-mewtwo-moves)
+  // its own looks of moves (patch 54-mewtwo-moves)
   TwinPalm: { normal: pushHands(PUSH), shadow: pushHands(S_PUSH), ticks: [30, 3, 2, 2, 2, 4, 6, 4, 4], hit: 5, pmd: { anim: 'Shoot', frames: [3, 4, 5, 6, 8, 9, 10, 11, 0] } },
   MindGrip: { normal: GRIP, shadow: S_GRIP, ticks: [4, 4, 4, 8, 8, 5], hit: 3, pmd: { anim: 'Shoot', frames: [0, 8, 9, 10, 11, 0] } },
   ArmsOpen: { normal: SPREAD, shadow: S_SPREAD, viewer: true, ticks: [6, 6, 6, 4, 10, 8], hit: 3, pmd: { anim: 'Hover', frames: [0, 1, 2, 4, 5, 6] } },
