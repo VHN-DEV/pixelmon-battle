@@ -1,5 +1,5 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
-// braixen-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js) beside the sprite they join:
+// braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -20,8 +20,9 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it;
 // Blastoise draws itself into its shell, and turns cartwheels with all its limbs out; Chandelure is half its arms: they fold up under it, reach out
 // full length, and hang or strike far under the ground's line it floats over, as deep as the fourth number; it dwindles away as it vanishes, and hops down off its arms.
+// Delphox sits down, spreads its robe wide, and is drawn half from the front where PMD's Idle is its narrow side; Mega Delphox's robe streams out behind it, and its torches fly about.
 // Blaziken curls up as it leaps and rolls, and its fastest blows are a blur, or its foot is hidden in the fire on it.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6]; // prettier-ignore
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -44,6 +45,10 @@ const LOOKS = [
   ['shiny Fennekin', '0653', 'baked2/shiny/0653s', SIZES_FENNEKIN],
   ['Braixen', '0654', 'baked2/0654s', SIZES_BRAIXEN],
   ['shiny Braixen', '0654', 'baked2/shiny/0654s', SIZES_BRAIXEN],
+  ['Delphox', '0655', 'baked2/0655s', SIZES_DELPHOX],
+  ['shiny Delphox', '0655', 'baked2/shiny/0655s', SIZES_DELPHOX],
+  ['Mega Delphox', '0655m', 'baked2/0655ms', SIZES_DELPHOX],
+  ['shiny Mega Delphox', '0655m', 'baked2/shiny/0655ms', SIZES_DELPHOX],
   ['Decidueye', '0724', 'baked2/0724s', SIZES_DECIDUEYE],
   ['shiny Decidueye', '0724', 'baked2/shiny/0724s', SIZES_DECIDUEYE],
   ['Chandelure', '0609', 'baked2/0609s', SIZES_CHANDELURE],

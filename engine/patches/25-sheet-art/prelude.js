@@ -23,6 +23,8 @@ const PB_EXTRA_POSES = {
   '0025-0007': '0025-0007s', // Cosplay Pikachu
   '0653': '0653s', // Fennekin: tools/sprites/fennekin-smash.js
   '0654': '0654s', // Braixen: tools/sprites/braixen-smash.js
+  '0655': '0655s', // Delphox: tools/sprites/delphox-smash.js
+  '0655m': '0655ms', // Mega Delphox
   '0609': '0609s', // Chandelure: tools/sprites/chandelure-smash.js
   '0724': '0724s', // Decidueye: tools/sprites/decidueye-smash.js
   '0009': '0009s', // Blastoise: tools/sprites/blastoise-smash.js
