@@ -12,7 +12,8 @@
 //   Fire boils it away, as much of it as the fire is big: a small flame dries the shallows, a blaze or a long one all of it
 //   Ice freezes it as it lies there, and Fire melts that again
 //   a Pokémon in it sends rings over it
-// Only drawing, and only in the 2D view. What a puddle does in the rules (props.puddles) stays the engine's.
+// It is drawn in the 2D view and on the floor of the 2.5D view, but how much of it lies where goes by the battle's ticks alone,
+// whatever is drawn: electricity runs through it (patch 57, shock.js).
 
 /**
  * The kinds of floor. dries: how fast one drinks its puddles, beside soil; runs: how many times faster the water goes from the first, off a
@@ -51,18 +52,38 @@ const PB_ARENA_ENDS = {
   battletower: 84,
 };
 
+/** Whether a lake or the sea of an arena lies at a spot. (Battle fields say so themselves: battle.pbLakeAt.) */
+function pbLakeAt(b, x, y) {
+  const isOwn = b.pbLakeAt?.(x, y);
+  if (isOwn != null) return isOwn;
+  const arena = b[b.theme] || b.ghosts; // (how the engine keeps the arenas that are more than a picture)
+  return !!(arena?.surface
+    ? /lake|flood/.test(arena.surface(x, y))
+    : (arena?.isWater?.(x, y) ?? arena?.waterAt?.(x, y) ?? arena?.wat?.(x, y) ?? b.decals.wat?.(x, y)));
+}
+
 /** The floor at a spot (PB_FLOORS), or null where nothing stays on it. */
 function pbFloorAt(b, x, y) {
   const ends = PB_ARENA_ENDS[b.theme];
   if (x < -ends || x > b.W + ends) return null;
   const laid = b.pbGroundAt?.(x, y);
   if (laid) return PB_FLOORS[laid];
-  const arena = b[b.theme] || b.ghosts; // (how the engine keeps the arenas that are more than a picture)
-  const isWater = arena?.surface
-    ? /lake|flood/.test(arena.surface(x, y))
-    : (arena?.isWater?.(x, y) ?? arena?.waterAt?.(x, y) ?? arena?.wat?.(x, y) ?? b.decals.wat?.(x, y));
-  return isWater ? PB_FLOORS.liquid : PB_FLOORS[PB_ARENA_FLOORS[b.theme] || (b.island ? 'soil' : 'stone')];
+  return pbLakeAt(b, x, y) ? PB_FLOORS.liquid : PB_FLOORS[PB_ARENA_FLOORS[b.theme] || (b.island ? 'soil' : 'stone')];
 }
+
+/**
+ * The pools other Water moves leave (the engine's xg draws them): so flat, so much of their radius covered, and drying up in their last ticks.
+ */
+const PB_POOL = { flat: 0.46, covers: 0.88, dries: 110 };
+function pbNotePool(b, x, y, radius, lasts) {
+  b.pbPools = (b.pbPools || []).filter(({ until }) => until > b.tick);
+  if (pbFloorAt(b, x, y)) b.pbPools.push({ x, y, radius, until: b.tick + lasts });
+}
+const pbPoolAt = (b, x, y) =>
+  !!b.pbPools?.some((pool) => {
+    const left = Math.min(1, (pool.until - b.tick) / PB_POOL.dries);
+    return left > 0 && Math.hypot(x - pool.x, (y - pool.y) / PB_POOL.flat) < pool.radius * PB_POOL.covers * (0.55 + 0.45 * left);
+  });
 
 const PB_FLOOD_LASTS = 960;
 /**
@@ -261,9 +282,10 @@ function pbLayTiles() {
   if (next) pbFloodTiles[next] = PB_FLOOD_TILES[next]();
   return !next;
 }
-/** They are made while the page has nothing to do; what is not there at the first Surf (Safari does not tell) is made then, one a frame, as its wave gathers. */
-const pbLayTilesAtRest = () => pbLayTiles() || requestIdleCallback(pbLayTilesAtRest);
-globalThis.requestIdleCallback?.(pbLayTilesAtRest);
+/** They are made while the page has nothing to do (Safari does not tell: one after the other there); what is not there at the first Surf is made then. */
+const pbLayTilesAtRest = () => pbLayTiles() || pbAtRest(pbLayTilesAtRest),
+  pbAtRest = (then) => (globalThis.requestIdleCallback || setTimeout)(then);
+if (globalThis.window) pbAtRest(pbLayTilesAtRest);
 
 /** The values between keys [tick, value], one a tick. */
 const pbByTick = (keys) =>
@@ -310,7 +332,7 @@ class PbFlood {
     this.runs = new Uint8Array(cells); // how many times faster all of it goes
     this.fate = new Uint8Array(cells);
     this.boiled = new Int16Array(cells); // how much of its water Fire has taken
-    this.age = new Int16Array(cells); // as last painted: in ticks, as on soil,
+    this.age = new Int16Array(cells); // as last worked out (settle): in ticks, as on soil,
     this.depth = new Int16Array(cells); // and how much water stands there (0 or less: none)
     this.hollow = this.layFloor(pbFloodTiles.hollows);
     this.canvas = Object.assign(document.createElement('canvas'), { width: this.wide, height: this.high });
@@ -379,9 +401,24 @@ class PbFlood {
     return arena.x0 === x0 && arena.y0 === y0 && arena.w === w && arena.h === h;
   }
 
-  /** Whether the wave has left water at a spot. */
+  /** Whether the wave has left water at a spot, or wet ground. */
   covers(x, y) {
-    return this.since[this.indexAt(x, y)] > 0;
+    const i = this.indexAt(x, y);
+    this.settle(i);
+    return this.since[i] > 0 && this.age[i] < PB_FLOOD_LASTS;
+  }
+
+  /** Works out the age and the depth of the cells from `from` to `to` now. */
+  settle(from, to = from + 1) {
+    const { since, dries, runs, fate, age, depth, hollow, boiled } = this,
+      now = this.b.tick;
+    for (let i = from; i < to; i++) {
+      if (!since[i]) continue;
+      let t = (now - since[i]) * runs[i];
+      if (t >= PB_PUDDLES_LIE) t = Math.min(PB_FLOOD_LASTS, PB_PUDDLES_LIE + (((t - PB_PUDDLES_LIE) * dries[i]) >> 4));
+      age[i] = t;
+      depth[i] = t < PB_FLOOD_LASTS ? PB_FATES[fate[i]][t] - hollow[i] - boiled[i] : 0;
+    }
   }
 
   /**
@@ -399,6 +436,7 @@ class PbFlood {
     for (let row = -reach; row <= reach; row++)
       for (let column = -reach; column <= reach; column++) {
         const i = this.indexAt(x + column * cell, y + row * cell);
+        this.settle(i);
         if (i < 0 || !since[i] || depth[i] <= 0) continue;
         // how far out this is, of the radius: Ice goes by whole plates, Fire as the floor is uneven
         const plate = type === 'ice' ? (Math.floor(i / wide) & (down - 1)) * across + ((i % wide) & (across - 1)) : -1;
@@ -448,7 +486,8 @@ class PbFlood {
   /** Whether open water lies at a spot, not ice. */
   holds(x, y) {
     const i = this.indexAt(x, y);
-    return this.depth[i] > 0 && this.fate[i] !== PB_FREEZES;
+    this.settle(i);
+    return this.since[i] > 0 && this.depth[i] > 0 && (this.fate[i] !== PB_FREEZES || this.age[i] < PB_FROZEN_AT);
   }
 
   /** Every tick: the Pokémon in the water stir it. Returns whether all of it is gone. */
@@ -459,6 +498,7 @@ class PbFlood {
       const last = steps.get(f),
         i = this.indexAt(f.x, f.y),
         hasStepped = !last || Math.hypot(f.x - last.x, f.y - last.y) >= PB_RINGS.step;
+      this.settle(i);
       const isDue = hasStepped || (b.tick - last.at >= PB_RINGS.standing && this.age[i] < PB_EDGE_FOAMS);
       if (!isDue || i < 0) continue;
       steps.set(f, { x: f.x, y: f.y, at: b.tick });
@@ -489,31 +529,28 @@ class PbFlood {
 
   /** Paints one of so many bands of rows. */
   paint(bands) {
-    const { wide, high, since, dries, runs, fate, age, depth, hollow, boiled, b } = this,
+    const { wide, high, b } = this,
       now = b.tick;
     this.band = (this.band + 1) % bands;
     const top = Math.floor((high * this.band) / bands),
       bottom = Math.floor((high * (this.band + 1)) / bands);
-    for (let i = top * wide; i < bottom * wide; i++) {
-      if (!since[i]) continue;
-      const t = (now - since[i]) * runs[i];
-      age[i] = t < PB_PUDDLES_LIE ? t : Math.min(PB_FLOOD_LASTS, PB_PUDDLES_LIE + (((t - PB_PUDDLES_LIE) * dries[i]) >> 4));
-      depth[i] = PB_FATES[fate[i]][age[i]] - hollow[i] - boiled[i];
-    }
+    this.settle(top * wide, bottom * wide);
     this.paintCells(top, bottom, now >> 4);
     for (const ring of this.rings) this.paintRing(ring, (now - ring.born) / PB_RINGS.life, top, bottom);
     this.context.putImageData(this.image, 0, 0, 0, top, wide, bottom - top);
   }
 
   paintCells(top, bottom, shimmer) {
-    const { wide, onward, since, fate, age, depth, hollow, boiled, pixels } = this,
+    const { b, wide, onward, since, fate, age, depth, hollow, boiled, pixels } = this,
       { foam, glints, plates } = pbFloodTiles,
-      C = PB_FLOOD_COLORS;
+      C = PB_FLOOD_COLORS,
+      isOnFloor = !!b.pbIs3DView;
     const { damp, foam: foamy } = PB_FLOOD_AT;
     for (let y = top, i = top * wide; y < bottom; y++)
       for (let x = 0; x < wide; x++, i++) {
         if (!since[i]) continue;
         const t = age[i];
+        if (isOnFloor && t < hollow[i] >> 3) continue; // (its wave is not as wide as the water: that runs ahead in the hollows, not in one straight line)
         if (depth[i] <= 0) {
           const wet = fate[i] === PB_FREEZES ? 0 : damp[t] - hollow[i] - boiled[i];
           pixels[i] = wet > 0 ? C.damp[Math.min(C.damp.length - 1, wet >> 2)] : 0;
@@ -595,22 +632,24 @@ function pbFloodBehind(b, user, wave, S, way) {
     reached = Math.max(reached, s);
     return k === 1;
   };
-  pbVisual2D(b, {
+  b.visual({
     layer: 'ground',
     owner: 'arena',
     draw(ctx) {
-      if (!pbIsFloodInView(ctx, arena)) return;
-      if (!flood) {
-        if (!pbLayTiles()) return;
-        flood = b.pbFlood = b.pbFlood?.isOf(arena) ? b.pbFlood : new PbFlood(b, arena);
-        flood.drawnBy = wave;
-        flow();
-      }
-      if (flood.drawnBy === wave) flood.draw(ctx);
+      if (b.pbIs3DView === true || flood?.drawnBy !== wave) return; // (the 2.5D view lays it on its floor)
+      if (b.pbIs3DView || pbIsFloodInView(ctx, arena)) flood.draw(ctx);
     },
     update() {
-      if (b.W !== W) return true; // (an arena that has turned has lost its water)
-      if (!flood) return wave.dead;
+      if (b.W !== W) {
+        if (b.pbFlood === flood) b.pbFlood = null;
+        return true; // (an arena that has turned has lost its water)
+      }
+      if (!flood) {
+        if (wave.dead) return true;
+        while (!pbLayTiles());
+        flood = b.pbFlood = b.pbFlood?.isOf(arena) ? b.pbFlood : new PbFlood(b, arena);
+        flood.drawnBy = wave;
+      }
       const hasRunOut = flow();
       return flood.drawnBy === wave ? flood.tick() : hasRunOut;
     },

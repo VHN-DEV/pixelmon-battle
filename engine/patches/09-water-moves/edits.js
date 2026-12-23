@@ -41,8 +41,8 @@ module.exports = [
   },
   // Lapras, Pikachu and Gyarados draw their own from this note of the wave: as long as Surf's.
   { find: 'R.wave14={w:S,pos:P,hAt:_,half:g,', replace: 'R.wave14={w:S,pos:P,hAt:_,get half(){return g*pbSurfLong(S.h)},' },
-  // The pools a splash leaves (xg), where a wave's water lies already.
-  { find: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));', replace: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));if(a.pbFlood?.covers(e,s))return;' },
+  // The pools a splash leaves (xg): none where a wave's water lies already; the others are noted (floor-water.js).
+  { find: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));', replace: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));if(a.pbFlood?.covers(e,s))return;pbNotePool(a,e,s,t,n);' },
   // Lapras's wave, which is Surf's now too (BJs), and Pikachu's (TJs): as deep as pbSurfDepth says; not cut off 420 past the arena,
   // which is in view in a large one; and the foam of one that runs up the screen lies on its crest, not above it with a gap between.
   ...['BJs', 'TJs'].map((name) => {

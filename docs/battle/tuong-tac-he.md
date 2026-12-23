@@ -35,12 +35,13 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
 | Gió dập lửa nhỏ, thổi lửa lớn lan ra | Có (bước 5) | Có (bước 5) |
 | Nước làm nhão đất | Có, chỗ đất trống (bước 6) | Có, trên sân đất và cát (bước 6) |
+| Điện truyền qua nước | Có, qua hồ và vũng nước (bước 7) | Có, qua vũng nước, bùn ướt, hồ của sân (bước 7) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
 ## 4. Các bước
 
-**Bước 1. Nước của Surf trên sàn. Xong ngày 23/12/2026.** Sóng vẽ lại, nước rút dần theo chỗ cao thấp, đọng thành vũng rồi khô; đất còn ẩm. Phản ứng theo loại sàn. Chiêu Băng đóng băng nước, chiêu Lửa làm bốc hơi theo lượng, Pokémon đi qua làm gợn nước. Chỉ là hình, không đổi luật. Sân nổi giữa trời hay biển thì nước chảy khỏi mép sàn. Góc nhìn 2.5D và 3D, sân nước hai tầng, và trận trong Adventure vẫn dùng sóng cũ.
+**Bước 1. Nước của Surf trên sàn. Xong ngày 23/12/2026.** Sóng vẽ lại, nước rút dần theo chỗ cao thấp, đọng thành vũng rồi khô; đất còn ẩm. Phản ứng theo loại sàn. Chiêu Băng đóng băng nước, chiêu Lửa làm bốc hơi theo lượng, Pokémon đi qua làm gợn nước. Chỉ là hình, không đổi luật. Sân nổi giữa trời hay biển thì nước chảy khỏi mép sàn. Góc nhìn 2.5D và 3D, sân nước hai tầng, và trận trong Adventure vẫn dùng sóng cũ; từ bước 7, góc nhìn 2.5D cũng có nước đọng trên sàn.
 
 **Bước 2. Con sóng bị đóng băng rồi vỡ.** Đổi luật:
 - Chiêu Băng của đối thủ chạm vào sóng, hoặc trúng Pokémon đang cưỡi sóng, mạnh từ khoảng 60% sức con sóng trở lên thì đông được nó. Yếu hơn thì sóng đi tiếp.
@@ -70,15 +71,23 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Đi bộ trong bùn chậm hơn, nhiều nhất 30%, cả khi máy điều khiển lẫn khi tự lái. Lướt và né không chậm. Pokémon bay hay lơ lửng, hệ Nước và hệ Đất không bị chậm.
 - Bùn tự khô: sau Surf khoảng 12 giây thì đi lại bình thường. Lửa làm khô ngay chỗ nó cháy, Băng làm bùn đông cứng.
 - Cỏ ướt cần nhiều lửa hơn mới cháy, ướt đẫm thì gấp 4.
-- Hình (chỉ góc nhìn 2D): mặt bùn sần, bóng khi còn ướt, dấu chân lớn nhỏ theo cỡ Pokémon, bùn bắn lên khi bước; bãi biển là cát ướt màu cát.
+- Hình (góc nhìn 2D, và 2.5D từ bước 7): mặt bùn sần, bóng khi còn ướt, dấu chân lớn nhỏ theo cỡ Pokémon, bùn bắn lên khi bước; bãi biển là cát ướt màu cát.
 
-**Đã xong cả 6 bước.** Các đề xuất ở mục 5 chờ người dùng chọn.
+**Bước 7. Điện truyền qua nước. Xong ngày 23/12/2026** (`shock.js` trong patch 57; đề xuất đầu tiên người dùng chọn). Đổi luật:
+- Chiêu Điện trúng Pokémon đang đứng trong nước thì chạy tiếp qua chỗ nước nối liền: xa 30 + 0,6 × sức mạnh của chiêu (Thunderbolt 84, Thunder 96 đơn vị). Đất khô và băng chặn nó lại.
+- Những con khác đứng trong cùng chỗ nước cũng bị giật: khoảng 40% chiêu ở gần, giảm còn 20% ở cuối tầm. Mỗi lần dùng chiêu chỉ truyền một lần. Đồng đội cũng bị, như với Surf; con ra chiêu thì không.
+- Đứng trong vũng nước thì chịu chiêu Điện nặng hơn 25%. Hồ của sân đặc biệt giữ luật cũ, nặng hơn 50%.
+- Tia điện đánh trượt vẫn rơi xuống nước cạnh mục tiêu: 1/6 giây sau, nó giật mục tiêu nếu con đó chưa ra khỏi nước. Cú đấm, cú cắn trượt thì không.
+- Pokémon đang bay hay lơ lửng không bị; hệ Đất, Volt Absorb, Lightning Rod theo luật sẵn có của game. Con khổng lồ chạm mép nước là bị, dù giữa thân ở chỗ khô.
+- Máy thích dùng chiêu Điện hơn khi mục tiêu đứng trong nước, trừ khi đồng đội của nó cũng đang đứng trong nước.
+- Nước tính cho luật này: vũng của Surf, vũng do chiêu Nước khác để lại, bùn và sàn ướt đẫm (từ 30%), hồ của sân. Nước còn hay cạn tính theo nhịp trận đấu, không theo lúc vẽ, nên máy nào cũng ra kết quả giống nhau.
+
+**Đã xong 7 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
 
 ## 5. Đề xuất thêm, chờ người dùng chọn
 
 | Đề xuất | Vì sao hợp lý |
 |---|---|
-| Điện lan theo vũng nước, trúng cả những con đang đứng chung vũng | Nước dẫn điện. Sân nước của game đã cộng sát thương Điện cho mục tiêu đứng dưới nước |
 | Thời tiết góp phần: mưa làm vũng nước lâu khô và lửa mau tắt, nắng gắt thì ngược lại, tuyết làm nước đông | Engine đã có sẵn thời tiết |
 | Sóng cuốn trôi bẫy trên sàn (Spikes, Toxic Spikes, Stealth Rock), lửa đốt lưới Sticky Web | Sóng đi sát mặt sàn; tơ nhện bén lửa |
 | Phấn và hơi độc bén lửa thì bùng cháy | Chiêu Powder trong game gốc nổ khi gặp lửa |

@@ -625,6 +625,9 @@ class BattleField {
       if (grid.gone) return null;
       return isOff && kind === 'water' ? 'liquid' : FLOOR_OF_GROUND[grid.at(x, y)] ?? FLOOR_OF_LAND[kind] ?? 'soil';   // (off a lake there is its rim: nothing stays on it)
     };
+    // Electricity runs through the lake (patch 57-elements, shock.js): where that is, and how it looks where a move comes down in it.
+    b.pbLakeAt = (x, y) => (this.grid.gone ? null : this.grid.at(x, y) === GROUND.WATER);
+    b.pbShockLake = (x, y, power) => this.liquid?.shock(x, y, power);
     // Fire on grass (or a deck's planks) is the engine's (patch 57-elements, blaze.js); what has burnt is scorched earth from then on, under its ash.
     b.pbGrowsAt = (x, y) => !this.grid.gone && BURNS.has(this.grid.at(x, y));
     b.pbBurnt = ({ x, y, r }) => {

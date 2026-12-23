@@ -17,7 +17,10 @@ module.exports = [
   { find: '*(a.status==="par"?.5:1);function j_t(a)', replace: '*(a.status==="par"?.5:1)*pbMudSlows(a);function j_t(a)' },
   // The winds: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
   { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),this.callouts[this.doubles?' },
-  { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s);if(e?.rodAt9!=null' },
+  { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s),pbShockMisses(this,e,s);if(e?.rodAt9!=null' },
+  // Electricity in water: what stands there takes more of it, and the computer (zI1: a itself, t its target, c a move) knows.
+  { find: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)', replace: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)*pbWetShock(this,s,t)' },
+  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)}' },
   // The crates: how they look, and that a wave carries them off, where the engine's broke some at random. Without them a wave only stirs what
   // floats there: no wave breaks a boulder (the Rock field's do from a blow of 16 on: field-data.js, boulderSmashImpactPx).
   { find: 'e.drawImage(G75,Math.round(t.x-Op/2-1),Math.round(t.y-Op-1))', replace: 'pbDrawCrate(e,t,G75,this.b)' },

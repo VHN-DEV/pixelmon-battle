@@ -61,6 +61,17 @@ test('the water runs off the floor and leaves puddles, which dry up', () => {
   assert.strictEqual(water.later(PB_FLOOD_LASTS).covered(), 0, 'at the end');
 });
 
+test('where water lies goes by the ticks, not by what is drawn', () => {
+  for (const theme of ['stadium', 'snowbelle'])
+    for (const ticks of [20, 150, 300, 700, PB_FLOOD_LASTS]) {
+      const [drawn, unseen] = [floodOn(theme), floodOn(theme)],
+        waterOf = ({ flood }) => Array.from({ length: 400 }, (_, n) => flood.holds((n * 37) % WIDE, (n * 53) % HIGH));
+      for (let n = 0; n < ticks; n += 10) drawn.later(10);
+      unseen.flood.b.tick += Math.ceil(ticks / 10) * 10;
+      assert.deepStrictEqual(waterOf(unseen), waterOf(drawn), `${theme} after ${ticks}`);
+    }
+});
+
 test('what the floor is of has a say', () => {
   const after = (theme, ticks, more) => floodOn(theme, more).later(ticks);
   assert.ok(after('indigo', 700).covered() > after('stadium', 700).covered(), 'tiles keep their puddles longer than soil');

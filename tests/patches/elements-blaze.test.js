@@ -16,6 +16,7 @@ const ENGINE = {
   PB_HEAT: 2,
   PB_SOAK: { shields: 3 },
   pbSoakFloor() {},
+  pbShockWater() {},
   PB_FIRE_UP: { x: 0, y: -1 },
   pbPacked: () => 0,
   pbCellHash: () => 0.5,

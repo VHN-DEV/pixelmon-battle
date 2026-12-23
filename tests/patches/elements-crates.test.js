@@ -7,7 +7,15 @@ const path = require('node:path');
 
 const sourceOf = (file) => fs.readFileSync(path.join(__dirname, '../../engine/patches/57-elements', file), 'utf8');
 // The names of the engine (and of other patches) the code uses.
-const ENGINE = { v0: { steam: [], fire: [] }, PB_HEAT: 2, pbCellHash: () => 0.5, pbReachPlants() {}, pbSoakFloor() {}, pbSoakBehind() {} };
+const ENGINE = {
+  v0: { steam: [], fire: [] },
+  PB_HEAT: 2,
+  pbCellHash: () => 0.5,
+  pbReachPlants() {},
+  pbSoakFloor() {},
+  pbSoakBehind() {},
+  pbShockWater() {},
+};
 const { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE } = new Function(
   ...Object.keys(ENGINE),
   `${sourceOf('ground.js')}\n${sourceOf('crates.js')}\nreturn { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE };`,
