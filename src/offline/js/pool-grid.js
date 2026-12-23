@@ -9,8 +9,9 @@ import { deckAt, deepAt, partOfPlatform, shoreAt } from '/offline/js/pool-plan.j
 /** How deep the water is over the shallows (anything can wade there) and in the middle, px. */
 const SHALLOW_PX = 6;
 const DEEP_PX = 64;
-/** The floes' middles: one in each square of a net this wide and deep, px, up to so much of a square away from the square's middle. */
-const FLOE = { across: 46, down: 29, strewn: 0.36 };
+/** The floes' middles: one in each square of a net this wide and deep, px, up to so much of a square away from the square's middle; each
+ *  takes more or less room than its neighbours by up to `uneven` (in squares of the net's lengths): plates among shards. */
+const FLOE = { across: 40, down: 26, strewn: 0.42, uneven: 0.35 };
 /** The floor may be this much wider than the net's squares: a floe's middle on every side of any point. */
 const BORDER = 2;
 
@@ -20,6 +21,20 @@ const BORDER = 2;
  * @property {number} kind   the GROUND it is now: WATER, ICE or CRUST
  * @property {[number, number][]} corners  round its middle, px (cornersOf)
  */
+
+/**
+ * What a straight cut leaves of a many-sided piece.
+ * @param {[number, number][]} corners
+ * @param {(corner: [number, number]) => number} past how far a point lies past the cut, on any scale: what is past it (above 0) goes
+ * @returns {[number, number][]} in the same way round
+ */
+export function cutOff(corners, past) {
+  return corners.flatMap((corner, i) => {
+    const next = corners[(i + 1) % corners.length], a = past(corner), b = past(next), cut = a / (a - b);
+    const crossing = a > 0 !== b > 0 ? [[corner[0] + (next[0] - corner[0]) * cut, corner[1] + (next[1] - corner[1]) * cut]] : [];
+    return a > 0 ? crossing : [corner, ...crossing];
+  });
+}
 
 export class PoolGrid extends FieldGrid {
   /** @param {import('/offline/js/pool-plan.js').PoolPlan} plan */
@@ -52,7 +67,7 @@ export class PoolGrid extends FieldGrid {
     this.netColumns = Math.floor(this.width / FLOE.across) + 1 + 2 * BORDER;
     this.floes = Array.from({ length: this.netColumns * (Math.floor(this.height / FLOE.down) + 1 + 2 * BORDER) }, (_, i) => {
       const column = (i % this.netColumns) - BORDER, row = Math.floor(i / this.netColumns) - BORDER, strewn = seed => 0.5 + (hash(column, row, seed) - 0.5) * 2 * FLOE.strewn;
-      return { x: (column + strewn(81)) * FLOE.across, y: (row + strewn(82)) * FLOE.down, kind: GROUND.WATER, column, row };
+      return { x: (column + strewn(81)) * FLOE.across, y: (row + strewn(82)) * FLOE.down, room: (hash(column, row, 83) - 0.5) * 2 * FLOE.uneven, kind: GROUND.WATER, column, row };
     });
   }
 
@@ -64,28 +79,24 @@ export class PoolGrid extends FieldGrid {
     return near;
   }
 
-  /** The floe a point is in (its ice, if it were frozen): the one whose middle is nearest, the net's squares taken as square. */
+  /** The floe a point is in (its ice, if it were frozen): the one whose middle is nearest, less its room, the net's squares taken as square. */
   floeAt(x, y) {
     let best = null, least = Infinity;
-    for (const floe of this.floesRound(Math.floor(x / FLOE.across), Math.floor(y / FLOE.down), 1)) {
-      const distance = ((floe.x - x) / FLOE.across) ** 2 + ((floe.y - y) / FLOE.down) ** 2;
+    for (const floe of this.floesRound(Math.floor(x / FLOE.across), Math.floor(y / FLOE.down), 2)) {
+      const distance = ((floe.x - x) / FLOE.across) ** 2 + ((floe.y - y) / FLOE.down) ** 2 - floe.room;
       if (distance < least) { least = distance; best = floe; }
     }
     return best;
   }
 
-  /** A floe's corners round its middle: a box cut off half way to each of its neighbours. */
+  /** A floe's corners round its middle: a box cut off by each of its neighbours, half way to it or as their room has it; none if they leave it no room. */
   cornersOf(floe) {
     if (floe.corners) return floe.corners;
-    let corners = [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]];   // (in squares of the net)
-    for (const other of this.floesRound(floe.column, floe.row, 2)) {
+    let corners = [[-2, -2], [2, -2], [2, 2], [-2, 2]];   // (in squares of the net)
+    for (const other of this.floesRound(floe.column, floe.row, 3)) {
       if (other === floe) continue;
-      const dx = (other.x - floe.x) / FLOE.across, dy = (other.y - floe.y) / FLOE.down, half = (dx * dx + dy * dy) / 2, past = ([x, y]) => x * dx + y * dy - half;
-      corners = corners.flatMap((corner, i) => {
-        const next = corners[(i + 1) % corners.length], a = past(corner), b = past(next), cut = a / (a - b);
-        const crossing = a > 0 !== b > 0 ? [[corner[0] + (next[0] - corner[0]) * cut, corner[1] + (next[1] - corner[1]) * cut]] : [];
-        return a > 0 ? crossing : [corner, ...crossing];
-      });
+      const dx = (other.x - floe.x) / FLOE.across, dy = (other.y - floe.y) / FLOE.down, half = (dx * dx + dy * dy + floe.room - other.room) / 2;
+      corners = cutOff(corners, ([x, y]) => x * dx + y * dy - half);
     }
     return (floe.corners = corners.map(([x, y]) => [x * FLOE.across, y * FLOE.down]));
   }
@@ -93,10 +104,15 @@ export class PoolGrid extends FieldGrid {
   /** The cells of a floe that were laid as water. */
   cellsOf(floe) {
     if (floe.cells) return floe.cells;
-    const found = [], xs = this.cornersOf(floe).map(([x]) => x), ys = floe.corners.map(([, y]) => y);
-    this.forEachIn(floe.x + Math.min(...xs), floe.y + Math.min(...ys), floe.x + Math.max(...xs), floe.y + Math.max(...ys), (column, row, index) => {
-      if (this.cells[index] !== GROUND.LAND && this.cells[index] !== GROUND.WALL && this.floeAt(column + 0.5, row + 0.5) === floe) found.push(index);
-    });
+    const found = [], corners = this.cornersOf(floe), ys = corners.map(([, y]) => y);
+    for (let row = Math.max(0, Math.ceil(floe.y + Math.min(...ys) - 0.5)); row < Math.min(this.height, floe.y + Math.max(...ys) - 0.5); row++) {
+      // (between the two of its edges that a row crosses: far quicker than asking floeAt of every cell)
+      const y = row + 0.5 - floe.y, across = corners.flatMap(([ax, ay], i) => { const [bx, by] = corners[(i + 1) % corners.length]; return ay > y === by > y ? [] : [ax + ((bx - ax) * (y - ay)) / (by - ay)]; });
+      for (let column = Math.max(0, Math.ceil(floe.x + Math.min(...across) - 0.5)); column < Math.min(this.width, floe.x + Math.max(...across) - 0.5); column++) {
+        const index = row * this.width + column;
+        if (this.cells[index] !== GROUND.LAND && this.cells[index] !== GROUND.WALL) found.push(index);
+      }
+    }
     return (floe.cells = found);
   }
 
@@ -106,7 +122,7 @@ export class PoolGrid extends FieldGrid {
     const under = this.floeAt(x, y), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, count: 0 };
     for (const floe of this.floes) {
       const kind = changedBy(element, floe.kind);
-      if (kind === undefined || (floe !== under && Math.hypot(floe.x - x, floe.y - y) > radius)) continue;
+      if (kind === undefined || (floe !== under && Math.hypot(floe.x - x, floe.y - y) > radius) || !this.cornersOf(floe).length) continue;
       this.setFloe(floe, kind);
       box.count += floe.cells.length;
       for (const [cx, cy] of floe.corners) {
@@ -132,7 +148,7 @@ export class PoolGrid extends FieldGrid {
     for (const floe of next.floes) {
       const x = upright ? 1 - floe.y / next.height : floe.y / next.height, y = upright ? floe.x / next.width : 1 - floe.x / next.width;
       const { kind } = this.floeAt(x * this.width, y * this.height) || floe;
-      if (kind !== GROUND.WATER) next.setFloe(floe, kind);
+      if (kind !== GROUND.WATER && next.cornersOf(floe).length) next.setFloe(floe, kind);
     }
     Object.assign(this, next);
   }

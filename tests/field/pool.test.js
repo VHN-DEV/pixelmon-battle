@@ -140,6 +140,30 @@ test('the water freezes and thaws by whole floes, and the ice turns with the are
   assert.deepStrictEqual([...grid.cells], laid, 'thawed, as it was laid');
 });
 
+test('floes of every size without a gap between them; a heavy blow breaks them, and the parts fly off, stay a while and are gone', async () => {
+  const { planPool } = await load('pool-plan.js'), { PoolGrid } = await load('pool-grid.js'), { PoolIce } = await load('pool-ice.js'), { BREAK, GROUND } = await load('field-grid.js');
+  const plan = planPool(1440, 720), grid = new PoolGrid(plan), ice = new PoolIce(grid, plan), x = 330, y = 150;
+  const areaOf = corners => Math.abs(corners.reduce((sum, [ax, ay], i) => { const [bx, by] = corners[(i + 1) % corners.length]; return sum + ax * by - bx * ay; }, 0)) / 2;
+  const sizes = grid.floes.map(floe => areaOf(grid.cornersOf(floe))).sort((a, b) => a - b), ofAll = share => sizes[Math.floor(sizes.length * share)];
+  assert.ok(ofAll(0.95) > 5 * ofAll(0.05), 'plates and splinters');
+  for (let i = 0; i < 400; i++) { const px = 500 + (i % 20) * 7.3, py = 300 + Math.floor(i / 20) * 5.9, cell = Math.floor(py) * grid.width + Math.floor(px); if (grid.cells[cell] === GROUND.WATER) assert.ok(grid.cellsOf(grid.floeAt(Math.floor(px) + 0.5, Math.floor(py) + 0.5)).includes(cell), `${px}, ${py}`); }
+
+  grid.change(x, y, 120, 'ice');
+  ice.tick(0, null, []);
+  const frozen = ice.pieces.size, box = grid.change(x, y, 60, BREAK.ICE);
+  assert.ok(box && frozen > 15, `${frozen} floes`);
+  const struck = [...ice.pieces].filter(([floe]) => floe.kind === GROUND.WATER).map(([, { sharp }]) => areaOf(sharp)).reduce((sum, area) => sum + area, 0);
+  ice.strew(x, y, 60, 1);
+  const parts = [...ice.shards], away = part => Math.hypot(part.x - x, part.y - y), before = parts.map(away), mean = list => list.reduce((sum, n) => sum + n, 0) / list.length;
+  assert.ok(ice.pieces.size < frozen && parts.length > frozen - ice.pieces.size, 'more parts than there were floes');
+  assert.ok(Math.abs(parts.reduce((sum, { corners }) => sum + areaOf(corners), 0) / struck - 1) < 0.08, 'as much ice as was broken');
+  for (let tick = 2; tick < 120; tick++) ice.tick(tick, null, []);
+  assert.ok(mean(parts.map(away)) > mean(before) + 12, 'thrown away from the blow');
+  for (const part of parts) assert.ok(![GROUND.LAND, GROUND.WALL].includes(grid.at(part.x, part.y)) || part.vx === 0, 'none on the deck');
+  for (let tick = 120; tick < 300; tick++) ice.tick(tick, null, []);
+  assert.strictEqual(ice.shards.length, 0);
+});
+
 test('who lives in the water, and never climbs out of it', async () => {
   const { livesInWater } = await load('field-fit.js');
   for (const dex of ['0129', '0130', '0321', '0382']) assert.ok(livesInWater({ dex }), dex);

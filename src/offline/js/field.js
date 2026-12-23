@@ -666,6 +666,7 @@ class BattleField {
       this.nextHoleAt = b.tick + HOLE_GAP_TICKS;
       this.holes.push({ x, y, r: radius, until: floor.closesAfter ? b.tick + floor.closesAfter : Infinity });
     }
+    this.pool?.ice.strew(x, y, radius, b.tick);
     this.markDirty(box);
     this.repaint();
     this.liquid.splash(x, y, Math.min(1.6, radius / IMPACT_PER_SPLASH));
