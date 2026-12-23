@@ -41,6 +41,16 @@ const FALLS = { rim: packed(222, 231, 246, 0.96), body: [packed(176, 210, 236, 0
 
 /** Drops: how they fall, px a tick²; how long at most, ticks. */
 const DROP = { gravity: 0.16, life: 70 };
+/** The white water a blow throws up, beside its width: how many ragged spikes it has, how high it stands and how far it leans the blow's way;
+ *  by age in ticks, how wide it has grown and how much of it is left, the rest gone pixel by pixel. Its colours: core, patches, foot. */
+const BURST = {
+  life: 34, spikes: [9, 13], high: 0.95, lean: 0.24, foot: 0.2,
+  grown: [[0, 0.55], [4, 1], [12, 1.08], [34, 1.2]], left: [[0, 1], [9, 0.97], [18, 0.62], [34, 0]],
+  colours: [packed(250, 253, 255), packed(196, 226, 250), packed(134, 186, 236)],
+};
+/** Its drops: how fast they fly the blow's way, to every side and up, px a tick; and the flat dashes of foam about its foot: how many, how wide, px. */
+const BURST_DROPS = { ahead: [0, 1.5], aside: 1, up: [1.6, 4.6], sizes: [1, 3] };
+const FOAM = { dashes: 18, wide: [2, 6], life: 40 };
 /** Water thrown off all round from up in the air: how fast it flies out and up, px a tick; how big its drops are, px. */
 const SHOWER = { out: [0.6, 5.4], up: [-1.2, 3.4], sizes: [2, 11], life: 90 };
 /** Mist: its discs' alpha at first, and how long they last, ticks. */
@@ -251,24 +261,54 @@ export class PoolSplashes {
   }
 
   /**
-   * A blow strikes a body in the water: white water flies its way, square drops ahead of it.
+   * A blow strikes a body in the water: a ragged mass of white water flies up, leaning the blow's way, and goes to pieces; square drops
+   * out of it, foam about its foot.
    * @param {number} dx the blow's way, a unit
    * @param {number} dy
-   * @param {number} size how wide the burst is, px
+   * @param {number} size how wide the mass is, px
    */
   burst(x, y, dx, dy, size) {
-    const bits = Array.from({ length: Math.round(12 + size * 0.5) }, (_, i) => {
-      const aside = random(-0.6, 0.6), speed = random(0.02, 0.085) * size, isFoam = i % 5 === 0;
-      return { vx: (dx - dy * aside) * speed, vy: (dy + dx * aside) * speed * 0.7, vz: random(0.5, 2.6), at: random(0, 0.4) * size, isFoam, wide: isFoam ? random(0.2, 0.36) * size : Math.ceil(random(0, 2)) * PIXEL, kind: Math.floor(random(0, STEAM.kinds)) };
-    });
-    this.stand(46, y + 2, (context, age) => {
-      for (const { vx, vy, vz, at, isFoam, wide, kind } of bits) {
-        const z = 3 + vz * age - (DROP.gravity * age * age) / 2, px = x + dx * at + vx * age * (isFoam ? 0.6 : 1), py = y + dy * at + vy * age;
-        if (z < 0) continue;
-        const now = isFoam ? wide * (0.7 + age / 40) : wide;
-        context.globalAlpha = isFoam ? Math.max(0, 0.9 - age / 30) : 1;
-        context.drawImage(isFoam ? pictures.steam[kind][0] : pictures.square, px - now / 2, py - (isFoam ? 4 + z * 0.3 : z) - now / 2, now, now);
+    this.throwUp(x, y, dx, size);
+    const force = Math.sqrt(size / 60), bits = Array.from({ length: Math.round(10 + size * 0.45) }, () => ({
+      left: random(-0.3, 0.3) * size, wide: Math.round(random(...BURST_DROPS.sizes)) * PIXEL, vz: random(...BURST_DROPS.up) * force,
+      vx: (dx * random(...BURST_DROPS.ahead) + random(-1, 1) * BURST_DROPS.aside) * force, vy: (dy * random(...BURST_DROPS.ahead) + random(-1, 1) * BURST_DROPS.aside) * force * FLAT,
+    }));
+    const foam = Array.from({ length: FOAM.dashes }, () => ({ angle: random(0, Math.PI * 2), out: random(0.42, 0.72) * size, wide: Math.round(random(...FOAM.wide)) * PIXEL }));
+    this.stand(DROP.life, y + 2, (context, age) => {
+      context.globalAlpha = Math.max(0, 1 - age / FOAM.life);
+      context.fillStyle = 'rgb(226, 242, 255)';
+      for (const { angle, out, wide } of foam) context.fillRect(Math.round((x + Math.cos(angle) * out * (1 + age / 90) - wide / 2) / PIXEL) * PIXEL, Math.round((y + Math.sin(angle) * out * (1 + age / 90) * FLAT) / PIXEL) * PIXEL, wide, PIXEL);
+      context.globalAlpha = 1;
+      for (const { left, wide, vx, vy, vz } of bits) {
+        const z = 3 + vz * age - (DROP.gravity * age * age) / 2;
+        if (z > 0) context.drawImage(pictures.square, x + left + vx * age - wide / 2, y + vy * age - z - wide / 2, wide, wide);
       }
+    });
+  }
+
+  /** The mass of white water of a blow. */
+  throwUp(x, y, dx, size) {
+    const across = Math.ceil((size * 1.5) / PIXEL), high = Math.ceil((size * BURST.high * 1.5) / PIXEL), foot = Math.ceil((size * BURST.foot) / PIXEL), picture = pixelPicture(across, high + foot);
+    const count = Math.round(random(...BURST.spikes)), spikes = Array.from({ length: count }, () => random(0.68, 1.12)), seed = Math.floor(random(0, 1e6)), half = size / 2 / PIXEL;
+    let painted = -1;
+    const paint = age => {
+      const grown = keyed(BURST.grown, age) * half, left = keyed(BURST.left, age), { pixels } = picture, [core, patch, rim] = BURST.colours;
+      pixels.fill(0);
+      for (let row = 0, i = 0; row < picture.height; row++)
+        for (let column = 0; column < across; column++, i++) {
+          const up = (high - row - 0.5) / BURST.high / 1.15, aside = column + 0.5 - across / 2 - dx * BURST.lean * Math.max(0, up);
+          // (how far out it is on its way to the outline, whose spikes and notches take turns round it)
+          const at = ((Math.atan2(up, aside) / (Math.PI * 2) + 1) * count) % count, near = Math.floor(at), share = Math.abs(at - near - 0.5) * 2, spike = spikes[near] * (1 - 0.34 * share);
+          const out = Math.sqrt(aside * aside + up * up * (up < 0 ? 5 : 1)) / (grown * spike);
+          if (out > 1 || hash(column, row, seed) > left * (1.25 - out * 0.3)) continue;
+          const light = hash(column >> 1, row >> 1, seed + 1) * 0.5 + (1 - out) * 0.75 + (up < 0 ? -0.35 : 0.1);
+          pixels[i] = light > 0.52 ? core : light > 0.28 ? patch : rim;
+        }
+      picture.show();
+    };
+    this.stand(BURST.life, y + 1, (context, age) => {
+      if (Math.floor(age / REPAINT_TICKS) !== painted) { painted = Math.floor(age / REPAINT_TICKS); paint(age); }
+      context.drawImage(picture.canvas, x - (across * PIXEL) / 2, y - high * PIXEL, across * PIXEL, picture.height * PIXEL);
     });
   }
 

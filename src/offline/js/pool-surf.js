@@ -30,7 +30,7 @@ const ON_A_BOARD = new Set(['pikachu']);
 const BOARD_TICKS = 600;
 const BOARD = { long: 0.95, half: 0.24, slant: 0.62, layers: [{ colour: 'rgb(58, 34, 20)', grow: 1 }, { colour: 'rgb(246, 176, 62)', grow: 0 }], stripe: 'rgb(216, 58, 44)' };
 /** The white water where the wave strikes the foe, px wide. */
-const STRUCK_BURST = 46;
+const STRUCK_BURST = 84;
 /** Painted anew every tick; on a device that takes longer over it, once in more: a tick for so many ms, at most this many. */
 const REPAINT = { least: 1, msPerTick: 2, most: 4 };
 

@@ -44,8 +44,8 @@ const ASIDE = { least: 0.68, inside: 0.5 };
 /** A splash of size 1 (a Charizard falling in, field.js): its crown's ring, and the body a column of water rises after, px; the bigger, the less
  *  it grows with its size. One that goes under from the surface makes a smaller ring; one smaller than `drops` throws up drops only. */
 const SPLASH = { ring: 36, ringGrowth: 0.75, dip: 0.62, body: 26, bodyGrowth: 0.8, drops: 0.35 };
-/** A blow's burst of water by the move's power, px, at least and at most. */
-const STRIKE = { perPower: 0.32, least: 14, most: 46 };
+/** A blow's burst of water by the move's power, px, at least and at most; a move that strikes again and again throws one up only so often, ticks. */
+const STRIKE = { perPower: 0.7, least: 34, most: 88, gap: 12 };
 /** An explosion's radius over this is its splash's size, and at most. */
 const EXPLOSION = { perSize: 28, most: 1.6 };
 /** An Ice move freezes a way over the water from its user to where it strikes: so wide to each side, px, wider by its power, growing this
@@ -103,6 +103,7 @@ export class PoolArena {
     this.sunk = new Set();         // what is seen down in the water: (context) => whether it goes on (pool-entry.js)
     this.iceWays = [];             // growing now: { x, y, dx, dy, at, far, half, beam }
     this.surfs = [];               // waves running through the pool, and funnels open in it: { wave (pool-surf.js, pool-whirl.js), rider, action (its move) }
+    this.struckAt = new WeakMap(); // fighter → when a blow last threw up water round it, tick
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
     this.plan = plan;
     this.grid = grid;
@@ -182,6 +183,8 @@ export class PoolArena {
 
   /** A blow on a Pokémon in the water: water flies the way it was struck. */
   strike(attacker, target, move) {
+    if (this.b.tick - (this.struckAt.get(target) ?? -Infinity) < STRIKE.gap) return;
+    this.struckAt.set(target, this.b.tick);
     const dx = target.x - (attacker?.x ?? target.x), dy = target.y - (attacker?.y ?? target.y - 1), away = Math.hypot(dx, dy) || 1;
     this.splashes.burst(target.x, target.y, dx / away, dy / away, Math.min(STRIKE.most, Math.max(STRIKE.least, (move.power || 40) * STRIKE.perPower)));
   }

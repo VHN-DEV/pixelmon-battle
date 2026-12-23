@@ -164,6 +164,18 @@ test('floes of every size without a gap between them; a heavy blow breaks them, 
   assert.strictEqual(ice.shards.length, 0);
 });
 
+test('a blow on one in the water throws the water up the way it was struck, a move that goes on striking only now and then', async t => {
+  const { PoolArena } = await load('pool.js'), { PoolSplashes } = await load('pool-splash.js'), target = { x: 300, y: 200 }, bursts = [], visuals = [];
+  global.document = { createElement: blankCanvas };
+  t.after(() => delete global.document);
+  const pool = { b: { tick: 0 }, struckAt: new WeakMap(), splashes: { burst: (...burst) => bursts.push(burst) } };
+  for (; pool.b.tick < 60; pool.b.tick += 5) PoolArena.prototype.strike.call(pool, { x: 200, y: 200 }, target, { power: 90 });
+  assert.deepStrictEqual([bursts.length, bursts[0].slice(0, 4)], [4, [300, 200, 1, 0]]);
+  new PoolSplashes({ tick: 0, visual: visual => visuals.push(visual) }, () => true).burst(...bursts[0]);
+  for (const { life, draw } of visuals) for (let age = 0; age < life; age++) draw(blankCanvas().getContext(), age, age);
+  assert.strictEqual(visuals.length, 2);
+});
+
 test('who lives in the water, and never climbs out of it', async () => {
   const { livesInWater } = await load('field-fit.js');
   for (const dex of ['0129', '0130', '0321', '0382']) assert.ok(livesInWater({ dex }), dex);
