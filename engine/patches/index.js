@@ -94,8 +94,8 @@ module.exports = [
     // rides, right across the view, and its water runs off the arena's floor behind it: puddles stay, Ice freezes them, Fire dries
     // them (floor-water.js). See prelude.js.
     name: '09-water-moves',
-    summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: every Pokémon rides a wave like the one of Lapras, right across the view, and its water runs off the floor and leaves puddles that freeze or boil away.',
-    prelude: [fileOf('09-water-moves', 'prelude.js'), fileOf('09-water-moves', 'floor-water.js')],
+    summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: every Pokémon rides a wave like the one of Lapras, right across the view, its water runs off the floor and leaves puddles that freeze or boil away, and a strong enough Ice move freezes it, so that it shatters.',
+    prelude: [fileOf('09-water-moves', 'prelude.js'), fileOf('09-water-moves', 'floor-water.js'), fileOf('09-water-moves', 'frozen-wave.js')],
     edits: require('./09-water-moves/edits'),
   },
   {

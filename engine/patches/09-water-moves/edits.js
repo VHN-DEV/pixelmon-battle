@@ -27,10 +27,19 @@ module.exports = [
     replace:
       'let R=a.visual({layer:"top",draw:(E,D)=>pbSurfDraw(E,D,{b:a,user:e,S,I,P,hAt:_,half:g,ux:h,uy:f,fans:z})});pbFloodBehind(a,e,R,S,{ox:x,oy:m,ux:h,uy:f});',
   },
-  // Fire and Ice reach the water on the floor.
+  // Fire and Ice reach the water on the floor, and Ice the wave itself (frozen-wave.js): once it is ice, the rest of the move is pbRideIce.
   { find: 'fireAt(e,s,t){this.props.fireAt(e,s,t)}', replace: 'fireAt(e,s,t){this.pbFlood?.touch(e,s,t,"fire"),this.props.fireAt(e,s,t)}' },
-  { find: 'frost(e,s,t){this.decals.frost(e,s,t),', replace: 'frost(e,s,t){this.pbFlood?.touch(e,s,t,"ice"),this.decals.frost(e,s,t),' },
-  { find: 'hit(e,s,t,n){if(this.over||', replace: 'hit(e,s,t,n){if(n?.dry14||this.pbFlood?.struck(e,s,t,n?.frac),this.over||' },
+  { find: 'frost(e,s,t){this.decals.frost(e,s,t),', replace: 'frost(e,s,t){pbIceTouches(this,e,s),this.pbFlood?.touch(e,s,t,"ice"),this.decals.frost(e,s,t),' },
+  { find: 'hit(e,s,t,n){if(this.over||', replace: 'hit(e,s,t,n){if(n?.dry14||(pbIceStrikes(this,e,s,t),this.pbFlood?.struck(e,s,t,n?.frac)),this.over||' },
+  {
+    find: 'a.threat(e,s,"beam"),I.a=1;S.s<w;){S.s+=y;',
+    replace: 'a.threat(e,s,"beam"),I.a=1,S.frost=new PbWaveFrost(a,e,s,R);S.s<w;){if(S.ice)return yield*pbRideIce(S.frost);S.s+=y;',
+  },
+  // The computer's answer to a wave, before the engine's to a beam.
+  {
+    find: 'let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)',
+    replace: 'let pbI=pbIceAnswer(e,a,s,mu0);if(pbI)return AI1(a,pbI);let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)',
+  },
   // Lapras, Pikachu and Gyarados draw their own from this note of the wave: as long as Surf's.
   { find: 'R.wave14={w:S,pos:P,hAt:_,half:g,', replace: 'R.wave14={w:S,pos:P,hAt:_,get half(){return g*pbSurfLong(S.h)},' },
   // The pools a splash leaves (xg), where a wave's water lies already.

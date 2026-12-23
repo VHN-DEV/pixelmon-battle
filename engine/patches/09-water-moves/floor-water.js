@@ -607,7 +607,7 @@ function pbFloodBehind(b, user, wave, S, way) {
   const flow = () => {
     if (!fell && (wave.dead || (S.h < 1 && S.s > begun))) fell = { at: b.tick, s: reached };
     const k = fell && Math.min(1, (b.tick - fell.at) / PB_FLOOD_SPILLS.ticks),
-      s = fell ? fell.s + PB_FLOOD_SPILLS.reach * k * (2 - k) : S.s + ahead;
+      s = fell ? fell.s + (S.ice ? 0 : PB_FLOOD_SPILLS.reach) * k * (2 - k) : S.s + ahead; // (a wave of ice does not run on)
     if (s > reached) flood.flow(way, reached, s);
     reached = Math.max(reached, s);
     return k === 1;
