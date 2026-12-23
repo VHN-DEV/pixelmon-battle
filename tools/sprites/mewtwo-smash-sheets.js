@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { markerGrid } = require('./sheets');
-const { ROOT, cutPose, smashSheet } = require('./smash-poses');
+const { ROOT, cutPose, smashSheet, trunk } = require('./smash-poses');
 
 const SHEETS = {
   normal: { img: smashSheet('mewtwo_sprite_sheet_credits_desc_by_xxalexsmashxx_dll671a.png'), background: ['112,154,209', '79,118,176'] },
@@ -29,20 +29,6 @@ function shadowColour(colour) {
 }
 /** Every colour it gives. */
 const SHADOW_BODY = [...Object.values(CRYSTAL), ...GREYS.map(([, colour]) => colour)];
-
-/**
- * The middle of a pose's trunk: the body's centroid, each pixel counting as much as the body is thick there, so that a tail or an arm
- * swung out does not shift Mewtwo.
- */
-function trunk({ w, h, body }) {
-  let layer = body, x = 0, y = 0, sum = 0;
-  while (layer.some(Boolean)) {
-    layer.forEach((on, i) => on && ((x += i % w), (y += Math.floor(i / w)), sum++));
-    const inside = layer;
-    layer = inside.map((on, i) => on && i % w > 0 && i % w < w - 1 && inside[i - 1] && inside[i + 1] && inside[i - w] && inside[i + w] ? 1 : 0);
-  }
-  return { x: x / sum, y: y / sum };
-}
 
 /** The head's pixels: a little behind and above the eye, or where none is seen (from behind) under the top of the body. */
 function head(px, w, h, { eye, left }) {

@@ -87,6 +87,20 @@ function cutPose({ img, toColour, isBody, head }, [x0, y0, w, h], pose = {}) {
   return { w, h, px, body, left, rise, centroid: { x: sumX / count, y: sumY / count }, head: { x: mean(0), y: mean(1) }, hand };
 }
 
+/**
+ * The middle of a pose's trunk: the body's centroid, each pixel counting as much as the body is thick there, so that a tail or an arm
+ * swung out does not shift the Pokémon.
+ */
+function trunk({ w, h, body }) {
+  let layer = body, x = 0, y = 0, sum = 0;
+  while (layer.some(Boolean)) {
+    layer.forEach((on, i) => on && ((x += i % w), (y += Math.floor(i / w)), sum++));
+    const inside = layer;
+    layer = inside.map((on, i) => on && i % w > 0 && i % w < w - 1 && inside[i - 1] && inside[i + 1] && inside[i - w] && inside[i + w] ? 1 : 0);
+  }
+  return { x: x / sum, y: y / sum };
+}
+
 /** The engine's bake of one cell: its edge cleared, then every clear pixel next to one of the body (4 ways) painted OUTLINE. */
 function bakeCell(img, isBody, cx, cy, w, h) {
   const index = (x, y) => (cy + y) * img.width + cx + x;
@@ -104,8 +118,8 @@ const moveMarkers = (entry, dx, dy) => Object.fromEntries(Object.entries(entry).
 
 /**
  * One of the engine's sheets made of poses: frames across, the 8 directions down, its cell size and its markers. Markers: the pose's
- * head; center and centroid at its centroid; the hands (rh, lh) at its hand point and that point mirrored; the ground (shad) under the
- * centroid at the foot line.
+ * head; center and centroid at its centroid; the hands (rh, lh) at its hand point and that point mirrored; the end of its tail, if the
+ * pose tells it (tail); the ground (shad) under the centroid at the foot line.
  * @param {string} name
  * @param {object} spec  its line in a tool's POSES table. One of: `side` (poses drawn from the side) with `pmd` ({ anim, frames }: what
  *   its other rows take; without it all its rows are the side pose), `viewer` (facing the viewer, the same every way; with `pmd`, not
@@ -134,18 +148,18 @@ function buildPose(name, spec, { poses, table, pmdSheet, pmdMarkers }) {
     shad.push([]);
     ticks.forEach((_, col) => {
       if (pmd && pmdRows.has(direction)) {
-        const from = pmdSource.frames[col];
+        const from = pmdSource.frames[col], own = row * source.h < pmd.height ? row : 0; // (some have one direction for all)
         const dx = Math.round((w - source.w) / 2), dy = h - source.h - Math.max(0, Math.round((h - source.h) / 2));
         for (let y = 0; y < source.h; y++)
           for (let x = 0; x < source.w; x++) {
-            const s = ((row * source.h + y) * pmd.width + from * source.w + x) * 4, i = (row * h + y + dy) * img.width + col * w + x + dx;
+            const s = ((own * source.h + y) * pmd.width + from * source.w + x) * 4, i = (row * h + y + dy) * img.width + col * w + x + dx;
             if (!pmd.data[s + 3]) continue;
             img.data.set([...pmd.data.subarray(s, s + 3), 255], i * 4);
             isBody[i] = 1;
           }
         bakeCell(img, isBody, col * w, row * h, w, h);
-        offs[row].push(moveMarkers(marks.offs[row][from], dx, dy));
-        shad[row].push(moveMarkers(marks.shad[row][from], dx, dy));
+        offs[row].push(moveMarkers(marks.offs[own][from], dx, dy));
+        shad[row].push(moveMarkers(marks.shad[own][from], dx, dy));
         return;
       }
       const pose = (behind && FROM_BEHIND.has(direction) ? behind : sideways)[col];
@@ -162,7 +176,7 @@ function buildPose(name, spec, { poses, table, pmdSheet, pmdMarkers }) {
       bakeCell(img, isBody, col * w, row * h, w, h);
       const place = (p) => ({ x: quarter(mirror ? w - 1 - (left + p.x) : left + p.x), y: quarter(top + p.y) });
       const centroid = place(pose.centroid), hand = place(pose.hand);
-      offs[row].push({ head: place(pose.head), center: centroid, lh: { x: quarter(2 * centroid.x - hand.x), y: hand.y }, rh: hand, centroid });
+      offs[row].push({ head: place(pose.head), center: centroid, lh: { x: quarter(2 * centroid.x - hand.x), y: hand.y }, rh: hand, centroid, ...(pose.tail && { tail: place(pose.tail) }) });
       shad[row].push({ centroid: { x: centroid.x, y: ground } });
     });
   });
@@ -197,4 +211,4 @@ function writeLooks(looks, table = 'public/adventure/anims.json') {
     writeJsonEntry(path.join(ROOT, table), dex, { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) });
 }
 
-module.exports = { ROOT, OUTLINE, smashSheet, cutPose, buildPose, recolour, writeLooks };
+module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, recolour, writeLooks };

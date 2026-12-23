@@ -18,6 +18,9 @@ const PB_EXTRA_POSES = {
   '0150-0004': '0150-0004s', // Shadow Mega Mewtwo X
   '0150-0008': '0150-0008s', // Shadow Mega Mewtwo Y
   '0663': '0663s', // Talonflame: tools/sprites/talonflame-smash.js
+  '0025': '0025s', // Pikachu: tools/sprites/pikachu-smash.js
+  '0025-f': '0025-fs', // its female
+  '0025-0007': '0025-0007s', // Cosplay Pikachu
 };
 
 /**
