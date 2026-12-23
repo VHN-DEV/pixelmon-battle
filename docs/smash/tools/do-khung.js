@@ -1,4 +1,4 @@
-// node docs/battle/cong-cu/do-khung.js <sheet.png> <out.png> x y w h [minPixels=120]
+// node docs/smash/tools/do-khung.js <sheet.png> <out.png> x y w h [minPixels=120]
 // The drawings in a region of a sheet, as [x, y, w, h] boxes left to right (pixels not the background, joined 8 ways, boxes within
 // 2 px merged), for a pose table such as tools/sprites/lugia-smash.js's; out.png shows the region 3x with each box outlined.
 const { readPng, writePng } = require('../../../tools/sprites/png');

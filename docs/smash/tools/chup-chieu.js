@@ -1,5 +1,5 @@
-// MOVES="id|t1,t2,...|gap;..." [FOE="move id": the foe fires it back at once, for a clash] [SHINY=1] [W= H= SCALE=] node docs/battle/cong-cu/chup-chieu.js <out prefix> <species key> [skin key=base]
-//   e.g. MOVES="pbLugiaMoves:Dive|10,30,60,90;Aeroblast|40,60" node docs/battle/cong-cu/chup-chieu.js C:/tmp/a lugia
+// MOVES="id|t1,t2,...|gap;..." [FOE="move id": the foe fires it back at once, for a clash] [SHINY=1] [W= H= SCALE=] node docs/smash/tools/chup-chieu.js <out prefix> <species key> [skin key=base]
+//   e.g. MOVES="pbLugiaMoves:Dive|10,30,60,90;Aeroblast|40,60" node docs/smash/tools/chup-chieu.js C:/tmp/a lugia
 // A builder battle (2D) led by that Pokémon; nobody thinks; it uses each move on the foe's lead from `gap` px away (default: the middle
 // of its range); the battle is frozen at each tick for a screenshot: <out>-<Move>_<tick>.png. A move is named by its pool id, or by
 // its name if the Pokémon has it in battle.

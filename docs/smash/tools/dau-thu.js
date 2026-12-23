@@ -1,4 +1,4 @@
-// node docs/battle/cong-cu/dau-thu.js <species key> <move holder>   e.g. lugia pbLugiaMoves
+// node docs/smash/tools/dau-thu.js <species key> <move holder>   e.g. lugia pbLugiaMoves
 // Bots fight 8 whole ranked battles, that Pokémon (with Venusaur, against teams of three) holding four of its new moves at a time: who
 // won, how often it used each move and each quick action, the damage each did, and any error in the page.
 const { launchChrome } = require('../../../tests/browser/chrome'), { startTestServer } = require('../../../tests/browser/test-server');

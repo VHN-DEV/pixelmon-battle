@@ -1,6 +1,6 @@
 // Builds Lugia's poses for its basic attacks and its own moves (engine patches 21-lugia-moves and 24-basic-attacks) from
-// XxAlexsmashxX's Smash-style sheet "Lugia - Sprite sheet - Credits desc" (deviantart.com/xxalexsmashxx; kept in docs/smash, not in
-// git; its credits point to the Pokémon Mystery Dungeon: Explorers of Time/Darkness sheet on The Spriters Resource). Lugia (0249) and
+// XxAlexsmashxX's Smash-style sheet "Lugia - Sprite sheet - Credits desc" (deviantart.com/xxalexsmashxx; kept in docs/smash;
+// its credits point to the Pokémon Mystery Dungeon: Explorers of Time/Darkness sheet on The Spriters Resource). Lugia (0249) and
 // its Shadow skin (0249-0001) keep their PMD sheets for everything else; the engine adds these poses to them as it loads them
 // (engine patch 25-sheet-art). How to do the same for another Pokémon: docs/battle/nang-cap-pokemon.md.
 //

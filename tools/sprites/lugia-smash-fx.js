@@ -1,5 +1,5 @@
-// Cuts the effects of Lugia's own moves out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in docs/smash, not in
-// git; see lugia-smash.js, which cuts its poses) into an atlas for engine patch 21-lugia-moves:
+// Cuts the effects of Lugia's own moves out of XxAlexsmashxX's sheet "Lugia - Sprite sheet - Credits desc" (kept in docs/smash;
+// see lugia-smash.js, which cuts its poses) into an atlas for engine patch 21-lugia-moves:
 //   aeroblast: its Final Smash beam (Tera Blast): the sparkle that gathers at the mouth (spark), the burst at the mouth as it fires
 //              (start), the beam itself in two frames (flare at the mouth, body tiles, the head where it strikes), and its fading
 //              (four frames of flare and body, thinner and thinner);

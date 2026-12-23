@@ -1,4 +1,4 @@
-// node docs/battle/cong-cu/tim-engine.js <text> [before=200] [after=400] [max=6]: every occurrence of a text in the patched engine
+// node docs/smash/tools/tim-engine.js <text> [before=200] [after=400] [max=6]: every occurrence of a text in the patched engine
 // (engine/build.js's output: minified, one line), with what is round it.
 const { buildEngine } = require('../../../engine/build.js');
 const engine = buildEngine(), [needle, before = 200, after = 400, max = 6] = process.argv.slice(2);

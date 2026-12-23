@@ -1,4 +1,4 @@
-// node docs/battle/cong-cu/xep-tu-the.js <folder in public/baked2, e.g. 0249s or shiny/0249s> <out.png> <Pose,Pose,...> [rows=2,3]
+// node docs/smash/tools/xep-tu-the.js <folder in public/baked2, e.g. 0249s or shiny/0249s> <out.png> <Pose,Pose,...> [rows=2,3]
 // The given rows (0 Down, 1 DownRight, 2 Right ... 7 DownLeft) of baked pose sheets, stacked on a green field, to check cut and colours.
 const ROOT=require('node:path').resolve(__dirname,'../../..');
 const {readPng,writePng}=require('../../../tools/sprites/png');

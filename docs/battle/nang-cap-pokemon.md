@@ -1,17 +1,18 @@
-# Nâng cấp một Pokémon bằng sheet trong docs/battle
+# Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Mewtwo, Shadow Mewtwo, Pikachu, Snivy, Snorlax, Talonflame, Zeraora… Những sheet còn thiếu có link trong `can-tai.txt`.
+Cách đã làm với Lugia và Mewtwo (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Pikachu, Snivy, Snorlax, Talonflame, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
-Thư mục `docs/` không lên git, nên tài liệu này, các sheet và các công cụ trong `docs/battle/cong-cu/` chỉ có trên máy.
+Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
 ## 1. Nguyên tắc đã chốt
 
 1. **Một bản duy nhất, không tách skin.** Skin riêng chỉ có một hướng nhìn và trông kém cân đối hơn hình PMD.
-2. **Thân PMD giữ cho lúc đứng, đi, bay.** Tư thế của sheet chỉ dùng cho đòn đánh thường và chiêu mới.
-3. **Chiêu engine đang có thì giữ nguyên hiệu ứng.** Hiệu ứng của sheet thành **chiêu mới**: chiêu có trong game Pokémon mà engine chưa có. Nhờ vậy không mất hiệu ứng nào.
+2. **Thân PMD giữ cho lúc đứng, đi, bay.** Tư thế của sheet chỉ dùng cho đòn đánh thường và chiêu.
+3. **Hiệu ứng của sheet thành hiệu ứng riêng cho chiêu con đó đang có** (chốt ngày 2026-12-23, lúc làm Mewtwo). Con khác dùng chiêu đó vẫn thấy hiệu ứng cũ. Chỉ thêm **chiêu mới** khi hình trong sheet không hợp với chiêu nào nó đang có, và game có chiêu đúng như vậy. Lugia làm trước quy tắc này nên có 16 chiêu mới; các chiêu cũ của nó giữ nguyên.
 4. **Dùng hết sheet.** Mỗi hàng của sheet phải có chỗ dùng, hoặc có lý do bỏ ghi ở mục 8.
 5. **Chiêu mới chỉ thêm cho chế độ dựng đội**, không thêm vào Adventure.
-6. **Skin cùng dáng (Shadow, shiny…) được đổi màu theo**, không cắt lại.
+6. **Skin cùng dáng (Shadow, shiny…) được đổi màu theo**, không cắt lại. Skin có sheet riêng (Shadow Mewtwo) thì cắt từ sheet đó, nhưng vẫn là skin.
+7. **Màu hiệu ứng theo anime, không theo sheet.** Sheet vẽ Shadow Ball màu xanh, Psycho Cut vàng và xanh ngọc, Drain Punch xanh dương; trong anime chúng là tím đen, trắng viền hồng tím, và xanh lá. Đổi màu lúc cắt (mục 5).
 
 ## 2. Các bước
 
@@ -21,16 +22,18 @@ Thư mục `docs/` không lên git, nên tài liệu này, các sheet và các c
 | 2 | Cắt tư thế, đổi màu (mục 4) | Xem bảng xếp tư thế đủ hướng, đủ màu |
 | 3 | Cắt hiệu ứng thành atlas (mục 5) | Xem ảnh atlas, không dính viền và chữ |
 | 4 | Đòn đánh thường (mục 6) | `tests/patches/basic-attacks.test.js` |
-| 5 | Chiêu mới (mục 7) | Test kiểu `tests/patches/lugia-moves.test.js`, và ảnh chụp từng chiêu |
+| 5 | Hiệu ứng riêng và chiêu mới (mục 7) | Test kiểu `tests/patches/mewtwo-moves.test.js`, ảnh cũ và mới của từng chiêu (`so-chieu.js`) |
 | 6 | Ghi nguồn trong README, chạy `npm test`, commit | Tất cả test qua |
 
 Công cụ có sẵn (chạy từ thư mục gốc của dự án, cách dùng ghi ở đầu mỗi file):
 
-| File trong `docs/battle/cong-cu/` | Để làm gì |
+| File trong `docs/smash/tools/` | Để làm gì |
 |---|---|
 | `do-khung.js` | Dò khung `[x, y, w, h]` của từng hình trong một vùng sheet, kèm ảnh phóng to có viền đỏ |
 | `xep-tu-the.js` | Xếp các hàng tư thế đã cắt lên nền xanh để soi lỗi cắt và màu |
 | `chup-chieu.js` | Chụp một chiêu trong trận thật ở từng tick (có shiny, có skin) |
+| `so-chieu.js` | Chụp hiệu ứng cũ và mới của một chiêu, xếp trên dưới, tám thời điểm từ đầu đến cuối |
+| `dai-phim.js` | Chụp nhiều chiêu của nhiều loài thành dải phim, bằng bản engine nào cũng được |
 | `dau-thu.js` | Cho bot đánh 8 trận: chiêu nào được dùng, gây bao nhiêu sát thương, có lỗi không |
 | `tim-engine.js` | Tìm một đoạn chữ trong engine (file nén một dòng), in kèm phần xung quanh |
 
@@ -53,20 +56,25 @@ Xem kỹ hình trước khi đặt tên chiêu. Hàng "xoáy thân" của Lugia 
 
 ## 4. Tư thế
 
-Mẫu: `tools/sprites/lugia-smash.js`. Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt.
+Mẫu: `tools/sprites/lugia-smash.js` (một sheet) và `mewtwo-smash.js` (ba sheet, có skin vẽ riêng). Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt. Phần chung (cắt, xếp hướng, viền, ghi file) nằm ở `tools/sprites/smash-poses.js`.
 
 - **Nơi lưu:** một dex riêng có đuôi `s` (`0249s`), gồm `public/baked2/<dex>s/<Tư thế>.png`, `public/baked2/<dex>s.json` (điểm đầu, tay, bóng), bản `shiny/`, và bảng khung trong `public/adventure/anims.json` (loài của `species.json`) hoặc `public/assets/sprites/anims.json` (loài của web).
 - **Nối vào loài:** thêm một dòng trong `PB_EXTRA_POSES` ở `engine/patches/25-sheet-art/prelude.js`. Từ đó chiêu gọi được `f.play('TênTưThế')`.
 - **Hướng:** engine cần 8 hàng hướng. Tư thế vẽ ngang dùng cho DownRight và Right, lật lại cho Left và DownLeft. Bốn hướng còn lại lấy khung PMD của một động tác gần giống (`pmd`). Tư thế nhìn thẳng (`viewer`) dùng cho cả 8 hướng.
 - **Màu:** sheet dùng màu PMD bị làm tròn xuống bội số của 8. `lugia-smash-colours.js` học bảng màu bằng cách so từng điểm ảnh của hình PMD thường với hình shiny hoặc Shadow. Cách này chỉ đúng khi các bản đó vẽ giống nhau từng điểm ảnh; công cụ báo lỗi nếu khác kích thước.
 - **Viền:** engine vẽ viền 1 px quanh thân. Không viền quanh vệt, nước, băng, đất.
-- **Cỡ thật:** tư thế mới dùng chung cỡ của loài trong `engine/patches/02-mon-size/heights.js`. Đừng thêm dex có đuôi `s` vào đó. Nếu khung của sheet vẽ to hoặc nhỏ hơn PMD thì chỉnh lúc cắt, nếu không Pokémon sẽ phình ra rồi co lại mỗi khi đổi dáng. Khung bay cỡ lớn và khung xoắn mình của Lugia vẽ to gấp rưỡi: `shrink` trong `tools/sprites/sheets.js` thu chúng lại theo `LARGE_SCALE` (0,7). Cách đo: so chiều dài từ đầu đến đuôi và số điểm ảnh thân với Hover/Idle cùng hướng. Nhớ cả hình thân nằm trong tấm hiệu ứng (`spin`), không chỉ tấm tư thế.
+- **Cỡ thật:** tư thế mới dùng chung cỡ của loài trong `engine/patches/02-mon-size/heights.js`. Đừng thêm dex có đuôi `s` vào đó. Nếu khung của sheet vẽ to hoặc nhỏ hơn PMD thì chỉnh lúc cắt, nếu không Pokémon sẽ phình ra rồi co lại mỗi khi đổi dáng. Khung bay cỡ lớn và khung xoắn mình của Lugia vẽ to gấp rưỡi: `shrink` trong `tools/sprites/sheets.js` thu chúng lại theo `LARGE_SCALE` (0,7). Cách đo: so chiều dài từ đầu đến đuôi và số điểm ảnh thân với Hover/Idle cùng hướng. Nhớ cả hình thân nằm trong tấm hiệu ứng (`spin`), không chỉ tấm tư thế. Sheet của Mewtwo vẽ cao 52 px, PMD 31 px, nên mọi tư thế thu theo đúng một tỉ lệ (`SCALE`). `tests/sprites/mewtwo-poses.test.js` so từng khung với Idle để bắt lỗi phình, co và lệch chân: loài mới thêm test như vậy.
+- **Mega và dạng khác** dùng chung hàm chiêu với bản thường, nên tư thế phải cùng tên, cùng số khung và đánh trúng ở cùng một khung (`tools/sprites/mewtwo-megas.js`). Tư thế nào không có hình thì chạy tư thế thay (`PB_MT_STAND_INS`).
+- **Mega riêng của một skin** (Shadow Mega Mewtwo X): trong `public/adventure/species.json`, nó là skin của Mega (`skinOf: "mewtwomegax"`), tên `skin` trùng với skin của bản thường. Con đang mặc skin đó mà cầm đá thì tự tiến hoá thành nó.
+- **Đứng hay lơ lửng** khai báo ở `src/offline/js/hover.js` (`FLOATERS`, `STANDING_FORMS`). Dạng đứng trên đất phải có `Walk` bước chân thật, nếu không nó sẽ trượt đi.
 
 **Tên tư thế không được trùng tên engine đang dùng.** Engine tự chạy bất kỳ động tác nào nó biết tên, nên đặt `Roar`, `RearUp` hay `Stomp` sẽ làm đổi chiêu cũ. Trước khi đặt, tra cả hai dạng: `tim-engine.js 'anims.TênTưThế'` và `tim-engine.js '"TênTưThế"'`.
 
 ## 5. Hiệu ứng
 
-Mẫu: `tools/sprites/lugia-smash-fx.js`. Nó cắt các mảnh thành `public/assets/fx/<tên>.png` và `.json`, mỗi mảnh là `[x, y, w, h, tâm x, tâm y]`.
+Mẫu: `tools/sprites/mewtwo-smash-fx.js`; phần chung ở `smash-fx.js`. Nó cắt các mảnh thành `public/assets/fx/<tên>.png` và `.json`, mỗi mảnh là `[x, y, w, h, tâm x, tâm y]`. Mỗi mảnh chọn được màu cần giữ (`only`), màu cần bỏ (`skip`), màu đổi (`recolour`) và viền nhiều lớp từ ngoài vào (`rim`).
+
+**Cỡ hiệu ứng** tính theo thân người dùng, để nó to so với thân đúng như trên sheet: `pbMtScale` là `bodyH / 38` vì sheet vẽ Mewtwo cao 52 px và trận vẽ Pokémon cao 1,37 lần `bodyH`. Hiệu ứng mọc trên người đối thủ (băng của Ice Punch) thì theo cỡ đối thủ.
 
 Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `engine/patches/25-sheet-art/fx-atlas.js`:
 
@@ -88,8 +96,8 @@ Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `eng
 
 Phần chung ở `engine/patches/24-basic-attacks/prelude.js`. Cho loài mới:
 
-1. Tạo file `<loài>.js` cạnh `lugia.js`, gồm danh sách đòn: `{ anim, type, power, hits: [[khung, phần sát thương, lực đẩy]] }`. Tổng phần sát thương của một đòn phải bằng 1.
-2. Thêm loài vào `PB_BASIC_ATTACKS` (hiện nằm ở cuối `lugia.js`), và thêm file vào `engine/patches/index.js`.
+1. Tạo file `basic-attacks.js` trong patch của loài (mẫu: `engine/patches/54-mewtwo-moves/basic-attacks.js`), gồm danh sách đòn: `{ anim, type, power, hits: [[khung, phần sát thương, lực đẩy]] }`. Tổng phần sát thương của một đòn phải bằng 1.
+2. Trong file đó, thêm dex của loài, skin và Mega vào `PB_BASIC_ATTACKS`; thêm file vào `engine/patches/index.js`.
 
 Các lựa chọn của một đòn:
 
@@ -104,7 +112,19 @@ Các lựa chọn của một đòn:
 
 `quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh.
 
-## 7. Chiêu mới
+## 7. Hiệu ứng riêng và chiêu mới
+
+### Hiệu ứng riêng cho chiêu có sẵn
+
+Mẫu: `engine/patches/54-mewtwo-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới cần bảng của nó, và `pbWithOwnLooks` phải nhận thêm dex của nó.
+
+- **Mạnh đúng như cũ.** Test so sát thương và tác dụng với chiêu gốc của engine, rồi cho mọi skin và Mega chạy trọn từng chiêu.
+- **Phải có ảnh cũ và mới** của từng chiêu (`so-chieu.js`), vì đây là đổi hình của chiêu có sẵn.
+- **Đối chiếu với anime.** WikiDex có ảnh từng chiêu theo tập (`Archivo:EP1135 Mewtwo usando …`), tra được qua API của nó. Bulbapedia và Fandom chặn đọc tự động.
+- **2.5D chọn hiệu ứng theo tên chiêu** (`MOVES3D_V2`): chiêu có sẵn giữ hiệu ứng 2.5D cũ, chỉ có tư thế là mới. Chiêu mới thì hiện hình 2D.
+- **Trả một chiêu về hình cũ:** xoá dòng của nó trong `PB_MT_LOOKS`.
+
+### Chiêu mới
 
 **Chọn chiêu.** Lấy danh sách chiêu loài đó học được (trang learnset của pokemondb.net, đủ các thế hệ), bỏ những chiêu engine đã có (`tim-engine.js 'name:"Brine"'`), rồi chọn chiêu hợp với hình nhất. Nếu hình là tia nước thì tìm chiêu nước dạng tia.
 
@@ -147,9 +167,12 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | `find` của một edit | Phải xuất hiện đúng một lần trong engine, nếu không thì build báo lỗi |
 | Test trên Windows báo `EBUSY` lúc đóng Chrome | Gọi `server.stop()` trước `chrome.close()` |
 | Pokémon đứng im khi tung chiêu mượn | Chiêu đòi tư thế của loài gốc (`SpAttack` của Pelipper...) mà loài mượn không có. Patch `29-stand-in-poses` chọn tư thế gần nhất (bảng `PB_STAND_IN_POSES`). Gặp tên tư thế mới còn thiếu thì thêm vào bảng đó |
-| Pokémon về dáng đứng im trong khi đòn còn đang diễn ra (đá còn rơi, đất còn nứt) | Chính chiêu của engine cho về `Idle` quá sớm. Patch `30-acted-moves`, file `moves.js`: thêm mã chiêu kèm dáng và số tick (`Charge` lúc gom lực, `Shoot` lúc đòn tới). Xem bằng `cong-cu/dai-phim.js`. Đổi dáng có thể dời gốc tia (`pt('head')`), nên phải so lại sát thương trước và sau |
+| Pokémon về dáng đứng im trong khi đòn còn đang diễn ra (đá còn rơi, đất còn nứt) | Chính chiêu của engine cho về `Idle` quá sớm. Patch `30-acted-moves`, file `moves.js`: thêm mã chiêu kèm dáng và số tick (`Charge` lúc gom lực, `Shoot` lúc đòn tới). Xem bằng `docs/smash/tools/dai-phim.js`. Đổi dáng có thể dời gốc tia (`pt('head')`), nên phải so lại sát thương trước và sau |
 | Đo nhầm chiêu trùng tên | Một loài có thể có hai chiêu cùng tên từ hai nguồn. Khi đo thì lấy chiêu theo mã (`engine.moveObj(id)`), đừng tìm theo tên |
 | Tia nước vẽ đẹp nhưng xuyên qua tia đối thủ | Nó chỉ là hình vẽ. Muốn giằng co thì phải có tia thật của engine (`x5`) đứng sau: `pbJetBeam` và `pbJetFlow` trong patch `27-hydro-pump-clash` |
+| Mega đứng im cho tới lúc đánh trúng | Tư thế thay bị giữ ở một khung. `pbMtStandIn` giờ cho nó chạy dần tới khung đánh |
+| Hạt màu bị trắng xoá trên nền sáng | Hạt mặc định cộng sáng vào nền. Thêm `shape: 'px', add: false` |
+| Ảnh so sánh bị nháy trắng che mất hiệu ứng | Do chiêu trúng hệ yếu. `so-chieu.js` cho đối thủ thành hệ Lửa để tránh |
 | Giằng co hay không tuỳ ai bắn trước | Đã sửa trong patch 04: độ lệch giữa hai tia đo từ cả hai phía, lấy số nhỏ hơn |
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
@@ -177,7 +200,9 @@ Lỗi đã gặp:
 - [ ] Mọi hàng của sheet đã dùng, hoặc đã ghi lý do bỏ.
 - [ ] Đã chụp từng chiêu mới ở bản thường; chụp vài chiêu ở shiny và ở các skin cùng dáng.
 - [ ] Đã so lại với anime và game: đúng màu, đúng hướng, hiệu ứng dính vào thân.
-- [ ] Chiêu cũ không đổi. Nếu có đổi thì phải có ảnh trước và sau.
+- [ ] Chiêu của các con khác không đổi. Chiêu nào đổi hình thì có ảnh cũ và mới.
+- [ ] Đổi dáng không phình, không co, không tụt chân (có test).
+- [ ] Đã xem vài chiêu trong 2.5D.
 - [ ] `dau-thu.js`: chiêu nào cũng được máy dùng, không có lỗi trang, tỉ lệ thắng không lệch hẳn.
 - [ ] Có test cho chiêu mới, và `npm test` qua hết.
 - [ ] README đã ghi tác giả và nguồn của sheet.

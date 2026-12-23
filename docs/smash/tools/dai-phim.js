@@ -1,5 +1,5 @@
 // Film strips: each row one move, each cell one tick, with the pose its user is in (to see who stands in Idle, and when).
-// node docs/battle/cong-cu/dai-phim.js <engine.mjs, or - for the current one> <out prefix> <rows per picture> <jobs.json>
+// node docs/smash/tools/dai-phim.js <engine.mjs, or - for the current one> <out prefix> <rows per picture> <jobs.json>
 //   jobs.json: [["torkoal", "torkoal:Earth Power", [30, 56, 80, 102]], ...]   (species key, pool id, ticks)
 // The foe is a Pikachu: use another species in `mons` for moves it is immune to.
 const fs=require('fs'),http=require('http');const R=require('path').join(__dirname,'../../../tests/browser/');const{launchChrome}=require(R+'chrome'),{startTestServer}=require(R+'test-server');
