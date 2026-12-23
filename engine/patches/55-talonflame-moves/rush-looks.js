@@ -5,7 +5,8 @@
 /**
  * A rush: its power gathers, it shoots at the target, strikes, and comes away from it.
  * @param {{clash: Function}} helpers  clash: left out for a move that wins over another's rush
- * @param {object} look  what of it is this move's own; `state` is { power: 0..1 how strongly it burns, facing: the way it flies, isFlying }
+ * @param {object} look  what of it is this move's own; `state` is { power: 0..1 how strongly it burns, facing: the way it flies, isFlying,
+ *   drawFire: what draws the pieces of its fire }
  * @param {number} look.gather  how many ticks its power gathers
  * @param {(i: number, state: object) => void} look.stand  each of those ticks
  * @param {{speed: number, ticks: number, turn: number, gap: number}} look.rush  pbLmChargeAt's
@@ -20,7 +21,7 @@
  * @param {(dealt: number) => void} look.after  once it has
  */
 function* pbTfRush(b, user, target, move, { clash }, look) {
-  const state = { power: 0, facing: pbLmAngle(user, target), isFlying: false }, height = user.z, sound = `tf${user.side}`;
+  const state = { power: 0, facing: pbLmAngle(user, target), isFlying: false, drawFire: pbFxPieceAt }, height = user.z, sound = `tf${user.side}`;
   const draw = (part) => (ctx, t, age, fx) => state.power > 0.02 && !user.hidden && part(ctx, t, fx, state);
   const visuals = [pbTfVisual(b, { layer: 'depth', y: () => user.y - 0.6, ...look.visual, draw: draw(look.behind) })];
   if (look.over) visuals.push(pbTfVisual(b, { layer: 'top', ...look.visual, draw: draw(look.over) }));
@@ -52,6 +53,7 @@ function* pbTfRush(b, user, target, move, { clash }, look) {
       else if (!hasReached) b.miss(target, move);
     }
     user.melee = false;
+    state.drawFire = pbFxFireAt; // (it burns out: faded, the sheet's yellow looks green)
     const { way, far } = look.away || { way: Math.PI, far: 26 };
     for (let i = 0, left = far; i < 12; i++) {
       const step = left * 0.22;
@@ -94,14 +96,14 @@ function* pbTfFlameCharge(b, user, target, move, helpers) {
     fly: (i, { facing }) => {
       pbLsHold(user, 'FlameRush', 4 + (Math.floor(i / 3) % 3));
       const at = pbTfMiddle(user);
-      pbTfPuffs(b, { x: at.x - Math.cos(facing) * 20 * k, y: at.y - Math.sin(facing) * 20 * k }, facing + Math.PI, 1);
+      pbTfPuffs(b, { x: at.x - Math.cos(facing) * 20 * k, y: at.y - Math.sin(facing) * 20 * k }, facing + Math.PI, 1, { layer: 'ground' });
       // what it flies over catches fire
       if (i % 2) return;
       b.decals.scorch(user.x, user.y + 1, 2.4);
       pbTfGroundFire(b, user.x, user.y, k * 0.8);
     },
-    behind: (ctx, t, fx, { power, facing, isFlying }) => {
-      if (isFlying) return pbTfDrawCloak(ctx, fx, user, facing, t, { alpha: power });
+    behind: (ctx, t, fx, { power, facing, isFlying, drawFire }) => {
+      if (isFlying) return pbTfDrawCloak(ctx, fx, user, facing, t, { alpha: power, draw: drawFire });
       // balls of fire whirl in on it, run together, and it catches fire
       const step = power < 0.4 ? 0 : Math.min(3, Math.floor(power * 4)), apart = step ? 0 : 1 - power / 0.4;
       const { flip, angle } = pbFxToward(facing);
@@ -135,8 +137,8 @@ function* pbTfFlareBlitz(b, user, target, move, helpers) {
   const k = user.scale;
   /** It rolls over and over like a drill. */
   const roll = (i) => pbLsHold(user, 'BarrelRoll', 1 + (Math.floor(i / 2) % 4));
-  const drawBird = (ctx, t, { bird }, { power, facing }, alpha) =>
-    pbFxPieceAt(ctx, pbFxFrame(bird.fire, t, 3), pbTfMiddle(user), k * (0.8 + 0.4 * power), { ...pbFxToward(facing), alpha: alpha * power });
+  const drawBird = (ctx, t, { bird }, { power, facing, drawFire }, alpha) =>
+    drawFire(ctx, pbFxFrame(bird.fire, t, 3), pbTfMiddle(user), k * (0.8 + 0.4 * power), { ...pbFxToward(facing), alpha: alpha * power });
   yield* pbTfRush(b, user, target, move, helpers, {
     visual: { pbFlame: 'fire' },
     gather: 24,
@@ -268,7 +270,7 @@ function* pbTfTemperFlare(b, user, target, move, { slam }) {
       fly: (i, { facing }) => {
         pbLsHold(user, 'FlameRush', 4 + (Math.floor(i / 3) % 3));
         if (i === 0) b.sfx('gf55mf_t_rush', 0.9, user.x, 1.1);
-        pbTfPuffs(b, pbTfMiddle(user), facing + Math.PI, 2, { spread: 7, life: [6, 11] });
+        pbTfPuffs(b, pbTfMiddle(user), facing + Math.PI, 2, { spread: 7, life: [6, 11], layer: 'ground' });
         if (i % 2 === 0) b.decals.scorch(user.x, user.y + 1, 2);
       },
       behind: (ctx, t, fx, { power }) => {

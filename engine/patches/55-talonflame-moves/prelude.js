@@ -107,15 +107,15 @@ function pbTfRecoil(b, user, dealt) {
   b.chip(user, Math.max(1, Math.round(dealt / 3)));
 }
 
-/** The sheet's cloak of fire round it as it flies the way `way` points, its colour orange or, `isBlue`, blue. */
-function pbTfDrawCloak(ctx, { cloak }, f, way, t, { isBlue = false, size = 1, alpha = 1 } = {}) {
+/** The sheet's cloak of fire round it as it flies the way `way` points, its colour orange or, `isBlue`, blue; `draw`: what draws its pieces. */
+function pbTfDrawCloak(ctx, { cloak }, f, way, t, { isBlue = false, size = 1, alpha = 1, draw = pbFxPieceAt } = {}) {
   const at = pbTfMiddle(f), how = { ...pbFxToward(way), alpha };
   const parts = isBlue ? [cloak.blueTail, cloak.blueMiddle, cloak.blueNose] : [cloak.tail, cloak.middle, cloak.nose];
-  for (const part of parts) pbFxPieceAt(ctx, pbFxFrame(part, t, 3), at, f.scale * size, how);
+  for (const part of parts) draw(ctx, pbFxFrame(part, t, 3), at, f.scale * size, how);
 }
 
-/** Puffs of fire left at `at`: they burn on (patch 34) as they drift the way `way` points. */
-function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.4], life = [12, 20], rise = 0.3 } = {}) {
+/** Puffs of fire left at `at`: they burn on (patch 34) as they drift the way `way` points; layer 'ground': behind everybody. */
+function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.4], life = [12, 20], rise = 0.3, layer = 'top' } = {}) {
   const rng = b.vrng;
   for (let n = 0; n < count; n++)
     b.fx.add({
@@ -129,6 +129,7 @@ function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.
       size1: 0.6,
       stops: PB_FIRE_EMBERS,
       shape: 'px',
+      layer,
       add: false,
     });
 }
