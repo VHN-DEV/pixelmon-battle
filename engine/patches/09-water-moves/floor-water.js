@@ -445,6 +445,12 @@ class PbFlood {
     });
   }
 
+  /** Whether open water lies at a spot, not ice. */
+  holds(x, y) {
+    const i = this.indexAt(x, y);
+    return this.depth[i] > 0 && this.fate[i] !== PB_FREEZES;
+  }
+
   /** Every tick: the Pokémon in the water stir it. Returns whether all of it is gone. */
   tick() {
     const { b, steps, rings } = this;

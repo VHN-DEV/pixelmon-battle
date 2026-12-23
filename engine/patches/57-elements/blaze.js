@@ -32,8 +32,8 @@ const PB_BLAZE = {
   eats: 8,
 };
 
-/** The flames' pictures: tufts of so many heights, each a strip of frames drawn with pbDrawFire the first time they are needed. */
-const PB_TUFTS = { sizes: [4.5, 6.5, 9], frames: 24, ticks: 2, wide: 66, high: 50, area: 120 };
+/** The flames' pictures: tufts of so many heights, each a strip of frames drawn with pbDrawFire the first time they are needed. A wind makes them lean so many ticks. */
+const PB_TUFTS = { sizes: [4.5, 6.5, 9], frames: 24, ticks: 2, wide: 66, high: 50, area: 120, leans: 60 };
 const pbTuftPictures = PB_TUFTS.sizes.map(() => []);
 function pbTuftPicture(size, frame) {
   return (pbTuftPictures[size][frame] ||= (() => {
@@ -193,6 +193,13 @@ class PbBlaze {
     this.end(fire);
   }
 
+  /** A wind has blown a fire out: its tufts leave only smoke. */
+  blowOut(fire) {
+    if (fire.isOut) return;
+    for (const [n, tuft] of fire.tufts.entries()) if (n % 3 === 0) pbCratePuff(this.b, pbTuftAt(fire, tuft), n, PB_SMOKE);
+    this.end(fire);
+  }
+
   /** A fire has gone out: what of it has burnt stays burnt. */
   end(fire) {
     const { b } = this,
@@ -285,7 +292,8 @@ class PbBlaze {
     const { b } = this,
       { frames, ticks, wide, high } = PB_TUFTS,
       age = b.tick - fire.lit,
-      t = age / PB_BLAZE.burns;
+      t = age / PB_BLAZE.burns,
+      lean = fire.wind ? fire.wind.x * Math.max(0, 1 - (b.tick - fire.wind.at) / PB_TUFTS.leans) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     for (const tuft of fire.tufts) {
@@ -296,7 +304,15 @@ class PbBlaze {
       const grown = Math.min(1, (t - from) / 0.05, (to - t) / 0.1),
         up = Math.ceil(high * (0.25 + 0.75 * grown)),
         across = Math.ceil(wide * (0.5 + 0.5 * grown));
-      ctx.drawImage(pbTuftPicture(size, (Math.floor(age / ticks) + phase) % frames), x - (across >> 1), y - up + 4, across, up);
+      const picture = pbTuftPicture(size, (Math.floor(age / ticks) + phase) % frames);
+      if (!lean) {
+        ctx.drawImage(picture, x - (across >> 1), y - up + 4, across, up);
+        continue;
+      }
+      ctx.save();
+      ctx.transform(1, 0, -lean, 1, x, y); // (its foot stays where it is)
+      ctx.drawImage(picture, -(across >> 1), -up + 4, across, up);
+      ctx.restore();
     }
     ctx.restore();
   }

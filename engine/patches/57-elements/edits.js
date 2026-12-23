@@ -13,6 +13,9 @@ module.exports = [
     find: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95)',
     replace: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95),pbWatchScorches(this)',
   },
+  // The winds: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
+  { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),this.callouts[this.doubles?' },
+  { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s);if(e?.rodAt9!=null' },
   // The crates: how they look, and that a wave carries them off, where the engine's broke some at random. Without them a wave only stirs what
   // floats there: no wave breaks a boulder (the Rock field's do from a blow of 16 on: field-data.js, boulderSmashImpactPx).
   { find: 'e.drawImage(G75,Math.round(t.x-Op/2-1),Math.round(t.y-Op-1))', replace: 'pbDrawCrate(e,t,G75,this.b)' },

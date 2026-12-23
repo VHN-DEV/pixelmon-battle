@@ -41,7 +41,7 @@ function pbReachCrates(b, x, y, radius, type, part) {
 function pbHeatCrate(b, crate, heat) {
   crate.heat = Math.min(PB_CRATE.hottest, (crate.heat || 0) + heat);
   if (!crate.burning && crate.heat >= PB_CRATE.lights) {
-    crate.burning = true;
+    Object.assign(crate, { burning: true, lit: b.tick });
     b.sfx('flame_start', 0.6, crate.x, 0.9);
   }
   pbWatchCrates(b);
@@ -105,7 +105,7 @@ const PB_EMBER = [
 function pbCratePuff(b, { x, y }, n, stops, up = 4) {
   const chance = (k) => pbCellHash(n, b.tick, k + Math.round(x)),
     isEmber = stops === PB_EMBER;
-  b.fx.add({
+  return b.fx.add({
     x: x + 12 * (chance(1) - 0.5),
     y: y - up - 10 * chance(2),
     vx: (isEmber ? 1.6 : 0.5) * (chance(3) - 0.5),
@@ -118,6 +118,7 @@ function pbCratePuff(b, { x, y }, n, stops, up = 4) {
     stops,
     shape: isEmber ? 'px' : 'pxpuff',
     add: false,
+    pbDrifts: true, // (a wind carries it off: wind.js)
   });
 }
 

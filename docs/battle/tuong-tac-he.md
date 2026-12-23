@@ -33,7 +33,8 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
 | Đòn mạnh phá đá, phá băng | Có | Thùng gỗ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
-| Gió, bùn | Chưa | Chưa |
+| Gió dập lửa nhỏ, thổi lửa lớn lan ra | Có (bước 5) | Có (bước 5) |
+| Bùn | Chưa | Chưa |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -58,7 +59,11 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Nước đủ nhiều thì dập được; Surf dập mọi đám lửa nó đi qua. Lửa làm Grassy Terrain mau tàn, và làm cháy thùng gỗ nằm trong đó; thùng đang cháy cũng làm cháy cỏ quanh nó.
 - Các chiêu Cỏ khác không để lại gì trên sàn nên không có gì để cháy.
 
-**Bước 5. Gió.** Gió mạnh thổi tắt lửa nhỏ nhưng làm lửa lớn lan theo chiều gió. Gió xua khói, sương, hơi độc; làm gợn mặt nước.
+**Bước 5. Gió. Xong ngày 23/12/2026** (`wind.js` trong patch 57). Các chiêu là gió: Aeroblast, Air Cutter, Blizzard, Fairy Wind, Gust, Heat Wave, Hurricane, Icy Wind, Max Airstream, Ominous Wind, Petal Blizzard, Razor Wind, Silver Wind, Twister, Defog, Sandstorm, Tailwind, Whirlwind. Sức gió theo sức mạnh của chiêu. Đổi luật:
+- Gió đủ mạnh so với đám lửa thì thổi tắt nó. Đám lửa to hơn thì bùng lên, ngả theo gió và bén sang chỗ có cỏ phía cuối gió, có thể tới chân đối thủ. Heat Wave là gió nóng nên không dập lửa.
+- Thùng gỗ đang cháy cũng vậy: mới bén thì tắt, cháy to thì cháy nhanh hơn và tàn lửa bay sang thứ đứng gần phía cuối gió.
+- Chỉ là hình: khói, hơi nước và bụi bay theo gió; mặt nước (vũng nước, hồ) gợn sóng chạy xuôi gió.
+- Chiêu bị ngắt giữa chừng thì không có gió; đánh trượt thì gió vẫn thổi.
 
 **Bước 6. Đất nhão.** Sàn đất hay cát ngấm nhiều nước thành bùn: đi chậm hơn, để lại dấu chân, khô dần. Pokémon bay và hệ Nước, hệ Đất không bị chậm.
 

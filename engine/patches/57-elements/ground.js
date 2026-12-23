@@ -24,7 +24,9 @@ function pbReachGround(b, x, y, radius, type, part = 1) {
 const PB_PASSING = { along: 15, every: 18 };
 
 /** A move strikes a Pokémon: its element reaches the floor there, and, thrown from afar, what it passes on the way. */
-function pbStrikeGround(b, user, target, { type, power, cat }, part = 1) {
+function pbStrikeGround(b, user, target, move, part = 1) {
+  const { type, power, cat, name } = move;
+  if (user.pbGale && user.pbGale.move.name === name) user.pbGale.blow(target);
   if (type !== 'fire' && type !== 'ice' && type !== 'water') return;
   const { along, every } = PB_PASSING,
     dx = target.x - user.x,
