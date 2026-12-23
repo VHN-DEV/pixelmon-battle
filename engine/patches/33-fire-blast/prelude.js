@@ -114,8 +114,9 @@ const pbFireDaiHeat = (() => {
  * @param {{x: number, y: number}} flow  unit vector: the way the fire streams
  * @param {number} sway  how far it sways from side to side, in pixels
  * @param {number} [out]  0..1: burnt out, from its edges in, tearing into shreds
+ * @param {Array} [styles]  its bands' [colour, alpha], coolest first, for a flame that is not fire's own colour
  */
-function pbDrawFire(ctx, x, y, heatAt, reach, t, flow, sway, out = 0) {
+function pbDrawFire(ctx, x, y, heatAt, reach, t, flow, sway, out = 0, styles = PB_FIRE_STYLES) {
   const pixels = pbWaterPixels(),
     cx = Math.round(x),
     cy = Math.round(y),
@@ -155,7 +156,7 @@ function pbDrawFire(ctx, x, y, heatAt, reach, t, flow, sway, out = 0) {
         }
       }
   }
-  pixels.draw(ctx, PB_FIRE_STYLES, 1);
+  pixels.draw(ctx, styles, 1);
 }
 
 /** Where the ball gathers, grown k (0..1): just in front of the mouth, whoever uses the move; its licks stay off the head. */

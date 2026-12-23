@@ -2,11 +2,17 @@
 // 01-48 leave it (engine/build.js).
 module.exports = [
   {
-    // The engine's Mega sequence: ranked battles play the anime's, a story's scenes and Primal Reversion keep the engine's. `into`: the
-    // form's spec, for one the engine has no stone for (pbMegaEvolveInto).
+    // The engine's Mega sequence: ranked battles play the anime's, and Primal Reversion's own (primal.js); a story's scenes keep the
+    // engine's. `into`: the form's spec, for one the engine has no stone for (pbMegaEvolveInto).
     find: 'function*Iz(a,e,s,t={}){',
     replace:
-      'function*Iz(a,e,s,t={}){let pbForm=t.into||a.speciesTable[s.spec.mega];if(a.rk&&!/^PRIMAL /.test(pbForm.name))return yield*pbMegaEvolution(a,e,s,pbForm,{glow:B,middle:O,callOut:Vg5,settle:y6s,drawSprite:cn,spriteNow:io});',
+      'function*Iz(a,e,s,t={}){let pbForm=t.into||a.speciesTable[s.spec.mega];if(a.rk)return yield*(/^PRIMAL /.test(pbForm.name)?pbPrimalReversion:pbMegaEvolution)(a,e,s,pbForm,{glow:B,middle:O,callOut:Vg5,settle:y6s,drawSprite:cn,spriteNow:io});',
+  },
+  {
+    // One that faints in the middle of it is seen again, in its own size and colours.
+    find: 's.fainted){s.megaing=!1,a.cinematic=!1,a.camFocus===s&&',
+    replace:
+      's.fainted){s.megaing=!1,s.alpha=s.sx=s.sy=1,s.megaGlow=0,a.camWide?.owner===s&&(a.camWide=null),a.cinematic=!1,a.camFocus===s&&',
   },
   {
     // The page's Mega forms (Rayquaza's by Dragon Ascent, Mega Mewtwo Y, ...): the same sequence, run as the engine runs its own. False

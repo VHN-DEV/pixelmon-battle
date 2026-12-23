@@ -10,7 +10,9 @@
 //
 // The camera (patch 26) closes in on the two of them meanwhile, wherever the foe stands: the battle waits.
 //
-// Primal Reversion, which no Key Stone calls, keeps the engine's drawing. Everything is painted pixel by pixel, one battle unit each.
+// Rayquaza holds no Mega Stone: what answers the Key Stone is the power of the meteorites in its body, emerald and gold, and lights
+// fall to it out of the sky. Primal Reversion, which no Key Stone calls, is primal.js. Everything is painted pixel by pixel, one battle
+// unit each.
 // Uses pbWaterPixels (patch 09), pbLmNoise and pbLmLerp (patch 07).
 
 /** Ticks of each part, the same as in the engine's sequence, which other code counts on (Falinks' troops, the 3D close-up).
@@ -46,47 +48,78 @@ const PB_MEGA_RAINBOW = [
   [90, 130, 255],
   [190, 100, 255],
 ];
-/** The Mega symbol's shades: its dark outline, then its colours from its left to its right. */
-const PB_MEGA_SYMBOL = [
-  null,
-  [[38, 18, 66], 1],
-  [[255, 140, 50], 1],
-  [[250, 190, 60], 1],
-  [[200, 222, 76], 1],
-  [[116, 214, 140], 1],
-  [[84, 190, 250], 1],
-  [[150, 128, 240], 1],
-  [[240, 72, 150], 1],
-];
 /**
  * The Mega symbol, a ribbon twisted into an S with three bars across it: one of the ribbon's two edges and half the bars, as strokes
- * of [x, y, half their thickness] about its middle, 37 from there to its top. The other half is the same, turned half round.
+ * of [x, y, half their thickness] about its middle, `top` from there to its top. `mirror`: the other half is the same, turned half
+ * round. `shades`: its dark outline, then its colours from its left to its right.
  */
-const PB_MEGA_SYMBOL_STROKES = [
-  [
-    [6, -35.5, 1.2],
-    [-1, -31.5, 3.2],
-    [-10, -27.5, 4],
-    [-18, -21, 4.2],
-    [-22.8, -13, 4],
-    [-23.6, -4.5, 3.8],
-    [-19, 3.8, 3.8],
-    [-10.5, 11, 3.8],
-    [-3.5, 18, 3.8],
-    [-1.6, 25, 3.6],
-    [-2.6, 31, 2.8],
-    [-6, 35.5, 1.2],
+const PB_MEGA_SYMBOL = {
+  top: 37,
+  mirror: [-1, -1],
+  strokes: [
+    [
+      [6, -35.5, 1.2],
+      [-1, -31.5, 3.2],
+      [-10, -27.5, 4],
+      [-18, -21, 4.2],
+      [-22.8, -13, 4],
+      [-23.6, -4.5, 3.8],
+      [-19, 3.8, 3.8],
+      [-10.5, 11, 3.8],
+      [-3.5, 18, 3.8],
+      [-1.6, 25, 3.6],
+      [-2.6, 31, 2.8],
+      [-6, 35.5, 1.2],
+    ],
+    [
+      [-18, -18, 3],
+      [-6, -13, 3],
+      [8, -8.5, 3],
+    ],
+    [
+      [-21, -7, 3.2],
+      [0, 0, 3.2],
+    ],
   ],
-  [
-    [-18, -18, 3],
-    [-6, -13, 3],
-    [8, -8.5, 3],
+  shades: [
+    null,
+    [[38, 18, 66], 1],
+    [[255, 140, 50], 1],
+    [[250, 190, 60], 1],
+    [[200, 222, 76], 1],
+    [[116, 214, 140], 1],
+    [[84, 190, 250], 1],
+    [[150, 128, 240], 1],
+    [[240, 72, 150], 1],
   ],
-  [
-    [-21, -7, 3.2],
-    [0, 0, 3.2],
-  ],
+};
+
+const PB_MEGA_EMERALD = [
+  null,
+  [[60, 230, 130], 0.16],
+  [[20, 190, 100], 0.55],
+  [[60, 236, 140], 1],
+  [[186, 255, 200], 1],
+  [[255, 255, 255], 1],
 ];
+/** What differs from one Mega Evolution to another: the light of the stone's strands, the seven colours of the rim round the
+ *  body, and the glow behind it. */
+const PB_MEGA_LOOK = { stone: PB_MEGA_BLUE, rim: PB_MEGA_RAINBOW, glow: [255, 240, 200] };
+/** Rayquaza's: `meteors`, lights fall to it from the sky, and it comes out in a whirl of wind. */
+const PB_MEGA_LOOK_RAYQUAZA = {
+  stone: PB_MEGA_EMERALD,
+  rim: [
+    [40, 220, 120],
+    [255, 214, 70],
+    [120, 255, 170],
+    [20, 180, 110],
+    [255, 236, 140],
+    [70, 240, 190],
+    [255, 180, 40],
+  ],
+  glow: [150, 255, 180],
+  meteors: true,
+};
 
 /** The shades of a ray of light, faintest first: gold where it fades, near white at the body. */
 const PB_MEGA_RAY = [
@@ -126,6 +159,26 @@ function pbLightSheet(left, top, right, bottom) {
     /** A dot of a strand r thick: white-hot in the middle, out to a faint halo. */
     dot(x, y, r) {
       [r * 2.4 + 1, r * 1.45, r, r * 0.7, r * 0.4].forEach((radius, i) => this.stamp(x, y, radius, i + 1));
+    },
+    /** The inside of the polygon with these corners ([x, y]). Two that share an edge neither overlap nor leave a gap. */
+    fill(corners, level) {
+      const ys = corners.map((corner) => corner[1] - y0);
+      for (let row = Math.max(0, Math.floor(Math.min(...ys))); row <= Math.min(height - 1, Math.max(...ys)); row++) {
+        const y = row + 0.5,
+          crossings = corners
+            .map((from, i) => [from, corners[(i + 1) % corners.length]])
+            .filter(([from, to]) => from[1] - y0 <= y !== to[1] - y0 <= y)
+            .map(([from, to]) => from[0] - x0 + ((y - from[1] + y0) / (to[1] - from[1])) * (to[0] - from[0]))
+            .sort((a, z) => a - z);
+        for (let i = 0; i < crossings.length; i += 2)
+          for (let x = Math.max(0, Math.ceil(crossings[i] - 0.5)); x < Math.min(width, crossings[i + 1] - 0.5); x++)
+            if (levels[row * width + x] < level) levels[row * width + x] = level;
+      }
+    },
+    /** A line from one point ([x, y]) to another, r to each side. */
+    line(from, to, r, level) {
+      const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * 1.2) || 1;
+      for (let n = 0; n <= steps; n++) this.stamp(pbLmLerp(from[0], to[0], n / steps), pbLmLerp(from[1], to[1], n / steps), r, level);
     },
     /** @param {Array} shades  shade → [colour, alpha]  @param {Function} [shadeOf]  (level, x, y) → shade, when not the level itself */
     draw(ctx, shades, alpha = 1, shadeOf = (level) => level) {
@@ -202,8 +255,8 @@ function pbMegaStrandPoints(strand, steps) {
   });
 }
 
-/** Draws the strands `now` ticks into the link, `weight` times as thick as for a Pokémon of everyday size. */
-function pbDrawMegaLink(ctx, key, stone, now, t, weight) {
+/** Draws the strands `now` ticks into the link, `weight` times as thick as for a Pokémon of everyday size, the stone's in these shades. */
+function pbDrawMegaLink(ctx, key, stone, now, t, weight, shades) {
   const { meet, pull } = PB_MEGA_LINK,
     reach = pbMegaEase(now / meet) / 2, // how far each half has grown out of its stone
     drawnIn = pbMegaPart(now, pull, PB_MEGA_TICKS.link) ** 2, // the end that has left the trainer
@@ -216,7 +269,7 @@ function pbDrawMegaLink(ctx, key, stone, now, t, weight) {
       Math.max(key.y, stone.y) + room,
     ],
     gold = pbLightSheet(...box),
-    blue = pbLightSheet(...box),
+    cool = pbLightSheet(...box),
     steps = Math.min(260, Math.ceil(Math.hypot(stone.x - key.x, stone.y - key.y) * 1.1) + 60);
   for (let i = 0; i < PB_MEGA_STRANDS; i++) {
     const points = pbMegaStrandPoints(pbMegaStrand(key, stone, i, open, t), steps);
@@ -227,10 +280,10 @@ function pbDrawMegaLink(ctx, key, stone, now, t, weight) {
         // beads of light run along it, to the Pokémon
         bead = now > meet ? Math.max(0, Math.cos((u * 5 - t * 0.075 + i * 0.37) * Math.PI * 2) - 0.72) * 4 : 0,
         { x, y } = points[n];
-      (u <= 0.5 ? gold : blue).dot(x, y, ((now < meet ? 0.8 + Math.min(1, tip * 12) : 1.7) + bead) * weight);
+      (u <= 0.5 ? gold : cool).dot(x, y, ((now < meet ? 0.8 + Math.min(1, tip * 12) : 1.7) + bead) * weight);
     }
   }
-  blue.draw(ctx, PB_MEGA_BLUE);
+  cool.draw(ctx, shades);
   gold.draw(ctx, PB_MEGA_GOLD);
 }
 
@@ -261,11 +314,11 @@ function pbDrawMegaFlare(ctx, x, y, size, shades, glow) {
   sheet.draw(ctx, shades);
 }
 
-/** Strands wound round a body, climbing and closing in. `front`: the half before it, else the half behind. */
-function pbDrawMegaCoil(ctx, foot, width, height, t, alpha, front) {
+/** Strands wound round a body, gold ones and ones of these shades. `front`: the half before it, else the half behind. */
+function pbDrawMegaCoil(ctx, foot, width, height, t, alpha, front, shades) {
   const box = [foot.x - width - 8, foot.y - height * 1.25 - 8, foot.x + width + 8, foot.y + width * 0.4 + 8],
     sheets = [pbLightSheet(...box), pbLightSheet(...box)],
-    steps = Math.min(150, Math.ceil(width * 5)),
+    steps = Math.min(400, Math.ceil(width * 5)),
     count = height < 32 ? 2 : 4, // a small body would be hidden behind more
     thick = Math.min(1.9, 0.8 + height / 40) * pbMegaWeight(height);
   for (let i = 0; i < count; i++)
@@ -277,16 +330,17 @@ function pbDrawMegaCoil(ctx, foot, width, height, t, alpha, front) {
       const round = width * (0.75 + 0.25 * Math.sin(Math.PI * u));
       sheets[i % 2].dot(
         foot.x + Math.cos(angle) * round,
-        foot.y - u * height * 1.15 + depth * round * 0.28,
+        foot.y - u * height * 1.15 + depth * round * 0.1, // (flatter, and the climb cancels it on one side: a sharp corner)
         thick * Math.sin(Math.PI * u) ** 0.5,
       );
     }
-  sheets[1].draw(ctx, PB_MEGA_BLUE, alpha);
+  sheets[1].draw(ctx, shades, alpha);
   sheets[0].draw(ctx, PB_MEGA_GOLD, alpha);
 }
 
 /** Rays of light about (x, y) out to `outer`: wedges that turn slowly, fainter the further they go, and drawn to a point. */
-function pbDrawMegaRays(ctx, x, y, outer, t, alpha) {
+function pbDrawMegaRays(ctx, x, y, outer, t, alpha, shades = PB_MEGA_RAY) {
+  if (outer < 2 || alpha <= 0.02) return;
   const count = 14,
     size = Math.ceil(outer) * 2 + 1,
     levels = new Uint8Array(size * size),
@@ -318,36 +372,42 @@ function pbDrawMegaRays(ctx, x, y, outer, t, alpha) {
     }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  pixels.draw(ctx, PB_MEGA_RAY, alpha);
+  pixels.draw(ctx, shades, alpha);
   ctx.restore();
 }
 
-/** The Mega symbol about (x, y), `size` from its middle to its top. */
-function pbDrawMegaSymbol(ctx, x, y, size, alpha) {
+/** A sign about (x, y), `size` from its middle to its top: the Mega symbol, or one made like it, with `shapes` (polygons) for parts
+ *  that end in a point. */
+function pbDrawMegaSymbol(ctx, x, y, size, alpha, { top, mirror, strokes, shapes = [], shades } = PB_MEGA_SYMBOL) {
   if (alpha <= 0.02) return;
-  const sheet = pbLightSheet(x - size, y - size * 1.2, x + size, y + size * 1.2),
-    scale = size / 37;
-  const dot = (px, py, r) => {
-    sheet.stamp(x + px * scale, y + py * scale, r * scale + 1.1, 1);
-    sheet.stamp(x + px * scale, y + py * scale, r * scale, 2);
-  };
-  for (const stroke of PB_MEGA_SYMBOL_STROKES)
-    for (let i = 1; i < stroke.length; i++) {
-      const [from, to] = [stroke[i - 1], stroke[i]],
-        steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * scale * 1.5);
-      for (let n = 0; n <= steps; n++) {
-        const [px, py, r] = from.map((value, axis) => pbLmLerp(value, to[axis], n / steps));
-        dot(px, py, r);
-        dot(-px, -py, r);
+  const sheet = pbLightSheet(x - size * 1.5, y - size * 1.2, x + size * 1.5, y + size * 1.2),
+    scale = size / top,
+    colors = shades.length - 2;
+  for (const [sx, sy] of [[1, 1], mirror]) {
+    const place = ([px, py]) => [x + px * sx * scale, y + py * sy * scale];
+    for (const stroke of strokes)
+      for (let i = 1; i < stroke.length; i++) {
+        const [from, to] = [stroke[i - 1], stroke[i]],
+          pace = Math.max(1, Math.sqrt(from[2] * scale)), // a wide stroke's discs may lie further apart, and its edge stays smooth
+          steps = Math.ceil((Math.hypot(to[0] - from[0], to[1] - from[1]) * scale * 1.5) / pace);
+        for (let n = 0; n <= steps; n++) {
+          const at = from.map((value, axis) => pbLmLerp(value, to[axis], n / steps));
+          sheet.stamp(...place(at), at[2] * scale + 1.1, 1);
+          sheet.stamp(...place(at), at[2] * scale, 2);
+        }
       }
+    for (const shape of shapes) {
+      sheet.fill(shape.map(place), 2);
+      shape.forEach((corner, i) => sheet.line(place(corner), place(shape[(i + 1) % shape.length]), 1.1, 1));
     }
+  }
   // Its colours run from its left to its right, a little downwards.
-  const colorAt = (px, py) => Math.min(6, Math.max(0, Math.floor(((px * 0.96 + py * 0.28) / scale / 54 + 0.5) * 7)));
-  sheet.draw(ctx, PB_MEGA_SYMBOL, alpha, (level, px, py) => (level === 1 ? 1 : 2 + colorAt(px - x, py - y)));
+  const colorAt = (px, py) => Math.min(colors - 1, Math.max(0, Math.floor(((px * 0.96 + py * 0.28) / size / 1.46 + 0.5) * colors)));
+  sheet.draw(ctx, shades, alpha, (level, px, py) => (level === 1 ? 1 : 2 + colorAt(px - x, py - y)));
 }
 
-/** A ring of square pixels about (x, y), white outside, its colours running round it. */
-function pbDrawMegaRing(ctx, x, y, r, thick, alpha) {
+/** A ring of square pixels about (x, y), white outside, its seven colours running round it. */
+function pbDrawMegaRing(ctx, x, y, r, thick, alpha, colors) {
   if (alpha <= 0.02) return;
   const pixels = pbWaterPixels(),
     count = Math.ceil(r * 5);
@@ -359,7 +419,7 @@ function pbDrawMegaRing(ctx, x, y, r, thick, alpha) {
   }
   pixels.draw(
     ctx,
-    [...PB_MEGA_RAINBOW, [255, 255, 255]].map((color) => [color, 1]),
+    [...colors, [255, 255, 255]].map((color) => [color, 1]),
     alpha,
   );
 }
@@ -369,6 +429,130 @@ function pbDrawMegaRing(ctx, x, y, r, thick, alpha) {
 function pbMegaGrowth(oldHeight, newHeight, now) {
   const u = pbMegaPart(now, 0, PB_MEGA_TICKS.light - PB_MEGA_TICKS.shape - 6) - 1;
   return pbLmLerp(Math.min(0.88, oldHeight / newHeight), 1, 1 + 2.7 * u ** 3 + 1.7 * u ** 2);
+}
+
+/** Lights that fall out of the sky into the body at `at`, one after another. */
+function pbDrawMeteorLights(ctx, at, reach, t, alpha) {
+  if (alpha <= 0.02) return;
+  const box = [at.x - reach, at.y - reach * 1.6, at.x + reach, at.y + 10],
+    sheets = [pbLightSheet(...box), pbLightSheet(...box)];
+  for (let i = 0; i < 9; i++) {
+    const turn = t / 46 + pbLmNoise(i + 300),
+      side = (pbLmNoise(i * 5 + Math.floor(turn) * 3 + 310) - 0.5) * 1.7,
+      head = (turn % 1) * 1.3;
+    // From high up to the body (u = 1), bending in to it on the way.
+    for (let n = 0; n <= 40; n++) {
+      const u = head - (n / 40) * 0.3;
+      if (u < 0 || u > 1) continue;
+      sheets[i % 2].dot(at.x + side * reach * (1 - u ** 2.2), at.y - reach * 1.55 * (1 - u), 2.3 * (1 - n / 41));
+    }
+  }
+  sheets[0].draw(ctx, PB_MEGA_EMERALD, alpha);
+  sheets[1].draw(ctx, PB_MEGA_GOLD, alpha);
+}
+
+const pbMegaName = (f) => f.name[0] + f.name.slice(1).toLowerCase();
+const pbMegaFaceFoe = (f) => f.opp && f.face(Math.atan2(f.opp.y - f.y, f.opp.x - f.x));
+
+/** The battle stops for f, which is about to take this form. */
+function pbMegaBegin(b, team, f, form) {
+  b.cinematic = true;
+  b.camFocus = f;
+  if (b.pbSmartCam) b.pbMegaShot = { f, leaving: false }; // the camera shows the Pokémon (and its trainer, when acting), not the foe
+  f.megaing = true;
+  b.abort(f);
+  for (const visual of b.visuals) if (visual.draw?.toString().includes('drawBall')) visual.dead = true;
+  if (f.flying) f.setFlying(false);
+  // The Adventure's camera would come so near a giant that nothing of the light round it is seen. (After the abort, which drops it.)
+  const h = f.bodyH;
+  if (b.pbIs3DView === 'cards') b.camWide = { x: f.x, y: f.y - h / 2, l: h * 1.3, t: h * 1.3, b: h * 0.9, owner: f };
+  (b.megaLog ||= []).push({ t: b.tick, side: team.side, name: form.name, hp: +(f.hp / f.maxHp).toFixed(2), form });
+}
+
+/** It breaks out in its new form: shards of these colours fly from `at`, its middle, and the ground feels it. */
+function pbMegaBurst(b, f, at, colors) {
+  const rng = b.vrng;
+  b.sfx('explosion', 0.8, f.x, 1.2);
+  b.sfx('shatter', 1, f.x, 0.8);
+  b.sfx('roar', 1, f.x, 1.1);
+  b.sfx('fight', 0.7, null, 0.9);
+  b.shakeAdd(1);
+  b.hitstopT = Math.max(b.hitstopT, 6);
+  for (let i = 0; i < 44; i++) {
+    const angle = rng.range(0, Math.PI * 2),
+      speed = rng.range(1.8, 5.2),
+      color = i % 3 ? [255, 244, 200] : rng.pick(colors);
+    b.fx.add({
+      x: at.x + Math.cos(angle) * f.bodyH * 0.25,
+      y: at.y + Math.sin(angle) * f.bodyH * 0.3,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      drag: 0.05,
+      life: rng.int(18, 34),
+      size: rng.range(2.5, 5),
+      size1: 1,
+      stops: [
+        [0, [255, 255, 255], 1],
+        [0.3, color, 1],
+        [1, color, 0],
+      ],
+      shape: 'shard',
+      rot: angle,
+      vrot: 0.3,
+      glow: 1,
+    });
+  }
+  // The dust is blown out along the ground, clear of the Pokémon.
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    b.fx.add({
+      x: f.x + Math.cos(angle) * (f.radius + 6),
+      y: f.y + Math.sin(angle) * (f.radius + 6) * 0.45,
+      vx: Math.cos(angle) * 2.6,
+      vy: Math.sin(angle) * 1.2,
+      drag: 0.06,
+      life: rng.int(20, 32),
+      size: 3,
+      size1: 7,
+      stops: [
+        [0, [214, 196, 160], 0.8],
+        [1, [160, 140, 110], 0],
+      ],
+      shape: 'pxpuff',
+      layer: 'ground',
+      add: false,
+    });
+  }
+  b.decals.crater(f.x, f.y + 2, 10);
+  b.impactAt(f.x, f.y, 40);
+}
+
+/** The new form's name over it, and what has happened under it. */
+function pbMegaWords(b, f, at, title, color, line) {
+  b.text(at.x, at.y - f.bodyH * 0.6 - 24, title, {
+    kind: 'clash',
+    life: 75,
+    color,
+  });
+  b.text(at.x, at.y + Math.max(30, f.bodyH * 0.55 + 8), line.toUpperCase(), {
+    kind: 'status',
+    color: '#ffffff',
+    life: 90,
+  });
+}
+
+/** The battle goes on. */
+function pbMegaFinish(b, team, f, show, settle) {
+  show.dead = true;
+  f.megaGlow = 0;
+  f.megaing = false;
+  b.cinematic = false;
+  b.camFocus = b.pbMegaShot = null;
+  if (b.camWide?.owner === f) b.camWide = null;
+  settle(b, f);
+  f.play('Idle', { loop: true });
+  team.enteredAt = Math.min(team.enteredAt, b.tick - 600);
+  f.ai.nextAttack = b.tick + 20;
 }
 
 /**
@@ -384,22 +568,15 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
   const { tr } = team,
     { answer, link, light, reveal, shape } = PB_MEGA_TICKS,
     rng = b.vrng,
-    name = f.name[0] + f.name.slice(1).toLowerCase(),
+    name = pbMegaName(f),
+    look = /^RAYQUAZA/.test(form.name) ? PB_MEGA_LOOK_RAYQUAZA : PB_MEGA_LOOK,
     title = form.name.replace(/^(.+) \((MEGA)( \w+)?\)$/i, '$2 $1$3'), // the page's forms: RAYQUAZA (MEGA)
     facing = team.side ? -1 : 1,
-    keyStone = () => ({ x: tr.x + 5 * facing * PB_TRAINER_SCALE, y: tr.y - 27 * PB_TRAINER_SCALE }), // in the raised hand
-    faceFoe = () => f.opp && f.face(Math.atan2(f.opp.y - f.y, f.opp.x - f.x));
+    keyStone = () => ({ x: tr.x + 5 * facing * PB_TRAINER_SCALE, y: tr.y - 27 * PB_TRAINER_SCALE }); // in the raised hand
   let part = 'answer',
     now = 0; // ticks into the part
 
-  b.cinematic = true;
-  b.camFocus = f;
-  if (b.pbSmartCam) b.pbMegaShot = { f, leaving: false }; // the camera shows the Pokémon (and its trainer, who is acting), not the foe
-  f.megaing = true;
-  b.abort(f);
-  for (const visual of b.visuals) if (visual.draw?.toString().includes('drawBall')) visual.dead = true;
-  if (f.flying) f.setFlying(false);
-  (b.megaLog ||= []).push({ t: b.tick, side: team.side, name: form.name, hp: +(f.hp / f.maxHp).toFixed(2), form });
+  pbMegaBegin(b, team, f, form);
   callOut(b, team, `${name}, Mega Evolve!`, 'mega', f);
   tr.anim = 'throw';
   tr.t = 10;
@@ -413,16 +590,20 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
         at = middle(f),
         flicker = 1 + 0.12 * Math.sin(t * 0.9),
         stoneSize = Math.max(9, Math.min(f.bodyH * 0.4, 14 + f.bodyH * 0.14));
+      if (look.meteors && part !== 'reveal') {
+        const falling = part === 'answer' ? now / answer : part === 'link' ? 1 : 1 - now / 40;
+        pbDrawMeteorLights(ctx, at, f.bodyH * 0.6 + 60, t, falling);
+      }
       if (part === 'answer') {
         pbDrawMegaFlare(ctx, key.x, key.y, 22 * pbMegaEase(now / 22) * flicker, PB_MEGA_GOLD, glow);
-        pbDrawMegaFlare(ctx, at.x, at.y, stoneSize * pbMegaEase((now - 16) / 18) * flicker, PB_MEGA_BLUE, glow);
+        pbDrawMegaFlare(ctx, at.x, at.y, stoneSize * pbMegaEase((now - 16) / 18) * flicker, look.stone, glow);
       } else if (part === 'link') {
         const { meet, pull } = PB_MEGA_LINK,
           leaving = 1 - pbMegaPart(now, pull, pull + 16),
           joined = pbMegaPart(now, meet - 2, meet + 4) * (1 - pbMegaPart(now, meet + 4, meet + 20));
-        pbDrawMegaLink(ctx, key, at, now, t, pbMegaWeight(f.bodyH));
+        pbDrawMegaLink(ctx, key, at, now, t, pbMegaWeight(f.bodyH), look.stone);
         pbDrawMegaFlare(ctx, key.x, key.y, (20 + 12 * (1 - pbMegaEase(now / 14))) * leaving * flicker, PB_MEGA_GOLD, glow);
-        pbDrawMegaFlare(ctx, at.x, at.y, stoneSize * (1 + pbMegaPart(now, pull, link)) * flicker, PB_MEGA_BLUE, glow);
+        pbDrawMegaFlare(ctx, at.x, at.y, stoneSize * (1 + pbMegaPart(now, pull, link)) * flicker, look.stone, glow);
         pbDrawMegaFlare(ctx, (key.x + at.x) / 2, (key.y + at.y) / 2, 40 * joined, PB_MEGA_GOLD, glow);
       } else {
         drawBody(ctx, at, t);
@@ -437,30 +618,33 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
             f.bodyH * 0.4 + 95 * weight * pbMegaEase(now / 26),
             Math.round((2 + 3 * (1 - now / 26)) * weight),
             1 - now / 26,
+            look.rim,
           );
         }
       }
     },
   });
-  /** The body of light: rays, the strands wound round it, a rainbow rim that fits its shape, and the white of it. */
+  /** The body of light: rays, the strands wound round it, a coloured rim that fits its shape, and the white of it. */
   const drawBody = (ctx, at, t) => {
     const lit = part === 'light' ? Math.min(1, now / 24) : Math.max(0, 1 - now / 20),
-      wound = part === 'light' ? 1 - pbMegaPart(now, 46, 78) : 0,
+      whirl = part === 'reveal' && look.meteors ? 1 - now / 40 : 0, // it comes out in a whirl of wind that widens and dies down
+      wound = part === 'light' ? 1 - pbMegaPart(now, 46, 78) : whirl,
       coil = (front) =>
         wound > 0 &&
         pbDrawMegaCoil(
           ctx,
           { x: f.x, y: f.y - f.z },
-          pbLmLerp(f.radius * 0.7, f.radius * 1.5 + 8, wound),
+          whirl ? f.radius + f.bodyH * 0.55 * pbMegaEase(1 - whirl) : pbLmLerp(f.radius * 0.7, f.radius * 1.5 + 8, wound),
           f.bodyH,
           t,
           Math.min(1, wound * 2),
           front,
+          look.stone,
         );
     if (lit > 0.02) {
       pbDrawMegaRays(ctx, at.x, at.y, f.bodyH * 0.6 + 45 * lit, t, lit);
       const change = part === 'light' ? Math.max(0, 1 - Math.abs(now - shape) / 10) : 0; // a surge of light as the shape changes
-      glow(ctx, at.x, at.y, f.bodyH * 0.8 + 18 + 14 * change, [255, 240, 200], (0.5 + 0.5 * change) * lit);
+      glow(ctx, at.x, at.y, f.bodyH * 0.8 + 18 + 14 * change, look.glow, (0.5 + 0.5 * change) * lit);
     }
     coil(false);
     if (lit > 0.02 && b.pbIs3DView !== true) {
@@ -469,7 +653,7 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
         out = 1.6 + 0.5 * Math.sin(t * 0.25);
       for (let i = 0; i < 14; i++) {
         const angle = (i / 14) * Math.PI * 2 + t * 0.06;
-        drawSprite(ctx, sprite, PB_MEGA_RAINBOW[i % 7], 1, lit, { dx: Math.cos(angle) * out, dy: Math.sin(angle) * out });
+        drawSprite(ctx, sprite, look.rim[i % 7], 1, lit, { dx: Math.cos(angle) * out, dy: Math.sin(angle) * out });
       }
       drawSprite(ctx, sprite); // itself, over the rim, and the white of it over that
       drawSprite(ctx, sprite, [255, 253, 244], 1, f.megaGlow);
@@ -484,7 +668,7 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
     for (let i = 0; i < count; i++) {
       const angle = rng.range(0, Math.PI * 2),
         far = f.bodyH * 0.6 + rng.range(22, 48),
-        [r, g, bl] = rng.pick(PB_MEGA_RAINBOW);
+        [r, g, bl] = rng.pick(look.rim);
       b.fx.add({
         x: at.x + Math.cos(angle) * far,
         y: at.y + Math.sin(angle) * far,
@@ -547,70 +731,9 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
   part = 'reveal';
   f.sx = f.sy = 1;
   const at = middle(f);
-  b.sfx('explosion', 0.8, f.x, 1.2);
-  b.sfx('shatter', 1, f.x, 0.8);
-  b.sfx('roar', 1, f.x, 1.1);
-  b.sfx('fight', 0.7, null, 0.9);
+  pbMegaBurst(b, f, at, look.rim);
   b.flash([255, 255, 255], 0.6, 8);
-  b.shakeAdd(1);
-  b.hitstopT = Math.max(b.hitstopT, 6);
-  for (let i = 0; i < 44; i++) {
-    const angle = rng.range(0, Math.PI * 2),
-      speed = rng.range(1.8, 5.2),
-      color = i % 3 ? [255, 244, 200] : rng.pick(PB_MEGA_RAINBOW);
-    b.fx.add({
-      x: at.x + Math.cos(angle) * f.bodyH * 0.25,
-      y: at.y + Math.sin(angle) * f.bodyH * 0.3,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      drag: 0.05,
-      life: rng.int(18, 34),
-      size: rng.range(2.5, 5),
-      size1: 1,
-      stops: [
-        [0, [255, 255, 255], 1],
-        [0.3, color, 1],
-        [1, color, 0],
-      ],
-      shape: 'shard',
-      rot: angle,
-      vrot: 0.3,
-      glow: 1,
-    });
-  }
-  // The dust is blown out along the ground, clear of the Pokémon.
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16) * Math.PI * 2;
-    b.fx.add({
-      x: f.x + Math.cos(angle) * (f.radius + 6),
-      y: f.y + Math.sin(angle) * (f.radius + 6) * 0.45,
-      vx: Math.cos(angle) * 2.6,
-      vy: Math.sin(angle) * 1.2,
-      drag: 0.06,
-      life: rng.int(20, 32),
-      size: 3,
-      size1: 7,
-      stops: [
-        [0, [214, 196, 160], 0.8],
-        [1, [160, 140, 110], 0],
-      ],
-      shape: 'pxpuff',
-      layer: 'ground',
-      add: false,
-    });
-  }
-  b.decals.crater(f.x, f.y + 2, 10);
-  b.impactAt(f.x, f.y, 40);
-  b.text(at.x, at.y - f.bodyH * 0.6 - 24, `${title}!`, {
-    kind: 'clash',
-    life: 75,
-    color: form.flames === 'blue' ? [60, 150, 255] : [200, 30, 60],
-  });
-  b.text(at.x, at.y + Math.max(30, f.bodyH * 0.55 + 8), `${name} Mega Evolved!`.toUpperCase(), {
-    kind: 'status',
-    color: '#ffffff',
-    life: 90,
-  });
+  pbMegaWords(b, f, at, `${title}!`, form.flames === 'blue' ? [60, 150, 255] : [200, 30, 60], `${name} Mega Evolved!`);
   tr.anim = 'idle';
   for (now = 0; now < reveal; now++) {
     b.dimT = 0.62 * Math.max(0, 1 - now / 22);
@@ -618,17 +741,9 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
     if (now === 14 && b.pbMegaShot) b.pbMegaShot.leaving = true; // it pulls back to everybody before the battle goes on
     if (now === 6) {
       f.play(f.sp.anims.Attack ? 'Attack' : 'Idle');
-      faceFoe();
+      pbMegaFaceFoe(f);
     }
     yield;
   }
-  show.dead = true;
-  f.megaGlow = 0;
-  f.megaing = false;
-  b.cinematic = false;
-  b.camFocus = b.pbMegaShot = null;
-  settle(b, f);
-  f.play('Idle', { loop: true });
-  team.enteredAt = Math.min(team.enteredAt, b.tick - 600);
-  f.ai.nextAttack = b.tick + 20;
+  pbMegaFinish(b, team, f, show, settle);
 }

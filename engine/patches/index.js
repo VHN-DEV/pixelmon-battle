@@ -340,8 +340,8 @@ module.exports = [
   },
   {
     name: '49-mega-evolution',
-    summary: "Mega Evolution as in the anime: strands of light from the Key Stone and the Mega Stone curl out, join and are drawn into the Pokémon, which changes shape as a body of light, then breaks out of it under the Mega symbol; the page's own Mega forms play it too.",
-    prelude: [fileOf('49-mega-evolution', 'prelude.js')],
+    summary: "Mega Evolution as in the anime: strands of light from the Key Stone and the Mega Stone curl out, join and are drawn into the Pokémon, which changes shape as a body of light, then breaks out of it under the Mega symbol; the page's own Mega forms play it too, and Kyogre and Groudon have their Primal Reversion as in the games.",
+    prelude: [fileOf('49-mega-evolution', 'prelude.js'), fileOf('49-mega-evolution', 'primal.js')],
     edits: require('./49-mega-evolution/edits'),
   },
   {
