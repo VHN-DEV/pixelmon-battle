@@ -16,14 +16,14 @@ const LAYOUT = { worldW: 480, worldH: 240 };
 const widthWith = (dex, growth) => pbArenaLayout(LAYOUT, [dex], growth).worldW;
 
 test('an arena has three sizes, and the tallest Pokémon of the battle picks one', () => {
-  const pikachu = '0025', snorlax = '0143', gyarados = '0130', steelix = '0208', gmaxGengar = '0094g';
-  assert.deepEqual([pikachu, snorlax, gyarados, steelix, gmaxGengar].map((dex) => widthWith(dex)), [480, 480, 720, 960, 960], 'its own size, for the smallest');
-  assert.deepEqual([pikachu, snorlax, gyarados, steelix, gmaxGengar].map((dex) => widthWith(dex, 0.5)), [720, 720, 960, 1200, 1200], 'a 2D battle');
-  assert.deepEqual([pikachu, gyarados, steelix].map((dex) => widthWith(dex, 2)), [1440, 1680, 1920], 'the water arena');
-  assert.equal(pbArenaLayout(LAYOUT, [pikachu, undefined, steelix, gyarados], 0.5).worldW, 1200, 'the tallest of all, one with no dex code left out');
+  const pikachu = '0025', snorlax = '0143', gyarados = '0130', wailord = '0321', gmaxGengar = '0094g';
+  assert.deepEqual([pikachu, snorlax, gyarados, wailord, gmaxGengar].map((dex) => widthWith(dex)), [480, 480, 720, 960, 960], 'its own size, for the smallest');
+  assert.deepEqual([pikachu, snorlax, gyarados, wailord, gmaxGengar].map((dex) => widthWith(dex, 0.5)), [720, 720, 960, 1200, 1200], 'a 2D battle');
+  assert.deepEqual([pikachu, gyarados, wailord].map((dex) => widthWith(dex, 2)), [1440, 1680, 1920], 'the water arena');
+  assert.equal(pbArenaLayout(LAYOUT, [pikachu, undefined, wailord, gyarados], 0.5).worldW, 1200, 'the tallest of all, one with no dex code left out');
   // the Lumiose Conference is 800 px wide at its own size, as roomy as the others' small one
   const conference = (dex) => pbArenaLayout({ worldW: 800, worldH: 400 }, [dex], 0.5, 'lumiconf').worldW;
-  assert.deepEqual([pikachu, gyarados, steelix].map(conference), [800, 1067, 1333]);
+  assert.deepEqual([pikachu, gyarados, wailord].map(conference), [800, 1067, 1333]);
 });
 
 test('it goes in close on small Pokémon and stays back for a big one, whose sprite would turn into blocks', () => {

@@ -19,8 +19,8 @@ var PB_TRAINER_SCALE = 1.36;
 var PB_TALLEST_METRES = 20;
 
 /**
- * The widest body two Pokémon keep each other away with, however big they are drawn (Steelix's): giants kept further apart stand out
- * of the reach of their own moves, and the battle goes to the time limit with hardly a blow.
+ * The widest body two Pokémon keep each other away with, however big they are drawn: giants kept further apart stand out of the reach
+ * of their own moves, and the battle goes to the time limit with hardly a blow.
  */
 var PB_WIDEST_RADIUS = 60;
 
@@ -71,7 +71,7 @@ function pbSizeOf(species) {
 
 /**
  * The three sizes of every arena, small, medium and large: the tallest Pokémon each is for, in metres, and how many times the arena's own
- * size it is. Small: nearly every species, up to Snorlax. Medium: the birds, Gyarados, Onix, Regigigas. Large: Steelix, the great
+ * size it is. Small: nearly every species, up to Snorlax. Medium: the birds, Gyarados, Steelix, Regigigas. Large: Wailord, the great
  * legendaries, Primal and G-Max forms.
  */
 var PB_ARENA_SIZES = [

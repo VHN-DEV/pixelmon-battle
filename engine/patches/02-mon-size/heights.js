@@ -1,7 +1,10 @@
 // Engine patch 02-mon-size: each species' real height, read by pbFit (prelude.js).
 // dex code (a form has its own, e.g. 0720-0001 Hoopa Unbound) -> [real height in metres, height in px its idle sprite shows]
-// A long body (fish, serpent, centipede) whose Pokédex figure is its length is drawn no longer than that, nor wider with its fins
-// spread: its height here is the one at which its idle sprite is as long as its line says (// 8.8 m long).
+// A long body (fish, serpent) whose Pokédex figure is its length is drawn no longer than that, nor wider with its fins spread: its
+// height here is the one at which its idle sprite is as long as its line says (// 3 m long).
+// One that coils or rears up (Onix, Centiskorch), or whose 3D model stands far lower than its Pokédex figure (Cetitan, Chikorita), is as
+// tall as that model: its height here is the one at which its idle sprite, seen from the side, stands as high as its line says
+// (// stands 4.2 m; docs/battle/kich-thuoc.md).
 // Wings, a tail or a weapon held over the head are no part of the Pokédex figure: with those in its idle sprite, a Pokémon's height
 // here is the one at which its head stands as high as its line says (// 1.7 m to its head).
 // (a `var`, as the patched engine has always declared it)
@@ -250,8 +253,8 @@ var PB_SIZE = {
   '0094': [1.5, 26],
   '0094-0001': [1.4, 28],
   '0094m': [1.4, 28],
-  '0095': [6.6, 59], // 8.8 m long
-  '0095-0001': [6.6, 59], // 8.8 m long
+  '0095': [4.86, 59], // stands 4.2 m
+  '0095-0001': [4.86, 59], // stands 4.2 m
   '0096': [1, 24],
   '0096-0002': [1, 24],
   '0096-0003': [1, 24],
@@ -319,12 +322,12 @@ var PB_SIZE = {
   '0128-0004': [1.4, 32],
   '0129': [0.9, 25],
   '0129-f': [0.9, 25],
-  '0130': [6.5, 64],
-  '0130-0002': [6.5, 64],
-  '0130-0002-f': [6.5, 64],
-  '0130-f': [6.5, 64],
+  '0130': [4.92, 64], // stands 4.15 m
+  '0130-0002': [4.92, 64], // stands 4.15 m
+  '0130-0002-f': [4.92, 64], // stands 4.15 m
+  '0130-f': [4.92, 64], // stands 4.15 m
   '0130m': [6.5, 96],
-  '0130s': [6.5, 64],
+  '0130s': [4.92, 64], // stands 4.15 m
   '0131': [2.5, 41],
   '0131-0002': [2.5, 41],
   '0132': [0.3, 21],
@@ -380,7 +383,7 @@ var PB_SIZE = {
   '0150y': [1.5, 33],
   '0151': [0.4, 27],
   '0151-0001': [0.4, 27],
-  '0152': [0.9, 22],
+  '0152': [0.61, 22], // stands 0.55 m
   '0153': [1.2, 33],
   '0153-0001': [1.2, 33],
   '0154': [1.8, 33],
@@ -517,9 +520,9 @@ var PB_SIZE = {
   '0207-0001': [1.1, 32],
   '0207-0003': [1.1, 32],
   '0207-0004': [1.1, 28],
-  '0208': [9.2, 61],
-  '0208-f': [9.2, 61],
-  '0208m': [10.5, 72],
+  '0208': [5.47, 61], // stands 4.75 m
+  '0208-f': [5.47, 61], // stands 4.75 m
+  '0208m': [5.52, 72], // stands 4.75 m
   '0209': [0.6, 23],
   '0209-0001': [0.6, 23],
   '0210': [1.4, 26],
@@ -1636,7 +1639,7 @@ var PB_SIZE = {
   '0849': [1.6, 40],
   '0849-0001': [1.6, 39],
   '0850': [0.56, 24], // 0.7 m long
-  '0851': [2.4, 38], // 3 m long
+  '0851': [1.34, 38], // stands 1.2 m
   '0852': [0.6, 21],
   '0853': [1.6, 27],
   '0854': [0.1, 15],
@@ -1832,9 +1835,9 @@ var PB_SIZE = {
   '0969': [0.7, 21],
   '0970': [1.5, 26],
   '0971': [0.6, 22],
-  '0972': [2, 29],
+  '0972': [1.51, 29], // stands 1.35 m
   '0974': [1.2, 23],
-  '0975': [4.5, 40],
+  '0975': [2.87, 40], // stands 2.8 m
   '0976': [2.5, 35],
   '0977': [12, 60],
   '0978': [0.3, 19],
