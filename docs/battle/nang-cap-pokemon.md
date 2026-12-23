@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia và Mewtwo (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Pikachu, Snivy, Snorlax, Talonflame, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo và Talonflame (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Pikachu, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -34,8 +34,10 @@ Công cụ có sẵn (chạy từ thư mục gốc của dự án, cách dùng g
 | `chup-chieu.js` | Chụp một chiêu trong trận thật ở từng tick (có shiny, có skin) |
 | `so-chieu.js` | Chụp hiệu ứng cũ và mới của một chiêu, xếp trên dưới, tám thời điểm từ đầu đến cuối |
 | `dai-phim.js` | Chụp nhiều chiêu của nhiều loài thành dải phim, bằng bản engine nào cũng được |
-| `dau-thu.js` | Cho bot đánh 8 trận: chiêu nào được dùng, gây bao nhiêu sát thương, có lỗi không |
+| `dau-thu.js` | Cho bot đánh 8 trận: chiêu nào được dùng, gây bao nhiêu sát thương, có lỗi không. Nhận tên loài giữ chiêu, hoặc tên các chiêu cách nhau bằng dấu phẩy |
 | `tim-engine.js` | Tìm một đoạn chữ trong engine (file nén một dòng), in kèm phần xung quanh |
+
+**Chụp chiêu lửa.** Lửa (patch 34) chỉ cháy tiếp khi trận được vẽ. Công cụ tự vẽ trận phải vẽ cách một tick một lần như `so-chieu.js`, nếu không ảnh sẽ có lửa treo giữa trời mà trong trận không có. `dai-phim.js` chỉ vẽ ở những tick được chụp, nên đừng dùng nó để xét hình lửa.
 
 ## 3. Đọc sheet
 
@@ -56,13 +58,16 @@ Xem kỹ hình trước khi đặt tên chiêu. Hàng "xoáy thân" của Lugia 
 
 ## 4. Tư thế
 
-Mẫu: `tools/sprites/lugia-smash.js` (một sheet) và `mewtwo-smash.js` (ba sheet, có skin vẽ riêng). Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt. Phần chung (cắt, xếp hướng, viền, ghi file) nằm ở `tools/sprites/smash-poses.js`.
+Mẫu: `tools/sprites/lugia-smash.js` (một sheet), `mewtwo-smash.js` (ba sheet, có skin vẽ riêng) và `talonflame-smash.js` (loài của web, sheet tô màu phẳng khác PMD). Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt. Phần chung (cắt, xếp hướng, viền, ghi file) nằm ở `tools/sprites/smash-poses.js`.
 
 - **Nơi lưu:** một dex riêng có đuôi `s` (`0249s`), gồm `public/baked2/<dex>s/<Tư thế>.png`, `public/baked2/<dex>s.json` (điểm đầu, tay, bóng), bản `shiny/`, và bảng khung trong `public/adventure/anims.json` (loài của `species.json`) hoặc `public/assets/sprites/anims.json` (loài của web).
 - **Nối vào loài:** thêm một dòng trong `PB_EXTRA_POSES` ở `engine/patches/25-sheet-art/prelude.js`. Từ đó chiêu gọi được `f.play('TênTưThế')`.
 - **Hướng:** engine cần 8 hàng hướng. Tư thế vẽ ngang dùng cho DownRight và Right, lật lại cho Left và DownLeft. Bốn hướng còn lại lấy khung PMD của một động tác gần giống (`pmd`). Tư thế nhìn thẳng (`viewer`) dùng cho cả 8 hướng.
 - **Màu:** sheet dùng màu PMD bị làm tròn xuống bội số của 8. `lugia-smash-colours.js` học bảng màu bằng cách so từng điểm ảnh của hình PMD thường với hình shiny hoặc Shadow. Cách này chỉ đúng khi các bản đó vẽ giống nhau từng điểm ảnh; công cụ báo lỗi nếu khác kích thước.
-- **Viền:** engine vẽ viền 1 px quanh thân. Không viền quanh vệt, nước, băng, đất.
+- **Sheet tô màu phẳng, không theo PMD** (Talonflame): lập bảng đổi từng màu sang màu PMD. Màu nào PMD tô hai sắc sáng tối thì chọn sắc theo điểm ảnh bên cạnh (`shaded`).
+- **Viền:** engine vẽ viền 1 px quanh thân. Không viền quanh vệt, nước, băng, đất. Vệt mờ của cú đánh vẽ cùng màu với thân thì khai báo ở `smear` của hàng đó.
+- **Điểm đầu** phải nằm ở mỏ hoặc miệng trong **mọi** khung, vì lửa và tia bắn ra từ đó. Khung nhắm mắt, há mỏ hay nhìn từ sau lưng dễ bị dò nhầm sang cánh hoặc đuôi, nên xem lại từng khung.
+- **Đang bay hay đang đứng:** chỉ đặt `flying` khi hình PMD của loài vẽ sẵn thân cao hơn mặt đất. Talonflame thì engine tự nâng lên, đặt thêm sẽ bay quá cao. Khung vẽ chân duỗi thẳng chỉ hợp lúc đứng, nên chiêu dùng được ở cả hai nơi cần hai khung (`pbTfHold`).
 - **Cỡ thật:** tư thế mới dùng chung cỡ của loài trong `engine/patches/02-mon-size/heights.js`. Đừng thêm dex có đuôi `s` vào đó. Nếu khung của sheet vẽ to hoặc nhỏ hơn PMD thì chỉnh lúc cắt, nếu không Pokémon sẽ phình ra rồi co lại mỗi khi đổi dáng. Khung bay cỡ lớn và khung xoắn mình của Lugia vẽ to gấp rưỡi: `shrink` trong `tools/sprites/sheets.js` thu chúng lại theo `LARGE_SCALE` (0,7). Cách đo: so chiều dài từ đầu đến đuôi và số điểm ảnh thân với Hover/Idle cùng hướng. Nhớ cả hình thân nằm trong tấm hiệu ứng (`spin`), không chỉ tấm tư thế. Sheet của Mewtwo vẽ cao 52 px, PMD 31 px, nên mọi tư thế thu theo đúng một tỉ lệ (`SCALE`). `tests/sprites/smash-poses.test.js` so từng khung với Idle để bắt lỗi phình, co và lệch chân: loài mới thêm test như vậy.
 - **Mega và dạng khác** dùng chung hàm chiêu với bản thường, nên tư thế phải cùng tên, cùng số khung và đánh trúng ở cùng một khung (`tools/sprites/mewtwo-megas.js`). Tư thế nào không có hình thì chạy tư thế thay (`PB_MT_STAND_INS`).
 - **Mega riêng của một skin** (Shadow Mega Mewtwo X): trong `public/adventure/species.json`, nó là skin của Mega (`skinOf: "mewtwomegax"`), tên `skin` trùng với skin của bản thường. Con đang mặc skin đó mà cầm đá thì tự tiến hoá thành nó.
@@ -85,10 +90,15 @@ Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `eng
 | `pbFxPieceAt(ctx, piece, at, k, …)` | Vẽ một mảnh, có xoay, mờ, lật |
 | `pbFxBeam(ctx, from, to, k, …)` | Vẽ tia: phần ở miệng, thân lặp, phần đầu tia |
 | `pbFxBurst(b, frames, at, …)` | Vụ nổ hay bắn tung một lần rồi tự mất |
+| `pbFxToward(hướng)` | Góc xoay và lật để mảnh hướng về một phía mà không bị lộn ngược |
+| `pbFxFireAt(ctx, piece, at, k, …)` | Như `pbFxPieceAt`, nhưng mảnh cháy thành lửa mềm (patch 34). Visual phải có `pbFlame: 'fire'` |
+| `pbFxDrawnWith(atlas)` | Cho hai hàm `visual` và `burst` dùng sẵn atlas đó |
 
 Đặt tâm của quả cầu ở giữa, tâm của tia trên đường tia, tâm của cột và cơn lốc ở giữa cạnh dưới.
 
 **Quả cầu tích tụ** phải ở trước miệng, không che đầu, và to dần đều từ một chấm. **Tia** vẽ từ `user.pt('head')` nên dính miệng; khung tư thế phải đứng yên lúc bắn (`pbLsHold`).
+
+**Lửa của sheet** vẽ thành lưỡi nhọn cứng, nên lửa cháy trên đất, vụ nổ và lửa bùng lên đều vẽ bằng `pbFxFireAt`. Lớp lửa bọc quanh thân lúc lao đi thì giữ nét vẽ của sheet cho rõ hình (con chim lửa của Flare Blitz), tới lúc tắt mới chuyển sang `pbFxFireAt` để nó cháy tàn. Đừng cho lửa mờ dần bằng `alpha`: vàng trộn với nền nâu ra xanh ô liu. Vệt lửa để lại phía sau đặt ở `layer: 'ground'`, nếu không nó che mất con đang lao.
 
 **Dãy khung "nhỏ → nở → vỡ"** là vòng đời của một vòng (hay một sóng), không phải hoạt ảnh lặp. Đừng dán một vòng vào thân rồi lặp mấy khung giữa: hãy thả nhiều vòng dọc đường bay, mỗi vòng chạy trọn dãy khung một lần và đứng yên chỗ nó sinh ra. Khi đó tự nhiên có vòng nhỏ ở mỏ, vòng rộng quanh thân, vòng vỡ sau đuôi. Nửa xa của vòng vẽ sau thân, nửa gần vẽ trước thân, nhờ vậy thấy thân chui qua vòng. Mẫu: `pbLsRing`, `pbLsRingTrail` trong `engine/patches/21-lugia-moves/close-moves.js`.
 
@@ -106,22 +116,25 @@ Các lựa chọn của một đòn:
 | `air`, `ground` | Chỉ dùng khi đang bay, hoặc khi đang đứng |
 | `up` | Ưu tiên khi đối thủ ở cao hơn |
 | `push` | Ưu tiên khi chiêu kế tiếp cần khoảng cách |
-| `reach` | Tầm đánh riêng, đánh tại chỗ |
+| `reach` | Tầm đánh riêng, đánh tại chỗ. Đừng để xa hơn hẳn các đòn khác: máy sẽ luôn chọn nó trước khi kịp áp sát. Quả cầu lửa nhỏ của Talonflame để 95 thì bị vậy, 60 mới đều |
 | `effect` | Hiệu ứng thêm lúc trúng (băng, gió…) |
+| `starts` | Hiệu ứng chạy từ lúc bắt đầu đòn (lửa phụt sau lưng, quả cầu bay đi) |
 | `fx`, `sfx`, `cat` | Kiểu tia lửa, âm thanh, vật lý hay đặc biệt |
 
-`quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh.
+`reach` đặt cạnh `strikes` là tầm chung của loài (mặc định 60, Talonflame nhỏ nên 40). `quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh. Cú đánh nhanh có sẵn của engine (tên "Tackle" trong thống kê) cũng dùng các đòn này khi với tới (`pbBaJab`).
 
 ## 7. Hiệu ứng riêng và chiêu mới
 
 ### Hiệu ứng riêng cho chiêu có sẵn
 
-Mẫu: `engine/patches/54-mewtwo-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới cần bảng của nó, và `pbWithOwnLooks` phải nhận thêm dex của nó.
+Mẫu: `engine/patches/54-mewtwo-moves/` và `55-talonflame-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới: lập bảng của nó, rồi thêm một dòng `PB_OWN_LOOKS['<4 số đầu của dex>'] = <bảng>`.
 
-- **Mạnh đúng như cũ.** Test so sát thương và tác dụng với chiêu gốc của engine, rồi cho mọi skin và Mega chạy trọn từng chiêu.
+- **Diễn trên chiêu gốc, hoặc viết lại.** Chiêu gốc đã hợp (luồng lửa, cơn gió) thì để nó chạy bằng `plain` và chỉ thay tư thế, thêm mảnh của sheet: `pbTfActed`, kèm `<hàm>.pbOwnSize = false` để patch 39 vẫn chỉnh cỡ phần engine vẽ. Không hợp thì viết lại cả chiêu.
+- **Mạnh đúng như cũ.** Test so sát thương và tác dụng với chiêu gốc của engine, rồi cho mọi skin và Mega chạy trọn từng chiêu. Phần chung của test ở `tests/browser/duels.js`, mẫu là `tests/patches/talonflame-moves.test.js`. Chiêu đổi sức mạnh theo tình huống phải thử cả hai trường hợp (Temper Flare mạnh gấp đôi sau khi chiêu trước hỏng).
 - **Phải có ảnh cũ và mới** của từng chiêu (`so-chieu.js`), vì đây là đổi hình của chiêu có sẵn.
 - **Đối chiếu với anime.** WikiDex có ảnh từng chiêu theo tập (`Archivo:EP1135 Mewtwo usando …`), tra được qua API của nó. Bulbapedia và Fandom chặn đọc tự động.
-- **2.5D chọn hiệu ứng theo tên chiêu** (`MOVES3D_V2`): chiêu có sẵn giữ hiệu ứng 2.5D cũ, chỉ có tư thế là mới. Chiêu mới thì hiện hình 2D.
+- **2.5D chọn hiệu ứng theo tên chiêu** (`MOVES3D_V2`): chiêu có trong bảng đó giữ hiệu ứng 2.5D cũ, chỉ có tư thế là mới. Chiêu không có trong bảng, và chiêu mới, thì hiện hình 2D.
+- **Trận trong Adventure không đổi**: nó chạy engine gốc của web, không có patch nào của mình.
 - **Trả một chiêu về hình cũ:** xoá dòng của nó trong `PB_MT_LOOKS`.
 
 ### Chiêu mới
@@ -174,6 +187,11 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Hạt màu bị trắng xoá trên nền sáng | Hạt mặc định cộng sáng vào nền. Thêm `shape: 'px', add: false` |
 | Ảnh so sánh bị nháy trắng che mất hiệu ứng | Do chiêu trúng hệ yếu. `so-chieu.js` cho đối thủ thành hệ Lửa để tránh |
 | Giằng co hay không tuỳ ai bắn trước | Đã sửa trong patch 04: độ lệch giữa hai tia đo từ cả hai phía, lấy số nhỏ hơn |
+| Hiệu ứng đẹp trên sân sáng nhưng hỏng trên sân tối | Chụp lại các chiêu lửa và gió trên sân nền nâu, không chỉ sân cỏ |
+| Lửa phụt ra từ cánh | Điểm đầu của khung đó sai (mục 4) |
+| `royale-auto`, `field-change`, `map-data` rớt khi chạy nhiều nhóm test cùng lúc | Máy quá tải: `royale-auto` đợi theo khung hình, hai test kia vốn chạy lâu. Chạy riêng từng file trước khi kết luận là lỗi |
+
+**Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 
