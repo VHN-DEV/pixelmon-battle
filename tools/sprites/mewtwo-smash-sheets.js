@@ -1,4 +1,4 @@
-// XxAlexsmashxX's three Mewtwo sheets (kept in docs/smash, not in git), which mewtwo-smash.js and mewtwo-megas.js cut their poses out of
+// XxAlexsmashxX's three Mewtwo sheets (kept in docs/smash), which mewtwo-smash.js and mewtwo-megas.js cut their poses out of
 // and mewtwo-smash-fx.js its effects: their pictures, the colours of their background and its panels, and what the body's colours on them
 // become in PMD's. And what both tools cut a pose with.
 const fs = require('node:fs');

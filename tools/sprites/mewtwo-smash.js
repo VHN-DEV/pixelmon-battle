@@ -1,6 +1,6 @@
 // Builds the poses Mewtwo and its Shadow skin have for their basic attacks and their own looks of moves (engine patches 24-basic-attacks
 // and 54-mewtwo-moves) from XxAlexsmashxX's Smash-style sheets "Mewtwo", "Mewtwo - Addons" and "Shadow Mewtwo" (deviantart.com/
-// xxalexsmashxx; kept in docs/smash, not in git). Mewtwo (0150) and Shadow Mewtwo (0150-0003) keep their PMD sheets for everything else;
+// xxalexsmashxx; kept in docs/smash). Mewtwo (0150) and Shadow Mewtwo (0150-0003) keep their PMD sheets for everything else;
 // the engine adds these poses to them as it loads them (engine patch 25-sheet-art). How to do the same for another Pokémon:
 // docs/battle/nang-cap-pokemon.md.
 //

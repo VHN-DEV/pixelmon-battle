@@ -158,6 +158,44 @@ function* pbMtFirePunch(b, user, target, move, helpers) {
 const PB_MT_ICE_SWEEP = [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4];
 const PB_MT_ICE = [[0, [255, 255, 255], 1], [0.4, [150, 215, 255], 1], [1, [66, 168, 232], 0]];
 
+/** The ice that breaks out where its fist lands, upwards as the blow goes: crystals [leaning from straight up, length, width, ticks late],
+ *  in sheet pixels. */
+const PB_MT_ICE_BURST = [[1.9, 22, 8, 3], [-1.95, 20, 8, 3], [1.35, 32, 10, 2], [-1.3, 28, 9, 2], [0.85, 42, 11, 1], [-0.8, 36, 11, 1], [-0.3, 46, 12, 0], [0.3, 54, 14, 0]]; // prettier-ignore
+const PB_MT_ICE_STANDS = 26; // ticks, then it shatters
+
+function pbMtIceBurst(b, target, facing, k) {
+  const size = Math.min(k, target.bodyH / 30), up = Math.cos(facing) * 0.3 - Math.PI / 2; // (no larger than a small target can bear)
+  const root = () => {
+    const at = pbLmBody(target);
+    return { x: at.x - Math.cos(facing) * target.radius * 0.4, y: at.y + target.bodyH * 0.12 };
+  };
+  pbMtVisual(b, {
+    layer: 'top',
+    owner: 'arena',
+    life: PB_MT_ICE_STANDS + 5,
+    draw: (ctx, t, age) => {
+      if (target.hidden) return;
+      const { x, y } = root(), left = Math.min(1, (PB_MT_ICE_STANDS + 5 - age) / 5);
+      for (const [lean, length, width, late] of PB_MT_ICE_BURST) {
+        // (their lower ends cross, so that they stand as one block)
+        const long = length * size * left * Math.min(1, Math.max(0, age - late) / 4), a = up + lean;
+        pbDrawCrystal(ctx, x + Math.cos(a) * long * 0.32, y + Math.sin(a) * long * 0.32, long, width * size * left, a, PB_STRIKE.ice);
+      }
+    },
+    update: (age) => {
+      if (age !== PB_MT_ICE_STANDS) return false;
+      const { x, y } = root();
+      b.sfx('shatter', 0.7, x, 1.1);
+      for (const [lean, length] of PB_MT_ICE_BURST)
+        for (const share of [0.2, 0.45, 0.7]) {
+          const a = up + lean, v = 1 + 2 * share, far = length * size * share;
+          b.fx.add({ x: x + Math.cos(a) * far, y: y + Math.sin(a) * far, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, grav: 0.14, life: 16 + Math.round(12 * share), size: 3.2 - share, stops: PB_MT_ICE, shape: 'shard', rot: a, glow: 0.6 });
+        }
+      return false;
+    },
+  });
+}
+
 function* pbMtIcePunch(b, user, target, move, helpers) {
   const k = pbMtScale(user), rng = b.vrng, { glow } = helpers;
   yield* pbMtCloseIn(b, user, target, move, helpers, {
@@ -191,6 +229,7 @@ function* pbMtIcePunch(b, user, target, move, helpers) {
           b.sfx('st27pa2_ice_hammer', 0.8, target.x, 0.8);
           b.flash([210, 240, 255], 0.16, 5);
           b.frost(target.x, target.y + 1, 14 * k);
+          pbMtIceBurst(b, target, facing, k);
           for (let n = 0; n < 16; n++) {
             const a = rng.range(0, Math.PI * 2), v = rng.range(1.5, 4.5), at = pbLmBody(target);
             b.fx.add({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, grav: 0.12, life: rng.int(16, 28), size: rng.range(1.6, 3), stops: PB_MT_ICE, shape: 'shard', rot: a, glow: 0.6 });
@@ -204,7 +243,7 @@ function* pbMtIcePunch(b, user, target, move, helpers) {
 
 /* ----------------------------------------------------------------------------------------------------------- Drain Punch */
 
-const PB_MT_LIFE = [[0, [255, 255, 255], 1], [0.35, [150, 255, 180], 1], [1, [40, 190, 110], 0]];
+const PB_MT_LIFE = [[0, [225, 255, 225], 1], [0.2, [120, 245, 150], 1], [1, [30, 180, 90], 0.4]];
 
 function* pbMtDrainPunch(b, user, target, move, helpers) {
   const k = pbMtScale(user), rng = b.vrng, { glow } = helpers;
@@ -243,7 +282,7 @@ function* pbMtDrainPunch(b, user, target, move, helpers) {
         pbMtHold(user, 'LifeGrab', i < 4 ? 2 : 3);
         if (got > 0) {
           const from = pbLmBody(target), to = pbLmBody(user), x = from.x + rng.range(-10, 10), y = from.y + rng.range(-10, 10), life = rng.int(12, 18);
-          b.fx.add({ x, y, vx: (to.x - x) / life, vy: (to.y - y) / life, life, size: rng.range(2, 3.4), size1: 1.2, stops: PB_MT_LIFE, shape: 'glow', glow: 1 });
+          b.fx.add({ x, y, vx: (to.x - x) / life, vy: (to.y - y) / life, life, size: rng.range(3, 5), size1: 2, stops: PB_MT_LIFE, shape: 'px', add: false, glow: 1 });
           if (i > 20) state.power = (30 - i) / 10;
         }
         yield;

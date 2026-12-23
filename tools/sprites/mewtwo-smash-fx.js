@@ -1,5 +1,5 @@
 // Cuts the effects of Mewtwo's own looks of moves out of XxAlexsmashxX's sheets "Mewtwo", "Mewtwo - Addons" and "Shadow Mewtwo" (kept in
-// docs/smash, not in git; see mewtwo-smash.js, which cuts its poses) into an atlas for engine patches 24-basic-attacks and
+// docs/smash; see mewtwo-smash.js, which cuts its poses) into an atlas for engine patches 24-basic-attacks and
 // 54-mewtwo-moves:
 //   shadowBall   its ball (Mewtwo's: ball, Shadow Mewtwo's: dark)
 //   spark        the dark psychic spark at its hand: small, dying down, and with its sparks scattered (Zen Headbutt, basic attacks)
@@ -41,6 +41,8 @@ const VIOLET = ['144,42,243', '24,2,77', '56,4,108'];
 const GROUND_LINE = ['176,176,176'];
 // the pillar's glow is orange on the sheet: Psystrike's is psychic, violet, as its swirl
 const PSYCHIC_GLOW = { '252,136,13': '233,160,255', '198,97,15': '164,82,226', '130,64,15': '104,42,168' };
+// the life it draws out is blue: Drain Punch's is green, as every drain's
+const LIFE_GREEN = { '34,33,122': '18,104,62', '39,82,172': '44,186,98', '32,121,194': '142,242,158' };
 // its outline as it blinks away, Mewtwo's grey there, glows
 const BLINK_GLOW = { '180,172,197': '233,207,232' };
 // its shield is blue: Reflect's is gold, as the engine draws the lasting one, and Barrier's violet, as in the films
@@ -117,7 +119,7 @@ const PIECES = {
     light: cut('shadow', each([[2739, 1255, 24, 24], [2768, 1253, 28, 28], [2801, 1252, 30, 30], [2836, 1251, 32, 32], [2873, 1252, 30, 30], [2908, 1251, 32, 32]], middle)),
   },
   // held at the hand, its left end; and the fists' too
-  swirl: { life: cut('shadow', each([[2690, 1315, 15, 48], [2710, 1315, 53, 48], [2790, 1315, 71, 48], [2879, 1315, 74, 48]], ([x]) => [x, 1339])) },
+  swirl: { life: cut('shadow', each([[2690, 1315, 15, 48], [2710, 1315, 53, 48], [2790, 1315, 71, 48], [2879, 1315, 74, 48]], ([x]) => [x, 1339]), { recolour: LIFE_GREEN }) },
   fists: { barrage: cut('shadow', each([[1270, 369, 82, 56], [1362, 369, 84, 56], [1454, 369, 87, 56], [1551, 369, 85, 56]], ([x]) => [x, 394])) },
   // the ground under the middle of its body
   blink: { outline: cut('normal', each([[772, 1912, 42, 56], [828, 1911, 35, 56], [882, 1920, 21, 47], [927, 1937, 16, 9]], [[802, 1968], [855, 1968], [896, 1968], [935, 1968]]), { recolour: BLINK_GLOW }) },

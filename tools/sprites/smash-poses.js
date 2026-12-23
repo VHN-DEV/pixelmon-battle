@@ -1,6 +1,6 @@
 // What the tools that build a Pokémon's extra poses from XxAlexsmashxX's Smash-style sheets share (lugia-smash.js, mewtwo-smash.js; the
 // steps for another Pokémon: docs/battle/nang-cap-pokemon.md): cutting a pose out of a sheet, laying the poses out as one of the
-// engine's sheets, and writing them. The sheets are kept in docs/smash, not in git.
+// engine's sheets, and writing them. The sheets are kept in docs/smash.
 //
 // A sheet has the engine's 8 directions down and the frames across. Most poses are drawn from the side only: those serve DownRight and
 // Right, mirrored for Left and DownLeft, while Down, UpRight, Up and UpLeft show the PMD sprite's own frames (`pmd`).

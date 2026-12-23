@@ -14,12 +14,12 @@
 //     Expanding Force  arms spread, it sends rings of psychic power out over the ground.
 //     Psyshock         a crackling ball over its hand, thrown; it breaks into sparks that strike one after another.
 //     Future Sight     balls of light rise into the sky, and come down as the foreseen attack strikes.
-//     Thunder          a storm cloud grows over the target at its call, and strikes.
+//     Thunder          storm clouds gather over the target at its call, and strike.
 //     Shock Wave       lightning crackles round its body and leaps over to the target.
 //   up close (close-looks.js)
 //     Thunder Punch    lightning crackles round its raised fist; where it lands a bolt comes down.
 //     Fire Punch       flames lick up from its fist, stream back as it rushes in, and burst out of the blow.
-//     Ice Punch        frost gathers on its fist; an uppercut, and a sweep of ice shoots up out of the ground with it.
+//     Ice Punch        frost gathers on its fist; an uppercut, a sweep of ice with it, and crystals break out of whoever it hits.
 //     Drain Punch      it takes hold of the target, and the strength it takes flows over to it in a green whirl.
 //     Dynamic Punch    a hail of fists, and one last blow with all its strength.
 //     Iron Tail        its tail gleams like steel, and slams down on the target.
