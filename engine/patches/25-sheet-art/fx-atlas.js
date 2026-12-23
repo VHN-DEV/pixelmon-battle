@@ -56,6 +56,42 @@ function pbFxPieceAt(ctx, piece, at, k, { angle = 0, alpha = 1, flip = false } =
   ctx.restore();
 }
 
+/** The atlas picture `img` as fuel for the living flames (patch 34) of the colour `fire`: how hot each of its pixels is, white the hottest
+ *  (0.7: whole tongues of it burn, not an engine move's thin lines, and would glow white all over). */
+const pbFxFuel = (() => {
+  const made = new Map();
+  return (img, fire) => {
+    const key = `${fire} ${img.src}`;
+    if (!made.has(key)) {
+      const ctx = document.createElement('canvas').getContext('2d');
+      Object.assign(ctx.canvas, { width: img.width, height: img.height });
+      ctx.drawImage(img, 0, 0);
+      const picture = ctx.getImageData(0, 0, img.width, img.height), { data } = picture;
+      for (let i = 0; i < data.length; i += 4) data[i] = 255 * 0.7 * (pbFlameHeat(data[i], data[i + 1], data[i + 2], fire) ?? 1);
+      ctx.putImageData(picture, 0, 0);
+      made.set(key, ctx.canvas);
+    }
+    return made.get(key);
+  };
+})();
+
+/**
+ * pbFxPieceAt for a piece of fire drawn as hard, pointed tongues: it is not shown but burns, soft, in its shape. Its visual names its fire
+ * (pbFlame: patch 34); where there are no living flames (the 3D view) it is shown as drawn.
+ */
+function pbFxFireAt(ctx, piece, at, k, how = {}) {
+  const { angle = 0, alpha = 1, flip = false } = how;
+  if (!ctx.fuel) return pbFxPieceAt(ctx, piece, at, k, how);
+  if (alpha <= 0 || k <= 0) return;
+  ctx.save();
+  ctx.fuel.globalAlpha = Math.min(1, alpha);
+  ctx.translate(at.x, at.y);
+  ctx.rotate(angle);
+  ctx.scale(flip ? -k : k, k);
+  ctx.burn(pbFxFuel(piece.img, ctx.fire), piece.w, piece.h, -piece.px, -piece.py, piece.x, piece.y);
+  ctx.restore();
+}
+
 /**
  * A beam of pieces on the line from `from` to `to`: `start` with its pivot on `from`, `body` tiled from the start's right end (or
  * `bodyFrom` sheet pixels along, if further) to the end's left end, `end` with its pivot on `to`, `endScale` times its size (smaller
@@ -96,4 +132,24 @@ function pbFxBurst(b, frames, at, { k, ticks = 3, angle = 0, flip = false, grow 
     life,
     draw: (ctx, t, age) => pbFxPieceAt(ctx, pbFxOnce(frames, age / life), at, k * (1 + (grow * age) / life), { angle, flip, alpha: (3 * (life - age)) / life }),
   });
+}
+
+/**
+ * What draws with the pieces of `atlas`, once they have loaded; until then nothing shows.
+ * @returns {{visual: Function, burst: Function}}  visual(b, o): b.visual, its draw(ctx, t, age, fx) given the atlas (pbFlame: patch 34
+ *   leaves it alone, unless o says which fire it is); burst(b, 'effect.part', at, how): pbFxBurst of those frames,
+ *   the first how.from of them left out
+ */
+const pbFxDrawnWith = (atlas) => ({
+  visual: (b, o) => b.visual({ pbFlame: false, ...o, draw: (ctx, t, age) => atlas.ready && o.draw(ctx, t, age, atlas) }),
+  burst(b, name, at, { from = 0, ...how }) {
+    const [effect, part] = name.split('.');
+    if (atlas.ready) pbFxBurst(b, atlas[effect][part].slice(from), at, how);
+  },
+});
+
+/** How a piece drawn going right (`leftward`: left) is turned to go the way `way` points, never upside down: pbFxPieceAt's `how`. */
+function pbFxToward(way, leftward = false) {
+  const isLeft = Math.cos(way) < 0;
+  return { flip: isLeft !== leftward, angle: isLeft ? way - Math.PI : way };
 }

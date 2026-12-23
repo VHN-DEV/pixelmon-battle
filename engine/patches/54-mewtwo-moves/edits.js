@@ -2,10 +2,11 @@
 // the edit is applied (engine/build.js).
 module.exports = [
   {
-    // $Ga, the ranked species builder: a Mewtwo's moves take their own looks (Eee seals a move in the ranked rules)
+    // $Ga, the ranked species builder: a species with looks of its own (PB_OWN_LOOKS) has them on its moves (Eee seals a move in the
+    // ranked rules)
     find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
     replace:
-      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),d.moves=pbWithOwnLooks(d.dex,d.moves,{seal:Eee,glow:B,screen:nk0,foresee:$P1,defenseRatio:SAs,clash:_0,confuse:lt}),',
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),d.moves=pbWithOwnLooks(d.dex,d.moves,{seal:Eee,glow:B,screen:nk0,foresee:$P1,defenseRatio:SAs,clash:_0,confuse:lt,slam:D4,dust:m2,anger:nqs,trap:(b,user,target)=>HMs(b,user,target,Jze(user))}),',
   },
   {
     // next to patch 21's holder of moves, the one of this patch's new moves

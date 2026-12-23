@@ -147,10 +147,10 @@ const pbFlameBrush = (() => {
     resetTransform() {
       this.setTransform(1, 0, 0, 1, 0, 0);
     }
-    /** An image of fuel. */
-    burn(image, w, h, x, y) {
+    /** An image of fuel, or the part of one from (fromX, fromY) on. */
+    burn(image, w, h, x, y, fromX = 0, fromY = 0) {
       widen(this.box, this.matrix, corners(x, y, w, h));
-      this.fuel.drawImage(image, 0, 0, w, h, x, y, w, h);
+      this.fuel.drawImage(image, fromX, fromY, w, h, x, y, w, h);
     }
   }
   /** The rest, from the browser's own list of what a canvas can do, so none is missing. */

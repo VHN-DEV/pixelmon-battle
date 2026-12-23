@@ -20,7 +20,8 @@ function pbLsAirBlow(b, f, foe) {
 /**
  * The basic attacks: the pose, the blow's type and power, and its hits: [frame, share of the damage, knockback].
  * air / ground: only while flying / standing; up: best against a foe above it; push: throws the foe back; reach: a strike from afar,
- * this far; effect(b, f, foe, n): drawn as its hit n (from 0) lands; fx, sfx: the engine's hit effect and sound.
+ * this far; starts(b, f, foe): drawn as it begins; effect(b, f, foe, n): drawn as its hit n (from 0) lands; fx, sfx: the engine's hit
+ * effect and sound.
  */
 const PB_LS_STRIKES = [
   { anim: 'WingCombo', type: 'normal', power: 40, hits: [[2, 0.3, 0.8], [6, 0.3, 0.8], [9, 0.4, 2.6]] },

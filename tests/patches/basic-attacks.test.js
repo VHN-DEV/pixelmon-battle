@@ -9,7 +9,7 @@ const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
-    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js'].map(read).join('\n') +
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js'].map(read).join('\n') +
     '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
@@ -77,6 +77,14 @@ test('Mewtwo strikes in its own way, no further than its arms and its tail reach
   assert.equal(pick({ gap: 50 }), null, "Lugia's wing would reach it");
 });
 
+test('Talonflame strikes with its beak on the ground only, in the air with its wings, and spits fire from further off', () => {
+  const at = (options) => { const { b, f, engine } = scene({ spec: { dex: '0663' }, sp: { anims: { BeakJab: {} } }, radius: 9, ...options }); return pbBaPickStrike(b, f, false, engine); };
+  assert.ok(!at({ gap: 30, airborne: true }).ground);
+  assert.ok(!at({ gap: 30 }).air);
+  assert.equal(at({ gap: 55, airborne: true }).anim, 'Screech');
+  assert.equal(at({ gap: 55 }), null, 'on the ground it has to come closer');
+});
+
 test('it faces squarely sideways to strike, unless the foe is above or below it', () => {
   const way = (x, y) => Math.round((pbBaAim({ x: 0, y: 0 }, { x, y }) * 180) / Math.PI);
   assert.deepEqual([way(30, 0), way(30, -25), way(-30, 25), way(5, 30), way(0, -30)], [0, 0, 180, 81, -90]);
@@ -94,7 +102,7 @@ test('a quick action is played in its own pose, or by its own function: Mewtwo b
 });
 
 test("the strikes' hits fall on frames their poses have, and deal one blow in all", () => {
-  const tables = JSON.parse(fs.readFileSync(path.join(root, 'public/adventure/anims.json'), 'utf8'));
+  const tables = Object.assign({}, ...['assets/sprites', 'adventure'].map((folder) => JSON.parse(fs.readFileSync(path.join(root, 'public', folder, 'anims.json'), 'utf8'))));
   for (const [dex, { strikes, quick }] of Object.entries(PB_BASIC_ATTACKS)) {
     const poses = PB_EXTRA_POSES[dex], { anims } = tables[poses];
     for (const { anim, hits } of strikes) {

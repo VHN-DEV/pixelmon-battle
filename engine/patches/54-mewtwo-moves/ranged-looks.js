@@ -292,7 +292,7 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
       }
       for (const cut of flying)
         for (const arc of cut.arcs) {
-          const lean = cut.arcs.length > 1 ? (arc === 'pinkArc' ? 0.6 : -0.6) : cut.lean, { flip, angle } = pbMtToward(cut.way, arc === 'violetArc');
+          const lean = cut.arcs.length > 1 ? (arc === 'pinkArc' ? 0.6 : -0.6) : cut.lean, { flip, angle } = pbFxToward(cut.way, arc === 'violetArc');
           pbFxPieceAt(ctx, fx.blade[arc][0], cut, k * cut.size, { flip, angle: angle + lean, alpha: cut.alpha });
         }
     },

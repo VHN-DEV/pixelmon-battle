@@ -87,14 +87,7 @@ const PB_MT_STAND_INS = {
 /** The frame the poses strike or let go on: until then a stand-in winds up. The others' stand-ins go on over and over. */
 const PB_MT_BLOWS = { TwinPalm: 4, MindGrip: 3, ArmsOpen: 3, HandRaise: 5, CallDown: 2, PalmThrust: 4, Uppercut: 3, BodySpark: 4, TailSlam: 6, RedStare: 2, LifeGrab: 2, PsyLunge: 1, TailLash: 3 };
 
-/** A visual drawn with the sheets' effects: draw(ctx, t, age, fx), nothing until they have loaded. (pbFlame: patch 34 leaves it alone.) */
-const pbMtVisual = (b, o) => b.visual({ pbFlame: false, ...o, draw: (ctx, t, age) => PB_MT_FX.ready && o.draw(ctx, t, age, PB_MT_FX) });
-
-/** Frames of the sheets' effects ('burst.dark') played once over `at`, as pbFxBurst. */
-function pbMtBurst(b, name, at, how) {
-  const [effect, part] = name.split('.');
-  if (PB_MT_FX.ready) pbFxBurst(b, PB_MT_FX[effect][part], at, how);
-}
+const { visual: pbMtVisual, burst: pbMtBurst } = pbFxDrawnWith(PB_MT_FX);
 
 /**
  * A tick of the pose that stands in for one of the sheets', at its frame `n`: from the sheets' blow on it is at its own. Until then it is
@@ -151,12 +144,6 @@ function pbMtHand(f) {
   return { x: c.x + Math.cos(f.ang) * f.radius, y: c.y + Math.sin(f.ang) * f.radius * 0.6 };
 }
 
-/** How a piece drawn going right (`leftward`: left) is turned to go the way `way` points, never upside down: pbFxPieceAt's `how`. */
-function pbMtToward(way, leftward = false) {
-  const isLeft = Math.cos(way) < 0;
-  return { flip: isLeft !== leftward, angle: isLeft ? way - Math.PI : way };
-}
-
 /** A rim of light round fighter `f` for this tick: its shape in the colour `rgb`, a pixel of it out on each side. */
 function pbMtRim(f, rgb) {
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) f.afterimage(rgb, 2, { x: f.x + dx * f.scale, y: f.y + dy * f.scale, alpha0: 0.95, tintA: 1, hold: true });
@@ -201,23 +188,29 @@ const PB_MT_LOOKS = {
   'Calm Mind': pbMtCalmMind,
 };
 
+/** Who has looks of its own of moves, by the number its sprite id starts with (a skin's and a Mega's too: 0150-…). */
+const PB_OWN_LOOKS = { '0150': PB_MT_LOOKS };
+
 /**
- * A species' moves, with its own looks of them if it is a Mewtwo: copies that play the look and keep everything else.
- * @param {string} dex  the species' sprite id: 0150, a skin's or a Mega's, 0150-…
+ * A species' moves, with its own looks of them if it has any: copies that play the look and keep everything else.
+ * @param {string} dex  the species' sprite id
  * @param {object[]} moves
- * @param {{seal: Function, glow: Function}} helpers  the engine's functions (edits.js); seal: wraps a move in the ranked rules
+ * @param {{seal: Function, glow: Function}} helpers  the engine's functions (edits.js); seal: wraps a move in the ranked rules. A look is
+ *   given them, and `plain`, the engine's own playing of its move.
  */
 function pbWithOwnLooks(dex, moves, helpers) {
-  if (!/^0150(-|$)/.test(dex || '')) return moves;
+  const looks = PB_OWN_LOOKS[(dex || '').split('-')[0]];
+  if (!looks) return moves;
   return moves.map((move) => {
-    const look = PB_MT_LOOKS[move.name];
+    const look = looks[move.name];
     if (!look) return move;
+    const { run, rkOrig = run } = move;
     const own = {
       ...move,
       rkSafe: false,
-      pbOwnSize: true, // (drawn to its user's size already: patch 39)
+      pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
       *run(b, user, target) {
-        yield* look(b, user, target, this, helpers);
+        yield* look(b, user, target, this, { ...helpers, plain: () => rkOrig.call(this, b, user, target) });
       },
     };
     helpers.seal(own);

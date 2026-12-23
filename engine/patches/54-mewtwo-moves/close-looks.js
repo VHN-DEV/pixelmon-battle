@@ -128,7 +128,7 @@ function* pbMtFirePunch(b, user, target, move, helpers) {
     draw: (ctx, t, fx, { power, facing }) => {
       const hand = pbMtHand(user), r = 5.5 * k * power, gone = blast === null ? -1 : (b.tick - blast) / 16;
       glow(ctx, hand.x, hand.y, 22 * k * power, [255, 140, 40], 0.6);
-      if (gone >= 0 && gone < 1) pbFxPieceAt(ctx, pbFxFrame(fx.fire.stream, t, 2), hand, k * (0.9 + 0.35 * gone), { ...pbMtToward(pbLmAngle(hand, pbLmBody(target))), alpha: 2 - 2 * gone });
+      if (gone >= 0 && gone < 1) pbFxPieceAt(ctx, pbFxFrame(fx.fire.stream, t, 2), hand, k * (0.9 + 0.35 * gone), { ...pbFxToward(pbLmAngle(hand, pbLmBody(target))), alpha: 2 - 2 * gone });
       else {
         // it licks up from the fist while it stands, and streams back as it rushes in
         const flow = user.melee ? { x: -Math.cos(facing), y: -Math.sin(facing) } : PB_FIRE_UP;
@@ -266,7 +266,7 @@ function* pbMtDrainPunch(b, user, target, move, helpers) {
       // the sheet's whirl turns between its hand and the target, however far that has been knocked back
       const n = Math.floor((b.tick - since) / 3), to = pbLmBody(target), piece = fx.swirl.life[n < 2 ? n : 2 + (n % 2)];
       const long = Math.max(0.6, Math.min(1.5, pbLmDistance(hand, to) / (74 * k)));
-      pbFxPieceAt(ctx, piece, hand, k * long, { ...pbMtToward(pbLmAngle(hand, to)), alpha: power });
+      pbFxPieceAt(ctx, piece, hand, k * long, { ...pbFxToward(pbLmAngle(hand, to)), alpha: power });
     },
     *strike(land, state) {
       b.sfx('whirl', 0.6, user.x);
@@ -320,7 +320,7 @@ function* pbMtDynamicPunch(b, user, target, move, helpers) {
       glow(ctx, hand.x, hand.y, 18 * k * power, [90, 210, 255], 0.75);
       if (since === null) return;
       const c = pbLmBody(user), way = pbLmAngle(c, pbLmBody(target));
-      pbFxPieceAt(ctx, pbFxFrame(fx.fists.barrage, b.tick - since, 2), { x: c.x + Math.cos(way) * 8 * k, y: c.y + Math.sin(way) * 8 * k }, k * 0.85, pbMtToward(way));
+      pbFxPieceAt(ctx, pbFxFrame(fx.fists.barrage, b.tick - since, 2), { x: c.x + Math.cos(way) * 8 * k, y: c.y + Math.sin(way) * 8 * k }, k * 0.85, pbFxToward(way));
     },
     *strike(land, { facing }) {
       // a hail of fists...
