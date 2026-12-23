@@ -84,7 +84,7 @@ const PB_MT_STAND_INS = {
   Drift: ['Walk', 'Idle'],
 };
 
-/** The frame the poses strike or let go on: until then a stand-in waits, wound up. The others' stand-ins go on over and over. */
+/** The frame the poses strike or let go on: until then a stand-in winds up. The others' stand-ins go on over and over. */
 const PB_MT_BLOWS = { TwinPalm: 4, MindGrip: 3, ArmsOpen: 3, HandRaise: 5, CallDown: 2, PalmThrust: 4, Uppercut: 3, BodySpark: 4, TailSlam: 6, RedStare: 2, LifeGrab: 2, PsyLunge: 1, TailLash: 3 };
 
 /** A visual drawn with the sheets' effects: draw(ctx, t, age, fx), nothing until they have loaded. (pbFlame: patch 34 leaves it alone.) */
