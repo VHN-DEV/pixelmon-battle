@@ -22,6 +22,7 @@ const PB_EXTRA_POSES = {
   '0025-f': '0025-fs', // its female
   '0025-0007': '0025-0007s', // Cosplay Pikachu
   '0653': '0653s', // Fennekin: tools/sprites/fennekin-smash.js
+  '0724': '0724s', // Decidueye: tools/sprites/decidueye-smash.js
 };
 
 /**

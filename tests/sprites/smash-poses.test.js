@@ -1,4 +1,4 @@
-// The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js) beside the sprite they join:
+// The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js, decidueye-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -14,8 +14,9 @@ const table = { ...readJson('assets/sprites/anims.json'), ...readJson('adventure
 const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the sprite's own frames, but for those facing the viewer (ArmsOpen)
 // How many times Idle's pixels a frame may have: Mega Mewtwo X goes down on all fours to gather its power, Y's long tail streams behind it;
 // Talonflame spreads both wings at the viewer, and in one frame they are the blur of a blow; Pikachu curls up into a ball, and leaps, its
-// feet as high as the third number; Fennekin, turning round, is seen from its narrow front and back, and its tail of steel is not in Idle's colours.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45]; // prettier-ignore
+// feet as high as the third number; Fennekin, turning round, is seen from its narrow front and back, and its tail of steel is not in Idle's colours;
+// Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_DECIDUEYE = [0.4, 2.6]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -36,6 +37,8 @@ const LOOKS = [
   ['shiny Cosplay Pikachu', '0025-0007', 'baked2/shiny/0025-0007s', SIZES_PIKACHU],
   ['Fennekin', '0653', 'baked2/0653s', SIZES_FENNEKIN],
   ['shiny Fennekin', '0653', 'baked2/shiny/0653s', SIZES_FENNEKIN],
+  ['Decidueye', '0724', 'baked2/0724s', SIZES_DECIDUEYE],
+  ['shiny Decidueye', '0724', 'baked2/shiny/0724s', SIZES_DECIDUEYE],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
