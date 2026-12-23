@@ -23,6 +23,9 @@ const PB_EXTRA_POSES = {
   '0025-0007': '0025-0007s', // Cosplay Pikachu
   '0653': '0653s', // Fennekin: tools/sprites/fennekin-smash.js
   '0724': '0724s', // Decidueye: tools/sprites/decidueye-smash.js
+  '0009': '0009s', // Blastoise: tools/sprites/blastoise-smash.js
+  '0009-0004': '0009-0004s', // its skin
+  '0009m': '0009ms', // Mega Blastoise
 };
 
 /**

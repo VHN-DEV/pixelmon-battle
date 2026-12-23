@@ -1,4 +1,5 @@
-// The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js, decidueye-smash.js) beside the sprite they join:
+// The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
+// decidueye-smash.js, blastoise-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -15,8 +16,9 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // How many times Idle's pixels a frame may have: Mega Mewtwo X goes down on all fours to gather its power, Y's long tail streams behind it;
 // Talonflame spreads both wings at the viewer, and in one frame they are the blur of a blow; Pikachu curls up into a ball, and leaps, its
 // feet as high as the third number; Fennekin, turning round, is seen from its narrow front and back, and its tail of steel is not in Idle's colours;
-// Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_DECIDUEYE = [0.4, 2.6]; // prettier-ignore
+// Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it;
+// Blastoise draws itself into its shell, and turns cartwheels with all its limbs out.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -39,12 +41,18 @@ const LOOKS = [
   ['shiny Fennekin', '0653', 'baked2/shiny/0653s', SIZES_FENNEKIN],
   ['Decidueye', '0724', 'baked2/0724s', SIZES_DECIDUEYE],
   ['shiny Decidueye', '0724', 'baked2/shiny/0724s', SIZES_DECIDUEYE],
+  ['Blastoise', '0009', 'baked2/0009s', SIZES_BLASTOISE],
+  ['shiny Blastoise', '0009', 'baked2/shiny/0009s', SIZES_BLASTOISE],
+  ['the skin of Blastoise', '0009-0004', 'baked2/0009-0004s', SIZES_BLASTOISE],
+  ['Mega Blastoise', '0009m', 'baked2/0009ms', SIZES_BLASTOISE],
+  ['shiny Mega Blastoise', '0009m', 'baked2/shiny/0009ms', SIZES_BLASTOISE],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
 function idleOf(dex, folder) {
-  const { Idle } = table[dex].anims, isShiny = folder.includes('shiny');
-  const sheet = isShiny ? readPng(publicFile('baked2/shiny', dex, 'Idle.png')) : bakeSheet(readPng(publicFile('assets/sprites', dex, Idle.file)), Idle.w, Idle.h);
+  const { Idle } = table[dex].anims, isShiny = folder.includes('shiny'), own = publicFile('assets/sprites', dex, Idle.file);
+  // (some species of the site come baked only: Mega Blastoise)
+  const sheet = isShiny || !fs.existsSync(own) ? readPng(publicFile('baked2', isShiny ? 'shiny' : '', dex, 'Idle.png')) : bakeSheet(readPng(own), Idle.w, Idle.h);
   const colours = new Set();
   for (let o = 0; o < sheet.data.length; o += 4) if (sheet.data[o + 3]) colours.add(sheet.data.subarray(o, o + 3).join());
   return { colours, size: SIDE_ROWS.map((row) => pixels(sheet, Idle, row, 0, colours).length) };

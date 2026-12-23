@@ -13,11 +13,7 @@
 // The head marker is at its mouth, as PMD's; the poses also mark the end of its tail (`tail`).
 //
 // Run from the repository root: node tools/sprites/pikachu-smash.js   (it writes all of the above again each time)
-const fs = require('node:fs');
-const path = require('node:path');
-const { readPng } = require('./png');
-const { markerGrid } = require('./sheets');
-const { ROOT, bakedSprite, beside, buildPose, cutPose, smashSheet, trunk, writeLooks } = require('./smash-poses');
+const { bakedSprite, beside, buildPose, cutPose, pmdSprite, smashSheet, trunk, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.7;
 const SITE = 'public/assets/sprites/anims.json', ADVENTURE = 'public/adventure/anims.json'; // prettier-ignore
@@ -210,17 +206,8 @@ const posesOf = (tailEnd) => (frames, behind, { viewer, steel }) =>
     return { ...pose, centroid: trunk(pose), tail: tail && { x: (tail.x + 0.5) * SCALE, y: (tail.y + 0.5) * SCALE } };
   });
 
-/** A PMD sprite as buildPose takes it: its line in the table of anims, its sheets, its markers. */
-function pmdSprite(dex, table) {
-  if (table === SITE) return bakedSprite(dex, table);
-  const species = JSON.parse(fs.readFileSync(path.join(ROOT, table), 'utf8'))[dex];
-  const own = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
-  const grid = (anim, kind) => markerGrid(own(anim, kind), species.anims[anim].w, species.anims[anim].h);
-  return { species, table: species.anims, pmdSheet: (anim) => own(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: grid(anim, 'Offsets'), shad: grid(anim, 'Shadow') }) };
-}
-
 for (const { dex, table, tailEnd } of [{ dex: '0025', table: SITE }, { dex: '0025-f', table: ADVENTURE, tailEnd: 'blunt' }, { dex: '0025-0007', table: ADVENTURE, tailEnd: 'black' }]) {
-  const { species, ...sprite } = pmdSprite(dex, table), poses = posesOf(tailEnd);
+  const { species, ...sprite } = table === SITE ? bakedSprite(dex, table) : pmdSprite(dex), poses = posesOf(tailEnd);
   const built = Object.entries(POSES).map(([name, spec]) => {
     const pmd = spec.pmd && { anim: spec.pmd, frames: beside(species.anims[spec.pmd], spec.ticks.length, spec.hit) };
     return buildPose(name, { ...spec, pmd }, { poses, ...sprite });

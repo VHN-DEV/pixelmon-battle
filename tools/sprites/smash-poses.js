@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
 const { enlarge } = require('./posing');
-const { shrink, writeJsonEntry } = require('./sheets');
+const { markerGrid, shrink, writeJsonEntry } = require('./sheets');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUTLINE = [26, 16, 24];
@@ -119,7 +119,7 @@ const moveMarkers = (entry, dx, dy) => Object.fromEntries(Object.entries(entry).
 /**
  * One of the engine's sheets made of poses: frames across, the 8 directions down, its cell size and its markers. Markers: the pose's
  * head; center and centroid at its centroid; the hands (rh, lh) at its hand point and that point mirrored; the end of its tail, if the
- * pose tells it (tail); the ground (shad) under the centroid at the foot line.
+ * pose tells it (tail); points it gives itself, also in place of those (marks); the ground (shad) under the centroid at the foot line.
  * @param {string} name
  * @param {object} spec  its line in a tool's POSES table. One of: `side` (poses drawn from the side) with `pmd` ({ anim, frames }: what
  *   its other rows take; without it all its rows are the side pose), `viewer` (facing the viewer, the same every way; with `pmd`, not
@@ -176,11 +176,19 @@ function buildPose(name, spec, { poses, table, pmdSheet, pmdMarkers }) {
       bakeCell(img, isBody, col * w, row * h, w, h);
       const place = (p) => ({ x: quarter(mirror ? w - 1 - (left + p.x) : left + p.x), y: quarter(top + p.y) });
       const centroid = place(pose.centroid), hand = place(pose.hand);
-      offs[row].push({ head: place(pose.head), center: centroid, lh: { x: quarter(2 * centroid.x - hand.x), y: hand.y }, rh: hand, centroid, ...(pose.tail && { tail: place(pose.tail) }) });
+      offs[row].push({ head: place(pose.head), center: centroid, lh: { x: quarter(2 * centroid.x - hand.x), y: hand.y }, rh: hand, centroid, ...(pose.tail && { tail: place(pose.tail) }), ...Object.fromEntries(Object.entries(pose.marks || {}).map(([mark, p]) => [mark, place(p)])) });
       shad[row].push({ centroid: { x: centroid.x, y: ground } });
     });
   });
   return { name, img, w, h, markers: { offs, shad }, durations: ticks, hit };
+}
+
+/** A sprite of the Adventure's as buildPose takes it, and its line in the table of anims: { species, table, pmdSheet, pmdMarkers }. */
+function pmdSprite(dex) {
+  const species = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/adventure/anims.json'), 'utf8'))[dex];
+  const picture = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
+  const markers = (anim, kind) => markerGrid(picture(anim, kind), species.anims[anim].w, species.anims[anim].h);
+  return { species, table: species.anims, pmdSheet: (anim) => picture(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: markers(anim, 'Offsets'), shad: markers(anim, 'Shadow') }) };
 }
 
 /**
@@ -243,4 +251,4 @@ function writeLooks(looks, table = 'public/adventure/anims.json') {
     writeJsonEntry(path.join(ROOT, table), dex, { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) });
 }
 
-module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, bakedSprite, beside, smearOf, recolour, writeLooks };
+module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, pmdSprite, bakedSprite, beside, smearOf, recolour, writeLooks };

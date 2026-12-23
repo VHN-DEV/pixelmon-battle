@@ -1,11 +1,7 @@
 // XxAlexsmashxX's three Mewtwo sheets (kept in docs/smash), which mewtwo-smash.js and mewtwo-megas.js cut their poses out of
 // and mewtwo-smash-fx.js its effects: their pictures, the colours of their background and its panels, and what the body's colours on them
 // become in PMD's. And what both tools cut a pose with.
-const fs = require('node:fs');
-const path = require('node:path');
-const { readPng } = require('./png');
-const { markerGrid } = require('./sheets');
-const { ROOT, cutPose, smashSheet, trunk } = require('./smash-poses');
+const { cutPose, pmdSprite, smashSheet, trunk } = require('./smash-poses');
 
 const SHEETS = {
   normal: { img: smashSheet('mewtwo_sprite_sheet_credits_desc_by_xxalexsmashxx_dll671a.png'), background: ['112,154,209', '79,118,176'] },
@@ -56,13 +52,5 @@ const posesOf = (drawing, { isBody, scale: usual, eyes: order }) => (frames, beh
     for (const [x, y, colour, to] of [...eyes].sort((a, b) => order.indexOf(a[2]) - order.indexOf(b[2]))) pose.px.set([...to.split(',').map(Number), 255], (small(y) * pose.w + small(x)) * 4);
     return { ...pose, centroid: trunk(pose), ...(viewer && eye && { head: { x: eye.x, y: eye.y - 2 } }) };
   });
-
-/** A PMD sprite as buildPose takes it, and its line in the Adventure's table: { species, table, pmdSheet, pmdMarkers }. */
-function pmdSprite(dex) {
-  const species = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/adventure/anims.json'), 'utf8'))[dex];
-  const picture = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
-  const markers = (anim, kind) => markerGrid(picture(anim, kind), species.anims[anim].w, species.anims[anim].h);
-  return { species, table: species.anims, pmdSheet: (anim) => picture(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: markers(anim, 'Offsets'), shad: markers(anim, 'Shadow') }) };
-}
 
 module.exports = { SHEETS, EYE, SHADOW_BODY, shadowColour, posesOf, pmdSprite };
