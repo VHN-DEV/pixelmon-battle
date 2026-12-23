@@ -68,6 +68,7 @@ async function probeInPage(jobs) {
       const battle = engine.createBattle(await engine.loadRankedAssets([]), 11, teams, arena);
       while (battle.phase !== 'fight') battle.step();
       for (const fighter of battle.fighters) fighter.think = () => {};
+      battle.rng.chance = () => true; // an accuracy roll (Thunder's 70%) is always won: only the distance decides
       for (let tick = 0; tick < 60 || (tick < 600 && battle.teams.some((side) => side.ctl)); tick++) battle.step();
       const [user, foe] = battle.fighters,
         { minX, maxX, minY, maxY } = battle.bounds;
