@@ -15,10 +15,10 @@
   #builder .setup.demosetup .setcol { display: flex; grid-column: 1 / -1; }
   #builder .setup.demosetup .setcap { display: block; }
   #builder .setup.demosetup :is(#botcol, #viewcol) { grid-column: auto; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) { display: flex; gap: 3px; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button { flex: 1 1 0; min-width: 0; min-height: 38px; margin: 0; padding: 0 2px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 12px; letter-spacing: 0; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button::before { content: none; }
-  html #builder .setup.demosetup :is(#levels, #botmode, #views, #teamsN, #alliesN, #foesN) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
+  html #builder .setup.demosetup :is(#levels, #botmode, #itemmode, #views, #teamsN, #alliesN, #foesN) { display: flex; gap: 3px; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
+  html #builder .setup.demosetup :is(#levels, #botmode, #itemmode, #views, #teamsN, #alliesN, #foesN) button { flex: 1 1 0; min-width: 0; min-height: 38px; margin: 0; padding: 0 2px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 12px; letter-spacing: 0; }
+  html #builder .setup.demosetup :is(#levels, #botmode, #itemmode, #views, #teamsN, #alliesN, #foesN) button::before { content: none; }
+  html #builder .setup.demosetup :is(#levels, #botmode, #itemmode, #views, #teamsN, #alliesN, #foesN) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
 }
 #result { position: absolute; left: 0; right: 0; bottom: 12%; display: flex; justify-content: center; z-index: 6; }
 #result .primary { font-size: 20px; padding: 12px 28px; }

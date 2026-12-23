@@ -356,4 +356,9 @@ module.exports = [
     prelude: [fileOf('51-arena-sizes', 'prelude.js')],
     edits: require('./51-arena-sizes/edits'),
   },
+  {
+    name: '52-no-items',
+    summary: "In a battle without items (b.pbNoItems, set by the page) a Pikachu's own Light Ball does nothing.",
+    edits: require('./52-no-items/edits'),
+  },
 ];

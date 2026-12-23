@@ -96,7 +96,7 @@ const WSEED = net ? net.m.world : solo ? solo.m.world : +(Q.get('world') || 7);
 const drop = ARENA !== 'island' || net || solo ? null : await pickDrop(WSEED, 15);
 await new Promise(r => setTimeout(r, 30));   // (let the loading text show)
 document.body.classList.add('inmatch');
-const b = createRoyale(assets, seed, players, ARENA, K, ME, { world: WSEED, autoMe: !!Q.get('auto') && !net && !solo, drop }), R = b.royale, my = b.royaleOrder[ME];   // (?arena=island: the big island; ?world: its seed)
+const b = createRoyale(assets, seed, players, ARENA, K, ME, { world: WSEED, autoMe: !!Q.get('auto') && !net && !solo, drop }), R = b.royale, my = b.royaleOrder[ME]; b.pbNoItems = !!demoT?.noItems;   // (?arena=island: the big island; ?world: its seed)
 // the drawing resolution (Sondre 2026-11-05: the island on phones): half on a phone or a weak device, as the main game does for
 // its battles (app.js drawScale; the player's quality setting and its automatic light graphics win), full otherwise
 const drawScale = (() => { const get = k => { try { return JSON.parse(localStorage.getItem('pbr.' + k)); } catch { return null; } }, q = get('quality');

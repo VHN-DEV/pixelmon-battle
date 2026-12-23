@@ -267,7 +267,9 @@ const formsText = k => (sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${
 // whether a member's moves change with its form (form-moves.js)
 const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm(INFO[k], INFO[x]));
 // custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
-const set = { level: 3, view: '2d', format: '3v3', botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
+// items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, Max
+// Soup, Memories) always go in
+const set = { level: 3, view: '2d', format: '3v3', items: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
   custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
 /** The trainers besides you: on your side, and against you (a Free-for-all has none on a side). @returns {import('./custom-battle.js').Lineup} */
 const lineup = () => (set.format === 'custom' ? set.custom : set.format === 'tag' ? { allies: 1, foes: 2 } : { allies: 0, foes: 1 });
@@ -281,6 +283,8 @@ const wants3d = () => !NO3D && set.view !== '2d' && set.format !== 'dbl' && !man
 const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wants3d() && set.format !== 'ffa'));
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, INFO[k].defaults);   // (topped up to four: Magikarp's defaults are one move)
+/** What a member holds in battle: nothing while set.items is off, its pick kept for when it is on again. */
+const heldItem = k => (set.items && team.items[k]) || null;
 // The team the list on the right fills: -1 yours, else a custom bot team's number (Tự chọn: the pen on a team's heading picks it)
 let target = -1;
 const targetMons = () => target < 0 ? team.mons : set.bots[target].mons;
@@ -299,7 +303,7 @@ function drawBuilder() {
       b.append(portrait(worn(k)), el('div', 'nm', INFO[k].name));
       if (i === 0) b.append(el('div', 'lead', 'Lead'));
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
-      if (team.items[k]) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
+      if (heldItem(k)) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
       if (stoneOf(k)) { const s = stoneOf(k), img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
       if (short) { const ml = el('div', 'mlist'); ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`)); b.append(ml); }   // (its moves: in its detail)
       b.onclick = () => openDetail(k);
@@ -468,7 +472,7 @@ function detailSide(k, mine, tabs) {
     const b = el('button', 'flat dtab' + (t === 'moves' && mine && mv.length < want ? ' short' : ''));
     b.append(el('span', '', DETAIL_TABS[t]));
     if (n) b.append(el('i', '', String(n)));
-    const held = t === 'held' && (stoneOf(k) ? stoneURL(stoneOf(k).art) : team.items[k] && itemIconURL(team.items[k]));
+    const held = t === 'held' && (stoneOf(k) ? stoneURL(stoneOf(k).art) : heldItem(k) && itemIconURL(team.items[k]));
     if (held) { const img = new Image(); img.src = held; img.alt = ''; b.append(img); }
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === detail.tab)); b.setAttribute('aria-controls', 'detailBody'); b.dataset.f = `tab-${t}`;
     b.onclick = () => { detail.tab = t; detail.page = null; drawEditor(); };
@@ -648,8 +652,8 @@ function heldPick(k) {
   // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
   const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
   const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
-  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
-  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? stoneText(st) : mem ? memText(mem) : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', !set.items ? '' : ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
+  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? stoneText(st) : mem ? memText(mem) : !set.items ? `Vật phẩm bổ trợ đang tắt (bật ở mục Trận): ${stones(k).length || silv ? 'chỉ cầm được đồ tiến hoá, đổi dạng.' : `${INFO[k].name} không có đồ tiến hoá, đổi dạng nào để cầm.`}${INFO[k].item ? ` ${INFO[k].item} có sẵn của nó cũng không có tác dụng.` : ''}` : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
   const grid = el('div', 'heldgrid');
   if (silv) for (const m of FAM.silvally.slice(1)) {
     const on = m === k, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
@@ -669,7 +673,7 @@ function heldPick(k) {
     b.onclick = () => { if (on) delete team.stone[k]; else { team.stone[k] = s.form; delete team.items[k]; } drawBuilder(); };
     grid.append(b);
   }
-  for (const id of H.HELD_KEYS.filter(id => !H.RETIRED.has(id))) {
+  for (const id of set.items ? H.HELD_KEYS.filter(id => !H.RETIRED.has(id)) : []) {
     const on = cur === id, b = el('button', 'heldbtn' + (on ? ' on' : ''));
     const dup = !on && team.mons.find(m => m !== k && team.items[m] === id);
     const no = H.cantUse(k, id, INFO) || (dup ? `${INFO[dup].name} đã cầm ${H.HELD[id].name}: mỗi món chỉ một.` : null);
@@ -866,7 +870,7 @@ function teamProblem() {
   const short = team.mons.find(k => movesOf(k).length < movesWanted(k));
   if (short) return `${INFO[short].name} cần ${movesWanted(short)} chiêu (mới chọn ${movesOf(short).length})`;
   if (set.format === 'mono' && !R.sharedTypes(team.mons).length) return 'Monotype: cả 6 con phải cùng một hệ';
-  return H.cleanItems(team.mons.map(k => team.items[k] || null), team.mons, null, INFO).error || null;
+  return H.cleanItems(team.mons.map(heldItem), team.mons, null, INFO).error || null;
 }
 function drawStatus() {
   const why = teamProblem();
@@ -907,7 +911,7 @@ function drawSettings() {
   const views = [['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']];
   // the folded settings' line: what is picked
   const custom = set.format === 'custom', { allies, foes } = set.custom;
-  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
+  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
   $('views').replaceChildren(...views.map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
@@ -915,6 +919,12 @@ function drawSettings() {
     return b;
   }));
   $('viewcol').hidden = NO3D;
+  $('itemmode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.items === v));
+    b.onclick = () => { set.items = v; drawSettings(); drawBuilder(); };
+    return b;
+  }));
   $('botcol').hidden = set.format === 'royale' || custom;   // (Battle Royale: the site's page brings its own bots; Custom: every team shows)
   $('customrow').hidden = !custom;
   if (custom) drawCustom();
@@ -1088,7 +1098,7 @@ async function startBattle() {
   if (!chosen) return showBuilder();
   const mons = four ? chosen : [...chosen, ...team.mons.filter(k => !chosen.includes(k))];
   if (four) foe = pick(foe, 4);
-  const items = mons.map(k => team.items[k] || null), gimmicks = stoneList(mons);
+  const items = mons.map(heldItem), gimmicks = stoneList(mons);
   const wear = mons.map(worn), shiny = mons.map((k, i) => !!team.shiny[k] && hasShiny(wear[i]));
   const me = { name: 'Bạn', trainer: myTrainer(), mons: wear, moves: mons.map(movesOf), monBoons: own(wear), gimmick: null, gimmicks, ...items.some(Boolean) ? { items } : {}, ...shiny.some(Boolean) ? { shiny } : {}, bot: false };
   // the shapes the site's server sends (rk.js createBattle): slots = places on one side (Doubles: both from your team), ffa = everyone on their own
@@ -1119,6 +1129,7 @@ async function startBattle() {
   const { shown, turned } = revealTeams(teams);
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
+  b.pbNoItems = !set.items;   // (engine patch 52-no-items; the bots bring no other item)
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
   if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: teams[1].level || 3 });   // (as good as the foe's)
@@ -1328,8 +1339,8 @@ function bodyArt(k, size = 96, shiny = false) {
 // Battle Royale is the site's own page (royale.html, a copy of it: you and 15 bots, offline)
 function openRoyale() {
   // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
-  const mons = team.mons.slice(0, 3), items = mons.map(k => team.items[k] || null);
-  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks: stoneList(mons), ...items.some(Boolean) ? { items } : {}, level: set.level }));
+  const mons = team.mons.slice(0, 3), items = mons.map(heldItem);
+  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks: stoneList(mons), ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: set.level }));
   location.href = '/royale.html';
 }
 
