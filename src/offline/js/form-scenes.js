@@ -1,12 +1,13 @@
-// Changes of form shown as scenes, the battle waiting for them: what they share (playScene, standIn), and Dialga's and Palkia's into
-// and out of their Origin Formes. No film shows those two change, only Legends: Arceus gives them the forms, so they are drawn after
+// Changes of form shown as scenes, the battle waiting for them: what they share (playScene, standIn, pictureOf, drawRays, drawBolt),
+// and Dialga's and Palkia's into and out of their Origin Formes. No film shows those two change, only Legends: Arceus gives them the forms, so they are drawn after
 // what each rules, with the things its signature move is drawn with (origin-moves.js), and the orb the game changes it with:
 //  - Dialga, time: a great clock rises behind it, its hands run back, colour leaves the world and everything in the air stands still;
 //    the Adamant Crystal grows over it, its body changes in the light inside, the hands race round and stop at twelve, and the crystal
 //    bursts as time runs again;
 //  - Palkia, space: space curls into a globe round it and folds it up to a point, the Lustrous Globe; three cuts slice the globe open
 //    on the void, and the new form unfolds out of it.
-// Giratina's, through a rift between two worlds, is distortion-world.js. Used by main.js (SIGS.dialga, SIGS.palkia: scene).
+// The others' have a file each: Giratina's, through a rift between two worlds, distortion-world.js; Arceus's, Hoopa's, Kyurem's,
+// Necrozma's and Zygarde's, scene-*.js. Used by main.js (SIGS: scene) and by those files.
 // Depends on the engine's battle (visual, fx, sfx, flash, text, camFocus, pbMegaShot: the Mega Evolution's close-up, engine patch 49)
 // and fighter (play, face, draw, alpha, ghost, megaing, megaGlow, heatRgb, heatTint).
 import {
@@ -41,7 +42,7 @@ export function* playScene(b, f, script, ended) {
     b.cinematic = false;
     if (b.camFocus === f) b.camFocus = null;
     if (b.pbMegaShot?.f === f) b.pbMegaShot = null;
-    Object.assign(f, { megaing: false, ghost: false, alpha: 1, megaGlow: 0, heatTint: 0 });
+    Object.assign(f, { megaing: false, ghost: false, alpha: 1, megaGlow: 0, heatTint: 0, freezeFrame: null });
     ended?.();
     if (!f.fainted) f.play?.('Idle', { loop: true });
   }, script(scene));
@@ -67,6 +68,84 @@ export function standIn(b, f, scene, layer = 'depth') {
     ctx.restore();
   }, () => f.y);
   return body;
+}
+
+/** Room round the fighter in its picture, against its height (wings, tails). */
+const PICTURE_ROOM = 1.25;
+
+/**
+ * The fighter as it looks now, on a sheet of its own: to break it into pieces, or to draw on its body alone ('source-atop').
+ * @param {number} zoom  the sheet's px for each px of the arena
+ * @returns {{ canvas: HTMLCanvasElement, x: number, y: number, size: number }}  where the sheet, a square, goes in the arena
+ */
+export function pictureOf(b, f, zoom) {
+  const at = middleOf(f), half = f.bodyH * PICTURE_ROOM, canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), { alpha } = f;
+  canvas.width = canvas.height = Math.ceil(half * 2 * zoom);
+  ctx.scale(zoom, zoom);   // (one px of the sheet's own drawing: one of the arena's)
+  ctx.save();
+  ctx.imageSmoothingEnabled = false; ctx.translate(half - at.x, half - at.y);
+  f.alpha = 1; f.draw(ctx, b.scratch); f.alpha = alpha;
+  ctx.restore();
+  return { canvas, x: at.x - half, y: at.y - half, size: half * 2 };
+}
+
+/** Plays the first of these poses its sprite has (its Idle when it has none). */
+export const pose = (f, names, opts) => f.play?.(names.find(n => f.sp?.anims?.[n]) || 'Idle', opts);
+
+/** Darkens all but what is drawn in the 'top' layer (k: 0 … 1). */
+export const darken = (b, k) => { b.dimT = Math.max(b.dimT || 0, k); };
+
+/** A number from 0 to 1 for each n, always the same: what is drawn uneven keeps its shape from frame to frame. */
+export const uneven = n => { const v = Math.sin(n * 12.9898 + 4.1414) * 43758.5453; return v - Math.floor(v); };
+
+/** Blades of light out of a point, uneven, their lengths trembling (reach: px of the longest). */
+export function drawRays(ctx, at, reach, rgb, a, frame, count = 22) {
+  if (a <= 0.01) return;
+  const light = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, reach);
+  [[0, [255, 255, 255], 0.95], [0.3, rgb, 0.7], [1, rgb, 0]].forEach(([k, c, alpha]) => light.addColorStop(k, rgba(c, alpha)));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(1, a); ctx.fillStyle = light;
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const turn = (i + uneven(i) * 0.8) / count * TAU, half = (0.12 + 0.5 * uneven(i + 50)) / count * Math.PI, len = reach * (0.55 + 0.45 * uneven(i + 90)) * (0.92 + 0.08 * Math.sin(frame * 0.5 + i * 2.3));
+    ctx.moveTo(at.x, at.y);
+    ctx.lineTo(at.x + Math.cos(turn - half) * len, at.y + Math.sin(turn - half) * len);
+    ctx.lineTo(at.x + Math.cos(turn + half) * len, at.y + Math.sin(turn + half) * len);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
+// (soft puffs, each colour drawn once)
+const puffs = new Map();
+/** A soft puff of a colour that covers what is behind it, as smoke does (glow, origin-moves.js, adds light). */
+export function puff(ctx, x, y, r, rgb, a) {
+  if (!(a > 0.005) || !(r > 0)) return;
+  const key = rgb.join();
+  if (!puffs.has(key)) {
+    const sheet = document.createElement('canvas'), g = sheet.getContext('2d');
+    sheet.width = sheet.height = 64;
+    const soft = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 1], [0.5, 0.82], [1, 0]].forEach(([k, alpha]) => soft.addColorStop(k, rgba(rgb, alpha)));
+    g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
+    puffs.set(key, sheet);
+  }
+  ctx.save(); ctx.globalAlpha *= Math.min(1, a); ctx.imageSmoothingEnabled = true; ctx.drawImage(puffs.get(key), x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+
+/** A bolt from a to c, white in its middle (seed: its shape; jag: how far its corners stand out, against its length). */
+export function drawBolt(ctx, a, c, rgb, width, seed, k = 1, jag = 0.13) {
+  if (k <= 0.01) return;
+  const dx = c.x - a.x, dy = c.y - a.y, corners = 11, bend = (uneven(seed * 3.1) - 0.5) * 2 * jag;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= corners; i++) {
+    const t = i / corners, off = i % corners ? bend * Math.sin(t * Math.PI) + (uneven(seed * 7.7 + i) - 0.5) * jag * (0.5 + 1.1 * uneven(seed + i * 5)) : 0;
+    ctx.lineTo(a.x + dx * t - dy * off, a.y + dy * t + dx * off);
+  }
+  for (const [w, c2, alpha] of [[3.6, rgb, 0.22], [1.7, rgb, 0.75], [0.7, [255, 255, 255], 1]]) { ctx.strokeStyle = rgba(c2, alpha * k); ctx.lineWidth = width * w; ctx.stroke(); }
+  ctx.restore();
 }
 
 const isOrigin = f => /ORIGIN/.test(f.name);

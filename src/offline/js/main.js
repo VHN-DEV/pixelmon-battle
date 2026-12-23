@@ -25,6 +25,11 @@ import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves } 
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
+import { arceusScene } from '/offline/js/scene-arceus.js';
+import { hoopaScene } from '/offline/js/scene-hoopa.js';
+import { kyuremScene } from '/offline/js/scene-kyurem.js';
+import { necrozmaScene } from '/offline/js/scene-necrozma.js';
+import { zygardeScene } from '/offline/js/scene-zygarde.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -162,14 +167,14 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
 // button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch);
-// scene: its change is a scene of its own, the battle waiting (form-scenes.js), in place of the lights and the flash;
+// scene: its change is a scene of its own, the battle waiting (form-scenes.js, scene-*.js), in place of the lights and the flash (2D);
 // quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
 // lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
-  arceus: { name: 'Multitype', cd: 480, pick: multitype, cols: Object.values(TC),
-    desc: 'Multitype + Plate: Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
+  arceus: { name: 'Multitype', cd: 480, pick: multitype, scene: (b, f, change, into) => arceusScene(b, f, change, into, TC), cols: Object.values(TC),
+    desc: 'Multitype + Plate: 18 tấm Plate bung ra xoay quanh Arceus, một tấm phóng lớn nhập vào bụng nó như trong loạt phim The Arceus Chronicles; Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
   silvally: { name: 'RKS System', cd: 480, pick: multitype, cols: Object.values(TC),
     desc: 'RKS System + Memory: Silvally lắp đĩa Memory để đổi hệ sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như Gladion ném Fire Memory cho Silvally giữa trận trong anime. Multi-Attack đổi theo hệ của Memory, chiêu hệ cũ thành chiêu hệ mới (Silvally Lửa: Crush Claw thành chiêu Lửa). Hồi 8 giây.' },
   // (Zacian and Zamazenta take up the Rusted Sword and Shield in the middle of a battle in the anime, JN045, and keep their Crowned forms)
@@ -187,17 +192,17 @@ const SIGS = {
   giratina: { ...DISTORTION_WORLD, cd: 600, pick: worldPick, botPick: worldBotPick, act: shiftWorld, cols: ['#e8c050', '#d23030', '#40305e'] },
   shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
     desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
-  hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
-    desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim. Hồi 8 giây.' },
+  hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, scene: hoopaScene, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
+    desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim: bóng tối trong bình trùm lấy nó rồi phình thành khổng lồ, lúc về nó hoá ánh sáng bị hút lại vào bình. Hồi 8 giây.' },
   meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
     desc: 'Hát xong chiêu Relic Song, Meloetta đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong game và anime. Phải mang Relic Song trong 4 chiêu.' },
-  zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
-    desc: 'Power Construct: khi máu xuống dưới 50%, các Cell tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
+  zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, scene: zygardeScene, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
+    desc: 'Power Construct: khi máu xuống dưới 50%, các Cell từ khắp nơi bay về, tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
   keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
-  necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
-    desc: 'Ultra Burst: Necrozma bùng nổ ánh sáng thành Ultra Necrozma (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
-  kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
+  necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, scene: necrozmaScene, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
+    desc: 'Ultra Burst: ánh sáng từ khắp nơi đổ về, thân Necrozma vỡ thành những mảnh vàng rồi ghép lại thành Ultra Necrozma như trong anime (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
+  kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, scene: kyuremScene, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
     desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa); Black đổi chiêu đặc biệt sang chiêu vật lý cùng hệ (Dragon Pulse thành Dragon Claw), White đổi chiêu vật lý sang chiêu đặc biệt. Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
   rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
     desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Chiêu hệ Ghost đổi thành chiêu riêng của từng dạng: Overheat, Hydro Pump, Blizzard, Air Slash, Leaf Storm. Hồi 6 giây.' },
@@ -1384,6 +1389,7 @@ async function makeRender(g) {
   g.render?.dispose?.();
   const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700 || !g.E.LAYOUT.landscape, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
+  g.in3d = false;
   const flat = has2dOnly(g.teams), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
   const view = flat || places ? '2d' : set.view;
   g.b.pbSmartCam = g.fmt !== 'ffa';   // (until 3D is on, which has cameras of its own)
@@ -1400,6 +1406,7 @@ async function makeRender(g) {
     const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: set.view, cardsOnly: false });
     if (game !== g || g.tok !== tok) return r3.dispose();
     g.render = r3;
+    g.in3d = true;
     g.b.pbSmartCam = false;
     document.body.classList.remove('flatview');
   } catch (e) { console.warn('[3d] back to 2D:', e); toast('Không bật được 3D, dùng 2D.'); }
@@ -1436,12 +1443,20 @@ function formTick(g) {
     }
     if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.onEntry(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
-    if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) changeForm(b, f, fm, fm.home);   // (its time over: back, once its move is done)
+    if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) (hasScene(fm) ? startScene : changeForm)(b, f, fm, fm.home);   // (its time over: back, once its move is done)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (onItsOwn(g, f, fm.bot) && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
     fm.sig && !fm.sig.quick ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
+}
+// A change of form shown as a scene (SIGS: scene): it takes the form at its own moment; cut short before that, formTick does.
+// Drawn on the 2D picture only, so not under the 3D view
+const hasScene = fm => !!fm.sig?.scene && !game.in3d;
+function startScene(b, f, fm, to) {
+  f.action = fm.sig.scene(b, f, () => { takeForm(b, f, fm, to); fm.go = null; }, fm.specs[to]);
+  f.actionSerial = (f.actionSerial || 0) + 1;
+  fm.go = { run: f.action, to, at: Infinity }; fm.last = b.tick;
 }
 // A signature mechanic used: the form it picks now, after 10 ticks of its lights gathering, as an action of the fighter's (no move then);
 // nothing to change: the press is dropped
@@ -1454,13 +1469,8 @@ function useSig(b, f, fm) {
   fm.want = null;
   if (to < 0 || to === fm.at) return;
   if (fm.sig.once || to === fm.sig.final) fm.done = true;
-  const say = () => b.text?.(f.x, f.y - H - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
-  if (fm.sig.scene) {   // (a scene of its own: it changes the form at its moment; cut short before that, formTick does)
-    f.action = fm.sig.scene(b, f, () => { takeForm(b, f, fm, to); fm.go = null; });
-    f.actionSerial = (f.actionSerial || 0) + 1;
-    fm.go = { run: f.action, to, at: Infinity }; fm.last = b.tick;
-    return say();
-  }
+  const say = () => b.text?.(f.x, f.y - Math.max(H, 40) - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
+  if (hasScene(fm)) { startScene(b, f, fm, to); return say(); }
   const cols = fm.sig.cols.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   const run = (function* () {
     for (let i = 0; i < 26; i++) {
