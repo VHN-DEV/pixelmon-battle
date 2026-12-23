@@ -52,8 +52,7 @@ const pbMtIsShadow = (f) => PB_MT_SHADOW.has(f.spec.dex);
 
 /** Particle colours, as the sheets' effects. */
 const PB_MT_STOPS = {
-  dark: [[0, [240, 236, 255], 1], [0.3, [229, 148, 251], 1], [0.65, [92, 24, 168], 0.95], [1, [24, 2, 77], 0]], // the dark sparks
-  ball: [[0, [214, 226, 255], 1], [0.35, [40, 110, 255], 1], [0.7, [117, 0, 117], 0.9], [1, [0, 0, 74], 0]], // its Shadow Ball
+  dark: [[0, [240, 236, 255], 1], [0.3, [229, 148, 251], 1], [0.65, [92, 24, 168], 0.95], [1, [24, 2, 77], 0]], // the dark sparks, its Shadow Ball
   gold: [[0, [252, 235, 127], 1], [0.35, [243, 184, 47], 1], [0.7, [35, 101, 204], 0.9], [1, [11, 27, 95], 0]], // Shadow Mewtwo's
   psychic: [[0, [255, 255, 255], 1], [0.35, [233, 170, 255], 1], [0.7, [140, 64, 234], 0.95], [1, [60, 20, 140], 0]],
   cyan: [[0, [255, 255, 255], 1], [0.4, [115, 252, 250], 1], [1, [0, 138, 182], 0]],
@@ -98,8 +97,8 @@ function pbMtBurst(b, name, at, how) {
 }
 
 /**
- * A tick of the pose that stands in for one of the sheets', at its frame `n`: from the sheets' blow on it is at its own. A blow is then
- * held out, or played to its end (`isPlayed`); a shot is fired again and again.
+ * A tick of the pose that stands in for one of the sheets', at its frame `n`: from the sheets' blow on it is at its own. Until then it is
+ * held drawn back, and then held out, or it is played up to the blow and to its end (`isPlayed`); a shot is fired again and again.
  */
 function pbMtStandIn(f, pose, n, isPlayed = false) {
   const names = PB_MT_STAND_INS[pose], hasStruck = n >= PB_MT_BLOWS[pose];
@@ -107,7 +106,7 @@ function pbMtStandIn(f, pose, n, isPlayed = false) {
   const { durations, hit, rush } = f.anim_(own), isNew = f.anim !== own;
   if (isNew) f.play(own, { loop: true });
   if (!(pose in PB_MT_BLOWS) || !hit || own === 'Charge') return;
-  if (!hasStruck) f.freezeFrame = rush ?? hit - 1;
+  if (!hasStruck) f.freezeFrame = isPlayed ? Math.floor((n / PB_MT_BLOWS[pose]) * hit) : rush ?? hit - 1;
   else if (!isPlayed && own !== 'Shoot') f.freezeFrame = hit;
   else if (isNew || f.freezeFrame != null) {
     f.freezeFrame = null;
@@ -140,7 +139,7 @@ function* pbMtPlay(f, pose, at, { from = 0, slow = 1 } = {}) {
     if (durations) pbLsHold(f, pose, frame);
     else pbMtStandIn(f, pose, frame, true);
     at[frame]?.();
-    for (let i = Math.round((durations?.[frame] ?? 4) * slow); i > 0; i--) yield;
+    for (let i = Math.round((durations?.[frame] ?? 3) * slow); i > 0; i--) yield;
   }
   f.freezeFrame = null;
 }

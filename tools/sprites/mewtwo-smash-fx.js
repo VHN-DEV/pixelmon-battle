@@ -28,17 +28,22 @@ const { SHEETS } = require('./mewtwo-smash-sheets');
 
 /** A part cut out of `sheet`: its pieces, [region, pivot] each. `only`: the effect's colours, where a body is drawn with it, and `fill`,
  *  the one that takes the body's place in the `filled` frames, where the effect is all round it; `skip`: colours that are not the
- *  effect's; `recolour`: a colour of the sheet, to the one it is drawn in. */
+ *  effect's; `recolour`: a colour of the sheet, to the one it is drawn in; `rim`: the colours of its outermost pixels, inwards. */
 const cut = (sheet, pieces, more) => ({ sheet, pieces, ...more });
 /** Pieces of one kind: `pivot` the same function for all, or a list of pivots. */
 const each = (boxes, pivot) => boxes.map((box, i) => [box, Array.isArray(pivot) ? pivot[i] : pivot]);
 
 const DARK = ['24,2,77', '44,6,46', '60,7,137', '106,78,93', '229,148,251', '230,227,244'];
 const PINK = ['255,215,255', '255,166,255', '240,109,248'];
+// Psycho Cut's blades are plain gold and cyan on the sheets: in the anime they are white, edged with magenta and violet
+const CUT_PINK = ['240,109,248', '255,166,255', '255,215,255'];
+const CUT_VIOLET = ['122,44,214', '186,110,255', '226,204,255'];
 const ELECTRIC = ['0,255,255', '0,228,237', '0,138,182', '104,237,237', '47,209,228'];
 const BLUE = ['41,97,199', '53,62,168', '65,170,226'];
 const VIOLET = ['144,42,243', '24,2,77', '56,4,108'];
 const GROUND_LINE = ['176,176,176'];
+// its ball is blue on the sheet, though it bursts in violet: a Shadow Ball is violet and black, with white sparks in it, as in the anime
+const BALL_VIOLET = { '0,0,74': '24,2,77', '0,0,117': '50,10,104', '0,0,255': '122,44,214', '0,117,255': '186,110,255', '255,0,117': '229,148,251' };
 // the pillar's glow is orange on the sheet: Psystrike's is psychic, violet, as its swirl
 const PSYCHIC_GLOW = { '252,136,13': '233,160,255', '198,97,15': '164,82,226', '130,64,15': '104,42,168' };
 // the life it draws out is blue: Drain Punch's is green, as every drain's
@@ -55,7 +60,7 @@ const storm = (spans) => spans.map(([x, w]) => [[x, 1382, w, 184], [x + w / 2, 1
 
 const PIECES = {
   shadowBall: {
-    ball: cut('normal', each([[652, 1521, 27, 27], [687, 1520, 28, 27], [723, 1519, 27, 28], [757, 1519, 28, 27]], middle)),
+    ball: cut('normal', each([[652, 1521, 27, 27], [687, 1520, 28, 27], [723, 1519, 27, 28], [757, 1519, 28, 27]], middle), { recolour: BALL_VIOLET }),
     dark: cut('shadow', each([[629, 1532, 36, 36], [667, 1531, 36, 36], [705, 1532, 36, 36], [743, 1530, 36, 36]], middle)),
   },
   spark: {
@@ -75,11 +80,11 @@ const PIECES = {
   },
   blade: {
     // held at the middle of the hilt
-    gold: cut('shadow', [[[395, 1174, 74, 51], [409.5, 1200]]], { only: ['234,200,81'] }),
-    cyan: cut('shadow', [[[395, 1174, 74, 51], [453.5, 1200]]], { only: ['40,215,215'] }),
-    // a crescent and what is left of it, bulging right (gold) and left (cyan)
-    goldArc: cut('addons', each([[882, 512, 40, 55]], middle), { only: ['253,244,223'] }),
-    cyanArc: cut('addons', each([[934, 512, 41, 55]], middle), { only: ['177,241,240'] }),
+    pink: cut('shadow', [[[395, 1174, 74, 51], [409.5, 1200]]], { only: ['234,200,81'], recolour: { '234,200,81': '255,255,255' }, rim: CUT_PINK.slice(0, 1) }),
+    violet: cut('shadow', [[[395, 1174, 74, 51], [453.5, 1200]]], { only: ['40,215,215'], recolour: { '40,215,215': '255,255,255' }, rim: CUT_VIOLET.slice(0, 1) }),
+    // a crescent, bulging right (pink) and left (violet)
+    pinkArc: cut('addons', each([[882, 512, 40, 55]], middle), { only: ['253,244,223'], recolour: { '253,244,223': '255,255,255' }, rim: CUT_PINK }),
+    violetArc: cut('addons', each([[934, 512, 41, 55]], middle), { only: ['177,241,240'], recolour: { '177,241,240': '255,255,255' }, rim: CUT_VIOLET }),
   },
   whirl: {
     light: cut('addons', each([[1126, 376, 48, 23], [1187, 353, 63, 46], [1264, 328, 62, 71], [1341, 321, 62, 78], [1418, 295, 62, 104], [1497, 294, 62, 62]], [1141, 1218, 1295, 1372, 1449, 1528].map((x) => [x, 399]))),
@@ -128,7 +133,7 @@ const PIECES = {
 const byComma = (colour) => colour.split(',').map(Number);
 
 /** The effect's colour at a pixel of its sheet, or nothing, in frame `i` of a part. */
-function pixelOf({ sheet, pieces, only, fill, filled = [], skip = [], recolour = {} }, i) {
+function pixelOf({ sheet, pieces, only, fill, filled = [], skip = [], recolour = {}, rim = [] }, i) {
   const { img, background } = SHEETS[sheet], [x0, , w] = pieces[i][0];
   const at = (x, y) => img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3).join();
   const isIts = (x, y) => (only ? only.includes(at(x, y)) : !background.includes(at(x, y)) && !skip.includes(at(x, y)));
@@ -137,11 +142,13 @@ function pixelOf({ sheet, pieces, only, fill, filled = [], skip = [], recolour =
     return false;
   };
   const isInside = (x, y) => hasIn(x0, x, y) && hasIn(x + 1, x0 + w, y);
+  /** The first of the rim's colours whose distance to the effect's edge, up, down or sideways, is the pixel's. */
+  const rimAt = (x, y) => rim.find((_, n) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !isIts(x + dx * (n + 1), y + dy * (n + 1))));
   return (x, y) => {
-    if (isIts(x, y)) return (recolour[at(x, y)] || at(x, y)).split(',').map(Number);
+    if (isIts(x, y)) return byComma(rimAt(x, y) || recolour[at(x, y)] || at(x, y));
     // a row whose edge the body covers is inside where the rows above and below it are
     const isBody = filled.includes(i) && !background.includes(at(x, y)) && (isInside(x, y) || (isInside(x, y - 1) && isInside(x, y + 1)));
-    return isBody ? fill.split(',').map(Number) : null;
+    return isBody ? byComma(fill) : null;
   };
 }
 

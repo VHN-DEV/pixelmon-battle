@@ -2,7 +2,7 @@
 // the reach, the shares of the damage and what else the engine's version does. (b.hit's fx is 'dark' where the sheets' own burst shows
 // the blow: the engine's lightest, a few streaks. Its 'psychic' covers the target in white rings.)
 
-const PB_MT_GLOW = { cyan: [90, 230, 255], violet: [150, 80, 255], ball: [90, 70, 255], gold: [255, 190, 70] };
+const PB_MT_GLOW = { cyan: [90, 230, 255], violet: [150, 80, 255], gold: [255, 190, 70], pink: [240, 109, 248] };
 
 /** Whether `target` can still be reached by a move with reach `range` (a little beyond where it may be started from). */
 const pbMtInReach = (user, target, range) => pbLmCanHit(target) && pbLmDistance(user, target) <= range[1] + 40 + target.radius;
@@ -17,7 +17,7 @@ function pbMtEyes(b, user) {
 
 function* pbMtShadowBall(b, user, target, move, { glow }) {
   const isShadow = pbMtIsShadow(user), k = pbMtScale(user), rng = b.vrng, radius = (isShadow ? 17 : 13.5) * k;
-  const stops = isShadow ? PB_MT_STOPS.gold : PB_MT_STOPS.ball, past = []; // where the ball has just been
+  const stops = isShadow ? PB_MT_STOPS.gold : PB_MT_STOPS.dark, past = []; // where the ball has just been
   let flown = 0;
   yield* pbLmChargedOrb(b, user, target, move, glow, {
     from: (state) => {
@@ -45,7 +45,7 @@ function* pbMtShadowBall(b, user, target, move, { glow }) {
       if (!PB_MT_FX.ready) return;
       const ball = pbFxFrame(PB_MT_FX.shadowBall[isShadow ? 'dark' : 'ball'], t, 3);
       if (state.flying) for (const n of [2, 5, 8]) if (past[past.length - 1 - n]) pbFxPieceAt(ctx, ball, past[past.length - 1 - n], k * (1 - n * 0.06), { alpha: 0.5 - n * 0.05 });
-      glow(ctx, p.x, p.y, r * 2.4, isShadow ? PB_MT_GLOW.gold : PB_MT_GLOW.ball, 0.45);
+      glow(ctx, p.x, p.y, r * 2.4, isShadow ? PB_MT_GLOW.gold : PB_MT_GLOW.violet, 0.45);
       pbFxPieceAt(ctx, ball, p, (k * r) / radius);
     },
     onHit: (dealt, at) => {
@@ -266,13 +266,13 @@ function* pbMtPsystrike(b, user, target, move, { glow }) {
 
 /* ------------------------------------------------------------------------------------------------------------ Psycho Cut */
 
-/** The dance's cuts: the pose's frame, the tick it is made, its crescents (gold, cyan), its share of the damage. */
+/** The dance's cuts: the pose's frame, the tick it is made, its crescents (pink, violet), its share of the damage. */
 const PB_MT_CUTS = [
-  { frame: 1, at: 0, arcs: ['goldArc'], frac: 0.14 },
-  { frame: 2, at: 7, arcs: ['cyanArc'], frac: 0.14 },
-  { frame: 3, at: 14, arcs: ['goldArc'], frac: 0.14 },
-  { frame: 4, at: 21, arcs: ['cyanArc'], frac: 0.14 },
-  { frame: 5, at: 32, arcs: ['goldArc', 'cyanArc'], frac: 0.44 },
+  { frame: 1, at: 0, arcs: ['pinkArc'], frac: 0.14 },
+  { frame: 2, at: 7, arcs: ['violetArc'], frac: 0.14 },
+  { frame: 3, at: 14, arcs: ['pinkArc'], frac: 0.14 },
+  { frame: 4, at: 21, arcs: ['violetArc'], frac: 0.14 },
+  { frame: 5, at: 32, arcs: ['pinkArc', 'violetArc'], frac: 0.44 },
 ];
 
 function* pbMtPsychoCut(b, user, target, move, { glow }) {
@@ -284,15 +284,15 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
       if (blades.on > 0.02 && !user.hidden) {
         // both while it stands with its arms crossed; then the one it cuts with, in the hand the poses mark
         const hand = pbMtHand(user), other = { x: 2 * pbLmBody(user).x - hand.x, y: hand.y };
-        for (const blade of blades.now || ['goldArc', 'cyanArc']) {
-          const isGold = blade === 'goldArc', at = blades.now || isGold ? hand : other;
-          glow(ctx, at.x, at.y, 13 * k * blades.on, isGold ? PB_MT_GLOW.gold : PB_MT_GLOW.cyan, 0.5);
-          pbFxPieceAt(ctx, fx.blade[isGold ? 'gold' : 'cyan'][0], at, k * 1.3 * blades.on, { flip: Math.cos(facing) < 0 });
+        for (const blade of blades.now || ['pinkArc', 'violetArc']) {
+          const colour = blade === 'pinkArc' ? 'pink' : 'violet', at = blades.now || colour === 'pink' ? hand : other;
+          glow(ctx, at.x, at.y, 13 * k * blades.on, PB_MT_GLOW[colour], 0.5);
+          pbFxPieceAt(ctx, fx.blade[colour][0], at, k * 1.3 * blades.on, { flip: Math.cos(facing) < 0 });
         }
       }
       for (const cut of flying)
         for (const arc of cut.arcs) {
-          const lean = cut.arcs.length > 1 ? (arc === 'goldArc' ? 0.6 : -0.6) : cut.lean, { flip, angle } = pbMtToward(cut.way, arc === 'cyanArc');
+          const lean = cut.arcs.length > 1 ? (arc === 'pinkArc' ? 0.6 : -0.6) : cut.lean, { flip, angle } = pbMtToward(cut.way, arc === 'violetArc');
           pbFxPieceAt(ctx, fx.blade[arc][0], cut, k * cut.size, { flip, angle: angle + lean, alpha: cut.alpha });
         }
     },
@@ -305,7 +305,7 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
       pbMtHold(user, 'BladeDance', 0);
       facing = pbLmTurnTo(user, target, facing, 0.25);
       blades.on = pbLmChargeGrowth(i, 24);
-      pbLmInflow(b, pbLmBody(user), i % 2 ? PB_MT_STOPS.cyan : PB_MT_STOPS.gold, { near: 14, far: 34 });
+      pbLmInflow(b, pbLmBody(user), i % 2 ? PB_MT_STOPS.psychic : PB_MT_STOPS.pink, { near: 14, far: 34 });
       b.dimT = 0.2 * Math.min(1, i / 10);
       yield;
     }
@@ -340,9 +340,9 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
         dealt += got;
         landed++;
         if (got <= 0) continue;
-        pbLmSparks(b, to, cut.arcs[0] === 'cyanArc' ? PB_MT_STOPS.cyan : PB_MT_STOPS.gold, last ? 22 : 9);
+        pbLmSparks(b, to, cut.arcs[0] === 'violetArc' ? PB_MT_STOPS.psychic : PB_MT_STOPS.pink, last ? 22 : 9);
         pbMtBurst(b, 'star.four', to, { k: k * (last ? 1.8 : 1), ticks: 4, grow: 0.5, angle: cut.way });
-        if (last) b.flash([235, 250, 255], 0.16, 5);
+        if (last) b.flash([250, 230, 255], 0.16, 5);
       }
       b.dimT = 0.2;
       yield;

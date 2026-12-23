@@ -375,18 +375,22 @@ function* pbMtIronTail(b, user, target, move, helpers) {
       // it turns to steel: a gleam runs over it
       const at = tail(facing);
       glow(ctx, at.x, at.y, 16 * k * power, [225, 235, 255], 0.7);
-      if (power > 0.5) pbFxPieceAt(ctx, fx.star.four[t % 8 < 4 ? 0 : 1], at, k * 1.4 * (power - 0.5));
+      if (t % 16 < 10) pbDrawGlint(ctx, at.x, at.y, 12 * k * (power - 0.3), PB_STRIKE.steel);
     },
     *strike(land) {
       yield* pbMtPlay(user, 'TailSlam', {
         1: () => b.sfx('whirl', 0.7, user.x, 1.4),
-        // over it goes, and the tail comes down
+        // over it goes, and the tail swings through under it, a blade of steel that ends on the target
+        5: () => {
+          const from = pbLmBody(user), to = pbLmBody(target), turn = Math.cos(user.ang) < 0 ? 1 : -1;
+          pbSteelSwing(b, from.x, from.y, Math.max(26 * k, pbLmDistance(from, to)), pbLmAngle(from, to) - turn * 2.6, turn * 2.7);
+        },
         6: () => {
           if (land({ frac: 1, kb: 2.5, hitstop: 12, shake: 0.9, punch: 0.18, fx: 'spark' }) <= 0) return;
           const at = pbLmBody(target);
           b.sfx('shell_hit', 1, target.x, 0.8);
           b.sfx('skull_impact', 0.6, target.x, 1.4);
-          pbMtBurst(b, 'star.four', at, { k: k * 1.7, ticks: 5, grow: 0.4 });
+          pbSteelStrikes(b, at.x, at.y);
           pbLmSparks(b, at, PB_MT_STEEL, 18);
           b.decals.crater(target.x, target.y + 2, 7);
         },
