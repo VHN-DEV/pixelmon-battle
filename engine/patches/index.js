@@ -383,4 +383,17 @@ module.exports = [
     ],
     edits: require('./54-mewtwo-moves/edits'),
   },
+  {
+    name: '55-talonflame-moves',
+    summary: "Talonflame's own looks, in the art of a Smash-style sheet, of the moves it shares with others (Brave Bird, Flame Charge, Flare Blitz, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('55-talonflame-moves', 'prelude.js'),
+      fileOf('55-talonflame-moves', 'rush-looks.js'),
+      fileOf('55-talonflame-moves', 'fire-looks.js'),
+      fileOf('55-talonflame-moves', 'wind-looks.js'),
+      fileOf('55-talonflame-moves', 'status-looks.js'),
+      fileOf('55-talonflame-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];

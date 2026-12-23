@@ -31,7 +31,8 @@ async function compareLooks({ species, isShiny, id, gap, height }) {
   await Promise.all([engine.loadRankedAssets(engine.battleKeys(teams)), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
   const sheets = await engine.loadRankedAssets([]);
 
-  /** Plays the move in a battle of its own, and calls `look(user, foe, battle)` at each of `ticks`. */
+  /** Plays the move in a battle of its own, and calls `look(user, foe, battle, true)` at each of `ticks`, and every other tick between
+   *  them without the last: fire burns on only as it is drawn (engine patch 34). */
   function play(isOld, ticks, look) {
     const battle = engine.createBattle(sheets, 7, teams, arena), hover = installHover(battle);
     const step = () => (engine.stepRanked(battle, []), hover.tick());
@@ -61,7 +62,7 @@ async function compareLooks({ species, isShiny, id, gap, height }) {
     for (let t = 1; t <= Math.max(...ticks) || user.action; t++) {
       step();
       if (user.action) length = t;
-      if (ticks.includes(t)) look(user, foe, battle);
+      if (ticks.includes(t) || t % 2 === 0) look(user, foe, battle, ticks.includes(t));
     }
     return { length, damage: Math.round(9999 - foe.hp) };
   }
@@ -77,9 +78,10 @@ async function compareLooks({ species, isShiny, id, gap, height }) {
     const { length } = play(isOld, [1], () => {}), top = TITLE + row * (height + 3);
     write(isOld ? 'CŨ' : 'MỚI', 8, top + height / 2, 20, isOld ? '#ffb0a0' : '#8ef08e');
     let left = LABELS, draw = null;
-    const { damage } = play(isOld, MOMENTS.map((share) => Math.max(2, Math.round(share * length))), (user, foe, battle) => {
+    const { damage } = play(isOld, MOMENTS.map((share) => Math.max(2, Math.round(share * length))), (user, foe, battle, isMoment) => {
       draw ||= engine.makeView(view, battle, { scale: SCALE, plates: () => false, viewer: () => -1 });
       draw();
+      if (!isMoment) return;
       const { x, y, z } = battle.cam, middle = [user, foe].map((f) => f.y - f.z - f.bodyH / 2).reduce((a, b) => a + b) / 2;
       const at = { x: view.width / 2 + ((user.x + foe.x) / 2 - x) * z * SCALE - WIDTH / 2, y: view.height / 2 + (middle - y) * z * SCALE - height * 0.55 };
       ctx.drawImage(view, Math.max(0, Math.min(view.width - WIDTH, at.x)), Math.max(0, Math.min(view.height - height, at.y)), WIDTH, height, left, top, WIDTH, height);
