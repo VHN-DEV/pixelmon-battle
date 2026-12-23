@@ -105,6 +105,8 @@ const MOVES = {
   ember: ['advVulpix:Ember', 'fire', 'spec', 40, 120, 150, 'Spits three puffs of small flames. Each has a small chance to burn.'],
   lightScreen: ['rkGrim:Light Screen', 'psychic', 'status', 0, 900, 400, 'Puts up a wall that halves special damage to your side for 12 s.'],
   ironTail: ['pikachu:Iron Tail', 'steel', 'phys', 100, 240, 80, 'Swings a steel-hard tail into the target. 30% chance to lower its Defense.'],
+  // Braixen's (patch 61-braixen-moves)
+  psybeam: ['masquerain:Psybeam', 'psychic', 'spec', 65, 156, 130, 'A peculiar ray. 10% chance to confuse the target.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -163,6 +165,7 @@ const GIVE = {
   spritzee: ['fairyWind', 'sweetKiss'], aromatisse: ['fairyWind', 'sweetKiss', 'echoedVoice'],
   blipbug: ['struggleBug'],
   fennekin: ['ember', 'lightScreen', 'ironTail'],
+  braixen: ['ember', 'lightScreen', 'psybeam', 'hiddenPower'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

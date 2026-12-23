@@ -43,6 +43,16 @@ pbTfHeatWave.pbOwnSize = false;
 
 /* ------------------------------------------------------------------------------------------------------------- Fire Spin */
 
+/** Fire Spin's whirl has come to the target: it strikes it, if it is still in reach, and holds it unless it is held already. */
+function pbTfWhirlStrikes(b, user, target, move, trap, facing) {
+  if (!pbLmCanHit(target) || pbLmDistance(user, target) > move.range[1] * 1.25) return b.miss(target, move);
+  if (!b.hit(user, target, move, { frac: 1, kb: 0.2, kbAng: facing, hitstop: 6, shake: 0.35, punch: 0.08, fx: 'fire' }) || !pbLmCanHit(target)) return;
+  if (target.trap31 || (b.rk && (target.trapYTB || target.rkTrap?.kind === 'whirl' || b.tick < (target.rkFsFree || 0)))) return;
+  b.sfx('ag31mc_fs_wrap', 0.9, target.x);
+  trap(b, user, target);
+  pbLmSay(b, target, `${target.name} IS TRAPPED IN THE FIRE!`, '#ffb060');
+}
+
 /** pose: puts it in the pose for tick `i` of the whirl round it, or, hasLeft, of the whirl's way over. */
 function* pbTfFireSpin(b, user, target, move, { trap }, pose = (i, hasLeft) => pbLsHold(user, 'Twirl', hasLeft ? (i < 5 ? 7 : i < 10 ? 8 : 9) : i < 6 ? 0 : 2 + (Math.floor((i - 6) / 2) % 5))) {
   const k = user.scale, GATHER = 22, RUN = 16, whirl = { on: 0, frame: 0, at: null, size: 1, alpha: 1 };
@@ -75,15 +85,7 @@ function* pbTfFireSpin(b, user, target, move, { trap }, pose = (i, hasLeft) => p
       pbTfPuffs(b, whirl.at, facing + Math.PI, 3, { speed: 1.6, spread: 16, size: [1, PB_FLAME_SPARK], rise: 0.8 });
       yield;
     }
-    if (!pbLmCanHit(target) || pbLmDistance(user, target) > move.range[1] * 1.25) b.miss(target, move);
-    else if (b.hit(user, target, move, { frac: 1, kb: 0.2, kbAng: facing, hitstop: 6, shake: 0.35, punch: 0.08, fx: 'fire' }) && pbLmCanHit(target)) {
-      const isHeld = target.trap31 || (b.rk && (target.trapYTB || target.rkTrap?.kind === 'whirl' || b.tick < (target.rkFsFree || 0)));
-      if (!isHeld) {
-        b.sfx('ag31mc_fs_wrap', 0.9, target.x);
-        trap(b, user, target);
-        pbLmSay(b, target, `${target.name} IS TRAPPED IN THE FIRE!`, '#ffb060');
-      }
-    }
+    pbTfWhirlStrikes(b, user, target, move, trap, facing);
     // it closes round it and goes over into the fire that holds it
     for (let i = 0; i < 16; i++) {
       whirl.frame = i < 8 ? 3 + (Math.floor(i / 3) % 2) : 5;

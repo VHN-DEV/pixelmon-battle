@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye và Blastoise (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blaziken, Braixen, Chandelure, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Braixen và Blastoise (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blaziken, Chandelure, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -205,6 +205,12 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Hai phiên cùng làm hai Pokémon, sửa chồng lên file chung (`smash-poses.js`, `anims.json`, `index.js`) | Xem `git status` ngay trước khi sửa file chung, chia số patch từ đầu, và chỉ commit dòng của mình. Phiên khác có thể `git add` cùng lúc: dựng commit bằng một index riêng (`GIT_INDEX_FILE`) |
 | Ảnh bóng của người dùng (`afterimage`) đứng trước đối thủ dù `y` nhỏ hơn | Ảnh bóng được vẽ cùng lớp với chủ của nó, không theo `y` của ảnh. Muốn nó đứng ngay sau lưng đối thủ thì giao cho đối thủ: `target.afterimage(màu, tick, { a, i, r, … })` với hình và khung của người dùng (Shadow Sneak của Decidueye) |
 | Chiêu bay lên rồi lao xuống nhưng vẫn ở dáng đứng | Engine không đổi dáng trong suốt chiêu (Sky Attack), bảng diễn phải tự chia theo tick |
+| Thu nhỏ một sheet vẽ kỹ thì con vật thành cục đen | Viền đen của sheet bị tính thêm một lần nữa khi thu nhỏ. Bóc viền ngoài trước, thu nhỏ, rồi vẽ lại viền dày 1 điểm (`drawing`, `outlined` trong `tools/sprites/braixen-smash.js`) |
+| Tia và luồng lửa phải ra từ đầu gậy, không phải từ miệng | Tư thế cầm gậy ghi điểm `tip`; tư thế ngắm có cờ `aims` để điểm `head` cũng là đầu gậy, khi đó tia của engine tự bắn ra từ đó |
+| Chiêu diễn theo bảng cứ kẹt ở tư thế đầu (Agility) | Chiêu đó nằm trong patch `30-acted-moves`: các dáng là do patch 30 đặt, và patch 30 ngừng khi thấy dáng đã bị thay. Ghi cả chiêu vào một ô của bảng, chia theo tick: `[{ 0: [...], 14: [...] }]` |
+| Tư thế nhìn từ bên không hiện (Sunny Day) | Chiêu cho Pokémon quay mặt ra trước, mà hàng đó là hình PMD. Dùng một tư thế vẽ cho người xem (`viewer`, như `Win`) |
+| Chụp 2.5D thấy lửa vây đối thủ đứng lạc cạnh người dùng | Hai con đứng đúng cùng một hàng ngang thì khung 2.5D gắn hình đó nhầm vào thẻ của con kia. Đặt lệch nhau khoảng 14 px rồi chụp |
+| Dải lửa mảnh thành một mảng lửa | Đừng cho dải mảnh cháy bằng `pbFlame`. Giữ nét vẽ của dải, thả lửa cháy ở phía sau |
 | Chụp chiêu bị treo hẳn lúc tia sắp tắt | `pbFxBeam` lặp mãi khi độ dài hoặc cỡ bằng 0. Tia ngắn hơn vài điểm ảnh thì đừng vẽ |
 | Đánh thường chỉ ra vài đòn trong trận thử | Máy chọn đòn khắc hệ đối thủ (thử với hệ Thường thì toàn đòn Giác Đấu). Cho đối thủ một hệ trung tính với mọi đòn rồi mới đếm |
 | `Sucker Punch` luôn báo hỏng khi chụp | Nó chỉ trúng khi đối thủ đang ra đòn: cho đối thủ bắt đầu một chiêu trước |
@@ -217,6 +223,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Fennekin không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run, Jump (engine và PMD đã có), các hàng vẽ lặp lại, tranh cỡ lớn và biểu tượng, các mảnh giống hệt sheet Talonflame (cơn xoáy lửa, luồng lửa ở miệng: dùng thẳng atlas `talonflame-smash`).
 
 **Hàng của sheet Decidueye không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Jump (engine và PMD đã có), các khung sọc mờ một nửa (engine tự làm mờ), các hàng vẽ lặp lại, tranh cỡ lớn, các bộ phận để rời, các màu khác cùng hình Incineroar và Primarina, viên ngọc xanh lá (không rõ là gì), mũi tên vàng, mũi tên hướng trái, cánh cung xanh dương và rễ xanh lá (cùng hình với cái đã dùng, chỉ khác màu hay hướng), cú lao ma có sẵn thân bên trong. Cột sáng xanh lá là Grass Pledge nhưng Decidueye không có chiêu đó trong game này, nên nó thành cột sáng của Grassy Terrain chứ không thêm chiêu mới.
+
+**Hàng của sheet Braixen không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Jump, Run thường (engine và PMD đã có), các hàng bám mép, vỡ khiên, đi xe, bơi, các hàng vẽ lặp lại, các màu khác, tranh cỡ lớn, hình đối thủ. Mặt trời nhỏ, ngôi sao viền hồng và ngọn lửa bùng giống hệt sheet Fennekin: dùng thẳng atlas `fennekin-smash`. Cột sáng của Sunny Day engine tự vẽ. Hai dải lửa quấn quanh cán chổi dính liền với thân trên sheet nên patch vẽ lại (`pbBxDrawRibbons`); cột lửa xoắn của Fire Spin cũng vẽ như vậy, vì hình trên sheet kéo to quanh đối thủ lớn thì thành khối vuông, lửa tím dưới chân thì dùng lửa cháy của patch 34.
 
 **Hàng của sheet Blastoise không dùng.** Các quả Poké Ball, một phần Intro và Damage, Lose, Stand, Crouch, Walk (engine và PMD đã có), các hàng vẽ lặp lại ở bên phải, hai hình vẽ theo kiểu cũ, các bộ phận để rời, thân tô màu khác, tranh cỡ lớn, các tia nước xiên (là tia nằm ngang xoay đi) và quả bong bóng có Greninja bên trong. Surf giữ nguyên của engine, vì hình đó vốn vẽ cho Blastoise.
 

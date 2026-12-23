@@ -1,10 +1,22 @@
-// Engine patch 60-fennekin-moves: Fennekin's fire (what each shows: prelude.js). Each keeps its move's own rules.
+// Engine patch 60-fennekin-moves: Fennekin's fire (what each shows: prelude.js). Each keeps its move's own rules. Braixen's (patch 61)
+// is played by the same functions, in poses of its own: what it does otherwise is their last argument.
 
 /* ------------------------------------------------------------------------------------------------------------ Fire Blast */
 
-function* pbFkFireBlast(b, user, target, move, { glow }) {
+/**
+ * What of Fire Blast is Fennekin's: the poses it is in, for tick i of gathering and of the throw; the middle of the ball of radius r while
+ * it has it; and the ball in flight, of the size `size`.
+ */
+const PB_FK_BLAST = {
+  gathers: (user, i) => pbLsHold(user, 'FireCast', i < 8 ? 0 : 1),
+  throws: (user, i) => pbLsHold(user, 'FireCast', i < 3 ? 2 : i < 6 ? 3 : 4),
+  ball: (user, way, r, raised) => pbLmOrbAtMouth(user, way, r, raised),
+  drawFlying: (ctx, t, { star }, ball, size) => pbFxPieceAt(ctx, pbFxFrame(star.whole, t, 3), ball.at, size, pbFxToward(ball.way)),
+};
+
+function* pbFkFireBlast(b, user, target, move, { glow }, look = PB_FK_BLAST) {
   const e = pbFkSize(user), GATHER = 50, SPEED = 4.4, REACH = 200, ball = { grow: 0, at: null, way: pbLmAngle(user, target), gone: 0 }, radius = 12 * e;
-  const mouth = (raised) => pbLmOrbAtMouth(user, ball.way, radius * ball.grow, raised);
+  const mouth = (raised) => look.ball(user, ball.way, radius * ball.grow, raised);
   const sun = pbFkVisual(b, {
     layer: 'top',
     draw: (ctx, t, age, fx) => {
@@ -22,7 +34,7 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
       if (!ball.at) return;
       const size = e * Math.min(1.2, 0.5 + ball.gone / 45);
       glow(ctx, ball.at.x, ball.at.y, 46 * size, PB_FIRE_GLOW, 0.6);
-      pbFxPieceAt(ctx, pbFxFrame(fx.star.whole, t, 3), ball.at, size, pbFxToward(ball.way));
+      look.drawFlying(ctx, t, fx, ball, size);
     },
   });
   try {
@@ -32,14 +44,14 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
     for (let i = 0; i < GATHER; i++) {
       ball.way = pbLmTurnTo(user, target, ball.way, 0.3);
       ball.grow = pbLmChargeGrowth(i, GATHER);
-      pbLsHold(user, 'FireCast', i < 8 ? 0 : 1);
+      look.gathers(user, i);
       pbLmInflow(b, mouth(true), PB_FIRE_EMBERS, { near: 18, far: 40, size: [1, PB_FLAME_SPARK] });
       b.dimT = 0.42 * ball.grow;
       b.shakeAdd(0.005 + 0.02 * ball.grow);
       yield;
     }
     // ... that it throws: it opens into a star of fire.
-    pbLsHold(user, 'FireCast', 2);
+    look.throws(user, 0);
     const from = mouth(false), to = pbLmBody(target);
     ball.way = Math.atan2(to.y + (target.mvy || 0) * 10 - from.y, to.x + (target.mvx || 0) * 10 - from.x);
     ball.at = from;
@@ -49,7 +61,7 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
     b.threat(user, target, 'proj', ball.at);
     let hasReached = false;
     for (let i = 0; i < 70 && !hasReached && ball.gone < REACH; i++) {
-      pbLsHold(user, 'FireCast', i < 3 ? 2 : i < 6 ? 3 : 4);
+      look.throws(user, i);
       ball.at.x += Math.cos(ball.way) * SPEED;
       ball.at.y += Math.sin(ball.way) * SPEED;
       ball.gone += SPEED;
@@ -87,6 +99,27 @@ function* pbFkFireBlast(b, user, target, move, { glow }) {
 
 /* ---------------------------------------------------------------------------------------------------------- Flame Charge */
 
+/** The fire that breaks out of the target, `e` battle units a sheet pixel, as it is run into the way `facing` points. */
+function pbFkChargeStrikes(b, target, { slam }, facing, e) {
+  const at = pbLmBody(target);
+  pbFkBurst(b, 'blast.fire', at, { from: 1, k: e * 0.9, ticks: 3 });
+  pbTfFireBurst(b, { x: at.x, y: at.y + target.bodyH * 0.3 }, e, facing);
+  pbTfPuffs(b, at, facing, 12, { speed: 2, spread: 12, life: [16, 28] });
+  slam(b, target.x, target.y, 0.95, { ang: facing, sfx: false, ringCol: '#ffd9a0' });
+  b.decals.scorch(target.x, target.y, 9);
+  b.sfx('hit_heavy', 0.6, target.x, 1.1);
+  b.sfx('flame_start', 0.5, target.x, 1.1);
+}
+
+/** ... and it is the faster for it. */
+function pbFkChargeSpeeds(b, user) {
+  if (user.fainted) return;
+  b.changeStage(user, 'spe', 1);
+  pbLmSay(b, user, 'SPEED ROSE!', '#ffb36b');
+  b.sfx('fire_charge', 0.5, user.x, 1.1);
+  pbLmSparks(b, pbTfMiddle(user), PB_FIRE_EMBERS, 10, [1, 2.4]);
+}
+
 function* pbFkFlameCharge(b, user, target, move, helpers) {
   const e = pbFkSize(user);
   const drawComet = (ctx, t, { comet }, { power, facing, drawFire }, alpha) =>
@@ -121,24 +154,9 @@ function* pbFkFlameCharge(b, user, target, move, helpers) {
     },
     over: (ctx, t, fx, state) => state.isFlying && drawComet(ctx, t, fx, state, 0.4),
     blow: { kb: 4.5, hitstop: 11, shake: 0.85, punch: 0.16, fx: 'fire' },
-    strike: ({ facing }) => {
-      const at = pbLmBody(target);
-      pbFkBurst(b, 'blast.fire', at, { from: 1, k: e * 0.9, ticks: 3 });
-      pbTfFireBurst(b, { x: at.x, y: at.y + target.bodyH * 0.3 }, e, facing);
-      pbTfPuffs(b, at, facing, 12, { speed: 2, spread: 12, life: [16, 28] });
-      helpers.slam(b, target.x, target.y, 0.95, { ang: facing, sfx: false, ringCol: '#ffd9a0' });
-      b.decals.scorch(target.x, target.y, 9);
-      b.sfx('hit_heavy', 0.6, target.x, 1.1);
-      b.sfx('flame_start', 0.5, target.x, 1.1);
-    },
+    strike: ({ facing }) => pbFkChargeStrikes(b, target, helpers, facing, e),
     leave: (i) => pbLsHold(user, 'RollOver', Math.min(3, Math.floor(i / 3))),
-    after: () => {
-      if (user.fainted) return;
-      b.changeStage(user, 'spe', 1);
-      pbLmSay(b, user, 'SPEED ROSE!', '#ffb36b');
-      b.sfx('fire_charge', 0.5, user.x, 1.1);
-      pbLmSparks(b, pbTfMiddle(user), PB_FIRE_EMBERS, 10, [1, 2.4]);
-    },
+    after: () => pbFkChargeSpeeds(b, user),
   });
 }
 
@@ -154,16 +172,25 @@ function* pbFkFireSpin(b, user, target, move, helpers) {
 
 /* ----------------------------------------------------------------------------------------------------------------- Ember */
 
-function* pbFkEmber(b, user, target, move) {
+/** What of Ember is Fennekin's: its poses, for tick i of gathering and of a puff's REST (null: the last has left); where the fire leaves it;
+ *  and a ball of it in flight. */
+const PB_FK_EMBERS = {
+  gathers: (user, i) => pbLsHold(user, 'FlameBreath', Math.floor(i / 4)),
+  spits: (user, i) => pbLsHold(user, 'FlameBreath', i !== null && i < 9 ? 4 + (Math.floor(i / 3) % 4) : 3),
+  mouth: (user) => pbLmMouth(user, user.ang),
+  drawBall: (ctx, t, { ember }, { at, way }, e) => pbFxPieceAt(ctx, pbFxFrame(ember.ball, t, 2), at, e, pbFxToward(way)),
+};
+
+function* pbFkEmber(b, user, target, move, helpers, look = PB_FK_EMBERS) {
   const e = pbFkSize(user), rng = b.vrng, GATHER = 16, PUFFS = 3, BALLS = 3, REST = 16, SPEED = 7, spark = { power: 0 }, balls = [];
   const facing = pbLmAngle(user, target);
   let landed = 0;
   user.face(facing);
   const visual = pbFkVisual(b, {
     layer: 'top',
-    draw: (ctx, t, age, { ember, blast }) => {
-      if (spark.power > 0.02 && !user.hidden) pbFxPieceAt(ctx, blast.fire[0], pbLmMouth(user, user.ang), e * 0.4 * spark.power * (1 + 0.12 * Math.sin(t)));
-      for (const { at, way, seed } of balls) pbFxPieceAt(ctx, pbFxFrame(ember.ball, t + seed, 2), at, e, pbFxToward(way));
+    draw: (ctx, t, age, fx) => {
+      if (spark.power > 0.02 && !user.hidden) pbFxPieceAt(ctx, fx.blast.fire[0], look.mouth(user), e * 0.4 * spark.power * (1 + 0.12 * Math.sin(t)));
+      for (const ball of balls) look.drawBall(ctx, t + ball.seed, fx, ball, e);
     },
   });
   /** A tick of every ball in the air: each on a bow of its own to where the target was when it left; true for the puff that has arrived. */
@@ -187,22 +214,22 @@ function* pbFkEmber(b, user, target, move) {
   try {
     b.sfx('ap28ma_wg_draw', 0.4, user.x, 1.5);
     for (let i = 0; i < GATHER; i++) {
-      pbLsHold(user, 'FlameBreath', Math.floor(i / 4));
+      look.gathers(user, i);
       spark.power = pbLmChargeGrowth(i, GATHER);
-      pbLmInflow(b, pbLmMouth(user, user.ang), PB_FIRE_EMBERS, { near: 8, far: 22, size: [1, PB_FLAME_SPARK] });
+      pbLmInflow(b, look.mouth(user), PB_FIRE_EMBERS, { near: 8, far: 22, size: [1, PB_FLAME_SPARK] });
       yield;
     }
     b.threat(user, target, 'proj');
     for (let i = 0; i < PUFFS * REST || balls.length; i++) {
       const puff = i / REST;
       if (puff < PUFFS && Number.isInteger(puff)) {
-        const from = pbLmMouth(user, user.ang), aim = pbLmCanHit(target) ? pbLmBody(target) : { x: from.x + Math.cos(facing) * 90, y: from.y + Math.sin(facing) * 90 };
+        const from = look.mouth(user), aim = pbLmCanHit(target) ? pbLmBody(target) : { x: from.x + Math.cos(facing) * 90, y: from.y + Math.sin(facing) * 90 };
         const ticks = Math.max(8, Math.round(pbLmDistance(from, aim) / SPEED));
         for (let n = 0; n < BALLS; n++) balls.push({ from, to: aim, at: from, way: facing, bow: (n - 1) * rng.range(9, 15) * e, ticks, age: 0, seed: n * 5 });
         b.sfx('ar35mh_flame_hit', 0.35, user.x, 1.5 + 0.1 * puff);
         pbLmSparks(b, from, PB_FIRE_EMBERS, 8, [1, 3]);
       }
-      pbLsHold(user, 'FlameBreath', i % REST < 9 && puff < PUFFS ? 4 + (Math.floor(i / 3) % 4) : 3);
+      look.spits(user, puff < PUFFS ? i % REST : null);
       spark.power = 0.5 * Math.max(0, 1 - (i % REST) / 6);
       fly();
       yield;
@@ -218,7 +245,13 @@ function* pbFkEmber(b, user, target, move) {
 
 /* ----------------------------------------------------------------------------------------------------------- Will-O-Wisp */
 
-function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
+/** What of Will-O-Wisp is Fennekin's: its poses, for tick i of lighting them and of sending them over. */
+const PB_FK_WISPS = {
+  lights: (user, i) => pbLsHold(user, 'MindLift', i < 6 ? 0 : 2 + (Math.floor(i / 8) % 2)),
+  sends: (user, i) => pbLsHold(user, 'FireCast', i < 4 ? 2 : i < 8 ? 3 : 4),
+};
+
+function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, look = PB_FK_WISPS) {
   const e = pbFkSize(user), rng = b.vrng, GATHER = 36, COUNT = 5, SPEED = 2.6, FAR = 300;
   const wisps = Array.from({ length: COUNT }, (_, n) => ({ n, at: null, base: null, size: 0, way: 0, gone: 0, turn: 0, is: 'waiting' }));
   let facing = pbLmAngle(user, target);
@@ -245,7 +278,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
     b.sfx('flame_start', 0.4, user.x, 0.6);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
-      pbLsHold(user, 'MindLift', i < 6 ? 0 : 2 + (Math.floor(i / 8) % 2));
+      look.lights(user, i);
       for (const wisp of wisps) {
         if (i < wisp.n * 5) continue;
         if (i === wisp.n * 5) b.sfx('twinkle', 0.35, user.x, 0.6 + wisp.n * 0.08);
@@ -262,7 +295,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }) {
     b.sfx('ghost', 0.5, user.x, 1.5);
     for (let i = 0; i < 170 && wisps.some(({ is }) => is === 'waiting' || is === 'flying'); i++) {
       const to = pbLmBody(target), isThere = pbLmCanHit(target);
-      pbLsHold(user, 'FireCast', i < 4 ? 2 : i < 8 ? 3 : 4);
+      look.sends(user, i);
       for (const wisp of wisps) {
         if (wisp.is === 'waiting') {
           circle(wisp, GATHER + i, pbLmBody(user));

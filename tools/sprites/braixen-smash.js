@@ -104,7 +104,7 @@ const POSES = {
   // its own looks of moves
   FireTwirl: { side: LIT_TWIRL, ticks: TWO(12), hit: 11, pmd: 'Rotate' },
   TorchLeap: { side: LEAP, ticks: [3, 3, 3, 3, 3, 3, 4, 4, 3, 3, 3], hit: 6, pmd: 'Hop' },
-  StickAim: { side: AIM, ticks: [8], pmd: 'Shoot' },
+  StickAim: { side: AIM, ticks: [8], aims: true, pmd: 'Shoot' },
   RingCast: { side: RING, ticks: [2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3], hit: 6, pmd: 'Shoot' },
   BroomRide: { side: RIDE, ticks: [3, 3, 8, 4, 3, 3], hit: 2, pmd: 'Hop' },
   StickPlant: { side: PLANT, ticks: [3, 3, 3, 4, 4, 4, 4], hit: 3, pmd: 'Charge' },
@@ -113,7 +113,7 @@ const POSES = {
   MindPush: { side: PUSH, ticks: [3, 3, 3, 4, 4, 4, 4, 3], hit: 3, pmd: 'Shoot' },
   HoopToss: { side: TOSS, ticks: THREE(10), hit: 4, pmd: 'Swing' },
   Pirouette: { side: PIROUETTE, ticks: THREE(5), pmd: 'Rotate' },
-  TorchRaise: { side: RAISE, ticks: [3, 3, 3, 3, 3, 3, 5, 5, 3, 3, 3], hit: 6, pmd: 'Hop' },
+  TorchRaise: { side: RAISE, ticks: [3, 3, 3, 3, 3, 3, 5, 5, 3, 3, 3], hit: 6, aims: true, pmd: 'Hop' },
   StickCalm: { side: CALM, ticks: [4, 4, 5, 6, 6, 6, 5], pmd: 'DeepBreath' },
   ArmsWide: { viewer: ARMS, ticks: [3, 3, 3, 4, 4, 4, 4, 3, 3], hit: 3, pmd: 'Charge' },
   Conduct: { viewer: CONDUCT, ticks: THREE(15), hit: 2, pmd: 'Charge' },
@@ -195,8 +195,8 @@ function tipOf({ px, w, h, hand }, { x: tx, y: ty }) {
   return tip;
 }
 
-/** The poses of a row of the sheet, PMD's size. */
-const poses = (frames, behind, { viewer }) =>
+/** The poses of a row of the sheet, PMD's size. `aims`: what the engine sends out of its mouth leaves the end of its stick there. */
+const poses = (frames, behind, { viewer, aims }) =>
   frames.map((frame) => {
     const own = drawing(frame), small = outlined(shrink({ px: own.data, w: own.width, h: own.height }, SCALE)); // prettier-ignore
     const eyes = eyesOf(frame, viewer).map((p) => p.map((v) => Math.floor((v + 0.5) * SCALE) + 1));
@@ -206,8 +206,8 @@ const poses = (frames, behind, { viewer }) =>
     const sheet = { img: { width: small.w, height: small.h, data: small.px }, toColour: (colour) => (colour === LINE ? BLACK : colour), isBody: (colour) => BODY.has(colour), head }; // prettier-ignore
     const base = small.h + Math.round((frame.base - frame.box[1] - own.height) * SCALE);
     const pose = cutPose(sheet, [0, 0, small.w, small.h], { base, left: frame.left, viewer, eyes, clean: true });
-    const centroid = trunk(pose);
-    return { ...pose, centroid, marks: { tip: tipOf(pose, centroid) } };
+    const centroid = trunk(pose), tip = tipOf(pose, centroid); // prettier-ignore
+    return { ...pose, centroid, marks: { tip, ...(aims && { head: tip }) } };
   });
 
 const { species, ...sprite } = pmdSprite(DEX);

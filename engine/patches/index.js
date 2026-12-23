@@ -452,4 +452,15 @@ module.exports = [
     ],
     edits: require('./60-fennekin-moves/edits'),
   },
+  {
+    name: '61-braixen-moves',
+    summary: "Braixen's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Fire Blast, Flame Charge, Fire Spin, Psyshock, Psybeam, ...), its fire out of the end of its stick, and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('61-braixen-moves', 'prelude.js'),
+      fileOf('61-braixen-moves', 'fire-looks.js'),
+      fileOf('61-braixen-moves', 'mind-looks.js'),
+      fileOf('61-braixen-moves', 'basic-attacks.js'),
+    ],
+    edits: require('./61-braixen-moves/edits'),
+  },
 ];
