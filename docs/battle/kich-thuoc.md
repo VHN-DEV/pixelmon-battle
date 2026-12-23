@@ -27,28 +27,74 @@ Cần biết về cột `dung_m`:
 
 - 36 px là 1,7 m. Con nào thấp hơn 0,38 m vẫn được vẽ cao 8 px.
 - Đo hàng sprite nhìn sang phải của sheet Idle (hàng thứ ba). Số px trong `heights.js` là chiều cao lớn nhất qua mọi hướng, không so thẳng với biểu đồ được.
+- Nhìn ngang lệch thì đặt cạnh hình 3D cùng tỉ lệ, so cả cao lẫn dài. Đừng coi là khớp chỉ vì hướng cao nhất đúng số: Linoone nhìn trước cao 0,5 m, nhìn ngang chỉ 0,25 m.
 - Số mét mới trong `heights.js` = số cũ × `dung_m` ÷ chiều cao nhìn ngang hiện tại.
 
 ## 4. Kết quả so ngày 23/12/2026
 
-So 930 loài chưa có dòng anime, cho phép lệch 25%: 903 loài khớp theo chiều cao, 16 loài khớp theo chiều dài thân, 11 loài không khớp. 43 dạng Mega chỉ so bằng số trong bảng: 41 dạng lệch không quá 15%. Dạng vùng miền và G-Max chưa so.
+Cho phép lệch 25%, đo trước khi sửa. 77 loài và 3 chim Galar có dòng anime thì theo anime, không so.
 
-Xem hình từng con đáng ngờ của cả hai nhóm sau thì còn 8 dạng lệch thật. **Chờ duyệt, chưa sửa:**
+| Kết quả | Loài thường | Dạng vùng miền |
+| --- | --- | --- |
+| Khớp chiều cao khi nhìn ngang | 833 | 43 |
+| Nhìn ngang lệch, chỉ khớp ở hướng cao nhất | 71 | 8 |
+| Khớp chiều dài thân | 17 | 1 |
+| Không khớp | 13 | 2 |
+| **Tổng** | **934** | **54** |
 
-| Pokémon | Game vẽ cao | Biểu đồ | Số trong `heights.js` |
+- **Mega:** 43 dạng chỉ so bằng số trong bảng, 41 dạng lệch không quá 15%.
+- **G-Max:** số của cả 10 dạng trùng biểu đồ, nhưng game không vẽ con nào quá 20 m. Vì vậy 8 dạng từ 24 đến 75 m cao bằng nhau, chỉ Gengar (20 m) và Butterfree (17 m) đúng cỡ.
+- **Totem:** Raticate Alola 1,4 m và Marowak Alola 1,7 m lớn có chủ ý, không so.
+
+Xem hình từng con đáng ngờ thì có 28 dạng lệch thật: 8 dạng đã sửa, 20 dạng chờ duyệt.
+
+**Đã sửa theo biểu đồ cùng ngày:**
+
+| Pokémon | Trước khi sửa | Biểu đồ, cũng là cỡ hiện tại | Số trong `heights.js` |
 | --- | --- | --- | --- |
 | Steelix | 8,0 m | 4,75 m | 9,2 → 5,47 |
 | Mega Steelix | 9,0 m | 4,75 m | 10,5 → 5,52 |
 | Cetitan | 4,4 m | 2,8 m | 4,5 → 2,87 |
 | Centiskorch | 2,1 m | 1,2 m | 2,4 → 1,34 |
 | Chikorita | 0,82 m | 0,55 m | 0,9 → 0,61 |
-| Onix (lệch nhẹ) | 5,7 m | 4,2 m | 6,6 → 4,86 |
-| Gyarados (lệch nhẹ) | 5,5 m | 4,15 m | 6,5 → 4,92 |
-| Houndstone (lệch nhẹ) | 1,8 m | 1,35 m | 2 → 1,51 |
+| Onix | 5,7 m | 4,2 m | 6,6 → 4,86 |
+| Gyarados | 5,5 m | 4,15 m | 6,5 → 4,92 |
+| Houndstone | 1,8 m | 1,35 m | 2 → 1,51 |
+
+Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega Gyarados cao 5,9 m, biểu đồ 5,15 m, lệch 14% nên giữ nguyên.
+
+**Chờ duyệt.** Exeggutor Alola to hơn biểu đồ. 19 dạng còn lại nhỏ hơn hình 3D quá 20% ở cả ba hướng nhìn trước, chếch và ngang (tính gộp cao và dài). Tauros Paldea Blaze và Aqua lệch ít hơn, thêm vào để bốn dạng Tauros cao bằng nhau.
+
+| Pokémon | Game, nhìn ngang | Biểu đồ | Số trong `heights.js` nếu sửa |
+| --- | --- | --- | --- |
+| Exeggutor Alola | 10,0 m | 7,6 m (Pokédex 10,9 m) | 10,9 → 8,3 |
+| Linoone, Linoone Galar | 0,25 m | 0,5 m | 0,5 → 1 |
+| Zigzagoon | 0,25 m | 0,4 m | 0,4 → 0,65 |
+| Zigzagoon Galar | 0,24 m | 0,4 m | 0,4 → 0,68 |
+| Yungoos | 0,23 m | 0,4 m | 0,4 → 0,69 |
+| Donphan | 0,71 m | 1,1 m | 1,1 → 1,7 |
+| Sealeo | 0,75 m | 1,1 m | 1,1 → 1,62 |
+| Walrein | 0,99 m | 1,4 m | 1,4 → 1,98 |
+| Electrike | 0,43 m | 0,6 m | 0,6 → 0,83 |
+| Whismur | 0,43 m | 0,6 m | 0,6 → 0,84 |
+| Tauros | 1,05 m | 1,4 m | 1,4 → 1,87 |
+| Tauros Paldea Combat | 1,06 m | 1,4 m | 1,4 → 1,85 |
+| Tauros Paldea Blaze | 1,04 m | 1,4 m | 1,4 → 1,88 |
+| Tauros Paldea Aqua | 1,13 m | 1,4 m | 1,4 → 1,74 |
+| Bouffalant | 1,18 m | 1,6 m | 1,6 → 2,18 |
+| Camerupt | 1,47 m | 1,9 m | 1,9 → 2,45 |
+| Kingler | 1,01 m | 1,3 m | 1,3 → 1,68 |
+| Drednaw | 0,79 m | 1 m | 1 → 1,27 |
+| Mawile | 0,46 m | 0,6 m | 0,6 → 0,78 |
+| Tinkatuff | 0,53 m | 0,7 m | 0,7 → 0,92 |
+| Mudkip | 0,3 m | 0,4 m | 0,4 → 0,53 |
 
 Số khác nhau nhưng không phải lỗi:
 
 - Khác tư thế: Slaking (biểu đồ vẽ lúc nằm), Fearow (giương cánh), Sirfetch'd (tính cả cây tỏi tây).
-- Đúng theo chiều dài thân: Dondozo, Clodsire, Eternatus, Stunfisk, Eelektrik.
+- Đúng theo chiều dài thân: Dondozo, Clodsire, Eternatus, Stunfisk, Eelektrik, Slowpoke Galar, Miraidon (Low Power).
 - Đã chỉnh cao có chủ ý, như anime: Ekans, Serperior.
-- Đã được vẽ ở mức tối thiểu 8 px: Mimikyu.
+- Đã được vẽ ở mức tối thiểu 8 px: Mimikyu, Diglett Alola, Gimmighoul (Roaming).
+- Khác cách tính: Falinks trong game là một con 0,5 m, biểu đồ ghi 0,9 m cho cả hàng.
+- Nhìn ngang thấp hơn biểu đồ, nhưng là cá, sâu hay thân nằm dài và đã dài đúng số Pokédex: Barboach, Barraskewda, Finizen, Palafin, Mantine, Poliwag, Lanturn, Seaking, Huntail, Sizzlipede, Grubbin, Wimpod, Sandile, Beldum.
+- Nhìn ngang thấp hơn biểu đồ, nhưng tính cả cao lẫn dài thì có ít nhất một hướng trong mức cho phép: các con còn lại của nhóm đó, như Phanpy, Ninetales, Absol, Ponyta Galar, Sandslash Alola, Avalugg Hisui.
