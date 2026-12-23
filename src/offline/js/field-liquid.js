@@ -27,7 +27,7 @@ const FURROW_EVERY_TICKS = 3;
 const FURROW_STEP_PX = 9;
 const FURROW_DROPS = 0.3;
 /** On the water arena a beam of fire leaves puffs of steam over its furrow instead: one at a spot this often, over a circle this big, px. */
-const FURROW_STEAM = { chance: 0.07, radius: 13 };
+const FURROW_STEAM = { chance: 0.13, radius: 15 };
 /** Electricity on the surface: arcs, how far they reach, px, and how long they last, ticks. */
 const SHOCK = { arcs: 7, reach: 62, life: 18, stepPx: 7 };
 

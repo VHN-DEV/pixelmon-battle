@@ -1,6 +1,6 @@
 // What lies on the water arena's surface for a while, after the Pokémon Arena 2D trailer (Big Kid Nation), drawn anew here: the wake a
 // swimmer leaves (two rows of slanting strokes, short flat dashes between them) and the broken rings round one that floats; and what
-// an Electric move does to the water, a jagged yellow ring running out from where it strikes, the water inside it shimmering.
+// an Electric move does to the water: a ring of short jagged bolts runs out from where it strikes, the water behind it shimmering.
 // The wakes and rings are drawn by pool.js on the water, under its platforms.
 
 import { PIXEL } from '/offline/js/pool-pixels.js';
@@ -14,21 +14,23 @@ const WAKE = { every: 0.28, least: 4, life: 84, rows: 0.75, parting: 0.09, strok
 const FADING = [[0.35, 'rgba(240, 250, 255, 0.95)'], [0.65, 'rgba(158, 204, 246, 0.85)'], [1, 'rgba(92, 150, 220, 0.6)']];
 /** The rings round one that floats: how far out beside its radius, how many bits each is broken into, and how much of it shows. */
 const FLOAT_RINGS = [{ out: 1.12, bits: 26, shown: 0.62 }, { out: 1.42, bits: 30, shown: 0.4 }];
-/** An Electric move on the water: how long, ticks; how far its ring runs, px, and more by its power; how often it is drawn anew, ticks. */
-const SHOCK = { life: 46, reach: 88, perPower: 0.8, runs: 26, anew: 3, points: 72, dashes: 130, bits: 9, arcs: 7 };
-const SPARK = { glow: 'rgb(226, 168, 24)', core: 'rgb(255, 246, 150)', arc: 'rgba(214, 200, 96, 0.42)', dash: ['rgba(250, 253, 255, 0.9)', 'rgba(255, 238, 130, 0.9)'] };
+/** An Electric move on the water: how long, ticks; how far its ring runs, px, and more by its power, and in how many ticks; how often it is
+ *  drawn anew, ticks; how many short bolts make the ring and a fainter one inside it, and how far those stray from it, as a share of its width; needles standing on the
+ *  ring and how high, px; arcs out of its middle; dashes of light on the water; and the flash as it strikes, px wide and ticks long. */
+const SHOCK = { life: 48, reach: 105, perPower: 1.05, runs: 34, anew: 3, bolts: 20, inner: 13, stray: 0.045, needles: 9, high: [9, 22], arcs: 8, dashes: 260, flash: 46, flashes: 12 };
+const SPARK = { glow: 'rgb(232, 176, 28)', core: 'rgb(255, 240, 128)', inner: 'rgba(226, 204, 84, 0.72)', arc: ['rgba(255, 240, 120, 0.95)', 'rgba(214, 200, 96, 0.35)'], dash: ['rgba(240, 249, 255, 0.95)', 'rgba(240, 226, 110, 0.9)'], flash: ['rgba(255, 255, 240, 1)', 'rgba(255, 246, 170, 0.75)', 'rgba(120, 170, 255, 0)'] };
 
 const random = (from, to) => from + Math.random() * (to - from);
 
 export class PoolTraces {
   /**
    * @param {object} b the engine's battle; its visual() before field-marks.js hooks it
-   * @param {(context: CanvasRenderingContext2D) => void} clipToWater cuts what is drawn next off where a platform stands
+   * @param {(x: number, y: number) => boolean} isWater whether there is water at a point, under ice or not
    */
-  constructor(b, clipToWater) {
+  constructor(b, isWater) {
     this.b = b;
     this.visual = b.visual.bind(b);
-    this.clipToWater = clipToWater;
+    this.isWater = isWater;
     this.marks = [];
     this.last = new WeakMap();   // fighter → where its last mark lies
   }
@@ -55,7 +57,7 @@ export class PoolTraces {
   shock(x, y, power) {
     const shock = { x, y, reach: SHOCK.reach + power * SHOCK.perPower, bornAt: this.b.tick, drawnAt: -1 };
     // (over everything: a move of its kind darkens the arena, and all that lies on the floor with it)
-    this.visual({ layer: 'top', owner: 'arena', life: SHOCK.life, draw: context => { context.save(); this.clipToWater(context); this.drawShock(context, shock); context.restore(); } });
+    this.visual({ layer: 'top', owner: 'arena', life: SHOCK.life, draw: context => this.drawShock(context, shock) });
   }
 
   /**
@@ -98,16 +100,32 @@ export class PoolTraces {
   }
 
   drawShock(context, shock) {
-    const { x, y, reach, bornAt } = shock, age = this.b.tick - bornAt, fade = Math.min(1, (SHOCK.life - age) / 12);
-    if (Math.floor(age / SHOCK.anew) !== shock.drawnAt) { shock.drawnAt = Math.floor(age / SHOCK.anew); Object.assign(shock, sparksOf(x, y, reach * Math.min(1, 0.16 + (age / SHOCK.runs) ** 0.8))); }
+    const { x, y, reach, bornAt } = shock, age = this.b.tick - bornAt, fade = Math.min(1, (SHOCK.life - age) / 14);
+    if (Math.floor(age / SHOCK.anew) !== shock.drawnAt) { shock.drawnAt = Math.floor(age / SHOCK.anew); Object.assign(shock, sparksOf(x, y, reach * Math.min(1, 0.14 + (age / SHOCK.runs) ** 0.8), this.isWater)); }
+    const stroke = (path, colour, wide) => { context.strokeStyle = colour; context.lineWidth = wide; context.stroke(path); };
     context.save();
-    context.lineJoin = 'miter';
+    context.lineJoin = 'bevel';
     context.globalAlpha = fade;
-    shock.dashes.forEach((dashes, i) => { context.fillStyle = SPARK.dash[i]; for (const dash of dashes) dashAt(context, ...dash); });
-    context.lineWidth = 1.2; context.strokeStyle = SPARK.arc; context.stroke(shock.arcs);
-    context.lineWidth = 2.6; context.strokeStyle = SPARK.glow; context.stroke(shock.ring);
-    context.lineWidth = 1.1; context.strokeStyle = SPARK.core; context.stroke(shock.ring);
+    shock.dashes.forEach((dashes, i) => { context.fillStyle = SPARK.dash[i]; for (const [left, top, wide] of dashes) context.fillRect(left, top, wide, 1); });
+    const faint = context.createRadialGradient(x, y, 0, x, y, shock.wide * 0.7);
+    SPARK.arc.forEach((colour, i) => faint.addColorStop(i, colour));
+    stroke(shock.arcs, faint, 1.2);
+    stroke(shock.inner, SPARK.inner, 1.2);
+    stroke(shock.ring, SPARK.glow, 2.6);
+    stroke(shock.ring, SPARK.core, 1.1);
+    if (age < SHOCK.flashes) this.drawFlash(context, x, y, SHOCK.flash * (0.75 + age * 0.06), 1 - age / SHOCK.flashes);
     context.restore();
+  }
+
+  /** Where it strikes the water lights up. */
+  drawFlash(context, x, y, wide, strength) {
+    const light = context.createRadialGradient(0, 0, 0, 0, 0, wide);
+    SPARK.flash.forEach((colour, i) => light.addColorStop([0, 0.45, 1][i], colour));
+    context.translate(x, y);
+    context.scale(1, SLANT);
+    context.globalAlpha = strength;
+    context.fillStyle = light;
+    context.fillRect(-wide, -wide, 2 * wide, 2 * wide);
   }
 }
 
@@ -120,27 +138,40 @@ function pixelLine(context, x, y, dx, dy) {
   for (let i = 0; i < steps; i++) dashAt(context, x + (dx * i) / steps, y + (dy * i) / steps, PIXEL);
 }
 
-/** The sparks round a strike while its ring is so wide: the broken jagged ring with bits standing on it and faint arcs from its middle, as paths, and flat dashes of light inside, for dashAt, by their colour. */
-function sparksOf(x, y, wide) {
-  const ring = new Path2D(), arcs = new Path2D(), dashes = [[], []], pointAt = (angle, out) => [x + Math.cos(angle) * wide * out, y + Math.sin(angle) * wide * out * SLANT * 0.8];
-  let isDown = false;
-  for (let i = 0; i <= SHOCK.points; i++) {
-    const at = pointAt((i / SHOCK.points) * Math.PI * 2, random(0.93, 1.05));
-    if (isDown) ring.lineTo(...at); else ring.moveTo(...at);
-    isDown = Math.random() < 0.84;
-  }
-  for (let i = 0; i < SHOCK.bits; i++) {   // (standing on it: up, down, up)
-    const [atX, atY] = pointAt(random(0, Math.PI * 2), 1), high = random(6, 15), step = random(1.6, 3);
-    ring.moveTo(atX - step, atY); ring.lineTo(atX, atY - high); ring.lineTo(atX + step, atY + 1);
+/**
+ * The sparks round a strike while its ring is so wide, px: only where there is water. (Left out here, not cut off by a clip as they are drawn:
+ * a clip round the platforms makes every one of them slow.)
+ * @returns {{ wide: number, ring: Path2D, inner: Path2D, arcs: Path2D, dashes: [number, number, number][][] }} the bolts of the ring, with needles
+ *  standing on it, and of the fainter one inside it; arcs from the middle; and flat dashes of light by their colour: left, top, how wide
+ */
+function sparksOf(x, y, wide, isWater) {
+  const ring = new Path2D(), inner = new Path2D(), arcs = new Path2D(), dashes = [[], []], pointAt = (angle, out) => [x + Math.cos(angle) * wide * out, y + Math.sin(angle) * wide * out * SLANT * 0.86];
+  /** Adds a crooked line to a path, broken off where it leaves the water. */
+  const crooked = (path, points) => { let isDown = false; for (const point of points) { const isIn = isWater(...point); if (isIn) path[isDown ? 'lineTo' : 'moveTo'](...point); isDown = isIn; } };
+  /** Short bolts round the middle, each crooked to and fro along the ring, with gaps between them. */
+  const boltsOn = (path, count, out) => {
+    for (let i = 0; i < count; i++) {
+      const from = ((i + random(0, 0.3)) / count) * Math.PI * 2, span = (random(0.55, 1) / count) * Math.PI * 2, bends = Math.round(random(4, 7)), far = out * random(0.96, 1.04);
+      crooked(path, Array.from({ length: bends + 1 }, (_, n) => pointAt(from + (span * (n + random(-0.55, 0.55))) / bends, far + (n % 2 ? 1 : -1) * random(0.2, 1) * SHOCK.stray)));
+    }
+  };
+  boltsOn(ring, SHOCK.bolts, 1);
+  boltsOn(inner, SHOCK.inner, 0.7);
+  for (let i = 0; i < SHOCK.needles; i++) {
+    const [atX, atY] = pointAt(random(0, Math.PI * 2), 1);
+    if (!isWater(atX, atY)) continue;
+    ring.moveTo(atX - 1.3, atY); ring.lineTo(atX, atY - random(...SHOCK.high)); ring.lineTo(atX + 1.3, atY + 1);
   }
   for (let i = 0; i < SHOCK.arcs; i++) {
     let angle = ((i + random(0, 0.8)) / SHOCK.arcs) * Math.PI * 2;
-    arcs.moveTo(x, y);
-    for (let out = 0.12; out < 0.96; out += 0.12) { angle += random(-0.28, 0.28); arcs.lineTo(...pointAt(angle, out)); }
+    const points = [[x, y]];
+    for (let out = 0.1; out < 0.68; out += 0.09) points.push(pointAt((angle += random(-0.32, 0.32)), out));
+    crooked(arcs, points);
   }
+  // (most of the light lies just behind the ring)
   for (let i = 0; i < SHOCK.dashes; i++) {
-    const [atX, atY] = pointAt(random(0, Math.PI * 2), Math.sqrt(Math.random()) * 0.97);
-    dashes[i % 3 ? 0 : 1].push([atX, atY, random(3, 12)]);
+    const long = random(4, 18), [atX, atY] = pointAt(random(0, Math.PI * 2), i % 7 ? random(0.62, 1) : random(0.15, 0.62));
+    if (isWater(atX, atY)) dashes[i % 6 ? 0 : 1].push([Math.round(atX - long / 2), Math.round(atY), Math.round(long)]);
   }
-  return { ring, arcs, dashes };
+  return { wide, ring, inner, arcs, dashes };
 }

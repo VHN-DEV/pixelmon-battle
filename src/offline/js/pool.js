@@ -97,7 +97,7 @@ export class PoolArena {
     this.field = field;
     this.teams = teamsOf(b);
     this.splashes = new PoolSplashes(b, (x, y) => this.grid.at(x, y) === GROUND.WATER);
-    this.traces = new PoolTraces(b, context => this.clipToWater(context));
+    this.traces = new PoolTraces(b, (x, y) => this.isAfloat(x, y));
     this.swimmers = new PoolSwimmers(this);
     this.floating = [];            // the Pokémon afloat in the water now
     this.sunk = new Set();         // what is seen down in the water: (context) => whether it goes on (pool-entry.js)
@@ -281,20 +281,6 @@ export class PoolArena {
     if (platform) return platform.sink - platform.lift + platform.roll * (x - platform.x) + platform.pitch * (y - platform.y);
     const isIce = kind === GROUND.ICE || kind === GROUND.CRUST;
     return (isIce ? this.ice.sinkAt(x, y) : 0) - (isIce || kind === GROUND.WATER ? this.swellAt(x, y) : 0);
-  }
-
-  /** Cuts what is drawn next off where a platform stands, for what is drawn over everything. */
-  clipToWater(context) {
-    const { width, height } = this.plan;
-    for (const { x, y: middle, rx, ry, wall, sink, lift } of this.platforms) {
-      const y = middle - lift;
-      context.beginPath();
-      context.rect(-width, -height, 3 * width, 3 * height);
-      context.moveTo(x + rx, y + sink);
-      context.ellipse(x, y + wall, rx, ry, 0, 0, Math.PI);
-      context.ellipse(x, y + sink, rx, ry, 0, Math.PI, Math.PI * 2);
-      context.clip('evenodd');
-    }
   }
 
   /** Something of a radius comes down on a platform: it dips, and the water round it is pushed away. */
