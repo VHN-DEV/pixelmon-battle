@@ -429,6 +429,8 @@ class PbIceWave {
         this.stamp(ctx, plate, true);
         ctx.restore();
       }
+    if (brokeAt == null) ctx.globalAlpha = 0.45; // what the wave carries (patch 57) shows through the ice, then falls out of it
+    frost.wave.pbCargo?.draw(ctx);
     ctx.restore();
   }
 

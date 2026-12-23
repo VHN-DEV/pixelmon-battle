@@ -27,12 +27,12 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 
 | Tương tác | Trên sân đặc biệt (nước, băng, nham thạch, đá, cỏ, và các sân vẽ liền một bức) | Trên các sân thường |
 |---|---|---|
-| Băng đóng băng nước | Có, thành tảng băng đứng lên được | Có, chỉ là hình (bước 1); đông được cả con sóng Surf (bước 2) |
+| Băng đóng băng nước | Có, thành tảng băng đứng lên được | Có, chỉ là hình (bước 1) |
 | Lửa làm tan băng, bốc hơi nước | Có | Có, chỉ là hình (bước 1) |
 | Lửa đốt cỏ, nước dập lửa | Có | Chưa |
 | Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
-| Đòn mạnh phá đá, phá băng | Có | Thùng gỗ và bia mộ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
-| Nước cuốn đồ vật, lửa đốt thùng gỗ | Chưa | Chưa |
+| Đòn mạnh phá đá, phá băng | Có | Thùng gỗ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
+| Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
 | Gió, bùn | Chưa | Chưa |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
@@ -41,15 +41,15 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 
 **Bước 1. Nước của Surf trên sàn. Xong ngày 23/12/2026.** Sóng vẽ lại, nước rút dần theo chỗ cao thấp, đọng thành vũng rồi khô; đất còn ẩm. Phản ứng theo loại sàn. Chiêu Băng đóng băng nước, chiêu Lửa làm bốc hơi theo lượng, Pokémon đi qua làm gợn nước. Chỉ là hình, không đổi luật. Sân nổi giữa trời hay biển thì nước chảy khỏi mép sàn. Góc nhìn 2.5D và 3D, sân nước hai tầng, và trận trong Adventure vẫn dùng sóng cũ.
 
-**Bước 2. Con sóng bị đóng băng rồi vỡ. Xong ngày 23/12/2026** (`frozen-wave.js` trong patch 09). Đổi luật:
-- Chiêu Băng của đối thủ chạm vào sóng, hoặc trúng Pokémon đang cưỡi sóng, mạnh từ 60% sức con sóng trở lên thì đông được nó. Yếu hơn thì chỉ có vài mảnh băng văng ra, sóng đi tiếp; hai chiêu yếu cộng lại cũng đủ (mỗi lần ra chiêu tính một lần).
-- Băng lan từ chỗ trúng ra hai bên, sóng khựng lại, nứt, vỡ thành tảng rơi xuống sàn (khoảng 0,7 giây). Sóng vỡ không gây sát thương nữa, người cưỡi rơi xuống và choáng gần 1 giây.
-- Máy (Auto) biết dùng chiêu Băng đủ mạnh để đáp trả Surf, 60% số lần nó có sẵn chiêu.
-- Góc nhìn 2.5D và 3D theo cùng luật nhưng chỉ thấy mảnh băng văng, không thấy bức tường băng. Các loài có kiểu Surf riêng không dùng con sóng chung này (ví dụ Wailord) thì chưa bị đóng băng.
+**Bước 2. Con sóng bị đóng băng rồi vỡ.** Đổi luật:
+- Chiêu Băng của đối thủ chạm vào sóng, hoặc trúng Pokémon đang cưỡi sóng, mạnh từ khoảng 60% sức con sóng trở lên thì đông được nó. Yếu hơn thì sóng đi tiếp.
+- Băng lan từ chỗ trúng ra hai bên, sóng khựng lại, nứt, vỡ thành tảng rơi xuống sàn. Sóng vỡ không gây sát thương nữa, người cưỡi rơi xuống và choáng một lúc.
+- Máy (Auto) biết dùng chiêu Băng để đáp trả Surf, như nó đang làm với các tia.
 
-**Bước 3. Đồ vật trên sân.** Đổi luật (thùng gỗ chắn đường đi):
-- Sóng nhấc thùng gỗ, cuốn theo, đập vỡ khi sóng đổ. Bia mộ và tảng đá đủ nặng thì đứng vững.
-- Thùng gỗ trúng đủ lửa thì bắt cháy, sụp thành than; gặp nước thì tắt.
+**Bước 3. Đồ vật trên sân. Xong ngày 23/12/2026** (`crates.js` trong patch 57). Đổi luật (thùng gỗ chắn đường đi):
+- Sóng nhấc thùng gỗ, cuốn theo trên ngọn sóng, đập vỡ khi sóng đổ hoặc ra khỏi sân. Sóng đóng băng thì thùng kẹt trong băng rồi văng ra cùng băng vỡ. Tảng đá của sân đá đứng vững (trước đây sóng phá được chúng).
+- Thùng gỗ trúng đủ lửa thì bắt cháy, cháy 5 giây rồi sụp thành than. Nước đủ nhiều thì dập được, ướt rồi thì khó cháy hơn. Lửa phun ngang qua cũng tính, từng ngụm lửa cộng dồn.
+- `ground.js` là chỗ chung: mỗi lần Lửa, Băng, Nước chạm sàn, nó báo cho nước trên sàn, thùng gỗ và các thứ của những bước sau.
 
 **Bước 4. Lửa trên cỏ và cây.** Sân thường có cỏ cũng bắt cháy như sân cỏ. Chiêu hệ Cỏ còn trên sàn (dây leo, cỏ, hạt giống) cháy khi gặp lửa. Sóng đi qua dập hết lửa trên đường.
 

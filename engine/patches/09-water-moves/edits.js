@@ -27,10 +27,9 @@ module.exports = [
     replace:
       'let R=a.visual({layer:"top",draw:(E,D)=>pbSurfDraw(E,D,{b:a,user:e,S,I,P,hAt:_,half:g,ux:h,uy:f,fans:z})});pbFloodBehind(a,e,R,S,{ox:x,oy:m,ux:h,uy:f});',
   },
-  // Fire and Ice reach the water on the floor, and Ice the wave itself (frozen-wave.js): once it is ice, the rest of the move is pbRideIce.
-  { find: 'fireAt(e,s,t){this.props.fireAt(e,s,t)}', replace: 'fireAt(e,s,t){this.pbFlood?.touch(e,s,t,"fire"),this.props.fireAt(e,s,t)}' },
-  { find: 'frost(e,s,t){this.decals.frost(e,s,t),', replace: 'frost(e,s,t){pbIceTouches(this,e,s),this.pbFlood?.touch(e,s,t,"ice"),this.decals.frost(e,s,t),' },
-  { find: 'hit(e,s,t,n){if(this.over||', replace: 'hit(e,s,t,n){if(n?.dry14||(pbIceStrikes(this,e,s,t),this.pbFlood?.struck(e,s,t,n?.frac)),this.over||' },
+  // Ice reaches the wave (frozen-wave.js): once that is ice, the rest of the move is pbRideIce.
+  { find: 'frost(e,s,t){this.decals.frost(e,s,t),', replace: 'frost(e,s,t){pbIceTouches(this,e,s),this.decals.frost(e,s,t),' },
+  { find: 'hit(e,s,t,n){if(this.over||', replace: 'hit(e,s,t,n){if(n?.dry14||pbIceStrikes(this,e,s,t),this.over||' },
   {
     find: 'a.threat(e,s,"beam"),I.a=1;S.s<w;){S.s+=y;',
     replace: 'a.threat(e,s,"beam"),I.a=1,S.frost=new PbWaveFrost(a,e,s,R);S.s<w;){if(S.ice)return yield*pbRideIce(S.frost);S.s+=y;',

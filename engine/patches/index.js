@@ -409,4 +409,12 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    // What the moves leave on the arena, and what stands there, is matter: the amount of fire, water or ice that reaches it decides what
+    // becomes of it (docs/battle/tuong-tac-he.md). ground.js takes the engine's notes of where moves touch the floor and tells the rest.
+    name: '57-elements',
+    summary: 'Moves act on what is on the arena as real matter: a wave carries the wooden crates off and dashes them to pieces, Fire burns them down and water puts them out.',
+    prelude: [fileOf('57-elements', 'ground.js'), fileOf('57-elements', 'crates.js')],
+    edits: require('./57-elements/edits'),
+  },
 ];

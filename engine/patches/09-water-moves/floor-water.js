@@ -87,8 +87,6 @@ const PB_ICE_LIES = 230;
 const PB_PUDDLES_LIE = 260;
 /** Water a fire boils off at its middle, of the 256 a flood has and the 45 or less of a puddle, for each battle unit of its radius: Fire Blast (34) empties any puddle at once, a flame of 8 only the shallows, till more of them have come. */
 const PB_HEAT = 2;
-/** On its way to its target a beam or a stream reaches the water this far to its sides, at a spot every so many battle units. */
-const PB_PASSING = { along: 15, every: 18 };
 /** Ticks between two hisses, or two sounds of freezing. */
 const PB_SOUND_GAP = 20;
 /** Till then the water's edge foams. */
@@ -387,7 +385,7 @@ class PbFlood {
   }
 
   /**
-   * What Fire or Ice does to the water round a spot it touches.
+   * What Fire or Ice does to the water round a spot it touches (patch 57's pbReachGround calls it).
    * @param {number} radius how far it reaches, battle units
    * @param {'fire' | 'ice'} type
    * @param {number} [part] how much of a move this is: a stream comes as many small touches
@@ -428,17 +426,6 @@ class PbFlood {
     if (!sound || b.tick - (this.soundedAt ?? -99) < PB_SOUND_GAP) return;
     this.soundedAt = b.tick;
     b.sfx(sound, 0.5, x);
-  }
-
-  /** A move strikes a Pokémon: Fire and Ice reach the water it stands in, and, thrown from afar, the water they pass over. */
-  struck(user, target, { type, power, cat }, part = 1) {
-    if (type !== 'fire' && type !== 'ice') return;
-    const { along, every } = PB_PASSING,
-      dx = target.x - user.x,
-      dy = target.y - user.y,
-      steps = cat === 'spec' ? Math.floor(Math.hypot(dx, dy) / every) : 0;
-    for (let n = 1; n < steps; n++) this.touch(user.x + (dx * n) / steps, user.y + (dy * n) / steps, along, type, part);
-    this.touch(target.x, target.y, Math.min(38, 18 + (power || 40) / 6), type, part);
   }
 
   steam(x, y, seed) {
@@ -567,16 +554,6 @@ class PbFlood {
   }
 }
 
-/** Few Fire moves tell the battle where they burn (battle.fireAt), but they all scorch the floor there: that dries it too. */
-function pbWatchScorches(b) {
-  const { decals } = b,
-    { scorch } = decals;
-  decals.scorch = (x, y, radius) => {
-    if (b.actor && pbOrbMove(b.actor).type === 'fire') b.pbFlood.touch(x, y, radius, 'fire');
-    scorch.call(decals, x, y, radius);
-  };
-}
-
 /** Whether any of a flood on that stretch would be in the picture: on the island one wave runs here, another far away. */
 function pbIsFloodInView(ctx, { x0, y0, w, h }) {
   const { a, d, e, f } = ctx.getTransform(),
@@ -619,7 +596,6 @@ function pbFloodBehind(b, user, wave, S, way) {
       if (!pbIsFloodInView(ctx, arena)) return;
       if (!flood) {
         if (!pbLayTiles()) return;
-        if (!b.pbFlood) pbWatchScorches(b);
         flood = b.pbFlood = b.pbFlood?.isOf(arena) ? b.pbFlood : new PbFlood(b, arena);
         flood.drawnBy = wave;
         flow();

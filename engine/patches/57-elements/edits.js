@@ -1,0 +1,24 @@
+// The places in the engine's bundled code that patch 57-elements changes (index.js says what for): the battle's own notes of where a move
+// burns, freezes, wets and strikes also go to pbReachGround. Names are the bundle's: this is the battle, e.x / e.y or e, s a spot, t its
+// radius. Some finds are text of patch 09's edits. Each find must occur exactly once (engine/build.js).
+module.exports = [
+  { find: 'fireAt(e,s,t){this.props.fireAt(e,s,t)}', replace: 'fireAt(e,s,t){pbReachGround(this,e,s,t,"fire"),this.props.fireAt(e,s,t)}' },
+  { find: 'frost(e,s,t){pbIceTouches(this,e,s),', replace: 'frost(e,s,t){pbIceTouches(this,e,s),pbReachGround(this,e,s,t,"ice"),' },
+  {
+    find: 'wet(e,s,t){this.decals.wet(e,s,t),this.props',
+    replace: 'wet(e,s,t){pbReachGround(this,e,s,t,"water"),this.decals.wet(e,s,t),this.props',
+  },
+  { find: 'n?.dry14||pbIceStrikes(this,e,s,t),', replace: 'n?.dry14||(pbIceStrikes(this,e,s,t),pbStrikeGround(this,e,s,t,n?.frac)),' },
+  {
+    find: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95)',
+    replace: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95),pbWatchScorches(this)',
+  },
+  // The crates: how they look, and that a wave carries them off, where the engine's broke some at random. Without them a wave only stirs what
+  // floats there: no wave breaks a boulder (the Rock field's do from a blow of 16 on: field-data.js, boulderSmashImpactPx).
+  { find: 'e.drawImage(G75,Math.round(t.x-Op/2-1),Math.round(t.y-Op-1))', replace: 'pbDrawCrate(e,t,G75,this.b)' },
+  { find: 'S.frost=new PbWaveFrost(a,e,s,R)', replace: 'S.frost=new PbWaveFrost(a,e,s,R),new PbCargo(a,R)' },
+  {
+    find: 'a.impactAt(Y(N.x,2,a.W-2),Y(N.y,2,a.H-2),20)}a.shakeAdd(.05+.04*E)',
+    replace: 'a.props.crates.length||a.impactAt(Y(N.x,2,a.W-2),Y(N.y,2,a.H-2),15)}a.shakeAdd(.05+.04*E)',
+  },
+];
