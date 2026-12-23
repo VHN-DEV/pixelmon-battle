@@ -30,6 +30,8 @@ import { hoopaScene } from '/offline/js/scene-hoopa.js';
 import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
+import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
+import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -167,22 +169,23 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // solo: no family of forms (its other "forms" are found in battle); copy: it takes another's spec but keeps its own HP and name, back to
 // itself when it leaves the field; onEntry: the form it takes by itself as it comes out (Ditto's Imposter, Terapagos's Tera Shift), the
 // button for later; final: the form whose use ends it (Terapagos's Stellar); act: what a use does in place of a form change (Sketch);
-// scene: its change is a scene of its own, the battle waiting (form-scenes.js, scene-*.js), in place of the lights and the flash (2D);
+// scene: its change is a scene of its own (form-scenes.js, scene-*.js, scenes-*.js), in place of the lights and the flash (2D);
 // quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
+// shows: what such a change shows in place of the ring and the shards (2D);
 // lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
-  arceus: { name: 'Multitype', cd: 480, pick: multitype, scene: (b, f, change, into) => arceusScene(b, f, change, into, TC), cols: Object.values(TC),
+  arceus: { name: 'Multitype', cd: 480, pick: multitype, scene: arceusScene, cols: Object.values(TC),
     desc: 'Multitype + Plate: 18 tấm Plate bung ra xoay quanh Arceus, một tấm phóng lớn nhập vào bụng nó như trong loạt phim The Arceus Chronicles; Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
-  silvally: { name: 'RKS System', cd: 480, pick: multitype, cols: Object.values(TC),
+  silvally: { name: 'RKS System', cd: 480, pick: multitype, scene: silvallyScene, cols: Object.values(TC),
     desc: 'RKS System + Memory: Silvally lắp đĩa Memory để đổi hệ sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như Gladion ném Fire Memory cho Silvally giữa trận trong anime. Multi-Attack đổi theo hệ của Memory, chiêu hệ cũ thành chiêu hệ mới (Silvally Lửa: Crush Claw thành chiêu Lửa). Hồi 8 giây.' },
   // (Zacian and Zamazenta take up the Rusted Sword and Shield in the middle of a battle in the anime, JN045, and keep their Crowned forms)
-  zacian: { name: 'Rusted Sword', once: true, pick: powerUp, cols: ['#4ab8f0', '#ffd23a', '#e8f4ff'],
+  zacian: { name: 'Rusted Sword', once: true, pick: powerUp, scene: zacianScene, cols: ['#4ab8f0', '#ffd23a', '#e8f4ff'],
     desc: 'Rusted Sword: Zacian ngậm thanh kiếm gỉ, hoá Crowned Sword (Fairy/Steel, Atk 150, Spe 148) như trong anime khi cùng Zamazenta đánh Eternatus. Iron Head thành Behemoth Blade. Một lần mỗi trận, giữ đến hết trận.' },
-  zamazenta: { name: 'Rusted Shield', once: true, pick: powerUp, cols: ['#e8433a', '#ffd23a', '#fff0e0'],
+  zamazenta: { name: 'Rusted Shield', once: true, pick: powerUp, scene: zamazentaScene, cols: ['#e8433a', '#ffd23a', '#fff0e0'],
     desc: 'Rusted Shield: Zamazenta mang chiếc khiên gỉ, hoá Crowned Shield (Fighting/Steel, Def/SpD 140) như trong anime khi cùng Zacian đánh Eternatus. Iron Head thành Behemoth Bash. Một lần mỗi trận, giữ đến hết trận.' },
-  deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, cols: ['#ff8a3c', '#5ad8ff'],
+  deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, scene: deoxysScene, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
   // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
   dialga: { name: 'Adamant Crystal', cd: 420, pick: other, botPick: shift, scene: dialgaScene, cols: ['#d8ecff', '#3c6ee0', '#9adcf4'],
@@ -190,44 +193,44 @@ const SIGS = {
   palkia: { name: 'Lustrous Globe', cd: 420, pick: other, botPick: shift, scene: palkiaScene, cols: ['#ffe0f4', '#d870b0', '#f6f2ff'],
     desc: 'Lustrous Globe: Palkia đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này): không gian gập nó lại thành viên ngọc Lustrous Globe, ba nhát chém xé viên ngọc là nó hiện ra ở dạng kia. Origin to lớn hơn, đổi Atk 120 lấy Speed 120: nhanh hơn, hợp với Palkia cơ động; cùng hệ nên giữ nguyên chiêu, Spacial Rend vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: không gian quanh đối thủ cong lại, ba nhát chém cắt rách không gian rồi nổ tung, cả đòn đều dễ chí mạng. Hồi 7 giây.' },
   giratina: { ...DISTORTION_WORLD, cd: 600, pick: worldPick, botPick: worldBotPick, act: shiftWorld, cols: ['#e8c050', '#d23030', '#40305e'] },
-  shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
+  shaymin: { name: 'Gracidea', cd: 420, pick: other, botPick: shift, scene: shayminScene, cols: ['#ff8fc8', '#ffffff', '#7ad04a'],
     desc: 'Phấn hoa Gracidea đổi Shaymin qua lại giữa Land Forme và Sky Forme (Grass/Flying: nhanh và mạnh hơn nhưng mỏng hơn) như trong phim. Hồi 7 giây.' },
   hoopa: { name: 'Prison Bottle', cd: 480, pick: other, botPick: shift, scene: hoopaScene, cols: ['#ffd23a', '#b04ad8', '#ff7ad8'],
     desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim: bóng tối trong bình trùm lấy nó rồi phình thành khổng lồ, lúc về nó hoá ánh sáng bị hút lại vào bình. Hồi 8 giây.' },
-  meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
+  meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, scene: meloettaScene, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
     desc: 'Hát xong chiêu Relic Song, Meloetta đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong game và anime. Phải mang Relic Song trong 4 chiêu.' },
   zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, scene: zygardeScene, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
     desc: 'Power Construct: khi máu xuống dưới 50%, các Cell từ khắp nơi bay về, tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
-  keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
+  keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, scene: keldeoScene, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, scene: necrozmaScene, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
     desc: 'Ultra Burst: ánh sáng từ khắp nơi đổ về, thân Necrozma vỡ thành những mảnh vàng rồi ghép lại thành Ultra Necrozma như trong anime (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
   kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, scene: kyuremScene, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
     desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa); Black đổi chiêu đặc biệt sang chiêu vật lý cùng hệ (Dragon Pulse thành Dragon Claw), White đổi chiêu vật lý sang chiêu đặc biệt. Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
-  rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
+  rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, scene: rotomScene, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
     desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Chiêu hệ Ghost đổi thành chiêu riêng của từng dạng: Overheat, Hydro Pump, Blizzard, Air Slash, Leaf Storm. Hồi 6 giây.' },
-  castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
+  castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, scene: castformScene, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
     desc: 'Forecast: Castform tự đổi dạng theo thời tiết như trong anime: nắng thành Sunny (Fire), mưa thành Rainy (Water), mưa đá thành Snowy (Ice), hết thời tiết lại Normal. Cần có người gọi thời tiết (Sunny Day, Rain Dance, Hail, Drought, Drizzle…).' },
-  darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
+  darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, scene: darmanitanScene, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
     desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Tự động.' },
-  oricorio: { name: 'Nectar', cd: 360, pick: multitype, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
+  oricorio: { name: 'Nectar', cd: 360, pick: multitype, scene: oricorioScene, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
     desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
-  landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
+  landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
     desc: 'Gương Reveal Glass đổi Landorus qua lại giữa Incarnate và Therian (Atk 145, Intimidate) như trong anime. Hồi 7 giây.' },
-  tornadus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#6ad04a', '#a070e0', '#ffffff'],
+  tornadus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#6ad04a', '#a070e0', '#ffffff'],
     desc: 'Gương Reveal Glass đổi Tornadus qua lại giữa Incarnate (Atk 115, Prankster) và Therian (chim khổng lồ, hệ Flying, Spe 121, Regenerator) như trong anime. Hình dạng Therian: PowerCristal. Hồi 7 giây.' },
-  thundurus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#4a8cf0', '#ffd23a', '#ffffff'],
+  thundurus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#4a8cf0', '#ffd23a', '#ffffff'],
     desc: 'Gương Reveal Glass đổi Thundurus qua lại giữa Incarnate (Atk 115, Prankster) và Therian (SpA 145, Volt Absorb) như trong anime. Hình dạng Therian: PowerCristal. Hồi 7 giây.' },
-  enamorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, cols: ['#ff8ac8', '#ffd0e8', '#c04a8a'],
+  enamorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#ff8ac8', '#ffd0e8', '#c04a8a'],
     desc: 'Gương Reveal Glass đổi Enamorus qua lại giữa Incarnate (nhanh) và Therian (chịu đòn tốt hơn: Def 110 / Sp. Def 100) như trong Legends: Arceus. Hồi 7 giây.' },
-  palafin: { name: 'Zero to Hero', auto: true, once: true, when: 'rút về rồi ra lại', pick: zeroToHero, cols: ['#5ac8ff', '#2a6ad8', '#ffffff'],
+  palafin: { name: 'Zero to Hero', auto: true, once: true, when: 'rút về rồi ra lại', pick: zeroToHero, scene: palafinScene, cols: ['#5ac8ff', '#2a6ad8', '#ffffff'],
     desc: 'Zero to Hero: Palafin rút về rồi ra sân lại thì hoá Hero (Atk 160), như trong Scarlet/Violet. Tự động, một lần mỗi trận, không trở lại.' },
-  eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
+  eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, scene: eiscueScene, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
     desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
-  terapagos: { name: 'Terastallize', onEntry: teraShift, final: 2, pick: teraPick, cols: ['#ff7896', '#ffdc5a', '#6ed2ff', '#aa78ff', '#ffffff'], desc: TERA_DESC },
+  terapagos: { name: 'Terastallize', onEntry: teraShift, final: 2, pick: teraPick, scene: terapagosScene, cols: ['#ff7896', '#ffdc5a', '#6ed2ff', '#aa78ff', '#ffffff'], desc: TERA_DESC },
   smeargle: { name: 'Sketch', solo: true, act: sketch, cd: 360, pick: sketchPick, botPick: sketchBotPick, cols: ['#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#c070f0'],
     desc: 'Sketch: Smeargle vẽ lại chiêu đối thủ vừa dùng thành chiêu của mình đến hết trận (thay chiêu yếu nhất), như trong anime. Bấm khi đối thủ vừa tung chiêu Smeargle chưa có. Hồi 6 giây.' },
-  ditto: { name: 'Transform', solo: true, copy: true, onEntry: transformInto, cd: 300, pick: transformInto, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
+  ditto: { name: 'Transform', solo: true, copy: true, onEntry: transformInto, cd: 300, pick: transformInto, scene: dittoScene, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
     desc: 'Imposter + Transform: vừa ra sân Ditto tự biến thành Pokémon đối thủ, như trong phim: chép hình dạng, hệ, chỉ số (trừ HP), ability và cả 4 chiêu. Đối thủ đổi con khác thì bấm Transform để chép con mới. Rút về thì Ditto trở lại hình gốc. Hồi 5 giây.' },
   zoroark: ILLUSION, zorua: ILLUSION,
   mimikyu: { name: 'Disguise', engine: true, ability: 'Disguise',
@@ -235,16 +238,16 @@ const SIGS = {
   tatsugiri: { name: 'Commander', engine: true, ability: 'Commander', desc: COMMANDER_DESC },
   kecleon: { name: 'Color Change', engine: true, keys: ['kecleon'], desc: COLOR_CHANGE_DESC },
   cramorant: { name: 'Gulp Missile', engine: true, keys: ['cramorant'], desc: GULP_DESC },
-  cherrim: { name: 'Flower Gift', auto: true, cd: 30, when: 'trời nắng', pick: flowerGift, cols: ['#ff8ac8', '#ffd870', '#ffffff'], desc: FLOWER_GIFT_DESC },
-  genesect: { name: 'Drive', cd: 300, pick: drivePick, cols: ['#4a8cf0', '#ffd23a', '#ff6a3a', '#9ae8ff'], desc: DRIVE_DESC },
+  cherrim: { name: 'Flower Gift', auto: true, cd: 30, when: 'trời nắng', pick: flowerGift, scene: cherrimScene, cols: ['#ff8ac8', '#ffd870', '#ffffff'], desc: FLOWER_GIFT_DESC },
+  genesect: { name: 'Drive', cd: 300, pick: drivePick, scene: genesectScene, cols: ['#4a8cf0', '#ffd23a', '#ff6a3a', '#9ae8ff'], desc: DRIVE_DESC },
   golisopod: { name: 'Emergency Exit', engine: true, ability: 'Emergency Exit',
     desc: 'Emergency Exit: một đòn làm máu Golisopod tụt xuống dưới nửa thì được đổi Pokémon ngay, không phải chờ, như trong game. Tự động.' },
   wimpod: { name: 'Wimp Out', engine: true, keys: ['wimpod'],
     desc: 'Wimp Out: một đòn làm máu Wimpod tụt xuống dưới nửa thì được đổi Pokémon ngay, không phải chờ (Wimpod nhút nhát bỏ chạy), như trong game. Tự động.' },
-  morpeko: { name: 'Hunger Switch', auto: true, quick: true, cd: HUNGER_TICKS, when: 'mỗi 3,6 giây', pick: hungerSwitch, cols: ['#ffd23a', '#7a4ad8'], desc: HUNGER_DESC },
+  morpeko: { name: 'Hunger Switch', auto: true, quick: true, cd: HUNGER_TICKS, when: 'mỗi 3,6 giây', pick: hungerSwitch, shows: morpekoShows, cols: ['#ffd23a', '#7a4ad8'], desc: HUNGER_DESC },
   wishiwashi: { name: 'Schooling', engine: true, ability: 'Schooling',
     desc: 'Schooling: Wishiwashi đánh trong hình dạng cả đàn cá khổng lồ (chỉ số rất cao), như trong anime. Máu còn 25% trở xuống thì đàn cá tan, chỉ còn một con cá nhỏ. Tự động.' },
-  minior: { name: 'Shields Down', solo: true, auto: true, cd: 30, when: 'máu ≤ 50%', pick: shieldsDown, cols: ['#c8a070', '#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#a070f0'], desc: SHIELDS_DOWN_DESC },
+  minior: { name: 'Shields Down', solo: true, auto: true, cd: 30, when: 'máu ≤ 50%', pick: shieldsDown, scene: miniorScene, cols: ['#c8a070', '#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#a070f0'], desc: SHIELDS_DOWN_DESC },
   dondozo: { name: 'Commander', engine: true, keys: ['dondozo'], desc: COMMANDER_DESC },
   shedinja: { name: 'Wonder Guard', engine: true, ability: 'Wonder Guard',
     desc: 'Wonder Guard: chỉ đòn siêu hiệu quả mới làm Shedinja mất máu; độc, bỏng, thời tiết, bẫy và phản lực không làm gì được. Đổi lại Shedinja chỉ có 1 HP. Tự động.' },
@@ -1447,14 +1450,14 @@ function formTick(g) {
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (onItsOwn(g, f, fm.bot) && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
-    fm.sig && !fm.sig.quick ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
+    fm.sig && (!fm.sig.quick || hasScene(fm)) ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
 }
 // A change of form shown as a scene (SIGS: scene): it takes the form at its own moment; cut short before that, formTick does.
 // Drawn on the 2D picture only, so not under the 3D view
 const hasScene = fm => !!fm.sig?.scene && !game.in3d;
 function startScene(b, f, fm, to) {
-  f.action = fm.sig.scene(b, f, () => { takeForm(b, f, fm, to); fm.go = null; }, fm.specs[to]);
+  f.action = fm.sig.scene(b, f, () => { takeForm(b, f, fm, to); fm.go = null; }, fm.specs[to], TC, fm.labels[to]);
   f.actionSerial = (f.actionSerial || 0) + 1;
   fm.go = { run: f.action, to, at: Infinity }; fm.last = b.tick;
 }
@@ -1671,13 +1674,15 @@ function changeForm(b, f, fm, to) {
   takeForm(b, f, fm, to);
   if (!fm.sig?.quick) b.flash?.([215, 195, 255], .45, 8);
   const ring = fm.sig ? [1, 3, 5].map(i => parseInt(TC[f.types.find(t => !was.includes(t)) || f.types[0]].slice(i, i + 2), 16)) : [170, 120, 255];   // (a mechanic's: the colour of the type it gained)
-  b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });
-  if (fm.sig) for (let i = 0; i < 14; i++) {   // (a mechanic's: shards of its new colour burst out)
+  const shows = !game.in3d && fm.sig?.shows;
+  if (shows) shows(b, f, fm.labels[to]);
+  else b.fx?.add({ x: f.x, y: f.y, life: 24, size: 6, size1: 60, stops: [[0, [255, 255, 255], .9], [1, ring, 0]], shape: 'ring', width: 3 });
+  if (fm.sig && !shows) for (let i = 0; i < 14; i++) {   // (a mechanic's: shards of its new colour burst out)
     const a = i / 14 * Math.PI * 2, v = 2.2 + (i % 3) * .7;
     b.fx?.add({ x: f.x, y: f.y - (f.bodyH || 30) * .55, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, drag: .06, life: 22, size: 6, size1: 1.5, stops: [[0, [255, 255, 255], 1], [.3, ring, 1], [1, ring, 0]], shape: 'shard', add: false });
   }
   b.text?.(f.x, f.y - (f.bodyH || 30) - 12, fm.sig?.copy ? `${f.name} TRANSFORMED INTO ${fm.specs[to].name}!` : fm.sig?.quick ? `${fm.labels[to].toUpperCase()}!` : `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 });
-  b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
+  if (!shows) b.sfx?.('mega_xy_chime', .5, f.x, 1.3);
 }
 
 // Summoning rings (hyperspace-hole.js): any form of Hoopa, a skin too

@@ -1,5 +1,6 @@
-// The changes of form shown as scenes (src/offline/js/form-scenes.js, scene-*.js), each run on a stand-in battle (no drawing): the
-// form changes once, the battle waits for it and goes on after, and nothing is left behind when it ends or is cut short.
+// The changes of form shown as scenes (src/offline/js/form-scenes.js, scene-*.js, scenes-*.js), each run on a stand-in battle (no
+// drawing): the form changes once, the battle waits for it (the short ones: it goes on round it) and goes on after, and nothing is left
+// behind when it ends or is cut short.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -18,6 +19,21 @@ const SCENES = [
   ['scene-kyurem.js', 'kyuremScene', 'KYUREM', 'KYUREM (BLACK)', [80, 140]],
   ['scene-kyurem.js', 'kyuremScene', 'KYUREM', 'KYUREM (WHITE)', [80, 140]],
   ['scene-kyurem.js', 'kyuremScene', 'KYUREM (WHITE)', 'KYUREM', [30, 70]],
+  ['scenes-legends.js', 'silvallyScene', 'SILVALLY', 'SILVALLY (WATER)', [60, 100]],
+  ['scenes-legends.js', 'zacianScene', 'ZACIAN', 'ZACIAN (CROWNED)', [70, 110]],
+  ['scenes-legends.js', 'zamazentaScene', 'ZAMAZENTA', 'ZAMAZENTA (CROWNED)', [70, 110]],
+  ['scenes-legends.js', 'forceScene', 'LANDORUS', 'LANDORUS (THERIAN)', [60, 100]],
+  ['scenes-legends.js', 'forceScene', 'ENAMORUS (THERIAN)', 'ENAMORUS', [60, 100]],
+  ['scenes-legends.js', 'shayminScene', 'SHAYMIN', 'SHAYMIN (SKY)', [50, 90]],
+  ['scenes-legends.js', 'keldeoScene', 'KELDEO', 'KELDEO (RESOLUTE)', [70, 110]],
+  ['scenes-legends.js', 'palafinScene', 'PALAFIN', 'PALAFIN (HERO)', [60, 100]],
+  ['scenes-legends.js', 'terapagosScene', 'TERAPAGOS (TERASTAL)', 'TERAPAGOS (STELLAR)', [60, 100]],
+];
+// the short ones, by the new form's label: no longer than the lights they took the place of, more or less
+const SHORT = [
+  ['deoxysScene', 'Speed'], ['genesectScene', 'Douse'], ['meloettaScene', 'Pirouette'], ['rotomScene', 'Wash'], ['castformScene', 'Rainy'], ['oricorioScene', 'Sensu'],
+  ['darmanitanScene', 'Zen'], ['darmanitanScene', 'Standard'], ['eiscueScene', 'Noice'], ['eiscueScene', 'Ice'], ['miniorScene', 'Core'], ['miniorScene', 'Meteor'],
+  ['cherrimScene', 'Sunshine'], ['dittoScene', 'Ditto'],
 ];
 
 function standInBattle() {
@@ -29,13 +45,13 @@ function standInBattle() {
   };
 }
 const fighter = name => ({
-  name, x: 200, y: 100, z: 0, ang: 0, bodyH: 96, radius: 30, alpha: 1, animT: 0, fainted: false,
+  name, x: 200, y: 100, z: 0, ang: 0, bodyH: 96, radius: 30, alpha: 1, animT: 0, fainted: false, megaing: false, ghost: false,
   pt() { return { x: this.x + 10, y: 40 }; }, play() {}, face() {}, freezeFrame: null,
 });
 /** Begins the scene as the fighter's action; returns a step of the battle: the action, then what is drawn (false: the action is over). */
-function begin(b, f, scene, into) {
+function begin(b, f, scene, into, label) {
   let changes = 0;
-  f.action = scene(b, f, () => { changes++; f.name = into; f.bodyH = 120; }, { name: into, types: ['water'] }, { water: '#4a90ff' });
+  f.action = scene(b, f, () => { changes++; f.name = into; f.bodyH = 120; }, { name: into, types: ['water'] }, { water: '#4a90ff' }, label);
   return { changes: () => changes, step() {
     const done = f.action ? f.action.next().done : true;
     if (done) f.action = null;
@@ -76,6 +92,29 @@ for (const [file, scene, from, into, [least, most]] of SCENES) {
     }
   });
 }
+
+for (const [scene, label] of SHORT) {
+  test(`${scene}, ${label}: short, the battle going on, everything put back`, async () => {
+    const scenes = await load('scenes-short.js');
+    for (const cutAt of [Infinity, 5, 20]) {
+      const b = standInBattle(), f = fighter('IT'), run = begin(b, f, scenes[scene], 'ITS OTHER FORM', label);
+      let ticks = 0;
+      while (ticks < cutAt && run.step()) { ticks++; assert.ok(!b.cinematic && !f.ghost && !f.megaing); }
+      if (cutAt === Infinity) assert.ok(run.changes() === 1 && ticks < 60, `${run.changes()} changes in ${ticks} ticks`);
+      f.action = null;
+      run.step(); run.step();
+      assert.deepStrictEqual(stateOf(f), itself);
+      assert.strictEqual(b.visuals.filter(v => !v.life).length, 0, 'nothing stays drawn');
+    }
+  });
+}
+
+test('Shaymin: from the second time on, short, the battle going on', async () => {
+  const { shayminScene } = await load('scenes-legends.js'), b = standInBattle(), f = fighter('SHAYMIN');
+  const waits = into => { const run = begin(b, f, shayminScene, into); let ticks = 0; while (run.step()) ticks += b.cinematic ? 1 : 0; return ticks; };
+  assert.ok(waits('SHAYMIN (SKY)') > 50);
+  assert.strictEqual(waits('SHAYMIN'), 0);
+});
 
 test('Arceus: all its Plates the first time, a quicker change after that', async () => {
   const { arceusScene } = await load('scene-arceus.js'), b = standInBattle(), f = fighter('ARCEUS');

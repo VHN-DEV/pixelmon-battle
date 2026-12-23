@@ -6,8 +6,8 @@
 //    bursts as time runs again;
 //  - Palkia, space: space curls into a globe round it and folds it up to a point, the Lustrous Globe; three cuts slice the globe open
 //    on the void, and the new form unfolds out of it.
-// The others' have a file each: Giratina's, through a rift between two worlds, distortion-world.js; Arceus's, Hoopa's, Kyurem's,
-// Necrozma's and Zygarde's, scene-*.js. Used by main.js (SIGS: scene) and by those files.
+// The others' have files of their own: Giratina's, through a rift between two worlds, distortion-world.js; Arceus's, Hoopa's, Kyurem's,
+// Necrozma's and Zygarde's, scene-*.js; those made in light, form-light.js and scenes-*.js. Used by main.js (SIGS: scene) and those files.
 // Depends on the engine's battle (visual, fx, sfx, flash, text, camFocus, pbMegaShot: the Mega Evolution's close-up, engine patch 49)
 // and fighter (play, face, draw, alpha, ghost, megaing, megaGlow, heatRgb, heatTint).
 import {
@@ -27,22 +27,24 @@ export const smooth = t => { const u = Math.max(0, Math.min(1, t)); return u * u
  * @param {(scene: { over: boolean, show: Function, closeUp: Function, pullBack: Function }) => Generator} script  a tick a step.
  *   scene.show(layer, draw, y): something drawn until the scene is over; closeUp(): the camera on the fighter; pullBack(): on everybody again
  * @param {() => void} [ended]  what else to put back
+ * @param {boolean} [waits]  false: a short one, the battle goes on round it
  */
-export function* playScene(b, f, script, ended) {
+export function* playScene(b, f, script, ended, waits = true) {
   const scene = {
     over: false,
     show: (layer, draw, y) => b.visual({ layer, y, update: () => scene.over || b.done, draw }),
     closeUp() { b.camFocus = f; if (b.pbSmartCam) b.pbMegaShot = { f, leaving: false }; },
     pullBack() { if (b.pbMegaShot?.f === f) b.pbMegaShot.leaving = true; },
   };
-  b.cinematic = true;
-  Object.assign(f, { megaing: true, ghost: true });   // (megaing: as the engine's Mega Evolution, no move of its own meanwhile)
+  if (waits) b.cinematic = true;
+  if (waits) Object.assign(f, { megaing: true, ghost: true });   // (megaing: as the engine's Mega Evolution, no move of its own meanwhile)
   yield* guarded(b, f, () => {
     scene.over = true;
-    b.cinematic = false;
+    if (waits) b.cinematic = false;
     if (b.camFocus === f) b.camFocus = null;
     if (b.pbMegaShot?.f === f) b.pbMegaShot = null;
-    Object.assign(f, { megaing: false, ghost: false, alpha: 1, megaGlow: 0, heatTint: 0, freezeFrame: null });
+    if (waits) Object.assign(f, { megaing: false, ghost: false });
+    Object.assign(f, { alpha: 1, megaGlow: 0, heatTint: 0, freezeFrame: null });
     ended?.();
     if (!f.fainted) f.play?.('Idle', { loop: true });
   }, script(scene));
@@ -76,10 +78,11 @@ const PICTURE_ROOM = 1.25;
 /**
  * The fighter as it looks now, on a sheet of its own: to break it into pieces, or to draw on its body alone ('source-atop').
  * @param {number} zoom  the sheet's px for each px of the arena
+ * @param {HTMLCanvasElement} [canvas]  a sheet to draw it on again @param {number} [half]  half the sheet's side, px of the arena
  * @returns {{ canvas: HTMLCanvasElement, x: number, y: number, size: number }}  where the sheet, a square, goes in the arena
  */
-export function pictureOf(b, f, zoom) {
-  const at = middleOf(f), half = f.bodyH * PICTURE_ROOM, canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), { alpha } = f;
+export function pictureOf(b, f, zoom, canvas = document.createElement('canvas'), half = f.bodyH * PICTURE_ROOM) {
+  const at = middleOf(f), ctx = canvas.getContext('2d'), { alpha } = f;
   canvas.width = canvas.height = Math.ceil(half * 2 * zoom);
   ctx.scale(zoom, zoom);   // (one px of the sheet's own drawing: one of the arena's)
   ctx.save();
@@ -151,7 +154,7 @@ export function drawBolt(ctx, a, c, rgb, width, seed, k = 1, jag = 0.13) {
 const isOrigin = f => /ORIGIN/.test(f.name);
 
 /** The new form's name over it. */
-export function nameIt(b, f) { b.text?.(f.x, f.y - (f.z || 0) - (f.bodyH || 30) - 12, `${f.name}!`, { kind: 'status', color: '#d8c8ff', life: 70 }); }
+export function nameIt(b, f, text = `${f.name}!`) { b.text?.(f.x, f.y - (f.z || 0) - (f.bodyH || 30) - 12, text, { kind: 'status', color: '#d8c8ff', life: 70 }); }
 
 /** Its roar: three rings of this colour ([r, g, b]) run out from behind it over the air, one after another. */
 export function roarRings(b, f, rgb) {
