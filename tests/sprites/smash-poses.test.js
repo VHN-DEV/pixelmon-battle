@@ -1,5 +1,5 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
-// braixen-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js) beside the sprite they join:
+// braixen-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -20,7 +20,8 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Decidueye stands with its wings shut about it, and spreads them wide; sinking into its shadow there is little of it;
 // Blastoise draws itself into its shell, and turns cartwheels with all its limbs out; Chandelure is half its arms: they fold up under it, reach out
 // full length, and hang or strike far under the ground's line it floats over, as deep as the fourth number; it dwindles away as it vanishes, and hops down off its arms.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30]; // prettier-ignore
+// Blaziken curls up as it leaps and rolls, and its fastest blows are a blur, or its foot is hidden in the fire on it.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -52,13 +53,20 @@ const LOOKS = [
   ['the skin of Blastoise', '0009-0004', 'baked2/0009-0004s', SIZES_BLASTOISE],
   ['Mega Blastoise', '0009m', 'baked2/0009ms', SIZES_BLASTOISE],
   ['shiny Mega Blastoise', '0009m', 'baked2/shiny/0009ms', SIZES_BLASTOISE],
+  ['Blaziken', '0257', 'baked2/0257s', SIZES_BLAZIKEN],
+  ['shiny Blaziken', '0257', 'baked2/shiny/0257s', SIZES_BLAZIKEN],
+  ['female Blaziken', '0257-f', 'baked2/0257-fs', SIZES_BLAZIKEN],
+  ['shiny female Blaziken', '0257-f', 'baked2/shiny/0257-fs', SIZES_BLAZIKEN],
+  ['Alternate Blaziken', '0257-0002', 'baked2/0257-0002s', SIZES_BLAZIKEN],
+  ['Mega Blaziken', '0257m', 'baked2/0257ms', SIZES_BLAZIKEN],
+  ['shiny Mega Blaziken', '0257m', 'baked2/shiny/0257ms', SIZES_BLAZIKEN],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
 function idleOf(dex, folder) {
   const { Idle } = table[dex].anims, isShiny = folder.includes('shiny'), own = publicFile('assets/sprites', dex, Idle.file);
   // (some species of the site come baked only: Mega Blastoise)
-  const sheet = isShiny || !fs.existsSync(own) ? readPng(publicFile('baked2', isShiny ? 'shiny' : '', dex, 'Idle.png')) : bakeSheet(readPng(own), Idle.w, Idle.h);
+  const sheet = isShiny || !fs.existsSync(own) ? readPng(publicFile('baked2', isShiny ? 'shiny' : '', dex, Idle.file.replace('-Anim', ''))) : bakeSheet(readPng(own), Idle.w, Idle.h);
   const colours = new Set();
   for (let o = 0; o < sheet.data.length; o += 4) if (sheet.data[o + 3]) colours.add(sheet.data.subarray(o, o + 3).join());
   return { colours, size: SIDE_ROWS.map((row) => pixels(sheet, Idle, row, 0, colours).length) };

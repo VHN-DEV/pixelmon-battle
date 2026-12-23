@@ -198,12 +198,13 @@ function pmdSprite(dex) {
 function bakedSprite(dex, table) {
   const species = JSON.parse(fs.readFileSync(path.join(ROOT, table), 'utf8'))[dex], outline = OUTLINE.join();
   const markers = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/${dex}.json`), 'utf8'));
+  const fileOf = (anim) => species.anims[anim].file.replace('-Anim.png', ''); // (some are kept under another name: v2Idle)
   const pmdSheet = (anim) => {
-    const pmd = readPng(path.join(ROOT, `public/baked2/${dex}/${anim}.png`));
+    const pmd = readPng(path.join(ROOT, `public/baked2/${dex}/${fileOf(anim)}.png`));
     for (let o = 0; o < pmd.data.length; o += 4) if (pmd.data.subarray(o, o + 3).join() === outline) pmd.data[o + 3] = 0;
     return pmd;
   };
-  return { species, table: species.anims, pmdSheet, pmdMarkers: (anim) => markers[anim] };
+  return { species, table: species.anims, pmdSheet, pmdMarkers: (anim) => markers[fileOf(anim)] };
 }
 
 /** `count` frames of a PMD anim: its blow on the pose's (`hit`), those before and after it spread evenly. */

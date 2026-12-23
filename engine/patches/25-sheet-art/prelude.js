@@ -28,6 +28,10 @@ const PB_EXTRA_POSES = {
   '0009': '0009s', // Blastoise: tools/sprites/blastoise-smash.js
   '0009-0004': '0009-0004s', // its skin
   '0009m': '0009ms', // Mega Blastoise
+  '0257': '0257s', // Blaziken: tools/sprites/blaziken-smash.js
+  '0257-f': '0257-fs', // its female
+  '0257-0002': '0257-0002s', // Alternate Blaziken
+  '0257m': '0257ms', // Mega Blaziken
 };
 
 /**
