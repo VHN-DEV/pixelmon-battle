@@ -215,6 +215,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Đánh thường chỉ ra vài đòn trong trận thử | Máy chọn đòn khắc hệ đối thủ (thử với hệ Thường thì toàn đòn Giác Đấu). Cho đối thủ một hệ trung tính với mọi đòn rồi mới đếm |
 | `Sucker Punch` luôn báo hỏng khi chụp | Nó chỉ trúng khi đối thủ đang ra đòn: cho đối thủ bắt đầu một chiêu trước |
 | Lửa của loài có lửa không phải màu cam (Chandelure) | Mảnh cắt đổi sang tím rồi cho cháy bằng `pbFlame: 'purple'`. `pbTfPuffs`, `pbFireBlastBurst` nhận thêm màu. Chỗ lửa cam do engine vẽ (vòng lửa giữ mục tiêu của Fire Spin): cho nó cháy bằng ngọn lửa `ghostly`, nhận màu cam mà vẽ ra tím (`pbChTrap`) |
+| Bản shiny có lửa khác màu (Chandelure: thân cam, chiêu vẫn tím) | Cắt thêm atlas `-shiny` chỉ đổi màu các mảnh là lửa (`BURNS`), để mọi màu lửa của mỗi bản vào một bảng (`PB_CH_FIRES`), chọn theo `user.rkShiny`. Chiêu của engine thì bọc lại để đổi cả ngọn lửa, quầng sáng, tia lửa và đèn (`pbChInItsColour`) |
+| `chup-chieu.js` chụp ra hình cũ của chiêu | Gọi chiêu bằng mã pool thì công cụ lấy chiêu gốc của engine. Gọi bằng tên chiêu Pokémon đang mang, hoặc dùng `so-chieu.js` |
 | Bức tường lửa (Heat Wave) vỡ thành từng cụm khi ghép bằng mảnh của sheet | Xếp các bầu nhiên liệu đứng sát nhau dọc theo cung (`pbChDrawFuel`), lửa sống tự liền thành tường. 2.5D không có lửa sống (`ctx.fuel` trống) thì mới vẽ mảnh |
 | Vòng sáng vẽ nét mảnh của sheet phóng to thành các nét đứt | Giữ cỡ gần 1, để các khung của nó tự nở ra |
 | Test tư thế báo cánh tay dài thò dưới mặt đất | Đúng là hình vẽ như vậy. Giá trị thứ tư của khoảng cỡ trong `smash-poses.test.js` là mức thấp nhất cho riêng loài đó |

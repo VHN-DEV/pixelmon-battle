@@ -6,26 +6,26 @@ const pbChTips = (f, i) => pbLsHold(f, 'HeadFire', i < 12 ? Math.floor(i / 4) : 
 /* ------------------------------------------------------------------------------------------------------------ Fire Blast */
 
 function* pbChFireBlast(b, user, target, move, { glow }) {
-  const e = pbFkSize(user), TIP = 12, GATHER = 50, SPEED = 4.4, REACH = 200, radius = 11 * e;
+  const e = pbFkSize(user), TIP = 12, GATHER = 50, SPEED = 4.4, REACH = 200, radius = 11 * e, fire = pbChFire(user);
   const ball = { grow: 0, at: null, way: pbLmAngle(user, target), gone: 0 };
   const flame = (raised) => pbLmOrbAtMouth(user, ball.way, radius * ball.grow, raised);
-  const packed = pbChVisual(b, {
+  const packed = fire.visual(b, {
     layer: 'top',
     draw: (ctx, t, age, { blast }) => {
       if (ball.at || ball.grow <= 0.02 || user.hidden) return;
       const at = flame(true);
-      glow(ctx, at.x, at.y, radius * 3 * ball.grow, PB_CH_GLOW, 0.7);
+      glow(ctx, at.x, at.y, radius * 3 * ball.grow, fire.glow, 0.7);
       pbFxPieceAt(ctx, pbFxFrame(blast.ball, t, 4), at, (radius / 16) * ball.grow * (1 + 0.05 * Math.sin(t * 0.6)), { flip: Math.cos(ball.way) < 0 });
     },
   });
-  const star = pbChVisual(b, {
+  const star = fire.visual(b, {
     layer: 'top',
     owner: 'arena',
     // (as the sheet draws it: burning, it would lose its shape; the fire is what it trails)
     draw: (ctx, t, age, { blast }) => {
       if (!ball.at) return;
       const size = e * Math.min(1.15, 0.5 + ball.gone / 45);
-      glow(ctx, ball.at.x, ball.at.y, 46 * size, PB_CH_GLOW, 0.6);
+      glow(ctx, ball.at.x, ball.at.y, 46 * size, fire.glow, 0.6);
       pbFxPieceAt(ctx, pbFxFrame(blast.star, t, 3), ball.at, size, pbFxToward(ball.way));
     },
   });
@@ -38,7 +38,7 @@ function* pbChFireBlast(b, user, target, move, { glow }) {
       pbChTips(user, i);
       if (i >= TIP) {
         ball.grow = pbLmChargeGrowth(i - TIP, GATHER - TIP);
-        pbLmInflow(b, flame(true), PB_CH_STOPS.ghost, { near: 18, far: 40, size: [1, PB_FLAME_SPARK] });
+        pbLmInflow(b, flame(true), fire.stops, { near: 18, far: 40, size: [1, PB_FLAME_SPARK] });
       }
       b.dimT = 0.42 * ball.grow;
       b.shakeAdd(0.005 + 0.02 * ball.grow);
@@ -59,7 +59,7 @@ function* pbChFireBlast(b, user, target, move, { glow }) {
       ball.at.y += Math.sin(ball.way) * SPEED;
       ball.gone += SPEED;
       hasReached = pbLmCanHit(target) && pbLmDistance(ball.at, pbLmBody(target)) < target.radius + 10;
-      pbChPuffs(b, ball.at, ball.way + Math.PI, 4, { speed: 1.8, spread: 18 * e, size: [1.8, 3.6], layer: 'ground' });
+      pbChPuffs(b, fire, ball.at, ball.way + Math.PI, 4, { speed: 1.8, spread: 18 * e, size: [1.8, 3.6], layer: 'ground' });
       b.dimT = 0.15; // (the dark would dull it)
       yield;
     }
@@ -67,13 +67,13 @@ function* pbChFireBlast(b, user, target, move, { glow }) {
     const at = hasReached ? pbLmBody(target) : { ...ball.at }, ground = hasReached ? target.y : at.y + 10;
     star.dead = true;
     b.sfx('lt36mc_fb_blast', 1.2, at.x);
-    b.flash([206, 160, 255], 0.34, 8);
+    b.flash(fire.light, 0.34, 8);
     b.punch(0.32);
     b.shakeAdd(1.6);
     const isStruck = hasReached && b.hit(user, target, move, { frac: 1, kb: 3.6, kbAng: ball.way, hitstop: 18, shake: 1.4, punch: 0.3, fx: 'fire', impact: true, burst: false, light: 0.3, launch: 2.8, status: { s: 'brn', p: 0.1 } });
-    pbChBurst(b, 'blast.breaking', at, { k: e, ticks: 4, grow: 0.5, ...pbFxToward(ball.way) });
-    pbFireBlastBurst(b, at, ground, glow, { glowing: PB_CH_GLOW, embers: PB_CH_STOPS.ghost, styles: PB_CH_STYLES });
-    pbChPlume(b, at.x, ground, e * PB_CH_FINE);
+    fire.burst(b, 'blast.breaking', at, { k: e, ticks: 4, grow: 0.5, ...pbFxToward(ball.way) });
+    pbFireBlastBurst(b, at, ground, glow, { glowing: fire.glow, embers: fire.stops, styles: fire.styles });
+    pbChPlume(b, fire, at.x, ground, e * PB_CH_FINE);
     b.decals.scorch(at.x, ground, 22);
     b.decals.crater(at.x, ground, 10);
     b.fireAt(at.x, ground, 36);
@@ -113,13 +113,13 @@ function pbChTrap(b, user, target, trap) {
 }
 
 function* pbChFireSpin(b, user, target, move, { trap }) {
-  const e = pbFkSize(user) * PB_CH_FINE, GATHER = 22, RUN = 16, whirl = { frame: null, at: null, size: 1, alpha: 1 };
+  const e = pbFkSize(user) * PB_CH_FINE, GATHER = 22, RUN = 16, whirl = { frame: null, at: null, size: 1, alpha: 1 }, fire = pbChFire(user);
   let facing = pbLmAngle(user, target);
   const drawWhirl = (draw, alpha) => (ctx, t, age, fx) =>
     whirl.frame !== null && draw(ctx, fx.whirl.fire[whirl.frame], whirl.at || { x: user.x, y: user.y - user.z + 3 * e }, e * whirl.size, { alpha: alpha * whirl.alpha });
   const visuals = [
-    pbChVisual(b, { layer: 'top', pbFlame: 'purple', draw: drawWhirl(pbFxFireAt, 1) }),
-    pbChVisual(b, { layer: 'top', draw: drawWhirl(pbFxPieceAt, 0.5) }),
+    fire.visual(b, { layer: 'top', pbFlame: fire.flame, draw: drawWhirl(pbFxFireAt, 1) }),
+    fire.visual(b, { layer: 'top', draw: drawWhirl(pbFxPieceAt, 0.5) }),
   ];
   try {
     // It tips upside down and whirls like a rotor, and fire whirls up round it...
@@ -129,7 +129,7 @@ function* pbChFireSpin(b, user, target, move, { trap }) {
       facing = pbLmTurnTo(user, target, facing, 0.3);
       pbLsHold(user, 'RotorSpin', i < 6 ? Math.floor(i / 3) : 2 + (Math.floor(i / 2) % 6));
       if (i >= 6) whirl.frame = Math.min(2, Math.floor((i - 6) / 5));
-      pbLmInflow(b, pbTfMiddle(user), PB_CH_STOPS.ghost, { near: 16, far: 30, size: [1, PB_FLAME_SPARK] });
+      pbLmInflow(b, pbTfMiddle(user), fire.stops, { near: 16, far: 30, size: [1, PB_FLAME_SPARK] });
       yield;
     }
     // ... and runs across to the target.
@@ -141,7 +141,7 @@ function* pbChFireSpin(b, user, target, move, { trap }) {
       if (pbLmCanHit(target)) Object.assign(to, { x: target.x, y: target.y - target.z + 3 });
       pbLsHold(user, 'RotorSpin', i < 10 ? 2 + (Math.floor(i / 2) % 6) : i < 13 ? 8 : 9);
       Object.assign(whirl, { at: { x: pbLmLerp(from.x, to.x, u), y: pbLmLerp(from.y, to.y, u) }, frame: 2 + (Math.floor(i / 3) % 2), size: pbLmLerp(1, size, u) });
-      pbChPuffs(b, whirl.at, facing + Math.PI, 2, { speed: 1.6, spread: 14 * e, rise: 0.8 });
+      pbChPuffs(b, fire, whirl.at, facing + Math.PI, 2, { speed: 1.6, spread: 14 * e, rise: 0.8 });
       yield;
     }
     if (!pbLmCanHit(target) || pbLmDistance(user, target) > move.range[1] * 1.25) b.miss(target, move);
@@ -149,8 +149,8 @@ function* pbChFireSpin(b, user, target, move, { trap }) {
       const isHeld = target.trap31 || (b.rk && (target.trapYTB || target.rkTrap?.kind === 'whirl' || b.tick < (target.rkFsFree || 0)));
       if (!isHeld) {
         b.sfx('ag31mc_fs_wrap', 0.9, target.x);
-        pbChTrap(b, user, target, trap);
-        pbLmSay(b, target, `${target.name} IS TRAPPED IN THE FIRE!`, '#c79bff');
+        (user.rkShiny ? trap : pbChTrap)(b, user, target, trap);
+        pbLmSay(b, target, `${target.name} IS TRAPPED IN THE FIRE!`, fire.word);
       }
     }
     // it closes round it and goes over into the fire that holds it
@@ -176,17 +176,17 @@ const PB_CH_WAVES = [
 ];
 
 function* pbChHeatWave(b, user, target, move) {
-  const e = pbFkSize(user), GATHER = 30, FAR = 240, walls = [];
+  const e = pbFkSize(user), GATHER = 30, FAR = 240, walls = [], fire = pbChFire(user);
   let facing = pbLmAngle(user, target), landed = 0;
   /** A wall of fire leaves it. */
   const send = (wave) => {
     const wall = { ...wave, r: user.radius + 6, from: { x: user.x, y: user.y }, way: facing, hasPassed: false };
     walls.push(wall);
-    wall.visual = pbChVisual(b, {
+    wall.visual = fire.visual(b, {
       layer: 'depth',
       y: () => wall.from.y + Math.sin(wall.way) * wall.r + 1,
       owner: 'arena',
-      pbFlame: 'purple',
+      pbFlame: fire.flame,
       draw(ctx, t, age, { wave: { ground } }) {
         if (wall.r >= FAR) return;
         // tongue beside tongue along its arc, the middle ones the highest; it burns down as it runs out
@@ -195,13 +195,13 @@ function* pbChHeatWave(b, user, target, move) {
         for (let n = 0; n <= tongues; n++) {
           const u = n / tongues - 0.5, way = wall.way + u * wall.span, r = size * (1.15 - Math.abs(u)) * (0.75 + 0.5 * pbLmNoise(n + Math.floor(t / 5) * 7));
           const at = { x: wall.from.x + Math.cos(way) * wall.r, y: wall.from.y + Math.sin(way) * wall.r * 0.85 + 2 };
-          if (ctx.fuel) pbChDrawFuel(ctx, { x: at.x, y: at.y - 9 * r }, 6.5 * r, -Math.PI / 2, 1.9);
+          if (ctx.fuel) pbChDrawFuel(ctx, fire, { x: at.x, y: at.y - 9 * r }, 6.5 * r, -Math.PI / 2, 1.9);
           else pbFxPieceAt(ctx, ground[2], at, 0.4 * r); // (no living flames in the 3D view)
         }
       },
     });
-    pbChVisual(b, { layer: 'depth', y: () => wall.from.y + 1, owner: 'arena', pbFlame: 'purple', life: 16, draw: (ctx, t, age, fx) => pbFxFireAt(ctx, pbFxFrame(fx.wave.ground, age, 4), wall.from, e * PB_CH_FINE * wave.high) });
-    pbChRing(b, user);
+    fire.visual(b, { layer: 'depth', y: () => wall.from.y + 1, owner: 'arena', pbFlame: fire.flame, life: 16, draw: (ctx, t, age, fx) => pbFxFireAt(ctx, pbFxFrame(fx.wave.ground, age, 4), wall.from, e * PB_CH_FINE * wave.high) });
+    pbChRing(b, user, fire, 'ring.heat');
     b.sfx('flame_start', 0.8, user.x, 1.2 - wave.high * 0.4);
     b.sfx('wave', 0.5, user.x, 1.2 - wave.high * 0.3);
     b.decals.scorch(user.x, user.y + 1, 9 * wave.high);
@@ -213,7 +213,7 @@ function* pbChHeatWave(b, user, target, move) {
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
       pbLsHold(user, 'PulseOpen', i < 8 ? 0 : 1);
-      pbLmInflow(b, pbTfMiddle(user), PB_CH_STOPS.ghost, { near: 18, far: 42, size: [1, PB_FLAME_SPARK] });
+      pbLmInflow(b, pbTfMiddle(user), fire.stops, { near: 18, far: 42, size: [1, PB_FLAME_SPARK] });
       b.dimT = 0.25 * (i / GATHER);
       yield;
     }
@@ -237,8 +237,8 @@ function* pbChHeatWave(b, user, target, move) {
         const dealt = b.hit(user, target, move, { kbAng: wall.way, fx: 'fire', burst: false, status: { s: 'brn', p: 0.1 }, ...wall.blow });
         if (!dealt) continue;
         landed++;
-        pbChSpikes(b, target.x, target.y, e * wall.high, { flip: Math.cos(wall.way) < 0 });
-        pbChPuffs(b, pbLmBody(target), wall.way, 8 * wall.high, { speed: 1.8, spread: 9 });
+        pbChSpikes(b, fire, target.x, target.y, e * wall.high, { flip: Math.cos(wall.way) < 0 });
+        pbChPuffs(b, fire, pbLmBody(target), wall.way, 8 * wall.high, { speed: 1.8, spread: 9 });
       }
       yield;
     }
@@ -329,7 +329,7 @@ function* pbChMysticalFire(b, user, target, move, { glow }) {
       b.flash([250, 150, 220], 0.26, 6);
       b.sfx('st27pb_mystic_flare', 1, target.x);
       b.decals.scorch(target.x, target.y + 1, 9 * e);
-      pbChPlume(b, target.x, target.y, e * 0.62, 7, 'pink');
+      pbChPlume(b, PB_CH_FIRES.rosy, target.x, target.y, e * 0.62, 7);
       for (let n = 0; n < 6; n++) pbTfPuffs(b, at, (n / 6) * Math.PI * 2, 3, { speed: 1.6, spread: 5, size: [3, 5], life: [16, 26], fire: 'pink', stops: PB_CH_STOPS.rose });
       pbLmSparks(b, at, PB_CH_STOPS.rose, 14);
       if (!target.fainted) pbLmStage(b, target, 'spa', -1, 'SP. ATK');
@@ -349,14 +349,14 @@ function* pbChMysticalFire(b, user, target, move, { glow }) {
 /* ------------------------------------------------------------------------------------------------------------ Hyper Beam */
 
 function* pbChHyperBeam(b, user, target, move, helpers) {
-  const e = pbFkSize(user), radius = 13 * e, size = e * 1.5, LIGHT = [250, 214, 250], PINK = [226, 120, 240];
+  const e = pbFkSize(user), radius = 13 * e, size = e * 1.5, fire = pbChFire(user), lit = fire.beam;
   yield* pbBlShoots(b, user, target, move, helpers, {
     from: ({ orb, facing, fired }) => pbLmOrbAtMouth(user, facing, radius * (fired ? 1 : orb), true),
     gather: 86,
     fire: 64,
-    orb: { colors: { halo: PINK, rim: LIGHT, core: [255, 255, 255] }, radius },
+    orb: { colors: { halo: lit.glow, rim: lit.light, core: [255, 255, 255] }, radius },
     width: 22 * e,
-    stops: PB_CH_STOPS.rose,
+    stops: lit.stops,
     pose: ['Charge'],
     hold: () => {},
     gatherSfx: [['beam_charge', 1, 0.8]],
@@ -368,14 +368,14 @@ function* pbChHyperBeam(b, user, target, move, helpers) {
       b.shakeAdd(0.02 * orb);
     },
     drawOrb: (ctx, p, r, t) => {
-      if (r < 0.5 || !PB_CH_FX.ready) return;
-      helpers.glow(ctx, p.x, p.y, r * 2.6, PINK, 0.7);
-      pbFxPieceAt(ctx, pbFxFrame(PB_CH_FX.blast.ball, t, 3), p, (r * (1 + 0.05 * Math.sin(t * 0.8))) / 16, { angle: t * 0.25 });
+      if (r < 0.5 || !fire.fx.ready) return;
+      helpers.glow(ctx, p.x, p.y, r * 2.6, lit.glow, 0.7);
+      pbFxPieceAt(ctx, pbFxFrame(fire.fx.blast.ball, t, 3), p, (r * (1 + 0.05 * Math.sin(t * 0.8))) / 16, { angle: t * 0.25 });
     },
     drawBeam: (ctx, from, to, t, { tail }) => {
-      if (!PB_CH_FX.ready) return;
-      const { start, body, end } = PB_CH_FX.beam, beat = Math.sin(t * 0.9), way = pbLmAngle(from, to), far = pbLmDistance(from, to);
-      for (let at = 0; at < far; at += 16 * e) helpers.glow(ctx, from.x + Math.cos(way) * at, from.y + Math.sin(way) * at, 30 * e, PINK, 0.22);
+      if (!fire.fx.ready) return;
+      const { start, body, end } = fire.fx.beam, beat = Math.sin(t * 0.9), way = pbLmAngle(from, to), far = pbLmDistance(from, to);
+      for (let at = 0; at < far; at += 16 * e) helpers.glow(ctx, from.x + Math.cos(way) * at, from.y + Math.sin(way) * at, 30 * e, lit.glow, 0.22);
       pbFxBeam(ctx, from, to, size, { body: body[0], sy: 2.1 + 0.2 * beat, alpha: 0.45 });
       pbFxBeam(ctx, from, to, size, { body: body[0], sy: 1.6 + 0.12 * beat });
       pbFxBeam(ctx, from, to, size, { start: tail ? null : start[0], end: end[0], sy: 1 + 0.08 * beat, endScale: 1.2 + 0.1 * beat });
@@ -393,16 +393,16 @@ function* pbChHyperBeam(b, user, target, move, helpers) {
       pbLsHold(user, 'HeadRoll', tail ? 7 : 1 + (Math.floor(i / 2) % 6));
       if (tail) return;
       if (i < 30) pbLmStep(b, user, ang + Math.PI, 1.2 * 0.93 ** i);
-      if (i % 2 === 0) pbLmSparks(b, end, PB_CH_STOPS.rose, 3, [1.5, 4.5]);
+      if (i % 2 === 0) pbLmSparks(b, end, lit.stops, 3, [1.5, 4.5]);
       if (len > 10 && i % 3 === 0) b.decals.scorch(user.x + Math.cos(ang) * len * b.vrng.range(0.2, 1), user.y + Math.sin(ang) * len * b.vrng.range(0.2, 1), 4 * e);
       b.shakeAdd(0.07);
     },
     strikes(state, isFirst) {
       const at = pbLmBody(target);
-      pbChBurst(b, 'round.fire', at, { k: e * (isFirst ? 2 : 1.3), ticks: 3, grow: 0.5 });
+      fire.burst(b, 'round.fire', at, { k: e * (isFirst ? 2 : 1.3), ticks: 3, grow: 0.5 });
       if (!isFirst) return;
-      helpers.slam(b, target.x, target.y, 1.5, { ang: state.ang, sfx: false, ringCol: '#f3d2ff' });
-      b.flash(LIGHT, 0.3, 7);
+      helpers.slam(b, target.x, target.y, 1.5, { ang: state.ang, sfx: false, ringCol: lit.ring });
+      b.flash(lit.light, 0.3, 7);
       b.sfx('explosion', 0.9, target.x);
     },
   });

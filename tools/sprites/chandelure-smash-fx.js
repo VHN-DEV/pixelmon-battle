@@ -4,7 +4,7 @@
 //   plume    fire breaking out of the ground (Flare Blitz); spikes: tongues of it shooting up (Temper Flare)
 //   ember    a ball of ghost fire in flight, and jet: what bursts out of the end of its arm (its basic attacks); arc: a swing's
 //   whirl    a whirl of fire, rising (Fire Spin); wave: fire rolling over the ground (Heat Wave)
-//   ring     a ring of its power opening (Heat Wave, Night Shade, its body thrown open)
+//   ring     a ring of its power opening (Night Shade, its body thrown open), and one of its heat (Heat Wave)
 //   crown    the flame on its head bursting (Overheat, its basic attack upwards)
 //   curls    air curling off it as it drills through it, and bow: the air bowing before it (Flame Charge, Flare Blitz)
 //   mystic   a swirl of rosy fire, and it bursting (Mystical Fire)
@@ -18,9 +18,10 @@
 // The sheet draws them as large as its Chandelure: they are cut down as that is, but for those drawn larger than on it (plume, whirl, wave,
 // bloom, room): the moves draw them smaller instead, so that their pixels do not show large.
 //
-//   public/assets/fx/chandelure-smash.png and public/assets/fx/chandelure-smash.json
+//   public/assets/fx/chandelure-smash.png and public/assets/fx/chandelure-smash.json, and chandelure-smash-shiny.png and .json: the same
+//   with the fire of the shiny, whose flames are orange
 //
-// Run from the repository root: node tools/sprites/chandelure-smash-fx.js   (it writes both again each time)
+// Run from the repository root: node tools/sprites/chandelure-smash-fx.js   (it writes them again each time)
 const { cutPiece, middle, onGround, writeAtlas } = require('./smash-fx');
 const { smashSheet } = require('./smash-poses');
 
@@ -45,6 +46,14 @@ const BLAST = {
 const SHADOW = { '46,49,146': '34,16,62', '128,0,104': '66,28,122', '176,24,176': '112,52,190', '81,159,238': '150,84,226', '248,136,248': '190,130,246', '255,0,255': '170,90,240', '139,191,244': '206,160,250', '192,242,250': '232,208,255' }; // prettier-ignore
 const CURLS = { '148,167,234': '170,110,246', '185,255,255': '236,214,255', '128,95,241': '120,60,220', '63,63,63': null, '0,0,0': null };
 const NO_LINE = { '0,0,0': null, '1,1,1': null };
+/** The violet of its fire to the orange of the shiny's: the bands of patch 33's fire, and between them. */
+const SHINY = {
+  '84,28,164': '206,48,12', '106,40,196': '226,62,14', '120,60,220': '236,80,18', '140,66,236': '248,102,20', '150,74,246': '255,118,24', '170,98,250': '255,150,36', '170,110,246': '255,156,38', '176,104,250': '255,156,38',
+  '190,126,255': '255,184,48', '214,166,255': '255,214,98', '226,190,255': '255,234,138', '236,214,255': '255,242,180', '240,226,255': '255,248,206', '248,240,255': '255,253,232',
+  '182,90,211': '255,150,36', '238,186,248': '255,226,120', '249,242,249': '255,253,232', // (the beam's)
+}; // prettier-ignore
+/** The pieces that are its fire; the rest is of the night, and the shiny's too. */
+const BURNS = ['blast', 'plume', 'spikes', 'ember', 'jet', 'arc', 'side', 'round', 'whirl', 'wave', 'ring.heat', 'crown', 'curls', 'bow', 'beam'];
 
 /** Held at the middle of its left or of its right edge. */
 const leftEnd = ([x, y, , h]) => [x, y + h / 2];
@@ -52,6 +61,8 @@ const rightEnd = ([x, y, w, h]) => [x + w, y + h / 2];
 const cut = (boxes, pivot, how = {}) => ({ boxes, pivot, ...how });
 /** On the line the sheet's beam lies on, at x. */
 const onBeam = (x) => () => [x, 3392];
+
+const RING = cut([[249, 481, 58, 60], [313, 481, 58, 58], [381, 481, 58, 60], [449, 478, 60, 66], [522, 478, 62, 68], [602, 476, 65, 72], [681, 474, 71, 75]], middle, { only: ['99,41,147', '145,73,203'], recolour: { '99,41,147': '106,40,196', '145,73,203': '176,104,250' } }); // prettier-ignore
 
 const PIECES = {
   blast: {
@@ -68,7 +79,7 @@ const PIECES = {
   round: { fire: cut([[2185, 2963, 42, 35], [2236, 2960, 45, 40], [2288, 2960, 47, 42], [2344, 2959, 45, 44], [2398, 2959, 44, 44]], middle, { recolour: FIRE }) },
   whirl: { fire: cut([[304, 2644, 48, 23], [365, 2621, 63, 46], [442, 2596, 62, 71], [519, 2589, 62, 78], [596, 2563, 62, 104], [675, 2562, 62, 62]], onGround, { recolour: FIRE, scale: 1 }) },
   wave: { ground: cut([[2189, 2842, 58, 11], [2258, 2834, 76, 19], [2346, 2808, 88, 45], [2446, 2798, 96, 55]], onGround, { recolour: FIRE, scale: 1 }) },
-  ring: { power: cut([[249, 481, 58, 60], [313, 481, 58, 58], [381, 481, 58, 60], [449, 478, 60, 66], [522, 478, 62, 68], [602, 476, 65, 72], [681, 474, 71, 75]], middle, { only: ['99,41,147', '145,73,203'], recolour: { '99,41,147': '106,40,196', '145,73,203': '176,104,250' } }) },
+  ring: { power: RING, heat: RING },
   crown: { fire: cut([180, 242, 304, 366, 428, 490, 552, 614, 676].map((x) => [x, 1339, 58, 39]), onGround, { recolour: FIRE }) },
   curls: { air: cut([[664, 3475, 73, 52], [764, 3467, 71, 58], [853, 3477, 74, 48]], rightEnd, { recolour: CURLS }) },
   bow: { air: cut([[686, 717, 44, 72]], rightEnd, { recolour: FIRE }) },
@@ -92,13 +103,15 @@ const PIECES = {
   here: { flash: cut([[462, 1935, 11, 18], [481, 1932, 17, 25], [505, 1927, 26, 37]], middle) },
 }; // prettier-ignore
 
-const cuts = Object.entries(PIECES).flatMap(([effect, parts]) =>
+const cutAll = (isShiny) => Object.entries(PIECES).flatMap(([effect, parts]) =>
   Object.entries(parts).flatMap(([part, { boxes, pivot, only, recolour = {}, scale = SCALE }]) => {
+    const isOrange = isShiny && (BURNS.includes(effect) || BURNS.includes(`${effect}.${part}`));
     const pixel = (x, y) => {
       const own = at(x, y), colour = own in recolour ? recolour[own] : own;
-      return own !== BACKGROUND && (!only || only.includes(own)) && colour && colour.split(',').map(Number);
+      return own !== BACKGROUND && (!only || only.includes(own)) && colour && ((isOrange && SHINY[colour]) || colour).split(',').map(Number);
     };
     return boxes.map((box) => ({ effect, part, ...cutPiece([box, pivot], pixel, scale) }));
   }),
 );
-writeAtlas('chandelure-smash', cuts);
+writeAtlas('chandelure-smash', cutAll(false));
+writeAtlas('chandelure-smash-shiny', cutAll(true));

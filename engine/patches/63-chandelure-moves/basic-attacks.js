@@ -3,7 +3,7 @@
 
 /** An effect of the sheet's as it strikes: draw(ctx, age, fx), `after` so many ticks of the pose `anim`, for `life` ticks. */
 function pbChStrikeFx(b, f, anim, after, life, draw, more) {
-  pbChVisual(b, {
+  pbChFire(f).visual(b, {
     layer: 'top',
     life: after + life,
     ...more,
