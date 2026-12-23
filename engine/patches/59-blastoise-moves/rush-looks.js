@@ -152,6 +152,7 @@ function* pbBlCloaked(b, user, target, move, helpers, { size, ...how }) {
     },
     over: (ctx, t, fx, { power, facing, isFlying }) => {
       if (isFlying) pbBlDrawCone(ctx, pbTfMiddle(user), facing, user.bodyH * 0.66 * size, { ...PB_BL_WAVE, alpha: power }, t);
+      else if (size > 1) pbFxPieceAt(ctx, pbFxFrame(fx.band.water, t, 2), pbTfMiddle(user), k * 0.66 * power, { flip: Math.cos(facing) < 0, alpha: power }); // (a great cloak winds itself round it first)
     },
     ...how,
   });

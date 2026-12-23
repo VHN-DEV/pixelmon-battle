@@ -119,11 +119,15 @@ function pbBlDrops(b, at, count, { way = null, speed = [1.2, 3.4], spread = 0.8,
   }
 }
 
-/** Water breaking on the target it has struck: the sheet's ring of foam, drops and a puddle, `size` strong. */
+/**
+ * Water breaking on the target it has struck: the sheet's ring of foam, drops and a puddle, `size` strong. A stronger one has more rings and
+ * splashes, not larger ones: blown up, their pixels would be coarser than the Pokémon's.
+ */
 function pbBlStrikes(b, target, size = 1) {
-  const k = Math.min(1.6, target.bodyH / 30), at = pbLmBody(target);
-  pbBlBurst(b, 'burst.foam', at, { from: 1, k: k * 0.9 * size, ticks: 4, grow: 0.5 });
-  pbBlBurst(b, 'splash.water', { x: target.x, y: target.y + 2 }, { k: k * size, ticks: 6, grow: 0.5 });
+  const k = Math.min(1.6, target.bodyH / 30), at = pbLmBody(target), one = Math.min(0.85, k * size * 0.8), isGreat = k * size > 1.2;
+  pbBlBurst(b, 'burst.foam', at, { from: 1, k: one, ticks: 4, grow: 0.5 });
+  if (isGreat) for (const [x, y, from] of [[-0.42, -0.3, 2], [0.4, -0.38, 0], [-0.3, 0.36, 0], [0.44, 0.26, 2]]) pbBlBurst(b, 'burst.foam', { x: at.x + x * target.bodyH, y: at.y + y * target.bodyH }, { from, k: one * 0.8, ticks: 4, grow: 0.5 }); // prettier-ignore
+  for (const side of isGreat ? [-1, 1] : [0]) pbBlBurst(b, 'splash.water', { x: target.x + side * target.radius, y: target.y + 2 }, { k: one, ticks: 6, grow: 0.5, flip: side < 0 });
   pbBlDrops(b, at, Math.round(16 * size), { speed: [1.6, 4.4] });
   b.wet(target.x, target.y + 1, 11 * k * size);
   b.sfx('splash', 0.8, target.x, 0.9);

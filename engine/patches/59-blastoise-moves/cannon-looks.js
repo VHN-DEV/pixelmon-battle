@@ -371,7 +371,7 @@ function* pbBlWaterSpout(b, user, target, move) {
       spout.high = Math.max(0, spout.high - 9);
       spout.wide = Math.max(0.3, spout.wide - 0.02);
       if (spout.high) pbMtHold(user, 'CannonsUp', 1 + (Math.floor(i / 3) % 2));
-      else if (user.anim === 'CannonsUp') pbTfRest(user);
+      else pbMtHold(user, 'Bellow', 4 + (Math.floor(i / 4) % 4)); // (it roars as they come down)
       spout.power = 0;
       for (const ball of balls) {
         if (++ball.fell !== FALLS) continue;
@@ -535,7 +535,9 @@ function* pbBlWaterPledge(b, user, target, move) {
     const isUnder = pbLmCanHit(target) && pbLmDistance(target, at) < 60;
     if (!isUnder) b.miss(target, move);
     else {
-      pbBlGeyser(b, { x: target.x, y: target.y + 3 }, Math.max(k * 0.8, (target.bodyH * 1.7) / 63));
+      // the greatest is as high as the target; round a large one there are three, or their pixels would show
+      const high = Math.max(k * 0.8, (target.bodyH * 1.7) / 63);
+      for (const [side, size] of high > 1.1 ? [[-0.8, 0.95], [0.8, 0.95], [0, 1.2]] : [[0, high]]) pbBlGeyser(b, { x: target.x + side * target.radius, y: target.y + 3 }, size); // prettier-ignore
       b.sfx('rb9_water_whoomp', 1, target.x, 0.8);
       const dealt = b.hit(user, target, move, { frac: 1, kb: 0.6, kbAng: facing, hitstop: 12, shake: 0.9, punch: 0.2, fx: 'water' });
       if (dealt > 0) {
@@ -543,8 +545,10 @@ function* pbBlWaterPledge(b, user, target, move) {
         if (!target.flies && !(target.frozen > 0)) Object.assign(target, { vz: 5.2, z: Math.max(target.z, 1) });
       }
     }
-    pbTfRest(user);
-    for (let i = 0; i < 22; i++) yield;
+    for (let i = 0; i < 22; i++) {
+      if (i === 10) pbTfRest(user);
+      yield;
+    }
   } finally {
     user.freezeFrame = null;
   }
