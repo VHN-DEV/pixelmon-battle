@@ -14,6 +14,8 @@ const ENGINE = {
   document: { createElement: canvas },
   v0: { steam: [], fire: [] },
   PB_HEAT: 2,
+  PB_SOAK: { shields: 3 },
+  pbSoakFloor() {},
   PB_FIRE_UP: { x: 0, y: -1 },
   pbPacked: () => 0,
   pbCellHash: () => 0.5,

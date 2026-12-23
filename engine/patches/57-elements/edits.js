@@ -13,6 +13,8 @@ module.exports = [
     find: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95)',
     replace: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95),pbWatchScorches(this)',
   },
+  // Mud: whoever wades through it walks slower, led by the computer or by hand.
+  { find: '*(a.status==="par"?.5:1);function j_t(a)', replace: '*(a.status==="par"?.5:1)*pbMudSlows(a);function j_t(a)' },
   // The winds: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
   { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),this.callouts[this.doubles?' },
   { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s);if(e?.rodAt9!=null' },

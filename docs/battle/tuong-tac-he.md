@@ -34,7 +34,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Đòn mạnh phá đá, phá băng | Có | Thùng gỗ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
 | Gió dập lửa nhỏ, thổi lửa lớn lan ra | Có (bước 5) | Có (bước 5) |
-| Bùn | Chưa | Chưa |
+| Nước làm nhão đất | Có, chỗ đất trống (bước 6) | Có, trên sân đất và cát (bước 6) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -65,7 +65,14 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Chỉ là hình: khói, hơi nước và bụi bay theo gió; mặt nước (vũng nước, hồ) gợn sóng chạy xuôi gió.
 - Chiêu bị ngắt giữa chừng thì không có gió; đánh trượt thì gió vẫn thổi.
 
-**Bước 6. Đất nhão.** Sàn đất hay cát ngấm nhiều nước thành bùn: đi chậm hơn, để lại dấu chân, khô dần. Pokémon bay và hệ Nước, hệ Đất không bị chậm.
+**Bước 6. Đất nhão. Xong ngày 23/12/2026** (`mud.js` trong patch 57). Đổi luật:
+- Mọi chiêu Nước làm ướt sàn theo lượng nước; Surf làm ướt đẫm mọi chỗ nó đi qua. Đất trống hay cát đủ ướt thì thành bùn; gạch, đá, gỗ và chỗ có cỏ thì không.
+- Đi bộ trong bùn chậm hơn, nhiều nhất 30%, cả khi máy điều khiển lẫn khi tự lái. Lướt và né không chậm. Pokémon bay hay lơ lửng, hệ Nước và hệ Đất không bị chậm.
+- Bùn tự khô: sau Surf khoảng 12 giây thì đi lại bình thường. Lửa làm khô ngay chỗ nó cháy, Băng làm bùn đông cứng.
+- Cỏ ướt cần nhiều lửa hơn mới cháy, ướt đẫm thì gấp 4.
+- Hình (chỉ góc nhìn 2D): mặt bùn sần, bóng khi còn ướt, dấu chân lớn nhỏ theo cỡ Pokémon, bùn bắn lên khi bước; bãi biển là cát ướt màu cát.
+
+**Đã xong cả 6 bước.** Các đề xuất ở mục 5 chờ người dùng chọn.
 
 ## 5. Đề xuất thêm, chờ người dùng chọn
 

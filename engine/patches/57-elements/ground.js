@@ -1,6 +1,6 @@
 // Engine patch 57-elements: moves act on the arena, and on what other moves have left on it, as real matter does
 // (docs/battle/tuong-tac-he.md). This file tells what is there each time an element reaches the floor; the others answer: the water of
-// a wave (patch 09, floor-water.js), the wooden crates (crates.js), what grows there (blaze.js).
+// a wave (patch 09, floor-water.js), the wooden crates (crates.js), what grows there (blaze.js), and the ground itself (mud.js).
 //
 // How much of it comes decides what happens, never the mere touch: radius (how far it reaches, battle units) times part (how much of a
 // move this is: a stream comes as many small touches).
@@ -16,6 +16,7 @@
  */
 function pbReachGround(b, x, y, radius, type, part = 1) {
   if (type !== 'water') b.pbFlood?.touch(x, y, radius, type, part);
+  pbSoakFloor(b, x, y, radius, type, part);
   pbReachCrates(b, x, y, radius, type, part);
   pbReachPlants(b, x, y, radius, type, part);
 }

@@ -99,7 +99,7 @@ class PbBlaze {
       was = warm.get(key),
       heat = Math.max(0, (was?.heat || 0) - settles * (b.tick - (was?.at || 0))) + PB_HEAT * radius * part;
     warm.set(key, { heat, at: b.tick });
-    if (heat < lights || fires.length >= most || !this.canBurn(x, y)) return;
+    if (heat < lights * (1 + PB_SOAK.shields * (b.pbSoak?.at(x, y) || 0)) || fires.length >= most || !this.canBurn(x, y)) return;
     this.light(x, y, Y(radius * spreads, ...size));
   }
 

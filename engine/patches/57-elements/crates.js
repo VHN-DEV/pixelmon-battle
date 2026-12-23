@@ -199,6 +199,8 @@ class PbCargo {
       { ox, oy, ux, uy, nx, ny, half } = wave.wave14,
       { near, leastHigh } = PB_CARGO;
     if (S.h < leastHigh) return;
+    pbSoakBehind(b, wave.wave14, this.ranTo ?? S.s, S.s);
+    this.ranTo = S.s;
     /** How far across the wave a spot (so wide) is that its front is at, or null for one that it is not. */
     const acrossAt = ({ x, y }, wide = 0) => {
       const dx = x - ox,

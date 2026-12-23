@@ -14,6 +14,8 @@ const ENGINE = {
   document: { createElement: canvas },
   v0: { steam: [], fire: [] },
   PB_HEAT: 2,
+  PB_SOAK: { shields: 3 },
+  pbSoakFloor() {},
   PB_FIRE_UP: { x: 0, y: -1 },
   pbPacked: () => 0,
   pbCellHash: () => 0.5,
@@ -99,6 +101,15 @@ test('enough water puts it out', () => {
   pbReachGround(b, 100, 100, 26, 'water');
   b.run(1);
   assert.equal(b.pbBlaze.fires.length, 0);
+});
+
+test('wet grass takes far more fire', () => {
+  const b = arenaWith();
+  b.pbSoak = { at: () => 1 };
+  pbReachGround(b, 100, 100, 36, 'fire');
+  assert.equal(b.pbBlaze.fires.length, 0);
+  pbReachGround(b, 100, 100, 36, 'fire');
+  assert.equal(b.pbBlaze.fires.length, 1);
 });
 
 test('Grassy Terrain burns on any floor, and a fire eats it up', () => {
