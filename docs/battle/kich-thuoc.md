@@ -46,9 +46,9 @@ Cho phép lệch 25%, đo trước khi sửa. 77 loài và 3 chim Galar có dòn
 - **G-Max:** số của cả 10 dạng trùng biểu đồ, nhưng game không vẽ con nào quá 20 m. Vì vậy 8 dạng từ 24 đến 75 m cao bằng nhau, chỉ Gengar (20 m) và Butterfree (17 m) đúng cỡ.
 - **Totem:** Raticate Alola 1,4 m và Marowak Alola 1,7 m lớn có chủ ý, không so.
 
-Xem hình từng con đáng ngờ thì có 28 dạng lệch thật: 8 dạng đã sửa, 20 dạng chờ duyệt.
+Xem hình từng con đáng ngờ thì có 28 dạng lệch thật. Đã sửa hết theo biểu đồ, làm hai đợt.
 
-**Đã sửa theo biểu đồ cùng ngày:**
+**Đợt 1, 8 dạng quá to:**
 
 | Pokémon | Trước khi sửa | Biểu đồ, cũng là cỡ hiện tại | Số trong `heights.js` |
 | --- | --- | --- | --- |
@@ -63,9 +63,9 @@ Xem hình từng con đáng ngờ thì có 28 dạng lệch thật: 8 dạng đ�
 
 Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega Gyarados cao 5,9 m, biểu đồ 5,15 m, lệch 14% nên giữ nguyên.
 
-**Chờ duyệt.** Exeggutor Alola to hơn biểu đồ. 19 dạng còn lại nhỏ hơn hình 3D quá 20% ở cả ba hướng nhìn trước, chếch và ngang (tính gộp cao và dài). Tauros Paldea Blaze và Aqua lệch ít hơn, thêm vào để bốn dạng Tauros cao bằng nhau.
+**Đợt 2 (24/12/2026).** Exeggutor Alola quá to. 19 dạng khác nhỏ hơn hình 3D quá 20% ở cả ba hướng nhìn trước, chếch và ngang (tính gộp cao và dài). Tauros Paldea Blaze và Aqua lệch ít hơn, thêm vào để bốn dạng Tauros cao bằng nhau. Tinkaton cũng được chỉnh lên đúng biểu đồ để không thấp hơn Tinkatuff.
 
-| Pokémon | Game, nhìn ngang | Biểu đồ | Số trong `heights.js` nếu sửa |
+| Pokémon | Trước khi sửa | Biểu đồ, cũng là cỡ hiện tại | Số trong `heights.js` |
 | --- | --- | --- | --- |
 | Exeggutor Alola | 10,0 m | 7,6 m (Pokédex 10,9 m) | 10,9 → 8,3 |
 | Linoone, Linoone Galar | 0,25 m | 0,5 m | 0,5 → 1 |
@@ -87,7 +87,10 @@ Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega
 | Drednaw | 0,79 m | 1 m | 1 → 1,27 |
 | Mawile | 0,46 m | 0,6 m | 0,6 → 0,78 |
 | Tinkatuff | 0,53 m | 0,7 m | 0,7 → 0,92 |
+| Tinkaton | 0,62 m | 0,7 m | 0,7 → 0,79 |
 | Mudkip | 0,3 m | 0,4 m | 0,4 → 0,53 |
+
+Con cái và các màu khác theo cùng số, riêng Camerupt đổi màu là 2,56. Mega Mawile và Mega Camerupt vốn đã khớp nên giữ nguyên.
 
 Số khác nhau nhưng không phải lỗi:
 
