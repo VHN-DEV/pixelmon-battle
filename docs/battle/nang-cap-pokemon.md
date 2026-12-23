@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo và Talonflame (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Pikachu, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame và Pikachu (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Fennekin, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -58,7 +58,7 @@ Xem kỹ hình trước khi đặt tên chiêu. Hàng "xoáy thân" của Lugia 
 
 ## 4. Tư thế
 
-Mẫu: `tools/sprites/lugia-smash.js` (một sheet), `mewtwo-smash.js` (ba sheet, có skin vẽ riêng) và `talonflame-smash.js` (loài của web, sheet tô màu phẳng khác PMD). Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt. Phần chung (cắt, xếp hướng, viền, ghi file) nằm ở `tools/sprites/smash-poses.js`.
+Mẫu: `tools/sprites/lugia-smash.js` (một sheet), `mewtwo-smash.js` (ba sheet, có skin vẽ riêng), `talonflame-smash.js` (loài của web, sheet tô màu phẳng khác PMD) và `pikachu-smash.js` (dạng chỉ khác chóp đuôi: vẽ lại đúng phần đó). Chép thành file mới cho loài mới, rồi sửa bảng khung, bảng `POSES`, màu nền và màu mắt. Phần chung (cắt, xếp hướng, viền, ghi file) nằm ở `tools/sprites/smash-poses.js`.
 
 - **Nơi lưu:** một dex riêng có đuôi `s` (`0249s`), gồm `public/baked2/<dex>s/<Tư thế>.png`, `public/baked2/<dex>s.json` (điểm đầu, tay, bóng), bản `shiny/`, và bảng khung trong `public/adventure/anims.json` (loài của `species.json`) hoặc `public/assets/sprites/anims.json` (loài của web).
 - **Nối vào loài:** thêm một dòng trong `PB_EXTRA_POSES` ở `engine/patches/25-sheet-art/prelude.js`. Từ đó chiêu gọi được `f.play('TênTưThế')`.
@@ -66,7 +66,8 @@ Mẫu: `tools/sprites/lugia-smash.js` (một sheet), `mewtwo-smash.js` (ba sheet
 - **Màu:** sheet dùng màu PMD bị làm tròn xuống bội số của 8. `lugia-smash-colours.js` học bảng màu bằng cách so từng điểm ảnh của hình PMD thường với hình shiny hoặc Shadow. Cách này chỉ đúng khi các bản đó vẽ giống nhau từng điểm ảnh; công cụ báo lỗi nếu khác kích thước.
 - **Sheet tô màu phẳng, không theo PMD** (Talonflame): lập bảng đổi từng màu sang màu PMD. Màu nào PMD tô hai sắc sáng tối thì chọn sắc theo điểm ảnh bên cạnh (`shaded`).
 - **Viền:** engine vẽ viền 1 px quanh thân. Không viền quanh vệt, nước, băng, đất. Vệt mờ của cú đánh vẽ cùng màu với thân thì khai báo ở `smear` của hàng đó.
-- **Điểm đầu** phải nằm ở mỏ hoặc miệng trong **mọi** khung, vì lửa và tia bắn ra từ đó. Khung nhắm mắt, há mỏ hay nhìn từ sau lưng dễ bị dò nhầm sang cánh hoặc đuôi, nên xem lại từng khung.
+- **Điểm đầu** phải nằm ở mỏ hoặc miệng trong **mọi** khung, vì lửa và tia bắn ra từ đó. Khung nhắm mắt, há mỏ hay nhìn từ sau lưng dễ bị dò nhầm sang cánh hoặc đuôi, nên xem lại từng khung. Chiêu mọc ra từ chỗ khác (quả cầu trên chóp đuôi của Pikachu) thì thêm điểm mốc riêng (`tail`) và đọc bằng `user.pt('tail')`; dạng không có tư thế sẽ không có điểm này.
+- **Không chạy hai công cụ cắt tư thế cùng lúc.** Chúng cùng ghi lại hai file `anims.json`, chạy chồng nhau là hỏng bảng.
 - **Đang bay hay đang đứng:** chỉ đặt `flying` khi hình PMD của loài vẽ sẵn thân cao hơn mặt đất. Talonflame thì engine tự nâng lên, đặt thêm sẽ bay quá cao. Khung vẽ chân duỗi thẳng chỉ hợp lúc đứng, nên chiêu dùng được ở cả hai nơi cần hai khung (`pbTfHold`).
 - **Cỡ thật:** tư thế mới dùng chung cỡ của loài trong `engine/patches/02-mon-size/heights.js`. Đừng thêm dex có đuôi `s` vào đó. Nếu khung của sheet vẽ to hoặc nhỏ hơn PMD thì chỉnh lúc cắt, nếu không Pokémon sẽ phình ra rồi co lại mỗi khi đổi dáng. Khung bay cỡ lớn và khung xoắn mình của Lugia vẽ to gấp rưỡi: `shrink` trong `tools/sprites/sheets.js` thu chúng lại theo `LARGE_SCALE` (0,7). Cách đo: so chiều dài từ đầu đến đuôi và số điểm ảnh thân với Hover/Idle cùng hướng. Nhớ cả hình thân nằm trong tấm hiệu ứng (`spin`), không chỉ tấm tư thế. Sheet của Mewtwo vẽ cao 52 px, PMD 31 px, nên mọi tư thế thu theo đúng một tỉ lệ (`SCALE`). `tests/sprites/smash-poses.test.js` so từng khung với Idle để bắt lỗi phình, co và lệch chân: loài mới thêm test như vậy.
 - **Mega và dạng khác** dùng chung hàm chiêu với bản thường, nên tư thế phải cùng tên, cùng số khung và đánh trúng ở cùng một khung (`tools/sprites/mewtwo-megas.js`). Tư thế nào không có hình thì chạy tư thế thay (`PB_MT_STAND_INS`).
@@ -116,20 +117,22 @@ Các lựa chọn của một đòn:
 | `air`, `ground` | Chỉ dùng khi đang bay, hoặc khi đang đứng |
 | `up` | Ưu tiên khi đối thủ ở cao hơn |
 | `push` | Ưu tiên khi chiêu kế tiếp cần khoảng cách |
-| `reach` | Tầm đánh riêng, đánh tại chỗ. Đừng để xa hơn hẳn các đòn khác: máy sẽ luôn chọn nó trước khi kịp áp sát. Quả cầu lửa nhỏ của Talonflame để 95 thì bị vậy, 60 mới đều |
+| `reach` | Tầm đánh riêng, đánh tại chỗ. Đừng để xa hơn hẳn các đòn khác: máy sẽ luôn chọn nó trước khi kịp áp sát. Quả cầu lửa nhỏ của Talonflame để 95 thì bị vậy, 60 mới đều. Tia điện nhảy của Pikachu cũng 60 |
 | `effect` | Hiệu ứng thêm lúc trúng (băng, gió…) |
 | `starts` | Hiệu ứng chạy từ lúc bắt đầu đòn (lửa phụt sau lưng, quả cầu bay đi) |
 | `fx`, `sfx`, `cat` | Kiểu tia lửa, âm thanh, vật lý hay đặc biệt |
 
-`reach` đặt cạnh `strikes` là tầm chung của loài (mặc định 60, Talonflame nhỏ nên 40). `quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh. Cú đánh nhanh có sẵn của engine (tên "Tackle" trong thống kê) cũng dùng các đòn này khi với tới (`pbBaJab`).
+`reach` đặt cạnh `strikes` là tầm chung của loài (mặc định 60, Talonflame nhỏ nên 40, Pikachu 34). Tầm ngắn không sao: `pbBaStand` cho nó đứng sát hơn trước đối thủ khổng lồ, có test giữ điều đó. `quick` là tư thế cho lúc né và lao tới. Máy tự quyết định lúc đánh: áp sát thì thỉnh thoảng đánh kể cả khi chiêu đã sẵn sàng, đang hồi chiêu thì lao vào đánh. Cú đánh nhanh có sẵn của engine (tên "Tackle" trong thống kê) cũng dùng các đòn này khi với tới (`pbBaJab`).
 
 ## 7. Hiệu ứng riêng và chiêu mới
 
 ### Hiệu ứng riêng cho chiêu có sẵn
 
-Mẫu: `engine/patches/54-mewtwo-moves/` và `55-talonflame-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới: lập bảng của nó, rồi thêm một dòng `PB_OWN_LOOKS['<4 số đầu của dex>'] = <bảng>`.
+Mẫu: `engine/patches/54-mewtwo-moves/`, `55-talonflame-moves/` và `56-pikachu-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới: lập bảng của nó, rồi thêm một dòng `PB_OWN_LOOKS['<4 số đầu của dex>'] = <bảng>`.
 
 - **Diễn trên chiêu gốc, hoặc viết lại.** Chiêu gốc đã hợp (luồng lửa, cơn gió) thì để nó chạy bằng `plain` và chỉ thay tư thế, thêm mảnh của sheet: `pbTfActed`, kèm `<hàm>.pbOwnSize = false` để patch 39 vẫn chỉnh cỡ phần engine vẽ. Không hợp thì viết lại cả chiêu.
+- **Nhiều chiêu cần diễn thì lập bảng**, đừng viết từng hàm: `PB_PK_ACTS` trong `56-pikachu-moves/acted-looks.js` ghi, cho mỗi lần chiêu gốc đổi dáng, tư thế và khung nào của sheet thay vào. Gần 60 chiêu của Pikachu chỉ tốn mỗi chiêu một dòng.
+- **Lao tới đánh:** dùng lại `pbTfRush` (patch 55, có `runs` cho con chạy dưới đất) và `pbMtCloseIn` (patch 54).
 - **Mạnh đúng như cũ.** Test so sát thương và tác dụng với chiêu gốc của engine, rồi cho mọi skin và Mega chạy trọn từng chiêu. Phần chung của test ở `tests/browser/duels.js`, mẫu là `tests/patches/talonflame-moves.test.js`. Chiêu đổi sức mạnh theo tình huống phải thử cả hai trường hợp (Temper Flare mạnh gấp đôi sau khi chiêu trước hỏng).
 - **Phải có ảnh cũ và mới** của từng chiêu (`so-chieu.js`), vì đây là đổi hình của chiêu có sẵn.
 - **Đối chiếu với anime.** WikiDex có ảnh từng chiêu theo tập (`Archivo:EP1135 Mewtwo usando …`), tra được qua API của nó. Bulbapedia và Fandom chặn đọc tự động.
@@ -188,10 +191,15 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Ảnh so sánh bị nháy trắng che mất hiệu ứng | Do chiêu trúng hệ yếu. `so-chieu.js` cho đối thủ thành hệ Lửa để tránh |
 | Giằng co hay không tuỳ ai bắn trước | Đã sửa trong patch 04: độ lệch giữa hai tia đo từ cả hai phía, lấy số nhỏ hơn |
 | Hiệu ứng đẹp trên sân sáng nhưng hỏng trên sân tối | Chụp lại các chiêu lửa và gió trên sân nền nâu, không chỉ sân cỏ |
+| Lửa hoặc điện vẽ bằng `pbDrawFire` bị xỉn màu hổ phách | Màn hình đang tối đi (`b.dimT`), và `ctx.globalAlpha` không có tác dụng với hàm này. Cho `b.dimT = 0` lúc lao đi, độ trong suốt ghi thẳng vào bảng màu |
+| Thanh ảnh kéo dài và thân hiện cùng lúc khi trúng đòn | Lúc trúng, trận đứng hình vài tick. Cho vệt kéo dài chỉ sống vài lần vẽ và ẩn thân (`user.alpha = 0`) đúng những tick đó |
+| Dáng của Counter và Mirror Coat không đổi | Luật xếp hạng cho nó đứng chờ bằng dáng của engine, chỉ khi bị đánh mới gọi tới chiêu. Muốn chụp thì phải cho đối thủ đánh nó một đòn |
 | Lửa phụt ra từ cánh | Điểm đầu của khung đó sai (mục 4) |
 | `royale-auto`, `field-change`, `map-data` rớt khi chạy nhiều nhóm test cùng lúc | Máy quá tải: `royale-auto` đợi theo khung hình, hai test kia vốn chạy lâu. Chạy riêng từng file trước khi kết luận là lỗi |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
+
+**Hàng của sheet Pikachu không dùng.** Intro, Damage, các hàng Stand và Crouch (PMD đã có), các khung vẽ lặp lại, khung bị hỏng của lần thắng thứ hai, tranh cỡ lớn, vệt kéo dài dựng đứng (là vệt nằm ngang xoay đi), ván lướt sóng màu hồng (Surf của engine có ván riêng).
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 
