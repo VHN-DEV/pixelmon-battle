@@ -143,6 +143,11 @@ html #detail .pager button:disabled { opacity: .35; }
 html .teamhead button.penbtn { flex: none; width: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 10px; clip-path: none; color: var(--muted); }
 html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
 .teamhead.on h2 { color: var(--sel, var(--accent)); }
+/* the 🎲 of your team: only its picture where the heading's line is short (a phone held sideways, a narrow one), beside the pen */
+@media (max-width: 380px), (min-width: 760px) and (max-height: 500px) {
+  html #builder #randomBtn { flex: none; width: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 10px; clip-path: none; font-size: 18px; }
+  #randomBtn span { display: none; }
+}
 .team li img.helditem { top: 32px; }   /* (under the × on its corner) */
 .stage.steering { touch-action: none; }
 /* before a battle (map-select.js): the map wheel, then the map it stopped on with your Pokémon to pick from. On a sideways phone

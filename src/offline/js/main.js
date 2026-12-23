@@ -54,7 +54,7 @@ const REACH = { close: 'Close', mid: 'Mid range', long: 'Long range' };
 const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 const LEVELS = ['Dễ', 'Thường', 'Vừa', 'Khó', 'Rất khó'];
 const megaLabel = (p, alt) => (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega');
-const pick = (list, n) => [...list].sort(() => Math.random() - 0.5).slice(0, n);
+const pick = (list, n) => [...list].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, x]) => x);   // (a random comparator would favour the front of the list)
 let toastT;
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); };
 const shake = e => { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); };
@@ -280,7 +280,7 @@ const wants3d = () => !NO3D && set.view !== '2d' && set.format !== 'dbl' && !man
 /** Every map the battle may be fought on. A battle field (field.js) is for 2D with two sides facing, not a Free-for-all. */
 const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wants3d() && set.format !== 'ffa'));
 let editing = null, peeking = null, usage = {};
-const movesOf = k => team.moves[k] ||= legalMoves(k, []);
+const movesOf = k => team.moves[k] ||= legalMoves(k, INFO[k].defaults);   // (topped up to four: Magikarp's defaults are one move)
 // The team the list on the right fills: -1 yours, else a custom bot team's number (Tự chọn: the pen on a team's heading picks it)
 let target = -1;
 const targetMons = () => target < 0 ? team.mons : set.bots[target].mons;
@@ -339,6 +339,35 @@ function removeMon(k) {
   toast(`Đã bỏ ${INFO[k].name} khỏi đội.`);
   editing === k ? closeDetail() : drawBuilder();
 }
+// Random picks, the bots' and yours: from everyone the builder lists, Asterra / PMD species too, though not one of those that can still
+// evolve (a ranked bot brings fully evolved ones). A 3D view picked: not one without a 3D model (flat), which would turn it 2D
+const canDraw = k => !(INFO[k].adv && INFO[k].nfe) && !(wants3d() && INFO[k].flat);
+/** A Monotype team's type: one its picks share, else one at random that enough Pokémon have. @param {string[]} mons @returns {string} */
+const drawType = mons => R.sharedTypes(mons)[0]
+  || pick(Object.keys(TC).filter(t => BASES.filter(k => FAM[k].some(m => canDraw(m) && INFO[m].types.includes(t))).length >= 9), 1)[0];
+/**
+ * A team's picks, filled up with random Pokémon (each in one of its forms, at random).
+ * @param {number} size  how many the team brings
+ * @param {string[]} have  its picks
+ * @param {Set<string>} used  the Pokémon (BASE) already in a team; those drawn join it
+ * @param {?string} type  Monotype: the type they all have
+ * @returns {string[]}
+ */
+function drawMons(size, have, used, type) {
+  const formsOf = k => FAM[k].filter(m => canDraw(m) && (!type || INFO[m].types.includes(type)));
+  const drawn = pick(BASES.filter(k => !used.has(k) && formsOf(k).length), Math.max(0, size - have.length));
+  for (const k of drawn) used.add(k);
+  return [...have, ...drawn.map(k => pick(formsOf(k), 1)[0])];
+}
+/** The 🎲 button: fills your team's empty places at random; a full team, or picks of no one type in Monotype, are drawn anew. */
+function randomTeam() {
+  const mono = set.format === 'mono';
+  if (team.mons.length >= SIZE || (mono && !R.sharedTypes(team.mons).length)) Object.assign(team, { mons: [], items: {}, stone: {}, shiny: {}, skin: {} });
+  const others = botTeamsShown() ? botNames(set.format).flatMap((_, i) => set.bots[i].mons) : [];
+  team.mons = drawMons(SIZE, team.mons, new Set([...team.mons, ...others].map(k => BASE[k])), mono ? drawType(team.mons) : null);
+  drawBuilder();
+}
+$('randomBtn').onclick = randomTeam;
 // a member takes another of its forms: the same place, held item and shiny; its moves where the form has them; its stone and skin were the old form's
 function swapMon(k, m) {
   team.mons[team.mons.indexOf(k)] = m;
@@ -1025,17 +1054,12 @@ async function startBattle() {
   if (fmt === 'royale') return openRoyale();
   $('findBtn').disabled = true; $('findBtn').textContent = 'Đang tải trận…';
   const E = await enginePromise;
-  // the bots pick from everyone the builder lists, Asterra / PMD species too, though not one of those that can still evolve (a ranked
-  // bot brings fully evolved ones); no one twice in a battle. A 3D view picked: not one without a 3D model (flat), which would turn it 2D
-  // custom bot teams: their picks go in first (none of yours), the empty places at random; Monotype fills with a type the picks share
-  // (by Pokémon, BASE: one of its forms at random, of the Monotype's type)
+  // custom bot teams: their picks go in first (none of yours), the empty places at random (drawMons), no one twice in a battle;
+  // Monotype fills with a type the picks share
   const picks = i => botTeamsShown() ? set.bots[i].mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k])) : [];
   const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)].map(k => BASE[k] || k)), p0 = picks(line.allies);
-  const view3d = wants3d(), ok = k => !(INFO[k].adv && INFO[k].nfe) && !(view3d && INFO[k].flat), POOL = BASES.filter(k => FAM[k].some(ok));
-  const monoType = fmt === 'mono' ? (p0.length && INFO[p0[0]].types.find(t => p0.every(k => INFO[k].types.includes(t)))) || pick(Object.keys(TC).filter(t => POOL.filter(k => FAM[k].some(m => ok(m) && INFO[m].types.includes(t))).length >= 9), 1)[0] : null;
-  const formsOf = k => FAM[k].filter(m => ok(m) && (!monoType || INFO[m].types.includes(monoType)));
-  const take = (n, have = []) => { const out = [...have]; for (const k of pick(POOL.filter(k => !used.has(k) && formsOf(k).length), POOL.length)) if (out.length < n) { out.push(pick(formsOf(k), 1)[0]); used.add(k); } return out; };
-  const fill = (i, n) => take(n, picks(i).slice(0, n));
+  const view3d = wants3d(), monoType = fmt === 'mono' ? drawType(p0) : null;
+  const fill = (i, n) => drawMons(n, picks(i).slice(0, n), used, monoType);
   const others = TRAINERS.filter(t => t.key !== myTrainer());
   const mine = [0, 1, 2].map(i => botTeamsShown() && others.find(t => t.key === set.bots[i].trainer)), rest = pick(others.filter(t => !mine.includes(t)), 3);
   const trainers = mine.map(t => t || rest.shift());
