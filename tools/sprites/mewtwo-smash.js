@@ -9,7 +9,7 @@
 //   the poses' table: public/adventure/anims.json, 0150s and 0150-0003s
 //
 // How the poses are laid out and baked: smash-poses.js. The sheets draw Mewtwo 52 px tall, PMD 31: every pose is cut down by one SCALE,
-// so Mewtwo neither swells nor shrinks as it goes from one to the other (tests/sprites/mewtwo-poses.test.js), and takes PMD's colours.
+// so Mewtwo neither swells nor shrinks as it goes from one to the other (tests/sprites/smash-poses.test.js), and takes PMD's colours.
 //
 // Run from the repository root: node tools/sprites/mewtwo-smash.js   (it writes all of the above again each time)
 const { SHEETS, EYE, SHADOW_BODY, shadowColour, posesOf, pmdSprite } = require('./mewtwo-smash-sheets');

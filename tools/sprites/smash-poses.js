@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
 const { enlarge } = require('./posing');
-const { editJson, shrink } = require('./sheets');
+const { shrink, writeJsonEntry } = require('./sheets');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUTLINE = [26, 16, 24];
@@ -180,11 +180,12 @@ function recolour(img, colours) {
 }
 
 /**
- * Writes looks' sheets and markers under public/baked2 (a shiny one's in shiny/) and their tables of frames in the Adventure's anims.json.
+ * Writes looks' sheets and markers under public/baked2 (a shiny one's in shiny/) and their tables of frames.
  * @param {{dex: string, shiny?: boolean, built: object[], colours?: Map<string, number[]>, species: object}[]} looks
  *   the dex they are kept under, its sheets (buildPose), what to recolour, and the table entry of the PMD sprite they join
+ * @param {string} [table]  the table their frames are written in: the Adventure's, or for a species of the site's own its table
  */
-function writeLooks(looks) {
+function writeLooks(looks, table = 'public/adventure/anims.json') {
   for (const { dex, shiny, built, colours } of looks) {
     const folder = path.join(ROOT, 'public/baked2', shiny ? 'shiny' : '', dex);
     fs.rmSync(folder, { recursive: true, force: true });
@@ -192,10 +193,8 @@ function writeLooks(looks) {
     for (const { name, img } of built) writePng(path.join(folder, `${name}.png`), colours ? recolour(img, colours) : img);
     fs.writeFileSync(`${folder}.json`, JSON.stringify(Object.fromEntries(built.map(({ name, markers }) => [name, markers]))));
   }
-  editJson(path.join(ROOT, 'public/adventure/anims.json'), (tables) => {
-    for (const { dex, built, species } of looks)
-      tables[dex] = { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) };
-  });
+  for (const { dex, built, species } of looks)
+    writeJsonEntry(path.join(ROOT, table), dex, { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) });
 }
 
-module.exports = { ROOT, smashSheet, cutPose, buildPose, recolour, writeLooks };
+module.exports = { ROOT, OUTLINE, smashSheet, cutPose, buildPose, recolour, writeLooks };

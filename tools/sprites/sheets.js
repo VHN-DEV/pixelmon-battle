@@ -79,6 +79,13 @@ function editJsonEntry(file, key, change) {
   fs.writeFileSync(file, text);
 }
 
+/** Writes one entry of a big table, in place where the table has it, at its end where not. */
+function writeJsonEntry(file, key, value) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (!text.includes(`"${key}":{`)) fs.writeFileSync(file, `${text.slice(0, -1)},"${key}":{}}`);
+  editJsonEntry(file, key, (entry) => Object.assign(entry, value));
+}
+
 /**
  * Lists an animation in a sheet folder's AnimData.xml (SpriteCollab's description of the sheets), replacing an older one of its name.
  * @param {{ w: number, h: number, durations: number[], rush?: number, hit?: number, ret?: number, copyOf?: string }} anim  as in anims.json
@@ -134,4 +141,4 @@ function shrink({ px, w, h }, scale) {
   return small;
 }
 
-module.exports = { ROWS, blankSheet, readMarkers, markerGrid, bakeSheet, shrink, editJson, editJsonEntry, addToAnimData };
+module.exports = { ROWS, blankSheet, readMarkers, markerGrid, bakeSheet, shrink, editJson, editJsonEntry, writeJsonEntry, addToAnimData };

@@ -1,6 +1,6 @@
-// Mewtwo's, Shadow Mewtwo's and their Mega Evolutions' poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js)
-// beside the sprite they join: the same colours, the same size in every frame, the feet on the same ground, so that Mewtwo neither swells,
-// shrinks nor drops as it goes from one to the other.
+// The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js) beside the sprite they join:
+// the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
+// it goes from one to the other.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -10,10 +10,11 @@ const { bakeSheet } = require('../../tools/sprites/sheets.js');
 
 const publicFile = (...parts) => path.join(__dirname, '../../public', ...parts);
 const readJson = (...parts) => JSON.parse(fs.readFileSync(publicFile(...parts), 'utf8'));
-const table = readJson('adventure/anims.json');
+const table = { ...readJson('assets/sprites/anims.json'), ...readJson('adventure/anims.json') };
 const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the sprite's own frames, but for those facing the viewer (ArmsOpen)
-// How many times Idle's pixels a frame may have: Mega Mewtwo X goes down on all fours to gather its power, Y's long tail streams behind it.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5]; // prettier-ignore
+// How many times Idle's pixels a frame may have: Mega Mewtwo X goes down on all fours to gather its power, Y's long tail streams behind it;
+// Talonflame spreads both wings at the viewer, and in one frame they are the blur of a blow.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -24,6 +25,8 @@ const LOOKS = [
   ['Mega Mewtwo Y', '0150-0002', 'baked2/0150-0002s', SIZES_Y],
   ['shiny Mega Mewtwo Y', '0150-0002', 'baked2/shiny/0150-0002s', SIZES_Y],
   ['Shadow Mega Mewtwo Y', '0150-0008', 'baked2/0150-0008s', SIZES_Y],
+  ['Talonflame', '0663', 'baked2/0663s', SIZES_BIRD],
+  ['shiny Talonflame', '0663', 'baked2/shiny/0663s', SIZES_BIRD],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
