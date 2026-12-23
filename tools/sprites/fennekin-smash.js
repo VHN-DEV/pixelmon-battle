@@ -1,4 +1,4 @@
-// Builds the poses Fennekin has for its basic attacks and its own looks of moves (engine patch 57-fennekin-moves) from XxAlexsmashxX's
+// Builds the poses Fennekin has for its basic attacks and its own looks of moves (engine patch 60-fennekin-moves) from XxAlexsmashxX's
 // Smash-style sheet "Fennekin" (deviantart.com/xxalexsmashxx; kept in docs/smash). Fennekin (0653) keeps its PMD sheets for everything
 // else; the engine adds these poses to them as it loads them (engine patch 25-sheet-art). How to do the same for another Pokémon:
 // docs/battle/nang-cap-pokemon.md.
@@ -55,7 +55,7 @@ const BRACED = row(811, [[1273, 788, 23, 22], [1305, 789, 23, 22], [1337, 788, 2
 
 const TWO = (count) => Array(count).fill(2);
 // Each pose sheet the engine gets (buildPose in smash-poses.js); `pmd`: the PMD sprite's anim its rows not drawn on the sheet show, its
-// blow on the pose's. The basic attacks' hits are in patch 57-fennekin-moves.
+// blow on the pose's. The basic attacks' hits are in patch 60-fennekin-moves.
 const POSES = {
   // basic attacks and quick moves
   Snap: { side: pick(SNAP, [0, 1, 2, 0]), ticks: [3, 4, 4, 3], hit: 1, pmd: 'Attack' },
