@@ -146,7 +146,7 @@ export async function spinForMap(maps) {
   // degrees clockwise; it stops with the arrow somewhere over the map's slice, not always its middle
   const from = -360 * Math.random(), to = 360 * TURNS - (target + 0.2 + 0.6 * Math.random()) * slice;
   let angle = from, under = -1, push = 0, tickedAt = 0, won = -1;
-  const draw = () => drawDisc(disc, maps, thumbs, wheel.clientWidth, won);
+  const draw = () => { if (wheel.clientWidth) drawDisc(disc, maps, thumbs, wheel.clientWidth, won); };   // (its pictures may load after it has closed)
   const show = () => {
     disc.style.transform = `rotate(${angle}deg)`;
     arrow.style.transform = `translateX(-50%) rotate(${-ARROW_PUSH * push}deg)`;
