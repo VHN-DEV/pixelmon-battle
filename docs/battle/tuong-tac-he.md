@@ -29,7 +29,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 |---|---|---|
 | Băng đóng băng nước | Có, thành tảng băng đứng lên được | Có, chỉ là hình (bước 1) |
 | Lửa làm tan băng, bốc hơi nước | Có | Có, chỉ là hình (bước 1) |
-| Lửa đốt cỏ, nước dập lửa | Có | Chưa |
+| Lửa đốt cỏ, nước dập lửa | Có, cùng một luật với sân thường (bước 4) | Có, trên sân có cỏ hay lá khô, đảo Battle Royale và Grassy Terrain (bước 4) |
 | Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
 | Đòn mạnh phá đá, phá băng | Có | Thùng gỗ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
@@ -51,7 +51,12 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Thùng gỗ trúng đủ lửa thì bắt cháy, cháy 5 giây rồi sụp thành than. Nước đủ nhiều thì dập được, ướt rồi thì khó cháy hơn. Lửa phun ngang qua cũng tính, từng ngụm lửa cộng dồn.
 - `ground.js` là chỗ chung: mỗi lần Lửa, Băng, Nước chạm sàn, nó báo cho nước trên sàn, thùng gỗ và các thứ của những bước sau.
 
-**Bước 4. Lửa trên cỏ và cây.** Sân thường có cỏ cũng bắt cháy như sân cỏ. Chiêu hệ Cỏ còn trên sàn (dây leo, cỏ, hạt giống) cháy khi gặp lửa. Sóng đi qua dập hết lửa trên đường.
+**Bước 4. Lửa trên cỏ và lá khô. Xong ngày 23/12/2026** (`blaze.js` trong patch 57). Đổi luật:
+- Cỏ và lá khô bắt cháy khi một chỗ nhận đủ lửa; cỏ tươi cần nhiều lửa hơn gỗ. Có ở các sân Wyndon, Route 103, Route 30, Bell Tower, Ilex Forest, đảo Battle Royale, và Grassy Terrain trên mọi sân. Sân cỏ của game chuyển sang dùng chung hệ này.
+- Lửa cháy từ giữa lan ra thành vòng, để lại tro; chỗ đã cháy không cháy lại. Nhiều nhất 10 đám cùng lúc.
+- Đứng trong lửa thì mất 1/16 máu mỗi giây và có thể bị bỏng (trên sân cỏ trước đây là mỗi 0,75 giây). Hệ Lửa và Pokémon bay không sao. Máy biết lao ra khỏi đám cháy.
+- Nước đủ nhiều thì dập được; Surf dập mọi đám lửa nó đi qua. Lửa làm Grassy Terrain mau tàn, và làm cháy thùng gỗ nằm trong đó; thùng đang cháy cũng làm cháy cỏ quanh nó.
+- Các chiêu Cỏ khác không để lại gì trên sàn nên không có gì để cháy.
 
 **Bước 5. Gió.** Gió mạnh thổi tắt lửa nhỏ nhưng làm lửa lớn lan theo chiều gió. Gió xua khói, sương, hơi độc; làm gợn mặt nước.
 
@@ -63,7 +68,7 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 |---|---|
 | Điện lan theo vũng nước, trúng cả những con đang đứng chung vũng | Nước dẫn điện. Sân nước của game đã cộng sát thương Điện cho mục tiêu đứng dưới nước |
 | Thời tiết góp phần: mưa làm vũng nước lâu khô và lửa mau tắt, nắng gắt thì ngược lại, tuyết làm nước đông | Engine đã có sẵn thời tiết |
-| Sóng cuốn trôi bẫy trên sàn (Spikes, Toxic Spikes, Stealth Rock) | Sóng đi sát mặt sàn |
+| Sóng cuốn trôi bẫy trên sàn (Spikes, Toxic Spikes, Stealth Rock), lửa đốt lưới Sticky Web | Sóng đi sát mặt sàn; tơ nhện bén lửa |
 | Phấn và hơi độc bén lửa thì bùng cháy | Chiêu Powder trong game gốc nổ khi gặp lửa |
 | Tường đá, tường băng chặn được sóng và lửa | Sân đá của game đã cho tảng đá chặn chiêu bắn xa |
 

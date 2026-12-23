@@ -153,7 +153,7 @@ export class FieldChange {
   begin() {
     const { b, field, visual } = this, { plan } = field.pitch;
     this.make(Infinity);
-    for (const fire of [...field.fires]) field.burnOut(fire);
+    for (const fire of field.b.pbBlaze?.fires || []) field.b.pbBlaze.end(fire);
     if (field.dirty) field.repaint();
     const pitch = pitchPicture(b, plan);
     this.next = this.lay('pool', this.made);

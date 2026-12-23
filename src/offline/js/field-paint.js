@@ -1,6 +1,6 @@
 // Draws a battle field's floor in the arena's pixel-art style: painted once into the arena's ground canvas (so the engine's own
 // craters, scorch marks and puddles land on top of it, as on any floor), again where a move changes it, plus what moves every frame
-// (glints on the ice, the lava's glow, grass fires; the water's surface is field-waves.js's). A picture arena keeps its picture: only
+// (glints on the ice, the lava's glow; the water's surface is field-waves.js's). A picture arena keeps its picture: only
 // what moves changed on its floor is painted over it (paintOnPicture). Used by field.js; the floor is field-grid.js's FieldGrid.
 import { GROUND } from '/offline/js/field-grid.js';
 
@@ -9,7 +9,6 @@ const EDGE_REACH_PX = 24;
 /** The stone curb drawn round the field's edge, px. */
 const CURB_PX = 3;
 /** A grass fire has one tongue of flame for this much of its area, px². */
-const FLAME_AREA_PX2 = 42;
 /** Water this deep (from the basin's shore, px) is painted darkest. */
 const DEEP_WATER_PX = 48;
 
@@ -281,15 +280,13 @@ export function pickSparkles(grid, count, seed) {
 }
 
 /**
- * What moves on the floor, drawn every frame over it (the engine's ground layer): glints on the ice, the lava's glow,
- * the glow of grass fires.
+ * What moves on the floor, drawn every frame over it (the engine's ground layer): glints on the ice, the lava's glow.
  * @param {CanvasRenderingContext2D} context in floor px
  * @param {number} frame the battle's frame
  * @param {import('/offline/js/field-grid.js').FieldGrid} grid
  * @param {{ x: number, y: number, phase: number }[]} sparkles from pickSparkles
- * @param {{ x: number, y: number, r: number }[]} fires the grass fires burning
  */
-export function drawFieldMotion(context, frame, grid, sparkles, fires) {
+export function drawFieldMotion(context, frame, grid, sparkles) {
   context.save();
   for (const spot of sparkles) {
     const kind = grid.at(spot.x, spot.y), age = (frame + spot.phase) % 220;
@@ -308,30 +305,6 @@ export function drawFieldMotion(context, frame, grid, sparkles, fires) {
   };
   for (const spot of sparkles)
     if (grid.at(spot.x, spot.y) === GROUND.LAVA) glow(spot.x, spot.y, 22, '255, 120, 40', 0.1 + 0.07 * Math.sin(frame * 0.05 + spot.phase));
-  for (const fire of fires) glow(fire.x, fire.y, fire.r * 1.6, '255, 140, 50', 0.22 + 0.08 * Math.sin(frame * 0.3 + fire.x));
   context.globalCompositeOperation = 'source-over';
-  for (const fire of fires) drawFlames(context, frame, fire);
   context.restore();
-}
-
-/** A grass fire's flames: pixel tongues of fire all over it, each flickering on its own (red, orange, a yellow heart). */
-function drawFlames(context, frame, fire) {
-  const count = Math.round((fire.r * fire.r) / FLAME_AREA_PX2), seed = Math.floor(fire.x * 7 + fire.y * 13);
-  const tongues = [];
-  for (let i = 0; i < count; i++) {
-    const angle = hash(i, 1, seed) * Math.PI * 2, reach = Math.sqrt(hash(i, 2, seed)) * fire.r * 0.9;
-    tongues.push({ x: Math.round(fire.x + Math.cos(angle) * reach), y: Math.round(fire.y + Math.sin(angle) * reach * 0.7), phase: hash(i, 3, seed) * 6.3 });
-  }
-  tongues.sort((a, b) => a.y - b.y);
-  for (const { x, y, phase } of tongues) {
-    const height = Math.round(7 + 7 * Math.abs(Math.sin(frame * 0.22 + phase)) + 2 * Math.sin(frame * 0.61 + phase * 2));
-    const lean = Math.round(Math.sin(frame * 0.13 + phase));
-    context.fillStyle = 'rgb(214, 58, 22)';
-    context.fillRect(x - 2, y - height, 4, height);
-    context.fillRect(x - 1 + lean, y - height - 2, 2, 2);
-    context.fillStyle = 'rgb(255, 150, 40)';
-    context.fillRect(x - 1, y - Math.round(height * 0.75), 2, Math.round(height * 0.75));
-    context.fillStyle = 'rgb(255, 236, 140)';
-    context.fillRect(x - 1, y - Math.round(height * 0.35), 2, Math.round(height * 0.35));
-  }
 }

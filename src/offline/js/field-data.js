@@ -85,10 +85,6 @@ export const FIELD_RULES = {
   lavaEntryShare: 1 / 8,        // HP lost on being thrown into lava, then lavaTickShare every lavaTickTicks while in it
   lavaTickShare: 1 / 16,
   lavaTickTicks: 40,
-  fireBurnTicks: 300,           // how long a grass fire burns
-  fireHurtShare: 1 / 16,
-  fireHurtTicks: 45,
-  fireBurnChance: 0.3,
   grassHealShare: 1 / 16,
   grassHealTicks: 180,
   boulderSmashImpactPx: 16,     // an explosion at least this big breaks a boulder it reaches

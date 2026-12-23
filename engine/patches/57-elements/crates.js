@@ -2,7 +2,7 @@
 //
 // A wave (Surf) lifts them, carries them off, and dashes them to pieces when it falls. Fire heats them: once they are hot enough they
 // catch fire, burn down to charcoal and are gone, unless water puts them out first; a singed one lights sooner, a wet one later. Until
-// then they stand in the way as ever. The rules are the same in every view.
+// then they stand in the way as ever. A burning one lights the grass it stands in (blaze.js), and the wave puts out what burns there. The rules are the same in every view.
 
 const PB_CRATE = {
   /** Half its side, battle units (the engine's Op). */
@@ -20,6 +20,8 @@ const PB_CRATE = {
   /** What water, ice take off its heat, for each battle unit of their radius, beside PB_HEAT for fire. */
   cools: { water: 4, ice: 1.5 },
 };
+/** A burning crate is a flame of this size to the grass round it, so much of one every so many ticks. */
+const PB_CRATE_LIGHTS = { radius: 14, part: 0.25, every: 15 };
 /** A wave lifts a crate when its front is this near, battle units, and it is this high; it floats at so much of its height. */
 const PB_CARGO = { near: [-30, 4], leastHigh: 20, floats: 0.74, grav: 0.25 };
 /** A crate that comes down from no higher than this, battle units, stays whole. */
@@ -78,6 +80,7 @@ function pbTendCrate(b, crate) {
   crate.heat = Math.min(PB_CRATE.hottest, crate.heat + PB_CRATE.heats);
   crate.burnt = (crate.burnt || 0) + 1 / PB_CRATE.burns;
   if (b.tick % 9 === 0) pbCratePuff(b, crate, 0, PB_SMOKE, 24); // off the tips of its flames
+  if (b.tick % PB_CRATE_LIGHTS.every === 0) pbReachPlants(b, crate.x, crate.y, PB_CRATE_LIGHTS.radius, 'fire', PB_CRATE_LIGHTS.part);
   if (b.pbIs3DView && b.tick % 2 === 0) pbCratePuff(b, crate, 1, v0.fire); // (the 2D view draws its flames: pbDrawCrate)
   if (crate.burnt < 1) return;
   crate.alive = false;
@@ -88,9 +91,9 @@ function pbTendCrate(b, crate) {
 }
 
 const PB_SMOKE = [
-  [0, [92, 84, 80], 0],
-  [0.3, [66, 61, 60], 0.45],
-  [1, [40, 40, 44], 0],
+  [0, [96, 88, 84], 0],
+  [0.3, [78, 72, 70], 0.3],
+  [1, [58, 56, 58], 0],
 ];
 const PB_EMBER = [
   [0, [255, 226, 130], 1],
@@ -110,8 +113,8 @@ function pbCratePuff(b, { x, y }, n, stops, up = 4) {
     drag: 0.02,
     turb: 0.2,
     life: 26 + 26 * chance(5),
-    size: isEmber ? 1.6 : 3,
-    size1: isEmber ? 0.6 : 9,
+    size: isEmber ? 1.6 : 4,
+    size1: isEmber ? 0.6 : 12,
     stops,
     shape: isEmber ? 'px' : 'pxpuff',
     add: false,
@@ -189,19 +192,24 @@ class PbCargo {
     return this.isOver && !this.things.length;
   }
 
-  /** The crates the wave's front has come to go up with it. */
+  /** The crates the wave's front has come to go up with it; it puts out what burns there. */
   lift() {
     const { b, wave, S } = this,
       { ox, oy, ux, uy, nx, ny, half } = wave.wave14,
       { near, leastHigh } = PB_CARGO;
     if (S.h < leastHigh) return;
-    for (const crate of b.props.crates) {
-      if (!crate.alive) continue;
-      const dx = crate.x - ox,
-        dy = crate.y - oy,
+    /** How far across the wave a spot (so wide) is that its front is at, or null for one that it is not. */
+    const acrossAt = ({ x, y }, wide = 0) => {
+      const dx = x - ox,
+        dy = y - oy,
         ahead = dx * ux + dy * uy - S.s,
         across = dx * nx + dy * ny;
-      if (ahead < near[0] || ahead > near[1] || Math.abs(across) > half * 0.95) continue;
+      return ahead < near[0] || ahead > near[1] + wide || Math.abs(across) > half * 0.95 + wide ? null : across;
+    };
+    for (const fire of b.pbBlaze?.fires || []) if (acrossAt(fire, fire.r) != null) b.pbBlaze.douse(fire);
+    for (const crate of b.props.crates) {
+      const across = crate.alive ? acrossAt(crate) : null;
+      if (across == null) continue;
       if (crate.burning) pbCoolCrate(b, crate, Infinity);
       crate.alive = false; // (to the engine it is not there)
       const chance = (k) => pbCellHash(Math.round(crate.x), Math.round(crate.y), k);

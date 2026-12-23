@@ -21,4 +21,13 @@ module.exports = [
     find: 'a.impactAt(Y(N.x,2,a.W-2),Y(N.y,2,a.H-2),20)}a.shakeAdd(.05+.04*E)',
     replace: 'a.props.crates.length||a.impactAt(Y(N.x,2,a.W-2),Y(N.y,2,a.H-2),15)}a.shakeAdd(.05+.04*E)',
   },
+  {
+    // A fighter of the computer's that stands in a grass fire dashes out of it before anything else but its answer to a move (jue: a the
+    // fighter, e the battle, l its plans).
+    find: 'let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered){i.answered=!0;let L=a.moves.find(C=>C.beam&&mu0(a,C)&&!(C.finisher',
+    replace:
+      'let pbOut=e.tick>=l.dashReady?e.pbBlaze?.wayOut(a):null;' +
+      'if(pbOut!=null)return l.dashReady=e.tick+d00(a,60),_j(a,"escape",DB(e,a,pbOut,{speed:4.8*xu0(a),len:12,faceTarget:!0}));' +
+      'let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered){i.answered=!0;let L=a.moves.find(C=>C.beam&&mu0(a,C)&&!(C.finisher',
+  },
 ];

@@ -76,7 +76,6 @@ const SHOCK_GAP_TICKS = 12;
 /** At most one sound of a kind this often, ticks. */
 const SOUND_GAP_TICKS = 20;
 
-const FLAME = [[0, [255, 244, 170], 1], [0.4, [255, 150, 40], 0.95], [1, [120, 40, 20], 0]];
 const STEAM = [[0, [244, 244, 244], 0.55], [1, [214, 214, 214], 0]];
 const ROCK_CHIPS = [[0, [204, 172, 130], 1], [1, [118, 94, 70], 0]];
 const ICE_CHIPS = [[0, [255, 255, 255], 1], [1, [150, 215, 255], 0]];
@@ -87,6 +86,8 @@ const BUBBLE = [[0, [255, 230, 140], 1], [1, [255, 110, 40], 0]];
 const THAW_SHARE = 0.6;
 /** What burns when Fire strikes it. */
 const BURNS = new Set([GROUND.GRASS, GROUND.WOOD]);
+/** Of a fire's radius, how far its ash covers the ground whole. */
+const ASH_COVERS = 0.75;
 /** A picture arena's floor breaks into holes of this size at least and at most, px, and not again for so many ticks; a move that breaks it
  *  as a crater does has at least this reach (landingRadius: power 85 and more), and opens a hole this share of it wide. */
 const HOLE_PX = [15, 27];
@@ -138,7 +139,6 @@ class BattleField {
     this.nextHoleAt = 0;
     this.states = new WeakMap();      // fighter → its state on the field (see stateOf)
     this.seenThreats = new WeakSet();  // the engine's threats, and the foes' moves (their action), a swimmer has answered
-    this.fires = [];                   // grass fires: { x, y, r, until }
     this.sparkles = pickSparkles(this.grid, SPARKLE_COUNT, 7);
     this.hooked = new WeakSet();       // the fighters (and specs) given their hooks on the field
     this.dirty = null;                 // the floor's box to paint again
@@ -167,7 +167,7 @@ class BattleField {
       if (this.grid.gone) return;
       this.liquid?.draw(context, frame);
       this.pool?.draw(context, frame);
-      drawFieldMotion(context, frame, this.grid, this.sparkles, this.fires);
+      drawFieldMotion(context, frame, this.grid, this.sparkles);
       this.air?.draw(context, frame);
     } });
   }
@@ -214,7 +214,7 @@ class BattleField {
    */
   turn(turned) {
     const { b, grid, kind } = this;
-    for (const thing of [...this.fires, ...this.holes, ...this.boulders || []]) Object.assign(thing, turned(thing));
+    for (const thing of [...this.holes, ...this.boulders || []]) Object.assign(thing, turned(thing));
     this.placeBoulders();
     if (this.pool) this.pool.turn(); else grid.turn(b.W, b.H);
     this.sparkles = pickSparkles(grid, SPARKLE_COUNT, 7);
@@ -428,7 +428,7 @@ class BattleField {
     this.sound('steam', 'steam', 0.5, f.x);
   }
 
-  /** Each tick, before the engine steps: swimming, diving, fires, the floor's effects on whoever stands on it, repainting. */
+  /** Each tick, before the engine steps: swimming, diving, the floor's effects on whoever stands on it, repainting. */
   tick() {
     if (this.floor) this.takeArena();
     if (this.grid.gone) return;
@@ -442,9 +442,8 @@ class BattleField {
       const traits = traitsOf(f);
       this.updateDive(f, traits, state);
       this.updateDepth(f, traits, state);
-      this.applyFloor(f, traits, state);
+      this.applyFloor(f, traits);
     }
-    this.tickFires();
     this.tickHoles();
     this.tickLava();
     this.liquid?.tick();
@@ -571,8 +570,8 @@ class BattleField {
     if (fromAir && !f.action) f.setFlying?.(true);
   }
 
-  /** What the floor does to whoever stands on it: grass heals Grass types, grass fires burn. */
-  applyFloor(f, traits, state) {
+  /** What the floor does to whoever stands on it: grass heals Grass types (its fires are engine patch 57's: hookGround). */
+  applyFloor(f, traits) {
     const { b } = this, grounded = f.z <= AIRBORNE_Z && !traits.flies, kind = this.grid.at(f.x, f.y);
     if (this.kind === 'grass' && grounded && kind === GROUND.GRASS && f.types?.includes('grass') && f.hp < f.maxHp && b.tick % RULES.grassHealTicks === 0) {
       const heal = Math.min(f.maxHp - f.hp, shareOf(f, RULES.grassHealShare));
@@ -580,11 +579,6 @@ class BattleField {
       f.hpChip = Math.max(f.hpChip ?? f.hp, f.hp);
       b.text?.(f.x, f.y - 30, '+' + heal, { kind: 'dmg', life: 40, color: '#7aff8a' });
     }
-    if (!grounded || traits.onLava || b.tick - (state.fireHurtAt ?? -1e9) < RULES.fireHurtTicks) return;
-    if (!this.fires.some(fire => Math.hypot(f.x - fire.x, f.y - fire.y) < fire.r)) return;
-    state.fireHurtAt = b.tick;
-    b.chip?.(f, shareOf(f, RULES.fireHurtShare));
-    if (!f.status && (b.rng?.chance ? b.rng.chance(RULES.fireBurnChance) : Math.random() < RULES.fireBurnChance)) b.applyStatus?.(b, f, 'brn');
   }
 
   hookHits() {
@@ -631,6 +625,13 @@ class BattleField {
       if (grid.gone) return null;
       return isOff && kind === 'water' ? 'liquid' : FLOOR_OF_GROUND[grid.at(x, y)] ?? FLOOR_OF_LAND[kind] ?? 'soil';   // (off a lake there is its rim: nothing stays on it)
     };
+    // Fire on grass (or a deck's planks) is the engine's (patch 57-elements, blaze.js); what has burnt is scorched earth from then on, under its ash.
+    b.pbGrowsAt = (x, y) => !this.grid.gone && BURNS.has(this.grid.at(x, y));
+    b.pbBurnt = ({ x, y, r }) => {
+      const reach = r * ASH_COVERS;
+      for (const ground of BURNS) this.grid.replaceIn(x, y, reach, ground, GROUND.SCORCHED);
+      this.markDirty({ x0: x - reach, y0: y - reach, x1: x + reach, y1: y + reach });
+    };
     const after = (name, then) => {
       const original = b[name];
       if (typeof original === 'function') b[name] = (x, y, r, ...rest) => { const out = original.call(b, x, y, r, ...rest); then(x, y, r || 0); return out; };
@@ -647,7 +648,7 @@ class BattleField {
     });
   }
 
-  /** A move of a type landing on the floor: Ice freezes water, Fire melts ice and crust and lights grass, Water cools lava and puts fires out; Fighting, Ground and Rock break boulders. */
+  /** A move of a type landing on the floor: Ice freezes water, Fire melts ice and crust, Water cools lava; Fighting, Ground and Rock break boulders. */
   touchGround(x, y, radius, type) {
     if (type === 'ice') this.pool?.frost(x, y, radius);
     if (type === 'ice' || type === 'fire' || type === 'water') {
@@ -655,8 +656,6 @@ class BattleField {
       if (box) { this.markDirty(box); this.changeEffects(x, y, radius, type); }
       else if (type === 'fire' && this.grid.at(x, y) === GROUND.WATER && this.b.tick % STEAM_EVERY_TICKS === 0) this.steam(x, y, radius * 0.6, 3);   // (fire on water hisses)
     }
-    if (type === 'fire') this.ignite(x, y, radius);
-    if (type === 'water') this.douse(x, y, radius);
     if (radius >= STRONG_REACH_PX && this.floor?.erupts?.includes(type)) this.breakFloor(x, y, radius * STRONG_HOLE_SHARE);
     if (this.boulders && (type === 'fighting' || type === 'ground' || type === 'rock')) this.smashBouldersNear(x, y, radius * 0.6);
   }
@@ -704,39 +703,6 @@ class BattleField {
     }
     this.steam(x, y, radius, 6);
     this.sound('steam', this.kind === 'lava' && type !== 'fire' ? 'lm17_sizzle' : 'steam', 0.5, x);
-  }
-
-  /** Fire on grass (or a deck's planks): a blaze that burns for a while, then leaves scorched earth. */
-  ignite(x, y, radius) {
-    if (!BURNS.has(this.grid.at(x, y))) return;
-    const near = this.fires.find(fire => Math.hypot(x - fire.x, y - fire.y) < fire.r);
-    if (near) { near.until = this.b.tick + RULES.fireBurnTicks; return; }
-    this.fires.push({ x, y, r: radius * 1.1, until: this.b.tick + RULES.fireBurnTicks });
-    this.sound('fire', 'flame_start', 0.5, x);
-  }
-
-  douse(x, y, radius) {
-    for (const fire of this.fires.filter(fire => Math.hypot(x - fire.x, y - fire.y) < radius + fire.r)) {
-      this.burnOut(fire);
-      this.puff(fire.x, fire.y, fire.r, STEAM, 6);
-    }
-  }
-
-  burnOut(fire) {
-    this.fires.splice(this.fires.indexOf(fire), 1);
-    for (const ground of BURNS) this.grid.replaceIn(fire.x, fire.y, fire.r, ground, GROUND.SCORCHED);
-    this.markDirty({ x0: fire.x - fire.r, y0: fire.y - fire.r, x1: fire.x + fire.r, y1: fire.y + fire.r });
-  }
-
-  tickFires() {
-    for (const fire of [...this.fires]) {
-      if (this.b.tick >= fire.until) { this.burnOut(fire); continue; }
-      for (let i = 0; i < 2; i++) {
-        const angle = Math.random() * Math.PI * 2, reach = Math.sqrt(Math.random()) * fire.r;
-        this.b.fx?.add({ x: fire.x + Math.cos(angle) * reach, y: fire.y + Math.sin(angle) * reach * 0.8, z: 0, vx: (Math.random() - 0.5) * 0.3, vy: -0.1,
-          vz: 0.6 + Math.random() * 1.2, life: 16 + Math.floor(Math.random() * 14), size: 2 + Math.random() * 1.5, size1: 0.4, stops: FLAME, shape: 'px', add: true });
-      }
-    }
   }
 
   /** Lava bubbles now and then, popping on its surface. */
