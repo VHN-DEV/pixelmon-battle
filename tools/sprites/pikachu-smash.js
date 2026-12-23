@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { markerGrid } = require('./sheets');
-const { ROOT, OUTLINE, buildPose, cutPose, smashSheet, trunk, writeLooks } = require('./smash-poses');
+const { ROOT, bakedSprite, beside, buildPose, cutPose, smashSheet, trunk, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.7;
 const SITE = 'public/assets/sprites/anims.json', ADVENTURE = 'public/adventure/anims.json'; // prettier-ignore
@@ -212,25 +212,11 @@ const posesOf = (tailEnd) => (frames, behind, { viewer, steel }) =>
 
 /** A PMD sprite as buildPose takes it: its line in the table of anims, its sheets, its markers. */
 function pmdSprite(dex, table) {
+  if (table === SITE) return bakedSprite(dex, table);
   const species = JSON.parse(fs.readFileSync(path.join(ROOT, table), 'utf8'))[dex];
   const own = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
   const grid = (anim, kind) => markerGrid(own(anim, kind), species.anims[anim].w, species.anims[anim].h);
-  if (table === ADVENTURE) return { species, table: species.anims, pmdSheet: (anim) => own(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: grid(anim, 'Offsets'), shad: grid(anim, 'Shadow') }) };
-  // a species of the site is baked: without the outline the bake gave it, which buildPose draws again
-  const markers = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/${dex}.json`), 'utf8')), outline = OUTLINE.join();
-  const pmdSheet = (anim) => {
-    const pmd = readPng(path.join(ROOT, `public/baked2/${dex}/${anim}.png`));
-    for (let o = 0; o < pmd.data.length; o += 4) if (pmd.data.subarray(o, o + 3).join() === outline) pmd.data[o + 3] = 0;
-    return pmd;
-  };
-  return { species, table: species.anims, pmdSheet, pmdMarkers: (anim) => markers[anim] };
-}
-
-/** `count` frames of a PMD anim: its blow on the pose's (`hit`), those before and after it spread evenly. */
-function beside({ durations, hit: blow }, count, hit) {
-  const last = durations.length - 1;
-  if (hit == null || blow == null) return Array.from({ length: count }, (_, i) => (count > 1 ? Math.round((i * last) / (count - 1)) : blow ?? 0));
-  return Array.from({ length: count }, (_, i) => (i <= hit ? Math.round((i * blow) / Math.max(1, hit)) : blow + Math.round(((i - hit) * (last - blow)) / (count - 1 - hit))));
+  return { species, table: species.anims, pmdSheet: (anim) => own(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: grid(anim, 'Offsets'), shad: grid(anim, 'Shadow') }) };
 }
 
 for (const { dex, table, tailEnd } of [{ dex: '0025', table: SITE }, { dex: '0025-f', table: ADVENTURE, tailEnd: 'blunt' }, { dex: '0025-0007', table: ADVENTURE, tailEnd: 'black' }]) {

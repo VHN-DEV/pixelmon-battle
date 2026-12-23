@@ -11,10 +11,7 @@
 // PMD's, shaded as PMD shades them. The head marker is at the beak, the hand markers at the wings' tips.
 //
 // Run from the repository root: node tools/sprites/talonflame-smash.js   (it writes all of the above again each time)
-const fs = require('node:fs');
-const path = require('node:path');
-const { readPng } = require('./png');
-const { ROOT, OUTLINE, buildPose, cutPose, smashSheet, writeLooks } = require('./smash-poses');
+const { bakedSprite, buildPose, cutPose, smashSheet, smearOf, writeLooks } = require('./smash-poses');
 
 const DEX = '0663';
 const TABLE = 'public/assets/sprites/anims.json';
@@ -114,19 +111,9 @@ function shaded(colour, x, y) {
   return (below || AROUND.some(([dx, dy]) => other.includes(at(x + dx, y + dy))) ? SHADE : LIT)[colour];
 }
 
-/** The pixels of a frame its smear covers: of the smear's colours, and joined to the background through them. */
-function smearOf({ box: [x0, y0, w, h], smear = [] }) {
-  const found = new Set(), next = [];
-  const isOut = (x, y) => x < x0 || y < y0 || x >= x0 + w || y >= y0 + h || at(x, y) === BACKGROUND;
-  const take = (x, y) => isOut(x, y) || found.has(`${x},${y}`) || !smear.includes(at(x, y)) || (found.add(`${x},${y}`), next.push([x, y]));
-  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (AROUND.some(([dx, dy]) => isOut(x + dx, y + dy))) take(x, y);
-  while (next.length) for (const [x, y] of next.splice(0)) for (const [dx, dy] of AROUND) take(x + dx, y + dy);
-  return found;
-}
-
 /** A frame in PMD's colours, as a picture of its own. The smear is one shade of blue off, so that it is not taken for the body. */
 function drawing(frame) {
-  const [x0, y0, w, h] = frame.box, data = new Uint8Array(w * h * 4), smear = smearOf(frame);
+  const [x0, y0, w, h] = frame.box, data = new Uint8Array(w * h * 4), smear = smearOf(frame, at, BACKGROUND);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const colour = at(x0 + x, y0 + y), to = LIT[colour] ? shaded(colour, x0 + x, y0 + y) : COLOURS[colour] || EFFECTS[colour];
@@ -159,15 +146,7 @@ const poses = (frames, behind, { viewer }) =>
     return cutPose({ img: own, toColour: (colour) => colour, isBody: (colour) => BODY.has(colour), head }, [0, 0, own.width, own.height], how);
   });
 
-const species = JSON.parse(fs.readFileSync(path.join(ROOT, TABLE), 'utf8'))[DEX];
-const PMD_MARKERS = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/${DEX}.json`), 'utf8'));
-/** A baked sheet of PMD Talonflame's, without the outline the bake gave it: buildPose draws it again. */
-function pmdSheet(anim) {
-  const pmd = readPng(path.join(ROOT, `public/baked2/${DEX}/${anim}.png`)), outline = OUTLINE.join();
-  for (let o = 0; o < pmd.data.length; o += 4) if (pmd.data.subarray(o, o + 3).join() === outline) pmd.data[o + 3] = 0;
-  return pmd;
-}
-
-const built = Object.entries(POSES).map(([name, spec]) => buildPose(name, spec, { poses, table: species.anims, pmdSheet, pmdMarkers: (anim) => PMD_MARKERS[anim] }));
+const { species, ...sprite } = bakedSprite(DEX, TABLE);
+const built = Object.entries(POSES).map(([name, spec]) => buildPose(name, spec, { poses, ...sprite }));
 writeLooks([{ dex: `${DEX}s`, built, species }, { dex: `${DEX}s`, shiny: true, built, colours: SHINY, species }], TABLE);
 console.log(built.map(({ name, w, h, durations }) => `${name} ${durations.length}x${w}x${h}`).join(', '));

@@ -183,6 +183,38 @@ function buildPose(name, spec, { poses, table, pmdSheet, pmdMarkers }) {
   return { name, img, w, h, markers: { offs, shad }, durations: ticks, hit };
 }
 
+/**
+ * A baked PMD sprite as buildPose takes it: its line in the table of anims, its sheets without the outline the bake gave them (buildPose
+ * draws it again), its markers.
+ */
+function bakedSprite(dex, table) {
+  const species = JSON.parse(fs.readFileSync(path.join(ROOT, table), 'utf8'))[dex], outline = OUTLINE.join();
+  const markers = JSON.parse(fs.readFileSync(path.join(ROOT, `public/baked2/${dex}.json`), 'utf8'));
+  const pmdSheet = (anim) => {
+    const pmd = readPng(path.join(ROOT, `public/baked2/${dex}/${anim}.png`));
+    for (let o = 0; o < pmd.data.length; o += 4) if (pmd.data.subarray(o, o + 3).join() === outline) pmd.data[o + 3] = 0;
+    return pmd;
+  };
+  return { species, table: species.anims, pmdSheet, pmdMarkers: (anim) => markers[anim] };
+}
+
+/** `count` frames of a PMD anim: its blow on the pose's (`hit`), those before and after it spread evenly. */
+function beside({ durations, hit: blow }, count, hit) {
+  const last = durations.length - 1;
+  if (hit == null || blow == null) return Array.from({ length: count }, (_, i) => (count > 1 ? Math.round((i * last) / (count - 1)) : blow ?? 0));
+  return Array.from({ length: count }, (_, i) => (i <= hit ? Math.round((i * blow) / Math.max(1, hit)) : blow + Math.round(((i - hit) * (last - blow)) / (count - 1 - hit))));
+}
+
+/** The pixels ('x,y') of a frame that what a blow leaves in the air covers: of its colours (`smear`), and joined to the background through them. */
+function smearOf({ box: [x0, y0, w, h], smear = [] }, at, background) {
+  const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]], found = new Set(), next = []; // prettier-ignore
+  const isOut = (x, y) => x < x0 || y < y0 || x >= x0 + w || y >= y0 + h || at(x, y) === background;
+  const take = (x, y) => isOut(x, y) || found.has(`${x},${y}`) || !smear.includes(at(x, y)) || (found.add(`${x},${y}`), next.push([x, y]));
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (AROUND.some(([dx, dy]) => isOut(x + dx, y + dy))) take(x, y);
+  while (next.length) for (const [x, y] of next.splice(0)) for (const [dx, dy] of AROUND) take(x + dx, y + dy);
+  return found;
+}
+
 /** `img` with each colour of the map `colours` ('r,g,b' → [r, g, b]) in the one it stands for. */
 function recolour(img, colours) {
   const out = { ...img, data: Uint8Array.from(img.data) };
@@ -211,4 +243,4 @@ function writeLooks(looks, table = 'public/adventure/anims.json') {
     writeJsonEntry(path.join(ROOT, table), dex, { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) });
 }
 
-module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, recolour, writeLooks };
+module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, bakedSprite, beside, smearOf, recolour, writeLooks };
