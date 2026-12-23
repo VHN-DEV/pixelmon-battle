@@ -292,6 +292,11 @@ function* pbDcPhantomForce(b, user, target, move, { clash }) {
     const { minX, maxX, minY, maxY } = b.bounds, r = target.radius + far;
     return { x: Math.min(maxX, Math.max(minX, target.x + Math.cos(way) * r)), y: Math.min(maxY, Math.max(minY, target.y + Math.sin(way) * r)) };
   };
+  /** Whether nothing of Royale's island (a rock, a tree) stands between there and the target: it would stop the dive. */
+  const isOpen = (way) => {
+    const from = beside(way, OUT);
+    return ![0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].some((t) => b.island?.blocked(pbLmLerp(from.x, target.x, t), pbLmLerp(from.y, target.y, t), false));
+  };
   try {
     // A hole into the dark opens behind it...
     b.sfx('ghost', 0.8, user.x, 0.6);
@@ -321,7 +326,7 @@ function* pbDcPhantomForce(b, user, target, move, { clash }) {
       yield;
     }
     // Nothing is to be seen of it, but for a stir in the dark round the target.
-    const way = pbLmAngle(target, user);
+    const near = pbLmAngle(target, user), way = [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1].map((turn) => near + turn).find(isOpen) ?? near;
     for (let i = 0; i < 30; i++) {
       Object.assign(user, beside(way, OUT), { kvx: 0, kvy: 0 });
       if (i % 12 === 4) {
