@@ -14,7 +14,7 @@ const DRAWN = [
   'Thunderbolt', 'Thunder', 'Discharge', 'Electro Ball',
   'Volt Tackle', 'Wild Charge', 'Spark', 'Skull Bash', 'Quick Attack', 'Iron Tail', 'Nuzzle', 'Thunder Punch',
 ];
-const ACTS = new Function('PB_PK_LOOKS', `${fs.readFileSync(path.join(__dirname, '../../engine/patches/56-pikachu-moves/acted-looks.js'), 'utf8')}; return PB_PK_ACTS;`)({});
+const ACTS = new Function('PB_PK_LOOKS', 'pbPkHasPoses', `${fs.readFileSync(path.join(__dirname, '../../engine/patches/56-pikachu-moves/acted-looks.js'), 'utf8')}; return PB_PK_ACTS;`)({});
 const ACTED = Object.keys(ACTS).filter((name) => name !== 'Counter'); // (Counter waits for a blow: below)
 
 // Runs inside the page (sent as source text): Counter, the foe striking it while it waits.
