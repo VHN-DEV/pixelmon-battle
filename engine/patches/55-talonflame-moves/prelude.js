@@ -78,8 +78,9 @@ function pbTfRest(f) {
  * @param {() => Generator} plain
  * @param {(now: {i: number, pose: string, since: number, plays: number}) => void} act  after each of its ticks (`i` from 0) puts Talonflame
  *   in a pose in place of the one that playing has it in: `pose`, its `plays`-th, put on `since` ticks ago
+ * @param {boolean} [actsIdle]  also when that playing has it stand in Idle; otherwise it rests then
  */
-function* pbTfActed(user, plain, act) {
+function* pbTfActed(user, plain, act, actsIdle = false) {
   const run = plain(), now = { i: -1, pose: user.anim, since: 0, plays: 0 };
   let options = user.animOpts;
   try {
@@ -88,7 +89,7 @@ function* pbTfActed(user, plain, act) {
       now.since++;
       if (user.animOpts !== options) Object.assign(now, { pose: user.anim, since: 0, plays: now.plays + 1 }); // (every play of a pose comes with options of its own)
       user.sx = user.sy = 1;
-      if (now.pose !== 'Idle') act(now);
+      if (actsIdle || now.pose !== 'Idle') act(now);
       else if (!now.since) pbTfRest(user);
       options = user.animOpts;
       yield;
@@ -100,11 +101,11 @@ function* pbTfActed(user, plain, act) {
   }
 }
 
-/** A third of the damage it dealt comes back at it. */
-function pbTfRecoil(b, user, dealt) {
+/** A part of the damage it dealt comes back at it: a third, or one in `parts`. */
+function pbTfRecoil(b, user, dealt, parts = 3) {
   if (dealt <= 0 || user.fainted) return;
   pbLmSay(b, user, 'HURT BY RECOIL!', '#ffb0b0');
-  b.chip(user, Math.max(1, Math.round(dealt / 3)));
+  b.chip(user, Math.max(1, Math.round(dealt / parts)));
 }
 
 /** The sheet's cloak of fire round it as it flies the way `way` points, its colour orange or, `isBlue`, blue; `draw`: what draws its pieces. */

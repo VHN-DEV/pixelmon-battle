@@ -7,10 +7,11 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
-const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
+const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
-    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js'].map(read).join('\n') +
-    '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
+    'const pbSpace = 1;' +
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
+    '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
 const move = (ready) => ({ name: `move ${ready}`, ready, range: [0, 200] });
@@ -31,7 +32,7 @@ function scene({ gap, ready = 0, foeTypes = ['water'], ...lugia }) {
     dash: function* () { yield; },
     near: (a, z, reach) => Math.hypot(z.x - a.x, z.y - a.y) < reach + Math.max(0, a.radius + z.radius - 25),
     immune: (blow, target) => engine.effect(blow.type, target.types) === 0,
-    effect: (type, types) => (type === 'normal' && types.includes('ghost') ? 0 : type === 'psychic' && types.includes('dark') ? 0 : 1),
+    effect: (type, types) => (['normal', 'fighting'].includes(type) && types.includes('ghost') ? 0 : type === 'psychic' && types.includes('dark') ? 0 : 1),
   };
   return { b, f, foe, engine, started, think: () => pbBaMelee(b, f, gap, engine) };
 }
@@ -90,6 +91,21 @@ test('Talonflame strikes with its beak on the ground only, in the air with its w
   assert.ok(!at({ gap: 30 }).air);
   assert.equal(at({ gap: 55, airborne: true }).anim, 'Screech');
   assert.equal(at({ gap: 55 }), null, 'on the ground it has to come closer');
+});
+
+test('Pikachu kicks and swings its tail up close, and sends a jolt from further off', () => {
+  const at = (options) => { const { b, f, engine } = scene({ spec: { dex: '0025' }, sp: { anims: { HeadJab: {} } }, radius: 8, ...options }); return pbBaPickStrike(b, f, false, engine); };
+  assert.equal(at({ gap: 55 }).anim, 'JoltCast');
+  assert.equal(at({ gap: 70 }), null);
+  assert.equal(at({ gap: 30, foeTypes: ['ghost'] }).type, 'electric');
+});
+
+test('where it stands to strike it reaches the foe, however big that one is', () => {
+  for (const [dex, { strikes }] of Object.entries(PB_BASIC_ATTACKS))
+    for (const radius of [7, 11, 20, 35, 60, 90]) {
+      const f = { spec: { dex }, sp: { anims: { [strikes[0].anim]: {} } }, x: -200, y: 0, z: 0, radius: 9 }, foe = { x: 0, y: 0, radius }, to = pbBaStand(f, foe);
+      assert.ok(Math.hypot(to.x, to.y) < pbTouch(f, foe, pbBaReach(f)), `${dex} and a foe of radius ${radius}`);
+    }
 });
 
 test('it faces squarely sideways to strike, unless the foe is above or below it', () => {

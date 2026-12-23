@@ -1,5 +1,5 @@
 // Engine patch 24-basic-attacks: a Pokémon whose sheet draws close combat (PB_BASIC_ATTACKS: Lugia's at the end of lugia.js, Mewtwo's in
-// patch 54, Talonflame's in patch 55) fights up close with it between its moves.
+// patch 54, Talonflame's in patch 55, Pikachu's in patch 56) fights up close with it between its moves.
 //
 // The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle (a big Pokémon
 // from its body's edge: patch 38), and never to a player's own Pokémon. These strike in the sheet's poses there too (pbBaJab), and have
@@ -45,10 +45,13 @@ function pbBaAim(f, foe) {
   return Math.abs(Math.sin(way)) > Math.SQRT1_2 ? way : Math.cos(way) < 0 ? Math.PI : 0;
 }
 
-/** Where it stands to strike the foe: beside it, as the sheet draws its blows sideways; nearer the viewer while flying, so as not to pass over it. */
+/**
+ * Where it stands to strike the foe: beside it, as the sheet draws its blows sideways, and within its reach (a short one would not span a
+ * giant's radius); nearer the viewer while flying, so as not to pass over it, and a touch nearer than a bigger one, whose picture would hide it.
+ */
 const pbBaStand = (f, foe) => ({
-  x: foe.x + (f.x < foe.x ? -1 : 1) * (f.radius + foe.radius) * PB_BA_STAND,
-  y: foe.y + f.z * 0.7,
+  x: foe.x + (f.x < foe.x ? -1 : 1) * Math.min((f.radius + foe.radius) * PB_BA_STAND, pbTouch(f, foe, pbBaReach(f)) - 3),
+  y: foe.y + f.z * 0.7 + (foe.radius > f.radius ? 2 : 0),
 });
 
 /**

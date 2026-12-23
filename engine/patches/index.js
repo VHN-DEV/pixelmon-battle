@@ -397,4 +397,16 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    name: '56-pikachu-moves',
+    summary: "Pikachu's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Thunderbolt, Volt Tackle, Quick Attack, Iron Tail, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('56-pikachu-moves', 'prelude.js'),
+      fileOf('56-pikachu-moves', 'bolt-looks.js'),
+      fileOf('56-pikachu-moves', 'rush-looks.js'),
+      fileOf('56-pikachu-moves', 'acted-looks.js'),
+      fileOf('56-pikachu-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];

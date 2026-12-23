@@ -609,7 +609,17 @@ function* pbMtFutureSight(b, user, target, move, { glow, foresee }) {
 // The storm's other clouds, which gather from both sides round the first: [sheet pixels beside it, above it, ticks after it].
 const PB_MT_STORM_BANK = [[-46, 2, 13], [45, 4, 16], [-24, 8, 5], [25, 7, 9]]; // prettier-ignore
 
-function* pbMtThunder(b, user, target, move) {
+/**
+ * @param {object} [helpers]
+ * @param {{gather: Function, strike: Function, rest: Function, at: Function}} [act]  who calls it: its pose each tick (from 0) as the storm
+ *   gathers, as it strikes and after that, and where on it the power gathers; left out, Mewtwo
+ */
+function* pbMtThunder(b, user, target, move, helpers, act = {
+  gather: (i) => pbMtHold(user, 'CallDown', i < 6 ? 0 : 1),
+  strike: (i) => pbMtHold(user, 'CallDown', i < 3 ? 2 : 3),
+  rest: (i) => pbMtHold(user, 'CallDown', i < 12 ? 3 : 4),
+  at: () => pbMtHand(user),
+}) {
   const rng = b.vrng, rains = b.weather?.kind === 'rain' || (b.weather?.kind === 'split' && b.weatherAt?.(target.x, target.y) === 'rain');
   const isSure = rains || (b.rk && user.lockOnYT === target && b.tick <= (user.lockOnYTUntil ?? -1)) || b.rng.chance(0.7);
   // The cloud hangs well over the target, however tall it is (it is drawn 150 sheet pixels up).
@@ -638,14 +648,14 @@ function* pbMtThunder(b, user, target, move) {
     b.sfx('thunder', 0.4, target.x, 0.5);
     b.camWide = { x: target.x, y: target.y - 75 * k, l: 64 * k, t: 75 * k + 30, b: 75 * k + 20 };
     for (let i = 0; i < 46; i++) {
-      pbMtHold(user, 'CallDown', i < 6 ? 0 : 1);
+      act.gather(i);
       if (i < 38 && !target.hidden) {
         storm.x = pbLmLerp(storm.x, target.x, 0.2);
         storm.y = pbLmLerp(storm.y, target.y, 0.2);
       }
       if (i % 9 === 5) b.sfx('thunder', 0.15, storm.x, 1.6);
       if (i % 3 === 0) b.fx.add({ x: storm.x + rng.range(-50, 50) * k, y: storm.y - 150 * k, vy: rng.range(0.5, 2), life: 10, size: 1.6, stops: PB_MT_STOPS.bolt, shape: 'streak', stretch: 2.5, glow: 1 });
-      pbLmInflow(b, pbMtHand(user), PB_MT_STOPS.bolt, { near: 6, far: 20 });
+      pbLmInflow(b, act.at(), PB_MT_STOPS.bolt, { near: 6, far: 20 });
       b.dimT = 0.3 * Math.min(1, i / 16);
       yield;
     }
@@ -656,7 +666,7 @@ function* pbMtThunder(b, user, target, move) {
     turn('strike');
     b.sfx('zap', 0.9, storm.x);
     for (let i = 0; i < 12; i++) {
-      pbMtHold(user, 'CallDown', i < 3 ? 2 : 3);
+      act.strike(i);
       if (i === 4) {
         b.sfx('thunder', 1.2, storm.x);
         b.flash([255, 250, 210], 0.55, 8);
@@ -684,7 +694,7 @@ function* pbMtThunder(b, user, target, move) {
       b.miss(target, move);
     }
     for (let i = 0; i < 20; i++) {
-      pbMtHold(user, 'CallDown', i < 12 ? 3 : 4);
+      act.rest(i);
       yield;
     }
     pbLmReleaseShot(user);
@@ -703,7 +713,7 @@ const PB_MT_BOLTS = { cyan: ['#008ab6', '#00ffff', '#e8ffff'], yellow: ['#e8a800
 
 /** Lightning from `from` to `to` in pixels of `k` battle units: a crooked line whose legs are broken again and again, another one every 2
  *  ticks. `isThin`: one of the threads beside the main bolt. */
-function pbMtDrawBolt(ctx, from, to, t, k, seed, isThin, [edge, body, core] = PB_MT_BOLTS.cyan) {
+function pbMtDrawBolt(ctx, from, to, t, k, seed, isThin, colours) {
   const way = pbLmAngle(from, to), points = [from, to];
   let draw = Math.floor(t / 2) * 61 + seed * 977;
   for (let bend = pbLmDistance(from, to) * (isThin ? 0.2 : 0.13); bend > 1.6; bend *= 0.55)
@@ -711,6 +721,11 @@ function pbMtDrawBolt(ctx, from, to, t, k, seed, isThin, [edge, body, core] = PB
       const p = points[i - 1], q = points[i], off = (pbLmNoise(draw++) - 0.5) * 2 * bend;
       points.splice(i, 0, { x: (p.x + q.x) / 2 - Math.sin(way) * off, y: (p.y + q.y) / 2 + Math.cos(way) * off });
     }
+  pbMtDrawLightning(ctx, points, k, isThin, colours);
+}
+
+/** Lightning along `points`, in pixels of `k` battle units. */
+function pbMtDrawLightning(ctx, points, k, isThin, [edge, body, core] = PB_MT_BOLTS.cyan) {
   for (const [size, colour] of isThin ? [[2, edge], [1, body]] : [[5, edge], [3.5, body], [2, core]]) {
     ctx.fillStyle = colour;
     for (let i = 1; i < points.length; i++) {

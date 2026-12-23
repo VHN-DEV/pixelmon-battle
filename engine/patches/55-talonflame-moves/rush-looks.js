@@ -11,6 +11,10 @@
  * @param {(i: number, state: object) => void} look.stand  each of those ticks
  * @param {{speed: number, ticks: number, turn: number, gap: number}} look.rush  pbLmChargeAt's
  * @param {(i: number, state: object) => void} look.fly  each tick of the rush
+ * @param {boolean} [look.runs]  it runs over the ground: not up to the height of the target's body
+ * @param {[string, string]} [look.sounds]  as it shoots off, and all the way
+ * @param {number} [look.stagger]  how many ticks it staggers if it runs into nothing
+ * @param {Function} [look.drawnWith]  what draws with the atlas of its effects (pbFxDrawnWith's visual), if they are not Talonflame's
  * @param {object} look.visual  what its drawing has besides: the fire it burns as (patch 34)
  * @param {(ctx, t: number, fx: object, state: object) => void} look.behind  what is drawn behind it
  * @param {(ctx, t: number, fx: object, state: object) => void} [look.over]  ... and over it
@@ -23,8 +27,9 @@
 function* pbTfRush(b, user, target, move, { clash }, look) {
   const state = { power: 0, facing: pbLmAngle(user, target), isFlying: false, drawFire: pbFxPieceAt }, height = user.z, sound = `tf${user.side}`;
   const draw = (part) => (ctx, t, age, fx) => state.power > 0.02 && !user.hidden && part(ctx, t, fx, state);
-  const visuals = [pbTfVisual(b, { layer: 'depth', y: () => user.y - 0.6, ...look.visual, draw: draw(look.behind) })];
-  if (look.over) visuals.push(pbTfVisual(b, { layer: 'top', ...look.visual, draw: draw(look.over) }));
+  const { drawnWith = pbTfVisual, sounds = ['og11_jet', 'flame_loop'] } = look;
+  const visuals = [drawnWith(b, { layer: 'depth', y: () => user.y - 0.6, ...look.visual, draw: draw(look.behind) })];
+  if (look.over) visuals.push(drawnWith(b, { layer: 'top', ...look.visual, draw: draw(look.over) }));
   let dealt = 0;
   try {
     for (let i = 0; i < look.gather; i++) {
@@ -36,12 +41,12 @@ function* pbTfRush(b, user, target, move, { clash }, look) {
     Object.assign(user, { scripted: true, ghost: true, melee: true });
     state.isFlying = true;
     b.threat(user, target, 'dash');
-    b.sfx('og11_jet', 0.6, user.x, 0.9);
-    b.loopStart?.(sound, 'flame_loop', 0.5, user.x);
+    b.sfx(sounds[0], 0.6, user.x, 0.9);
+    b.loopStart?.(sound, sounds[1], 0.5, user.x);
     const hasReached = yield* pbLmChargeAt(b, user, target, state, {
       ...look.rush,
       onStep: (i) => {
-        user.z = pbLmLerp(user.z, Math.max(5, target.bodyH * 0.4), 0.15);
+        if (!look.runs) user.z = pbLmLerp(user.z, Math.max(5, target.bodyH * 0.4), 0.15);
         look.fly(i, state);
       },
     });
@@ -50,7 +55,10 @@ function* pbTfRush(b, user, target, move, { clash }, look) {
     else {
       dealt = (hasReached && b.hit(user, target, move, { frac: 1, kbAng: state.facing, ...look.blow })) || 0;
       if (dealt) look.strike(state);
-      else if (!hasReached) b.miss(target, move);
+      else if (!hasReached) {
+        b.miss(target, move);
+        user.stagger = look.stagger ?? user.stagger;
+      }
     }
     user.melee = false;
     state.drawFire = pbFxFireAt; // (it burns out: faded, the sheet's yellow looks green)
