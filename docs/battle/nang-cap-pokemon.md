@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu và Fennekin (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Decidueye, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin và Decidueye (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Blastoise, Blaziken, Braixen, Chandelure, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -84,6 +84,10 @@ Mẫu: `tools/sprites/mewtwo-smash-fx.js`; phần chung ở `smash-fx.js`. Nó c
 
 Pokémon rất nhỏ (Fennekin cao 7 đơn vị, `scale` 0,385) thì cỡ theo thân làm hiệu ứng bé tới mức không thấy. Những gì rời khỏi người nó (quả cầu, ngôi sao, vụ nổ) lấy cỡ engine cho một con nhỏ như vậy: `pbEffectScale(f.spec, {})` của patch 39, không bao giờ dưới 0,7 (mẫu: `pbFkSize` trong `60-fennekin-moves`).
 
+**Đừng thu nhỏ rồi lại phóng to.** Mảnh thường được cắt thu nhỏ theo tỉ lệ của thân. Mảnh nào vẽ to hơn trên sheet (to theo đối thủ như rễ cây, cơn lốc, bóng bị ghim; hay vòng nở ra) mà cắt kiểu đó thì lộ những khối pixel to thô. Cắt nó đúng cỡ sheet (`scale: 1`) rồi thu lại lúc vẽ (`PB_DC_FINE` trong `58-decidueye-moves`). Muốn hiệu ứng rộng ra thì thêm nhiều mảnh (nhiều lá, nhiều vòng gió), đừng phóng một mảnh.
+
+**Chỗ sheet vẽ kiểu bàn cờ** (cách một chấm một chấm, nghĩa là trong một nửa) thu nhỏ hay xoay đều ra sọc nhiễu. Lấp kín lúc cắt (`filled`, với đám khói chấm thưa là `hazy` trong `decidueye-smash-fx.js`) rồi cho mờ bằng `alpha`, và đừng xoay mảnh đó: lật hoặc xoay nửa vòng thôi.
+
 Trong engine: `const FX = pbFxAtlas('<tên>')`, rồi dùng các hàm của `engine/patches/25-sheet-art/fx-atlas.js`:
 
 | Hàm | Vẽ gì |
@@ -133,7 +137,7 @@ Các lựa chọn của một đòn:
 Mẫu: `engine/patches/54-mewtwo-moves/`, `55-talonflame-moves/` và `56-pikachu-moves/`. Bảng `PB_MT_LOOKS` ghi tên chiêu và hàm vẽ. `pbWithOwnLooks` gắn hàm đó vào chiêu của mọi Mewtwo lúc engine dựng loài; tên, sức mạnh, tầm, thời gian hồi và tác dụng giữ nguyên. Loài mới: lập bảng của nó, rồi thêm một dòng `PB_OWN_LOOKS['<4 số đầu của dex>'] = <bảng>`.
 
 - **Diễn trên chiêu gốc, hoặc viết lại.** Chiêu gốc đã hợp (luồng lửa, cơn gió) thì để nó chạy bằng `plain` và chỉ thay tư thế, thêm mảnh của sheet: `pbTfActed`, kèm `<hàm>.pbOwnSize = false` để patch 39 vẫn chỉnh cỡ phần engine vẽ. Không hợp thì viết lại cả chiêu.
-- **Nhiều chiêu cần diễn thì lập bảng**, đừng viết từng hàm: `PB_PK_ACTS` trong `56-pikachu-moves/acted-looks.js` ghi, cho mỗi lần chiêu gốc đổi dáng, tư thế và khung nào của sheet thay vào. Gần 60 chiêu của Pikachu chỉ tốn mỗi chiêu một dòng.
+- **Nhiều chiêu cần diễn thì lập bảng**, đừng viết từng hàm: `PB_PK_ACTS` trong `56-pikachu-moves/acted-looks.js` ghi, cho mỗi lần chiêu gốc đổi dáng, tư thế và khung nào của sheet thay vào. Gần 60 chiêu của Pikachu chỉ tốn mỗi chiêu một dòng. Loài khác dùng lại `pbPkActing(bảng, hàm hỏi nó có tư thế chưa)`; Decidueye (`58-decidueye-moves/acted-looks.js`) còn có bảng `PB_DC_ADDS` thêm mảnh của sheet vào đúng tick của chiêu gốc. Trước khi lập bảng, cho chiêu gốc chạy vài lần với xúc xắc khác nhau: chiêu đánh nhiều lần (Fury Attack, Bullet Seed, Air Slash) đổi dáng lúc nhiều lúc ít, nên đừng gắn tư thế nghỉ vào một số thứ tự cố định. Chiêu gốc về `Idle` sớm trong khi đòn còn chạy thì ghi tư thế cho cả `Idle` đó.
 - **Lao tới đánh:** dùng lại `pbTfRush` (patch 55, có `runs` cho con chạy dưới đất) và `pbMtCloseIn` (patch 54).
 - **Mạnh đúng như cũ.** Test so sát thương và tác dụng với chiêu gốc của engine, rồi cho mọi skin và Mega chạy trọn từng chiêu. Phần chung của test ở `tests/browser/duels.js`, mẫu là `tests/patches/talonflame-moves.test.js`. Chiêu đổi sức mạnh theo tình huống phải thử cả hai trường hợp (Temper Flare mạnh gấp đôi sau khi chiêu trước hỏng).
 - **Phải có ảnh cũ và mới** của từng chiêu (`so-chieu.js`), vì đây là đổi hình của chiêu có sẵn.
@@ -198,13 +202,19 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Dáng của Counter và Mirror Coat không đổi | Luật xếp hạng cho nó đứng chờ bằng dáng của engine, chỉ khi bị đánh mới gọi tới chiêu. Muốn chụp thì phải cho đối thủ đánh nó một đòn |
 | Lửa phụt ra từ cánh | Điểm đầu của khung đó sai (mục 4) |
 | `royale-auto`, `field-change`, `map-data` rớt khi chạy nhiều nhóm test cùng lúc | Máy quá tải: `royale-auto` đợi theo khung hình, hai test kia vốn chạy lâu. Chạy riêng từng file trước khi kết luận là lỗi. `buff-items` cũng có thể hết giờ tải trang vì lý do này |
-| Hai phiên cùng làm hai Pokémon, sửa chồng lên file chung (`smash-poses.js`, `anims.json`, `index.js`) | Xem `git status` ngay trước khi sửa file chung, chia số patch từ đầu, và chỉ commit dòng của mình |
+| Hai phiên cùng làm hai Pokémon, sửa chồng lên file chung (`smash-poses.js`, `anims.json`, `index.js`) | Xem `git status` ngay trước khi sửa file chung, chia số patch từ đầu, và chỉ commit dòng của mình. Phiên khác có thể `git add` cùng lúc: dựng commit bằng một index riêng (`GIT_INDEX_FILE`) |
+| Ảnh bóng của người dùng (`afterimage`) đứng trước đối thủ dù `y` nhỏ hơn | Ảnh bóng được vẽ cùng lớp với chủ của nó, không theo `y` của ảnh. Muốn nó đứng ngay sau lưng đối thủ thì giao cho đối thủ: `target.afterimage(màu, tick, { a, i, r, … })` với hình và khung của người dùng (Shadow Sneak của Decidueye) |
+| Chiêu bay lên rồi lao xuống nhưng vẫn ở dáng đứng | Engine không đổi dáng trong suốt chiêu (Sky Attack), bảng diễn phải tự chia theo tick |
+| `Sucker Punch` luôn báo hỏng khi chụp | Nó chỉ trúng khi đối thủ đang ra đòn: cho đối thủ bắt đầu một chiêu trước |
+| Đòn hệ Ma không bao giờ ra trong trận thử | Snorlax hệ Thường miễn nhiễm, máy bỏ qua đòn đó. Thử thêm với loài khác |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
 **Hàng của sheet Pikachu không dùng.** Intro, Damage, các hàng Stand và Crouch (PMD đã có), các khung vẽ lặp lại, khung bị hỏng của lần thắng thứ hai, tranh cỡ lớn, vệt kéo dài dựng đứng (là vệt nằm ngang xoay đi), ván lướt sóng màu hồng (Surf của engine có ván riêng).
 
 **Hàng của sheet Fennekin không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run, Jump (engine và PMD đã có), các hàng vẽ lặp lại, tranh cỡ lớn và biểu tượng, các mảnh giống hệt sheet Talonflame (cơn xoáy lửa, luồng lửa ở miệng: dùng thẳng atlas `talonflame-smash`).
+
+**Hàng của sheet Decidueye không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Jump (engine và PMD đã có), các khung sọc mờ một nửa (engine tự làm mờ), các hàng vẽ lặp lại, tranh cỡ lớn, các bộ phận để rời, các màu khác cùng hình Incineroar và Primarina, viên ngọc xanh lá (không rõ là gì), mũi tên vàng, mũi tên hướng trái, cánh cung xanh dương và rễ xanh lá (cùng hình với cái đã dùng, chỉ khác màu hay hướng), cú lao ma có sẵn thân bên trong. Cột sáng xanh lá là Grass Pledge nhưng Decidueye không có chiêu đó trong game này, nên nó thành cột sáng của Grassy Terrain chứ không thêm chiêu mới.
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 

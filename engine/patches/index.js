@@ -418,6 +418,18 @@ module.exports = [
     edits: require('./57-elements/edits'),
   },
   {
+    name: '58-decidueye-moves',
+    summary: "Decidueye's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Spirit Shackle, Leaf Blade, Phantom Force, Frenzy Plant, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('58-decidueye-moves', 'prelude.js'),
+      fileOf('58-decidueye-moves', 'ghost-looks.js'),
+      fileOf('58-decidueye-moves', 'grass-looks.js'),
+      fileOf('58-decidueye-moves', 'acted-looks.js'),
+      fileOf('58-decidueye-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
+  {
     name: '60-fennekin-moves',
     summary: "Fennekin's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Fire Blast, Flame Charge, Ember, Will-O-Wisp, ...), and its close combat as basic attacks (patch 24).",
     prelude: [

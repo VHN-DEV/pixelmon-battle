@@ -345,8 +345,10 @@ function* pbTfBraveBird(b, user, target, move, { clash, slam, dust }) {
     // It climbs on heavy beats of its wings...
     user.scripted = true;
     let facing = pbLmAngle(user, target);
-    user.play('Hover', { loop: true, speed: 2.2 });
+    const hovers = !!user.sp?.anims?.Hover; // (Decidueye beats its wings in its own pose for it: patch 58)
+    if (hovers) user.play('Hover', { loop: true, speed: 2.2 });
     for (let i = 0; i < CLIMB; i++) {
+      if (!hovers) pbLsHold(user, 'HoverBeat', Math.floor(i / 3) % 9);
       user.z = height + 46 * pbLmEaseOut(i / (CLIMB - 1));
       facing = pbLmTurnTo(user, target, facing, 0.2);
       if (i % 9 === 0) {
