@@ -115,12 +115,13 @@ function pbTfDrawCloak(ctx, { cloak }, f, way, t, { isBlue = false, size = 1, al
   for (const part of parts) draw(ctx, pbFxFrame(part, t, 3), at, f.scale * size, how);
 }
 
-/** Puffs of fire left at `at`: they burn on (patch 34) as they drift the way `way` points; layer 'ground': behind everybody. */
-function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.4], life = [12, 20], rise = 0.3, layer = 'top' } = {}) {
+/** Puffs of fire left at `at`: they burn on (patch 34) as they drift the way `way` points; layer 'ground': behind everybody; `fire`, `stops`:
+ *  which of patch 34's fires, and its colours. */
+function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.4], life = [12, 20], rise = 0.3, layer = 'top', fire = 'fire', stops = PB_FIRE_EMBERS } = {}) {
   const rng = b.vrng;
   for (let n = 0; n < count; n++)
     b.fx.add({
-      pbFlame: 'fire',
+      pbFlame: fire,
       x: at.x + rng.range(-spread, spread),
       y: at.y + rng.range(-spread, spread) * 0.7,
       vx: Math.cos(way) * speed + rng.range(-0.3, 0.3),
@@ -128,7 +129,7 @@ function pbTfPuffs(b, at, way, count, { speed = 1.2, spread = 5, size = [2.6, 4.
       life: rng.int(...life),
       size: rng.range(...size),
       size1: 0.6,
-      stops: PB_FIRE_EMBERS,
+      stops,
       shape: 'px',
       layer,
       add: false,

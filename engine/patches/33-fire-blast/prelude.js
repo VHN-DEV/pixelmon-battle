@@ -196,8 +196,9 @@ function pbDrawFireBlast(ctx, t, state, facing, glow) {
 
 /** The 大 bursting open where the blast landed: it springs open, burns, then burns out into embers.
  *  @param {{x: number, y: number}} at  its crossing point on screen
- *  @param {number} groundY  the ground under it */
-function pbFireBlastBurst(b, { x, y: cy }, groundY, glow) {
+ *  @param {number} groundY  the ground under it
+ *  @param {object} [colours]  of a fire that is not orange: its glow, its embers' and its flames' (pbDrawFire's styles) */
+function pbFireBlastBurst(b, { x, y: cy }, groundY, glow, { glowing = PB_FIRE_GLOW, embers = PB_FIRE_EMBERS, styles } = {}) {
   const rng = b.vrng,
     { open, burn, life } = PB_FIRE_BLAST.burst,
     full = PB_FIRE_BLAST.burstScale;
@@ -223,7 +224,7 @@ function pbFireBlastBurst(b, { x, y: cy }, groundY, glow) {
           life: rng.int(18, 34),
           size: rng.range(1.2, 2.6),
           size1: 0.6,
-          stops: PB_FIRE_EMBERS,
+          stops: embers,
           shape: 'px',
         });
       }
@@ -231,8 +232,8 @@ function pbFireBlastBurst(b, { x, y: cy }, groundY, glow) {
     draw: (ctx, t, age) => {
       const scale = opened(age),
         out = Math.max(0, (age - burn) / (life - burn));
-      glow(ctx, x, cy, 130 * (scale / full), PB_FIRE_GLOW, 0.5 * (1 - out));
-      pbDrawFire(ctx, x, cy, (dx, dy) => pbFireDaiHeat(dx, dy, scale), 74 * scale, t, PB_FIRE_UP, 6 * scale, out);
+      glow(ctx, x, cy, 130 * (scale / full), glowing, 0.5 * (1 - out));
+      pbDrawFire(ctx, x, cy, (dx, dy) => pbFireDaiHeat(dx, dy, scale), 74 * scale, t, PB_FIRE_UP, 6 * scale, out, styles);
     },
   });
   b.fx.add({
@@ -241,7 +242,7 @@ function pbFireBlastBurst(b, { x, y: cy }, groundY, glow) {
     life: 20,
     size: 8,
     size1: 78,
-    stops: PB_FIRE_EMBERS,
+    stops: embers,
     shape: 'ring',
     layer: 'ground',
     width: 3,

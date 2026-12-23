@@ -159,9 +159,9 @@ const PB_DC_ADDS = {
   'Take Down': { 21: pbDcDust },
 };
 
-/** A move acted out as `acts` say, with what `adds` says added. */
-function pbDcActing(acts, adds = {}) {
-  const acted = pbPkActing(acts, pbDcHasPoses);
+/** A move acted out as `acts` say, with what `adds` says added, if it has the poses (hasPoses). */
+function pbDcActing(acts, adds = {}, hasPoses = pbDcHasPoses) {
+  const acted = pbPkActing(acts, hasPoses);
   function* look(b, user, target, move, helpers) {
     const run = acted(b, user, target, move, helpers);
     try {

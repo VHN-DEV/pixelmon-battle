@@ -1,0 +1,104 @@
+// Engine patch 63-chandelure-moves: Chandelure's moves drawn with the effects and the poses of XxAlexsmashxX's Smash sheet: the atlas
+// public/assets/fx/chandelure-smash.png (tools/sprites/chandelure-smash-fx.js) and the extra poses of patch 25-sheet-art
+// (tools/sprites/chandelure-smash.js). Its fire is a ghost's, as in the anime: violet with a pale heart, and it comes out of the flame on
+// its head, that it tips forward.
+//
+// None of its moves is new: each is a look of its own (PB_CH_LOOKS, patch 54) of a move it has, with the move's own name, power, range,
+// cooldown and effects; for everybody else (Litwick and Lampent too) the move stays as it was.
+//
+//   fire (fire-looks.js)
+//     Fire Blast      a ball grows before the flame it tips forward; thrown, it opens into a star of fire, and the great 大 burns.
+//     Fire Spin       upside down it whirls like a rotor; the whirl of fire it fans runs across, and closes round the target.
+//     Heat Wave       its body flares up three times, and each time a wall of fire rolls out over the ground, the last the highest.
+//     Mystical Fire   it turns round among swirls of rosy fire; they fly off, circle the target, close in and burst.
+//     Hyper Beam      it tips over, light packed into a ball before its flame, and rolls like a drill as the beam pours out.
+//   flying into the target (rush-looks.js)
+//     Flame Charge    arms first it drills through the air, that curls off it, and leaves the ground behind it burning.
+//     Flare Blitz     the same as a meteor of ghost fire, that breaks out of the ground where it strikes.
+//     Temper Flare    it climbs on its arms and stamps, red-hot, fire shooting up at each; then it throws itself at the target.
+//   of the night (ghost-looks.js)
+//     Shadow Ball     a ball of the dark packs itself before it, between its arms; it breaks up on the target into shadow.
+//     Poltergeist     desks, chairs and plates rise round the target, and are flung into it one after another.
+//     Taunt           it snickers at the target behind its arms, its eyes flashing.
+//
+// Its other moves (PB_CH_ACTS, acted-looks.js) are the engine's own playing, acted out in the sheet's poses; to some the sheet's effects
+// are added: the flame of its head bursting (Overheat), ghostly light and souls out of the target (Hex), rings of its power (Night Shade,
+// Curse), the two halves (Pain Split), the thread it hangs on (Payback)...
+//
+// Between its moves it fights up close in the sheet's poses too (basic-attacks.js).
+
+/** The sheet's effects: cut down as its poses are, so that `scale` of its own draws them as large against it as the sheet does. */
+const PB_CH_FX = pbFxAtlas('chandelure-smash');
+const { visual: pbChVisual, burst: pbChBurst } = pbFxDrawnWith(PB_CH_FX);
+/** The size of a pixel of the pieces that are not cut down (those drawn larger than on the sheet: plume, whirl, wave, bloom, room). */
+const PB_CH_FINE = 0.6;
+
+/** Particle colours. */
+const PB_CH_STOPS = {
+  ghost: [[0, [252, 245, 255], 1], [0.35, [190, 126, 255], 1], [0.75, [106, 40, 196], 0.95], [1, [44, 14, 96], 0]],
+  night: [[0, [206, 160, 250], 1], [0.35, [112, 52, 190], 1], [0.75, [34, 16, 62], 0.95], [1, [14, 6, 28], 0]],
+  rose: [[0, [255, 244, 252], 1], [0.4, [255, 142, 210], 1], [0.8, [186, 36, 140], 0.9], [1, [84, 12, 74], 0]],
+}; // prettier-ignore
+const PB_CH_GLOW = [150, 84, 250], PB_CH_ROSE = [250, 120, 206]; // prettier-ignore
+/** Its fire's bands, as pbDrawFire paints them (patch 33). */
+const PB_CH_STYLES = PB_FLAME_COLORS.purple.bands.map(([, colour, alpha]) => [colour, alpha]);
+/** What the engine draws as orange fire, burning as its own does. */
+PB_FLAME_COLORS.ghostly = { hues: PB_FLAME_COLORS.fire.hues, bands: PB_FLAME_COLORS.purple.bands };
+
+const pbChHasPoses = (f) => !!f.sp?.anims?.HeadFire;
+
+/** Puffs of its fire (pbTfPuffs, patch 55). */
+const pbChPuffs = (b, at, way, count, how) => pbTfPuffs(b, at, way, count, { fire: 'purple', stops: PB_CH_STOPS.ghost, ...how });
+
+/** Fire of `r` round `at`, `long` times as long the way `way` points: what burns, for the living flames (patch 34). */
+function pbChDrawFuel(ctx, at, r, way = 0, long = 1) {
+  ['rgb(150,74,246)', 'rgb(236,214,255)'].forEach((colour, i) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y, r * long * (1 - 0.4 * i), r * (0.92 - 0.42 * i), way, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+/** Flames of the sheet's plume, `size` times it, breaking out of the ground at (x, y); `fire`: which of patch 34's. */
+function pbChPlume(b, x, y, size, ticks = 5, fire = 'purple') {
+  pbChVisual(b, {
+    layer: 'depth',
+    y: () => y + 1,
+    owner: 'arena',
+    pbFlame: fire,
+    life: 5 * ticks,
+    draw: (ctx, t, age, { plume }) => pbFxFireAt(ctx, pbFxFrame(plume.fire, age, ticks), { x, y }, size),
+  });
+}
+
+/** Tongues of fire shooting up out of the ground at (x, y), before who stands there or, isBehind, behind them. */
+function pbChSpikes(b, x, y, size, { flip = false, isBehind = false } = {}) {
+  pbChVisual(b, {
+    layer: 'depth',
+    y: () => y + (isBehind ? -2 : 1),
+    owner: 'arena',
+    pbFlame: 'purple',
+    life: 15,
+    draw: (ctx, t, age, { spikes }) => pbFxFireAt(ctx, pbFxFrame(spikes.up, age, 3), { x, y }, size, { flip }),
+  });
+}
+
+/** A ring of its power opening round it. */
+const pbChRing = (b, user) => pbChBurst(b, 'ring.power', pbTfMiddle(user), { k: user.scale * 1.15, ticks: 3 });
+
+/** Chandelure's looks of moves, by the moves' names. */
+const PB_CH_LOOKS = {
+  'Fire Blast': pbChFireBlast,
+  'Fire Spin': pbChFireSpin,
+  'Heat Wave': pbChHeatWave,
+  'Mystical Fire': pbChMysticalFire,
+  'Hyper Beam': pbChHyperBeam,
+  'Flame Charge': pbChFlameCharge,
+  'Flare Blitz': pbChFlareBlitz,
+  'Temper Flare': pbChTemperFlare,
+  'Shadow Ball': pbChShadowBall,
+  Poltergeist: pbChPoltergeist,
+  Taunt: pbChTaunt,
+};
+PB_OWN_LOOKS['0609'] = PB_CH_LOOKS;

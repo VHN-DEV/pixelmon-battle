@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 
 const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
     'const pbSpace = 1;' +
-    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '63-chandelure-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
     '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
@@ -134,6 +134,13 @@ test('Blaziken strikes with its fists and its feet up close, and throws a small 
   assert.equal(at({ gap: 55 }).anim, 'FireToss');
   assert.equal(at({ gap: 78 }), null);
   assert.equal(at({ gap: 30, foeTypes: ['ghost'] }).type, 'fire');
+});
+
+test('Chandelure lashes and whirls up close, and sends a ghost flame from further off', () => {
+  const at = (options) => { const { b, f, engine } = scene({ spec: { dex: '0609' }, sp: { anims: { ArmLash: {} } }, radius: 7, ...options }); return pbBaPickStrike(b, f, false, engine); };
+  assert.equal(at({ gap: 55 }).anim, 'Reach');
+  assert.equal(at({ gap: 70 }), null);
+  assert.equal(at({ gap: 25, foeTypes: ['ghost'] }).type, 'fire');
 });
 
 test('where it stands to strike it reaches the foe, however big that one is', () => {

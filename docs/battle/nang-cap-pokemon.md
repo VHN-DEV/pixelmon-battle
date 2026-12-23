@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen và Blastoise (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Chandelure, Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise và Chandelure (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -214,6 +214,10 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Chụp chiêu bị treo hẳn lúc tia sắp tắt | `pbFxBeam` lặp mãi khi độ dài hoặc cỡ bằng 0. Tia ngắn hơn vài điểm ảnh thì đừng vẽ |
 | Đánh thường chỉ ra vài đòn trong trận thử | Máy chọn đòn khắc hệ đối thủ (thử với hệ Thường thì toàn đòn Giác Đấu). Cho đối thủ một hệ trung tính với mọi đòn rồi mới đếm |
 | `Sucker Punch` luôn báo hỏng khi chụp | Nó chỉ trúng khi đối thủ đang ra đòn: cho đối thủ bắt đầu một chiêu trước |
+| Lửa của loài có lửa không phải màu cam (Chandelure) | Mảnh cắt đổi sang tím rồi cho cháy bằng `pbFlame: 'purple'`. `pbTfPuffs`, `pbFireBlastBurst` nhận thêm màu. Chỗ lửa cam do engine vẽ (vòng lửa giữ mục tiêu của Fire Spin): cho nó cháy bằng ngọn lửa `ghostly`, nhận màu cam mà vẽ ra tím (`pbChTrap`) |
+| Bức tường lửa (Heat Wave) vỡ thành từng cụm khi ghép bằng mảnh của sheet | Xếp các bầu nhiên liệu đứng sát nhau dọc theo cung (`pbChDrawFuel`), lửa sống tự liền thành tường. 2.5D không có lửa sống (`ctx.fuel` trống) thì mới vẽ mảnh |
+| Vòng sáng vẽ nét mảnh của sheet phóng to thành các nét đứt | Giữ cỡ gần 1, để các khung của nó tự nở ra |
+| Test tư thế báo cánh tay dài thò dưới mặt đất | Đúng là hình vẽ như vậy. Giá trị thứ tư của khoảng cỡ trong `smash-poses.test.js` là mức thấp nhất cho riêng loài đó |
 | Chiêu riêng kết thúc sớm mà không báo lỗi gì | Engine nuốt lỗi trong hàm của chiêu (thiếu một hằng số là đủ). So tổng số tick, tick trúng đòn, sát thương và chuỗi dáng với bản của engine (`engine.moveObj(id)`) cho mọi chiêu của loài, đừng chỉ xem ảnh |
 | Đá trúng địch nhưng chân chìa ra sau (Double Kick) | Chiêu gốc quay lưng lại rồi đá hậu như Jolteon. Cho nó quay lại mỗi tick bằng `face()`, xong trả lại cả `ang` lẫn `dir` (`pbBzTurnsTo`, patch 62). Đừng lật bằng `sx` âm: hàm vẽ bóng báo lỗi |
 | Chiêu của chính loài đó (Close Combat, Stone Edge) mỗi lần đổi dáng một kiểu, bảng diễn theo thứ tự bị lệch | Ghi bảng theo tên dáng của engine: `{ Walk: ..., Kick: [lần 1, lần 2] }` (`pbPkNextAct`, patch 56) |
@@ -233,6 +237,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Braixen không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Jump, Run thường (engine và PMD đã có), các hàng bám mép, vỡ khiên, đi xe, bơi, các hàng vẽ lặp lại, các màu khác, tranh cỡ lớn, hình đối thủ. Mặt trời nhỏ, ngôi sao viền hồng và ngọn lửa bùng giống hệt sheet Fennekin: dùng thẳng atlas `fennekin-smash`. Cột sáng của Sunny Day engine tự vẽ. Hai dải lửa quấn quanh cán chổi dính liền với thân trên sheet nên patch vẽ lại (`pbBxDrawRibbons`); cột lửa xoắn của Fire Spin cũng vẽ như vậy, vì hình trên sheet kéo to quanh đối thủ lớn thì thành khối vuông, lửa tím dưới chân thì dùng lửa cháy của patch 34.
 
 **Hàng của sheet Blastoise không dùng.** Các quả Poké Ball, một phần Intro và Damage, Lose, Stand, Crouch, Walk (engine và PMD đã có), các hàng vẽ lặp lại ở bên phải, hai hình vẽ theo kiểu cũ, các bộ phận để rời, thân tô màu khác, tranh cỡ lớn, các tia nước xiên (là tia nằm ngang xoay đi) và quả bong bóng có Greninja bên trong. Surf giữ nguyên của engine, vì hình đó vốn vẽ cho Blastoise.
+
+**Hàng của sheet Chandelure không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run, Jump (engine và PMD đã có), khung lục giác của Protect (engine tự vẽ), vòng lửa bốn khung (engine có vòng lửa riêng cho Fire Spin), đĩa sáng dưới chân lúc Calm Mind (engine có vòng phép ở đúng chỗ đó), quả cầu có mắt (Will-O-Wisp của engine có ma trơi riêng), khung thân đỏ rực (tô màu lúc chạy bằng `heatTint`), các hàng vẽ lặp lại, các bộ phận để rời, tranh cỡ lớn, hình nến vàng kiểu Mega do tác giả tự nghĩ và các bản đổi màu.
 
 **Hàng của sheet Blaziken không dùng.** Intro và quả Poké Ball, Damage, pratfall, Lose, Stand, Crouch, Walk (engine và PMD đã có), bám tường (Walljump), hàng B nhìn từ phía bên kia, các dấu tức giận ở Taunt, các hàng vẽ lặp lại ở bên phải và trong Final Smash, hai tranh cỡ lớn, các bản đổi màu theo loài khác. Final Smash: cú đá, cột lửa và lúc nhào xuống đã nằm trong các chiêu, chớp trắng lúc hoá Mega là của engine. Các khung Mega còn bộ lông dài của bản thường thì bỏ, chỉ lấy khung vẽ đúng tóc của Mega.
 

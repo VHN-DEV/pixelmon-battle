@@ -475,4 +475,17 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    name: '63-chandelure-moves',
+    summary: "Chandelure's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Shadow Ball, Fire Blast, Flare Blitz, Heat Wave, Poltergeist, ...), its fire a ghost's, and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('63-chandelure-moves', 'prelude.js'),
+      fileOf('63-chandelure-moves', 'fire-looks.js'),
+      fileOf('63-chandelure-moves', 'rush-looks.js'),
+      fileOf('63-chandelure-moves', 'ghost-looks.js'),
+      fileOf('63-chandelure-moves', 'acted-looks.js'),
+      fileOf('63-chandelure-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];
