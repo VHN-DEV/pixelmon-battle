@@ -606,6 +606,9 @@ function* pbMtFutureSight(b, user, target, move, { glow, foresee }) {
 
 /* --------------------------------------------------------------------------------------------------------------- Thunder */
 
+// The storm's other clouds, which gather from both sides round the first: [sheet pixels beside it, above it, ticks after it].
+const PB_MT_STORM_BANK = [[-46, 2, 13], [45, 4, 16], [-24, 8, 5], [25, 7, 9]]; // prettier-ignore
+
 function* pbMtThunder(b, user, target, move) {
   const rng = b.vrng, rains = b.weather?.kind === 'rain' || (b.weather?.kind === 'split' && b.weatherAt?.(target.x, target.y) === 'rain');
   const isSure = rains || (b.rk && user.lockOnYT === target && b.tick <= (user.lockOnYTUntil ?? -1)) || b.rng.chance(0.7);
@@ -616,11 +619,13 @@ function* pbMtThunder(b, user, target, move) {
   const vis = pbMtVisual(b, {
     layer: 'top',
     draw: (ctx, t, age, fx) => {
-      const n = Math.floor((b.tick - storm.since) / { cloud: 4, strike: 4, breakUp: 4 }[storm.part]), frames = fx.storm[storm.part];
-      if (n >= frames.length && storm.part === 'breakUp') return;
-      // grown, the cloud flickers between its last two frames
-      const frame = frames[n < frames.length ? n : frames.length - 1 - (Math.floor(t / 6) % 2)];
-      pbFxPieceAt(ctx, frame, storm, k);
+      // grown, a cloud flickers between its last two frames
+      const frameAt = (frames, n, late = 0) => frames[n < frames.length ? n : frames.length - 1 - (Math.floor((t + late) / 6) % 2)];
+      const since = b.tick - storm.since, isGoing = storm.part === 'breakUp', { x, y } = storm.bank ?? storm;
+      for (const [beside, above, late] of PB_MT_STORM_BANK)
+        if (age >= late) pbFxPieceAt(ctx, frameAt(fx.storm.cloud, Math.floor((age - late) / 4), late), { x: x + beside * k, y: y - above * k }, k, { alpha: isGoing ? 1 - since / 16 : 1 });
+      const frames = fx.storm[storm.part], n = Math.floor(since / 4);
+      if (!isGoing || n < frames.length) pbFxPieceAt(ctx, frameAt(frames, n), storm, k);
     },
   });
   const turn = (part) => Object.assign(storm, { part, since: b.tick });
@@ -631,7 +636,7 @@ function* pbMtThunder(b, user, target, move) {
     b.threat(user, target, 'proj', {});
     b.sfx('elec_charge', 0.8, user.x, 0.7);
     b.sfx('thunder', 0.4, target.x, 0.5);
-    b.camWide = { x: target.x, y: target.y - 75 * k, l: 60, t: 75 * k + 30, b: 75 * k + 20 };
+    b.camWide = { x: target.x, y: target.y - 75 * k, l: 64 * k, t: 75 * k + 30, b: 75 * k + 20 };
     for (let i = 0; i < 46; i++) {
       pbMtHold(user, 'CallDown', i < 6 ? 0 : 1);
       if (i < 38 && !target.hidden) {
@@ -639,12 +644,13 @@ function* pbMtThunder(b, user, target, move) {
         storm.y = pbLmLerp(storm.y, target.y, 0.2);
       }
       if (i % 9 === 5) b.sfx('thunder', 0.15, storm.x, 1.6);
-      if (i % 3 === 0) b.fx.add({ x: storm.x + rng.range(-20, 20) * k, y: storm.y - 150 * k, vy: rng.range(0.5, 2), life: 10, size: 1.6, stops: PB_MT_STOPS.bolt, shape: 'streak', stretch: 2.5, glow: 1 });
+      if (i % 3 === 0) b.fx.add({ x: storm.x + rng.range(-50, 50) * k, y: storm.y - 150 * k, vy: rng.range(0.5, 2), life: 10, size: 1.6, stops: PB_MT_STOPS.bolt, shape: 'streak', stretch: 2.5, glow: 1 });
       pbLmInflow(b, pbMtHand(user), PB_MT_STOPS.bolt, { near: 6, far: 20 });
       b.dimT = 0.3 * Math.min(1, i / 16);
       yield;
     }
-    // ...and as its arm comes down, the lightning strikes.
+    // ...and as its arm comes down, the lightning strikes (beside the target, if it misses) out of the clouds, which stay.
+    storm.bank = { x: storm.x, y: storm.y };
     if (isSure && pbLmCanHit(target)) Object.assign(storm, { x: target.x, y: target.y });
     else if (!isSure) storm.x += b.rng.sign() * (target.radius + 24);
     turn('strike');
