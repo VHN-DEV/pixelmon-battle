@@ -181,162 +181,43 @@ function pbWhirlBurst(b, x, y, scale) {
 }
 
 // Surf (the engine's Zg, Milotic's, the one most Pokémon use). The engine's wave, its path across the arena, the ride and its hit
-// stay; only the wave itself is drawn anew, after a curling-wave effect: a face shading from a pale crest through blue to a teal
-// foot, highlights flowing down it, a lip that pitches forward over it as a curtain of falling water with the dark hollow of the
-// wave under it, round foam and spray on the crest; as the wave falls at the end its lip breaks up and drops. The flood behind it, its shadow, the
-// smaller swell behind and its back are drawn as the engine drew them.
+// stay; it is drawn as Lapras's is (the engine's BJs): a face in bands, with foam and falling water on it, under a curling lip of foam.
+// Lapras, Pikachu and Gyarados ride the same wave in their own ways. It goes on past the arena's edges, beyond which the smart camera
+// sees, and the water it leaves runs over the floor behind it (floor-water.js).
 
-/** The wave's face, top to bottom: [position, colour], a pale crest over a blue body to a teal foot (the sprite sheet's colours). */
-const PB_SURF_FACE = [
-  [0, '#c4f2ff'],
-  [0.1, '#62c8ff'],
-  [0.45, '#2c84e6'],
-  [0.78, '#1d5cc8'],
-  [1, '#2aaecf'],
-];
+/** How many times longer than the engine's a wave so high is drawn, so that its ends stay out of view; they go down first when it falls. */
+const pbSurfLong = (height) => 2 * Math.min(1, 0.3 + height / 50);
+
+/**
+ * How deep a wave so high is, front to back (battle units): so little that its crest hides its back everywhere. (At the engine's 80 the
+ * back lay there as a dark slab once the wave fell.) One that runs up the screen (uy < 0) has none: its back would face us.
+ */
+const pbSurfDepth = (height, uy) => (uy < 0 ? 0 : height * 0.45);
 
 /**
  * Draws Surf's wave: the engine's draw callback for it, given its state.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} frame  the battle's frame count
- * @param {object} w  the wave: b (battle), user, S (s: how far it has run, h: height, lip, riding), I (the flood behind it: a, s0),
- *   P (point at (across, along)), hAt (height at (across, frame)), half (half its width), back (how deep its back is), full (its
- *   full height), clip (the rect it is drawn in), ux / uy (the way it runs), nx / ny (across it), fans (fans it carries), glow (B)
+ * @param {object} w  the wave: b (battle), user, S (s: how far it has run, h: height, lip, riding), I (the water behind it: a, s0), P
+ *   (point at (across, along)), hAt (height at (across, frame)), half (half its width), ux / uy (the way it runs), fans (fans it carries)
  */
-function pbSurfDraw(ctx, frame, w) {
-  const { b, user, S, I, P, hAt, half, back, full, clip, ux, uy, nx, ny, fans, glow } = w;
-  if (S.h <= 0.5 && I.a <= 0) return;
-  const path = (points) => {
-    ctx.beginPath();
-    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.closePath();
-  };
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(...clip);
-  ctx.clip();
-  // The flood it leaves behind, with lines of foam (the engine's).
-  if (I.a > 0) {
-    const from = Math.max(I.s0, S.s - 320);
-    ctx.globalAlpha = 0.42 * I.a;
-    ctx.fillStyle = '#2f7fe0';
-    path([P(-half, S.s - back + 4), P(half, S.s - back + 4), P(half, from), P(-half, from)]);
-    ctx.fill();
-    ctx.globalAlpha = 0.5 * I.a;
-    ctx.strokeStyle = '#d8f4ff';
-    ctx.lineWidth = 1;
-    for (let along = from + ((frame * 1.5) % 18); along < S.s - back; along += 18) {
-      ctx.beginPath();
-      for (let across = -half; across <= half; across += 14) {
-        const p = P(across, along + Math.sin(across * 0.08 + along) * 3);
-        across === -half ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
-  if (S.h > 0.5) {
-    S.pbPeak = Math.max(S.pbPeak || 0, S.h);
-    const crash = Math.max(0, 1 - S.h / S.pbPeak); // 0 while it builds and runs, toward 1 as it falls at the end
-    // Its shadow on the ground ahead of it (the engine's).
+function pbSurfDraw(ctx, frame, { b, user, S, I, P, hAt, half, ux, uy, fans }) {
+  const isDraining = S.s > I.s0 + 5 && I.a < 1; // (I.a is 0 too before the wave starts running)
+  BJs(
+    ctx,
+    b,
+    user,
+    { w: S, pos: P, hAt, half: half * pbSurfLong(S.h), ux, uy },
+    { s0: I.s0, endAt: isDraining ? b.tick - 150 * (1 - I.a) : null }, // (its foam goes in 150 ticks from there)
+    frame,
+  );
+  // Fans swept up from the stands, riding it (the engine's).
+  for (const fan of fans) {
+    if (fan.done) continue;
     ctx.save();
-    ctx.globalAlpha = Math.min(0.5, (S.h / full) * 0.5);
-    const near = P(0, S.s), far = P(0, S.s + S.h * 0.55), shade = ctx.createLinearGradient(near.x, near.y, far.x, far.y);
-    shade.addColorStop(0, 'rgba(6,14,40,0.9)');
-    shade.addColorStop(1, 'rgba(6,14,40,0)');
-    ctx.fillStyle = shade;
-    path([P(-half, S.s), P(half, S.s), P(half, S.s + S.h * 0.55), P(-half, S.s + S.h * 0.55)]);
-    ctx.fill();
+    ctx.translate(Math.round(fan.x), Math.round(fan.y - fan.z));
+    ctx.rotate(fan.rot);
+    ctx.drawImage(fan.spr[Math.floor(frame / 4) % 2], -4.5, -6.5);
     ctx.restore();
-    // The smaller swell behind it (the engine's).
-    for (let across = -half; across <= half; across += 2.5) {
-      const height = S.h * 0.45 * (1 - Math.pow(Math.abs(across) / half, 6)) * (0.85 + 0.15 * Math.sin(across * 0.07 - frame * 0.25));
-      if (height < 1) continue;
-      const p = P(across, S.s - 150), x = Math.round(p.x), y = Math.round(p.y);
-      ctx.fillStyle = '#1a5ad0';
-      ctx.fillRect(x - 1, y - height, 4, height);
-      ctx.fillStyle = '#e8f8ff';
-      ctx.fillRect(x - 1, y - height - 2, 4, 3);
-    }
-    // Its back, sloping down behind it (the engine's).
-    ctx.fillStyle = '#0f3486';
-    for (let across = -half; across <= half; across += 2.5) {
-      const height = hAt(across, frame);
-      if (height < 1) continue;
-      const top = P(across), foot = P(across, S.s - back);
-      path([
-        foot,
-        { x: foot.x, y: foot.y - height * 0.25 },
-        { x: top.x, y: top.y - height },
-        { x: top.x + nx * 2.5, y: top.y + ny * 2.5 - height },
-        { x: foot.x + nx * 2.5, y: foot.y + ny * 2.5 - height * 0.25 },
-        { x: foot.x + nx * 2.5, y: foot.y + ny * 2.5 },
-      ]);
-      ctx.fill();
-    }
-    const lip = S.lip * (1 + crash), facing = uy > 0; // running down the screen, its face (and the hollow under its lip) is seen
-    // Drawn smoothed: the engine's height has a fine ripple that would make its crest a saw (the ride and the hit keep it).
-    const heightAt = (across) => (hAt(across - 6, frame) + hAt(across, frame) + hAt(across + 6, frame)) / 3;
-    for (let across = -half; across <= half; across += 2.5) {
-      const height = heightAt(across);
-      if (height < 1) continue;
-      const foot = P(across), x = Math.round(foot.x), y = Math.round(foot.y), top = y - height;
-      // The face, with highlights flowing down it.
-      const face = ctx.createLinearGradient(0, top, 0, y);
-      for (const [at, color] of PB_SURF_FACE) face.addColorStop(at, color);
-      ctx.globalAlpha = 1 - crash * 0.4;
-      ctx.fillStyle = face;
-      ctx.fillRect(x - 1, Math.round(top), 4, Math.ceil(height));
-      ctx.globalAlpha = 0.3 * (1 - crash);
-      ctx.fillStyle = '#d4f6ff';
-      for (let i = 0; i < 2; i++) {
-        const at = (frame * 1.6 + i * height * 0.5 + Math.sin(across * 0.045 + i) * 24) % height;
-        if (at > height * 0.15) ctx.fillRect(x - 1, Math.round(top + at), 4, 2);
-      }
-      // The foot, where it meets the ground: a line of foam.
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = '#e8fbff';
-      if (pbWaterHash(Math.round(across / 2.5) + Math.floor(frame / 5) * 17) > 0.35) ctx.fillRect(x - 1, y - 2, 4, 2);
-      // As it falls, the lip breaks up: whole stretches of it are gone, the rest drops lower.
-      if (crash > 0 && pbWaterHash(Math.floor((across + half) / 12) * 7 + 3) < crash * 0.8) continue;
-      // The lip, pitching forward: a curtain of falling water, streaked, its edge waving, drops falling from it; under it the
-      // hollow of the wave, dark; on top foam, round where the crest breaks, and spray.
-      const crest = { x: Math.round(x + ux * lip), y: Math.round(y + uy * lip - height + crash * 14 * pbWaterHash(across)) };
-      const drop = Math.round(lip * 1.3 * (1 + 0.3 * Math.sin(across * 0.06 + frame * 0.04)) + 3);
-      if (facing) {
-        ctx.globalAlpha = 0.55 * (1 - crash);
-        ctx.fillStyle = '#0b2e78';
-        ctx.fillRect(crest.x - 1, crest.y + drop + 1, 4, Math.round(lip * 0.7) + 1);
-      }
-      ctx.globalAlpha = 0.95 * (1 - crash * 0.3);
-      ctx.fillStyle = Math.round(across / 2.5) % 3 ? '#9fe2ff' : '#c8f0ff';
-      ctx.fillRect(crest.x - 1, crest.y, 4, drop);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(crest.x - 1, crest.y - 3, 4, 4);
-      ctx.fillRect(crest.x - 1, crest.y + drop - 1, 4, 1);
-      const drip = pbWaterHash(Math.round(across / 2.5) * 5 + Math.floor(frame / 4));
-      if (drip > 0.8) ctx.fillRect(crest.x + 1, crest.y + drop + 1 + Math.round(drip * 6), 1, 2);
-      const surge = Math.sin(across * 0.21 + frame * 0.35) + Math.sin(across * 0.07 - frame * 0.2);
-      if (surge > 0.6) {
-        ctx.beginPath();
-        ctx.arc(crest.x, crest.y - 3, 2.5 + surge * 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (pbWaterHash(Math.round(across) * 13 + Math.floor(frame / 3)) > 0.86) ctx.fillRect(crest.x, crest.y - 8 - Math.round(6 * pbWaterHash(across + frame)), 1, 1);
-    }
-    ctx.globalAlpha = 1;
-    if (S.riding) user.draw(ctx, b.scratch);
-    // Fans swept up from the stands, riding it (the engine's).
-    for (const fan of fans) {
-      if (fan.done) continue;
-      ctx.save();
-      ctx.translate(Math.round(fan.x), Math.round(fan.y - fan.z));
-      ctx.rotate(fan.rot);
-      ctx.drawImage(fan.spr[Math.floor(frame / 4) % 2], -4.5, -6.5);
-      ctx.restore();
-    }
-    const middle = P(0);
-    glow(ctx, middle.x, middle.y - S.h * 0.6, half * 0.6, [80, 170, 255], 0.3);
   }
-  ctx.restore();
 }

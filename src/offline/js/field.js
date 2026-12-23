@@ -95,6 +95,11 @@ const STRONG_REACH_PX = 32;
 const STRONG_HOLE_SHARE = 0.7;
 /** A mark the engine stamps on an arena's ground reaches this far, px: a hole under it is painted again. */
 const STAMP_REACH_PX = 52;
+/** What engine patch 09's water (its PB_FLOORS) takes a GROUND for, when a wave leaves some on the field; the land is of the field's own kind. */
+const FLOOR_OF_GROUND = {
+  [GROUND.WATER]: 'liquid', [GROUND.LAVA]: 'liquid', [GROUND.WALL]: 'liquid', [GROUND.ICE]: 'ice', [GROUND.CRUST]: 'hot', [GROUND.WOOD]: 'shore', [GROUND.GRASS]: 'soil', [GROUND.SCORCHED]: 'soil',
+};
+const FLOOR_OF_LAND = { lava: 'hot', rock: 'stone', water: 'shore' };
 /** A move's reach on the floor where it lands, px, by its power. */
 const landingRadius = move => Math.min(38, Math.max(18, 18 + (move.power || 40) / 6));
 /** A share of a fighter's max HP, at least 1. */
@@ -621,6 +626,11 @@ class BattleField {
   /** The engine's own calls where moves touch the ground: Ice leaves frost, Water puddles, Fire scorch marks; explosions. */
   hookGround() {
     const { b } = this;
+    b.pbGroundAt = (x, y) => {
+      const { grid, kind } = this, isOff = x < 0 || y < 0 || x >= grid.width || y >= grid.height;
+      if (grid.gone) return null;
+      return isOff && kind === 'water' ? 'liquid' : FLOOR_OF_GROUND[grid.at(x, y)] ?? FLOOR_OF_LAND[kind] ?? 'soil';   // (off a lake there is its rim: nothing stays on it)
+    };
     const after = (name, then) => {
       const original = b[name];
       if (typeof original === 'function') b[name] = (x, y, r, ...rest) => { const out = original.call(b, x, y, r, ...rest); then(x, y, r || 0); return out; };

@@ -27,19 +27,19 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 
 | Tương tác | Trên sân đặc biệt (nước, băng, nham thạch, đá, cỏ, và các sân vẽ liền một bức) | Trên các sân thường |
 |---|---|---|
-| Băng đóng băng nước | Có, thành tảng băng đứng lên được | Bước 1 |
-| Lửa làm tan băng, bốc hơi nước | Có | Bước 1 |
+| Băng đóng băng nước | Có, thành tảng băng đứng lên được | Có, chỉ là hình (bước 1) |
+| Lửa làm tan băng, bốc hơi nước | Có | Có, chỉ là hình (bước 1) |
 | Lửa đốt cỏ, nước dập lửa | Có | Chưa |
-| Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng: bước 1 |
+| Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
 | Đòn mạnh phá đá, phá băng | Có | Thùng gỗ và bia mộ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Chưa | Chưa |
 | Gió, bùn | Chưa | Chưa |
 
-Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves`.
+Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
 ## 4. Các bước
 
-**Bước 1. Nước của Surf trên sàn.** Sóng vẽ lại, nước rút dần theo chỗ cao thấp, đọng thành vũng rồi khô; đất còn ẩm. Phản ứng theo loại sàn. Chiêu Băng đóng băng nước, chiêu Lửa làm bốc hơi theo lượng, Pokémon đi qua làm gợn nước. Chỉ là hình, không đổi luật.
+**Bước 1. Nước của Surf trên sàn. Xong ngày 23/12/2026.** Sóng vẽ lại, nước rút dần theo chỗ cao thấp, đọng thành vũng rồi khô; đất còn ẩm. Phản ứng theo loại sàn. Chiêu Băng đóng băng nước, chiêu Lửa làm bốc hơi theo lượng, Pokémon đi qua làm gợn nước. Chỉ là hình, không đổi luật. Sân nổi giữa trời hay biển thì nước chảy khỏi mép sàn. Góc nhìn 2.5D và 3D, sân nước hai tầng, và trận trong Adventure vẫn dùng sóng cũ.
 
 **Bước 2. Con sóng bị đóng băng rồi vỡ.** Đổi luật:
 - Chiêu Băng của đối thủ chạm vào sóng, hoặc trúng Pokémon đang cưỡi sóng, mạnh từ khoảng 60% sức con sóng trở lên thì đông được nó. Yếu hơn thì sóng đi tiếp.

@@ -90,11 +90,12 @@ module.exports = [
   },
   {
     // Water moves redrawn after pixel-art water effects, their rules and timing kept: Whirlpool rises as a spinning water tornado
-    // round the target, bursts at the end, and a low swirl stays round a trapped Pokémon; Surf's wave curls over with a
-    // foaming lip that breaks as it lands. See prelude.js.
+    // round the target, bursts at the end, and a low swirl stays round a trapped Pokémon; Surf's wave is the one Lapras
+    // rides, right across the view, and its water runs off the arena's floor behind it: puddles stay, Ice freezes them, Fire dries
+    // them (floor-water.js). See prelude.js.
     name: '09-water-moves',
-    summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: a curling wave whose foaming lip breaks as it lands.',
-    prelude: [fileOf('09-water-moves', 'prelude.js')],
+    summary: 'Whirlpool: a water tornado rises round the target, bursts, and a low swirl holds a trapped Pokémon. Surf: every Pokémon rides a wave like the one of Lapras, right across the view, and its water runs off the floor and leaves puddles that freeze or boil away.',
+    prelude: [fileOf('09-water-moves', 'prelude.js'), fileOf('09-water-moves', 'floor-water.js')],
     edits: require('./09-water-moves/edits'),
   },
   {
