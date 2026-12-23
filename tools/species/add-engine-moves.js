@@ -101,6 +101,10 @@ const MOVES = {
   psywave: ['pbMewtwoMoves:Psywave', 'psychic', 'spec', 0, 240, 190, "Sends a whirlwind of psychic power at the target. Takes 9 to 27% of the target's HP, by chance."],
   teleport: ['pbMewtwoMoves:Teleport', 'psychic', 'status', 0, 240, 400, 'Vanishes, out of reach of every attack, and comes back behind the target.'],
   disable: ['pbMewtwoMoves:Disable', 'normal', 'status', 0, 600, 260, 'Its eyes glow red: the target cannot use its last move for 8 s.'],
+  // Fennekin's, which the engine has (looks of its own: patch 60-fennekin-moves)
+  ember: ['advVulpix:Ember', 'fire', 'spec', 40, 120, 150, 'Spits three puffs of small flames. Each has a small chance to burn.'],
+  lightScreen: ['rkGrim:Light Screen', 'psychic', 'status', 0, 900, 400, 'Puts up a wall that halves special damage to your side for 12 s.'],
+  ironTail: ['pikachu:Iron Tail', 'steel', 'phys', 100, 240, 80, 'Swings a steel-hard tail into the target. 30% chance to lower its Defense.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -158,6 +162,7 @@ const GIVE = {
   unown: ['hiddenPower', ...HIDDEN_POWER_TYPES.map((type) => `hiddenPower${capitalized(type)}`)],
   spritzee: ['fairyWind', 'sweetKiss'], aromatisse: ['fairyWind', 'sweetKiss', 'echoedVoice'],
   blipbug: ['struggleBug'],
+  fennekin: ['ember', 'lightScreen', 'ironTail'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

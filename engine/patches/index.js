@@ -417,4 +417,15 @@ module.exports = [
     prelude: [fileOf('57-elements', 'ground.js'), fileOf('57-elements', 'crates.js')],
     edits: require('./57-elements/edits'),
   },
+  {
+    name: '60-fennekin-moves',
+    summary: "Fennekin's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Fire Blast, Flame Charge, Ember, Will-O-Wisp, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('60-fennekin-moves', 'prelude.js'),
+      fileOf('60-fennekin-moves', 'fire-looks.js'),
+      fileOf('60-fennekin-moves', 'other-looks.js'),
+      fileOf('60-fennekin-moves', 'basic-attacks.js'),
+    ],
+    edits: require('./60-fennekin-moves/edits'),
+  },
 ];

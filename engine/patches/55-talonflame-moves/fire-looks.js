@@ -43,7 +43,8 @@ pbTfHeatWave.pbOwnSize = false;
 
 /* ------------------------------------------------------------------------------------------------------------- Fire Spin */
 
-function* pbTfFireSpin(b, user, target, move, { trap }) {
+/** pose: puts it in the pose for tick `i` of the whirl round it, or, hasLeft, of the whirl's way over. */
+function* pbTfFireSpin(b, user, target, move, { trap }, pose = (i, hasLeft) => pbLsHold(user, 'Twirl', hasLeft ? (i < 5 ? 7 : i < 10 ? 8 : 9) : i < 6 ? 0 : 2 + (Math.floor((i - 6) / 2) % 5))) {
   const k = user.scale, GATHER = 22, RUN = 16, whirl = { on: 0, frame: 0, at: null, size: 1, alpha: 1 };
   let facing = pbLmAngle(user, target);
   const visual = pbTfVisual(b, {
@@ -56,7 +57,7 @@ function* pbTfFireSpin(b, user, target, move, { trap }) {
     b.sfx('whirl', 0.5, user.x, 0.9);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.3);
-      pbLsHold(user, 'Twirl', i < 6 ? 0 : 2 + (Math.floor((i - 6) / 2) % 5));
+      pose(i, false);
       whirl.on = i >= 6;
       whirl.frame = Math.min(3, Math.floor((i - 6) / 4));
       pbLmInflow(b, pbTfMiddle(user), PB_FIRE_EMBERS, { near: 16, far: 30, size: [1, PB_FLAME_SPARK] });
@@ -69,7 +70,7 @@ function* pbTfFireSpin(b, user, target, move, { trap }) {
     for (let i = 1; i <= RUN; i++) {
       const u = i / RUN;
       if (pbLmCanHit(target)) Object.assign(to, { x: target.x, y: target.y - target.z + 3 });
-      pbLsHold(user, 'Twirl', i < 5 ? 7 : i < 10 ? 8 : 9);
+      pose(i, true);
       Object.assign(whirl, { at: { x: pbLmLerp(from.x, to.x, u), y: pbLmLerp(from.y, to.y, u) }, frame: 3 + (Math.floor(i / 3) % 2), size: pbLmLerp(1, size, u) });
       pbTfPuffs(b, whirl.at, facing + Math.PI, 3, { speed: 1.6, spread: 16, size: [1, PB_FLAME_SPARK], rise: 0.8 });
       yield;
