@@ -7,10 +7,10 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
-const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
+const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
     ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js'].map(read).join('\n') +
-    '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
+    '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
 const move = (ready) => ({ name: `move ${ready}`, ready, range: [0, 200] });
@@ -55,6 +55,13 @@ test('it leaves the engine to it otherwise', () => {
   const busy = scene({ gap: 200 });
   Object.assign(busy.foe, { action: {}, actionIsMove: true });
   assert.equal(busy.think(), false, 'the foe is mid-move');
+});
+
+test("the engine's quick blow is one of its strikes too, where one reaches; another species keeps the engine's", () => {
+  const jab = {}, blow = (options) => { const { b, f, engine } = scene(options); return pbBaJab(b, f, jab, engine); };
+  assert.notEqual(blow({ gap: 30 }), jab);
+  assert.equal(blow({ gap: 500 }), jab);
+  assert.equal(blow({ gap: 30, spec: { dex: '0250' } }), jab);
 });
 
 test('it picks a strike that can hurt the foe, for where it stands', () => {

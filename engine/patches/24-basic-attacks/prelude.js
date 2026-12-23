@@ -2,8 +2,8 @@
 // patch 54, Talonflame's in patch 55) fights up close with it between its moves.
 //
 // The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle (a big Pokémon
-// from its body's edge: patch 38), and never to a player's own Pokémon. These have their own rule instead (pbBaMelee, asked each time
-// one thinks, before the engine's jab), for whoever plays it, as long as it picks its moves itself:
+// from its body's edge: patch 38), and never to a player's own Pokémon. These strike in the sheet's poses there too (pbBaJab), and have
+// their own rule before it (pbBaMelee, asked each time one thinks), for whoever plays it, as long as it picks its moves itself:
 //   beside the foe    it strikes now and then while a move is ready (as often as the engine's jab), at once while all are recharging;
 //   away from it      in the pause after a move it may dash in and strike, the likelier the more of its moves are recharging (surely
 //                     while all are), unless the foe is mid-move or it is nearly down itself.
@@ -107,6 +107,12 @@ function* pbBaStrike(b, f, strike, engine) {
       yield;
     }
   }
+}
+
+/** The engine's quick blow, `jab`: from a fighter with basic attacks, one of those if it reaches. */
+function pbBaJab(b, f, jab, engine) {
+  const strike = pbBaOf(f) && pbBaPickStrike(b, f, false, engine);
+  return strike ? pbBaStrike(b, f, strike, engine) : jab;
 }
 
 /** Dashes up beside the foe, and strikes if it is still there. */
