@@ -10,6 +10,9 @@ canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; image
 .mv span, .mon span { position: relative; } .mv small, .mon small { position: relative; display: block; color: #9aa3c4; }
 .mon.out { outline: 2px solid #d6f04a; } .mon.ko { opacity: 0.35; }
 .hp { height: 4px; background: #2a3354; border-radius: 2px; margin-top: 4px; position: relative; } .hp i { display: block; height: 100%; background: #4ade80; border-radius: 2px; }
+/* the mode it is in, as in the other battles: Auto, or Manual, lit */
+#manualBtn { top: 10px; right: 10px; min-width: 88px; min-height: 40px; color: #eef1fb; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+#manualBtn[aria-pressed=true] { background: #d6f04a; color: #111; }
 #feed { top: 60px; right: 10px; width: 260px; font-size: 13px; color: #c8cfea; }
 #end { inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, 0.7); position: fixed; }
 #end div { text-align: center; } #end h1 { font-size: 44px; margin: 0 0 8px; } #end button { margin-top: 16px; font: inherit; padding: 10px 22px; border-radius: 8px; border: 0; background: #d6f04a; color: #111; font-weight: 700; cursor: pointer; }
@@ -20,7 +23,7 @@ canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; image
 #end button#spectate { background: #2a3354; color: #eef1fb; }
 #spec { bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; font-weight: 700; }
 #spec button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 0; background: #2a3354; color: #eef1fb; }
-body.spectating #bar, body.spectating #touch, body.spectating #help { display: none; }
+body.spectating #bar, body.spectating #manualBtn, body.spectating #touch, body.spectating #help { display: none; }
 /* phones: a short screen gets a smaller minimap and drop title; held upright, the match asks to be turned (the battle is 16:9) */
 @media (max-height: 520px) { body #drop h1 { font-size: 20px; } body #drop p { font-size: 12px; margin-bottom: 6px; } body #dropMap { width: min(80vh, 92vw); height: min(80vh, 92vw); } }
 #rotate { position: fixed; inset: 0; z-index: 6; display: none; place-items: center; text-align: center; background: #0b0d16; color: #eef1fb; font-weight: 700; font-size: 20px; padding: 24px; }
@@ -48,4 +51,4 @@ body.touch #mini { width: 120px; height: 82px; } body.touch #top { font-size: 12
 #tdodge { position: absolute; right: 236px; bottom: 10px; width: 70px; height: 70px; border-radius: 50%; }
 #tbench { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 #tbench .tb { padding: 6px 8px; font-size: 11px; min-width: 76px; } #tbench .tb.out { outline: 2px solid #d6f04a; } #tbench .tb.ko { opacity: 0.35; }
-#help { bottom: 10px; left: 10px; font-size: 12px; color: #9aa3c4; }
+#help { bottom: 90px; left: 10px; font-size: 12px; color: #9aa3c4; }

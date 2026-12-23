@@ -11,7 +11,7 @@ const savedT = (() => { try { const t = JSON.parse(localStorage.getItem('pbr.tea
 const demoT = (() => { try { return JSON.parse(sessionStorage.getItem('pbrdemo.royale') || 'null'); } catch { return null; } })();
 const mine = demoT?.mons?.slice(0, 3) || (Q.get('team')?.split(',') || savedT?.mons || ['charizard', 'snorlax', 'lapras']).filter(k => INFO[k]).slice(0, 3);
 const T = window.__T = { start: performance.now() };   // (load timings, for the tests)
-// the island's drop map: a tap where to land within `secs` (else a town picked for you; on Auto, a town at once)
+// the island's drop map: a tap where to land within `secs` (else a town picked for you; ?auto=1: a town at once)
 function pickDrop(wseed, secs) { return new Promise(res => {
   const I = islandWorld(wseed), cv = $('dropMap'), g = cv.getContext('2d'), S = cv.width, P = islandPlay(I);   // (P: the play area - the first circle)
   $('loading').hidden = true; $('drop').hidden = false;
@@ -96,7 +96,7 @@ const WSEED = net ? net.m.world : solo ? solo.m.world : +(Q.get('world') || 7);
 const drop = ARENA !== 'island' || net || solo ? null : await pickDrop(WSEED, 15);
 await new Promise(r => setTimeout(r, 30));   // (let the loading text show)
 document.body.classList.add('inmatch');
-const b = createRoyale(assets, seed, players, ARENA, K, ME, { world: WSEED, autoMe: !!Q.get('auto') && !net && !solo, drop }), R = b.royale, my = b.royaleOrder[ME]; b.pbNoItems = !!demoT?.noItems;   // (?arena=island: the big island; ?world: its seed)
+const b = createRoyale(assets, seed, players, ARENA, K, ME, { world: WSEED, autoMe: !net && !solo, drop }), R = b.royale, my = b.royaleOrder[ME]; b.pbNoItems = !!demoT?.noItems;   // (?arena=island: the big island; ?world: its seed)
 // the drawing resolution (Sondre 2026-11-05: the island on phones): half on a phone or a weak device, as the main game does for
 // its battles (app.js drawScale; the player's quality setting and its automatic light graphics win), full otherwise
 const drawScale = (() => { const get = k => { try { return JSON.parse(localStorage.getItem('pbr.' + k)); } catch { return null; } }, q = get('quality');
@@ -110,12 +110,21 @@ if (Q.has('nolife') || (() => { try { return JSON.parse(localStorage.getItem('pb
 // inputs: offline applied on the next frame; online sent to the server, which stamps and relays them to everyone
 let queued = [];
 const send = i => (net ? wsSend({ t: 'input', slot: SLOT, ...i }) : queued.push({ side: SIDE, slot: SLOT, ...i }));
-if (!Q.get('auto')) send({ kind: 'manual', on: true });   // (?auto=1: your Pokémon on Auto, for tests)
 if (net) { wsSend({ t: 'ready', id: net.m.id }); $('loading').textContent = 'Waiting for everyone to load…'; }
 const held = new Set(), DIRS = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const dirOf = (dx, dy) => (!dx && !dy ? 0 : 1 + ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8));
 let lastDir = -1;
-const steer = () => { let dx = 0, dy = 0; for (const k of held) { const v = DIRS[k]; if (v) { dx += v[0]; dy += v[1]; } } const d = dirOf(dx, dy); if (d !== lastDir) { lastDir = d; send({ kind: 'steer', dir: d }); } };
+const steer = () => { if (!manual) return; let dx = 0, dy = 0; for (const k of held) { const v = DIRS[k]; if (v) { dx += v[0]; dy += v[1]; } } const d = dirOf(dx, dy); if (d !== lastDir) { lastDir = d; send({ kind: 'steer', dir: d }); } };
+// Auto: your Pokémon roams and fights as a bot's does (engine patch 53-royale-auto); Manual: you steer it
+let manual = false;
+function setManual(on) {
+  manual = on; lastDir = 0;   // (the engine stops it on a change)
+  send({ kind: 'manual', on }); steer();
+  const bt = $('manualBtn'); bt.textContent = on ? 'Manual' : 'Auto'; bt.setAttribute('aria-pressed', String(on));
+  $('tdodge').hidden = !on;
+}
+$('manualBtn').onclick = () => { setManual(!manual); $('manualBtn').blur(); };   // (blur: Space is the dodge, not another press)
+setManual(!!(net || solo));   // (online the match is played again on the server, which has no Auto)
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (DIRS[k]) { e.preventDefault(); held.add(k); steer(); return; }
@@ -133,7 +142,7 @@ if (touch) {
   document.body.classList.add('touch');
   const T = $('touch'), stick = $('stick'), knob = stick.firstChild; let pid = null, o = null;
   T.addEventListener('pointerdown', e => {
-    if (e.target !== T || pid != null || e.clientX > innerWidth * 0.6) return;
+    if (!manual || e.target !== T || pid != null || e.clientX > innerWidth * 0.6) return;
     pid = e.pointerId; o = { x: e.clientX, y: e.clientY }; stick.style.left = `${o.x}px`; stick.style.top = `${o.y}px`; stick.hidden = false; knob.style.transform = ''; e.preventDefault();
   });
   T.addEventListener('pointermove', e => {

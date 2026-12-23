@@ -361,4 +361,9 @@ module.exports = [
     summary: "In a battle without items (b.pbNoItems, set by the page) a Pikachu's own Light Ball does nothing.",
     edits: require('./52-no-items/edits'),
   },
+  {
+    name: '53-royale-auto',
+    summary: "On Auto your Pokémon plays a Battle Royale as a bot's does (ring, pickups, last circles), and stands aside while you steer it.",
+    edits: require('./53-royale-auto/edits'),
+  },
 ];

@@ -1,0 +1,68 @@
+// Battle Royale's Auto / Manual button (engine patch 53-royale-auto), in headless Chrome, on the arena it is played on and on the
+// island: a match starts on Auto, where your Pokémon makes its own way; on Manual it goes only where you steer it; Auto takes over again.
+const test = require('node:test');
+const assert = require('node:assert');
+const { launchChrome } = require('../browser/chrome');
+const { startTestServer } = require('../browser/test-server');
+
+const PLAYED_FRAMES = 300; // 5 s of the match in each mode
+const RING_AWAY_PX = 500;
+
+// Runs inside the page (sent as source text): plays on in each mode, faster than the clock. On the arena the ring is put away from your
+// Pokémon each time, to see whether it goes there; on the island, whether it has somewhere to go.
+async function playInPage(frames, ringAwayPx) {
+  const { stepRanked } = await import('/engine.bundle.js');
+  while (!window.royale) await new Promise((done) => setTimeout(done, 100));
+  const battle = window.royale,
+    { ring } = battle.royale,
+    mine = battle.royaleOrder[battle.royale.me],
+    button = document.getElementById('manualBtn'),
+    pictureDrawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    fighter = () => battle.fighters[mine.fi],
+    farFromRing = () => Math.hypot(fighter().x - ring.x, fighter().y - ring.y);
+  while (battle.frame < battle.fightStart || fighter().hidden) stepRanked(battle, []);
+  const play = async () => {
+    await pictureDrawn(); // (the page hands its button's input to the engine with its next frame)
+    if (!battle.island)
+      Object.assign(ring, { x: fighter().x + (fighter().x < battle.W / 2 ? ringAwayPx : -ringAwayPx), y: fighter().y, r: 100 });
+    const start = farFromRing();
+    let planned = 0;
+    for (let i = 0; i < frames; i++) {
+      for (const foe of battle.fighters) if (foe && foe !== fighter()) foe.hidden = true; // (out of its way: it would stop to fight)
+      stepRanked(battle, []);
+      if (fighter().rkGoal) planned++;
+    }
+    return {
+      mode: button.textContent,
+      isSteered: !!battle.rk.seats[mine.fi].manual,
+      goes: battle.island ? planned > 0 : start - farFromRing() > ringAwayPx / 3,
+    };
+  };
+  const modes = [await play()];
+  for (let i = 0; i < 2; i++) {
+    button.click();
+    modes.push(await play());
+  }
+  return modes;
+}
+
+test('Battle Royale starts on Auto, and the button hands your Pokémon over and back', { timeout: 300_000 }, async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome();
+  const auto = { mode: 'Auto', isSteered: false, goes: true },
+    manual = { mode: 'Manual', isSteered: true, goes: false };
+  try {
+    // (one after the other: Chrome draws no frames for a tab behind another, and the page plays by its frames)
+    for (const where of ['?n=4', '?n=4&arena=island&auto=1']) {
+      const page = await chrome.newPage();
+      // (not goto: the page counts as loaded only once the whole match is, longer than goto waits on a busy machine)
+      await page.send('Page.navigate', { url: `${server.url}/royale.html${where}` });
+      assert.deepStrictEqual(await page.evaluate(`(${playInPage})(${PLAYED_FRAMES}, ${RING_AWAY_PX})`), [auto, manual, auto], where);
+      assert.deepStrictEqual(page.pageErrors, []);
+      await page.close();
+    }
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
