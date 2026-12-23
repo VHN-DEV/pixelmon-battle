@@ -195,7 +195,7 @@ const PB_OWN_LOOKS = { '0150': PB_MT_LOOKS };
  * A species' moves, with its own looks of them if it has any: copies that play the look and keep everything else.
  * @param {string} dex  the species' sprite id
  * @param {object[]} moves
- * @param {{seal: Function, glow: Function}} helpers  the engine's functions (edits.js); seal: wraps a move in the ranked rules. A look is
+ * @param {{seal: Function, glow: Function, beams: object}} helpers  the engine's functions (edits.js); seal: wraps a move in the ranked rules. A look is
  *   given them, and `plain`, the engine's own playing of its move.
  */
 function pbWithOwnLooks(dex, moves, helpers) {
@@ -209,6 +209,7 @@ function pbWithOwnLooks(dex, moves, helpers) {
       ...move,
       rkSafe: false,
       pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
+      pbEngineBeam: look.pbEngineBeam ?? move.pbEngineBeam, // (it fires a beam of the engine's, that can clash: patch 07)
       *run(b, user, target) {
         yield* look(b, user, target, this, { ...helpers, plain: () => rkOrig.call(this, b, user, target) });
       },

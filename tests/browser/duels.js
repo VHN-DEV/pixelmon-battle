@@ -1,5 +1,6 @@
 // Duels in the engine, for the tests of moves a Pokémon has looks of its own for (tests/patches/mewtwo-moves.test.js,
-// talonflame-moves.test.js, pikachu-moves.test.js), in headless Chrome (chrome.js). The functions run inside a page, sent there as source text:
+// talonflame-moves.test.js, pikachu-moves.test.js, blastoise-moves.test.js, ...), in headless Chrome (chrome.js). The functions run
+// inside a page, sent there as source text:
 //
 //   await page.evaluate(`(${setUpDuels})(["mewtwo"], ["snorlax", "slowbro"])`);
 

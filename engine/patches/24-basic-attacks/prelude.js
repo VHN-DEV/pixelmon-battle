@@ -1,5 +1,6 @@
 // Engine patch 24-basic-attacks: a Pokémon whose sheet draws close combat (PB_BASIC_ATTACKS: Lugia's at the end of lugia.js, Mewtwo's in
-// patch 54, Talonflame's in patch 55, Pikachu's in patch 56, Fennekin's in patch 60) fights up close with it between its moves.
+// patch 54, Talonflame's in patch 55, Pikachu's in patch 56, Blastoise's in patch 59, Fennekin's in patch 60) fights up close with it between its
+// moves.
 //
 // The engine gives every Pokémon a quick blow without a move (its "jab"), but only within 34 px of the foe's middle (a big Pokémon
 // from its body's edge: patch 38), and never to a player's own Pokémon. These strike in the sheet's poses there too (pbBaJab), and have

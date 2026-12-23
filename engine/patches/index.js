@@ -430,6 +430,18 @@ module.exports = [
     edits: [],
   },
   {
+    name: '59-blastoise-moves',
+    summary: "Blastoise's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Hydro Pump, Hydro Cannon, Ice Beam, Skull Bash, Rapid Spin, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('59-blastoise-moves', 'prelude.js'),
+      fileOf('59-blastoise-moves', 'cannon-looks.js'),
+      fileOf('59-blastoise-moves', 'rush-looks.js'),
+      fileOf('59-blastoise-moves', 'acted-looks.js'),
+      fileOf('59-blastoise-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
+  {
     name: '60-fennekin-moves',
     summary: "Fennekin's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Fire Blast, Flame Charge, Ember, Will-O-Wisp, ...), and its close combat as basic attacks (patch 24).",
     prelude: [

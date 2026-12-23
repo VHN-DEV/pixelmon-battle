@@ -141,7 +141,7 @@ const POSES = {
   BigLeap: { side: pick(LEAP, [5, 0, 1, 2, 3, 4, 5, 6, 7]), ticks: [4, 4, 3, 4, 3, 3, 3, 3, 3], hit: 5, pmd: 'Hop' },
   Win: { side: [WON[0], ...ABOUT, WON[1], ...pick(LAUGH, [0, 1, 2, 3, 4, 3, 2, 3, 4, 3, 2, 3, 4])], ticks: [14, 5, 5, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 60] },
 }; // prettier-ignore
-/** Mega Blastoise's: the same poses where it fires; for the others it plays its own sheets (PB_BL_STAND_INS, patch 59). */
+/** Mega Blastoise's: the same poses where it fires; for the others it plays its own sheets (PB_MT_STAND_INS, patch 59). */
 const MEGA_POSES = Object.fromEntries(
   Object.entries({ CannonFire: [0, 1, 3, 3, 3, 3, 3, 3, 1, 0], FullSalvo: [0, 1, 2, 1, 2, 1, 0, 3, 3, 3, 3, 3, 3, 1, 0], BraceFire: [0, 1, 2, 3], CannonsUp: [0, 1, 2] }).map(([name, frames]) => [name, { ...POSES[name], side: pick(MEGA_ROW, frames) }]),
 ); // prettier-ignore
