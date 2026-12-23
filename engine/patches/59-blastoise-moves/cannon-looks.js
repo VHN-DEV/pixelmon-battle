@@ -447,9 +447,9 @@ function* pbBlWhirlpool(b, user, target, move) {
       if (i % 2) pbBlDrops(b, { x: funnel.at.x, y: funnel.at.y - TALL * 0.4 }, 1);
       yield;
     }
-    pbTfRest(user);
     funnel.at = { ...aim, ground: aim.y + 1 };
     if (!pbLmCanHit(target) || pbLmDistance(target, aim) >= 30 * n) {
+      pbTfRest(user);
       b.miss(target, move);
       for (let i = 0; i < 12; i++) {
         funnel.alpha = 1 - i / 12;
@@ -465,10 +465,12 @@ function* pbBlWhirlpool(b, user, target, move) {
     const full = Math.max(funnel.size, (target.bodyH * 1.5) / TALL);
     for (let i = 0; i < HOLDS && pbLmCanHit(target); i++) {
       funnel.size = pbLmLerp(funnel.size, full, 0.15);
+      pbMtHold(user, 'Bellow', 4 + (Math.floor(i / 4) % 4)); // (it roars as the whirl holds the target)
       funnel.at = { x: target.x, y: target.y + 3, ground: target.y + 2 };
       if (i % 2) pbBlDrops(b, { x: target.x, y: target.y - target.bodyH * b.vrng.range(0, 1.2) }, 1, { speed: [1, 2.6] });
       yield;
     }
+    pbTfRest(user);
     b.loopStop?.(`whirl${user.side}`);
     b.sfx('m8b_whirl_close', 0.9, target.x);
     pbWhirlBurst(b, funnel.at.x, funnel.at.y, funnel.size * 0.8);

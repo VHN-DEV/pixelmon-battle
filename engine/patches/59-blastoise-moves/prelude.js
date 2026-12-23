@@ -46,6 +46,7 @@ const PB_BL_STOPS = {
 Object.assign(PB_MT_STAND_INS, {
   MouthFire: ['Charge', 'Shoot'],
   SkyCall: ['Charge', 'Shoot'],
+  Bellow: ['Charge', 'Shoot'],
   SlamDown: ['Charge', 'Attack'],
   SkullRam: ['Attack'],
   SprayRun: ['Walk'],

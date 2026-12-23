@@ -19,7 +19,7 @@ const PB_BL_ACTS = {
   'Dark Pulse': [{ 0: ['CannonFire', 1, 2, 3], 30: ['CannonFire', 3, 7, 3, true], 110: ['CannonFire', 8, 9, 4] }],
   'Flash Cannon': [{ 0: ['FullSalvo', 0, 7, 3] }, { 0: ['FullSalvo', 8, 12, 2, true], 47: ['FullSalvo', 13, 14, 5] }],
   'Weather Ball': [{ 0: ['SkyCall', 0, 2, 6] }, { 0: ['CannonFire', 3, 7, 3], 15: ['CannonFire', 8, 9, 4] }],
-  'Bubble Beam': [PB_BL_OPENS_MOUTH, PB_BL_SPITS],
+  'Bubble Beam': [PB_BL_OPENS_MOUTH, PB_BL_SPITS, { 0: ['MouthFire', 5, 6, 8], 16: ['TensedUp', 0, 2, 6], 60: ['TensedUp', 3, 4, 7] }], // (it strains as they close in)
   'Dragon Pulse': [PB_BL_OPENS_MOUTH, { 0: ['MouthFire', 2, 4, 3, true], 61: ['MouthFire', 5, 6, 6] }],
   'Hyper Beam': [{ 0: ['MouthFire', 0, 1, 30] }, { 0: ['MouthFire', 2, 4, 3, true], 97: ['MouthFire', 5, 6, 6] }],
   'Signal Beam': [PB_BL_OPENS_MOUTH, { 0: ['MouthFire', 2, 4, 3, true], 50: ['MouthFire', 5, 6, 6] }],
@@ -44,7 +44,7 @@ const PB_BL_ACTS = {
   Liquidation: [{ 0: ['ArmSwat', 0, 0] }, PB_BL_SKIMS, { 0: ['ArmSwat', 1, 5, 3] }],
   'Fake Out': [null, { 0: ['ArmSwat', 0, 0] }, { 0: ['ArmSwat', 0, 3, 3] }, { 0: ['JetFlip', 1, 5, 3] }, { 0: ['ArmSwat', 4, 5, 4] }],
   'Brick Break': [null, { 0: ['Cartwheel', 0, 7, 2, true] }, { 0: ['ClawSwipe', 1, 2, 1] }, { 0: ['ClawSwipe', 2, 5, 5] }],
-  'Rock Smash': [{ 0: ['ClawSwipe', 0, 0] }, { 0: ['ClawSwipe', 1, 1] }, { 0: ['ClawSwipe', 2, 5, 4] }],
+  'Rock Smash': [{ 0: ['ClawSwipe', 0, 0] }, { 0: ['ClawSwipe', 1, 1] }, { 0: ['ClawSwipe', 2, 3, 7] }, { 0: ['ClawSwipe', 3, 5, 6] }],
   'Ice Punch': [{ 0: ['PunchOut', 0, 1, 11] }, null, PB_BL_PUNCHES],
   'Dynamic Punch': [{ 0: ['PunchOut', 0, 1, 18] }, null, { 0: ['PunchOut', 1, 4, 3] }],
   'Focus Punch': [{ 0: ['PunchOut', 0, 1, 23] }, { 0: ['BigLeap', 3, 4, 3] }, { 0: ['PunchOut', 1, 4, 4] }, { 0: ['TensedUp', 3, 4, 7] }],
