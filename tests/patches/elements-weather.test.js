@@ -22,7 +22,7 @@ const ENGINE = {
   aAt: () => true,
 };
 const FILES = ['09-water-moves/prelude.js', '09-water-moves/floor-water.js'].concat(
-  ['ground', 'crates', 'blaze', 'mud', 'weather'].map((name) => `57-elements/${name}.js`),
+  ['ground', 'crates', 'blaze', 'mud', 'weather', 'traps'].map((name) => `57-elements/${name}.js`),
 );
 const NAMES = 'PbFlood, pbLayTiles, pbReachGround, pbHeatCrate, pbMudSlows, pbPoolLasts, PB_FREEZES, PB_BLAZE';
 const { PbFlood, pbLayTiles, pbReachGround, pbHeatCrate, pbMudSlows, pbPoolLasts, PB_FREEZES, PB_BLAZE } = new Function(

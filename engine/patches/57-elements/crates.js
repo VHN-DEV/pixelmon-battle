@@ -83,7 +83,11 @@ function pbTendCrate(b, crate) {
   if (crate.heat <= 0) return pbCoolCrate(b, crate, 0); // (the rain has put it out)
   crate.burnt = (crate.burnt || 0) + 1 / PB_CRATE.burns;
   if (b.tick % 9 === 0) pbCratePuff(b, crate, 0, PB_SMOKE, 24); // off the tips of its flames
-  if (b.tick % PB_CRATE_LIGHTS.every === 0) pbReachPlants(b, crate.x, crate.y, PB_CRATE_LIGHTS.radius, 'fire', PB_CRATE_LIGHTS.part);
+  if (b.tick % PB_CRATE_LIGHTS.every === 0) {
+    const { radius, part } = PB_CRATE_LIGHTS;
+    pbReachPlants(b, crate.x, crate.y, radius, 'fire', part);
+    pbHeatWebs(b, crate.x, crate.y, radius, part);
+  }
   if (b.pbIs3DView && b.tick % 2 === 0) pbCratePuff(b, crate, 1, v0.fire); // (the 2D view draws its flames: pbDrawCrate)
   if (crate.burnt < 1) return;
   crate.alive = false;
@@ -177,7 +181,7 @@ class PbCargo {
    * @param {object} wave the wave's visual
    */
   constructor(b, wave) {
-    Object.assign(this, { b, wave, S: wave.wave14.w, things: [], width: b.W, highest: 0, isOver: false });
+    Object.assign(this, { b, wave, S: wave.wave14.w, things: [], told: new Set(), width: b.W, highest: 0, isOver: false });
     wave.pbCargo = this;
     b.visual({ layer: 'top', owner: 'arena', draw: (ctx) => void (b.pbIs3DView || this.draw(ctx)), update: () => this.update() });
   }
@@ -190,7 +194,8 @@ class PbCargo {
     if (!this.isOver) this.lift();
     for (const thing of things) {
       if (!thing.isThrown && (this.isOver || pbIsOffArena(b, thing))) this.throwOff(thing);
-      if (thing.isThrown) this.drop(thing);
+      if (thing.waits && !thing.isThrown) thing.waits = this.placeOf(thing).ahead > PB_CARGO.near[1];
+      else if (thing.isThrown) this.drop(thing);
       else if (!S.ice) this.carry(thing);
     }
     this.things = things.filter((thing) => !thing.isDown);
@@ -200,17 +205,14 @@ class PbCargo {
   /** The crates the wave's front has come to go up with it; it puts out what burns there. */
   lift() {
     const { b, wave, S } = this,
-      { ox, oy, ux, uy, nx, ny, half } = wave.wave14,
+      { half } = wave.wave14,
       { near, leastHigh } = PB_CARGO;
     if (S.h < leastHigh) return;
     pbSoakBehind(b, wave.wave14, this.ranTo ?? S.s, S.s);
     this.ranTo = S.s;
     /** How far across the wave a spot (so wide) is that its front is at, or null for one that it is not. */
-    const acrossAt = ({ x, y }, wide = 0) => {
-      const dx = x - ox,
-        dy = y - oy,
-        ahead = dx * ux + dy * uy - S.s,
-        across = dx * nx + dy * ny;
+    const acrossAt = (spot, wide = 0) => {
+      const { ahead, across } = this.placeOf(spot);
       return ahead < near[0] || ahead > near[1] + wide || Math.abs(across) > half * 0.95 + wide ? null : across;
     };
     for (const fire of b.pbBlaze?.fires || []) if (acrossAt(fire, fire.r) != null) b.pbBlaze.douse(fire);
@@ -223,14 +225,41 @@ class PbCargo {
       this.things.push({ crate, across, x: crate.x, y: crate.y, z: 0, turn: 0, spin: 0.05 + 0.06 * chance(1), phase: 6 * chance(2) });
       b.sfx('og11_wood_crack', 0.5, crate.x, 1.2);
     }
+    pbWashTraps(this, acrossAt);
+  }
+
+  /** How far a spot is before the wave's front, and how far across. */
+  placeOf({ x, y }) {
+    const { ox, oy, ux, uy, nx, ny } = this.wave.wave14,
+      [dx, dy] = [x - ox, y - oy];
+    return { ahead: dx * ux + dy * uy - this.S.s, across: dx * nx + dy * ny };
+  }
+
+  /** A piece of a trap (traps.js) goes with the wave, once its front has come to the very spot: heavy ones roll along in it, low down. */
+  take({ x, y, z = 0, draw, floats, isTorn }) {
+    const chance = (k) => pbCellHash(Math.round(x * 3), Math.round(y * 3), k);
+    this.things.push({
+      piece: draw,
+      waits: true,
+      isTorn, // (off something the wave tears: not to be seen before)
+      across: this.placeOf({ x, y }).across,
+      x,
+      y,
+      z,
+      turn: 0,
+      spin: (chance(1) < 0.5 ? -1 : 1) * (0.1 + 0.16 * chance(6)),
+      phase: 6 * chance(2),
+      floats: floats ?? 0.12 + 0.4 * chance(7),
+      behind: 12 * chance(8),
+    });
   }
 
   carry(thing) {
     const { b, wave, S } = this,
-      { x, y } = wave.wave14.pos(thing.across, S.s - 5);
+      { x, y } = wave.wave14.pos(thing.across, S.s - 5 - (thing.behind || 0));
     thing.x += (x - thing.x) * 0.4;
     thing.y += (y - thing.y) * 0.4;
-    const floats = wave.wave14.hAt(thing.across, b.frame) * PB_CARGO.floats + 4 * Math.sin(b.tick * 0.16 + thing.phase);
+    const floats = wave.wave14.hAt(thing.across, b.frame) * (thing.floats || PB_CARGO.floats) + 4 * Math.sin(b.tick * 0.16 + thing.phase);
     thing.z += (floats - thing.z) * 0.1;
     thing.turn += thing.spin;
   }
@@ -253,6 +282,7 @@ class PbCargo {
     thing.turn += thing.spin * 2;
     if (thing.z > 0) return;
     thing.isDown = true;
+    if (!crate) return; // (a trap that has been swept away is broken up)
     Object.assign(crate, { x: thing.x, y: thing.y });
     const fallen = thing.vz ** 2 / (2 * PB_CARGO.grav); // how high it came from
     if (pbIsOffArena(b, crate) || fallen > PB_CRATE_HOLDS) b.props.smash(crate, Math.atan2(thing.vy, thing.vx));
@@ -264,7 +294,16 @@ class PbCargo {
     if (!things.length) return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    for (const { crate, x, y, z, turn, phase, isThrown } of things) {
+    for (const { crate, piece, x, y, z, turn, phase, isThrown, waits, isTorn } of things) {
+      if (waits && isTorn) continue;
+      if (piece) {
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y - z));
+        ctx.rotate(turn);
+        piece(ctx);
+        ctx.restore();
+        continue;
+      }
       const picture = pbCratePicture(crate, G75);
       if (isThrown) {
         ctx.fillStyle = 'rgba(16, 10, 6, 0.3)';

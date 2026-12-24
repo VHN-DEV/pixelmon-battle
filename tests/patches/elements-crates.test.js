@@ -19,7 +19,7 @@ const ENGINE = {
 };
 const { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE } = new Function(
   ...Object.keys(ENGINE),
-  `${['ground.js', 'crates.js', 'weather.js'].map(sourceOf).join('\n')}\nreturn { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE };`,
+  `${['ground.js', 'crates.js', 'weather.js', 'traps.js'].map(sourceOf).join('\n')}\nreturn { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE };`,
 )(...Object.values(ENGINE));
 
 /** An arena with crates; run(n) lets n ticks pass. */

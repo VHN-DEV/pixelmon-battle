@@ -240,7 +240,10 @@ class PbBlaze {
         this.end(fire); // (or what grew there has gone: Grassy Terrain is over, the pitch has opened)
         continue;
       }
-      if (age % heatsEvery === 0) pbReachCrates(b, fire.x, fire.y, fire.r, 'fire', heats);
+      if (age % heatsEvery === 0) {
+        pbReachCrates(b, fire.x, fire.y, fire.r, 'fire', heats);
+        pbHeatWebs(b, fire.x, fire.y, fire.r, heats);
+      }
       const terrain = pbGrassyTerrainAt(b, fire.x, fire.y);
       if (terrain) terrain.until -= eats * (fire.r / terrain.r) ** 2;
       this.smoke(fire, age);

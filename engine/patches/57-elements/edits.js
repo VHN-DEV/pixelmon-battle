@@ -20,7 +20,19 @@ module.exports = [
   { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s),pbShockMisses(this,e,s);if(e?.rodAt9!=null' },
   // Electricity in water: what stands there takes more of it, and the computer (zI1: a itself, t its target, c a move) knows.
   { find: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)', replace: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)*pbWetShock(this,s,t)' },
-  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)}' },
+  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)*pbWashTempts(a,t,c)}' },
+  // Sticky Web, Ariados's (Qct) and Galvantula's (but): one that a wave tears off or a fire burns holds nobody, and looks it.
+  ...[
+    { name: 'Qct', shadow: 'Jct', silk: 'SE', end: ',s.wound>=1){', then: ',s.wound>=1&&!s.pbEnds){', open: 'if(' },
+    { name: 'but', shadow: 'Nut', silk: 'ew', end: '}});for', then: '}});for', open: '' },
+  ].flatMap(({ name, shadow, silk, end, then, open }) => {
+    const start = `function ${name}(a,e,s){a.visual({layer:"ground",owner:"arena",life:s.life,update:t=>{`,
+      web = `vQ0(t,s.x+1.5,s.y+2,s.R,s.sq,s.grow,s.wound,o*.3,n,s.seed,${shadow},s.s*1.3),vQ0(t,s.x,s.y,s.R,s.sq,s.grow,s.wound,o,n,s.seed,${silk},s.s*1.3)`;
+    return [
+      { find: start, replace: `${start}if(s.pbEnds)return pbTendDeadWeb(a,s);` },
+      { find: `${open}${web}${end}`, replace: `${open}pbDrawWeb(t,a,s,()=>{${web}})${then}` },
+    ];
+  }),
   // The crates: how they look, and that a wave carries them off, where the engine's broke some at random. Without them a wave only stirs what
   // floats there: no wave breaks a boulder (the Rock field's do from a blow of 16 on: field-data.js, boulderSmashImpactPx).
   { find: 'e.drawImage(G75,Math.round(t.x-Op/2-1),Math.round(t.y-Op-1))', replace: 'pbDrawCrate(e,t,G75,this.b)' },

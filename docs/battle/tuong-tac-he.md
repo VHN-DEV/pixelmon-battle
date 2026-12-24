@@ -37,6 +37,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Nước làm nhão đất | Có, chỗ đất trống (bước 6) | Có, trên sân đất và cát (bước 6) |
 | Điện truyền qua nước | Có, qua hồ và vũng nước (bước 7) | Có, qua vũng nước, bùn ướt, hồ của sân (bước 7) |
 | Thời tiết làm nước khô nhanh hay chậm, đóng băng vũng nước, dập lửa hay giúp lửa bén | Có, trừ hồ và sàn băng (bước 8) | Có (bước 8) |
+| Sóng cuốn trôi bẫy trên sàn, lửa đốt lưới Sticky Web | Có (bước 9) | Có (bước 9) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -90,13 +91,19 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Bão cát không đổi gì. Hồ của sân có quá nhiều nước nên không đông, không cạn. Mưa một mình không biến đất khô thành bùn.
 - Hình: giọt mưa gợn vòng trên mặt nước, hơi nước mỏng bốc lên dưới nắng và từ đám lửa gặp mưa.
 
-**Đã xong 8 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
+**Bước 9. Sóng cuốn bẫy, lửa đốt lưới. Xong ngày 24/12/2026** (`traps.js` trong patch 57; đề xuất thứ ba người dùng chọn). Đổi luật:
+- Sóng của Surf chạy dọc cả sân nên cuốn bẫy của cả hai bên, kể cả bẫy đội mình đã đặt bên sân đối thủ, như Defog: Spikes, Toxic Spikes, Stealth Rock, Sticky Web. Bẫy đã trôi thì mất hẳn.
+- Bẫy nào trôi lúc mép trước của sóng tới đúng chỗ nó. Sóng bị đóng băng giữa đường thì bẫy ở phía trước còn nguyên. Sóng quá thấp không cuốn được gì; đá lơ lửng cao hơn mặt sóng thì ở lại.
+- Chiêu Lửa đi qua hay nổ gần đốt được Sticky Web (của Ariados và Galvantula), chỉ cần khoảng một nửa số lửa làm bén thùng gỗ; cỏ cháy và thùng gỗ cháy bên cạnh cũng làm lưới bén. Mưa thì cần gấp đôi lửa, nắng gắt cần ít hơn (bước 8). Lưới vừa bén là không giữ chân ai nữa; lửa của nó nhỏ, không gây sát thương và không lan ra cỏ.
+- Máy cân nhắc bẫy trước khi dùng Surf: thích hơn khi bẫy nằm bên mình, bớt thích khi bẫy của mình nằm bên đối thủ; bên nào chỉ còn một Pokémon thì không tính.
+- Hình: gai, đá, mảnh lưới bị nhấc lên rồi lộn nhào trong mặt sóng; lửa chạy dọc từng sợi tơ. Ở 2.5D bẫy mất dần theo mép nước, không vẽ các mảnh trong sóng.
+
+**Đã xong 9 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
 
 ## 5. Đề xuất thêm, chờ người dùng chọn
 
 | Đề xuất | Vì sao hợp lý |
 |---|---|
-| Sóng cuốn trôi bẫy trên sàn (Spikes, Toxic Spikes, Stealth Rock), lửa đốt lưới Sticky Web | Sóng đi sát mặt sàn; tơ nhện bén lửa |
 | Phấn và hơi độc bén lửa thì bùng cháy | Chiêu Powder trong game gốc nổ khi gặp lửa |
 | Tường đá, tường băng chặn được sóng và lửa | Sân đá của game đã cho tảng đá chặn chiêu bắn xa |
 
