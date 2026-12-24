@@ -125,7 +125,7 @@ function isCovering(a, b) {
 const FORMATS = [
   { format: '6v6', leastButtons: 14 },
   { format: 'Free-for-all', leastButtons: 11 },
-  { format: 'Battle Royale', leastButtons: 13 }, // (no change of form; the map, and who is left with the ring)
+  { format: 'Battle Royale', leastButtons: 14 }, // (the map, and who is left with the ring)
   { format: 'Adventure', leastButtons: 17 }, // (Ball, Run, Pause and Bag)
 ];
 

@@ -1,5 +1,5 @@
 import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
-import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
+import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, rankedKey, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ONLINE = Q.has('online');   // (?online=1: PB Royale against real players, through the server; else bots in this page)
@@ -11,6 +11,10 @@ const savedT = (() => { try { const t = JSON.parse(localStorage.getItem('pbr.tea
 // species, as the online run sends them - and its bot level; everything else is the site's page)
 const demoT = (() => { try { return JSON.parse(sessionStorage.getItem('pbrdemo.royale') || 'null'); } catch { return null; } })();
 const mine = demoT?.mons?.slice(0, 3) || (Q.get('team')?.split(',') || savedT?.mons || ['charizard', 'snorlax', 'lapras']).filter(k => INFO[k]).slice(0, 3);
+// The Mega Stones: every one of the bots' that has one holds it, and yours do as you set them (without the builder's team: as the bots). Those of
+// the page's own Mega forms (main.js isPmdStone), which the engine does not know, are kept apart
+const stonesOf = mons => mons.flatMap((k, mon) => INFO[k].mega ? [{ kind: 'mega', mon }] : []), isOurStone = stone => !!stone.form?.startsWith('pmd:');
+const myStones = demoT?.gimmicks || stonesOf(mine), ourMegas = myStones.filter(isOurStone).map(stone => ({ ...stone, key: stone.form.slice('pmd:'.length), want: false, done: false }));
 const T = window.__T = { start: performance.now() };   // (load timings, for the tests)
 // the island's drop map: a tap where to land within `secs` (else a town picked for you; ?auto=1: a town at once)
 function pickDrop(wseed, secs) { return new Promise(res => {
@@ -86,12 +90,13 @@ const pick3 = () => { const out = new Set(); while (out.size < 3) out.add(ROSTER
 let players;
 if (net) { players = net.m.teams; ME = net.m.me; N = players.length; }
 else if (solo) { players = solo.m.teams.map(t => ({ ...t })); ME = 0; N = players.length; }
-else { players = [{ name: 'You', mons: mine, bot: false, trainer: 'red', ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, gimmicks: demoT.gimmicks, ...demoT.items ? { items: demoT.items } : {} } : {} }]; for (let i = 1; i < N; i++) players.push({ name: `Bot ${i}`, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); }
+else { players = [{ name: 'You', mons: mine, bot: false, trainer: 'red', gimmicks: myStones.filter(stone => !isOurStone(stone)), ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, ...demoT.items ? { items: demoT.items } : {} } : {} }]; for (let i = 1; i < N; i++) players.push({ name: `Bot ${i}`, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); for (const p of players.slice(1)) p.gimmicks = stonesOf(p.mons); }
 const SIDE = ME % 2, SLOT = ME >> 1;   // (your seat: player i is side i % 2, slot i >> 1 - rk.js createRoyale)
 // (solo: where to land first, the Pokémon loading meanwhile; the landing goes in your team, as the server's check sets it)
 if (solo) { preload = loadMons(battleKeys(players)).catch(() => {}); const d = await pickDrop(solo.m.world, 15); players[0].drop = solo.drop = { x: Math.round(d.x), y: Math.round(d.y) }; }   // (whole numbers, as the server keeps it: half a pixel at the landing and the check plays a different match)
 $('loading').textContent = `Loading the island and ${new Set(players.flatMap(p => p.mons)).size} fighters…`; $('loading').hidden = false;
-await preload; await loadMons(battleKeys(players)); const assets = await loadRankedAssets(battleKeys(players));   // (battleKeys: a shiny Pokémon's shiny version only) T.assets = performance.now();   // (most already loaded during the drop)
+players.arenaForms = ourMegas.map(m => m.key);   // (the arena has room for them)
+await preload; await loadMons([...battleKeys(players), ...players.arenaForms]); const assets = await loadRankedAssets(battleKeys(players));   // (battleKeys: a shiny Pokémon's shiny version only) T.assets = performance.now();   // (most already loaded during the drop)
 await Promise.all([loadTrainers(players.map(p => p.trainer || 'red')), loadArena(ARENA === 'island' ? 'stadium' : ARENA)]); T.trainersArena = performance.now();
 const WSEED = net ? net.m.world : solo ? solo.m.world : +(Q.get('world') || 7);
 const drop = ARENA !== 'island' || net || solo ? null : await pickDrop(WSEED, 15);
@@ -155,6 +160,7 @@ addEventListener('keydown', e => {
   if ('1234'.includes(k)) $('moves').children[+k - 1]?.click();
   if (SWITCH_KEYS.includes(k)) $('bench').children[SWITCH_KEYS.indexOf(k)]?.click();
   if (k === 'shift') send({ kind: 'guard' });
+  if (k === 'm') $('megaBtn').click();
   if (k === ' ') { e.preventDefault(); send({ kind: 'dodge' }); }
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (held.delete(k)) steer(); });
@@ -163,6 +169,7 @@ addEventListener('blur', () => { held.clear(); steer(); });
 const SWITCH_KEYS = ['z', 'x', 'c'], seat = b.rk.seats[my.fi], moves = () => moveStatusDbl(b, SIDE, SLOT).moves;
 onPress($('dodgeBtn'), () => send({ kind: 'dodge' }));
 onPress($('guardBtn'), () => send({ kind: 'guard' }));
+onPress($('megaBtn'), useStone);
 $('bench').replaceChildren(...my.mons.map((f, i) => {
   const bt = document.createElement('button'), face = document.createElement('canvas'), key = document.createElement('kbd');
   const picture = b.assets.portraits[`${f.sp.pdex || f.sp.dex}_Normal`];
@@ -171,6 +178,25 @@ $('bench').replaceChildren(...my.mons.map((f, i) => {
   bt.append(face, key); onPress(bt, () => send({ kind: 'switch', to: i }));
   return bt;
 }));
+// Mega Evolution: the engine's stone (the seat's gimmick is that of the one out), or one of the page's own, begun as soon as its Pokémon can
+for (const m of ourMegas) m.mon = my.mons[m.mon];
+const ourMega = () => ourMegas.find(m => m.mon === b.fighters[my.fi]);
+function useStone() { const own = ourMega(); if (own) own.want = !own.done; else send({ kind: 'mega' }); }
+function beginOurMega() {
+  const own = ourMega(), f = own?.mon;
+  if (!own?.want || f.hidden || f.fainted || f.action || f.megaing) return;
+  const form = b.speciesTable[rankedKey(own.key, demoT.moves[my.mons.indexOf(f)], ['ownmoves'])];
+  if (megaEvolveInto(b, f, { ...form, mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined })) Object.assign(own, { want: false, done: true });
+}
+function drawMega() {
+  const bt = $('megaBtn'), stone = seat.gimmick || ourMega();
+  bt.hidden = !stone || stone.mon.fainted;
+  if (bt.hidden) return;
+  const act = myStones.find(m => m.mon === my.mons.indexOf(stone.mon))?.act || 'Mega Evolve';
+  bt.textContent = !stone.done ? `${act} ${stone.mon.name}` : act === 'Mega Evolve' ? 'Mega Evolved ✓' : `${act} ✓`;
+  bt.title = `${act} (M)`; bt.disabled = stone.done;
+  bt.classList.toggle('done', stone.done); bt.classList.toggle('want', !stone.done && stone.want);
+}
 let movesOf = '';
 function drawControls() {
   const list = moves(), names = list.map(m => m.name).join('|');
@@ -184,6 +210,7 @@ function drawControls() {
     }));
   }
   list.forEach((m, i) => paintMove($('moves').children[i], m));
+  drawMega();
   [...$('bench').children].forEach((bt, i) => {
     const f = my.mons[i], hp = Math.max(0, f.hp / f.maxHp);
     bt.classList.toggle('out', b.fighters[my.fi] === f && !f.hidden && !f.fainted); bt.classList.toggle('want', seat.wantSwitch === i); bt.disabled = f.fainted;
@@ -281,7 +308,7 @@ function frame(now) {
     // (a phone that falls behind: more steps in this frame - up to 20, within ~30 ms - rather than the match slowing down; the
     // picture is drawn every other frame while it catches up. Only a backlog past MAX_BEHIND is dropped: then it slows down.)
     const dt = 1000 / 60 / SPEED, until = performance.now() + 30;
-    while (acc >= dt && !R.over && (n < 4 * SPEED || (n < 20 * SPEED && performance.now() < until))) { if (solo && queued.length) for (const i of queued) solo.log.push({ at: b.frame, ...i }); stepRanked(b, queued); queued = []; acc -= dt; n++; }
+    while (acc >= dt && !R.over && (n < 4 * SPEED || (n < 20 * SPEED && performance.now() < until))) { if (solo && queued.length) for (const i of queued) solo.log.push({ at: b.frame, ...i }); stepRanked(b, queued); beginOurMega(); queued = []; acc -= dt; n++; }
     if (acc > MAX_BEHIND) acc = MAX_BEHIND;
     behindDraw = acc >= 2 * dt && !behindDraw;   // (behind: skip every other drawing)
   }

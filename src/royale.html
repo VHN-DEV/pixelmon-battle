@@ -7,7 +7,7 @@
 <!-- PB Royale, the bots demo (Sondre 2026-11-02; design: the PB Royale doc). The player's team of 3 against 15 bots on a world
      twice an arena's size, free-for-all, last trainer standing. Runs only in this page (rk.js createRoyale). The screen and its
      controls are the other battles' (battle.css, battle-controls.js). On a computer: WASD / arrows steer, 1-4 moves, Z X C switch,
-     Space dodge, Shift guard. ?n=<players> ?k=<world size> ?arena=<key> ?team=a,b,c -->
+     Space dodge, Shift guard, M Mega Evolution. ?n=<players> ?k=<world size> ?arena=<key> ?team=a,b,c -->
 <link rel="stylesheet" href="/styles/style.css">
 <link rel="stylesheet" href="/styles/looks/broadcast.css">
 <link rel="stylesheet" href="/styles/phone.css">
@@ -27,6 +27,7 @@
   <div id="controls">
     <div id="moves" class="moves"></div>
     <div id="bench" class="bench"></div>
+    <div class="sigbtns"><button id="megaBtn" class="mega" hidden></button></div>
     <button id="dodgeBtn" class="dodge" hidden title="Dodge: dash the way you are going (Space)">Dodge<kbd>Space</kbd></button>
     <button id="guardBtn" class="dodge guard" title="Guard: block for half a second, a hit taken then does 65% less damage (Shift)">Guard<kbd>Shift</kbd></button>
     <button id="manualBtn" class="manual" title="Auto: your Pokémon moves and fights by itself. Manual: you steer it (drag on the arena, or WASD / arrows)"></button>

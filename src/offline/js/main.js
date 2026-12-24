@@ -262,6 +262,7 @@ const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPic
 const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
   desc: 'Mega Evolution nhờ Dragon Ascent: Rayquaza không cần đá Mega, chỉ cần mang Dragon Ascent trong 4 chiêu là tiến hoá Mega Rayquaza trong trận, như trong game. Một lần mỗi trận.' };
 const canDragonAscentMega = k => /^rayquaza(?!mega)/.test(k) && !!INFO.rayquazamega;
+const DRAGON_ASCENT_STONE = 'pmd:rayquazamega', knowsDragonAscentMega = (k, moves) => canDragonAscentMega(k) && !!moves?.some(id => moveName(id) === 'Dragon Ascent');
 const SIG_KEY = new RegExp(`^(${Object.keys(SIGS).join('|')})`);
 const sigOf = k => { const s = SIGS[k.match(SIG_KEY)?.[1]]; return s && (s.engine ? INFO[k]?.ability === s.ability || s.keys?.includes(k) : s.solo || FORM_OF[k]) ? s : null; };
 // an engine-run mechanic's ability the engine's data leaves off a species (Zorua's Illusion: an Asterra / pmd species); given to its spec
@@ -1121,7 +1122,7 @@ async function startBattle() {
   for (const t of teams) t.balls = t.mons.map(k => ballFor(INFO[k]));
   for (const t of teams) { t.pmdStones = (t.gimmicks || []).filter(m => isPmdStone(m.form)); t.gimmicks = (t.gimmicks || []).filter(m => !isPmdStone(m.form)); }
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
-    if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
+    if (knowsDragonAscentMega(k, t.moves[i])) t.pmdStones.push({ mon: i, form: DRAGON_ASCENT_STONE, sig: DRAGON_ASCENT_SIG });
   });
   if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena)
     teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
@@ -1354,7 +1355,9 @@ function bodyArt(k, size = 96, shiny = false) {
 function openRoyale() {
   // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
   const mons = team.mons.slice(0, 3), items = mons.map(heldItem);
-  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks: stoneList(mons), ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: set.level }));
+  const gimmicks = stoneList(mons).map(m => ({ ...m, act: stoneOf(mons[m.mon]).act }));   // (act: what the page's button says)
+  mons.forEach((k, mon) => { if (knowsDragonAscentMega(k, movesOf(k))) gimmicks.push({ kind: 'mega', mon, form: DRAGON_ASCENT_STONE }); });
+  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks, ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: set.level }));
   location.href = '/royale.html';
 }
 

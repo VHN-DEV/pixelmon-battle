@@ -19,8 +19,11 @@ module.exports = [
     // while a trainer is busy: ask again.
     find: 'export{Z0e as ARENAS,',
     replace:
-      'function pbMegaEvolveInto(a,s,form){let e=a.teams.find(t=>a.fighters[t.fi??t.side]===s);return!e||a.teams.some(t=>t.ctl)?!1:(e.ctl=Di5(a,e,s,Iz(a,e,s,{into:form})),!0)}export{pbMegaEvolveInto as megaEvolveInto,Z0e as ARENAS,',
+      'function pbMegaEvolveInto(a,s,form){let e=a.teams.find(t=>a.fighters[t.fi??t.side]===s);return!e||e.ctl||pbMegaWaits(a,e)?!1:(e.ctl=Di5(a,e,s,Iz(a,e,s,{into:form})),!0)}export{pbMegaEvolveInto as megaEvolveInto,Z0e as ARENAS,',
   },
+  // When it may begin, the player's and the computer's (pbMegaWaits)
+  { find: 'let e=s=>a.teams.some(t=>t.ctl&&t!==s);', replace: 'let e=s=>pbMegaWaits(a,s);' },
+  { find: '!a.teams.some(i=>i.ctl&&i!==e)){l.done=!0,e.ctl=', replace: '!pbMegaWaits(a,e)){l.done=!0,e.ctl=' },
   {
     // The camera's close-up (b.pbMegaShot): only the Pokémon has to stay in the frame while it Mega Evolves, its trainer comes in as
     // one who is acting (pbCameraExtras, patch 26). `megaing`: over at once when the sequence is cut short.

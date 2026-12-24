@@ -1,5 +1,6 @@
-// Battle Royale's Auto / Manual button (engine patch 53-royale-auto), in headless Chrome, on the arena it is played on and on the
-// island: a match starts on Auto, where your Pokémon makes its own way; on Manual it goes only where you steer it; Auto takes over again.
+// Battle Royale's Auto / Manual button (engine patch 53-royale-auto) and its Mega button (patch 49), in headless Chrome. The first on
+// the arena it is played on and on the island: a match starts on Auto, where your Pokémon makes its own way; on Manual it goes only
+// where you steer it; Auto takes over again.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -59,6 +60,66 @@ test('Battle Royale starts on Auto, and the button hands your Pokémon over and 
       // (not goto: the page counts as loaded only once the whole match is, longer than goto waits on a busy machine)
       await page.send('Page.navigate', { url: `${server.url}/royale.html${where}` });
       assert.deepStrictEqual(await page.evaluate(`(${playInPage})(${PLAYED_FRAMES}, ${RING_AWAY_PX})`), [auto, manual, auto], where);
+      assert.deepStrictEqual(page.pageErrors, []);
+      await page.close();
+    }
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
+
+// A stone the engine knows, and one of the page's own Mega forms (main.js isPmdStone)
+const STONES = [
+  { mons: ['charizard'], gimmicks: [{ kind: 'mega', mon: 0 }], becomes: 'MEGA CHARIZARD X' },
+  {
+    mons: ['lucario'],
+    moves: [['lucario:Aura Sphere']],
+    gimmicks: [{ kind: 'mega', mon: 0, form: 'pmd:lucariomega' }],
+    becomes: 'LUCARIO (MEGA)',
+  },
+];
+
+// Runs inside the page: the Mega button pressed while another trainer is busy, for as long as it takes.
+async function megaEvolveInPage() {
+  const { stepRanked } = await import('/engine.bundle.js');
+  while (!window.royale) await new Promise((done) => setTimeout(done, 100));
+  const battle = window.royale,
+    mine = battle.royaleOrder[battle.royale.me],
+    button = document.getElementById('megaBtn'),
+    fighter = () => battle.fighters[mine.fi],
+    pictureDrawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  while (battle.frame < battle.fightStart || fighter().hidden) stepRanked(battle, []);
+  const others = battle.teams.filter((team) => team !== mine);
+  for (const foe of others) for (const mon of foe.mons) mon.think = () => {}; // (they leave it alone)
+  others[0].ctl = (function* () {
+    for (;;) yield;
+  })();
+  await pictureDrawn();
+  const asked = { isShown: !button.hidden, words: button.textContent };
+  button.click();
+  let pictures = 0;
+  while (!fighter().megaing && pictures++ < 120) await pictureDrawn();
+  const isBegun = !!fighter().megaing;
+  for (let i = 0; i < 600 && fighter().megaing; i++) stepRanked(battle, []);
+  await pictureDrawn();
+  return { ...asked, isBegun, becomes: fighter().name, wordsAfter: button.textContent, isDone: button.disabled };
+}
+
+test('The Mega button of Battle Royale evolves your Pokémon at once, whatever the others are doing', { timeout: 300_000 }, async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome();
+  try {
+    for (const { becomes, ...team } of STONES) {
+      const page = await chrome.newPage();
+      await page.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `sessionStorage.setItem('pbrdemo.royale', ${JSON.stringify(JSON.stringify(team))})`,
+      });
+      await page.send('Page.navigate', { url: `${server.url}/royale.html?n=4` });
+      assert.deepStrictEqual(await page.evaluate(`(${megaEvolveInPage})()`), {
+        ...{ isShown: true, words: `Mega Evolve ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
+        ...{ wordsAfter: 'Mega Evolved ✓', isDone: true },
+      });
       assert.deepStrictEqual(page.pageErrors, []);
       await page.close();
     }

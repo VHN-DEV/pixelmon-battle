@@ -22,6 +22,10 @@ const PB_MEGA_TICKS = { answer: 40, link: 126, light: 123, reveal: 46, shape: 84
 const PB_MEGA_LINK = { meet: 42, pull: 82 };
 const PB_MEGA_STRANDS = 5; // from each stone
 
+/** Whether a Mega Evolution has to wait for another trainer who is sending one out or evolving: the battle stops for each. In a Battle
+ *  Royale it does not, and with sixteen trainers one of them is busy half the time. */
+const pbMegaWaits = (b, team) => (!b.royale || b.royale.ffa) && b.teams.some((other) => other.ctl && other !== team);
+
 // The shades of a strand of light, faintest first (index 0: none): [colour, alpha].
 const PB_MEGA_GOLD = [
   null,
