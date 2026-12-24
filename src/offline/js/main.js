@@ -32,7 +32,7 @@ import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
 import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
-import { LIGHT, TC, addMenuLines, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
+import { LIGHT, TC, addMenu, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
 import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
@@ -2023,11 +2023,7 @@ function showResult(won) {
 
 $('leaveBtn').onclick = showBuilder;
 // the menu of a battle that fills the screen (view, sound, leave); a press anywhere else closes it
-const battleMenu = document.querySelector('.stagebar');
-function toggleMenu(open) { battleMenu.classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
-$('menuBtn').onclick = () => toggleMenu(!battleMenu.classList.contains('open'));
-addEventListener('pointerdown', e => { if (!e.target.closest('.stagebar, #menuBtn')) toggleMenu(false); });
-addMenuLines(battleMenu, { onChange: () => game && fitCanvas(game), toast });
+const toggleMenu = addMenu($('menuBtn'), document.querySelector('.stagebar'), { onChange: () => game && fitCanvas(game), toast });
 onPress($('megaBtn'), () => {
   const fh = game && formHere(game);
   if (!fh) return send({ kind: 'mega' });

@@ -41,14 +41,19 @@ export function placeControls(root, { width, height, canvasW }) {
     corner: { side, w: (notch(side) + BUTTONS_REACH.w * button) / canvasPx, h: (notch('bottom') + BUTTONS_REACH.h * button) / canvasPx } };
 }
 
-// ---- the menu's own lines: full screen, and the settings above
+// ---- the menu: the page's own buttons, then full screen and the settings above
 const canGoFull = !!document.fullscreenEnabled, isIphonePage = 'standalone' in navigator && !navigator.standalone;   // (Safari on an iPhone has no full screen for pages)
 /**
- * Adds them to a battle's menu.
+ * Makes a battle's menu: its button opens and closes it, a press anywhere else closes it.
+ * @param {HTMLElement} button
  * @param {HTMLElement} menu
  * @param {{ onChange: () => void, toast: (text: string) => void }} page  onChange: a setting has changed, the controls are to be placed again
+ * @returns {(open: boolean) => void} opens or closes it
  */
-export function addMenuLines(menu, { onChange, toast }) {
+export function addMenu(button, menu, { onChange, toast }) {
+  const toggle = open => { menu.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open)); };
+  button.onclick = () => toggle(!menu.classList.contains('open'));
+  addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !button.contains(e.target)) toggle(false); });
   const full = el('button', 'ghost small', TEXT.full);
   full.hidden = !canGoFull && !isIphonePage;
   full.onclick = () => canGoFull ? document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}) : toast(TEXT.iphone);
@@ -66,6 +71,7 @@ export function addMenuLines(menu, { onChange, toast }) {
   sides.onclick = () => { change('isLeft', !settings.isLeft); showSide(); };
   showSide();
   menu.append(full, slider('size'), slider('fade'), sides);
+  return toggle;
 }
 
 // ---- a move: a tap uses it as the finger is lifted, held down it shows its details for as long as it is held (and is not used)
@@ -129,7 +135,7 @@ export function moveButton(m) {
 export function paintMove(btn, m) {
   const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
   const wait = ready ? '0%' : `${(1 - m.charge) * 100}%`, meta = btn.querySelector('.meta');
-  btn.querySelector('.cd').style.width = wait; btn.style.setProperty('--wait', wait);
+  btn.style.setProperty('--wait', wait);
   btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called); btn.classList.toggle('tired', !!m.tired);
   btn.setAttribute('aria-disabled', String(!ready && !m.called));   // (not disabled: held down it shows its details)
   meta.textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));

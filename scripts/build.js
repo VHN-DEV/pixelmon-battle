@@ -8,16 +8,18 @@ const { buildEngine } = require('../engine/build');
 const SRC = path.join(__dirname, '..', 'src'), DIST = path.join(__dirname, '..', 'dist');
 const kb = n => (n / 1024).toFixed(1).padStart(7) + ' KB';
 
+// a module of ours imported from another ('/offline/js/name.js') is pointed at its .min file too, as the pages are below
+const pointAtMin = (src, file) => src.replace(/(['"])\/offline\/js\/([\w-]+)\.js\1/g, (spec, q, name) => {
+  if (!fs.existsSync(path.join(SRC, 'offline', 'js', `${name}.js`))) throw new Error(`${file}: ${spec} has no file in src/offline/js`);
+  return `${q}/offline/js/${name}.min.js${q}`;
+});
+
 fs.rmSync(DIST, { recursive: true, force: true });
 for (const loader of ['js', 'css']) {
   const dir = `offline/${loader}`;
   fs.mkdirSync(path.join(DIST, dir), { recursive: true });
   for (const f of fs.readdirSync(path.join(SRC, dir))) {
-    // a module of ours imported from another ('/offline/js/name.js') is pointed at its .min file too, as the pages are below
-    const src = fs.readFileSync(path.join(SRC, dir, f), 'utf8').replace(/(['"])\/offline\/js\/([\w-]+)\.js\1/g, (spec, q, name) => {
-      if (!fs.existsSync(path.join(SRC, 'offline', 'js', `${name}.js`))) throw new Error(`${f}: ${spec} has no file in src/offline/js`);
-      return `${q}/offline/js/${name}.min.js${q}`;
-    }), out = f.replace(/\.(js|css)$/, '.min.$1');
+    const src = pointAtMin(fs.readFileSync(path.join(SRC, dir, f), 'utf8'), f), out = f.replace(/\.(js|css)$/, '.min.$1');
     // no bundling and no format: imports stay as they are (the site's modules load at run time), top-level names are kept
     const { code } = transformSync(src, { loader, minify: true, sourcefile: f });
     fs.writeFileSync(path.join(DIST, dir, out), code);
@@ -42,7 +44,7 @@ const rest = walk(SRC).filter(file => {
 for (const file of rest) {
   const rel = path.relative(SRC, file), out = path.join(DIST, rel), loader = path.extname(file).slice(1);
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  if (loader === 'js' || loader === 'css') fs.writeFileSync(out, transformSync(fs.readFileSync(file, 'utf8'), { loader, minify: true, sourcefile: rel }).code);
+  if (loader === 'js' || loader === 'css') fs.writeFileSync(out, transformSync(pointAtMin(fs.readFileSync(file, 'utf8'), rel), { loader, minify: true, sourcefile: rel }).code);
   else fs.copyFileSync(file, out);
 }
 if (rest.length) console.log(`${rest.length} other files of src/`);

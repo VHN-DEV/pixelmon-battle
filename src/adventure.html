@@ -29,6 +29,7 @@
 <!-- phones: the battle on one screen sideways and upright, battle markers, the lobby's rank and team cards (yems's fan skin,
      built in 2026-11-25). After the look, so its rules win over a look's rule of the same weight. -->
 <link rel="stylesheet" href="/styles/phone.css">
+<link rel="stylesheet" href="/offline/css/battle.css">
 <link rel="stylesheet" href="/offline/css/adventure.css">
 </head>
 <body>
@@ -257,6 +258,8 @@
     </div>
     <!-- phones held sideways, Manual: a fixed stick in the empty space left of the arena (testers: "the control is in the middle") -->
     <div id="pad" class="pad" hidden aria-hidden="true"><i></i></div>
+    <!-- the Adventure's battles: opens .stagebar as a menu (offline/js/adventure-battle.js); the end card has a #menuBtn -->
+    <button id="stageMenuBtn" class="menubtn icon" aria-expanded="false" aria-label="Battle options">⚙︎</button>
     <div id="mini" class="mini" aria-hidden="true"></div>
     <div id="controls">
       <div id="moves" class="moves"></div>

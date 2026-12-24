@@ -121,6 +121,8 @@ import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from './move.js'
 import { openWiki, WIKI_TOPICS } from './wiki.js';
 import { gimmickForm, GMAX_ATTACKS } from '/shared/gmax.js';
 import { SKINS, SKIN_MARK, skinOf } from './skins.js';
+import { onTapOrHold, showMoveCard } from '/offline/js/battle-controls.js';
+import { openBattleScreen } from '/offline/js/adventure-battle.js';
 // On the new address, a page opened by the move (#move=code) claims the moved data and reloads; any other page goes on at once.
 await moveIn();
 // ---------------------------------------------------------------- DOM helpers and screens
@@ -7521,7 +7523,9 @@ async function startGame(setup, preloadedEngine) {
               }
             : {}),
         }));
-  (document.body.classList.toggle('myfight', game.side >= 0 && !game.replay && !game.ffa),
+  // (the Adventure's battles: on the demo's battle screen, offline/css/battle.css, which has its own layout for phones)
+  (document.body.classList.toggle('fullstage', !!setup.local?.adv),
+    document.body.classList.toggle('myfight', game.side >= 0 && !game.replay && !game.ffa && !setup.local?.adv),
     document.body.classList.toggle('pair', game.dbl && game.slots.length > 1),
     show('battle'),
     (byId('fsBtn').hidden = !canFullscreen && !needsHomeScreenForFullscreen),
@@ -7630,7 +7634,8 @@ async function startGame(setup, preloadedEngine) {
   ((match.E = engine),
     (match.b = engine.createBattle(await engine.loadRankedAssets([]), setup.seed, setup.teams, setup.arena)),
     calmCamera(match.b),
-    match.local?.dojo && dojo.setup(match));
+    match.local?.dojo && dojo.setup(match),
+    match.local?.adv && openBattleScreen(match, { toast, remakeView: () => setRender(match) }));
   try {
     setRender(match);
   } catch (error) {
@@ -8613,6 +8618,8 @@ function dodge() {
   (byId('dodgeBtn').onclick = (event) => {
     event.detail === 0 && dodge();
   }));
+appendKeyHint(byId('dodgeBtn'), 'dodge');
+appendKeyHint(byId('guardBtn'), 'guard');
 /**
  * Sends a steer direction when it changes, while playing on manual. 0 stops (and drops the held 3D vector).
  * @param {number} direction  0 or 1-8 (see steerDirOf)
@@ -8659,15 +8666,12 @@ function steer(dx, dy) {
         : null),
     sendSteer(direction));
 }
-/** Manual: a tap on the court picks the spot the fighter walks to (in the view's 1920x1080 drawing space, then on the court). */
+/** Manual: a tap on the court picks the spot the fighter walks to (in the view's drawing space, then on the court). */
 function tapToMove(clientX, clientY) {
   const match = game;
   if (!isPlaying() || !isManual() || match.turned) return;
   const canvasBox = byId('c').getBoundingClientRect(),
-    viewSize = {
-      W: 1920,
-      H: 1080,
-    },
+    viewSize = match.E.LAYOUT,
     viewX = ((clientX - canvasBox.left) * viewSize.W) / canvasBox.width,
     viewY = ((clientY - canvasBox.top) * viewSize.H) / canvasBox.height;
   ((match.moveTo = match.render?.courtAt ? match.render.courtAt(viewX, viewY) : match.E.courtAt(match.b, viewX, viewY)),
@@ -8822,7 +8826,13 @@ function renderManualControls() {
       guardButton.style.setProperty('--cd', `${(guardReadyIn / 180) * 100}%`));
   }
   const takesPart = match.side >= 0 && !match.replay,
-    showPad = manualOn && takesPart && (phoneLandscape.matches || (phoneUpright.matches && innerHeight > 640 && !match.ffa)),
+    // (the Adventure's battle screen has room for it on any touch screen)
+    showPad =
+      manualOn &&
+      takesPart &&
+      (match.local?.adv
+        ? matchMedia('(pointer: coarse)').matches
+        : phoneLandscape.matches || (phoneUpright.matches && innerHeight > 640 && !match.ffa)),
     pad = byId('pad');
   (byId('stage').classList.toggle('steering', manualOn),
     (pad.hidden = !showPad),
@@ -8900,6 +8910,7 @@ function moveButton(move) {
   const button = el('button', 'move' + (LIGHT_TYPES.has(move.type) ? ' light' : ''));
   return (
     button.style.setProperty('--tc', TYPE_COLORS[move.type] || '#888'),
+    button.style.setProperty('--long', Math.max(...move.name.split(/[ -]/).map((word) => word.length))),
     button.append(
       el('i', 'cd'),
       el('span', 'ty', move.type.slice(0, 3)),
@@ -8942,6 +8953,11 @@ function setMoveMeta(button, move) {
                       (shortEffectiveness(effectiveness) || (move.cat === 'status' ? 'Status' : move.type))),
     (button.dataset.eff = move.eff == null ? '' : move.eff > 1 ? 'super' : move.eff === 0 ? 'none' : move.eff < 1 ? 'weak' : ''));
 }
+/** A move as the roster's pools describe it: its cooldown, its reach, what it does. */
+const knownMove = (name) =>
+  Object.values(INFO)
+    .flatMap((info) => info.pool || [])
+    .find((move) => move.name === name);
 /**
  * The single battle's move buttons: rebuilt only when the moves change (data-key; placeholders when there are none), then each
  * time their charge bar, ready, in range (near), called and the meta line.
@@ -8970,7 +8986,13 @@ function renderMoves() {
     movesBox.replaceChildren(
       ...moves.map((move, index) => {
         const button = moveButton(move);
-        return (appendKeyHint(button, `move${index + 1}`), onPress(button, () => callMove(move.name)), button);
+        appendKeyHint(button, `move${index + 1}`);
+        onTapOrHold(
+          button,
+          () => callMove(move.name),
+          () => showMoveCard(byId('battle'), knownMove(move.name), match.E.moveStatus(match.b, match.side)[index] ?? move),
+        );
+        return button;
       }),
     );
   }
@@ -8978,11 +9000,11 @@ function renderMoves() {
     [...movesBox.children].forEach((button, index) => {
       const move = moves[index],
         isCharged = move.charge >= 1;
-      ((button.querySelector('.cd').style.width = isCharged ? '0%' : `${(1 - move.charge) * 100}%`),
+      (button.style.setProperty('--wait', isCharged ? '0%' : `${(1 - move.charge) * 100}%`),
         button.classList.toggle('ready', isCharged),
         button.classList.toggle('near', move.inRange),
         button.classList.toggle('called', (move.called && match.cancelMove !== move.name) || match.calledMove === move.name),
-        (button.disabled = !isCharged && !move.called),
+        button.setAttribute('aria-disabled', String(!isCharged && !move.called)), // (not disabled: held down it shows its details)
         setMoveMeta(button, move));
     });
 }
@@ -9042,7 +9064,9 @@ function renderControls() {
       const hpShare = Math.max(0, mon.hp / mon.maxHp),
         hpFill = button.querySelector('.hp i');
       ((hpFill.style.width = `${hpShare * 100}%`),
-        (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'));
+        (hpFill.style.background = hpShare < 0.25 ? 'var(--bad)' : hpShare < 0.5 ? 'var(--accent)' : 'var(--good)'),
+        button.style.setProperty('--hp', hpFill.style.width),
+        button.style.setProperty('--hc', hpFill.style.background));
     }));
   const megaButton = byId('megaBtn');
   if (sideState.gimmick) {
@@ -9078,7 +9102,7 @@ function renderControls() {
       (choosePrompt.innerHTML = ''),
       choosePrompt.append(
         'Choose your next fighter',
-        el('small', '', `tap one below \xB7 auto-pick in ${Math.ceil((sideState.chooseLeft || 0) / 60)} s`),
+        el('small', '', `tap one of your team \xB7 auto-pick in ${Math.ceil((sideState.chooseLeft || 0) / 60)} s`),
       ))
     : (choosePrompt.hidden = true),
     sideState.choosing
@@ -9844,7 +9868,7 @@ function addAdvBattleBar(attempt = 0) {
   pauseButton.id = 'advPauseBtn';
   if (match.local.practice) {
     // (the practice match: Pause only, its Bag would spend the save's items)
-    document.body.append(bar);
+    byId('battle').append(bar);
     return;
   }
   (addButton('💊 Bag', () => {
@@ -9917,7 +9941,7 @@ function addAdvBattleBar(attempt = 0) {
       const cancelButton = el('button', 'ghost', 'Cancel');
       ((cancelButton.onclick = () => picker.remove()), picker.append(cancelButton), document.body.append(picker));
     }),
-    document.body.append(bar),
+    byId('battle').append(bar),
     match.local.wild?.shiny && playShinySparkle(match));
 }
 /**
@@ -10674,7 +10698,7 @@ function leaveBattle() {
     game?.audio?.stop(),
     dispose3dView(),
     (game = null),
-    document.body.classList.remove('tallplay', 'sideplay', 'ffaplay', 'portthumbs', 'thumbs', 'myfight', 'manualon', 'padon', 'pair'),
+    document.body.classList.remove('fullstage', 'tallplay', 'sideplay', 'ffaplay', 'portthumbs', 'thumbs', 'myfight', 'manualon', 'padon', 'pair'),
     (byId('pad').hidden = true),
     byId('pad').parentElement !== byId('mini').parentElement && byId('mini').before(byId('pad')),
     (byId('endCard').hidden = true),

@@ -115,8 +115,8 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .mon .energy { position: absolute; inset: auto 12% -3px; width: auto; height: 4px; margin: 0; }
 
 /* ---- Auto / Manual and the menu */
-.fullstage #battle#battle :is(.manual, #menuBtn) { position: absolute; top: calc(var(--head1) + 8 * var(--u)); display: grid; place-items: center; height: calc(36 * var(--u)); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; clip-path: none; color: #fff; background: rgba(14, 16, 32, .72); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); }
-.fullstage #battle#battle #menuBtn { right: calc(var(--notch-right) + 10 * var(--u)); width: calc(36 * var(--u)); min-width: 0; font-size: calc(20 * var(--u)); line-height: 1; }
+.fullstage #battle#battle :is(.manual, .menubtn) { position: absolute; top: calc(var(--head1) + 8 * var(--u)); display: grid; place-items: center; height: calc(36 * var(--u)); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; clip-path: none; color: #fff; background: rgba(14, 16, 32, .72); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); }
+.fullstage #battle#battle .menubtn { right: calc(var(--notch-right) + 10 * var(--u)); width: calc(36 * var(--u)); min-width: 0; font-size: calc(20 * var(--u)); line-height: 1; }
 .fullstage #battle#battle .manual { right: calc(var(--notch-right) + 54 * var(--u)); width: calc(78 * var(--u)); min-width: 0; font-size: calc(13.5 * var(--u)); letter-spacing: .04em; }
 .fullstage #battle#battle .manual:not(.on) { background: var(--accent, #ffd23f); color: #1a1400; box-shadow: none; }
 .fullstage #battle#battle .stagebar { position: absolute; right: calc(var(--notch-right) + 10 * var(--u)); top: calc(var(--head1) + 52 * var(--u)); z-index: 6; display: none; width: auto; margin: 0; padding: 8px; border-radius: 12px; background: rgba(14, 16, 32, .92); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
@@ -126,9 +126,9 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .ctlline { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; min-height: 34px; margin: 0; padding: 0 4px; color: #fff; font: 700 13px/1.2 Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 .ctlline span { flex: 0 0 74px; } .ctlline output { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; }
 .fullstage #battle#battle .ctlline input { flex: 1; min-width: 0; min-height: 0; height: 30px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; accent-color: var(--sel, #d6f531); }
-body:not(.fullstage) :is(#menuBtn, .ctlline, .ctlline + button) { display: none; }
-.teamright.fullstage #battle#battle :is(.manual, #menuBtn) { top: calc(var(--head0) + 8 * var(--u)); right: auto; }
-.teamright.fullstage #battle#battle #menuBtn { left: calc(var(--notch-left) + 10 * var(--u)); }
+body:not(.fullstage) :is(.menubtn, .ctlline, .ctlline + button) { display: none; }
+.teamright.fullstage #battle#battle :is(.manual, .menubtn) { top: calc(var(--head0) + 8 * var(--u)); right: auto; }
+.teamright.fullstage #battle#battle .menubtn { left: calc(var(--notch-left) + 10 * var(--u)); }
 .teamright.fullstage #battle#battle .manual { left: calc(var(--notch-left) + 54 * var(--u)); }
 /* (a phone sideways: in the middle, so that the buttons can be seen changing) */
 @media (orientation: landscape) and (max-height: 500px) { .fullstage #battle#battle .stagebar { top: calc(70 * var(--u)); right: auto; left: 50%; translate: -50%; } }
@@ -151,6 +151,7 @@ body:not(.fullstage) :is(#menuBtn, .ctlline, .ctlline + button) { display: none;
 /* ---- a computer: the key of each button on its rim */
 .dodge kbd { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .fullstage #battle#battle .move:not(.placeholder)::after { content: counter(move); position: absolute; z-index: 3; inset: auto auto calc(-3 * var(--b)) calc(-3 * var(--b)); display: grid; place-items: center; width: calc(17 * var(--b)); height: calc(17 * var(--b)); border-radius: 5px; clip-path: none; background: #0b0d16; color: #fff; font: 700 calc(11 * var(--b))/1 Arial, sans-serif; text-shadow: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
+  .fullstage #battle#battle .move:not(.placeholder)::after { content: counter(move); }
+  .fullstage #battle#battle .move:not(.placeholder)::after, .fullstage #battle#battle .move kbd { position: absolute; z-index: 3; inset: auto auto calc(-3 * var(--b)) calc(-3 * var(--b)); display: grid; place-items: center; width: calc(17 * var(--b)); height: calc(17 * var(--b)); border-radius: 5px; clip-path: none; background: #0b0d16; color: #fff; font: 700 calc(11 * var(--b))/1 Arial, sans-serif; text-shadow: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
   .fullstage #battle#battle .dodge kbd { position: absolute; top: calc(-6 * var(--b)); left: 50%; translate: -50%; display: block; padding: 3px 6px; border-color: rgba(255, 255, 255, .4); background: #0b0d16; color: #fff; font: 700 calc(9 * var(--b))/1 Arial, sans-serif; letter-spacing: 0; text-transform: none; }
 }

@@ -8,3 +8,37 @@
 /* the battle's "Report a problem" flag: the site sends the report to its team on Discord through its server; this copy has no
    server to take it (js/adventure-offline.js answers only the adventure), so the form would wait forever */
 #reportBtn2 { display: none; }
+
+
+/* ---- the battles, on the battle screen (battle.css): what the site's page has besides (js/adventure-battle.js measures) */
+.fullstage #battle#battle :is(#youTag, #fsBtn, #rotateHint) { display: none; }   /* (whose side is whose the header says; the menu has full screen) */
+.fullstage #battle#battle :is(.mega, .mon) kbd, .fullstage #battle#battle kbd[hidden] { display: none; }
+.fullstage #battle#battle .moves .move:has(kbd)::after { display: none; }   /* (its key as the player has set it, not its number) */
+/* a phone upright: the names and HP are the page's, not on the engine's plates */
+.fullstage #battle#battle #mini { display: none !important; }
+@media (max-width: 700px) { .fullstage #battle#battle #mini { display: grid !important; position: absolute; inset: 0 0 auto; width: auto; margin: 0; padding: 6px 8px 0; pointer-events: none; } }
+.fullstage #battle#battle #mini .side { background: rgba(14, 16, 32, .8); color: #fff; }
+/* the site's own stick, which rests where battle.css has the other pages': gone while a drag on the arena has one under the finger */
+.fullstage #battle#battle #pad { --wide: calc(116 * var(--b)); --rest: calc(66 * var(--u)); position: absolute; right: auto; bottom: auto; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); background: rgba(14, 16, 32, .35); opacity: var(--fade, 1);
+  left: calc(var(--thumb) + var(--out) * (var(--rest) + var(--wide) / 2)); top: calc(100% - var(--notch-bottom) - 18 * var(--u) - var(--wide) / 2); }
+@media (orientation: portrait) { .fullstage #battle#battle #pad { --wide: min(calc(116 * var(--b)), calc(100vw - 252 * var(--b))); --rest: calc(18 * var(--u)); } }
+.fullstage #battle#battle #pad i { width: 42%; height: 42%; margin: -21% 0 0 -21%; background: rgba(255, 255, 255, .6); }
+.fullstage #battle#battle .stage:has(.stick:not([hidden])) ~ #pad { visibility: hidden; }
+/* Ball, Run, Pause and Bag: a row at the foot between the stick and the moves, two where there is less room, on a phone upright over the moves
+   (!important: app.js places them in their style) */
+.fullstage #advBattleBar { position: absolute !important; z-index: 5 !important; inset: auto auto calc(var(--notch-bottom) + 12 * var(--u)) calc(50% + var(--in) * (60 * var(--b) - 33 * var(--u))) !important; translate: -50%;
+  flex-flow: wrap !important; justify-content: center; gap: calc(6 * var(--u)) !important; width: max-content; max-width: calc(100% - var(--notch-left) - var(--notch-right) - 74 * var(--u) - 352 * var(--b)); }
+.fullstage #battle#battle #advBattleBar button { min-width: 0; min-height: 0; height: calc(34 * var(--u)); margin: 0; padding: 0 calc(11 * var(--u)) !important; border: 0; border-radius: 99px; clip-path: none; background: rgba(14, 16, 32, .8); color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); font-size: calc(13 * var(--u)); line-height: 1; letter-spacing: 0; white-space: nowrap; }
+.fullstage .hl-ballpick { inset: auto auto 64px 50% !important; translate: -50%; display: grid !important; grid-template-columns: repeat(2, auto); max-height: 60dvh; overflow: auto; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .fullstage #advBattleBar { left: 50% !important; bottom: calc(var(--notch-bottom) + 184 * var(--b)) !important; max-width: none; }
+  .fullstage #battle#battle .movecard { bottom: calc(var(--notch-bottom) + 228 * var(--b)); }
+  .fullstage .hl-ballpick { bottom: 32dvh !important; }
+}
+/* the messages over that row; a phone upright has its header all across: the clock and the field's effects are under it, and the messages there */
+.fullstage #battle#battle .notice { bottom: calc(var(--notch-bottom) + 56 * var(--u)); width: max-content; max-width: min(46vw, 420px); font-size: calc(12.5 * var(--u)); }
+.fullstage #battle#battle .clock:not([hidden]) { top: calc(16 * var(--px)); display: grid; place-content: center; box-sizing: border-box; min-width: calc(136 * var(--px)); min-height: calc(62 * var(--px)); z-index: 3; }   /* (over the engine's own) */
+@media (max-width: 700px) {
+  .fullstage #battle#battle .clock:not([hidden]) { top: calc(var(--head0) + 10 * var(--u)); } .fullstage #battle#battle .fieldfx { top: calc(var(--head0) + 40 * var(--u)); }
+}
+@media (max-width: 700px) and (orientation: portrait) { .fullstage #battle#battle .notice { top: calc(var(--head0) + 54 * var(--u)); bottom: auto; } }

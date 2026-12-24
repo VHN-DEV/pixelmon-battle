@@ -53,6 +53,37 @@ async function royaleInPage() {
   document.getElementById('manualBtn').click();
 }
 
+// Runs inside the Adventure's page, before its own scripts: a save with six Pokémon.
+function saveInPage() {
+  const party = ['charizard', 'pikachu', 'gyarados', 'snorlax', 'gengar', 'lucario'].map((key, i) => ({
+    ...{ id: i + 1, key, level: 40, xp: 64_000, hp: 1 },
+    moves: [], // (it gets those of its level)
+  }));
+  const home = { map: 'home', x: 6, y: 6 },
+    dex = { seen: {}, caught: {} };
+  localStorage['pbrdemo.adv.slot1'] = JSON.stringify({
+    ...{ v: 2, slot: '1', mode: 'adventure', ...home, face: 'up', money: 0, steps: 0, playMs: 0, party, box: [], nextId: 7 },
+    ...{ bag: { potion: 3, pokeball: 5 }, flags: { starter: true }, dex, badges: [], beaten: {}, starter: 'charmander', lastCenter: home },
+  });
+}
+
+// Runs inside the Adventure's page: a wild Pokémon, as far as the fight, in Manual.
+async function adventureInPage() {
+  const until = async (ready) => {
+    while (!ready()) await new Promise((done) => setTimeout(done, 100));
+  };
+  await until(() => window.__adv && !document.getElementById('advDemoCover'));
+  const { AREAS } = await import('/adventure/world.js'),
+    [area] = Object.entries(AREAS).find(([, { grass }]) => grass?.length);
+  window.__adv.send({ t: 'advSlot', slot: '1' });
+  await new Promise((done) => setTimeout(done, 1000));
+  window.__adv.send({ t: 'advEncounter', area, kind: 'grass' });
+  await until(() => window.__advBattle?.phase === 'fight' && document.getElementById('advBattleBar'));
+  setInterval(() => window.__advBattle.fighters.forEach((f) => (f.hp = f.maxHp = 1e6)), 100); // (nobody faints: the buttons stay)
+  if (document.getElementById('manualBtn').getAttribute('aria-pressed') === 'false') document.getElementById('manualBtn').click();
+  await until(() => document.querySelectorAll('#moves .move:not(.placeholder)').length === 4);
+}
+
 // Runs inside the page: the battle's menu, its sliders and the side of the moves.
 function setInPage(size, isLeft) {
   const [slider] = document.querySelectorAll('.stagebar input'),
@@ -69,7 +100,7 @@ async function measureInPage() {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { name: element.id || element.getAttribute('aria-label') || element.className, left, top, right, bottom };
   };
-  const buttons = [...document.querySelectorAll('#battle :is(button, #stick, #mini, #top)')].filter(
+  const buttons = [...document.querySelectorAll('#battle :is(button, #stick, #pad, #mini, #top)')].filter(
     (b) => b.getClientRects().length && getComputedStyle(b).opacity > 0,
   );
   return {
@@ -95,6 +126,7 @@ const FORMATS = [
   { format: '6v6', leastButtons: 14 },
   { format: 'Free-for-all', leastButtons: 11 },
   { format: 'Battle Royale', leastButtons: 13 }, // (no change of form; the map, and who is left with the ring)
+  { format: 'Adventure', leastButtons: 17 }, // (Ball, Run, Pause and Bag)
 ];
 
 /** Opens the page as a phone sideways and starts a battle there. */
@@ -109,6 +141,10 @@ async function startBattle(chrome, url, format) {
     // (not goto: the page counts as loaded only once the whole match is)
     await page.send('Page.navigate', { url: `${url}/royale.html?n=4&team=charizard,snorlax,lapras` });
     await page.evaluate(`(${royaleInPage})()`);
+  } else if (format === 'Adventure') {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${saveInPage})()` });
+    await page.goto(`${url}/adventure.html?advdebug=1`);
+    await page.evaluate(`(${adventureInPage})()`);
   } else {
     await page.goto(`${url}/?debug=1`);
     await page.evaluate(`(${fightInPage})(${JSON.stringify(format)})`);

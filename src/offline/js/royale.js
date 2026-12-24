@@ -1,4 +1,4 @@
-import { addMenuLines, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
+import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
 import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -190,13 +190,8 @@ function drawControls() {
     bt.style.setProperty('--hp', `${hp * 100}%`); bt.style.setProperty('--hc', hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)');
   });
 }
-// the menu; a press anywhere else closes it
-const menu = document.querySelector('.stagebar');
-const toggleMenu = open => { menu.classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); };
-$('menuBtn').onclick = () => toggleMenu(!menu.classList.contains('open'));
-addEventListener('pointerdown', e => { if (!e.target.closest('.stagebar, #menuBtn')) toggleMenu(false); });
 $('leaveBtn').onclick = () => { location.href = './'; };
-addMenuLines(menu, { onChange: fitCanvas, toast: text => { $('toast').textContent = text; $('toast').hidden = false; setTimeout(() => { $('toast').hidden = true; }, 5000); } });
+addMenu($('menuBtn'), document.querySelector('.stagebar'), { onChange: fitCanvas, toast: text => { $('toast').textContent = text; $('toast').hidden = false; setTimeout(() => { $('toast').hidden = true; }, 5000); } });
 // the feed: who is out, in what place
 const names = b.royaleOrder.map(t => players[t.royale].name);
 let outSeen = 0, feedSeen = 0;
