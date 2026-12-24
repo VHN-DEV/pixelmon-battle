@@ -20,11 +20,19 @@ module.exports = [
   // (it goes on moving about until the move it has planned can be paid. jue: a the fighter, e the battle, u its plan)
   { find: 'if(u&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){' },
   { find: 't.action&&(u.hold=(u.hold||0)+.6);', replace: 't.action&&(u.hold=(u.hold||0)+.6),pbEnergyMoves(s,a,t,u);' },
-  // Guard and Dodge: every tick before the guards (a: the battle), a guard begins (pGa) and stops its first attack (VP1), the player's dodge
-  // (aIt) and the computer's (DNa, h: what it has just begun), each with e the fighter; an attack misses e (miss).
+  // An attack (t) that its user (e) began with all of its energy hits harder; and the computer gives that to a strong one (zI1, as above).
+  { find: '*pbWetShock(this,s,t)));', replace: '*pbWetShock(this,s,t)*pbPowerOf(this,e,t)));' },
+  { find: 'e==="free"&&(d*=(c.powerFor', replace: '(e==="free"||!c.utility&&pbIsFull(s,a))&&(d*=(c.powerFor' },
+  // Guard and Dodge, each with a the battle and e the fighter: every tick before the guards; the player's press of the button (vIt); a
+  // guard begins (pGa) and stops its first attack (VP1, called by hit and by moves of fixed damage; pbUser, pbMove: whose, which); the
+  // player's dodge (aIt) and the computer's (DNa, h: what it has just begun); an attack misses e (miss).
   { find: 'a.rkKoFreeze||cIt(a)', replace: 'a.rkKoFreeze||(pbEnergyTick(a,rIt(a)),cIt(a))' },
-  { find: 'name:"guard",kind:"quick",manual:!See(s)}),', replace: 'name:"guard",kind:"quick",manual:!See(s)}),pbPaysReflex(a,e),' },
-  { find: 'e.guardHits===1&&a.text(', replace: 'e.guardHits===1&&e.rkGuarding&&pbEarnsReflex(a,e),e.guardHits===1&&a.text(' },
+  { find: '(e.wantGuard=a.tick,!0)', replace: '(e.wantGuard=e.pbPressed=a.tick,!0)' },
+  { find: 'name:"guard",kind:"quick",manual:!See(s)}),', replace: 'name:"guard",kind:"quick",manual:!See(s)}),pbGuards(a,e,s),' },
+  { find: 'function VP1(a,e,s){', replace: 'function VP1(a,e,s,pbUser,pbMove){' },
+  { find: 'VP1(this,s,n.kbAng??0)', replace: 'VP1(this,s,n.kbAng??0,e,t)' },
+  { find: 'VP1(a,e,s?Math.atan2(e.y-s.y,e.x-s.x):0)', replace: 'VP1(a,e,s?Math.atan2(e.y-s.y,e.x-s.x):0,s)' },
+  { find: 'e.guardHits===1&&a.text(', replace: 'e.guardHits===1&&e.rkGuarding&&pbGuardStops(a,e,pbUser,pbMove),e.guardHits===1&&a.text(' },
   { find: 's.dodgeReady=a.tick+Uee,s.wantDodge=null}', replace: 's.dodgeReady=a.tick+Uee,s.wantDodge=null,pbPaysReflex(a,e)}' },
   { find: 'if(!l){s.dodgeReady=a.tick+Uee,', replace: 'if(!l){h.name==="dodge"&&pbPaysReflex(a,e),s.dodgeReady=a.tick+Uee,' },
   { find: 's&&(this.missLog[s.name]=', replace: 'pbMisses(this,e),s&&(this.missLog[s.name]=' },

@@ -277,7 +277,9 @@ function pbHeadPanel(ctx, battle, fighter, color, callout, width) {
   pbHpShape(ctx, x, energy.y, long, energy.height);
   ctx.fill();
   const isEmpty = battle.pbUsesEnergy && fighter.moves.every((move) => pbEnergyFor(battle, fighter, move) < 1);
-  ctx.fillStyle = isEmpty ? '#ff9f2e' : '#4f9df5';
+  // (full: as bright as the text of the attack that will use it, and it glimmers)
+  const isFull = battle.pbUsesEnergy && pbIsFull(battle, fighter) && Math.sin(battle.frame * 0.14) > -0.4;
+  ctx.fillStyle = isEmpty ? '#ff9f2e' : isFull ? PB_ENERGY_COLORS.full : '#4f9df5';
   pbHpShape(ctx, x, energy.y, long * seen.energy, energy.height);
   ctx.fill();
   pbHeadText(ctx, label, x + width, energy.y + 12, { size: 16, align: 'right', outline: 4 });

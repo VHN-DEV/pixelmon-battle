@@ -9,15 +9,24 @@ const { startTestServer } = require('../browser/test-server');
 
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/74-energy/prelude.js'), 'utf8');
 const NAMES =
-  'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves, pbEnergyTick, pbPaysReflex, pbEarnsReflex, pbMisses, pbFreshness';
-// (O: the engine's middle of a Pokémon's body)
-const E = new Function('O', `${source}\nreturn { ${NAMES} };`)(() => ({ x: 0, y: 0 }));
+  'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves, pbEnergyTick, pbPaysReflex, pbEarnsReflex, pbMisses, pbFreshness, pbGuards, pbGuardStops, pbPowerOf';
+// (O: the engine's middle of a Pokémon's body; v0: its colours of effects)
+const E = new Function('O', 'v0', `${source}\nreturn { ${NAMES} };`)(() => ({ x: 0, y: 0 }), {});
 
 const EMBER = { name: 'Ember', cat: 'spec', cooldown: 120 };
 const HYPER_BEAM = { name: 'Hyper Beam', cat: 'spec', cooldown: 660 };
 const battle = (usesEnergy = true) => {
-  const said = [];
-  return { pbUsesEnergy: usesEnergy, tick: 1000, said, text: (x, y, text) => said.push(text) };
+  const said = [],
+    none = () => {};
+  return {
+    pbUsesEnergy: usesEnergy,
+    tick: 1000,
+    said,
+    text: (x, y, text) => said.push(text),
+    rng: { chance: (share) => share >= 1 },
+    ...{ vrng: { range: () => 0 }, fx: { add: none }, flash: none, sfx: none, glint: none },
+    abort: (f) => (f.action = null),
+  };
 };
 
 test('a move costs by its cooldown, within bounds; a status move half', () => {
@@ -109,6 +118,64 @@ test('Guard and Dodge take a little, and give more back when an attack is stoppe
   assert.strictEqual(E.pbEnergyOf(b, f), 30, 'missed long after the leap');
 });
 
+/** A guard that goes up so many ticks before the blow; seat: whose. */
+function guardedBlow(b, seat, ticks) {
+  const f = { x: 0, y: 0, radius: 10, pbEnergy: { left: 50, at: b.tick } },
+    move = { name: 'Slam', power: 80 },
+    user = { x: 20, y: 0, radius: 10, kvx: 0, kvy: 0, action: {}, actionIsMove: true, lastMove: move };
+  E.pbGuards(b, f, seat);
+  b.tick += ticks;
+  E.pbGuardStops(b, f, user, move);
+  return { f, user };
+}
+
+test('a guard of the last moment is perfect: it gives more, and its attacker reels', () => {
+  const pressed = (b) => ({ manual: true, pbPressed: b.tick }),
+    [late, early] = [battle(), battle()];
+  const { user } = guardedBlow(late, pressed(late), 9);
+  assert.deepStrictEqual(late.said, ['+40 ENERGY']);
+  assert.ok(user.action, 'not in the middle of its own blow');
+  E.pbEnergyTick(late, [[{}, user]]);
+  assert.deepStrictEqual([user.action, user.stagger > 30, user.kvx > 0], [null, true, true]);
+  const other = guardedBlow(early, pressed(early), 10);
+  E.pbEnergyTick(early, [[{}, other.user]]);
+  assert.deepStrictEqual([early.said, !!other.user.action], [['+20 ENERGY'], true]);
+});
+
+test('an attacker that is at its next move already does not reel', () => {
+  const b = battle(),
+    { user } = guardedBlow(b, { manual: true, pbPressed: b.tick }, 5);
+  user.lastMove = { name: 'Tackle' };
+  E.pbEnergyTick(b, [[{}, user]]);
+  assert.ok(user.action && !user.stagger);
+});
+
+test("the computer's guards are perfect only now and then, by its level", () => {
+  const b = battle(),
+    shares = [];
+  b.rng.chance = (share) => (shares.push(share), false);
+  for (const seat of [{ bot: false }, { bot: true, level: 1 }, { bot: true, level: 6 }, { bot: false, pbPressed: b.tick - 200 }])
+    guardedBlow(b, seat, 0);
+  assert.deepStrictEqual(shares, [0.2, 0, 0.7, 0.2]);
+  assert.deepStrictEqual([...new Set(b.said)], ['+20 ENERGY']);
+});
+
+test('an attack that begins with all of the energy hits harder, wherever it lands later', () => {
+  const b = battle(),
+    f = {},
+    slam = { name: 'Slam', cat: 'phys', cooldown: 240, power: 80 };
+  E.pbPaysFor(b, f, slam);
+  E.pbPaysFor(b, f, { ...slam, name: 'Tackle' });
+  assert.deepStrictEqual([E.pbPowerOf(b, f, slam), E.pbPowerOf(b, f, { name: 'Tackle' })], [1.2, 1]);
+  assert.deepStrictEqual(b.said, ['FULL POWER!']);
+  b.tick += 200;
+  E.pbPaysFor(b, f, slam);
+  assert.strictEqual(E.pbPowerOf(b, f, slam), 1, 'the next one is an ordinary one again');
+  b.tick += 9999;
+  E.pbPaysFor(b, f, { name: 'Growl', cat: 'status', cooldown: 600, power: 0 });
+  assert.strictEqual(b.said.length, 1, 'a status move has no use for it');
+});
+
 test('Guard and Dodge wait until they can be paid', () => {
   const b = battle(),
     f = { pbEnergy: { left: 9, at: b.tick } },
@@ -140,6 +207,8 @@ test('without the switch there is no energy', () => {
   E.pbEnergyTick(b, [[seat, f]]);
   E.pbPaysReflex(b, f);
   E.pbMisses(b, f);
+  const { f: guard, user } = guardedBlow(b, { bot: true, level: 6 }, 0);
+  assert.deepStrictEqual([guard.pbGuard, user.pbReels, E.pbPowerOf(b, f, HYPER_BEAM)], [undefined, undefined, 1]);
   assert.deepStrictEqual([seat, f.pbEnergy, b.said, E.pbFreshness({ b })], [{}, undefined, [], 0]);
 });
 
@@ -170,7 +239,7 @@ async function fightInPage() {
     { text } = b;
   let [moves, reflexes, earned, least] = [0, 0, 0, 100];
   b.text = function (x, y, said, ...how) {
-    if (said === '+20 ENERGY') earned++;
+    if (/^\+\d+ ENERGY$/.test(said)) earned++;
     return text.call(this, x, y, said, ...how);
   };
   while (!b.done && b.frame < 60 * 90) {

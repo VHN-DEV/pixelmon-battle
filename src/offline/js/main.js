@@ -941,7 +941,7 @@ function drawSettings() {
   $('energymode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.energy === v));
-    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây';
+    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây (ghế dự bị 20). Guard, Dodge tốn 10, trúng lúc được 20, Guard sát lúc đòn chạm được 40. Đầy 100: đòn kế mạnh hơn 20%';
     b.onclick = () => { set.energy = v; drawSettings(); };
     return b;
   }));
@@ -1761,6 +1761,10 @@ function openPick(g, mons, ally) {
     nums.append(mon.fainted || fighting ? el('span', 'pstate', mon.fainted ? 'Đã gục' : 'Đang đấu') : el('span', '', `HP ${Math.ceil(mon.hp)} / ${mon.maxHp}`));   // (the pixel font has no Vietnamese letters)
     if (!mon.fainted && mon.status) types.append(el('em', 'bst st-' + (mon.toxic ? 'tox' : mon.status), (mon.toxic ? 'tox' : mon.status).toUpperCase()));
     card.append(el('b', '', p.name), types, cardArt(k, !!shiny[i]), bar, nums);
+    if (g.b.pbUsesEnergy) {
+      const energy = el('div', 'php energy'); energy.append(el('i'));
+      card.append(energy, el('div', 'pnums', `ENERGY ${Math.floor(paintEnergy(g, energy, mon))}`));
+    }
     card.style.cssText = `--tc:${TC[p.types[0]]};--d:${0.05 + i * 0.06}s`;
     card.classList.toggle('gone', mon.fainted); card.disabled = mon.fainted || fighting;
     card.setAttribute('aria-label', `${p.name}, ${nums.textContent}`);
@@ -1770,6 +1774,12 @@ function openPick(g, mons, ally) {
   box.append(el('h2', '', 'Chọn Pokémon'), row);
   $('pick')?.remove(); document.body.append(box); g.pick = box;
   row.querySelector('.pcard:not(:disabled)')?.focus();
+}
+/** The energy a Pokémon has, on its bar: a full one shines, as in the battle's header. @returns {number} 0 to 100 */
+function paintEnergy({ E, b }, bar, mon) {
+  const energy = mon.fainted ? 0 : E.pbEnergyOf(b, mon);
+  bar.firstChild.style.width = `${energy}%`; bar.classList.toggle('full', energy >= 100);
+  return energy;
 }
 const closePick = g => { g.pick?.remove(); g.pick = null; };
 const seatOf = g => (g.multi ? g.spot * 2 : 0);   // (your seat: slot * 2 + side, side 0)
@@ -1863,7 +1873,7 @@ function drawControls(g) {
     btn.disabled = mon.fainted || isOut || b.done;
     const bar = btn.querySelector('.hp i');
     bar.style.width = `${hp * 100}%`; bar.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
-    if (b.pbUsesEnergy) btn.querySelector('.energy i').style.width = `${mon.fainted ? 0 : E.pbEnergyOf(b, mon)}%`;
+    if (b.pbUsesEnergy) paintEnergy(g, btn.querySelector('.energy'), mon);
     const bst = btn.querySelector('.bst');
     if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
     btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);

@@ -4,11 +4,14 @@
 // Every Pokémon has 100 and gets 10 of it back a second, 20 while it rests on the bench. A move takes what it is worth, by its cooldown,
 // which it keeps: Ember 15, Flamethrower 30, Fire Blast 50, Hyper Beam 80. One that costs more than is left has to wait. Guard and Dodge
 // take 10 each and give 20 when an attack is stopped or missed by them: at the right moment they pay for themselves, at a wrong one they
-// are wasted. Basic attacks are free, and 10 are back in a second, so an empty Pokémon is in danger, not helpless.
+// are wasted. A Guard that goes up in the last moment before the blow is perfect: it gives 40, and the attacker reels. An attack that
+// begins with all of the 100 hits harder. Basic attacks are free, and 10 are back in a second, so an empty Pokémon is in danger, not
+// helpless.
 //
 // The computer saves up for a move that is only a little too dear yet, unless the foe is open now; it keeps away while it is empty and
-// goes at a foe that is; and it would rather have a Pokémon out that is full. (Liking cheap moves more as it ran low won it nothing, 25
-// battles to 24, and few big ones were left to see.)
+// goes at a foe that is; it would rather have a Pokémon out that is full, and gives what is full to a strong move. Nearly half of its
+// guards go up in the last moment, as no person's would: only some of these are perfect, by its level. (Liking cheap moves more as it ran
+// low won it nothing, 25 battles to 24, and few big ones were left to see.)
 
 const PB_ENERGY = {
   most: 100,
@@ -19,6 +22,10 @@ const PB_ENERGY = {
   // Guard and Dodge: what one takes, and what it gives when it was worth it; and how much faster energy comes back on the bench
   reflex: { costs: 10, earns: 20 },
   rests: 2,
+  // a perfect Guard: up for no more than so many ticks when the blow comes; what it gives; and how long the attacker reels, ticks
+  perfect: { within: 9, earns: 40, reels: 36 },
+  // how much harder an attack hits that began with all of the energy
+  fullPower: 1.2,
   // the computer: how much it waits for when it saves up for a move, what counts as empty, and what that does to where it wants to go;
   // and what a full Pokémon is worth more than an empty one when it switches (one with all of its HP is worth 0.6 more than one with none)
   saves: 25,
@@ -26,7 +33,11 @@ const PB_ENERGY = {
   tired: { approach: 0.5, retreat: 1.7, hold: 0.5 },
   presses: { approach: 1.7, retreat: 0.4, bait: 0.5 },
   fresh: 1,
+  // how many of its guards may be perfect: of one that fights for the player, then of the computer's levels 1 to 6
+  perfects: [0.2, 0, 0.1, 0.2, 0.35, 0.5, 0.7],
 };
+/** The text over a Pokémon: energy it is given, and all of its energy in an attack (as bright as the bar of a full one). */
+const PB_ENERGY_COLORS = { given: '#ffd23f', full: '#a6f1ff' };
 
 /** What a move costs. */
 function pbEnergyCost({ cat, cooldown }) {
@@ -52,17 +63,34 @@ const pbEnergyFor = (b, f, move) => (b.pbUsesEnergy ? Math.min(1, pbEnergyOf(b, 
 const pbMayPlan = (b, f, move, mode) =>
   !b.pbUsesEnergy || pbEnergyCost(move) - pbEnergyOf(b, f) <= (mode === 'normal' ? PB_ENERGY.saves : 0);
 
+const pbIsFull = (b, f) => !!b.pbUsesEnergy && pbEnergyOf(b, f) >= PB_ENERGY.most;
+
 /** A move begins: takes its cost. @returns {boolean} false when it cannot pay, and the move must not begin */
 function pbPaysFor(b, f, move) {
   if (!b.pbUsesEnergy) return true;
   if (pbEnergyFor(b, f, move) < 1) return false;
+  // (kept for each of its moves: what it has thrown may land when the next one has begun)
+  const isFull = pbIsFull(b, f) && move.power > 0;
+  (f.pbFullPower ||= {})[move.name] = isFull;
+  if (isFull) {
+    pbEnergyText(b, f, 'FULL POWER!', PB_ENERGY_COLORS.full);
+    b.glint(f);
+  }
   pbAddEnergy(b, f, -pbEnergyCost(move));
   return true;
 }
 
+/** How much harder this attack of its hits. */
+const pbPowerOf = (b, f, move) => (b.pbUsesEnergy && f.pbFullPower?.[move.name] ? PB_ENERGY.fullPower : 1);
+
+function pbEnergyText(b, f, text, color) {
+  const { x, y } = O(f);
+  b.text(x, y - 44, text, { kind: 'status', color, life: 50 });
+}
+
 /**
- * Every tick of a fight, for every place on the field: who has come in or gone to the bench, and whether it can pay for a Guard or a
- * Dodge. Everybody who asks for one (the engine, the computer, the page's buttons) goes by the seat's guardReady and dodgeReady, so it is
+ * Every tick of a fight, for every place on the field: who has come in or gone to the bench, who reels from a perfect Guard, and
+ * whether it can pay for a Guard or a Dodge. Everybody who asks for one (the engine, the computer, the page's buttons) goes by the seat's guardReady and dodgeReady, so it is
  * these that wait; the engine's other dashes share the second one, and are too much for a second as well.
  * @param {object} b the engine's battle
  * @param {[object, object][]} places the engine's seats, each with its fighter
@@ -76,6 +104,7 @@ function pbEnergyTick(b, places) {
       pbAddEnergy(b, f, 0, false);
       seat.pbOut = f;
     }
+    if (f.pbReels) pbReel(b, f);
     if (pbEnergyOf(b, f) >= PB_ENERGY.reflex.costs) continue;
     for (const ready of ['guardReady', 'dodgeReady']) seat[ready] = Math.max(seat[ready] || 0, b.tick + 2);
   }
@@ -87,11 +116,89 @@ function pbPaysReflex(b, f) {
 }
 
 /** A Guard or a Dodge was worth it. */
-function pbEarnsReflex(b, f) {
+function pbEarnsReflex(b, f, amount = PB_ENERGY.reflex.earns) {
   if (!b.pbUsesEnergy) return;
-  pbAddEnergy(b, f, PB_ENERGY.reflex.earns);
-  const { x, y } = O(f);
-  b.text(x, y - 44, `+${PB_ENERGY.reflex.earns} ENERGY`, { kind: 'status', color: '#ffd23f', life: 50 });
+  pbAddEnergy(b, f, amount);
+  pbEnergyText(b, f, `+${amount} ENERGY`, PB_ENERGY_COLORS.given);
+}
+
+/** A Guard goes up: the player's, who has just pressed the button (seat.pbPressed, in vIt), or one of the computer's own. */
+function pbGuards(b, f, seat) {
+  if (!b.pbUsesEnergy) return;
+  pbPaysReflex(b, f);
+  const isPressed = b.tick - seat.pbPressed <= 20,
+    level = seat.bot ? (seat.level ?? 3) : 0;
+  f.pbGuard = { at: b.tick, mayBePerfect: isPressed || b.rng.chance(PB_ENERGY.perfects[level]) };
+}
+
+/** A Guard stops its first attack (move: not known for one of fixed damage). */
+function pbGuardStops(b, f, user, move) {
+  if (!b.pbUsesEnergy) return;
+  const { within, earns } = PB_ENERGY.perfect,
+    isPerfect = f.pbGuard.mayBePerfect && b.tick - f.pbGuard.at <= within;
+  pbEarnsReflex(b, f, isPerfect ? earns : undefined);
+  if (!isPerfect) return;
+  f.guardText = 'PERFECT GUARD!';
+  pbPerfectLook(b, f, user);
+  if (user) user.pbReels = { move, from: f }; // (from the next tick on: a move cannot be broken off in the middle of its own blow)
+}
+
+/**
+ * The attacker of a perfect Guard reels: its attack breaks off, and from close by it is thrown back, a big one by a small one hardly.
+ * One that is at its next move already goes on.
+ */
+function pbReel(b, user) {
+  const { move, from } = user.pbReels,
+    isAttacking = user.action && user.actionIsMove;
+  user.pbReels = null;
+  if (user.fainted || user.recallT > 0 || user.megaing || user.rkGuarding || (user.hidden && !isAttacking)) return;
+  if (isAttacking && move && user.lastMove?.name !== move.name) return;
+  if (user.action) b.abort(user);
+  user.hidden = false;
+  user.stagger = Math.max(user.stagger || 0, PB_ENERGY.perfect.reels);
+  const [dx, dy] = [user.x - from.x, user.y - from.y],
+    far = Math.hypot(dx, dy) || 1,
+    push = 4 * Math.min(1.5, from.radius / user.radius);
+  if (far > user.radius + from.radius + 40) return;
+  user.kvx += (dx / far) * push;
+  user.kvy += (dy / far) * push;
+}
+
+/** The flash of a perfect Guard: a ring from its body, and sparks off it at the attacker. */
+function pbPerfectLook(b, f, user) {
+  const { x, y } = O(f),
+    toUser = user ? Math.atan2(user.y - f.y, user.x - f.x) : f.ang,
+    { vrng } = b;
+  for (const [size, life, width] of [
+    [f.radius * 2 + 26, 20, 4],
+    [f.radius + 20, 14, 2],
+  ])
+    b.fx.add({ x, y, life, size: f.radius + 4, size1: size, stops: v0.white, shape: 'ring', width, squash: 0.8, add: true });
+  const [frontX, frontY] = [x + Math.cos(toUser) * (f.radius + 4), y + Math.sin(toUser) * (f.radius + 4) * 0.7];
+  b.fx.add({ x: frontX, y: frontY, life: 16, size: 11, size1: 0, stops: v0.white, shape: 'star', rot: 0.4, glow: 0.7 });
+  for (let i = 0; i < 12; i++) {
+    const way = toUser + vrng.range(-1, 1),
+      speed = vrng.range(2, 4.5),
+      out = vrng.range(4, 16); // (apart from the start: the blow holds everything still for a moment)
+    b.fx.add({
+      x: frontX + Math.cos(way) * out,
+      y: frontY + Math.sin(way) * out * 0.8,
+      vx: Math.cos(way) * speed,
+      vy: Math.sin(way) * speed * 0.8,
+      drag: 0.09,
+      life: vrng.range(12, 22),
+      size: vrng.range(2, 3.4),
+      size1: 0,
+      stops: v0.white,
+      shape: 'star',
+      rot: vrng.range(0, 3),
+      glow: 0.4,
+    });
+  }
+  b.flash([215, 240, 255], 0.2, 6);
+  b.hitstopT = Math.max(b.hitstopT, 9);
+  b.sfx('shell_hit', 0.9, f.x, 1.6);
+  b.sfx('crit', 0.6, f.x, 1.4);
 }
 
 /** An attack misses it: once for every leap aside (dodgedFrom: the engine's, and patch 69's). */
