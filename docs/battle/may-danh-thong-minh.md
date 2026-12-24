@@ -20,6 +20,8 @@ Tài liệu này ghi cách máy điều khiển Pokémon đọc tình huống v�
 | 3    | Phối hợp trong đấu đội (`73-teamwork`)                                                                 | Xong       |
 | 4    | Lối đánh riêng của từng con, và lẩn trốn (`77-ways-of-fighting`)                                       | Xong       |
 
+Các bước tiếp theo (tính cách, đỡ đòn thay đồng đội, chiêu kết hợp, ...): [ke-hoach-giong-anime.md](ke-hoach-giong-anime.md).
+
 ## 3. Bước 2: đọc đòn và trả lời
 
 Trước bước này, máy né ngay khi đối thủ vừa ra chiêu, tức là quá sớm, và trong trận xếp hạng cú né không làm đòn trượt. Khoảng 9 trên 10 đòn vẫn trúng.
