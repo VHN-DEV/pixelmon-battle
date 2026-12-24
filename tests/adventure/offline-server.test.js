@@ -63,3 +63,26 @@ test('Nincada leaves a Shedinja when it evolves, for a Poké Ball and a place in
   assert.deepStrictEqual(await partyAfter({}), [['ninjaskAP'], undefined]);
   assert.deepStrictEqual(await partyAfter({ pokeball: 2 }, Array(5).fill({ key: 'charizard', level: 70 })), [['ninjaskAP'], 2]);
 });
+
+test("the looks our engine patch puts right are left out of the adventure, whose engine is the site's own", async () => {
+  const server = await startTestServer(),
+    chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(server.url + '/roster.json');
+    const [game, adventure] = await page.evaluate(`(async () => {
+      const pinMissiles = async () => {
+        const [roster, species] = await Promise.all(['/roster.json', '/adventure/species.json'].map(async (list) => (await fetch(list)).json()));
+        return [roster.find((mon) => mon.key === 'beedrill'), species.beedrillmega].map((mon) => mon.pool.find((move) => move.id.endsWith(':Pin Missile')).id);
+      };
+      const before = await pinMissiles();
+      await new Promise((resolve) => document.head.append(Object.assign(document.createElement('script'), { src: '/offline/js/adventure-offline.js', onload: resolve })));
+      return [before, await pinMissiles()];
+    })()`);
+    assert.deepStrictEqual(game, ['beedrill:Pin Missile', 'beedrill:Pin Missile']);
+    assert.deepStrictEqual(adventure, ['jolteon:Pin Missile', 'jolteon:Pin Missile']);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});

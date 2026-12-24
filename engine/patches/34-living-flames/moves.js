@@ -73,8 +73,6 @@ const PB_FLAMES_AS_DRAWN = new Set([
   'exeggutorD:Sunny Day',
   'lurantis:Sunny Day',
   'moltresRG:Sunny Day',
-  // hot wind, not fire
-  'swoobat:Heat Wave',
 ]);
 
 /** Marks every Fire move of the engine's species table with the colour of its fire (null: left as drawn); copies of a move keep the mark. */

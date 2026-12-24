@@ -581,4 +581,10 @@ module.exports = [
     prelude: [fileOf('74-energy', 'prelude.js')],
     edits: require('./74-energy/edits'),
   },
+  {
+    name: '75-new-own-looks',
+    summary: "The site's newest looks of old moves (its releases w2 and w4) keep the rules of the move: Dragon Tail drags the foe out, Pin Missile, Freeze-Dry, Iron Tail and Rapid Spin count once, and Ninetales's Heat Wave ends with its last ring.",
+    prelude: [fileOf('75-new-own-looks', 'prelude.js')],
+    edits: require('./75-new-own-looks/edits'),
+  },
 ];

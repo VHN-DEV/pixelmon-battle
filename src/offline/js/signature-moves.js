@@ -22,10 +22,11 @@ export const SIGNATURE_MOVES = {
   // the others' (Flying Press: Hawlucha's, and Pikachu Libre's special move)
   'Volt Tackle': [172, 25, 26], 'Raging Bull': [128], 'Infernal Parade': [157], 'Triple Kick': [237],
   'Attack Order': [416], 'Defend Order': [416], 'Rock Wrecker': [464], 'Ceaseless Edge': [503], 'Bitter Malice': [570, 571],
-  'Gear Grind': [599, 600, 601], 'Fiery Dance': [637, 994], 'Water Shuriken': [656, 657, 658], 'Light of Ruin': [670],
+  'Gear Grind': [599, 600, 601], 'Head Charge': [626], 'Fiery Dance': [637, 994], 'Water Shuriken': [656, 657, 658], 'Light of Ruin': [670],
   "King's Shield": [681], 'Flying Press': [701, 25], 'Spirit Shackle': [724], 'Triple Arrows': [724], 'Ice Hammer': [740],
   'Accelerock': [745], 'Floral Healing': [764], 'Clanging Scales': [784], 'Clangorous Soul': [784],
-  'Drum Beating': [812], 'Pyro Ball': [815], 'Snipe Shot': [818], 'Overdrive': [849],
+  'Drum Beating': [812], 'Pyro Ball': [815], 'Snipe Shot': [818], 'Tar Shot': [839], 'Overdrive': [849],
+  'Octolock': [853],
   'Spirit Break': [859, 860, 861], 'False Surrender': [860, 861], 'Meteor Assault': [865], 'No Retreat': [870],
   'Fishious Rend': [882, 883], 'Dragon Darts': [887], 'Psyshield Bash': [899], 'Stone Axe': [900], 'Dire Claw': [903],
   'Double Shock': [923], 'Armor Cannon': [936], 'Bitter Blade': [937], 'Gigaton Hammer': [959], 'Rage Fist': [57, 979],
