@@ -126,7 +126,7 @@ export class PoolSwimmers {
         const x = middle.x + Math.cos(next) * nextOut, y = middle.y + Math.sin(next) * nextOut * SLANT;
         user.face(Math.atan2(y - user.y, x - user.x));
         user.moveAnim(true, 1.8);
-        if (!this.glide(user, x - user.x, y - user.y)) break;
+        if (!user.underground || !this.glide(user, x - user.x, y - user.y)) break;   // (a move may have brought it up)
         yield;
       }
       const { foe } = this.foeOf(user);

@@ -86,7 +86,8 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy thích dùng chiêu Điện hơn khi mục tiêu đứng trong nước, trừ khi đồng đội của nó cũng đang đứng trong nước.
 - **Lặn không tránh được điện (thêm ngày 24/12/2026).** Trước đây con đang lặn trong hồ không hề hấn gì. Nay chiêu Điện đặc biệt đánh trúng nó như khi nó nổi (hồ vẫn tính 1,5 lần); điện lan từ con khác hoặc từ tia đánh trượt cũng tới nó, theo mức ở trên. Bóng nó loé vàng dưới nước, khoảng 1/4 giây sau nó bật lên trong cột nước.
   - Không áp dụng: chiêu Điện đánh bằng thân (Thunder Punch), con lặn hệ Đất, và con trốn bằng chiêu Dig.
-  - Đối thủ đang tung chiêu Điện hoặc động đất thì không ai lặn xuống nữa.
+  - Surf và Whirlpool cũng đánh trúng con đang lặn và lôi nó lên ngay, sát thương như khi nó nổi.
+  - Đối thủ đang tung chiêu Điện, động đất, Surf hoặc Whirlpool thì không ai lặn xuống nữa.
   - Máy: xem [may-danh-thong-minh.md](may-danh-thong-minh.md), phần trốn dưới nước.
 - Nước tính cho luật này: vũng của Surf, vũng do chiêu Nước khác để lại, bùn và sàn ướt đẫm (từ 30%), hồ của sân. Nước còn hay cạn tính theo nhịp trận đấu, không theo lúc vẽ, nên máy nào cũng ra kết quả giống nhau.
 

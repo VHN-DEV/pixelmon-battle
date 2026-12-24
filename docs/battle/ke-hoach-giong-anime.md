@@ -1,6 +1,6 @@
 # Kế hoạch: sáu ý mới theo đúng thế giới Pokémon trong anime
 
-Lập ngày 24/12/2026, đang làm bước 1 (phần điện và phục kích xong, còn Surf, Whirlpool). Tiếp nối [may-danh-thong-minh.md](may-danh-thong-minh.md) và [tuong-tac-he.md](tuong-tac-he.md).
+Lập ngày 24/12/2026, bước 1 đã xong. Tiếp nối [may-danh-thong-minh.md](may-danh-thong-minh.md) và [tuong-tac-he.md](tuong-tac-he.md).
 
 ## 1. Nguyên tắc
 
@@ -28,7 +28,7 @@ Lập ngày 24/12/2026, đang làm bước 1 (phần điện và phục kích xo
 **Vì sao làm trước:** nhỏ nhất, và đang là chỗ thiếu logic. Trong game điện đã truyền qua nước, nhưng con đang lặn ngay trong nước đó lại không hề hấn gì.
 
 - **Điện (xong 24/12/2026, luật cụ thể ở [tuong-tac-he.md](tuong-tac-he.md), bước 7):** chiêu Điện đánh vào nước gần chỗ con đang lặn thì nó bị giật và phải trồi lên. Càng xa càng nhẹ, xa quá thì không sao. Mức tính vẫn là mức đang có của sân nước (chiêu Điện lên con ở dưới nước: 1,5 lần).
-- **Surf và Whirlpool:** trúng con đang lặn và lôi nó lên. Phần này lấy từ game chính, chưa tìm được cảnh anime.
+- **Surf và Whirlpool (xong 24/12/2026):** trúng con đang lặn và lôi nó lên, sát thương như khi nó nổi. Các chiêu Nước khác, kể cả Muddy Water, vẫn lướt qua trên đầu nó. Phần này lấy từ game chính, chưa tìm được cảnh anime.
 - **Các chiêu khác:** vẫn hụt như hiện nay, trừ Earthquake.
 - **Phục kích (xong 24/12/2026, luật cụ thể ở [may-danh-thong-minh.md](may-danh-thong-minh.md), phần 5):** Quagsire của Crasher Wake lần theo gợn sóng để ngắm Turtwig từ dưới nước rồi bắn (DP083). Con đang lặn bơi tới bên hông hoặc sau lưng đối thủ rồi mới trồi lên ra chiêu.
 - **Máy (xong):** không lặn khi đối thủ có chiêu Điện sẵn sàng. Thấy bóng đối thủ dưới nước thì dùng chiêu Điện hoặc động đất đang sẵn; không có thì chờ nó trồi lên, không phí chiêu.

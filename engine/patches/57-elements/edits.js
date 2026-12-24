@@ -35,10 +35,10 @@ module.exports = [
   // The winds, the powders and the walls: a move that strikes blows or raises one from then on (pbStrikeGround), and so does one that misses.
   { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),pbThrowDust(this,e,s),this.callouts[this.doubles?' },
   { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){if(pbIsWalled(this,e))return;pbWindMisses(this,e,s),pbShockMisses(this,e,s),pbRaiseWall(this,pbWhoMissed(this,e),e,s);if(e?.rodAt9!=null' },
-  // What the engine does at each step of a move, for a quake against those underground: so for a bolt or a beam against those who dive.
+  // What the engine does at each step of a move, for a quake against those underground: so for a bolt, a beam or a wave against those who dive.
   {
     find: 'zf.push((a,e,s)=>{if(!rba.has(e.name))return null;',
-    replace: 'zf.push((a,e,s)=>e.cat==="spec"?pbShocksDivers(a,e,s):null);zf.push((a,e,s)=>{if(!rba.has(e.name))return null;',
+    replace: 'zf.push((a,e,s)=>e.cat==="spec"?pbReachesDivers(a,e,s):null);zf.push((a,e,s)=>{if(!rba.has(e.name))return null;',
   },
   // Electricity in water: what stands there takes more of it, and the computer (zI1: a itself, t its target, c a move) knows.
   { find: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)', replace: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)*pbWetShock(this,s,t)' },

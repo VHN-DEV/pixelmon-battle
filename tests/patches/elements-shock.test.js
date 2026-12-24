@@ -13,9 +13,9 @@ const ENGINE = {
   pbPoolAt: () => false,
   aAt: (f) => !f.flies && !(f.z > 10),
 };
-const { pbShockWater, pbShockMisses, pbShocksDivers, pbWetShock, pbWetTempts, PB_SHOCK } = new Function(
+const { pbShockWater, pbShockMisses, pbReachesDivers, pbWetShock, pbWetTempts, PB_SHOCK } = new Function(
   ...Object.keys(ENGINE),
-  `${sourceOf('57-elements/shock.js')}\nreturn { pbShockWater, pbShockMisses, pbShocksDivers, pbWetShock, pbWetTempts, PB_SHOCK };`,
+  `${sourceOf('57-elements/shock.js')}\nreturn { pbShockWater, pbShockMisses, pbReachesDivers, pbWetShock, pbWetTempts, PB_SHOCK };`,
 )(...Object.values(ENGINE));
 
 const BOLT = { name: 'Thunderbolt', type: 'electric', cat: 'spec', power: 90 };
@@ -114,22 +114,25 @@ test('a bolt that misses comes down in the water: its target feels it a little l
 test('it finds those who dive in a lake, and leaves those under who dig, or whom it does not strike', () => {
   const b = battle(100, 120, 140, 160),
     [user, struck, digger, diver] = b.fighters;
-  Object.assign(b, { pbLakeAt: () => true, pbIsDiving: (f) => f === diver });
+  Object.assign(b, { pbLakeAt: () => true, pbIsDiving: (f) => f === diver, pbFindsDivers: ({ name }) => name === 'Surf' });
   const seen = [];
   b.hit = (_, f) => seen.push([b.fighters.indexOf(f), !!f.underground]);
   diver.underground = digger.underground = true;
-  assert.equal(pbShocksDivers(b, { ...BOLT, type: 'ice' }, user), null);
-  const putUnder = pbShocksDivers(b, BOLT, user);
+  assert.equal(pbReachesDivers(b, { ...BOLT, type: 'ice' }, user), null);
+  const putUnder = pbReachesDivers(b, BOLT, user);
   assert.deepEqual([diver.underground, digger.underground], [false, true], 'while the move strikes');
   putUnder();
   assert.ok(diver.underground);
+  const putBack = pbReachesDivers(b, { name: 'Surf', type: 'water', cat: 'spec', power: 90 }, user);
+  assert.deepEqual([diver.underground, digger.underground], [false, true], 'a wave finds it as well');
+  putBack();
   assert.equal(pbWetTempts(user, diver, BOLT), PB_SHOCK.tempts, 'the computer sees its shadow');
   pbShockWater(b, user, struck, BOLT);
   b.run(PB_SHOCK.lasts);
   assert.deepEqual(seen, [[3, false]], 'through the water, from one beside it');
   assert.ok(diver.underground);
   // one that a move has brought up stays up
-  const goesOn = pbShocksDivers(b, BOLT, user);
+  const goesOn = pbReachesDivers(b, BOLT, user);
   b.pbIsDiving = () => false;
   goesOn();
   assert.ok(!diver.underground);

@@ -203,6 +203,11 @@ test('Surf: a hill of water that runs past the foe, throws it once, and sets its
   assert.ok(highest > 30 && thrown > 30, `ridden ${highest}, thrown ${thrown}`);
   assert.deepStrictEqual([user.z, user.ghost, user.freezeFrame, foe.tilt], [0, false, null, 0]);
   assert.ok(user.x > 640 && deepAt(pool.plan, user.x, user.y) < 0, 'its rider has come along');
+  // one under the water that the move does not find there (Muddy Water; for Surf the engine counts it as afloat) is not thrown up by it
+  const deep = await stage();
+  deep.foe.underground = true;
+  for (const step of surf(deep.pool, deep.user, deep.foe, { name: 'Muddy Water' })) assert.strictEqual(step ?? deep.foe.z, deep.foe.z);
+  assert.deepStrictEqual([deep.blows.length, deep.misses.length, deep.foe.z], [0, 1, 0]);
   const wave = new SurfWave({ x: 0, y: 0, dx: 1, dy: 0, radius: 16 });
   Object.assign(wave, { strength: 1, broken: 1, front: 300 });
   wave.form();

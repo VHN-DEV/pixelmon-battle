@@ -72,10 +72,11 @@ const IMPACT_PER_SPLASH = 18;
 /** Fire playing on water gives off a puff of steam this often, ticks. */
 const STEAM_EVERY_TICKS = 5;
 const SPARKLE_COUNT = 260;
-/** The attacks that find a diver under the water: a quake (the engine's rule), and electricity (engine patch 57-elements, shock.js), but for
- *  a fist full of it, and for Ground types. */
+/** The attacks that find a diver under the water: a quake (the engine's rule), electricity (engine patch 57-elements, shock.js), but for
+ *  a fist full of it, and for Ground types; and the two that move the water itself, as in the games: they bring it up at once. */
 const QUAKES = new Set(['Earthquake', 'Magnitude']);
-const findsDivers = (move, f) => !!move && (QUAKES.has(move.name) || (move.type === 'electric' && move.cat === 'spec' && move.power > 0 && !f.types?.includes('ground')));
+const CHURNS = new Set(['Surf', 'Whirlpool']);
+const findsDivers = (move, f) => !!move && (QUAKES.has(move.name) || CHURNS.has(move.name) || (move.type === 'electric' && move.cat === 'spec' && move.power > 0 && !f.types?.includes('ground')));
 /** One it finds there shows through the water in these colours by turns, two ticks each, for so many ticks; then it bursts out. */
 const SHOCKED_DIVER = { colours: ['rgba(255, 236, 110, 0.9)', 'rgba(24, 40, 78, 0.9)'], ticks: 14 };
 /** A move that shocks many times (Thunderbolt) draws its arcs on the water this often at most, ticks. */
@@ -607,6 +608,14 @@ class BattleField {
     b.text?.(f.x, f.y + 34, 'THE WATER CARRIED THE SHOCK!', { kind: 'status', color: '#ffe63c', life: 50 });   // (below: the damage stands above it)
   }
 
+  /** A wave or a whirlpool has caught one under the water: it is out of it at once, and goes where the move takes it. */
+  churnUp(f, { name }) {
+    const state = this.stateOf(f);
+    if (!state.dive) return;
+    this.endDive(f, state, true);
+    if (name === 'Surf') this.b.text?.(f.x, f.y + 34, 'THE WAVE SWEPT IT UP!', { kind: 'status', color: '#8fd0ff', life: 50 });   // (the engine says that a whirlpool holds it)
+  }
+
   /** What the floor does to whoever stands on it: grass heals Grass types (its fires are engine patch 57's: hookGround). */
   applyFloor(f, traits) {
     const { b } = this, grounded = f.z <= AIRBORNE_Z && !traits.flies, kind = this.grid.at(f.x, f.y);
@@ -622,6 +631,7 @@ class BattleField {
     const { b, pool } = this, hit = b.hit;
     b.hit = (attacker, target, move, opts) => {
       if (!move || !target) return hit.call(b, attacker, target, move, opts);
+      target = target.pbCaught?.() || target;   // (whom an aimed move has caught: patch 78)
       if (this.boulders && this.blocksShot(attacker, target, move, opts)) return;
       if (move.type === 'ice' && move.cat === 'spec' && attacker && attacker !== target) pool?.iceWay(attacker, Math.atan2(target.y - attacker.y, target.x - attacker.x), Math.hypot(target.x - attacker.x, target.y - attacker.y), move.power || 0);
       const factor = this.damageFactor(attacker, target, move), hpBefore = target.hp;
@@ -631,6 +641,7 @@ class BattleField {
         this.air?.answer(move.type);
         if (target.z <= AIRBORNE_Z) this.stirByHit(attacker, target, move);
         if (move.type === 'electric') this.shockUp(target);
+        if (CHURNS.has(move.name)) this.churnUp(target, move);
       }
       return result;
     };

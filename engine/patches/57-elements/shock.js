@@ -4,7 +4,7 @@
 // it is strong: along its channels, not over dry ground nor ice. Whoever else stands in it is struck as well, less the further off: a
 // partner too, as by Surf, but not the one that used the move; Ground types feel nothing (the engine's hit sees to that). What stands
 // in water takes more from the move itself. Who dives in a battle field's lake is no safer there: it reaches them as well, and drives them
-// up (pbShocksDivers; field.js, shockUp). The rules are the same in every view.
+// up (pbReachesDivers; field.js, shockUp). The rules are the same in every view.
 
 const PB_SHOCK = {
   /** What stands in water takes so many times as much from an Electric move (the battle fields' lakes have their own: field-data.js). */
@@ -77,11 +77,14 @@ function pbWetTempts(user, target, move) {
 }
 
 /**
- * Water hides nobody from electricity: while it strikes, those who dive in a lake count as above the water (the engine does so for a quake).
+ * Water hides nobody from electricity, nor from a wave or a whirlpool in it: while such a move strikes, those who dive in a lake count as
+ * above the water (the engine does so for a quake).
  * @returns {(() => void) | null} puts those under again whom it has not brought up
  */
-function pbShocksDivers(b, move, user) {
-  const divers = pbIsElectric(move) ? b.fighters.filter((f) => f && f !== user && f.underground && b.pbIsDiving?.(f)) : [];
+function pbReachesDivers(b, move, user) {
+  const divers = b.fighters.filter(
+    (f) => f && f !== user && f.underground && b.pbIsDiving?.(f) && (pbIsElectric(move) || b.pbFindsDivers(move, f)),
+  );
   if (!divers.length) return null;
   for (const f of divers) f.underground = false;
   return () => divers.forEach((f) => (f.underground = b.pbIsDiving(f)));
@@ -190,7 +193,7 @@ class PbCurrent {
 
   strike(f, { x, y, far, from }) {
     const { b, user, move } = this,
-      putUnder = pbShocksDivers(b, move, user);
+      putUnder = pbReachesDivers(b, move, user);
     this.felt.add(f);
     b.hit(
       user,

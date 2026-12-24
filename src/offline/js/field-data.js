@@ -13,7 +13,7 @@ export const FIELDS = {
     icon: '🌊',
     color: '#4aa8f0',
     help:
-      'Chỉ có hai đảo của HLV và vài đảo nhỏ, còn lại là nước. Loài sống dưới nước bơi nhanh, ở chỗ sâu thì lặn né đòn (6 giây một lần), chỉ còn bóng đen trên mặt nước; thỉnh thoảng chúng tự lặn bơi ngầm. Loài biết bay bay qua, không đậu xuống nước. Loài không biết bơi nhảy giữa các đảo, lội chậm ở chỗ nông; hệ Fire không xuống nước. Suicune, Keldeo chạy trên mặt nước, Groudon biến nước thành đá. Chiêu Ice đóng băng nước thành chỗ đứng, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
+      'Chỉ có hai đảo của HLV và vài đảo nhỏ, còn lại là nước. Loài sống dưới nước bơi nhanh, ở chỗ sâu thì lặn né đòn (6 giây một lần), chỉ còn bóng đen trên mặt nước, nhưng Surf, Whirlpool, động đất và chiêu Electric vẫn đánh trúng; thỉnh thoảng chúng tự lặn bơi ngầm. Loài biết bay bay qua, không đậu xuống nước. Loài không biết bơi nhảy giữa các đảo, lội chậm ở chỗ nông; hệ Fire không xuống nước. Suicune, Keldeo chạy trên mặt nước, Groudon biến nước thành đá. Chiêu Ice đóng băng nước thành chỗ đứng, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
   ice: {
     name: 'Sân băng',
@@ -51,7 +51,7 @@ export const FIELDS = {
     color: '#1f7fd6',
     arenaGrowth: 2,
     help:
-      'Hai sân trong một. Trận đấu bắt đầu trên sân cỏ, luật như Sân cỏ. Khi một bên mất nửa đội, đèn tắt, mặt cỏ mở ra, nước tràn vào và trận đấu tiếp tục trên hồ nước bên dưới (mỗi bên chỉ có một Pokémon thì mở ngay từ đầu). Dưới hồ, luật như Sân nước: loài sống dưới nước bơi nhanh, lặn né đòn và lao lên đánh, loài biết bay bay qua, loài khác nhảy giữa các bục Poké Ball, bè và thùng gỗ, hệ Fire không xuống nước. Surf dâng cả mặt hồ, Whirlpool cuốn đối thủ vào xoáy. Chiêu Ice đóng băng nước rồi vỡ thành mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
+      'Hai sân trong một. Trận đấu bắt đầu trên sân cỏ, luật như Sân cỏ. Khi một bên mất nửa đội, đèn tắt, mặt cỏ mở ra, nước tràn vào và trận đấu tiếp tục trên hồ nước bên dưới (mỗi bên chỉ có một Pokémon thì mở ngay từ đầu). Dưới hồ, luật như Sân nước: loài sống dưới nước bơi nhanh, lặn né đòn (trừ Surf, Whirlpool, động đất, chiêu Electric) và lao lên đánh, loài biết bay bay qua, loài khác nhảy giữa các bục Poké Ball, bè và thùng gỗ, hệ Fire không xuống nước. Surf dâng cả mặt hồ, Whirlpool cuốn đối thủ vào xoáy. Chiêu Ice đóng băng nước rồi vỡ thành mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
 };
 

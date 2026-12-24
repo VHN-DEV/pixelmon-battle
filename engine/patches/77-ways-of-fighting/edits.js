@@ -13,6 +13,8 @@ module.exports = [
     replace: 'let pbL=pbAmbush(e,a,s);if(pbL)return pbL.move?AI1(a,pbL.move):void 0;if(s.action&&s.actionIsMove&&pbLiesLow(a,s))return pbSwimsUnder(e,a,s);let pbC=pbCoverPlan(e,a,s,zI1)||pbAnswer(e,a,zI1)||pbBreaksAway(e,a,s);',
   },
   { find: 'function aIt(a,e,s){if(e.megaing)return;', replace: 'function aIt(a,e,s){if(e.megaing||s?.bot&&pbLiesLow(e,e.opp))return;' },
+  // (nor does it raise its guard there by reflex: cIt)
+  { find: '||pbIsUnseen(s,t))continue;', replace: '||pbIsUnseen(s,t)||pbLiesLow(s,t))continue;' },
   { find: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)', replace: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)*pbWayTempts(a,t,c)' },
   // Where it looks while its foe is under the water; a move turns it to that one.
   { find: 'if(a.face(m0(a.ang,r,.22)),l.chain){', replace: 'if(pbWatches(e,a,s,r),l.chain){' },

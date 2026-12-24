@@ -266,7 +266,7 @@ export function* surf(pool, user, foe, move, of = WATER) {
     if (tick % 5 === 0) { const spot = wave.spot(wave.front - 60, random(-0.8, 0.8) * wave.wide); waves.press(spot.x, spot.y, 26, 3); }
     b.shakeAdd(0.05);
     const { behind, aside } = wave.placeOf(foe.x, foe.y), height = wave.heightAt(foe.x, foe.y);
-    if (!sweep.isHit && !foe.hidden && behind > -4 && behind < wave.back && Math.abs(aside) < wave.wide * 0.96 && foe.z < height + 8) {
+    if (!sweep.isHit && !foe.hidden && !foe.underground && behind > -4 && behind < wave.back && Math.abs(aside) < wave.wide * 0.96 && foe.z < height + 8) {
       Object.assign(sweep, { isHit: true, left: SWEEP.ticks, from: height });
       b.hit(user, foe, move, { frac: 1, kb: 2, kbAng: angle, hitstop: 12, shake: 1, punch: 0.24, fx: 'water' });
       b.sfx('splash', 1, foe.x, 0.5);
