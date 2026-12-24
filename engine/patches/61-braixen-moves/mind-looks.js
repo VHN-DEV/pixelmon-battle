@@ -3,7 +3,15 @@
 
 /* -------------------------------------------------------------------------------------------------------------- Psyshock */
 
-function* pbBxPsyshock(b, user, target, move, { glow, defenseRatio }) {
+/** What of Psyshock is Braixen's (Delphox's: patch 64): its poses, for tick i of turning round, of a dart's REST (null: the last has left) and
+ *  as it is over. */
+const PB_BX_SHOCK = {
+  turns: (user, i) => pbLsHold(user, 'RingCast', Math.min(5, Math.floor(i / 3))),
+  pushes: (user, i) => pbLsHold(user, 'RingCast', i === null ? 8 : 6 + (Math.floor(i / 3) % 2)),
+  rests: (user) => pbLsHold(user, 'RingCast', 9),
+};
+
+function* pbBxPsyshock(b, user, target, move, { glow, defenseRatio }, look = PB_BX_SHOCK) {
   const e = pbFkSize(user), GATHER = 26, COUNT = 5, REST = 7, SPEED = 8, EACH = 0.1, ring = { since: null, fades: null }, darts = [];
   const strength = defenseRatio(target); // (it strikes the target's Defense: the engine's rule)
   let facing = pbLmAngle(user, target), landed = 0, dealt = 0, leftAt = 0;
@@ -54,7 +62,7 @@ function* pbBxPsyshock(b, user, target, move, { glow, defenseRatio }) {
     b.sfx('whirl', 0.4, user.x, 1.3);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbLsHold(user, 'RingCast', Math.min(5, Math.floor(i / 3)));
+      look.turns(user, i);
       if (i === 9) {
         ring.since = b.tick;
         b.sfx('m8b_psy_form', 0.7, user.x, 1.2);
@@ -68,7 +76,7 @@ function* pbBxPsyshock(b, user, target, move, { glow, defenseRatio }) {
     b.threat(user, target, 'proj', gate());
     for (let i = 0; (i < COUNT * REST || darts.length) && i < 120; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.1);
-      pbLsHold(user, 'RingCast', i < COUNT * REST ? 6 + (Math.floor(i / 3) % 2) : 8);
+      look.pushes(user, i < COUNT * REST ? i : null);
       if (i < COUNT * REST && i % REST === 0) {
         const n = i / REST;
         darts.push({ at: gate(), way: facing + [0, -0.16, 0.16, -0.08, 0.08][n], gone: 0 });
@@ -92,7 +100,7 @@ function* pbBxPsyshock(b, user, target, move, { glow, defenseRatio }) {
       pbLmSparks(b, at, PB_FK_STOPS.violet, 14);
     }
     if (!dealt) b.miss(target, move);
-    pbLsHold(user, 'RingCast', 9);
+    look.rests(user);
     for (let i = 0; i < 12; i++) {
       if (i === 5) pbTfRest(user);
       yield;

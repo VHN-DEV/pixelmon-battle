@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise và Chandelure (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Delphox, Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure và Delphox (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 
@@ -226,6 +226,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Lửa của sheet vẽ nửa trong suốt đè lên thân thành màu xám xanh | Vẽ đậm hẳn hoặc không vẽ. Song sắt của Fire Spin vẽ đậm vẫn thấy con vật qua các khe |
 | Mega đứng thẳng trong khi đang lao đi | Hình thay thế (`PB_MT_STAND_INS`) không có dáng bay. Ghép thêm tư thế cùng tên cho Mega từ các khung sheet có vẽ (`BlazeSpin`, `FireRoll`, `BraveDive` trong `MEGA_POSES`, `blaziken-smash.js`) |
 | Lửa ở chân của Mega Blaziken lại cháy ở tay | Điểm `foot` tìm theo màu, mà lửa ở cổ tay cùng màu đỏ với bàn chân. Chỉ tìm ở phần dưới tâm thân |
+| Mega không theo bảng hiệu ứng riêng của nó | Lúc tiến hoá engine đưa cho Mega đúng danh sách chiêu của bản thường (`Yja`), chỉ thay chiêu nào Mega có bản vẽ riêng. Vì vậy `PB_OWN_LOOKS['0655m']` không bao giờ được đọc: để một bảng cho cả hai, chọn tư thế lúc ra chiêu (`pbDxIsMega`) |
+| Chiêu engine vẽ riêng cho loài đó cầm thêm một cây gậy thứ hai | Tư thế của sheet đã có gậy. Chỗ engine vẽ gậy thì hỏi tư thế trước (`pbDxStick`, `edits.js` của patch 64) |
 | Đòn hệ Ma không bao giờ ra trong trận thử | Snorlax hệ Thường miễn nhiễm, máy bỏ qua đòn đó. Thử thêm với loài khác |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
@@ -237,6 +239,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Decidueye không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Jump (engine và PMD đã có), các khung sọc mờ một nửa (engine tự làm mờ), các hàng vẽ lặp lại, tranh cỡ lớn, các bộ phận để rời, các màu khác cùng hình Incineroar và Primarina, viên ngọc xanh lá (không rõ là gì), mũi tên vàng, mũi tên hướng trái, cánh cung xanh dương và rễ xanh lá (cùng hình với cái đã dùng, chỉ khác màu hay hướng), cú lao ma có sẵn thân bên trong. Cột sáng xanh lá là Grass Pledge nhưng Decidueye không có chiêu đó trong game này, nên nó thành cột sáng của Grassy Terrain chứ không thêm chiêu mới.
 
 **Hàng của sheet Braixen không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Jump, Run thường (engine và PMD đã có), các hàng bám mép, vỡ khiên, đi xe, bơi, các hàng vẽ lặp lại, các màu khác, tranh cỡ lớn, hình đối thủ. Mặt trời nhỏ, ngôi sao viền hồng và ngọn lửa bùng giống hệt sheet Fennekin: dùng thẳng atlas `fennekin-smash`. Cột sáng của Sunny Day engine tự vẽ. Hai dải lửa quấn quanh cán chổi dính liền với thân trên sheet nên patch vẽ lại (`pbBxDrawRibbons`); cột lửa xoắn của Fire Spin cũng vẽ như vậy, vì hình trên sheet kéo to quanh đối thủ lớn thì thành khối vuông, lửa tím dưới chân thì dùng lửa cháy của patch 34.
+
+**Hàng của sheet Delphox không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run (engine và PMD đã có; các khung đi và chạy còn thiếu tay, vì tay vẽ rời), mũ phù thuỷ (Delphox không đội mũ), các khung Protect vẽ lặp lại, tia mảnh giữ đối thủ của Mega (Psychic của Mega engine đã vẽ riêng với hai ngọn đuốc), các hàng vẽ lặp lại, tranh cỡ lớn. Mặt trời nhỏ, ngôi sao cháy và tấm chắn sáng giống hệt sheet Fennekin, vòng sáng và phi tiêu sáng giống hệt sheet Braixen: dùng thẳng hai atlas đó. Cột lửa phun từ đất chìm mất trong lửa của Blast Burn, nên thành đòn đánh thường `StickPlant`.
 
 **Hàng của sheet Blastoise không dùng.** Các quả Poké Ball, một phần Intro và Damage, Lose, Stand, Crouch, Walk (engine và PMD đã có), các hàng vẽ lặp lại ở bên phải, hai hình vẽ theo kiểu cũ, các bộ phận để rời, thân tô màu khác, tranh cỡ lớn, các tia nước xiên (là tia nằm ngang xoay đi) và quả bong bóng có Greninja bên trong. Surf giữ nguyên của engine, vì hình đó vốn vẽ cho Blastoise.
 
