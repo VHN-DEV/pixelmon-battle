@@ -1,9 +1,9 @@
 // Engine patch 57-elements: how wet the floor is, and the mud that bare earth or sand turns to.
 //
-// Every bit of water that reaches the floor soaks it, a wave (Surf) all it runs over; it dries by itself, and sooner under Fire. Wet
-// grass is hard to light (blaze.js). Bare soil (PB_FLOORS.soil where nothing grows) that has drunk enough is mud: whoever wades through
-// it is slower, the more of it there is, and leaves footprints until it has dried. Flying Pokémon and those that float do not touch it,
-// Water and Ground types are at home in it. Ice makes it hard again. The rules are the same in every view; the 2D and the 2.5D view draw it.
+// Every bit of water that reaches the floor soaks it, a wave (Surf) all it runs over; it dries by itself, sooner under Fire, and as the
+// weather has it (weather.js). Wet grass is hard to light (blaze.js). Bare soil (PB_FLOORS.soil where nothing grows) that has drunk
+// enough is mud: whoever wades through it is slower, the more of it there is, and leaves footprints until it has dried. Flying Pokémon
+// and those that float do not touch it, Water and Ground types are at home in it. Ice makes it hard again. The rules are the same in every view; the 2D and the 2.5D view draw it.
 
 const PB_SOAK = {
   /** The floor is counted in squares of this side, battle units. */
@@ -85,6 +85,7 @@ class PbSoak {
       prints: [],
       steps: new Map(),
       width: b.W,
+      clock: new PbDryClock(b, 'soil'),
     });
     this.visual = b.visual({
       layer: 'ground',
@@ -102,7 +103,7 @@ class PbSoak {
 
   of(key) {
     const cell = this.cells.get(key);
-    return cell ? Math.max(0, cell.wet - PB_SOAK.dries * (this.b.tick - cell.at)) : 0;
+    return cell ? Math.max(0, cell.wet - PB_SOAK.dries * (this.b.tick - cell.at - this.clock.since(cell.at))) : 0;
   }
 
   /** Changes how wet the floor is round a spot, by `much` in its middle and less further out. */

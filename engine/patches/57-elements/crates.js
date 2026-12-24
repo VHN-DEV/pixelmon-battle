@@ -19,6 +19,8 @@ const PB_CRATE = {
   burns: 300,
   /** What water, ice take off its heat, for each battle unit of their radius, beside PB_HEAT for fire. */
   cools: { water: 4, ice: 1.5 },
+  /** What rain or hail does each tick, of what it brings to a grass fire (PB_WEATHERS): more than it heats in rain, less in hail. */
+  drips: 2.6,
 };
 /** A burning crate is a flame of this size to the grass round it, so much of one every so many ticks. */
 const PB_CRATE_LIGHTS = { radius: 14, part: 0.25, every: 15 };
@@ -40,7 +42,7 @@ function pbReachCrates(b, x, y, radius, type, part) {
 
 function pbHeatCrate(b, crate, heat) {
   crate.heat = Math.min(PB_CRATE.hottest, (crate.heat || 0) + heat);
-  if (!crate.burning && crate.heat >= PB_CRATE.lights) {
+  if (!crate.burning && crate.heat >= PB_CRATE.lights * pbWeatherNow(b).lights) {
     Object.assign(crate, { burning: true, lit: b.tick });
     b.sfx('flame_start', 0.6, crate.x, 0.9);
   }
@@ -52,7 +54,7 @@ function pbCoolCrate(b, crate, cold) {
   if (crate.burning && crate.heat <= 0) {
     crate.burning = false;
     b.sfx('steam', 0.6, crate.x);
-    for (let n = 0; n < 6; n++) pbCratePuff(b, crate, n, v0.steam);
+    for (let n = 0; n < 6; n++) pbCratePuff(b, crate, n, PB_WATER_STOPS.steam);
   }
   pbWatchCrates(b);
 }
@@ -77,7 +79,8 @@ function pbTendCrate(b, crate) {
     crate.heat -= Math.sign(crate.heat) * Math.min(Math.abs(crate.heat), PB_CRATE.settles);
     return;
   }
-  crate.heat = Math.min(PB_CRATE.hottest, crate.heat + PB_CRATE.heats);
+  crate.heat = Math.min(PB_CRATE.hottest, crate.heat + PB_CRATE.heats - PB_CRATE.drips * pbWeatherNow(b).cools);
+  if (crate.heat <= 0) return pbCoolCrate(b, crate, 0); // (the rain has put it out)
   crate.burnt = (crate.burnt || 0) + 1 / PB_CRATE.burns;
   if (b.tick % 9 === 0) pbCratePuff(b, crate, 0, PB_SMOKE, 24); // off the tips of its flames
   if (b.tick % PB_CRATE_LIGHTS.every === 0) pbReachPlants(b, crate.x, crate.y, PB_CRATE_LIGHTS.radius, 'fire', PB_CRATE_LIGHTS.part);
@@ -104,7 +107,8 @@ const PB_EMBER = [
 /** A puff of smoke, steam or fire, or an ember, off a crate, so many battle units up. */
 function pbCratePuff(b, { x, y }, n, stops, up = 4) {
   const chance = (k) => pbCellHash(n, b.tick, k + Math.round(x)),
-    isEmber = stops === PB_EMBER;
+    isEmber = stops === PB_EMBER,
+    isSteam = stops === PB_WATER_STOPS.steam;
   return b.fx.add({
     x: x + 12 * (chance(1) - 0.5),
     y: y - up - 10 * chance(2),
@@ -116,7 +120,7 @@ function pbCratePuff(b, { x, y }, n, stops, up = 4) {
     size: isEmber ? 1.6 : 4,
     size1: isEmber ? 0.6 : 12,
     stops,
-    shape: isEmber ? 'px' : 'pxpuff',
+    shape: isEmber ? 'px' : isSteam ? 'fog' : 'pxpuff',
     add: false,
     pbDrifts: true, // (a wind carries it off: wind.js)
   });

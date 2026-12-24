@@ -12,7 +12,8 @@ const canvas = () => ({
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
   document: { createElement: canvas },
-  v0: { steam: [], fire: [] },
+  v0: { fire: [] },
+  PB_WATER_STOPS: { steam: [] },
   PB_HEAT: 2,
   PB_SOAK: { shields: 3 },
   pbSoakFloor() {},
@@ -26,7 +27,7 @@ const ENGINE = {
 };
 const { pbReachGround, pbStrikeGround, pbRaiseWind, pbWindMisses, PB_GALE } = new Function(
   ...Object.keys(ENGINE),
-  `${['ground.js', 'crates.js', 'blaze.js', 'wind.js'].map(sourceOf).join('\n')}
+  `${['ground.js', 'crates.js', 'blaze.js', 'wind.js', 'weather.js'].map(sourceOf).join('\n')}
   return { pbReachGround, pbStrikeGround, pbRaiseWind, pbWindMisses, PB_GALE };`,
 )(...Object.values(ENGINE));
 

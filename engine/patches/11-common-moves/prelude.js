@@ -132,9 +132,8 @@ function pbCmHitAt(b, user, target, move, power, opts) {
   }
 }
 
-/** Whether the sunlight is harsh (the engine keeps the weather in b.rk.weather, Doubles in b.weather14). */
-const pbCmSunny = (b) =>
-  (b.rk?.weather?.until > b.tick ? b.rk.weather.kind : b.weather14?.until > b.tick ? b.weather14.kind : null) === 'sun';
+/** Whether the sunlight is harsh. */
+const pbCmSunny = (b) => pbWeatherOf(b) === 'sun'; // (patch 57, weather.js)
 
 /* ---------------------------------------------------------------------------------------------------------------- Growth */
 

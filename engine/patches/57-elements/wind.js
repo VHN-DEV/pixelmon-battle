@@ -130,9 +130,9 @@ class PbGale {
   }
 
   /** How big a fire is, 0..1: by its width, and as far as it has grown, or has not burnt down. */
-  sizeOf({ r, lit }) {
+  sizeOf({ r, lit, burns }) {
     const age = this.b.tick - lit;
-    return (r / PB_BLAZE.radius[1]) * Math.max(0.2, Math.min(1, age / PB_GALE.grown, (PB_BLAZE.burns - age) / PB_GALE.grown));
+    return (r / PB_BLAZE.radius[1]) * Math.max(0.2, Math.min(1, age / PB_GALE.grown, (burns - age) / PB_GALE.grown));
   }
 
   fan(fire) {

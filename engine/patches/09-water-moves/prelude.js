@@ -27,6 +27,7 @@ const PB_WATER = {
 const PB_WATER_STOPS = {
   drop: [[0, [234, 252, 255], 1], [0.4, [140, 214, 255], 1], [1, [30, 96, 176], 0.2]],
   foam: [[0, [255, 255, 255], 1], [0.6, [200, 240, 255], 0.8], [1, [140, 214, 255], 0]],
+  steam: [[0, [255, 255, 255], 0.2], [0.15, [255, 255, 255], 0.75], [0.5, [244, 248, 250], 0.45], [1, [232, 238, 242], 0]],
 };
 
 /** A stable 0..1 hash of an integer, for flicker and spray in drawing code (which must not use the battle's random numbers). */

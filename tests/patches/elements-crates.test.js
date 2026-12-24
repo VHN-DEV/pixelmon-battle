@@ -8,7 +8,8 @@ const path = require('node:path');
 const sourceOf = (file) => fs.readFileSync(path.join(__dirname, '../../engine/patches/57-elements', file), 'utf8');
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
-  v0: { steam: [], fire: [] },
+  v0: { fire: [] },
+  PB_WATER_STOPS: { steam: [] },
   PB_HEAT: 2,
   pbCellHash: () => 0.5,
   pbReachPlants() {},
@@ -18,7 +19,7 @@ const ENGINE = {
 };
 const { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE } = new Function(
   ...Object.keys(ENGINE),
-  `${sourceOf('ground.js')}\n${sourceOf('crates.js')}\nreturn { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE };`,
+  `${['ground.js', 'crates.js', 'weather.js'].map(sourceOf).join('\n')}\nreturn { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE };`,
 )(...Object.values(ENGINE));
 
 /** An arena with crates; run(n) lets n ticks pass. */

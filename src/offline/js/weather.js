@@ -60,10 +60,10 @@ const WEATHER_TAG = {
   wind: { icon: '💨', label: 'Gió mạnh', color: '#a8f0d8' },
 };
 const WEATHER_HELP = {
-  sun: 'Nắng gắt: chiêu Fire mạnh hơn 50%, chiêu Water yếu đi một nửa. Chiêu Fire có thêm 10% gây bỏng. Pokémon bị đóng băng tan nhanh. Solar Beam bắn ngay, Chlorophyll tăng tốc.',
-  rain: 'Mưa: chiêu Water mạnh hơn 50%, chiêu Fire yếu đi một nửa. Chiêu Ice có thêm 20% đóng băng và băng giữ lâu hơn. Chiêu Electric có thêm 10% gây tê liệt. Thunder chắc trúng, Swift Swim tăng tốc.',
+  sun: 'Nắng gắt: chiêu Fire mạnh hơn 50%, chiêu Water yếu đi một nửa. Chiêu Fire có thêm 10% gây bỏng. Pokémon bị đóng băng tan nhanh. Solar Beam bắn ngay, Chlorophyll tăng tốc. Trên sàn: vũng nước và bùn khô nhanh gấp 3, băng tan, cỏ dễ cháy và cháy lâu hơn.',
+  rain: 'Mưa: chiêu Water mạnh hơn 50%, chiêu Fire yếu đi một nửa. Chiêu Ice có thêm 20% đóng băng và băng giữ lâu hơn. Chiêu Electric có thêm 10% gây tê liệt. Thunder chắc trúng, Swift Swim tăng tốc. Trên sàn: vũng nước và bùn không khô, lửa bị dập dần.',
   sand: 'Bão cát: cứ 3 giây trừ 1/16 HP mọi Pokémon không phải hệ Rock / Ground / Steel. Hệ Rock chịu chiêu đặc biệt tốt hơn. Sand Rush tăng tốc, Sand Force tăng sức.',
-  hail: 'Mưa đá: cứ 3 giây trừ 1/16 HP mọi Pokémon không phải hệ Ice. Hệ Ice chịu chiêu vật lý tốt hơn. Chiêu Ice có thêm 10% đóng băng và băng giữ lâu hơn. Blizzard chắc trúng, Slush Rush tăng tốc.',
+  hail: 'Mưa đá: cứ 3 giây trừ 1/16 HP mọi Pokémon không phải hệ Ice. Hệ Ice chịu chiêu vật lý tốt hơn. Chiêu Ice có thêm 10% đóng băng và băng giữ lâu hơn. Blizzard chắc trúng, Slush Rush tăng tốc. Trên sàn: vũng nước đông thành băng, bùn cứng lại.',
   wind: 'Gió mạnh (Delta Stream): hệ Flying không còn điểm yếu, mọi thời tiết khác bị thổi tan khi nó còn trên sân.',
   strong: ' Thời tiết cực mạnh: chiêu {fails} thất bại hoàn toàn, không thời tiết nào thay được khi Pokémon gọi ra nó còn trên sân.',
   airLock: 'Air Lock: thời tiết mất mọi tác dụng khi Pokémon này còn trên sân.',

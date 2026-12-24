@@ -413,8 +413,8 @@ module.exports = [
     // What the moves leave on the arena, and what stands there, is matter: the amount of fire, water or ice that reaches it decides what
     // becomes of it (docs/battle/tuong-tac-he.md). ground.js takes the engine's notes of where moves touch the floor and tells the rest.
     name: '57-elements',
-    summary: 'Moves act on what is on the arena as real matter: a wave carries the wooden crates off and dashes them to pieces, Fire burns them down, and sets the grass and the dry leaves of an arena alight, water puts it all out, a wind blows a small fire out and fans a big one, bare earth that has drunk enough water is mud, and electricity runs through the water that lies there.',
-    prelude: [fileOf('57-elements', 'ground.js'), fileOf('57-elements', 'crates.js'), fileOf('57-elements', 'blaze.js'), fileOf('57-elements', 'wind.js'), fileOf('57-elements', 'mud.js'), fileOf('57-elements', 'shock.js')],
+    summary: 'Moves act on what is on the arena as real matter: a wave carries the wooden crates off and dashes them to pieces, Fire burns them down, and sets the grass and the dry leaves of an arena alight, water puts it all out, a wind blows a small fire out and fans a big one, bare earth that has drunk enough water is mud, electricity runs through the water that lies there, and rain, harsh sunlight and hail have their say in all of it.',
+    prelude: [fileOf('57-elements', 'ground.js'), fileOf('57-elements', 'crates.js'), fileOf('57-elements', 'blaze.js'), fileOf('57-elements', 'wind.js'), fileOf('57-elements', 'mud.js'), fileOf('57-elements', 'shock.js'), fileOf('57-elements', 'weather.js')],
     edits: require('./57-elements/edits'),
   },
   {

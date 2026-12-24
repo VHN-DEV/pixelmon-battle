@@ -17,7 +17,7 @@ const PB_BLAZE = {
   spreads: 1.1,
   radius: [12, 42],
   most: 10,
-  /** Ticks it burns. */
+  /** Ticks it burns (longer if the sun has dried the grass: PB_WEATHERS). */
   burns: 300,
   /** It hurts by this share of the whole HP, every so many ticks, and burns with this chance. */
   hurts: 1 / 16,
@@ -99,7 +99,8 @@ class PbBlaze {
       was = warm.get(key),
       heat = Math.max(0, (was?.heat || 0) - settles * (b.tick - (was?.at || 0))) + PB_HEAT * radius * part;
     warm.set(key, { heat, at: b.tick });
-    if (heat < lights * (1 + PB_SOAK.shields * (b.pbSoak?.at(x, y) || 0)) || fires.length >= most || !this.canBurn(x, y)) return;
+    const takes = lights * pbWeatherNow(b).lights * (1 + PB_SOAK.shields * (b.pbSoak?.at(x, y) || 0));
+    if (heat < takes || fires.length >= most || !this.canBurn(x, y)) return;
     this.light(x, y, Y(radius * spreads, ...size));
   }
 
@@ -112,7 +113,7 @@ class PbBlaze {
 
   light(x, y, r) {
     const { b } = this,
-      fire = { x, y, r, lit: b.tick, wet: 0, isOut: false };
+      fire = { x, y, r, lit: b.tick, burns: PB_BLAZE.burns * pbWeatherNow(b).burns, wet: 0, isOut: false };
     Object.assign(fire, { tufts: this.plant(fire), ash: this.strew(fire) });
     this.fires.push(fire);
     b.sfx('flame_start', 0.5, x);
@@ -189,7 +190,7 @@ class PbBlaze {
     if (fire.isOut) return;
     const { b } = this;
     b.sfx('steam', 0.6, fire.x);
-    for (const [n, tuft] of fire.tufts.entries()) if (n % 3 === 0) pbCratePuff(b, pbTuftAt(fire, tuft), n, v0.steam);
+    for (const [n, tuft] of fire.tufts.entries()) if (n % 3 === 0) pbCratePuff(b, pbTuftAt(fire, tuft), n, PB_WATER_STOPS.steam);
     this.end(fire);
   }
 
@@ -211,14 +212,14 @@ class PbBlaze {
 
   /** How much of a fire has burnt, 0..1. */
   burntOf(fire) {
-    return Math.min(1, ((this.b.tick - fire.lit) / PB_BLAZE.burns) * 1.8);
+    return Math.min(1, ((this.b.tick - fire.lit) / fire.burns) * 1.8);
   }
 
   /** The fire that burns at a spot now: its ring has come there and not yet gone on. */
   at(x, y) {
     return this.fires.find((fire) => {
       const out = Math.hypot(x - fire.x, (y - fire.y) / 0.8) / fire.r,
-        t = (this.b.tick - fire.lit) / PB_BLAZE.burns,
+        t = (this.b.tick - fire.lit) / fire.burns,
         from = 0.45 * Math.max(0, out - 0.4);
       return !fire.isOut && out < 1 && t >= from && t < from + 0.58;
     });
@@ -226,10 +227,16 @@ class PbBlaze {
 
   tick() {
     const { b } = this,
-      { burns, heatsEvery, heats, eats } = PB_BLAZE;
+      { heatsEvery, heats, eats, drinks } = PB_BLAZE,
+      { cools } = pbWeatherNow(b);
     for (const fire of this.fires) {
       const age = b.tick - fire.lit;
-      if (age >= burns || !pbGrowsAt(b, fire.x, fire.y)) {
+      fire.wet += cools;
+      if (cools && fire.wet >= fire.r * drinks) {
+        this.douse(fire); // (by the rain)
+        continue;
+      }
+      if (age >= fire.burns || !pbGrowsAt(b, fire.x, fire.y)) {
         this.end(fire); // (or what grew there has gone: Grassy Terrain is over, the pitch has opened)
         continue;
       }
@@ -248,7 +255,8 @@ class PbBlaze {
       { tufts } = fire;
     if (!tufts.length) return;
     const pick = (k) => tufts[Math.floor(pbCellHash(age, b.tick, k) * tufts.length)],
-      isLit = ({ from, to }) => age / PB_BLAZE.burns > from && age / PB_BLAZE.burns < to;
+      isLit = ({ from, to }) => age / fire.burns > from && age / fire.burns < to;
+    if (pbWeatherNow(b).cools && age % 6 === 0 && isLit(pick(76))) pbCratePuff(b, pbTuftAt(fire, pick(76)), age, PB_WATER_STOPS.steam); // (the rain hisses in it)
     if (age % 12 === 0) pbCratePuff(b, pbTuftAt(fire, pick(71)), age, PB_SMOKE, 26);
     if (age % 5 === 0 && isLit(pick(72))) pbCratePuff(b, pbTuftAt(fire, pick(72)), age, PB_EMBER, 6);
     if (b.pbIs3DView) for (const k of [73, 74, 75]) if (isLit(pick(k))) pbCratePuff(b, pbTuftAt(fire, pick(k)), age + k, v0.fire);
@@ -292,7 +300,8 @@ class PbBlaze {
     const { b } = this,
       { frames, ticks, wide, high } = PB_TUFTS,
       age = b.tick - fire.lit,
-      t = age / PB_BLAZE.burns,
+      t = age / fire.burns,
+      low = 1 - 0.5 * Math.min(1, fire.wet / (fire.r * PB_BLAZE.drinks)), // (it sinks as it gets wet)
       lean = fire.wind ? fire.wind.x * Math.max(0, 1 - (b.tick - fire.wind.at) / PB_TUFTS.leans) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -301,7 +310,7 @@ class PbBlaze {
         { x, y } = pbTuftAt(fire, tuft);
       if (tuft.dy > 0 !== near || t < from || t > to) continue;
       // it grows out of the grass, and sinks into it
-      const grown = Math.min(1, (t - from) / 0.05, (to - t) / 0.1),
+      const grown = low * Math.min(1, (t - from) / 0.05, (to - t) / 0.1),
         up = Math.ceil(high * (0.25 + 0.75 * grown)),
         across = Math.ceil(wide * (0.5 + 0.5 * grown));
       const picture = pbTuftPicture(size, (Math.floor(age / ticks) + phase) % frames);

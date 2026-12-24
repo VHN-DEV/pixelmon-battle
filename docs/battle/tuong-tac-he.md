@@ -36,6 +36,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Gió dập lửa nhỏ, thổi lửa lớn lan ra | Có (bước 5) | Có (bước 5) |
 | Nước làm nhão đất | Có, chỗ đất trống (bước 6) | Có, trên sân đất và cát (bước 6) |
 | Điện truyền qua nước | Có, qua hồ và vũng nước (bước 7) | Có, qua vũng nước, bùn ướt, hồ của sân (bước 7) |
+| Thời tiết làm nước khô nhanh hay chậm, đóng băng vũng nước, dập lửa hay giúp lửa bén | Có, trừ hồ và sàn băng (bước 8) | Có (bước 8) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -82,13 +83,19 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy thích dùng chiêu Điện hơn khi mục tiêu đứng trong nước, trừ khi đồng đội của nó cũng đang đứng trong nước.
 - Nước tính cho luật này: vũng của Surf, vũng do chiêu Nước khác để lại, bùn và sàn ướt đẫm (từ 30%), hồ của sân. Nước còn hay cạn tính theo nhịp trận đấu, không theo lúc vẽ, nên máy nào cũng ra kết quả giống nhau.
 
-**Đã xong 7 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
+**Bước 8. Thời tiết góp phần. Xong ngày 24/12/2026** (`weather.js` trong patch 57; đề xuất thứ hai người dùng chọn). Dùng thời tiết sẵn có của game. Đổi luật:
+- Mưa: vũng nước, bùn và sàn ướt không khô nữa cho tới khi tạnh; vũng nhỏ do chiêu Nước khác để lại nằm lâu gấp đôi. Lửa trên cỏ tự tắt, đám nhỏ trong chưa tới một giây, đám to nhất khoảng 3 giây; thùng gỗ đang cháy cũng tắt dần. Cỏ và gỗ cần gấp đôi lửa mới bén.
+- Nắng gắt: nước và bùn khô nhanh gấp 3, vũng nhỏ cạn trong nửa thời gian, băng trên sàn tan dần (sàn băng thì không). Cỏ và gỗ chỉ cần 60% lửa đã bén, cỏ cháy lâu hơn 40%.
+- Mưa đá, tuyết: vũng nước đông dần từng mảng trong khoảng 4 giây, nên điện không truyền qua nữa; bùn đông cứng nhanh gấp 4. Đám lửa nhỏ tắt, đám to vẫn cháy.
+- Bão cát không đổi gì. Hồ của sân có quá nhiều nước nên không đông, không cạn. Mưa một mình không biến đất khô thành bùn.
+- Hình: giọt mưa gợn vòng trên mặt nước, hơi nước mỏng bốc lên dưới nắng và từ đám lửa gặp mưa.
+
+**Đã xong 8 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
 
 ## 5. Đề xuất thêm, chờ người dùng chọn
 
 | Đề xuất | Vì sao hợp lý |
 |---|---|
-| Thời tiết góp phần: mưa làm vũng nước lâu khô và lửa mau tắt, nắng gắt thì ngược lại, tuyết làm nước đông | Engine đã có sẵn thời tiết |
 | Sóng cuốn trôi bẫy trên sàn (Spikes, Toxic Spikes, Stealth Rock), lửa đốt lưới Sticky Web | Sóng đi sát mặt sàn; tơ nhện bén lửa |
 | Phấn và hơi độc bén lửa thì bùng cháy | Chiêu Powder trong game gốc nổ khi gặp lửa |
 | Tường đá, tường băng chặn được sóng và lửa | Sân đá của game đã cho tảng đá chặn chiêu bắn xa |

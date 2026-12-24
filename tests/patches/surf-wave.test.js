@@ -14,9 +14,8 @@ const PAGE = {
 };
 const { pbSurfDepth, PbFlood, pbLayTiles, PB_FREEZES, PB_FLOOD_LASTS } = new Function(
   'document',
-  'v0', // the engine's particle colours
-  `${sourceOf('prelude.js')}\n${sourceOf('floor-water.js')}; return { pbSurfDepth, PbFlood, pbLayTiles, PB_FREEZES, PB_FLOOD_LASTS };`,
-)(PAGE, { steam: [] });
+  `${['prelude.js', 'floor-water.js', '../57-elements/weather.js'].map(sourceOf).join('\n')}; return { pbSurfDepth, PbFlood, pbLayTiles, PB_FREEZES, PB_FLOOD_LASTS };`,
+)(PAGE);
 while (!pbLayTiles());
 
 const WIDE = 300;

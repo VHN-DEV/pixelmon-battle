@@ -11,6 +11,7 @@
 //   a lake, lava         nothing stays on it
 //   Fire boils it away, as much of it as the fire is big: a small flame dries the shallows, a blaze or a long one all of it
 //   Ice freezes it as it lies there, and Fire melts that again
+//   rain keeps it there and rings it with drops, the sun dries it sooner and thaws its ice, in hail it freezes (patch 57, weather.js)
 //   a Pokémon in it sends rings over it
 // It is drawn in the 2D view and on the floor of the 2.5D view, but how much of it lies where goes by the battle's ticks alone,
 // whatever is drawn: electricity runs through it (patch 57, shock.js).
@@ -110,6 +111,11 @@ const PB_PUDDLES_LIE = 260;
 const PB_HEAT = 2;
 /** Ticks between two hisses, or two sounds of freezing. */
 const PB_SOUND_GAP = 20;
+/** In hail its plates freeze one after the other, in the sun they thaw so, in so many times the ticks they take on a floor of ice; all of it is looked at once in so many ticks. */
+const PB_SKY = { slower: 6, bands: 30 };
+/** Raindrops on it: tried at so many spots a tick on a floor of 100 by 100 battle units; each ring lasts so long, ticks, and runs so far. In the sun it steams off at a spot every so many ticks. */
+const PB_DROPS = { many: 1.2, life: 16, reach: 6 };
+const PB_SUN_STEAMS = 5;
 /** Till then the water's edge foams. */
 const PB_EDGE_FOAMS = 230;
 /** It is painted anew in so many frames, a band of rows in each, so that no frame pays for all of it: while it runs off, and once only puddles are left. */
@@ -316,9 +322,12 @@ class PbFlood {
       arena,
       cell: Math.max(2, Math.round(Math.hypot(w, h) / 400)),
       rings: [],
+      drops: [],
       steps: new Map(),
       band: 0,
       wetAt: b.tick,
+      clock: new PbDryClock(b, 'water'),
+      sky: null, // what the weather is doing to it: { kind, at }
     });
     const { minX, minY, maxX, maxY } = b.bounds;
     this.floor = { x0: Math.max(x0, minX), y0: Math.max(y0, minY), x1: Math.min(x0 + w, maxX), y1: Math.min(y0 + h, maxY) }; // where puddles can lie
@@ -410,12 +419,18 @@ class PbFlood {
 
   /** Works out the age and the depth of the cells from `from` to `to` now. */
   settle(from, to = from + 1) {
-    const { since, dries, runs, fate, age, depth, hollow, boiled } = this,
-      now = this.b.tick;
+    const { since, dries, runs, fate, age, depth, hollow, boiled, clock } = this,
+      now = this.b.tick,
+      held = clock.read(),
+      late = held[held.length - 1];
     for (let i = from; i < to; i++) {
       if (!since[i]) continue;
       let t = (now - since[i]) * runs[i];
-      if (t >= PB_PUDDLES_LIE) t = Math.min(PB_FLOOD_LASTS, PB_PUDDLES_LIE + (((t - PB_PUDDLES_LIE) * dries[i]) >> 4));
+      if (t >= PB_PUDDLES_LIE) {
+        // (running off it heeds no weather, drying it does)
+        if (clock.hasTurned) t -= (late - (held[since[i] + Math.floor(PB_PUDDLES_LIE / runs[i]) - clock.from] || 0)) * runs[i];
+        t = Math.min(PB_FLOOD_LASTS, PB_PUDDLES_LIE + ((Math.max(0, t - PB_PUDDLES_LIE) * dries[i]) >> 4));
+      }
       age[i] = t;
       depth[i] = t < PB_FLOOD_LASTS ? PB_FATES[fate[i]][t] - hollow[i] - boiled[i] : 0;
     }
@@ -428,7 +443,7 @@ class PbFlood {
    * @param {number} [part] how much of a move this is: a stream comes as many small touches
    */
   touch(x, y, radius, type, part = 1) {
-    const { b, cell, wide, since, runs, fate, depth, hollow, boiled } = this,
+    const { b, cell, wide, since, fate, depth, hollow, boiled } = this,
       reach = Math.ceil((radius * 1.5) / cell);
     let steamed = 0,
       froze = false;
@@ -446,14 +461,7 @@ class PbFlood {
         if (out > 1) continue;
         const isIce = fate[i] === PB_FREEZES;
         if (type === 'ice' ? !isIce : isIce) {
-          // it lies there as it is, frozen or thawed, on the level part of its new way; a sheet of ice is thinner towards its rim, and goes from there
-          const [way, lies] = type === 'ice' ? [PB_FREEZES, PB_ICE_LIES] : [0, PB_PUDDLES_LIE],
-            most = PB_FATES[way][lies];
-          boiled[i] = most - hollow[i] - Math.min(depth[i], Math.max(8, most * (type === 'ice' ? 1.05 - out * 0.9 : 1)));
-          fate[i] = way;
-          runs[i] = 1;
-          since[i] = b.tick - lies;
-          this.wetAt = Math.max(this.wetAt, since[i]);
+          this.turn(i, type === 'ice' ? 1.05 - out * 0.9 : 1); // (a sheet of ice is thinner towards its rim, and goes from there)
           froze ||= type === 'ice';
         }
         if (type === 'ice') continue;
@@ -466,19 +474,72 @@ class PbFlood {
     b.sfx(sound, 0.5, x);
   }
 
-  steam(x, y, seed) {
+  /** The water of a cell freezes, or its ice thaws: it lies there as it is on the level part of its new way, no deeper than such a `share` of what that has. */
+  turn(i, share) {
+    const { b, since, runs, fate, depth, hollow, boiled } = this,
+      [way, lies] = fate[i] === PB_FREEZES ? [0, PB_PUDDLES_LIE] : [PB_FREEZES, PB_ICE_LIES],
+      most = PB_FATES[way][lies];
+    boiled[i] = most - hollow[i] - Math.min(depth[i], Math.max(8, most * share));
+    fate[i] = way;
+    runs[i] = 1;
+    since[i] = b.tick - lies;
+    this.wetAt = Math.max(this.wetAt, since[i]);
+  }
+
+  /** Every tick: hail freezes the puddles plate by plate, the sun thaws ice (not on a floor of ice) and steams water off, rain falls on them. */
+  weather() {
+    const { b, wide, high, cell, x0, y0, since, fate, age, depth, floor, drops } = this,
+      kind = pbWeatherOf(b),
+      { bands, slower } = PB_SKY;
+    while (drops.length && b.tick - drops[0].at > PB_DROPS.life) drops.shift();
+    if (this.sky?.kind !== kind) this.sky = { kind, at: b.tick, isHeard: false };
+    if (kind === 'rain' || (kind === 'sun' && b.tick % PB_SUN_STEAMS === 0)) {
+      const [w, h] = [floor.x1 - floor.x0, floor.y1 - floor.y0];
+      for (let n = 0; n < (PB_DROPS.many * w * h) / 1e4; n++) {
+        const [x, y] = [floor.x0 + w * pbCellHash(b.tick, n, 21), floor.y0 + h * pbCellHash(b.tick, n, 22)];
+        if (!this.holds(x, y)) continue;
+        if (kind === 'rain')
+          this.holds(x - PB_DROPS.reach / 2, y) && this.holds(x + PB_DROPS.reach / 2, y) && drops.push({ x, y, at: b.tick });
+        else {
+          for (let k = 0; k < 4; k++) this.steam(x + 10 * pbCellHash(b.tick, k, 23), y, k, true);
+          break;
+        }
+      }
+    }
+    if (kind !== 'hail' && kind !== 'sun') return;
+    const { plates } = pbFloodTiles,
+      band = b.tick % bands,
+      from = Math.floor((high * band) / bands) * wide,
+      to = Math.floor((high * (band + 1)) / bands) * wide;
+    this.settle(from, to);
+    for (let i = from; i < to; i++) {
+      if (!since[i] || depth[i] <= 0 || (fate[i] === PB_FREEZES) === (kind === 'hail') || age[i] < PB_ICE_LIES) continue;
+      const [column, row] = [i % wide, Math.floor(i / wide)],
+        plate = (row & (plates.high - 1)) * plates.wide + (column & (plates.wide - 1)),
+        [x, y] = [x0 + column * cell, y0 + row * cell];
+      if (b.tick - this.sky.at < (plates.frozenAt[plate] - PB_FROZEN_AT) * slower) continue;
+      if (kind === 'sun' && pbFloorAt(b, x, y)?.freezes) continue;
+      this.turn(i, 1);
+      if (this.sky.isHeard) continue;
+      this.sky.isHeard = true;
+      b.sfx(kind === 'hail' ? 'freeze' : 'steam', 0.4, x);
+    }
+  }
+
+  /** A puff of steam, or in the sun one of the thin wisps that rise off warm water. */
+  steam(x, y, seed, isThin = false) {
     const at = (n) => pbCellHash(seed, this.b.tick, n);
     this.b.fx.add({
       x,
       y,
-      vx: (at(1) - 0.5) * 0.6,
+      vx: (at(1) - 0.5) * (isThin ? 0.2 : 0.6),
       vy: -0.4 - 0.6 * at(2),
       drag: 0.02,
       life: 30 + 20 * at(3),
-      size: 3,
-      size1: 11,
-      stops: v0.steam,
-      shape: 'pxpuff',
+      size: isThin ? 2 : 4,
+      size1: isThin ? 6 : 12,
+      stops: PB_WATER_STOPS.steam,
+      shape: 'fog',
       add: false,
     });
   }
@@ -492,7 +553,8 @@ class PbFlood {
 
   /** Every tick: the Pokémon in the water stir it. Returns whether all of it is gone. */
   tick() {
-    const { b, steps, rings } = this;
+    const { b, steps, rings, clock, wetAt } = this;
+    this.weather();
     for (const f of b.fighters) {
       if (!f || f.hidden || f.fainted || f.z > 4) continue;
       const last = steps.get(f),
@@ -524,7 +586,7 @@ class PbFlood {
       }
     }
     while (rings.length && b.tick - rings[0].born > PB_RINGS.life) rings.shift();
-    return b.tick - this.wetAt > PB_FLOOD_LASTS / PB_FLOORS.stone.dries;
+    return b.tick - wetAt - clock.since(wetAt + PB_PUDDLES_LIE) > PB_FLOOD_LASTS / PB_FLOORS.stone.dries;
   }
 
   /** Paints one of so many bands of rows. */
@@ -593,8 +655,40 @@ class PbFlood {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.canvas, this.x0, this.y0, wide * cell, high * cell);
+    this.drawDrops(ctx);
     ctx.restore();
   }
+
+  drawDrops(ctx) {
+    const { b, drops } = this,
+      { reach, life } = PB_DROPS,
+      size = 2 * reach + 3;
+    if (drops.length) pbDropRings ||= pbDrawDropRings(size, life);
+    for (const { x, y, at } of drops)
+      ctx.drawImage(pbDropRings, (b.tick - at) * size, 0, size, size, Math.round(x) - reach - 1, Math.round(y) - reach - 1, size, size);
+  }
+}
+
+/** What a raindrop does on water, one picture for each tick: it splashes up, then a small ring runs out. */
+let pbDropRings = null;
+function pbDrawDropRings(size, life) {
+  const sheet = Object.assign(document.createElement('canvas'), { width: size * (life + 1), height: size }),
+    pen = sheet.getContext('2d'),
+    middle = size >> 1;
+  for (let t = 0; t <= life; t++) {
+    const k = t / life,
+      radius = 1 + PB_DROPS.reach * k,
+      spots = new Set();
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.5 / radius)
+      spots.add(`${Math.round(Math.cos(angle) * radius)} ${Math.round(Math.sin(angle) * radius * 0.5)}`);
+    pen.fillStyle = `rgba(232, 246, 255, ${0.9 * (1 - k)})`;
+    for (const spot of spots) {
+      const [x, y] = spot.split(' ').map(Number);
+      pen.fillRect(t * size + middle + x, middle + y, 1, 1);
+    }
+    if (t < 4) pen.fillRect(t * size + middle, middle - 3 + (t >> 1), 1, 3);
+  }
+  return sheet;
 }
 
 /** Whether any of a flood on that stretch would be in the picture: on the island one wave runs here, another far away. */

@@ -20,7 +20,7 @@ const ENGINE = {
 };
 const { pbReachGround, pbSoakBehind, pbMudSlows, PB_SOAK } = new Function(
   ...Object.keys(ENGINE),
-  `${['ground.js', 'crates.js', 'mud.js'].map(sourceOf).join('\n')}\nreturn { pbReachGround, pbSoakBehind, pbMudSlows, PB_SOAK };`,
+  `${['ground.js', 'crates.js', 'mud.js', 'weather.js'].map(sourceOf).join('\n')}\nreturn { pbReachGround, pbSoakBehind, pbMudSlows, PB_SOAK };`,
 )(...Object.values(ENGINE));
 
 /** An arena; run(n) lets n ticks pass; speedAt: how fast one that walks there can. */
