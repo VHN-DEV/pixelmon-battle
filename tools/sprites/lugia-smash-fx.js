@@ -6,7 +6,8 @@
 //   hydroPump: its "Hidrobomba" beam in three frames (Brine): the orb at the mouth, the jet (body tiles), the foaming head;
 //   shadowBall (Ominous Wind), zap (Psychic Noise: the lash and its crystal burst), sphere (Telekinesis), waterPulse and pillar
 //   (Chilling Water), whirl (Gust, Whirlwind), halo (Psych Up), spin (Scale Shot, Dive), rush (Scale Shot's hits),
-//   swipe (Punishment, Secret Power), breath (a basic attack): see PIECES.
+//   swipe (Punishment, Secret Power), breath (a basic attack): see PIECES. Patch 70-lugia-looks draws with them too, and with thunder
+//   (Thunder Wave: zap's lash in gold).
 // A piece is [atlas x, y, w, h, pivot x, y]. The sheet draws beams from the left (the mouth) to the right: their pivots are on the
 // beam's line, the flares', starts' and bodies' at their left end, an orb's at its middle, a head's where it meets the target.
 //
@@ -28,6 +29,13 @@ const middle = (r) => [r, [r[0] + r[2] / 2, r[1] + r[3] / 2]];
 const SPIN_BODY = [[813, 671, 132, 66], [956, 672, 132, 64], [1095, 671, 132, 65], [1241, 669, 133, 66], [1382, 672, 134, 64], [1525, 672, 133, 67]].map(
   (r) => [r, [r[0] + r[2] / 2, 704]],
 );
+const LASH = [
+  [[2313, 1387, 116, 31], [2327.4, 1402.6]],
+  [[2438, 1389, 116, 29], [2452.6, 1404.5]],
+  [[2563, 1393, 117, 25], [2577.3, 1405.1]],
+];
+/** The lash's colours in thunder's: lightning is golden in the anime. */
+const GOLD = { '0,198,231': [232, 168, 0], '90,255,255': [255, 238, 74] };
 const LARGE = new Set(['spin', 'rush']); // drawn with the sheet's large Lugia, so cut down with it
 const PIECES = {
   aeroblast: {
@@ -54,13 +62,10 @@ const PIECES = {
   // the B + Down move's electric lash (Thunder Wave): a spark with a bolt running right from it (pivot: the spark's middle), and
   // the crystal burst where it strikes (pivot: the middle of its bottom edge)
   zap: {
-    bolt: [
-      [[2313, 1387, 116, 31], [2327.4, 1402.6]],
-      [[2438, 1389, 116, 29], [2452.6, 1404.5]],
-      [[2563, 1393, 117, 25], [2577.3, 1405.1]],
-    ],
+    bolt: LASH,
     burst: [[2699, 1380, 53, 47], [2707, 1247, 53, 48]].map(onGround),
   },
+  thunder: { bolt: LASH },
   // the B + Down move's sphere that marks its target and strikes later (Future Sight): six frames, pivot in the middle of the ball;
   // and its three flares, pivot in the middle
   sphere: {
@@ -131,7 +136,7 @@ const BODIES = { body: learnColours('normal'), bodyShiny: learnColours('shiny'),
 const pixelOf = (move, kind, bare) => (x, y) => {
   const colour = colourAt(x, y);
   if (isSame(colour, BACKGROUND) || (bare && isSame(colour, colourAt(x + bare, y)))) return null;
-  return (move === 'spin' && BODIES[kind]?.get(colour.join(','))) || colour;
+  return (move === 'spin' && BODIES[kind]?.get(colour.join(','))) || (move === 'thunder' && GOLD[colour.join(',')]) || colour;
 };
 
 const cuts = Object.entries(PIECES).flatMap(([effect, kinds]) =>

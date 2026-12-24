@@ -235,9 +235,9 @@ function* pbOminousWind(b, user, target, move, { glow }) {
 /** How long the target cannot heal, ticks (the games' two turns). */
 const PB_PN_NO_HEAL = 360;
 
-/** The sheet's electric lash from `from` to `to`: its spark at the mouth, its zigzag stretched to the end. */
-function pbLsDrawLash(ctx, from, to, t, k) {
-  const bolt = pbFxFrame(PB_LS_FX.zap.bolt, t, 3), cut = Math.round(bolt.px + 12), reach = cut - bolt.px; // the spark ends 12 px right of its middle
+/** The sheet's electric lash from `from` to `to`: its spark at the mouth, its zigzag stretched to the end. `bolts`: its frames. */
+function pbLsDrawLash(ctx, from, to, t, k, bolts = PB_LS_FX.zap.bolt) {
+  const bolt = pbFxFrame(bolts, t, 3), cut = Math.round(bolt.px + 12), reach = cut - bolt.px; // the spark ends 12 px right of its middle
   const length = Math.hypot(to.x - from.x, to.y - from.y) / k;
   ctx.save();
   ctx.imageSmoothingEnabled = false;

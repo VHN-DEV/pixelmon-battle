@@ -187,20 +187,23 @@ const pbSafeguardWorth = (user, target) => {
   return target.moves?.some((m) => m.cat === 'status') ? 45 : 14;
 };
 
-/** The sheet's "Guarding" panel: its size in sheet pixels and its colours (its translucent fill, its rim, its shine). */
-const PB_LS_PANEL = { w: 41, h: 27, fill: 'rgba(206,121,220,0.62)', rim: '#672675', shine: '#ffeafe' };
+/** The sheet's "Guarding" panel: its size in sheet pixels, how many times that it is drawn, how far ahead it stands (of the user's radius),
+ *  how steeply its upper and lower edges run, and its colours (its translucent fill, its rim, its shine). */
+const PB_LS_PANEL = { w: 41, h: 27, size: 1.3, ahead: 0.6, slope: 0, fill: 'rgba(206,121,220,0.62)', rim: '#672675', shine: '#ffeafe' };
 
 /**
  * The panel over the front of fighter `f`, drawn in sheet pixels.
  * @param {number} open  0..1: a pale flash growing to its size, then the panel whole; `shut` 0..1: it narrows to its front edge
+ * @param {object} [panel]  PB_LS_PANEL, or another (Reflect's: patch 70)
  */
-function pbLsDrawPanel(ctx, f, way, open, shut, t) {
-  const { w, h, fill, rim, shine } = PB_LS_PANEL, k = f.scale * 1.3, c = pbLmBody(f);
+function pbLsDrawPanel(ctx, f, way, open, shut, t, panel = PB_LS_PANEL) {
+  const { w, h, size, ahead, slope, fill, rim, shine } = panel, k = f.scale * size, c = pbLmBody(f);
   const left = Math.round(-w / 2 + w * shut), right = Math.round(w / 2), top = -Math.round(h / 2);
   if (left >= right || open <= 0) return;
   ctx.save();
-  ctx.translate(c.x + Math.cos(way) * f.radius * 0.6, c.y + Math.sin(way) * f.radius * 0.25);
+  ctx.translate(c.x + Math.cos(way) * f.radius * ahead, c.y + Math.sin(way) * f.radius * 0.25);
   ctx.scale((Math.cos(way) < 0 ? -1 : 1) * k, k); // its front edge at +x
+  ctx.transform(1, slope, 0, 1, 0, 0);
   if (open < 1) {
     ctx.fillStyle = shine;
     ctx.globalAlpha *= 0.85;

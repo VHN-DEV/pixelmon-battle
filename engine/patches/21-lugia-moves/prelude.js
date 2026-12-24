@@ -1,8 +1,9 @@
 // Engine patch 21-lugia-moves: moves Lugia learns in the games and the engine lacks, drawn with the effects and the poses of
 // XxAlexsmashxX's Smash sheet: the atlas public/assets/fx/lugia-smash.png (tools/sprites/lugia-smash-fx.js) and the extra poses of
-// patch 25-sheet-art (tools/sprites/lugia-smash.js). Lugia's engine moves (Aeroblast, Hydro Pump, ...) stay as they are. Their rules
-// are the games' in the engine's real-time terms. They are held by a hidden species, pbLugiaMoves, that move pools name
-// ("pbLugiaMoves:Tera Blast"), as patch 07's are held by pbLegendMoves; they use its helpers (pbLm*).
+// patch 25-sheet-art (tools/sprites/lugia-smash.js). Lugia's engine moves (Aeroblast, Hydro Pump, ...) stay as they are, but
+// for the six that patch 70-lugia-looks draws anew. The new moves' rules are the games' in the engine's real-time terms. They are held by
+// a hidden species, pbLugiaMoves, that move pools name ("pbLugiaMoves:Tera Blast"), as patch 07's are held by pbLegendMoves; they use its
+// helpers (pbLm*).
 //
 //   from afar (ranged-moves.js)
 //     Tera Blast      the sheet's Final Smash: wings crossed, a sparkle at the mouth, then a huge beam of light.

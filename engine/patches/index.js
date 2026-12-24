@@ -541,4 +541,14 @@ module.exports = [
     prelude: [fileOf('69-battle-wits', 'prelude.js')],
     edits: require('./69-battle-wits/edits'),
   },
+  {
+    name: '70-lugia-looks',
+    summary: "Lugia's own looks, in the art and the poses of its Smash-style sheet, of six moves it shares with others: Dragon Rush, Brave Bird, Thunder Wave, Water Pulse, Hurricane and Reflect.",
+    prelude: [
+      fileOf('70-lugia-looks', 'rush-looks.js'),
+      fileOf('70-lugia-looks', 'cast-looks.js'),
+      fileOf('70-lugia-looks', 'prelude.js'),
+    ],
+    edits: [],
+  },
 ];

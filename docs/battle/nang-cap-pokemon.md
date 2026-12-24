@@ -8,7 +8,7 @@ Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa v�
 
 1. **Một bản duy nhất, không tách skin.** Skin riêng chỉ có một hướng nhìn và trông kém cân đối hơn hình PMD.
 2. **Thân PMD giữ cho lúc đứng, đi, bay.** Tư thế của sheet chỉ dùng cho đòn đánh thường và chiêu.
-3. **Hiệu ứng của sheet thành hiệu ứng riêng cho chiêu con đó đang có** (chốt ngày 2026-12-23, lúc làm Mewtwo). Con khác dùng chiêu đó vẫn thấy hiệu ứng cũ. Chỉ thêm **chiêu mới** khi hình trong sheet không hợp với chiêu nào nó đang có, và game có chiêu đúng như vậy. Lugia làm trước quy tắc này nên có 16 chiêu mới; các chiêu cũ của nó giữ nguyên.
+3. **Hiệu ứng của sheet thành hiệu ứng riêng cho chiêu con đó đang có** (chốt ngày 2026-12-23, lúc làm Mewtwo). Con khác dùng chiêu đó vẫn thấy hiệu ứng cũ. Chỉ thêm **chiêu mới** khi hình trong sheet không hợp với chiêu nào nó đang có, và game có chiêu đúng như vậy. Lugia làm trước quy tắc này nên có 16 chiêu mới (patch 21); ngày 2026-12-24 thêm hiệu ứng riêng cho sáu chiêu cũ không hợp với nó (patch 70: Dragon Rush, Brave Bird, Thunder Wave, Water Pulse, Hurricane, Reflect), các chiêu cũ còn lại giữ nguyên.
 4. **Dùng hết sheet.** Mỗi hàng của sheet phải có chỗ dùng, hoặc có lý do bỏ ghi ở mục 8.
 5. **Chiêu mới chỉ thêm cho chế độ dựng đội**, không thêm vào Adventure.
 6. **Skin cùng dáng (Shadow, shiny…) được đổi màu theo**, không cắt lại. Skin có sheet riêng (Shadow Mewtwo) thì cắt từ sheet đó, nhưng vẫn là skin.
@@ -50,7 +50,7 @@ Lugia đã chia như sau:
 | Attacks, Tilt, Down Tilt, Up Tilt, Aerial, Down + A | Đòn đánh thường |
 | Rolling, khung lượn cỡ lớn | Né và lao tới |
 | Final Smash, các chiêu B, Smash, Up + A, Grab | Chiêu mới |
-| Guarding | Safeguard |
+| Guarding | Safeguard, Reflect (kính vàng, cao hơn) |
 | Taunt | Tiếng kêu của Psychic Noise và Whirlwind |
 | Win | Tư thế thắng (tự chạy nếu có tư thế tên `Win`) |
 
@@ -261,6 +261,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Chandelure không dùng.** Intro và các quả Poké Ball, Damage, Lose, Stand, Crouch, Walk, Run, Jump (engine và PMD đã có), khung lục giác của Protect (engine tự vẽ), vòng lửa bốn khung (engine có vòng lửa riêng cho Fire Spin), đĩa sáng dưới chân lúc Calm Mind (engine có vòng phép ở đúng chỗ đó), quả cầu có mắt (Will-O-Wisp của engine có ma trơi riêng), khung thân đỏ rực (tô màu lúc chạy bằng `heatTint`), các hàng vẽ lặp lại, các bộ phận để rời, tranh cỡ lớn, hình nến vàng kiểu Mega do tác giả tự nghĩ và các bản đổi màu.
 
 **Hàng của sheet Blaziken không dùng.** Intro và quả Poké Ball, Damage, pratfall, Lose, Stand, Crouch, Walk (engine và PMD đã có), bám tường (Walljump), hàng B nhìn từ phía bên kia, các dấu tức giận ở Taunt, các hàng vẽ lặp lại ở bên phải và trong Final Smash, hai tranh cỡ lớn, các bản đổi màu theo loài khác. Final Smash: cú đá, cột lửa và lúc nhào xuống đã nằm trong các chiêu, chớp trắng lúc hoá Mega là của engine. Các khung Mega còn bộ lông dài của bản thường thì bỏ, chỉ lấy khung vẽ đúng tóc của Mega.
+
+**Một mảnh của sheet dùng cho hai chiêu thì phải khác nhau rõ.** Thân xoay, tấm kính, tia sét của Lugia đã nằm trong chiêu mới, nên khi dùng lại cho chiêu cũ phải đổi màu, cỡ và nhịp (tia sét vàng của Thunder Wave tô lại lúc cắt: mục `thunder` trong `lugia-smash-fx.js`).
+
+**Điểm đầu của khung ngửa người.** Lugia ngửa ra sau (`Blow` 1, `AirBlow` 0, nhìn ngang) có điểm đầu nằm ở cổ, và cánh vươn xa hơn mỏ, nên `pbLmOrbAtMouth` đặt quả cầu lên mào hoặc ra mép cánh. Dùng `pbLsBeak` (patch 70). Loài khác có tư thế ngửa: vẽ điểm đầu lên khung hình mà xem trước.
+
+**Lốc gió khác lốc nước.** Lốc của Whirlpool (`pbWhirlDraw`) tô màu gió trông như bình thuỷ tinh, còn mảnh `whirl` của sheet xếp chồng trông như thác nước. Lốc to vẽ bằng nhiều vệt gió xoắn quanh phễu: `pbLsDrawStorm`.
+
+**Brave Bird gốc bay vượt qua đầu đối thủ.** Con đang bay cao như Lugia có lúc lao qua ở độ cao 47 mà không trúng. Hiệu ứng riêng đi bằng `pbTfRush` thì trúng, nên test so với chiêu gốc phải trừ trường hợp này.
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 
