@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 
 const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
     'const pbSpace = 1;' +
-    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '63-chandelure-moves/basic-attacks.js', '64-delphox-moves/basic-attacks.js', '65-garchomp-moves/basic-attacks.js', '66-gengar-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '63-chandelure-moves/basic-attacks.js', '64-delphox-moves/basic-attacks.js', '65-garchomp-moves/basic-attacks.js', '66-gengar-moves/basic-attacks.js', '71-mawile-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
     '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
@@ -157,6 +157,13 @@ test('Garchomp strikes with its claws, its fins and its tail up close, and throw
   assert.ok(['dragon', 'ground'].includes(at({ gap: 32, foeTypes: ['ghost'] }).type));
 });
 
+test('Mawile bites and clubs with its jaws, no further than they reach, and over its head at one that flies', () => {
+  const at = ({ foeZ = 0, ...options }) => { const { b, f, foe, engine } = scene({ spec: { dex: '0303' }, sp: { anims: { JawSwat: {} } }, radius: 8, ...options }); foe.z = foeZ; return pbBaPickStrike(b, f, false, engine); };
+  assert.equal(at({ gap: 50 }), null);
+  assert.equal(at({ gap: 28, foeTypes: ['ghost'] }).type, 'steel');
+  assert.ok(at({ gap: 28, foeZ: 30 }).up);
+});
+
 test('where it stands to strike it reaches the foe, however big that one is', () => {
   for (const [dex, { strikes }] of Object.entries(PB_BASIC_ATTACKS))
     for (const radius of [7, 11, 20, 35, 60, 90]) {
@@ -184,7 +191,7 @@ test('a quick action is played in its own pose, or by its own function: Mewtwo b
 test("the strikes' hits fall on frames their poses have, and deal one blow in all", () => {
   const tables = Object.assign({}, ...['assets/sprites', 'adventure'].map((folder) => JSON.parse(fs.readFileSync(path.join(root, 'public', folder, 'anims.json'), 'utf8'))));
   for (const [dex, { strikes, quick }] of Object.entries(PB_BASIC_ATTACKS)) {
-    const poses = PB_EXTRA_POSES[dex], extra = tables[poses].anims, anims = { ...tables[dex]?.anims, ...extra }; // (Mega Blaziken and Mega Garchomp strike in their own sheets' anims too)
+    const poses = PB_EXTRA_POSES[dex] || dex, extra = tables[poses].anims, anims = { ...tables[dex]?.anims, ...extra }; // (Mega Blaziken and Mega Garchomp strike in their own sheets' anims too, Mega Mawile only in those)
     for (const { anim, hits } of strikes) {
       for (const [frame] of hits) assert.ok(frame < anims[anim].durations.length, `${dex} ${anim} frame ${frame}`);
       assert.ok(Math.abs(hits.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9, anim);

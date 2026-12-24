@@ -234,8 +234,17 @@ function* pbBlWaterPulse(b, user, target, move, { glow }) {
 
 /* -------------------------------------------------------------------------------------------------------------- Ice Beam */
 
-function* pbBlIceBeam(b, user, target, move, helpers) {
-  const k = user.scale, size = k * 0.62, ice = { grown: 0, stage: 'growing', age: 0, at: null };
+/** Where Ice Beam leaves its user, the sheet's `ray` (a star, crackling lines), and its pose at tick `i` of gathering, and of firing. */
+const PB_BL_FROST = {
+  from: ({ user, facing, orb }) => pbLmOrbAtMouth(user, facing, 4 * user.scale * orb, false),
+  k: (user) => user.scale,
+  ray: () => PB_BL_FX.ready && PB_BL_FX.ray,
+  gathers: (user, i) => pbMtHold(user, 'MouthFire', i < 12 ? 0 : 1),
+  fires: (user, i, tail) => pbMtHold(user, 'MouthFire', tail ? 5 + Math.round(tail) : 2 + (Math.floor(i / 3) % 3)),
+};
+
+function* pbBlIceBeam(b, user, target, move, helpers, frost = PB_BL_FROST) {
+  const k = frost.k(user), size = k * 0.62, ice = { grown: 0, stage: 'growing', age: 0, at: null };
   // the crystals round the target's feet, that grow with every blow, whiten and break
   const crystals = pbBlVisual(b, {
     layer: 'depth',
@@ -249,7 +258,7 @@ function* pbBlIceBeam(b, user, target, move, helpers) {
   });
   try {
     const hits = yield* pbBlShoots(b, user, target, move, helpers, {
-      from: ({ facing, orb }) => pbLmOrbAtMouth(user, facing, 4 * k * orb, false),
+      from: frost.from,
       gather: 30,
       fire: 44,
       orb: { colors: { halo: [130, 215, 255], rim: [200, 244, 255], core: [255, 255, 255] }, radius: 5 * k },
@@ -261,27 +270,29 @@ function* pbBlIceBeam(b, user, target, move, helpers) {
       fireSfx: [['ice_beam', 0.9, 1]],
       hit: { frac: 0.2, kb: 0.5, hitstop: 2, shake: 0.2, fx: 'ice', stream: true },
       again: { count: 4, every: 6, hit: { frac: 0.2, kb: 0.5, hitstop: 2, shake: 0.2, fx: 'ice' } },
-      onGather: (i) => pbMtHold(user, 'MouthFire', i < 12 ? 0 : 1),
+      onGather: (i) => frost.gathers(user, i),
       drawOrb: (ctx, p, r, t, { orb }) => {
-        if (r < 0.5 || !PB_BL_FX.ready) return;
+        const ray = frost.ray();
+        if (r < 0.5 || !ray) return;
         helpers.glow(ctx, p.x, p.y, r * 3, [150, 225, 255], 0.6);
-        pbFxPieceAt(ctx, pbFxFrame(PB_BL_FX.ray.star, t, 3), p, (r * 2.6) / 26, { angle: t * 0.05, alpha: Math.min(1, orb * 1.5) });
+        pbFxPieceAt(ctx, pbFxFrame(ray.star, t, 3), p, (r * 2.6) / 26, { angle: t * 0.05, alpha: Math.min(1, orb * 1.5) });
       },
       drawBeam: (ctx, from, end, t) => {
-        if (!PB_BL_FX.ready) return;
+        const ray = frost.ray();
+        if (!ray) return;
         const way = pbLmAngle(from, end), long = pbLmDistance(from, end);
         if (long < 4) return;
         const shiver = (n) => (pbLmNoise(Math.floor(t / 2) * 7 + n) - 0.5) * 3 * k;
         // a steady ray, and the sheet's crackling ones over it, elsewhere every other tick
         pbLmDrawBeam(ctx, from, end, 5 * k, [[2.4, [70, 170, 240], 0.35], [1.3, [140, 222, 255], 0.75], [0.5, [255, 255, 255], 1]], t, 1);
         for (const n of [0, 1]) {
-          const off = shiver(n), line = pbFxFrame(PB_BL_FX.ray.line, t + n * 5, 2);
+          const off = shiver(n), line = pbFxFrame(ray.line, t + n * 5, 2);
           pbFxBeam(ctx, { x: from.x - Math.sin(way) * off, y: from.y + Math.cos(way) * off }, end, size * Math.min(1, long / 30), { body: line, sy: n ? -1 : 1 });
         }
-        pbFxPieceAt(ctx, pbFxFrame(PB_BL_FX.ray.star, t + 2, 2), end, size * 1.1, { angle: t * 0.4 });
+        pbFxPieceAt(ctx, pbFxFrame(ray.star, t + 2, 2), end, size * 1.1, { angle: t * 0.4 });
       },
       onFire(i, { tail, end }) {
-        pbMtHold(user, 'MouthFire', tail ? 5 + Math.round(tail) : 2 + (Math.floor(i / 3) % 3));
+        frost.fires(user, i, tail);
         if (ice.grown < ice.to) ice.grown = Math.min(ice.to, ice.grown + 0.06);
         if (ice.at) ice.at = { x: target.x, y: target.y + 3 };
         if (!tail && i % 2 === 0) pbLmSparks(b, end, PB_BL_STOPS.frost, 1, [1, 2.6]);

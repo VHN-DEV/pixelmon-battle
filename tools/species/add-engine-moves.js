@@ -166,6 +166,7 @@ const GIVE = {
   blipbug: ['struggleBug'],
   fennekin: ['ember', 'lightScreen', 'ironTail'],
   braixen: ['ember', 'lightScreen', 'psybeam', 'hiddenPower'],
+  mawilealtcolor: ['fairyWind'], mawilemega: ['fairyWind'], // (Mawile itself is in public/roster.json)
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

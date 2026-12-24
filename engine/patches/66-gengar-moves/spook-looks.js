@@ -285,21 +285,25 @@ function* pbGgScaryFace(b, user, target, move, { glow }) {
 
 /* ----------------------------------------------------------------------------------------------------------------- Taunt */
 
-function* pbGgTaunt(b, user, target, move, { anger }) {
-  const LAUGHS = 36, TONGUE = 26;
+/** It laughs out loud, and puts its tongue out at the target. */
+function* pbGgMocks(b, user, target) {
+  for (let i = 0; i < 36; i++) {
+    if (pbLmCanHit(target)) user.face(pbLmAngle(user, target));
+    pbGgPlay(user, 'Cackle', i, 0, 3, 4, true);
+    if (i % 9 === 0) b.sfx('ghost', 0.4, user.x, 1.6 + 0.1 * (i % 2));
+    yield;
+  }
+  b.sfx('splash', 0.35, user.x, 2);
+  for (let i = 0; i < 26; i++) {
+    pbGgPlay(user, 'LickFlurry', i, 3, 10, 3, true);
+    yield;
+  }
+}
+
+/** Taunt: `mocks` plays how it mocks the target. */
+function* pbGgTaunt(b, user, target, move, { anger }, mocks = pbGgMocks) {
   try {
-    // It laughs out loud, and puts its tongue out at the target.
-    for (let i = 0; i < LAUGHS; i++) {
-      if (pbLmCanHit(target)) user.face(pbLmAngle(user, target));
-      pbGgPlay(user, 'Cackle', i, 0, 3, 4, true);
-      if (i % 9 === 0) b.sfx('ghost', 0.4, user.x, 1.6 + 0.1 * (i % 2));
-      yield;
-    }
-    b.sfx('splash', 0.35, user.x, 2);
-    for (let i = 0; i < TONGUE; i++) {
-      pbGgPlay(user, 'LickFlurry', i, 3, 10, 3, true);
-      yield;
-    }
+    yield* mocks(b, user, target);
     pbTfRest(user);
     for (let i = 0; i < 22; i++) {
       if (i === 2 && !pbLmCanHit(target)) b.miss(target, move);

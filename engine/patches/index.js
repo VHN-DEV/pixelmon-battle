@@ -551,4 +551,16 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    name: '71-mawile-moves',
+    summary: "Mawile's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Flash Cannon, Ice Beam, Fairy Wind, Play Rough, Taunt, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('71-mawile-moves', 'prelude.js'),
+      fileOf('71-mawile-moves', 'jaw-looks.js'),
+      fileOf('71-mawile-moves', 'romp-looks.js'),
+      fileOf('71-mawile-moves', 'acted-looks.js'),
+      fileOf('71-mawile-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];
