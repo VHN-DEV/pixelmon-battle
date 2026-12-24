@@ -12,13 +12,20 @@ const ALIKE = [
   ['manectricW1:Overheat', 'charizardM8:Overheat', 'torkoal:Overheat', 'ironMoth:Overheat'],
   ['dewgong:Drill Run', 'skarmoryM8ST:Drill Run'],
   ['suicune:Extrasensory', 'raikou:Extrasensory'],
+  ['hypno:Focus Punch', 'breloomNM:Focus Punch'],
+];
+// [a beam that strikes five times, how far away its foe is], from near to as far as it is fired from
+const CANNONS = [
+  ['magnezoneD:Flash Cannon', 60, 95, 130],
+  ['vanilluxe:Flash Cannon', 60, 130, 180, 240],
+  ['hydreigonM8I:Flash Cannon', 60, 130, 180, 240],
 ];
 const TOLERANCE = 0.05; // (each blow is rounded by itself)
 
 // Runs inside the page (sent as source text): the damage of each kind, and the power of each blow of Graveler's and Golem's Rollout.
-function measureInPage(alike) {
+function measureInPage(alike, cannons) {
   const { engine, duel, play } = window;
-  const use = (id) => {
+  const use = (id, distance) => {
     const set = duel('mew', id, { chance: true }),
       hit = set.b.hit,
       powers = [];
@@ -27,10 +34,11 @@ function measureInPage(alike) {
       if (user === set.user && !options?.dry14) powers.push(move.power);
       return hit(user, foe, move, options);
     };
-    return { damage: play(set, engine.moveObj(id)).damage, powers };
+    return { damage: play(set, engine.moveObj(id), distance).damage, powers };
   };
   return {
     damage: alike.map((ids) => ids.map((id) => use(id).damage)),
+    cannons: cannons.map(([id, ...distances]) => distances.map((apart) => use(id, { apart }).damage)),
     rollouts: ['golemAG:Rollout', 'graveler:Rollout'].map((id) => use(id).powers),
   };
 }
@@ -43,7 +51,7 @@ test('moves deal the damage their power says', { timeout: 5 * 60_000 }, async (t
   const page = await chrome.newPage();
   await page.goto(`${server.url}/manifest.json`);
   await page.evaluate(`(${setUpDuels})(["mew"], ["slowbro"])`);
-  const { damage, rollouts } = await page.evaluate(`(${measureInPage})(${JSON.stringify(ALIKE)})`);
+  const { damage, cannons, rollouts } = await page.evaluate(`(${measureInPage})(${JSON.stringify(ALIKE)}, ${JSON.stringify(CANNONS)})`);
 
   ALIKE.forEach(([right, ...others], n) => {
     const [expected, ...actual] = damage[n];
@@ -52,6 +60,9 @@ test('moves deal the damage their power says', { timeout: 5 * 60_000 }, async (t
       const ratio = actual[i] / expected;
       assert.ok(Math.abs(ratio - 1) <= TOLERANCE, `${id} deals ${actual[i]}, ${right} ${expected} (${ratio.toFixed(2)} times)`);
     });
+  });
+  cannons.forEach(([near, ...further], n) => {
+    for (const far of further) assert.ok(Math.abs(far / near - 1) <= TOLERANCE, `${CANNONS[n]} px away deals ${[near, ...further]}`);
   });
   assert.deepStrictEqual(
     rollouts,

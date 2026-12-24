@@ -7,6 +7,10 @@
 //   to 480.
 // - A move whose blows add up to less than its whole power has that sum in the engine's table of rkPerUse, which b.hit divides by. These
 //   five kinds were missing from it: Overheat (three), Drill Run and Extrasensory.
+// - Breloom's Focus Punch, the one most Pokémon have, struck with 72 % of its power, the other kinds with all of it.
+// - Flash Cannon of Magnezone, Vanilluxe and Hydreigon strikes five times, a fifth each, at set moments; the first came before the beam
+//   had reached a foe far away, and was lost. The five now count from when the beam is on the foe, every 6 ticks, and every 5 on one so
+//   far away that the beam, 32 ticks long, would end before the fifth (Magnezone's does not reach that far).
 module.exports = [
   { find: 'p={...n,power:n.power*tr1(s)}', replace: 'p={...n,power:n.power*(a.rk?1:tr1(s))}' },
   { find: '{frac:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"', replace: '{frac:a.rk?1:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"' },
@@ -15,6 +19,20 @@ module.exports = [
   {
     find: 'powerFor:()=>90,*run(a,e,s){let t=a.vrng,n=Ep1(e)',
     replace: 'powerFor:a=>a?.b?.rk?65:90,*run(a,e,s){let t=a.vrng,n=Ep1(e)',
+  },
+  { find: '{frac:.72,kb:6.5,kbAng:z,launch:3.2', replace: '{frac:1,kb:6.5,kbAng:z,launch:3.2' },
+  {
+    find: 'f%6===3&&l5(r,s)){let y=f+6>=32;',
+    replace: 'f>=(l.next??3)&&l5(r,s)){l.next=f+6;let y=f+6>=32;',
+  },
+  {
+    find: 'd%6===3&&l5(i,s)&&a.hit(e,s,this,{frac:.2,kb:.9,kbAng:i.ang,hitstop:2,shake:.25,fx:"spark"',
+    replace:
+      'd>=(h.next??3)&&l5(i,s)&&(h.next=d+(h.gap||=d<8?6:5))&&a.hit(e,s,this,{frac:.2,kb:.9,kbAng:i.ang,hitstop:2,shake:.25,fx:"spark"',
+  },
+  {
+    find: 'c%6===3&&l5(i,s)){let g=c+6>=32;',
+    replace: 'c>=(o.next??3)&&l5(i,s)){o.next=c+(o.gap||=c<8?6:5);let g=o.next>=32;',
   },
   {
     find: 'lucarioG:{"Flash Cannon":.32,"Extreme Speed":1.1}};',

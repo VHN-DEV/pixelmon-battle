@@ -27,13 +27,13 @@ async function setUpDuels(mons, foes) {
     return { b, user, foe, moves: user.moves };
   };
   /**
-   * The two stand 90 px apart, sound, and the user plays `move` as the engine has it do: to its end, or broken off after `breakAt` ticks.
+   * The two stand `apart` px apart, sound, and the user plays `move` as the engine has it do: to its end, or broken off after `breakAt` ticks.
    * @returns what is left of it on the user, what the target took and has by then, the poses it was played in (aloft: with their frames,
    *   those it was in up in the air), and its pose at the first blow: its frame, and the one it strikes on
    */
-  window.play = ({ b, user, foe }, move, { breakAt } = {}) => {
-    Object.assign(foe, { maxHp: 1e5, hp: 1e5, status: null, frozen: 0, confusedT: 0, kvx: 0, kvy: 0, x: (b.bounds.minX + b.bounds.maxX) / 2, y: (b.bounds.minY + b.bounds.maxY) / 2 });
-    Object.assign(user, { x: foe.x - 90, y: foe.y, kvx: 0, kvy: 0 });
+  window.play = ({ b, user, foe }, move, { breakAt, apart = 90 } = {}) => {
+    Object.assign(foe, { maxHp: 1e5, hp: 1e5, status: null, frozen: 0, confusedT: 0, kvx: 0, kvy: 0, x: (b.bounds.minX + b.bounds.maxX) / 2 + (apart - 90) / 2, y: (b.bounds.minY + b.bounds.maxY) / 2 });
+    Object.assign(user, { x: foe.x - apart, y: foe.y, kvx: 0, kvy: 0 });
     user.face(0);
     foe.face(Math.PI);
     const own = user.hp, poses = new Set(), aloft = new Set();
