@@ -1,7 +1,8 @@
 // Engine patch 51-arena-sizes: every arena looks right in each of its three sizes (PB_ARENA_SIZES, patch 02). Most of the engine's
 // arenas are painted from the floor's size; the ones here set their things (desks, lamps, fossils, cracks, a stadium) at fixed places
 // for the size they were drawn at, so on a bigger floor all of it stayed in the top left corner. Their things keep their own size,
-// as big beside a trainer as ever, and are spread over the bigger floor.
+// as big beside a trainer as ever, and are spread over the bigger floor. And Rapid Spin, which bounces off the walls back to its target
+// half of the time, no longer needs them close by.
 
 /** Things this near the floor's edge keep their distance to it: what stands along a wall stays along it, px. */
 var PB_SPREAD_MARGIN = 50;
@@ -9,6 +10,11 @@ var PB_SPREAD_MARGIN = 50;
 var PB_ANCHOR_REACH = 50;
 /** A thing up to this long keeps its length (a panel, a carpet, a doorway); a longer one is part of the floor (a court) and grows with it, px. */
 var PB_THING_LENGTH = 80;
+/**
+ * How much harder Rapid Spin's bouncing kind turns to its target each tick, radians a tick. The engine's own turn (0.035) is so wide that
+ * without a wall on its way it was over before it came round: Squirtle never hit with it on a medium or large floor.
+ */
+var PB_BOUNCE_TURN = 0.001;
 
 /**
  * Where a coordinate of a floor drawn at one size is on a floor of another.

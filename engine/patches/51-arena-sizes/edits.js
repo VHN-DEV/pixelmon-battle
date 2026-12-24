@@ -1,4 +1,4 @@
-// Edits of engine patch 51-arena-sizes (prelude.js): the arenas whose things had fixed places.
+// Edits of engine patch 51-arena-sizes (prelude.js): the arenas whose things had fixed places, and a move that needed walls close by.
 // Each find must occur exactly once (engine/build.js).
 module.exports = [
   // the Lumiose Conference: the ring, the shaft round it and the stands are all measured from the field's half sizes (made for 800 x 400
@@ -43,5 +43,10 @@ module.exports = [
   {
     find: 'of[[-5,-78,[24,112,206,300,392]],[s+5,s+78,[24,112,206,300,392]]])for(let P=0;',
     replace: 'of[[-5,-78],[s+5,s+78]].map(ends=>[...ends,[24,112,206,300,392].map(v=>pbAt(0,v)[1])]))for(let P=0;',
+  },
+  // Rapid Spin's bouncing kind: v counts its ticks
+  {
+    find: 'z=u||c?m0(P,w,g):w;u=Math.cos(z)*S,c=Math.sin(z)*S}if(e.x+=u',
+    replace: 'z=u||c?m0(P,w,i==="pinball"?g+v*PB_BOUNCE_TURN:g):w;u=Math.cos(z)*S,c=Math.sin(z)*S}if(e.x+=u',
   },
 ];
