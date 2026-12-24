@@ -1,6 +1,6 @@
 # Kế hoạch: sáu ý mới theo đúng thế giới Pokémon trong anime
 
-Lập ngày 24/12/2026, **chưa làm bước nào**. Tiếp nối [may-danh-thong-minh.md](may-danh-thong-minh.md) và [tuong-tac-he.md](tuong-tac-he.md).
+Lập ngày 24/12/2026, đang làm bước 1 (phần điện xong, còn Surf, Whirlpool và phục kích). Tiếp nối [may-danh-thong-minh.md](may-danh-thong-minh.md) và [tuong-tac-he.md](tuong-tac-he.md).
 
 ## 1. Nguyên tắc
 
@@ -14,7 +14,7 @@ Lập ngày 24/12/2026, **chưa làm bước nào**. Tiếp nối [may-danh-thon
 
 | Đề xuất ban đầu | Trong anime | Quyết định |
 |---|---|---|
-| Tính cách từng loài | Có. Infernape hóa cuồng khi Blaze bùng lên, Snorlax lười nhưng vào trận thì rất mạnh, Charizard từng ngủ giữa trận | Giữ. Không làm phần cãi lời huấn luyện viên |
+| Tính cách | Có. Infernape hóa cuồng khi Blaze bùng lên, Snorlax lười nhưng vào trận thì rất mạnh, Charizard từng ngủ giữa trận | Giữ. Không làm phần cãi lời huấn luyện viên |
 | Đỡ đòn thay đồng đội | Có. Chimchar tự lao ra chặn Fire Blast cho Turtwig (DP051) | Giữ, làm theo cảnh này |
 | Hai con đánh trúng cùng lúc thì đối thủ choáng | Không thấy. Anime cho hai chiêu **nhập làm một**: xoáy nước nhiễm điện của Pikachu và Piplup, giáp sét của Pikachu và Swellow (AG100) | **Đổi** thành chiêu kết hợp |
 | Đòn cận chiến không với tới con bay cao | Chỉ đúng một nửa. Pikachu vẫn nhảy lên đánh được Swanna, nhưng đòn rất nhẹ rồi bị hất rơi xuống (BW, trận Skyla) | **Đổi**: bay vọt lên trong chốc lát; con nhanh nhẹn vẫn nhảy tới được |
@@ -27,18 +27,18 @@ Lập ngày 24/12/2026, **chưa làm bước nào**. Tiếp nối [may-danh-thon
 
 **Vì sao làm trước:** nhỏ nhất, và đang là chỗ thiếu logic. Trong game điện đã truyền qua nước, nhưng con đang lặn ngay trong nước đó lại không hề hấn gì.
 
-- **Điện:** chiêu Điện đánh vào nước gần chỗ con đang lặn thì nó bị giật và phải trồi lên. Càng xa càng nhẹ, xa quá thì không sao. Mức tính vẫn là mức đang có của sân nước (chiêu Điện lên con ở dưới nước: 1,5 lần).
+- **Điện (xong 24/12/2026, luật cụ thể ở [tuong-tac-he.md](tuong-tac-he.md), bước 7):** chiêu Điện đánh vào nước gần chỗ con đang lặn thì nó bị giật và phải trồi lên. Càng xa càng nhẹ, xa quá thì không sao. Mức tính vẫn là mức đang có của sân nước (chiêu Điện lên con ở dưới nước: 1,5 lần).
 - **Surf và Whirlpool:** trúng con đang lặn và lôi nó lên. Phần này lấy từ game chính, chưa tìm được cảnh anime.
 - **Các chiêu khác:** vẫn hụt như hiện nay, trừ Earthquake.
 - **Phục kích:** Quagsire của Crasher Wake lần theo gợn sóng để ngắm Turtwig từ dưới nước rồi bắn (DP083). Con đang lặn sẽ bơi tới bên hông hoặc sau lưng đối thủ rồi mới trồi lên ra chiêu.
-- **Máy:** không lặn khi đối thủ có chiêu Điện sẵn sàng. Có chiêu Điện mà thấy bóng đối thủ dưới nước thì ưu tiên dùng.
-- **Hình:** tia sét lan trên mặt nước, bóng đen dưới nước giật mình, rồi con đó bật lên trong cột nước.
+- **Máy (xong):** không lặn khi đối thủ có chiêu Điện sẵn sàng. Thấy bóng đối thủ dưới nước thì dùng chiêu Điện hoặc động đất đang sẵn; không có thì chờ nó trồi lên, không phí chiêu.
+- **Hình (xong):** tia sét lan trên mặt nước, bóng đen dưới nước giật mình, rồi con đó bật lên trong cột nước.
 
 ### Bước 2. Tính cách
 
-Trong anime, tính cách vừa thuộc về loài vừa thuộc về từng con. Game không có từng con riêng nên tính cách đi theo loài.
+Trong anime, hai con cùng loài vẫn có thể khác tính nhau. Người dùng chốt: tính cách **ngẫu nhiên từng con**, không theo loài.
 
-| Tính cách | Cách đánh | Khi sắp gục | Ví dụ đã có nguồn |
+| Tính cách | Cách đánh | Khi sắp gục | Giống ai trong anime và Pokédex |
 |---|---|---|---|
 | Nóng nảy | Lao vào, ít thủ, bám con vừa đánh mình | Càng hung, không rút | Primeape, Gyarados (Pokédex) |
 | Kiêu hãnh | Đấu tay đôi, thích lấy thân đỡ và bắn tia đối đầu, ít trốn | Đứng lại đánh tới cùng | Lucario (Pokédex) |
@@ -48,7 +48,8 @@ Trong anime, tính cách vừa thuộc về loài vừa thuộc về từng con.
 | Nhút nhát | Giữ xa, trốn sớm | Chạy và nấp, bị dồn vào góc mới liều | Tra khi làm |
 
 - **Cách làm:** mỗi tính cách chỉ dịch các ngưỡng đã có trong `PB_WAYS`, `PB_WITS`, `PB_TEAM`. Không thêm bộ não thứ hai.
-- **Đợt đầu:** khoảng 60 loài quen mặt trong anime, mỗi loài ghi nguồn. Loài chưa xếp thì đánh như hiện nay.
+- **Bốc thăm:** mỗi con nhận một tính cách khi vào trận, theo số ngẫu nhiên của trận, và giữ nguyên tới hết trận.
+- **Cho người chơi biết:** vì nhìn loài không đoán được nữa, tính cách phải hiện ra ở bảng chọn Pokémon hoặc cạnh tên, bằng một biểu tượng nhỏ.
 - **Hình:** khi tâm trạng đổi thì hiện biểu tượng nhỏ kiểu anime trên đầu (gân nổi, giọt mồ hôi), khoảng một giây.
 - **Không làm:** cãi lời hay ngủ giữa trận như Charizard hồi đầu. Người chơi sẽ thấy khó chịu.
 
@@ -62,6 +63,14 @@ Cảnh gốc: Turtwig che cho Chimchar đang kiệt sức. Sau đó Chimchar t�
 - **Người chơi:** đồng đội do máy điều khiển cũng biết đỡ cho Pokémon của bạn.
 - **Hình:** lao vào giữa, quầng sáng chặn đòn (dùng lại `pbShrugOff`), chữ "PROTECTED!".
 - **Kiểm tra đầu tiên:** engine đánh theo mục tiêu chứ không theo vật cản, nên phải thử xem đổi mục tiêu giữa đường có làm hỏng chiêu nào không.
+
+### Bước 3b. Khiên xoáy (Counter Shield)
+
+Người dùng đã chọn làm. Cảnh gốc: trận với Fantina, Buizel nằm xoay tròn phun Water Gun, Chimchar xoay tròn phun Flamethrower, thành lá chắn quanh mình.
+
+- **Ai:** con có chiêu Nước hoặc Lửa dạng luồng đang sẵn sàng, và đủ nhỏ, nhanh để xoay người.
+- **Luật:** một cách trả lời đòn nữa trong `69-battle-wits`. Chặn hoặc gạt đòn bắn tới; đứng sát thì bị quất trúng, sát thương không vượt quá chính chiêu đó. Tốn chiêu và phải chờ hồi như thường.
+- **Hình:** các luồng nước hoặc lửa xoắn quanh thân, đòn tới văng ra ngoài.
 
 ### Bước 4. Chui xuống đất
 
@@ -96,11 +105,11 @@ Cảnh gốc: Turtwig che cho Chimchar đang kiệt sức. Sau đó Chimchar t�
 - Cho máy tự đấu, mỗi cặp hai lượt đổi bên, có và không có luật mới. Tỉ lệ thắng của nhóm được lợi (con biết lặn, con đào đất, con bay) không được lệch quá 5 điểm phần trăm. Độ dài trận không được đổi quá 10%.
 - Thử trên con nhỏ nhất và lớn nhất (Ribombee, Wailord), cả ba cỡ sân.
 
-## 5. Cần chốt trước khi làm
+## 5. Người dùng đã chốt (24/12/2026)
 
-1. **Chiêu kết hợp có cộng sát thương không?** Đề nghị: không. Trong game chính, hai chiêu Pledge (80 mỗi chiêu) nhập lại thành 150, cũng gần bằng tổng hai chiêu.
-2. **Tính cách theo loài hay ngẫu nhiên từng con?** Đề nghị: theo loài, để người chơi quen mặt là đoán được.
-3. **Thêm "khiên xoáy" (Counter Shield) không?** Ý này rất anime: Buizel và Chimchar nằm xoay tròn, phun nước hoặc lửa thành lá chắn quanh mình, chặn Hypnosis và gạt Dark Pulse (trận Fantina). Nếu có thì làm sau bước 3, là một cách trả lời đòn nữa cho máy.
+1. **Chiêu kết hợp không cộng sát thương:** bằng tổng hai chiêu, phần thưởng là hiệu ứng.
+2. **Tính cách ngẫu nhiên từng con**, không theo loài.
+3. **Có làm khiên xoáy**, sau bước 3.
 
 ## 6. Nguồn
 

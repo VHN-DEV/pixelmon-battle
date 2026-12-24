@@ -84,6 +84,10 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Tia điện đánh trượt vẫn rơi xuống nước cạnh mục tiêu: 1/6 giây sau, nó giật mục tiêu nếu con đó chưa ra khỏi nước. Cú đấm, cú cắn trượt thì không.
 - Pokémon đang bay hay lơ lửng không bị; hệ Đất, Volt Absorb, Lightning Rod theo luật sẵn có của game. Con khổng lồ chạm mép nước là bị, dù giữa thân ở chỗ khô.
 - Máy thích dùng chiêu Điện hơn khi mục tiêu đứng trong nước, trừ khi đồng đội của nó cũng đang đứng trong nước.
+- **Lặn không tránh được điện (thêm ngày 24/12/2026).** Trước đây con đang lặn trong hồ không hề hấn gì. Nay chiêu Điện đặc biệt đánh trúng nó như khi nó nổi (hồ vẫn tính 1,5 lần); điện lan từ con khác hoặc từ tia đánh trượt cũng tới nó, theo mức ở trên. Bóng nó loé vàng dưới nước, khoảng 1/4 giây sau nó bật lên trong cột nước.
+  - Không áp dụng: chiêu Điện đánh bằng thân (Thunder Punch), con lặn hệ Đất, và con trốn bằng chiêu Dig.
+  - Đối thủ đang tung chiêu Điện hoặc động đất thì không ai lặn xuống nữa.
+  - Máy: xem [may-danh-thong-minh.md](may-danh-thong-minh.md), phần trốn dưới nước.
 - Nước tính cho luật này: vũng của Surf, vũng do chiêu Nước khác để lại, bùn và sàn ướt đẫm (từ 30%), hồ của sân. Nước còn hay cạn tính theo nhịp trận đấu, không theo lúc vẽ, nên máy nào cũng ra kết quả giống nhau.
 
 **Bước 8. Thời tiết góp phần. Xong ngày 24/12/2026** (`weather.js` trong patch 57; đề xuất thứ hai người dùng chọn). Dùng thời tiết sẵn có của game. Đổi luật:

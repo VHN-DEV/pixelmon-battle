@@ -215,7 +215,8 @@ function pbStepsOf(b, f, foe, plan, gap) {
       away: [safe + 30, 0.8],
     }[name],
     hides = b.tick < f.ai.nextAttack - dives.lasts && (PB_KEEPS_AWAY.has(name) || way.isInDanger),
-    deep = hides && pbDeepSpot(b, f, foe, name === 'away' ? dives.away : dives.near);
+    isFound = foe.moves.some((move) => mu0(foe, move) && b.pbFindsDivers?.(move, f)), // (no hiding from that under the water)
+    deep = hides && !isFound && pbDeepSpot(b, f, foe, name === 'away' ? dives.away : dives.near);
   f.pbHides = !!deep; // (field.js: it dives there)
   if (hides && f.flying) f.flyT = Math.max(f.flyT, 30); // (else it comes down to rest its wings now and then: 31-flight)
   if (deep) return { x: (deep.x - f.x) / (deep.far || 1), y: (deep.y - f.y) / (deep.far || 1), k: runs.out };
@@ -244,8 +245,22 @@ function pbStepsOf(b, f, foe, plan, gap) {
   return { x: Math.cos(ang) * size, y: Math.sin(ang) * size, k };
 }
 
-/** Whether it is under the water, where only a quake reaches it. */
-const pbLiesLow = (f, foe) => !!f.underground && !(foe?.action && foe.actionIsMove && foe.lastMove?.quake);
+/** Whether it is under the water, out of reach of what its foe does: a quake or electricity finds it there (field.js, findsDivers). */
+const pbLiesLow = (f, foe) => !!f.underground && !(foe?.action && foe.actionIsMove && f.b.pbFindsDivers?.(foe.lastMove, f));
+
+/**
+ * Its foe is under the water, where the move it is about to use would go over it: it takes one that finds it there, the strongest it has
+ * ready, or else waits until that one comes up.
+ */
+function pbWaitsForDiver(b, f, foe) {
+  const { ai } = f;
+  if (!b.pbIsDiving?.(foe) || !(ai.plan.power > 0) || pbIsLed(b, f) || b.pbFindsDivers(ai.plan, foe)) return false;
+  const [finds] = f.moves
+    .filter((move) => b.pbFindsDivers(move, foe) && mu0(f, move) && !TI1(move, foe, f))
+    .sort((one, other) => other.power - one.power);
+  if (finds) ai.plan = finds;
+  return true;
+}
 
 /** Its steps under the water of a field while its foe strikes: on to where that is deep, away from it. */
 function pbSwimsUnder(b, f, foe) {

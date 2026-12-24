@@ -18,9 +18,10 @@ const ENGINE = {
   pbEnergyCost: () => 60,
   pbEnergyOf: (b, f) => f.energy,
   PB_ENERGY: { perTick: 10 / 60 },
+  pbIsLed: (b, f) => !f.seat.bot,
   pbGap: (f, foe) => Math.hypot(foe.x - f.x, foe.y - f.y),
 };
-const NAMES = 'PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbSwimsUnder, pbBreaksAway, pbWayTempts';
+const NAMES = 'PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts';
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 const move = (name, type, cat, range, more) => ({ name, type, cat, range, power: 90, cooldown: 200, ...more });
@@ -163,7 +164,10 @@ test('while its strong moves are on their wait, one that dives hides under deep 
   E.pbStepsOf(one.b, one.f, one.foe, CRUNCH, 90);
   assert.ok(!one.f.pbHides, 'but not when it is its turn');
   one.f.ai.nextAttack = 1100;
-  one.b.pbDives = () => false;
+  one.b.pbFindsDivers = () => true;
+  E.pbStepsOf(one.b, one.f, one.foe, CRUNCH, 90);
+  assert.ok(!one.f.pbHides, 'nor from a foe that has a move ready which finds it there');
+  Object.assign(one.b, { pbFindsDivers: () => false, pbDives: () => false });
   E.pbStepsOf(one.b, one.f, one.foe, TACKLE, 90);
   assert.ok(!one.f.pbHides);
 });
@@ -188,13 +192,28 @@ test('it chooses its move again once the strong one is back', () => {
   assert.equal(f.ai.nextAttack, 1000, 'and its turn is as before');
 });
 
-test('under the water it lies low while its foe strikes, but not under a quake', () => {
-  const f = { underground: true };
+test('under the water it lies low while its foe strikes, but not under a move that finds it there', () => {
+  const f = { underground: true, b: { pbFindsDivers: (one) => one.name === 'Earthquake' } };
   const strikes = (move) => ({ action: {}, actionIsMove: true, lastMove: move });
   assert.ok(E.pbLiesLow(f, strikes({ name: 'Stone Edge' })));
-  assert.ok(!E.pbLiesLow(f, strikes({ name: 'Earthquake', quake: true })));
-  assert.ok(E.pbLiesLow(f, { ...strikes({ name: 'Earthquake', quake: true }), action: null }), 'the quake is over');
+  assert.ok(!E.pbLiesLow(f, strikes({ name: 'Earthquake' })));
+  assert.ok(E.pbLiesLow(f, { ...strikes({ name: 'Earthquake' }), action: null }), 'the quake is over');
   assert.ok(!E.pbLiesLow({}, strikes({})));
+});
+
+test('it does not strike over one that is under the water: it takes a move that finds it there, or waits', () => {
+  const BOLT = move('Thunderbolt', 'electric', 'spec', [40, 200]);
+  const { b, f, foe } = duel({ moves: [CRUNCH, BOLT], ai: { plan: CRUNCH } });
+  Object.assign(b, { pbIsDiving: (one) => !!one.isUnder, pbFindsDivers: (one) => one.type === 'electric' });
+  assert.ok(!E.pbWaitsForDiver(b, f, foe), 'it is not under the water');
+  foe.isUnder = true;
+  assert.ok(E.pbWaitsForDiver(b, f, foe));
+  assert.equal(f.ai.plan, BOLT);
+  assert.ok(!E.pbWaitsForDiver(b, f, foe), 'now it strikes');
+  Object.assign(f, { ai: { plan: CRUNCH }, lastUsed: { Thunderbolt: 990 } });
+  assert.ok(E.pbWaitsForDiver(b, f, foe) && f.ai.plan === CRUNCH, 'nothing ready that finds it');
+  f.seat = { bot: false };
+  assert.ok(!E.pbWaitsForDiver(b, f, foe), 'the player says when');
 });
 
 test('one in danger likes a move that takes it out of sight', () => {

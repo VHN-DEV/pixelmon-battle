@@ -3,7 +3,8 @@
 // An Electric move that strikes a Pokémon with its feet in water, or comes down beside one there, runs on through that water, as far as
 // it is strong: along its channels, not over dry ground nor ice. Whoever else stands in it is struck as well, less the further off: a
 // partner too, as by Surf, but not the one that used the move; Ground types feel nothing (the engine's hit sees to that). What stands
-// in water takes more from the move itself. The rules are the same in every view.
+// in water takes more from the move itself. Who dives in a battle field's lake is no safer there: it reaches them as well, and drives them
+// up (pbShocksDivers; field.js, shockUp). The rules are the same in every view.
 
 const PB_SHOCK = {
   /** What stands in water takes so many times as much from an Electric move (the battle fields' lakes have their own: field-data.js). */
@@ -43,9 +44,15 @@ function pbWaterAt(b, x, y) {
   return flood?.covers(x, y) ? flood.holds(x, y) : (soak?.at(x, y) || 0) >= PB_SHOCK.soaked;
 }
 
-/** Where the feet of a Pokémon are in water, or null: a big one reaches it from further off. */
+/** Where the feet of a Pokémon are in water, or null: a big one reaches it from further off. One that dives in a lake is in it, too. */
 function pbFeetInWater(b, f) {
-  if (!f || f.underground || f.flying || !(aAt(f) || (f.z <= 2 && !f.hidden && !f.fainted && pbLakeAt(b, f.x, f.y)))) return null;
+  if (
+    !f ||
+    (f.underground && !b.pbIsDiving?.(f)) ||
+    f.flying ||
+    !(aAt(f) || (f.z <= 2 && !f.hidden && !f.fainted && pbLakeAt(b, f.x, f.y)))
+  )
+    return null;
   for (let n = 0; n < 9; n++) {
     const out = n ? f.radius * 0.6 : 0,
       spot = { x: f.x + Math.cos((n * Math.PI) / 4) * out, y: f.y + Math.sin((n * Math.PI) / 4) * out * 0.6 };
@@ -67,6 +74,17 @@ function pbWetTempts(user, target, move) {
   const { b, side } = user;
   if (!pbIsElectric(move) || !pbFeetInWater(b, target)) return 1;
   return b.fighters.some((f) => f && f !== user && f.side === side && pbFeetInWater(b, f)) ? 1 : PB_SHOCK.tempts;
+}
+
+/**
+ * Water hides nobody from electricity: while it strikes, those who dive in a lake count as above the water (the engine does so for a quake).
+ * @returns {(() => void) | null} puts those under again whom it has not brought up
+ */
+function pbShocksDivers(b, move, user) {
+  const divers = pbIsElectric(move) ? b.fighters.filter((f) => f && f !== user && f.underground && b.pbIsDiving?.(f)) : [];
+  if (!divers.length) return null;
+  for (const f of divers) f.underground = false;
+  return () => divers.forEach((f) => (f.underground = b.pbIsDiving(f)));
 }
 
 /** An Electric move strikes a Pokémon, or goes past it: the first time it meets water in one use, it runs through that. */
@@ -171,7 +189,8 @@ class PbCurrent {
   }
 
   strike(f, { x, y, far, from }) {
-    const { b, user, move } = this;
+    const { b, user, move } = this,
+      putUnder = pbShocksDivers(b, move, user);
     this.felt.add(f);
     b.hit(
       user,
@@ -188,6 +207,7 @@ class PbCurrent {
         spreadEcho: true, // (in Doubles it strikes a partner as well, and is not passed on again)
       },
     );
+    putUnder?.();
   }
 
   /** Sparks leap off the water where it has come to. */

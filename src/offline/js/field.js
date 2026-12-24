@@ -71,6 +71,12 @@ const IMPACT_PER_SPLASH = 18;
 /** Fire playing on water gives off a puff of steam this often, ticks. */
 const STEAM_EVERY_TICKS = 5;
 const SPARKLE_COUNT = 260;
+/** The attacks that find a diver under the water: a quake (the engine's rule), and electricity (engine patch 57-elements, shock.js), but for
+ *  a fist full of it, and for Ground types. */
+const QUAKES = new Set(['Earthquake', 'Magnitude']);
+const findsDivers = (move, f) => !!move && (QUAKES.has(move.name) || (move.type === 'electric' && move.cat === 'spec' && move.power > 0 && !f.types?.includes('ground')));
+/** One it finds there shows through the water in these colours by turns, two ticks each, for so many ticks; then it bursts out. */
+const SHOCKED_DIVER = { colours: ['rgba(255, 236, 110, 0.9)', 'rgba(24, 40, 78, 0.9)'], ticks: 14 };
 /** A move that shocks many times (Thunderbolt) draws its arcs on the water this often at most, ticks. */
 const SHOCK_GAP_TICKS = 12;
 /** At most one sound of a kind this often, ticks. */
@@ -511,7 +517,8 @@ class BattleField {
     const { b } = this, overWater = this.grid.at(f.x, f.y) === GROUND.WATER, inWater = f.z <= AIRBORNE_Z && overWater, depth = this.grid.depthAt(f.x, f.y);
     if (state.dive) {
       const { owner, ownerAction, minUntil, move } = state.dive, attackOver = owner && b.tick >= minUntil && owner.action !== ownerAction;
-      const tooShallow = depth < RULES.diveMinDepthPx / 2;
+      const tooShallow = depth < RULES.diveMinDepthPx / 2, { colours } = SHOCKED_DIVER;
+      if (state.dive.isShocked) state.tint = colours[(b.tick >> 1) % colours.length];
       if (b.tick >= state.dive.until || attackOver || tooShallow || (f.action ?? null) !== move || !inWater || f.frozen > 0) this.endDive(f, state, true);
       else if (b.tick % 9 === 0) this.liquid?.press(f.x + (Math.random() - 0.5) * f.radius, f.y + (Math.random() - 0.5) * 6, 5, -0.9);   // (its bubbles)
       return;
@@ -519,6 +526,7 @@ class BattleField {
     if (state.plunge) return this.plungeOn(f, state, inWater, overWater);
     if (!traits.dives || traits.runs || !overWater || depth < RULES.diveMinDepthPx || f.action || f.frozen > 0 || b.tick < (state.diveReadyAt || 0)) return;
     if (!inWater && !f.flying) return;
+    if (b.fighters.some(foe => foe && foe.side !== f.side && foe.action && foe.actionIsMove && findsDivers(foe.lastMove, f))) return;   // (no way out of that)
     const attacker = this.attackerOf(f);
     if (!attacker && (b.phase !== 'fight' || (!f.pbHides && Math.random() >= RULES.roamDiveChance))) return;   // (now and then it dives of its own accord, or to hide: patch 77)
     if (inWater) return this.startDive(f, state, attacker, false);
@@ -559,7 +567,8 @@ class BattleField {
   /** Back up from a dive: bursting out of the water in a column of spray, or quietly when it left the field. */
   endDive(f, state, burst) {
     if (!state.dive) return;
-    const { fromAir } = state.dive;
+    const { fromAir, isShocked } = state.dive;
+    if (isShocked) state.tint = undefined;
     state.dive = null;
     state.diveReadyAt = this.b.tick + RULES.diveCooldownTicks;
     f.underground = false;
@@ -568,6 +577,15 @@ class BattleField {
     this.liquid?.splash(f.x, f.y, this.splashOf(f) * 1.5, 'leap');
     this.b.shakeAdd?.(0.15);
     if (fromAir && !f.action) f.setFlying?.(true);
+  }
+
+  /** Electricity has found one under the water: it lights up there, and out it comes. */
+  shockUp(f) {
+    const { dive } = this.stateOf(f), { b } = this;
+    if (!dive || dive.isShocked) return;
+    Object.assign(dive, { isShocked: true, until: b.tick + SHOCKED_DIVER.ticks });
+    this.liquid?.splash(f.x, f.y, this.splashOf(f) * 0.7, 'dip');
+    b.text?.(f.x, f.y + 34, 'THE WATER CARRIED THE SHOCK!', { kind: 'status', color: '#ffe63c', life: 50 });   // (below: the damage stands above it)
   }
 
   /** What the floor does to whoever stands on it: grass heals Grass types (its fires are engine patch 57's: hookGround). */
@@ -593,6 +611,7 @@ class BattleField {
         this.touchGround(target.x, target.y, landingRadius(move), move.type);
         this.air?.answer(move.type);
         if (target.z <= AIRBORNE_Z) this.stirByHit(attacker, target, move);
+        if (move.type === 'electric') this.shockUp(target);
       }
       return result;
     };
@@ -628,6 +647,8 @@ class BattleField {
     // Electricity runs through the lake (patch 57-elements, shock.js): where that is, and how it looks where a move comes down in it.
     b.pbLakeAt = (x, y) => (this.grid.gone ? null : this.grid.at(x, y) === GROUND.WATER);
     b.pbDives = f => { const { dives, runs } = traitsOf(f); return dives && !runs && b.tick >= (this.stateOf(f).diveReadyAt || 0); };   // (who can hide in it now: patch 77-ways-of-fighting)
+    b.pbIsDiving = f => !!this.stateOf(f).dive;
+    b.pbFindsDivers = findsDivers;
     b.pbShockLake = (x, y, power) => this.liquid?.shock(x, y, power);
     // Fire on grass (or a deck's planks) is the engine's (patch 57-elements, blaze.js); what has burnt is scorched earth from then on, under its ash.
     b.pbGrowsAt = (x, y) => !this.grid.gone && BURNS.has(this.grid.at(x, y));

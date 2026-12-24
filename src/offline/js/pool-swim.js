@@ -9,7 +9,7 @@ import { deepAt, roomBeside } from '/offline/js/pool-plan.js';
 
 /** How many times its walking step one swims, afloat and under the water, and how fast it gathers way and loses it again, a tick. */
 const SWIM = { afloat: 2, under: 9, ease: 0.16 };
-/** One under the water that is not going anywhere (its steps under `idle`, px a tick) circles its foe this fast, px a tick. */
+/** One under the water that is not going anywhere (its steps under `idle`, px a tick), and has not just been struck, circles its foe this fast, px a tick. */
 const CIRCLING = { idle: 0.5, speed: 8 };
 /** A diver stays where the water is this deep, px from the shore: in less it would come up (field-data.js: diveMinDepthPx). */
 const DIVER_DEPTH = 16;
@@ -38,7 +38,7 @@ export class PoolSwimmers {
   swim(fighter, isUnder, isFinned) {
     const way = this.ways.get(fighter) ?? { x: 0, y: 0, side: Math.random() < 0.5 ? -1 : 1 }, times = (isUnder ? SWIM.under : SWIM.afloat) - 1;
     let x = (fighter.mvx || 0) * times, y = (fighter.mvy || 0) * times;
-    if (isUnder && Math.hypot(fighter.mvx || 0, fighter.mvy || 0) < CIRCLING.idle && !this.isSteered(fighter)) {
+    if (isUnder && Math.hypot(fighter.mvx || 0, fighter.mvy || 0) < CIRCLING.idle && !(fighter.stagger > 0) && !this.isSteered(fighter)) {
       const { foe } = this.foeOf(fighter), dx = foe.x - fighter.x, dy = (foe.y - fighter.y) / SLANT, away = Math.hypot(dx, dy) || 1;
       x = (-dy / away) * CIRCLING.speed * way.side; y = (dx / away) * CIRCLING.speed * way.side * SLANT;
     }

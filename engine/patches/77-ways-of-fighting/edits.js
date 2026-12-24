@@ -13,6 +13,8 @@ module.exports = [
   },
   { find: 'function aIt(a,e,s){if(e.megaing)return;', replace: 'function aIt(a,e,s){if(e.megaing||s?.bot&&pbLiesLow(e,e.opp))return;' },
   { find: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)', replace: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)*pbWayTempts(a,t,c)' },
+  // It does not strike at one under the water with a move that goes over it there.
+  { find: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&!pbWaitsForDiver(e,a,s)&&pbStrikesNow(e,a,s)){' },
   // The player's Pokémon that waits for an order has no moves while the engine leads it (MIt): its steps go by those it knows.
   { find: 'e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i}', replace: 'e.pbMoves=i;e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i,e.pbMoves=null}' },
 ];

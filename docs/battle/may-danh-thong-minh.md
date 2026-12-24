@@ -89,7 +89,7 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 
 **Lẩn trốn.** Con đang giữ khoảng cách hoặc đang lép vế còn biết trốn:
 
-- **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên. Riêng Earthquake và các chiêu động đất vẫn đánh trúng dưới nước nên nó không nằm yên. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
+- **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên. Riêng động đất (Earthquake, Magnitude) và chiêu Điện đặc biệt vẫn đánh trúng dưới nước, nên nó không nằm yên, và không lặn để trốn khi đối thủ đang có sẵn chiêu như vậy. Ngược lại, thấy đối thủ ở dưới nước thì máy đổi sang chiêu đánh trúng được dưới đó; không có thì chờ con kia trồi lên rồi mới ra chiêu. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
 - **Dưới đất, trên không, trong bóng tối:** lúc lép vế nó chuộng Dig, Fly, Bounce, Phantom Force, Shadow Force hơn 1,7 lần.
 - **Đang bay** thì không tự đáp xuống nghỉ cánh.
 
