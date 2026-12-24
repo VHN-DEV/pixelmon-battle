@@ -1804,6 +1804,9 @@ function moveDetails(m) {
   const found = ks => { for (const k of ks) { const f = INFO[k].pool.find(x => x.name === m.name); if (f) return f; } };
   return showMoveCard($('battle'), found(game.teams[0].mons) || found(ALL), m);   // (its own reach and cooldown first)
 }
+// A move dragged from its button: the way it points on the floor, an angle (the 3D camera turns it, as it does the stick's), and that way shown there
+const aimOf = ({ dx, dy }) => { const { x, y } = game.render?.steerDir?.(dx, dy) || { x: dx, y: dy }; return Math.atan2(y, x); };
+const showAim = m => game.E.canAim(m) ? drag => game?.E.showAim(game.b, game.b.fighters[seatOf(game)], m.name, drag && aimOf(drag)) : undefined;
 // Aim, as the site's (app.js Kr): auto (the nearest foe) → each foe still up in turn → auto
 const AIM_COL = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a', '#ff9fe0', '#b78bff'];
 function cycleAim(g, s) {
@@ -1823,7 +1826,7 @@ function drawMovesMulti(g) {
       if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
       const btn = moveButton(m);
       const now = () => E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name) || m;
-      onTapOrHold(btn, () => send({ kind: 'move', name: m.name, slot: s, ...now().called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} }), () => moveDetails(now()));
+      onTapOrHold(btn, drag => send({ kind: 'move', name: m.name, slot: s, ...drag ? { aim: aimOf(drag) } : now().called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} }), () => moveDetails(now()), showAim(m));
       return btn;
     }));
     row.append(head, grid); box.replaceChildren(row);
@@ -1854,7 +1857,7 @@ function drawControls(g) {
     // pressing a move that is already called cancels it, as on the site
     $('moves').replaceChildren(...st.length ? st.map(m => {
       const btn = moveButton(m), now = () => game?.st?.find(x => x.name === m.name) || m;
-      onTapOrHold(btn, () => send({ kind: 'move', name: m.name, ...now().called ? { cancel: true } : {} }), () => moveDetails(now()));
+      onTapOrHold(btn, drag => send({ kind: 'move', name: m.name, ...drag ? { aim: aimOf(drag) } : now().called ? { cancel: true } : {} }), () => moveDetails(now()), showAim(m));
       return btn;
     })
       : Array.from({ length: 4 }, () => { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }));

@@ -31,7 +31,7 @@ function pbDangerTo(b, f) {
   for (const user of b.fighters) {
     if (!user?.action || !user.actionIsMove || user.side === f.side) continue;
     const move = pbOrbMove(user);
-    if (pbFliesLow(move) && !user.melee && user.opp === f) return { user, move };
+    if (pbFliesLow(move) && !user.melee && pbTargetOf(user) === f) return { user, move };
     if (move.name !== 'Surf') continue;
     const frost = b.pbWaves?.find((one) => one.user === user && !one.wave.dead && !one.S.ice);
     if (frost?.placeOf(f.x, f.y).ahead > 0) return { user, move, wave: frost.wave.wave14 };

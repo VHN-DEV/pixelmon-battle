@@ -15,6 +15,7 @@ const ENGINE = {
   PB_BODY_LENGTHS: ['x', 'y', 'z', 'radius', 'bodyH'],
   pbSpace: 1,
   pbInSpace: (_, k, run) => run(),
+  pbTargetOf: (f) => f.opp,
   pbCellHash: () => 0.5,
   pbCratePuff: () => ({}),
   pbWeatherNow: () => ({ lights: 1 }),

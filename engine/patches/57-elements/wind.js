@@ -78,7 +78,7 @@ class PbGale {
   /** While the move is still on its way its draught is felt already: flames bend, water ripples. Never over yet. */
   bend() {
     const { b, user, strength } = this;
-    this.aim(user.opp || user);
+    this.aim(pbTargetOf(user) || user);
     for (const fire of b.pbBlaze?.fires || [])
       if (this.reaches(fire, 0)) fire.wind = { x: Math.cos(this.angle) * strength * 0.6, at: b.tick };
     this.ruffle(0);

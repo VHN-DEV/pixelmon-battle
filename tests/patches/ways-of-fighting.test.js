@@ -13,6 +13,7 @@ globalThis.rkWalkK = () => 1;
 const ENGINE = {
   Io: (type, types) => ({ 'water>fire': 2, 'fire>water': 0.5 })[`${type}>${types[0]}`] ?? 1,
   TI1: () => false,
+  pbTargetOf: (f) => f.opp,
   mu0: (f, move) => f.b.tick - (f.lastUsed[move.name] ?? -1e9) >= move.cooldown && (f.energy ?? 60) >= 60,
   t1s: (f, cat) => f.st[cat === 'phys' ? 'atk' : 'spa'],
   xGa: (b, f) => f.seat,

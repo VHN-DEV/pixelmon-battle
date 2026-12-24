@@ -13,6 +13,7 @@ const ENGINE = {
   Np5: (move) => move.name !== 'Earthquake',
   Io: (type, types) => ({ 'fire>water': 0.5, 'normal>ghost': 0 })[`${type}>${types[0]}`] ?? 1,
   TI1: () => false,
+  pbTargetOf: (f) => f.opp,
   LE0: (b, f, move) => b.tick - (f.lastUsed[move.name] ?? -1e9) >= (move.cooldown || 0),
   xGa: (b, f) => b.seats.get(f),
   t1s: null,

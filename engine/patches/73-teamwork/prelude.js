@@ -46,7 +46,7 @@ const pbHpLeft = (f) => f.hp / f.maxHp;
 
 /** Whether its partner is about to fell this foe without it. */
 const pbFallsAnyway = (mate, foe) =>
-  !!mate.action && mate.actionIsMove && mate.lastMove.power > 0 && mate.opp === foe && pbHpLeft(foe) < PB_TEAM.falls;
+  !!mate.action && mate.actionIsMove && mate.lastMove.power > 0 && pbTargetOf(mate) === foe && pbHpLeft(foe) < PB_TEAM.falls;
 
 /** Asleep, frozen or out of breath: it can do nothing for a while. */
 const pbIsStuck = (b, f) => f.status === 'slp' || f.frozen > 0 || f.rechargeUntil > b.tick;
@@ -106,7 +106,7 @@ function pbStrikesNow(b, f, foe) {
   const { ai } = f,
     mate = pbMateOf(b, f);
   if (b.tick >= ai.nextAttack) return true;
-  if (!mate?.action || !mate.actionIsMove || !(mate.lastMove.power > 0) || mate.opp !== foe) return false;
+  if (!mate?.action || !mate.actionIsMove || !(mate.lastMove.power > 0) || pbTargetOf(mate) !== foe) return false;
   if (pbIsLed(b, f) || ai.pbJoins === mate.action) return false;
   ai.pbJoins = mate.action; // (it decides once for each attack of its partner's)
   const [least, most] = ai.plan.range,

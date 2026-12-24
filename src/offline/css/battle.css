@@ -95,7 +95,7 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
   padding: 10px 12px; border-left: 5px solid var(--tc); border-radius: 10px; background: rgba(14, 16, 32, .94); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); font-size: 13px; line-height: 1.35; pointer-events: none; }
 .movecard .nm { font-size: 17px; font-weight: 800; }
 .movecard .meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: #b9c0da; } .movecard .mt { font-weight: 700; color: color-mix(in srgb, var(--tc) 70%, #fff); }
-.movecard .now { color: var(--sel, #d6f531); font-weight: 700; }
+.movecard .now { color: var(--sel, #d6f531); font-weight: 700; } .movecard .aimtip { color: #b9c0da; font-size: 12px; }
 .lefty .movecard { right: auto; left: calc(var(--notch-left) + 246 * var(--b)); }
 @media (orientation: portrait) and (max-width: 700px) { .movecard { right: 12px; bottom: calc(var(--notch-bottom) + 224 * var(--b)); } .lefty .movecard { left: 12px; } }
 

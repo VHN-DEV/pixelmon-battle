@@ -1,13 +1,13 @@
 // The controls that lie over the arena (src/offline/css/battle.css), for every page that has battles: how large they are on this screen and
-// what of the arena they cover, what the player sets of them (kept in this browser), and a move held down for its details.
+// what of the arena they cover, what the player sets of them (kept in this browser), a move held down for its details or dragged to aim it.
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const TEXT = {
   vi: { full: '⛶ Toàn màn hình', small: '⛶ Thu nhỏ', iphone: 'iPhone: bấm Chia sẻ → Thêm vào MH chính, rồi mở từ đó để chơi toàn màn hình.',
     size: 'Cỡ nút', fade: 'Độ đậm', onRight: '⇄ Chiêu bên phải', onLeft: '⇄ Chiêu bên trái',
-    cooldown: 'Hồi chiêu', energy: n => `⚡${n} năng lượng`, left: n => `còn ${n} lượt`, use: (move, cost) => `Dùng ${move}` + (cost != null ? `, tốn ${cost} năng lượng` : '') },
+    cooldown: 'Hồi chiêu', aim: 'Kéo nút để ngắm hướng đánh', energy: n => `⚡${n} năng lượng`, left: n => `còn ${n} lượt`, use: (move, cost) => `Dùng ${move}` + (cost != null ? `, tốn ${cost} năng lượng` : '') },
   en: { full: '⛶ Full screen', small: '⛶ Exit full screen', iphone: 'iPhone: tap Share → Add to Home Screen, then open it from there to play full screen.',
     size: 'Button size', fade: 'Opacity', onRight: '⇄ Moves on the right', onLeft: '⇄ Moves on the left',
-    cooldown: 'Cooldown', energy: n => `⚡${n} energy`, left: n => `${n} use${n === 1 ? '' : 's'} left`, use: (move, cost) => `Use ${move}` + (cost != null ? `, takes ${cost} energy` : '') },
+    cooldown: 'Cooldown', aim: 'Drag the button to aim', energy: n => `⚡${n} energy`, left: n => `${n} use${n === 1 ? '' : 's'} left`, use: (move, cost) => `Use ${move}` + (cost != null ? `, takes ${cost} energy` : '') },
 }[document.documentElement.lang === 'vi' ? 'vi' : 'en'];
 
 // ---- what the player sets: size and fade, shares of the plan's; isLeft: the moves are under the left thumb, the stick under the right
@@ -74,26 +74,38 @@ export function addMenu(button, menu, { onChange, toast }) {
   return toggle;
 }
 
-// ---- a move: a tap uses it as the finger is lifted, held down it shows its details for as long as it is held (and is not used)
-const HOLD_MS = 350;
+// ---- a move: a tap uses it as the finger is lifted, held down it shows its details for as long as it is held (and is not used); dragged, it is
+// aimed the way the finger goes and used as that is lifted, or left alone if it has come back to where it was
+const HOLD_MS = 350, AIM_PX = 24;
 /**
  * @param {HTMLElement} button  recharging, it is aria-disabled, not disabled: a tap does nothing then, its details can still be read
- * @param {() => void} use
+ * @param {(drag?: { dx: number, dy: number }) => void} use  drag: the way it is aimed, css px on the screen
  * @param {() => HTMLElement} details  makes the card to show
+ * @param {(drag: { dx: number, dy: number } | null) => void} [showAim]  null: no longer; left out for a move that cannot be aimed
  */
-export function onTapOrHold(button, use, details) {
-  const useIfReady = () => { if (button.getAttribute('aria-disabled') !== 'true') use(); };
+export function onTapOrHold(button, use, details, showAim) {
+  const isReady = () => button.getAttribute('aria-disabled') !== 'true', useIfReady = drag => { if (isReady()) use(drag); };
   button.onpointerdown = e => {
     if (e.button > 0) return;
     e.preventDefault();
-    let card = null;
-    const timer = setTimeout(() => { card = details(); }, HOLD_MS), until = new AbortController();
+    let card = null, isAiming = false, drag = null;
+    const timer = setTimeout(() => { card = details(); if (showAim) card.append(el('span', 'aimtip', TEXT.aim)); }, HOLD_MS), until = new AbortController();
     // (on the window: the button may be gone by then, for a Pokémon that has left)
     const end = up => {
       if (up.pointerId !== e.pointerId) return;
       until.abort(); clearTimeout(timer);
-      if (card) card.remove(); else if (up.type === 'pointerup') useIfReady();
+      if (isAiming) showAim(null);
+      if (card) card.remove(); else if (up.type === 'pointerup' && (drag || !isAiming)) useIfReady(drag || undefined);
     };
+    const move = to => {
+      if (to.pointerId !== e.pointerId) return;
+      const dx = to.clientX - e.clientX, dy = to.clientY - e.clientY, isFar = Math.hypot(dx, dy) >= AIM_PX;
+      if (!isAiming && !(isFar && isReady())) return;
+      isAiming = true; clearTimeout(timer); card?.remove(); card = null;
+      drag = isFar ? { dx, dy } : null;
+      showAim(drag);
+    };
+    if (showAim) addEventListener('pointermove', move, { signal: until.signal });
     for (const type of ['pointerup', 'pointercancel']) addEventListener(type, end, { signal: until.signal });
   };
   button.onclick = e => { if (!e.detail) useIfReady(); };   // (a key)

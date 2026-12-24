@@ -229,7 +229,7 @@ function pbStepsOf(b, f, foe, plan, gap) {
     off = (gap - wants) / 25,
     isIn = off > 0,
     radial = Math.max(-1, Math.min(1, off)),
-    isUnderFire = foe.action && foe.actionIsMove && foe.opp === f && !foe.melee,
+    isUnderFire = foe.action && foe.actionIsMove && pbTargetOf(foe) === f && !foe.melee,
     // on its way in under fire it runs zigzag, else it circles to the side with more room
     side = isIn && isUnderFire ? Math.sign(Math.sin(b.tick * 0.16)) || 1 : -pbRoomierSide(b, f, foe),
     across = isIn && isUnderFire ? 0.8 : circles * (1 - 0.6 * Math.abs(radial)),

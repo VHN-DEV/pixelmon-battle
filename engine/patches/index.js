@@ -598,4 +598,11 @@ module.exports = [
     prelude: [fileOf('77-ways-of-fighting', 'prelude.js'), fileOf('77-ways-of-fighting', 'ambush.js')],
     edits: require('./77-ways-of-fighting/edits'),
   },
+  {
+    name: '78-aimed-moves',
+    summary:
+      'The player aims a move by dragging from its button: it goes that way at once, strikes who is there or gets in the way, or the ground at the end of its reach; the way is shown on the floor meanwhile, and the computer does not flinch from a move that is aimed past it.',
+    prelude: [fileOf('78-aimed-moves', 'prelude.js')],
+    edits: require('./78-aimed-moves/edits'),
+  },
 ];

@@ -18,6 +18,7 @@ const ENGINE = {
   PB_SOAK: { shields: 3 },
   pbSoakFloor() {},
   pbShockWater() {},
+  pbTargetOf: (f) => f.opp,
   pbRaiseWall() {},
   PB_FIRE_UP: { x: 0, y: -1 },
   pbPacked: () => 0,

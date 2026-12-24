@@ -16,6 +16,7 @@ const ENGINE = {
   O: ({ x, y }) => ({ x, y }),
   Io: (type, types) => ({ 'electric>ground': 0 })[`${type}>${types[0]}`] ?? 1,
   TI1: () => false,
+  pbTargetOf: (f) => f.opp,
   LE0: () => true,
   mu0: () => true,
   pbGap: (f, foe) => Math.hypot(foe.x - f.x, foe.y - f.y),

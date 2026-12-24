@@ -1,6 +1,6 @@
 // The battle screen (src/offline/css/battle.css, body.fullstage), in headless Chrome at the three sizes it is made for: a phone sideways, a
 // phone upright, a computer. The arena fills the screen, every button is on it, none covers another, whatever size and side the player sets;
-// on a phone one thumb steers while the other uses a move, and a move held down shows its details.
+// on a phone one thumb steers while the other uses a move, a move held down shows its details, and one dragged is aimed that way.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -188,7 +188,7 @@ for (const { format, leastButtons } of FORMATS)
     }
   });
 
-test('one thumb steers while the other uses a move, and a move held down shows its details', { timeout: 300_000 }, async () => {
+test('one thumb steers while the other uses a move, held down for its details, dragged to aim it', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
   try {
@@ -234,6 +234,24 @@ test('one thumb steers while the other uses a move, and a move held down shows i
     await touch('touchStart', [{ ...move, id: 4 }]);
     await touch('touchEnd', []);
     assert.deepStrictEqual(await seen(), { card: false, used: true }, 'tapped');
+
+    // dragged it shows on the floor where it would go, and goes there; brought back to where it was it is not used
+    const drag = async (...spots) => {
+      await page.evaluate(`(() => {
+        const [mine] = window.__game.b.fighters;
+        for (const name in mine.lastUsed) mine.lastUsed[name] = -1e9; // (nothing recharges)
+        asked.length = 0;
+        document.querySelector('#moves .move').setAttribute('aria-disabled', 'false');
+      })()`);
+      await touch('touchStart', [{ ...move, id: 5 }]);
+      for (const [dx, dy] of spots) await touch('touchMove', [{ x: move.x + dx, y: move.y + dy, id: 5 }]);
+      await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))'); // (Chrome hands a drag over by the frame)
+      const isShown = await page.evaluate('!!window.__game.b.pbAimShown');
+      await touch('touchEnd', []);
+      return { isShown, aims: await page.evaluate("asked.filter(({ kind }) => kind === 'move').map(({ aim }) => aim)") };
+    };
+    assert.deepStrictEqual(await drag([0, -20], [0, -60]), { isShown: true, aims: [-Math.PI / 2] }, 'dragged up');
+    assert.deepStrictEqual(await drag([-60, 0], [-2, 0]), { isShown: false, aims: [] }, 'dragged and brought back');
     assert.deepStrictEqual(page.pageErrors, []);
   } finally {
     await chrome.close();

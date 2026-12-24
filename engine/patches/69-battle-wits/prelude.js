@@ -90,7 +90,7 @@ const pbFiresAfter = (move) => move.windup ?? Gp5[move.name] ?? PB_WITS.fires;
 function pbAttackOn(b, f) {
   for (const user of b.fighters) {
     const move = user?.lastMove;
-    if (!user?.action || !user.actionIsMove || user.opp !== f || user.side === f.side || !(move?.power > 0)) continue;
+    if (!user?.action || !user.actionIsMove || pbTargetOf(user) !== f || user.side === f.side || !(move?.power > 0)) continue;
     return { user, move, action: user.action, began: user.lastUsed[move.name] };
   }
 }

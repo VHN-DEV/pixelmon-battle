@@ -126,7 +126,7 @@ const pbLightKnockback = (weight) => (weight > 0 && PB_LIGHT_KNOCKBACK.find(([kg
  * somewhere else. So a fighter whose own beam slopes away from its foe keeps facing the foe over the ground.
  */
 function pbFacing(f, angle) {
-  const foe = f.opp;
+  const foe = pbTargetOf(f);
   if (!foe || !f.b.beams?.some((beam) => beam.alive && beam.owner === f && beam.ang === angle)) return angle;
   const ground = Math.atan2(foe.y - f.y, foe.x - f.x);
   return Math.cos(angle - ground) < Math.cos(Math.PI / 8) ? ground : angle;

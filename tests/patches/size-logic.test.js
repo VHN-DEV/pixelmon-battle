@@ -21,6 +21,7 @@ const size = vm.runInNewContext(
   ]
     .map((file) => read(`engine/patches/${file}`))
     .join('\n') + `; ({ ${NAMES} })`,
+  { pbTargetOf: (f) => f.opp }, // (patch 78)
 );
 const roster = JSON.parse(read('public/roster.json'));
 const adventure = Object.values(JSON.parse(read('public/adventure/species.json')));
