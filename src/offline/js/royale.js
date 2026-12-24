@@ -1,4 +1,4 @@
-import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
+import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
 import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, rankedKey, canAim, showAim, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -212,6 +212,7 @@ function drawControls() {
     }));
   }
   list.forEach((m, i) => paintMove($('moves').children[i], m));
+  shakeOnHits(b.fighters[my.fi]);
   drawMega();
   [...$('bench').children].forEach((bt, i) => {
     const f = my.mons[i], hp = Math.max(0, f.hp / f.maxHp);

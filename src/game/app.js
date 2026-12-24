@@ -121,7 +121,7 @@ import { moveIn, moveNow, moveNotice, onOldAddress, justMoved } from './move.js'
 import { openWiki, WIKI_TOPICS } from './wiki.js';
 import { gimmickForm, GMAX_ATTACKS } from '/shared/gmax.js';
 import { SKINS, SKIN_MARK, skinOf } from './skins.js';
-import { onTapOrHold, showMoveCard } from '/offline/js/battle-controls.js';
+import { onTapOrHold, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
 import { openBattleScreen } from '/offline/js/adventure-battle.js';
 // On the new address, a page opened by the move (#move=code) claims the moved data and reloads; any other page goes on at once.
 await moveIn();
@@ -9050,6 +9050,7 @@ function renderControls() {
     sideState = battle.rk.sides[match.side],
     activeFighter = battle.fighters[match.side],
     wantedSwitch = match.wantSwitch ?? sideState.wantSwitch;
+  shakeOnHits(activeFighter);
   (byId('bench').classList.toggle('choosing', !!sideState.choosing),
     benchWait(match.E.switchReady?.(battle, match.side) ?? 1),
     [...byId('bench').children].forEach((button, index) => {

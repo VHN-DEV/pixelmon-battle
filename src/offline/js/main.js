@@ -32,7 +32,7 @@ import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
 import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
-import { LIGHT, TC, addMenu, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
+import { LIGHT, TC, addMenu, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
 import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
@@ -1247,6 +1247,7 @@ async function startBattle() {
     g.audio.update();
     g.render();
     drawControls(g);
+    shakeOnHits(b.fighters[seatOf(g)]);
     const out = fmt === 'ffa' && !b.done && b.royale?.out?.includes(0);   // (Free-for-all: your last fighter down, the others play on)
     if ((b.done && g.post > 150 || out) && $('result').hidden) showResult(b.done && won(g));
     requestAnimationFrame(loop);

@@ -3,20 +3,21 @@
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const TEXT = {
   vi: { full: '⛶ Toàn màn hình', small: '⛶ Thu nhỏ', iphone: 'iPhone: bấm Chia sẻ → Thêm vào MH chính, rồi mở từ đó để chơi toàn màn hình.',
-    size: 'Cỡ nút', fade: 'Độ đậm', onRight: '⇄ Chiêu bên phải', onLeft: '⇄ Chiêu bên trái',
+    size: 'Cỡ nút', fade: 'Độ đậm', onRight: '⇄ Chiêu bên phải', onLeft: '⇄ Chiêu bên trái', shakes: '📳 Rung: bật', still: '📳 Rung: tắt',
     cooldown: 'Hồi chiêu', aim: 'Kéo nút để ngắm hướng đánh', energy: n => `⚡${n} năng lượng`, left: n => `còn ${n} lượt`, use: (move, cost) => `Dùng ${move}` + (cost != null ? `, tốn ${cost} năng lượng` : '') },
   en: { full: '⛶ Full screen', small: '⛶ Exit full screen', iphone: 'iPhone: tap Share → Add to Home Screen, then open it from there to play full screen.',
-    size: 'Button size', fade: 'Opacity', onRight: '⇄ Moves on the right', onLeft: '⇄ Moves on the left',
+    size: 'Button size', fade: 'Opacity', onRight: '⇄ Moves on the right', onLeft: '⇄ Moves on the left', shakes: '📳 Vibration: on', still: '📳 Vibration: off',
     cooldown: 'Cooldown', aim: 'Drag the button to aim', energy: n => `⚡${n} energy`, left: n => `${n} use${n === 1 ? '' : 's'} left`, use: (move, cost) => `Use ${move}` + (cost != null ? `, takes ${cost} energy` : '') },
 }[document.documentElement.lang === 'vi' ? 'vi' : 'en'];
 
-// ---- what the player sets: size and fade, shares of the plan's; isLeft: the moves are under the left thumb, the stick under the right
+// ---- what the player sets: size and fade, shares of the plan's; isLeft: the moves are under the left thumb, the stick under the right;
+// shakes: the phone does, on hard blows
 const STORE = 'pbr.battleButtons', RANGES = { size: { min: .8, max: 1.25 }, fade: { min: .4, max: 1 } };
-const settings = { size: 1, fade: 1, isLeft: false };
+const settings = { size: 1, fade: 1, isLeft: false, shakes: true };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE)) || {};
   for (const [name, { min, max }] of Object.entries(RANGES)) if (saved[name] >= min && saved[name] <= max) settings[name] = saved[name];
-  settings.isLeft = saved.isLeft === true;
+  settings.isLeft = saved.isLeft === true; settings.shakes = saved.shakes !== false;
 } catch {}
 
 // How far the controls reach, in the px of battle.css's plan: the team's column from its edge, the round buttons from their corner
@@ -67,10 +68,13 @@ export function addMenu(button, menu, { onChange, toast }) {
     show(); line.append(el('span', '', TEXT[name]), input, share);
     return line;
   };
-  const sides = el('button', 'ghost small'), showSide = () => { sides.textContent = settings.isLeft ? TEXT.onLeft : TEXT.onRight; };
-  sides.onclick = () => { change('isLeft', !settings.isLeft); showSide(); };
-  showSide();
-  menu.append(full, slider('size'), slider('fade'), sides);
+  const flip = (name, on, off) => {
+    const either = el('button', 'ghost small'), show = () => { either.textContent = settings[name] ? on : off; };
+    either.onclick = () => { change(name, !settings[name]); show(); };
+    show();
+    return either;
+  };
+  menu.append(full, slider('size'), slider('fade'), flip('isLeft', TEXT.onLeft, TEXT.onRight), ...canShake ? [flip('shakes', TEXT.shakes, TEXT.still)] : []);
   return toggle;
 }
 
@@ -203,4 +207,22 @@ export function addStick(stage, stick, { isManual, steer }) {
   });
   for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, e => { if (drag?.id !== e.pointerId) return; drag = null; rest(); steer(0, 0); });
   return rest;
+}
+
+// ---- the phone shakes a little when your Pokémon takes a hard blow, and when its Guard stops one
+const canShake = 'vibrate' in navigator && TOUCH_SCREEN.matches;   // (no iPhone can; computers only say that they can)
+// hard: what a foe's hits take in quick succession, share of its HP; recent: ticks since the last of them (poison and its
+// own moves do not count); fades: what is left of it a tick later; least, most: ms
+const SHAKE = { hard: .12, recent: 20, fades: .95, least: 40, most: 160, guard: [18, 40, 18] };
+let watched = null;
+/** @param {object} [f]  your Pokémon that is out, the engine's fighter; to call whenever the controls are drawn */
+export function shakeOnHits(f) {
+  if (!canShake || !f) return;
+  const { tick } = f.b, last = watched, now = watched = { f, tick, hp: f.hp, guardHits: f.guardHits || 0, lost: 0 };
+  if (last?.f !== f || !settings.shakes) return;
+  const isStruck = tick - f.lastHitAt < SHAKE.recent;
+  const lost = last.lost * SHAKE.fades ** (tick - last.tick) + (isStruck ? Math.max(0, last.hp - f.hp) / f.maxHp : 0);
+  if (lost >= SHAKE.hard) return navigator.vibrate(Math.min(SHAKE.most, Math.round(SHAKE.least + lost * 300)));
+  now.lost = lost;
+  if (now.guardHits && !last.guardHits) navigator.vibrate(SHAKE.guard);   // (the first blow of a Guard: the count starts again with each)
 }

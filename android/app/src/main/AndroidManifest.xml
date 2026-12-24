@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!-- links that leave the app (Discord, YouTube…) -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- hard blows in a battle (navigator.vibrate) -->
+  <uses-permission android:name="android.permission.VIBRATE" />
 
   <application
       android:label="Pixelmon Battle"
