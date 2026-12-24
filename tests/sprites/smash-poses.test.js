@@ -1,6 +1,6 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
 // braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js,
-// gengar-smash.js) beside the sprite they join:
+// gengar-smash.js, mawile-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -25,7 +25,8 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Blaziken curls up as it leaps and rolls, and its fastest blows are a blur, or its foot is hidden in the fire on it.
 // Garchomp digs itself in until only its fin is out, and comes out again head first; it curls up as it turns over, and spreads its long fins, whose claws draw white arcs.
 // Gengar's ears and arms sweep out in its strikes, and it leaps as its shadow bursts out of it; it shrinks to nothing, and spins up out of its shadow.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17]; // prettier-ignore
+// Mawile's jaws, bigger than itself, swing out before it, behind it and over its head, and hide it as it hops.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -80,6 +81,10 @@ const LOOKS = [
   ['shiny Gengar', '0094', 'baked2/shiny/0094s', SIZES_GENGAR],
   ['Mega Gengar', '0094m', 'baked2/0094ms', SIZES_GENGAR],
   ['shiny Mega Gengar', '0094m', 'baked2/shiny/0094ms', SIZES_GENGAR],
+  ['Mawile', '0303', 'baked2/0303s', SIZES_MAWILE],
+  ['shiny Mawile', '0303', 'baked2/shiny/0303s', SIZES_MAWILE],
+  ['Altcolor Mawile', '0303-0003', 'baked2/0303-0003s', SIZES_MAWILE],
+  ['shiny Altcolor Mawile', '0303-0003', 'baked2/shiny/0303-0003s', SIZES_MAWILE],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
