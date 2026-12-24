@@ -7,6 +7,8 @@
 //
 // and under them each trainer's team: the faces of the Pokémon seen so far, a ball for one still to come, a gold ring round those out.
 //
+// Between the sides the clock counts down the time the battle has left (pbHeadClock).
+//
 // It is laid out in the px of a one-on-one battle; the panels of battles with more fighters are the same, smaller, under each other. The
 // right side is drawn mirrored (pbHeadText turns the letters back). It changes nothing in the battle and throws no dice.
 
@@ -39,6 +41,8 @@ const PB_HEAD = {
   used: 70,
   slide: 12,
   hits: 90,
+  // the clock: its last seconds, and how many frames a blink of them takes
+  clock: { size: 46, hitsSize: 30, last: 10, blink: 30, colors: { calm: '#f7f6ff', rising: '#ff9f2e', last: '#ff4b3e' } },
 };
 const pbHeadSeen = new WeakMap(); // fighter -> what its panel has seen (pbHeadLook)
 const pbHeadMet = new WeakSet(); // the Pokémon that have been out
@@ -385,11 +389,46 @@ function pbDrawHeaderTeams(ctx, battle) {
   }
 }
 
-/** The time fought, at the top in the middle; upright, where the panels meet there, below them. @returns {boolean} whether it was drawn */
+/**
+ * The time a battle has left, and what it does to the fight: from the last quarter on every hit lands harder, up to four times (the
+ * engine's own rule, UGa).
+ * @param {object} battle
+ * @returns {{ text: string, hits: number, stage: 'calm' | 'rising' | 'last' }} hits: how many times as hard they land
+ */
+function pbHeadClock(battle) {
+  const { limitFrame } = battle.rk,
+    now = (battle.over && battle.koFrame) || battle.frame,
+    // (while the balls are thrown patch 37 keeps the start out of reach, and the time does not run yet)
+    frame = battle.fightStart < limitFrame ? Math.max(battle.fightStart, now) : (battle.pbSendOut?.fightStart ?? now),
+    seconds = Math.max(0, Math.ceil((limitFrame - frame) / 60)),
+    hits = UGa({ frame, rk: battle.rk });
+  return {
+    text: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+    hits,
+    stage: seconds <= PB_HEAD.clock.last ? 'last' : hits >= 1.05 ? 'rising' : 'calm', // (from the first number that is not ×1.0)
+  };
+}
+
+/**
+ * The clock, at the top in the middle; upright, where the panels meet there, below them. Orange with how hard the hits land once
+ * that rises, red and blinking at the end.
+ * @returns {boolean} whether it was drawn
+ */
 function pbDrawHeaderClock(ctx, battle) {
   if (!battle.rk || battle.videoHud) return false;
-  const seconds = Math.floor(Math.max(0, (battle.over ? battle.koTick : battle.tick) - battle.fightStart) / 60),
-    text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  pbHeadText(ctx, text, F0.W / 2, F0.landscape ? 64 : 276, { size: 46, align: 'center', outline: 10 });
+  const { size, hitsSize, colors, blink } = PB_HEAD.clock,
+    { text, hits, stage } = pbHeadClock(battle),
+    color = colors[stage],
+    x = F0.W / 2,
+    y = F0.landscape ? 64 : 276;
+  ctx.save();
+  if (stage === 'last' && !battle.over && !pbHpCalm && battle.frame % blink > blink * 0.6) ctx.globalAlpha *= 0.35;
+  pbHeadText(ctx, text, x, y, { size, align: 'center', color, outline: 10 });
+  ctx.restore();
+  if (hits >= 1.05) {
+    const label = `×${hits.toFixed(1)}`;
+    if (F0.landscape) pbHeadText(ctx, label, x + pbHeadWidth(ctx, text, size) / 2 + 14, y, { size: hitsSize, color, outline: 8 });
+    else pbHeadText(ctx, label, x, y + hitsSize + 8, { size: hitsSize, align: 'center', color, outline: 8 });
+  }
   return true;
 }

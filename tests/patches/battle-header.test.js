@@ -1,14 +1,18 @@
 // What the header of a battle says (engine patch 72-battle-header), worked out from the battle alone: ENERGY, the move last used and its
-// hits. The patch's code is run by itself, without a canvas.
+// hits, the time left. The patch's code is run by itself, without a canvas.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+// The engine's own rule: from sdFrame on hits land harder, four times as hard at the end.
+const hitsAt = ({ frame, rk }) => (frame < rk.sdFrame ? 1 : 1 + 3 * Math.min(1, (frame - rk.sdFrame) / (rk.limitFrame - rk.sdFrame)));
+
 const patches = ['68-lively-hp-bar', '72-battle-header'].map((name) => path.join(__dirname, '../../engine/patches', name, 'prelude.js'));
-const { pbHeadEnergy, pbHeadLook, pbHeadName } = vm.runInNewContext(
-  `${patches.map((file) => fs.readFileSync(file, 'utf8')).join('\n')}; ({ pbHeadEnergy, pbHeadLook, pbHeadName })`,
+const { pbHeadClock, pbHeadEnergy, pbHeadLook, pbHeadName } = vm.runInNewContext(
+  `${patches.map((file) => fs.readFileSync(file, 'utf8')).join('\n')}; ({ pbHeadClock, pbHeadEnergy, pbHeadLook, pbHeadName })`,
+  { UGa: hitsAt },
 );
 
 const MOVES = [
@@ -61,4 +65,23 @@ test('names are written as names, nicknames as given', () => {
   const names = ['TORRACAT', 'MR. MIME', "FARFETCH'D", 'PORYGON-Z'].map((name) => pbHeadName({ name }));
   assert.deepStrictEqual(names, ['Torracat', 'Mr. Mime', "Farfetch'd", 'Porygon-Z']);
   assert.strictEqual(pbHeadName({ name: 'PIKACHU', rkNick: 'pika PI' }), 'pika PI');
+});
+
+test('the clock counts down, and tells how much harder hits land and when the end is near', () => {
+  const battle = { frame: 0, fightStart: 112, koFrame: null, over: false, rk: { limitFrame: 112 + 240 * 60, sdFrame: 112 + 180 * 60 } };
+  const at = (secondsIn) => {
+    const { text, hits, stage } = pbHeadClock({ ...battle, frame: 112 + secondsIn * 60 });
+    return [text, +hits.toFixed(2), stage];
+  };
+  assert.deepStrictEqual(at(-1), ['4:00', 1, 'calm'], 'before the fight');
+  assert.deepStrictEqual(at(0.5), ['4:00', 1, 'calm']);
+  assert.deepStrictEqual(at(90), ['2:30', 1, 'calm']);
+  assert.deepStrictEqual(at(180), ['1:00', 1, 'calm']);
+  assert.deepStrictEqual(at(190), ['0:50', 1.5, 'rising']);
+  assert.deepStrictEqual(at(231), ['0:09', 3.55, 'last']);
+  assert.deepStrictEqual(at(250), ['0:00', 4, 'last']);
+  const thrown = { ...battle, frame: 600, fightStart: 1e9, pbSendOut: { fightStart: 112 } };
+  assert.strictEqual(pbHeadClock(thrown).text, '4:00', 'while the balls are thrown');
+  const won = { ...battle, frame: 112 + 100 * 60, over: true, koFrame: 112 + 60 * 60 };
+  assert.strictEqual(pbHeadClock(won).text, '3:00', 'it stands still once the battle is won');
 });

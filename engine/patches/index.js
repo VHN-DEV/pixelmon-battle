@@ -565,7 +565,7 @@ module.exports = [
   },
   {
     name: '72-battle-header',
-    summary: 'The header of a battle: face, name and types, a slanted HP bar with the HP in numbers, ENERGY (how far the moves have recharged), the move last used with its hits and the HP just lost, and the teams as faces once seen.',
+    summary: 'The header of a battle: face, name and types, a slanted HP bar with the HP in numbers, ENERGY (how far the moves have recharged), the move last used with its hits, the HP just lost, the teams as faces once seen, and a clock that counts down.',
     prelude: [fileOf('72-battle-header', 'prelude.js')],
     edits: require('./72-battle-header/edits'),
   },
