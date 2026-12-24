@@ -240,10 +240,12 @@ const posesOf = (colours, scale) => {
 
 /** `read`, which reads each of its PMD sheets once only: many poses share one. */
 const once = (read, kept = new Map()) => (anim) => kept.get(anim) || kept.set(anim, read(anim)).get(anim);
+/** The frames of PMD's Strike whose fist is on fire: the same blow without it is its frame 6. */
+const FIERY = [4, 5];
 const build = (poses, colours, scale, { species, table, pmdSheet, pmdMarkers }) => {
   const look = { poses: posesOf(colours, scale), table, pmdSheet: once(pmdSheet), pmdMarkers: once(pmdMarkers) };
   return Object.entries(poses).map(([name, spec]) => {
-    const pmd = spec.pmd && { anim: spec.pmd, frames: beside(species.anims[spec.pmd], spec.ticks.length, spec.hit) };
+    const pmd = spec.pmd && { anim: spec.pmd, frames: beside(species.anims[spec.pmd], spec.ticks.length, spec.hit).map((n) => (spec.pmd === 'Strike' && FIERY.includes(n) ? 6 : n)) };
     return buildPose(name, { ...spec, pmd }, look);
   });
 };
