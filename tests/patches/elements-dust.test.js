@@ -15,6 +15,7 @@ const ENGINE = {
   pbReachPlants() {},
   pbSoakFloor() {},
   pbShockWater() {},
+  pbRaiseWall() {},
 };
 const FILES = ['ground.js', 'crates.js', 'wind.js', 'weather.js', 'traps.js', 'dust.js'];
 const NAMES = 'pbReachGround, pbStrikeGround, pbThrowDust, pbDustTempts, pbDustOf, PbGale, PB_DUST, PB_DUSTS, PB_BLAST';

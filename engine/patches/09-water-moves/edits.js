@@ -44,12 +44,12 @@ module.exports = [
   // The pools a splash leaves (xg): none where a wave's water lies already; the others are noted (floor-water.js).
   { find: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));', replace: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));if(a.pbFlood?.covers(e,s))return;n=pbPoolLasts(a,n);pbNotePool(a,e,s,t,n);' },
   // Lapras's wave, which is Surf's now too (BJs), and Pikachu's (TJs): as deep as pbSurfDepth says; not cut off 420 past the arena,
-  // which is in view in a large one; and the foam of one that runs up the screen lies on its crest, not above it with a gap between.
+  // which is in view in a large one; and the foam of one that runs up the screen lies on its crest, not above it with a gap between. Behind a wall it is open (patch 57, walls.js).
   ...['BJs', 'TJs'].map((name) => {
     const start = `function ${name}(a,e,s,t,n,l){let{w:o,pos:r,hAt:i,half:h,ux:f,uy:u}=t,`;
     return {
       find: `${start}c=80,${WAVE_SHAPE}a.beginPath(),a.rect(-420,-420,e.W+840,e.H+840),a.clip();`,
-      replace: `${start}c=pbSurfDepth(o.h,u),${WAVE_SHAPE}u=Math.max(0,u);`,
+      replace: `${start}c=pbSurfDepth(o.h,u),${WAVE_SHAPE.replace('let k=o.h*', 'let k=o.h*pbLeeOf(o,M)*')}u=Math.max(0,u);`,
     };
   }),
 ];

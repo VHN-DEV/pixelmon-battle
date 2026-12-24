@@ -214,8 +214,11 @@ class PbCargo {
     /** How far across the wave a spot (so wide) is that its front is at, or null for one that it is not. */
     const acrossAt = (spot, wide = 0) => {
       const { ahead, across } = this.placeOf(spot);
-      return ahead < near[0] || ahead > near[1] + wide || Math.abs(across) > half * 0.95 + wide ? null : across;
+      return ahead < near[0] || ahead > near[1] + wide || Math.abs(across) > half * 0.95 + wide || pbIsInLee(S, ahead + S.s, across)
+        ? null
+        : across;
     };
+    pbMeetWalls(this, acrossAt);
     for (const fire of b.pbBlaze?.fires || []) if (acrossAt(fire, fire.r) != null) b.pbBlaze.douse(fire);
     for (const crate of b.props.crates) {
       const across = crate.alive ? acrossAt(crate) : null;

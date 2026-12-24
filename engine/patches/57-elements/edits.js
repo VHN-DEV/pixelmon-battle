@@ -8,19 +8,36 @@ module.exports = [
     find: 'wet(e,s,t){this.decals.wet(e,s,t),this.props',
     replace: 'wet(e,s,t){pbReachGround(this,e,s,t,"water"),this.decals.wet(e,s,t),this.props',
   },
-  { find: 'n?.dry14||pbIceStrikes(this,e,s,t),', replace: 'n?.dry14||(pbIceStrikes(this,e,s,t),pbStrikeGround(this,e,s,t,n?.frac)),' },
+  {
+    find: 'hit(e,s,t,n){if(n?.dry14||pbIceStrikes(this,e,s,t),',
+    replace: 'hit(e,s,t,n){let pbW=pbPastWalls(this,e,s,t,n);if(!pbW)return;[s,n]=pbW;if(n?.dry14||(pbIceStrikes(this,e,s,t),pbStrikeGround(this,e,s,t,n?.frac)),',
+  },
+  // The computer and the walls (cover.js; jue: a the fighter, e the battle, s its foe, l its plans, p and g where it steps).
+  {
+    find: 'for(let L of e.threats){if(L.target!==a||L.seen||e.tick<L.t0||(L.seen=!0',
+    replace:
+      'let pbC=pbCoverPlan(e,a,s,zI1);if(pbC){if(pbC.move)return AI1(a,pbC.move);' +
+      'if(pbC.name)return _j(a,pbC.name,DB(e,a,pbC.ang,{speed:PB_COVER.speed*xu0(a),len:pbC.len,roll:a.airborne,faceTarget:!0}));return}' +
+      'for(let L of e.threats){if(L.target!==a||L.seen||e.tick<L.t0||(L.seen=!0',
+  },
+  { find: 'if(n.get(t)===t.actionSerial)continue;', replace: 'if(n.get(t)===t.actionSerial||pbNeedsNoGuard(a,s,t))continue;' }, // (the guard that goes up by itself: s the fighter, t a foe)
+  { find: 'if(e.doubles){let L=uue(a,s,p,g);', replace: '{let L=pbKeepNear(e,a,s);L&&(p+=L.x,g+=L.y)}if(e.doubles){let L=uue(a,s,p,g);' },
+  // Behind a wall Surf's wave is open; its rider leaps the gap.
+  { find: 'e.z=_(e.ride,a.frame)-6', replace: 'e.z=Math.max(_(e.ride,a.frame),S.lees?S.h*.85:0)-6' },
+  { find: '_=(E,D)=>S.h*(1-Math.pow(Math.abs(E)/g,6))*(.88+', replace: '_=(E,D)=>S.h*pbLeeOf(S,E)*(1-Math.pow(Math.abs(E)/g,6))*(.88+' },
+  { find: 'if(!S.hit&&S.riding&&!s.hidden&&D<=S.s+6&&', replace: 'if(!S.hit&&S.riding&&!s.hidden&&!pbIsInLee(S,D,W)&&D<=S.s+6&&' },
   {
     find: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95)',
     replace: 'this.theme==="cerulean"&&(this.decals.fadeOut=.95),pbWatchScorches(this)',
   },
   // Mud: whoever wades through it walks slower, led by the computer or by hand.
   { find: '*(a.status==="par"?.5:1);function j_t(a)', replace: '*(a.status==="par"?.5:1)*pbMudSlows(a);function j_t(a)' },
-  // The winds and the powders: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
+  // The winds, the powders and the walls: a move that strikes blows or raises one from then on (pbStrikeGround), and so does one that misses.
   { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),pbThrowDust(this,e,s),this.callouts[this.doubles?' },
-  { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s),pbShockMisses(this,e,s);if(e?.rodAt9!=null' },
+  { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){if(pbIsWalled(this,e))return;pbWindMisses(this,e,s),pbShockMisses(this,e,s),pbRaiseWall(this,pbWhoMissed(this,e),e,s);if(e?.rodAt9!=null' },
   // Electricity in water: what stands there takes more of it, and the computer (zI1: a itself, t its target, c a move) knows.
   { find: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)', replace: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)*pbWetShock(this,s,t)' },
-  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)*pbWashTempts(a,t,c)*pbDustTempts(a,t,c)}' },
+  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)*pbWashTempts(a,t,c)*pbDustTempts(a,t,c)*pbWallTempts(a,t,c)}' },
   // Sticky Web, Ariados's (Qct) and Galvantula's (but): one that a wave tears off or a fire burns holds nobody, and looks it.
   ...[
     { name: 'Qct', shadow: 'Jct', silk: 'SE', end: ',s.wound>=1){', then: ',s.wound>=1&&!s.pbEnds){', open: 'if(' },

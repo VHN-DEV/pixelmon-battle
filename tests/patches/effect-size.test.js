@@ -19,7 +19,7 @@ const engine = vm.runInNewContext(
     '39-effect-size/prelude.js',
   ]
     .map((file) => read(`engine/patches/${file}`))
-    .join('\n') + `; ({ ${NAMES} })`,
+    .join('\n') + `; const pbAimAt = (b, f, target) => target; ({ ${NAMES} })`,
 );
 const species = [...JSON.parse(read('public/roster.json')), ...Object.values(JSON.parse(read('public/adventure/species.json')))];
 const specOf = (key) => species.find((mon) => mon.key === key);

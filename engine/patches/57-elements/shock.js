@@ -87,9 +87,10 @@ function pbShockWater(b, user, target, move, isMiss = false) {
 
 /** A move goes past its target (the engine's miss): a bolt or a beam comes down there, a fist or a fang does not. */
 function pbShockMisses(b, target, move) {
-  if (move?.cat !== 'spec') return;
-  const { actor } = b;
-  pbShockWater(b, actor && actor !== target ? actor : b.fighters.find((f) => f && f !== target && f.opp === target), target, move, true);
+  if (move?.cat === 'spec') pbShockWater(b, pbWhoMissed(b, target), target, move, true);
+}
+function pbWhoMissed({ actor, fighters }, target) {
+  return actor && actor !== target ? actor : fighters.find((f) => f && f !== target && f.opp === target);
 }
 
 /**

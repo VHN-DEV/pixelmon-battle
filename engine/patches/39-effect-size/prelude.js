@@ -47,7 +47,7 @@ function pbRunMove(battle, f, move) {
             aimed,
             aimed.range.map((px) => px / k),
           )
-    ).run(battle, f, f.opp);
+    ).run(battle, f, pbAimAt(battle, f, f.opp, move)); // (patch 57: a wall may stand in the way)
   action.pbSpace = k;
   return action;
 }

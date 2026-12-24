@@ -22,9 +22,10 @@ function pbTurnedSpot({ x, y }, from, to, upright) {
 
 /** Everything on the floor of a battle that keeps its own place, each once; the trainers have their places in each layout instead. */
 function pbThingsOnFloor(battle) {
-  let { fighters, teams, fx, texts, lights, props, spikes, toxicSpikes, stealthRock, rkTerrains, impact, cam, _b20Web, _b10dWeb, pbBlaze, pbDust } = battle;
+  let { fighters, teams, fx, texts, lights, props, spikes, toxicSpikes, stealthRock, rkTerrains, impact, cam, _b20Web, _b10dWeb, pbBlaze, pbDust, pbWalls } = battle;
   let things = [fighters, teams.map(({ mons }) => mons), fx.list, texts, lights, props.puddles, props.frost, props.crates,
-    spikes, toxicSpikes, rkTerrains, impact, cam, _b20Web, _b10dWeb, pbBlaze?.fires, pbBlaze?.ashes, pbDust?.clouds].flat(3);
+    spikes, toxicSpikes, rkTerrains, impact, cam, _b20Web, _b10dWeb, pbBlaze?.fires, pbBlaze?.ashes, pbDust?.clouds,
+    pbWalls?.walls.map(({ ends }) => ends)].flat(3);
   let rocks = (stealthRock || []).filter(Boolean);
   return { spots: new Set(things.filter((thing) => Number.isFinite(thing?.x) && Number.isFinite(thing.y))), rocks };
 }

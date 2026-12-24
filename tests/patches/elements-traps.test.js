@@ -17,6 +17,8 @@ const ENGINE = {
   pbSoakFloor() {},
   pbSoakBehind() {},
   pbShockWater() {},
+  pbMeetWalls() {},
+  pbIsInLee: () => false,
   XWs: ({ x, y }) => [-1, 0, 1].map((n) => ({ x: x + 20 * n, y })),
   uN: ({ cx, cy, stones }, n) => ({ x: cx, y: cy, z: stones[n], r: 4, seed: n }),
   eN1: (b, side) => (b.stealthRock[side] = null),

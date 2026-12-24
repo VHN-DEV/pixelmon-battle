@@ -16,6 +16,9 @@ const ENGINE = {
   pbSoakFloor() {},
   pbSoakBehind() {},
   pbShockWater() {},
+  pbRaiseWall() {},
+  pbMeetWalls() {},
+  pbIsInLee: () => false,
 };
 const { pbReachGround, pbStrikeGround, PbCargo, PB_CRATE } = new Function(
   ...Object.keys(ENGINE),

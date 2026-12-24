@@ -39,6 +39,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Thời tiết làm nước khô nhanh hay chậm, đóng băng vũng nước, dập lửa hay giúp lửa bén | Có, trừ hồ và sàn băng (bước 8) | Có (bước 8) |
 | Sóng cuốn trôi bẫy trên sàn, lửa đốt lưới Sticky Web | Có (bước 9) | Có (bước 9) |
 | Phấn và hơi độc nổ khi gặp lửa | Có (bước 10) | Có (bước 10) |
+| Tường đá, tường băng chặn lửa, tia nước và sóng | Có (bước 11), ngoài tảng đá sẵn có của sân đá | Có (bước 11) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -107,13 +108,19 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy thích dùng chiêu Lửa hơn khi mục tiêu đứng trong đám còn đặc, và tránh khi chính nó hay đồng đội đứng trong đó.
 - Hình: phấn lấp lánh hoặc khí tím lơ lửng; lửa bùng từ chỗ chạm thành một quả cầu lửa cuộn lên, nguội từ trắng sang cam rồi rách ra thành khói, lửa của khí độc viền tím. Ở 2.5D vụ nổ vẽ bằng hạt lửa và khói.
 
-**Đã xong 10 bước.** Đề xuất còn lại ở mục 5 chờ người dùng chọn.
+**Bước 11. Tường đá, tường băng. Xong ngày 24/12/2026** (`walls.js` và `cover.js` trong patch 57; đề xuất cuối người dùng chọn). Đổi luật:
+- Stone Edge, Rock Tomb dựng tường đá, Avalanche, Icicle Crash dựng tường băng: các cột chiêu trồi lên không vỡ hết mà đứng lại khoảng 10 giây giữa hai bên, sát trước mục tiêu, kể cả khi chiêu trượt. Đứng sát nhau quá thì không có chỗ cho tường. Nhiều nhất hai bức một lúc.
+- Tường chặn lửa và tia nước bay thấp hơn nó, của cả hai bên. Chiêu ăn mòn tường theo sức của chính nó so với chiêu đã dựng tường: lửa làm tan băng nhanh gấp đôi, đá chịu lửa gấp đôi. Phần chiêu còn thừa khi tường vỡ đi tiếp tới mục tiêu. Hệ khác (Điện, Cỏ, ...) vẫn đi qua; con bay cao hay khổng lồ bắn qua đầu tường.
+- Sóng của Surf rẽ quanh tường, ai đứng sau thì khô; sóng mạnh hơn hẳn thì đập vỡ tường. Con sóng đã đóng băng cũng chặn được như tường.
+- Không ai đi xuyên tường. Bị ném vào, lao vào bằng đòn cận chiến, hoặc đòn Giác đấu, Đất, Đá đánh sát bên thì tường vỡ; Earthquake phá mọi bức. Băng để lại vũng nước, nắng gắt làm nó tan sớm.
+- Máy biết dùng tường: thấy lửa hay sóng tới thì chạy ra sau tường (vòng qua đầu tường nếu cần), đứng yên ở đó và bắn trả chiêu tường không cản; tường sắp vỡ thì nhảy sang bên trước. Tường không đủ sức cản thì nó không nấp. Giữa các đòn, con yếu hệ hoặc còn ít máu đứng gần tường. Bên tấn công ít dùng chiêu bị tường cản. Pokémon người chơi tự lái, hay đang được bảo tung chiêu, thì không tự nấp.
+- Ở 2.5D tường và con sóng tách đôi vẽ như bản 2D.
 
-## 5. Đề xuất thêm, chờ người dùng chọn
+**Đã xong 11 bước.** Các đề xuất ở mục 5 đã làm hết.
 
-| Đề xuất | Vì sao hợp lý |
-|---|---|
-| Tường đá, tường băng chặn được sóng và lửa | Sân đá của game đã cho tảng đá chặn chiêu bắn xa |
+## 5. Đề xuất thêm
+
+Chưa có đề xuất mới.
 
 ## 6. Kiểm tra ở mỗi bước
 

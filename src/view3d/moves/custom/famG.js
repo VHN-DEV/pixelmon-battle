@@ -2847,18 +2847,18 @@ function waveRing(kit, centre, radius, alpha, frame, palette, foam) {
  * and (every other column) a foam puff on the face. Tubes join the crests and the lips, with a thin foam line over the crests when
  * foam is FOAM. One random lip throws drops each frame, and a foamy disc lies on the ground under the wall, just behind front.
  */
-function waveWall(kit, front, dir, width, height, frame, alpha, palette, foam, cell, seed) {
+function waveWall(kit, front, dir, width, height, frame, alpha, palette, foam, cell, seed, openAt = () => 1) {
   const side = perp(dir),
     columns = 11,
     crests = [],
     lips = [];
   for (let i = 0; i < columns; i++) {
     const across = (i - (columns - 1) / 2) / ((columns - 1) / 2),
-      columnHeight = height * (1 - 0.45 * across * across) * (0.88 + 0.12 * Math.sin(frame * 0.35 + i * 1.3)),
       base = front
         .clone()
         .addScaledVector(side, (across * width) / 2)
-        .addScaledVector(dir, -Math.abs(across) * 16);
+        .addScaledVector(dir, -Math.abs(across) * 16),
+      columnHeight = height * (1 - 0.45 * across * across) * (0.88 + 0.12 * Math.sin(frame * 0.35 + i * 1.3)) * openAt(base.x, base.z);
     if (((base.y = 0), columnHeight < 2)) {
       (crests.push(null), lips.push(null));
       continue;
@@ -3125,8 +3125,10 @@ const wave = (opts = {}) => ({
     const fade = 1 - (data.out || 0) / 20,
       height = Math.min(80, Math.max((opts.height || 40) * Math.min(1, data.d / 40), use.live ? airHeight * 0.95 : 0)) * fade,
       wallPos = data.from.clone().addScaledVector(dir, data.d);
+    // behind a wall Surf's wave is open (engine patch 57: walls.js)
+    const { openAt } = kit.b?.pbWaves?.findLast((one) => one.user === user)?.S || {};
     height > 2 &&
-      waveWall(kit, wallPos, dir, opts.width || 140, height, frame, Math.min(1, fade * 1.5), palette, foam, opts.cell, use.seed);
+      waveWall(kit, wallPos, dir, opts.width || 140, height, frame, Math.min(1, fade * 1.5), palette, foam, opts.cell, use.seed, openAt);
     const mid = data.from.clone().lerp(wallPos, 0.5);
     kit.shape(
       'disc',
