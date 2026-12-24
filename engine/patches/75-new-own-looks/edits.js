@@ -7,6 +7,8 @@
 // - Iron Tail of Aggron and Rapid Spin of Cryogonal had their Defense drop and Speed raise twice: from the ranked battle and by themselves.
 // - Heat Wave of Ninetales: its nine rings of fire were lit again as they faded, so none went out, they filled the whole arena, and
 //   Ninetales stood still for 2 s after the last had struck.
+// - Heat Wave of Swoobat: the little hearts in it take the colours of its fire. They were pink, and of pink only the light part burns
+//   (patch 34-living-flames): their dark outlines were left standing in the fire.
 // - Tar Shot of Coalossal: the tar comes off when the Pokémon goes back into its ball, as Smack Down's hold on it does.
 module.exports = [
   {
@@ -48,5 +50,13 @@ module.exports = [
   {
     find: 's.hidden&&(s.rkSmacked||s.rkDragOut!=null)&&(',
     replace: 's.hidden&&(s.coalTar=!1),s.hidden&&(s.rkSmacked||s.rkDragOut!=null)&&(',
+  },
+  {
+    find: 'Math.sin(v.age*.3+v.sd)*.3,$U5,w)',
+    replace: 'Math.sin(v.age*.3+v.sd)*.3,EH0,w)',
+  },
+  {
+    find: 'Math.sin(v.age*.25+v.sd)*.35,a0($U5),w',
+    replace: 'Math.sin(v.age*.25+v.sd)*.35,a0(EH0),w',
   },
 ];
