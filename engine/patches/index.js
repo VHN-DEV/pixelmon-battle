@@ -588,6 +588,11 @@ module.exports = [
     edits: require('./75-new-own-looks/edits'),
   },
   {
+    name: '76-small-views',
+    summary: "What takes a piece of the screen and puts it back bent (the shimmer of heat, the rings of a shock, lenses) lands where it was taken from in a view drawn at less than full size too: the move previews, Battle Royale on a phone.",
+    edits: require('./76-small-views/edits'),
+  },
+  {
     name: '77-ways-of-fighting',
     summary: "Each Pokémon of the computer's fights in its own way, by its reach, speed, power and defence against this foe and the HP left: it kites, closes in, darts in and out, presses, duels, or runs and hides while its moves are on their wait.",
     prelude: [fileOf('77-ways-of-fighting', 'prelude.js')],
