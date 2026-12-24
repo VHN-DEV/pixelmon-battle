@@ -488,4 +488,16 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    name: '64-delphox-moves',
+    summary: "Delphox's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Mystical Fire, Overheat, Fire Spin, Expanding Force, ...), its fire out of the end of its stick, and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('64-delphox-moves', 'prelude.js'),
+      fileOf('64-delphox-moves', 'fire-looks.js'),
+      fileOf('64-delphox-moves', 'mind-looks.js'),
+      fileOf('64-delphox-moves', 'acted-looks.js'),
+      fileOf('64-delphox-moves', 'basic-attacks.js'),
+    ],
+    edits: require('./64-delphox-moves/edits'),
+  },
 ];
