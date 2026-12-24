@@ -1,9 +1,9 @@
-// Engine patch 68-lively-hp-bar: the HP bars of the panels at the top of a ranked battle, drawn by pbHpBar in place of the engine's flat ones
-// (edits.js). A blow is felt in the bar as on the field:
+// Engine patch 68-lively-hp-bar: the HP bars of the panels at the top of a ranked battle, drawn by pbHpBar for the header (patch 72-battle-header).
+// A blow is felt in the bar as on the field:
 //
 //   - the HP runs out slowly enough to be seen, and what the blow took stays behind it in a light colour before it follows;
 //   - the bar flashes white, trembles, and swells and springs back, the harder the blow the more;
-//   - the HP lost leaps off its end as a number, hangs there and drops; blows close together (a beam) add up in one number;
+//   - the HP lost shows as a number for a while (pbHpLost); blows close together (a beam) add up in one number;
 //   - its colour goes from green over yellow to red, and it throbs when little is left;
 //   - when HP comes back, the bar rises in a sheen of light with sparkles over the part won back.
 //
@@ -11,25 +11,26 @@
 // battle, and throws no dice (engine patches must not: the golden battles would come out differently).
 
 const PB_HP = {
-  track: '#2e2a55',
+  track: 'rgba(13,16,32,.78)',
+  edge: 'rgba(255,255,255,.22)',
   lost: '#fff0c8',
   // the bar's colour by the share of HP left, blended in between
   colours: [
     [0.16, [240, 74, 58]],
-    [0.34, [243, 198, 58]],
-    [0.58, [63, 208, 106]],
+    [0.42, [243, 198, 58]],
+    [0.53, [63, 208, 106]],
   ],
   low: 0.2,
-  // frames: blows this close add up in one number, which then takes this long to drop; a flash at most three times a second
+  // frames: blows this close add up in one number, which stays this long after the last and then fades; a flash at most three times a second
   join: 30,
-  drop: 24,
+  stay: 70,
+  fade: 24,
   flashGap: 20,
   heal: 56,
   // a bar not drawn for this many frames (its fighter was on the bench) starts afresh
   away: 30,
 };
 const pbHpBars = new WeakMap(); // fighter -> what its bar has seen
-const pbHpNumbers = []; // the numbers of this frame, drawn once all panels are
 const pbHpCalm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const pbHpClamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
@@ -74,6 +75,17 @@ function pbHpSeen(battle, fighter) {
   return bar;
 }
 
+/** The outline of a bar `width` × `height`, slanted at its inner end. */
+function pbHpShape(ctx, x, y, width, height) {
+  const slant = Math.min(height * 0.35, Math.max(0, width));
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + Math.max(0, width), y);
+  ctx.lineTo(x + Math.max(0, width) - slant, y + height);
+  ctx.lineTo(x, y + height);
+  ctx.closePath();
+}
+
 /** The bar of `fighter`, `width` × `height` with its top left corner at x, y; the panels of the right side are drawn mirrored. */
 function pbHpBar(ctx, battle, fighter, x, y, width, height) {
   const bar = pbHpSeen(battle, fighter),
@@ -84,10 +96,7 @@ function pbHpBar(ctx, battle, fighter, x, y, width, height) {
     healing = now - bar.heal,
     spring = pbHpCalm ? 0 : bar.force * 1.4 * Math.exp(-t / 8) * Math.sin(t * 0.42),
     shake = pbHpCalm ? 0 : bar.force * Math.max(0, 1 - t / 18);
-  const part = (share, inset = 0) => {
-    ctx.beginPath();
-    ctx.roundRect(x + inset, y + inset, Math.max(0, width * share - 2 * inset), height - 2 * inset, height / 2 - inset);
-  };
+  const part = (share, inset = 0) => pbHpShape(ctx, x + inset, y + inset, width * share - 2 * inset, height - 2 * inset);
 
   ctx.save();
   ctx.translate(x + width / 2 + Math.sin(t * 2.1) * 6 * shake, y + height / 2 + Math.cos(t * 2.7) * 4 * shake);
@@ -96,6 +105,9 @@ function pbHpBar(ctx, battle, fighter, x, y, width, height) {
   ctx.fillStyle = PB_HP.track;
   part(1);
   ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = PB_HP.edge;
+  ctx.stroke();
   ctx.fillStyle = PB_HP.lost;
   part(behind);
   ctx.fill();
@@ -106,7 +118,7 @@ function pbHpBar(ctx, battle, fighter, x, y, width, height) {
   part(shown);
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.35)';
-  ctx.fillRect(x + height / 3, y + height / 6, Math.max(0, width * shown - (height * 2) / 3), height / 4.5);
+  ctx.fillRect(x, y + height / 8, Math.max(0, width * shown - height * 0.35), height / 5);
   if (throb) {
     ctx.strokeStyle = `rgba(255,86,64,${0.9 * throb})`;
     ctx.lineWidth = height / 5;
@@ -127,16 +139,6 @@ function pbHpBar(ctx, battle, fighter, x, y, width, height) {
   ctx.restore();
 
   if (healing < PB_HP.heal) pbHpSparkles(ctx, bar, healing, x, y, width, height);
-  if (t < PB_HP.join + PB_HP.drop)
-    // (at the end of the HP left, but clear of the types at one end of the panel)
-    pbHpNumbers.push({
-      matrix: ctx.getTransform(),
-      bar,
-      now,
-      x: x + width * pbHpClamp(bar.share, 0.45, 0.88),
-      y,
-      size: height * (1.9 + 0.6 * bar.force),
-    });
 }
 
 /** Sparkles that rise and twinkle over the part of the bar won back, `t` frames after it began. */
@@ -163,30 +165,17 @@ function pbHpSparkles(ctx, bar, t, x, y, width, height) {
   ctx.restore();
 }
 
-/** The HP lost, over all the panels: each number leaps up, hangs, and drops. */
-function pbHpDrawNumbers(ctx) {
-  for (const { matrix, bar, now, x, y, size } of pbHpNumbers.splice(0)) {
-    // it comes to rest right on the bar, below the panel's percentage
-    const t = now - bar.hit,
-      fall = Math.max(0, t - PB_HP.join),
-      leap = Math.sin(pbHpClamp((now - bar.born) / 13) * Math.PI),
-      grow = 1 + 0.6 * Math.max(0, 1 - t / 7),
-      mirrored = matrix.a * matrix.d - matrix.b * matrix.c < 0;
-    ctx.save();
-    ctx.setTransform(matrix);
-    ctx.translate(x + fall * 0.9, y - size * (0.08 + 0.6 * leap) + fall * fall * 0.17);
-    ctx.scale(mirrored ? -grow : grow, grow);
-    ctx.globalAlpha = 1 - fall / PB_HP.drop;
-    ctx.font = `italic 800 ${Math.round(size)}px "Barlow Condensed", Rubik, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = size / 5;
-    ctx.strokeStyle = '#0b0a15';
-    const text = `-${Math.round(bar.lost)}`;
-    ctx.strokeText(text, 0, 0);
-    ctx.fillStyle = `rgb(${pbHpMix([255, 236, 170], [255, 96, 78], bar.force)})`;
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
-  }
+/**
+ * The HP a fighter's last blows took, as long as it shows.
+ * @returns {{ amount: number, alpha: number, grow: number } | null} grow: it pops as a blow lands, the harder the more
+ */
+function pbHpLost(battle, fighter) {
+  const bar = pbHpBars.get(fighter),
+    t = battle.frame - (bar?.hit ?? -1e9);
+  if (t >= PB_HP.stay + PB_HP.fade) return null;
+  return {
+    amount: Math.round(bar.lost),
+    alpha: 1 - pbHpClamp((t - PB_HP.stay) / PB_HP.fade),
+    grow: pbHpCalm ? 1 : 1 + (0.2 + 0.4 * bar.force) * Math.max(0, 1 - t / 9),
+  };
 }

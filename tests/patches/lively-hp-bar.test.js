@@ -9,31 +9,25 @@ const vm = require('node:vm');
 const PRELUDE = path.join(__dirname, '../../engine/patches/68-lively-hp-bar/prelude.js');
 
 function barOf(fighter) {
-  const { pbHpBar, pbHpDrawNumbers, PB_HP } = vm.runInNewContext(
-    `${fs.readFileSync(PRELUDE, 'utf8')}; ({ pbHpBar, pbHpDrawNumbers, PB_HP })`,
-  );
+  const { pbHpBar, pbHpLost, PB_HP } = vm.runInNewContext(`${fs.readFileSync(PRELUDE, 'utf8')}; ({ pbHpBar, pbHpLost, PB_HP })`);
   const battle = { frame: 0 };
-  /** Goes on `frames` frames and draws the bar. @returns the numbers and the colours in it, and whether there are sparkles */
+  /** Goes on `frames` frames and draws the bar. @returns the HP it says was lost, the colours in it, and whether there are sparkles */
   const draw = (frames = 1) => {
     battle.frame += frames;
-    const drawn = { numbers: [], colours: [], sparkles: false };
+    const drawn = { lost: null, colours: [], sparkles: false };
     const ctx = new Proxy(
-      { getTransform: () => ({ a: 1, b: 0, c: 0, d: 1 }) },
+      {},
       {
-        get: (target, name) =>
-          target[name] ??
-          ((...args) => {
-            if (name === 'fillText') drawn.numbers.push(args[0]);
-            if (name === 'lineTo') drawn.sparkles = true;
-          }),
+        get: () => () => {},
         set: (target, name, value) => {
           if (name === 'fillStyle') drawn.colours.push(value);
+          if (name === 'globalCompositeOperation') drawn.sparkles = true; // (only they are drawn as light)
           return true;
         },
       },
     );
     pbHpBar(ctx, battle, fighter, 0, 0, 500, 18);
-    pbHpDrawNumbers(ctx);
+    drawn.lost = pbHpLost(battle, fighter)?.amount ?? null;
     return drawn;
   };
   return { draw, PB_HP };
@@ -49,11 +43,12 @@ const lose = (fighter, hp) => (fighter.hp -= hp);
 test('a blow shows the HP it took, once, and the number goes away', () => {
   const fighter = fighterWith(1000),
     { draw, PB_HP } = barOf(fighter);
-  assert.deepStrictEqual(draw().numbers, [], 'nothing before the first blow');
+  assert.strictEqual(draw().lost, null, 'nothing before the first blow');
   lose(fighter, 214);
-  assert.deepStrictEqual(draw().numbers, ['-214']);
-  assert.deepStrictEqual(draw(10).numbers, ['-214']);
-  assert.deepStrictEqual(draw(PB_HP.join + PB_HP.drop).numbers, []);
+  assert.strictEqual(draw().lost, 214);
+  assert.strictEqual(draw(10).lost, 214);
+  for (let left = PB_HP.stay + PB_HP.fade; left > 10; left -= 10) draw(10); // (drawn all the while, as in a battle)
+  assert.strictEqual(draw(10).lost, null);
 });
 
 test('blows close together add up, a later one starts anew', () => {
@@ -63,10 +58,10 @@ test('blows close together add up, a later one starts anew', () => {
   lose(fighter, 20);
   draw();
   lose(fighter, 30);
-  assert.deepStrictEqual(draw(5).numbers, ['-50']);
+  assert.strictEqual(draw(5).lost, 50);
   draw(PB_HP.join - 1);
   lose(fighter, 40);
-  assert.deepStrictEqual(draw(PB_HP.join).numbers, ['-40']);
+  assert.strictEqual(draw(PB_HP.join).lost, 40);
 });
 
 test('HP won back sparkles and shows no number; a new maximum (a form change) shows nothing', () => {
@@ -74,11 +69,11 @@ test('HP won back sparkles and shows no number; a new maximum (a form change) sh
     { draw } = barOf(fighter);
   draw();
   Object.assign(fighter, { hp: 600, maxHp: 1500 });
-  assert.deepStrictEqual([draw().numbers, draw(12).sparkles], [[], false]);
+  assert.deepStrictEqual([draw().lost, draw(12).sparkles], [null, false]);
   fighter.hp = 900;
   draw();
   const healing = draw(12);
-  assert.deepStrictEqual([healing.numbers, healing.sparkles], [[], true]);
+  assert.deepStrictEqual([healing.lost, healing.sparkles], [null, true]);
   assert.deepStrictEqual([draw(20).sparkles, draw(30).sparkles], [true, false], 'they last a while, and end');
 });
 
@@ -87,12 +82,12 @@ test('a fighter back from the bench does not show what happened there', () => {
     { draw, PB_HP } = barOf(fighter);
   draw();
   lose(fighter, 300);
-  assert.deepStrictEqual(draw(PB_HP.away + 1).numbers, []);
+  assert.strictEqual(draw(PB_HP.away + 1).lost, null);
 });
 
 test('green, then yellow, then red', () => {
   const colourAt = (share) => barOf(fighterWith(1000 * share)).draw().colours[2]; // (after the track and what is behind)
   assert.strictEqual(colourAt(1), 'rgb(63,208,106)');
-  assert.strictEqual(colourAt(0.34), 'rgb(243,198,58)');
-  assert.match(colourAt(0.21), /^rgb\(24[0-3],1\d\d,58\)$/);
+  assert.strictEqual(colourAt(0.42), 'rgb(243,198,58)');
+  assert.match(colourAt(0.25), /^rgb\(24[0-3],1\d\d,58\)$/);
 });
