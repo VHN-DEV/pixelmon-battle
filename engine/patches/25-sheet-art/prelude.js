@@ -34,6 +34,11 @@ const PB_EXTRA_POSES = {
   '0257-f': '0257-fs', // its female
   '0257-0002': '0257-0002s', // Alternate Blaziken
   '0257m': '0257ms', // Mega Blaziken
+  '0445': '0445s', // Garchomp: tools/sprites/garchomp-smash.js
+  '0445-f': '0445-fs', // its female
+  '0445-0003': '0445-0003s', // Altcolor Garchomp
+  '0445-0003-f': '0445-0003-fs', // its female
+  '0445z': '0445zs', // Mega Garchomp
 };
 
 /**

@@ -1,5 +1,5 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
-// braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js) beside the sprite they join:
+// braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -22,7 +22,8 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // full length, and hang or strike far under the ground's line it floats over, as deep as the fourth number; it dwindles away as it vanishes, and hops down off its arms.
 // Delphox sits down, spreads its robe wide, and is drawn half from the front where PMD's Idle is its narrow side; Mega Delphox's robe streams out behind it, and its torches fly about.
 // Blaziken curls up as it leaps and rolls, and its fastest blows are a blur, or its foot is hidden in the fire on it.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9]; // prettier-ignore
+// Garchomp digs itself in until only its fin is out, and comes out again head first; it curls up as it turns over, and spreads its long fins, whose claws draw white arcs.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -65,6 +66,14 @@ const LOOKS = [
   ['Alternate Blaziken', '0257-0002', 'baked2/0257-0002s', SIZES_BLAZIKEN],
   ['Mega Blaziken', '0257m', 'baked2/0257ms', SIZES_BLAZIKEN],
   ['shiny Mega Blaziken', '0257m', 'baked2/shiny/0257ms', SIZES_BLAZIKEN],
+  ['Garchomp', '0445', 'baked2/0445s', SIZES_GARCHOMP],
+  ['shiny Garchomp', '0445', 'baked2/shiny/0445s', SIZES_GARCHOMP],
+  ['female Garchomp', '0445-f', 'baked2/0445-fs', SIZES_GARCHOMP],
+  ['shiny female Garchomp', '0445-f', 'baked2/shiny/0445-fs', SIZES_GARCHOMP],
+  ['Altcolor Garchomp', '0445-0003', 'baked2/0445-0003s', SIZES_GARCHOMP],
+  ['female Altcolor Garchomp', '0445-0003-f', 'baked2/0445-0003-fs', SIZES_GARCHOMP],
+  ['Mega Garchomp', '0445z', 'baked2/0445zs', SIZES_GARCHOMP],
+  ['shiny Mega Garchomp', '0445z', 'baked2/shiny/0445zs', SIZES_GARCHOMP],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
@@ -101,6 +110,7 @@ for (const [name, dex, folder, [least, most, highest = 11, lowest = -9]] of LOOK
           assert.ok(head && center && lh && rh, `${pose}, row ${row}, frame ${col}: markers`);
           const ratio = body.length / idle.size[i], feet = ground - Math.max(...body.map(([, y]) => y));
           if (pose === 'ComeBack' && col === 0) continue; // Chandelure comes back out of a line of light
+          if (/^(Burrow|FinSwim|BurstOut|RiseOut|Win)$/.test(pose) && dex.startsWith('0445') && ratio < least && ratio > 0) continue; // Garchomp half in the ground
           if (ratio < least || ratio > most || feet < lowest || feet > highest) off.push(`${pose}, row ${row}, frame ${col}: ${ratio.toFixed(2)} times Idle's pixels, feet ${feet.toFixed(1)} px up`);
         }
       });
