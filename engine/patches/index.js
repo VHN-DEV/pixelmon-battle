@@ -512,4 +512,9 @@ module.exports = [
     ],
     edits: [],
   },
+  {
+    name: '67-even-power',
+    summary: "Moves that did not deal the damage their power says: Freeze-Dry counted twice on Water types, Graveler's Rollout climbed to 480, and Overheat, Drill Run and Extrasensory of some Pokémon fell short.",
+    edits: require('./67-even-power/edits'),
+  },
 ];
