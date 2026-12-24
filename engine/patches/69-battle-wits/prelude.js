@@ -231,8 +231,17 @@ function pbLeapFrom(b, f, user) {
   return { name: 'dodge', ang: Math.atan2(aside.y - f.y, aside.x - f.x), len: 11 };
 }
 
-/** Whether somebody it is not facing stands behind its back. */
-const pbIsBehind = (f, user) => user !== f.opp && Math.cos(Math.atan2(user.y - f.y, user.x - f.x) - f.ang) < 0;
+/** Whether it looked the other way as this attack began: its user has come up from below behind it (patch 77-ways-of-fighting, ambush.js). */
+const pbIsUnseen = (f, user) => user.pbUnseen?.by === f && user.pbUnseen.since === user.lastUsed[user.lastMove?.name];
+
+/** Whether somebody it does not see strikes: one it is not facing, behind its back, or its foe from an ambush. */
+const pbIsBehind = (f, user) => pbIsUnseen(f, user) || (user !== f.opp && Math.cos(Math.atan2(user.y - f.y, user.x - f.x) - f.ang) < 0);
+
+/** The engine's own answers to this foe's attack are off: they would come too soon, or to what it has not seen. */
+function pbSkipsReflexes(b, f, user) {
+  for (const threat of b.threats) if (threat.owner === user && threat.target === f) threat.seen = true;
+  for (const beam of b.beams) if (beam.owner === user) beam.answered = true;
+}
 
 /**
  * The computer's answer to the attack that comes at a Pokémon of its, at this moment, or null.
@@ -257,13 +266,12 @@ function pbAnswer(b, f, pick) {
     ai.pbRead = { action: attack.action, user: attack.user, at: attack.began + (sees ? b.rng.int(...PB_WITS.sees) : Infinity) };
   }
   const read = ai.pbRead;
+  if (read.at === Infinity && pbIsUnseen(f, attack.user)) pbSkipsReflexes(b, f, attack.user);
   if (read.at === Infinity || read.done) return null;
   if (b.tick >= read.at) read.way ||= pbWayOut(b, f, attack, pick);
   const answer = read.way && PB_ANSWERS[read.way.name];
   if (read.way && !answer) return null;
-  // (instead of the engine's own answers, which would come too soon)
-  for (const threat of b.threats) if (threat.owner === attack.user && threat.target === f) threat.seen = true;
-  for (const beam of b.beams) if (beam.owner === attack.user) beam.answered = true;
+  pbSkipsReflexes(b, f, attack.user);
   if (!answer) return null;
   const sees = pbSeesIt(b, attack, f);
   return answer(b, f, attack, read.way, sees ?? pbReckons(b, attack, f), sees);

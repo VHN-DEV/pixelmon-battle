@@ -181,3 +181,25 @@ test('what comes from behind it sees less often, unless it faces that foe', () =
   f.ang = Math.PI;
   assert.equal(sees(), often);
 });
+
+test('an attack from an ambush it sees less often still, and does not leap aside from it by reflex', () => {
+  const chances = [];
+  const { b, f, user } = duel();
+  f.opp = user;
+  b.rng.chance = (p) => chances.push(p) && false;
+  const threat = { owner: user, target: f, seen: false };
+  const looks = () => {
+    Object.assign(threat, { seen: false });
+    b.threats = [threat];
+    f.ai = {};
+    E.pbAnswer(b, f, () => null);
+    return chances.at(-1);
+  };
+  const often = looks();
+  assert.equal(threat.seen, false, "the engine's own leap is left to it");
+  user.pbUnseen = { by: f, since: user.lastUsed[user.lastMove.name] };
+  assert.ok(looks() < often / 2);
+  assert.ok(threat.seen);
+  user.pbUnseen.since -= 100; // (that was an attack before this one)
+  assert.equal(looks(), often);
+});

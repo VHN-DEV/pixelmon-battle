@@ -5,7 +5,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/77-ways-of-fighting/prelude.js'), 'utf8');
+const source = ['prelude.js', 'ambush.js']
+  .map((file) => fs.readFileSync(path.join(__dirname, '../../engine/patches/77-ways-of-fighting', file), 'utf8'))
+  .join('\n');
 globalThis.rkWalkK = () => 1;
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
@@ -18,10 +20,17 @@ const ENGINE = {
   pbEnergyCost: () => 60,
   pbEnergyOf: (b, f) => f.energy,
   PB_ENERGY: { perTick: 10 / 60 },
+  pbEnergyFor: () => 1,
   pbIsLed: (b, f) => !f.seat.bot,
+  m0: (ang, to, most) => {
+    const turn = Math.atan2(Math.sin(to - ang), Math.cos(to - ang));
+    return ang + Math.max(-most, Math.min(most, turn));
+  },
   pbGap: (f, foe) => Math.hypot(foe.x - f.x, foe.y - f.y),
+  pbFarOn: (one) => one.range[1],
 };
-const NAMES = 'PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts';
+const NAMES = `PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
+  PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 const move = (name, type, cat, range, more) => ({ name, type, cat, range, power: 90, cooldown: 200, ...more });
@@ -213,6 +222,8 @@ test('it does not strike over one that is under the water: it takes a move that 
   Object.assign(f, { ai: { plan: CRUNCH }, lastUsed: { Thunderbolt: 990 } });
   assert.ok(E.pbWaitsForDiver(b, f, foe) && f.ai.plan === CRUNCH, 'nothing ready that finds it');
   f.seat = { bot: false };
+  assert.ok(E.pbWaitsForDiver(b, f, foe), "the player's own on Auto waits as well");
+  f.seat = { bot: false, wantMove: CRUNCH };
   assert.ok(!E.pbWaitsForDiver(b, f, foe), 'the player says when');
 });
 
@@ -221,4 +232,129 @@ test('one in danger likes a move that takes it out of sight', () => {
   const { b, f, foe } = duel({ moves: [CRUNCH, DIG], hp: 30 });
   E.pbStepsOf(b, f, foe, null, 150);
   assert.ok(E.pbWayTempts(f, foe, DIG) > E.pbWayTempts(f, foe, CRUNCH));
+});
+
+/** A diver whose turn is near, west of its foe, which looks at it; its way leads round to the foe's back. */
+function lurk(its = {}) {
+  const { b, f, foe } = duel({ ai: { nextAttack: 1060, dashReady: 0, mode: 'normal', plan: CRUNCH } }, { ang: Math.PI, ...its }, 90),
+    said = [];
+  for (const one of [f, foe])
+    Object.assign(one, {
+      ang: one.ang ?? 0,
+      bodyH: 20,
+      face: (ang) => (one.ang = ang),
+      moveAnim: () => {},
+    });
+  Object.assign(b, {
+    pbIsDiving: (one) => !!one.underground,
+    pbDives: () => true,
+    pbFindsDivers: (one) => one.type === 'electric',
+    pbWayRound(one) {
+      const spots = [{ x: foe.x + 60, y: 250 }];
+      if (one.x < foe.x - 8) spots.unshift({ x: foe.x, y: 330 }); // (round to the south of it)
+      return { spots, far: 200, pace: 2.2, times: 1, brakes: 1, near: 8 };
+    },
+    pbStaysUnder: () => {},
+    pbBoils: () => (b.boils = (b.boils || 0) + 1),
+    pbBurstsOut: (one) => (one.underground = false),
+    text: (x, y, words) => said.push(words),
+  });
+  /** Lets both go on, until it strikes or gives up: the move it came up with, or null. */
+  const goesOn = (ticks = 400) => {
+    for (let n = 0; n < ticks; n++, b.tick++) {
+      const step = E.pbAmbush(b, f, foe);
+      if (!step) return null;
+      if (step.move) return step.move;
+      f.underground = !!f.pbHides; // (as field.js does)
+      E.pbWatches(b, foe, f, Math.atan2(f.y - foe.y, f.x - foe.x));
+    }
+    return null;
+  };
+  return { b, f, foe, said, goesOn };
+}
+
+test('one that dives comes up behind its foe, which has lost sight of it, and strikes when its turn has come', () => {
+  const { b, f, foe, said, goesOn } = lurk({ seat: { bot: true, level: 0 } }); // (such a one never makes out the shape)
+  assert.equal(goesOn(), CRUNCH);
+  assert.ok(f.x > foe.x + 40, 'on the other side of its foe');
+  assert.ok(b.tick >= 1060 && b.tick < 1060 + 90, `not before its turn: ${b.tick}`);
+  assert.equal(b.boils, E.PB_AMBUSH.boils, 'the water has given it away for a moment');
+  assert.ok(!f.underground && !f.pbHides && f.vz > 0, 'out of the water');
+  assert.deepEqual(f.pbUnseen, { by: foe, since: b.tick });
+  assert.deepEqual(said, ['AMBUSH!', '!']);
+  assert.ok(foe.ai.nextAttack > b.tick, 'it is startled');
+});
+
+test('a foe that follows the shape under the water is not surprised', () => {
+  const { f, foe, said, goesOn } = lurk(); // (here every chance above none comes true)
+  assert.equal(goesOn(), CRUNCH);
+  assert.ok(foe.ai.pbLost.follows);
+  assert.equal(f.pbUnseen, null);
+  assert.deepEqual(said, []);
+});
+
+test('nobody goes round a foe that can find it there, without a way, on dry land or against the word of the player', () => {
+  const BOLT = move('Thunderbolt', 'electric', 'spec', [40, 200]);
+  const seen = lurk({ moves: [BOLT] });
+  assert.equal(E.pbAmbush(seen.b, seen.f, seen.foe), null, 'a move that finds it is ready');
+  const shallow = lurk();
+  shallow.b.pbWayRound = () => null;
+  assert.equal(E.pbAmbush(shallow.b, shallow.f, shallow.foe), null);
+  const dry = lurk();
+  delete dry.b.pbWayRound;
+  assert.equal(E.pbAmbush(dry.b, dry.f, dry.foe), null);
+  const led = lurk();
+  led.f.seat = { bot: false, manual: true };
+  assert.equal(E.pbAmbush(led.b, led.f, led.foe), null);
+  led.f.seat = { bot: false };
+  assert.ok(E.pbAmbush(led.b, led.f, led.foe), "the player's own on Auto does it");
+});
+
+test('it gives up as its foe begins a move that finds it, or gets out of its reach', () => {
+  const struck = lurk();
+  assert.equal(struck.goesOn(30), null);
+  assert.ok(struck.f.ai.pbLurks, 'under way');
+  Object.assign(struck.foe, { action: {}, actionIsMove: true, lastMove: move('Thunderbolt', 'electric', 'spec', [40, 200]) });
+  assert.equal(E.pbAmbush(struck.b, struck.f, struck.foe), null);
+  assert.ok(!struck.f.ai.pbLurks && !struck.f.pbSneaks);
+  const gone = lurk();
+  for (let n = 0; n < 300 && !gone.f.ai.pbLurks?.rises; n++) gone.goesOn(1);
+  assert.ok(gone.f.ai.pbLurks.rises, 'the water boils over it');
+  gone.foe.x += 400;
+  assert.equal(gone.goesOn(), null);
+  assert.equal(gone.f.pbUnseen, undefined);
+});
+
+test('one that has lost its foe stands and looks about where it went down; it turns to it as that one comes up', () => {
+  const { b, f, foe } = lurk({ seat: { bot: true, level: 0 } }),
+    looks = [];
+  f.underground = true;
+  foe.ai.plan = null;
+  for (let n = 0; n < 200; n++, b.tick++) {
+    f.x = 400 + n; // (it swims on past its foe)
+    E.pbWatches(b, foe, f, Math.atan2(f.y - foe.y, f.x - foe.x));
+    looks.push(Math.PI - Math.atan2(Math.sin(foe.ang), Math.cos(foe.ang)));
+    assert.ok(E.pbLooksAbout(b, foe, f) && foe.mvx === 0);
+  }
+  assert.ok(looks.some((ang) => ang > 0.6 && ang < 1) && looks.some((ang) => ang > 5.3 && ang < 5.7), 'to both sides');
+  foe.seat = { bot: false, wantMove: CRUNCH };
+  assert.ok(!E.pbLooksAbout(b, foe, f), 'an order of the player is carried out at once');
+  foe.seat = { bot: true, level: 0 };
+  f.underground = false;
+  E.pbWatches(b, foe, f, 0);
+  assert.ok(!E.pbLooksAbout(b, foe, f));
+  for (let n = 0; n < 12; n++) E.pbWatches(b, foe, f, 0);
+  assert.ok(Math.cos(foe.ang) > 0.99 && !foe.ai.pbLost);
+});
+
+test('a move begins toward the foe, unless that one is out of sight under the water', () => {
+  const { f, foe } = lurk();
+  Object.assign(foe, { ang: 0, opp: f });
+  foe.ai.pbLost = { foe: f };
+  f.underground = true;
+  E.pbTurnsTo(foe, CRUNCH);
+  assert.equal(foe.ang, 0);
+  f.underground = false;
+  E.pbTurnsTo(foe, CRUNCH);
+  assert.ok(Math.cos(foe.ang) < -0.99);
 });

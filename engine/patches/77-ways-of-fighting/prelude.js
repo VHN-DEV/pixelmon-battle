@@ -191,12 +191,17 @@ function pbDeepSpot(b, f, foe, seeks) {
  * @returns {{ x: number, y: number, k: number } | null} the direction, and how many times as fast as it walks
  */
 function pbStepsOf(b, f, foe, plan, gap) {
+  const { ai } = f;
   f.pbHides = false;
   if (!b.rk || f.spec.soar || foe.hidden || foe.fainted || gap > PB_WAYS.fights) return null;
   const { margin, runs } = PB_WAYS;
   if (pbInRing(b, f.x, f.y) < 0) {
     const back = Math.atan2(b.royale.ring.y - f.y, b.royale.ring.x - f.x);
     return { x: Math.cos(back), y: Math.sin(back), k: runs.out }; // (first of all out of what burns it)
+  }
+  if (ai.pbLost?.foe === foe && ai.pbLost.follows && !pbHasFinder(b, f, foe)) {
+    const from = Math.atan2(f.y - foe.y, f.x - foe.x); // (it sees the shape under the water, and keeps away from it)
+    return { x: Math.cos(from), y: Math.sin(from), k: runs.walks };
   }
   const way = pbSizesUp(b, f, foe);
   if (!way) return null;
@@ -254,7 +259,7 @@ const pbLiesLow = (f, foe) => !!f.underground && !(foe?.action && foe.actionIsMo
  */
 function pbWaitsForDiver(b, f, foe) {
   const { ai } = f;
-  if (!b.pbIsDiving?.(foe) || !(ai.plan.power > 0) || pbIsLed(b, f) || b.pbFindsDivers(ai.plan, foe)) return false;
+  if (!b.pbIsDiving?.(foe) || !(ai.plan.power > 0) || pbIsTold(b, f) || b.pbFindsDivers(ai.plan, foe)) return false;
   const [finds] = f.moves
     .filter((move) => b.pbFindsDivers(move, foe) && mu0(f, move) && !TI1(move, foe, f))
     .sort((one, other) => other.power - one.power);
@@ -278,7 +283,7 @@ function pbBreaksAway(b, f, foe) {
   const { ai } = f,
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null,
     seat = way && xGa(b, f);
-  if (!PB_KEEPS_AWAY.has(way?.name) || (seat?.wantMove && !seat.bot) || b.tick < ai.dashReady) return null;
+  if (!PB_KEEPS_AWAY.has(way?.name) || (seat?.wantMove && !seat.bot) || b.tick < ai.dashReady || pbIsLost(b, f, foe)) return null;
   const { near, chance } = PB_WAYS.breaks,
     isDue = ai.plan && b.tick >= ai.nextAttack;
   if (isDue || pbGap(f, foe) > way.reach * near || !b.rng.chance(chance)) return null;

@@ -77,6 +77,9 @@ export const FIELD_RULES = {
   diveMaxTicks: 110,
   roamDiveChance: 1 / 150,      // a swimmer ready to dive does so with no attack coming, this likely a tick (2.5 s on average)
   roamDiveTicks: 150,           // and swims under the water this long, unless it uses a move
+  ambushPace: 2.2,              // one on its way round its foe under the water: this many times as fast as it walks
+  ambushRunPx: 60,              // on land it does so where deep water is this near
+  ambushRoomPx: 38,             // a giant wants this much deep water round it there, at most
   waterShockBoost: 1.5,         // an Electric move on a Pokémon in the water
   waterFireDamping: 0.5,        // a Fire move on a Pokémon in the water
   lavaFireBoost: 1.2,

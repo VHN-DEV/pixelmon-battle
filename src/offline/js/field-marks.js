@@ -153,7 +153,7 @@ class FieldMarks {
       kill: falling => {
         if (falling.z > 0 || !liquid.isAt(falling.x, falling.y)) return false;
         if (isDrop || glows) liquid.swallow(falling.x, falling.y, falling.size);
-        else liquid.sink(falling.x, falling.y, falling.size / 2);
+        else liquid.sink(falling.x, falling.y, (falling.size ?? 2) / 2);
         return true;
       },
     };

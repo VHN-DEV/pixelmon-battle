@@ -13,6 +13,7 @@
 // (where moves touch the ground), b.props.onFrost (slippery ground), b.sootoisle.isWater (the engine splashes on water instead of
 // cracking it), a fighter's underground flag (every hit but Earthquake's misses it), the Silver Conference's rocks (the boulders).
 import { ArenaAir, buildArenaGrid } from '/offline/js/arena-floor.js';
+import { wayRound } from '/offline/js/field-ambush.js';
 import { BREAK, GROUND, buildFieldGrid, hopStretch, isLiquid } from '/offline/js/field-grid.js';
 import { canDive, canSwim, fliesOver, livesInWater, makesLand, runsOnWater, shunsWater, walksOnLava } from '/offline/js/field-fit.js';
 import { FIELDS, FIELD_RULES as RULES } from '/offline/js/field-data.js';
@@ -579,6 +580,24 @@ class BattleField {
     if (fromAir && !f.action) f.setFlying?.(true);
   }
 
+  /**
+   * The way of a diver round its foe to where its move reaches that one from the side or from behind, or null. On the water arena a blow
+   * of the body has its own (pool-swim.js, strike).
+   * @param {{ round: number, ticks: number, walks: number }} wants how far round, radians; how long at most; how fast it walks, px a tick
+   * @returns {?{ spots: { x: number, y: number }[], pace: number, times: number, brakes: number, near: number }} pace: how many times as fast as it walks
+   *   its steps are, times: how many times as far each takes it there, brakes: how soon it slows down at the end, near: so near it has come there, px
+   */
+  wayRound(f, foe, { cat, range: [least, most] }, { round, ticks, walks }) {
+    const { grid, pool, b: { bounds } } = this;
+    if (pool && cat === 'phys') return null;
+    const how = pool ? { pace: 1, ...pool.swimmers.pace } : { pace: RULES.ambushPace, times: 1 + RULES.swimSpeedBonus, brakes: 1, near: 9 }, need = Math.max(RULES.diveMinDepthPx, Math.min(RULES.ambushRoomPx, f.radius * 0.6)) + 2;
+    const isDeep = (x, y) => x > bounds.minX && x < bounds.maxX && y > bounds.minY && y < bounds.maxY && grid.at(x, y) === GROUND.WATER && grid.depthAt(x, y) >= need && (!pool || pool.swimmers.isOpen(f, x, y));
+    const nearest = Math.max(least + 6, f.radius + foe.radius + 14), wants = { range: [nearest, Math.max(nearest, most * 0.85)], round, longest: ticks * walks * how.pace * how.times };
+    const from = grid.nearest(f.x, f.y, (kind, x, y) => isDeep(x, y), RULES.ambushRunPx);   // (from the shore it runs into the water)
+    const way = from && wayRound({ isDeep, width: grid.width, height: grid.height }, from, foe, wants);
+    return way && { ...way, ...how, spots: Math.hypot(from.x - f.x, from.y - f.y) > 1 ? [from, ...way.spots] : way.spots };
+  }
+
   /** Electricity has found one under the water: it lights up there, and out it comes. */
   shockUp(f) {
     const { dive } = this.stateOf(f), { b } = this;
@@ -649,6 +668,14 @@ class BattleField {
     b.pbDives = f => { const { dives, runs } = traitsOf(f); return dives && !runs && b.tick >= (this.stateOf(f).diveReadyAt || 0); };   // (who can hide in it now: patch 77-ways-of-fighting)
     b.pbIsDiving = f => !!this.stateOf(f).dive;
     b.pbFindsDivers = findsDivers;
+    // One that comes at its foe from below (patch 77, ambush.js): its way there, staying below, the water over it, and out.
+    b.pbWayRound = (f, foe, move, wants) => this.wayRound(f, foe, move, wants);
+    b.pbStaysUnder = (f, ticks) => { const { dive } = this.stateOf(f); if (dive) Object.assign(dive, { owner: null, until: Math.max(dive.until, b.tick + ticks) }); };
+    b.pbBoils = f => {   // (bubbles come up over it here and there: small rings and drops)
+      const angle = Math.random() * Math.PI * 2, out = Math.sqrt(Math.random()) * f.radius;
+      if (b.tick % 2) this.liquid?.sink(f.x + Math.cos(angle) * out, f.y + Math.sin(angle) * out * 0.6, 1.5);
+    };
+    b.pbBurstsOut = f => this.endDive(f, this.stateOf(f), true);
     b.pbShockLake = (x, y, power) => this.liquid?.shock(x, y, power);
     // Fire on grass (or a deck's planks) is the engine's (patch 57-elements, blaze.js); what has burnt is scorched earth from then on, under its ash.
     b.pbGrowsAt = (x, y) => !this.grid.gone && BURNS.has(this.grid.at(x, y));

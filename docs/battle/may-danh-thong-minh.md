@@ -93,6 +93,14 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - **Dưới đất, trên không, trong bóng tối:** lúc lép vế nó chuộng Dig, Fly, Bounce, Phantom Force, Shadow Force hơn 1,7 lần.
 - **Đang bay** thì không tự đáp xuống nghỉ cánh.
 
+**Phục kích từ dưới nước** (sân nước và hồ bơi, `77-ways-of-fighting/ambush.js`). Con biết lặn sắp tới lượt thì lặn xuống, bơi vòng qua chỗ nước sâu tới bên hông hoặc sau lưng đối thủ, nằm chờ ở đó, rồi lao lên ra chiêu:
+
+- Nó chờ tới lượt mình và chờ đối thủ nhìn sang hướng khác, nhưng không quá 45 nhịp. Trước khi lao lên, mặt nước sủi bọt 14 nhịp: người xem và đối thủ có dấu hiệu để nhận ra.
+- Không làm khi đối thủ đang có sẵn chiêu đánh trúng dưới nước, khi không có đường nước sâu nào tới đó, hoặc khi người chơi đang tự lái hay đã ra lệnh. Đường bơi do `src/offline/js/field-ambush.js` tìm. Ở hồ bơi, đòn cận chiến vẫn đi theo cách lao dưới nước đã có từ trước.
+- **Đối thủ mất dấu:** nó đứng nhìn quanh chỗ con kia vừa lặn xuống. Theo cấp, có khi nó nhận ra bóng đen và nhìn theo (cấp 1 là 5%, cấp 3 là 20%, cấp 6 là 50%); lúc đó nó tránh ra xa và không bị bất ngờ.
+- **Bị bất ngờ:** nếu lúc đòn bắt đầu mà đối thủ đang nhìn hướng khác thì hiện chữ "AMBUSH!" và dấu "!" trên đầu nó. Nó chỉ đọc được đòn bằng 35% bình thường, không tự nhảy né, thế thủ không tự bật lên, và khựng 24 nhịp mới ra chiêu của mình. Người chơi tự điều khiển thì vẫn né và thủ được như thường.
+- Sát thương của đòn phục kích không tăng.
+
 Khi trận đấu bật luật năng lượng, chiêu chưa đủ năng lượng cũng tính là chưa sẵn: cạn năng lượng thì rút lui, đối thủ cạn thì ép tới.
 
 Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB_WAYS.sees`: cấp 1 là 30%, cấp 3 là 75%, cấp 6 là 100%); không nhận ra thì bước theo kiểu bốc thăm cũ. Pokémon của người chơi ở chế độ Tự động, hoặc lúc đứng chờ lệnh, cũng đi như vậy (80%). Người chơi tự điều khiển bước đi thì không bị ảnh hưởng.
@@ -101,6 +109,6 @@ Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB
 
 ## 6. Kiểm tra
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn.
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

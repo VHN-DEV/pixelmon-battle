@@ -7,7 +7,7 @@ module.exports = [
   { find: 'e.lively&&(a.dodgedFrom={owner:L.owner,until:e.tick+26,shown:!1});', replace: '(e.lively||e.rk)&&(a.dodgedFrom={owner:L.owner,until:e.tick+26,shown:!1});' },
   { find: 'a.actionLog.push({t:a.tick,side:e.side,name:"dodge",kind:"quick",manual:!0}),', replace: 'pbDodges(a,e),a.actionLog.push({t:a.tick,side:e.side,name:"dodge",kind:"quick",manual:!0}),' },
   // The guard that goes up by itself (s: the fighter, t: a foe).
-  { find: '||pbNeedsNoGuard(a,s,t))continue;', replace: '||pbNeedsNoGuard(a,s,t)||pbHasAnswer(s,t))continue;' },
+  { find: '||pbNeedsNoGuard(a,s,t))continue;', replace: '||pbNeedsNoGuard(a,s,t)||pbHasAnswer(s,t)||pbIsUnseen(s,t))continue;' },
   // hit(e: the user, s: the target, t: the move, n: how): a leap in the last moment, and what breaks on a body that wades through it.
   { find: 'let c=s.dodgedFrom;if(c&&c.owner===e&&this.tick<=c.until', replace: 'n.dry14||pbLeapAway(this,e,s,t);let c=s.dodgedFrom;if(c&&c.owner===e&&this.tick<=c.until' },
   { find: 'if(h.immune&&!f){if(n.dry14)return 0;', replace: 'if(h.immune&&!f){if(n.dry14)return 0;pbShrugOff(this,e,s,t);' },
