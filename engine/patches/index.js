@@ -517,4 +517,10 @@ module.exports = [
     summary: "Moves that did not deal the damage their power says: Freeze-Dry counted twice on Water types, Graveler's Rollout climbed to 480, and Overheat, Drill Run and Extrasensory of some Pokémon fell short.",
     edits: require('./67-even-power/edits'),
   },
+  {
+    name: '68-lively-hp-bar',
+    summary: 'The HP bars at the top: the HP runs out visibly, what a blow took lingers in a light colour, the bar flashes, trembles and springs, the HP lost leaps off it as a number; green to yellow to red, throbbing when low; sparkles when healed.',
+    prelude: [fileOf('68-lively-hp-bar', 'prelude.js')],
+    edits: require('./68-lively-hp-bar/edits'),
+  },
 ];
