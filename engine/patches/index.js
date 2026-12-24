@@ -500,4 +500,16 @@ module.exports = [
     ],
     edits: require('./64-delphox-moves/edits'),
   },
+  {
+    name: '65-garchomp-moves',
+    summary: "Garchomp's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Dragon Rush, Dragon Claw, Outrage, Dig, Stone Edge, Sand Tomb, Sandstorm, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('65-garchomp-moves', 'prelude.js'),
+      fileOf('65-garchomp-moves', 'dragon-looks.js'),
+      fileOf('65-garchomp-moves', 'ground-looks.js'),
+      fileOf('65-garchomp-moves', 'acted-looks.js'),
+      fileOf('65-garchomp-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
 ];

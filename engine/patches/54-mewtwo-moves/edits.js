@@ -6,7 +6,7 @@ module.exports = [
     // ranked rules)
     find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
     replace:
-      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),d.moves=pbWithOwnLooks(d.dex,d.moves,{seal:Eee,glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},screen:nk0,foresee:$P1,defenseRatio:SAs,clash:_0,confuse:lt,slam:D4,dust:m2,anger:nqs,trap:(b,user,target)=>HMs(b,user,target,Jze(user))}),',
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),d.moves=pbWithOwnLooks(d.dex,d.moves,{seal:Eee,glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},screen:nk0,foresee:$P1,defenseRatio:SAs,clash:_0,confuse:lt,slam:D4,dust:m2,anger:nqs,sandWave:wss,trap:(b,user,target)=>HMs(b,user,target,Jze(user))}),',
   },
   {
     // next to patch 21's holder of moves, the one of this patch's new moves
