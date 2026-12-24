@@ -1,0 +1,18 @@
+// The places in the engine's bundled code that patch 77-ways-of-fighting changes (index.js says what for). Some finds are text of the edits
+// of patches 57, 69 and 73. Names are the bundle's. Each find must occur exactly once (engine/build.js).
+module.exports = [
+  // Its steps (jue: a the fighter, e the battle, s its foe, l its plans, u its move, o the gap, p and g the direction, x the speed).
+  {
+    find: 'if(l.mode!=="normal"&&(p=Math.cos(r)*m,g=Math.sin(r)*m,x*=1.5)',
+    replace: 'if(l.mode==="normal"){let L=pbStepsOf(e,a,s,u,o);L&&(p=L.x,g=L.y,x*=L.k)}if(l.mode!=="normal"&&(p=Math.cos(r)*m,g=Math.sin(r)*m,x*=1.5)',
+  },
+  // One hidden under the water of a field stays there while its foe strikes: a leap or a move would bring it up (field.js, updateDive).
+  {
+    find: 'let pbC=pbCoverPlan(e,a,s,zI1)||pbAnswer(e,a,zI1);',
+    replace: 'if(s.action&&s.actionIsMove&&pbLiesLow(a,s))return pbSwimsUnder(e,a,s);let pbC=pbCoverPlan(e,a,s,zI1)||pbAnswer(e,a,zI1)||pbBreaksAway(e,a,s);',
+  },
+  { find: 'function aIt(a,e,s){if(e.megaing)return;', replace: 'function aIt(a,e,s){if(e.megaing||s?.bot&&pbLiesLow(e,e.opp))return;' },
+  { find: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)', replace: '*pbWallTempts(a,t,c)*pbTeamTempts(a,t,c)*pbWayTempts(a,t,c)' },
+  // The player's Pokémon that waits for an order has no moves while the engine leads it (MIt): its steps go by those it knows.
+  { find: 'e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i}', replace: 'e.pbMoves=i;e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i,e.pbMoves=null}' },
+];

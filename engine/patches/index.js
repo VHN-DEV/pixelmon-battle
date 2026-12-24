@@ -587,4 +587,10 @@ module.exports = [
     prelude: [fileOf('75-new-own-looks', 'prelude.js')],
     edits: require('./75-new-own-looks/edits'),
   },
+  {
+    name: '77-ways-of-fighting',
+    summary: "Each Pokémon of the computer's fights in its own way, by its reach, speed, power and defence against this foe and the HP left: it kites, closes in, darts in and out, presses, duels, or runs and hides while its moves are on their wait.",
+    prelude: [fileOf('77-ways-of-fighting', 'prelude.js')],
+    edits: require('./77-ways-of-fighting/edits'),
+  },
 ];

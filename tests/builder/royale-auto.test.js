@@ -30,7 +30,8 @@ async function playInPage(frames, ringAwayPx) {
     for (let i = 0; i < frames; i++) {
       for (const foe of battle.fighters) if (foe && foe !== fighter()) foe.hidden = true; // (out of its way: it would stop to fight)
       stepRanked(battle, []);
-      if (fighter().rkGoal) planned++;
+      // (in the middle of a move it does not think: a goal from before the button was pressed stays until the move is over)
+      if (fighter().rkGoal && !fighter().action) planned++;
     }
     return {
       mode: button.textContent,

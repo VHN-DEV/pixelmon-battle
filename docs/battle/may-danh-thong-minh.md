@@ -8,6 +8,8 @@ Tài liệu này ghi cách máy điều khiển Pokémon đọc tình huống v�
 - Biết lúc nào nên dùng chiêu nào: để né, để dội lại, để hai tia giằng co, hay để dịch chuyển ra sau lưng đối thủ.
 - Biết mình kháng hệ của chiêu thì lấy thân đỡ như Arceus trong anime, để áp sát và đánh trúng hơn.
 - Đấu đội thì phối hợp: bao vây, dồn đòn vào con đang yếu thế, tung đòn kết hợp.
+- Có nhiều lối đánh: tầm xa thì thả diều, tầm gần thì áp sát, hết chiêu thì chạy giữ khoảng cách, biết trốn xuống đất, xuống nước, lên không.
+- Tận dụng thế mạnh của mình (tốc độ, phòng thủ, sức mạnh) tùy tình huống.
 
 ## 2. Các bước
 
@@ -16,6 +18,7 @@ Tài liệu này ghi cách máy điều khiển Pokémon đọc tình huống v�
 | 1    | Nấp sau tường đá, tường băng (`57-elements/cover.js`, xem [tuong-tac-he.md](tuong-tac-he.md), bước 11) | Xong       |
 | 2    | Đọc đòn đang tới và trả lời đúng lúc (`69-battle-wits`)                                                | Xong       |
 | 3    | Phối hợp trong đấu đội (`73-teamwork`)                                                                 | Xong       |
+| 4    | Lối đánh riêng của từng con, và lẩn trốn (`77-ways-of-fighting`)                                       | Xong       |
 
 ## 3. Bước 2: đọc đòn và trả lời
 
@@ -67,8 +70,35 @@ Pokémon mà người chơi tự lái, hoặc đã được ra lệnh dùng chi�
 
 Phần này không cộng thêm sát thương. Máy có nhận ra lúc nên ra đòn cùng nhau hay không cũng theo cấp, cùng tỉ lệ như ở bước 2. Pokémon của người chơi vẫn chỉ nhắm và ra chiêu theo ý người chơi. Ở chế độ Tự động, riêng bước đi của nó cũng biết vòng sang phía đối diện đồng đội.
 
-## 5. Kiểm tra
+## 5. Bước 4: lối đánh riêng
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường.
+Trước đây giữa hai đòn, Pokémon bốc thăm bước đi: vòng quanh, tiến, lùi, đứng yên. Giờ cứ khoảng một giây nó cân lại thế trận (chiêu đang sẵn của mình và của đối thủ với tới đâu, ai nhanh hơn, ai sẽ gục trước nếu đổi đòn) rồi chọn một lối đánh. Sức mạnh, phòng thủ, khắc hệ và HP còn lại đều nằm trong phép tính "ai gục trước".
+
+| Lối          | Khi nào                                                                 | Nó làm gì                                                                                                 |
+| ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Thả diều     | Với xa hơn đối thủ, và không bị bỏ quá xa về tốc độ                     | Đứng ở chỗ chỉ mình đánh tới, đối thủ tiến thì lùi, bị áp quá sát thì lướt ra. Chuộng chiêu tầm xa        |
+| Áp sát       | Đối thủ với xa hơn                                                      | Chạy vào chỗ đối thủ khó đánh, đang bị bắn thì chạy ngoằn ngoèo                                           |
+| Đánh rồi rút | Nhanh hơn 1,35 lần mà không thắng thế, hoặc nhanh hơn 1,1 lần mà lép vế | Lao vào đánh rồi ra khỏi tầm. Chuộng chiêu ra đòn nhanh                                                   |
+| Ép sân       | Đang thắng thế, nhờ đòn mạnh hoặc thân dày                              | Dồn đối thủ, không nhường chỗ                                                                             |
+| Đấu tay đôi  | Ngang nhau                                                              | Vòng quanh ở tầm đánh tốt nhất của mình                                                                   |
+| Rút lui      | Hết chiêu, hoặc chỉ còn chiêu yếu mà chiêu mạnh sắp hồi (trong 90 nhịp) | Chạy giữ khoảng cách và để dành lượt cho chiêu mạnh. Chiêu mạnh còn lâu mới hồi thì đánh bằng thứ đang có |
+
+Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào góc. Ở Battle Royale, mép vòng đấu cũng tính như mép sân: không lùi ra ngoài vòng, và lỡ ở ngoài thì chạy vào trước rồi mới đánh tiếp.
+
+**Lẩn trốn.** Con đang giữ khoảng cách hoặc đang lép vế còn biết trốn:
+
+- **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên. Riêng Earthquake và các chiêu động đất vẫn đánh trúng dưới nước nên nó không nằm yên. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
+- **Dưới đất, trên không, trong bóng tối:** lúc lép vế nó chuộng Dig, Fly, Bounce, Phantom Force, Shadow Force hơn 1,7 lần.
+- **Đang bay** thì không tự đáp xuống nghỉ cánh.
+
+Khi trận đấu bật luật năng lượng, chiêu chưa đủ năng lượng cũng tính là chưa sẵn: cạn năng lượng thì rút lui, đối thủ cạn thì ép tới.
+
+Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB_WAYS.sees`: cấp 1 là 30%, cấp 3 là 75%, cấp 6 là 100%); không nhận ra thì bước theo kiểu bốc thăm cũ. Pokémon của người chơi ở chế độ Tự động, hoặc lúc đứng chờ lệnh, cũng đi như vậy (80%). Người chơi tự điều khiển bước đi thì không bị ảnh hưởng.
+
+**Đo được gì.** Cho bên có lối đánh đấu với bên không có, mỗi cặp đấu hai lượt đổi bên, 120 trận: thắng 61, thua 59, gây 50,9% tổng sát thương. Vậy là máy đánh có bài bản hơn chứ chưa mạnh hơn. Khác biệt nằm ở cách di chuyển: thời gian đến lượt mà còn ngoài tầm giảm từ 8,1% xuống 6,9%, ra được nhiều đòn hơn 5%. Phần này không cộng sát thương.
+
+## 6. Kiểm tra
+
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

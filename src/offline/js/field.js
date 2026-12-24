@@ -520,7 +520,7 @@ class BattleField {
     if (!traits.dives || traits.runs || !overWater || depth < RULES.diveMinDepthPx || f.action || f.frozen > 0 || b.tick < (state.diveReadyAt || 0)) return;
     if (!inWater && !f.flying) return;
     const attacker = this.attackerOf(f);
-    if (!attacker && (b.phase !== 'fight' || Math.random() >= RULES.roamDiveChance)) return;   // (now and then it dives of its own accord)
+    if (!attacker && (b.phase !== 'fight' || (!f.pbHides && Math.random() >= RULES.roamDiveChance))) return;   // (now and then it dives of its own accord, or to hide: patch 77)
     if (inWater) return this.startDive(f, state, attacker, false);
     state.plunge = { attacker, until: b.tick + PLUNGE_MAX_TICKS };
     f.setFlying?.(false);
@@ -627,6 +627,7 @@ class BattleField {
     };
     // Electricity runs through the lake (patch 57-elements, shock.js): where that is, and how it looks where a move comes down in it.
     b.pbLakeAt = (x, y) => (this.grid.gone ? null : this.grid.at(x, y) === GROUND.WATER);
+    b.pbDives = f => { const { dives, runs } = traitsOf(f); return dives && !runs && b.tick >= (this.stateOf(f).diveReadyAt || 0); };   // (who can hide in it now: patch 77-ways-of-fighting)
     b.pbShockLake = (x, y, power) => this.liquid?.shock(x, y, power);
     // Fire on grass (or a deck's planks) is the engine's (patch 57-elements, blaze.js); what has burnt is scorched earth from then on, under its ash.
     b.pbGrowsAt = (x, y) => !this.grid.gone && BURNS.has(this.grid.at(x, y));
