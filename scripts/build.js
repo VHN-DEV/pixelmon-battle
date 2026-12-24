@@ -19,7 +19,9 @@ for (const loader of ['js', 'css']) {
   const dir = `offline/${loader}`;
   fs.mkdirSync(path.join(DIST, dir), { recursive: true });
   for (const f of fs.readdirSync(path.join(SRC, dir))) {
-    const src = pointAtMin(fs.readFileSync(path.join(SRC, dir, f), 'utf8'), f), out = f.replace(/\.(js|css)$/, '.min.$1');
+    // (they also import each other as './name.js': the same file, by its full path here)
+    const text = fs.readFileSync(path.join(SRC, dir, f), 'utf8').replace(/(['"])\.\/(?=[\w-]+\.js\1)/g, '$1/offline/js/');
+    const src = pointAtMin(text, f), out = f.replace(/\.(js|css)$/, '.min.$1');
     // no bundling and no format: imports stay as they are (the site's modules load at run time), top-level names are kept
     const { code } = transformSync(src, { loader, minify: true, sourcefile: f });
     fs.writeFileSync(path.join(DIST, dir, out), code);
@@ -52,3 +54,10 @@ if (rest.length) console.log(`${rest.length} other files of src/`);
 const engine = buildEngine();
 fs.writeFileSync(path.join(DIST, 'engine.bundle.js'), engine);
 console.log('engine.bundle.js'.padEnd(30), kb(Buffer.byteLength(engine)));
+// one import without its file and the page stays empty: better no build than that one
+for (const f of fs.readdirSync(path.join(DIST, 'offline', 'js'))) {
+  for (const [, spec] of fs.readFileSync(path.join(DIST, 'offline', 'js', f), 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*["'](\.{0,2}\/[^"'?]+\.js)/g)) {
+    const file = path.posix.resolve('/offline/js', spec);
+    if (![DIST, path.join(__dirname, '..', 'public')].some(root => fs.existsSync(path.join(root, file)))) throw new Error(`offline/js/${f}: imports ${spec}, which the build does not have`);
+  }
+}
