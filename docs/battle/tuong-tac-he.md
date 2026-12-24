@@ -38,6 +38,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Điện truyền qua nước | Có, qua hồ và vũng nước (bước 7) | Có, qua vũng nước, bùn ướt, hồ của sân (bước 7) |
 | Thời tiết làm nước khô nhanh hay chậm, đóng băng vũng nước, dập lửa hay giúp lửa bén | Có, trừ hồ và sàn băng (bước 8) | Có (bước 8) |
 | Sóng cuốn trôi bẫy trên sàn, lửa đốt lưới Sticky Web | Có (bước 9) | Có (bước 9) |
+| Phấn và hơi độc nổ khi gặp lửa | Có (bước 10) | Có (bước 10) |
 
 Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân thường: engine patch `09-water-moves` (`floor-water.js`); nó hỏi `battle.pbGroundAt` để biết sàn của sân đặc biệt.
 
@@ -98,13 +99,20 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy cân nhắc bẫy trước khi dùng Surf: thích hơn khi bẫy nằm bên mình, bớt thích khi bẫy của mình nằm bên đối thủ; bên nào chỉ còn một Pokémon thì không tính.
 - Hình: gai, đá, mảnh lưới bị nhấc lên rồi lộn nhào trong mặt sóng; lửa chạy dọc từng sợi tơ. Ở 2.5D bẫy mất dần theo mép nước, không vẽ các mảnh trong sóng.
 
-**Đã xong 9 bước.** Các đề xuất còn lại ở mục 5 chờ người dùng chọn.
+**Bước 10. Phấn và hơi độc bén lửa. Xong ngày 24/12/2026** (`dust.js` trong patch 57; đề xuất thứ tư người dùng chọn). Đổi luật:
+- Sleep Powder, Spore, G-Max Befuddle, Pollen Puff và Poison Gas để lại một đám phấn hoặc khí quanh mục tiêu, kể cả khi chiêu trượt; chiêu bị ngắt sớm thì không. Đám mây lắng dần trong khoảng 6,7 giây. Đám của Pollen Puff thưa hơn, của G-Max Befuddle rộng hơn.
+- Lửa chạm vào đâu là cả đám nổ từ chỗ đó: chiêu Lửa, cỏ cháy, thùng gỗ cháy hay một đám khác vừa nổ. Vụ nổ cũng là lửa nên đốt tiếp cỏ, lưới, thùng gỗ.
+- Ai đứng trong đám đều dính, kể cả đồng đội và chính người phun lửa: đám đặc nhất lấy 1/8 máu ở giữa, 1/16 ở rìa, đám càng loãng càng nhẹ; hệ Lửa chịu một nửa. Vụ nổ hất văng ra và có thể gây bỏng (nhiều nhất 30%). Còn dưới một phần tư thì chỉ phụt lửa, không gây sát thương.
+- Nước làm đám mây rơi xuống, sóng của Surf nuốt hẳn, mưa làm nó lắng nhanh hơn, gió cuốn nó đi và xé mỏng.
+- Máy thích dùng chiêu Lửa hơn khi mục tiêu đứng trong đám còn đặc, và tránh khi chính nó hay đồng đội đứng trong đó.
+- Hình: phấn lấp lánh hoặc khí tím lơ lửng; lửa bùng từ chỗ chạm thành một quả cầu lửa cuộn lên, nguội từ trắng sang cam rồi rách ra thành khói, lửa của khí độc viền tím. Ở 2.5D vụ nổ vẽ bằng hạt lửa và khói.
+
+**Đã xong 10 bước.** Đề xuất còn lại ở mục 5 chờ người dùng chọn.
 
 ## 5. Đề xuất thêm, chờ người dùng chọn
 
 | Đề xuất | Vì sao hợp lý |
 |---|---|
-| Phấn và hơi độc bén lửa thì bùng cháy | Chiêu Powder trong game gốc nổ khi gặp lửa |
 | Tường đá, tường băng chặn được sóng và lửa | Sân đá của game đã cho tảng đá chặn chiêu bắn xa |
 
 ## 6. Kiểm tra ở mỗi bước

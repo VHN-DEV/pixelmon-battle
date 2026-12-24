@@ -27,7 +27,7 @@ const ENGINE = {
 };
 const { pbReachGround, pbStrikeGround, pbRaiseWind, pbWindMisses, PB_GALE } = new Function(
   ...Object.keys(ENGINE),
-  `${['ground.js', 'crates.js', 'blaze.js', 'wind.js', 'weather.js', 'traps.js'].map(sourceOf).join('\n')}
+  `${['ground.js', 'crates.js', 'blaze.js', 'wind.js', 'weather.js', 'traps.js', 'dust.js'].map(sourceOf).join('\n')}
   return { pbReachGround, pbStrikeGround, pbRaiseWind, pbWindMisses, PB_GALE };`,
 )(...Object.values(ENGINE));
 

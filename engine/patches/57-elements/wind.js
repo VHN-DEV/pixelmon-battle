@@ -98,6 +98,7 @@ class PbGale {
     if (t > PB_GALE.lasts) return true;
     for (const fire of b.pbBlaze?.fires || []) if (this.meets(fire, t)) this.fan(fire);
     for (const crate of b.props.crates) if (crate.alive && crate.burning && this.meets(crate, t)) this.fanCrate(crate);
+    b.pbDust?.blow(this, t);
     const push = PB_GALE.pushes * strength,
       [vx, vy] = [Math.cos(this.angle) * push, Math.sin(this.angle) * push];
     for (const p of b.fx.list) {

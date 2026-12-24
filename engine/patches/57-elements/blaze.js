@@ -243,6 +243,7 @@ class PbBlaze {
       if (age % heatsEvery === 0) {
         pbReachCrates(b, fire.x, fire.y, fire.r, 'fire', heats);
         pbHeatWebs(b, fire.x, fire.y, fire.r, heats);
+        b.pbDust?.light(fire.x, fire.y, fire.r);
       }
       const terrain = pbGrassyTerrainAt(b, fire.x, fire.y);
       if (terrain) terrain.until -= eats * (fire.r / terrain.r) ** 2;

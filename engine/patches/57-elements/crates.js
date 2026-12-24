@@ -87,6 +87,7 @@ function pbTendCrate(b, crate) {
     const { radius, part } = PB_CRATE_LIGHTS;
     pbReachPlants(b, crate.x, crate.y, radius, 'fire', part);
     pbHeatWebs(b, crate.x, crate.y, radius, part);
+    b.pbDust?.light(crate.x, crate.y, radius);
   }
   if (b.pbIs3DView && b.tick % 2 === 0) pbCratePuff(b, crate, 1, v0.fire); // (the 2D view draws its flames: pbDrawCrate)
   if (crate.burnt < 1) return;
@@ -226,6 +227,7 @@ class PbCargo {
       b.sfx('og11_wood_crack', 0.5, crate.x, 1.2);
     }
     pbWashTraps(this, acrossAt);
+    b.pbDust?.wash(acrossAt);
   }
 
   /** How far a spot is before the wave's front, and how far across. */

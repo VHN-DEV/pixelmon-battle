@@ -15,12 +15,12 @@ module.exports = [
   },
   // Mud: whoever wades through it walks slower, led by the computer or by hand.
   { find: '*(a.status==="par"?.5:1);function j_t(a)', replace: '*(a.status==="par"?.5:1)*pbMudSlows(a);function j_t(a)' },
-  // The winds: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
-  { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),this.callouts[this.doubles?' },
+  // The winds and the powders: one that strikes blows from then on (pbStrikeGround), and so does one that misses.
+  { find: 'callout(e,s){this.callouts[this.doubles?', replace: 'callout(e,s){pbRaiseWind(this,e,s),pbThrowDust(this,e,s),this.callouts[this.doubles?' },
   { find: 'miss(e,s){if(e?.rodAt9!=null', replace: 'miss(e,s){pbWindMisses(this,e,s),pbShockMisses(this,e,s);if(e?.rodAt9!=null' },
   // Electricity in water: what stands there takes more of it, and the computer (zI1: a itself, t its target, c a move) knows.
   { find: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)', replace: '*(this.story?aEa(this,t.type,s,e):1)*(n.mul14??1)*pbWetShock(this,s,t)' },
-  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)*pbWashTempts(a,t,c)}' },
+  { find: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)}', replace: '*(c.name==="Knock Off"&&globalThis.rkKnockable?.(t)?2:1)*pbWetTempts(a,t,c)*pbWashTempts(a,t,c)*pbDustTempts(a,t,c)}' },
   // Sticky Web, Ariados's (Qct) and Galvantula's (but): one that a wave tears off or a fire burns holds nobody, and looks it.
   ...[
     { name: 'Qct', shadow: 'Jct', silk: 'SE', end: ',s.wound>=1){', then: ',s.wound>=1&&!s.pbEnds){', open: 'if(' },
