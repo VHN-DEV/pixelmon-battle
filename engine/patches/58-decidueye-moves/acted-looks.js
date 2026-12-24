@@ -171,6 +171,7 @@ function pbDcActing(acts, adds = {}, hasPoses = pbDcHasPoses) {
       }
     } finally {
       run.return();
+      user.melee = false; // (the engine's Fire Punch of Druddigon leaves it on)
     }
   }
   look.pbOwnSize = false;

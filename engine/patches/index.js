@@ -513,6 +513,18 @@ module.exports = [
     edits: [],
   },
   {
+    name: '66-gengar-moves',
+    summary: "Gengar's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Shadow Punch, Shadow Claw, Lick, Phantom Force, Hypnosis, Confuse Ray, Will-O-Wisp, Hex, Scary Face, Taunt, ...), and its close combat as basic attacks (patch 24).",
+    prelude: [
+      fileOf('66-gengar-moves', 'prelude.js'),
+      fileOf('66-gengar-moves', 'shadow-looks.js'),
+      fileOf('66-gengar-moves', 'spook-looks.js'),
+      fileOf('66-gengar-moves', 'acted-looks.js'),
+      fileOf('66-gengar-moves', 'basic-attacks.js'),
+    ],
+    edits: [],
+  },
+  {
     name: '67-even-power',
     summary: "Moves that did not deal the damage their power says: Freeze-Dry counted twice on Water types, Graveler's Rollout climbed to 480, and Overheat, Drill Run and Extrasensory of some Pokémon fell short.",
     edits: require('./67-even-power/edits'),

@@ -245,32 +245,43 @@ function* pbFkEmber(b, user, target, move, helpers, look = PB_FK_EMBERS) {
 
 /* ----------------------------------------------------------------------------------------------------------- Will-O-Wisp */
 
-/** What of Will-O-Wisp is Fennekin's: its poses, for tick i of lighting them and of sending them over. */
+/**
+ * What of Will-O-Wisp is Fennekin's: its poses, for tick i of lighting them and of sending them over; how many wisps there are, how `wide`
+ * their ring is, their fire (patch 34) and that of the trail behind them (false: sparks only), and what draws one, and one that bursts, `k` large. (Gengar's differ: patch 66.)
+ */
 const PB_FK_WISPS = {
   lights: (user, i) => pbLsHold(user, 'MindLift', i < 6 ? 0 : 2 + (Math.floor(i / 8) % 2)),
   sends: (user, i) => pbLsHold(user, 'FireCast', i < 4 ? 2 : i < 8 ? 3 : 4),
+  count: 5,
+  wide: 1,
+  light: [90, 110, 255],
+  flame: 'blue',
+  trail: 'blue',
+  stops: PB_FK_STOPS.ghost,
+  draw: (ctx, at, n, t, k) => PB_FK_FX.ready && pbFxPieceAt(ctx, pbFxFrame(PB_FK_FX.wisp.ball, t + n * 4, 3), at, k * 0.65 * (1 + 0.1 * Math.sin(t * 0.4 + n)), { angle: t * 0.12 }),
+  bursts: (b, at, k, isLit) => pbFkBurst(b, 'wisp.bursting', at, isLit ? { k: k * 1.2, ticks: 6, grow: 0.6 } : { k: k * 0.6, ticks: 4 }),
 };
 
-function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, look = PB_FK_WISPS) {
-  const e = pbFkSize(user), rng = b.vrng, GATHER = 36, COUNT = 5, SPEED = 2.6, FAR = 300;
+function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, its = {}) {
+  const look = { ...PB_FK_WISPS, ...its }, e = pbFkSize(user), rng = b.vrng, GATHER = 36, COUNT = look.count, SPEED = 2.6, FAR = 300;
   const wisps = Array.from({ length: COUNT }, (_, n) => ({ n, at: null, base: null, size: 0, way: 0, gone: 0, turn: 0, is: 'waiting' }));
   let facing = pbLmAngle(user, target);
   const visual = pbFkVisual(b, {
     layer: 'top',
     owner: 'arena',
-    draw: (ctx, t, age, { wisp }) => {
+    draw: (ctx, t) => {
       for (const { at, size, n } of wisps) {
         if (!at || size <= 0.02) continue;
-        glow(ctx, at.x, at.y, 18 * e * size, [90, 110, 255], 0.5);
-        pbFxPieceAt(ctx, pbFxFrame(wisp.ball, t + n * 4, 3), at, e * 0.65 * size * (1 + 0.1 * Math.sin(t * 0.4 + n)), { angle: t * 0.12 });
+        glow(ctx, at.x, at.y, 18 * e * size, look.light, 0.5);
+        look.draw(ctx, at, n, t, e * size);
       }
     },
   });
   /** What burns up from a wisp and is left behind it: ghost fire. */
-  const trail = ({ x, y }, vx = 0, size = rng.range(3, 4.6) * e, layer = 'ground') => b.fx.add({ x: x + rng.range(-3, 3) * e, y: y - 3 * e, vx, vy: -rng.range(0.4, 0.9), life: rng.int(10, 18), size, size1: 0.6, stops: PB_FK_STOPS.ghost, shape: 'px', pbFlame: 'blue', layer });
+  const trail = ({ x, y }, vx = 0, size = rng.range(3, 4.6) * e, layer = 'ground') => b.fx.add({ x: x + rng.range(-3, 3) * e, y: y - 3 * e, vx, vy: -rng.range(0.4, 0.9), life: rng.int(10, 18), size, size1: 0.6, stops: look.stops, shape: 'px', pbFlame: layer === 'top' ? look.flame : look.trail, layer });
   const circle = (wisp, tick, { x, y }) => {
     const a = tick * 0.07 + (wisp.n / COUNT) * Math.PI * 2;
-    wisp.at = { x: x + Math.cos(a) * 20 * e, y: y + Math.sin(a) * 10 * e - 2 };
+    wisp.at = { x: x + Math.cos(a) * 20 * look.wide * e, y: y + Math.sin(a) * 10 * look.wide * e - 2 };
   };
   try {
     // One after another they light up round it...
@@ -336,14 +347,14 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, look = PB_FK_W
     }
     visual.dead = true;
     if (!isLit) {
-      for (const { at } of arrived) pbFkBurst(b, 'wisp.bursting', at, { k: e * 0.6, ticks: 4 });
+      for (const { at } of arrived) look.bursts(b, at, e, false);
       b.miss(target, move);
       pbTfRest(user);
       for (let i = 0; i < 10; i++) yield;
       return;
     }
     // They burst on it, and it burns.
-    for (const { at } of arrived) pbFkBurst(b, 'wisp.bursting', at, { k: e * 1.2, ticks: 6, grow: 0.6 });
+    for (const { at } of arrived) look.bursts(b, at, e, true);
     b.sfx('flame_start', 0.9, target.x, 0.8);
     b.sfx('ghost', 0.8, target.x, 1.3);
     b.flash([90, 60, 220], 0.12, 5);

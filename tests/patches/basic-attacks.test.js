@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 
 const { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened } = new Function(
   'const opened = [], pbMtBlink = (b, f, opening) => opened.push(opening);' + // patch 54's point of light, only noted
     'const pbSpace = 1;' +
-    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '63-chandelure-moves/basic-attacks.js', '64-delphox-moves/basic-attacks.js', '65-garchomp-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
+    ['24-basic-attacks/prelude.js', '24-basic-attacks/lugia.js', '25-sheet-art/prelude.js', '54-mewtwo-moves/basic-attacks.js', '55-talonflame-moves/basic-attacks.js', '56-pikachu-moves/basic-attacks.js', '58-decidueye-moves/basic-attacks.js', '59-blastoise-moves/basic-attacks.js', '60-fennekin-moves/basic-attacks.js', '61-braixen-moves/basic-attacks.js', '62-blaziken-moves/basic-attacks.js', '63-chandelure-moves/basic-attacks.js', '64-delphox-moves/basic-attacks.js', '65-garchomp-moves/basic-attacks.js', '66-gengar-moves/basic-attacks.js', '38-size-logic/prelude.js'].map(read).join('\n') +
     '; return { pbBaMelee, pbBaPickStrike, pbBaAim, pbBaStand, pbBaReach, pbTouch, pbBaJab, pbBaQuick, PB_BASIC_ATTACKS, PB_EXTRA_POSES, opened };',
 )();
 
@@ -190,7 +190,7 @@ test("the strikes' hits fall on frames their poses have, and deal one blow in al
       assert.ok(Math.abs(hits.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9, anim);
     }
     const folders = [poses, `shiny/${poses}`].filter((folder) => fs.existsSync(path.join(root, `public/baked2/${folder}.json`)));
-    for (const anim of [...strikes.map((s) => s.anim), ...Object.values(quick).filter((own) => typeof own === 'string')].filter((anim) => !['0257m', '0445z'].includes(dex) || anim in extra))
+    for (const anim of [...strikes.map((s) => s.anim), ...Object.values(quick).filter((own) => typeof own === 'string')].filter((anim) => !['0257m', '0445z', '0094m', '0094-0001'].includes(dex) || anim in extra))
       for (const folder of folders) assert.ok(fs.existsSync(path.join(root, `public/baked2/${folder}/${anim}.png`)), `${folder}/${anim}`);
   }
 });
