@@ -57,10 +57,12 @@ test("the Pokémon are kept clear of the page's own buttons, as far as the arena
   const SIDEWAYS = { W: 1920, H: 887, landscape: true }, UPRIGHT = { W: 1080, H: 2337 }, ARENA = { W: 720, H: 360 };
   const PIKACHU = { bodyH: 8, scale: 0.4 }, WAILORD = { bodyH: 137, scale: 1.05 };
   const safe = (layout, corner, zoom, fighter = PIKACHU) =>
-    pbCameraSettings(layout, { ...ARENA, fighters: [fighter], cam: { zoom }, pbCovered: corner && { left: 127, corner } }).safe;
+    pbCameraSettings(layout, { ...ARENA, fighters: [fighter], cam: { zoom }, pbCovered: corner && { left: 127, right: 0, corner: { side: 'right', ...corner } } }).safe;
   const plain = safe(SIDEWAYS, null, 3), beside = safe(SIDEWAYS, { w: 537, h: 400 }, 3);
   assert.deepEqual([plain.x0, plain.x1], [40, 1880], 'a page without buttons over the arena');
   assert.deepEqual([beside.x0, beside.x1, beside.y1], [127, 1920 - 537, plain.y1], 'sideways: beside the team and the moves');
+  const lefty = safe(SIDEWAYS, { side: 'left', w: 537, h: 400 }, 3);
+  assert.deepEqual([lefty.x0, lefty.x1], [537, 1880], 'the moves on the left');
   const above = safe(UPRIGHT, { w: 653, h: 487 }, 3);
   assert.deepEqual([above.x1, above.y1], [1080 - 40, 2337 - 487], 'upright: above the moves');
   const giant = safe(SIDEWAYS, { w: 537, h: 400 }, 1, WAILORD);

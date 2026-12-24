@@ -1,6 +1,6 @@
 // The battle screen (src/offline/css/battle.css, body.fullstage), in headless Chrome at the three sizes it is made for: a phone sideways, a
-// phone upright, a computer. The arena fills the screen, every button is on it, none covers another, and on a phone one thumb steers
-// while the other uses a move.
+// phone upright, a computer. The arena fills the screen, every button is on it, none covers another, whatever size and side the player sets;
+// on a phone one thumb steers while the other uses a move, and a move held down shows its details.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -42,9 +42,18 @@ async function fightInPage() {
   await until(() => document.querySelectorAll('#moves .move:not(.placeholder)').length === 4);
 }
 
+// Runs inside the page: the battle's menu, its sliders and the side of the moves.
+function setInPage(size, isLeft) {
+  const [slider] = document.querySelectorAll('.stagebar input'),
+    side = document.querySelector('.ctlline + button');
+  slider.value = size;
+  slider.dispatchEvent(new Event('input'));
+  if (document.body.classList.contains('lefty') !== isLeft) side.click();
+}
+
 // Runs inside the page: where the arena and each button on the screen are.
 async function measureInPage() {
-  await new Promise((done) => setTimeout(done, 1500)); // (the arena turns with the phone)
+  await new Promise((done) => setTimeout(done, 900)); // (the arena turns with the phone)
   const box = (element) => {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { name: element.id || element.getAttribute('aria-label') || element.className, left, top, right, bottom };
@@ -83,8 +92,15 @@ test('the arena fills the screen, with every button on it and none over another'
     await page.goto(`${server.url}/?debug=1`);
     await page.evaluate(`(${fightInPage})()`);
 
-    for (const size of SIZES) {
+    const settings = [
+      { scale: 1, isLeft: false },
+      { scale: 1.25, isLeft: false },
+      { scale: 1.25, isLeft: true },
+    ];
+    for (const screen of SIZES.flatMap((size) => settings.map((set) => ({ ...size, ...set })))) {
+      const size = { ...screen, name: `${screen.name}, the buttons at ${screen.scale}, ${screen.isLeft ? 'left' : 'right'}` };
       await resize(size);
+      await page.evaluate(`(${setInPage})(${size.scale}, ${size.isLeft})`);
       const { stage, canvas, shape, buttons } = await page.evaluate(`(${measureInPage})()`);
       for (const part of [stage, canvas])
         assert.deepStrictEqual([part.left, part.top, part.right, part.bottom], [0, 0, size.width, size.height], size.name);
@@ -100,6 +116,7 @@ test('the arena fills the screen, with every button on it and none over another'
 
     // one thumb holds the stick, the other taps Guard
     await resize(SIZES[0]);
+    await page.evaluate(`(${setInPage})(1, false)`);
     await page.evaluate(`(${measureInPage})()`);
     const guard = await page.evaluate(`(() => {
       window.asked = [];
@@ -122,6 +139,23 @@ test('the arena fills the screen, with every button on it and none over another'
       'the stick is still under the first finger',
     );
     await touch('touchEnd', []);
+
+    // a move: held down it shows its details and is not used, tapped it is
+    const move = await page.evaluate(`(() => {
+      asked.length = 0;
+      const { left, top, width, height } = document.querySelector('#moves .move').getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    })()`);
+    const seen = () => page.evaluate("({ card: !!document.querySelector('.movecard'), used: asked.some(({ kind }) => kind === 'move') })");
+    await touch('touchStart', [{ ...move, id: 3 }]);
+    await new Promise((done) => setTimeout(done, 700));
+    assert.deepStrictEqual(await seen(), { card: true, used: false }, 'held down');
+    await touch('touchEnd', []);
+    assert.deepStrictEqual(await seen(), { card: false, used: false }, 'let go');
+    await page.evaluate("document.querySelector('#moves .move').setAttribute('aria-disabled', 'false')"); // (it may be recharging)
+    await touch('touchStart', [{ ...move, id: 4 }]);
+    await touch('touchEnd', []);
+    assert.deepStrictEqual(await seen(), { card: false, used: true }, 'tapped');
     assert.deepStrictEqual(page.pageErrors, []);
   } finally {
     await chrome.close();

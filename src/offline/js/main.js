@@ -32,6 +32,7 @@ import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
 import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
+import { addMenuLines, onTapOrHold, placeControls } from '/offline/js/battle-controls.js';
 import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
@@ -555,18 +556,21 @@ function drawMovesTab(k, body, mine) {
   drawList();
 }
 
-// A move of the pool as the site shows it: type, category, power, cooldown, reach, what it does, and its Preview on a training dummy
-function moveCard(k, m, mine) {
-  const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
-  b.style.setProperty('--tc', TC[m.type] || '#888');
-  b.setAttribute('aria-pressed', String(on)); b.dataset.f = `move-${m.id}`;
+// What there is to know of a move: type, category, power, cooldown, reach, what it does
+function moveFacts(m) {
   const meta = el('span', 'meta');
   meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
   if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
   if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = 'Hồi chiêu'; meta.append(c); }
   if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
-  b.append(el('span', 'nm', m.name), meta);
-  if (m.desc) b.append(el('span', 'desc', m.desc));
+  return [el('span', 'nm', m.name), meta, ...m.desc ? [el('span', 'desc', m.desc)] : []];
+}
+// A move of the pool as the site shows it: its facts, and its Preview on a training dummy
+function moveCard(k, m, mine) {
+  const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
+  b.style.setProperty('--tc', TC[m.type] || '#888');
+  b.setAttribute('aria-pressed', String(on)); b.dataset.f = `move-${m.id}`;
+  b.append(...moveFacts(m));
   const pv = el('span', 'pvbtn', '▶ Preview');
   pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
   const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
@@ -1371,11 +1375,8 @@ function openRoyale() {
 const ARENA_GROWTH_2D = .5;
 // a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
-// How far the controls over the arena reach, in the px of battle.css's plan: your team's column from the left edge, the round buttons
-// from the bottom right corner
-const TEAM_REACH = 56, BUTTONS_REACH = { w: 236, h: 176 };
 // The 2D canvas takes the stage's shape, the whole screen's, so no empty band is left beside the battle; the camera frames the Pokémon
-// on any shape, clear of the controls (engine patch 26, pbCovered). The controls grow and shrink with the screen (battle.css: --u, --px).
+// on any shape, clear of the controls (engine patch 26, pbCovered).
 function fitCanvas(g) {
   const { clientWidth: width, clientHeight: height } = $('stage'), layout = g.b.rkL;
   if (!width || !document.body.classList.contains('fullstage')) return;
@@ -1386,12 +1387,7 @@ function fitCanvas(g) {
     Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H });
     if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
   }
-  const unit = Math.min(width, height) >= 600 ? 1.3 : Math.min(1, width / 390, height / 390), canvasPx = width / layout.W;
-  const page = getComputedStyle($('battle')), notch = side => (parseFloat(page.getPropertyValue(`--notch-${side}`)) || 0) / canvasPx;
-  $('battle').style.setProperty('--u', `${unit}px`); $('battle').style.setProperty('--px', `${canvasPx}px`);
-  const reach = px => px * unit / canvasPx;
-  g.b.pbCovered = { left: reach(TEAM_REACH) + notch('left'), notch: Math.max(notch('left'), notch('right')),
-    corner: { w: reach(BUTTONS_REACH.w) + notch('right'), h: reach(BUTTONS_REACH.h) + notch('bottom') } };
+  g.b.pbCovered = placeControls($('battle'), { width, height, canvasW: layout.W });
 }
 let refit3d = 0;
 new ResizeObserver(() => {
@@ -1454,7 +1450,7 @@ $('viewBtn').onclick = () => {
 
 const send = input => game && !game.b.done && game.queue.push(input);
 // A battle button acts as the finger comes down (a key: as it clicks), as the site's: while one thumb holds the stick a phone makes no
-// click of what the other taps
+// click of what the other taps. A move as the finger is lifted (onTapOrHold): held down it shows its details
 function onPress(button, action) {
   button.onpointerdown = e => { if (e.button > 0 || button.disabled) return; e.preventDefault(); action(); };
   button.onclick = e => { if (!e.detail) action(); };
@@ -1828,12 +1824,23 @@ function moveButton(m) {
   b.setAttribute('aria-label', `Dùng ${m.name}` + (m.cost != null ? `, tốn ${m.cost} năng lượng` : ''));
   return b;
 }
+/** The card of a move held down: its facts, as the builder has them, and how it stands now. @param {object} m  as moveStatus gives it */
+function moveDetails(m) {
+  const found = ks => { for (const k of ks) { const f = INFO[k].pool.find(x => x.name === m.name); if (f) return f; } };
+  const card = el('div', 'movecard'), known = found(game.teams[0].mons) || found(ALL);   // (its own reach and cooldown first)
+  card.setAttribute('role', 'tooltip'); card.style.setProperty('--tc', TC[m.type] || '#888');
+  card.append(...moveFacts({ ...known, name: m.name, type: m.type, cat: m.cat, power: m.power }));
+  const now = [m.cost != null && `⚡${m.cost} năng lượng`, m.eff != null && EFF.find(([v]) => m.eff <= v)[1], m.left != null && `còn ${m.left} lượt`].filter(Boolean);
+  if (now.length) card.append(el('span', 'now', now.join(' · ')));
+  $('battle').append(card);
+  return card;
+}
 function paintMove(btn, m) {
   const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
   const wait = ready ? '0%' : `${(1 - m.charge) * 100}%`, meta = btn.querySelector('.meta');
   btn.querySelector('.cd').style.width = wait; btn.style.setProperty('--wait', wait);
   btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called); btn.classList.toggle('tired', !!m.tired);
-  btn.disabled = !ready && !m.called;
+  btn.setAttribute('aria-disabled', String(!ready && !m.called));   // (not disabled: held down it shows its details)
   meta.textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
   btn.title = `${m.name} · ${m.type} · ${meta.textContent}`;   // (a round button has no room for it)
   if (m.locked || m.left != null) btn.querySelector('.pw').dataset.left = m.locked ? 0 : m.left;
@@ -1857,7 +1864,8 @@ function drawMovesMulti(g) {
     grid.append(...(st.length ? st : [null, null, null, null]).map(m => {
       if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
       const btn = moveButton(m);
-      onPress(btn, () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} }));
+      const now = () => E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name) || m;
+      onTapOrHold(btn, () => send({ kind: 'move', name: m.name, slot: s, ...now().called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} }), () => moveDetails(now()));
       return btn;
     }));
     row.append(head, grid); box.replaceChildren(row);
@@ -1886,7 +1894,11 @@ function drawControls(g) {
   if (!g.multi && $('moves').dataset.key !== key) {
     $('moves').dataset.key = key;
     // pressing a move that is already called cancels it, as on the site
-    $('moves').replaceChildren(...st.length ? st.map(m => { const btn = moveButton(m); onPress(btn, () => send({ kind: 'move', name: m.name, ...game?.st?.find(x => x.name === m.name)?.called ? { cancel: true } : {} })); return btn; })
+    $('moves').replaceChildren(...st.length ? st.map(m => {
+      const btn = moveButton(m), now = () => game?.st?.find(x => x.name === m.name) || m;
+      onTapOrHold(btn, () => send({ kind: 'move', name: m.name, ...now().called ? { cancel: true } : {} }), () => moveDetails(now()));
+      return btn;
+    })
       : Array.from({ length: 4 }, () => { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }));
   }
   st.forEach((m, i) => paintMove($('moves').children[i], m));
@@ -2060,6 +2072,7 @@ const battleMenu = document.querySelector('.stagebar');
 function toggleMenu(open) { battleMenu.classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
 $('menuBtn').onclick = () => toggleMenu(!battleMenu.classList.contains('open'));
 addEventListener('pointerdown', e => { if (!e.target.closest('.stagebar, #menuBtn')) toggleMenu(false); });
+addMenuLines(battleMenu, { onChange: () => game && fitCanvas(game), toast });
 onPress($('megaBtn'), () => {
   const fh = game && formHere(game);
   if (!fh) return send({ kind: 'mega' });

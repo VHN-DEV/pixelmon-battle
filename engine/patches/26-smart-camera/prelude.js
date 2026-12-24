@@ -50,21 +50,23 @@ var PB_CAMERA_PAINTED = 330;
 
 /**
  * The canvas's edges the Pokémon are kept clear of, px: PB_CAMERA_EDGES, and what the page's own buttons lie over (battle.pbCovered, set by
- * src/offline/js/main.js): the team's column down the left edge (left, its width), and the moves in the bottom right corner (corner: w, h),
- * passed on its left or above it, whichever leaves the larger part of the canvas. From far off, or for a giant, less is kept clear: at the
+ * src/offline/js/battle-controls.js): the team's column down an edge (left, right: how far it reaches in), and the moves in a bottom corner
+ * (corner: side, w, h), passed beside it or above it, whichever leaves the larger part of the canvas. From far off, or for a giant, less is kept clear: at the
  * arena's edge it would have the shot go past what is painted.
  * @param {{ W: number, H: number }} layout  the engine's layout (F0): the canvas's size
- * @param {{ pbCovered?: { left: number, corner: { w: number, h: number } }, cam?: { zoom: number } }} battle
+ * @param {{ pbCovered?: { left: number, right: number, corner: { side: string, w: number, h: number } }, cam?: { zoom: number } }} battle
  * @param {Array<{ bodyH: number }>} shown  the Pokémon out (of the largest ones, the longest reach about as far to a side as they are high)
  * @returns {{ left: number, right: number, top: number, bottom: number }}
  */
 function pbCameraEdges({ W, H }, { pbCovered, cam }, shown) {
   let { side, top, bottom } = PB_CAMERA_EDGES;
   if (!pbCovered) return { left: side, right: side, top, bottom };
-  let { left, corner } = pbCovered, isPassedBeside = corner.w / W < corner.h / H;
+  let { left, right, corner } = pbCovered, edges = { left: Math.max(side, left), right: Math.max(side, right), top, bottom };
   let painted = PB_CAMERA_PAINTED - Math.max(0, ...shown.map(({ bodyH }) => bodyH || 0));
   let clearOf = (edge, buttons) => Math.max(edge, Math.min(buttons, painted * (cam?.zoom || Infinity)));
-  return { left: Math.max(side, left), right: isPassedBeside ? clearOf(side, corner.w) : side, top, bottom: isPassedBeside ? bottom : clearOf(bottom, corner.h) };
+  if (corner.w / W < corner.h / H) edges[corner.side] = clearOf(edges[corner.side], corner.w);
+  else edges.bottom = clearOf(bottom, corner.h);
+  return edges;
 }
 
 /**

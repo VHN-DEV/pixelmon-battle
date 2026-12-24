@@ -231,7 +231,7 @@ const PB_CUT_IN_LANE_GAP_PX = 20;
  * the one changing. Each keeps a lane, given when it first shows: the lowest free one, so two at once (both sides Mega Evolving
  * at the start, say) never cover each other; a lane holds one of each side where the layout is wide enough for both bands.
  * Where the page has its buttons over the arena's foot (battle.pbCovered, patch 26) the lowest lane is above them, and on a low screen
- * your side's portrait stands clear of your team's column.
+ * the portraits stand clear of your team's column.
  * @param {CanvasRenderingContext2D} ctx the overlay's context, in layout px
  * @param {object} b the battle
  * @param {{ W: number, landscape: boolean }} layout the engine's layout (F0)
@@ -276,8 +276,8 @@ function pbDrawCutIn(ctx, b, cutIn, layout, arena) {
   const bandW = PB_CUT_IN_BAND_W_PX[at];
   const bandH = size + 44;
   const laneOffset = cutIn.lane * (bandH + PB_CUT_IN_LANE_GAP_PX);
-  const { left = 0, corner } = b.pbCovered || {};
-  const inset = isLeft && layout.landscape ? left : 0;
+  const { left = 0, right = 0, corner } = b.pbCovered || {};
+  const inset = !layout.landscape ? 0 : isLeft ? left : right;
   const band = {
     isLeft,
     top: arena.y + arena.h - (corner?.h || PB_CUT_IN_EDGE_GAP_PX) - bandH - laneOffset,

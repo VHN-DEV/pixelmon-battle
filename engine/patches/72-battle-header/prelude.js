@@ -348,7 +348,7 @@ const pbHeadColumn = (margin, scale) =>
 const pbHeadMargin = (battle) => PB_HEAD.margin + (battle.pbCovered?.notch || 0);
 
 /** Whether the page shows the team of the fighter in this place itself: yours, whose place is the first (0). */
-const pbIsTeamOnPage = (battle, place) => place === 0 && battle.pbCovered?.left > 0;
+const pbIsTeamOnPage = (battle, place) => place === 0 && !!battle.pbCovered;
 
 /** One side of a one-on-one battle's header. */
 function pbDrawHeaderSide(ctx, battle, fighter) {
