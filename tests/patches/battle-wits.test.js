@@ -168,3 +168,16 @@ test('nobody answers for a player who steers or has told it what to do, nor agai
   assert.equal(duel({ moves: [ICE_BEAM], seat: { bot: false, wantMove: { name: 'Ice Beam' } } }).wait(60), undefined);
   assert.equal(duel({ moves: [ICE_BEAM], attack: PROTECT }).wait(60), undefined);
 });
+
+test('what comes from behind it sees less often, unless it faces that foe', () => {
+  const chances = [];
+  const { b, f, user } = duel();
+  b.rng.chance = (p) => chances.push(p) && false;
+  f.ang = 0; // (the user stands on the other side)
+  const sees = () => (E.pbAnswer(b, f, () => null), (f.ai = {}), chances.at(-1));
+  const often = sees();
+  f.opp = { ...user, x: 300 };
+  assert.ok(sees() < often / 2);
+  f.ang = Math.PI;
+  assert.equal(sees(), often);
+});

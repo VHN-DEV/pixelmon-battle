@@ -569,4 +569,10 @@ module.exports = [
     prelude: [fileOf('72-battle-header', 'prelude.js')],
     edits: require('./72-battle-header/edits'),
   },
+  {
+    name: '73-teamwork',
+    summary: "Two against two the computer's Pokémon fight as a team: both go for the foe that is nearly beaten, stuck or after a partner in danger, surround it, strike together, and one lays water, powder or the weather out for the other's moves.",
+    prelude: [fileOf('73-teamwork', 'prelude.js')],
+    edits: require('./73-teamwork/edits'),
+  },
 ];

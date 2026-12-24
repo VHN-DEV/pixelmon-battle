@@ -17,6 +17,8 @@ const PB_WITS = {
   /** How often it reads an attack: by the level of the computer's seat (1 to 6), and one that fights for the player. */
   reads: [0, 0.2, 0.35, 0.55, 0.65, 0.75, 0.85],
   readsForPlayer: 0.6,
+  /** How many times as often it reads the attack of one that is not the foe it faces and strikes from behind its back. */
+  behind: 0.35,
   /** It sees what is coming so many ticks after the attack began, at least and at most. */
   sees: [6, 14],
   /** What it reckons with: the ticks an attack takes to be fired (if the engine names none), and how far one flies a tick. */
@@ -229,6 +231,9 @@ function pbLeapFrom(b, f, user) {
   return { name: 'dodge', ang: Math.atan2(aside.y - f.y, aside.x - f.x), len: 11 };
 }
 
+/** Whether somebody it is not facing stands behind its back. */
+const pbIsBehind = (f, user) => user !== f.opp && Math.cos(Math.atan2(user.y - f.y, user.x - f.x) - f.ang) < 0;
+
 /**
  * The computer's answer to the attack that comes at a Pokémon of its, at this moment, or null.
  * @param {object} b the engine's battle
@@ -248,7 +253,7 @@ function pbAnswer(b, f, pick) {
   }
   if (ai.pbRead?.action !== attack.action) {
     const reads = seat.bot ? PB_WITS.reads[seat.level ?? 3] : PB_WITS.readsForPlayer,
-      sees = reads && b.rng.chance(reads);
+      sees = reads && b.rng.chance(pbIsBehind(f, attack.user) ? reads * PB_WITS.behind : reads);
     ai.pbRead = { action: attack.action, user: attack.user, at: attack.began + (sees ? b.rng.int(...PB_WITS.sees) : Infinity) };
   }
   const read = ai.pbRead;

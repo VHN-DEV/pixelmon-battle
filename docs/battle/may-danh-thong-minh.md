@@ -15,7 +15,7 @@ Tài liệu này ghi cách máy điều khiển Pokémon đọc tình huống v�
 | ---- | ------------------------------------------------------------------------------------------------------ | ---------- |
 | 1    | Nấp sau tường đá, tường băng (`57-elements/cover.js`, xem [tuong-tac-he.md](tuong-tac-he.md), bước 11) | Xong       |
 | 2    | Đọc đòn đang tới và trả lời đúng lúc (`69-battle-wits`)                                                | Xong       |
-| 3    | Phối hợp trong đấu đội                                                                                 | Chưa làm   |
+| 3    | Phối hợp trong đấu đội (`73-teamwork`)                                                                 | Xong       |
 
 ## 3. Bước 2: đọc đòn và trả lời
 
@@ -48,8 +48,27 @@ Pokémon mà người chơi tự lái, hoặc đã được ra lệnh dùng chi�
 
 **Hình ảnh.** Khi lấy thân đỡ, trước thân hiện một vành sáng màu hệ của nó, đòn đập vào đó rồi vỡ sang hai bên (`pbShrugOff`).
 
-## 4. Kiểm tra
+## 4. Bước 3: phối hợp trong đấu đội
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né.
+Áp dụng khi mỗi bên có hai con cùng đứng trên sân (Doubles và Tag team). Engine đã có sẵn phần giữ hai con cùng đội không đứng chồng lên nhau và không đứng chắn đường bắn của nhau. Bước này thêm:
+
+| Việc               | Cách làm                                                                                                                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chọn đối thủ       | Ưu tiên con còn dưới 40% HP, con đang ngủ, đóng băng hoặc phải nghỉ lấy sức, con đang nhắm vào đồng đội sắp gục (dưới 35% HP), và con mà đồng đội đang đánh. Con mà đòn của đồng đội sắp hạ (dưới 12% HP) thì nhường, quay sang con kia. Có chuyện mới là xem lại ngay, không đợi hết lượt như cũ |
+| Theo người chơi    | Đồng đội của người chơi ưu tiên đánh con mà người chơi đang nhắm                                                                                                                                                                                                                                  |
+| Bao vây            | Khi cùng đánh một con, hai con vòng về hai phía của nó, kể cả cú nhảy lùi sau khi ra chiêu                                                                                                                                                                                                        |
+| Ra đòn cùng lúc    | Đồng đội vừa bắt đầu ra đòn thì con kia vào đòn luôn, sớm hơn lượt của nó tối đa 60 nhịp. Đối thủ chỉ có một lượt lướt nên khó né cả hai. Lúc đó hiện chữ "TOGETHER!"                                                                                                                             |
+| Dọn đường cho nhau | Chuộng chiêu nước khi đồng đội có chiêu điện, chuộng phấn khi đồng đội có chiêu lửa, gọi mưa hay nắng khi hợp với đồng đội và tránh gọi khi nó làm yếu đồng đội                                                                                                                                   |
+| Chớp thời cơ       | Đối thủ vừa đứng vào vũng nước hoặc đám phấn thì đổi ngay sang chiêu điện hoặc lửa, trừ khi đồng đội cũng đang đứng trong đó                                                                                                                                                                      |
+
+**Luật mới cho cả hai bên:** đòn của một đối thủ đứng sau lưng, trong khi mình đang quay mặt về đối thủ khác, khó nhận ra hơn nhiều: tỉ lệ đọc được đòn chỉ còn 35% so với bình thường (`PB_WITS.behind`). Vì vậy bao vây mới có ý nghĩa. Luật này cũng có ở trận Free-for-all.
+
+**Đo được gì.** Cho đội biết phối hợp đấu với đội không biết trong 64 trận: thắng 31, thua 33, trong khi hai đội cùng không phối hợp là 32–32. Phối hợp thấy rõ trên sân: đứng hai phía đối thủ 37% thời gian cùng đánh một con (trước là 25%), nhắm con yếu hơn 90% số đòn (trước là 83%). Nhưng nó chưa làm đội mạnh hơn. Đứng chờ đồng đội trước khi ra đòn đã thử và bỏ, vì không có tác dụng gì.
+
+Phần này không cộng thêm sát thương. Máy có nhận ra lúc nên ra đòn cùng nhau hay không cũng theo cấp, cùng tỉ lệ như ở bước 2. Pokémon của người chơi vẫn chỉ nhắm và ra chiêu theo ý người chơi. Ở chế độ Tự động, riêng bước đi của nó cũng biết vòng sang phía đối diện đồng đội.
+
+## 5. Kiểm tra
+
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
-- Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại.
+- Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.
