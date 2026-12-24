@@ -1,5 +1,5 @@
-// Cuts the battle fields' water effects out of XxAlexsmashxX's sheet "Blastoise - Sprite sheet - Credits desc" (kept in docs/battle,
-// not in git) into an atlas for src/offline/js/field-swim.js:
+// Cuts the battle fields' water effects out of XxAlexsmashxX's sheet "Blastoise - Sprite sheet - Credits desc" (kept in
+// docs/smash/da-them) into an atlas for src/offline/js/field-swim.js:
 //   splash: its Up + A geyser in six frames: the surface swelling, the column, its burst, its crown, the crown breaking up, the last
 //           drops. The sheet draws it in three violets; here it is in the water field's colours;
 //   splashLava: the same in the lava field's colours;
@@ -14,7 +14,7 @@ const path = require('node:path');
 const { readPng, writePng } = require('./png');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const SHEET = path.join(ROOT, 'docs/battle/blastoise_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcc8u.png');
+const SHEET = path.join(ROOT, 'docs/smash/da-them/blastoise_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcc8u.png');
 const OUT = path.join(ROOT, 'public/assets/fx/water-splash');
 const BACKGROUND = [83, 164, 194];
 

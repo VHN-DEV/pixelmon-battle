@@ -2,7 +2,7 @@
 
 Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure và Delphox (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Gengar, Mawile, Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
-Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
+Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
 ## 1. Nguyên tắc đã chốt
 
@@ -23,7 +23,7 @@ Các sheet nằm trong `docs/smash/`, các công cụ trong `docs/smash/tools/`.
 | 3 | Cắt hiệu ứng thành atlas (mục 5) | Xem ảnh atlas, không dính viền và chữ |
 | 4 | Đòn đánh thường (mục 6) | `tests/patches/basic-attacks.test.js` |
 | 5 | Hiệu ứng riêng và chiêu mới (mục 7) | Test kiểu `tests/patches/mewtwo-moves.test.js`, ảnh cũ và mới của từng chiêu (`so-chieu.js`) |
-| 6 | Ghi nguồn trong README, chạy `npm test`, commit | Tất cả test qua |
+| 6 | Ghi nguồn trong README, chuyển sheet từ `chua-them/` sang `da-them/`, chạy `npm test`, commit | Tất cả test qua |
 
 Công cụ có sẵn (chạy từ thư mục gốc của dự án, cách dùng ghi ở đầu mỗi file):
 

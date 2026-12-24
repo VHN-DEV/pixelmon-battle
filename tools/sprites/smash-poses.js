@@ -1,6 +1,7 @@
 // What the tools that build a Pokémon's extra poses from XxAlexsmashxX's Smash-style sheets share (lugia-smash.js, mewtwo-smash.js; the
 // steps for another Pokémon: docs/battle/nang-cap-pokemon.md): cutting a pose out of a sheet, laying the poses out as one of the
-// engine's sheets, and writing them. The sheets are kept in docs/smash.
+// engine's sheets, and writing them. The sheets are kept in docs/smash:
+// in da-them those whose Pokémon has them in the game, in chua-them those still to be done.
 //
 // A sheet has the engine's 8 directions down and the frames across. Most poses are drawn from the side only: those serve DownRight and
 // Right, mirrored for Left and DownLeft, while Down, UpRight, Up and UpLeft show the PMD sprite's own frames (`pmd`).
@@ -21,7 +22,7 @@ const PMD_ROWS = new Set(['Down', 'UpRight', 'Up', 'UpLeft']);
 const isMirrored = (row) => row >= 4; // Up, UpLeft, Left, DownLeft
 const quarter = (v) => Math.round(v * 4) / 4;
 
-const smashSheet = (name) => readPng(path.join(ROOT, 'docs/smash', name));
+const smashSheet = (name) => readPng(['da-them', 'chua-them'].map((folder) => path.join(ROOT, 'docs/smash', folder, name)).find(fs.existsSync));
 
 /** Clears the drawings of `pose` (px, w, h) that are not joined to its largest one. */
 function keepLargest({ px, w, h }) {
