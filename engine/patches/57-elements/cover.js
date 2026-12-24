@@ -95,7 +95,8 @@ function pbNearestCover(b, f, danger) {
  * @returns {{ move?: object, name?: string, ang?: number, len?: number } | null} a move, a dash, or neither (it stands or runs: done here)
  */
 function pbCoverPlan(b, f, foe, pick) {
-  if ((!b.pbWalls?.walls.length && !b.pbWaves?.length) || xGa(b, f)?.wantMove) return null;
+  const seat = xGa(b, f);
+  if ((!b.pbWalls?.walls.length && !b.pbWaves?.length) || (seat?.wantMove && !seat.bot)) return null;
   const { ai } = f,
     danger = pbDangerTo(b, f);
   // a shot of its own that a wall has come to stand in the way of: it thinks again, once

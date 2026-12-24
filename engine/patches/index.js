@@ -523,4 +523,10 @@ module.exports = [
     prelude: [fileOf('68-lively-hp-bar', 'prelude.js')],
     edits: require('./68-lively-hp-bar/edits'),
   },
+  {
+    name: '69-battle-wits',
+    summary: "The computer reads the attack that comes at it and answers it in time with what fits: a move that takes it out of reach and strikes from behind, a beam against a beam, Protect, a leap at the last moment, or it wades through what it resists, as Arceus does, up to its foe.",
+    prelude: [fileOf('69-battle-wits', 'prelude.js')],
+    edits: require('./69-battle-wits/edits'),
+  },
 ];
