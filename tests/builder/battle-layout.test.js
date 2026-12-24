@@ -12,8 +12,8 @@ const SIZES = [
   { name: 'a computer', width: 1400, height: 900, mobile: false },
 ];
 
-// Runs inside the page (sent as source text): a 6v6, as far as the fight, in Manual. Palkia is out: it has a button to change its form.
-async function fightInPage() {
+// Runs inside the page (sent as source text): a battle, as far as the fight, in Manual. Palkia is out: it has a button to change its form.
+async function fightInPage(format) {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 50) {
       const value = ready();
@@ -24,11 +24,11 @@ async function fightInPage() {
   };
   const $ = (id) => document.getElementById(id);
   await until(() => document.querySelector('#roster .card'));
-  [...document.querySelectorAll('#formats button')].find((b) => b.textContent === '6v6').click();
+  [...document.querySelectorAll('#formats button')].find((b) => b.textContent === format).click();
   $('search').value = 'palkia';
   $('search').dispatchEvent(new Event('input'));
   document.querySelector('#roster .card').click();
-  $('randomBtn').click(); // (the other five)
+  $('randomBtn').click(); // (the others)
   await until(() => !$('findBtn').disabled);
   $('findBtn').click();
   const wheel = await until(() => $('mapWheel'));
@@ -79,45 +79,69 @@ function isCovering(a, b) {
   return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
 }
 
-test('the arena fills the screen, with every button on it and none over another', { timeout: 300_000 }, async () => {
+// 4 moves, Dodge, Guard, the change of form, Auto, the menu, and the team on the bench
+const FORMATS = [
+  { format: '6v6', leastButtons: 14 },
+  { format: 'Free-for-all', leastButtons: 11 },
+];
+
+/** Opens the page as a phone sideways and starts a battle there. */
+async function startBattle(chrome, url, format) {
+  const page = await chrome.newPage();
+  const resize = async ({ width, height, mobile }) => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
+  };
+  await resize(SIZES[0]);
+  await page.goto(`${url}/?debug=1`);
+  await page.evaluate(`(${fightInPage})(${JSON.stringify(format)})`);
+  return { page, resize };
+}
+
+for (const { format, leastButtons } of FORMATS)
+  test(`${format}: the arena fills the screen, with every button on it and none over another`, { timeout: 300_000 }, async () => {
+    const server = await startTestServer();
+    const chrome = await launchChrome();
+    try {
+      const { page, resize } = await startBattle(chrome, server.url, format);
+      const settings = [
+        { scale: 1, isLeft: false },
+        { scale: 1.25, isLeft: false },
+        { scale: 1.25, isLeft: true },
+      ];
+      for (const screen of SIZES.flatMap((size) => settings.map((set) => ({ ...size, ...set })))) {
+        const size = { ...screen, name: `${screen.name}, the buttons at ${screen.scale}, ${screen.isLeft ? 'left' : 'right'}` };
+        await resize(size);
+        await page.evaluate(`(${setInPage})(${size.scale}, ${size.isLeft})`);
+        const { stage, canvas, shape, buttons } = await page.evaluate(`(${measureInPage})()`);
+        for (const part of [stage, canvas])
+          assert.deepStrictEqual([part.left, part.top, part.right, part.bottom], [0, 0, size.width, size.height], size.name);
+        assert.ok(Math.abs(shape / (size.width / size.height) - 1) < 0.01, `${size.name}: the picture has the screen's shape`);
+        assert.ok(buttons.length >= leastButtons, `${size.name}: ${buttons.map(({ name }) => name)}`);
+        for (const b of buttons)
+          assert.ok(
+            b.left >= 0 && b.top >= 0 && b.right <= size.width && b.bottom <= size.height,
+            `${size.name}: ${b.name} is on the screen`,
+          );
+        buttons.forEach((a, i) =>
+          buttons.slice(i + 1).forEach((b) => assert.ok(!isCovering(a, b), `${size.name}: ${a.name} and ${b.name}`)),
+        );
+      }
+      assert.deepStrictEqual(page.pageErrors, []);
+    } finally {
+      await chrome.close();
+      server.stop();
+    }
+  });
+
+test('one thumb steers while the other uses a move, and a move held down shows its details', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
   try {
-    const page = await chrome.newPage();
-    const resize = async ({ width, height, mobile }) => {
-      await page.send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
-      await page.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
-    };
-    await resize(SIZES[0]);
-    await page.goto(`${server.url}/?debug=1`);
-    await page.evaluate(`(${fightInPage})()`);
-
-    const settings = [
-      { scale: 1, isLeft: false },
-      { scale: 1.25, isLeft: false },
-      { scale: 1.25, isLeft: true },
-    ];
-    for (const screen of SIZES.flatMap((size) => settings.map((set) => ({ ...size, ...set })))) {
-      const size = { ...screen, name: `${screen.name}, the buttons at ${screen.scale}, ${screen.isLeft ? 'left' : 'right'}` };
-      await resize(size);
-      await page.evaluate(`(${setInPage})(${size.scale}, ${size.isLeft})`);
-      const { stage, canvas, shape, buttons } = await page.evaluate(`(${measureInPage})()`);
-      for (const part of [stage, canvas])
-        assert.deepStrictEqual([part.left, part.top, part.right, part.bottom], [0, 0, size.width, size.height], size.name);
-      assert.ok(Math.abs(shape / (size.width / size.height) - 1) < 0.01, `${size.name}: the picture has the screen's shape`);
-      assert.ok(buttons.length >= 14, `${size.name}: 4 moves, Dodge, Guard, the change of form, 5 of the team, Auto, the menu`);
-      for (const b of buttons)
-        assert.ok(
-          b.left >= 0 && b.top >= 0 && b.right <= size.width && b.bottom <= size.height,
-          `${size.name}: ${b.name} is on the screen`,
-        );
-      buttons.forEach((a, i) => buttons.slice(i + 1).forEach((b) => assert.ok(!isCovering(a, b), `${size.name}: ${a.name} and ${b.name}`)));
-    }
+    const { page } = await startBattle(chrome, server.url, '6v6');
+    await page.evaluate(`(${measureInPage})()`);
 
     // one thumb holds the stick, the other taps Guard
-    await resize(SIZES[0]);
-    await page.evaluate(`(${setInPage})(1, false)`);
-    await page.evaluate(`(${measureInPage})()`);
     const guard = await page.evaluate(`(() => {
       window.asked = [];
       const { queue } = window.__game, push = queue.push;

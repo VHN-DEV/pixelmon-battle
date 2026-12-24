@@ -414,6 +414,9 @@ function pbDrawHeaderTeams(ctx, battle) {
   }
 }
 
+/** Where a line of a Free-for-all's points stands (`wide` px long): under the clock, where the page has its buttons at the arena's foot. */
+const pbHeadScoreSpot = (line, wide) => ({ x: (F0.W - wide) / 2, y: (F0.landscape ? 86 : 336) + line * 34 });
+
 /**
  * The time a battle has left, and what it does to the fight: from the last quarter on every hit lands harder, up to four times (the
  * engine's own rule, UGa).

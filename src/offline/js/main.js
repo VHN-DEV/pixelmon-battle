@@ -1074,7 +1074,7 @@ let game = null, v3 = null;
 function showBuilder() {
   game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove(); $('pick')?.remove();
   document.body.dataset.screen = 'builder';
-  document.body.classList.remove('fullstage', 'manualon', 'ffaplay'); toggleMenu(false);
+  document.body.classList.remove('fullstage', 'manualon'); toggleMenu(false);
   $('battle').hidden = true; $('builder').hidden = false;
   $('findBtn').textContent = 'Vào trận';
   drawBuilder();
@@ -1135,7 +1135,7 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (canDragonAscentMega(k) && t.moves[i]?.some(id => moveName(id) === 'Dragon Ascent')) t.pmdStones.push({ mon: i, form: 'pmd:rayquazamega', sig: DRAGON_ASCENT_SIG });
   });
-  if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena, all of it on the screen)
+  if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena)
     teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = PHONE_UPRIGHT.matches;
   }
@@ -1233,8 +1233,8 @@ async function startBattle() {
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
-  // fullstage: the arena fills the screen, the controls over it (battle.css); a Free-for-all keeps the site's layout, its whole arena in view
-  document.body.classList.toggle('fullstage', fmt !== 'ffa'); document.body.classList.toggle('ffaplay', fmt === 'ffa');
+  document.body.classList.add('fullstage');   // the arena fills the screen, the controls over it (battle.css)
+  document.body.dataset.format = fmt;
   $('builder').hidden = true; $('battle').hidden = false; $('result').hidden = true;
   setManual(false);
   buildBench(g);
@@ -1379,12 +1379,13 @@ const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)
 // on any shape, clear of the controls (engine patch 26, pbCovered).
 function fitCanvas(g) {
   const { clientWidth: width, clientHeight: height } = $('stage'), layout = g.b.rkL;
-  if (!width || !document.body.classList.contains('fullstage')) return;
+  if (!width) return;
+  if (g.fmt === 'ffa') layout.landscape = !PHONE_UPRIGHT.matches;   // (its arena is square, only the header turns)
   if (document.body.classList.contains('flatview')) {
     layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? 1920 : 1080;   // (the engine's two canvas widths, with plates to match)
     layout.H = Math.round(layout.W * height / width);
     g.E.inArena(g.b);   // (the engine keeps a copy of the battle's layout: LAYOUT)
-    Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H });
+    Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H, landscape: layout.landscape });
     if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
   }
   g.b.pbCovered = placeControls($('battle'), { width, height, canvasW: layout.W });
@@ -1417,13 +1418,13 @@ const has2dOnly = teams => NO3D || teams.some(t => t.mons.some(k => INFO[k]?.fla
 async function makeRender(g) {
   const tok = g.tok = (g.tok || 0) + 1;
   g.render?.dispose?.();
-  const opts = { viewer: () => 0, scale: 1, plates: () => g.fmt !== 'ffa' || innerWidth > 700 || !g.E.LAYOUT.landscape, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
+  const opts = { viewer: () => 0, scale: 1, plates: () => true, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
   g.in3d = false;
   const flat = has2dOnly(g.teams), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
   const view = flat || places ? '2d' : set.view;
-  g.b.pbSmartCam = g.fmt !== 'ffa';   // (until 3D is on, which has cameras of its own)
-  document.body.classList.toggle('flatview', g.b.pbSmartCam);
+  g.b.pbSmartCam = true;   // (until 3D is on, which has cameras of its own)
+  document.body.classList.add('flatview');
   fitCanvas(g);
   if (!g.b.cam.z) g.b.updateCamera();   // (no zoom before the first tick: the first picture would show past the arena's painted edges)
   $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
@@ -2112,11 +2113,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (held.delete(e.code)) keySteer(); });
 // Phone: drag anywhere on the arena in Manual, with the site's stick under the finger. On a touch screen it rests in its corner between
-// two drags (battle.css), where the thumb finds it; not in a Free-for-all, where the corner is the arena's
+// two drags (battle.css), where the thumb finds it
 const TOUCH_SCREEN = matchMedia('(pointer: coarse)');
 let stick = null;
 function restStick() {
-  $('stick').hidden = !(game?.manual && TOUCH_SCREEN.matches && document.body.classList.contains('fullstage'));
+  $('stick').hidden = !(game?.manual && TOUCH_SCREEN.matches);
   $('stick').style.left = $('stick').style.top = $('stick').firstChild.style.transform = '';
 }
 $('stage').addEventListener('pointerdown', e => {

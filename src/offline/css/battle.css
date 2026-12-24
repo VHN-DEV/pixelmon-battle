@@ -1,4 +1,4 @@
-/* The battle screen (every format but the Free-for-all, body.fullstage: main.js startBattle): the arena fills the whole screen and the
+/* The battle screen (body.fullstage: main.js startBattle): the arena fills the whole screen and the
    controls lie over it, the same on a phone held either way and on a computer:
      top left      your team, a column of round faces under your plate, the ring round each its HP; the one out is on the plate
      top right     Auto / Manual and the menu (view, sound, leave), under the foe's plate
@@ -85,6 +85,11 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 
 .lefty.fullstage #battle#battle .sigbtns { right: auto; left: calc(var(--notch-left) + 156 * var(--b)); align-items: flex-start; }
 .lefty.fullstage #battle#battle .aim { right: auto; left: calc(var(--notch-left) + 12 * var(--b)); }
+/* (a phone sideways: beside the buttons, for with larger ones there is no room between them and the menu) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .fullstage #battle#battle .aim { right: calc(var(--notch-right) + 246 * var(--b)); bottom: calc(var(--notch-bottom) + 14 * var(--b)); }
+  .lefty.fullstage #battle#battle .aim { right: auto; left: calc(var(--notch-left) + 246 * var(--b)); }
+}
 /* a move held down: its card, beside the buttons, on a phone upright above them */
 .movecard { position: absolute; z-index: 7; right: calc(var(--notch-right) + 246 * var(--b)); bottom: calc(var(--notch-bottom) + 14 * var(--b)); display: grid; gap: 4px; width: min(300px, 100vw - 24px); box-sizing: border-box;
   padding: 10px 12px; border-left: 5px solid var(--tc); border-radius: 10px; background: rgba(14, 16, 32, .94); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); font-size: 13px; line-height: 1.35; pointer-events: none; }
@@ -137,7 +142,11 @@ body:not(.fullstage) :is(#menuBtn, .ctlline, .ctlline + button) { display: none;
 
 /* the weather, the time of day and the field, under the clock the engine draws */
 .fullstage #battle#battle .fieldtags { top: calc(93 * var(--px)); }
-@media (orientation: portrait) and (max-width: 700px) { .fullstage #battle#battle .fieldtags { top: calc(335 * var(--px)); margin: 0; } }
+.fullstage[data-format=ffa] #battle#battle .fieldtags { top: calc(228 * var(--px)); }   /* (under the points too) */
+@media (orientation: portrait) and (max-width: 700px) {
+  .fullstage #battle#battle .fieldtags { top: calc(335 * var(--px)); margin: 0; }
+  .fullstage[data-format=ffa] #battle#battle .fieldtags { top: calc(480 * var(--px)); }
+}
 
 /* ---- a computer: the key of each button on its rim */
 .dodge kbd { display: none; }
