@@ -20,6 +20,19 @@ module.exports = [
   // (it goes on moving about until the move it has planned can be paid. jue: a the fighter, e the battle, u its plan)
   { find: 'if(u&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){' },
   { find: 't.action&&(u.hold=(u.hold||0)+.6);', replace: 't.action&&(u.hold=(u.hold||0)+.6),pbEnergyMoves(s,a,t,u);' },
+  // Guard and Dodge: every tick before the guards (a: the battle), a guard begins (pGa) and stops its first attack (VP1), the player's dodge
+  // (aIt) and the computer's (DNa, h: what it has just begun), each with e the fighter; an attack misses e (miss).
+  { find: 'a.rkKoFreeze||cIt(a)', replace: 'a.rkKoFreeze||(pbEnergyTick(a,rIt(a)),cIt(a))' },
+  { find: 'name:"guard",kind:"quick",manual:!See(s)}),', replace: 'name:"guard",kind:"quick",manual:!See(s)}),pbPaysReflex(a,e),' },
+  { find: 'e.guardHits===1&&a.text(', replace: 'e.guardHits===1&&e.rkGuarding&&pbEarnsReflex(a,e),e.guardHits===1&&a.text(' },
+  { find: 's.dodgeReady=a.tick+Uee,s.wantDodge=null}', replace: 's.dodgeReady=a.tick+Uee,s.wantDodge=null,pbPaysReflex(a,e)}' },
+  { find: 'if(!l){s.dodgeReady=a.tick+Uee,', replace: 'if(!l){h.name==="dodge"&&pbPaysReflex(a,e),s.dodgeReady=a.tick+Uee,' },
+  { find: 's&&(this.missLog[s.name]=', replace: 'pbMisses(this,e),s&&(this.missLog[s.name]=' },
+  // How gladly the computer has a Pokémon out (a) against a foe: every level's, and the Master's own.
+  { find: 'return Yxe(a,e)-Yxe(e,a)+(a.hp/a.maxHp-.5)*.6}', replace: 'return Yxe(a,e)-Yxe(e,a)+(a.hp/a.maxHp-.5)*.6+pbFreshness(a)}' },
+  { find: 'Bse$n209(e,a)+(a.hp/a.maxHp-.5)*.6;', replace: 'Bse$n209(e,a)+(a.hp/a.maxHp-.5)*.6+pbFreshness(a);' },
+  // What the page shows of it: a Pokémon's energy, and what Guard and Dodge take.
+  { find: 'Yi2 as dodgeReadyIn', replace: 'pbEnergyOf,PB_ENERGY,Yi2 as dodgeReadyIn' },
   // What the page's buttons show (u, o: a move): its cost, whether that is there, and how far it is from ready.
   {
     find: 'charge:RJ(n,u)||P90(a,n,u)?0:Math.min(1,',

@@ -1,4 +1,5 @@
-// ENERGY as a rule of its own (engine patch 74-energy): what moves cost, how it drains and comes back, and what the computer makes of it.
+// ENERGY as a rule of its own (engine patch 74-energy): what moves, Guard and Dodge cost, how it drains and comes back, and what the
+// computer makes of it.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -7,12 +8,17 @@ const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/74-energy/prelude.js'), 'utf8');
-const NAMES = 'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves';
-const E = new Function(`${source}\nreturn { ${NAMES} };`)();
+const NAMES =
+  'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves, pbEnergyTick, pbPaysReflex, pbEarnsReflex, pbMisses, pbFreshness';
+// (O: the engine's middle of a Pokémon's body)
+const E = new Function('O', `${source}\nreturn { ${NAMES} };`)(() => ({ x: 0, y: 0 }));
 
 const EMBER = { name: 'Ember', cat: 'spec', cooldown: 120 };
 const HYPER_BEAM = { name: 'Hyper Beam', cat: 'spec', cooldown: 660 };
-const battle = (usesEnergy = true) => ({ pbUsesEnergy: usesEnergy, tick: 1000 });
+const battle = (usesEnergy = true) => {
+  const said = [];
+  return { pbUsesEnergy: usesEnergy, tick: 1000, said, text: (x, y, text) => said.push(text) };
+};
 
 test('a move costs by its cooldown, within bounds; a status move half', () => {
   const costOf = (cat, seconds) => E.pbEnergyCost({ cat, cooldown: seconds * 60 });
@@ -21,7 +27,7 @@ test('a move costs by its cooldown, within bounds; a status move half', () => {
   assert.strictEqual(E.pbEnergyCost({ cat: 'spec' }), 10, 'one without a cooldown');
 });
 
-test('a move takes its cost, which comes back by itself, on the bench too; one too dear does not begin', () => {
+test('a move takes its cost, which comes back by itself; one too dear does not begin', () => {
   const b = battle(),
     f = {};
   assert.strictEqual(E.pbEnergyOf(b, f), 100);
@@ -69,6 +75,58 @@ test('it keeps away while it is empty, and goes at a foe that is', () => {
   assert.deepStrictEqual([wayOf(full, empty), wayOf(empty, full), wayOf(empty, empty), wayOf(full, full)], [1, -1, 0, 0]);
 });
 
+test('on the bench it comes back twice as fast', () => {
+  const b = battle(),
+    seat = {},
+    [first, second] = [{}, {}];
+  E.pbEnergyTick(b, [[seat, first]]);
+  E.pbPaysFor(b, first, HYPER_BEAM);
+  b.tick += 60;
+  E.pbEnergyTick(b, [[seat, second]]);
+  b.tick += 120;
+  assert.strictEqual(Math.round(E.pbEnergyOf(b, first)), 70, 'a second on the field, two on the bench');
+  E.pbEnergyTick(b, [[seat, first]]);
+  b.tick += 60;
+  assert.strictEqual(Math.round(E.pbEnergyOf(b, first)), 80, 'out again');
+  assert.strictEqual(E.pbEnergyOf(b, second), 100);
+});
+
+test('Guard and Dodge take a little, and give more back when an attack is stopped or missed, once each', () => {
+  const b = battle(),
+    f = {};
+  E.pbPaysFor(b, f, HYPER_BEAM);
+  E.pbPaysReflex(b, f);
+  assert.strictEqual(E.pbEnergyOf(b, f), 10);
+  E.pbMisses(b, f);
+  assert.strictEqual(E.pbEnergyOf(b, f), 10, 'missed without a leap');
+  f.dodgedFrom = { owner: {}, until: b.tick + 20 };
+  E.pbMisses(b, f);
+  E.pbMisses(b, f);
+  assert.strictEqual(E.pbEnergyOf(b, f), 30);
+  assert.deepStrictEqual(b.said, ['+20 ENERGY']);
+  f.dodgedFrom = { owner: {}, until: b.tick - 1 };
+  E.pbMisses(b, f);
+  assert.strictEqual(E.pbEnergyOf(b, f), 30, 'missed long after the leap');
+});
+
+test('Guard and Dodge wait until they can be paid', () => {
+  const b = battle(),
+    f = { pbEnergy: { left: 9, at: b.tick } },
+    seat = { guardReady: 1e9, dodgeReady: 3 };
+  E.pbEnergyTick(b, [[seat, f]]);
+  assert.ok(seat.dodgeReady > b.tick);
+  assert.strictEqual(seat.guardReady, 1e9, 'the engine: while a guard is up');
+  b.tick += 10;
+  E.pbEnergyTick(b, [[seat, f]]);
+  assert.ok(seat.dodgeReady <= b.tick);
+});
+
+test('the computer would rather have a full Pokémon out', () => {
+  const b = battle();
+  const freshness = (left) => E.pbFreshness({ b, pbEnergy: { left, at: b.tick } });
+  assert.deepStrictEqual([freshness(0), freshness(50), freshness(100)], [-0.5, 0, 0.5]);
+});
+
 test('without the switch there is no energy', () => {
   const b = battle(false),
     f = {},
@@ -77,10 +135,16 @@ test('without the switch there is no energy', () => {
   assert.deepStrictEqual([f, E.pbEnergyFor(b, f, HYPER_BEAM), E.pbMayPlan(b, f, HYPER_BEAM, 'punish')], [{}, 1, true]);
   E.pbEnergyMoves(b, f, {}, likes);
   assert.strictEqual(likes.approach, 1);
+  const seat = {};
+  f.dodgedFrom = { until: b.tick };
+  E.pbEnergyTick(b, [[seat, f]]);
+  E.pbPaysReflex(b, f);
+  E.pbMisses(b, f);
+  assert.deepStrictEqual([seat, f.pbEnergy, b.said, E.pbFreshness({ b })], [{}, undefined, [], 0]);
 });
 
-// Runs inside a page (sent as source text): the computer fights itself with energy on; what each move took is compared with what its
-// button says it costs.
+// Runs inside a page (sent as source text): the computer fights itself with energy on; what each move, Guard and Dodge took is
+// compared with what its button says it costs.
 async function fightInPage() {
   const engine = await import('/engine.bundle.js'),
     { INFO } = await import('/shared/roster.js');
@@ -102,35 +166,43 @@ async function fightInPage() {
   const b = engine.createBattle(await engine.loadRankedAssets([]), 7, teams, arena);
   b.pbUsesEnergy = true;
   const wrong = [],
-    left = (f) => (f.pbEnergy ? Math.min(100, f.pbEnergy.left + (b.tick - f.pbEnergy.at) / 6) : 100);
-  let moves = 0,
-    least = 100;
+    left = (f) => engine.pbEnergyOf(b, f),
+    { text } = b;
+  let [moves, reflexes, earned, least] = [0, 0, 0, 100];
+  b.text = function (x, y, said, ...how) {
+    if (said === '+20 ENERGY') earned++;
+    return text.call(this, x, y, said, ...how);
+  };
   while (!b.done && b.frame < 60 * 90) {
     const logged = b.actionLog.length,
-      before = b.fighters.map((f) => [f, left(f)]);
+      before = b.fighters.map((f) => [f, left(f)]),
+      earnedBefore = earned;
     engine.stepRanked(b, []);
     for (const { side, name, kind } of b.actionLog.slice(logged)) {
-      if (kind !== 'move') continue;
+      const isReflex = name === 'guard' || name === 'dodge';
+      if (kind !== 'move' && !isReflex) continue;
       const [f, had] = before[side],
-        { cost } = engine.moveStatus(b, side).find((move) => move.name === name);
-      moves++;
+        cost = isReflex ? engine.PB_ENERGY.reflex.costs : engine.moveStatus(b, side).find((move) => move.name === name).cost;
+      if (isReflex) reflexes++;
+      else moves++;
       least = Math.min(least, f.pbEnergy.left);
-      if (Math.abs(had - cost - left(f)) > 0.5) wrong.push([name, cost, had, left(f)]);
+      if (earned === earnedBefore && Math.abs(had - cost - left(f)) > 0.5) wrong.push([name, cost, had, left(f)]);
     }
   }
-  return { moves, wrong, least };
+  return { moves, reflexes, earned, wrong, least };
 }
 
-test('in a battle every move that begins is paid for', { timeout: 3 * 60_000 }, async (t) => {
+test('in a battle every move, Guard and Dodge that begins is paid for', { timeout: 3 * 60_000 }, async (t) => {
   const server = await startTestServer();
   t.after(() => server.stop());
   const chrome = await launchChrome();
   t.after(() => chrome.close());
   const page = await chrome.newPage();
   await page.goto(`${server.url}/roster.json`);
-  const { moves, wrong, least } = await page.evaluate(`(${fightInPage})()`);
+  const { moves, reflexes, earned, wrong, least } = await page.evaluate(`(${fightInPage})()`);
   assert.deepStrictEqual(wrong, []);
   assert.ok(moves > 10, `${moves} moves`);
+  assert.ok(reflexes > 0 && earned > 0, `${reflexes} times Guard or Dodge, ${earned} of them worth it`);
   assert.ok(least >= 0, `${least} left`);
   assert.deepStrictEqual(page.pageErrors, []);
 });

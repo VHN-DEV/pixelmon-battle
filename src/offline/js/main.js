@@ -1733,6 +1733,7 @@ function buildBench(g) {
     const b = el('button', 'mon'), hp = el('div', 'hp'), st = el('em', 'bst');
     hp.append(el('i')); st.hidden = true;
     b.append(portrait(k), el('span', '', INFO[k].name), hp, st);
+    if (g.b.pbUsesEnergy) { const energy = el('div', 'hp energy'); energy.append(el('i')); hp.after(energy); }   // (the bench fills up twice as fast)
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
     const gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
     if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
@@ -1862,6 +1863,7 @@ function drawControls(g) {
     btn.disabled = mon.fainted || isOut || b.done;
     const bar = btn.querySelector('.hp i');
     bar.style.width = `${hp * 100}%`; bar.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
+    if (b.pbUsesEnergy) btn.querySelector('.energy i').style.width = `${mon.fainted ? 0 : E.pbEnergyOf(b, mon)}%`;
     const bst = btn.querySelector('.bst');
     if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
     btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);
@@ -1909,6 +1911,7 @@ function drawControls(g) {
   }
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
+  for (const id of ['guardBtn', 'dodgeBtn']) $(id).dataset.energy = b.pbUsesEnergy ? `⚡${E.PB_ENERGY.reflex.costs}` : '';
   $('dodgeBtn').hidden = !g.manual; $('dodgeBtn').classList.toggle('cooling', dodge > 0); $('dodgeBtn').style.setProperty('--cd', `${Math.min(1, dodge / 90) * 100}%`);
 }
 

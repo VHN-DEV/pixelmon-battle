@@ -500,3 +500,10 @@ html #filters .seg { flex-wrap: wrap; }
 /* ENERGY (engine patch 74-energy): what a move takes of it, in the button's corner; orange while there is less */
 .move .en { position: absolute; top: 4px; right: 22px; z-index: 2; font-size: 11px; font-weight: 800; line-height: 1; }
 .move.tired .en { color: #ff9f2e; }
+.dodge[data-energy]:not([data-energy=""])::after { content: attr(data-energy); position: absolute; right: 0; bottom: 12%; left: 0; font-size: 10px; line-height: 1; text-align: center; pointer-events: none; }
+html[data-look] .bench .mon .hp.energy { height: 3px; margin-top: -1px; }   /* (how much a Pokémon on the bench has back) */
+.bench .mon .hp.energy i { background: #4f9df5; }
+@media (orientation: landscape) and (max-height: 500px) {   /* (a phone held sideways: the cards are grids there, both bars in their second row) */
+  body.myfight[data-screen=battle] #bench .mon .hp { grid-row: 2; }
+  body.myfight[data-screen=battle] #bench .mon .hp.energy { height: 3px; margin-top: 8px; }
+}

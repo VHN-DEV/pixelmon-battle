@@ -577,7 +577,7 @@ module.exports = [
   },
   {
     name: '74-energy',
-    summary: "ENERGY as a rule of its own (b.pbUsesEnergy, off by default): all of a Pokémon's moves are paid from one pool that fills up again by itself, and the computer minds its own and its foe's.",
+    summary: "ENERGY as a rule of its own (b.pbUsesEnergy, off by default): all of a Pokémon's moves are paid from one pool that fills up again by itself, faster on the bench; Guard and Dodge take a little and give more back when they stop an attack; the computer minds its own and its foe's.",
     prelude: [fileOf('74-energy', 'prelude.js')],
     edits: require('./74-energy/edits'),
   },
