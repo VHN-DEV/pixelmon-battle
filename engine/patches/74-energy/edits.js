@@ -33,9 +33,19 @@ module.exports = [
   { find: 'VP1(this,s,n.kbAng??0)', replace: 'VP1(this,s,n.kbAng??0,e,t)' },
   { find: 'VP1(a,e,s?Math.atan2(e.y-s.y,e.x-s.x):0)', replace: 'VP1(a,e,s?Math.atan2(e.y-s.y,e.x-s.x):0,s)' },
   { find: 'e.guardHits===1&&a.text(', replace: 'e.guardHits===1&&e.rkGuarding&&pbGuardStops(a,e,pbUser,pbMove),e.guardHits===1&&a.text(' },
-  { find: 's.dodgeReady=a.tick+Uee,s.wantDodge=null}', replace: 's.dodgeReady=a.tick+Uee,s.wantDodge=null,pbPaysReflex(a,e)}' },
-  { find: 'if(!l){s.dodgeReady=a.tick+Uee,', replace: 'if(!l){h.name==="dodge"&&pbPaysReflex(a,e),s.dodgeReady=a.tick+Uee,' },
-  { find: 's&&(this.missLog[s.name]=', replace: 'pbMisses(this,e),s&&(this.missLog[s.name]=' },
+  {
+    find: 's.dodgeReady=a.tick+Uee,s.wantDodge=null}',
+    replace: 's.dodgeReady=a.tick+Uee,pbLeaps(a,e,s,s.wantDodge!=null),s.wantDodge=null}',
+  },
+  { find: 'if(!l){s.dodgeReady=a.tick+Uee,', replace: 'if(!l){h.name==="dodge"&&pbLeaps(a,e,s,!1),s.dodgeReady=a.tick+Uee,' },
+  { find: 's&&(this.missLog[s.name]=', replace: 'let pbSaid=pbMisses(this,e);s&&(this.missLog[s.name]=' },
+  {
+    find: 'this.text(n.x,n.y-18,"MISS",{kind:"miss",life:40})',
+    replace:
+      'pbSaid?this.text(n.x,n.y-30,pbSaid,{kind:"status",color:"#9fd8ff",life:40}):this.text(n.x,n.y-18,"MISS",{kind:"miss",life:40})',
+  },
+  // One step of what a Pokémon is doing (this: the fighter), two in a quick attack.
+  { find: 'let s=pbActInSpace(this);', replace: 'let s=pbActs(this);' },
   // How gladly the computer has a Pokémon out (a) against a foe: every level's, and the Master's own.
   { find: 'return Yxe(a,e)-Yxe(e,a)+(a.hp/a.maxHp-.5)*.6}', replace: 'return Yxe(a,e)-Yxe(e,a)+(a.hp/a.maxHp-.5)*.6+pbFreshness(a)}' },
   { find: 'Bse$n209(e,a)+(a.hp/a.maxHp-.5)*.6;', replace: 'Bse$n209(e,a)+(a.hp/a.maxHp-.5)*.6+pbFreshness(a);' },

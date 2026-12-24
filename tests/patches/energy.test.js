@@ -9,9 +9,14 @@ const { startTestServer } = require('../browser/test-server');
 
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/74-energy/prelude.js'), 'utf8');
 const NAMES =
-  'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves, pbEnergyTick, pbPaysReflex, pbEarnsReflex, pbMisses, pbFreshness, pbGuards, pbGuardStops, pbPowerOf';
-// (O: the engine's middle of a Pokémon's body; v0: its colours of effects)
-const E = new Function('O', 'v0', `${source}\nreturn { ${NAMES} };`)(() => ({ x: 0, y: 0 }), {});
+  'pbEnergyCost, pbEnergyOf, pbEnergyFor, pbPaysFor, pbEnergyWaits, pbMayPlan, pbEnergyMoves, pbEnergyTick, pbPaysReflex, pbEarnsReflex, pbMisses, pbFreshness, pbGuards, pbGuardStops, pbPowerOf, pbLeaps, pbActs, PB_FEAT_SOUNDS';
+// (O: the engine's middle of a Pokémon's body; v0: its colours of effects; from other patches: when a move is let go, one step of it)
+const E = new Function('O', 'v0', 'pbFiresAfter', 'pbActInSpace', `${source}\nreturn { ${NAMES} };`)(
+  () => ({ x: 0, y: 0 }),
+  {},
+  (move) => move.windup,
+  (f) => f.action.next(),
+);
 
 const EMBER = { name: 'Ember', cat: 'spec', cooldown: 120 };
 const HYPER_BEAM = { name: 'Hyper Beam', cat: 'spec', cooldown: 660 };
@@ -22,9 +27,13 @@ const battle = (usesEnergy = true) => {
     pbUsesEnergy: usesEnergy,
     tick: 1000,
     said,
+    heard: [],
     text: (x, y, text) => said.push(text),
     rng: { chance: (share) => share >= 1 },
-    ...{ vrng: { range: () => 0 }, fx: { add: none }, flash: none, sfx: none, glint: none },
+    ...{ vrng: { range: () => 0 }, fx: { add: none }, flash: none, visual: none, glint: none },
+    sfx(name) {
+      this.heard.push(name);
+    },
     abort: (f) => (f.action = null),
   };
 };
@@ -160,6 +169,67 @@ test("the computer's guards are perfect only now and then, by its level", () => 
   assert.deepStrictEqual([...new Set(b.said)], ['+20 ENERGY']);
 });
 
+/** A leap aside that begins so many ticks before the blow, and what is said as it misses; seat: whose. */
+function leaptBlow(b, seat, isPressed, ticks) {
+  const f = { x: 0, y: 0, z: 0, radius: 10, pbEnergy: { left: 50, at: b.tick }, ai: { nextAttack: 1e9 }, afterimage: () => {} };
+  E.pbLeaps(b, f, seat, isPressed);
+  f.dodgedFrom = { owner: {}, until: b.tick + 36 };
+  b.tick += ticks;
+  return { f, says: E.pbMisses(b, f) };
+}
+
+test('a dodge is perfect while it is still in its leap: it gives more, and the next attack is let go in half the time', () => {
+  const [late, early] = [battle(), battle()],
+    { f, says } = leaptBlow(late, {}, true, 11);
+  assert.deepStrictEqual([says, late.said, f.pbFeats], ['PERFECT DODGE!', ['+40 ENERGY'], { dodge: 1 }]);
+  assert.strictEqual(f.ai.nextAttack, 1e9, 'the player strikes back by hand');
+  const other = leaptBlow(early, {}, true, 12);
+  assert.deepStrictEqual([other.says, early.said, other.f.pbFeats], [undefined, ['+20 ENERGY'], undefined]);
+
+  const slam = { name: 'Slam', cat: 'phys', cooldown: 240, power: 80, windup: 20 };
+  const stepsIn = (ticks) => {
+    let steps = 0;
+    Object.assign(f, { b: late, actionIsMove: true });
+    f.action = (function* () {
+      for (;;) yield steps++;
+    })();
+    for (const end = late.tick + ticks; late.tick < end; late.tick++) E.pbActs(f);
+    return steps;
+  };
+  late.tick += 60;
+  E.pbPaysFor(late, f, slam);
+  assert.strictEqual(stepsIn(20), 30, 'let go after 10 ticks, then as fast as ever');
+  E.pbPaysFor(late, f, slam);
+  assert.strictEqual(stepsIn(20), 20, 'only the next one');
+});
+
+test('the computer strikes back at once after a perfect dodge, and has one only now and then', () => {
+  const b = battle();
+  b.rng.chance = (share) => share === 0.35;
+  const { f, says } = leaptBlow(b, { bot: true, level: 4 }, false, 3);
+  assert.deepStrictEqual([says, f.ai.nextAttack - b.tick], ['PERFECT DODGE!', 11]);
+  assert.strictEqual(leaptBlow(b, { bot: true, level: 3 }, false, 3).says, undefined);
+});
+
+test('each feat is counted, and has sounds of its own that are there', () => {
+  const b = battle(),
+    slam = { name: 'Slam', cat: 'phys', cooldown: 240, power: 80 },
+    { f } = guardedBlow(b, { manual: true, pbPressed: b.tick }, 5);
+  b.tick += 9999;
+  E.pbPaysFor(b, f, slam);
+  b.tick += 9999;
+  E.pbPaysFor(b, f, slam);
+  assert.deepStrictEqual(f.pbFeats, { guard: 1, full: 2 });
+  const { sfx } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/audio/manifest.json'), 'utf8')),
+    sounds = Object.values(E.PB_FEAT_SOUNDS).map((feat) => feat.map(([name]) => name));
+  assert.deepStrictEqual(b.heard, [sounds[0], sounds[1], sounds[1]].flat());
+  assert.strictEqual(new Set(sounds.flat()).size, sounds.flat().length);
+  assert.deepStrictEqual(
+    sounds.flat().filter((name) => !sfx.includes(name)),
+    [],
+  );
+});
+
 test('an attack that begins with all of the energy hits harder, wherever it lands later', () => {
   const b = battle(),
     f = {},
@@ -208,6 +278,8 @@ test('without the switch there is no energy', () => {
   E.pbPaysReflex(b, f);
   E.pbMisses(b, f);
   const { f: guard, user } = guardedBlow(b, { bot: true, level: 6 }, 0);
+  const { f: leap, says } = leaptBlow(b, {}, true, 0);
+  assert.deepStrictEqual([leap.pbLeap, says, b.heard], [undefined, undefined, []]);
   assert.deepStrictEqual([guard.pbGuard, user.pbReels, E.pbPowerOf(b, f, HYPER_BEAM)], [undefined, undefined, 1]);
   assert.deepStrictEqual([seat, f.pbEnergy, b.said, E.pbFreshness({ b })], [{}, undefined, [], 0]);
 });

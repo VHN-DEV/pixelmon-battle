@@ -361,6 +361,9 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #stats .sgroup h3 b { grid-column: 1 / 3; font: italic 900 18px/1 system-ui, 'Segoe UI', Roboto, sans-serif; color: #8fd6ff; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
 #stats .sgroup.foe h3 b { color: #ffadbb; }
 #stats .sgroup h3 span { font: 700 10px/1 system-ui, 'Segoe UI', Roboto, sans-serif; opacity: .7; text-align: right; }
+#stats .feats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 8px 8px; }
+#stats .feats span { padding: 4px 9px; border-radius: 99px; background: rgba(166,241,255,.12); font: 600 12px/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; white-space: nowrap; }
+#stats .feats b { color: #a6f1ff; font-weight: 800; }
 #stats .srow { display: grid; grid-template-columns: 40px minmax(0, 1fr) 62px 48px 54px; gap: 4px 10px; align-items: center; padding: 5px 8px; margin-bottom: 4px; border-radius: 10px;
   background: rgba(255,255,255,.06); animation: sin .4s var(--d) both; }
 #stats .srow.is-mvp { background: rgba(255,210,58,.15); box-shadow: inset 0 0 0 1.5px rgba(255,210,58,.85); }
@@ -377,7 +380,8 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 @keyframes spop { from { opacity: 0; transform: scale(.7) rotate(-3deg); } }
 @keyframes sin { from { opacity: 0; transform: translateX(16px); } }
 @media (max-width: 640px) { #stats .sface { grid-template-columns: minmax(0, 1fr); } #stats .awards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  #stats .srow, #stats .sgroup h3 { grid-template-columns: 36px minmax(0, 1fr) 52px 40px 46px; gap: 4px 6px; } #stats .srow > img, #stats .srow > canvas { width: 36px; height: 36px; } }
+  #stats .srow, #stats .sgroup h3 { grid-template-columns: 36px minmax(0, 1fr) 52px 40px 46px; gap: 4px 6px; } #stats .srow > img, #stats .srow > canvas { width: 36px; height: 36px; }
+  #stats .feats { gap: 4px; margin: 0 4px 8px; } #stats .feats span { padding: 4px 6px; font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { #stats, #stats * { animation: none !important; transition: none !important; } }
 /* Doubles: the partner that fights on its own (main.js takeOverPartner), next to yours marked IN */
 .bench .mon.out.ally::after { content: 'ALLY'; background: #4aa0ff; color: #04162c; }

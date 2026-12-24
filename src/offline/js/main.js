@@ -941,7 +941,7 @@ function drawSettings() {
   $('energymode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.energy === v));
-    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây (ghế dự bị 20). Guard, Dodge tốn 10, trúng lúc được 20, Guard sát lúc đòn chạm được 40. Đầy 100: đòn kế mạnh hơn 20%';
+    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây (ghế dự bị 20). Guard, Dodge tốn 10, trúng lúc được 20, sát lúc đòn chạm được 40: Guard làm đối thủ choáng, Dodge giúp đòn kế ra nhanh gấp đôi. Đầy 100: đòn kế mạnh hơn 20%';
     b.onclick = () => { set.energy = v; drawSettings(); };
     return b;
   }));
@@ -1163,9 +1163,9 @@ async function startBattle() {
   // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
   // fighter → { specs, labels, at, home (the form it came out in), last, want (the form asked for), bot, level, next (a bot's next look) }
   teams.forEach((t, ti) => {
-    const fighters = g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons;
+    const fighters = fightersOf(g, ti);
     t.mons.forEach((k, i) => {
-      const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters?.[i];   // (Ditto: just itself, the foes it copies come later)
+      const f = formsAt(t, i) || (sigOf(k)?.solo ? [k] : null), ft = fighters[i];   // (Ditto: just itself, the foes it copies come later)
       // (Ogerpon: the mask chosen before the battle is worn all through it, as a held item in the games, no swap in the anime; its Ivy
       // Cudgel of the mask's type)
       if (ft && /^ogerpon/.test(k)) { ft.spec = withFormTypedMoves(ft.spec); ft.moves = ft.spec.moves; }
@@ -1223,7 +1223,7 @@ async function startBattle() {
   g.shieldsDown = installShieldsDown(b);
   g.hover = installHover(b);
   g.defense = installDefense(b);
-  g.commander = installCommander(b, teams.map((t, ti) => (g.multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || []));
+  g.commander = installCommander(b, teams.map((t, ti) => fightersOf(g, ti)));
   g.cutIns = installCutIns(b, { versus: fmt !== 'ffa' });   // (a Free-for-all has no two sides to face each other)
   b.pbSendOutShow = fmt !== 'ffa';   // each side's Pokémon sent out in turn, in a close-up with its name, then 3, 2, 1 (engine patch 37)
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
@@ -1932,6 +1932,8 @@ function showTag(tag, st, what) {
   const name = `${st.label}${st.seconds != null ? ` · còn ${st.seconds} giây` : ''}`;
   if (tag.dataset.name !== name) { tag.dataset.name = name; tag.textContent = st.icon; tag.title = `${name}. ${st.help}`; tag.setAttribute('aria-label', `${what}: ${name}. ${st.help}`); tag.style.setProperty('--wx', st.color); }
 }
+/** A trainer's Pokémon in the battle, in the order of its team. */
+const fightersOf = ({ b, multi }, ti) => (multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || [];
 // After a battle: what each Pokémon did, by the engine's own count (b.monStats, by fighter name: a Mega or G-Max form fights under
 // a longer name, counted with its base), and the MVP: the most damage dealt, then the most knock-outs
 function battleStats(g) {
@@ -1942,6 +1944,15 @@ function battleStats(g) {
     if (r) for (const f of ['dealt', 'taken', 'kos', 'faints']) r[f] += v[f] || 0;
   }
   return rows;
+}
+/** Where battles have ENERGY: how often these trainers' Pokémon did each of its feats (counted by engine patch 74-energy). */
+function featsLine(g, trainers) {
+  const line = el('div', 'feats'), mons = trainers.flatMap(ti => fightersOf(g, ti));
+  for (const [feat, name] of [['guard', '🛡 Perfect Guard'], ['dodge', '💨 Perfect Dodge'], ['full', '⚡ Full Power']]) {
+    const chip = el('span', '', `${name} `);
+    chip.append(el('b', '', String(mons.reduce((sum, f) => sum + (f.pbFeats?.[feat] || 0), 0)))); line.append(chip);
+  }
+  return line;
 }
 const countUp = (node, to, fmt) => { const t0 = performance.now(), step = () => { const k = Math.min(1, (performance.now() - t0) / 1000); node.textContent = fmt(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
 // an award card: MVP (the best of the winners), SVP (the best of the losers), or TOP (your best, when neither is yours)
@@ -1973,6 +1984,7 @@ function showResult(won) {
     for (const set of sets) {
       const grp = el('div', 'sgroup' + (set.ts.some(i => mine.includes(i)) ? '' : ' foe')), h = el('h3');
       h.append(el('b', '', set.label), el('span', '', 'Gây ra'), el('span', '', 'Hạ gục'), el('span', '', 'Nhận')); grp.append(h);
+      if (g.b.pbUsesEnergy) grp.append(featsLine(g, set.ts));
       for (const x of rows.filter(x => set.ts.includes(x.ti)).sort((a, b) => b.dealt - a.dealt)) {
         const row = el('div', 'srow' + (x === mvp ? ' is-mvp' : x === svp ? ' is-svp' : '') + (x.faints ? ' down' : '')), who = el('div', 'who'), bar = el('div', 'sbar'), fill = el('i'), dealt = el('span', 'v', '0');
         row.style.setProperty('--d', `${0.3 + d++ * 0.06}s`); bar.append(fill); who.append(el('span', 'nm', INFO[x.k].name), bar);

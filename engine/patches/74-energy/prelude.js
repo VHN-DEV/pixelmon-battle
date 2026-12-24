@@ -4,13 +4,15 @@
 // Every Pokémon has 100 and gets 10 of it back a second, 20 while it rests on the bench. A move takes what it is worth, by its cooldown,
 // which it keeps: Ember 15, Flamethrower 30, Fire Blast 50, Hyper Beam 80. One that costs more than is left has to wait. Guard and Dodge
 // take 10 each and give 20 when an attack is stopped or missed by them: at the right moment they pay for themselves, at a wrong one they
-// are wasted. A Guard that goes up in the last moment before the blow is perfect: it gives 40, and the attacker reels. An attack that
-// begins with all of the 100 hits harder. Basic attacks are free, and 10 are back in a second, so an empty Pokémon is in danger, not
-// helpless.
+// are wasted. In the last moment before the blow they are perfect and give 40: a perfect Guard makes the attacker reel, after a perfect
+// Dodge one's own next attack is let go in half the time. An attack that begins with all of the 100 hits harder. Basic attacks are free,
+// and 10 are back in a second, so an empty Pokémon is in danger, not helpless. Each of the three has a sound of its own, and is counted
+// (f.pbFeats) for the page's board after the battle.
 //
 // The computer saves up for a move that is only a little too dear yet, unless the foe is open now; it keeps away while it is empty and
-// goes at a foe that is; it would rather have a Pokémon out that is full, and gives what is full to a strong move. Nearly half of its
-// guards go up in the last moment, as no person's would: only some of these are perfect, by its level. (Liking cheap moves more as it ran
+// goes at a foe that is; it would rather have a Pokémon out that is full, and gives what is full to a strong move; after a perfect Dodge
+// it strikes back at once. Nearly half of its guards and most of its dodges come in the last moment, as no person's would: only some of
+// these are perfect, by its level. (Liking cheap moves more as it ran
 // low won it nothing, 25 battles to 24, and few big ones were left to see.)
 
 const PB_ENERGY = {
@@ -22,8 +24,9 @@ const PB_ENERGY = {
   // Guard and Dodge: what one takes, and what it gives when it was worth it; and how much faster energy comes back on the bench
   reflex: { costs: 10, earns: 20 },
   rests: 2,
-  // a perfect Guard: up for no more than so many ticks when the blow comes; what it gives; and how long the attacker reels, ticks
-  perfect: { within: 9, earns: 40, reels: 36 },
+  // perfect: a Guard that is up for no more than so many ticks when the blow comes, a Dodge that is still in its leap; what they give;
+  // how long the attacker of such a Guard reels; and for how long after such a Dodge one's own attack is a quick one, ticks
+  perfect: { within: 9, leaps: 11, earns: 40, reels: 36, counters: 90 },
   // how much harder an attack hits that began with all of the energy
   fullPower: 1.2,
   // the computer: how much it waits for when it saves up for a move, what counts as empty, and what that does to where it wants to go;
@@ -33,11 +36,20 @@ const PB_ENERGY = {
   tired: { approach: 0.5, retreat: 1.7, hold: 0.5 },
   presses: { approach: 1.7, retreat: 0.4, bait: 0.5 },
   fresh: 1,
-  // how many of its guards may be perfect: of one that fights for the player, then of the computer's levels 1 to 6
+  // how many of its guards and dodges may be perfect: of one that fights for the player, then of the computer's levels 1 to 6
   perfects: [0.2, 0, 0.1, 0.2, 0.35, 0.5, 0.7],
 };
 /** The text over a Pokémon: energy it is given, and all of its energy in an attack (as bright as the bar of a full one). */
 const PB_ENERGY_COLORS = { given: '#ffd23f', full: '#a6f1ff' };
+/** What each feat sounds like ([sound, volume, pitch]): steel that rings, a power that rises, a zip past the ear. */
+const PB_FEAT_SOUNDS = {
+  guard: [
+    ['mg54mc_gal_ting', 1, 0.9],
+    ['ab42mc_sd_clang', 0.7, 1],
+  ],
+  full: [['lc45d_surge', 0.9, 1.3]],
+  dodge: [['mf4_zip', 1.3, 1]],
+};
 
 /** What a move costs. */
 function pbEnergyCost({ cat, cooldown }) {
@@ -75,6 +87,11 @@ function pbPaysFor(b, f, move) {
   if (isFull) {
     pbEnergyText(b, f, 'FULL POWER!', PB_ENERGY_COLORS.full);
     b.glint(f);
+    pbFeat(b, f, 'full');
+  }
+  if (move.power > 0) {
+    f.pbHurriesUntil = b.tick <= f.pbCountersUntil ? b.tick + pbFiresAfter(move) / 2 : 0;
+    f.pbCountersUntil = 0;
   }
   pbAddEnergy(b, f, -pbEnergyCost(move));
   return true;
@@ -88,10 +105,17 @@ function pbEnergyText(b, f, text, color) {
   b.text(x, y - 44, text, { kind: 'status', color, life: 50 });
 }
 
+/** A feat of its (PB_FEAT_SOUNDS) is heard, and counted. */
+function pbFeat(b, f, name) {
+  f.pbFeats = { ...f.pbFeats, [name]: (f.pbFeats?.[name] || 0) + 1 };
+  for (const [sound, volume, pitch] of PB_FEAT_SOUNDS[name]) b.sfx(sound, volume, f.x, pitch);
+}
+
 /**
  * Every tick of a fight, for every place on the field: who has come in or gone to the bench, who reels from a perfect Guard, and
- * whether it can pay for a Guard or a Dodge. Everybody who asks for one (the engine, the computer, the page's buttons) goes by the seat's guardReady and dodgeReady, so it is
- * these that wait; the engine's other dashes share the second one, and are too much for a second as well.
+ * whether it can pay for a Guard or a Dodge. Everybody who asks for one (the engine, the computer, the page's buttons) goes by the
+ * seat's guardReady and dodgeReady, so it is these that wait; the engine's other dashes share the second one, and are too much for a
+ * second as well.
  * @param {object} b the engine's battle
  * @param {[object, object][]} places the engine's seats, each with its fighter
  */
@@ -122,13 +146,21 @@ function pbEarnsReflex(b, f, amount = PB_ENERGY.reflex.earns) {
   pbEnergyText(b, f, `+${amount} ENERGY`, PB_ENERGY_COLORS.given);
 }
 
+/** Whether what begins now may be perfect: a press of the player's always, by its timing alone; one of the computer's own now and then. */
+const pbMayBePerfect = (b, seat, isPressed) => isPressed || b.rng.chance(PB_ENERGY.perfects[seat.bot ? (seat.level ?? 3) : 0]);
+
 /** A Guard goes up: the player's, who has just pressed the button (seat.pbPressed, in vIt), or one of the computer's own. */
 function pbGuards(b, f, seat) {
   if (!b.pbUsesEnergy) return;
   pbPaysReflex(b, f);
-  const isPressed = b.tick - seat.pbPressed <= 20,
-    level = seat.bot ? (seat.level ?? 3) : 0;
-  f.pbGuard = { at: b.tick, mayBePerfect: isPressed || b.rng.chance(PB_ENERGY.perfects[level]) };
+  f.pbGuard = { at: b.tick, mayBePerfect: pbMayBePerfect(b, seat, b.tick - seat.pbPressed <= 20) };
+}
+
+/** A Dodge begins (isPressed: the player's press of the button). */
+function pbLeaps(b, f, seat, isPressed) {
+  if (!b.pbUsesEnergy) return;
+  pbPaysReflex(b, f);
+  f.pbLeap = { at: b.tick, x: f.x, y: f.y, z: f.z, isPressed, mayBePerfect: pbMayBePerfect(b, seat, isPressed) };
 }
 
 /** A Guard stops its first attack (move: not known for one of fixed damage). */
@@ -139,6 +171,7 @@ function pbGuardStops(b, f, user, move) {
   pbEarnsReflex(b, f, isPerfect ? earns : undefined);
   if (!isPerfect) return;
   f.guardText = 'PERFECT GUARD!';
+  pbFeat(b, f, 'guard');
   pbPerfectLook(b, f, user);
   if (user) user.pbReels = { move, from: f }; // (from the next tick on: a move cannot be broken off in the middle of its own blow)
 }
@@ -197,16 +230,44 @@ function pbPerfectLook(b, f, user) {
   }
   b.flash([215, 240, 255], 0.2, 6);
   b.hitstopT = Math.max(b.hitstopT, 9);
-  b.sfx('shell_hit', 0.9, f.x, 1.6);
-  b.sfx('crit', 0.6, f.x, 1.4);
 }
 
-/** An attack misses it: once for every leap aside (dodgedFrom: the engine's, and patch 69's). */
+/**
+ * An attack misses it: once for every leap aside (dodgedFrom: the engine's, and patch 69's).
+ * @returns {string | undefined} what is said over it instead of MISS
+ */
 function pbMisses(b, f) {
-  const leap = f?.dodgedFrom;
-  if (!leap || leap.pbEarned || b.tick > leap.until) return;
-  leap.pbEarned = true;
-  pbEarnsReflex(b, f);
+  const away = f?.dodgedFrom;
+  if (!b.pbUsesEnergy || !away || away.pbEarned || b.tick > away.until) return;
+  away.pbEarned = true;
+  const { leaps, earns, counters } = PB_ENERGY.perfect,
+    leap = f.pbLeap,
+    isPerfect = leap?.mayBePerfect && b.tick - leap.at <= leaps;
+  pbEarnsReflex(b, f, isPerfect ? earns : undefined);
+  if (!isPerfect) return;
+  f.pbCountersUntil = b.tick + counters;
+  if (!leap.isPressed && f.ai) f.ai.nextAttack = Math.min(f.ai.nextAttack, b.tick + leaps); // (it strikes back as soon as it stands)
+  pbFeat(b, f, 'dodge');
+  pbLeapLook(b, f, leap);
+  return 'PERFECT DODGE!';
+}
+
+/** The look of a perfect Dodge: the attack goes through what is left of it where it stood, and it is off in a row of afterimages. */
+function pbLeapLook(b, f, { x, y, z }) {
+  const light = [190, 235, 255];
+  f.afterimage(light, 30, { x, y, z, alpha0: 0.9, tintA: 0.6 });
+  b.visual({ owner: f, life: PB_ENERGY.perfect.leaps, update: () => void f.afterimage(light, 16, { alpha0: 0.55, tintA: 0.7 }) });
+  b.fx.add({ x, y, life: 18, size: f.radius, size1: f.radius * 2 + 22, stops: v0.wind, shape: 'ring', layer: 'ground', width: 2 });
+  b.hitstopT = Math.max(b.hitstopT, 9);
+}
+
+/** One step of what a Pokémon is doing; two of them until its attack is let go, while it strikes back after a perfect Dodge. */
+function pbActs(f) {
+  const { b, action } = f,
+    step = pbActInSpace(f);
+  if (!(b.tick < f.pbHurriesUntil) || !f.actionIsMove || step.done || f.action !== action) return step;
+  if (b.tick % 2) f.afterimage([190, 235, 255], 12, { alpha0: 0.5, tintA: 0.7 });
+  return pbActInSpace(f);
 }
 
 /** What its energy adds to how gladly the computer has a Pokémon out: 0 at half of it. */
