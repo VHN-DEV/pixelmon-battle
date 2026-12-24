@@ -1,6 +1,6 @@
 // Engine patch 53-royale-auto: on Auto your Pokémon plays a Battle Royale as a bot's does: back inside the ring, after the pickups, and
 // after the others in the last circles. It stands aside while you steer (the seat's `manual`), so the page's Auto / Manual button works
-// at any time.
+// at any time. And the tint outside the ring covers a canvas of any shape: the page gives it the screen's (royale.js fitCanvas).
 module.exports = [
   // The arena: the engine lets only the bots do so
   {
@@ -15,4 +15,5 @@ module.exports = [
     replace:
       'x=y.call(this);if(a.rk.seats[u.fi]?.manual)return this.rkGoal=null,x;if(this.action||this.hidden||this.fainted||e.over)return x;',
   },
+  { find: 's.rect(-50,-50,2020,1180)', replace: 's.rect(-50,-50,F0.W+100,F0.H+100)' },
 ];

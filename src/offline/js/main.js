@@ -32,7 +32,7 @@ import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
 import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
-import { addMenuLines, onTapOrHold, placeControls } from '/offline/js/battle-controls.js';
+import { LIGHT, TC, addMenuLines, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
 import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
@@ -55,11 +55,8 @@ const usagePromise = fetch('/api/usage').then(r => r.json()).then(u => Object.fr
 
 // ---------- small helpers, same as app.js ----------
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const TC = { fire: '#f08030', water: '#4a8cf0', flying: '#9a86e8', ice: '#5cc8d8', dragon: '#6a3cf0', normal: '#a8a878', electric: '#e8c020', grass: '#5ab848', poison: '#a040a0', psychic: '#f85888', fighting: '#c03028', ground: '#e0c068', rock: '#b8a038', bug: '#a8b820', ghost: '#705898', dark: '#705848', steel: '#b8b8d0', fairy: '#ee99ac' };
-const LIGHT = new Set(['electric', 'ground', 'steel', 'normal', 'ice', 'fairy', 'bug', 'rock', 'flying']);
 const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
 const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
-const REACH = { close: 'Close', mid: 'Mid range', long: 'Long range' };
 const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 const LEVELS = ['Dễ', 'Thường', 'Vừa', 'Khó', 'Rất khó'];
 const megaLabel = (p, alt) => (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega');
@@ -556,15 +553,6 @@ function drawMovesTab(k, body, mine) {
   drawList();
 }
 
-// What there is to know of a move: type, category, power, cooldown, reach, what it does
-function moveFacts(m) {
-  const meta = el('span', 'meta');
-  meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
-  if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
-  if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = 'Hồi chiêu'; meta.append(c); }
-  if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
-  return [el('span', 'nm', m.name), meta, ...m.desc ? [el('span', 'desc', m.desc)] : []];
-}
 // A move of the pool as the site shows it: its facts, and its Preview on a training dummy
 function moveCard(k, m, mine) {
   const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
@@ -1450,12 +1438,6 @@ $('viewBtn').onclick = () => {
 };
 
 const send = input => game && !game.b.done && game.queue.push(input);
-// A battle button acts as the finger comes down (a key: as it clicks), as the site's: while one thumb holds the stick a phone makes no
-// click of what the other taps. A move as the finger is lifted (onTapOrHold): held down it shows its details
-function onPress(button, action) {
-  button.onpointerdown = e => { if (e.button > 0 || button.disabled) return; e.preventDefault(); action(); };
-  button.onclick = e => { if (!e.detail) action(); };
-}
 // the fighter out at your place, when it changes form and holds no stone: { f, fm }
 const formHere = g => {
   const seat = seatOf(g), f = g.b.fighters[seat], side = g.multi ? g.b.rk.seats[seat] : g.b.rk.sides[0], fm = f && g.forms.get(f);
@@ -1814,38 +1796,10 @@ function takeOverPartner(g) {
   if (g.manual) send({ kind: 'manual', on: true });
 }
 
-const EFF = [[0, 'No effect'], [.5, 'Not very effective'], [1, 'Effective'], [99, 'Super effective']];
-function moveButton(m) {
-  const b = el('button', 'move' + (LIGHT.has(m.type) ? ' light' : '')), tx = el('span', 'tx');
-  b.style.setProperty('--tc', TC[m.type] || '#888');
-  tx.append(el('span', 'nm', m.name), el('span', 'meta'));
-  b.style.setProperty('--long', Math.max(...m.name.split(/[ -]/).map(word => word.length)));   // (battle.css fits the name in its circle)
-  b.append(el('i', 'cd'), el('span', 'ty', m.type.slice(0, 3)), tx, el('span', 'pw', m.power ? String(m.power) : '—'));
-  if (m.cost != null) b.append(el('span', 'en', `⚡${m.cost}`));   // (what it takes of the energy)
-  b.setAttribute('aria-label', `Dùng ${m.name}` + (m.cost != null ? `, tốn ${m.cost} năng lượng` : ''));
-  return b;
-}
-/** The card of a move held down: its facts, as the builder has them, and how it stands now. @param {object} m  as moveStatus gives it */
+/** The card of a move held down. @param {object} m  as moveStatus gives it */
 function moveDetails(m) {
   const found = ks => { for (const k of ks) { const f = INFO[k].pool.find(x => x.name === m.name); if (f) return f; } };
-  const card = el('div', 'movecard'), known = found(game.teams[0].mons) || found(ALL);   // (its own reach and cooldown first)
-  card.setAttribute('role', 'tooltip'); card.style.setProperty('--tc', TC[m.type] || '#888');
-  card.append(...moveFacts({ ...known, name: m.name, type: m.type, cat: m.cat, power: m.power }));
-  const now = [m.cost != null && `⚡${m.cost} năng lượng`, m.eff != null && EFF.find(([v]) => m.eff <= v)[1], m.left != null && `còn ${m.left} lượt`].filter(Boolean);
-  if (now.length) card.append(el('span', 'now', now.join(' · ')));
-  $('battle').append(card);
-  return card;
-}
-function paintMove(btn, m) {
-  const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
-  const wait = ready ? '0%' : `${(1 - m.charge) * 100}%`, meta = btn.querySelector('.meta');
-  btn.querySelector('.cd').style.width = wait; btn.style.setProperty('--wait', wait);
-  btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called); btn.classList.toggle('tired', !!m.tired);
-  btn.setAttribute('aria-disabled', String(!ready && !m.called));   // (not disabled: held down it shows its details)
-  meta.textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
-  btn.title = `${m.name} · ${m.type} · ${meta.textContent}`;   // (a round button has no room for it)
-  if (m.locked || m.left != null) btn.querySelector('.pw').dataset.left = m.locked ? 0 : m.left;
-  btn.dataset.eff = m.eff == null ? '' : m.eff > 1 ? 'super' : m.eff === 0 ? 'none' : m.eff < 1 ? 'weak' : '';
+  return showMoveCard($('battle'), found(game.teams[0].mons) || found(ALL), m);   // (its own reach and cooldown first)
 }
 // Aim, as the site's (app.js Kr): auto (the nearest foe) → each foe still up in turn → auto
 const AIM_COL = ['#ff5a5a', '#4aa0ff', '#4cd97b', '#ffd84a', '#ff9fe0', '#b78bff'];
@@ -2112,26 +2066,4 @@ addEventListener('keydown', e => {
   else if (e.code === 'Space' && game.manual) { send({ kind: 'dodge' }); e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (held.delete(e.code)) keySteer(); });
-// Phone: drag anywhere on the arena in Manual, with the site's stick under the finger. On a touch screen it rests in its corner between
-// two drags (battle.css), where the thumb finds it
-const TOUCH_SCREEN = matchMedia('(pointer: coarse)');
-let stick = null;
-function restStick() {
-  $('stick').hidden = !(game?.manual && TOUCH_SCREEN.matches);
-  $('stick').style.left = $('stick').style.top = $('stick').firstChild.style.transform = '';
-}
-$('stage').addEventListener('pointerdown', e => {
-  if (!game?.manual || e.target.closest('button')) return;
-  const r = $('stage').getBoundingClientRect();
-  stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  $('stage').setPointerCapture(e.pointerId);
-  Object.assign($('stick').style, { left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px` });
-  $('stick').firstChild.style.transform = ''; $('stick').hidden = false;
-});
-$('stage').addEventListener('pointermove', e => {
-  if (stick?.id !== e.pointerId) return;
-  const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy), most = $('stick').offsetWidth * .36, k = d > most ? most / d : 1;
-  $('stick').firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-  steer(dx, dy);
-});
-for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, e => { if (stick?.id !== e.pointerId) return; stick = null; restStick(); steer(0, 0); });
+const restStick = addStick($('stage'), $('stick'), { isManual: () => !!game?.manual, steer });

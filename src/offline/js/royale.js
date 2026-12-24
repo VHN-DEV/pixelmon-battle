@@ -1,4 +1,5 @@
-import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, switchReady, displayName, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
+import { addMenuLines, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, showMoveCard } from '/offline/js/battle-controls.js';
+import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ONLINE = Q.has('online');   // (?online=1: PB Royale against real players, through the server; else bots in this page)
@@ -95,7 +96,6 @@ await Promise.all([loadTrainers(players.map(p => p.trainer || 'red')), loadArena
 const WSEED = net ? net.m.world : solo ? solo.m.world : +(Q.get('world') || 7);
 const drop = ARENA !== 'island' || net || solo ? null : await pickDrop(WSEED, 15);
 await new Promise(r => setTimeout(r, 30));   // (let the loading text show)
-document.body.classList.add('inmatch');
 const b = createRoyale(assets, seed, players, ARENA, K, ME, { world: WSEED, autoMe: !net && !solo, drop }), R = b.royale, my = b.royaleOrder[ME]; b.pbNoItems = !!demoT?.noItems;   // (?arena=island: the big island; ?world: its seed)
 // (no items: no stat boosts among the pickups either, those lying about and those to come; berries and revives stay)
 if (b.pbNoItems) {
@@ -109,7 +109,21 @@ const drawScale = (() => { const get = k => { try { return JSON.parse(localStora
   if (q === 'low') return 0.5; if (q === 'high') return 1; if (get('autoLite')) return 0.5;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4, phone = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) * devicePixelRatio < 1300;
   return weak || phone || small ? 0.5 : 1; })();
-const render = makeView($('c'), b, { viewer: () => ME, plates: () => false, scale: Q.get('scale') ? +Q.get('scale') : drawScale });
+const SCALE = Q.get('scale') ? +Q.get('scale') : drawScale, render = makeView($('c'), b, { viewer: () => ME, plates: () => false, scale: SCALE });
+// The canvas takes the screen's shape, as the other battles' (main.js fitCanvas); your Pokémon stays in the middle. A phone upright shows more
+// around it, or its sides would be too near to see a foe coming
+const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)'), UPRIGHT_ZOOM = .75;
+function fitCanvas() {
+  const { clientWidth: width, clientHeight: height } = $('stage'), landscape = !PHONE_UPRIGHT.matches, W = landscape ? 1920 : 1080, H = Math.round(W * height / width);
+  b.rkL = { ...b.rkL, landscape, W, H };   // (another object: the engine copies a battle's layout when it is not the one it knows)
+  const canvas = $('c'), size = { width: Math.round(W * SCALE), height: Math.round(H * SCALE) };
+  if (canvas.width !== size.width || canvas.height !== size.height) Object.assign(canvas, size);
+  placeControls($('battle'), { width, height, canvasW: W });
+}
+const follow = b.updateCamera;
+b.updateCamera = function () { follow.call(this); if (!b.rkL.landscape) this.cam.zoom = this.cam.z *= UPRIGHT_ZOOM; };
+$('battle').hidden = false;
+fitCanvas(); new ResizeObserver(fitCanvas).observe($('stage'));
 if (Q.has('nocull')) b.rkNoCull = true;
 // (the moving water and the small life: left out on the low graphics setting; ?nolife=1 for tests)
 if (Q.has('nolife') || (() => { try { return JSON.parse(localStorage.getItem('pbr.quality')) === 'low'; } catch { return false; } })()) b.rkNoLife = true;   // (tests: ?nocull=1 draws everything, ?scale= a resolution)   // (no name plates: 16 would cover the island; the bars over each Pokémon stay)
@@ -120,55 +134,69 @@ if (net) { wsSend({ t: 'ready', id: net.m.id }); $('loading').textContent = 'Wai
 const held = new Set(), DIRS = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const dirOf = (dx, dy) => (!dx && !dy ? 0 : 1 + ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8));
 let lastDir = -1;
-const steer = () => { if (!manual) return; let dx = 0, dy = 0; for (const k of held) { const v = DIRS[k]; if (v) { dx += v[0]; dy += v[1]; } } const d = dirOf(dx, dy); if (d !== lastDir) { lastDir = d; send({ kind: 'steer', dir: d }); } };
+const turnTo = d => { if (manual && d !== lastDir) { lastDir = d; send({ kind: 'steer', dir: d }); } };
+const steer = () => { let dx = 0, dy = 0; for (const k of held) { const v = DIRS[k]; if (v) { dx += v[0]; dy += v[1]; } } turnTo(dirOf(dx, dy)); };
+const restStick = addStick($('stage'), $('stick'), { isManual: () => manual, steer: (dx, dy) => turnTo(Math.hypot(dx, dy) < 14 ? 0 : dirOf(dx, dy)) });
 // Auto: your Pokémon roams and fights as a bot's does (engine patch 53-royale-auto); Manual: you steer it
 let manual = false;
 function setManual(on) {
   manual = on; lastDir = 0;   // (the engine stops it on a change)
   send({ kind: 'manual', on }); steer();
-  const bt = $('manualBtn'); bt.textContent = on ? 'Manual' : 'Auto'; bt.setAttribute('aria-pressed', String(on));
-  $('tdodge').hidden = !on;
+  const bt = $('manualBtn'); bt.textContent = on ? 'Manual' : 'Auto'; bt.setAttribute('aria-pressed', String(on)); bt.classList.toggle('on', on);
+  $('dodgeBtn').hidden = !on; restStick();
 }
 $('manualBtn').onclick = () => { setManual(!manual); $('manualBtn').blur(); };   // (blur: Space is the dodge, not another press)
 setManual(!!(net || solo));   // (online the match is played again on the server, which has no Auto)
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if (e.target.matches?.('input')) return;   // (the menu's sliders)
   if (DIRS[k]) { e.preventDefault(); held.add(k); steer(); return; }
   if (e.repeat) return;
-  if ('1234'.includes(k)) { const m = moveStatusDbl(b, SIDE, SLOT).moves[+k - 1]; if (m && m.charge >= 1) send({ kind: 'move', name: m.name }); }
-  const sw = { z: 0, x: 1, c: 2 }[k]; if (sw != null) send({ kind: 'switch', to: sw });
+  if ('1234'.includes(k)) $('moves').children[+k - 1]?.click();
+  if (SWITCH_KEYS.includes(k)) $('bench').children[SWITCH_KEYS.indexOf(k)]?.click();
+  if (k === 'shift') send({ kind: 'guard' });
   if (k === ' ') { e.preventDefault(); send({ kind: 'dodge' }); }
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (held.delete(k)) steer(); });
 addEventListener('blur', () => { held.clear(); steer(); });
-// phones: a thumbstick from wherever the left thumb lands (the left 60% of the screen), the buttons act on press (a second
-// finger while the first steers sends no click)
-const touch = matchMedia('(pointer: coarse)').matches || Q.has('touch');
-if (touch) {
-  document.body.classList.add('touch');
-  const T = $('touch'), stick = $('stick'), knob = stick.firstChild; let pid = null, o = null;
-  T.addEventListener('pointerdown', e => {
-    if (!manual || e.target !== T || pid != null || e.clientX > innerWidth * 0.6) return;
-    pid = e.pointerId; o = { x: e.clientX, y: e.clientY }; stick.style.left = `${o.x}px`; stick.style.top = `${o.y}px`; stick.hidden = false; knob.style.transform = ''; e.preventDefault();
+// the buttons, the same as in the other battles (battle-controls.js, battle.css)
+const SWITCH_KEYS = ['z', 'x', 'c'], seat = b.rk.seats[my.fi], moves = () => moveStatusDbl(b, SIDE, SLOT).moves;
+onPress($('dodgeBtn'), () => send({ kind: 'dodge' }));
+onPress($('guardBtn'), () => send({ kind: 'guard' }));
+$('bench').replaceChildren(...my.mons.map((f, i) => {
+  const bt = document.createElement('button'), face = document.createElement('canvas'), key = document.createElement('kbd');
+  const picture = b.assets.portraits[`${f.sp.pdex || f.sp.dex}_Normal`];
+  bt.className = 'mon'; bt.title = `Switch to ${f.name}`; bt.setAttribute('aria-label', bt.title); key.textContent = SWITCH_KEYS[i];
+  face.width = face.height = 40; if (picture) face.getContext('2d').drawImage(picture, 0, 0, 40, 40);
+  bt.append(face, key); onPress(bt, () => send({ kind: 'switch', to: i }));
+  return bt;
+}));
+let movesOf = '';
+function drawControls() {
+  const list = moves(), names = list.map(m => m.name).join('|');
+  if (names !== movesOf) {
+    movesOf = names;
+    $('moves').replaceChildren(...list.map(m => {
+      const bt = moveButton(m), now = () => moves().find(x => x.name === m.name) || m;
+      const known = Object.values(INFO).flatMap(p => p.pool).find(x => x.name === m.name);
+      onTapOrHold(bt, () => send({ kind: 'move', name: m.name, ...now().called ? { cancel: true } : {} }), () => showMoveCard($('battle'), known, now()));
+      return bt;
+    }));
+  }
+  list.forEach((m, i) => paintMove($('moves').children[i], m));
+  [...$('bench').children].forEach((bt, i) => {
+    const f = my.mons[i], hp = Math.max(0, f.hp / f.maxHp);
+    bt.classList.toggle('out', b.fighters[my.fi] === f && !f.hidden && !f.fainted); bt.classList.toggle('want', seat.wantSwitch === i); bt.disabled = f.fainted;
+    bt.style.setProperty('--hp', `${hp * 100}%`); bt.style.setProperty('--hc', hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)');
   });
-  T.addEventListener('pointermove', e => {
-    if (e.pointerId !== pid) return;
-    const dx = e.clientX - o.x, dy = e.clientY - o.y, l = Math.min(1, Math.hypot(dx, dy) / 45), a = Math.atan2(dy, dx);
-    knob.style.transform = `translate(${Math.cos(a) * l * 34}px, ${Math.sin(a) * l * 34}px)`;
-    const d = Math.hypot(dx, dy) < 12 ? 0 : dirOf(dx, dy); if (d !== lastDir) { lastDir = d; send({ kind: 'steer', dir: d }); }
-  });
-  const up = e => { if (e.pointerId !== pid) return; pid = null; stick.hidden = true; lastDir = 0; send({ kind: 'steer', dir: 0 }); };
-  T.addEventListener('pointerup', up); T.addEventListener('pointercancel', up);
-  const press = (el, fn) => { el.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); fn(); }; };
-  press($('tdodge'), () => send({ kind: 'dodge' }));
-  for (let i = 0; i < 4; i++) { const bt = document.createElement('button'); bt.className = 'tb'; bt.innerHTML = '<div class="cd"></div><span></span>'; press(bt, () => { const m = moveStatusDbl(b, SIDE, SLOT).moves[i]; if (m && m.charge >= 1) send({ kind: 'move', name: m.name }); }); $('tmoves').append(bt); }
-  for (let i = 0; i < 3; i++) { const bt = document.createElement('button'); bt.className = 'tb'; press(bt, () => send({ kind: 'switch', to: i })); $('tbench').append(bt); }
 }
-function touchHud() {
-  const ms = moveStatusDbl(b, SIDE, SLOT).moves;
-  [...$('tmoves').children].forEach((bt, i) => { const m = ms[i]; bt.hidden = !m; if (!m) return; bt.classList.toggle('ready', m.charge >= 1); bt.firstChild.style.transform = `scaleX(${1 - m.charge})`; bt.lastChild.textContent = m.name; });
-  [...$('tbench').children].forEach((bt, i) => { const f = my.mons[i]; const out = b.fighters[my.fi] === f && !f.hidden; bt.className = 'tb' + (out ? ' out' : '') + (f.fainted ? ' ko' : ''); bt.textContent = `${f.name} ${Math.max(0, Math.round(f.hp / f.maxHp * 100))}%`; });
-}
+// the menu; a press anywhere else closes it
+const menu = document.querySelector('.stagebar');
+const toggleMenu = open => { menu.classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); };
+$('menuBtn').onclick = () => toggleMenu(!menu.classList.contains('open'));
+addEventListener('pointerdown', e => { if (!e.target.closest('.stagebar, #menuBtn')) toggleMenu(false); });
+$('leaveBtn').onclick = () => { location.href = './'; };
+addMenuLines(menu, { onChange: fitCanvas, toast: text => { $('toast').textContent = text; $('toast').hidden = false; setTimeout(() => { $('toast').hidden = true; }, 5000); } });
 // the feed: who is out, in what place
 const names = b.royaleOrder.map(t => players[t.royale].name);
 let outSeen = 0, feedSeen = 0;
@@ -178,17 +206,13 @@ function hud() {
   const ring = R.ring, s = Math.max(0, Math.ceil((ring.nextAt - b.frame) / 60)), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('ring').innerHTML = ring.closing ? '<b>Ring closing!</b>' : ring.stage >= 4 && !ring.closing && b.frame > ring.nextAt ? 'Final circle' : `Ring closes in <b>${clock}</b>`;
   const meOut = b.fighters[my.fi]; $('warn').hidden = !(meOut && !meOut.hidden && !meOut.fainted && R.outside(meOut));
-  mini(); if (touch) touchHud();
+  mini(); drawControls();
   { const k = R.kos?.[ME] ?? 0; $('kos').textContent = k ? `${k} · team +${k * 5}%` : '0'; }
   // the feed: eliminations with who did it (the ring's own: "is out"), and your own knockouts
-  const line = (text, mine) => { const p = document.createElement('div'); p.textContent = text; if (mine) p.style.color = '#d6f04a'; $('feed').prepend(p); while ($('feed').children.length > 8) $('feed').lastChild.remove(); };
+  const line = (text, mine) => { const p = document.createElement('div'); p.textContent = text; if (mine) p.style.color = '#d6f04a'; $('feed').prepend(p); while ($('feed').children.length > 3) $('feed').lastChild.remove(); };
   for (; outSeen < R.out.length; outSeen++) { const i = R.out[outSeen], by = R.feed?.find(e => e.of === i && e.out);
-    line(by ? `#${N - outSeen} ${names[i]} eliminated by ${by.by === ME ? 'you' : names[by.by]}` : `#${N - outSeen} ${names[i]} is out`, by?.by === ME || i === ME); }
+    line(by ? `#${N - outSeen} ${names[i]} eliminated by ${by.by === ME ? 'you' : names[by.by]}` : `#${N - outSeen} ${i === ME ? 'You are' : `${names[i]} is`} out`, by?.by === ME || i === ME); }
   for (; (R.feed?.length || 0) > feedSeen; feedSeen++) { const e = R.feed[feedSeen]; if (e.by === ME && !e.out) line(`You knocked out ${names[e.of]}'s ${e.mon}`, true); }
-  const ms = moveStatusDbl(b, SIDE, SLOT).moves;
-  $('moves').replaceChildren(...ms.map((m, i) => { const d = document.createElement('div'); d.className = 'mv' + (m.charge >= 1 ? ' ready' : ''); d.innerHTML = `<div class="cd" style="transform:scaleX(${1 - m.charge})"></div><span>${i + 1} · ${m.name}</span><small>${m.type}${m.power ? ` · ${m.power}` : ''}</small>`; return d; }));
-  const ready = switchReady(b, SIDE, SLOT);
-  $('bench').replaceChildren(...my.mons.map((f, i) => { const d = document.createElement('div'); const out = b.fighters[my.fi] === f && !f.hidden; d.className = 'mon' + (out ? ' out' : '') + (f.fainted ? ' ko' : ''); d.innerHTML = `<span>${'ZXC'[i]} · ${f.name}</span><small>${f.fainted ? 'fainted' : out ? 'out' : ready < 1 ? 'wait' : 'ready'}</small><div class="hp"><i style="width:${Math.max(0, f.hp / f.maxHp) * 100}%"></i></div>`; return d; }));
   if (R.out.includes(ME) || R.over) end();
   if (spec != null) { if (R.out.includes(spec) && !R.over) specStep(1); if (b.frame % 30 === 0) specHud(); }
   if (net?.end && !net.endShown && (R.over || R.out.includes(ME))) { net.endShown = true; ended = true; if (spec == null) showEnd(); }   // (the server's points arrived)
@@ -202,7 +226,6 @@ function mini() {
   const t = performance.now(); if (t - miniAt < 250) return; miniAt = t;
   const W = b.island ? 180 : 220, H = b.island ? 180 : 150, sx = W / b.W, sy = H / b.H, ring = R.ring;
   if (b.island && $('mini').width !== 180) { $('mini').width = $('mini').height = 180; }
-  if (b.island) { const css = innerHeight < 520 ? '110px' : '180px'; if ($('mini').style.width !== css) $('mini').style.width = $('mini').style.height = css; }   // (a phone's short screen: smaller)
   mc.fillStyle = '#2b3048'; mc.fillRect(0, 0, W, H);
   if (b.island) { mc.drawImage(b.island.mini, 0, 0, W, H); }   // (the island: its own picture)
   mc.fillStyle = 'rgba(110,40,190,0.45)'; mc.beginPath(); mc.rect(0, 0, W, H); mc.ellipse(ring.x * sx, ring.y * sy, ring.r * sx, ring.r * sy, 0, 0, Math.PI * 2, true); mc.fill('evenodd');

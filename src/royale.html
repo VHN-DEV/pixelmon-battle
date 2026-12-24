@@ -1,24 +1,40 @@
 <!doctype html>
+<html lang="en" data-look="broadcast">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Battle Royale · Pixelmon Battle</title>
 <link rel="icon" href="/branding/logo_160.png">
 <!-- PB Royale, the bots demo (Sondre 2026-11-02; design: the PB Royale doc). The player's team of 3 against 15 bots on a world
-     twice an arena's size, free-for-all, last trainer standing. Runs only in this page (rk.js createRoyale). Desktop for now:
-     WASD / arrows steer, 1-4 moves, Z X C switch, Space dodge. ?n=<players> ?k=<world size> ?arena=<key> ?team=a,b,c -->
+     twice an arena's size, free-for-all, last trainer standing. Runs only in this page (rk.js createRoyale). The screen and its
+     controls are the other battles' (battle.css, battle-controls.js). On a computer: WASD / arrows steer, 1-4 moves, Z X C switch,
+     Space dodge, Shift guard. ?n=<players> ?k=<world size> ?arena=<key> ?team=a,b,c -->
+<link rel="stylesheet" href="/styles/style.css">
+<link rel="stylesheet" href="/styles/looks/broadcast.css">
+<link rel="stylesheet" href="/styles/phone.css">
+<link rel="stylesheet" href="/offline/css/battle.css">
 <link rel="stylesheet" href="/offline/css/royale.css">
-<canvas id="c"></canvas>
-<div id="top" class="panel"><span>Trainers left <b id="alive">-</b></span><span>KOs <b id="kos">0</b></span><span id="ring">-</span></div>
-<div id="warn" class="panel" hidden>Outside the ring: get back in!</div>
-<canvas id="mini" class="panel" width="220" height="150"></canvas>
-<div id="feed" class="panel"></div>
-<div id="bar" class="panel"><div id="moves" style="display:flex;gap:8px"></div><div id="bench" style="display:flex;gap:8px"></div></div>
-<div id="help" class="panel">1-4: moves · Z X C: switch · Manual: WASD / arrows to move, Space to dodge</div>
-<div id="touch"><div id="stick" hidden><i></i></div><div id="tbench"></div><div id="tmoves"></div><button id="tdodge" class="tb">Dodge</button></div>
-<button id="manualBtn" class="panel" title="Auto: your Pokémon moves and fights by itself. Manual: you steer it"></button>
+<body class="fullstage royale">
+<section id="battle" hidden>
+  <div class="stage" id="stage"><canvas id="c" aria-label="The battle"></canvas><div id="stick" class="stick" hidden><i></i></div></div>
+  <canvas id="mini" class="panel" width="220" height="150"></canvas>
+  <div id="news">
+    <div id="top" class="panel"><span>Trainers left <b id="alive">-</b></span><span>KOs <b id="kos">0</b></span><span id="ring">-</span></div>
+    <div id="warn" class="panel" hidden>Outside the ring: get back in!</div>
+    <div id="feed"></div>
+  </div>
+  <button id="menuBtn" class="icon" aria-expanded="false" aria-label="Battle options">⚙︎</button>
+  <div class="stagebar"><button id="leaveBtn" class="ghost small">Leave</button></div>
+  <div id="controls">
+    <div id="moves" class="moves"></div>
+    <div id="bench" class="bench"></div>
+    <button id="dodgeBtn" class="dodge" hidden title="Dodge: dash the way you are going (Space)">Dodge<kbd>Space</kbd></button>
+    <button id="guardBtn" class="dodge guard" title="Guard: block for half a second, a hit taken then does 65% less damage (Shift)">Guard<kbd>Shift</kbd></button>
+    <button id="manualBtn" class="manual" title="Auto: your Pokémon moves and fights by itself. Manual: you steer it (drag on the arena, or WASD / arrows)"></button>
+  </div>
+</section>
 <div id="loading">Loading the island…</div>
 <div id="drop" hidden><div><h1>Choose where to land</h1><p>Tap the map. Towns have the most loot, and the most trainers. <b id="dropClock">15</b><br><small id="dropLoad"></small></p><canvas id="dropMap" width="640" height="640"></canvas></div></div>
 <div id="end" hidden><div><h1 id="endTitle"></h1><p id="endSub"></p><div id="endStats"></div><button id="spectate" hidden>Spectate</button> <button id="again">Play again</button></div></div>
 <div id="spec" class="panel" hidden></div>
-<div id="rotate"><div><i>📱</i>Turn your phone sideways to play</div></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script type="module" src="/offline/js/royale.js"></script>

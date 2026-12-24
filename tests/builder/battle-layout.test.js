@@ -42,6 +42,17 @@ async function fightInPage(format) {
   await until(() => document.querySelectorAll('#moves .move:not(.placeholder)').length === 4);
 }
 
+// Runs inside Battle Royale's page: its match, as far as your first Pokémon being out, in Manual; your team cannot be knocked out.
+async function royaleInPage() {
+  while (!window.royale) await new Promise((done) => setTimeout(done, 100));
+  const { royale } = window,
+    { stepRanked } = await import('/engine.bundle.js'),
+    mine = royale.royaleOrder[royale.royale.me];
+  while (royale.frame < royale.fightStart || royale.fighters[mine.fi].hidden) stepRanked(royale, []);
+  setInterval(() => mine.mons.forEach((mon) => (mon.hp = mon.maxHp = 1e6)), 100);
+  document.getElementById('manualBtn').click();
+}
+
 // Runs inside the page: the battle's menu, its sliders and the side of the moves.
 function setInPage(size, isLeft) {
   const [slider] = document.querySelectorAll('.stagebar input'),
@@ -58,7 +69,7 @@ async function measureInPage() {
     const { left, top, right, bottom } = element.getBoundingClientRect();
     return { name: element.id || element.getAttribute('aria-label') || element.className, left, top, right, bottom };
   };
-  const buttons = [...document.querySelectorAll('#battle button, #stick')].filter(
+  const buttons = [...document.querySelectorAll('#battle :is(button, #stick, #mini, #top)')].filter(
     (b) => b.getClientRects().length && getComputedStyle(b).opacity > 0,
   );
   return {
@@ -83,6 +94,7 @@ function isCovering(a, b) {
 const FORMATS = [
   { format: '6v6', leastButtons: 14 },
   { format: 'Free-for-all', leastButtons: 11 },
+  { format: 'Battle Royale', leastButtons: 13 }, // (no change of form; the map, and who is left with the ring)
 ];
 
 /** Opens the page as a phone sideways and starts a battle there. */
@@ -93,8 +105,14 @@ async function startBattle(chrome, url, format) {
     await page.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
   };
   await resize(SIZES[0]);
-  await page.goto(`${url}/?debug=1`);
-  await page.evaluate(`(${fightInPage})(${JSON.stringify(format)})`);
+  if (format === 'Battle Royale') {
+    // (not goto: the page counts as loaded only once the whole match is)
+    await page.send('Page.navigate', { url: `${url}/royale.html?n=4&team=charizard,snorlax,lapras` });
+    await page.evaluate(`(${royaleInPage})()`);
+  } else {
+    await page.goto(`${url}/?debug=1`);
+    await page.evaluate(`(${fightInPage})(${JSON.stringify(format)})`);
+  }
   return { page, resize };
 }
 

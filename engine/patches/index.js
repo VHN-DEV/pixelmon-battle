@@ -368,7 +368,7 @@ module.exports = [
   },
   {
     name: '53-royale-auto',
-    summary: "On Auto your Pokémon plays a Battle Royale as a bot's does (ring, pickups, last circles), and stands aside while you steer it.",
+    summary: "On Auto your Pokémon plays a Battle Royale as a bot's does (ring, pickups, last circles), and stands aside while you steer it; the tint outside the ring covers a canvas of any shape.",
     edits: require('./53-royale-auto/edits'),
   },
   {

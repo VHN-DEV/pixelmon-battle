@@ -37,7 +37,7 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .moves { counter-reset: move; }
 .fullstage #battle#battle .move { --d: 60; --ring: rgba(8, 10, 20, .75); counter-increment: move; display: block;
   background: radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--tc) 88%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 65%, #000)); box-shadow: 0 0 0 calc(3 * var(--b)) var(--ring), 0 3px 8px rgba(0, 0, 0, .45); }
-.fullstage #battle#battle .move:nth-child(1) { --d: 88; --x: 58; --y: 58; }
+.fullstage #battle#battle .move:nth-child(1) { --d: 88; --x: 58; --y: 58; z-index: 1; }   /* (its mark lies over the third one's rim) */
 .fullstage #battle#battle .move:nth-child(2) { --x: 142; --y: 46; }
 .fullstage #battle#battle .move:nth-child(3) { --x: 119; --y: 114; }
 .fullstage #battle#battle .move:nth-child(4) { --x: 50; --y: 142; }
