@@ -280,7 +280,8 @@ const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm
 // custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
 // items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, Max
 // Soup, Memories) always go in
-const set = { level: 3, view: '2d', format: '3v3', items: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
+// energy: whether all of a Pokémon's moves are paid from one pool, ENERGY in the battle's header (engine patch 74-energy)
+const set = { level: 3, view: '2d', format: '3v3', items: false, energy: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
   custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
 /** The trainers besides you: on your side, and against you (a Free-for-all has none on a side). @returns {import('./custom-battle.js').Lineup} */
 const lineup = () => (set.format === 'custom' ? set.custom : set.format === 'tag' ? { allies: 1, foes: 2 } : { allies: 0, foes: 1 });
@@ -922,7 +923,7 @@ function drawSettings() {
   const views = [['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']];
   // the folded settings' line: what is picked
   const custom = set.format === 'custom', { allies, foes } = set.custom;
-  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
+  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', set.energy && set.format !== 'royale' && 'Năng lượng', !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
   $('views').replaceChildren(...views.map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
@@ -934,6 +935,14 @@ function drawSettings() {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.items === v));
     b.onclick = () => { set.items = v; drawSettings(); drawBuilder(); };
+    return b;
+  }));
+  $('energycol').hidden = set.format === 'royale';   // (Battle Royale has no header to show it)
+  $('energymode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.energy === v));
+    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây';
+    b.onclick = () => { set.energy = v; drawSettings(); };
     return b;
   }));
   $('botcol').hidden = set.format === 'royale' || custom;   // (Battle Royale: the site's page brings its own bots; Custom: every team shows)
@@ -1141,6 +1150,7 @@ async function startBattle() {
   const { shown, turned } = revealTeams(teams);
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
+  b.pbUsesEnergy = set.energy;   // (engine patch 74-energy)
   b.pbNoItems = !set.items;   // (engine patch 52-no-items; the bots bring no other item)
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
@@ -1779,13 +1789,14 @@ function moveButton(m) {
   b.style.setProperty('--tc', TC[m.type] || '#888');
   tx.append(el('span', 'nm', m.name), el('span', 'meta'));
   b.append(el('i', 'cd'), el('span', 'ty', m.type.slice(0, 3)), tx, el('span', 'pw', m.power ? String(m.power) : '—'));
-  b.setAttribute('aria-label', `Dùng ${m.name}`);
+  if (m.cost != null) b.append(el('span', 'en', `⚡${m.cost}`));   // (what it takes of the energy)
+  b.setAttribute('aria-label', `Dùng ${m.name}` + (m.cost != null ? `, tốn ${m.cost} năng lượng` : ''));
   return b;
 }
 function paintMove(btn, m) {
   const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
   btn.querySelector('.cd').style.width = ready ? '0%' : `${(1 - m.charge) * 100}%`;
-  btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called);
+  btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called); btn.classList.toggle('tired', !!m.tired);
   btn.disabled = !ready && !m.called;
   btn.querySelector('.meta').textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
   btn.dataset.eff = m.eff == null ? '' : m.eff > 1 ? 'super' : m.eff === 0 ? 'none' : m.eff < 1 ? 'weak' : '';

@@ -575,4 +575,10 @@ module.exports = [
     prelude: [fileOf('73-teamwork', 'prelude.js')],
     edits: require('./73-teamwork/edits'),
   },
+  {
+    name: '74-energy',
+    summary: "ENERGY as a rule of its own (b.pbUsesEnergy, off by default): all of a Pokémon's moves are paid from one pool that fills up again by itself, and the computer minds its own and its foe's.",
+    prelude: [fileOf('74-energy', 'prelude.js')],
+    edits: require('./74-energy/edits'),
+  },
 ];

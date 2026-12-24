@@ -2,7 +2,8 @@
 //
 //   - its face in a square frame of its trainer's colour, its status on the frame's foot;
 //   - its name and types over its HP bar (pbHpBar, patch 68), slanted at the inner end, with the HP left as a number in it;
-//   - ENERGY, a thin blue bar: how far its moves have recharged, all together. A move used drains its share, which comes back with it;
+//   - ENERGY, a thin blue bar: how far its moves have recharged, all together. A move used drains its share, which comes back with it.
+//     Where moves are paid from one pool (patch 74) it is that pool, orange while it is too low for any of its moves;
 //   - the move it used last, for a moment marked USED, how many hits that landed, what raises or lowers it, and the HP it just lost;
 //
 // and under them each trainer's team: the faces of the Pokémon seen so far, a ball for one still to come, a gold ring round those out.
@@ -98,8 +99,10 @@ function pbHeadChip(ctx, chip, x, y, height) {
 /** MR. MIME -> Mr. Mime (the engine's names are in capitals); a nickname stays as it was given. */
 const pbHeadName = ({ rkNick, name }) => rkNick || name.toLowerCase().replace(/(^|[\s-])\S/g, (letter) => letter.toUpperCase());
 
-/** The share of its moves' recharging a fighter has behind it: 1 when every move is ready. */
-function pbHeadEnergy(battle, { moves, lastUsed }) {
+/** The share of its energy a fighter has; where there is none, of its moves' recharging that is behind it: 1 when every move is ready. */
+function pbHeadEnergy(battle, fighter) {
+  if (battle.pbUsesEnergy) return pbEnergyOf(battle, fighter) / PB_ENERGY.most;
+  const { moves, lastUsed } = fighter;
   const ready = moves.map(({ name, cooldown }) => (cooldown ? pbHpClamp((battle.tick - (lastUsed[name] ?? -1e9)) / cooldown) : 1));
   return ready.length ? ready.reduce((sum, share) => sum + share, 0) / ready.length : 1;
 }
@@ -273,7 +276,8 @@ function pbHeadPanel(ctx, battle, fighter, color, callout, width) {
   ctx.fillStyle = PB_HP.track;
   pbHpShape(ctx, x, energy.y, long, energy.height);
   ctx.fill();
-  ctx.fillStyle = '#4f9df5';
+  const isEmpty = battle.pbUsesEnergy && fighter.moves.every((move) => pbEnergyFor(battle, fighter, move) < 1);
+  ctx.fillStyle = isEmpty ? '#ff9f2e' : '#4f9df5';
   pbHpShape(ctx, x, energy.y, long * seen.energy, energy.height);
   ctx.fill();
   pbHeadText(ctx, label, x + width, energy.y + 12, { size: 16, align: 'right', outline: 4 });
