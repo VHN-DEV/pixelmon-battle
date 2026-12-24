@@ -39,6 +39,9 @@ const PB_EXTRA_POSES = {
   '0445-0003': '0445-0003s', // Altcolor Garchomp
   '0445-0003-f': '0445-0003-fs', // its female
   '0445z': '0445zs', // Mega Garchomp
+  '0094': '0094s', // Gengar: tools/sprites/gengar-smash.js
+  '0094m': '0094ms', // Mega Gengar
+  '0094-0001': '0094ms', // Mega Gengar out of the Adventure's species: the same art
 };
 
 /**
