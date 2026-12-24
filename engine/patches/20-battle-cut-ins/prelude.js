@@ -101,19 +101,20 @@ function pbDrawFramedFace(ctx, image, x, y, size, color, isFlipped) {
 }
 
 /**
- * Draws a band's contents: the faces in a row from the band's edge, facing the middle, and beside them the lines of text (each
- * [text, px, fill, outline, outlineW, baseline as a share of the band's height]) shrunk to the room left.
+ * Draws a band's contents: the faces in a row from the band's edge (band.inset: that far in), facing the middle, and beside them the
+ * lines of text (each [text, px, fill, outline, outlineW, baseline as a share of the band's height]) shrunk to the room left.
  */
 function pbDrawBandContents(ctx, layout, band, faces, size, lines) {
   const faceY = band.top + (band.h - size) / 2;
+  const start = 40 + (band.inset || 0);
   faces.forEach((face, i) => {
     const slot = band.isLeft ? i : faces.length - 1 - i; // (read left to right in the names' order on both sides)
-    const edgeX = pbBandX(layout, band, 40 + slot * (size + 24));
+    const edgeX = pbBandX(layout, band, start + slot * (size + 24));
     pbDrawFramedFace(ctx, face, band.isLeft ? edgeX : edgeX - size, faceY, size, band.color, !band.isLeft);
   });
   const facesW = faces.length * (size + 24) - 24;
-  const textX = pbBandX(layout, band, 40 + facesW + 34);
-  const room = band.w - band.h * 0.4 - facesW - 110;
+  const textX = pbBandX(layout, band, start + facesW + 34);
+  const room = band.w - band.h * 0.4 - facesW - 70 - start;
   ctx.textAlign = band.isLeft ? 'left' : 'right';
   ctx.textBaseline = 'alphabetic';
   for (const [text, px, fill, outline, outlineW, baseline] of lines) {
@@ -229,6 +230,8 @@ const PB_CUT_IN_LANE_GAP_PX = 20;
  * left and the other from the right: clear of the ranked HUD at the top and of the Pokémon in the middle, where the camera holds
  * the one changing. Each keeps a lane, given when it first shows: the lowest free one, so two at once (both sides Mega Evolving
  * at the start, say) never cover each other; a lane holds one of each side where the layout is wide enough for both bands.
+ * Where the page has its buttons over the arena's foot (battle.pbCovered, patch 26) the lowest lane is above them, and on a low screen
+ * your side's portrait stands clear of your team's column.
  * @param {CanvasRenderingContext2D} ctx the overlay's context, in layout px
  * @param {object} b the battle
  * @param {{ W: number, landscape: boolean }} layout the engine's layout (F0)
@@ -273,10 +276,13 @@ function pbDrawCutIn(ctx, b, cutIn, layout, arena) {
   const bandW = PB_CUT_IN_BAND_W_PX[at];
   const bandH = size + 44;
   const laneOffset = cutIn.lane * (bandH + PB_CUT_IN_LANE_GAP_PX);
+  const { left = 0, corner } = b.pbCovered || {};
+  const inset = isLeft && layout.landscape ? left : 0;
   const band = {
     isLeft,
-    top: arena.y + arena.h - PB_CUT_IN_EDGE_GAP_PX - bandH - laneOffset,
-    w: bandW,
+    top: arena.y + arena.h - (corner?.h || PB_CUT_IN_EDGE_GAP_PX) - bandH - laneOffset,
+    w: bandW + inset,
+    inset,
     h: bandH,
     // in from its own side, and back out the same way
     shift: (1 - pbEaseOutBack(slideIn) + slideOut * slideOut) * (bandW + 200) * (isLeft ? -1 : 1),

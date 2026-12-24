@@ -52,3 +52,17 @@ test('the shot stays over the arena, or over its middle when it shows more than 
   assert.ok(y + (view.h - view.cy) / 4 <= arena.H + 24, 'the bottom edge');
   assert.equal(pbCameraKeepIn(arena, view, 1, 10, 350)[0], arena.W / 2);
 });
+
+test("the Pokémon are kept clear of the page's own buttons, as far as the arena is painted", () => {
+  const SIDEWAYS = { W: 1920, H: 887, landscape: true }, UPRIGHT = { W: 1080, H: 2337 }, ARENA = { W: 720, H: 360 };
+  const PIKACHU = { bodyH: 8, scale: 0.4 }, WAILORD = { bodyH: 137, scale: 1.05 };
+  const safe = (layout, corner, zoom, fighter = PIKACHU) =>
+    pbCameraSettings(layout, { ...ARENA, fighters: [fighter], cam: { zoom }, pbCovered: corner && { left: 127, corner } }).safe;
+  const plain = safe(SIDEWAYS, null, 3), beside = safe(SIDEWAYS, { w: 537, h: 400 }, 3);
+  assert.deepEqual([plain.x0, plain.x1], [40, 1880], 'a page without buttons over the arena');
+  assert.deepEqual([beside.x0, beside.x1, beside.y1], [127, 1920 - 537, plain.y1], 'sideways: beside the team and the moves');
+  const above = safe(UPRIGHT, { w: 653, h: 487 }, 3);
+  assert.deepEqual([above.x1, above.y1], [1080 - 40, 2337 - 487], 'upright: above the moves');
+  const giant = safe(SIDEWAYS, { w: 537, h: 400 }, 1, WAILORD);
+  assert.ok(giant.x1 > beside.x1 && 1920 - giant.x1 + WAILORD.bodyH <= 360, 'from far off the shot would show black past what is painted');
+});

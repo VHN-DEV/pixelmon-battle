@@ -1070,7 +1070,7 @@ let game = null, v3 = null;
 function showBuilder() {
   game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove(); $('pick')?.remove();
   document.body.dataset.screen = 'builder';
-  document.body.classList.remove('myfight', 'manualon', 'ffaplay');
+  document.body.classList.remove('fullstage', 'manualon', 'ffaplay'); toggleMenu(false);
   $('battle').hidden = true; $('builder').hidden = false;
   $('findBtn').textContent = 'Vào trận';
   drawBuilder();
@@ -1229,8 +1229,8 @@ async function startBattle() {
   if (/[?&]debug=1/.test(location.search)) window.__game = g;   // (tests, as the site's ?advdebug=1)
   try { g.audio = A.battleAudio(b); } catch { g.audio = { startMusic() {}, update() {}, ko() {}, stop() {} }; }
   document.body.dataset.screen = 'battle';
-  // the site's classes for a battle you play (app.js): phone.css lays the controls out around the arena by them
-  document.body.classList.toggle('myfight', fmt !== 'ffa'); document.body.classList.toggle('ffaplay', fmt === 'ffa');
+  // fullstage: the arena fills the screen, the controls over it (battle.css); a Free-for-all keeps the site's layout, its whole arena in view
+  document.body.classList.toggle('fullstage', fmt !== 'ffa'); document.body.classList.toggle('ffaplay', fmt === 'ffa');
   $('builder').hidden = true; $('battle').hidden = false; $('result').hidden = true;
   setManual(false);
   buildBench(g);
@@ -1371,18 +1371,35 @@ function openRoyale() {
 const ARENA_GROWTH_2D = .5;
 // a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
-// The 2D canvas takes the stage's shape (16:9, or on a phone held upright all the room above the controls: main.css, flatview), so no
-// empty band is left beside the battle; the camera frames the Pokémon on any shape.
+// How far the controls over the arena reach, in the px of battle.css's plan: your team's column from the left edge, the round buttons
+// from the bottom right corner
+const TEAM_REACH = 56, BUTTONS_REACH = { w: 236, h: 176 };
+// The 2D canvas takes the stage's shape, the whole screen's, so no empty band is left beside the battle; the camera frames the Pokémon
+// on any shape, clear of the controls (engine patch 26, pbCovered). The controls grow and shrink with the screen (battle.css: --u, --px).
 function fitCanvas(g) {
-  const stage = $('stage'), layout = g.b.rkL;
-  if (!stage.clientWidth || !document.body.classList.contains('flatview')) return;
-  layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? 1920 : 1080;   // (the engine's two canvas widths, with plates to match)
-  layout.H = Math.round(layout.W * stage.clientHeight / stage.clientWidth);
-  g.E.inArena(g.b);   // (the engine keeps a copy of the battle's layout: LAYOUT)
-  Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H });
-  if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
+  const { clientWidth: width, clientHeight: height } = $('stage'), layout = g.b.rkL;
+  if (!width || !document.body.classList.contains('fullstage')) return;
+  if (document.body.classList.contains('flatview')) {
+    layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? 1920 : 1080;   // (the engine's two canvas widths, with plates to match)
+    layout.H = Math.round(layout.W * height / width);
+    g.E.inArena(g.b);   // (the engine keeps a copy of the battle's layout: LAYOUT)
+    Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H });
+    if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
+  }
+  const unit = Math.min(width, height) >= 600 ? 1.3 : Math.min(1, width / 390, height / 390), canvasPx = width / layout.W;
+  const page = getComputedStyle($('battle')), notch = side => (parseFloat(page.getPropertyValue(`--notch-${side}`)) || 0) / canvasPx;
+  $('battle').style.setProperty('--u', `${unit}px`); $('battle').style.setProperty('--px', `${canvasPx}px`);
+  const reach = px => px * unit / canvasPx;
+  g.b.pbCovered = { left: reach(TEAM_REACH) + notch('left'), notch: Math.max(notch('left'), notch('right')),
+    corner: { w: reach(BUTTONS_REACH.w) + notch('right'), h: reach(BUTTONS_REACH.h) + notch('bottom') } };
 }
-new ResizeObserver(() => { if (game) fitCanvas(game); }).observe($('stage'));
+let refit3d = 0;
+new ResizeObserver(() => {
+  if (!game) return;
+  fitCanvas(game);
+  clearTimeout(refit3d);
+  if (game.in3d) refit3d = setTimeout(() => { if (game?.in3d) makeRender(game); }, 400);   // (the 3D view keeps the size it was made with: made again once the screen is still)
+}).observe($('stage'));
 // The arena turns with the phone: between two moves (or after TURN_WAIT_TICKS, the moves going on given up), never during a send-out,
 // a Mega Evolution, a ring or a change of the field. Until then the canvas shows the arena as it was on the screen's new shape (fitCanvas).
 const TURN_WAIT_TICKS = 90, TURN_FADE_MS = 450;
@@ -1404,7 +1421,7 @@ const has2dOnly = teams => NO3D || teams.some(t => t.mons.some(k => INFO[k]?.fla
 async function makeRender(g) {
   const tok = g.tok = (g.tok || 0) + 1;
   g.render?.dispose?.();
-  const opts = { viewer: () => 0, scale: 1, plates: () => innerWidth > 700 || !g.E.LAYOUT.landscape, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
+  const opts = { viewer: () => 0, scale: 1, plates: () => g.fmt !== 'ffa' || innerWidth > 700 || !g.E.LAYOUT.landscape, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
   g.in3d = false;
   const flat = has2dOnly(g.teams), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
@@ -1436,6 +1453,12 @@ $('viewBtn').onclick = () => {
 };
 
 const send = input => game && !game.b.done && game.queue.push(input);
+// A battle button acts as the finger comes down (a key: as it clicks), as the site's: while one thumb holds the stick a phone makes no
+// click of what the other taps
+function onPress(button, action) {
+  button.onpointerdown = e => { if (e.button > 0 || button.disabled) return; e.preventDefault(); action(); };
+  button.onclick = e => { if (!e.detail) action(); };
+}
 // the fighter out at your place, when it changes form and holds no stone: { f, fm }
 const formHere = g => {
   const seat = seatOf(g), f = g.b.fighters[seat], side = g.multi ? g.b.rk.seats[seat] : g.b.rk.sides[0], fm = f && g.forms.get(f);
@@ -1737,8 +1760,8 @@ function buildBench(g) {
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
     const gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
     if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
-    b.setAttribute('aria-label', `Đổi sang ${INFO[k].name}`);
-    b.onclick = () => { g.wantSwitch = g.wantSwitch === i ? null : i; };
+    b.setAttribute('aria-label', b.title = `Đổi sang ${INFO[k].name}`);
+    onPress(b, () => { g.wantSwitch = g.wantSwitch === i ? null : i; });
     return b;
   }));
   $('megaBtn').hidden = !t.gimmicks?.length;
@@ -1799,6 +1822,7 @@ function moveButton(m) {
   const b = el('button', 'move' + (LIGHT.has(m.type) ? ' light' : '')), tx = el('span', 'tx');
   b.style.setProperty('--tc', TC[m.type] || '#888');
   tx.append(el('span', 'nm', m.name), el('span', 'meta'));
+  b.style.setProperty('--long', Math.max(...m.name.split(/[ -]/).map(word => word.length)));   // (battle.css fits the name in its circle)
   b.append(el('i', 'cd'), el('span', 'ty', m.type.slice(0, 3)), tx, el('span', 'pw', m.power ? String(m.power) : '—'));
   if (m.cost != null) b.append(el('span', 'en', `⚡${m.cost}`));   // (what it takes of the energy)
   b.setAttribute('aria-label', `Dùng ${m.name}` + (m.cost != null ? `, tốn ${m.cost} năng lượng` : ''));
@@ -1806,10 +1830,13 @@ function moveButton(m) {
 }
 function paintMove(btn, m) {
   const ready = m.charge >= 1, eff = m.eff == null ? null : EFF.find(([v]) => m.eff <= v)[1];
-  btn.querySelector('.cd').style.width = ready ? '0%' : `${(1 - m.charge) * 100}%`;
+  const wait = ready ? '0%' : `${(1 - m.charge) * 100}%`, meta = btn.querySelector('.meta');
+  btn.querySelector('.cd').style.width = wait; btn.style.setProperty('--wait', wait);
   btn.classList.toggle('ready', ready); btn.classList.toggle('near', !!m.inRange); btn.classList.toggle('called', !!m.called); btn.classList.toggle('tired', !!m.tired);
   btn.disabled = !ready && !m.called;
-  btn.querySelector('.meta').textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
+  meta.textContent = m.locked ? (m.heal || m.battleCap ? 'Used up for this battle' : 'Used up · switch out to reset') : (m.left != null ? `${m.left} use${m.left === 1 ? '' : 's'} left · ` : '') + (eff || (m.cat === 'status' ? 'Status' : m.type));
+  btn.title = `${m.name} · ${m.type} · ${meta.textContent}`;   // (a round button has no room for it)
+  if (m.locked || m.left != null) btn.querySelector('.pw').dataset.left = m.locked ? 0 : m.left;
   btn.dataset.eff = m.eff == null ? '' : m.eff > 1 ? 'super' : m.eff === 0 ? 'none' : m.eff < 1 ? 'weak' : '';
 }
 // Aim, as the site's (app.js Kr): auto (the nearest foe) → each foe still up in turn → auto
@@ -1826,11 +1853,11 @@ function drawMovesMulti(g) {
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     const row = el('div', 'spotrow'), head = el('div', 'spothead'), aim = el('button', 'aim small'), grid = el('div', 'moves');
-    aim.onclick = () => cycleAim(g, s); aim.title = 'Chọn đối thủ để nhắm chiêu'; head.append(el('span', 'spotname'), aim);
+    onPress(aim, () => cycleAim(g, s)); aim.title = 'Chọn đối thủ để nhắm chiêu'; head.append(el('span', 'spotname'), aim);
     grid.append(...(st.length ? st : [null, null, null, null]).map(m => {
       if (!m) { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }
       const btn = moveButton(m);
-      btn.onclick = () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} });
+      onPress(btn, () => send({ kind: 'move', name: m.name, slot: s, ...E.moveStatusDbl(b, 0, s).moves.find(x => x.name === m.name)?.called ? { cancel: true } : g.aim[s] != null ? { target: g.aim[s] } : {} }));
       return btn;
     }));
     row.append(head, grid); box.replaceChildren(row);
@@ -1850,13 +1877,16 @@ function drawControls(g) {
   const { E, b } = g;
   const seat = seatOf(g), side = g.multi ? b.rk.seats[seat] : b.rk.sides[0], out = b.fighters[seat];
   const t = { mons: g.multi ? side.list : b.teams[0].mons }, ally = g.partner && b.fighters[PARTNER_SEAT];
+  // the controls come on for the count, once both sides have sent out; the page's own things stand under the header the engine drew
+  $('controls').classList.toggle('waiting', b.phase === 'intro' && b.pbSendOutShow && !['out', 'count'].includes(b.pbSendOut?.stage));
+  b.pbHeadEnds?.forEach((end, i) => $('battle').style.setProperty(`--head${i}`, `calc(${Math.round(end)} * var(--px))`));
   if (g.multi) drawMovesMulti(g);
   const st = g.st = g.multi ? [] : E.moveStatus(b, 0) || [];
   const key = st.map(m => m.name).join('|') || 'none';
   if (!g.multi && $('moves').dataset.key !== key) {
     $('moves').dataset.key = key;
     // pressing a move that is already called cancels it, as on the site
-    $('moves').replaceChildren(...st.length ? st.map(m => { const btn = moveButton(m); btn.onclick = () => send({ kind: 'move', name: m.name, ...game?.st?.find(x => x.name === m.name)?.called ? { cancel: true } : {} }); return btn; })
+    $('moves').replaceChildren(...st.length ? st.map(m => { const btn = moveButton(m); onPress(btn, () => send({ kind: 'move', name: m.name, ...game?.st?.find(x => x.name === m.name)?.called ? { cancel: true } : {} })); return btn; })
       : Array.from({ length: 4 }, () => { const x = el('button', 'move placeholder', '—'); x.disabled = true; return x; }));
   }
   st.forEach((m, i) => paintMove($('moves').children[i], m));
@@ -1869,10 +1899,11 @@ function drawControls(g) {
   g.wasChoosing = choosing;
   [...$('bench').children].forEach((btn, i) => {
     const mon = t.mons[i], isOut = (mon === out || mon === ally) && !mon.hidden && !mon.fainted, hp = Math.max(0, mon.hp / mon.maxHp), s = mon.fainted || !mon.status ? '' : mon.toxic ? 'tox' : mon.status;
-    btn.classList.toggle('out', isOut); btn.classList.toggle('ally', isOut && mon === ally); btn.classList.toggle('want', g.wantSwitch === i);
+    btn.classList.toggle('out', isOut); btn.classList.toggle('want', g.wantSwitch === i);
     btn.disabled = mon.fainted || isOut || b.done;
-    const bar = btn.querySelector('.hp i');
-    bar.style.width = `${hp * 100}%`; bar.style.background = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
+    const bar = btn.querySelector('.hp i'), color = hp < .25 ? 'var(--bad)' : hp < .5 ? 'var(--accent)' : 'var(--good)';
+    bar.style.width = `${hp * 100}%`; bar.style.background = color;
+    btn.style.setProperty('--hp', `${hp * 100}%`); btn.style.setProperty('--hc', color);   // (battle.css: the ring round its face)
     if (b.pbUsesEnergy) paintEnergy(g, btn.querySelector('.energy'), mon);
     const bst = btn.querySelector('.bst');
     if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
@@ -2024,14 +2055,19 @@ function showResult(won) {
 }
 
 $('leaveBtn').onclick = showBuilder;
-$('megaBtn').onclick = () => {
+// the menu of a battle that fills the screen (view, sound, leave); a press anywhere else closes it
+const battleMenu = document.querySelector('.stagebar');
+function toggleMenu(open) { battleMenu.classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', String(open)); }
+$('menuBtn').onclick = () => toggleMenu(!battleMenu.classList.contains('open'));
+addEventListener('pointerdown', e => { if (!e.target.closest('.stagebar, #menuBtn')) toggleMenu(false); });
+onPress($('megaBtn'), () => {
   const fh = game && formHere(game);
   if (!fh) return send({ kind: 'mega' });
   fh.fm.want = fh.fm.want != null ? null : fh.fm.sig ? 0 : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel; a mechanic picks its form when used)
-};
-$('ringBtn').onclick = () => { const rh = game && ringHere(game); if (rh) rh.rg.want = !rh.rg.want; };   // (pressed again while waiting: cancel)
-$('guardBtn').onclick = () => send({ kind: 'guard' });
-$('dodgeBtn').onclick = () => send({ kind: 'dodge' });
+});
+onPress($('ringBtn'), () => { const rh = game && ringHere(game); if (rh) rh.rg.want = !rh.rg.want; });   // (pressed again while waiting: cancel)
+onPress($('guardBtn'), () => send({ kind: 'guard' }));
+onPress($('dodgeBtn'), () => send({ kind: 'dodge' }));
 let muted = false;
 $('muteBtn2').onclick = () => { muted = !muted; A.setMuted(muted); $('muteBtn2').textContent = muted ? '🔇' : '🔊'; $('muteBtn2').setAttribute('aria-pressed', String(muted)); };
 function setManual(on) {
@@ -2039,6 +2075,7 @@ function setManual(on) {
   $('manualBtn').setAttribute('aria-pressed', String(on)); $('manualBtn').classList.toggle('on', on); document.body.classList.toggle('manualon', on);
   $('manualBtn').textContent = on ? 'Manual' : 'Auto';
   $('stage').classList.toggle('steering', on);
+  restStick();
 }
 $('manualBtn').onclick = () => game && setManual(!game.manual);
 
@@ -2061,8 +2098,14 @@ addEventListener('keydown', e => {
   else if (e.code === 'Space' && game.manual) { send({ kind: 'dodge' }); e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (held.delete(e.code)) keySteer(); });
-// Phone: drag anywhere on the arena in Manual, with the site's stick under the finger
+// Phone: drag anywhere on the arena in Manual, with the site's stick under the finger. On a touch screen it rests in its corner between
+// two drags (battle.css), where the thumb finds it; not in a Free-for-all, where the corner is the arena's
+const TOUCH_SCREEN = matchMedia('(pointer: coarse)');
 let stick = null;
+function restStick() {
+  $('stick').hidden = !(game?.manual && TOUCH_SCREEN.matches && document.body.classList.contains('fullstage'));
+  $('stick').style.left = $('stick').style.top = $('stick').firstChild.style.transform = '';
+}
 $('stage').addEventListener('pointerdown', e => {
   if (!game?.manual || e.target.closest('button')) return;
   const r = $('stage').getBoundingClientRect();
@@ -2073,8 +2116,8 @@ $('stage').addEventListener('pointerdown', e => {
 });
 $('stage').addEventListener('pointermove', e => {
   if (stick?.id !== e.pointerId) return;
-  const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy), k = d > 30 ? 30 / d : 1;
+  const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy), most = $('stick').offsetWidth * .36, k = d > most ? most / d : 1;
   $('stick').firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
   steer(dx, dy);
 });
-for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, e => { if (stick?.id !== e.pointerId) return; stick = null; $('stick').hidden = true; steer(0, 0); });
+for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, e => { if (stick?.id !== e.pointerId) return; stick = null; restStick(); steer(0, 0); });

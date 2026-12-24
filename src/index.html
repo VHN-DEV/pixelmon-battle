@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/styles/looks/broadcast.css">
   <link rel="stylesheet" href="/styles/phone.css">
   <link rel="stylesheet" href="/offline/css/main.css">
+  <link rel="stylesheet" href="/offline/css/battle.css">
 </head>
 <body data-screen="builder">
 <canvas id="backdrop" aria-hidden="true"></canvas><div class="backshade" aria-hidden="true"></div>
@@ -76,13 +77,14 @@
       <button id="muteBtn2" class="ghost icon small" aria-pressed="false" aria-label="Tắt tiếng">🔊</button>
       <button id="leaveBtn" class="ghost small">Rời trận</button></div>
     <div class="stage" id="stage"><canvas id="c" aria-label="Trận đấu"></canvas><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span><span id="fieldTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><div id="result" hidden></div></div>
+    <button id="menuBtn" class="icon" aria-expanded="false" aria-label="Tuỳ chọn trận đấu">⚙︎</button>
     <div id="controls">
       <div id="moves" class="moves"></div>
       <div class="controls">
         <div id="bench" class="bench"></div>
         <div class="sigbtns"><button id="megaBtn" class="mega" hidden></button><button id="ringBtn" class="mega" hidden></button></div>
-        <button id="dodgeBtn" class="dodge" hidden title="Dodge: lướt theo hướng đang đi (phím Space)">Dodge</button>
-        <button id="guardBtn" class="dodge guard" title="Guard: chặn đòn nửa giây, đòn trúng lúc đó giảm 65% sát thương (phím Shift)">Guard</button>
+        <button id="dodgeBtn" class="dodge" hidden title="Dodge: lướt theo hướng đang đi (phím Space)">Dodge<kbd>Space</kbd></button>
+        <button id="guardBtn" class="dodge guard" title="Guard: chặn đòn nửa giây, đòn trúng lúc đó giảm 65% sát thương (phím Shift)">Guard<kbd>Shift</kbd></button>
         <button id="manualBtn" class="manual" aria-pressed="false" title="Tự điều khiển (điện thoại: kéo trên sân; bàn phím: WASD hoặc mũi tên)">Auto</button>
       </div>
       <p id="note" class="muted note">Phím 1–4: chiêu · Shift: Guard · Manual: WASD/mũi tên hoặc kéo trên sân, Space: Dodge</p>

@@ -1,0 +1,130 @@
+// The battle screen (src/offline/css/battle.css, body.fullstage), in headless Chrome at the three sizes it is made for: a phone sideways, a
+// phone upright, a computer. The arena fills the screen, every button is on it, none covers another, and on a phone one thumb steers
+// while the other uses a move.
+const test = require('node:test');
+const assert = require('node:assert');
+const { launchChrome } = require('../browser/chrome');
+const { startTestServer } = require('../browser/test-server');
+
+const SIZES = [
+  { name: 'a phone sideways', width: 844, height: 390, mobile: true },
+  { name: 'a phone upright', width: 390, height: 844, mobile: true },
+  { name: 'a computer', width: 1400, height: 900, mobile: false },
+];
+
+// Runs inside the page (sent as source text): a 6v6, as far as the fight, in Manual. Palkia is out: it has a button to change its form.
+async function fightInPage() {
+  const until = async (ready) => {
+    for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 50) {
+      const value = ready();
+      if (value) return value;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    throw new Error(`timed out: ${ready}`);
+  };
+  const $ = (id) => document.getElementById(id);
+  await until(() => document.querySelector('#roster .card'));
+  [...document.querySelectorAll('#formats button')].find((b) => b.textContent === '6v6').click();
+  $('search').value = 'palkia';
+  $('search').dispatchEvent(new Event('input'));
+  document.querySelector('#roster .card').click();
+  $('randomBtn').click(); // (the other five)
+  await until(() => !$('findBtn').disabled);
+  $('findBtn').click();
+  const wheel = await until(() => $('mapWheel'));
+  await until(() => (wheel.click(), $('mapIntro')));
+  document.querySelector('#mapIntro button.primary').click();
+  const { b } = await until(() => window.__game);
+  const { stepRanked } = await import('/engine.bundle.js');
+  while (b.phase !== 'fight') stepRanked(b, []); // (the entry, at once)
+  setInterval(() => b.fighters.forEach((f) => (f.hp = f.maxHp = 1e6)), 100); // (nobody faints: the buttons stay)
+  $('manualBtn').click();
+  await until(() => document.querySelectorAll('#moves .move:not(.placeholder)').length === 4);
+}
+
+// Runs inside the page: where the arena and each button on the screen are.
+async function measureInPage() {
+  await new Promise((done) => setTimeout(done, 1500)); // (the arena turns with the phone)
+  const box = (element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return { name: element.id || element.getAttribute('aria-label') || element.className, left, top, right, bottom };
+  };
+  const buttons = [...document.querySelectorAll('#battle button, #stick')].filter(
+    (b) => b.getClientRects().length && getComputedStyle(b).opacity > 0,
+  );
+  return {
+    stage: box(document.getElementById('stage')),
+    canvas: box(document.getElementById('c')),
+    shape: document.getElementById('c').width / document.getElementById('c').height,
+    buttons: buttons.map(box),
+  };
+}
+
+/** Whether two round buttons (or a round one and a bar, taken as its box) lie over each other by more than a hair. */
+function isCovering(a, b) {
+  const isRound = ({ left, right, top, bottom }) => Math.abs(right - left - (bottom - top)) < 1;
+  if (isRound(a) && isRound(b)) {
+    const apart = Math.hypot((a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2);
+    return apart < (a.right - a.left + b.right - b.left) / 2 - 1;
+  }
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+}
+
+test('the arena fills the screen, with every button on it and none over another', { timeout: 300_000 }, async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    const resize = async ({ width, height, mobile }) => {
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
+      await page.send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
+    };
+    await resize(SIZES[0]);
+    await page.goto(`${server.url}/?debug=1`);
+    await page.evaluate(`(${fightInPage})()`);
+
+    for (const size of SIZES) {
+      await resize(size);
+      const { stage, canvas, shape, buttons } = await page.evaluate(`(${measureInPage})()`);
+      for (const part of [stage, canvas])
+        assert.deepStrictEqual([part.left, part.top, part.right, part.bottom], [0, 0, size.width, size.height], size.name);
+      assert.ok(Math.abs(shape / (size.width / size.height) - 1) < 0.01, `${size.name}: the picture has the screen's shape`);
+      assert.ok(buttons.length >= 14, `${size.name}: 4 moves, Dodge, Guard, the change of form, 5 of the team, Auto, the menu`);
+      for (const b of buttons)
+        assert.ok(
+          b.left >= 0 && b.top >= 0 && b.right <= size.width && b.bottom <= size.height,
+          `${size.name}: ${b.name} is on the screen`,
+        );
+      buttons.forEach((a, i) => buttons.slice(i + 1).forEach((b) => assert.ok(!isCovering(a, b), `${size.name}: ${a.name} and ${b.name}`)));
+    }
+
+    // one thumb holds the stick, the other taps Guard
+    await resize(SIZES[0]);
+    await page.evaluate(`(${measureInPage})()`);
+    const guard = await page.evaluate(`(() => {
+      window.asked = [];
+      const { queue } = window.__game, push = queue.push;
+      queue.push = (...inputs) => { asked.push(...inputs); return push.apply(queue, inputs); };
+      const { left, top, width, height } = document.getElementById('guardBtn').getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    })()`);
+    const stick = { x: 150, y: 300, id: 1 },
+      held = { ...stick, x: 190 };
+    const touch = (type, touchPoints) => page.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [stick]);
+    await touch('touchMove', [held]);
+    await touch('touchStart', [held, { ...guard, id: 2 }]);
+    const kinds = await page.evaluate('asked.map(({ kind }) => kind)');
+    assert.ok(kinds.includes('guard'), `the tap counts while the stick is held (${kinds})`);
+    assert.notStrictEqual(
+      await page.evaluate("document.getElementById('stick').style.left"),
+      '',
+      'the stick is still under the first finger',
+    );
+    await touch('touchEnd', []);
+    assert.deepStrictEqual(page.pageErrors, []);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});

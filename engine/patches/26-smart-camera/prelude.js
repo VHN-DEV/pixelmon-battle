@@ -43,6 +43,31 @@ function pbCameraNearest({ W, H }, arena, shown, { share, block }) {
 }
 
 /**
+ * How far past the arena's edges a shot may show, arena px: every arena is painted 360 px further (the engine's t1), less the margin the
+ * camera leaves round a Pokémon; beyond that the canvas is black.
+ */
+var PB_CAMERA_PAINTED = 330;
+
+/**
+ * The canvas's edges the Pokémon are kept clear of, px: PB_CAMERA_EDGES, and what the page's own buttons lie over (battle.pbCovered, set by
+ * src/offline/js/main.js): the team's column down the left edge (left, its width), and the moves in the bottom right corner (corner: w, h),
+ * passed on its left or above it, whichever leaves the larger part of the canvas. From far off, or for a giant, less is kept clear: at the
+ * arena's edge it would have the shot go past what is painted.
+ * @param {{ W: number, H: number }} layout  the engine's layout (F0): the canvas's size
+ * @param {{ pbCovered?: { left: number, corner: { w: number, h: number } }, cam?: { zoom: number } }} battle
+ * @param {Array<{ bodyH: number }>} shown  the Pokémon out (of the largest ones, the longest reach about as far to a side as they are high)
+ * @returns {{ left: number, right: number, top: number, bottom: number }}
+ */
+function pbCameraEdges({ W, H }, { pbCovered, cam }, shown) {
+  let { side, top, bottom } = PB_CAMERA_EDGES;
+  if (!pbCovered) return { left: side, right: side, top, bottom };
+  let { left, corner } = pbCovered, isPassedBeside = corner.w / W < corner.h / H;
+  let painted = PB_CAMERA_PAINTED - Math.max(0, ...shown.map(({ bodyH }) => bodyH || 0));
+  let clearOf = (edge, buttons) => Math.max(edge, Math.min(buttons, painted * (cam?.zoom || Infinity)));
+  return { left: Math.max(side, left), right: isPassedBeside ? clearOf(side, corner.w) : side, top, bottom: isPassedBeside ? bottom : clearOf(bottom, corner.h) };
+}
+
+/**
  * The camera's settings on a canvas, whatever its shape: PB_CAMERA with the safe frame, zMax, how close it may go in: as close as
  * it goes, or less when a big Pokémon is out, and nearest, which the engine's own close-ups (a KO, a Mega Evolution) keep to as well.
  * @param {{ W: number, H: number, landscape: boolean }} layout  the engine's layout (F0): the canvas's size
@@ -50,13 +75,13 @@ function pbCameraNearest({ W, H }, arena, shown, { share, block }) {
  * @returns {object} cam12's settings (the engine's VMt)
  */
 function pbCameraSettings({ W, H, landscape }, battle) {
-  let { side, top, bottom } = PB_CAMERA_EDGES;
   let out = battle.fighters.filter((fighter) => fighter && !fighter.hidden);
+  let { left, right, top, bottom } = pbCameraEdges({ W, H }, battle, out);
   let high = H - top - bottom, nearest = pbCameraNearest({ W, H }, battle, out, PB_CAMERA_NEAREST.battle);
   return {
     ...PB_CAMERA,
     pad: Math.min(PB_CAMERA.pad, high * PB_CAMERA_PAD_SHARE),
-    safe: { x0: side, x1: W - side, y0: top, y1: H - bottom },
+    safe: { x0: left, x1: W - right, y0: top, y1: H - bottom },
     nearest,
     zMax: Math.min(landscape ? PB_CAMERA_CLOSEST.wide : PB_CAMERA_CLOSEST.upright, nearest),
   };
