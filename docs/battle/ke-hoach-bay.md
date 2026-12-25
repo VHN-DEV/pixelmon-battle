@@ -1,6 +1,6 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 4** (kiểu 1 đến 8; kiểu 10, 13, 16 mới có con mẫu). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 6** (đủ mười bảy kiểu). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
 Phạm vi: 221 loài (286 dạng) đang ở trên không, và 12 loài đang bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
@@ -66,7 +66,7 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 |---|---|---|---|
 | **13. Trôi theo gió** | Không tự lái gắt: trôi chậm, lên từ từ, chìm từ từ; bị đánh thì bay dạt xa hơn về mặt hình | Đung đưa như quả bóng | P: Drifblim chỉ trôi nên có thể tới bất cứ đâu, Hoppip trôi theo gió, Chimecho cưỡi gió, Koffing nhẹ hơn không khí |
 | **14. Bơi trong không khí** | Đẩy một nhịp, trôi theo đà, chậm dần, lại đẩy | Mantine nghiêng vây; sứa co bóp rồi xòe | P: Mantine lấy đủ đà thì bay lên khỏi mặt nước. S: Frillish, Jellicent, Nihilego |
-| **15. Hồn ma** | Trượt thấp, êm, đổi hướng không cần đà; mờ đi khi lướt nhanh, hiện rõ khi dừng | Không vỗ, không nghiêng như máy bay; vạt dưới trễ lại phía sau | P: Haunter lặng lẽ rình trong bóng tối, Duskull xuyên tường, Shedinja bay mà cánh không động đậy |
+| **15. Hồn ma** | Trượt thấp, êm, đổi hướng không cần đà; mờ đi khi lướt nhanh, hiện rõ khi dừng | Không vỗ, không nghiêng như máy bay; vạt dưới trễ lại phía sau. Vật đặc thì không mờ: kiếm, đèn, tách trà, vỏ ve, Pecharunt | P: Haunter lặng lẽ rình trong bóng tối, Duskull xuyên tường, Shedinja bay mà cánh không động đậy |
 
 ### Nhóm E. Nặng và cưỡi mây
 

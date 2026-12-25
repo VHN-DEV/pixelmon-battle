@@ -106,6 +106,6 @@ function pbRunsTo(b, f) {
 /** Dust at the heels of one that runs on the ground at `speed` px a tick. */
 function pbRunDust(b, f, speed) {
   const { from, every } = PB_CHASE.dust;
-  if (b.rk && speed > from && !f.airborne && !f.underground && b.tick % every === 0)
+  if (b.rk && speed > from && !f.airborne && !f.spec.hover && !f.underground && b.tick % every === 0)
     Q0(b, f.x - (f.mvx / speed) * f.radius, f.y - (f.mvy / speed) * f.radius, 2, 1.1);
 }

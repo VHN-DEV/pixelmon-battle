@@ -12,11 +12,11 @@ const E = new Function(
   'pbRunsTo',
   'v0',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};
-  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob };`,
+  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut };`,
 )(
   () => WALKS,
   () => null,
-  { wind: [] },
+  { wind: [], steam: [] },
 );
 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -24,6 +24,8 @@ const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)
 /** Someone in the air with its foe 160 px off, in an arena without edges near. */
 function flier(dex, { floats = false, bodyH = 30 } = {}) {
   const b = { tick: 0, phase: 'fight', W: 2000, H: 2000, bounds: { minX: 0, maxX: 2000, minY: 0, maxY: 2000 }, fx: { add() {} } };
+  let draws = 0;
+  b.rng = { int: (low, high) => low + ((++draws * 7) % (high - low + 1)) };
   const opp = { x: 1160, y: 1000, z: 0, bodyH: 32, radius: 13, action: null };
   const f = {
     b,
@@ -77,9 +79,15 @@ const SAMPLES = {
   bat: ['0169'],
   butterfly: ['0012', { bodyH: 24 }],
   serpent: ['0384', { floats: true, bodyH: 90 }],
-  drifter: ['0426'],
+  darter: ['0193', { bodyH: 28 }],
   machine: ['0462', { floats: true }],
+  solemn: ['0150', { floats: true, bodyH: 44 }],
+  playful: ['0151', { floats: true, bodyH: 22 }],
+  drifter: ['0426'],
+  swimmer: ['0226', { bodyH: 40 }],
+  ghost: ['0093', { floats: true }],
   giant: ['0483', { bodyH: 140 }],
+  cloudRider: ['0641', { bodyH: 40 }],
 };
 const tracks = Object.fromEntries(Object.entries(SAMPLES).map(([way, args]) => [way, fly(flier(...args), 900).slice(60)]));
 const speeds = (track) => track.map(({ vx, vy }) => Math.hypot(vx, vy));
@@ -93,16 +101,13 @@ const swerves = (track) => {
   return signs.filter((sign, i) => i && sign !== signs[i - 1]).length;
 };
 
-test('every way of flying is a style that somebody has, and so are the ones who have it so far', () => {
-  for (const [way, { only = [] }] of Object.entries(E.PB_FLYING)) {
-    assert.ok([...E.PB_FLIGHT_STYLES.values()].includes(way), way);
-    assert.deepEqual([...new Set(only.map((id) => E.PB_FLIGHT_STYLES.get(id)))].join(), only.length ? way : '');
-  }
+test('every style has its way of flying', () => {
+  assert.deepEqual(Object.keys(E.PB_FLYING).sort(), [...new Set(E.PB_FLIGHT_STYLES.values())].sort());
 });
 
 test('one with wings always flies on, the way it looks, and leans into its turns', () => {
-  for (const way of ['hunter', 'glider', 'smallBird', 'jet', 'bat', 'butterfly', 'serpent']) {
-    assert.ok(Math.min(...speeds(tracks[way])) > 1, `${way} hangs in the air`);
+  for (const way of ['hunter', 'glider', 'smallBird', 'jet', 'bat', 'butterfly', 'serpent', 'playful', 'swimmer', 'cloudRider']) {
+    assert.ok(Math.min(...speeds(tracks[way])) > 0.6, `${way} hangs in the air ${Math.min(...speeds(tracks[way]))}`);
     const ahead = tracks[way].filter(({ vx, vy, ang }) => Math.cos(Math.atan2(vy, vx) - ang) > 0.7).length;
     assert.ok(ahead > tracks[way].length * 0.95, `${way} flies ahead ${ahead} ticks of ${tracks[way].length}`);
     assert.ok(Math.max(...tracks[way].map(({ lean }) => Math.abs(lean))) > 0.1, `${way} hardly leans`);
@@ -158,6 +163,93 @@ test('a machine moves along straight lines at right angles, stops between them, 
   assert.ok(tracks.machine.every(({ lean }) => lean === 0));
 });
 
+/** Its darts and slides, or its stops: how many ticks each lasted. */
+const spells = (track, isStop) =>
+  speeds(track)
+    .map((speed) => (speed < 0.01 === isStop ? 'x' : ' '))
+    .join('')
+    .split(/ +/)
+    .filter(Boolean)
+    .map(({ length }) => length);
+/** The most its speed changes in a tick. */
+const jerk = (track) =>
+  Math.max(...track.slice(1).map(({ vx, vy }, i) => Math.abs(Math.hypot(vx, vy) - Math.hypot(track[i].vx, track[i].vy))));
+
+test('a bee hangs still, darts off in a straight line, stops dead; its face to its foe, leaning into the dart', () => {
+  const [darts, stops] = [spells(tracks.darter, false), spells(tracks.darter, true)];
+  assert.ok(darts.length > 15 && Math.max(...darts) <= 22 && Math.max(...stops) <= 29, `${darts} ${stops}`);
+  assert.ok(jerk(tracks.darter) > 1, 'at once');
+  const bends = turns(tracks.darter).filter((turn, i) => speeds(tracks.darter)[i] > 0.01 && speeds(tracks.darter)[i + 1] > 0.01);
+  assert.ok(Math.max(...bends.map(Math.abs)) < 1e-6, 'straight');
+  assert.ok(Math.max(...tracks.darter.map(({ lean }) => Math.abs(lean))) > 0.15);
+  const ahead = tracks.darter.filter(({ vx, vy, ang }) => Math.cos(Math.atan2(vy, vx) - ang) > 0.7).length / tracks.darter.length;
+  assert.ok(ahead < 0.4, 'sideways and backwards too');
+});
+
+test('the wings of an insect that floats beat all the time, hanging still too', () => {
+  const played = [];
+  const f = flier('0313', { floats: true });
+  fly(f, 5);
+  E.pbFly(Object.assign(f, { sp: { dex: '0313', anims: { Hover: {} } }, ensure: (...args) => played.push(args) }), false);
+  assert.deepEqual(played, [['Hover', { loop: true, speed: 1.6 }]]);
+});
+
+test('a solemn one slides far, gets going and stops softly, and stays all but upright', () => {
+  const [slides, stops] = [spells(tracks.solemn, false), spells(tracks.solemn, true)];
+  assert.ok(Math.max(...slides) > 60 && stops.length >= 5, `${slides} ${stops}`);
+  assert.ok(jerk(tracks.solemn) < 0.15, `${jerk(tracks.solemn)}`);
+  assert.ok(Math.max(...tracks.solemn.map(({ lean }) => Math.abs(lean))) < 0.14);
+});
+
+test('a machine and a bee go from one of three levels to another', () => {
+  for (const way of ['machine', 'darter']) {
+    const levels = new Set();
+    fly(flier(...SAMPLES[way]), 900, (f) => levels.add(f.pbAir?.level || 0));
+    assert.deepEqual([...levels].sort(), [0, 1, 2], way);
+  }
+});
+
+test('in haste they hardly stop: a chase, or a strike that is due', () => {
+  for (const way of ['machine', 'darter', 'solemn']) {
+    const chasing = fly(flier(...SAMPLES[way]), 600, undefined, 1.9 * WALKS);
+    assert.ok(Math.max(...spells(chasing.slice(60), true), 0) <= 8, way);
+  }
+});
+
+test('a playful one flies small loops, now to the left, now to the right', () => {
+  let [left, right, leftmost, rightmost] = [0, 0, 0, 0];
+  for (const turn of turns(tracks.playful)) {
+    [left, right] = [Math.max(0, left - turn), Math.max(0, right + turn)];
+    [leftmost, rightmost] = [Math.max(leftmost, left), Math.max(rightmost, right)];
+  }
+  assert.ok(Math.min(leftmost, rightmost) > Math.PI, `${leftmost} ${rightmost}`);
+});
+
+test('a somersault: only while nobody attacks, looking ahead all the way, over quickly once an attack begins', () => {
+  const rolls = (each) => {
+    const f = flier(...SAMPLES.playful);
+    let ticks = 0;
+    fly(f, 900, (it) => {
+      if (it.pbAir?.roll) ticks++;
+      each?.(it);
+    });
+    return ticks;
+  };
+  assert.ok(rolls() > 30 && rolls() < 150, `${rolls()}`);
+  assert.equal(
+    rolls((f) => (f.opp.action = {})),
+    0,
+  );
+  const f = flier(...SAMPLES.playful);
+  while (!(f.pbAir?.roll > 0.2)) fly(f, 1);
+  const { ang } = f;
+  fly(f, 5);
+  assert.equal(f.ang, ang);
+  Object.assign(f, { action: {}, actionIsMove: true, actionSerial: 1, lastMove: { cat: 'spec' } });
+  fly(f, 12);
+  assert.equal(f.pbAir.roll, 0);
+});
+
 test('a balloon and a giant never change course at once', () => {
   for (const way of ['drifter', 'giant']) {
     const jerks = tracks[way].slice(1).map(({ vx, vy }, i) => Math.hypot(vx - tracks[way][i].vx, vy - tracks[way][i].vy));
@@ -166,10 +258,80 @@ test('a balloon and a giant never change course at once', () => {
   assert.ok(Math.max(...tracks.giant.map(({ lean }) => Math.abs(lean))) < 0.09);
 });
 
+test('a swimmer glides on from stroke to stroke, slower and slower; it rises with each', () => {
+  const pace = speeds(tracks.swimmer),
+    strokes = pace.filter((speed, i) => speed > 1.8 && pace[i - 1] <= 1.8).length;
+  assert.ok(strokes >= 10 && strokes <= 13, `${strokes} strokes in 14 s`);
+  const slowing = pace.filter((speed, i) => speed < pace[i - 1]).length / pace.length;
+  assert.ok(slowing > 0.6, `it slows down ${slowing.toFixed(2)} of the time`);
+});
+
+test('a ghost turns sharply at full speed, lurks now and then, and glides close over the ground', () => {
+  const { ghost } = tracks,
+    corners = turns(ghost).filter((turn, i) => Math.abs(turn) > 0.8 && speeds(ghost)[i] > 1.2 && speeds(ghost)[i + 1] > 1.2).length;
+  assert.ok(corners >= 4, `${corners} corners`);
+  const lurking = ghost.filter(({ vx, vy }) => Math.hypot(vx, vy) < 0.3);
+  assert.ok(lurking.length > ghost.length * 0.08 && lurking.length < ghost.length * 0.3, `${lurking.length}`);
+  const highest = (track) => Math.max(...track.map(({ z }) => z));
+  assert.ok(Math.min(...ghost.map(({ z }) => z)) < 10 && highest(lurking) > 15);
+});
+
+/** What the canvas is told as it draws `f`, and how much of it is seen. */
+const drawn = (f) => {
+  const calls = {},
+    canvas = ['save', 'translate', 'rotate', 'transform', 'scale'].map((name) => [name, (...args) => (calls[name] = args)]);
+  E.pbLeanInto(f, Object.fromEntries(canvas));
+  calls.alpha = f.alpha;
+  E.pbLeanOut(f, { restore() {} });
+  return calls;
+};
+
+test('a ghost fades as it glides and is all there as it attacks; a sword does not fade', () => {
+  const glide = (dex) => {
+    const f = Object.assign(flier(dex, { floats: true }), { alpha: 1 });
+    while (Math.hypot(f.mvx, f.mvy) < 1.4) fly(f, 10);
+    fly(f, 25);
+    return f;
+  };
+  const f = glide('0093');
+  assert.ok(drawn(f).alpha < 0.72);
+  assert.equal(f.alpha, 1, 'only while it is drawn');
+  Object.assign(f, { action: {}, actionIsMove: true, actionSerial: 1, lastMove: { cat: 'spec' } });
+  fly(f, 60);
+  assert.ok(!(drawn(f).alpha < 0.98));
+  assert.equal(drawn(glide('0681')).alpha, 1);
+});
+
+test('what trails behind a genie is its cloud: it stays upright itself', () => {
+  const f = Object.assign(flier(...SAMPLES.cloudRider), { alpha: 1 });
+  let most = null;
+  fly(f, 400, () => {
+    if (Math.abs(f.pbAir?.lean) > 0.1 && Math.abs(f.mvx) > 1) most = [drawn(f), Math.sign(f.mvx)];
+  });
+  const [{ transform, rotate }, side] = most;
+  assert.equal(rotate, undefined);
+  assert.equal(Math.sign(transform[2]), -side, 'its feet behind, its head ahead');
+});
+
+test('a jellyfish draws together and spreads with each stroke, a manta does not', () => {
+  const widths = (dex) => {
+    const f = Object.assign(flier(dex, { floats: true }), { alpha: 1 }),
+      all = [];
+    fly(f, 200, () => all.push(drawn(f).scale?.[0] ?? 1));
+    return [Math.min(...all), Math.max(...all)];
+  };
+  const [narrow, wide] = widths('0593');
+  assert.ok(narrow < 0.9 && wide > 1.05, `${narrow} ${wide}`);
+  assert.deepEqual(widths('0226'), [1, 1]);
+});
+
 test('each kind goes up and down in its own measure, never below the ground', () => {
   const heights = Object.fromEntries(Object.entries(tracks).map(([way, track]) => [way, track.map(({ z }) => z)]));
   for (const way in heights)
-    assert.ok(Math.min(...heights[way]) >= 0 && (way === 'jet' || spread(heights[way]) > 4), `${way} ${spread(heights[way])}`);
+    assert.ok(
+      Math.min(...heights[way]) >= 0 && (['jet', 'solemn'].includes(way) || spread(heights[way]) > 4),
+      `${way} ${spread(heights[way])}`,
+    );
   assert.ok(Math.max(...heights.hunter) > 45, 'a hunter climbs high while its foe is far off');
 });
 
@@ -192,6 +354,19 @@ test('one that glides beats its wings all the way up and holds them still in a d
   assert.ok(stillFor(1) < 20, 'up: beat after beat');
   assert.ok(stillFor(0) > 60, 'level: it glides between the beats');
   assert.ok(stillFor(-1.5) > 190, 'down: wings held');
+});
+
+test('one with wings that circles by the edge of the arena turns before it, instead of sliding along the wall', () => {
+  for (const way of ['hunter', 'glider', 'smallBird', 'jet', 'bat', 'butterfly', 'swimmer', 'cloudRider', 'playful']) {
+    const f = flier(...SAMPLES[way]);
+    f.b.bounds.maxY = 1060;
+    let pressed = 0;
+    fly(f, 900, () => {
+      f.y = Math.min(f.y, f.b.bounds.maxY);
+      if (f.y > f.b.bounds.maxY - 3) pressed++;
+    });
+    assert.ok(pressed < 45, `${way}: ${pressed} ticks of 900 at the wall`);
+  }
 });
 
 test('nobody is much faster than it walks: the engine lets a chase go to 1.9 times', () => {
@@ -234,8 +409,8 @@ test('as it begins a shot it flies on a little and comes to rest', () => {
   assert.ok(Math.hypot(track.at(-1).x - track.at(-10).x, track.at(-1).y - track.at(-10).y) < 0.2);
 });
 
-test('one whose way is not built yet goes as the engine wants, and nobody has any of it on the ground', () => {
-  const f = flier('0092', { floats: true });
+test('one that never leaves the ground goes as the engine wants, and nobody has any of it on the ground', () => {
+  const f = flier('0009', { floats: true });
   E.pbFlightStep(f, 1);
   assert.deepEqual([f.pbAir, E.pbFlightPath(f.b, f, f.opp, 1, 2)], [null, [1, 2]]);
   const down = flier('0373');

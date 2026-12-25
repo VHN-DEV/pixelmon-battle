@@ -48,8 +48,8 @@ module.exports = [
   // Knocked out of the air, by a strong blow or by a Ground move, it walks: for as long as the engine's own count, on the battle's clock
   { find: 's.falling=!0,s.flyT=s.fly9?50:150,', replace: 's.falling=!0,s.pbUpAt=this.tick+(s.fly9?50:150),' },
   { find: 'n.falling=!0,n.flyT=Math.max(n.flyT,60),', replace: 'n.falling=!0,n.pbUpAt=Math.max(n.pbUpAt||0,s.tick+60),' },
-  // How it flies: the big ones beat their wings once or twice, then glide
-  { find: 'this.airborne?this.ensure("Hover",{loop:!0,speed:e?1.2:.8}):', replace: 'this.airborne?pbFly(this,e):' },
+  // How it flies: the big ones beat their wings once or twice, then glide; insects that float beat them all the time too
+  { find: 'this.airborne?this.ensure("Hover",{loop:!0,speed:e?1.2:.8}):', replace: 'this.airborne||pbFlyingOf(this)?.flaps?pbFly(this,e):' },
   // ... from the very tick a move or a stagger ends, or one frame of a beat flashes before the glide
   {
     find: 'this.rest=e.rng.int(18,50),this.play(this.airborne?"Hover":"Idle",{loop:!0})',

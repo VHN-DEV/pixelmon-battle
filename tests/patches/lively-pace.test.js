@@ -131,12 +131,13 @@ test("the player's word comes first, and one the player steers away is run after
 test('the legs move faster with the speed, but do not flicker; dust flies up behind one that runs on the ground', () => {
   assert.equal(E.pbLegsAt(1), 0.6 + 0.8); // (as the engine has it)
   assert.ok(E.pbLegsAt(4.2) > E.pbLegsAt(1.6) && E.pbLegsAt(4.2) < 2.7);
-  const runner = { x: 100, y: 50, mvx: 3, mvy: 0, radius: 10 },
+  const runner = { x: 100, y: 50, mvx: 3, mvy: 0, radius: 10, spec: {} },
     b = { rk: {}, tick: 1000 };
   E.pbRunDust(b, runner, 3);
   assert.equal(dusts.length, 1);
   assert.equal(dusts[0][1], 90, 'at its heels');
   E.pbRunDust(b, { ...runner, airborne: true }, 3);
+  E.pbRunDust(b, { ...runner, spec: { hover: 12 } }, 3);
   E.pbRunDust(b, runner, 1.5);
   assert.equal(dusts.length, 1);
 });
