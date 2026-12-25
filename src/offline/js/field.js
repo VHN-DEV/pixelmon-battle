@@ -14,6 +14,7 @@
 // cracking it), a fighter's underground flag (every hit but Earthquake's misses it), the Silver Conference's rocks (the boulders).
 import { ArenaAir, buildArenaGrid } from '/offline/js/arena-floor.js';
 import { wayRound } from '/offline/js/field-ambush.js';
+import { FieldBelow } from '/offline/js/field-below.js';
 import { BREAK, GROUND, buildFieldGrid, hopStretch, isLiquid } from '/offline/js/field-grid.js';
 import { canDive, canSwim, fliesOver, huntsFromBelow, livesInWater, makesLand, runsOnWater, shunsWater, walksOnLava } from '/offline/js/field-fit.js';
 import { FIELDS, FIELD_RULES as RULES } from '/offline/js/field-data.js';
@@ -157,7 +158,7 @@ class BattleField {
     this.pool = kind === 'pool' ? new PoolArena(b, made, {
       freeze: (x, y, radius) => this.touchGround(x, y, radius, 'ice'),
       dive: f => this.startDive(f, this.stateOf(f), null, false, f.action), surface: f => this.endDive(f, this.stateOf(f), true),
-      stateOf: f => this.stateOf(f), breakIce: (x, y, radius) => { if (this.grid.at(x, y) === GROUND.ICE) this.breakFloor(x, y, radius); },
+      stateOf: f => this.stateOf(f), isBelow: () => !!this.below?.isOn, breakIce: (x, y, radius) => { if (this.grid.at(x, y) === GROUND.ICE) this.breakFloor(x, y, radius); },
     }) : null;
     this.kind = kind = this.pool ? 'water' : this.pitch ? 'grass' : kind;
     this.floor = floor;                // a picture arena's floor (arena-floor.js), none on the fields laid on FIELD_ARENA
@@ -172,6 +173,7 @@ class BattleField {
     this.paintedAt = 0;
     this.soundAt = {};
     this.setUpArena();
+    this.below = this.kind === 'water' && !floor ? new FieldBelow(b, { grid: this.grid, liquid: this.liquid, pool: this.pool, stateOf: f => this.stateOf(f), endDive: (...how) => this.endDive(...how) }) : null;   // the fight under the water, once both have dived
     this.hookMovement();
     this.hookHits();
     this.hookGround();
@@ -196,7 +198,7 @@ class BattleField {
     if (this.pool) this.pool.snow = this.storm.canvas;
     if (this.floor) { this.air = new ArenaAir(b, this.floor); this.takeArena(); }
     visual?.call(b, { layer: 'ground', owner: 'arena', draw: (context, frame) => {
-      if (this.grid.gone) return;
+      if (this.grid.gone || this.below?.isOn) return;
       this.liquid?.draw(context, frame);
       this.storm?.draw(context);
       this.pool?.draw(context, frame);
@@ -248,6 +250,8 @@ class BattleField {
    */
   turn(turned) {
     const { b, grid, kind } = this;
+    this.below?.comeUp();
+    this.below?.view.forget();
     for (const thing of [...this.holes, ...this.boulders || []]) Object.assign(thing, turned(thing));
     this.placeBoulders();
     if (this.pool) this.pool.turn(); else grid.turn(b.W, b.H);
@@ -295,6 +299,7 @@ class BattleField {
   keepOnField(f) {
     if (!f || f.hidden || f.fainted || f.scripted) return;
     const traits = traitsOf(f), state = this.stateOf(f);
+    if (this.below?.isOn) return this.below.keep(f, state);
     if (f.underground && !state.dive) return;   // (the engine's own Dig or Dive: under the floor, it comes up where it will)
     if (this.boulders) this.pushOutOfBoulders(f);
     if (f.z > AIRBORNE_Z) { state.wasAirborne = true; if (!traits.flies || state.landing) this.steerLanding(f, traits, state); return; }
@@ -366,6 +371,7 @@ class BattleField {
     if (typeof setFlying !== 'function') return;
     f.setFlying = function (on) {
       const kind = field.grid.at(this.x, this.y), traits = traitsOf(this);
+      if (on && field.below?.isOn) return;   // (under the water it swims)
       if (!on && this.flying && !field.b.cinematic && !field.mayStand(this, traits, kind, this.x, this.y)) return;
       if (on && !this.flying && this.z <= AIRBORNE_Z + 4 && isLiquid(kind)) field.liquid?.splash(this.x, this.y, field.splashOf(this) * 1.3, 'leap');
       return setFlying.call(this, on);
@@ -471,6 +477,7 @@ class BattleField {
     if (this.floor) this.takeArena();
     if (this.grid.gone) return;
     this.air?.tick();
+    this.below?.tick();
     for (const f of this.b.fighters) {
       if (!f) continue;
       this.hookFighter(f);
@@ -478,6 +485,7 @@ class BattleField {
       if (f.hidden || f.fainted) { this.endDive(f, state, false); state.depth = 0; continue; }
       if (f.action !== state.action) { state.action = f.action; state.actionAt = this.b.tick; }
       this.storm?.watch(f, this.b.tick - state.actionAt);
+      if (this.below?.holds) continue;
       const traits = traitsOf(f);
       this.updateDive(f, traits, state);
       this.updateDepth(f, traits, state);
@@ -485,7 +493,7 @@ class BattleField {
     }
     this.iceWays?.tick();
     this.storm?.tick();
-    this.ice?.tick(this.b.tick, this.b.fighters.filter(f => f && !f.hidden && f.z <= AIRBORNE_Z), (x, y, radius) => this.thaw(x, y, radius));
+    this.ice?.tick(this.b.tick, this.b.fighters.filter(f => f && !f.hidden && f.z <= AIRBORNE_Z && !this.below?.isOn), (x, y, radius) => this.thaw(x, y, radius));
     this.tickHoles();
     this.tickLava();
     this.liquid?.tick();
@@ -565,11 +573,13 @@ class BattleField {
       return;
     }
     if (state.plunge) return this.plungeOn(f, state, inWater, overWater);
-    if (!traits.dives || traits.runs || !overWater || depth < RULES.diveMinDepthPx || f.action || f.frozen > 0 || b.tick < (state.diveReadyAt || 0)) return;
+    if (!traits.dives || traits.runs || !overWater || depth < RULES.diveMinDepthPx || f.action || f.frozen > 0) return;
     if (!inWater && !f.flying) return;
+    const goesAfter = !!this.below?.follows(f);   // (its foe has dived: field-below.js)
+    if (!goesAfter && b.tick < (state.diveReadyAt || 0)) return;
     if (b.fighters.some(foe => foe && foe.side !== f.side && foe.action && foe.actionIsMove && findsDivers(foe.lastMove, f))) return;   // (no way out of that)
     const attacker = this.attackerOf(f);
-    if (!attacker && (b.phase !== 'fight' || (!f.pbHides && Math.random() >= RULES.roamDiveChance))) return;   // (now and then it dives of its own accord, or to hide: patch 77)
+    if (!attacker && (b.phase !== 'fight' || (!f.pbHides && !goesAfter && Math.random() >= RULES.roamDiveChance))) return;   // (now and then it dives of its own accord, or to hide: patch 77)
     if (inWater) return this.startDive(f, state, attacker, false);
     state.plunge = { attacker, until: b.tick + PLUNGE_MAX_TICKS, speed: Math.max(PLUNGE_SPEED, f.z / PLUNGE_TICKS) };
     f.setFlying?.(false);
@@ -587,7 +597,7 @@ class BattleField {
   /** attacker: whose attack it dives under; none when it dives of its own accord. move: the action it does so in; any other ends the dive. */
   startDive(f, state, attacker, fromAir, move = null) {
     const { b } = this, longest = attacker ? RULES.diveMaxTicks : RULES.roamDiveTicks;
-    state.dive = { move, owner: attacker, ownerAction: attacker?.action, minUntil: b.tick + RULES.diveMinTicks, until: b.tick + longest, fromAir };
+    state.dive = { move, since: b.tick, owner: attacker, ownerAction: attacker?.action, minUntil: b.tick + RULES.diveMinTicks, until: b.tick + longest, fromAir };
     f.underground = true;
     f.ghost = true;
     this.liquid?.splash(f.x, f.y, this.splashOf(f) * (fromAir ? 1.3 : 0.8), fromAir ? 'fall' : 'dip');
@@ -684,6 +694,7 @@ class BattleField {
       this.followIce(attacker, target, move);
       const factor = this.damageFactor(attacker, target, move), hpBefore = target.hp;
       const result = hit.call(b, attacker, target, move, factor === 1 ? opts : { ...opts, mul14: (opts?.mul14 ?? 1) * factor });
+      if (this.below?.isOn) { if (target.hp < hpBefore) this.below.view.bubble(target.x, target.y, 4 + (move.power || 40) / 12, target.radius, target.z + 10); return result; }
       if (!opts?.dry14 && target.hp < hpBefore) {
         this.touchGround(target.x, target.y, landingRadius(move), move.type, undefined, attacker?.action);
         this.air?.answer(move.type);
@@ -707,7 +718,7 @@ class BattleField {
 
   /** An Ice move freezes its way over the water; a Blizzard the whole of it (field-storm.js). */
   followIce(user, target, move) {
-    if (!(this.storm && isStorm(move))) this.iceWays?.follow(user, target, move);
+    if (!(this.storm && isStorm(move)) && !this.below?.isOn) this.iceWays?.follow(user, target, move);
   }
 
   /** A blow on a Pokémon in the water: the water round it heaves, harder the stronger the move; electricity runs out over it. */
@@ -719,7 +730,7 @@ class BattleField {
 
   /** How the field changes a move's damage. */
   damageFactor(attacker, target, move) {
-    const inWater = target.z <= AIRBORNE_Z && this.grid.at(target.x, target.y) === GROUND.WATER;
+    const inWater = this.below?.isOn || (target.z <= AIRBORNE_Z && this.grid.at(target.x, target.y) === GROUND.WATER);
     let factor = 1;
     if (inWater && move.type === 'electric') factor *= RULES.waterShockBoost;
     if (inWater && move.type === 'fire') factor *= RULES.waterFireDamping;
@@ -739,7 +750,7 @@ class BattleField {
     };
     // Electricity runs through the lake (patch 57-elements, shock.js): where that is, and how it looks where a move comes down in it.
     b.pbLakeAt = (x, y) => (this.grid.gone ? null : this.grid.at(x, y) === GROUND.WATER);
-    b.pbDives = f => { const { dives, runs } = traitsOf(f); return dives && !runs && b.tick >= (this.stateOf(f).diveReadyAt || 0); };   // (who can hide in it now: patch 77-ways-of-fighting)
+    b.pbDives = f => { const { dives, runs } = traitsOf(f); return dives && !runs && !this.below?.isOn && b.tick >= (this.stateOf(f).diveReadyAt || 0); };   // (who can hide in it now: patch 77-ways-of-fighting)
     b.pbIsDiving = f => !!this.stateOf(f).dive;
     b.pbHuntsBelow = f => this.huntsBelow(f);
     b.pbFindsDivers = findsDivers;
@@ -761,7 +772,7 @@ class BattleField {
     };
     const after = (name, then) => {
       const original = b[name];
-      if (typeof original === 'function') b[name] = (x, y, r, ...rest) => { const out = original.call(b, x, y, r, ...rest); then(x, y, r || 0); return out; };
+      if (typeof original === 'function') b[name] = (x, y, r, ...rest) => { const out = original.call(b, x, y, r, ...rest); if (!this.below?.isOn) then(x, y, r || 0); return out; };
     };
     const wet = b.wet;
     if (typeof wet === 'function') b.wet = (x, y, ...rest) => (isLiquid(this.grid.at(x, y)) ? undefined : wet.call(b, x, y, ...rest));   // (no puddle on a lake)
@@ -778,6 +789,7 @@ class BattleField {
 
   /** A move of a type landing on the floor: Ice freezes water, Fire melts ice and crust, Water cools lava; Fighting, Ground and Rock break boulders. */
   touchGround(x, y, radius, type, thick, source) {
+    if (this.below?.isOn) return;   // (the water is over them)
     if (type === 'fire' || type === 'water') this.storm?.clear(x, y, radius);
     if (type === 'ice' && this.ice) {
       if (this.freeze(x, y, radius, thick, source)) this.changeEffects(x, y, radius, type);
@@ -964,6 +976,7 @@ class BattleField {
   }
 
   markDirty(box) {
+    this.below?.view.forget();
     this.dirty = unionBox(this.dirty, box);
   }
 
@@ -971,6 +984,7 @@ class BattleField {
     if (this.grid.gone) return null;
     if (this.floor) return { kind: this.kind, icon: this.floor.icon, label: this.floor.label, seconds: null, color: this.floor.color, help: this.floor.help };
     const { icon, name, color, help } = this.shown;
+    if (this.below?.isOn) return { kind: this.kind, icon: '🫧', label: 'Dưới nước', seconds: null, color, help };
     return { kind: this.kind, icon, label: name, seconds: null, color, help };
   }
 }

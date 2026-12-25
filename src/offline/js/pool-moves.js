@@ -20,5 +20,5 @@ const POOL_MOVES = { Surf: surf, 'Muddy Water': muddyWater, Whirlpool: whirlpool
  */
 export function runOnPool(pool, move, user, foe, engineRun) {
   if (!foe) return engineRun();
-  return POOL_MOVES[move.name]?.(pool, user, foe, move) ?? (strikesFromBelow(pool, user, move) ? pool.swimmers.strike(user, engineRun) : engineRun());
+  return POOL_MOVES[move.name]?.(pool, user, foe, move) ?? (!pool.field.isBelow() && strikesFromBelow(pool, user, move) ? pool.swimmers.strike(user, engineRun) : engineRun());
 }

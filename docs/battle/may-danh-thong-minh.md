@@ -111,6 +111,14 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - **Lugia săn mồi từ dưới nước**, như trong phim: nó chọn cách này nhiều gấp ba con khác, 1,5 giây sau đã lặn lại được (con khác 6 giây), và ở xa chỗ nước sâu 200 đơn vị cũng bay tới đó mà lặn. Đo trên sân nước: 12% thời gian ở dưới nước (trước là 1,7%), 17 đòn lao lên trong 4 trận (trước là 2). Danh sách loài: `DEEP_HUNTERS` trong `src/offline/js/field-fit.js`.
 - Sát thương của đòn phục kích không tăng.
 
+**Đánh nhau dưới nước** (sân nước và hồ bơi, `src/offline/js/field-below.js`; người dùng đề nghị 25/12/2026). Khi trên sân chỉ còn một chọi một và cả hai cùng lặn, bọt nước trào lên che màn hình rồi khung hình chuyển xuống đáy hồ (`field-below-view.js`):
+
+- Hai con đánh nhau theo luật thường: thấy nhau, ra đủ chiêu, thủ, né. Không con nào nấp hay phục kích được nữa. Chúng chỉ bơi ở chỗ nước sâu, chân đảo chặn đường; loài bay thì bơi chứ không bay.
+- Chiêu Lửa vẫn yếu còn một nửa, chiêu Điện vẫn mạnh gấp rưỡi như khi đánh con đang bơi. Sát thương khác không đổi. Đòn dưới nước không làm đóng băng mặt hồ hay văng nước trên mặt.
+- Kéo dài 8 đến 12 giây, rồi cả hai lao vọt lên khỏi mặt nước. Lên sớm hơn khi một con gục, bị đóng băng hay đổi người, khi có cảnh Mega/Gigantamax, hoặc khi một con dùng chiêu cần mặt nước hay bầu trời: Surf, Muddy Water, Whirlpool, Dive, Dig, Fly, Bounce, Sky Attack, Sky Drop, Dragon Ascent, Blizzard và các chiêu gọi thời tiết.
+- **Con kia tự lặn theo:** thấy đối thủ chủ động lặn quá 20 nhịp thì 65% nó lặn theo, kể cả khi vừa lặn né xong. Nó chỉ quyết một lần cho mỗi lần đối thủ lặn, và không lặn theo con chỉ lặn để né đòn. Sau khi ngoi lên, 10 giây sau mới có thể đuổi nhau xuống lần nữa. Pokémon của người chơi cũng vậy, kể cả khi tự lái, vì từ trước tới giờ việc lặn vẫn do Pokémon tự làm.
+- Chưa có ở các sân vẽ liền một bức có hồ nước, ở lỗ nước của sân băng, và ở Doubles khi còn đủ bốn con.
+
 Khi trận đấu bật luật năng lượng, chiêu chưa đủ năng lượng cũng tính là chưa sẵn: cạn năng lượng thì rút lui, đối thủ cạn thì ép tới.
 
 Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB_WAYS.sees`: cấp 1 là 30%, cấp 3 là 75%, cấp 6 là 100%); không nhận ra thì bước theo kiểu bốc thăm cũ. Pokémon của người chơi ở chế độ Tự động, hoặc lúc đứng chờ lệnh, cũng đi như vậy (80%). Người chơi tự điều khiển bước đi thì không bị ảnh hưởng.

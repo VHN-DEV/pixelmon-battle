@@ -85,6 +85,7 @@ export class PoolArena {
    * @param {(fighter: object) => void} field.dive it goes under, for as long as its move lasts or until surface
    * @param {(fighter: object) => void} field.surface it bursts out again
    * @param {(fighter: object) => object} field.stateOf how it is in the water: how deep, how fast it comes up (field.js)
+   * @param {() => boolean} field.isBelow whether they fight under the water now (field-below.js)
    * @param {(x: number, y: number, radius: number) => void} field.breakIce whatever ice there is breaks
    */
   constructor(b, { plan, grid, pictures }, field) {
@@ -246,6 +247,7 @@ export class PoolArena {
 
   /** How far what stands at a point is lowered with its platform, or its floe, px (below 0: raised). */
   sinkAt(x, y) {
+    if (this.field.isBelow()) return 0;
     const kind = this.grid.at(x, y), platform = kind === GROUND.LAND && this.platformAt(x, y);
     if (platform) return platform.sink - platform.lift + platform.roll * (x - platform.x) + platform.pitch * (y - platform.y);
     const isIce = kind === GROUND.ICE || kind === GROUND.CRUST;

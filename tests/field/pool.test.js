@@ -191,7 +191,7 @@ async function stage({ user = {}, foe = {} } = {}) {
   const mon = more => ({ radius: 16, bodyH: 40, z: 0, vz: 0, tilt: 0, stagger: 0, ang: 0, side: 0, sp: { anims: {} }, face: nothing, play: nothing, release: nothing, ...more });
   const b = { tick: 0, fx: { add: nothing }, bounds: { minX: 0, minY: 0, maxX: 1440, maxY: 720 }, sfx: nothing, shakeAdd: nothing, loopStart: nothing, loopStop: nothing, threat: nothing, hit: (...blow) => blows.push(blow), miss: (...miss) => misses.push(miss) };
   const splashes = Object.fromEntries(['drops', 'mist', 'cloud', 'burst', 'stand'].map(name => [name, nothing]));
-  const pool = { b, splashes, plan: planPool(1440, 720), waves: { press: nothing, drop: nothing }, field: { freeze: nothing }, surfs: [], isAfloat: () => true, addWave: wave => { pool.surfs.push({ wave }); return wave; } };
+  const pool = { b, splashes, plan: planPool(1440, 720), waves: { press: nothing, drop: nothing }, field: { freeze: nothing, isBelow: () => false }, surfs: [], isAfloat: () => true, addWave: wave => { pool.surfs.push({ wave }); return wave; } };
   return { pool, blows, misses, user: mon({ x: 560, y: 330, ...user }), foe: mon({ x: 720, y: 360, side: 1, ...foe }) };
 }
 
@@ -242,7 +242,7 @@ async function swimmingStage(at = {}) {
   const { PoolGrid } = await load('pool-grid.js'), { PoolSwimmers } = await load('pool-swim.js'), { partOfPlatform, planPool } = await load('pool-plan.js'), plan = planPool(1440, 720);
   const barrel = plan.platforms.find(({ kind }) => kind === 'barrel'), foe = { x: barrel.x, y: barrel.y, radius: 16 };
   const user = { x: barrel.x - 200, y: barrel.y + 60, z: 0, vz: 0, radius: 16, mvx: 0, mvy: 0, foe, spec: { dex: '0130' }, face() {}, moveAnim() {}, ...at };
-  const pool = { plan, platforms: plan.platforms, grid: new PoolGrid(plan), b: { fighters: [user, foe], bounds: { minX: 0, minY: 0, maxX: 1440, maxY: 720 } }, dives: () => true, field: { dive() { user.underground = true; }, surface() { user.underground = false; } } };
+  const pool = { plan, platforms: plan.platforms, grid: new PoolGrid(plan), b: { fighters: [user, foe], bounds: { minX: 0, minY: 0, maxX: 1440, maxY: 720 } }, dives: () => true, field: { isBelow: () => user.isBelow, dive() { user.underground = true; }, surface() { user.underground = false; } } };
   pool.platformAt = (x, y) => pool.platforms.find(platform => partOfPlatform(platform, x, y) === 'top');
   pool.swimmers = new PoolSwimmers(pool);
   return { pool, barrel, user, foe };
@@ -278,6 +278,9 @@ test('a blow of the body by a diver: round the foe\'s platform under the water, 
   Object.assign(user, { x: barrel.x + 20, y: barrel.y });
   const landing = pool.swimmers.waterAhead(user, { x: barrel.x - 120, y: barrel.y });
   assert.ok(landing.x > barrel.x + barrel.rx && pool.grid.depthAt(landing.x, landing.y) > 14);
+  // both under the water (field-below.js), it needs no way round
+  Object.assign(user, from, { isBelow: true });
+  assert.strictEqual(runOnPool(pool, { name: 'Waterfall', cat: 'phys' }, user, foe, () => 'at once'), 'at once');
 });
 
 test('the field changes once a side has lost half its team, and has some left to go on in the pool', async () => {
