@@ -1,6 +1,6 @@
 # Pokémon nào bay, lơ lửng, đi bộ hay bơi trong trận
 
-Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt tháng 12/2026.
+Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt tháng 12/2026. File này chốt *con nào* bay, lơ lửng hay đi bộ; *bay như thế nào* (mười bảy kiểu, nét riêng từng loài, từng tình huống) ở [ke-hoach-bay.md](ke-hoach-bay.md).
 
 ## 1. Nguyên tắc đã chốt
 
@@ -21,6 +21,8 @@ Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt
 | Bơi | Trên sân nước thì bơi hoặc lặn, trên cạn thì đi bộ | `src/offline/js/field-fit.js` (`canSwim`, `canDive`, `runsOnWater`) |
 
 Ghi theo số Pokédex nếu mọi dạng giống nhau, theo mã hình (`0487-0001`) nếu chỉ một dạng.
+
+**Mọi con bay hay lơ lửng còn phải có một kiểu bay** trong `PB_FLIGHT_STYLES` (`engine/patches/31-flight/styles.js`), vì chuồn chuồn, bóng bay, nam châm không bay như chim. Thiếu thì test `flight-styles` nêu tên.
 
 Con bay hoặc lơ lửng mà không thuộc hệ Bay thì ghi thêm vào `AIRBORNE` của `field-fit.js`, để trên sân nước nó bay qua mặt nước.
 
@@ -50,9 +52,10 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 
 ## 5. Độ cao, bóng, tư thế
 
-- **Độ cao bay:** 15 px, hoặc 40% chiều cao thân nếu con đó lớn. Lơ lửng: 12 px, hoặc 30% chiều cao thân. Dialga bay 15 px trông như đang đứng, vì thân nó cao hơn 70 px.
+- **Độ cao bay:** 15 px, hoặc 40% chiều cao thân nếu con đó lớn. Lơ lửng: 12 px, hoặc 30% chiều cao thân. Đây là độ cao gốc: mỗi kiểu bay lên xuống quanh nó theo cách riêng (`height` trong `PB_FLYING`, `31-flight/movement.js`), và về lại gần nó khi ra đòn cận chiến hay khi có đòn đang bay tới, để chiêu vẫn trúng như cũ. Dialga bay 15 px trông như đang đứng, vì thân nó cao hơn 70 px.
 - **Bóng:** con nào cũng có, nằm ở vị trí thật trên mặt đất. Càng lên cao bóng càng nhỏ và mờ (mất 20% ở độ cao bay, nhiều nhất 60%), tính theo độ cao bay của chính con đó. Bóng mờ quá thì mắt không nhận ra là đang bay.
 - **Tư thế khi bay** (`engine/patches/29-stand-in-poses/prelude.js`): có `Hover` thì dùng `Hover`; không có thì dùng `Walk` nếu `Walk` là vỗ cánh hoặc lướt; `Walk` là bước chân thì dùng `Idle` và ghi con đó vào `PB_WALKS_ON_LEGS`. Phải mở sheet ra xem mới biết.
+- **Độ nghiêng, hướng nhìn, đường bay** đi theo kiểu bay (`PB_FLYING`); né, chao đảo, rơi, cất cánh, ngất cũng vậy (`PB_SITUATIONS` trong `31-flight/situations.js`).
 
 ### Vỗ cánh rồi lướt
 
@@ -65,6 +68,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 | Không vỗ cánh | Latias, Latios, Dialga, Palkia, Giratina, Arceus, Solgaleo, Kyurem, Rayquaza, bốn vị thần mây, Drifblim, Minior | Không có cánh, hoặc sheet không vẽ vỗ cánh |
 
 - **Nhịp vỗ:** càng lớn càng chậm, như chim thật: `24 + 0,4 × chiều cao thân` tick. Lugia một nhịp khoảng 1 giây, Wingull nửa giây. Lướt dài bằng 3 nhịp; đứng tại chỗ thì ngắn đi một nửa.
+- **Vỗ theo đường bay:** đang vọt lên hay cất cánh thì vỗ, đang hạ xuống thì lướt; chim nhỏ vỗ gấp lúc lên, gần như ngừng lúc rơi; côn trùng vỗ suốt.
 - **Độ cao:** vỗ thì thân nâng lên, lướt thì hạ dần, mỗi phía 8% chiều cao thân.
 - **Đang ra chiêu** thì giữ nguyên nhịp vỗ của chiêu đó.
 - **Khai báo** (`engine/patches/31-flight/prelude.js`): `PB_WINGBEATS` ghi các khung của một nhịp vỗ, khung cuối là khung dang cánh để lướt. Phải mở sheet bay ra xem từng khung; bỏ khung cất cánh và hạ cánh (Roaring Moon có), không thì thân giật xuống đất. Không ghi thì nó vỗ liên tục.
@@ -78,6 +82,9 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 |---|---|---|
 | Genesect | Đi bộ | Chỉ bay ở dạng gập người High-Speed Flight; game chưa có hình đó. Có hình thì cho dạng đó bay |
 | Zygarde Complete | Đi bộ | Chưa thấy nguồn chính thức cho bay |
+| Musharna, Elgyem, Beheeyem, Orbeetle, Vanillite, Vanilluxe, Drampa | Đi bộ | Chỉ có hình dáng, và một câu Pokédex tả Beheeyem "trôi trên ruộng lúa mì" |
+| Metagross, Gengar, Jigglypuff, Probopass | Đi bộ; bay qua mặt nước | SV ghi "Fly", nhưng sheet của Metagross và Gengar vẽ bước chân. Có sheet lơ lửng thì xét lại |
+| Garchomp, Golurk, Dragonair | Đi bộ | Pokédex nói bay được, nhưng ở SV hai con đầu phải đứng phao, Dragonair thì bơi |
 | Lugia trong phim thứ hai | Vỗ nhẹ mà lực, chậm, rồi lướt | Theo trí nhớ của người làm game; không tìm được bài viết nào tả cảnh này |
 | Ting-Lu, Munkidori, Ogerpon, Terapagos, Wo-Chien, Chien-Pao; Okidogi (chưa có trong game) | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
 
@@ -87,9 +94,10 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 2. Không có ở SV thì xem danh sách Sky Battle, rồi Pokédex, rồi anime.
 3. Phân biệt bay với lơ lửng: có cánh, hoặc được tả là bay nhanh, bay xa thì **bay**; chỉ nổi tại chỗ, trôi nhẹ thì **lơ lửng**. Trong trận, khác nhau ở chỗ con bay nhanh hơn và bị đánh rớt được.
 4. Khai báo ở nơi ghi trong mục 2. Con bay thì xem thêm `Hover` và `Walk` của nó, và chọn vỗ liên tục hay vỗ rồi lướt (mục 5).
-5. Chạy `node --test tests/patches/flight.test.js tests/patches/stand-in-poses.test.js tests/field/field-rules.test.js`. Huyền thoại chưa được xếp nhóm thì test thứ nhất báo lỗi và nêu tên.
-6. Chụp một trận thật để nhìn. Cho bay thêm một loài là đổi cách đánh của nó, nên phải ghi lại trận mẫu: `npm run golden:record`.
-7. Thêm nó vào bảng ở mục 3 hoặc 4.
+5. Chọn một trong mười bảy kiểu ở [ke-hoach-bay.md](ke-hoach-bay.md) mục 3 theo Pokédex, con vật thật và anime, không theo hệ, rồi ghi số Pokédex vào `PB_FLIGHT_STYLES`. Chỉ khi Pokédex tả một nét riêng thật rõ mới thêm một dòng vào `PB_TOUCHES` (`31-flight/touches.js`, mục 5 của kế hoạch).
+6. Chạy `node --test tests/patches/flight.test.js tests/patches/flight-styles.test.js tests/patches/flight-movement.test.js tests/patches/stand-in-poses.test.js tests/field/field-rules.test.js`. Huyền thoại chưa được xếp nhóm thì test thứ nhất báo lỗi và nêu tên; con chưa có kiểu bay thì test thứ hai.
+7. Chụp một trận thật để nhìn. Cho bay thêm một loài là đổi cách đánh của nó, nên phải ghi lại trận mẫu: `npm run golden:record`.
+8. Thêm nó vào bảng ở mục 3 hoặc 4, và bảng kiểu bay ở mục 4 của kế hoạch.
 
 ## 8. Các cơ chế di chuyển khác
 
