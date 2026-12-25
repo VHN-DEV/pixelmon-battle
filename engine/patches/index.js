@@ -26,7 +26,7 @@ module.exports = [
   },
   {
     name: '03-held-gimmicks',
-    summary: 'Each Pokémon holds its own Mega Stone, Orb or Max Soup, used once; Primal Kyogre / Groudon; any number of legends.',
+    summary: 'Each Pokémon has its own Mega Stone, Orb or Gigantamax, used once (only a stone or an Orb takes the place of its item); Primal Kyogre / Groudon; any number of legends.',
     prelude: [fileOf('03-held-gimmicks', 'prelude.js')],
     edits: require('./03-held-gimmicks/edits'),
   },
@@ -304,7 +304,7 @@ module.exports = [
   },
   {
     name: '42-new-forms',
-    summary: "Alola's Totem Pokémon: their species' sheets under a sprite id of their own, so that they are drawn larger. Gigantamax Cinderace kicks Pyro Ball without a somersault.",
+    summary: "Alola's Totem Pokémon: their species' sheets under a sprite id of their own, so that they are drawn larger.",
     prelude: [fileOf('42-new-forms', 'prelude.js')],
     edits: require('./42-new-forms/edits'),
   },
@@ -604,5 +604,11 @@ module.exports = [
       'The player aims a move by dragging from its button: it goes that way at once, strikes who is there or gets in the way, or the ground at the end of its reach; the way is shown on the floor meanwhile, and the computer does not flinch from a move that is aimed past it.',
     prelude: [fileOf('78-aimed-moves', 'prelude.js')],
     edits: require('./78-aimed-moves/edits'),
+  },
+  {
+    name: '79-more-gmax',
+    summary: 'Eleven more Pokémon Gigantamax in the middle of a battle, each with its own G-Max Move: Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Hatterene and Alcremie.',
+    prelude: ['prelude.js', 'falling.js', 'closing.js'].map((file) => fileOf('79-more-gmax', file)),
+    edits: require('./79-more-gmax/edits'),
   },
 ];

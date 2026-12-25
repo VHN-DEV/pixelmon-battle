@@ -7,6 +7,7 @@ import { TERA_DESC, installTera, stellarSpec } from '/offline/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
 import { floats, installHover } from '/offline/js/hover.js';
+import { addGmaxForms } from '/offline/js/gmax-forms.js';
 import { ARENA_FLOORS } from '/offline/js/arena-floor.js';
 import { installField } from '/offline/js/field.js';
 import { FIELDS } from '/offline/js/field-data.js';
@@ -45,6 +46,7 @@ const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/
 // flat: no 3D model, so a battle with it stays 2D. No models at all (the GitHub Pages build leaves them out): 2D only
 const NO3D = !M3;
 for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
+addGmaxForms(INFO);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf]) (SKINS[p.skinOf] ||= []).push(p.key);
 const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));
@@ -95,22 +97,26 @@ const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).',
   custom: 'Custom: tự chọn số đội, số đồng minh, số đối thủ và sàn đấu; trainer và số Pokémon chọn ngay ở từng đội. Đối thủ cùng một phe. Trận trên 2 đội chỉ có 2D.' };
 let SIZE = 3;
-// stone: the members holding a Mega Stone, an Orb or Max Soup (key → the form it takes: '' its Mega, 'alt' its other one, 'gmax')
+// stone: the members holding a Mega Stone or an Orb, or Gigantamaxing by the trainer's Dynamax Band (key → the form it takes: '' its Mega,
+// 'alt' its other one, 'gmax')
 const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
 // the Mega form its stone gives a member in the look of its skin (Shadow Mewtwo: Shadow Mega Mewtwo X and Y); most skins have none
 const skinMegaOf = k => isPmdStone(team.stone[k]) && (SKINS[team.stone[k].slice(4)] || []).find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
 // what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species) its skin has no form for
 const worn = k => (team.skin[k] && (!(k in team.stone) || skinMegaOf(k)) ? team.skin[k] : k);
-// The items that turn a Pokémon in battle, as in the games: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), Max
-// Soup (G-Max); Ash-Greninja's Battle Bond as one too. A member holds one in its item place; a team brings any number of them, apart
-// from the other items' limit; in battle a button turns the one out, once each
+// The items that turn a Pokémon in battle, as in the anime: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), the
+// Dynamax Band (G-Max); Ash-Greninja's Battle Bond as one too. A member holds one in its item place, but for the band, which the trainer
+// wears (WORN: it leaves the Pokémon its item); a team brings any number of them, apart from the other items' limit; in battle a button
+// turns the one out, once each
 const orb = (c, l) => `<circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="4.5" fill="${l}" opacity=".55"/><circle cx="9" cy="8.5" r="1.8" fill="#fff" opacity=".85"/>`;
 const STONE_ART = {
   mega: '<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff5c8a"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="url(#m)" stroke="#1d1d28"/><path d="M9 6.5c4.5 2 1.5 9 6 11" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M10.6 9.5l2.4-.6M11 14.6l2.4-.6" stroke="#fff" stroke-width="1.2" opacity=".8"/><circle cx="8.6" cy="8.6" r="1.3" fill="#fff" opacity=".9"/>',
   red: orb('#e8483c', '#ffb08a'), blue: orb('#2f6bff', '#8fd0ff'),
-  gmax: '<path d="M3.5 11h17c0 5-3.8 8.5-8.5 8.5S3.5 16 3.5 11z" fill="#c8323a" stroke="#1d1d28"/><path d="M5 11c1.5-1.6 12.5-1.6 14 0" stroke="#ff8a6a" stroke-width="1.4" fill="none"/><path d="M9 8c-1-1.5 1-2.5 0-4M13 8c-1-1.5 1-2.5 0-4M16.5 8c-1-1.5 1-2.5 0-4" stroke="#ff5a7a" stroke-width="1.3" fill="none"/>',
+  gmax: '<path d="M6.2 8.2C3.6 10 3.2 15.4 6 18.2c3.2 3.2 8.8 3.2 12 0 2.8-2.8 2.4-8.2-.2-10" fill="none" stroke="#1d1d28" stroke-width="5"/><path d="M6.2 8.2C3.6 10 3.2 15.4 6 18.2c3.2 3.2 8.8 3.2 12 0 2.8-2.8 2.4-8.2-.2-10" fill="none" stroke="#f4f4f8" stroke-width="2.8"/><path d="M12 2.6l5.4 3v5.2L12 13.8l-5.4-3V5.6z" fill="#c81e4a" stroke="#1d1d28"/><path d="M12 4.9l3.4 1.9v2.9L12 11.6 8.6 9.7V6.8z" fill="#ff4a7a"/><path d="M9.4 7.2L12 5.8" stroke="#ffd0dc" stroke-width="1.2"/>',
   bond: '<path d="M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z" fill="#4a8cf0" stroke="#1d1d28"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" stroke="#fff" stroke-width="1.4" fill="none"/>',
 };
+/** The forms their trainer's own gear turns a Pokémon into, not something in its hand. */
+const WORN = new Set(['gmax']);
 const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">${STONE_ART[art]}</svg>`)}`;
 // a Silvally Memory: a disc in its type's colour
 const memURL = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1.3"><circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="#1d1d28"/><path d="M7.5 8.5a6 6 0 0 1 3.5-2.6" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`)}`;
@@ -123,7 +129,7 @@ function stones(k) {
     : primal ? { form: '', name: red ? 'Red Orb' : 'Blue Orb', art: red ? 'red' : 'blue', act: 'Primal Reversion', into: `Primal ${p.name}` }
     : { form: '', name: megaLabel(p).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
   if (p.altMega) out.push({ form: 'alt', name: megaLabel(p, true).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
-  if (p.gmax) out.push({ form: 'gmax', name: 'Max Soup', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
+  if (p.gmax) out.push({ form: 'gmax', name: 'Dynamax Band', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
   if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, name: megaLabelOf(m).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
   return out;
 }
@@ -277,8 +283,8 @@ const formsText = k => (sigOf(k) ? `Cơ chế đặc trưng ${sigOf(k).name}: ${
 // whether a member's moves change with its form (form-moves.js)
 const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm(INFO[k], INFO[x]));
 // custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
-// items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, Max
-// Soup, Memories) always go in
+// items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, the Dynamax
+// Band, Memories) always go in
 // energy: whether all of a Pokémon's moves are paid from one pool, ENERGY in the battle's header (engine patch 74-energy)
 const set = { level: 3, view: '2d', format: '3v3', items: false, energy: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
   custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
@@ -629,7 +635,7 @@ function drawInfoTab(k, body, mine) {
   ab('Ability', p.ability, p.abilityDesc);
   if (p.mega) ab(`${megaLabel(p)} ability`, p.megaAbility, p.megaAbilityDesc);
   if (p.altMega) ab(`${megaLabel(p, true)} ability`, p.altMegaAbility, p.altMegaAbilityDesc);
-  if (p.gmax) ab('G-Max', p.gmaxMove, 'Gimmick G-Max: hoá khổng lồ, +50% HP, mọi chiêu thành Max move trong vài đòn.');
+  if (p.gmax) ab('G-Max', p.gmaxMove, 'Gigantamax: vòng Dynamax Band ở tay trainer làm nó hoá khổng lồ ngay giữa trận, +50% HP, mọi chiêu thành Max move; sau 3 đòn nó thu nhỏ lại.');
   if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
   if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
   const ts = timeSetterOf(p.dex);
@@ -653,12 +659,12 @@ function drawInfoTab(k, body, mine) {
 function heldPick(k) {
   const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
   const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
-  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong vài đòn)' : ''}. Một lần mỗi trận; chiếm chỗ đồ cầm.`;
+  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}. Một lần mỗi trận; ${WORN.has(s.form) ? 'vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'chiếm chỗ đồ cầm'}.`;
   // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
   const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
   const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
-  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', !set.items ? '' : ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Max Soup không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
-  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? stoneText(st) : mem ? memText(mem) : !set.items ? `Vật phẩm bổ trợ đang tắt (bật ở mục Trận): ${stones(k).length || silv ? 'chỉ cầm được đồ tiến hoá, đổi dạng.' : `${INFO[k].name} không có đồ tiến hoá, đổi dạng nào để cầm.`}${INFO[k].item ? ` ${INFO[k].item} có sẵn của nó cũng không có tác dụng.` : ''}` : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', !set.items ? '' : ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Dynamax Band không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
+  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? [stoneText(st), cur && `${H.HELD[cur].name}: ${H.HELD[cur].text}`].filter(Boolean).join(' ') : mem ? memText(mem) : !set.items ? `Vật phẩm bổ trợ đang tắt (bật ở mục Trận): ${stones(k).length || silv ? 'chỉ cầm được đồ tiến hoá, đổi dạng.' : `${INFO[k].name} không có đồ tiến hoá, đổi dạng nào để cầm.`}${INFO[k].item ? ` ${INFO[k].item} có sẵn của nó cũng không có tác dụng.` : ''}` : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
   const grid = el('div', 'heldgrid');
   if (silv) for (const m of FAM.silvally.slice(1)) {
     const on = m === k, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
@@ -675,7 +681,7 @@ function heldPick(k) {
     const img = new Image(); img.src = stoneURL(s.art); img.alt = '';
     b.append(img, el('span', '', s.name));
     b.onmouseenter = b.onfocus = () => { note.textContent = stoneText(s); };
-    b.onclick = () => { if (on) delete team.stone[k]; else { team.stone[k] = s.form; delete team.items[k]; } drawBuilder(); };
+    b.onclick = () => { if (on) delete team.stone[k]; else { team.stone[k] = s.form; if (!WORN.has(s.form)) delete team.items[k]; } drawBuilder(); };
     grid.append(b);
   }
   for (const id of set.items ? H.HELD_KEYS.filter(id => !H.RETIRED.has(id)) : []) {
@@ -688,7 +694,7 @@ function heldPick(k) {
     const img = new Image(); img.src = itemIconURL(id); img.alt = '';
     b.append(img, el('span', '', H.HELD[id].name));
     b.onmouseenter = b.onfocus = () => { if (!why && !mem) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
-    b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; delete team.stone[k]; } drawBuilder(); };
+    b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; if (!WORN.has(team.stone[k])) delete team.stone[k]; } drawBuilder(); };
     grid.append(b);
   }
   box.append(note, grid);   // (the note above: on a phone, under the grid it would be out of view)

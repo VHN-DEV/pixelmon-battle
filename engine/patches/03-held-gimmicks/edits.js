@@ -29,7 +29,7 @@ module.exports = [
   {
     find: '=>y[x]=g.mons[m]);let p=d.gimmick?.kind==="mega"&&V0e(d.mons,d.gimmick.mon)&&XGa(d.mons[d.gimmick.mon])?{mon:y[d.gimmick.mon],done:!1,want:!1}:null;return p&&(p.mon.spec=JGa(d.gimmick,p.mon.spec,d.mons[d.gimmick.mon])),{side:d.side,slots:d.slo',
     replace:
-      '=>y[x]=g.mons[m]);let p=pbGimmicks(d).filter(m=>y[m.mon]&&XGa(d.mons[m.mon])).map(m=>(y[m.mon].spec=JGa(m,y[m.mon].spec,d.mons[m.mon]),{mon:y[m.mon],done:!1,want:!1}));return{side:d.side,slots:d.slo',
+      '=>y[x]=g.mons[m]);let p=pbGimmicks(d).filter(m=>y[m.mon]&&XGa(d.mons[m.mon])).map(m=>(y[m.mon].spec=JGa(m,y[m.mon].spec,d.mons[m.mon]),{mon:y[m.mon],form:m.form,done:!1,want:!1}));return{side:d.side,slots:d.slo',
   },
   {
     find: 'oosing:!1,chooseLeft:0},d.megaUsed=!0;for(let p of d.mons)p!==y.gimmick?.mon&&(p.spec={...p.spec,mega:',
@@ -38,6 +38,20 @@ module.exports = [
   },
   {
     find: '[y?.list[g],y?.gimmick?.mon===y?.list[g]?null:GGa(p,d.items?.[g]',
-    replace: '[y?.list[g],y?.gimmick?.some(m=>m.mon===y.list[g])?null:GGa(p,d.items?.[g]',
+    replace: '[y?.list[g],pbInHand(y?.gimmick,y?.list[g])?null:GGa(p,d.items?.[g]',
+  },
+  {
+    find: 'o.rk.sides[m].gimmick?.mon===k||o.rk.sides[m].gimmicks?.some(v=>v.mon===k)?null:GGa(',
+    replace: 'pbInHand(o.rk.sides[m].gimmicks,k)?null:GGa(',
+  },
+  // A Gigantamax's Choice item, as in the games: it neither locks its moves nor strengthens it until it has shrunk back
+  { find: 'Q0e.has(t)&&e.rkLock&&s.name!==e.rkLock', replace: 'Q0e.has(t)&&!e.spec?.rkGmax&&e.rkLock&&s.name!==e.rkLock' },
+  {
+    find: 'if(Uv1[n]&&!t.rkItemGone&&t.st!==t.rkItemSt)',
+    replace: 'if(Uv1[n]&&!t.rkItemGone&&t.st!==t.rkItemSt&&!(Q0e.has(n)&&t.spec?.rkGmax))',
+  },
+  {
+    find: 'or5=a=>(a?.rkItem==="choicescarf"&&!a.rkItemGone?2:1)',
+    replace: 'or5=a=>(a?.rkItem==="choicescarf"&&!a.rkItemGone&&!a.spec?.rkGmax?2:1)',
   },
 ];

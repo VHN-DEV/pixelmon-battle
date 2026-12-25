@@ -55,25 +55,13 @@ const FORMS = {
     moves: ['Icicle Crash', 'Icicle Spear', 'High Horsepower', 'Close Combat', 'Blizzard'],
   },
 };
-/** The same Pokémon looking different (G-Max forms, as Charizard's and Alcremie's; Pikachu's caps): base, its key; skin, the look's name. */
-const SKINS = {
-  'meowth-gmax': { base: 'meowth', skin: 'Gigantamax' },
-  'eevee-gmax': { base: 'eevee', skin: 'Gigantamax' },
-  'garbodor-gmax': { base: 'garbodor', skin: 'Gigantamax' },
-  'cinderace-gmax': { base: 'cinderace', skin: 'Gigantamax' },
-  'orbeetle-gmax': { base: 'orbeetle', skin: 'Gigantamax' },
-  'drednaw-gmax': { base: 'drednaw', skin: 'Gigantamax' },
-  'coalossal-gmax': { base: 'coalossal', skin: 'Gigantamax' },
-  'flapple-gmax': { base: 'flapple', skin: 'Gigantamax' },
-  'appletun-gmax': { base: 'appletun', skin: 'Gigantamax' },
-  'hatterene-gmax': { base: 'hatterene', skin: 'Gigantamax' },
-  ...Object.fromEntries(
-    ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
-      `pikachu-${cap.toLowerCase()}`,
-      { base: 'pikachu', skin: `${cap} Cap` },
-    ]),
-  ),
-};
+/** The same Pokémon looking different (Pikachu's caps): base, its key; skin, the look's name. */
+const SKINS = Object.fromEntries(
+  ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
+    `pikachu-${cap.toLowerCase()}`,
+    { base: 'pikachu', skin: `${cap} Cap` },
+  ]),
+);
 /** Alola's Totem Pokémon: their species, larger (Showdown's height of each). Their sheets are its own: engine patch 42-new-forms. */
 const TOTEMS = [
   'raticatealola',

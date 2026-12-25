@@ -32,7 +32,7 @@ Mình còn thiếu 14 loài nữa mà họ cũng không có: Oranguru, Zarude, S
 | Nhóm | Số | Gồm |
 |---|---:|---|
 | Mega | 6 | Beedrill, Ampharos, Scizor, Salamence, Abomasnow, Mewtwo X |
-| G-Max | 10 | Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Hatterene |
+| G-Max | 10 | Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Hatterene (từ 2026-12-25 hoá khổng lồ ngay trong trận, không còn là skin) |
 | Pikachu | 9 | Mũ Original, Hoenn, Sinnoh, Unova, Kalos, Alola, Partner, World; bản Starter |
 | Totem | 10 | Raticate Alola, Marowak Alola, Gumshoos, Vikavolt, Ribombee, Araquanid, Lurantis, Togedemaru, Mimikyu, Kommo-o |
 | Khác | 5 | Necrozma Dusk Mane, Necrozma Dawn Wings, Calyrex Ice Rider, Rockruff Dusk, Eevee Starter |

@@ -126,8 +126,8 @@ test('buff items stay out of the battle until they are switched on', { timeout: 
       runInPage(`(${pikachuInPage})()`),
     ]);
     assert.strictEqual(off.atFirst, 'Tắt');
-    assert.deepStrictEqual(off.whenOff, ['Mega Stone X', 'Mega Stone Y', 'Max Soup']);
-    assert.ok(off.whenOn.includes('Life Orb') && off.whenOn.includes('Max Soup'));
+    assert.deepStrictEqual(off.whenOff, ['Mega Stone X', 'Mega Stone Y', 'Dynamax Band']);
+    assert.ok(off.whenOn.includes('Life Orb') && off.whenOn.includes('Dynamax Band'));
     assert.deepStrictEqual(off.pictures, [1, 0, 1], 'the pick is kept while the switch is off');
     assert.deepStrictEqual([off.noItems, off.held], [true, [[null], [null]]]);
     assert.deepStrictEqual([on.noItems, on.held], [false, [['lifeorb'], [null]]]);

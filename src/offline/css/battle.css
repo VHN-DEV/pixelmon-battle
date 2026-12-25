@@ -111,6 +111,7 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .teamright.fullstage #battle#battle .bench { left: auto; right: calc(var(--notch-right) + 10 * var(--u)); top: calc(var(--head1) + 10 * var(--u)); max-height: calc(100% - var(--head1) - 14 * var(--u)); }
 .teamright.fullstage #battle#battle .mon.want::before { inset: calc(50% - 8px) calc(100% + 5px) auto auto; }
 .fullstage #battle#battle .mon .helditem { inset: auto -4% -4% auto; width: 42%; height: 42%; }
+.fullstage #battle#battle .mon .helditem + .helditem { inset: auto auto -4% -4%; }
 .fullstage #battle#battle .mon .bst { inset: auto auto -2px -4px; }
 .fullstage #battle#battle .mon .energy { position: absolute; inset: auto 12% -3px; width: auto; height: 4px; margin: 0; }
 

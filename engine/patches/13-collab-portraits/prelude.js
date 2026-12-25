@@ -119,15 +119,13 @@ function pbAddCollabFaces(facesByDex) {
  *  and the whole set is used so its faces are one artist's. Portraits only (patch 03's PB_DEX_DIR also moves sprites). */
 var PB_FACE_SET = { '0068': '0068-0002' };
 
-/** A Gigantamax form's dex ("0012g") gives its base form's ("0012"); any other dex, null. */
-const pbGmaxBase = (dex) => (/^\d{4}g$/.test(dex) ? dex.slice(0, 4) : null);
+/** A Gigantamax form's dex ("0012g", and patch 79's) gives its base form's ("0012"); any other dex, null. */
+const pbGmaxBase = (dex) => (/^\d{4}g$/.test(dex) ? dex.slice(0, 4) : pbGxBase(dex));
 
 /** The faces whose portraits the engine loads for a dex: those its table lists, and for a Gigantamax form the HUD's Pain and
  *  Determined too (it has a Normal portrait only; pbGmaxFace lends it its base form's). */
 const pbFacesToLoad = (dex, facesByDex) =>
-  pbGmaxBase(dex)
-    ? [...new Set([...(facesByDex[dex] || ['Normal']), 'Pain', 'Determined'])]
-    : facesByDex[dex] || ['Normal'];
+  pbGmaxBase(dex) ? [...new Set([...(facesByDex[dex] || ['Normal']), 'Pain', 'Determined'])] : facesByDex[dex] || ['Normal'];
 
 /** A face a dex has no portrait of: for a Gigantamax form its base form's (G-Max Butterfree in pain shows Butterfree's face in
  *  pain, rather than never changing; G-Max Gengar, with no portrait of its own, Gengar's Normal face); otherwise none. `load` is

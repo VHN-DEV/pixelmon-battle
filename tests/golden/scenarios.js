@@ -2,7 +2,7 @@
 // both sides by itself; same seed, same teams, same arena → the same battle, tick by tick. Species are named, not drawn from the
 // roster, so adding species to the roster never changes these battles. Changing this file means recording a new baseline.
 //
-// team: { trainer, mons, stones?: [{ mon, form? }] }   form: '' (first Mega / Primal), 'alt' (second Mega), 'gmax' (Max Soup)
+// team: { trainer, mons, stones?: [{ mon, form? }] }   form: '' (first Mega / Primal), 'alt' (second Mega), 'gmax' (Dynamax Band)
 // place: how the team sits, the shapes src/offline/js/main.js sends createBattle: slots (Doubles / Tag team), ffa (Free-for-all)
 
 const SCENARIOS = [

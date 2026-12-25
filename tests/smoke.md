@@ -20,7 +20,7 @@ So từng cặp ảnh: phải giống nhau, trừ những phần vốn ngẫu nh
 Chạy `npm run dev`, mở http://localhost:8765, và mở DevTools ở tab Console. Không được có lỗi đỏ nào trong suốt quá trình.
 
 - [ ] **Builder:** danh sách Pokémon hiện đủ, tìm kiếm và bộ lọc hoạt động, mở được thẻ thông tin `i`.
-- [ ] **Đội:** chọn 3 Pokémon, đổi chiêu, cầm Mega Stone / Orb / Max Soup, đổi skin.
+- [ ] **Đội:** chọn 3 Pokémon, đổi chiêu, cầm Mega Stone / Orb / Dynamax Band, đổi skin.
 - [ ] **Đấu bot 3v3 (2D):** vào trận, đi lại, dùng chiêu 1–4, đổi Pokémon, Mega Evolve, đánh tới khi có kết quả.
 - [ ] **Đấu bot 3D:** như trên nhưng ở chế độ xem 3D.
 - [ ] **Doubles, Tag team, Free-for-all, Pick 4:** mỗi thể thức vào trận và đánh khoảng 30 giây.

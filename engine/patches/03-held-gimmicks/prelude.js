@@ -1,4 +1,4 @@
-// Engine patch 03-held-gimmicks: each Pokémon holds its own Mega Stone, Orb or Max Soup, used once.
+// Engine patch 03-held-gimmicks: each Pokémon has its own Mega Stone, Orb or Gigantamax, used once.
 //
 // A team brings gimmicks: [{ kind: 'mega', mon, form }] (team.gimmick, the engine's old single one, still works). In singles a
 // side's gimmick, megaDone and wantMega become those of the Pokémon it has out (pbSide); in battles of places (Doubles, Tag team) a
@@ -8,7 +8,7 @@
 // dropped) always allows them now. The engine calls these helpers where it builds sides and seats (edits.js).
 
 /**
- * A team's held gimmicks, cleaned: Mega Stones / Orbs / Max Soup ({ kind: 'mega' }) held by one of the team's own Pokémon, at most one
+ * A team's held gimmicks, cleaned: Mega Stones / Orbs / Gigantamax ({ kind: 'mega' }) of one of the team's own Pokémon, at most one
  * per Pokémon (the first listed wins).
  * @param {object} team  { gimmicks?: object[], gimmick?: object, mons: string[] }
  * @returns {Array<{ kind: 'mega', mon: number, form?: string }>}  mon: the holder's index in team.mons
@@ -24,6 +24,14 @@ function pbGimmicks(team) {
       list.findIndex((other) => other?.mon === item.mon) === index,
   );
 }
+
+/**
+ * Whether a Pokémon's gimmick takes the place of its held item: a stone or an Orb does; Gigantamax does not, whose Dynamax Band is on
+ * its trainer's wrist.
+ * @param {object[]} list  the team's gimmicks (pbGimmicks)
+ * @param {*} mon          the Pokémon, as the list names it
+ */
+const pbInHand = (list, mon) => !!list?.some((item) => item.mon === mon && item.form !== 'gmax');
 
 /**
  * Singles: turns a side's gimmick, megaDone and wantMega into those of the Pokémon it has out.

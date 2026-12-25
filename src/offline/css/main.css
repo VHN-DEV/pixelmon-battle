@@ -149,6 +149,7 @@ html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--a
   #randomBtn span { display: none; }
 }
 .team li img.helditem { top: 32px; }   /* (under the × on its corner) */
+.team li .helditem + .helditem { translate: 0 110%; }   /* (its trainer's Dynamax Band, under what it holds) */
 .stage.steering { touch-action: none; }
 /* before a battle (map-select.js): the map wheel, then the map it stopped on with your Pokémon to pick from. On a sideways phone
    each is laid out in two columns, so nothing has to be scrolled to */
