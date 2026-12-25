@@ -1,6 +1,6 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 8** (đủ mười bảy kiểu, các tình huống ở mục 7, nét riêng ở mục 5 và mười hai loài ở mục 6). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 9** (đủ mười bảy kiểu, các tình huống và chế độ chơi ở mục 7, nét riêng ở mục 5 và mười hai loài ở mục 6). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
 Phạm vi: 221 loài (286 dạng) ở trên không từ trước, và 12 loài từng bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
@@ -162,12 +162,15 @@ Bảng số của từng kiểu nằm trong `PB_SITUATIONS` ([situations.js](../
 
 ### Theo chế độ chơi
 
-- **Manual:** đi đúng hướng cần lái, không có quán tính rẽ, vì trễ tay lái là khó chịu. Chỉ độ cao, độ nghiêng và cánh theo kiểu bay. Thả cần thì nó lượn hay lơ lửng tại chỗ theo kiểu của nó, trong bán kính nhỏ.
-- **Doubles, Tag team, Free-for-all, Battle Royale:** lượn quanh đối thủ đang nhắm, tránh chồng lên đồng đội.
-- **Ba cỡ sân:** vòng lượn không vượt mép sân; sân nhỏ thì vòng hẹp lại.
-- **Sân nước:** độ cao tính từ mặt nước; con vừa lặn vừa bay (Lugia) theo luật lặn đã có. **Sân có đá, cây, vật cản:** bay thấp vẫn vòng qua vật cao hơn nó.
-- **Thế giới của Giratina:** giữ đúng luật bay hiện có ở đó.
-- **Camera và thanh HP** đã tự theo độ cao; phải thử với con vọt cao nhất ở mép trên sân, cả điện thoại dọc và ngang.
+- **Manual:** đi đúng hướng cần lái, không có quán tính rẽ, vì trễ tay lái là khó chịu. Chỉ độ cao, độ nghiêng và cánh theo kiểu bay. Thả cần thì nó bay quanh chỗ đó theo kiểu của nó (`idles` trong bảng `PB_FLYING`): chim, dơi, bướm, rồng rắn lượn hình số 8 nhỏ, ong phóng qua phóng lại, bóng bay và hồn ma trôi chậm; chim thần, máy, siêu năng lực trang nghiêm và khổng lồ đứng yên tại chỗ. Bẻ lái lại là đi ngay.
+- **Doubles, Tag team, Free-for-all, Battle Royale:** lượn quanh đối thủ đang nhắm; engine vốn đã tách đồng đội ra, đo thấy chồng lên nhau dưới 1,5% thời gian. Hai con cùng kiểu cùng phe không nhấp nhô trùng nhịp (`pbPlaceOf`).
+- **Ba cỡ sân:** vòng lượn không vượt mép sân; đo thấy sát mép dưới 3% thời gian tự do.
+- **Sân nước, băng, dung nham:** độ cao tính từ mặt nước; con vừa lặn vừa bay (Lugia) theo luật lặn đã có. Con đi bộ chỉ lướt qua mặt nước (Gengar, Metagross) không có kiểu bay riêng, vẫn lướt như cũ.
+- **Sân có đá, cây, vật cản:** cao hơn 10 px thì bay qua, thấp hơn thì vòng tránh (luật sẵn có của engine).
+- **Thế giới của Giratina:** cùng cách bay, trong mép sân của thế giới đó.
+- **Bị chiêu đưa lên quá cao** (Dragon Ascent, Hydro Pump bắn từ trên cao): hết chiêu thì bay tiếp từ chỗ đó và hạ xuống ngay, kể cả khi đang bị nhắm bắn.
+- **Camera và thanh HP:** con to và cao nhất đứng sát mép trên vẫn nằm trọn trong khung, ở điện thoại dọc, ngang và máy tính.
+- **2.5D:** thẻ phẳng vẽ bằng chính hình của bản 2D nên có đủ độ nghiêng, dáng và độ cao. Trận trong Adventure vẫn bay kiểu cũ, vì chạy engine gốc của trang (mục 2).
 
 ## 8. Các bước
 

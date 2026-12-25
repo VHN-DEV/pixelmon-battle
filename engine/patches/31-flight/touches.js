@@ -54,7 +54,7 @@ function pbHeightOfScyther(f, z) {
 }
 /** Flittle's toes are hardly 1 cm off the ground. */
 function pbHeightOfFlittle(f) {
-  return 3 + Math.sin(f.b.tick * 0.09 + f.side * 2);
+  return 3 + Math.sin(f.b.tick * 0.09 + pbPlaceOf(f) * 2);
 }
 /** pbIsOverWater: set by the page on its fields (src/offline/js/field.js). */
 function pbHeightOverWater(f, z) {
@@ -64,7 +64,7 @@ function pbHeightInHops(f, z) {
   return pbIsDownBetweenHops(f) ? 2 : z;
 }
 /** Whether it rests on the ground now, half a second of every two; not once its strike is due. */
-const pbIsDownBetweenHops = (f) => !f.action && !pbStrikesSoon(f, 16) && (f.b.tick + f.side * 50) % 120 > 90;
+const pbIsDownBetweenHops = (f) => !f.action && !pbStrikesSoon(f, 16) && (f.b.tick + pbPlaceOf(f) * 50) % 120 > 90;
 
 // ---- paths
 

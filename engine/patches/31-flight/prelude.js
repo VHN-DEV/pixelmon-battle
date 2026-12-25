@@ -172,7 +172,7 @@ function pbFly(fighter, moving) {
 
 /** @returns {number} px above or below the height it cruises at */
 function pbBob(fighter) {
-  if (fighter.pbAir && (fighter.action || !pbByDex(PB_WINGBEATS, fighter.sp.dex))) return 0; // (its way of flying does it: movement.js)
+  if (fighter.pbAir && (fighter.action || fighter.pbAir.leapt != null || !pbByDex(PB_WINGBEATS, fighter.sp.dex))) return 0; // (its way of flying does it: movement.js)
   if (fighter.action || !pbByDex(PB_WINGBEATS, fighter.sp.dex)) return Math.sin(fighter.b.frame * 0.2 + fighter.side) * PB_FLIGHT_LIFT;
   return (fighter.pbLift || 0) * Math.max(PB_FLIGHT_LIFT, fighter.bodyH * PB_FLIGHT_LIFT_OF_BODY);
 }

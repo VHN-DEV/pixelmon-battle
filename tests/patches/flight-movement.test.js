@@ -14,7 +14,7 @@ const E = new Function(
   'Q0',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};${read('touches.js')};
   return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
-    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp };`,
+    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp, pbIdlesOver };`,
 )(
   () => WALKS,
   () => null,
@@ -675,4 +675,64 @@ test('what they shed is shed in flight only, and only by them', () => {
   };
   for (const dex of ['0338', '0291', '0785', '0488', '0637', '0313', '0314']) assert.ok(shed(dex) > 10 && !shed(dex, {}), dex);
   assert.equal(shed('0337'), 0);
+});
+
+// ---- where they fly: on Manual, in a crowd, over a field (step 9 of the plan)
+
+/** `ticks` of one the player steers, the stick let go. */
+function letGo(f, ticks) {
+  const track = [];
+  for (let i = 0; i < ticks; i++) {
+    f.b.tick++;
+    const [vx, vy] = E.pbIdlesOver(f, WALKS);
+    Object.assign(f, { mvx: vx, mvy: vy, x: f.x + vx, y: f.y + vy });
+    E.pbFlightStep(f, 1);
+    track.push({ x: f.x, y: f.y, vx, vy });
+  }
+  return track;
+}
+
+test('with the stick let go it flies about the spot in its own way, and the heavy and the solemn hang there', () => {
+  for (const [way, args] of Object.entries(SAMPLES)) {
+    const f = flier(...args);
+    fly(f, 5);
+    const [x, y] = [f.x, f.y];
+    const track = letGo(f, 600);
+    const far = Math.max(...track.map((at) => Math.hypot(at.x - x, at.y - y)));
+    if (['greatBird', 'machine', 'solemn', 'giant'].includes(way)) assert.equal(far, 0, way);
+    else assert.ok(far > 5 && far < 16 + 0.75 * f.bodyH, `${way} ${far}`);
+    assert.ok(Math.max(...speeds(track)) <= 1.9 * WALKS, way);
+  }
+});
+
+test('the spot it flies about lies inside the arena, and it takes another one when it was moved', () => {
+  const f = flier('0373');
+  fly(f, 5);
+  Object.assign(f, { x: 1, y: 1 });
+  assert.ok(
+    letGo(f, 400)
+      .slice(60)
+      .every((at) => at.x > 0 && at.y > 0),
+  );
+  Object.assign(f, { x: 600, y: 600 });
+  assert.ok(letGo(f, 300).every((at) => Math.hypot(at.x - 600, at.y - 600) < 45));
+});
+
+test('two of a kind on one side do not move in time', () => {
+  const heights = [0, 2].map((dblFi) => fly(Object.assign(flier('0169'), { dblFi }), 300).map(({ z }) => z));
+  assert.ok(mean(heights[0].map((z, i) => Math.abs(z - heights[1][i]))) > 1);
+});
+
+test('carried high up by a move it comes down again, though a shot is on its way to it', () => {
+  const f = flier('0249', { bodyH: 110 });
+  fly(f, 60);
+  f.z = 400;
+  Object.assign(f.opp, { action: {}, actionIsMove: true, lastMove: { cat: 'spec' } });
+  assert.ok(fly(f, 240).at(-1).z < 2 * E.pbFlightHeight(f) + 60);
+});
+
+test('one that walks and floats only over water has no way of flying: frozen or fainted it just comes down', () => {
+  const f = Object.assign(flier('0094', { floats: true }), { hp: 0, maxHp: 100, fainted: true });
+  for (let i = 0; i < 40; i++, f.b.tick++) E.pbFlightStep(f, 1);
+  assert.equal(f.pbFall, null);
 });

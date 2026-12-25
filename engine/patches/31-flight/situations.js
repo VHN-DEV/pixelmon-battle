@@ -66,7 +66,7 @@ function pbPoseStep(f, ticks) {
     pose.wide += low * 0.6;
   }
   if (f.pbAir && !f.scripted && !f.action && f.status !== 'slp' && pbIsWorn(f))
-    pose.turn += PB_WORN.wavers * (Math.sin(f.b.tick * 0.11 + f.side) + 0.5 * Math.sin(f.b.tick * 0.29));
+    pose.turn += PB_WORN.wavers * (Math.sin(f.b.tick * 0.11 + pbPlaceOf(f)) + 0.5 * Math.sin(f.b.tick * 0.29));
   f.pbPose = pose;
 }
 
@@ -154,10 +154,11 @@ function pbRockPose(f, pose, { swings, shakes, beats, dies, fades }, ticks) {
 
 // ---- falling
 
-/** Out of the air all at once, knocked down, frozen or fainted. pbFall: from: px, how high it was; at: ticks; side: 1 or -1. */
+/** Out of the air all at once, knocked down, frozen or fainted. pbFall: from: px, how high it was; at: ticks; side: 1 or -1. (Gengar and
+ *  others that walk float only over the water of a field, and have no way of their own.) */
 function pbFallBegins(f) {
   const { z } = f;
-  f.pbFall = z > 3 ? { from: z, at: 0, side: f.kvx < 0 || (f.kvx === 0 && f.side) ? -1 : 1, hasLanded: false } : null;
+  f.pbFall = z > 3 && pbSituationOf(f) ? { from: z, at: 0, side: f.kvx < 0 || (f.kvx === 0 && f.side) ? -1 : 1, hasLanded: false } : null;
 }
 /** Each tick of its fall, before the engine moves it: one that has fainted goes down no faster than its kind does. */
 function pbFallStep(f, ticks) {

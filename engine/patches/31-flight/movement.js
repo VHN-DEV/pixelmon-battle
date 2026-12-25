@@ -42,6 +42,7 @@ var PB_FLYING = {
     pull: 0.012,
     keeps: 0.8,
     leans: { pitch: 0.45, bank: 0.5, ahead: 0.1, soon: 0.14 },
+    idles: { wide: 1, pace: 0.45 },
     coasts: 0.88,
     drifts: 1.3,
   },
@@ -55,6 +56,7 @@ var PB_FLYING = {
     pull: 0.004,
     keeps: 0.86,
     leans: { pitch: 0.24, bank: 0.38, ahead: 0.06, soon: 0.07 },
+    idles: { wide: 1.2, pace: 0.45 },
     coasts: 0.92,
     drifts: 1.3,
   },
@@ -69,6 +71,7 @@ var PB_FLYING = {
     keeps: 0.8,
     leans: { pitch: 0.36, bank: 0.28, ahead: 0.05, soon: 0.22 },
     flaps: { up: 1.8, down: 0.4 },
+    idles: { wide: 1, pace: 0.6 },
     coasts: 0.86,
     drifts: 1.3,
   },
@@ -97,6 +100,7 @@ var PB_FLYING = {
     keeps: 0.86,
     leans: { pitch: 0.3, bank: 0.5, ahead: 0.14, soon: 0.09 },
     streams: true,
+    idles: { wide: 1.4, pace: 0.55 },
     coasts: 0.94,
     drifts: 1.5,
   },
@@ -110,6 +114,7 @@ var PB_FLYING = {
     pull: 0.05,
     keeps: 0.72,
     leans: { pitch: 0.3, bank: 0.55, ahead: 0.05, soon: 0.3 },
+    idles: { wide: 0.7, pace: 0.7 },
     coasts: 0.84,
     drifts: 1.3,
   },
@@ -125,6 +130,7 @@ var PB_FLYING = {
     pull: 0.06,
     keeps: 0.7,
     leans: { pitch: 0.12, bank: 0.2, ahead: 0, sway: 0.13, soon: 0.15 },
+    idles: { wide: 0.6, pace: 0.45 },
     coasts: 0.85,
     drifts: 1.1,
   },
@@ -140,6 +146,7 @@ var PB_FLYING = {
     pull: 0.006,
     keeps: 0.86,
     leans: { pitch: 0.16, bank: 0.16, ahead: 0, soon: 0.08 },
+    idles: { wide: 1, pace: 0.45 },
     coasts: 0.93,
     drifts: 1.2,
   },
@@ -156,6 +163,7 @@ var PB_FLYING = {
     steady: 1.5,
     leans: { ahead: 0.11, most: 0.32, soon: 0.35 },
     flaps: { up: 1.6, down: 1.6 },
+    idles: { wide: 0.6, darts: 50 },
     coasts: 0.7,
     drifts: 1.2,
   },
@@ -201,6 +209,7 @@ var PB_FLYING = {
     keeps: 0.8,
     leans: { pitch: 0.35, bank: 0.5, ahead: 0.08, soon: 0.2 },
     rolls: true,
+    idles: { wide: 0.8, pace: 0.6 },
     coasts: 0.88,
     drifts: 1.4,
   },
@@ -212,6 +221,7 @@ var PB_FLYING = {
     pull: 0.0016,
     keeps: 0.95,
     leans: { sway: 0.1, ahead: 0.09, most: 0.24, soon: 0.06 },
+    idles: { wide: 0.4, pace: 0.2 },
     coasts: 0.94,
     drifts: 0.6,
   },
@@ -224,6 +234,7 @@ var PB_FLYING = {
     keeps: 0.84,
     leans: { pitch: 0.2, bank: 0.4, ahead: 0, soon: 0.1 },
     pulses: [592, 593, 793], // Frillish, Jellicent, Nihilego
+    idles: { wide: 0.8, pace: 0.5 },
     coasts: 0.95,
     drifts: 0.9,
   },
@@ -236,6 +247,7 @@ var PB_FLYING = {
     leans: { ahead: 0.09, most: 0.3, soon: 0.08, trails: true },
     // (not the swords, the lamps, the cups and the empty shell: they are solid)
     fades: [93, 200, 353, 355, 429, 477, 478, 491, 562, 708, 885, 987],
+    idles: { wide: 0.6, pace: 0.3 },
     coasts: 0.92,
     drifts: 1,
   },
@@ -261,14 +273,20 @@ var PB_FLYING = {
     keeps: 0.86,
     leans: { ahead: 0.1, most: 0.3, soon: 0.06, trails: true },
     puffs: true,
+    idles: { wide: 0.9, pace: 0.45 },
     coasts: 0.93,
     drifts: 1.4,
   },
 };
 
+/** px: so far from the height it flies at, a move has carried it off (Dragon Ascent, a Hydro Pump from on high), and it goes on from there. */
+const PB_CARRIED = 60;
+
 /** Ticks a somersault takes, and from one to the next at least. */
 const PB_ROLL = { lasts: 34, rests: 300 };
 
+/** Its place in the battle: two of a kind on one side do not move in time. */
+const pbPlaceOf = (f) => f.dblFi ?? f.side;
 const pbTurnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const pbWithin = (value, most) => Math.max(-most, Math.min(most, value));
 const pbFlightSpeed = (f) => Math.hypot(f.mvx, f.mvy);
@@ -355,14 +373,14 @@ function pbPathInSweeps(f, foe, vx, vy, way) {
   return [f.mvx + (vx * 0.3 - f.mvx) * way.eases, f.mvy + (vy * 0.3 - f.mvy) * way.eases];
 }
 /** Whether a legendary bird stands in the air now, 2 s of every 7. */
-const pbIsStanding = (f) => (f.b.tick + f.side * 170) % 420 < 120;
+const pbIsStanding = (f) => (f.b.tick + pbPlaceOf(f) * 170) % 420 < 120;
 
 /** Bats, butterflies, serpents: never straight to where it wants to go, but aside of it, now this way, now that; with nowhere to go, round
  *  its foe, or it rests. */
 function pbPathAslant(f, foe, vx, vy, way) {
   const least = pbLeastFlight(f, way.pace),
     wanted = Math.hypot(vx, vy),
-    at = f.b.tick + f.side * 37,
+    at = f.b.tick + pbPlaceOf(f) * 37,
     round = Math.atan2(foe.y - f.y, foe.x - f.x) + (Math.sin(at * 0.017) >= 0 ? 1 : -1) * (Math.PI / 2),
     to = (wanted > 0.3 ? Math.atan2(vy, vx) : round) + way.weave(at, f) * way.swerves * (pbStrikesSoon(f, 0) ? 0.5 : 1),
     [rest, turn] = way.rests || [0, 1],
@@ -438,7 +456,7 @@ const pbFollowsAt = (f, { follows }) => follows * (pbStrikesSoon(f, 20) ? 2.5 : 
 
 /** On the wind: it follows what it wants only slowly, and drifts to and fro. */
 function pbPathOnWind(f, foe, vx, vy, way) {
-  const at = f.b.tick * 0.021 + f.side * 2,
+  const at = f.b.tick * 0.021 + pbPlaceOf(f) * 2,
     blows = way.wind * (Math.sin(at) + 0.6 * Math.sin(at * 0.37 + 1)) * (pbStrikesSoon(f, 0) ? 0.3 : 1),
     [toX, toY] = [1.15 * vx + Math.cos(at * 0.6) * blows, 1.15 * vy + Math.sin(at * 0.6) * blows],
     share = pbFollowsAt(f, way);
@@ -455,7 +473,7 @@ function pbPathInStrokes(f, foe, vx, vy, way) {
 /** How far it is through a stroke, 0 to 1: the bigger, the longer. */
 function pbStrokeOf(f) {
   const lasts = 50 + 0.5 * f.bodyH;
-  return ((f.b.tick + f.side * 37) % lasts) / lasts;
+  return ((f.b.tick + pbPlaceOf(f) * 37) % lasts) / lasts;
 }
 
 /** Ghosts: on without a sound, changing course all at once and at full speed, as nothing of any weight could; now and then one lurks. */
@@ -463,7 +481,7 @@ function pbPathOfGhost(f, foe, vx, vy) {
   const { pbAir: air, b } = f,
     wanted = Math.max(Math.hypot(vx, vy), pbStrikesSoon(f, 0) ? 0 : 0.7 * pbWalks(f)),
     isHasty = pbIsHasty(f, wanted),
-    lurks = !isHasty && (b.tick + f.side * 90) % 240 < 60,
+    lurks = !isHasty && (b.tick + pbPlaceOf(f) * 90) % 240 < 60,
     speed = pbFlightSpeed(f);
   if (!air.leg || b.tick >= air.leg.until) {
     const side = air.leg?.aside > 0 ? -1 : 1;
@@ -493,6 +511,45 @@ function pbFliesTo(f) {
   if (foe && plan && pbStrikesSoon(f, 5) && !pbStrikesSoon(f, -12) && Math.hypot(foe.x - f.x, foe.y - f.y) < plan.range[1] * 1.15)
     return null;
   return Math.atan2(f.mvy, f.mvx);
+}
+
+/**
+ * One the player steers goes where the stick says, at once. While they let go it flies about the spot in a small figure of eight, or
+ * darts to and fro over it, each in its own way (idles); one that has none hangs there.
+ * @param {object} f
+ * @param {number} walks px a tick
+ * @returns {[number, number]} px a tick
+ */
+function pbIdlesOver(f, walks) {
+  const { pbAir: air, b } = f,
+    idles = air && !f.fly9 && f.status !== 'slp' && b.phase === 'fight' && pbFlyingOf(f)?.idles;
+  if (!idles) return [0, 0];
+  const { minX, maxX, minY, maxY } = b.bounds,
+    wide = 10 + 0.5 * f.bodyH * idles.wide,
+    inside = (at, low, high, room) => Math.max(low + room, Math.min(high - room, at));
+  if (!air.spot || b.tick - air.spot.seen > 90 || Math.hypot(f.x - air.spot.x, f.y - air.spot.y) > 2 * wide)
+    air.spot = {
+      x: inside(f.x, minX, maxX, wide + 4),
+      y: inside(f.y, minY, maxY, wide + 4),
+      from: b.tick,
+      way: Math.cos(f.ang) < 0 ? -1 : 1,
+    };
+  const { spot } = air;
+  spot.seen = b.tick;
+  const toSpot = (x, y, share, most) => {
+    const [dx, dy] = [spot.x + x - f.x, spot.y + y - f.y],
+      far = Math.hypot(dx, dy) || 1,
+      speed = Math.min(most, far * share);
+    return [(dx / far) * speed, (dy / far) * speed];
+  };
+  if (idles.darts) {
+    const leg = Math.floor((b.tick - spot.from) / idles.darts);
+    return toSpot(wide * Math.sin(leg * 2.4), 0.6 * wide * Math.cos(leg * 2.4), 0.3, 1.8 * walks);
+  }
+  const turns = (idles.pace * walks) / wide,
+    at = (b.tick - spot.from) * turns,
+    [x, y] = toSpot(spot.way * wide * Math.sin(at), 0.35 * wide * Math.sin(2 * at), 0.08, walks);
+  return [spot.way * wide * turns * Math.cos(at) + x, 0.7 * wide * turns * Math.cos(2 * at) + y];
 }
 
 /** As it begins a shot it flies on a little, then hangs there or drifts round its foe the way it was flying (the engine's castDrift). */
@@ -534,16 +591,16 @@ function pbFarShare(f, near, far) {
 function pbHeightOfHunter(f) {
   if (!f.action && f.ai?.plan?.cat === 'phys' && pbStrikesSoon(f, 16)) return 0;
   const climb = Math.max(40, Math.min(85, 1.4 * f.bodyH));
-  return climb * pbFarShare(f, 45, 130) * (0.85 + 0.15 * Math.sin(f.b.tick * 0.035 + f.side * 2));
+  return climb * pbFarShare(f, 45, 130) * (0.85 + 0.15 * Math.sin(f.b.tick * 0.035 + pbPlaceOf(f) * 2));
 }
 /** It rises and sinks in long, gentle slopes. */
 function pbHeightOfGlider(f) {
-  return Math.max(28, Math.min(60, 0.9 * f.bodyH)) * pbFarShare(f, 45, 150) * (0.7 + 0.3 * Math.sin(f.b.tick * 0.017 + f.side * 2));
+  return Math.max(28, Math.min(60, 0.9 * f.bodyH)) * pbFarShare(f, 45, 150) * (0.7 + 0.3 * Math.sin(f.b.tick * 0.017 + pbPlaceOf(f) * 2));
 }
 /** By leaps, a second each: up on quick beats, then a longer fall with its wings folded. */
 function pbHeightOfSmallBird(f) {
   if (!f.action && pbStrikesSoon(f, 12)) return 0;
-  const leap = ((f.b.tick + f.side * 23) % 56) / 56,
+  const leap = ((f.b.tick + pbPlaceOf(f) * 23) % 56) / 56,
     up = leap < 0.4 ? leap / 0.4 : (1 - leap) / 0.6;
   return Math.max(12, 0.6 * f.bodyH) * up + 24 * pbFarShare(f, 40, 130);
 }
@@ -558,36 +615,38 @@ function pbHeightOfJet(f) {
 }
 /** Up and down all the time, by fits and starts. */
 function pbHeightOfBat(f) {
-  const at = f.b.tick + f.side * 37,
+  const at = f.b.tick + pbPlaceOf(f) * 37,
     flutters = 5 * Math.sin(at * 0.27) + 4 * Math.sin(at * 0.113 + 2);
   return flutters + (!f.action && pbStrikesSoon(f, 12) ? 0 : 20 * pbFarShare(f, 40, 130));
 }
 /** It bobs up with each beat of its wings, and wanders up and down besides. */
 function pbHeightOfButterfly(f) {
-  const at = f.b.tick + f.side * 37,
+  const at = f.b.tick + pbPlaceOf(f) * 37,
     bobs = Math.max(4, 0.16 * f.bodyH) * Math.abs(Math.sin(at * 0.12));
   return bobs + 7 * Math.sin(at * 0.031) + (!f.action && pbStrikesSoon(f, 12) ? 0 : 16 * pbFarShare(f, 40, 130));
 }
 /** Up and down in waves, in time with its curves, and up as its foe is far off. */
 function pbHeightOfSerpent(f) {
-  const waves = Math.max(7, Math.min(20, 0.22 * f.bodyH)) * Math.cos(pbWaveOfSerpent(f.b.tick + f.side * 37, f));
+  const waves = Math.max(7, Math.min(20, 0.22 * f.bodyH)) * Math.cos(pbWaveOfSerpent(f.b.tick + pbPlaceOf(f) * 37, f));
   return waves * (f.action ? 0.5 : 1) + (!f.action && pbStrikesSoon(f, 16) ? 0 : 34 * pbFarShare(f, 45, 140));
 }
 /** Up and down with its curves, higher as its foe is far off, and over the top in a somersault. */
 function pbHeightOfPlayful(f) {
-  const waves = Math.max(7, 0.3 * f.bodyH) * Math.sin((f.b.tick + f.side * 37) * 0.055),
+  const waves = Math.max(7, 0.3 * f.bodyH) * Math.sin((f.b.tick + pbPlaceOf(f) * 37) * 0.055),
     over = f.bodyH * Math.sin(Math.PI * (f.pbAir.roll || 0));
   return waves * (f.action ? 0.5 : 1) + over + (!f.action && pbStrikesSoon(f, 12) ? 0 : 24 * pbFarShare(f, 40, 130));
 }
 /** From one of three levels to another with every dart, and a slight bob. */
 function pbHeightOfDarter(f) {
   const level = f.action || pbStrikesSoon(f, 12) ? 0 : (f.pbAir.level || 0) * Math.max(8, 0.35 * f.bodyH);
-  return level + 1.5 * Math.sin(f.b.tick * 0.13 + f.side * 2);
+  return level + 1.5 * Math.sin(f.b.tick * 0.13 + pbPlaceOf(f) * 2);
 }
 /** Above its foe, looking down on it, and as good as still. */
 function pbHeightOfSolemn(f) {
   if (!f.action && f.ai?.plan?.cat === 'phys' && pbStrikesSoon(f, 20)) return 0;
-  return Math.max(14, Math.min(36, 0.5 * f.bodyH)) * pbFarShare(f, 45, 130) + 0.03 * f.bodyH * Math.sin(f.b.tick * 0.035 + f.side * 2);
+  return (
+    Math.max(14, Math.min(36, 0.5 * f.bodyH)) * pbFarShare(f, 45, 130) + 0.03 * f.bodyH * Math.sin(f.b.tick * 0.035 + pbPlaceOf(f) * 2)
+  );
 }
 /** On one of three levels: it goes to another where it stops. */
 function pbHeightOfMachine(f) {
@@ -595,7 +654,7 @@ function pbHeightOfMachine(f) {
 }
 /** It rises and sinks, a breath of four seconds. */
 function pbHeightOfDrifter(f) {
-  return Math.max(8, 0.4 * f.bodyH) * (0.6 + Math.sin(f.b.tick * 0.026 + f.side * 2)) * (f.action ? 0.6 : 1);
+  return Math.max(8, 0.4 * f.bodyH) * (0.6 + Math.sin(f.b.tick * 0.026 + pbPlaceOf(f) * 2)) * (f.action ? 0.6 : 1);
 }
 /** Up with each stroke, sinking until the next. */
 function pbHeightOfSwimmer(f) {
@@ -610,7 +669,7 @@ function pbHeightOfGhost(f) {
 }
 /** A slow heave of its whole weight; it gives way a little as it sets off. */
 function pbHeightOfGiant(f) {
-  return f.bodyH * (0.05 * Math.sin(f.b.tick * 0.03 + f.side * 2) - 0.03 * Math.min(1, pbFlightSpeed(f)));
+  return f.bodyH * (0.05 * Math.sin(f.b.tick * 0.03 + pbPlaceOf(f) * 2) - 0.03 * Math.min(1, pbFlightSpeed(f)));
 }
 
 /** How high a floater or a flier hangs in the air when nothing else moves it, px. */
@@ -657,12 +716,12 @@ function pbFlightStep(f, ticks) {
     was = air.z;
   if (f.fly9 || f.spec.soar)
     Object.assign(air, { z: f.z, vz: (f.z - air.z) / ticks }); // (the engine flies them: it only leans)
-  else if (f.hoverTarget != null || f.scripted || f.vz > 0)
+  else if (f.hoverTarget != null || f.scripted || f.vz > 0 || Math.abs(f.z - air.z) > PB_CARRIED)
     Object.assign(air, { z: f.z, vz: 0 }); // (a move or a scene has it in hand)
   else if (way.steady) air.z += pbWithin(z - air.z, way.steady * ticks);
   else {
     air.vz = (air.vz + (z - air.z) * way.pull * ticks) * Math.pow(way.keeps, ticks);
-    if (isSlow) air.vz = pbWithin(air.vz, 0.4);
+    if (isSlow) air.vz = pbWithin(air.vz, Math.max(0.4, 0.03 * (Math.abs(z - air.z) - PB_CARRIED))); // (from high up it comes down all the same)
     air.z = Math.max(0, air.z + air.vz * ticks);
   }
   if (way.steady) air.vz = air.z - was;
@@ -697,7 +756,7 @@ function pbLeanStep(f, air, way, ticks) {
   if (!leans) return;
   const isFree = !(f.spec.soar && f.z < 4) && !(f.stagger > 0) && !f.scripted && !(f.action && !f.actionIsMove),
     speed = isFree ? Math.hypot(air.vx, air.vy) : 0,
-    sway = f.scripted || f.status === 'slp' ? 0 : (leans.sway || 0) * Math.sin(f.b.tick * (leans.bank ? 0.09 : 0.041) + f.side * 2),
+    sway = f.scripted || f.status === 'slp' ? 0 : (leans.sway || 0) * Math.sin(f.b.tick * (leans.bank ? 0.09 : 0.041) + pbPlaceOf(f) * 2),
     glides = isFree && !f.action ? Math.min(1, speed / (1.2 * pbWalks(f))) : 0,
     soon = (share) => 1 - Math.pow(1 - share, ticks);
   let lean = 0;
