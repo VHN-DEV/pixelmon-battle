@@ -300,7 +300,7 @@ function pbFlyingOf(f) {
 function pbFlightPath(b, f, foe, vx, vy) {
   const way = f.pbAir && pbFlyingOf(f);
   if (!way || f.fly9 || f.ai.mode !== 'normal') return [vx, vy];
-  const steps = way.path(f, foe, vx, vy, way);
+  const steps = (pbTouchOf(f)?.path || way.path)(f, foe, vx, vy, way);
   if (way.isSudden) [f.mvx, f.mvy] = steps;
   return steps;
 }
@@ -629,7 +629,8 @@ function pbHeightAimedAt(f, way) {
   }
   const isAimedAt = !!foe.action && foe.actionIsMove && foe.opp === f,
     over = isAimedAt && foe.lastMove?.cat === 'phys' ? 0 : way.height(f);
-  return { z: Math.max(2, cruise + Math.min(over, Math.max(0, f.y - b.bounds.minY))), isSlow: isAimedAt }; // (not up over the stands)
+  const z = Math.max(2, cruise + Math.min(over, Math.max(0, f.y - b.bounds.minY))); // (not up over the stands)
+  return { z: pbTouchOf(f)?.height?.(f, z) ?? z, isSlow: isAimedAt };
 }
 
 /**
@@ -666,9 +667,11 @@ function pbFlightStep(f, ticks) {
   }
   if (way.steady) air.vz = air.z - was;
   if (air.leapt !== null) pbLeapStep(f, air, way, ticks);
-  if (way.rolls) pbRollStep(f, air, ticks);
+  if (air.drop) pbDropStep(f, air, ticks);
+  if (way.rolls && !pbTouchOf(f)?.isLow) pbRollStep(f, air, ticks);
   if (!f.action) Object.assign(air, { vx: f.mvx, vy: f.mvy });
   pbLeanStep(f, air, way, ticks);
+  pbShedStep(f, air);
   pbPoseStep(f, ticks);
 }
 

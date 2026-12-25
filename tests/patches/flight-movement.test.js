@@ -12,9 +12,9 @@ const E = new Function(
   'pbRunsTo',
   'v0',
   'Q0',
-  `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};
+  `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};${read('touches.js')};
   return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
-    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing };`,
+    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp };`,
 )(
   () => WALKS,
   () => null,
@@ -26,7 +26,7 @@ const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)
 
 /** Someone in the air with its foe 160 px off, in an arena without edges near. */
 function flier(dex, { floats = false, bodyH = 30 } = {}) {
-  const b = { tick: 0, phase: 'fight', W: 2000, H: 2000, bounds: { minX: 0, maxX: 2000, minY: 0, maxY: 2000 }, fx: { add() {} } };
+  const b = { tick: 0, phase: 'fight', W: 2000, H: 2000, bounds: { minX: 0, maxX: 2000, minY: 0, maxY: 2000 }, fx: { add() {} }, sfx() {} };
   let draws = 0;
   b.rng = { int: (low, high) => low + ((++draws * 7) % (high - low + 1)) };
   const opp = { x: 1160, y: 1000, z: 0, bodyH: 32, radius: 13, action: null };
@@ -51,6 +51,7 @@ function flier(dex, { floats = false, bodyH = 30 } = {}) {
     ai: { mode: 'normal', plan: null, nextAttack: 1e9 },
   };
   opp.opp = f;
+  b.fighters = [f, opp];
   return f;
 }
 
@@ -545,4 +546,133 @@ test('worn out it flies lower and wavers; asleep, one that floats hangs low and 
   const [well, worn, asleep] = [{}, { hp: 15 }, { status: 'slp' }].map(height);
   assert.ok(worn.z < 0.85 * well.z && Math.abs(worn.f.pbPose.turn) > 0);
   assert.ok(asleep.z < 0.5 * well.z);
+});
+
+// ---- the touches of single species (touches.js)
+
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const heights = (track) => track.map(({ z }) => z);
+
+test('Archeops runs up on the ground before it leaps, the others leap at once', () => {
+  const start = (dex) => Object.assign(flier(dex), { flies: true, z: 0, hp: 100, maxHp: 100 });
+  const ran = [];
+  const f = start('0567');
+  const track = fly(f, 70, () => ran.push(E.pbRunsUp(f)));
+  assert.ok(Math.max(...heights(track).slice(0, 30)) === 0 && ran.slice(2, 30).every(Boolean));
+  assert.ok(track[60].z > 0.8 * E.pbFlightHeight(f) && !E.pbRunsUp(f));
+  assert.ok(Math.hypot(track[29].x - track[0].x, track[29].y - track[0].y) > 20, 'it does not run on the spot');
+  const other = start('0373');
+  fly(other, 5);
+  assert.equal(E.pbRunsUp(other), false);
+});
+
+test('Scyther stays low and Flittle hardly leaves the ground; Scyther rises to strike', () => {
+  const scyther = flier('0123');
+  const low = mean(heights(fly(scyther, 300).slice(100)));
+  assert.ok(low < 0.4 * E.pbFlightHeight(scyther), `${low}`);
+  Object.assign(scyther.ai, { plan: {}, nextAttack: scyther.b.tick + 10 });
+  assert.ok(fly(scyther, 14).at(-1).z > low + 2);
+  assert.ok(Math.max(...heights(fly(flier('0955', { floats: true, bodyH: 18 }), 300).slice(100))) < 6);
+});
+
+test('Pelipper skims the water and flies as others do over land', () => {
+  const height = (isOver) => mean(heights(fly(Object.assign(flier('0279'), { pbIsOverWater: isOver }), 400).slice(200)));
+  assert.ok(height(true) < 8 && height(false) > 14, `${height(true)} ${height(false)}`);
+});
+
+test('Vibrava flies in short hops: every two seconds it is down for a moment, but not while its strike is due', () => {
+  const down = (plan) =>
+    fly(Object.assign(flier('0329'), { ai: { mode: 'normal', plan, nextAttack: 0 } }), 600).filter(({ z }) => z < 4).length / 600;
+  assert.ok(down(null) > 0.1 && down(null) < 0.35, `${down(null)}`);
+  assert.equal(down({}), 0);
+});
+
+test('Volbeat and Illumise on one side fly the same figure, mirrored', () => {
+  const [volbeat, illumise] = [flier('0313', { bodyH: 20 }), flier('0314', { bodyH: 20 })];
+  for (const f of [volbeat, illumise]) fly(f, 1);
+  volbeat.b.fighters = [volbeat, volbeat.opp, illumise];
+  illumise.b = volbeat.b;
+  volbeat.b.tick = 100;
+  const across = [];
+  for (; volbeat.b.tick < 300; volbeat.b.tick++) across.push([volbeat, illumise].map((f) => E.pbFlightPath(f.b, f, f.opp, 0, 0.5)));
+  const settled = across.slice(20);
+  const mirrored = settled.filter(([[a], [b]]) => Math.abs(a + b) < 0.05).length / settled.length;
+  assert.ok(mirrored > 0.9, `${mirrored}`);
+  assert.ok(spread(settled.map(([[x]]) => x)) > WALKS);
+});
+
+test('Minior drops to the ground as it means to flee, lies there a moment, rises, and does not do it again at once; not under attack', () => {
+  const flee = (foeStrikes) => {
+    const f = flier('0774', { floats: true, bodyH: 14 });
+    fly(f, 100);
+    if (foeStrikes) Object.assign(f.opp, { action: {}, actionIsMove: true });
+    const track = [];
+    for (let i = 0; i < 300; i++) {
+      f.b.tick++;
+      const [vx, vy] = E.pbFlightPath(f.b, f, f.opp, -WALKS, 0);
+      Object.assign(f, { mvx: vx, mvy: vy });
+      E.pbFlightStep(f, 1);
+      f.z += (f.pbAir.z - f.z) * 0.1;
+      track.push(f.z);
+    }
+    return track;
+  };
+  const track = flee(false);
+  const [first, last] = [track.indexOf(0), track.lastIndexOf(0)];
+  assert.ok(first > 0 && first < 40 && last - first > 20 && last - first < 45, `${first} ${last}`);
+  assert.ok(track.at(-1) > 8);
+  assert.ok(!flee(true).includes(0));
+});
+
+test('Sigilyph goes round its foe the same way about, whichever way the engine would have it', () => {
+  const f = flier('0561', { bodyH: 40 });
+  const about = [];
+  for (let i = 0; i < 900; i++) {
+    const { x, y } = f;
+    fly(f, 1, () => {}, i % 200 < 100 ? WALKS : -WALKS);
+    about.push(turnTo(Math.atan2(y - f.opp.y, x - f.opp.x), Math.atan2(f.y - f.opp.y, f.x - f.opp.x)));
+  }
+  const settled = about.slice(120).filter((turn) => Math.abs(turn) > 1e-3);
+  assert.ok(
+    settled.filter((turn) => turn > 0).length / settled.length > 0.95 || settled.filter((turn) => turn < 0).length / settled.length > 0.95,
+  );
+});
+
+test('a gust thins Gastly for a moment and swings it harder than another blow', () => {
+  const blown = (fx) => {
+    const f = Object.assign(flier('0092', { floats: true }), { hp: 100, maxHp: 100 });
+    fly(f, 60);
+    E.pbRocks(f, { frac: 0.4, kbAng: 0, fx });
+    const poses = [];
+    for (let i = 0; i < 200; i++) {
+      fly(f, 1);
+      poses.push({ ...f.pbPose });
+    }
+    return poses;
+  };
+  const [gust, blow] = [blown('wind'), blown('ice')];
+  assert.ok(gust[2].fade > 0.4 && gust[2].fade > blow[2].fade);
+  assert.deepEqual([gust.at(-1).fade, gust.at(-1).turn], [blow.at(-1).fade, blow.at(-1).turn]);
+  const most = (poses) => Math.max(...poses.map(({ turn }) => Math.abs(turn)));
+  assert.ok(most(gust) > 1.3 * most(blow), `${most(gust)} ${most(blow)}`);
+});
+
+test('what they shed is shed in flight only, and only by them', () => {
+  const shed = (dex, action = null) => {
+    const f = flier(dex, { floats: true });
+    let count = 0;
+    Object.assign(f.b, { addLight() {}, fx: { add: () => count++ } });
+    f.afterimage = () => count++;
+    fly(f, 100);
+    f.action = action;
+    count = 0;
+    for (let i = 0; i < 100; i++) {
+      f.b.tick++;
+      f.mvx = 2 * WALKS;
+      E.pbFlightStep(f, 1);
+    }
+    return count;
+  };
+  for (const dex of ['0338', '0291', '0785', '0488', '0637', '0313', '0314']) assert.ok(shed(dex) > 10 && !shed(dex, {}), dex);
+  assert.equal(shed('0337'), 0);
 });

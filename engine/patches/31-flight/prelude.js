@@ -145,6 +145,7 @@ function pbAddHover({ dex, anims }) {
  * pbWings: how far through a turn it is, in beats; it goes on from there after a move.
  */
 function pbFly(fighter, moving) {
+  if (pbRunsUp(fighter)) return void fighter.ensure('Walk', { loop: true, speed: 2 });
   pbAddHover(fighter.sp);
   const beat = pbByDex(PB_WINGBEATS, fighter.sp.dex);
   const { pbAir: air, pbWings = 0, pbLift = 0 } = fighter;

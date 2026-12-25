@@ -54,11 +54,11 @@ var PB_FLIGHT_STYLES = new Map(
     // Rayquaza, Tynamo, Eelektrik, Eelektross, Giratina's Origin Forme, Therian Thundurus
     serpent: [384, 602, 603, 604, '0487o', '0487-0001', '0487-0003', '0642-0001'],
     // Bees and dragonflies: Beedrill, Scyther, Ledyba, Ledian, Yanma, Ninjask, Volbeat, Illumise, Vibrava, Combee, Vespiquen, Yanmega,
-    // Vikavolt, Cutiefly, Ribombee, Naganadel
-    darter: [15, 123, 165, 166, 193, 291, 313, 314, 329, 415, 416, 469, 738, 742, 743, 804],
+    // Vikavolt, Cutiefly, Ribombee, Naganadel, Escavalier, Flapple
+    darter: [15, 123, 165, 166, 193, 291, 313, 314, 329, 415, 416, 469, 589, 738, 742, 743, 804, 841],
     // Machines, magnets and stones: Magnemite, Magneton, Porygon, Unown, Porygon2, Lunatone, Solrock, Baltoy, Claydol, Glalie, Beldum,
     // Metang, Bronzor, Bronzong, Magnezone, Porygon-Z, Klink, Klang, Klinklang, Cryogonal, Minior, Cosmoem, Kartana, Sandy Shocks, Iron
-    // Moth, Rotom in a machine
+    // Moth, Rotom in a machine, Carbink, Glimmet, Glimmora
     machine: [
       81,
       82,
@@ -80,9 +80,12 @@ var PB_FLIGHT_STYLES = new Map(
       600,
       601,
       615,
+      703,
       774,
       790,
       798,
+      969,
+      970,
       989,
       994,
       '0479-0001',
@@ -98,10 +101,10 @@ var PB_FLIGHT_STYLES = new Map(
     // Cosmog, Poipole, Flittle, Scream Tail
     playful: [151, 251, 385, 479, 480, 481, 482, 492, 494, 648, 707, 785, 789, 803, 955, 985],
     // On the wind: Gastly, Koffing, Weezing, Hoppip, Skiploom, Jumpluff, Castform, Chimecho, Drifloon, Drifblim, Chingling, Carnivine,
-    // Eternal Floette, Comfey
-    drifter: [92, 109, 110, 187, 188, 189, 351, 358, 425, 426, 433, 455, 670, 764],
-    // Swimming through the air: Mantine, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu
-    swimmer: [226, 458, 592, 593, 793, 1004],
+    // Eternal Floette, Comfey, Munna, Cottonee, Whimsicott, Flabébé, Floette, Florges
+    drifter: [92, 109, 110, 187, 188, 189, 351, 358, 425, 426, 433, 455, 517, 546, 547, 669, 670, 671, 764],
+    // Swimming through the air: Mantine, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu, Tadbulb
+    swimmer: [226, 458, 592, 593, 793, 938, 1004],
     // Haunter, Misdreavus, Shedinja, Shuppet, Duskull, Mismagius, Dusknoir, Froslass, Darkrai, Yamask, Lampent, Chandelure, Honedge,
     // Doublade, Aegislash, Phantump, Sinistea, Polteageist, Dreepy, Flutter Mane, Poltchageist, Sinistcha, Pecharunt
     ghost: [93, 200, 292, 353, 355, 429, 477, 478, 491, 562, 608, 609, 679, 680, 681, 708, 854, 855, 885, 987, 1012, 1013, 1025],

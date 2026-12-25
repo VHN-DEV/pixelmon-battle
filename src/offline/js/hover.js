@@ -11,14 +11,16 @@ const FLOATERS = new Set([
   // ghosts and spirits
   92, 93, 200, 429, 353, 355, 477, 425, 478, 562, 592, 593, 608, 609, 679, 680, 681, 708, 854, 855, 885, 886, 1012, 1013,
   // gas, magnets, machines and stones
-  81, 82, 462, 109, 110, 137, 233, 474, 343, 344, 337, 338, 374, 375, 436, 437, 479, 599, 600, 601, 602, 603, 604, 707, 774, 989,
+  81, 82, 462, 109, 110, 137, 233, 474, 343, 344, 337, 338, 374, 375, 436, 437, 479, 599, 600, 601, 602, 603, 604, 703, 707, 774, 969, 970, 989,
   // psychic and mythical floaters
   150, 151, 201, 251, 358, 433, 362, 292, 455, 385, 386, 480, 481, 482, 488, 491, 494, 577, 578, 579, 720, 785, 786, 787,
   788, 789, 790, 793, 798, 800, 803, 804, 890, 898, 955,
   // legendaries and a Paradox that Scarlet and Violet float over water: Diancie, Regidrago, Scream Tail, Chi-Yu, Pecharunt
   719, 895, 985, 1004, 1025,
+  // on the wind and in the air by their own power: Munna, Cottonee, Whimsicott, Flabébé, Floette, Florges, Tadbulb
+  517, 546, 547, 669, 670, 671, 938,
   // always on the wing
-  12, 15, 49, 269, 313, 314, 329, 742, 743, 873,
+  12, 15, 49, 269, 313, 314, 329, 742, 743, 873, 589, 841,
 ]);
 
 /** Single forms that float when the species' other forms stand: Giratina's Origin Forme, Meloetta's Aria Forme. */

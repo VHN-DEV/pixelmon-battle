@@ -529,6 +529,7 @@ class BattleField {
   updateDepth(f, traits, state) {
     const kind = this.grid.at(f.x, f.y), onSurface = f.z <= AIRBORNE_Z;
     const inWater = onSurface && kind === GROUND.WATER, inLava = onSurface && kind === GROUND.LAVA && state.floundering;
+    f.pbIsOverWater = kind === GROUND.WATER; // (Pelipper skims it: engine patch 31-flight)
     let target = 0;
     if (state.dive || this.below?.isOn) target = f.bodyH * DIVE_DEPTH_OF_BODY;
     else if (inWater && !traits.runs && !(traits.flies && !traits.swims && !state.floundering))   // (a flier skims over it)

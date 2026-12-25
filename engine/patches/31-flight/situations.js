@@ -58,8 +58,10 @@ function pbPoseStep(f, ticks) {
   if (f.pbDodge && f.b.tick - f.pbDodge.tick < 2) pbDodgePose(f, pose, way);
   if (f.pbRock) pbRockPose(f, pose, way.reels, ticks);
   if (f.pbFall) pbFallPose(f, pose, way.falls);
-  if (f.pbAir?.leapt && f.pbAir.leapt < PB_LEAP.crouches) {
-    const low = 0.2 * Math.sin((Math.PI * f.pbAir.leapt) / PB_LEAP.crouches);
+  if (f.pbThinUntil > f.b.tick) pose.fade = Math.max(pose.fade, (0.5 * (f.pbThinUntil - f.b.tick)) / 70); // (touches.js: gas, blown off)
+  const crouched = f.pbAir?.leapt - (pbTouchOf(f)?.runsUp || 0);
+  if (crouched > 0 && crouched < PB_LEAP.crouches) {
+    const low = 0.2 * Math.sin((Math.PI * crouched) / PB_LEAP.crouches);
     pose.high -= low;
     pose.wide += low * 0.6;
   }
@@ -132,9 +134,9 @@ function pbDodgeUnseen(f, pose, at, side, swell) {
 // ---- reeling
 
 /** A blow has hit it (edits.js). A beam hits every few ticks: those hardly count, and never start over a harder one. */
-function pbRocks(f, { frac = 1, stream, kbAng = 0 }) {
+function pbRocks(f, { frac = 1, stream, kbAng = 0, fx }) {
   if (!f.pbAir || f.frozen > 0) return;
-  const hard = (stream ? 0.3 : 1) * Math.min(1, 0.5 + frac),
+  const hard = (stream ? 0.3 : 1) * Math.min(1, 0.5 + frac) * pbBlownAbout(f, { fx, kbAng }),
     { reels } = pbSituationOf(f),
     left = f.pbRock ? f.pbRock.hard * Math.exp(-f.pbRock.at / reels.dies) : 0;
   if (left >= hard) return;
@@ -195,22 +197,30 @@ function pbFallPose(f, pose, { turns = 0, tips = 0.9, rocks, circles = 0, waits 
 
 // ---- taking off
 
-/** One with wings gathers itself on the ground, then leaps up on hard beats of its wings; air.leapt: ticks since it began. */
+/** One with wings gathers itself on the ground, or runs up first, then leaps up on hard beats of its wings; air.leapt: ticks since it
+ *  began. */
 function pbLeapStep(f, air, way, ticks) {
-  const was = air.leapt;
-  air.leapt = was + ticks < PB_LEAP.lasts ? was + ticks : null;
-  if (was < PB_LEAP.crouches) {
-    Object.assign(air, { z: Math.min(2, f.z), vz: 0 });
-    if (air.leapt < PB_LEAP.crouches) return;
+  const was = air.leapt,
+    runs = pbTouchOf(f)?.runsUp || 0,
+    leaps = runs + PB_LEAP.crouches;
+  air.leapt = was + ticks < runs + PB_LEAP.lasts ? was + ticks : null;
+  if (was < leaps) {
+    Object.assign(air, { z: 0, vz: 0 });
+    f.z = 0;
+    if (was < runs && f.b.tick % 5 === 0) Q0(f.b, f.x, f.y, 2, 1.1);
+    if (air.leapt < leaps) return;
     air.vz = (1.1 * pbCruiseHeight(f) * (1 - way.keeps)) / way.keeps;
     Q0(f.b, f.x, f.y, 6, 1.5);
   }
   f.z = air.z; // (the engine would ease it up, like a lift)
 }
 
+/** Whether it is still running up to take off. */
+const pbRunsUp = ({ spec, pbAir: air }) => !!air && air.leapt !== null && air.leapt < (pbTouchOf({ spec })?.runsUp || 0);
+
 /** Out of its ball it is in the air at once (patch 37): one that flies, unless it was knocked down or is asleep, and one that floats. */
 function pbTakesWing(f) {
   if (f.spec.hover) f.z = f.spec.hover;
-  if (!f.flies || f.status === 'slp' || f.frozen > 0 || f.b.tick < (f.pbUpAt || 0)) return;
+  if (!f.flies || pbTouchOf(f)?.runsUp || f.status === 'slp' || f.frozen > 0 || f.b.tick < (f.pbUpAt || 0)) return;
   Object.assign(f, { flying: true, falling: false, flyT: f.b.rng.int(...PB_FLY_TICKS), z: pbFlightHeight(f), pbWings: 0 });
 }

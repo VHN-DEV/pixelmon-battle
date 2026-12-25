@@ -8,7 +8,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const { pbFlies, pbFlightClock, pbFlightHeight, pbShadowShare, PB_FLY_TICKS, PB_WINGBEATS, pbByDex, pbAddHover, pbFly, pbBob, pbPoseFor } = new Function(
-  `${read('engine/patches/29-stand-in-poses/prelude.js')};${read('engine/patches/31-flight/prelude.js')};
+  `${read('engine/patches/29-stand-in-poses/prelude.js')};${read('engine/patches/31-flight/prelude.js')};const pbRunsUp = () => false;
   return { pbFlies, pbFlightClock, pbFlightHeight, pbShadowShare, PB_FLY_TICKS, PB_WINGBEATS, pbByDex, pbAddHover, pbFly, pbBob, pbPoseFor };`,
 )();
 const species = [...JSON.parse(read('public/roster.json')), ...Object.values(JSON.parse(read('public/adventure/species.json')))].filter((mon) => !mon.skinOf);

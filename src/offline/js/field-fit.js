@@ -26,7 +26,7 @@ const WATER_HATERS = new Set([76, 185, 438]);
  *  and it walks on lava as Fire types do. */
 const LAND_MAKERS = new Set([383]);
 /** Not Flying types, but the games fly them over water: Jigglypuff, Geodude, Gengar, Mewtwo, Heracross, Metagross, Latios, Dialga, Giratina, Zekrom, Lunala, Malamar… */
-const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 150, 174, 182, 205, 214, 334, 376, 380, 381, 402, 476, 483, 484, 487, 493, 546, 547, 643, 644, 648, 669, 670, 671, 686, 687, 703, 719,
+const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 150, 174, 182, 205, 214, 334, 376, 380, 381, 402, 476, 483, 484, 487, 493, 517, 546, 547, 589, 643, 644, 648, 669, 670, 671, 686, 687, 703, 719,
   724, 791, 792, 841, 868, 895, 938, 965, 966, 969, 970, 985, 1004, 1008, 1016, 1025]);
 /** Flying types that cannot fly: Doduo, Dodrio, Natu, Archen, Vullaby; and Galarian Zapdos, which runs (its form's sprite id). */
 const FLIGHTLESS = new Set([84, 85, 177, 566, 629]);

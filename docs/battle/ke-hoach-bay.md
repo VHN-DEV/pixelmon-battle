@@ -1,8 +1,8 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 7** (đủ mười bảy kiểu, và các tình huống ở mục 7). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 8** (đủ mười bảy kiểu, các tình huống ở mục 7, nét riêng ở mục 5 và mười hai loài ở mục 6). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
-Phạm vi: 221 loài (286 dạng) đang ở trên không, và 12 loài đang bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
+Phạm vi: 221 loài (286 dạng) ở trên không từ trước, và 12 loài từng bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
 ## 1. Vì sao bây giờ trông như bị treo
 
@@ -79,7 +79,7 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 
 ## 4. Từng loài thuộc kiểu nào
 
-Đã kiểm bằng máy: đủ 221 loài, không loài nào thiếu hay nằm ở hai kiểu. Skin theo loài gốc.
+Đã kiểm bằng máy: đủ 221 loài, không loài nào thiếu hay nằm ở hai kiểu. Skin theo loài gốc. Bảng chưa kể mười hai loài cho lên không ở mục 6.
 
 | Kiểu | Loài |
 |---|---|
@@ -105,27 +105,27 @@ Tổng các hàng lớn hơn 221 vì tám loài có các dạng thuộc nhiều 
 
 ## 5. Nét riêng của từng loài
 
-Chỉ làm khi Pokédex tả rõ. Không vẽ sheet mới.
+Chỉ làm khi Pokédex tả rõ. Không vẽ sheet mới. Khai báo theo số Pokédex ở `PB_TOUCHES` trong `engine/patches/31-flight/touches.js`: loài nào cần đường bay, độ cao hay vệt để lại khác kiểu của nó thì thêm một dòng.
 
 | Loài | Nét riêng |
 |---|---|
-| Archeops | Phải chạy lấy đà mới cất cánh |
-| Scyther | Hiếm khi dang cánh: bay sát đất, chỉ bật lên khi lao tới |
-| Vibrava | Cánh chưa lớn, mỗi lần chỉ bay được quãng ngắn |
+| Archeops | Phải chạy lấy đà mới cất cánh (nửa giây, có bụi chân); ra bóng thì đứng dưới đất |
+| Scyther | Hiếm khi dang cánh: bay sát đất, chỉ bật lên khi sắp ra đòn |
+| Vibrava | Cánh chưa lớn, mỗi lần chỉ bay được quãng ngắn: cứ hai giây lại đáp nửa giây |
 | Pelipper | Trên sân nước thì lướt sát mặt nước |
-| Baltoy | Xoay tròn suốt lúc di chuyển (lần lượt qua tám hướng nhìn) |
-| Solrock | Xoay quanh tâm, sáng lên khi xoay |
-| Klink, Klang, Klinklang | Vẫn quay bánh răng như sheet, bay thẳng băng |
+| Baltoy | Xoay tròn suốt lúc di chuyển: sheet của nó đã vẽ sẵn, không thêm gì |
+| Solrock | Xoay quanh tâm (sheet đã vẽ sẵn), sáng lên khi di chuyển |
+| Klink, Klang, Klinklang | Vẫn quay bánh răng như sheet, bay thẳng băng (kiểu 10 đã có) |
 | Ninjask, Tapu Koko | Lúc phóng để lại bóng mờ, mắt khó theo |
 | Cresselia | Để lại vệt sáng phía sau |
 | Volcarona | Rắc vảy lửa khi bay |
 | Volbeat, Illumise | Bay thành hình; hai con cùng phe thì vẽ chung một hình |
 | Gastly | Gió mạnh thổi dạt đi, khói loãng ra (chỉ là hình) |
 | Flittle | Ngón chân chỉ cách đất hơn 1 cm: hạ thấp hẳn, không để ở độ cao chung |
-| Minior | Định bỏ chạy thì rơi bịch xuống đất, rồi mới nổi lên lại |
-| Sigilyph | Luôn bay theo một vòng cố định |
+| Minior | Định bỏ chạy thì rơi bịch xuống đất, nằm nửa giây rồi mới nổi lên lại; nhiều nhất tám giây một lần, không làm khi đang bị nhắm đánh |
+| Sigilyph | Luôn bay theo một vòng cố định quanh đối thủ, chỉ rời vòng khi ra đòn |
 
-## 6. Loài đang xếp sai
+## 6. Loài từng xếp sai
 
 Danh sách của Serebii về Scarlet và Violet ghi "Fly" khi qua mặt nước. Lơ lửng chỉ là hình: luật trúng chiêu hệ Đất không đổi.
 
