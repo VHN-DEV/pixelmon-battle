@@ -17,17 +17,21 @@ var PB_ARENA_OBJECTS = ['cave', 'champ', 'castle', 'lumiose', 'indigo', 'cerulea
  */
 function pbOpenDistortionWorld(battle) {
   let was = { theme: battle.theme, trainerArena: battle.trainerArena, bounds: battle.bounds, ground: battle.ground, decals: battle.decals,
-    light: GE0, landscape: F0.landscape, crates: battle.props.crates, objects: {} };
+    light: GE0, landscape: F0.landscape, crates: battle.props.crates, puddles: battle.pbPuddles, W: battle.W, H: battle.H, objects: {} };
   for (let name of PB_ARENA_OBJECTS) if (battle[name]) { was.objects[name] = battle[name]; battle[name] = null; }
-  battle.props.crates = [];   // (the Stadium's wooden crates stay in the real world)
+  battle.props.crates = [], battle.pbPuddles = [];   // (what stands and lies on the arena stays in the real world)
   Object.assign(battle, { theme: 'distortionworld', trainerArena: true });   // (the engine's list has it among the trainers' arenas)
   battle.pbLayArena();
   return () => {
     battle.distortionworld = null;
     Object.assign(battle, { theme: was.theme, trainerArena: was.trainerArena });
     battle.props.crates = was.crates;
+    battle.pbPuddles = was.puddles;
     Object.assign(battle, was.objects);
-    if (F0.landscape !== was.landscape) return battle.pbLayArena();   // (the phone was turned in the world: its floor built anew, the new way)
+    if (F0.landscape !== was.landscape) {   // (the phone was turned in the world: its floor built anew, the new way)
+      for (let spot of [...was.crates, ...(was.puddles || [])]) Object.assign(spot, pbTurnedSpot(spot, was, battle, was.landscape));
+      return battle.pbLayArena();
+    }
     Object.assign(battle, { bounds: was.bounds, ground: was.ground, decals: was.decals });
     Xw1(was.light);
   };

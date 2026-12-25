@@ -11,10 +11,10 @@ const prelude = fs.readFileSync(path.join(__dirname, '../../engine/patches/36-di
 
 test('the world takes the place of the arena, and the arena comes back as it was', () => {
   const lights = [], layout = { landscape: true };
-  // (the engine's globals the prelude reads: the layout, the light setter and the light now)
-  const open = new Function('F0', 'Xw1', 'GE0', prelude + '; return pbOpenDistortionWorld;')(layout, l => lights.push(l), 0.55);
+  // (the engine's globals the prelude reads: the layout, the light setter and the light now; and how patch 28 turns a spot)
+  const open = new Function('F0', 'Xw1', 'GE0', 'pbTurnedSpot', prelude + '; return pbOpenDistortionWorld;')(layout, l => lights.push(l), 0.55, ({ x }) => ({ x: x + 1 }));
   let laid = 0;
-  const ground = {}, crates = [{}];
+  const ground = {}, crates = [{ x: 5 }];
   const battle = { theme: 'lumiconf', trainerArena: false, bounds: { minX: 1 }, ground, decals: [], lumiconf: { spook() {} }, props: { crates },
     pbLayArena() { laid++; this.ground = this.theme === 'distortionworld' ? 'violet' : 'relaid'; if (this.theme === 'distortionworld') this.distortionworld = {}; } };
   const close = open(battle);
@@ -34,7 +34,7 @@ test('the world takes the place of the arena, and the arena comes back as it was
   assert.strictEqual(laid, 3);
   assert.strictEqual(battle.theme, 'lumiconf');
   assert.strictEqual(battle.ground, 'relaid');
-  assert.ok(battle.lumiconf && battle.props.crates === crates);
+  assert.ok(battle.lumiconf && battle.props.crates === crates && crates[0].x === 6, 'they turn with it, once');
 });
 
 const load = () => import(pathToFileURL(path.join(__dirname, '../../src/offline/js/distortion-world.js')).href);

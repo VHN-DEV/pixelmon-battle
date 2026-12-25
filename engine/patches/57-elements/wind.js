@@ -191,7 +191,7 @@ class PbGale {
         const behind = ripple.speed * age - k * k * 0.3, // (a crest: its ends hang back)
           px = Math.round(x + ux * behind - uy * k * 2),
           py = Math.round(y + (uy * behind + ux * k * 2) * 0.8);
-        if (b.pbFlood?.holds(px, py) || b.sootoisle?.isWater(px, py)) ctx.fillRect(px, py, 2, 1.5);
+        if (b.pbFlood?.holds(px, py) || pbPuddleAt(b, px, py) || b.sootoisle?.isWater(px, py)) ctx.fillRect(px, py, 2, 1.5);
       }
     }
   }

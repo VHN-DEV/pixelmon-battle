@@ -18,6 +18,7 @@
  */
 function pbReachGround(b, x, y, radius, type, part = 1) {
   if (type !== 'water') b.pbFlood?.touch(x, y, radius, type, part);
+  for (const puddle of b.pbPuddles || []) puddle.touch(x, y, radius, type, part);
   pbSoakFloor(b, x, y, radius, type, part);
   pbReachCrates(b, x, y, radius, type, part);
   pbReachPlants(b, x, y, radius, type, part);

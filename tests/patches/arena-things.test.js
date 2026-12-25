@@ -1,13 +1,14 @@
 // The things that stand on the arenas (engine patch 82-arena-things) in the engine, in headless Chrome: they stand on firm ground, off the
 // places Pokémon come out at; rocks crack and break, hot ones in water; ice melts to a puddle and rides on Surf; trees are felled, burn
-// down or are doused, freeze and shatter; whoever is small walks round them, a giant walks them down.
+// down or are doused, freeze and shatter; whoever is small walks round them, a giant walks them down. Puddles boil off, fill up, freeze and
+// thaw, carry electricity, and turn with the arena.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { setUpDuels } = require('../browser/duels');
 const { startTestServer } = require('../browser/test-server');
 
-const ARENAS = ['route103', 'ilexshrine', 'stevencave', 'shamouti', 'volcaniccrater', 'mtsilver', 'icefall'];
+const ARENAS = ['route103', 'forestclearing', 'ilexshrine', 'stevencave', 'shamouti', 'volcaniccrater', 'mtsilver', 'icefall'];
 
 /** In the page: battleOn(arena, key, names, seed), a battle on that arena in which nobody acts on their own, and what the checks do with it. */
 async function setUpThings(arenas) {
@@ -178,6 +179,33 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
         return { small: await walk('pikachu'), giant: await walk('wailord') };`);
       assert.ok(small.stands && small.near > 12, JSON.stringify(small));
       assert.equal(giant.stands, false);
+    });
+
+    await t.test('a puddle boils off by as much as the fire is big, fills up again, freezes and thaws', async () => {
+      const { full, small, big, dry, filled, frozen, thawed } = await inPage(`
+        const lie = async () => { const set = await battleOn('forestclearing'), [puddle] = set.b.pbPuddles; for (const f of set.b.fighters) f.x = 20; set.b.props.crates = []; set.b.weather = null; const wet = () => { puddle.settle(0, puddle.since.length); let cells = 0; for (let y = -30; y <= 30; y++) for (let x = -60; x <= 60; x++) cells += puddle.holds(puddle.x + x, puddle.y + y); return cells; }; return { ...set, puddle, wet }; };
+        const a = await lie(), full = a.wet(); a.puddle.touch(a.puddle.x, a.puddle.y, 8, 'fire'); a.run(200); const small = a.wet();
+        for (let n = 0; n < 4; n++) a.puddle.touch(a.puddle.x, a.puddle.y, 34, 'fire'); const big = a.wet(); a.run(1100); const dry = a.puddle.boiled.reduce((most, one) => Math.max(most, one), 0);
+        for (let n = 0; n < 30; n++) a.puddle.touch(a.puddle.x, a.puddle.y, 30, 'water'); const filled = a.wet();
+        const b = await lie(); for (let n = 0; n < 3; n++) b.puddle.touch(b.puddle.x, b.puddle.y, 44, 'ice'); const frozen = b.wet(); b.run(1300); const thawed = b.wet();
+        return { full, small, big, dry, filled, frozen, thawed };`);
+      assert.ok(full > 300 && small < full && small > full / 2, `${full}, a small flame leaves ${small}`);
+      assert.ok(big === 0 && dry > 200, `a blaze ${big}, dried by ${dry}`);
+      assert.equal(filled, full);
+      assert.ok(frozen < full / 10 && thawed > full * 0.6, `frozen ${frozen}, thawed ${thawed}`);
+    });
+
+    await t.test('electricity strikes harder who stands in a puddle; Surf leaves it, and it turns with the arena', async () => {
+      const { ratio, isWetAfterSurf, turned, beyond } = await inPage(`
+        const shock = async (isIn) => { const set = await battleOn('forestclearing', 'pikachu', ['Thunderbolt']), { b, user, foe, things } = set, [puddle] = b.pbPuddles; b.props.crates = []; b.pbPuddles = [puddle]; Object.assign(user, { x: b.W / 2 - 90, y: b.H / 2 }); Object.assign(foe, { x: b.W / 2 + 58, y: b.H / 2 }); Object.assign(puddle, { x: foe.x, y: foe.y + (isIn ? 0 : 70) }); user.face(0); const hp = foe.hp; set.use('Thunderbolt'); return hp - foe.hp; };
+        const surf = await battleOn('forestclearing', 'lapras', ['Surf']), [puddle] = surf.b.pbPuddles; surf.use('Surf'); surf.run(1200); const isWetAfterSurf = puddle.holds(puddle.x, puddle.y);
+        const { b } = surf, was = { x: puddle.x / b.W, y: puddle.y / b.H }; b.pbTurnArena(); surf.run(30);
+        const beyond = async () => { const { b, run } = await battleOn('forestclearing'), at = () => b.pbPuddles.concat(b.props.crates).map(({ x, y }) => [x / b.W, y / b.H]), was = at(), close = b.pbOpenDistortionWorld(); run(5); const inside = at().length; b.pbTurnArena(); run(5); close(); run(5); return { inside, off: Math.max(...at().map(([x, y], n) => Math.max(Math.abs(x - was[n][1]), Math.abs(y - 1 + was[n][0])))) }; };
+        return { ratio: (await shock(true)) / (await shock(false)), isWetAfterSurf, turned: [puddle.x / b.W - was.y, puddle.y / b.H - (1 - was.x), b.pbPuddles.length], beyond: await beyond() };`);
+      assert.ok(ratio > 1.15 && ratio < 1.35, String(ratio));
+      assert.ok(isWetAfterSurf);
+      assert.ok(Math.abs(turned[0]) < 0.01 && Math.abs(turned[1]) < 0.01 && turned[2] === 2, String(turned));
+      assert.ok(beyond.inside === 0 && beyond.off < 0.01, `in Giratina's world, and back: ${JSON.stringify(beyond)}`);
     });
     assert.deepEqual(page.pageErrors, []);
   } finally {

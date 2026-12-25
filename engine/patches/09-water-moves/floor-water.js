@@ -313,14 +313,14 @@ const PB_FREEZES = 1;
 class PbFlood {
   /**
    * @param {object} b the engine's battle
-   * @param {{ x0: number, y0: number, w: number, h: number }} arena  the stretch the wave runs over (pbFieldRound)
+   * @param {{ x0: number, y0: number, w: number, h: number, cell?: number }} arena  the stretch the wave runs over (pbFieldRound); how large its cells are, battle units
    */
   constructor(b, arena) {
     const { x0, y0, w, h } = arena;
     Object.assign(this, {
       b,
       arena,
-      cell: Math.max(2, Math.round(Math.hypot(w, h) / 400)),
+      cell: arena.cell || Math.max(2, Math.round(Math.hypot(w, h) / 400)),
       rings: [],
       drops: [],
       steps: new Map(),
@@ -494,8 +494,9 @@ class PbFlood {
     while (drops.length && b.tick - drops[0].at > PB_DROPS.life) drops.shift();
     if (this.sky?.kind !== kind) this.sky = { kind, at: b.tick, isHeard: false };
     if (kind === 'rain' || (kind === 'sun' && b.tick % PB_SUN_STEAMS === 0)) {
-      const [w, h] = [floor.x1 - floor.x0, floor.y1 - floor.y0];
-      for (let n = 0; n < (PB_DROPS.many * w * h) / 1e4; n++) {
+      const [w, h] = [floor.x1 - floor.x0, floor.y1 - floor.y0],
+        tries = Math.floor((PB_DROPS.many * w * h) / 1e4 + pbCellHash(b.tick, Math.round(x0), 20)); // (less than one a tick on a small puddle)
+      for (let n = 0; n < tries; n++) {
         const [x, y] = [floor.x0 + w * pbCellHash(b.tick, n, 21), floor.y0 + h * pbCellHash(b.tick, n, 22)];
         if (!this.holds(x, y)) continue;
         if (kind === 'rain')

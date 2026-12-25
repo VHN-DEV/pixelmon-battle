@@ -40,7 +40,7 @@ const PB_SHOCK_SPARKS = [
 /** Whether water lies at a spot, not ice: where a wave has run only its puddles count (patch 09), elsewhere all that is wet enough (mud.js). */
 function pbWaterAt(b, x, y) {
   const { pbFlood: flood, pbSoak: soak } = b;
-  if (pbLakeAt(b, x, y) || pbPoolAt(b, x, y)) return true;
+  if (pbLakeAt(b, x, y) || pbPoolAt(b, x, y) || pbPuddleAt(b, x, y)) return true;
   return flood?.covers(x, y) ? flood.holds(x, y) : (soak?.at(x, y) || 0) >= PB_SHOCK.soaked;
 }
 

@@ -255,7 +255,7 @@ class PbIceWave {
     if (t > PB_WAVE_FROST.spreads || t % 3) return;
     for (const side of [-1, 1]) {
       const { x, y } = pos(S.ice.across + (side * half * t) / PB_WAVE_FROST.spreads / 2, S.s - 20);
-      b.pbFlood?.touch(x, y, 44, 'ice');
+      for (const water of [b.pbFlood, ...(b.pbPuddles || [])]) water?.touch(x, y, 44, 'ice');
     }
   }
 

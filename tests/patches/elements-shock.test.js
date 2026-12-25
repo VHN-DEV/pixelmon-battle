@@ -11,6 +11,7 @@ const ENGINE = {
   pbCellHash: () => 0.5,
   pbLakeAt: (b, x, y) => !!b.pbLakeAt?.(x, y),
   pbPoolAt: () => false,
+  pbPuddleAt: () => false,
   aAt: (f) => !f.flies && !(f.z > 10),
 };
 const { pbShockWater, pbShockMisses, pbReachesDivers, pbWetShock, pbWetTempts, PB_SHOCK } = new Function(

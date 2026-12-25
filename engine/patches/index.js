@@ -625,8 +625,8 @@ module.exports = [
   },
   {
     name: '82-arena-things',
-    summary: 'Rocks, blocks of ice, trees, pines, bushes and tall grass stand on the arenas out in the open and on the Grass, Ice and Lava fields, and moves act on them: they crack and shatter, glow, melt, catch fire, freeze, bend in the wind, are felled.',
-    prelude: ['pictures.js', 'states.js', 'debris.js', 'things.js', 'grass.js'].map((file) => fileOf('82-arena-things', file)),
+    summary: 'Rocks, blocks of ice, trees, pines, bushes and tall grass stand on the arenas out in the open and on the Grass, Ice and Lava fields, puddles lie there, and moves act on them: they crack and shatter, glow, melt, catch fire, freeze, bend in the wind, are felled, boil off.',
+    prelude: ['pictures.js', 'states.js', 'debris.js', 'things.js', 'grass.js', 'puddles.js'].map((file) => fileOf('82-arena-things', file)),
     edits: require('./82-arena-things/edits'),
   },
   {

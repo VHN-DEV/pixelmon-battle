@@ -20,6 +20,8 @@ const PB_THINGS = {
   bush: { types: ['grass'], half: 9, high: 20, tough: 45, wide: 15, isPlant: true, lights: 16, burns: 230, isLow: true },
   /** loud: of its catching fire, where there are many. */
   grass: { types: ['grass'], half: 9, high: 13, tough: 22, wide: 0, isPlant: true, lights: 7, burns: 120, isLow: true, loud: 0.15 },
+  /** (No thing that stands: puddles.js.) */
+  puddle: { half: 24, isLow: true },
 };
 
 const PB_BLOWS = {
@@ -494,6 +496,7 @@ const PB_CHIPS = {
 class PbStump {
   constructor(thing) {
     const { b, picture, burnt, seed, isLow } = thing,
+      { theme } = b,
       { wide, foot, wood } = picture,
       cut = foot - 9,
       inks = new Uint32Array(wood.inks);
@@ -509,7 +512,7 @@ class PbStump {
       layer: 'depth',
       owner: 'arena',
       y: () => thing.y - 4,
-      draw: (ctx) => ctx.drawImage(canvas, Math.round(thing.x - wide / 2), Math.round(thing.y - foot)),
+      draw: (ctx) => b.theme === theme && ctx.drawImage(canvas, Math.round(thing.x - wide / 2), Math.round(thing.y - foot)), // (not in Giratina's world)
       update() {},
     });
   }
@@ -522,6 +525,7 @@ function pbStrikeThings(b, user, target, { type, power, cat, name }, part = 1) {
   if (!power || !user || !target) return;
   const [least, share, most] = PB_BLOWS.reach,
     radius = Math.min(most, least + power / share);
+  for (const puddle of b.pbPuddles || []) puddle.splash(target, power * part);
   for (const thing of b.props.crates) {
     if (!thing.alive || !thing.struck) continue;
     // what these do, PbThing.touch and blown do
@@ -564,15 +568,15 @@ function pbBlowThings(gale, t, isDraught) {
 /** What stands on the arenas out in the open, by the engine's key: [kind, look, how many on the smallest]. Halls and marked courts stay clear. */
 // prettier-ignore
 const PB_ARENA_THINGS = {
-  route103: [['tree', 'summer', 2], ['bush', 'summer', 2], ['rock', 'stone', 1], ['grass', 'summer', 2]],
-  route30: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2]],
-  ilexshrine: [['tree', 'forest', 3], ['bush', 'forest', 2], ['grass', 'forest', 2]],
-  forestclearing: [['tree', 'summer', 2], ['bush', 'summer', 1], ['rock', 'stone', 1], ['grass', 'summer', 1]],
+  route103: [['tree', 'summer', 2], ['bush', 'summer', 2], ['rock', 'stone', 1], ['grass', 'summer', 2], ['puddle', '', 1]],
+  route30: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2], ['puddle', '', 2]],
+  ilexshrine: [['tree', 'forest', 3], ['bush', 'forest', 2], ['grass', 'forest', 2], ['puddle', '', 1]],
+  forestclearing: [['tree', 'summer', 2], ['bush', 'summer', 1], ['rock', 'stone', 1], ['grass', 'summer', 1], ['puddle', '', 2]],
   belltower: [['tree', 'autumn', 2], ['bush', 'autumn', 2], ['grass', 'autumn', 2]],
   celadon55: [['bush', 'summer', 4]],
-  stevencave: [['rock', 'stone', 3]],
-  cerulean: [['rock', 'stone', 2]],
-  dragonsden: [['rock', 'stone', 3]],
+  stevencave: [['rock', 'stone', 3], ['puddle', '', 2]],
+  cerulean: [['rock', 'stone', 2], ['puddle', '', 2]],
+  dragonsden: [['rock', 'stone', 3], ['puddle', '', 2]],
   unownruins: [['rock', 'soil', 2]],
   cyllage: [['rock', 'soil', 3]],
   lavaridge: [['rock', 'soil', 3]],
@@ -582,9 +586,9 @@ const PB_ARENA_THINGS = {
   ceriseisland: [['rock', 'hot', 3]],
   volcaniccrater: [['rock', 'hot', 3]],
   mtchimney: [['rock', 'hot', 3]],
-  mtsilver: [['pine', 'pine', 2], ['rock', 'snow', 1], ['ice', 'ice', 1]],
+  mtsilver: [['pine', 'pine', 2], ['rock', 'snow', 1], ['ice', 'ice', 1], ['puddle', '', 1]],
   mtsilver2: [['pine', 'pine', 1], ['rock', 'snow', 2]],
-  snowpyramid: [['pine', 'pine', 2], ['rock', 'snow', 1], ['ice', 'ice', 1]],
+  snowpyramid: [['pine', 'pine', 2], ['rock', 'snow', 1], ['ice', 'ice', 1], ['puddle', '', 1]],
   snowbelle: [['ice', 'ice', 3]],
   icefall: [['ice', 'ice', 3], ['rock', 'snow', 1]],
   frozenrink: [['ice', 'ice', 3]],
@@ -592,7 +596,7 @@ const PB_ARENA_THINGS = {
 /** The battle fields' (src/offline/js/field.js lays them; the Rock field has its own boulders). */
 // prettier-ignore
 const PB_FIELD_THINGS = {
-  grass: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2]],
+  grass: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2], ['puddle', '', 1]],
   ice: [['ice', 'ice', 3]],
   lava: [['rock', 'hot', 2]],
 };
@@ -618,6 +622,7 @@ function pbStrewThings(b, recipe, seed) {
     spawns = (b.teams || []).map(({ spawn }) => spawn).filter(Boolean),
     things = [];
   let placed = 0;
+  while (!pbLayTiles()); // (the puddles' floor, patch 09)
   recipe.forEach(([kind, look, count], n) => {
     for (let k = 0, set = 0; set < Math.round(count * size) && k < PB_STREWN.tries; k++) {
       // by turns in each quarter, so that neither side has more of them (where there is no room left in one, anywhere)
@@ -628,15 +633,20 @@ function pbStrewThings(b, recipe, seed) {
         y = PB_STREWN.edge + (H - 1.5 * PB_STREWN.edge) * shareOf(2, quarter >> 1),
         across = Math.abs((isLand ? y / H : x / W) - 0.5),
         { half, isPlant, isLow } = PB_THINGS[kind],
-        isFree = (spot, far) => Math.hypot(spot.x - x, spot.y - y) > far;
+        isFree = (spot, far) => Math.hypot(spot.x - x, spot.y - y) > far,
+        [least, more] = PB_PUDDLE.wide,
+        broad = kind === 'puddle' ? (least + more * pbCellHash(k, n, seed + 3)) * size : 0;
       if (across < PB_STREWN.middle && (!isLow || !isFree({ x: W / 2, y: H / 2 }, PB_STREWN.spawns))) continue;
-      if (!spawns.every((spot) => isFree(spot, PB_STREWN.spawns)) || !things.every((thing) => isFree(thing, PB_STREWN.apart))) continue;
+      if (!spawns.every((spot) => isFree(spot, PB_STREWN.spawns)) || !things.every((thing) => isFree(thing, PB_STREWN.apart + broad / 2)))
+        continue;
+      if (broad && Math.min(x, W - x, 2 * y, 2 * (H - y)) < broad + PB_PUDDLE.edge) continue;
       // it needs firm ground under and about it, and a plant some where plants grow
       const isGround = (atX, atY) => pbFloorAt(b, atX, atY) && !(isPlant && pbGrowthOf(b) && !pbGrowsAt(b, atX, atY)),
         rim = half + 8;
       if (![-rim, 0, rim].every((dx) => [-10, 0, 8].every((dy) => isGround(x + dx, y + dy)))) continue;
       const own = (seed * 31 + n * 7 + k) % 9973;
-      if (kind !== 'grass') things.push(new PbThing(b, kind, look, { x: Math.round(x), y: Math.round(y) }, own));
+      if (broad) things.push(new PbPuddle(b, { x: Math.round(x), y: Math.round(y) }, broad, own));
+      else if (kind !== 'grass') things.push(new PbThing(b, kind, look, { x: Math.round(x), y: Math.round(y) }, own));
       else
         PB_GRASS.rows.forEach((many, row) => {
           for (let i = 0; i < many; i++) {
@@ -650,7 +660,8 @@ function pbStrewThings(b, recipe, seed) {
       placed++;
     }
   });
-  b.props.crates = [...b.props.crates.filter((crate) => !crate.kind), ...things];
+  b.pbPuddles = things.filter((thing) => thing instanceof PbPuddle);
+  b.props.crates = [...b.props.crates.filter((crate) => !crate.kind), ...things.filter((thing) => thing.kind)];
 }
 
 /** Called for each battle that is made (createBattle); battle.pbStrewField, once a battle field is laid (field.js): its floor is another one. */
@@ -662,8 +673,11 @@ function pbStrewArena(b, seed) {
   b.visual({
     layer: 'ground',
     owner: 'arena',
-    draw() {},
+    draw(ctx) {
+      if (b.pbIs3DView !== true) for (const puddle of b.pbPuddles || []) puddle.draw(ctx);
+    },
     update() {
+      for (const puddle of b.pbPuddles || []) puddle.tick();
       for (const thing of b.props.crates) if (thing.alive && thing.kind) thing.tick();
     },
   });
