@@ -617,4 +617,10 @@ module.exports = [
     prelude: [fileOf('80-lively-pace', 'prelude.js')],
     edits: require('./80-lively-pace/edits'),
   },
+  {
+    name: '81-lugia-fins',
+    summary: "The plates on Lugia's back light up while it uses a move, from its tail up to its neck, then pulsing, brightest with Aeroblast; Shadow Lugia's violet, shiny Lugia's red.",
+    prelude: [fileOf('81-lugia-fins', 'prelude.js')],
+    edits: require('./81-lugia-fins/edits'),
+  },
 ];
