@@ -17,7 +17,7 @@ module.exports = [
   },
   // The way it moves through the air (movement.js): where the engine steps the ones it leads, once a tick for all, and in a move
   { find: 'P=p*x,z=g*x,', replace: '[P,z]=pbFlightPath(e,a,s,p*x,g*x),' },
-  { find: 'physics(e=1){let s=this.b;', replace: 'physics(e=1){let s=this.b;(this.flies||this.spec.hover)&&pbFlightStep(this,e);' },
+  { find: 'physics(e=1){let s=this.b;', replace: 'physics(e=1){let s=this.b;(this.flies||this.spec.hover||this.spec.soar)&&pbFlightStep(this,e);' },
   {
     find: 'this.castDrift&&!this.fainted&&e9t(e,this),',
     replace: 'this.pbAir?pbFliesOn(e,this):this.castDrift&&!this.fainted&&e9t(e,this),',

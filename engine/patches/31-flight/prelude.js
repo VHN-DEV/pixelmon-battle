@@ -147,13 +147,14 @@ function pbAddHover({ dex, anims }) {
 function pbFly(fighter, moving) {
   pbAddHover(fighter.sp);
   const beat = pbByDex(PB_WINGBEATS, fighter.sp.dex);
+  const { pbAir: air, pbWings = 0, pbLift = 0 } = fighter;
   if (!beat) {
-    fighter.ensure('Hover', { loop: true, speed: moving ? 1.2 : 0.8 });
+    const flaps = air && pbFlyingOf(fighter)?.flaps;
+    fighter.ensure('Hover', { loop: true, speed: flaps ? (air.vz > 0 ? flaps.up : flaps.down) : moving ? 1.2 : 0.8 });
     return;
   }
-  const { pbAir: air, pbWings = 0, pbLift = 0 } = fighter;
   const clock = pbWings % PB_FLIGHT_STAGES[3];
-  const at = air ? pbWingsByClimb(air.vz, clock) : clock;
+  const at = air ? pbWingsByClimb(fighter, clock) : clock;
   const stage = PB_FLIGHT_STAGES.findIndex((end) => at < end);
   const from = PB_FLIGHT_STAGES[stage - 1] || 0;
   const gliding = stage % 2 === 1;

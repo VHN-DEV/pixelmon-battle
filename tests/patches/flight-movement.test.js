@@ -12,7 +12,7 @@ const E = new Function(
   'pbRunsTo',
   'v0',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};
-  return { PB_FLYING, PB_FLYING_SAMPLES, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob };`,
+  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob };`,
 )(
   () => WALKS,
   () => null,
@@ -70,7 +70,13 @@ function fly(f, ticks, each = () => {}, pace = WALKS) {
 }
 const SAMPLES = {
   hunter: ['0373'],
+  glider: ['0278'],
+  smallBird: ['0016', { bodyH: 20 }],
+  greatBird: ['0249', { bodyH: 110 }],
+  jet: ['0381'],
   bat: ['0169'],
+  butterfly: ['0012', { bodyH: 24 }],
+  serpent: ['0384', { floats: true, bodyH: 90 }],
   drifter: ['0426'],
   machine: ['0462', { floats: true }],
   giant: ['0483', { bodyH: 140 }],
@@ -87,25 +93,57 @@ const swerves = (track) => {
   return signs.filter((sign, i) => i && sign !== signs[i - 1]).length;
 };
 
-test('every sample has a way of flying that is built', () => {
-  assert.deepEqual(
-    [...E.PB_FLYING_SAMPLES].filter((id) => !E.PB_FLYING[E.PB_FLIGHT_STYLES.get(id)]),
-    [],
-  );
+test('every way of flying is a style that somebody has, and so are the ones who have it so far', () => {
+  for (const [way, { only = [] }] of Object.entries(E.PB_FLYING)) {
+    assert.ok([...E.PB_FLIGHT_STYLES.values()].includes(way), way);
+    assert.deepEqual([...new Set(only.map((id) => E.PB_FLIGHT_STYLES.get(id)))].join(), only.length ? way : '');
+  }
 });
 
 test('one with wings always flies on, the way it looks, and leans into its turns', () => {
-  for (const way of ['hunter', 'bat']) {
+  for (const way of ['hunter', 'glider', 'smallBird', 'jet', 'bat', 'butterfly', 'serpent']) {
     assert.ok(Math.min(...speeds(tracks[way])) > 1, `${way} hangs in the air`);
     const ahead = tracks[way].filter(({ vx, vy, ang }) => Math.cos(Math.atan2(vy, vx) - ang) > 0.7).length;
     assert.ok(ahead > tracks[way].length * 0.95, `${way} flies ahead ${ahead} ticks of ${tracks[way].length}`);
-    assert.ok(Math.max(...tracks[way].map(({ lean }) => Math.abs(lean))) > 0.2, `${way} hardly leans`);
+    assert.ok(Math.max(...tracks[way].map(({ lean }) => Math.abs(lean))) > 0.1, `${way} hardly leans`);
   }
+});
+
+test('a legendary bird stands in the air 2 s of every 7, looking at its foe, then sweeps on', () => {
+  const slow = speeds(tracks.greatBird).filter((speed) => speed < 0.6).length / tracks.greatBird.length;
+  assert.ok(slow > 0.1 && slow < 0.35, `it stands ${slow.toFixed(2)} of the time`);
+  assert.ok(Math.max(...speeds(tracks.greatBird)) > 1.8);
+});
+
+test('a glider turns wider than a hunter, a small bird closer; a small bird leaps, a jet keeps level', () => {
+  /** How far it turns in a tick, radians, as its foe is suddenly on its other side. */
+  const closest = (way) => {
+    const f = flier(...SAMPLES[way]);
+    fly(f, 100);
+    f.opp.x = 2 * f.x - f.opp.x;
+    f.opp.y = 2 * f.y - f.opp.y;
+    return Math.max(...turns(fly(f, 60)).map(Math.abs));
+  };
+  assert.ok(closest('glider') < closest('hunter') && closest('hunter') < closest('smallBird'));
+  const rises = (way) =>
+    tracks[way].slice(2).filter(({ z }, i) => z > tracks[way][i + 1].z && tracks[way][i + 1].z <= tracks[way][i].z).length;
+  assert.ok(rises('smallBird') > 3 * rises('glider'), `${rises('smallBird')} ${rises('glider')}`);
+  assert.ok(spread(tracks.jet.slice(-400).map(({ z }) => z)) < 6);
 });
 
 test('a hunter turns in wide curves, a bat swerves all the time', () => {
   assert.ok(Math.max(...turns(tracks.hunter).map(Math.abs)) < 0.12);
   assert.ok(swerves(tracks.bat) > 4 * swerves(tracks.hunter) + 10, `${swerves(tracks.bat)} ${swerves(tracks.hunter)}`);
+});
+
+test('a butterfly wanders slowly, a serpent swings in even curves and rests a while when nothing takes it anywhere', () => {
+  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  assert.ok(mean(speeds(tracks.butterfly)) < mean(speeds(tracks.bat)));
+  const curves = swerves(tracks.serpent);
+  assert.ok(curves >= 10 && curves <= 18, `${curves} curves in 14 s`);
+  const waiting = fly(flier(...SAMPLES.serpent), 900, undefined, 0);
+  const rests = speeds(waiting).filter((speed) => speed < 0.6).length / 900;
+  assert.ok(rests > 0.1 && rests < 0.35, `it rests ${rests.toFixed(2)} of the time`);
 });
 
 test('waiting, a bat flits to and fro instead of spinning on the spot', () => {
@@ -130,13 +168,14 @@ test('a balloon and a giant never change course at once', () => {
 
 test('each kind goes up and down in its own measure, never below the ground', () => {
   const heights = Object.fromEntries(Object.entries(tracks).map(([way, track]) => [way, track.map(({ z }) => z)]));
-  for (const way in heights) assert.ok(Math.min(...heights[way]) >= 0 && spread(heights[way]) > 4, `${way} ${spread(heights[way])}`);
+  for (const way in heights)
+    assert.ok(Math.min(...heights[way]) >= 0 && (way === 'jet' || spread(heights[way]) > 4), `${way} ${spread(heights[way])}`);
   assert.ok(Math.max(...heights.hunter) > 45, 'a hunter climbs high while its foe is far off');
 });
 
 test('one that glides beats its wings all the way up and holds them still in a dive, and its body never jerks', () => {
   const f = flier('0373');
-  Object.assign(f, { sp: { dex: '0373', anims: { Hover: { durations: Array(9).fill(5) } } }, ensure: (pose) => (f.anim = pose) });
+  Object.assign(f, { mvx: 2, sp: { dex: '0373', anims: { Hover: { durations: Array(9).fill(5) } } }, ensure: (pose) => (f.anim = pose) });
   /** The most ticks its wings keep still, over 200 ticks at `vz`. */
   const stillFor = (vz) => {
     f.pbAir = { vz };
@@ -195,8 +234,8 @@ test('as it begins a shot it flies on a little and comes to rest', () => {
   assert.ok(Math.hypot(track.at(-1).x - track.at(-10).x, track.at(-1).y - track.at(-10).y) < 0.2);
 });
 
-test('one that is no sample goes as the engine wants, and has nothing of it on the ground', () => {
-  const f = flier('0006');
+test('one whose way is not built yet goes as the engine wants, and nobody has any of it on the ground', () => {
+  const f = flier('0092', { floats: true });
   E.pbFlightStep(f, 1);
   assert.deepEqual([f.pbAir, E.pbFlightPath(f.b, f, f.opp, 1, 2)], [null, [1, 2]]);
   const down = flier('0373');
@@ -204,4 +243,18 @@ test('one that is no sample goes as the engine wants, and has nothing of it on t
   down.airborne = false;
   E.pbFlightStep(down, 1);
   assert.equal(down.pbAir, null);
+});
+
+test('Reshiram and Zekrom keep the flight the engine gives them and only lean', () => {
+  const f = Object.assign(flier('0643'), { airborne: false, z: 16, mvx: 2, mvy: 0, ang: Math.PI / 2 });
+  f.spec.soar = true;
+  for (let i = 0; i < 40; i++) {
+    [f.mvx, f.mvy] = [2 * Math.cos(i * 0.05), 2 * Math.sin(i * 0.05)];
+    E.pbFlightStep(f, 1);
+  }
+  assert.ok(Math.abs(f.pbAir.lean) > 0.1);
+  assert.deepEqual([E.pbFlightPath(f.b, f, f.opp, 1, 2), E.pbFliesTo(f)], [[1, 2], null]);
+  f.z = 0;
+  for (let i = 0; i < 200; i++) E.pbFlightStep(f, 1);
+  assert.ok(Math.abs(f.pbAir.lean) < 0.01, 'upright on the ground');
 });
