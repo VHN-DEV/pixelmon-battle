@@ -45,7 +45,7 @@ function pbHeatCrate(b, crate, heat) {
   crate.heat = Math.min(PB_CRATE.hottest, (crate.heat || 0) + heat);
   if (!crate.burning && crate.heat >= (crate.lights ?? PB_CRATE.lights) * pbWeatherNow(b).lights) {
     Object.assign(crate, { burning: true, lit: b.tick });
-    b.sfx('flame_start', 0.6, crate.x, 0.9);
+    b.sfx('flame_start', crate.loud ?? 0.6, crate.x, 0.9);
   }
   pbWatchCrates(b);
 }

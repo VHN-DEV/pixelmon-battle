@@ -1981,11 +1981,13 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   const thingCards = new Map();
   function updateThings(crates) {
     for (const [thing, { mesh }] of thingCards) mesh.visible = thing.alive && crates.includes(thing);
-    for (const thing of crates) {
+    for (const [index, thing] of crates.entries()) {
       if (!thing.kind || !thing.alive) continue;
       let card = thingCards.get(thing);
-      card || thingCards.set(thing, (card = makeCard(thing.picture.wide + 56, thing.picture.high + 40, 14)));
-      card.draw(thing.x, thing.y, (context) => thing.draw(context));
+      const isNew = !card,
+        beside = thing.isLow ? 24 : 56; // (room for it to bend, and for its flames)
+      card || thingCards.set(thing, (card = makeCard(thing.picture.wide + beside, thing.picture.high + 40, 14)));
+      if (isNew || (battle.frame + index) % 3 === 0) card.draw(thing.x, thing.y, (context) => thing.draw(context)); // (by turns: there may be 60)
       faceCamera(card.mesh);
     }
   }

@@ -41,7 +41,7 @@ export const FIELDS = {
     icon: '🌿',
     color: '#6ccf5a',
     help:
-      'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa. Cây và bụi cây trên sân cũng cháy, đóng băng, bị đánh đổ.',
+      'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa. Cây, bụi cây và cỏ cao trên sân cũng cháy, đóng băng, bị đánh đổ.',
   },
   // the water arena: two fields, the grass field's rules on a pitch, then the water field's in a pool under it (pool-change.js); bigger than
   // the others: Pokémon of every size have room there

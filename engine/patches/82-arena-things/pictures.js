@@ -392,3 +392,50 @@ function pbPaintBush(seed, tones) {
   pbPaintLeaves(picture, seed, clumps, pbInks[tones]);
   return picture;
 }
+
+/** A tuft of tall grass: blades that part and droop at their tips. What fire or a blow leaves of it (wood) is stubble. */
+function pbPaintGrass(seed, tones) {
+  const picture = pbBlank(28, 19, 16),
+    { wide, foot, inks, parts } = picture,
+    inkOf = pbInks[tones],
+    mid = wide / 2,
+    chance = (k) => pbCellHash(k, 11, seed),
+    BLADES = 11,
+    BEHIND = 5,
+    dot = (x, y, tone, part) => {
+      const i = Math.round(y) * wide + Math.round(x);
+      if (x < 0 || x > wide - 1 || y < 0) return;
+      inks[i] = inkOf[Math.max(0, Math.min(5, Math.round(tone)))];
+      parts[i] = part;
+    },
+    /** It stands on a round spot: at its sides, and at its back, its blades come out of the floor higher up. */
+    floorAt = (x) => foot - 3.2 * ((x - mid) / 9) ** 2;
+  // the stubble: the feet of the blades, cut slantwise
+  for (const [row, half] of [8, 9, 7].entries())
+    for (let x = mid - half + (row & 1); x < mid + half; x += 2) {
+      const tall = 2 + Math.floor(3 * chance(x + 60 + row * 30));
+      for (let n = 0; n < tall; n++)
+        dot(x + (n > 2 ? 1 : 0), floorAt(x) - 4 + 2 * row - n, n === tall - 1 ? 3.4 : n ? 1.6 : 0.6, PB_PART.wood);
+    }
+  picture.wood = { inks: inks.slice(), parts: parts.slice() };
+  for (let n = 0; n < BLADES; n++) {
+    // the ones behind first: they are longer; from the sides to the middle, each leaning outwards
+    const isBehind = n < BEHIND,
+      many = isBehind ? BEHIND : BLADES - BEHIND,
+      k = isBehind ? n : n - BEHIND,
+      out = ((k % 2 ? 1 : -1) * (many - k - (k % 2 ? 0 : 1) + 0.4 * chance(n))) / many,
+      from = mid + 8 * out,
+      tall = (isBehind ? 12.5 : 9.5) + 3 * chance(n + 20) - 2.5 * Math.abs(out),
+      droop = 5 * out + 3 * (chance(n + 40) - 0.5),
+      part = PB_PART.facet + n;
+    for (let up = 0; up <= tall; up += 0.5) {
+      const share = up / tall,
+        x = from + droop * share ** 2,
+        y = floorAt(from) - (isBehind ? 2 : 0) - up + Math.max(0, share - 0.75) * Math.abs(droop) * 1.4,
+        tone = (isBehind ? 0.3 : 0.8) + 4 * share ** 0.8 - 0.6 * Math.max(0, out);
+      if (share < 0.7) dot(x + 1, y, tone - 1.1, part); // its shaded side
+      dot(x, y, tone, part);
+    }
+  }
+  return picture;
+}

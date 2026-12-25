@@ -87,7 +87,7 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
         const at = ({ kind, x, y }) => [kind, x, y].join(), was = things.map(at);
         run(45);
         out[arena + ' ' + seed] = { count: things.length, isSame: was.join() === again.map(at).join(), stand: things.filter((thing) => thing.alive).length,
-          near: Math.min(...things.flatMap((thing, n) => [...b.teams.map(({ spawn }) => spawn), ...things.slice(n + 1)].map((spot) => Math.hypot(spot.x - thing.x, spot.y - thing.y)))) };
+          near: Math.min(...things.filter((thing) => thing.kind !== 'grass').flatMap((thing, n, big) => [...b.teams.map(({ spawn }) => spawn), ...big.slice(n + 1)].map((spot) => Math.hypot(spot.x - thing.x, spot.y - thing.y)))) };
       } return out;`);
       for (const [arena, { count, isSame, stand, near }] of Object.entries(arenas)) {
         assert.ok(count >= 2 && isSame, `${arena}: ${count}`);
@@ -147,6 +147,28 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
       assert.ok(lean > 0.4 && bare > 0.1, `${lean}, ${bare}`);
       assert.deepEqual(rock, { lean: 0, bare: 0 });
     });
+
+    await t.test(
+      'tall grass gives way to who walks through it, a wind bends it, a blow mows it, fire eats its way through it',
+      async () => {
+        const { walked, wind, mown, burnt } = await inPage(`
+        const patchIn = async (key, names) => { const set = await battleOn('route103', key, names), { b, user, foe } = set, tufts = set.things.filter((thing) => thing.kind === 'grass').slice(0, 13);
+          const [x, y] = ['x', 'y'].map((k) => tufts.reduce((sum, tuft) => sum + tuft[k], 0) / tufts.length);
+          b.props.crates = tufts; for (const tuft of tufts) Object.assign(tuft, { x: tuft.x - x + b.W / 2 + 60, y: tuft.y - y + b.H / 2 });
+          Object.assign(user, { x: b.W / 2 - 90, y: b.H / 2 }); Object.assign(foe, { x: b.W / 2 + 60, y: b.H / 2 }); user.face(0);
+          return { ...set, tufts, standing: () => tufts.filter((tuft) => tuft.alive).length }; };
+        const walk = await patchIn('eevee'), [tuft] = walk.tufts, steps = [];
+        for (let n = -20; n <= 20; n++) { Object.assign(walk.user, { x: tuft.x + n, y: tuft.y, z: 0 }); tuft.meet(walk.user); steps.push(tuft.lean?.x || 0); }
+        const blow = await patchIn('pidgeot', ['Hurricane']); blow.use('Hurricane');
+        const mow = await patchIn('scyther', ['X-Scissor']); mow.use('X-Scissor');
+        const burn = await patchIn('charizard', ['Flamethrower']); Object.assign(burn.tufts[0], { heat: 90, burning: true, lit: burn.b.tick }); burn.foe.x = 40; burn.run(600);
+        return { walked: { all: walk.standing(), least: Math.min(...steps), most: Math.max(...steps) }, wind: blow.standing(), mown: mow.standing(), burnt: burn.standing() };`);
+        assert.ok(walked.all === 13 && walked.least < -0.5 && walked.most > 0.5, JSON.stringify(walked));
+        assert.equal(wind, 13);
+        assert.ok(mown < 6, `${mown} left`);
+        assert.equal(burnt, 0, 'from one tuft the fire takes them all');
+      },
+    );
 
     await t.test('a small Pokémon walks round a rock, a giant walks it down', async () => {
       const { small, giant } = await inPage(`

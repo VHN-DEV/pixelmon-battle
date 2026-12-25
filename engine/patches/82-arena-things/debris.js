@@ -44,7 +44,7 @@ class PbDebris {
         vz: force * (0.7 + 1.9 * chance(4)),
         turn: 0,
         spin: 0.36 * (chance(5) - 0.5) * (0.4 + force),
-        until: b.tick + PB_DEBRIS.lies + 60 * chance(6),
+        until: b.tick + PB_DEBRIS.lies * (thing.isLow ? 0.4 : 1) + 60 * chance(6),
       });
     }
   }

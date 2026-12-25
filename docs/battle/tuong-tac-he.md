@@ -138,6 +138,7 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - **Lửa**: đốt cây từ phía lửa tới, cây cháy thành than trong 4 đến 9 giây và làm cháy cỏ quanh đó, nước dập được. Đá bị nung thì đỏ lên; gặp nước hay băng lúc còn nóng thì bốc hơi, nứt, có khi vỡ. Băng tan nhỏ dần rồi để lại vũng nước, nắng gắt cũng làm nó tan; chiêu Băng vá nó lại.
 - **Băng** phủ sương giá lên cây, không làm cây gãy; cây đã đông cứng thì đòn sau dễ làm vỡ tan gấp hơn hai lần. **Sét** làm cây bén lửa. **Gió** làm cây nghiêng và cuốn lá đi. **Surf** cuốn khối băng theo rồi đập vỡ, còn đá và cây thì đứng vững.
 - Cây đổ về phía bị đánh, để lại gốc; vật đã hỏng thì không mọc lại trong trận.
+- **Cỏ cao** (`grass.js`) mọc thành vạt trên 5 sân cỏ và rừng cùng sân cỏ: che chân Pokémon đứng trong đó, rẽ và rạp xuống khi có con đi qua, rạp theo gió. Đòn đánh phạt nó còn gốc rạ, lửa ăn lan từ khóm này sang khóm khác tới hết vạt, bị đóng băng thì vỡ vụn. Chỉ là hình, không cản đường, không giúp né đòn.
 - Máy đi vòng qua vật thể, không bị kẹt; trận dài như trước (đo 18 trận có và không có vật thể).
 - Góc nhìn 3D cho mỗi vật một tấm thẻ phẳng. Trận trong Adventure chạy engine gốc nên không có.
 

@@ -1,5 +1,5 @@
-// Engine patch 82-arena-things: rocks, blocks of ice, trees, pines and bushes stand on the arenas out in the open, and moves act on them
-// (docs/battle/tuong-tac-he.md, step 13).
+// Engine patch 82-arena-things: rocks, blocks of ice, trees, pines, bushes and tall grass (grass.js) stand on the arenas out in the open,
+// and moves act on them (docs/battle/tuong-tac-he.md, step 13).
 //
 // They stand among the engine's crates (battle.props.crates), so all that finds a crate finds them: blows, whoever runs or is thrown
 // into them, Surf, winds, fires on the floor, the arena that turns. What a blow does goes by the type chart, a rock being of type Rock,
@@ -18,6 +18,8 @@ const PB_THINGS = {
   tree: { types: ['grass'], half: 5, high: 64, tough: 150, wide: 21, isPlant: true, lights: 26, burns: 520 },
   pine: { types: ['grass'], half: 5, high: 68, tough: 140, wide: 18, isPlant: true, lights: 22, burns: 460 },
   bush: { types: ['grass'], half: 9, high: 20, tough: 45, wide: 15, isPlant: true, lights: 16, burns: 230, isLow: true },
+  /** loud: of its catching fire, where there are many. */
+  grass: { types: ['grass'], half: 9, high: 13, tough: 22, wide: 0, isPlant: true, lights: 7, burns: 120, isLow: true, loud: 0.15 },
 };
 
 const PB_BLOWS = {
@@ -32,6 +34,8 @@ const PB_BLOWS = {
   tramples: 1.7,
   /** What is frozen, or hot and suddenly cooled, breaks so much more easily. */
   frozen: 2.2,
+  /** Winds that cut. */
+  mows: new Set(['Air Cutter', 'Razor Wind']),
   quench: 90,
 };
 const PB_ROCK_HEAT = { glows: 14, most: 80, settles: 0.13 };
@@ -43,7 +47,7 @@ const PB_THING_FROST = { settles: 1 / 1500, brings: 0.045, warms: 0.03 };
 class PbThing {
   /**
    * @param {object} b the engine's battle
-   * @param {'rock' | 'ice' | 'tree' | 'pine' | 'bush'} kind
+   * @param {'rock' | 'ice' | 'tree' | 'pine' | 'bush' | 'grass'} kind
    * @param {string} look its colours: of PB_ROCK_TONES, PB_LEAF_TONES, or 'ice'
    * @param {{ x: number, y: number }} spot
    * @param {number} seed
@@ -68,8 +72,8 @@ class PbThing {
           ? pbPaintIce(seed)
           : kind === 'pine'
             ? pbPaintPine(seed, look === 'pine' && !!PB_THING_SNOWS[b.theme])
-            : (kind === 'bush' ? pbPaintBush : pbPaintTree)(seed, look);
-    this.pieces = pbPieces(this.picture, seed, kind === 'bush' ? 8 : 14);
+            : { tree: pbPaintTree, bush: pbPaintBush, grass: pbPaintGrass }[kind](seed, look);
+    this.pieces = pbPieces(this.picture, seed, { bush: 8, grass: 4 }[kind] ?? 14);
   }
 
   get debris() {
@@ -193,13 +197,17 @@ class PbThing {
   /** A wind blows over it, or its draught comes before it: that one is weaker and takes no leaves with it. */
   blown(angle, strength, isDraught) {
     if (!this.isPlant) return;
-    const { tick } = this.b,
-      to = Math.cos(angle) * strength * (isDraught ? 0.6 : 1),
-      was = this.lean && tick - this.lean.at < 50 ? this.lean.x : 0;
-    this.lean = { x: was + (to - was) * 0.12, at: tick };
-    if (isDraught || this.isFrozen || tick % 2) return;
+    this.push(Math.cos(angle) * strength * (isDraught ? 0.6 : 1), 0.12);
+    if (isDraught || this.isFrozen || this.b.tick % 2) return;
     this.bare = Math.min(0.55, this.bare + 0.006 * strength);
     this.debris.shed(this, Math.ceil(6 * strength), angle, 3 * strength);
+  }
+
+  /** Something leans on it, to a side, -1 to 1: it gives way little by little, so much of the way each tick. */
+  push(to, part) {
+    const { tick } = this.b,
+      was = this.lean && tick - this.lean.at < 50 ? this.lean.x : 0;
+    this.lean = { x: was + (to - was) * part, at: tick };
   }
 
   /** Whoever comes to it: a wall to walk round, for a small one; to be thrown into, for any. */
@@ -378,8 +386,18 @@ class PbThing {
     ctx.globalAlpha = this.seenThrough();
     if (!this.isPlant) ctx.drawImage(canvas, left + this.trembles(), top);
     else
-      for (let row = 0; row < picture.high; row += 4)
-        ctx.drawImage(canvas, 0, row, picture.wide, 4, Math.round(left + this.bendsBy(picture.foot - row - 2)), top + row, picture.wide, 4);
+      for (let row = 0, tall = this.isLow ? 2 : 4; row < picture.high; row += tall)
+        ctx.drawImage(
+          canvas,
+          0,
+          row,
+          picture.wide,
+          tall,
+          Math.round(left + this.bendsBy(picture.foot - row - tall / 2)),
+          top + row + Math.round(this.dipsBy(picture.foot - row)),
+          picture.wide,
+          tall,
+        );
     if (this.burning) this.drawFire(ctx, left, top);
     ctx.restore();
   }
@@ -431,9 +449,19 @@ class PbThing {
       part = Math.max(0, up / high) ** 1.4,
       stiff = 1 - 0.9 * frost,
       age = b.tick - sway.at,
-      swings = sway.at && age < 90 ? sway.way * sway.size * 7 * Math.sin(age * 0.26) * Math.exp(-age / 24) : 0,
-      blows = lean ? lean.x * 18 * Math.max(0, 1 - (b.tick - lean.at) / 50) * (1 + 0.25 * Math.sin(b.tick * 0.5)) : 0;
+      swings = sway.at && age < 90 ? sway.way * sway.size * Math.min(7, high * 0.35) * Math.sin(age * 0.26) * Math.exp(-age / 24) : 0,
+      blows = lean ? lean.x * Math.min(18, high) * this.leansStill * (1 + 0.25 * Math.sin(b.tick * 0.5)) : 0;
     return part * stiff * (0.9 * Math.sin(b.tick * 0.035 + seed) + swings + blows);
+  }
+
+  /** What is left of its leaning since nothing has pushed it any more, 1 to 0. */
+  get leansStill() {
+    return this.lean ? Math.max(0, 1 - (this.b.tick - this.lean.at) / 50) : 0;
+  }
+
+  /** How far down a low plant goes there as it leans: it does not get longer. */
+  dipsBy(up) {
+    return this.isLow && this.lean ? up * 0.42 * Math.min(1, Math.abs(this.lean.x)) * this.leansStill * (1 - this.frost) : 0;
   }
 
   /** Each tick. */
@@ -462,17 +490,19 @@ const PB_CHIPS = {
   ],
 };
 
-/** What is left of a tree: its foot, cut or charred. */
+/** What is left of a plant: its foot, cut or charred. */
 class PbStump {
   constructor(thing) {
-    const { b, picture, burnt, seed } = thing,
+    const { b, picture, burnt, seed, isLow } = thing,
       { wide, foot, wood } = picture,
       cut = foot - 9,
       inks = new Uint32Array(wood.inks);
-    inks.fill(0, 0, cut * wide);
-    // the ring where it broke
-    for (let i = cut * wide; i < (cut + 3) * wide; i++)
-      if (inks[i] && pbCellHash(i % wide, 1, seed) < 0.9) inks[i] = pbInks.wood[burnt ? 1 : 4];
+    if (!isLow) {
+      inks.fill(0, 0, cut * wide);
+      // the ring where it broke
+      for (let i = cut * wide; i < (cut + 3) * wide; i++)
+        if (inks[i] && pbCellHash(i % wide, 1, seed) < 0.9) inks[i] = pbInks.wood[burnt ? 1 : 4];
+    }
     if (burnt) for (let i = 0; i < inks.length; i++) if (inks[i]) inks[i] = pbToneOf(PB_CHAR, pbLightOf(inks[i]) * 1.5);
     const canvas = pbToCanvas(inks, wide, picture.high);
     b.visual({
@@ -494,17 +524,21 @@ function pbStrikeThings(b, user, target, { type, power, cat, name }, part = 1) {
     radius = Math.min(most, least + power / share);
   for (const thing of b.props.crates) {
     if (!thing.alive || !thing.struck) continue;
-    const isMatter = (type === 'fire' && thing.kind !== 'rock') || (type === 'ice' && thing.isPlant), // (what these do, PbThing.touch does)
+    // what these do, PbThing.touch and blown do
+    const isMatter =
+        (type === 'fire' && thing.kind !== 'rock') ||
+        (type === 'ice' && thing.isPlant) ||
+        (thing.kind === 'grass' && PB_WINDS.has(name) && !PB_BLOWS.mows.has(name)),
       dx = thing.x - target.x,
       dy = (thing.y - target.y) / 0.75,
-      out = Math.hypot(dx, dy) / (radius + thing.half),
+      out = Math.hypot(dx, dy) / (radius * (thing.kind === 'grass' ? PB_GRASS.mown : 1) + thing.half),
       isQuake = name === 'Earthquake',
       isPassed = cat === 'spec' && pbFarFromWay(thing, user, target) < PB_BLOWS.along + thing.half,
       much = isQuake ? 0.7 : out < 1 ? 1 - 0.5 * out : isPassed ? 0.6 : 0;
     if (!much) continue;
     if (type === 'electric' && thing.isPlant) pbHeatCrate(b, thing, power * 0.22 * part * much);
-    if (isMatter) continue;
     thing.struckAt = b.tick;
+    if (isMatter) continue;
     thing.struck(
       isPassed ? Math.atan2(target.y - user.y, target.x - user.x) : Math.atan2(dy, dx),
       power * part * much * b.typeEff(type, thing.types),
@@ -530,11 +564,11 @@ function pbBlowThings(gale, t, isDraught) {
 /** What stands on the arenas out in the open, by the engine's key: [kind, look, how many on the smallest]. Halls and marked courts stay clear. */
 // prettier-ignore
 const PB_ARENA_THINGS = {
-  route103: [['tree', 'summer', 2], ['bush', 'summer', 2], ['rock', 'stone', 1]],
-  route30: [['tree', 'summer', 2], ['bush', 'summer', 2]],
-  ilexshrine: [['tree', 'forest', 3], ['bush', 'forest', 2]],
-  forestclearing: [['tree', 'summer', 2], ['bush', 'summer', 1], ['rock', 'stone', 1]],
-  belltower: [['tree', 'autumn', 2], ['bush', 'autumn', 2]],
+  route103: [['tree', 'summer', 2], ['bush', 'summer', 2], ['rock', 'stone', 1], ['grass', 'summer', 2]],
+  route30: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2]],
+  ilexshrine: [['tree', 'forest', 3], ['bush', 'forest', 2], ['grass', 'forest', 2]],
+  forestclearing: [['tree', 'summer', 2], ['bush', 'summer', 1], ['rock', 'stone', 1], ['grass', 'summer', 1]],
+  belltower: [['tree', 'autumn', 2], ['bush', 'autumn', 2], ['grass', 'autumn', 2]],
   celadon55: [['bush', 'summer', 4]],
   stevencave: [['rock', 'stone', 3]],
   cerulean: [['rock', 'stone', 2]],
@@ -558,7 +592,7 @@ const PB_ARENA_THINGS = {
 /** The battle fields' (src/offline/js/field.js lays them; the Rock field has its own boulders). */
 // prettier-ignore
 const PB_FIELD_THINGS = {
-  grass: [['tree', 'summer', 2], ['bush', 'summer', 2]],
+  grass: [['tree', 'summer', 2], ['bush', 'summer', 2], ['grass', 'summer', 2]],
   ice: [['ice', 'ice', 3]],
   lava: [['rock', 'hot', 2]],
 };
@@ -583,25 +617,37 @@ function pbStrewThings(b, recipe, seed) {
     isLand = W >= H,
     spawns = (b.teams || []).map(({ spawn }) => spawn).filter(Boolean),
     things = [];
+  let placed = 0;
   recipe.forEach(([kind, look, count], n) => {
     for (let k = 0, set = 0; set < Math.round(count * size) && k < PB_STREWN.tries; k++) {
       // by turns in each quarter, so that neither side has more of them (where there is no room left in one, anywhere)
-      const quarter = [0, 3, 1, 2][(things.length + (seed & 3)) % 4],
+      const quarter = [0, 3, 1, 2][(placed + (seed & 3)) % 4],
         isAnywhere = k > PB_STREWN.tries / 2,
         shareOf = (salt, far) => (isAnywhere ? pbCellHash(k, n, seed + salt) : (pbCellHash(k, n, seed + salt) + far) / 2),
         x = PB_STREWN.edge + (W - 2 * PB_STREWN.edge) * shareOf(1, quarter & 1),
         y = PB_STREWN.edge + (H - 1.5 * PB_STREWN.edge) * shareOf(2, quarter >> 1),
         across = Math.abs((isLand ? y / H : x / W) - 0.5),
-        { half, isPlant } = PB_THINGS[kind],
+        { half, isPlant, isLow } = PB_THINGS[kind],
         isFree = (spot, far) => Math.hypot(spot.x - x, spot.y - y) > far;
-      if (across < PB_STREWN.middle && (kind !== 'bush' || !isFree({ x: W / 2, y: H / 2 }, PB_STREWN.spawns))) continue;
+      if (across < PB_STREWN.middle && (!isLow || !isFree({ x: W / 2, y: H / 2 }, PB_STREWN.spawns))) continue;
       if (!spawns.every((spot) => isFree(spot, PB_STREWN.spawns)) || !things.every((thing) => isFree(thing, PB_STREWN.apart))) continue;
       // it needs firm ground under and about it, and a plant some where plants grow
       const isGround = (atX, atY) => pbFloorAt(b, atX, atY) && !(isPlant && pbGrowthOf(b) && !pbGrowsAt(b, atX, atY)),
         rim = half + 8;
       if (![-rim, 0, rim].every((dx) => [-10, 0, 8].every((dy) => isGround(x + dx, y + dy)))) continue;
-      things.push(new PbThing(b, kind, look, { x: Math.round(x), y: Math.round(y) }, (seed * 31 + n * 7 + k) % 9973));
+      const own = (seed * 31 + n * 7 + k) % 9973;
+      if (kind !== 'grass') things.push(new PbThing(b, kind, look, { x: Math.round(x), y: Math.round(y) }, own));
+      else
+        PB_GRASS.rows.forEach((many, row) => {
+          for (let i = 0; i < many; i++) {
+            const seedOf = own + row * 10 + i,
+              tuftX = Math.round(x + (i - (many - 1) / 2) * PB_GRASS.apart[0] + 5 * (pbCellHash(i, row, own) - 0.5)),
+              tuftY = Math.round(y + (row - 1) * PB_GRASS.apart[1] + 4 * (pbCellHash(row, i, own + 1) - 0.5));
+            if (isGround(tuftX, tuftY)) things.push(new PbTallGrass(b, kind, look, { x: tuftX, y: tuftY }, seedOf));
+          }
+        });
       set++;
+      placed++;
     }
   });
   b.props.crates = [...b.props.crates.filter((crate) => !crate.kind), ...things];
