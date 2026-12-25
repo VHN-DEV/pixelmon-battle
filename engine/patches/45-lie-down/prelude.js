@@ -12,7 +12,9 @@ const PB_REEL_TICKS = 12;
 function pbLieDown(fighter) {
   fighter.faintT = (fighter.faintT || 0) + 1;
   const { anims } = fighter.sp;
-  if (anims.Faint || fighter.faintT < PB_REEL_TICKS) return;
+  // (it lies down once it is on the ground)
+  if (fighter.z > 0 && fighter.anim === 'Faint') fighter.animT = 0;
+  if (anims.Faint || fighter.faintT < PB_REEL_TICKS || fighter.z > 0) return;
   const pose = PB_LYING_POSES.find((name) => anims[name]);
   if (pose && fighter.anim !== pose) fighter.play(pose);
 }

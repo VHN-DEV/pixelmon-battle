@@ -161,7 +161,7 @@ function pbFly(fighter, moving) {
   const lift = ((at - from) / (PB_FLIGHT_STAGES[stage] - from)) * 2 - 1;
   const rises = gliding ? -lift : lift;
   fighter.pbLift = air ? pbLift + (rises - pbLift) * 0.15 : rises; // (eased: a climb goes from beats straight to beats)
-  fighter.pbWings = at + (gliding && !moving ? 2 : 1) / pbBeatTicks(fighter);
+  fighter.pbWings = at + (gliding && !moving ? 2 : air && (air.leapt !== null || pbIsWorn(fighter)) ? 1.6 : 1) / pbBeatTicks(fighter);
 
   const frame = gliding ? beat[beat.length - 1] : beat[Math.floor((at % 1) * beat.length)];
   // Held on its frame: the engine moves the sheet on by `speed`, and takes 0 for 1

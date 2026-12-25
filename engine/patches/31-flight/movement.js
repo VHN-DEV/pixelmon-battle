@@ -619,7 +619,8 @@ const pbCruiseHeight = (f) => (f.spec.hover ? f.spec.hover : pbFlightHeight(f));
 /** @returns {{ z: number, isSlow: boolean }} px over the ground it makes for; isSlow: hardly, as a shot is on its way to it */
 function pbHeightAimedAt(f, way) {
   const { b, opp: foe } = f,
-    cruise = pbCruiseHeight(f);
+    cruise = pbCruiseHeight(f) * (pbIsWorn(f) ? PB_WORN.height : 1);
+  if (f.status === 'slp') return { z: cruise * PB_ASLEEP_HEIGHT, isSlow: false };
   if (b.phase !== 'fight' || !foe || foe.hidden || f.stagger > 0) return { z: cruise, isSlow: false };
   // To strike by hand it comes down on its foe, body to body
   if (f.action && f.actionIsMove && f.lastMove?.cat === 'phys') {
@@ -638,12 +639,19 @@ function pbHeightAimedAt(f, way) {
  * @param {number} ticks how much of a tick (in slow motion, a part of one)
  */
 function pbFlightStep(f, ticks) {
-  const way = f.spec.soar ? PB_FLYING.greatBird : pbFlyingOf(f); // (Reshiram, Zekrom)
+  const way = f.spec.soar && !f.fainted ? PB_FLYING.greatBird : pbFlyingOf(f); // (Reshiram, Zekrom)
   if (!way) {
     f.pbAir = null;
+    if (!(f.falling || f.fainted || f.frozen > 0)) f.pbFall = null;
+    else if (f.pbFall) pbFallStep(f, ticks);
+    else pbFallBegins(f);
+    pbPoseStep(f, ticks);
     return;
   }
-  const air = (f.pbAir ||= { z: f.z, vz: 0, vx: 0, vy: 0, heading: null, lean: 0 }),
+  f.pbFall = null;
+  // (from the ground, on wings, it leaps: situations.js)
+  f.pbAir ||= { z: f.z, vz: 0, vx: 0, vy: 0, heading: null, lean: 0, leapt: f.flies && !way.steady && f.z < 3 ? 0 : null };
+  const { pbAir: air } = f,
     { z, isSlow } = pbHeightAimedAt(f, way),
     was = air.z;
   if (f.fly9 || f.spec.soar)
@@ -657,9 +665,11 @@ function pbFlightStep(f, ticks) {
     air.z = Math.max(0, air.z + air.vz * ticks);
   }
   if (way.steady) air.vz = air.z - was;
+  if (air.leapt !== null) pbLeapStep(f, air, way, ticks);
   if (way.rolls) pbRollStep(f, air, ticks);
   if (!f.action) Object.assign(air, { vx: f.mvx, vy: f.mvy });
   pbLeanStep(f, air, way, ticks);
+  pbPoseStep(f, ticks);
 }
 
 // ---- body
@@ -674,7 +684,7 @@ function pbWingsByClimb(f, at) {
   const { vz } = f.pbAir,
     [glides, beats, glidesAgain] = PB_FLIGHT_STAGES,
     isGliding = at >= glidesAgain || (at >= glides && at < beats);
-  if (isGliding && (vz > 0.2 || (vz > -0.2 && pbFlightSpeed(f) < 0.8))) return at < beats ? beats : 0;
+  if (isGliding && (pbIsWorn(f) || vz > 0.2 || (vz > -0.2 && pbFlightSpeed(f) < 0.8))) return at < beats ? beats : 0;
   if (vz < -0.9 && !isGliding) return at < glides ? glides : glidesAgain;
   return at;
 }
@@ -684,7 +694,7 @@ function pbLeanStep(f, air, way, ticks) {
   if (!leans) return;
   const isFree = !(f.spec.soar && f.z < 4) && !(f.stagger > 0) && !f.scripted && !(f.action && !f.actionIsMove),
     speed = isFree ? Math.hypot(air.vx, air.vy) : 0,
-    sway = f.scripted ? 0 : (leans.sway || 0) * Math.sin(f.b.tick * (leans.bank ? 0.09 : 0.041) + f.side * 2),
+    sway = f.scripted || f.status === 'slp' ? 0 : (leans.sway || 0) * Math.sin(f.b.tick * (leans.bank ? 0.09 : 0.041) + f.side * 2),
     glides = isFree && !f.action ? Math.min(1, speed / (1.2 * pbWalks(f))) : 0,
     soon = (share) => 1 - Math.pow(1 - share, ticks);
   let lean = 0;
@@ -766,17 +776,21 @@ function pbCloudOff(f, speed) {
 /** Turns the canvas about the middle of a leaning body, for its sprite (`tilt` turns it about its feet, and is the moves' own), and fades
  *  it; pbLeanOut puts both back. */
 function pbLeanInto(f, ctx) {
-  const { lean = 0, roll = 0, rolls, trails, pulse = 0, fade = 0 } = f.pbAir || {};
-  f.pbIsLeaning = (Math.abs(lean) > 0.02 || roll > 0 || pulse !== 0 || fade > 0.02) && !(f.sink > 0) && !f.fainted;
+  const { roll = 0, rolls, trails, pulse = 0, ...air } = f.pbAir || {},
+    { turn = 0, wide = 1, high = 1, aside = 0, up = 0, ...pose } = f.pbPose || {},
+    lean = (air.lean || 0) + turn,
+    fade = Math.max(air.fade || 0, pose.fade || 0);
+  f.pbIsLeaning =
+    (Math.abs(lean) > 0.02 || roll > 0 || pulse !== 0 || fade > 0.02 || wide * high !== 1 || aside !== 0 || up !== 0) && !(f.sink > 0);
   if (!f.pbIsLeaning) return;
   const [x, y] = [Math.round(f.x), Math.round(f.y - f.z - f.bodyH / 2)];
   f.pbAlpha = f.alpha;
   f.alpha *= 1 - fade;
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x + aside, y - up);
   if (trails) ctx.transform(1, 0, -lean, 1, 0, 0);
   else ctx.rotate(lean + (roll && rolls * 2 * Math.PI * Math.min(1, roll * roll * (3 - 2 * roll))));
-  ctx.scale(1 - pulse, 1 + pulse);
+  ctx.scale((1 - pulse) * wide, (1 + pulse) * high);
   ctx.translate(-x, -y);
 }
 function pbLeanOut(f, ctx) {

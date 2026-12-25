@@ -3,7 +3,8 @@ module.exports = [
   // Fainted while the battle goes on. It springs back from its landing (the engine squashes one that hits the ground), as the others do
   {
     find: 'this.faintT=(this.faintT||0)+1,this.animT++,this.sp.anims.Faint||(this.sy=Math.max(.55,1-this.faintT*.02)),',
-    replace: 'this.animT++,this.sx=T(this.sx,1,.12),this.sy=T(this.sy,1,.12),pbLieDown(this),',
+    // ... and the white flash of the last blow goes out: the engine left it lying there white
+    replace: 'this.animT++,this.flashT=Math.max(0,this.flashT-1),this.sx=T(this.sx,1,.12),this.sy=T(this.sy,1,.12),pbLieDown(this),',
   },
   // ... and once it is over: the last one, and any that fainted just before it
   {

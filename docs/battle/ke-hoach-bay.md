@@ -1,6 +1,6 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 6** (đủ mười bảy kiểu). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1 đến 7** (đủ mười bảy kiểu, và các tình huống ở mục 7). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
 Phạm vi: 221 loài (286 dạng) đang ở trên không, và 12 loài đang bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
@@ -152,6 +152,13 @@ Danh sách của Serebii về Scarlet và Violet ghi "Fly" khi qua mặt nước
 | **Ngủ, đóng băng** | Con bay rơi xuống, con lơ lửng thì không | Con lơ lửng ngủ thì hạ thấp và lặng, đóng băng thì rơi. Luật không đổi |
 | **Tê liệt, dưới 20% HP** | Như thường | Vỗ gượng, thấp hơn, chao đảo |
 | **Gục** | Rơi | Rơi theo kiểu: chim xoáy xuống, máy tắt rồi rơi thẳng, bóng bay xì xuống từ từ |
+
+Bảng số của từng kiểu nằm trong `PB_SITUATIONS` ([situations.js](../../engine/patches/31-flight/situations.js)). Những điều chốt thêm khi làm:
+
+- **Chim lớn và rắn không xoay vòng khi rơi**, chỉ nghiêng hẳn sang một bên: Lugia quay tròn trông như chong chóng.
+- **Con gục chạm đất trong vòng hơn một giây**, vì khoảng 80 nhịp sau khi gục nó bị thu về bóng. Còn ở trên không thì chưa nằm xuống.
+- Engine cũ để con gục trắng toát (kẹt chớp trúng đòn) tới khi thu về; nay chớp tắt như thường. Sửa này áp cho mọi Pokémon.
+- **Thu về bóng** không phải đổi: tia đỏ đã nhắm đúng chỗ nó đang bay.
 
 ### Theo chế độ chơi
 

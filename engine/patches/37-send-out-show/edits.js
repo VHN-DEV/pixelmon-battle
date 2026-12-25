@@ -40,7 +40,7 @@ module.exports = [
   {
     find: 'yield*p6s(a,e,s,i);return}s.x=i.x,s.y=i.y,s.z=0,s.vz=0,s.kvx=s.kvy=0,s.mvx=s.mvy=0,s.hidden=!1,s.appearT=16,',
     replace:
-      'yield*p6s(a,e,s,i);return}let pbEntry=s.pbEntry?pbSendOutEntry(s,h,c):null;if(pbEntry)for(;pbEntry.next().value!=="out";)yield;s.x=i.x,s.y=i.y,s.z=0,s.vz=0,s.kvx=s.kvy=0,s.mvx=s.mvy=0,s.hidden=!1,s.appearT=pbEntry?0:16,pbEntry||pbSendOutAppear(a,s,h),',
+      'yield*p6s(a,e,s,i);return}let pbEntry=s.pbEntry?pbSendOutEntry(s,h,c):null;if(pbEntry)for(;pbEntry.next().value!=="out";)yield;s.x=i.x,s.y=i.y,s.z=0,s.vz=0,s.kvx=s.kvy=0,s.mvx=s.mvy=0,s.hidden=!1,s.appearT=pbEntry?0:16,pbEntry||(pbTakesWing(s),pbSendOutAppear(a,s,h)),',
   },
   // the show waits until the ball is back in the trainer's hand; a battle goes on after the engine's own ticks
   {

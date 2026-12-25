@@ -45,6 +45,12 @@ module.exports = [
     replace: 'let s=(6+3*this.sp.shadowSize)*this.scale,t=pbShadowShare(this);',
   },
   { find: 'e.fillStyle=`rgba(16,10,6,${.38*t*this.alpha})`,e.beginPath(),e.ellipse(this.x,this.y,s*t*this.sx', replace: 'e.fillStyle=`rgba(16,10,6,${PB_SHADOW_ALPHA*t*this.alpha})`,e.beginPath(),e.ellipse(this.x,this.y,s*t*this.sx' },
+  // What befalls it in the air, in the way of its kind (situations.js): it dodges, reels from a blow, and falls as it faints
+  {
+    find: 't.roll&&(e.tilt=Math.sin(f/o*Math.PI*2)*.5*Math.sign(Math.cos(s)||1))',
+    replace: 'e.pbAir?pbDodgeLook(e,f/o,s):t.roll&&(e.tilt=Math.sin(f/o*Math.PI*2)*.5*Math.sign(Math.cos(s)||1))',
+  },
+  { find: 's.flashT=n.stream?2:5,', replace: 'pbRocks(s,n),s.flashT=n.stream?2:5,' },
   // Knocked out of the air, by a strong blow or by a Ground move, it walks: for as long as the engine's own count, on the battle's clock
   { find: 's.falling=!0,s.flyT=s.fly9?50:150,', replace: 's.falling=!0,s.pbUpAt=this.tick+(s.fly9?50:150),' },
   { find: 'n.falling=!0,n.flyT=Math.max(n.flyT,60),', replace: 'n.falling=!0,n.pbUpAt=Math.max(n.pbUpAt||0,s.tick+60),' },

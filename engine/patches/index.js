@@ -236,7 +236,7 @@ module.exports = [
   {
     name: '31-flight',
     summary: 'Pokémon that can fly, most legendaries included, spend a battle in the air and walk when they are knocked down, on Auto and on Manual; each moves through the air in the way of its kind, of which there are seventeen (movement.js; docs/battle/ke-hoach-bay.md).',
-    prelude: [fileOf('31-flight', 'prelude.js'), fileOf('31-flight', 'styles.js'), fileOf('31-flight', 'movement.js')],
+    prelude: [fileOf('31-flight', 'prelude.js'), fileOf('31-flight', 'styles.js'), fileOf('31-flight', 'movement.js'), fileOf('31-flight', 'situations.js')],
     edits: require('./31-flight/edits'),
   },
   {

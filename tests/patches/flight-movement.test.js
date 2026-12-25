@@ -11,12 +11,15 @@ const E = new Function(
   'pbWalks',
   'pbRunsTo',
   'v0',
-  `${read('prelude.js')};${read('styles.js')};${read('movement.js')};
-  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut };`,
+  'Q0',
+  `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};
+  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
+    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing };`,
 )(
   () => WALKS,
   () => null,
   { wind: [], steam: [] },
+  () => {},
 );
 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -432,4 +435,114 @@ test('Reshiram and Zekrom keep the flight the engine gives them and only lean', 
   f.z = 0;
   for (let i = 0; i < 200; i++) E.pbFlightStep(f, 1);
   assert.ok(Math.abs(f.pbAir.lean) < 0.01, 'upright on the ground');
+});
+
+// ---- what befalls it (situations.js)
+
+/** Every kind in the air for a while, then `change`d; and `ticks` of the engine's own fall after it. @returns {object[]} each tick's pose */
+function befalls(kind, change, ticks) {
+  const [dex, options] = SAMPLES[kind];
+  const f = Object.assign(flier(dex, options), { flies: !options?.floats, hp: 100, maxHp: 100, vz: 0 });
+  Object.assign(f.b, { shakeAdd() {}, sfx() {} });
+  fly(f, 60);
+  f.z = Math.max(20, f.pbAir.z);
+  change(f);
+  const track = [];
+  for (let i = 0; i < ticks; i++) {
+    f.b.tick++;
+    E.pbFlightStep(f, 1);
+    if (f.fainted || f.falling) {
+      f.z = Math.max(0, f.z + f.vz);
+      f.vz = f.z > 0 ? f.vz - 0.3 : 0;
+    }
+    track.push({ z: f.z, ...f.pbPose });
+  }
+  return track;
+}
+const faints = (f) => Object.assign(f, { fainted: true, airborne: false, hp: 0 });
+
+test('every way of flying has its own ways to dodge, to reel and to fall', () => {
+  assert.deepEqual(Object.keys(E.PB_SITUATIONS).sort(), Object.keys(E.PB_FLYING).sort());
+});
+
+test('one that faints is on the ground before it is called back, upright, however it falls; a balloon later than a bird of prey', () => {
+  const lands = {};
+  for (const kind of Object.keys(SAMPLES)) {
+    const track = befalls(kind, faints, 75);
+    lands[kind] = track.findIndex(({ z }) => z === 0);
+    assert.ok(lands[kind] > 0 && lands[kind] < 70, `${kind} lands after ${lands[kind]} ticks`);
+    const { turn, wide, high, aside, fade } = track.at(-1);
+    assert.deepEqual([turn, wide, high, aside, fade], [0, 1, 1, 0, 0], kind);
+  }
+  assert.ok(lands.drifter > lands.hunter && lands.hunter > lands.machine);
+});
+
+test('knocked down it falls as fast as the engine has it, turning over on the way', () => {
+  const isDown = (f) => Object.assign(f, { falling: true, airborne: false, z: 45 });
+  const [bird, machine] = [befalls('hunter', isDown, 30), befalls('machine', isDown, 30)];
+  assert.deepEqual(
+    bird.map(({ z }) => z),
+    machine.map(({ z }) => z),
+  );
+  assert.ok(Math.max(...bird.map(({ turn }) => Math.abs(turn))) > 4);
+  assert.equal(Math.max(...machine.map(({ turn }) => Math.abs(turn))), 0);
+});
+
+test('a dodge has the look of its kind and leaves nothing behind; it does not move it', () => {
+  const dodge = (kind) => {
+    const track = [];
+    const f = Object.assign(flier(...SAMPLES[kind]), { hp: 100, maxHp: 100 });
+    fly(f, 60);
+    const at = [f.x, f.y];
+    for (let i = 0; i < 14; i++) {
+      f.b.tick++;
+      if (i < 11) E.pbDodgeLook(f, i / 11, Math.PI / 2);
+      E.pbFlightStep(f, 1);
+      track.push(f.pbPose);
+    }
+    assert.deepEqual([[f.x, f.y], track.at(-1).turn, track.at(-1).fade], [at, 0, 0], kind);
+    return track;
+  };
+  const most = (track, of) => Math.max(...track.map(of));
+  assert.ok(most(dodge('ghost'), ({ fade }) => fade) > 0.6);
+  assert.ok(most(dodge('jet'), ({ wide, high }) => 1 - wide * high) > 0.5);
+  assert.ok(most(dodge('bat'), ({ up }) => up) > 5 && most(dodge('bat'), ({ up }) => -up) > 5);
+  assert.equal(
+    most(dodge('machine'), ({ turn, fade }) => Math.abs(turn) + fade),
+    0,
+  );
+});
+
+test('a blow makes it swing and come to rest; the ticks of a beam do not start it over', () => {
+  const rests = befalls('drifter', (f) => E.pbRocks(f, { frac: 0.4, kbAng: 0 }), 240);
+  assert.ok(Math.max(...rests.map(({ turn }) => turn)) > 0.3 && rests.at(-1).turn === 0);
+  const f = Object.assign(flier('0373'), { hp: 100, maxHp: 100 });
+  fly(f, 20);
+  E.pbRocks(f, { frac: 1 });
+  const { pbRock } = f;
+  E.pbRocks(f, { frac: 0.2, stream: true });
+  assert.equal(f.pbRock, pbRock);
+});
+
+test('one with wings crouches, then leaps up; out of its ball it is in the air at once, unless it was knocked down', () => {
+  const f = Object.assign(flier('0373'), { flies: true, z: 0, hp: 100, maxHp: 100 });
+  const track = fly(f, 26);
+  assert.ok(track[4].z <= 2 && track[16].z > 0.8 * E.pbFlightHeight(f), `${track.map(({ z }) => z.toFixed(0))}`);
+  const out = Object.assign(flier('0373'), { flies: true, z: 0, airborne: false });
+  E.pbTakesWing(out);
+  assert.deepEqual([out.flying, out.z], [true, E.pbFlightHeight(out)]);
+  const down = Object.assign(flier('0373'), { flies: true, z: 0, airborne: false, pbUpAt: 100 });
+  E.pbTakesWing(down);
+  assert.deepEqual([down.flying, down.z], [undefined, 0]);
+});
+
+test('worn out it flies lower and wavers; asleep, one that floats hangs low and still', () => {
+  const height = (change) => {
+    const f = Object.assign(flier('0093', { floats: true }), { hp: 100, maxHp: 100 }, change);
+    const track = fly(f, 400).slice(200);
+    return { f, z: track.reduce((sum, { z }) => sum + z, 0) / track.length };
+  };
+  const [well, worn, asleep] = [{}, { hp: 15 }, { status: 'slp' }].map(height);
+  assert.ok(worn.z < 0.85 * well.z && Math.abs(worn.f.pbPose.turn) > 0);
+  assert.ok(asleep.z < 0.5 * well.z);
 });
