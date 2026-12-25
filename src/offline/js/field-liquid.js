@@ -49,7 +49,7 @@ export class FieldLiquid {
     this.mouths = new Map();   // burrow mouths open in the liquid: 'x,y' → { x, y, radius, seenAt }
     this.plops = { tick: -1, count: 0 };
     this.quake = 0;
-    this.under = null;         // while they fight under the water (field-below.js): what a splash is there, (x, y, size)
+    this.below = null;         // the fight under the water (field-below.js), where there can be one
     this.layOut();
     b.pbWater = { sink: (x, y, size) => this.sink(x, y, size), boil: (x, y, radius) => this.boil(x, y, radius) };
     const shakeAdd = b.shakeAdd;
@@ -102,7 +102,7 @@ export class FieldLiquid {
       this.waves.press(x, y, 6, 1.2);
       if (b.tick % 2 === 0) b.fx?.add({ x, y, z: 1, vx: Math.cos(angle) * 0.4, vz: 0.6 + Math.random(), grav: 0.14, life: 30, size: 1.4 + Math.random(), stops: DROPS[this.medium], shape: 'px', add: false });
     }
-    if (b.tick % FURROW_EVERY_TICKS === 0 && !this.under) for (const beam of b.beams || []) if (beam.alive && beam.owner) this.furrow(beam);
+    if (b.tick % FURROW_EVERY_TICKS === 0) for (const beam of b.beams || []) if (beam.alive && beam.owner && !this.below?.hides(beam.owner)) this.furrow(beam);
     this.waves.step();
   }
 
@@ -119,8 +119,8 @@ export class FieldLiquid {
    * @param {'fall'|'dip'|'leap'} [kind] it falls in, goes under from the surface, or leaps out: they look different on the water arena
    */
   splash(x, y, size, kind) {
-    if (this.under) return this.under(x, y, size);
     const { b, medium } = this;
+    if (kind !== 'leap' && this.below?.hides(b.actor)) return this.below.heave(x, y, size * 40);
     this.splashes = this.splashes.filter(s => b.tick - s.tick < SPLASH_GAP_TICKS);
     if (this.splashes.some(s => Math.hypot(s.x - x, s.y - y) < SPLASH_GAP_PX && s.size >= size * 0.8)) return;
     this.splashes.push({ x, y, size, tick: b.tick });
@@ -138,7 +138,7 @@ export class FieldLiquid {
    */
   sink(x, y, size) {
     if (!this.isAt(x, y)) return false;
-    if (this.under) return true;
+    if (this.below?.isOn) return true;
     this.waves.drop(x, y, size, Math.min(2.6, 0.5 + size * 0.5));
     const { plops, b } = this;
     if (plops.tick !== b.tick) { plops.tick = b.tick; plops.count = 0; }
@@ -181,7 +181,6 @@ export class FieldLiquid {
 
   /** An Electric move on a Pokémon in the water: arcs crawl out over the surface, stopping at the shores and the ice. */
   shock(x, y, power = 80) {
-    if (this.under) return;
     if (this.grid.at(x, y) !== GROUND.WATER) return;
     if (this.pool) return this.pool.shock(x, y, power);
     let arcs = [], drawnAt = -1;

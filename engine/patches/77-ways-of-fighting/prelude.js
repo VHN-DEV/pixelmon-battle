@@ -57,13 +57,20 @@ const PB_KEEPS_AWAY = new Set(['kite', 'dart', 'away']);
 /** The moves that take their user out of sight for a while. */
 const PB_HIDES = new Set(['Bounce', 'Dig', 'Dive', 'Fly', 'Phantom Force', 'Shadow Force']);
 
+/** How many times as much a move does on the battle field they are on: Fire in its water, Grass on its grass... (field.js). */
+const pbFieldTimes = (f, foe, move) => f.b.pbFieldTimes?.(f, foe, move) ?? 1;
+
 /** How much a move of one takes of the other's HP left, roughly (a move of 90 of an even foe: 0.1 of its full HP). */
 function pbTakes(f, foe, move) {
   const { cat, type } = move,
     { st } = foe,
     power = move.powerFor ? move.powerFor(f) : move.power, // (Water Spout: by the HP it has left)
     own = f.types.includes(type) ? 1.5 : 1;
-  return ((power / 900) * own * Io(type, foe.types) * t1s(f, cat)) / (cat === 'phys' ? st.def : st.spd) / (foe.hp / foe.maxHp);
+  return (
+    ((power / 900) * own * Io(type, foe.types) * t1s(f, cat) * pbFieldTimes(f, foe, move)) /
+    (cat === 'phys' ? st.def : st.spd) /
+    (foe.hp / foe.maxHp)
+  );
 }
 
 /** Ticks until a move of one that is on its wait can be used again: its cooldown, and its energy where battles have that (74-energy). */
@@ -298,12 +305,15 @@ function pbBreaksAway(b, f, foe) {
   return { name: 'dash-out', ang: pbOpenWay(b, f, Math.atan2(f.y - foe.y, f.x - foe.x) + (side * Math.PI) / 5, side), len: 11 };
 }
 
-/** How many times as much it likes a move for its way of fighting (the engine's zI1). */
-function pbWayTempts(user, target, { name, cat, range, windup }) {
-  const way = user.ai.pbWay?.foe === target && user.ai.pbWay.way;
-  if (!way || cat === 'status' || cat === 'stat') return 1;
-  if (way.isInDanger && PB_HIDES.has(name)) return PB_WAYS.hides;
-  if (way.name === 'kite') return range[1] >= way.reach ? 1.25 : 0.7;
-  if (way.name === 'dart') return (windup ?? 40) <= 30 ? 1.2 : 1;
-  return 1;
+/** How many times as much it likes a move for its way of fighting and for the battle field (the engine's zI1). */
+function pbWayTempts(user, target, move) {
+  const { name, cat, range, windup } = move,
+    way = user.ai.pbWay?.foe === target && user.ai.pbWay.way;
+  if (cat === 'status' || cat === 'stat') return 1;
+  const times = pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move); // (electricity in water: pbWetTempts)
+  if (!way) return times;
+  if (way.isInDanger && PB_HIDES.has(name)) return PB_WAYS.hides * times;
+  if (way.name === 'kite') return (range[1] >= way.reach ? 1.25 : 0.7) * times;
+  if (way.name === 'dart') return ((windup ?? 40) <= 30 ? 1.2 : 1) * times;
+  return times;
 }

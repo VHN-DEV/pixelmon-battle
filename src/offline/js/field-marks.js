@@ -114,6 +114,7 @@ class FieldMarks {
     if (!marks) return;
     const px = marks.px;
     marks.px = function (x, y, colour, alpha) {
+      if (liquid.below?.hides(b.actor)) return;   // (what happens under the water leaves the islands as they are)
       const kind = grid.at(x, y);
       if (!isLiquid(kind)) px.call(this, x, y, kind === GROUND.ICE ? iceMark(colour) : colour, alpha);
     };
@@ -245,11 +246,11 @@ class FieldMarks {
  * @param {import('/offline/js/field-grid.js').FieldGrid} grid the field's floor
  * @param {import('/offline/js/field-liquid.js').FieldLiquid} liquid its water or lava
  * @param {(x: number, y: number, radius: number) => void} breakFloor a heavy blow lands there: the floor breaks if it can
- * @returns {{ refresh: (box: { x0: number, y0: number, x1: number, y1: number }) => void,
+ * @returns {{ mask: HTMLCanvasElement, refresh: (box: { x0: number, y0: number, x1: number, y1: number }) => void,
  *   layOut: () => void, drawInLiquid: (context: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void, box: object) => void }}
- *   refresh: call it when the floor changed in a box; layOut: when the arena turned; drawInLiquid: draws something under the surface, within a box, cut off at the shore
+ *   mask: opaque where the floor is liquid; refresh: call it when the floor changed in a box; layOut: when the arena turned; drawInLiquid: draws something under the surface, within a box, cut off at the shore
  */
 export function installFieldMarks(b, grid, liquid, breakFloor) {
   const marks = new FieldMarks(b, grid, liquid, breakFloor);
-  return { refresh: box => marks.refresh(box), layOut: () => marks.layOut(), drawInLiquid: (context, draw, box) => marks.drawInLiquid(context, draw, box) };
+  return { mask: marks.mask, refresh: box => marks.refresh(box), layOut: () => marks.layOut(), drawInLiquid: (context, draw, box) => marks.drawInLiquid(context, draw, box) };
 }

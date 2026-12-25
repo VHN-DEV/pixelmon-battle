@@ -173,7 +173,7 @@ class BattleField {
     this.paintedAt = 0;
     this.soundAt = {};
     this.setUpArena();
-    this.below = this.kind === 'water' && !floor ? new FieldBelow(b, { grid: this.grid, liquid: this.liquid, pool: this.pool, stateOf: f => this.stateOf(f), endDive: (...how) => this.endDive(...how) }) : null;   // the fight under the water, once both have dived
+    this.below = this.kind === 'water' && !floor ? new FieldBelow(b, { grid: this.grid, liquid: this.liquid, marks: this.marks, pool: this.pool, stateOf: f => this.stateOf(f), endDive: (...how) => this.endDive(...how), steam: (...where) => this.steam(...where) }) : null;   // the fight under the water, once both have dived
     this.hookMovement();
     this.hookHits();
     this.hookGround();
@@ -198,7 +198,7 @@ class BattleField {
     if (this.pool) this.pool.snow = this.storm.canvas;
     if (this.floor) { this.air = new ArenaAir(b, this.floor); this.takeArena(); }
     visual?.call(b, { layer: 'ground', owner: 'arena', draw: (context, frame) => {
-      if (this.grid.gone || this.below?.isOn) return;
+      if (this.grid.gone) return;
       this.liquid?.draw(context, frame);
       this.storm?.draw(context);
       this.pool?.draw(context, frame);
@@ -251,7 +251,6 @@ class BattleField {
   turn(turned) {
     const { b, grid, kind } = this;
     this.below?.comeUp();
-    this.below?.view.forget();
     for (const thing of [...this.holes, ...this.boulders || []]) Object.assign(thing, turned(thing));
     this.placeBoulders();
     if (this.pool) this.pool.turn(); else grid.turn(b.W, b.H);
@@ -485,8 +484,8 @@ class BattleField {
       if (f.hidden || f.fainted) { this.endDive(f, state, false); state.depth = 0; continue; }
       if (f.action !== state.action) { state.action = f.action; state.actionAt = this.b.tick; }
       this.storm?.watch(f, this.b.tick - state.actionAt);
-      if (this.below?.holds) continue;
       const traits = traitsOf(f);
+      if (this.below?.isOn) { this.updateDepth(f, traits, state); continue; }
       this.updateDive(f, traits, state);
       this.updateDepth(f, traits, state);
       this.applyFloor(f, traits);
@@ -523,7 +522,7 @@ class BattleField {
     const kind = this.grid.at(f.x, f.y), onSurface = f.z <= AIRBORNE_Z;
     const inWater = onSurface && kind === GROUND.WATER, inLava = onSurface && kind === GROUND.LAVA && state.floundering;
     let target = 0;
-    if (state.dive) target = f.bodyH * DIVE_DEPTH_OF_BODY;
+    if (state.dive || this.below?.isOn) target = f.bodyH * DIVE_DEPTH_OF_BODY;
     else if (inWater && !traits.runs && !(traits.flies && !traits.swims && !state.floundering))   // (a flier skims over it)
       target = traits.swims || state.floundering
         ? f.bodyH * (f.action ? ACTING_DEPTH_OF_BODY : traits.swims && !traits.dives ? RULES.paddleDepthOfBody : RULES.swimDepthOfBody)
@@ -532,7 +531,7 @@ class BattleField {
     state.medium = inLava ? 'lava' : 'water';
     state.depth += (target - state.depth) * (state.ease ?? DEPTH_EASE);
     if (!target && state.depth < 0.5) state.depth = 0;
-    state.bob = inWater && !state.dive && this.liquid ? this.liquid.liftAt(f.x, f.y, this.b.frame ?? this.b.tick) : 0;
+    state.bob = inWater && !state.dive && !this.below?.isOn && this.liquid ? this.liquid.liftAt(f.x, f.y, this.b.frame ?? this.b.tick) : 0;
     state.onSurface = inWater && traits.runs && state.depth <= 0.5;
     const spray = inWater && traits.runs ? Math.min(1, Math.hypot(f.mvx || 0, f.mvy || 0) / FULL_SPRAY_SPEED) : 0;
     state.spray += (spray - state.spray) * SPRAY_EASE;
@@ -541,7 +540,7 @@ class BattleField {
 
   /** The waves a Pokémon makes: a swimmer's wake, a runner's steps and spray, the beat of a low flier's wings. */
   stirWater(f, traits, state, inWater) {
-    const { b, liquid } = this, speed = Math.hypot(f.mvx || 0, f.mvy || 0);
+    const { b, liquid } = this, speed = Math.hypot(f.mvx || 0, f.mvy || 0), isUnder = state.dive || this.below?.isOn;
     if (!liquid) return;
     if (!inWater || (traits.flies && !traits.swims)) {
       if (f.flying && f.z < DOWNWASH_HEIGHT && b.tick % DOWNWASH_EVERY_TICKS === 0) liquid.press(f.x, f.y, f.radius * 1.6, 1.6 * (1 - f.z / DOWNWASH_HEIGHT));
@@ -551,7 +550,7 @@ class BattleField {
       if (speed > 0.4 && b.tick % STEP_EVERY_TICKS === 0) liquid.press(f.x, f.y, f.radius * 0.6, 1.6);
       return;
     }
-    if (speed > 0.3 && b.tick % 2 === 0) liquid.press(f.x, f.y, f.radius * (state.dive ? 1.3 : 0.9), Math.min(1.6, speed * (state.dive ? 0.3 : 0.7)));
+    if (speed > 0.3 && b.tick % 2 === 0) liquid.press(f.x, f.y, f.radius * (isUnder ? 1.3 : 0.9), Math.min(1.6, speed * (isUnder ? 0.3 : 0.7)));
   }
 
   /** A swimmer in deep water dives under an attack coming at it and comes up when it is over, or in the shallows; now and then it
@@ -694,7 +693,7 @@ class BattleField {
       this.followIce(attacker, target, move);
       const factor = this.damageFactor(attacker, target, move), hpBefore = target.hp;
       const result = hit.call(b, attacker, target, move, factor === 1 ? opts : { ...opts, mul14: (opts?.mul14 ?? 1) * factor });
-      if (this.below?.isOn) { if (target.hp < hpBefore) this.below.view.bubble(target.x, target.y, 4 + (move.power || 40) / 12, target.radius, target.z + 10); return result; }
+      if (this.below?.isOn) { if (target.hp < hpBefore) this.below.struck(attacker, target, move); return result; }
       if (!opts?.dry14 && target.hp < hpBefore) {
         this.touchGround(target.x, target.y, landingRadius(move), move.type, undefined, attacker?.action);
         this.air?.answer(move.type);
@@ -754,6 +753,7 @@ class BattleField {
     b.pbIsDiving = f => !!this.stateOf(f).dive;
     b.pbHuntsBelow = f => this.huntsBelow(f);
     b.pbFindsDivers = findsDivers;
+    b.pbFieldTimes = (f, foe, move) => this.damageFactor(f, foe, move);   // (the computer knows it: patch 77)
     // One that comes at its foe from below (patch 77, ambush.js): its way there, staying below, the water over it, and out.
     b.pbWayRound = (f, foe, move, wants) => this.wayRound(f, foe, move, wants);
     b.pbStaysUnder = (f, ticks) => { const { dive } = this.stateOf(f); if (dive) Object.assign(dive, { owner: null, until: Math.max(dive.until, b.tick + ticks) }); };
@@ -976,7 +976,6 @@ class BattleField {
   }
 
   markDirty(box) {
-    this.below?.view.forget();
     this.dirty = unionBox(this.dirty, box);
   }
 

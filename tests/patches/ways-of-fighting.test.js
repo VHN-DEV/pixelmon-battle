@@ -32,6 +32,7 @@ const ENGINE = {
   pbSprint: () => null, // (80-lively-pace: no chases here)
   pbRunsTo: () => null,
   pbRunsToGather: () => false, // (83-gather-power)
+  pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
 };
 const NAMES = `PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
   PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;
@@ -148,6 +149,15 @@ test('one that kites likes the moves that reach further than its foe', () => {
   const { b, f, foe } = duel({ moves: [FLAMETHROWER] });
   E.pbStepsOf(b, f, foe, null, 150);
   assert.ok(E.pbWayTempts(f, foe, FLAMETHROWER) > E.pbWayTempts(f, foe, { ...CRUNCH, range: [20, 80] }));
+});
+
+test('it knows what the battle field does to its moves; electricity in water is weighed elsewhere', () => {
+  const { b, f, foe } = duel({ moves: [FLAMETHROWER] }),
+    before = E.pbWayTempts(f, foe, FLAMETHROWER);
+  b.pbFieldTimes = (user, target, { type }) => ({ fire: 0.5, electric: 1.5 })[type] ?? 1;
+  assert.equal(E.pbWayTempts(f, foe, FLAMETHROWER), before / 2);
+  assert.equal(E.pbWayTempts(f, foe, PSYCHIC), before);
+  assert.equal(E.pbWayTempts(f, foe, move('Thunderbolt', 'electric', 'spec', [49, 220])), before);
 });
 
 test("the player's Pokémon that waits for an order goes by the moves it knows", () => {

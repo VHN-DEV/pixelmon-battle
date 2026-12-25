@@ -38,8 +38,13 @@ async function lake() {
     came.push([f.side, burst, state.dive.fromAir]);
     state.dive = null;
   };
-  const below = new FieldBelow(b, { grid, liquid: {}, stateOf, endDive });
-  below.view.prepare = () => {};
+  const shown = [],
+    note =
+      (what) =>
+      (...how) =>
+        void shown.push([what, ...how.slice(2)].join(' ').trim()),
+    liquid = { press() {}, isAt: () => true, splash: note('splash'), shock: note('shock') },
+    below = new FieldBelow(b, { grid, liquid, stateOf, endDive, steam: note('steam') });
   const dive = (f, more) => {
     stateOf(f).dive = { move: null, owner: null, since: b.tick, until: b.tick + 150, fromAir: false, ...more };
     f.underground = f.ghost = true;
@@ -50,10 +55,10 @@ async function lake() {
       below.tick();
     }
   };
-  return { GROUND, grid, b, below, fighters, stateOf, came, dive, run };
+  return { GROUND, grid, b, below, fighters, stateOf, came, shown, dive, run };
 }
 
-test('once both have dived they fight below, whole and in reach, without the trainers; then both burst out', async () => {
+test('once both have dived they fight below, in reach of each other; then both burst out', async () => {
   const { b, below, fighters, stateOf, came, dive, run } = await lake(),
     [one, other] = fighters;
   dive(one, { fromAir: true });
@@ -61,10 +66,10 @@ test('once both have dived they fight below, whole and in reach, without the tra
   assert.ok(!below.isOn, 'one alone only hides there');
   dive(other);
   run(20);
-  assert.ok(below.isOn && b.trHidden14);
-  assert.ok(fighters.every((f) => !f.underground && !f.ghost && !stateOf(f).dive && stateOf(f).depth === 0));
+  assert.ok(below.isOn);
+  assert.ok(fighters.every((f) => !f.underground && !f.ghost && !stateOf(f).dive));
   run(800);
-  assert.ok(!below.isOn && !b.trHidden14, 'they need air');
+  assert.ok(!below.isOn, 'they need air');
   assert.deepStrictEqual(came, [
     [0, true, true],
     [1, true, false],
@@ -103,7 +108,7 @@ test('a move that needs the surface takes both up at once, and so do a Mega Evol
   goDown();
   other.fainted = true;
   run(1);
-  assert.ok(!below.isOn && !b.trHidden14 && came.length === 5, 'the beaten one stays down');
+  assert.ok(!below.isOn && came.length === 5, 'the beaten one stays down');
 });
 
 test('they swim in the deep water: the rocks stop them, and one thrown on the rocks slides back', async () => {
@@ -140,4 +145,77 @@ test('one goes down after its foe, making up its mind once for each dive, not un
   below.readyAt = b.tick + 100;
   run(30);
   assert.ok(!below.follows(one));
+});
+
+test('a move stays under the water until, now and then, it breaks out as it strikes; ice never does, fire goes out and boils, thunder comes from above', async (t) => {
+  const { b, below, fighters, shown, dive, run } = await lake(),
+    [user, foe] = fighters,
+    uses = (name, type, power = 90) => {
+      Object.assign(user, { action: {}, actionIsMove: true, lastMove: { name, type, power, windup: 0 } });
+      b.actor = user;
+      shown.length = 0;
+    },
+    strikes = () => below.struck(user, foe, user.lastMove);
+  t.mock.method(Math, 'random', () => 0.1);
+  uses('Hydro Pump', 'water');
+  assert.strictEqual(below.useAt(), null, 'nobody is under the water');
+  user.action = null;
+  fighters.forEach((f) => dive(f));
+  run(1);
+  uses('Hydro Pump', 'water');
+  assert.ok(below.hides(user) && !below.useAt().isOut, 'on its way it is under the water');
+  strikes();
+  assert.ok(!below.hides(user) && below.useAt().isOut && shown[0].startsWith('splash'));
+  uses('Ice Beam', 'ice');
+  strikes();
+  assert.ok(below.hides(user) && !shown.length);
+  uses('Flamethrower', 'fire');
+  run(20);
+  strikes();
+  assert.ok(below.hides(user) && shown.length > 2 && shown.every((what) => what.startsWith('steam')));
+  uses('Thunder', 'electric');
+  user.lastMove.windup = 20;
+  assert.ok(!below.useAt().isOut, 'it gathers down there');
+  run(20);
+  assert.ok(!below.hides(user) && below.useAt().isOut, 'out of the sky');
+  strikes();
+  assert.ok(shown.some((what) => what.startsWith('shock')));
+  b.actor = null;
+  assert.ok(below.useAt(foe) && !below.useAt({ x: foe.x + 500, y: foe.y }));
+});
+
+test('what is under the water is drawn right after it, before the first shadow, and is itself again after the picture', async () => {
+  const { BelowView } = await load('field-below-view.js'),
+    drawn = [],
+    shape = (name, layer, more) => ({ name, layer, draw: () => drawn.push(name), ...more }),
+    fight = { isOn: true, sink: 5, useAt: () => null },
+    b = {
+      visuals: [shape('water', 'ground'), shape('sun', 'top')],
+      visual: (effect) => b.visuals.push(effect),
+      fx: { list: [], add() {}, draw() {} },
+      fighters: [30, 10].map((y) => ({ y, drawShadow: () => drawn.push('shadow') })),
+      drawWorld(context) {
+        for (const { layer, draw } of b.visuals) if (layer === 'ground') draw(context);
+        for (const f of [...b.fighters].sort((one, other) => one.y - other.y)) f.drawShadow(context);
+        for (const { layer, draw } of b.visuals) if (layer !== 'ground') draw(context);
+      },
+    },
+    view = new BelowView(b, null, fight),
+    shadows = b.fighters.map((f) => f.drawShadow);
+  view.keepWater = () => {};
+  view.cover = (context, veil) => drawn.push(`veil ${veil > 0.5 ? 'thick' : 'thin'}`);
+  fight.useAt = () => ({ isOut: false, isFire: false });
+  b.visual(shape('beam', 'top', { pbOver: true }));
+  fight.useAt = () => ({ isOut: true });
+  b.visual(shape('bolt', 'top'));
+  b.drawWorld({ translate() {} });
+  assert.deepStrictEqual(drawn.splice(0), ['water', 'beam', 'veil thin', 'shadow', 'shadow', 'sun', 'bolt']);
+  assert.ok(b.visuals.length === 4 && b.visuals[2].layer === 'top' && b.visuals[2].pbOver);
+  assert.deepStrictEqual(
+    b.fighters.map((f) => f.drawShadow),
+    shadows,
+  );
+  fight.isOn = false;
+  b.drawWorld({ translate() {} });
+  assert.deepStrictEqual(drawn, ['water', 'shadow', 'shadow', 'sun', 'beam', 'bolt']);
 });
