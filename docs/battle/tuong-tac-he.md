@@ -27,7 +27,8 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 
 | Tương tác | Trên sân đặc biệt (nước, băng, nham thạch, đá, cỏ, và các sân vẽ liền một bức) | Trên các sân thường |
 |---|---|---|
-| Băng đóng băng nước | Có, thành tảng băng đứng lên được | Có, chỉ là hình (bước 1) |
+| Băng đóng băng nước | Có, dày mỏng khác nhau, nứt rồi vỡ (bước 12) | Có, chỉ là hình (bước 1) |
+| Bão tuyết phủ tuyết lên đất | Có, trừ sân nham thạch (bước 12) | Chưa |
 | Lửa làm tan băng, bốc hơi nước | Có | Có, chỉ là hình (bước 1) |
 | Lửa đốt cỏ, nước dập lửa | Có, cùng một luật với sân thường (bước 4) | Có, trên sân có cỏ hay lá khô, đảo Battle Royale và Grassy Terrain (bước 4) |
 | Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
@@ -121,7 +122,16 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy biết dùng tường: thấy lửa hay sóng tới thì chạy ra sau tường (vòng qua đầu tường nếu cần), đứng yên ở đó và bắn trả chiêu tường không cản; tường sắp vỡ thì nhảy sang bên trước. Tường không đủ sức cản thì nó không nấp. Giữa các đòn, con yếu hệ hoặc còn ít máu đứng gần tường. Bên tấn công ít dùng chiêu bị tường cản. Pokémon người chơi tự lái, hay đang được bảo tung chiêu, thì không tự nấp.
 - Ở 2.5D tường và con sóng tách đôi vẽ như bản 2D.
 
-**Đã xong 11 bước.** Các đề xuất ở mục 5 đã làm hết.
+**Bước 12. Mặt nước đóng băng, dày và mỏng. Xong ngày 25/12/2026** (`field-ice.js`, `field-storm.js`; người dùng đề nghị). Đổi luật ở sân nước, hồ bơi và lỗ nước của sân băng:
+- Chiêu Băng đặc biệt đóng băng mặt nước suốt đường nó bay, trúng hay trượt cũng vậy: tia thì một dải thẳng, gió lạnh (Icy Wind, Frost Breath, Powder Snow...) thì một dải loe ra. Trước đây chỉ có một vòng nhỏ quanh con bị trúng.
+- Blizzard của mọi loài tạo một trận bão tuyết quét từ phía người dùng sang hết sân trong khoảng 1,5 giây: cả mặt nước đông lại, tuyết phủ đất, đảo, bục và bè. Tuyết nằm khoảng 15 giây rồi tan dần; lửa và nước làm tan sớm hơn. Ở sân nham thạch không có.
+- **Dày hay mỏng:** chiêu mạnh hơn thì băng dày hơn; gần bờ dày, ngoài sâu mỏng; đông chồng nhiều lần thì dày thêm. Băng của Blizzard rộng mà mỏng. Băng mỏng tan trước (của Blizzard sau 8 đến 20 giây, của Ice Beam sau 20 đến 45 giây), chỗ có Pokémon đang đứng thì tan sau.
+- **Vỡ:** băng dày 1 chịu được 190 kg, dày gấp đôi thì chịu gấp bốn. Con nặng hơn mức đó đi qua thì băng nứt rồi vỡ, càng quá sức càng nhanh, nhảy xuống thì vỡ nhanh hơn. Đòn đánh trúng băng cũng làm nứt và vỡ, chiêu càng mạnh lỗ càng to; động đất, Surf, Whirlpool làm vỡ nhiều chỗ. Con bay không làm vỡ. Lớp băng có sẵn của sân băng vẫn như cũ, chỉ đòn nổ mạnh mới thủng.
+- **Con đang lặn** thì chờ dưới băng khi bão còn thổi, bão ngớt thì phá băng ngoi lên.
+- Máy thấy băng dưới chân nứt quá nửa thì nhảy sang chỗ chắc, cú đạp chân làm vỡ luôn chỗ cũ. Người chơi tự lái thì phải tự tránh.
+- Sát thương các chiêu không đổi.
+
+**Đã xong 12 bước.** Các đề xuất ở mục 5 đã làm hết.
 
 ## 5. Đề xuất thêm
 

@@ -252,6 +252,7 @@ function lurk(its = {}) {
     pbIsDiving: (one) => !!one.underground,
     pbDives: () => true,
     pbFindsDivers: (one) => one.type === 'electric',
+    pbHuntsBelow: () => false,
     pbWayRound(one) {
       const spots = [{ x: foe.x + 60, y: 250 }];
       if (one.x < foe.x - 8) spots.unshift({ x: foe.x, y: 330 }); // (round to the south of it)
@@ -311,6 +312,21 @@ test('nobody goes round a foe that can find it there, without a way, on dry land
   assert.equal(E.pbAmbush(led.b, led.f, led.foe), null);
   led.f.seat = { bot: false };
   assert.ok(E.pbAmbush(led.b, led.f, led.foe), "the player's own on Auto does it");
+});
+
+test('one that hunts from below, Lugia, goes under nearly every time, also from the air over the land', () => {
+  const tries = (hunts) => {
+    const { b, f, foe } = lurk({ seat: { bot: true, level: 3 } });
+    Object.assign(b, { pbHuntsBelow: () => hunts, pbLakeAt: () => false });
+    Object.assign(f, { flying: true, z: 40 });
+    b.rng.chance = (chance) => (b.chance = chance) > 0.9;
+    const step = E.pbAmbush(b, f, foe);
+    return { step, chance: b.chance, again: f.ai.pbAmbushAt - b.tick };
+  };
+  const [lugia, other] = [tries(true), tries(false)];
+  assert.ok(lugia.step && lugia.chance > 0.9, `a chance of ${lugia.chance}`);
+  assert.ok(!other.step && other.chance === undefined, 'another one plunges only into the water below it');
+  assert.equal(E.PB_AMBUSH.hunter.again, 12);
 });
 
 test('it gives up as its foe begins a move that finds it, or gets out of its reach', () => {

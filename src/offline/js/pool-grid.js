@@ -121,8 +121,9 @@ export class PoolGrid extends FieldGrid {
     if (this.gone) return null;
     const under = this.floeAt(x, y), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, count: 0 };
     for (const floe of this.floes) {
+      if (floe !== under && (Math.abs(floe.y - y) > radius || Math.hypot(floe.x - x, floe.y - y) > radius)) continue;
       const kind = changedBy(element, floe.kind);
-      if (kind === undefined || (floe !== under && Math.hypot(floe.x - x, floe.y - y) > radius) || !this.cornersOf(floe).length) continue;
+      if (kind === undefined || !this.cornersOf(floe).length) continue;
       this.setFloe(floe, kind);
       box.count += floe.cells.length;
       for (const [cx, cy] of floe.corners) {

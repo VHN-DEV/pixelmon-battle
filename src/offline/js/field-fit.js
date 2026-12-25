@@ -36,6 +36,10 @@ const FLIGHTLESS_FORMS = new Set(['0145ga']);
 const FINNED = new Set([72, 73, 86, 87, 90, 91, 116, 117, 118, 119, 129, 130, 131, 147, 148, 170, 171, 211, 223, 226, 230, 318, 319, 320, 321, 339, 340, 349, 350,
   366, 367, 368, 369, 370, 382, 456, 457, 458, 550, 592, 593, 594, 690, 691, 746, 779, 781, 846, 847, 902, 904, 963, 976, 977]);
 
+/** Those that come at a foe from under the water again and again: Lugia, which lives at the bottom of the sea (its Pokédex entries) and rises
+ *  out of it to fight and goes down into it again in the second film. */
+const DEEP_HUNTERS = new Set([249]);
+
 const dexOf = mon => parseInt(mon.dex, 10);
 /**
  * @param {{ types: string[], dex?: string|number }} mon its own types: one turned into a Water type by a move still cannot swim
@@ -44,6 +48,8 @@ const dexOf = mon => parseInt(mon.dex, 10);
 export const canSwim = mon => SWIMMERS.has(dexOf(mon)) || (mon.types.includes('water') && !NON_SWIMMERS.has(dexOf(mon)));
 /** @returns {boolean} it swims under the water too, not only on it */
 export const canDive = mon => canSwim(mon) && !PADDLERS.has(dexOf(mon));
+/** @returns {boolean} it fights from under the water whenever it can */
+export const huntsFromBelow = mon => DEEP_HUNTERS.has(dexOf(mon));
 /** @returns {boolean} it stands and runs on the water's surface */
 export const runsOnWater = mon => SURFACE_RUNNERS.has(dexOf(mon));
 /** @returns {boolean} it lives in the water and does not leave it of its own accord */

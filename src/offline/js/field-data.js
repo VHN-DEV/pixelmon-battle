@@ -13,14 +13,14 @@ export const FIELDS = {
     icon: '🌊',
     color: '#4aa8f0',
     help:
-      'Chỉ có hai đảo của HLV và vài đảo nhỏ, còn lại là nước. Loài sống dưới nước bơi nhanh, ở chỗ sâu thì lặn né đòn (6 giây một lần), chỉ còn bóng đen trên mặt nước, nhưng Surf, Whirlpool, động đất và chiêu Electric vẫn đánh trúng; thỉnh thoảng chúng tự lặn bơi ngầm. Loài biết bay bay qua, không đậu xuống nước. Loài không biết bơi nhảy giữa các đảo, lội chậm ở chỗ nông; hệ Fire không xuống nước. Suicune, Keldeo chạy trên mặt nước, Groudon biến nước thành đá. Chiêu Ice đóng băng nước thành chỗ đứng, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
+      'Chỉ có hai đảo của HLV và vài đảo nhỏ, còn lại là nước. Loài sống dưới nước bơi nhanh, ở chỗ sâu thì lặn né đòn (6 giây một lần), chỉ còn bóng đen trên mặt nước, nhưng Surf, Whirlpool, động đất và chiêu Electric vẫn đánh trúng; thỉnh thoảng chúng tự lặn bơi ngầm, Lugia thì rất hay lặn rồi lao lên đánh. Loài biết bay bay qua, không đậu xuống nước. Loài không biết bơi nhảy giữa các đảo, lội chậm ở chỗ nông; hệ Fire không xuống nước. Suicune, Keldeo chạy trên mặt nước, Groudon biến nước thành đá. Chiêu Ice đóng băng mặt nước trên đường nó đi qua; Blizzard đóng băng cả hồ, phủ tuyết lên đất, con đang lặn phải phá băng ngoi lên. Băng mỏng nứt rồi vỡ dưới chân con nặng, trúng đòn cũng vỡ; để lâu hoặc gặp chiêu Fire thì tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
   ice: {
     name: 'Sân băng',
     icon: '❄',
     color: '#9fe0f8',
     help:
-      'Mặt băng trơn: Pokémon trúng đòn trượt xa hơn. Hệ Ice trượt băng nhanh hơn. Đòn nổ mạnh làm vỡ băng. Chiêu Fire khoét lỗ thành nước (chỉ ai biết bơi mới xuống được, ở đó họ lặn né đòn), chiêu Ice đóng băng lại.',
+      'Mặt băng trơn: Pokémon trúng đòn trượt xa hơn. Hệ Ice trượt băng nhanh hơn. Đòn nổ mạnh làm vỡ băng. Chiêu Fire khoét lỗ thành nước (chỉ ai biết bơi mới xuống được, ở đó họ lặn né đòn), chiêu Ice đóng băng lại, Blizzard phủ tuyết cả sân.',
   },
   lava: {
     name: 'Sân nham thạch',
@@ -51,7 +51,7 @@ export const FIELDS = {
     color: '#1f7fd6',
     arenaGrowth: 2,
     help:
-      'Hai sân trong một. Trận đấu bắt đầu trên sân cỏ, luật như Sân cỏ. Khi một bên mất nửa đội, đèn tắt, mặt cỏ mở ra, nước tràn vào và trận đấu tiếp tục trên hồ nước bên dưới (mỗi bên chỉ có một Pokémon thì mở ngay từ đầu). Dưới hồ, luật như Sân nước: loài sống dưới nước bơi nhanh, lặn né đòn (trừ Surf, Whirlpool, động đất, chiêu Electric) và lao lên đánh, loài biết bay bay qua, loài khác nhảy giữa các bục Poké Ball, bè và thùng gỗ, hệ Fire không xuống nước. Surf dâng cả mặt hồ, Whirlpool cuốn đối thủ vào xoáy. Chiêu Ice đóng băng nước rồi vỡ thành mảng nổi đứng được, chiêu Fire làm tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
+      'Hai sân trong một. Trận đấu bắt đầu trên sân cỏ, luật như Sân cỏ. Khi một bên mất nửa đội, đèn tắt, mặt cỏ mở ra, nước tràn vào và trận đấu tiếp tục trên hồ nước bên dưới (mỗi bên chỉ có một Pokémon thì mở ngay từ đầu). Dưới hồ, luật như Sân nước: loài sống dưới nước bơi nhanh, lặn né đòn (trừ Surf, Whirlpool, động đất, chiêu Electric) và lao lên đánh, loài biết bay bay qua, loài khác nhảy giữa các bục Poké Ball, bè và thùng gỗ, hệ Fire không xuống nước. Surf dâng cả mặt hồ, Whirlpool cuốn đối thủ vào xoáy. Chiêu Ice đóng băng mặt nước trên đường nó đi qua; Blizzard đóng băng cả hồ, phủ tuyết lên bục và bè, con đang lặn phải phá băng ngoi lên. Băng mỏng nứt rồi vỡ dưới chân con nặng, trúng đòn cũng vỡ; để lâu hoặc gặp chiêu Fire thì tan. Trong nước, chiêu Electric mạnh gấp rưỡi, chiêu Fire yếu đi một nửa.',
   },
 };
 
@@ -73,12 +73,14 @@ export const FIELD_RULES = {
   primalLandMakerScale: 1.6,    // Primal Groudon: that much farther
   diveMinDepthPx: 18,           // a Pokémon dives only where the water is this deep (px from the shore), and comes up at half of it
   diveCooldownTicks: 360,
+  hunterCooldownTicks: 90,      // one that hunts from below (field-fit.js: Lugia) is soon under again
   diveMinTicks: 40,
   diveMaxTicks: 110,
   roamDiveChance: 1 / 150,      // a swimmer ready to dive does so with no attack coming, this likely a tick (2.5 s on average)
   roamDiveTicks: 150,           // and swims under the water this long, unless it uses a move
   ambushPace: 2.2,              // one on its way round its foe under the water: this many times as fast as it walks
   ambushRunPx: 60,              // on land it does so where deep water is this near
+  hunterRunPx: 200,             // one that hunts from below (Lugia) flies there from this far
   ambushRoomPx: 38,             // a giant wants this much deep water round it there, at most
   waterShockBoost: 1.5,         // an Electric move on a Pokémon in the water
   waterFireDamping: 0.5,        // a Fire move on a Pokémon in the water

@@ -18,7 +18,7 @@ const PALETTE = {
   coldShallow: [92, 158, 202], coldDeep: [40, 86, 142],
   wetSand: [198, 178, 128], sand: [232, 212, 160], sandLight: [244, 228, 184], turf: [100, 172, 70], turfDark: [80, 146, 58],
   turfLight: [134, 200, 92], cliff: [150, 110, 72], cliffDark: [112, 80, 52], cliffLight: [178, 136, 92],
-  ice: [196, 232, 248], iceLight: [228, 246, 255], iceCrack: [146, 196, 226], iceRim: [248, 253, 255],
+  ice: [196, 232, 248], iceLight: [228, 246, 255], iceCrack: [146, 196, 226], iceRim: [248, 253, 255], iceThin: [92, 166, 214],
   lavaCore: [255, 214, 96], lavaHot: [255, 136, 36], lavaEdge: [204, 64, 24], lavaCrust: [86, 30, 22],
   basalt: [74, 64, 68], basaltDark: [54, 46, 52], basaltLight: [100, 88, 92], heated: [150, 62, 36], ember: [214, 84, 34],
   crust: [48, 42, 48], crustDark: [34, 30, 36], crustCrack: [128, 44, 26],
@@ -98,7 +98,7 @@ function waterColour(x, y, edge, depth, cold) {
 /** An island: a sandy rim, turf on top, and an earth bank on its near (lower) side where it meets the water. */
 function islandColour(grid, x, y, edge) {
   const n = noise(x, y, 9, 11);
-  const waterBelow = [2, 4, 6].some(dy => grid.at(x, y + dy) === GROUND.WATER);
+  const waterBelow = [2, 4, 6].some(dy => grid.at(x, y + dy) === GROUND.WATER || grid.at(x, y + dy) === GROUND.ICE);
   if (waterBelow && edge < 7) {
     const band = (y + Math.floor(noise(x, y, 5, 12) * 3)) % 3;
     return band === 0 ? PALETTE.cliffDark : band === 1 ? PALETTE.cliff : mix(PALETTE.cliff, PALETTE.cliffLight, n);
@@ -110,13 +110,14 @@ function islandColour(grid, x, y, edge) {
   return colour;
 }
 
-function iceColour(x, y, edge) {
+/** Ice: white and blue; where a move has made it thin, the water shows through. thick: 1 as a lake's in winter. */
+function iceColour(x, y, edge, thick) {
   const n = noise(x, y, 22, 21) * 0.6 + noise(x, y, 7, 22) * 0.4;
   if (edge < 2) return PALETTE.iceRim;
   let colour = mix(PALETTE.ice, PALETTE.iceLight, smoothstep(n * 1.2 - 0.1));
   if (isCrack(x, y, 34, 23, 0.008)) colour = mix(colour, PALETTE.iceCrack, 0.75);
   if (hash(x, y, 25) > 0.996) colour = PALETTE.iceRim;
-  return colour;
+  return thick < 1 ? mix(colour, PALETTE.iceThin, (1 - thick) * 0.75 * (0.7 + n * 0.6)) : colour;
 }
 
 function lavaColour(x, y, edge) {
@@ -163,7 +164,7 @@ function scorchedColour(x, y, edge) {
 function colourOf(field, grid, x, y, edge) {
   switch (grid.at(x, y)) {
     case GROUND.WATER: return waterColour(x, y, edge, grid.depthAt(x, y), field === 'ice');
-    case GROUND.ICE: return iceColour(x, y, edge);
+    case GROUND.ICE: return iceColour(x, y, edge, grid.thicknessAt?.(x, y) ?? 1);
     case GROUND.LAVA: return lavaColour(x, y, edge);
     case GROUND.CRUST: return crustColour(x, y);
     case GROUND.GRASS: return grassColour(x, y);
@@ -185,15 +186,30 @@ export function paintField(ground, grid, field, box = { x0: 0, y0: 0, x1: grid.w
   const x0 = Math.max(0, Math.floor(box.x0)), y0 = Math.max(0, Math.floor(box.y0));
   const x1 = Math.min(grid.width, Math.ceil(box.x1)), y1 = Math.min(grid.height, Math.ceil(box.y1));
   if (x1 <= x0 || y1 <= y0) return;
-  const edgeAt = edgeDistances(grid, { x0, y0, x1, y1 }), image = context.createImageData(x1 - x0, y1 - y0), data = image.data;
+  const edgeAt = edgeDistances(grid, { x0, y0, x1, y1 }), { image, looks } = lastPainted(grid, context), { data } = image;
   for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++) {
+    for (let x = x0, at = y * grid.width + x0; x < x1; x++, at++) {
+      const edge = edgeAt(x, y), kind = grid.cells[at], thick = kind === GROUND.ICE && grid.thicknessAt ? Math.round(Math.min(1, grid.thicknessAt(x, y)) * 16) : 0;
+      const look = 1 + kind + 16 * Math.round(Math.min(edge, LOOKS_SAME_FROM) * 2) + 1024 * thick;
+      if (looks[at] === look) continue;   // (a storm freezes the lake along a wide front: most of the box is as it was painted)
+      looks[at] = look;
       const border = Math.min(x, y, grid.width - 1 - x, grid.height - 1 - y);
-      const colour = border < CURB_PX ? (border === CURB_PX - 1 ? PALETTE.curbShade : PALETTE.curb) : colourOf(field, grid, x, y, edgeAt(x, y));
-      const i = ((y - y0) * (x1 - x0) + x - x0) * 4;
+      const colour = border < CURB_PX ? (border === CURB_PX - 1 ? PALETTE.curbShade : PALETTE.curb) : colourOf(field, grid, x, y, edge);
+      const i = at * 4;
       data[i] = colour[0]; data[i + 1] = colour[1]; data[i + 2] = colour[2]; data[i + 3] = 255;
     }
-  context.putImageData(image, x0 + pad, y0 + pad);
+  context.putImageData(image, pad, pad, x0, y0, x1 - x0, y1 - y0);
+}
+
+/** A spot this far from another ground looks the same however far it is, px. */
+const LOOKS_SAME_FROM = 14;
+const paintedFloors = new WeakMap();
+/** A floor as it was painted last: its picture, and what each pixel of it was painted for. */
+function lastPainted(grid, context) {
+  let floor = paintedFloors.get(grid);
+  if (floor?.image.width !== grid.width || floor.image.height !== grid.height)
+    paintedFloors.set(grid, (floor = { image: context.createImageData(grid.width, grid.height), looks: new Uint16Array(grid.width * grid.height) }));
+  return floor;
 }
 
 /** On a picture's floor, the thickness of what was broken shows on a hole's far side, this deep, px; its rim is splintered or heated this wide. */

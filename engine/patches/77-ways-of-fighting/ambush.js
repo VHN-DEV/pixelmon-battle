@@ -5,7 +5,7 @@
 // looks about where that one went down, unless it has made out the shape under the water and follows it. One that looks the other way as the
 // attack begins is taken by surprise: it rarely answers it, does not leap aside by the engine's lot, and its guard does not go up by itself.
 // The attack itself is no stronger. Nobody tries it on a foe with a move that finds divers. As in Crasher Wake's battle, where his Quagsire
-// aims at Turtwig from under the water.
+// aims at Turtwig from under the water. Lugia lives down there (field-fit.js, huntsFromBelow): it goes back under after nearly every attack.
 
 const PB_AMBUSH = {
   /** How often one that could does so, by the level of its seat (1 to 6), and one that fights for the player; and when it thinks of it
@@ -26,6 +26,8 @@ const PB_AMBUSH = {
   leaps: 3,
   /** Its turn may be over for so long before it gives up and comes up where it is, ticks. */
   late: 90,
+  /** One that hunts from below thinks of it so many times as often, and gives up so much later. */
+  hunter: { tries: 3, again: 12, late: 160 },
 };
 const PB_LOST = {
   /** How often the foe of one that dives makes out its shape and follows that, by the level of its seat, and one that fights for the player. */
@@ -61,16 +63,18 @@ function pbAmbushMove(b, f, foe) {
 /** Whether it begins one now: { move, way }, or null. */
 function pbPlansAmbush(b, f, foe) {
   const { ai } = f,
-    { swims, again, tries, triesForPlayer } = PB_AMBUSH,
-    isDown = b.pbIsDiving(f);
+    { swims, tries, triesForPlayer, hunter } = PB_AMBUSH,
+    isDown = b.pbIsDiving(f),
+    isHunter = b.pbHuntsBelow(f);
   if (b.tick < (ai.pbAmbushAt || 0) || ai.nextAttack - b.tick > swims || ai.mode !== 'normal') return null;
-  if (f.z > 2 && !(f.flying && b.pbLakeAt(f.x, f.y))) return null; // (from the air it plunges into the water below it)
+  if (f.z > 2 && !(f.flying && (isHunter || b.pbLakeAt(f.x, f.y)))) return null; // (from the air it plunges into the water below it)
   if (!isDown && !b.pbDives(f)) return null;
   if (foe.underground || pbIsTold(b, f) || pbHasFinder(b, foe, f)) return null;
   const move = pbAmbushMove(b, f, foe);
   if (!move) return null;
-  ai.pbAmbushAt = b.tick + again;
-  const way = b.rng.chance(pbSeatChance(b, f, tries, triesForPlayer)) && pbWayRoundTo(b, f, { foe, move, line: foe.ang });
+  ai.pbAmbushAt = b.tick + (isHunter ? hunter : PB_AMBUSH).again;
+  const chance = 1 - (1 - pbSeatChance(b, f, tries, triesForPlayer)) ** (isHunter ? hunter.tries : 1),
+    way = b.rng.chance(chance) && pbWayRoundTo(b, f, { foe, move, line: foe.ang });
   return way ? { foe, move, way, looked: b.tick, line: foe.ang } : null;
 }
 
@@ -104,7 +108,8 @@ function pbAmbush(b, f, foe) {
       pbIsTold(b, f) ||
       (foe.action && foe.actionIsMove && b.pbFindsDivers(foe.lastMove, f));
     if (isOff) plan = ai.pbLurks = null;
-  } else if ((plan = ai.pbLurks = pbPlansAmbush(b, f, foe))) plan.until = Math.max(ai.nextAttack, b.tick) + PB_AMBUSH.late;
+  } else if ((plan = ai.pbLurks = pbPlansAmbush(b, f, foe)))
+    plan.until = Math.max(ai.nextAttack, b.tick) + (b.pbHuntsBelow(f) ? PB_AMBUSH.hunter : PB_AMBUSH).late;
   if (!plan) return null;
   f.pbSneaks = f.pbHides = true; // (field.js: it dives as soon as the water is deep enough)
   if (!plan.isDown && b.pbIsDiving(f)) {

@@ -194,19 +194,6 @@ export class PoolIce {
     }
   }
 
-  /**
-   * Ice melts after a while, a floe a tick at most, none that somebody stands on.
-   * @param {{ least: number, more: number }} lasts ticks
-   * @returns {object | null} what of the floor changed, as PoolGrid.change gives it
-   */
-  meltOld(now, { least, more }) {
-    for (const piece of this.pieces.values()) {
-      piece.goneAt ??= now + least + Math.random() * more;
-      if (piece.kind === GROUND.ICE && now >= piece.goneAt && !piece.load && piece.meltsAt === Infinity) return this.grid.change(piece.x, piece.y, 0, 'thaw');
-    }
-    return null;
-  }
-
   /** How far what stands at a point is lowered with its floe, px. */
   sinkAt(x, y) {
     const piece = this.pieces.get(this.grid.floeAt(x, y));

@@ -108,6 +108,7 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - Không làm khi đối thủ đang có sẵn chiêu đánh trúng dưới nước, khi không có đường nước sâu nào tới đó, hoặc khi người chơi đang tự lái hay đã ra lệnh. Đường bơi do `src/offline/js/field-ambush.js` tìm. Ở hồ bơi, đòn cận chiến vẫn đi theo cách lao dưới nước đã có từ trước.
 - **Đối thủ mất dấu:** nó đứng nhìn quanh chỗ con kia vừa lặn xuống. Theo cấp, có khi nó nhận ra bóng đen và nhìn theo (cấp 1 là 5%, cấp 3 là 20%, cấp 6 là 50%); lúc đó nó tránh ra xa và không bị bất ngờ.
 - **Bị bất ngờ:** nếu lúc đòn bắt đầu mà đối thủ đang nhìn hướng khác thì hiện chữ "AMBUSH!" và dấu "!" trên đầu nó. Nó chỉ đọc được đòn bằng 35% bình thường, không tự nhảy né, thế thủ không tự bật lên, và khựng 24 nhịp mới ra chiêu của mình. Người chơi tự điều khiển thì vẫn né và thủ được như thường.
+- **Lugia săn mồi từ dưới nước**, như trong phim: nó chọn cách này nhiều gấp ba con khác, 1,5 giây sau đã lặn lại được (con khác 6 giây), và ở xa chỗ nước sâu 200 đơn vị cũng bay tới đó mà lặn. Đo trên sân nước: 12% thời gian ở dưới nước (trước là 1,7%), 17 đòn lao lên trong 4 trận (trước là 2). Danh sách loài: `DEEP_HUNTERS` trong `src/offline/js/field-fit.js`.
 - Sát thương của đòn phục kích không tăng.
 
 Khi trận đấu bật luật năng lượng, chiêu chưa đủ năng lượng cũng tính là chưa sẵn: cạn năng lượng thì rút lui, đối thủ cạn thì ép tới.

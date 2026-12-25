@@ -48,10 +48,6 @@ const SPLASH = { ring: 36, ringGrowth: 0.75, dip: 0.62, body: 26, bodyGrowth: 0.
 const STRIKE = { perPower: 0.7, least: 34, most: 88, gap: 12 };
 /** An explosion's radius over this is its splash's size, and at most. */
 const EXPLOSION = { perSize: 28, most: 1.6 };
-/** An Ice move freezes a way over the water from its user to where it strikes: so wide to each side, px, wider by its power, growing this
- *  fast, px a tick, from this far before the user, px over its radius. The ice melts again after so many ticks, each floe in its time. */
-const ICE_WAY = { half: 32, perPower: 0.08, speed: 13, step: 12, from: 10 };
-const ICE_LASTS = { least: 1700, more: 900 };
 /** A puff of steam's width beside the circle that boils, and at most, px. */
 const STEAM = { width: 1.7, most: 46 };
 
@@ -86,7 +82,6 @@ export class PoolArena {
    * @param {{ plan: object, grid: PoolGrid, pictures: object }} made from makePool; the floor is not laid yet (showFloor)
    * @param {object} field what it asks of the field
    * @param {(x: number, y: number, radius: number) => void} field.freeze the water in a circle freezes
-   * @param {(box: object) => void} field.changed ice melted in a box of the floor
    * @param {(fighter: object) => void} field.dive it goes under, for as long as its move lasts or until surface
    * @param {(fighter: object) => void} field.surface it bursts out again
    * @param {(fighter: object) => object} field.stateOf how it is in the water: how deep, how fast it comes up (field.js)
@@ -101,7 +96,6 @@ export class PoolArena {
     this.swimmers = new PoolSwimmers(this);
     this.floating = [];            // the Pokémon afloat in the water now
     this.sunk = new Set();         // what is seen down in the water: (context) => whether it goes on (pool-entry.js)
-    this.iceWays = [];             // growing now: { x, y, dx, dy, at, far, half, beam }
     this.surfs = [];               // waves running through the pool, and funnels open in it: { wave (pool-surf.js, pool-whirl.js), rider, action (its move) }
     this.struckAt = new WeakMap(); // fighter → when a blow last threw up water round it, tick
     this.stands = new WeakMap();   // fighter → { platform, across, down }: where on a platform it stands
@@ -139,7 +133,6 @@ export class PoolArena {
   turn() {
     this.plan = planOf(this.b);
     this.surfs = [];   // (their moves were given up)
-    this.iceWays = [];
     this.grid.turnTo(this.plan);
     this.ice.layOut(this.plan);
     this.layOut(atOnce(poolPictures(this.b, this.plan)));
@@ -195,36 +188,9 @@ export class PoolArena {
     else this.splash(x, y, Math.min(EXPLOSION.most, radius / EXPLOSION.perSize));
   }
 
-  /**
-   * An Ice move goes over the water: it freezes under it, from its user on.
-   * @param {object} user
-   * @param {number} angle
-   * @param {number} far how far it goes, px
-   * @param {number} power the move's
-   * @param {object} [beam] the engine's, if it is one: the ice keeps up with it
-   */
-  iceWay(user, angle, far, power, beam = null) {
-    const { action } = user, known = this.iceWays.find(way => way.user === user && way.action === action);
-    if (known) { known.far = Math.max(known.far, far); return; }
-    this.iceWays.push({ user, action, beam, x: user.x, y: user.y, dx: Math.cos(angle), dy: Math.sin(angle), at: user.radius + ICE_WAY.from, far, half: ICE_WAY.half + power * ICE_WAY.perPower });
-  }
-
   /** Ice reaches the water in a circle: a funnel there freezes with its spout. */
   frost(x, y, radius) {
     for (const { wave } of this.surfs) if (wave.freeze && Math.hypot(wave.x - x, wave.y - y) < wave.radius + radius) wave.freeze();
-  }
-
-  growIceWays() {
-    for (const beam of this.b.beams || [])
-      if (beam.alive && beam.owner?.lastMove?.type === 'ice' && beam.len > ICE_WAY.step) this.iceWay(beam.owner, beam.ang, beam.len, beam.owner.lastMove.power || 0, beam);
-    for (const way of this.iceWays) {
-      const to = Math.min(way.far, way.at + ICE_WAY.speed);
-      for (; way.at < to; way.at += ICE_WAY.step) this.field.freeze(way.x + way.dx * way.at, way.y + way.dy * way.at, way.half);
-    }
-    this.iceWays = this.iceWays.filter(({ user, action, at, far }) => at < far || (action && user.action === action));
-    // (one floe at a time looked at, so that the ice melts here and there, not all at once)
-    const box = this.ice.meltOld(this.b.tick, ICE_LASTS);
-    if (box) this.field.changed(box);
   }
 
   /** An Electric move strikes the water. */
@@ -310,7 +276,6 @@ export class PoolArena {
 
   tick() {
     const { b, waves } = this, standing = b.fighters.filter(f => f && !f.hidden && f.z <= 2);
-    this.growIceWays();
     this.ice.tick(b.tick, waves, standing);
     for (const { wave, rider, action } of this.surfs) if (rider.action !== action) wave.strength -= SURF_FALL;
     this.surfs = this.surfs.filter(({ wave, rider, action }) => rider.action === action || wave.strength > 0);
@@ -360,7 +325,7 @@ export class PoolArena {
   }
 
   /** A platform with its shadow on the water and the foam round it: its foot stays at the water while its top rises, sinks and leans. The
-   *  marks that moves have left on it lean with it. */
+   *  marks that moves have left on it, and the snow, lean with it. */
   drawAfloat(context, platform, frame) {
     const { x, y: still, rx, ry, wall, sink, roll, pitch, picture, seed, phase, lift } = platform, y = still - lift;
     const wash = 0.5 + 0.5 * Math.sin(frame * 0.045 + phase), { decals } = this.b;
@@ -381,7 +346,7 @@ export class PoolArena {
     if (!isLevel) drawSide(context, platform, seed, platform);
     context.transform(1, roll, 0, 1 + pitch, 0, sink);
     context.drawImage(canvas, -middleX, -middleY, canvas.width / PLATFORM_FINE, canvas.height / PLATFORM_FINE);
-    if (decals?.canvas) context.drawImage(decals.canvas, x - rx, still - ry, 2 * rx, 2 * ry, -rx, -ry, 2 * rx, 2 * ry);
+    for (const canvas of [decals?.canvas, this.snow]) if (canvas) context.drawImage(canvas, x - rx, still - ry, 2 * rx, 2 * ry, -rx, -ry, 2 * rx, 2 * ry);
     context.restore();
   }
 }
