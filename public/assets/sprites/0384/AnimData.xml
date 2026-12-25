@@ -327,5 +327,40 @@
 				<Duration>3</Duration>
 			</Durations>
 		</Anim>
+		<Anim>
+			<Name>Fly</Name>
+			<Index>18</Index>
+			<FrameWidth>160</FrameWidth>
+			<FrameHeight>128</FrameHeight>
+			<Durations>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+				<Duration>5</Duration>
+			</Durations>
+		</Anim>
+		<Anim>
+			<Name>Front</Name>
+			<Index>19</Index>
+			<FrameWidth>112</FrameWidth>
+			<FrameHeight>96</FrameHeight>
+			<Durations>
+				<Duration>1</Duration>
+				<Duration>1</Duration>
+				<Duration>1</Duration>
+			</Durations>
+		</Anim>
 	</Anims>
 </AnimData>

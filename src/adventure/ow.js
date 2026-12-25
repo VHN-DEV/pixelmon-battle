@@ -6004,7 +6004,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       y: player.y,
       x: player.x,
       h: up ? 40 + 200 : 40,
-      w: up ? 120 : 40,
+      w: up ? 132 : 40, // (Rayquaza stretched out is 142 px long; a card is 12 px wider than this)
       me: !up,
       top: !!up,
       draw: (context) => drawPlayer(context),
@@ -7053,7 +7053,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
   // in the air (Sondre 2026-12-20, free flight: "looks very poor with the trainer and pokemon sprite"): the flyer in a flying pose,
   // its own animation where the sheet has one (Hover, FlapAround's first two frames per row; a few species name theirs, FLY_ANIM), or its walk where it flies when it walks (AIRWALK); none else. The seat
   // overrides for it go by "<key>~fly" (web/adventure/rideseats.json), and "<key>~fly" { anim } there names another animation
-  const FLY_ANIM = { dragonite: 'Special0', dragoniteL: 'Special0', salamence: 'Float', talonflame: 'Walk' }; // (Talonflame's Hover spins it round in every row, its Walk already flies; Salamence's Float glides, wings out; Pikachu's and Delibird's lie in water, so Float is not taken by default)
+  const FLY_ANIM = { dragonite: 'Special0', dragoniteL: 'Special0', salamence: 'Float', talonflame: 'Walk', rayquaza: 'Fly' }; // (Talonflame's Hover spins it round in every row, its Walk already flies; Salamence's Float glides, wings out; Pikachu's and Delibird's lie in water, so Float is not taken by default)
   // (these fly when they walk: their walk is their flight. The rest without a flight animation get no flying pose, and no fake one)
   const AIRWALK = new Set([
     'crobat',

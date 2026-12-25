@@ -636,4 +636,10 @@ module.exports = [
     prelude: [fileOf('83-gather-power', 'prelude.js')],
     edits: require('./83-gather-power/edits'),
   },
+  {
+    name: '84-rayquaza-flight',
+    summary: "Rayquaza flies stretched out, its long body waving behind its head as in the anime, and waits with its neck up and the body swaying below, where its sheets have it coiled up in a lump.",
+    prelude: ['body.js', 'flight.js'].map((file) => fileOf('84-rayquaza-flight', file)),
+    edits: require('./84-rayquaza-flight/edits'),
+  },
 ];
