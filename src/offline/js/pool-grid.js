@@ -64,6 +64,7 @@ export class PoolGrid extends FieldGrid {
         this.depths[index] = 0;
       });
     }
+    this.prepared = 0;   // so many of the floes know their cells already
     this.netColumns = Math.floor(this.width / FLOE.across) + 1 + 2 * BORDER;
     this.floes = Array.from({ length: this.netColumns * (Math.floor(this.height / FLOE.down) + 1 + 2 * BORDER) }, (_, i) => {
       const column = (i % this.netColumns) - BORDER, row = Math.floor(i / this.netColumns) - BORDER, strewn = seed => 0.5 + (hash(column, row, seed) - 0.5) * 2 * FLOE.strewn;
@@ -99,6 +100,11 @@ export class PoolGrid extends FieldGrid {
       corners = cutOff(corners, ([x, y]) => x * dx + y * dy - half);
     }
     return (floe.corners = corners.map(([x, y]) => [x * FLOE.across, y * FLOE.down]));
+  }
+
+  /** Works out where so many more of the floes lie, a few at a time: a Blizzard asks it of all of them at once. */
+  prepare(count) {
+    for (const floe of this.floes.slice(this.prepared, (this.prepared += count))) this.cellsOf(floe);
   }
 
   /** The cells of a floe that were laid as water. */

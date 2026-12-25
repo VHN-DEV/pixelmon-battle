@@ -75,8 +75,8 @@ export class FieldLiquid {
   refresh(box) {
     const isLiquidAt = (x, y) => this.isAt(x, y);
     this.waves.setBasin(box, this.pool ? (x, y) => this.pool.isAfloat(x, y) : isLiquidAt);
-    this.exists = this.grid.cells.some(isLiquid);
-    if (this.exists) this.view.measureShore(isLiquidAt);
+    this.exists = this.grid.cells.includes(GROUND.WATER) || this.grid.cells.includes(GROUND.LAVA);
+    this.view.measureShore(isLiquidAt, box);
   }
 
   draw(context, frame) {

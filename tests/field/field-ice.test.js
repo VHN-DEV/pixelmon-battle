@@ -141,12 +141,20 @@ test('a Blizzard freezes the lake from shore to shore and lays snow on the land,
   user.lastMove = { name: 'Blizzard' };
   run(40);
   assert.ok(storm.blows && grid.at(W - 4, 4) === GROUND.ICE && grid.at(4, 4) !== GROUND.ICE, 'it comes from behind its user');
+  for (let i = 0; i < 10; i++) storm.tick(); // (the battle's ticks stand still for a moment at a heavy blow, the storm goes on)
   while (storm.blows && b.tick < 400) run(1);
+  assert.ok(
+    grid.cells.every((cell, i) => cell !== GROUND.LAND || storm.cover[i] || storm.grain[i] === 255),
+    'no part of the land is left out',
+  );
   assert.ok(b.tick < 400 && share(GROUND.WATER) === 0, 'no open water is left');
   assert.strictEqual(share(GROUND.LAND), land);
   assert.ok(white(GROUND.LAND) > land * 0.75 && white(GROUND.LAND) < land, 'the land is white but for the tips of the grass and its banks');
+  const { action } = user;
+  user.action = null; // (the engine leaves lastMove and actionIsMove as they were once a move has ended)
   run(200);
   assert.ok(!storm.blows, 'once for a move');
+  user.action = action;
   grid.change(480, 20, 30, 'thaw');
   storm.refresh({ x0: 440, y0: 0, x1: 520, y1: 60 });
   assert.strictEqual(white(GROUND.WATER), 0, 'none lies on open water');

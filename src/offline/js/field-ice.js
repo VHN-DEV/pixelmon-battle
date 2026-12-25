@@ -2,10 +2,10 @@
 // its user to where it goes, a cold wind one that widens, as fast as the move goes, whether it strikes or misses; a blizzard freezes the
 // whole lake (field-storm.js). The more power, the thicker, and thicker by the shore than over the deep; what is frozen twice is twice as
 // thick. Thin ice cracks under a Pokémon heavier than it carries, sooner if that lands on it, and under a blow; then it breaks. It
-// melts after a while, thin ice first, here and there. The ice a field was laid with (the ice field's) is none of this: only a heavy blow
+// melts after a while, thin ice first, stretch by stretch. The ice a field was laid with (the ice field's) is none of this: only a heavy blow
 // goes through it. Used by field.js.
 import { GROUND } from '/offline/js/field-grid.js';
-import { hash } from '/offline/js/field-paint.js';
+import { hash, noise } from '/offline/js/field-paint.js';
 
 /** Moves that spread as a wind or a wave of cold does; any other goes straight. */
 const SPREADS = new Set(['Blizzard', 'Frost Breath', 'Glaciate', 'Ice Breath', 'Icy Wind', 'Powder Snow', 'Sheer Cold', 'Subzero Slammer']);
@@ -21,8 +21,9 @@ export const thickOf = ({ power }) => THICK.least + (power || 0) * THICK.perPowe
 const BEARS = { kg: 190, ticks: 30, slowest: 0.2, fastest: 5, landing: 0.6 };
 /** A blow's power, for each 100 of it, breaks ice this thick where it lands; at its rim half that. One that shakes the whole lake opens so many holes, such px wide. */
 const BLOW = { breaks: 1.1, rim: 0.5, holes: 7, hole: 13 };
-/** It melts after so many ticks if it is 1 thick, each square of it, so many px wide, in its time; under whoever stands on it later. */
-export const ICE_LASTS = { least: 1700, more: 900 };
+/** It melts after so many ticks if it is 1 thick, by squares so many px wide, whole stretches of it so many px long sooner than others: it opens
+ *  there and draws back, rather than fall to pieces. Under whoever stands on it later. */
+export const ICE_LASTS = { least: 1700, more: 900, stretch: 150 };
 const SQUARE = 20;
 const STOOD_ON_TICKS = 60;
 /** What freezes may reach this far out of the circle, px: the pool's floes freeze whole. */
@@ -131,7 +132,7 @@ export class IceSheet {
     this.thick[i] = Math.max(had, this.under[i] + added * (1 - this.under[i] / THICK.most));   // (under ice it freezes ever slower)
     this.source[i] = source;
     this.worn[i] = 0;
-    this.meltsAt[i] = now + (ICE_LASTS.least + hash(i, 0, 72) * ICE_LASTS.more) * this.thick[i];
+    this.meltsAt[i] = now + (ICE_LASTS.least + noise(x, y, ICE_LASTS.stretch, 72) * ICE_LASTS.more) * this.thick[i];
   }
 
   /**

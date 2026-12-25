@@ -250,15 +250,16 @@ export class SurfaceView {
     this.cost = 0;                                             // how long drawing it takes here, ms, smoothed
   }
 
-  /** The distance of every drawn cell to the shore (two-pass chamfer), after the liquid changed somewhere. */
-  measureShore(isLiquidAt) {
-    const { shore, columns, rows, cell } = this, diagonal = cell * 1.41;
-    for (let row = 0, i = 0; row < rows; row++) for (let column = 0; column < columns; column++, i++) shore[i] = isLiquidAt((column + 0.5) * cell, (row + 0.5) * cell) ? SHORE_REACH_PX : 0;
-    const relax = (i, j, step) => { if (shore[j] + step < shore[i]) shore[i] = shore[j] + step; };
-    for (let row = 1; row < rows; row++)
-      for (let i = row * columns + 1, end = i + columns - 2; i < end; i++) { relax(i, i - 1, cell); relax(i, i - columns, cell); relax(i, i - columns - 1, diagonal); relax(i, i - columns + 1, diagonal); }
-    for (let row = rows - 2; row >= 0; row--)
-      for (let i = row * columns + columns - 2, end = row * columns; i > end; i--) { relax(i, i + 1, cell); relax(i, i + columns, cell); relax(i, i + columns + 1, diagonal); relax(i, i + columns - 1, diagonal); }
+  /** The distance of the drawn cells to the shore (two-pass chamfer), after the liquid changed in a box: farther from it than foam is looked for, nothing did. */
+  measureShore(isLiquidAt, box) {
+    const { shore, columns, rows, cell } = this, diagonal = cell * 1.41, reach = SHORE_REACH_PX + cell;
+    const c0 = Math.max(0, Math.floor((box.x0 - reach) / cell)), c1 = Math.min(columns, Math.ceil((box.x1 + reach) / cell)), r0 = Math.max(0, Math.floor((box.y0 - reach) / cell)), r1 = Math.min(rows, Math.ceil((box.y1 + reach) / cell));
+    for (let row = r0; row < r1; row++) for (let column = c0, i = row * columns + c0; column < c1; column++, i++) shore[i] = isLiquidAt((column + 0.5) * cell, (row + 0.5) * cell) ? SHORE_REACH_PX : 0;
+    const relax = (i, j, step) => { if (shore[j] + step < shore[i]) shore[i] = shore[j] + step; }, first = Math.max(1, c0), last = Math.min(columns - 2, c1 - 1);
+    for (let row = Math.max(1, r0); row < r1; row++)
+      for (let i = row * columns + first, end = row * columns + last; i <= end; i++) { relax(i, i - 1, cell); relax(i, i - columns, cell); relax(i, i - columns - 1, diagonal); relax(i, i - columns + 1, diagonal); }
+    for (let row = Math.min(rows - 2, r1 - 1); row >= r0; row--)
+      for (let i = row * columns + last, end = row * columns + first; i >= end; i--) { relax(i, i + 1, cell); relax(i, i + columns, cell); relax(i, i + columns + 1, diagonal); relax(i, i + columns - 1, diagonal); }
   }
 
   /** The surface as it is now, over the floor. context: in floor px. */

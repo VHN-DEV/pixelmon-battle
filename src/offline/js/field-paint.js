@@ -5,7 +5,7 @@
 import { GROUND } from '/offline/js/field-grid.js';
 
 /** How far from a change of ground the shading looks (foam, sand rims, lava crust), px. */
-const EDGE_REACH_PX = 24;
+const EDGE_REACH_PX = 16;
 /** The stone curb drawn round the field's edge, px. */
 const CURB_PX = 3;
 /** A grass fire has one tongue of flame for this much of its area, px². */
@@ -174,7 +174,7 @@ function colourOf(field, grid, x, y, edge) {
 }
 
 /**
- * Paints a field's floor (or a box of it) into the arena's ground canvas.
+ * Paints a field's floor (or a box of it, with what looks another way beside it) into the arena's ground canvas.
  * @param {HTMLCanvasElement} ground the arena's ground (b.ground): the floor plus an equal margin on every side
  * @param {import('/offline/js/field-grid.js').FieldGrid} grid
  * @param {string} field the field kind ('rock' keeps the arena's own floor and is not painted)
@@ -183,14 +183,16 @@ function colourOf(field, grid, x, y, edge) {
 export function paintField(ground, grid, field, box = { x0: 0, y0: 0, x1: grid.width, y1: grid.height }) {
   if (field === 'rock') return;
   const pad = Math.round((ground.width - grid.width) / 2), context = ground.getContext('2d');
-  const x0 = Math.max(0, Math.floor(box.x0)), y0 = Math.max(0, Math.floor(box.y0));
-  const x1 = Math.min(grid.width, Math.ceil(box.x1)), y1 = Math.min(grid.height, Math.ceil(box.y1));
+  const x0 = Math.max(0, Math.floor(box.x0) - LOOKS_SAME_FROM), y0 = Math.max(0, Math.floor(box.y0) - LOOKS_SAME_FROM);
+  const x1 = Math.min(grid.width, Math.ceil(box.x1) + LOOKS_SAME_FROM), y1 = Math.min(grid.height, Math.ceil(box.y1) + LOOKS_SAME_FROM);
   if (x1 <= x0 || y1 <= y0) return;
   const edgeAt = edgeDistances(grid, { x0, y0, x1, y1 }), { image, looks } = lastPainted(grid, context), { data } = image;
   for (let y = y0; y < y1; y++)
-    for (let x = x0, at = y * grid.width + x0; x < x1; x++, at++) {
-      const edge = edgeAt(x, y), kind = grid.cells[at], thick = kind === GROUND.ICE && grid.thicknessAt ? Math.round(Math.min(1, grid.thicknessAt(x, y)) * 16) : 0;
-      const look = 1 + kind + 16 * Math.round(Math.min(edge, LOOKS_SAME_FROM) * 2) + 1024 * thick;
+    for (let x = x0, at = y * grid.width + x0, sampled = -1, thickHere = 0; x < x1; x++, at++) {
+      const edge = edgeAt(x, y), kind = grid.cells[at], isIce = kind === GROUND.ICE && !!grid.thicknessAt;
+      if (isIce && x >> 2 !== sampled) { sampled = x >> 2; thickHere = Math.round(Math.min(1, grid.thicknessAt(sampled << 2, y)) * 16); }   // (it changes slowly: one spot in four will do)
+      const thick = isIce ? thickHere : 0, sameFrom = kind === GROUND.ICE || (kind === GROUND.WATER && field !== 'ice') ? RIM_ONLY : LOOKS_SAME_FROM;
+      const look = 1 + kind + 16 * Math.round(Math.min(edge, sameFrom) * 2) + 1024 * thick;
       if (looks[at] === look) continue;   // (a storm freezes the lake along a wide front: most of the box is as it was painted)
       looks[at] = look;
       const border = Math.min(x, y, grid.width - 1 - x, grid.height - 1 - y);
@@ -203,6 +205,8 @@ export function paintField(ground, grid, field, box = { x0: 0, y0: 0, x1: grid.w
 
 /** A spot this far from another ground looks the same however far it is, px. */
 const LOOKS_SAME_FROM = 14;
+/** So do ice and a lake's water from here on: only their rim is drawn another way (iceColour, waterColour). */
+const RIM_ONLY = 2.5;
 const paintedFloors = new WeakMap();
 /** A floor as it was painted last: its picture, and what each pixel of it was painted for. */
 function lastPainted(grid, context) {

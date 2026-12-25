@@ -6,11 +6,12 @@ import { GROUND, isLiquid } from '/offline/js/field-grid.js';
 import { hash, noise, smoothstep } from '/offline/js/field-paint.js';
 import { packed } from '/offline/js/pool-pixels.js';
 
-/** The front sets out so many ticks after the move began and crosses the arena in so many, a step every so many, snow falls every so many; it is uneven by so much, px.
+/** The front sets out so many ticks after the move began and crosses the arena in so many, a step every so many; its snow falls in so many bands across the arena, one a tick, by turns; it is uneven by so much, px.
  *  The water freezes along it in circles this wide, this far apart, px, so thick. */
-const FRONT = { after: 34, crosses: 84, step: 3, falls: 6, uneven: 70, radius: 27, apart: 34, thick: 0.36 };
-/** The land behind the front is white after so many px of its way; the snow lies for so many ticks and is gone so many later. */
-const SNOW = { fills: 170, lies: 900, melts: 420, step: 7 };
+const FRONT = { after: 34, crosses: 84, step: 3, bands: 6, uneven: 70, radius: 27, apart: 34, thick: 0.36 };
+/** The land behind the front is white after so many px of its way; the snow lies for so many ticks and is gone so many later. It melts in so many
+ *  bands across the arena, one a tick, by turns. */
+const SNOW = { fills: 170, lies: 900, melts: 420, bands: 7 };
 /** Of 255: at most this much of the snow has fallen when all has; higher, a spot never turns white (tips of grass); ice is dusted below this. */
 const GRAIN = { most: 236, never: 255, onIce: 84 };
 /** An island's near side falls off steeply this far down to the water, px (field-paint.js): it stays bare. */
@@ -18,6 +19,8 @@ const BANK = [2, 4, 6];
 const LIES_LOW = new Set([GROUND.WATER, GROUND.ICE]);
 const COLOURS = { light: packed(252, 254, 255), snow: packed(234, 243, 251), shade: packed(208, 224, 241), rim: packed(158, 184, 214) };
 const HOLDS_SNOW = new Set([GROUND.LAND, GROUND.GRASS, GROUND.SCORCHED, GROUND.WOOD]);
+/** The snow's near edge shows its thickness: how so many rows of it look depends on those under them. */
+const EDGE_ROWS = 2;
 /** The powder the front whirls up. */
 const POWDER = [[0, [255, 255, 255], 0.85], [1, [214, 232, 250], 0]];
 
@@ -29,11 +32,8 @@ function tiledNoise(x, y, size, seed) {
   const cells = TILE / size, at = (column, row) => hash(column % cells, row % cells, seed), column = Math.floor(x / size), row = Math.floor(y / size), fx = smoothstep(x / size - column), fy = smoothstep(y / size - row);
   return (at(column, row) * (1 - fx) + at(column + 1, row) * fx) * (1 - fy) + (at(column, row + 1) * (1 - fx) + at(column + 1, row + 1) * fx) * fy;
 }
-/** A column of the drifts: when each spot of it turns white, of 255. */
-function driftsOf(column) {
-  tile ??= Array.from({ length: TILE }, (_, x) => Uint8Array.from({ length: TILE }, (__, y) => (tiledNoise(x, y, 32, 76) * 0.6 + tiledNoise(x, y, 8, 77) * 0.25 + hash(x, y, 78) * 0.15) * GRAIN.most));
-  return tile[column % TILE];
-}
+/** The columns of the drifts: when each spot of them turns white, of 255. */
+const makeDrifts = () => Array.from({ length: TILE }, (_, x) => Uint8Array.from({ length: TILE }, (__, y) => (tiledNoise(x, y, 32, 76) * 0.6 + tiledNoise(x, y, 8, 77) * 0.25 + hash(x, y, 78) * 0.15) * GRAIN.most));
 
 /** The move that brings it. */
 export const isStorm = move => move?.name === 'Blizzard';
@@ -46,8 +46,9 @@ export class FieldStorm {
    * @param {boolean} dustsIce whether snow lies on ice too (not on floes, which drift)
    */
   constructor(b, grid, freeze, dustsIce) {
-    Object.assign(this, { b, grid, freeze, dustsIce, front: null, meltsAt: Infinity });
+    Object.assign(this, { b, grid, freeze, dustsIce, front: null, meltsAt: Infinity, turns: 0 });
     this.canvas = document.createElement('canvas');
+    tile ??= makeDrifts();   // (before the battle: a while's work, seen as a jolt in the storm)
     this.layOut();
   }
 
@@ -69,7 +70,7 @@ export class FieldStorm {
 
   /** A fighter's move of so many ticks ago may be a Blizzard: its storm begins. */
   watch(f, ticks) {
-    if (ticks < FRONT.after || !f.actionIsMove || !isStorm(f.lastMove) || this.source === f.action) return;
+    if (ticks < FRONT.after || !f.action || !f.actionIsMove || !isStorm(f.lastMove) || this.source === f.action) return;
     this.source = f.action;
     const { opp } = f, way = Math.sign(opp && !opp.fainted ? opp.x - f.x : Math.cos(f.ang)) || 1;
     this.front = { user: f, way, at: 0, frozen: 0, source: f.action };
@@ -79,12 +80,18 @@ export class FieldStorm {
   tick() {
     const { b, front, grid } = this;
     if (front) {
-      const long = grid.width + FRONT.uneven + SNOW.fills;   // (then the last of it is white)
+      const long = grid.width + FRONT.uneven + SNOW.fills + (FRONT.bands * grid.width) / FRONT.crosses;   // (then the last of it is white, in every band)
       front.at += grid.width / FRONT.crosses;
       if (b.tick % FRONT.step === 0) { this.freezeAlong(front); this.whirl(front); }
-      if (b.tick % FRONT.falls === 0) this.fall(front);
-      if (front.at > long) { this.fall(front); this.front = null; this.meltsAt = b.tick + SNOW.lies; }
-    } else if (this.isWhite && b.tick > this.meltsAt && b.tick % SNOW.step === 0) this.melt((b.tick - this.meltsAt) / SNOW.melts);
+      this.fall(front, this.nextBand(FRONT.bands));
+      if (front.at > long) { this.front = null; this.meltsAt = b.tick + SNOW.lies; }
+    } else if (this.isWhite && b.tick > this.meltsAt) this.melt((b.tick - this.meltsAt) / SNOW.melts);
+  }
+
+  /** The rows of the arena whose turn it is, of so many bands: [first, end]. (Counted here: the battle's own ticks stand still for a moment at a heavy blow.) */
+  nextBand(bands) {
+    const { height } = this.grid, turn = this.turns++ % bands;
+    return [Math.floor((height * turn) / bands), Math.floor((height * (turn + 1)) / bands)];
   }
 
   /** A column of the arena, so far from the side the wind comes from, px. */
@@ -112,7 +119,7 @@ export class FieldStorm {
 
   /** When each spot of a column turns white: in drifts, finer grains between them, the tips of the grass never. */
   grainOf(column) {
-    const { width, height } = this.grid, drifts = driftsOf(column);
+    const { width, height } = this.grid, drifts = tile[column % TILE];
     this.grained[column] = 1;
     for (let y = 0; y < height; y++) {
       if (BANK.some(down => LIES_LOW.has(this.grid.at(column, y + down)) && this.grid.at(column, y) === GROUND.LAND)) { this.grain[y * width + column] = GRAIN.never; continue; }
@@ -120,30 +127,36 @@ export class FieldStorm {
     }
   }
 
-  /** Snow has fallen on what the front has passed. */
-  fall(front) {
-    const { width, height, cells } = this.grid, from = Math.max(0, Math.floor(front.at - FRONT.uneven - SNOW.fills - (FRONT.falls * width) / FRONT.crosses)), to = Math.min(width, Math.ceil(front.at));
+  /** Snow has fallen on what the front has passed, in some rows of the arena. */
+  fall(front, [y0, y1]) {
+    const { width, cells } = this.grid, { cover, grain, dustsIce } = this, from = Math.max(0, Math.floor(front.at - FRONT.uneven - SNOW.fills - (FRONT.bands * width) / FRONT.crosses)), to = Math.min(width, Math.ceil(front.at));
     if (to <= from) return;
-    for (let along = from; along < to; along++) {
-      const column = front.way > 0 ? along : width - 1 - along;
-      if (!this.grained[column]) this.grainOf(column);
-      for (let y = 0, i = column; y < height; y++, i += width) {
-        const grain = this.grain[i];
-        if (this.cover[i] || grain === GRAIN.never) continue;
-        if (grain <= ((front.at - this.uneven[y] - along) / SNOW.fills) * GRAIN.most && (HOLDS_SNOW.has(cells[i]) || (this.dustsIce && cells[i] === GROUND.ICE && grain < GRAIN.onIce))) this.cover[i] = 1;
+    const [x0, x1] = front.way > 0 ? [from, to] : [width - to, width - from];
+    for (let column = x0; column < x1; column++) if (!this.grained[column]) this.grainOf(column);
+    for (let y = y0; y < y1; y++) {
+      const reached = front.at - this.uneven[y];
+      for (let column = x0, i = y * width + x0; column < x1; column++, i++) {
+        const spot = grain[i];
+        if (cover[i] || spot === GRAIN.never || spot > ((reached - (front.way > 0 ? column : width - 1 - column)) / SNOW.fills) * GRAIN.most) continue;
+        if (HOLDS_SNOW.has(cells[i]) || (dustsIce && cells[i] === GROUND.ICE && spot < GRAIN.onIce)) cover[i] = 1;
       }
     }
     this.isWhite = true;
-    const [x0, x1] = front.way > 0 ? [from, to] : [width - to, width - from];
-    this.paint({ x0, y0: 0, x1, y1: height });
+    this.paint({ x0, y0: y0 - EDGE_ROWS, x1, y1 });
   }
 
   /** The thinnest of it is bare first. share: of the time it takes to melt. */
   melt(share) {
-    const { cover, grain } = this, left = (1 - share) * GRAIN.most;
-    for (let i = 0; i < cover.length; i++) if (cover[i] && grain[i] > left) cover[i] = 0;
-    this.isWhite = share < 1;
-    this.paint({ x0: 0, y0: 0, x1: this.grid.width, y1: this.grid.height });
+    const { cover, grain, grid } = this, left = (1 - share) * GRAIN.most;
+    if (share >= 1) {
+      cover.fill(0);
+      this.isWhite = false;
+      this.paint({ x0: 0, y0: 0, x1: grid.width, y1: grid.height });
+      return;
+    }
+    const [y0, y1] = this.nextBand(SNOW.bands);
+    for (let i = y0 * grid.width; i < y1 * grid.width; i++) if (cover[i] && grain[i] > left) cover[i] = 0;
+    this.paint({ x0: 0, y0: y0 - EDGE_ROWS, x1: grid.width, y1 });
   }
 
   /** Fire or water clears the snow in a circle, ragged at its edge. */

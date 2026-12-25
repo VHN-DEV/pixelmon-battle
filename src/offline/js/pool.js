@@ -51,6 +51,9 @@ const EXPLOSION = { perSize: 28, most: 1.6 };
 /** A puff of steam's width beside the circle that boils, and at most, px. */
 const STEAM = { width: 1.7, most: 46 };
 
+/** The floes' places are worked out so many a tick, all of them in the battle's first seconds. */
+const FLOES_PREPARED = 4;
+
 const clamp = (value, most) => Math.max(-most, Math.min(most, value));
 
 /** An ellipse as a box with round corners: a graphics card draws and clips one by itself; the path of an ellipse is cut into triangles first. */
@@ -278,6 +281,7 @@ export class PoolArena {
 
   tick() {
     const { b, waves } = this, standing = b.fighters.filter(f => f && !f.hidden && f.z <= 2);
+    this.grid.prepare(FLOES_PREPARED);
     this.ice.tick(b.tick, waves, standing);
     for (const { wave, rider, action } of this.surfs) if (rider.action !== action) wave.strength -= SURF_FALL;
     this.surfs = this.surfs.filter(({ wave, rider, action }) => rider.action === action || wave.strength > 0);

@@ -154,7 +154,7 @@ export class FieldChange {
     const { b, field, visual } = this, { plan } = field.pitch;
     this.make(Infinity);
     for (const fire of field.b.pbBlaze?.fires || []) field.b.pbBlaze.end(fire);
-    if (field.dirty) field.repaint();
+    field.repaint();
     const pitch = pitchPicture(b, plan);
     this.next = this.lay('pool', this.made);
     this.next.grid.gone = true;   // (its rules wait until its water is there)

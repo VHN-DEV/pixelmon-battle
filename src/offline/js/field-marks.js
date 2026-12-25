@@ -105,7 +105,7 @@ class FieldMarks {
       }
     context.putImageData(image, x0, y0);
     this.iceWash.getContext('2d').putImageData(ice, x0, y0);
-    this.isEarth = !grid.cells.some(kind => isLiquid(kind) || kind === GROUND.ICE);
+    this.isEarth = ![GROUND.WATER, GROUND.ICE, GROUND.LAVA].some(kind => grid.cells.includes(kind));
     if (marks) b.decals.dirty = true;
   }
 

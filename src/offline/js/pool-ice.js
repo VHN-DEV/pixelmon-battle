@@ -1,14 +1,16 @@
 // The ice on the water arena, as Ice Beam leaves it in the Pokémon Arena 2D trailer: the water freezes over in a pale sheet with a white
-// rim, which cracks here soon and there late into floes, thick sharp pieces, plates among splinters, that part, turn, ride the waves and
-// give under whoever stands on them, and shrink away when they melt. A heavy blow breaks them small and throws the parts over the water.
-// Groudon's rock is made of the same pieces, glowing in its cracks while it is new.
+// rim. It lies whole and still until something breaks through it: a heavy blow breaks the pieces it strikes small and throws the parts over
+// the water, and the ice round the hole comes loose in floes, thick sharp pieces, plates among splinters, that part, turn, ride the waves
+// and give under whoever stands on them. All of it shrinks away when it melts.
+// Groudon's rock is made of the same pieces, glowing in its cracks while it is new; it cracks into them by itself as it cools.
 // pool-grid.js says which pieces there are and what one stands on; this draws them. Used by pool.js.
 import { hash, noise } from '/offline/js/field-paint.js';
 import { GROUND } from '/offline/js/field-grid.js';
 import { cutOff } from '/offline/js/pool-grid.js';
 
-/** A sheet lies whole this long, stretches of it so many px long up to so much longer, each piece a little; then its pieces part over so many ticks. */
-const SHEET = { ticks: 26, longer: 230, stretch: 130, uneven: 16, parting: 18 };
+/** Rock cools whole this long, stretches of it so many px long up to so much longer, each piece a little, before it cracks. The ice round a hole
+ *  comes loose within so many ticks. Pieces that come apart do so over so many ticks. */
+const SHEET = { ticks: 26, longer: 230, stretch: 130, uneven: 16, loosens: 14, parting: 18 };
 /** The sheet's white rim is ragged: a tooth every so many px along its edge, up to this much longer than the piece, and loose squares of frost round it.
  *  Such shares of its pieces are paler, in a weave or all over. */
 const FROST = { every: 7, teeth: 0.26, squares: 26, far: 0.5, woven: 0.45, pale: 0.2 };
@@ -18,6 +20,8 @@ const FLOE = { least: 0.86, most: 1.02, drift: 5, turn: 0.24, drifting: 170, thi
 /** A broken floe's parts: cut again above such an area, px², so many times at most, crumbs below the least left out; how fast they are thrown, px a tick (the most where the
  *  blow lands), what they keep of it each tick and down the slant; how fast they turn, radians a tick; how long they stay, ticks. */
 const SHARD = { area: 380, crumb: 45, cuts: 2, least: 1.1, most: 3.4, keeps: 0.94, slant: 0.62, turn: 0.05, stays: [150, 280] };
+/** What is drawn of a piece reaches this many times as far from its middle as its corners, and so many px more. */
+const REACH = { times: 1.02 + FROST.far, more: 5 };
 /** Growing over the water, and shrinking as it melts, ticks. */
 const FREEZING_TICKS = 9;
 const MELTING_TICKS = 26;
@@ -109,6 +113,30 @@ function fill(context, colour, corners, down = 0) {
   context.fill();
 }
 
+/** Fills many pieces (their corners) in one go, each made wider by so many px. */
+function fillAll(context, colour, pieces, by, down = 0) {
+  context.fillStyle = colour;
+  context.beginPath();
+  for (const { corners } of pieces) trace(context, widened(corners, by), down);
+  context.fill();
+}
+
+/** The box all that is drawn of a piece of the sheet lies in, floor px. */
+function boxOf({ x, y, corners }) {
+  const [rx, ry] = [0, 1].map(n => Math.max(...corners.map(corner => Math.abs(corner[n]))) * REACH.times + REACH.more);
+  return { x0: Math.floor(x - rx), y0: Math.floor(y - ry), x1: Math.ceil(x + rx), y1: Math.ceil(y + ry) };
+}
+
+/** Adds a box to a list of them, as one with those it overlaps. */
+function joined(boxes, box) {
+  const apart = boxes.filter(other => {
+    if (other.x0 >= box.x1 || other.x1 <= box.x0 || other.y0 >= box.y1 || other.y1 <= box.y0) return true;
+    box = { x0: Math.min(box.x0, other.x0), y0: Math.min(box.y0, other.y0), x1: Math.max(box.x1, other.x1), y1: Math.max(box.y1, other.y1) };
+    return false;
+  });
+  return [...apart, box];
+}
+
 const easeOut = t => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 
 export class PoolIce {
@@ -118,11 +146,12 @@ export class PoolIce {
     this.layOut(plan);
   }
 
-  /** At the start, and when the arena has turned: what is frozen then is broken into floes already. */
+  /** At the start, and when the arena has turned. */
   layOut(plan) {
     this.plan = plan;
-    this.pieces = new Map();   // floe (pool-grid.js) → { x, y, corners, sharp, kind, bornAt, partsAt, meltsAt, lift, ... }
+    this.pieces = new Map();   // floe (pool-grid.js) → { x, y, corners, sharp, kind, bornAt, partsAt (Infinity: whole until it is broken), meltsAt, lift, ... }
     this.shards = [];          // the parts of broken ones: such pieces with a speed, on nobody's grid
+    this.still = null;         // the sheet where nothing moves in it, as pictures: { under, top (their contexts), pieces (what they show) }
     for (const floe of this.grid.floes) if (floe.kind !== GROUND.WATER) this.freeze(floe, -1e4);
   }
 
@@ -131,7 +160,7 @@ export class PoolIce {
     const drift = corners === floe.corners ? FLOE.drift : 0;
     this.pieces.set(floe, {
       x, y, corners, sharp: sharpened(corners, fewest + Math.floor(part(6) * (most - fewest + 1))), seed: column * 64 + row, kind: floe.kind, bornAt: now,
-      partsAt: now + SHEET.ticks + noise(x, y * 1.6, SHEET.stretch, 92) ** 2 * SHEET.longer + part(0) * SHEET.uneven, meltsAt: Infinity, lift: 0, load: 0,
+      partsAt: floe.kind === GROUND.ICE ? Infinity : now + SHEET.ticks + noise(x, y * 1.6, SHEET.stretch, 92) ** 2 * SHEET.longer + part(0) * SHEET.uneven, meltsAt: Infinity, lift: 0, load: 0,
       size: between(FLOE.least, FLOE.most, part(1)), dx: (part(2) - 0.5) * 2 * drift, dy: (part(3) - 0.5) * 2 * drift * SHARD.slant, turn: (part(4) - 0.5) * 2 * FLOE.turn, phase: part(5) * 6.3,
     });
   }
@@ -145,11 +174,20 @@ export class PoolIce {
     }, this.grid.cornersOf(floe));
   }
 
+  /** A hole has opened where a floe was: the sheet round it comes loose. */
+  loosen({ column, row }, now) {
+    for (const beside of this.grid.floesRound(column, row, 1)) {
+      const piece = this.pieces.get(beside);
+      if (piece) piece.partsAt = Math.min(piece.partsAt, now + hash(piece.seed, 0, 98) * SHEET.loosens);
+    }
+  }
+
   /** A heavy blow has broken the ice: the floes that are water now fly apart, away from it. */
   strew(x, y, radius, now) {
     for (const [floe, piece] of this.pieces) {
       if (floe.kind !== GROUND.WATER || piece.meltsAt < Infinity) continue;
       this.pieces.delete(floe);
+      this.loosen(floe, now);
       for (const corners of broken(piece.sharp)) {
         const [mx, my] = middleOf(corners), dx = piece.x + mx - x, dy = (piece.y + my - y) / SHARD.slant, away = Math.hypot(dx, dy) || 1;
         const speed = between(SHARD.most, SHARD.least, Math.min(1, away / (radius * 1.5))) * (0.7 + Math.random() * 0.6), shape = corners.map(([cx, cy]) => [cx - mx, cy - my]), reach = Math.max(...shape.map(([cx]) => Math.abs(cx)));
@@ -189,6 +227,7 @@ export class PoolIce {
       if (piece) piece.load += radius * RIDE.weight;
     }
     for (const piece of [...pieces.values(), ...this.shards]) {
+      if (now < piece.partsAt) continue;   // (the sheet is stiff: the waves pass under it, and it carries whoever stands on it)
       const wave = waves?.moving ? Math.max(-RIDE.most, Math.min(RIDE.most, waves.levelAt(piece.x, piece.y) * RIDE.lift)) : 0;
       piece.lift += (wave - Math.min(RIDE.mostWeight, piece.load) - piece.lift) * RIDE.ease;
     }
@@ -208,10 +247,10 @@ export class PoolIce {
     context.beginPath();
     context.roundRect(pool.x0, pool.y0 + wall, pool.x1 - pool.x0, pool.y1 - pool.y0 - wall, corner);
     context.clip();   // (a box with round corners: a graphics card cuts by one itself, any other path makes each floe slow)
-    const sheet = [], floes = [];
-    for (const piece of [...this.pieces.values(), ...this.shards].sort((a, b) => a.y - b.y)) if (piece.corners.length) (now < piece.partsAt ? sheet : floes).push(piece);
-    this.drawSheet(context, sheet, now);
-    this.drawFloes(context, floes, now);
+    const still = [], changing = [], floes = [...this.shards];
+    for (const piece of this.pieces.values()) if (piece.corners.length) (now >= piece.partsAt ? floes : this.sizeOf(piece, now) === 1 ? still : changing).push(piece);
+    this.drawSheet(context, still, changing, now);
+    this.drawFloes(context, floes.sort((a, b) => a.y - b.y), now);
     context.restore();
   }
 
@@ -231,27 +270,75 @@ export class PoolIce {
     return Math.min(easeOut((now - bornAt + 1) / FREEZING_TICKS), meltsAt === Infinity ? 1 : Math.max(0, (meltsAt - now) / MELTING_TICKS) ** 0.6);
   }
 
-  /** Newly frozen: one pale sheet with a white rim, its thickness showing at its near edges. */
-  drawSheet(context, pieces, now) {
+  /** One pale sheet with a white rim, its thickness showing at its near edges: what lies still in it from its pictures, what grows or melts over them. */
+  drawSheet(context, still, changing, now) {
+    this.keepStill(still, now);
+    const pictures = this.still?.pieces.size ? this.still : null, smoothing = context.imageSmoothingEnabled;
+    context.imageSmoothingEnabled = false;
+    if (pictures) context.drawImage(pictures.under.canvas, 0, 0);
+    this.drawRims(context, changing, now, false);
+    if (pictures) context.drawImage(pictures.top.canvas, 0, 0);
+    this.drawTops(context, changing, now);
+    context.imageSmoothingEnabled = smoothing;
+  }
+
+  /** Brings the pictures of the still sheet up to date: what has frozen is added; where a piece has broken or melts, those round it are drawn again. */
+  keepStill(pieces, now) {
+    if (!this.still) {
+      if (!pieces.length) return;
+      const [under, top] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: this.grid.width, height: this.grid.height }).getContext('2d'));
+      this.still = { under, top, pieces: new Set() };
+    }
+    const { under, top, pieces: shown } = this.still, wanted = new Set(pieces), added = pieces.filter(piece => !shown.has(piece)), gone = [...shown].filter(piece => !wanted.has(piece));
+    this.still.pieces = wanted;
+    this.drawRims(under, added, now);
+    this.drawTops(top, added, now);
+    for (const { x0, y0, x1, y1 } of gone.map(boxOf).reduce(joined, [])) {
+      const near = pieces.filter(piece => { const box = (piece.box ??= boxOf(piece)); return box.x0 < x1 && box.x1 > x0 && box.y0 < y1 && box.y1 > y0; });
+      for (const context of [under, top]) {
+        context.save();
+        context.beginPath();
+        context.rect(x0, y0, x1 - x0, y1 - y0);
+        context.clip();
+        context.clearRect(x0, y0, x1 - x0, y1 - y0);
+        if (context === under) this.drawRims(under, near, now); else this.drawTops(top, near, now);
+        context.restore();
+      }
+    }
+  }
+
+  /** The pieces of a kind of ground among some of the sheet's, as they lie now. */
+  lying(pieces, ground, now) {
+    return pieces.filter(({ kind }) => kind === +ground).map(piece => { const size = this.sizeOf(piece, now); return { piece, size, corners: this.cornersNow(piece, size, now), tone: hash(piece.seed, 0, 97) }; });
+  }
+
+  /** What shows of the sheet round its pieces' tops: its near side, its ragged rim, the frost outside it (none round one that grows or melts). */
+  drawRims(context, pieces, now, isFrosted = true) {
     for (const [ground, look] of Object.entries(LOOKS)) {
-      const laid = pieces.filter(({ kind }) => kind === +ground).map(piece => ({ piece, size: this.sizeOf(piece, now), corners: this.cornersNow(piece, this.sizeOf(piece, now), now), tone: hash(piece.seed, 0, 97) }));
+      const laid = this.lying(pieces, ground, now);
       if (!laid.length) continue;
-      const together = (colour, of, by, down = 0) => { context.fillStyle = colour; context.beginPath(); for (const { corners } of of) trace(context, widened(corners, by), down); context.fill(); };
-      together(look.under, laid, 1.8, 2.4);
+      fillAll(context, look.under, laid, 1.8, 2.4);
       context.fillStyle = look.rim;
       context.beginPath();
-      for (const { piece, size, corners } of laid) this.traceRim(context, piece, size, corners);
+      for (const { piece, corners } of laid) this.traceRim(context, piece, corners);
       context.fill();
-      for (const { piece, size, corners } of laid) this.drawSquares(context, piece, size, corners);
-      together(look.sheet, laid, 0.4);
-      // (its frost: pieces of it paler, some in a weave of small squares)
-      together((look.weave ??= weave(context, look.facet)), laid.filter(({ tone }) => tone < FROST.woven), 0.4);
-      together(look.facet, laid.filter(({ tone }) => tone > 1 - FROST.pale), 0.4);
+      if (isFrosted) for (const { piece, corners } of laid) this.drawSquares(context, piece, corners);
+    }
+  }
+
+  /** The tops of the sheet's pieces, over all their rims, and its frost: pieces of it paler, some in a weave of small squares. */
+  drawTops(context, pieces, now) {
+    for (const [ground, look] of Object.entries(LOOKS)) {
+      const laid = this.lying(pieces, ground, now);
+      if (!laid.length) continue;
+      fillAll(context, look.sheet, laid, 0.4);
+      fillAll(context, (look.weave ??= weave(context, look.facet)), laid.filter(({ tone }) => tone < FROST.woven), 0.4);
+      fillAll(context, look.facet, laid.filter(({ tone }) => tone > 1 - FROST.pale), 0.4);
     }
   }
 
   /** The ragged white rim round a piece: the pieces beside it cover it where the sheet goes on. */
-  traceRim(path, { x: left, y, lift, seed }, size, corners) {
+  traceRim(path, { x: left, y, lift, seed }, corners) {
     const top = y - lift, teeth = [];
     corners.forEach(([ax, ay], i) => {
       const [bx, by] = corners[(i + 1) % corners.length], count = Math.max(1, Math.round(Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2) / FROST.every));
@@ -264,7 +351,7 @@ export class PoolIce {
   }
 
   /** The loose squares of frost round a piece. */
-  drawSquares(context, { x: left, y, lift, seed }, size, corners) {
+  drawSquares(context, { x: left, y, lift, seed }, corners) {
     const top = y - lift, part = n => hash(seed, n, 107);
     for (let n = 0; n < FROST.squares; n++) {
       const [ax, ay] = corners[Math.floor(part(80 + n) * corners.length)], [bx, by] = corners[Math.floor(part(110 + n) * corners.length)], along = part(140 + n), out = 1.02 + part(170 + n) ** 2 * FROST.far;

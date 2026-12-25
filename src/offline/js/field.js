@@ -72,7 +72,10 @@ const ICE_WAY_HALF = { lake: 18, pool: 32 };
 const LAND_MAKING_EVERY_TICKS = 3;
 /** A boulder hit by a Pokémon thrown faster than this breaks. */
 const BOULDER_BREAK_SPEED = 3;
-const REPAINT_EVERY_TICKS = 4;
+/** What changed on the floor is painted again in so many bands across it, one a tick, by turns: a Blizzard changes a good part of it at once. */
+const BANDS = 4;
+/** Painting a box looks at so much round it too, px: two boxes are painted as one when that takes no more. */
+const LOOKED_AT_PX = 40;
 /** An explosion's radius over this is the splash's size on water or lava. */
 const IMPACT_PER_SPLASH = 18;
 /** Fire playing on water gives off a puff of steam this often, ticks. */
@@ -133,7 +136,9 @@ const landingRadius = move => Math.min(38, Math.max(18, 18 + (move.power || 40) 
 const isSteered = ({ rk }, { side, dblFi }) => { const seat = rk?.doubles ? rk.seats?.[dblFi] : rk?.sides?.[side]; return !!seat?.manual && !seat.bot; };
 /** A share of a fighter's max HP, at least 1. */
 const shareOf = (f, share) => Math.max(1, Math.round(f.maxHp * share));
-const unionBox = (a, b) => (!a ? b : !b ? a : { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+const unionBox = (a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+const costOf = ({ x0, y0, x1, y1 }) => (x1 - x0 + 2 * LOOKED_AT_PX) * (y1 - y0 + 2 * LOOKED_AT_PX);
+const noBoxes = () => Array.from({ length: BANDS }, () => []);
 
 /** How a fighter gets about, from its species and its own types (not the types a move gave it: Soak does not teach to swim) and the
  *  engine's flags. Read each time: a Mega or form change can change it. */
@@ -169,8 +174,8 @@ class BattleField {
     this.seenThreats = new WeakSet();  // the engine's threats, and the foes' moves (their action), a swimmer has answered
     this.sparkles = pickSparkles(this.grid, SPARKLE_COUNT, 7);
     this.hooked = new WeakSet();       // the fighters (and specs) given their hooks on the field
-    this.dirty = null;                 // the floor's box to paint again
-    this.paintedAt = 0;
+    this.dirty = noBoxes();            // the floor's boxes to paint again, by its bands
+    this.turns = 0;
     this.soundAt = {};
     this.setUpArena();
     this.below = this.kind === 'water' && !floor ? new FieldBelow(b, { grid: this.grid, liquid: this.liquid, marks: this.marks, pool: this.pool, stateOf: f => this.stateOf(f), endDive: (...how) => this.endDive(...how), steam: (...where) => this.steam(...where) }) : null;   // the fight under the water, once both have dived
@@ -227,8 +232,8 @@ class BattleField {
     this.air.layOut(picture);
     this.liquid?.layOut();
     this.marks?.layOut();
-    this.dirty = { x0: 0, y0: 0, x1: grid.width, y1: grid.height };
-    this.repaint();
+    this.dirty = noBoxes();
+    this.paint({ x0: 0, y0: 0, x1: grid.width, y1: grid.height });
     // (the engine's stamp where a blow lands: none on water or lava, and none left over a hole beside it)
     arena.scar = (x, y, ...rest) => {
       if (isLiquid(grid.at(x, y))) return;
@@ -259,9 +264,9 @@ class BattleField {
     this.storm?.layOut();
     this.sparkles = pickSparkles(grid, SPARKLE_COUNT, 7);
     this.states = new WeakMap();   // (their moves were given up, and with them their dives and leaps)
-    this.dirty = null;
+    this.dirty = noBoxes();
     if (this.floor) return this.takeArena();
-    if (this.pitch) { this.pitch.layOut(); this.markDirty({ x0: 0, y0: 0, x1: grid.width, y1: grid.height }); return this.repaint(); }
+    if (this.pitch) { this.pitch.layOut(); return this.paint({ x0: 0, y0: 0, x1: grid.width, y1: grid.height }); }
     if (b.ground && !this.pool) paintField(b.ground, grid, kind);
     this.liquid?.layOut();
     this.marks?.layOut();
@@ -497,18 +502,21 @@ class BattleField {
     this.tickLava();
     this.liquid?.tick();
     this.pool?.tick();
-    if (this.dirty && this.b.tick - this.paintedAt >= REPAINT_EVERY_TICKS) this.repaint();
+    for (const box of this.dirty[this.turns++ % BANDS].splice(0)) this.paint(box);
   }
 
-  /** The floor drawn again where it changed, and its water, marks and waves with it. */
+  /** All that is still to be painted again, at once. */
   repaint() {
-    if (this.floor) paintOnPicture([this.arena.ground, this.arena.clean], this.grid, this.kind, this.sheet, this.dirty);
-    else if (this.pitch) paintOnPicture([this.b.ground], this.grid, this.kind, this.pitch.sheet, this.dirty);
-    else if (!this.pool) paintField(this.b.ground, this.grid, this.kind, this.dirty);
-    this.marks?.refresh(this.dirty);
-    this.liquid?.refresh(this.dirty);
-    this.dirty = null;
-    this.paintedAt = this.b.tick;
+    for (const box of this.dirty.flatMap(boxes => boxes.splice(0))) this.paint(box);
+  }
+
+  /** The floor drawn again in a box where it changed, and its water, marks and waves with it. */
+  paint(box) {
+    if (this.floor) paintOnPicture([this.arena.ground, this.arena.clean], this.grid, this.kind, this.sheet, box);
+    else if (this.pitch) paintOnPicture([this.b.ground], this.grid, this.kind, this.pitch.sheet, box);
+    else if (!this.pool) paintField(this.b.ground, this.grid, this.kind, box);
+    this.marks?.refresh(box);
+    this.liquid?.refresh(box);
   }
 
   /** How a fighter is drawn sunk, for drawSwimming. */
@@ -864,9 +872,8 @@ class BattleField {
       this.holes.push({ x, y, r: radius, until: floor.closesAfter ? b.tick + floor.closesAfter : Infinity });
     }
     this.pool?.ice.strew(x, y, radius, b.tick);
-    this.markDirty(box);
     this.storm?.refresh(box);
-    this.repaint();
+    this.paint(box);
     this.liquid.splash(x, y, Math.min(1.6, radius / IMPACT_PER_SPLASH));
     const [chips, shape, sound] = how === BREAK.PLANKS ? [WOOD_CHIPS, 'shard', 'rock'] : how === BREAK.ROCK ? [ROCK_CHIPS, 'px', 'rock'] : [ICE_CHIPS, 'shard', 'freeze'];
     this.burst(x, y, chips, 14, shape);
@@ -975,8 +982,18 @@ class BattleField {
     this.b.sfx?.(name, volume, x);
   }
 
-  markDirty(box) {
-    this.dirty = unionBox(this.dirty, box);
+  markDirty({ x0, y0, x1, y1 }) {
+    const high = this.grid.height / BANDS;
+    for (let band = Math.max(0, Math.floor(y0 / high)); band < BANDS && band * high < y1; band++) {
+      let grown = { x0, y0: Math.max(y0, band * high), x1, y1: Math.min(y1, (band + 1) * high) };
+      this.dirty[band] = this.dirty[band].filter(other => {
+        const both = unionBox(grown, other);
+        if (costOf(both) > costOf(grown) + costOf(other)) return true;
+        grown = both;
+        return false;
+      });
+      this.dirty[band].push(grown);
+    }
   }
 
   status() {

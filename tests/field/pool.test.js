@@ -143,6 +143,21 @@ test('the water freezes and thaws by whole floes, and the ice turns with the are
   assert.deepStrictEqual([...grid.cells], laid, 'thawed, as it was laid');
 });
 
+test('ice stays one whole sheet until something breaks through it; then what lies round the hole comes loose, and no more', async () => {
+  const { planPool } = await load('pool-plan.js'), { PoolGrid } = await load('pool-grid.js'), { PoolIce } = await load('pool-ice.js'), { BREAK } = await load('field-grid.js');
+  const plan = planPool(1440, 720), grid = new PoolGrid(plan), ice = new PoolIce(grid, plan), x = 330, y = 150, loose = tick => [...ice.pieces.values()].filter(({ partsAt }) => tick >= partsAt);
+  grid.change(x, y, 200, 'ice');
+  for (let tick = 0; tick < 1500; tick++) ice.tick(tick, { moving: true, levelAt: () => 4 }, [{ x, y, radius: 30 }]);
+  assert.strictEqual(loose(1500).length, 0);
+  assert.ok(ice.pieces.size > 40 && [...ice.pieces.values()].every(({ lift }) => lift === 0), 'stiff over the waves');
+  grid.change(x, y, 20, BREAK.ICE);
+  ice.strew(x, y, 20, 1500);
+  for (let tick = 1500; tick < 1600; tick++) ice.tick(tick, null, []);
+  const parted = loose(1600);
+  assert.ok(parted.length >= 4 && parted.length < 16, `${parted.length} floes`);
+  for (const piece of parted) assert.ok(Math.hypot(piece.x - x, piece.y - y) < 130);
+});
+
 test('floes of every size without a gap between them; a heavy blow breaks them, and the parts fly off, stay a while and are gone', async () => {
   const { planPool } = await load('pool-plan.js'), { PoolGrid } = await load('pool-grid.js'), { PoolIce } = await load('pool-ice.js'), { BREAK, GROUND } = await load('field-grid.js');
   const plan = planPool(1440, 720), grid = new PoolGrid(plan), ice = new PoolIce(grid, plan), x = 330, y = 150;
