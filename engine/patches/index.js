@@ -611,4 +611,10 @@ module.exports = [
     prelude: ['prelude.js', 'falling.js', 'closing.js'].map((file) => fileOf('79-more-gmax', file)),
     edits: require('./79-more-gmax/edits'),
   },
+  {
+    name: '80-lively-pace',
+    summary: "Pokémon run instead of strolling: all of them walk faster and get going sooner, one that keeps away runs for it and its foe runs after it, with dust at their heels.",
+    prelude: [fileOf('80-lively-pace', 'prelude.js')],
+    edits: require('./80-lively-pace/edits'),
+  },
 ];

@@ -1,0 +1,110 @@
+// Engine patch 80-lively-pace: Pokémon run instead of strolling, and chase each other.
+//
+// On the scale everything is drawn at (36 px are 1.7 m) the engine's Pokémon went about 2 m a second, a brisk walk, and a heavy one took
+// most of a second to get going. Here:
+//   steps    all of them walk faster and are sooner at full speed (PB_PACE), whoever leads them; the Speed stat, the size, mud and paralysis
+//            count as before, and a dash stays faster than any run;
+//   chases   now and then, when one keeps away (its way of fighting: 77-ways-of-fighting) and the other does not, both run for it at full
+//            speed, dust at their heels, and hold their attacks for a moment: the one behind strikes as it catches up, the other turns
+//            round to strike when its turn has come (pbSprint). The computer's run after the player's as well when that one gets away;
+// Battles last as long as before (measured: docs/battle/may-danh-thong-minh.md, 5), so the HP stays as it is.
+
+const PB_PACE = {
+  /** How many times as fast as the engine has it a Pokémon walks, and gets up to speed. */
+  walks: 1.7,
+  starts: 3,
+  /** Its legs move faster with its speed up to so many px a tick, and little faster beyond, where they would only flicker. */
+  legs: 1.6,
+};
+
+const PB_CHASE = {
+  /** A chase can begin with the two so far apart, battle units, and does so with this chance a tick. */
+  gap: [45, 230],
+  chance: 0.15,
+  /** One the player steers gets away once it has gone so many px a tick from its foe for so many ticks. */
+  parts: 0.5,
+  sees: 12,
+  /** Ticks it lasts, ticks both hold their next attack for it, and ticks until the next one. */
+  lasts: [90, 170],
+  holds: [45, 80],
+  rests: [90, 200],
+  /** The one behind has caught up at this distance, battle units: it strikes. */
+  catches: 48,
+  /** How many times as fast as it walks: after its foe, and from it; never faster than `fastest` px a tick (a dash: 4.2 and more). */
+  hunts: 1.9,
+  flees: 1.7,
+  fastest: 4.2,
+  /** From this speed on, px a tick, dust flies up behind one that runs, every so many ticks. */
+  dust: { from: 2.2, every: 5 },
+};
+
+/** How fast the legs of one move that goes `speed` px a tick (the engine: 0.6 + 0.8 * speed). */
+const pbLegsAt = (speed) => 0.6 + 0.8 * Math.min(speed, PB_PACE.legs) + 0.25 * Math.max(0, speed - PB_PACE.legs);
+
+/** Whether `foe` is getting away from f: by its way of fighting, or, steered by the player, by its steps. */
+function pbGetsAway(b, f, foe, line) {
+  const seat = xGa(b, foe);
+  if (!seat?.manual || seat.bot) return foe.ai?.pbWay?.foe === f && PB_KEEPS_AWAY.has(foe.ai.pbWay.way?.name);
+  const parts = foe.mvx * Math.cos(line) + foe.mvy * Math.sin(line) > PB_CHASE.parts;
+  f.ai.pbParts = parts ? (f.ai.pbParts || 0) + 1 : 0;
+  return f.ai.pbParts >= PB_CHASE.sees;
+}
+
+/** f and its foe begin a chase: `flees` whether f is the one that runs away. One the player steers goes as the player will. */
+function pbStartChase(b, f, foe, flees) {
+  const { lasts, holds, rests } = PB_CHASE,
+    [until, held] = [b.tick + b.rng.int(...lasts), b.tick + b.rng.int(...holds)],
+    rested = until + b.rng.int(...rests);
+  f.ai.pbChase = { foe, flees, until, held, rested };
+  if (foe.ai && foe.opp === f) foe.ai.pbChase = { foe: f, flees: !flees, until, held, rested };
+}
+
+/**
+ * The steps of a chase, or null when there is none. Both hold their next attack for a while; the one behind strikes as soon as it has
+ * caught up, the other turns round to strike once its turn has come.
+ * @param {object} b the engine's battle
+ * @param {object} f
+ * @param {object} foe
+ * @param {number} gap between the two
+ * @param {boolean} keepsAway whether f's way of fighting is one that keeps its distance
+ * @returns {{ x: number, y: number, k: number } | null} the direction, and how many times as fast as it walks
+ */
+function pbSprint(b, f, foe, gap, keepsAway) {
+  const { ai } = f,
+    { gap: apart, chance, catches, hunts, flees, fastest } = PB_CHASE,
+    line = Math.atan2(foe.y - f.y, foe.x - f.x),
+    isOut = !ai.pbChase || b.tick >= ai.pbChase.until || ai.pbChase.foe !== foe;
+  if (pbIsTold(b, f)) return null;
+  if (isOut) {
+    const isRested = b.tick >= (ai.pbChase?.rested || 0) && b.tick >= (foe.ai?.pbChase?.rested || 0);
+    if (!isRested || foe.action || f.underground || foe.underground || gap < apart[0] || gap > apart[1]) return null;
+    if (pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance)) return null;
+    pbStartChase(b, f, foe, keepsAway);
+  }
+  const chase = ai.pbChase;
+  if (!chase.flees && gap < catches) {
+    chase.until = b.tick;
+    ai.nextAttack = Math.min(ai.nextAttack, b.tick);
+    return null;
+  }
+  if (b.tick < chase.held && ai.pbWay?.way?.name !== 'away') ai.nextAttack = Math.max(ai.nextAttack, chase.held); // ('away' has its own wait)
+  if (chase.flees && ai.plan && b.tick >= ai.nextAttack) return null;
+  const side = -pbRoomierSide(b, f, foe),
+    ang = pbOpenWay(b, f, chase.flees ? line + Math.PI + side * 0.3 : line, -side);
+  Object.assign(chase, { heads: ang, ran: b.tick });
+  ai.tactic = 'approach'; // (the engine's step by lot: 'hold' would slow it down)
+  return { x: Math.cos(ang), y: Math.sin(ang), k: Math.max(1, Math.min(chase.flees ? flees : hunts, fastest / (pbWalks(f) || 1))) };
+}
+
+/** The direction in which it runs away from its foe now, and looks; null when it does not. */
+function pbRunsTo(b, f) {
+  const chase = f.ai?.pbChase;
+  return chase?.flees && b.tick <= chase.ran + 1 ? chase.heads : null;
+}
+
+/** Dust at the heels of one that runs on the ground at `speed` px a tick. */
+function pbRunDust(b, f, speed) {
+  const { from, every } = PB_CHASE.dust;
+  if (b.rk && speed > from && !f.airborne && !f.underground && b.tick % every === 0)
+    Q0(b, f.x - (f.mvx / speed) * f.radius, f.y - (f.mvy / speed) * f.radius, 2, 1.1);
+}

@@ -87,6 +87,14 @@ Trước đây giữa hai đòn, Pokémon bốc thăm bước đi: vòng quanh, 
 
 Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào góc. Ở Battle Royale, mép vòng đấu cũng tính như mép sân: không lùi ra ngoài vòng, và lỡ ở ngoài thì chạy vào trước rồi mới đánh tiếp.
 
+**Tốc độ và rượt đuổi** (`80-lively-pace`, 25/12/2026). Người dùng thấy Pokémon di chuyển chậm, trận thiếu kịch tính và không có màn truy đuổi. Đo ra thì đúng: theo tỉ lệ vẽ (36 px là 1,7 m), chúng chỉ đi khoảng 2 m mỗi giây, và con nặng mất hơn nửa giây mới đạt đủ tốc độ.
+
+- **Chạy:** mọi Pokémon đi nhanh gấp 1,7 lần và lấy đà nhanh gấp 3, kể cả khi người chơi tự lái, ở cả Free-for-all và Battle Royale. Chỉ số Speed, kích thước, bùn và tê liệt vẫn tính như cũ.
+- **Rượt đuổi:** khi một con giữ khoảng cách (thả diều, đánh rồi rút, rút lui) mà con kia thì không, thỉnh thoảng cả hai cùng chạy hết sức trong 1,5 đến 3 giây, bụi tung sau gót, và tạm giữ đòn khoảng một giây. Con đuổi kịp thì đánh ngay; con chạy thì nhìn theo hướng chạy, tới lượt mới quay lại đánh. Sau đó cả hai nghỉ lấy hơi 1,5 đến 3 giây. Người chơi tự lái mà bỏ chạy thì máy cũng đuổi theo. Lệnh của người chơi luôn được làm ngay.
+- **Giới hạn:** lúc rượt đuổi không chạy quá 4,2 px mỗi nhịp, để cú lướt vẫn nhanh hơn. Thử đi nhanh gấp 2 lần thì đòn hụt nhiều hơn và có trận hết giờ.
+- **HP giữ nguyên.** Ý ban đầu là tăng HP để bù cho trận nhanh hơn, nhưng đo trên 14 cặp trận 3 đấu 3 (cùng đội hình, cùng hạt giống) thì trận dài 107 giây so với 111 giây trước đó, HP mất mỗi phút cũng gần như cũ: khoảng 60% thời gian là lúc ra chiêu, và lúc rượt đuổi hai bên tạm giữ đòn.
+- **Lỗi cũ lộ ra:** khi các chiêu khác đang hồi, máy vẫn dùng chiêu đang bị Disable khoá; nhịp cũ tình cờ che mất. Giờ chiêu bị khoá không còn được coi là sẵn sàng (`54-mewtwo-moves`).
+
 **Lẩn trốn.** Con đang giữ khoảng cách hoặc đang lép vế còn biết trốn:
 
 - **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên, không giơ khiên theo phản xạ để rồi lộ mình. Riêng động đất (Earthquake, Magnitude), Surf, Whirlpool và chiêu Điện đặc biệt vẫn đánh trúng dưới nước, nên nó không nằm yên, và không lặn để trốn khi đối thủ đang có sẵn chiêu như vậy. Ngược lại, thấy đối thủ ở dưới nước thì máy đổi sang chiêu đánh trúng được dưới đó; không có thì chờ con kia trồi lên rồi mới ra chiêu. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
@@ -109,6 +117,6 @@ Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB
 
 ## 6. Kiểm tra
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/field/field-ambush.test.js`: đường bơi vòng.
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

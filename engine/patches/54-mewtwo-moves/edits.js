@@ -19,6 +19,11 @@ module.exports = [
     replace: 'var P90=(a,e,s)=>pbIsDisabled(e,s)?"disable":s.rkMax&&',
   },
   {
+    // mu0, which moves the computer can plan: not that one (with its others on their wait it would plan, and use, it all the same)
+    find: 'return globalThis.rkItemHold?.(a,e)||a.b.surfCap15',
+    replace: 'return pbIsDisabled(a,e)||globalThis.rkItemHold?.(a,e)||a.b.surfCap15',
+  },
+  {
     // a Pokémon called back is free of it, as of Taunt and Torment
     find: 'e.tauntYT=0,e.rkTormentUntil=0,e.encoreYT=null,',
     replace: 'e.tauntYT=0,e.rkTormentUntil=0,e.pbDisabled=null,e.encoreYT=null,',

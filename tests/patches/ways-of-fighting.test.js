@@ -29,6 +29,8 @@ const ENGINE = {
   },
   pbGap: (f, foe) => Math.hypot(foe.x - f.x, foe.y - f.y),
   pbFarOn: (one) => one.range[1],
+  pbSprint: () => null, // (80-lively-pace: no chases here)
+  pbRunsTo: () => null,
 };
 const NAMES = `PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
   PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;

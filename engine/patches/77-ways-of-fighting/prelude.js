@@ -203,7 +203,9 @@ function pbStepsOf(b, f, foe, plan, gap) {
     const from = Math.atan2(f.y - foe.y, f.x - foe.x); // (it sees the shape under the water, and keeps away from it)
     return { x: Math.cos(from), y: Math.sin(from), k: runs.walks };
   }
-  const way = pbSizesUp(b, f, foe);
+  const way = pbSizesUp(b, f, foe),
+    sprint = pbSprint(b, f, foe, gap, PB_KEEPS_AWAY.has(way?.name)); // (80-lively-pace)
+  if (sprint) return sprint;
   if (!way) return null;
   const { dives } = PB_WAYS,
     { name, reach, own } = way,
