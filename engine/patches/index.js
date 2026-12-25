@@ -623,4 +623,11 @@ module.exports = [
     prelude: [fileOf('81-lugia-fins', 'prelude.js')],
     edits: require('./81-lugia-fins/edits'),
   },
+  {
+    name: '83-gather-power',
+    summary:
+      'With a quarter of its HP or less a Pokémon that the computer leads, or the player on Auto, runs from its foe until its strongest attack is back, by its cooldown or its energy, and turns round with it, once a battle; light in the colour of the attack streams into it meanwhile.',
+    prelude: [fileOf('83-gather-power', 'prelude.js')],
+    edits: require('./83-gather-power/edits'),
+  },
 ];

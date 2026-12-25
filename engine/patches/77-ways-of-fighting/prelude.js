@@ -58,8 +58,10 @@ const PB_KEEPS_AWAY = new Set(['kite', 'dart', 'away']);
 const PB_HIDES = new Set(['Bounce', 'Dig', 'Dive', 'Fly', 'Phantom Force', 'Shadow Force']);
 
 /** How much a move of one takes of the other's HP left, roughly (a move of 90 of an even foe: 0.1 of its full HP). */
-function pbTakes(f, foe, { power, cat, type }) {
-  const { st } = foe,
+function pbTakes(f, foe, move) {
+  const { cat, type } = move,
+    { st } = foe,
+    power = move.powerFor ? move.powerFor(f) : move.power, // (Water Spout: by the HP it has left)
     own = f.types.includes(type) ? 1.5 : 1;
   return ((power / 900) * own * Io(type, foe.types) * t1s(f, cat)) / (cat === 'phys' ? st.def : st.spd) / (foe.hp / foe.maxHp);
 }
@@ -102,6 +104,7 @@ function pbWayToFight(b, f, foe) {
     race = mine.best / (its.best || 0.001), // (above 1 the foe falls first)
     way = (name) => ({ name, reach: its.reach, own: mine.best ? mine.reach : 90, isInDanger: race < loses });
   if (!mine.best || (mine.isSpent && race < wins && mine.waits <= saves)) return way(mine.waits > waits ? 'away' : 'duel');
+  if (pbRunsToGather(b, foe)) return way('press'); // (83-gather-power: it is not to have the time for it)
   if (mine.reach > its.reach + outreaches && pace * escapes > 1 && race < 3) return way('kite');
   if (pace > (race < loses ? darts.losing : darts.even) && race < wins) return way('dart');
   if (mine.reach < its.reach - outreaches) return way('close');
@@ -111,6 +114,7 @@ function pbWayToFight(b, f, foe) {
 /** The way it goes now: it sizes the duel up again after a while, or as soon as its strong moves run out or come back. Null: the engine's
  *  steps. One that goes away saves its turn for the strong move that is soon back. */
 function pbSizesUp(b, f, foe) {
+  if (pbRunsToGather(b, f)) return pbGathersAway(b, f, foe); // (83-gather-power)
   const { ai } = f,
     seat = xGa(b, f),
     { isSpent, waits } = pbMightOf(f, foe);

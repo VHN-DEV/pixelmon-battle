@@ -31,6 +31,7 @@ const ENGINE = {
   pbFarOn: (one) => one.range[1],
   pbSprint: () => null, // (80-lively-pace: no chases here)
   pbRunsTo: () => null,
+  pbRunsToGather: () => false, // (83-gather-power)
 };
 const NAMES = `PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
   PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;

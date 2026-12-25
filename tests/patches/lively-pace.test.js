@@ -12,6 +12,7 @@ const ENGINE = {
   pbIsTold: (b, f) => !f.seat.bot && !!(f.seat.wantMove || f.seat.manual),
   pbOpenWay: (b, f, ang) => ang,
   pbRoomierSide: () => 1,
+  pbRunsToGather: (b, f) => !!f.gathers, // (83-gather-power)
   pbWalks: (f) => f.walks,
   PB_KEEPS_AWAY: new Set(['kite', 'dart', 'away']),
   Q0: (...dust) => dusts.push(dust),
@@ -71,6 +72,9 @@ test('there is no chase between two that keep away, two that do not, or too near
     const one = pair(way, its, gap);
     assert.equal(one.steps(one.f), null, `${way}, ${its}, ${gap}`);
   }
+  const gathers = pair('away', 'kite', 30);
+  Object.assign(gathers.f, { gathers: true }).ai.nextAttack = 1002; // (held: pbThinksOfGathering)
+  assert.ok(gathers.steps(gathers.f).x < 0, 'but one that is to gather power runs whenever it can');
   const under = pair('press', 'kite');
   under.foe.underground = true;
   assert.equal(under.steps(under.f), null, 'one that hides under the water stays there');

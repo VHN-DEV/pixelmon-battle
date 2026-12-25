@@ -96,6 +96,14 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - **Sân rộng hơn** (người dùng thích sân to, và chạy nhanh gấp 1,7 lần thì sân cũ thành chật). Trận 2D rộng 1200, 1440 hoặc 1680 px tuỳ con cao nhất, trước là 720, 960 và 1200 (`ARENA_GROWTH_2D` trong `main.js`, cộng vào ba cỡ của `02-mon-size`); Free-for-all rộng 630, 840 hoặc 1050 px mỗi cạnh, trước là 420, 630 và 840 (`FFA_GROWTH_2D`: ít hơn, vì cả bốn con lúc nào cũng phải ở trong khung hình). Sân đá dài quá 1000 px có 10 tảng đá thay vì 5. Đo 8 cặp trận 3 đấu 3: 116 giây trên sân cũ, 133 giây trên sân mới, gần bằng 128 giây khi Pokémon còn đi chậm; đòn đầu tiên trúng muộn hơn khoảng 3 giây.
 - **Lỗi cũ lộ ra:** khi các chiêu khác đang hồi, máy vẫn dùng chiêu đang bị Disable khoá; nhịp cũ tình cờ che mất. Giờ chiêu bị khoá không còn được coi là sẵn sàng (`54-mewtwo-moves`).
 
+**Câu giờ chờ chiêu mạnh nhất** (`83-gather-power`, 25/12/2026). Pokémon sắp thua thì chạy khỏi đối thủ cho tới khi chiêu mạnh nhất dùng lại được, rồi quay lại tung ra, như cảnh né tránh câu giờ trong anime. Mỗi con một lần mỗi trận.
+
+- **Khi nào:** còn từ 1/4 máu trở xuống, đối thủ còn nhiều máu hơn rõ rệt, và chiêu đang sẵn không bằng 70% chiêu mạnh nhất. Chỉ khi chiêu đó sắp hồi (dưới 4 giây), không phải chiêu tự hạ gục mình. Máy nhận ra hay không là theo cấp.
+- **Chờ gì:** thời gian hồi của chiêu, và đủ năng lượng khi trận có luật năng lượng. Chiêu không mạnh hơn và không hồi nhanh hơn, cái được chỉ là thời gian.
+- **Lúc đó:** nó không ra đòn nhưng vẫn né, giơ khiên, lặn được. Ánh sáng màu hệ của chiêu tụ vào người, vòng dưới chân khép dần, loé lên khi chiêu đã sẵn. Đối thủ là máy thì đuổi ép tới.
+- **Không có nút bấm.** Người chơi ở Manual tự lái cho Pokémon chạy và tự bấm chiêu, nên nút chỉ làm hộ một việc đã làm được; người dùng thấy nó thừa và không hợp thế giới Pokémon. Ở Auto, Pokémon của người chơi tự câu giờ, và thôi ngay khi được ra lệnh.
+- **Đo được gì:** 50 trận đơn, một con còn 24% máu và vừa dùng hết chiêu: thắng 32% khi biết câu giờ, 24% khi không. Chờ khoảng 4 giây, dùng được chiêu 30 trên 35 lần, trúng 25.
+
 **Lẩn trốn.** Con đang giữ khoảng cách hoặc đang lép vế còn biết trốn:
 
 - **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên, không giơ khiên theo phản xạ để rồi lộ mình. Riêng động đất (Earthquake, Magnitude), Surf, Whirlpool và chiêu Điện đặc biệt vẫn đánh trúng dưới nước, nên nó không nằm yên, và không lặn để trốn khi đối thủ đang có sẵn chiêu như vậy. Ngược lại, thấy đối thủ ở dưới nước thì máy đổi sang chiêu đánh trúng được dưới đó; không có thì chờ con kia trồi lên rồi mới ra chiêu. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
@@ -127,6 +135,6 @@ Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB
 
 ## 6. Kiểm tra
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/field/field-ambush.test.js`: đường bơi vòng.
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

@@ -73,12 +73,13 @@ function pbSprint(b, f, foe, gap, keepsAway) {
   const { ai } = f,
     { gap: apart, chance, catches, hunts, flees, fastest } = PB_CHASE,
     line = Math.atan2(foe.y - f.y, foe.x - f.x),
+    gathers = pbRunsToGather(b, f), // (83-gather-power: it runs whenever it can)
     isOut = !ai.pbChase || b.tick >= ai.pbChase.until || ai.pbChase.foe !== foe;
   if (pbIsTold(b, f)) return null;
   if (isOut) {
     const isRested = b.tick >= (ai.pbChase?.rested || 0) && b.tick >= (foe.ai?.pbChase?.rested || 0);
-    if (!isRested || foe.action || f.underground || foe.underground || gap < apart[0] || gap > apart[1]) return null;
-    if (pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance)) return null;
+    if (foe.action || f.underground || foe.underground || gap > apart[1]) return null;
+    if (!gathers && (!isRested || gap < apart[0] || pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance))) return null;
     pbStartChase(b, f, foe, keepsAway);
   }
   const chase = ai.pbChase;
