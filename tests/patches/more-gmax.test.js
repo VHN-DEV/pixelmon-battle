@@ -89,12 +89,13 @@ async function attackThrice(key, type) {
   };
   steps(900, () => user.spec.dex === usual.dex);
   steps(120);
+  const isStuck = user.moves.every((move) => window.rkItemHold(user, move));
   return {
     usual,
     giant,
     blows,
     state,
-    after: { dex: user.spec.dex, move: user.moves[0].name, first: own.name, foeFree: !foe.ghost && !foe.scripted },
+    after: { dex: user.spec.dex, move: user.moves[0].name, first: own.name, foeFree: !foe.ghost && !foe.scripted, isStuck },
   };
 }
 
@@ -109,8 +110,8 @@ async function sideEffects(key, type) {
   const terrain = { kind: 'electric', until: b.tick + 1e5, x: user.x, y: user.y, r: 1 };
   if (key === 'corviknightM') b.rkTerrains = [terrain];
   strike(gmax);
-  const drowsy = !!foe.yawnPending,
-    hurt = 1e5 - foe.hp;
+  const hurt = 1e5 - foe.hp,
+    isAsleep = () => (foe.status?.k || foe.status) === 'slp';
   const left = {
     hurt: hurt > 0,
     status: foe.status?.k || foe.status || null,
@@ -123,8 +124,8 @@ async function sideEffects(key, type) {
     drained: foe.lastUsed[last.name] > 0,
     power: gmax.power,
   };
-  steps(200);
-  return { ...left, slept: drowsy && (foe.status?.k || foe.status) === 'slp' };
+  steps(200, isAsleep);
+  return { ...left, slept: isAsleep() };
 }
 
 // Runs inside the page: in the builder a Cinderace is given the band and a Life Orb.
@@ -208,7 +209,7 @@ test('twenty-three more Pokémon Gigantamax in battle and shrink back', { timeou
       assert.deepStrictEqual([giant.item, giant.free, giant.plainAtk], ['choiceband', true, true], `${key}: its Choice Band rests`);
       assert.deepStrictEqual(blows, [true, true, true], key);
       assert.deepStrictEqual(state, CLEAN, key);
-      assert.deepStrictEqual(after, { dex: usual.dex, move: after.first, first: after.first, foeFree: true }, key);
+      assert.deepStrictEqual(after, { dex: usual.dex, move: after.first, first: after.first, foeFree: true, isStuck: false }, key);
     }
     for (const key of side) assert.ok(effects[key].hurt, `${key}: its blow lands`); // Urshifu's through a Protect
     assert.strictEqual(effects.pikachu.status, 'par');
