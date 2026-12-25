@@ -11,6 +11,8 @@ const canvas = () => ({
 });
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
+  pbStrikeThings() {},
+  pbBlowThings() {},
   document: { createElement: canvas },
   v0: { fire: [] },
   PB_WATER_STOPS: { steam: [] },

@@ -624,6 +624,12 @@ module.exports = [
     edits: require('./81-lugia-fins/edits'),
   },
   {
+    name: '82-arena-things',
+    summary: 'Rocks, blocks of ice, trees, pines and bushes stand on the arenas out in the open and on the Grass, Ice and Lava fields, and moves act on them: they crack and shatter, glow, melt, catch fire, freeze, bend in the wind, are felled.',
+    prelude: ['pictures.js', 'states.js', 'debris.js', 'things.js'].map((file) => fileOf('82-arena-things', file)),
+    edits: require('./82-arena-things/edits'),
+  },
+  {
     name: '83-gather-power',
     summary:
       'With a quarter of its HP or less a Pokémon that the computer leads, or the player on Auto, runs from its foe until its strongest attack is back, by its cooldown or its energy, and turns round with it, once a battle; light in the colour of the attack streams into it meanwhile.',

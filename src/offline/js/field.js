@@ -1002,5 +1002,6 @@ class BattleField {
  */
 export function installField(b, kind, floor) {
   const field = kind === 'pool' ? new FieldChange(b, (stage, made) => new BattleField(b, stage, null, made)) : new BattleField(b, kind, floor);
+  b.pbStrewField?.(kind);   // (what stands on it, engine patch 82-arena-things: only now is it known where its water and lava are)
   return { tick: () => field.tick(), turn: turned => field.turn(turned), status: () => field.status(), get isChanging() { return !!field.isChanging; }, openAtOnce: field.openAtOnce && (() => field.openAtOnce()) };
 }

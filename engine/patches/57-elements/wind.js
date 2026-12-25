@@ -81,6 +81,7 @@ class PbGale {
     this.aim(pbTargetOf(user) || user);
     for (const fire of b.pbBlaze?.fires || [])
       if (this.reaches(fire, 0)) fire.wind = { x: Math.cos(this.angle) * strength * 0.6, at: b.tick };
+    pbBlowThings(this, 0, true);
     this.ruffle(0);
     return false;
   }
@@ -98,6 +99,7 @@ class PbGale {
     if (t > PB_GALE.lasts) return true;
     for (const fire of b.pbBlaze?.fires || []) if (this.meets(fire, t)) this.fan(fire);
     for (const crate of b.props.crates) if (crate.alive && crate.burning && this.meets(crate, t)) this.fanCrate(crate);
+    pbBlowThings(this, t);
     b.pbDust?.blow(this, t);
     const push = PB_GALE.pushes * strength,
       [vx, vy] = [Math.cos(this.angle) * push, Math.sin(this.angle) * push];

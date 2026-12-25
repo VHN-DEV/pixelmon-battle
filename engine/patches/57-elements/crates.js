@@ -2,7 +2,7 @@
 //
 // A wave (Surf) lifts them, carries them off, and dashes them to pieces when it falls. Fire heats them: once they are hot enough they
 // catch fire, burn down to charcoal and are gone, unless water puts them out first; a singed one lights sooner, a wet one later. Until
-// then they stand in the way as ever. A burning one lights the grass it stands in (blaze.js), and the wave puts out what burns there. The rules are the same in every view.
+// then they stand in the way as ever. The things of patch 82 (rocks, ice, plants) are in the same list: the plants burn as crates do. A burning one lights the grass it stands in (blaze.js), and the wave puts out what burns there. The rules are the same in every view.
 
 const PB_CRATE = {
   /** Half its side, battle units (the engine's Op). */
@@ -32,9 +32,10 @@ const PB_CRATE_HOLDS = 14;
 /** An element reaches the crates round a spot (pbReachGround). */
 function pbReachCrates(b, x, y, radius, type, part) {
   for (const crate of b.props.crates) {
-    const out = Math.hypot(crate.x - x, (crate.y - y) / 0.7) / (radius + PB_CRATE.half);
+    const out = Math.hypot(crate.x - x, (crate.y - y) / 0.7) / (radius + (crate.half ?? PB_CRATE.half));
     if (!crate.alive || out > 1) continue;
     const much = radius * part * (1 - 0.8 * out);
+    if (crate.touch?.(type, much, x, y)) continue;
     if (type === 'fire') pbHeatCrate(b, crate, PB_HEAT * much);
     else pbCoolCrate(b, crate, PB_CRATE.cools[type] * much);
   }
@@ -42,7 +43,7 @@ function pbReachCrates(b, x, y, radius, type, part) {
 
 function pbHeatCrate(b, crate, heat) {
   crate.heat = Math.min(PB_CRATE.hottest, (crate.heat || 0) + heat);
-  if (!crate.burning && crate.heat >= PB_CRATE.lights * pbWeatherNow(b).lights) {
+  if (!crate.burning && crate.heat >= (crate.lights ?? PB_CRATE.lights) * pbWeatherNow(b).lights) {
     Object.assign(crate, { burning: true, lit: b.tick });
     b.sfx('flame_start', 0.6, crate.x, 0.9);
   }
@@ -69,7 +70,7 @@ function pbWatchCrates(b) {
     owner: 'arena',
     draw() {},
     update() {
-      for (const crate of props.crates) if (crate.alive && crate.heat) pbTendCrate(b, crate);
+      for (const crate of props.crates) if (crate.alive && crate.heat && !crate.isOwn) pbTendCrate(b, crate);
     },
   });
 }
@@ -81,16 +82,17 @@ function pbTendCrate(b, crate) {
   }
   crate.heat = Math.min(PB_CRATE.hottest, crate.heat + PB_CRATE.heats - PB_CRATE.drips * pbWeatherNow(b).cools);
   if (crate.heat <= 0) return pbCoolCrate(b, crate, 0); // (the rain has put it out)
-  crate.burnt = (crate.burnt || 0) + 1 / PB_CRATE.burns;
-  if (b.tick % 9 === 0) pbCratePuff(b, crate, 0, PB_SMOKE, 24); // off the tips of its flames
+  crate.burnt = (crate.burnt || 0) + 1 / (crate.burns ?? PB_CRATE.burns);
+  if (b.tick % 9 === 0) pbCratePuff(b, crate, 0, PB_SMOKE, crate.high ?? 24); // off the tips of its flames
   if (b.tick % PB_CRATE_LIGHTS.every === 0) {
     const { radius, part } = PB_CRATE_LIGHTS;
     pbReachPlants(b, crate.x, crate.y, radius, 'fire', part);
     pbHeatWebs(b, crate.x, crate.y, radius, part);
     b.pbDust?.light(crate.x, crate.y, radius);
   }
-  if (b.pbIs3DView && b.tick % 2 === 0) pbCratePuff(b, crate, 1, v0.fire); // (the 2D view draws its flames: pbDrawCrate)
+  if (b.pbIs3DView && !crate.kind && b.tick % 2 === 0) pbCratePuff(b, crate, 1, v0.fire); // (the 2D view draws its flames: pbDrawCrate)
   if (crate.burnt < 1) return;
+  if (crate.burnDown) return crate.burnDown();
   crate.alive = false;
   crate.burning = false;
   b.decals.blob(crate.x, crate.y - 2, 10, [16, 12, 10], 0.8, 0.3, 0.55);
@@ -222,7 +224,7 @@ class PbCargo {
     for (const fire of b.pbBlaze?.fires || []) if (acrossAt(fire, fire.r) != null) b.pbBlaze.douse(fire);
     for (const crate of b.props.crates) {
       const across = crate.alive ? acrossAt(crate) : null;
-      if (across == null) continue;
+      if (across == null || crate.wash?.()) continue;
       if (crate.burning) pbCoolCrate(b, crate, Infinity);
       crate.alive = false; // (to the engine it is not there)
       const chance = (k) => pbCellHash(Math.round(crate.x), Math.round(crate.y), k);
@@ -309,13 +311,13 @@ class PbCargo {
         ctx.restore();
         continue;
       }
-      const picture = pbCratePicture(crate, G75);
+      const picture = crate.canvas || pbCratePicture(crate, G75);
       if (isThrown) {
         ctx.fillStyle = 'rgba(16, 10, 6, 0.3)';
         ctx.fillRect(Math.round(x - 7), Math.round(y - 2), 14, 4);
       }
       ctx.save();
-      ctx.translate(Math.round(x), Math.round(y - z - PB_CRATE.half));
+      ctx.translate(Math.round(x), Math.round(y - z - (crate.half ?? PB_CRATE.half)));
       ctx.rotate(isThrown ? turn : 0.5 * Math.sin(turn * 2 + phase)); // afloat it rocks, in the air it tumbles
       ctx.drawImage(picture, -picture.width / 2, -picture.height / 2);
       ctx.restore();

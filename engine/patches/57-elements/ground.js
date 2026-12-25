@@ -36,6 +36,7 @@ function pbStrikeGround(b, user, target, move, part = 1) {
   if (user.pbGale && user.pbGale.move.name === name) user.pbGale.blow(target);
   pbShockWater(b, user, target, move);
   pbShedDust(b, target, move, part);
+  pbStrikeThings(b, user, target, move, part);
   if (type === 'fighting' || type === 'ground' || type === 'rock')
     b.pbWalls?.shake(target.x, target.y, name === 'Earthquake' ? b.W : Math.min(38, 18 + (power || 40) / 6) * 0.6);
   pbRaiseWall(b, user, target, move);

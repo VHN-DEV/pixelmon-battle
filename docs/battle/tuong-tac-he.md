@@ -34,6 +34,7 @@ Người dùng muốn các chiêu tác động lên nhau và lên sàn đấu nh
 | Nước làm nguội nham thạch | Có | Nước sôi và bốc hơi trên đá nóng (bước 1) |
 | Đòn mạnh phá đá, phá băng | Có | Thùng gỗ vỡ khi có cú đánh mạnh ngay cạnh hoặc bị Pokémon văng vào |
 | Nước cuốn đồ vật, lửa đốt thùng gỗ | Sân đặc biệt không có thùng gỗ | Có (bước 3) |
+| Tảng đá, khối băng, cây, thông, bụi cây: nứt, vỡ, nung đỏ, tan chảy, cháy, đóng băng, nghiêng theo gió, đổ | Có trên sân cỏ, băng, nham thạch (bước 13); sân đá có tảng đá của riêng nó | Có trên 24 sân ngoài trời và hang động (bước 13) |
 | Gió dập lửa nhỏ, thổi lửa lớn lan ra | Có (bước 5) | Có (bước 5) |
 | Nước làm nhão đất | Có, chỗ đất trống (bước 6) | Có, trên sân đất và cát (bước 6) |
 | Điện truyền qua nước | Có, qua hồ và vũng nước (bước 7) | Có, qua vũng nước, bùn ướt, hồ của sân (bước 7) |
@@ -131,7 +132,16 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Máy thấy băng dưới chân nứt quá nửa thì nhảy sang chỗ chắc, cú đạp chân làm vỡ luôn chỗ cũ. Người chơi tự lái thì phải tự tránh.
 - Sát thương các chiêu không đổi.
 
-**Đã xong 12 bước.** Các đề xuất ở mục 5 đã làm hết.
+**Bước 13. Vật thể trên sân: đá, băng, cây. Bắt đầu ngày 25/12/2026** (engine patch `82-arena-things`; người dùng đề nghị). Hình tự vẽ bằng mã (`pictures.js`), mỗi vật một dáng; không tìm được bộ hình miễn phí nào vừa đúng góc nhìn vừa có đủ hình cháy, tan, vỡ. Bảng sân nào có gì nằm ở `PB_ARENA_THINGS`, `PB_FIELD_THINGS` (`things.js`): 2 đến 5 vật trên sân nhỏ, nhiều gấp đôi trên sân lớn, không đứng chỗ Pokémon ra sân, trên nước, nham thạch hay dải giữa sân. Nhà thi đấu và sân có vạch kẻ thì để trống. Đổi luật:
+- Vật thể **chắn đường đi, không chặn chiêu**. Pokémon tự vòng qua; con cao hơn vật khoảng 1,7 lần thì giẫm nát. Bụi cây thì đi xuyên qua được, lá rung và rụng.
+- Chiêu trúng mục tiêu đứng cạnh, hoặc bay ngang qua, thì vật cũng trúng. **Sát thương theo bảng khắc hệ**: tảng đá là hệ Đá, khối băng hệ Băng, cây hệ Cỏ, nhân với sức của chiêu và độ gần. Đá nứt dần theo ba mức rồi mới vỡ; cây trụi lá dần rồi mới đổ. Earthquake lay mọi vật trên sân. Pokémon bị ném vào cũng làm hỏng, con càng to và nhanh càng mạnh.
+- **Lửa**: đốt cây từ phía lửa tới, cây cháy thành than trong 4 đến 9 giây và làm cháy cỏ quanh đó, nước dập được. Đá bị nung thì đỏ lên; gặp nước hay băng lúc còn nóng thì bốc hơi, nứt, có khi vỡ. Băng tan nhỏ dần rồi để lại vũng nước, nắng gắt cũng làm nó tan; chiêu Băng vá nó lại.
+- **Băng** phủ sương giá lên cây, không làm cây gãy; cây đã đông cứng thì đòn sau dễ làm vỡ tan gấp hơn hai lần. **Sét** làm cây bén lửa. **Gió** làm cây nghiêng và cuốn lá đi. **Surf** cuốn khối băng theo rồi đập vỡ, còn đá và cây thì đứng vững.
+- Cây đổ về phía bị đánh, để lại gốc; vật đã hỏng thì không mọc lại trong trận.
+- Máy đi vòng qua vật thể, không bị kẹt; trận dài như trước (đo 18 trận có và không có vật thể).
+- Góc nhìn 3D cho mỗi vật một tấm thẻ phẳng. Trận trong Adventure chạy engine gốc nên không có.
+
+**Đã xong 12 bước, bước 13 đang làm.** Các đề xuất ở mục 5 đã làm hết.
 
 ## 5. Đề xuất thêm
 

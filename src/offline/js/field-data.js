@@ -20,14 +20,14 @@ export const FIELDS = {
     icon: '❄',
     color: '#9fe0f8',
     help:
-      'Mặt băng trơn: Pokémon trúng đòn trượt xa hơn. Hệ Ice trượt băng nhanh hơn. Đòn nổ mạnh làm vỡ băng. Chiêu Fire khoét lỗ thành nước (chỉ ai biết bơi mới xuống được, ở đó họ lặn né đòn), chiêu Ice đóng băng lại, Blizzard phủ tuyết cả sân.',
+      'Mặt băng trơn: Pokémon trúng đòn trượt xa hơn. Hệ Ice trượt băng nhanh hơn. Đòn nổ mạnh làm vỡ băng. Chiêu Fire khoét lỗ thành nước (chỉ ai biết bơi mới xuống được, ở đó họ lặn né đòn), chiêu Ice đóng băng lại, Blizzard phủ tuyết cả sân. Các khối băng chắn đường đi: đòn mạnh làm vỡ, chiêu Fire làm tan.',
   },
   lava: {
     name: 'Sân nham thạch',
     icon: '🌋',
     color: '#ff7a30',
     help:
-      'Dòng nham thạch và các vũng nham thạch: Pokémon không phải hệ Fire (hay Groudon), không bay không đi vào được (nhảy qua được), bị đánh văng vào thì bị bỏng và mất máu tới khi ra khỏi. Hệ Fire đi trên nham thạch, chiêu Fire mạnh hơn 20%. Chiêu Water và Ice làm nguội nham thạch thành đá đứng được, chiêu Fire làm chảy lại.',
+      'Dòng nham thạch và các vũng nham thạch: Pokémon không phải hệ Fire (hay Groudon), không bay không đi vào được (nhảy qua được), bị đánh văng vào thì bị bỏng và mất máu tới khi ra khỏi. Hệ Fire đi trên nham thạch, chiêu Fire mạnh hơn 20%. Chiêu Water và Ice làm nguội nham thạch thành đá đứng được, chiêu Fire làm chảy lại. Tảng đá trên sân bị chiêu Fire nung đỏ, gặp nước thì nứt vỡ.',
   },
   rock: {
     name: 'Sân đá',
@@ -41,7 +41,7 @@ export const FIELDS = {
     icon: '🌿',
     color: '#6ccf5a',
     help:
-      'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa.',
+      'Hệ Grass đứng trên cỏ hồi 1/16 HP mỗi 3 giây, chiêu Grass của chúng mạnh hơn 20%. Chiêu Fire đốt cỏ: lửa cháy 5 giây (Pokémon đứng trong lửa mất máu, có thể bị bỏng) rồi để lại đất cháy không còn cỏ. Chiêu Water dập lửa. Cây và bụi cây trên sân cũng cháy, đóng băng, bị đánh đổ.',
   },
   // the water arena: two fields, the grass field's rules on a pitch, then the water field's in a pool under it (pool-change.js); bigger than
   // the others: Pokémon of every size have room there

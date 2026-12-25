@@ -1782,7 +1782,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         Math.max(0, Math.min(1, (position.distanceTo(camera.position) - fadeRange[0]) / (fadeRange[1] - fadeRange[0])));
     for (const trainer of trainers3d.values()) trainer.fade = trainer.root ? fadeAt(trainer.root.position) : 1;
     if (crateMeshes)
-      for (const crate of crateMeshes) {
+      for (const crate of crateMeshes.filter(Boolean)) {
         const fade = fadeAt(crate.position);
         ((crate.material.transparent = fade < 0.99),
           (crate.material.opacity = fade),
@@ -1949,6 +1949,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
    */
   function updateCrates() {
     const props = battle.props;
+    updateThings(props?.crates || []);
     if (props?.crates) {
       if (!crateMeshes) {
         const isGrave = !!props.graves,
@@ -1957,6 +1958,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             map: makeCrateTexture(isGrave),
           });
         crateMeshes = props.crates.map((crate) => {
+          if (crate.kind) return null;
           const mesh = new THREE.Mesh(geometry, material.clone());
           return (
             mesh.position.set(crate.x, isGrave ? 9.5 : 8, crate.y),
@@ -1973,6 +1975,18 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
           mesh.position.x = crate.x + shake;
         }
       });
+    }
+  }
+  // The trees, rocks and blocks of ice that stand among the crates (engine patch 82): a card each, by thing.
+  const thingCards = new Map();
+  function updateThings(crates) {
+    for (const [thing, { mesh }] of thingCards) mesh.visible = thing.alive && crates.includes(thing);
+    for (const thing of crates) {
+      if (!thing.kind || !thing.alive) continue;
+      let card = thingCards.get(thing);
+      card || thingCards.set(thing, (card = makeCard(thing.picture.wide + 56, thing.picture.high + 40, 14)));
+      card.draw(thing.x, thing.y, (context) => thing.draw(context));
+      faceCamera(card.mesh);
     }
   }
   // Frozen fighters: the ice colours (heart, edge) and, by fighter, { at: the frame it froze, seed }.
