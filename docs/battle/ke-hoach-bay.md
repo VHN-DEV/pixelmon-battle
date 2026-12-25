@@ -1,0 +1,214 @@
+# Kế hoạch: mỗi Pokémon bay theo cách của nó
+
+Lập ngày 25/12/2026, **chưa làm, chờ duyệt**. Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+
+Phạm vi: 221 loài (286 dạng) đang ở trên không, và 12 loài đang bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
+
+## 1. Vì sao bây giờ trông như bị treo
+
+Tỉ lệ thời gian đo trên 40 trận máy tự đấu (chín loài ở trên không, thêm Gengar đi bộ để so); độ cao và độ nghiêng đo trên các đoạn quay thử 4 giây:
+
+| Hiện tượng | Số đo |
+|---|---|
+| Độ cao gần như không đổi | Pidgeot 13 đến 17 px, Charizard 17 đến 24 px. Không lần nào vọt lên hay bổ nhào |
+| Bay ngang và bay lùi như người đi bộ, mặt luôn quay về đối thủ | Charizard 28% thời gian tự do, Pidgeot 31% |
+| Đứng yên một chỗ giữa trời | Lugia 18% thời gian tự do, Rayquaza 34%, Magnezone 39% |
+| Thân không nghiêng khi rẽ | Nghiêng nhiều nhất 0,08 radian (khoảng 5 độ), mắt không thấy. Chim thật nghiêng 25 đến 35 độ |
+| Mọi loài dùng chung một cách | Latios, Butterfree, Magnezone đều đi theo cùng một công thức, chỉ khác tốc độ |
+
+**Thời gian trong trận** quyết định phải sửa ở đâu: con bay chỉ tự do di chuyển 26 đến 39% thời gian, **40 đến 60% là đang ra chiêu**, 10 đến 16% đang đi bộ vì bị đánh rớt. Chỉ sửa lúc tự do thì phần lớn trận vẫn như cũ. Bản nháp đầu tiên của tôi mắc đúng lỗi này, và cho mọi con bay như chim.
+
+## 2. Nguyên tắc
+
+1. **Đường bay, độ cao, tư thế thân là ba thứ riêng.** Mỗi kiểu bay có số riêng cho từng thứ.
+2. **Bay ngang không phải lúc nào cũng sai.** Chim, dơi, máy bay phản lực, rồng rắn phải bay về phía mặt nó nhìn. Ong, chuồn chuồn, hồn ma, máy, siêu năng lực thì trượt ngang, bay lùi được.
+3. **Không đổi sức mạnh:** không cộng sát thương, HP, và không vượt tốc độ tối đa hiện có. Bay lượn không được thành cách né miễn phí: khi có chiêu đang nhắm tới, con bay giữ độ cao, trừ khi nó né thật.
+4. **Lớn thì chậm và rộng, nhỏ thì nhanh và gấp**, tính theo chiều cao thân, không ghi tay từng loài.
+5. **Không dựng thêm bộ điều khiển thứ hai.** Một bảng kiểu bay và năm công thức đường bay, đặt trong `engine/patches/31-flight/`. Độ cao đi qua hai biến engine đã có sẵn cho từng con (`alt9`, `hoverZ`).
+6. **Bản 2D trước, 2.5D sau.** Trận trong Adventure chạy engine gốc của trang nên không nhận được thay đổi này.
+
+## 3. Mười bảy kiểu bay
+
+Căn cứ: **P** là lời Pokédex, **T** là động vật thật, **A** là cảnh anime đọc được, **S** là tôi suy ra từ hình dáng vì chưa có nguồn.
+
+### Nhóm A. Bay tới trước, rẽ thành vòng cung
+
+Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi độ cao lấy tốc độ: lao xuống nhanh lên, vọt lên chậm lại.
+
+| Kiểu | Bay thế nào | Thân và cánh | Căn cứ |
+|---|---|---|---|
+| **1. Chim săn, rồng có cánh** | Lượn vòng quanh đối thủ ở trên cao, tới lượt đánh thì bổ nhào, đánh xong vọt lên lại | Vỗ khi lên, dang cánh khi lượn, thu mình khi bổ nhào; nghiêng mạnh nhất | P: Swellow lượn vòng rồi lao dốc đứng, Mandibuzz lượn vòng, Salamence lượn khắp trời. A: đánh từ trên xuống |
+| **2. Lướt êm** | Vòng rất rộng, thoải, lên xuống từ từ, gần như không vỗ cánh | Nghiêng nhẹ và lâu | P: Wingull lướt như tàu lượn, Togetic ở trên không mà ít vỗ cánh, Noctowl và Rowlet bay không tiếng động |
+| **3. Chim nhỏ** | Từng đợt: vỗ gấp vọt lên, khép cánh rơi nhẹ, đường bay nhấp nhô; đổi hướng nhanh | Vỗ liên tục, nghiêng ít | P: Spearow phải vỗ cánh ngắn thật nhanh mới ở được trên không. T: chim nhỏ |
+| **4. Chim thần** | Chậm, uy nghi: đứng cao vỗ vài nhịp lớn, rồi lướt một vòng thật rộng qua sân | Cánh lớn, nhịp chậm; nghiêng chậm | P: Lugia chỉ khẽ vỗ cánh đã thổi bay nhà. S: phần còn lại |
+| **5. Phản lực** | Phóng thẳng, vòng cung lớn và mượt, tốc độ đều, không nhấp nhô | Không vỗ cánh; mũi chúi theo hướng bay, có vệt gió khi nhanh | P: Latios gập tay lại thì nhanh hơn máy bay phản lực, Celesteela bay qua trời với tốc độ cao |
+
+### Nhóm B. Vừa bay tới vừa lượn sang hai bên
+
+| Kiểu | Bay thế nào | Thân và cánh | Căn cứ |
+|---|---|---|---|
+| **6. Dơi** | Dích dắc, rẽ gấp bất ngờ, không lượn vòng, không lướt | Vỗ suốt; nghiêng giật theo từng cú rẽ | P: Zubat dò đường bằng sóng âm, Crobat bay nhanh mà khó dừng. T: dơi vỗ cánh liên tục |
+| **7. Bướm** | Chậm, lơ mơ, đổi hướng thất thường, thân nảy lên theo từng nhịp vỗ | Vỗ suốt; lắc nhẹ hai bên | P: Butterfree bay chuyền từ hoa này sang hoa khác. T: bướm bay thất thường để tránh kẻ săn |
+| **8. Rồng rắn** | Uốn chữ S qua lại, lên xuống như sóng; lúc chờ thì cuộn mình tại chỗ | Thân nghiêng theo sóng | P: Rayquaza khi bay trông như sao băng. S: đường uốn, từ thân dài |
+
+### Nhóm C. Đứng yên rồi phóng, trượt được mọi hướng
+
+| Kiểu | Bay thế nào | Thân và cánh | Căn cứ |
+|---|---|---|---|
+| **9. Ong, chuồn chuồn** | Treo im, vụt đi một đường thẳng, dừng khựng, lại treo; bay ngang và lùi được | Cánh rung suốt; chúi về phía lao | P: Yanma dừng đột ngột và rẽ giữa không trung rất giỏi, Vikavolt làm đối thủ rối bằng đường bay nhào lộn. T: chuồn chuồn rẽ 90 độ trong khoảng ba nhịp cánh |
+| **10. Máy, nam châm, đá** | Đường thẳng, tăng tốc và phanh đều, rẽ góc vuông; không nhấp nhô | Luôn thẳng đứng, **không nghiêng**; vài con xoay tròn | P: Magnemite nổi nhờ phản trọng lực, Magnezone hay bị nhầm là UFO, Baltoy vừa đi vừa xoay |
+| **11. Siêu năng lực, trang nghiêm** | Lơ lửng rất tĩnh, rồi trượt êm một mạch và dừng êm | Đứng thẳng, hơi ngả về phía trượt | P: Claydol nổi bằng siêu năng lực, Sigilyph bay bằng siêu năng lực. S: phần còn lại |
+| **12. Siêu năng lực, tinh nghịch** | Vòng nhỏ, lượn lên lượn xuống, thỉnh thoảng nhào một vòng, quanh quẩn gần đối thủ | Nghiêng nhiều, đổi nhanh | P: Tapu Koko bay nhanh tới mức mắt không theo kịp. S: phần còn lại |
+
+### Nhóm D. Trôi
+
+| Kiểu | Bay thế nào | Thân và cánh | Căn cứ |
+|---|---|---|---|
+| **13. Trôi theo gió** | Không tự lái gắt: trôi chậm, lên từ từ, chìm từ từ; bị đánh thì bay dạt xa hơn về mặt hình | Đung đưa như quả bóng | P: Drifblim chỉ trôi nên có thể tới bất cứ đâu, Hoppip trôi theo gió, Chimecho cưỡi gió, Koffing nhẹ hơn không khí |
+| **14. Bơi trong không khí** | Đẩy một nhịp, trôi theo đà, chậm dần, lại đẩy | Mantine nghiêng vây; sứa co bóp rồi xòe | P: Mantine lấy đủ đà thì bay lên khỏi mặt nước. S: Frillish, Jellicent, Nihilego |
+| **15. Hồn ma** | Trượt thấp, êm, đổi hướng không cần đà; mờ đi khi lướt nhanh, hiện rõ khi dừng | Không vỗ, không nghiêng như máy bay; vạt dưới trễ lại phía sau | P: Haunter lặng lẽ rình trong bóng tối, Duskull xuyên tường, Shedinja bay mà cánh không động đậy |
+
+### Nhóm E. Nặng và cưỡi mây
+
+| Kiểu | Bay thế nào | Thân và cánh | Căn cứ |
+|---|---|---|---|
+| **16. Khổng lồ không cánh** | Lơ lửng vững, khởi động chậm, dừng chậm, không lượn vòng; tới gần như một khối nặng | Gần như không nghiêng; nhịp lên xuống rất chậm | S: chưa tìm được nguồn tả cách bay của Dialga, Palkia, Arceus |
+| **17. Thần cưỡi mây** | Cưỡi mây lao thành đường cong lớn, đổi hướng thì mây kéo theo | Người thẳng, mây ngả về sau | P: Tornadus nửa dưới là mây, lao qua trời 320 km/giờ |
+
+**Reshiram và Zekrom** giữ kịch bản bay rồi đáp riêng của engine; chỉ nhận phần nghiêng thân của kiểu 4.
+
+## 4. Từng loài thuộc kiểu nào
+
+Đã kiểm bằng máy: đủ 221 loài, không loài nào thiếu hay nằm ở hai kiểu. Skin theo loài gốc.
+
+| Kiểu | Loài |
+|---|---|
+| 1. Chim săn, rồng có cánh (26) | Charizard, Pidgeotto, Pidgeot, Fearow, Aerodactyl, Dragonite, Skarmory, Swellow, Flygon, Salamence, Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Archeops, Braviary (cả Hisui), Mandibuzz, Hydreigon, Tornadus Therian, Talonflame, Noivern, Corviknight, Kilowattrel, Bombirdier, Iron Jugulis |
+| 2. Lướt êm (16) | Noctowl, Togetic, Togekiss, Xatu, Gligar, Gliscor, Wingull, Pelipper, Altaria (cả Mega), Tropius, Swanna, Emolga, Rowlet, Dartrix, Cramorant, Fezandipiti |
+| 3. Chim nhỏ (20) | Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek, Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Wattrel |
+| 4. Chim thần (10) | Articuno, Zapdos, Moltres (cả Articuno và Moltres Galar), Lugia, Ho-Oh, Yveltal, Lunala, Necrozma Dawn Wings, Reshiram, Zekrom |
+| 5. Phản lực (7) | Latias, Latios (cả Mega), Mega Salamence, Drakloak, Dragapult, Celesteela, Roaring Moon |
+| 6. Dơi (6) | Zubat, Golbat, Crobat, Woobat, Swoobat, Noibat |
+| 7. Bướm (10) | Butterfree, Venomoth, Beautifly, Dustox, Masquerain, Mothim, Volcarona, Vivillon, Frosmoth, Tapu Lele (Pokédex: vừa bay lượn vừa rắc phấn) |
+| 8. Rồng rắn (6) | Rayquaza (cả Mega), Giratina Origin, Tynamo, Eelektrik, Eelektross, Thundurus Therian |
+| 9. Ong, chuồn chuồn (16) | Beedrill (cả Mega), Scyther, Ledyba, Ledian, Yanma, Yanmega, Ninjask, Volbeat, Illumise, Vibrava, Combee, Vespiquen, Vikavolt, Cutiefly, Ribombee, Naganadel |
+| 10. Máy, nam châm, đá (26) | Magnemite, Magneton, Magnezone, Porygon, Porygon2, Porygon-Z, Unown, Lunatone, Solrock, Baltoy, Claydol, Glalie, Beldum, Metang, Bronzor, Bronzong, Rotom năm dạng máy, Klink, Klang, Klinklang, Cryogonal, Minior, Cosmoem, Kartana, Sandy Shocks, Iron Moth |
+| 11. Siêu năng lực, trang nghiêm (13) | Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini, Necrozma (cả Ultra), Calyrex |
+| 12. Siêu năng lực, tinh nghịch (16) | Mew, Celebi, Jirachi, Rotom thường, Uxie, Mesprit, Azelf, Shaymin Sky, Victini, Meloetta, Klefki, Tapu Koko, Cosmog, Poipole, Flittle, Scream Tail |
+| 13. Trôi theo gió (14) | Gastly, Koffing, Weezing, Hoppip, Skiploom, Jumpluff, Castform, Chimecho, Chingling, Drifloon, Drifblim, Carnivine, Floette Eternal, Comfey |
+| 14. Bơi trong không khí (6) | Mantine, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu |
+| 15. Hồn ma (23) | Haunter, Misdreavus, Mismagius, Shedinja, Shuppet, Duskull, Dusknoir, Froslass, Darkrai, Yamask, Lampent, Chandelure, Honedge, Doublade, Aegislash, Phantump, Sinistea, Polteageist, Poltchageist, Sinistcha, Dreepy, Flutter Mane, Pecharunt |
+| 16. Khổng lồ không cánh (11) | Dialga, Palkia, Giratina thường, Arceus, Solgaleo, Necrozma Dusk Mane, Black và White Kyurem, Eternatus, Regidrago, Landorus Therian, Enamorus Therian |
+| 17. Thần cưỡi mây (4) | Tornadus, Thundurus, Landorus, Enamorus |
+
+Tổng các hàng lớn hơn 221 vì tám loài có các dạng thuộc nhiều kiểu, ví dụ Salamence và Mega Salamence.
+
+## 5. Nét riêng của từng loài
+
+Chỉ làm khi Pokédex tả rõ. Không vẽ sheet mới.
+
+| Loài | Nét riêng |
+|---|---|
+| Archeops | Phải chạy lấy đà mới cất cánh |
+| Scyther | Hiếm khi dang cánh: bay sát đất, chỉ bật lên khi lao tới |
+| Vibrava | Cánh chưa lớn, mỗi lần chỉ bay được quãng ngắn |
+| Pelipper | Trên sân nước thì lướt sát mặt nước |
+| Baltoy | Xoay tròn suốt lúc di chuyển (lần lượt qua tám hướng nhìn) |
+| Solrock | Xoay quanh tâm, sáng lên khi xoay |
+| Klink, Klang, Klinklang | Vẫn quay bánh răng như sheet, bay thẳng băng |
+| Ninjask, Tapu Koko | Lúc phóng để lại bóng mờ, mắt khó theo |
+| Cresselia | Để lại vệt sáng phía sau |
+| Volcarona | Rắc vảy lửa khi bay |
+| Volbeat, Illumise | Bay thành hình; hai con cùng phe thì vẽ chung một hình |
+| Gastly | Gió mạnh thổi dạt đi, khói loãng ra (chỉ là hình) |
+| Flittle | Ngón chân chỉ cách đất hơn 1 cm: hạ thấp hẳn, không để ở độ cao chung |
+| Minior | Định bỏ chạy thì rơi bịch xuống đất, rồi mới nổi lên lại |
+| Sigilyph | Luôn bay theo một vòng cố định |
+
+## 6. Loài đang xếp sai
+
+Danh sách của Serebii về Scarlet và Violet ghi "Fly" khi qua mặt nước. Lơ lửng chỉ là hình: luật trúng chiêu hệ Đất không đổi.
+
+| Quyết định | Loài | Căn cứ |
+|---|---|---|
+| **Cho lên không** | Cottonee, Whimsicott, Flabébé, Floette, Florges (kiểu 13); Glimmet, Glimmora, Carbink (kiểu 10); Tadbulb (kiểu 14); Flapple (kiểu 9) | Serebii ghi "Fly"; Pokédex: Flapple bay bằng cánh vỏ táo, Tadbulb nổi nhờ điện |
+| **Cho lên không** | Munna (kiểu 13), Escavalier (kiểu 9) | Pokédex: Munna luôn lơ lửng, Escavalier bay vòng quanh với tốc độ cao; Escavalier có sẵn sheet bay |
+| **Vẫn đi bộ** | Metagross, Gengar, Jigglypuff, Probopass | Serebii ghi "Fly", nhưng sheet của Metagross và Gengar vẽ bước chân. Trên sân nước chúng đã bay qua |
+| **Vẫn đi bộ** | Garchomp, Golurk, Dragonair | Pokédex nói bay được, nhưng ở Scarlet và Violet hai con đầu phải đứng phao, Dragonair thì bơi |
+| **Chưa đủ căn cứ, để nguyên** | Musharna, Elgyem, Beheeyem, Orbeetle, Vanillite, Vanilluxe, Drampa | Beheeyem có một câu Pokédex tả "trôi trên ruộng lúa mì"; các con khác chỉ có hình dáng |
+
+## 7. Trong từng tình huống
+
+| Tình huống | Bây giờ | Sẽ làm |
+|---|---|---|
+| **Đang bắn chiêu** (chiếm nhiều thời gian nhất) | Khựng lại, treo im tới hết chiêu | Còn đà thì trôi thêm một đoạn ngắn rồi mới dừng, bằng biến đà có sẵn của engine; thân trả về thẳng từ từ; cánh vẫn vỗ, lơ lửng vẫn nhấp nhô. Chỗ chiêu bắn ra không đổi |
+| **Đánh cận chiến** | Trượt thẳng tới ở độ cao cũ | Nhóm A bổ từ trên xuống, đánh xong vọt lên; nhóm C phóng thẳng; nhóm D trôi tới. Phải về độ cao của đối thủ trước khi chạm, vì vài chiêu lao chỉ trúng khi lệch dưới 24 px |
+| **Bị nhắm bắn** | Đứng ở độ cao cũ | Giữ độ cao, đường bay vẫn tiếp tục |
+| **Né** | Mọi con cùng một cú lộn | Hình theo kiểu: chim nghiêng cánh lách, dơi gập hướng, máy trượt ngang, hồn ma mờ đi, bóng bay bị gió đòn đẩy dạt. Quãng né và thời gian không đổi |
+| **Trúng đòn nhẹ** | Khựng | Chao một nhịp rồi lấy lại thăng bằng; máy thì rung; bóng bay dạt đi |
+| **Bị đánh rớt** | Rơi thẳng | Con có cánh vừa rơi vừa xoay, chạm đất có bụi. Thời gian đi bộ 2,5 giây giữ nguyên |
+| **Cất cánh lại** | Nổi lên như thang máy | Nhún chân, vỗ mạnh vài nhịp, vọt chéo về phía trước |
+| **Ra khỏi bóng, thu về** | Hiện ra ở mặt đất rồi nổi lên | Bay thẳng ra từ bóng |
+| **Ngủ, đóng băng** | Con bay rơi xuống, con lơ lửng thì không | Con lơ lửng ngủ thì hạ thấp và lặng, đóng băng thì rơi. Luật không đổi |
+| **Tê liệt, dưới 20% HP** | Như thường | Vỗ gượng, thấp hơn, chao đảo |
+| **Gục** | Rơi | Rơi theo kiểu: chim xoáy xuống, máy tắt rồi rơi thẳng, bóng bay xì xuống từ từ |
+
+### Theo chế độ chơi
+
+- **Manual:** đi đúng hướng cần lái, không có quán tính rẽ, vì trễ tay lái là khó chịu. Chỉ độ cao, độ nghiêng và cánh theo kiểu bay. Thả cần thì nó lượn hay lơ lửng tại chỗ theo kiểu của nó, trong bán kính nhỏ.
+- **Doubles, Tag team, Free-for-all, Battle Royale:** lượn quanh đối thủ đang nhắm, tránh chồng lên đồng đội.
+- **Ba cỡ sân:** vòng lượn không vượt mép sân; sân nhỏ thì vòng hẹp lại.
+- **Sân nước:** độ cao tính từ mặt nước; con vừa lặn vừa bay (Lugia) theo luật lặn đã có. **Sân có đá, cây, vật cản:** bay thấp vẫn vòng qua vật cao hơn nó.
+- **Thế giới của Giratina:** giữ đúng luật bay hiện có ở đó.
+- **Camera và thanh HP** đã tự theo độ cao; phải thử với con vọt cao nhất ở mép trên sân, cả điện thoại dọc và ngang.
+
+## 8. Các bước
+
+Mỗi bước là một commit, có kiểm tra và ảnh trước sau.
+
+1. **Bảng kiểu bay** cho đủ mọi loài, kèm bài kiểm tra: thêm Pokémon bay mới mà quên xếp kiểu thì báo lỗi. Chưa đổi gì trên màn hình.
+2. **Làm mẫu năm con**, mỗi nhóm một con, đủ cả lúc ra chiêu: Salamence (chim săn), Crobat (dơi), Magnezone (máy), Drifblim (trôi), Dialga (khổng lồ). **Dừng ở đây cho bạn xem** và chỉnh cảm giác trước khi làm hàng loạt.
+3. **Nhóm A** (79 loài, kiểu 1 đến 5): dùng lại phần dùng được của bản nháp.
+4. **Nhóm B** (kiểu 6 đến 8).
+5. **Nhóm C** (kiểu 9 đến 12).
+6. **Nhóm D và E** (kiểu 13 đến 17).
+7. **Các tình huống** ở mục 7: né, trúng đòn, rơi, cất cánh, ra bóng, ngủ, yếu, gục.
+8. **Nét riêng** ở mục 5 và **mười hai loài** ở mục 6.
+9. **Chế độ, sân, 2.5D:** Manual, bốn chế độ đông người, sân nước, thế giới Giratina, bản thẻ phẳng 2.5D.
+10. **Khép lại:** đo cân bằng, ghi lại sáu trận mẫu, cập nhật [bay-luon.md](bay-luon.md).
+
+## 9. Thế nào là xong
+
+| Kiểm | Đạt khi |
+|---|---|
+| Nhóm A và B bay về phía mình nhìn | Từ 95% thời gian tự do trở lên (nay 58 đến 78% ở các con đã đo) |
+| Nhóm A không treo im | Dưới 3% thời gian tự do, trừ chim thần |
+| Mười bảy kiểu khác nhau thật | Xem phim che tên, phân biệt được các nhóm; số đo đường đi, độ cao, độ nghiêng của các kiểu không trùng nhau |
+| Cân bằng | Tỉ lệ thắng của nhóm con bay lệch không quá 5 điểm phần trăm, độ dài trận không quá 10%. Mốc hiện tại, 64 trận: thắng 51%, trung bình 50 giây |
+| Chiêu vẫn trúng như cũ | Tỉ lệ trúng của chiêu lên con bay lệch không quá 5 điểm |
+| Cỡ | Đúng ở con nhỏ nhất và lớn nhất, cả ba cỡ sân |
+| Điện thoại | Không tụt khung hình so với trước |
+| Bộ kiểm tra | Bài về bay, tư thế, cách đánh, sân; sáu trận mẫu ghi lại và lặp lại được |
+
+## 10. Rủi ro và chỗ chưa chắc
+
+- **Con bay thành khó trúng hoặc quá mạnh.** Đo thấy lệch thì thu nhỏ đường lượn trước, không đụng sát thương.
+- **Hình vẽ chỉ có tám hướng**, nên nghiêng quá tay sẽ thấy răng cưa. Độ nghiêng chốt ở bước 2 bằng mắt.
+- **Kiểu 4, 11, 12, 16 dựa nhiều vào suy ra.** Bạn nhớ cảnh anime nào thì nói, tôi theo cảnh đó.
+- **Chưa đọc được Bulbapedia và Fandom** vì hai trang chặn truy cập tự động, nên các cảnh anime lấy từ Serebii và Pokémon Dungeon, chủ yếu là trận của chim.
+- **Bước "Bay vọt lên cao"** trong [ke-hoach-giong-anime.md](ke-hoach-giong-anime.md) là một *luật* mới, khác với kế hoạch này (chỉ là hình và đường đi). Làm sau, dùng lại phần vọt lên và bổ nhào ở đây.
+
+## 11. Đề xuất thêm, không nằm trong kế hoạch
+
+1. **Gió đẩy con trôi:** Tailwind, Hurricane làm nhóm 13 dạt đi thật.
+2. **Đội hình:** hai con bay cùng phe lượn song song trong Doubles.
+3. **Vòng chào chiến thắng:** thắng trận thì bay một vòng quanh sân, như chim trong anime.
+4. **Tiếng cánh** theo cỡ: vỗ trầm của chim thần, vo ve của ong.
+
+## 12. Nguồn
+
+- Pokédex mọi phiên bản: [PokéAPI](https://github.com/PokeAPI/pokeapi).
+- Ai bay, bơi, đứng phao ở Scarlet và Violet: [Serebii](https://www.serebii.net/scarletviolet/swim.shtml).
+- Trận trên không trong anime: Serebii [BW 728](https://www.serebii.net/anime/epiguide/bestwishes/728.shtml) và [729](https://www.serebii.net/anime/epiguide/bestwishes/729.shtml), Pokémon Dungeon [AG100](https://pokemondungeon.com/pokemon-s08e08-solid-as-a-solrock/).
+- Chim lượn nghiêng 25 đến 35 độ: [nghiên cứu của Đại học Swansea](https://cronfa.swansea.ac.uk/Record/cronfa45287/Download/0045287-29102018182650.pdf). Đổi độ cao lấy tốc độ: [Đại học Manchester](https://www.manchester.ac.uk/about/news/why-birds-speed-up-to-slow-down-the-physics-of-landing/), [Nature](https://link.springer.com/10.1038/s41586-022-04861-4).
+- Bướm bay thất thường: [PMC](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12381587/), [SICB](https://sicb.org/?p=32602). Chuồn chuồn rẽ gấp: [SICB](https://sicb.org/?p=38743). Dơi, côn trùng, chim vỗ cánh: [Journal of Experimental Biology](https://cob.silverchair.com/jeb/article/219/7/920/17778/Flapping-wing-aerodynamics-from-insects-to).
