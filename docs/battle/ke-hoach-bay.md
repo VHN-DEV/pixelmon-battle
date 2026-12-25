@@ -1,6 +1,6 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, **chưa làm, chờ duyệt**. Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Xong bước 1.** Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
 Phạm vi: 221 loài (286 dạng) đang ở trên không, và 12 loài đang bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
