@@ -48,8 +48,14 @@ const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/
 const NO3D = !M3;
 for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
 addGmaxForms(INFO);
+/**
+ * Forms a Pokémon only takes in a battle, by its mechanic (SIGS), and Xerneas's outside one: nobody brings one, they are in no list of
+ * forms or skins to pick.
+ */
+const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozmaultra', 'zygardecomplete', 'zygardecompleteskytemple', 'aegislashblade', 'palafinhero', 'zaciancrownedsword', 'zamazentacrownedshield', 'terapagosterastal',
+  'meloettapirouette', 'darmanitanzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
-const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf]) (SKINS[p.skinOf] ||= []).push(p.key);
+const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
 const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));
 // shiny: the dexes /shiny.json has sheets for (the site's, and the demo's copy adds the pmd-sprites ones)
 const SHINY = new Set(Object.entries(SHJ?.dex || {}).filter(([, v]) => v.how !== 'none').map(([d]) => d)), hasShiny = k => SHINY.has(INFO[k]?.dex);   // (an adventure species fights with the moves picked, as in the adventure)
@@ -142,8 +148,9 @@ const pmdMegasOf = k => (INFO[k] && !megaCard(k) && PMD_MEGAS[BASE[INFO[k].skinO
 const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
 // the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
 const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: skinMegaOf(k) ? `pmd:${skinMegaOf(k)}` : team.stone[k] } : {} }] : []);
-// a bot's: each member that has a stone holds one (of two or three, one at random); the engine's bot uses it (H51 megaAfter: sooner by level)
-const botStones = mons => mons.flatMap((k, mon) => { const s = pick(stones(k), 1)[0]; return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; });
+// a bot's: each member that has a stone holds one (of two or three, one at random), and one of them is to Gigantamax, a trainer's most (engine
+// patch 03); the engine's bot uses it (H51 megaAfter: sooner by level)
+const botStones = mons => { let band = false; return mons.flatMap((k, mon) => { const s = pick(stones(k).filter(s => !band || !WORN.has(s.form)), 1)[0]; band ||= WORN.has(s?.form); return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; }); };
 // Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (its moves change with
 // its form where form-moves.js says so, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
@@ -160,8 +167,6 @@ const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard
   keldeo: 'Ordinary', eternatus: 'Eternatus', xerneas: 'Active', zacian: 'Hero', zaciancrownedsword: 'Crowned', zamazenta: 'Hero', zamazentacrownedshield: 'Crowned' };
 // (Arceus, Silvally: their 18 types; Deoxys's other colours)
 FORMS.push(...['arceus', 'silvally'].map(f => [f, ...Object.keys(INFO).filter(k => k.startsWith(f) && k !== f && !INFO[k].skinOf)]), ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
-/** Forms a Pokémon is only ever in for a while, in battle or out of it: nobody brings one, they are in no list of forms to pick. */
-const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral']);
 const FORM_OF = {};
 for (const f of FORMS) {
   const g = f.filter(k => INFO[k]);
@@ -645,7 +650,7 @@ function drawInfoTab(k, body, mine) {
   ab('Ability', p.ability, p.abilityDesc);
   if (p.mega) ab(`${megaLabel(p)} ability`, p.megaAbility, p.megaAbilityDesc);
   if (p.altMega) ab(`${megaLabel(p, true)} ability`, p.altMegaAbility, p.altMegaAbilityDesc);
-  if (p.gmax) ab('G-Max', p.gmaxMove, 'Gigantamax: vòng Dynamax Band ở tay trainer làm nó hoá khổng lồ ngay giữa trận, +50% HP, mọi chiêu thành Max move; sau 3 đòn nó thu nhỏ lại.');
+  if (p.gmax) ab('G-Max', p.gmaxMove, 'Gigantamax: vòng Dynamax Band ở tay trainer làm nó hoá khổng lồ ngay giữa trận, +50% HP, mọi chiêu thành Max move; sau 3 đòn nó thu nhỏ lại. Mỗi trainer một con mỗi trận, như trong anime.');
   if (p.item) { const d = el('div', 'abil'); d.append(el('b', '', `Item: ${p.item}`), el('span', '', p.itemDesc || '')); abil.append(d); }
   if (sigOf(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${sigOf(k).name}`), el('span', '', sigOf(k).desc)); abil.append(d); }
   const ts = timeSetterOf(p.dex);
@@ -669,7 +674,7 @@ function drawInfoTab(k, body, mine) {
 function heldPick(k) {
   const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
   const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
-  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}. Một lần mỗi trận; ${WORN.has(s.form) ? 'vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'chiếm chỗ đồ cầm'}.`;
+  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}. ${WORN.has(s.form) ? 'Mỗi trận bạn chỉ dùng vòng được một lần, cho một con; vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'Một lần mỗi trận; chiếm chỗ đồ cầm'}.`;
   // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
   const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
   const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
@@ -806,8 +811,8 @@ const BASES = Object.keys(FAM);
 const famLabel = k => FORM_OF[k] || FORM_BASE[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
 const GENS = [...new Set(ALL.map(k => INFO[k].gen))].sort((a, b) => a - b);
 function matches(k, q) {
-  const p = INFO[k];
-  return q.split(/[\s,]+/).filter(Boolean).every(w => p.name.toLowerCase().includes(w) || p.types.includes(w)) ||
+  const p = INFO[k], names = [k, ...(FORM_OF[k] || []).filter(x => PASSING_FORMS.has(x))].map(x => INFO[x].name.toLowerCase());   // ("ultra", "hero": the one that takes that form)
+  return q.split(/[\s,]+/).filter(Boolean).every(w => names.some(n => n.includes(w)) || p.types.includes(w)) ||
     p.pool.some(m => m.name.toLowerCase() === q) || p.pool.some(m => q.length > 3 && m.name.toLowerCase().includes(q));
 }
 // The list's filters: generation, types (a Pokémon with all of those picked), kind; and its order (by dex: a section a generation)
@@ -1465,6 +1470,8 @@ const formHere = g => {
   const seat = seatOf(g), f = g.b.fighters[seat], side = g.multi ? g.b.rk.seats[seat] : g.b.rk.sides[0], fm = f && g.forms.get(f);
   return fm && !side?.gimmick && !f.fainted ? { f, fm } : null;
 };
+// (a bot calls its Palafin back early on and sends it out again a Hero, as every trainer with one does: how gladly it has it out, engine patch 74)
+const ZERO_WANTS_OUT = -2.5, HERO_WANTS_IN = 2;
 // Each tick: the bots pick their forms, then a change asked for happens once the fighter can (out, not mid-move or mid-Mega, the wait
 // over): megaEvolve, the engine's own change of spec (sprite, stats, types, size, HP in proportion), keeping its move timers and Mega state
 function formTick(g) {
@@ -1472,12 +1479,14 @@ function formTick(g) {
   for (const [f, fm] of g.forms) {
     if (f.fainted || !b.fighters.includes(f)) {   // (away: back in its ball after being out - Zero to Hero; a copy turns back to itself)
       fm.want = fm.go = null; fm.away = fm.seen; fm.entered = false;
+      if (fm.sig === SIGS.palafin) f.pbEager = fm.away && !fm.at ? HERO_WANTS_IN : 0;
       if (fm.sig?.copy && fm.at && !f.fainted) { asSelf(f, fm, () => f.megaEvolve(fm.specs[0])); fm.at = 0; }
       if (!f.fainted) inBall(f, fm);
       if (fm.sig === SIGS.giratina) { if (g.world.opener() === f) g.world.closeNow(); if (!f.fainted && fm.at !== worldForm(g)) quietForm(f, fm, worldForm(g)); }
       continue;
     }
     fm.seen = true;
+    if (fm.sig === SIGS.palafin) f.pbEager = fm.at || fm.away ? 0 : ZERO_WANTS_OUT;
     if (fm.sig === SIGS.giratina && fm.at !== worldForm(g) && !fm.go && !f.hidden && !f.action && !f.megaing) changeForm(b, f, fm, worldForm(g));
     if (fm.sig === SIGS.giratina && g.world.opener() === f && g.world.canShift() && !fm.go && !f.hidden && !f.megaing && !b.cinematic) {
       const broken = g.world.brokenOut();   // (hurt enough in its world: the foes break out at once, its move cut short, as in the movie)
@@ -1912,7 +1921,10 @@ function drawControls(g) {
     const done = g.multi ? side.gimmick.done : side.megaDone, want = g.multi ? side.gimmick.want : side.wantMega;
     const state = done ? 'done' : mon.fainted ? 'gone' : 'ready';
     const btn = $('megaBtn');
-    btn.textContent = state === 'done' ? `${s.act === 'Mega Evolve' ? 'Mega Evolved' : s.act} ✓` : state === 'gone' ? `${s.act}: ${name} fainted` : `${s.act} ${name}`;
+    if (mon.spec.rkGmax) g.giant = mon;
+    const bandGone = s.form === 'gmax' && g.giant && g.giant !== mon;   // (another of yours has Gigantamaxed)
+    btn.title = bandGone ? 'Mỗi trainer chỉ Gigantamax một con mỗi trận' : '';
+    btn.textContent = state === 'done' && bandGone ? 'Dynamax Band đã dùng' : state === 'done' ? `${s.act === 'Mega Evolve' ? 'Mega Evolved' : s.act} ✓` : state === 'gone' ? `${s.act}: ${name} fainted` : `${s.act} ${name}`;
     btn.disabled = state !== 'ready' || b.done;
     btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && mon !== out); btn.classList.toggle('want', state === 'ready' && !!want);
   }

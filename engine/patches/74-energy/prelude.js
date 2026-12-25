@@ -270,8 +270,11 @@ function pbActs(f) {
   return pbActInSpace(f);
 }
 
-/** What its energy adds to how gladly the computer has a Pokémon out: 0 at half of it. */
-const pbFreshness = (f) => (f.b?.pbUsesEnergy ? (pbEnergyOf(f.b, f) / PB_ENERGY.most - 0.5) * PB_ENERGY.fresh : 0);
+/**
+ * What else adds to how gladly the computer has a Pokémon out: its energy, 0 at half of it; and pbEager, set by the page for one that is
+ * better off going and coming back (Palafin).
+ */
+const pbFreshness = (f) => (f.b?.pbUsesEnergy ? (pbEnergyOf(f.b, f) / PB_ENERGY.most - 0.5) * PB_ENERGY.fresh : 0) + (f.pbEager || 0);
 
 /** The battle stood still for `ticks` (a Mega Evolution): no energy for that time, as cooldowns do not run on in it. */
 function pbEnergyWaits(f, ticks) {

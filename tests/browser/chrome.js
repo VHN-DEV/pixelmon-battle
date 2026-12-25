@@ -150,6 +150,7 @@ async function launchChrome({ width = 1280, height = 800 } = {}) {
       // a new profile would download Chrome's components (some 100 MB) and leave their packages in the temp folder
       '--disable-component-update',
       '--disable-background-networking',
+      '--disable-features=OptimizationGuideModelDownloading,OptimizationHints', // (its models too, which it then keeps locked)
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
@@ -183,7 +184,11 @@ async function launchChrome({ width = 1280, height = 800 } = {}) {
       await connection.send('Browser.close').catch(() => {});
       socket.close();
       await new Promise((resolve) => (chrome.exitCode === null ? chrome.on('exit', resolve) : resolve()));
-      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10 });
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 10 });
+      } catch {
+        // a virus scanner still holds a file: a later run removes the profile
+      }
     },
   };
 }

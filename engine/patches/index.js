@@ -26,7 +26,7 @@ module.exports = [
   },
   {
     name: '03-held-gimmicks',
-    summary: 'Each Pokémon has its own Mega Stone, Orb or Gigantamax, used once (only a stone or an Orb takes the place of its item); Primal Kyogre / Groudon; any number of legends.',
+    summary: 'Each Pokémon has its own Mega Stone, Orb or Gigantamax, used once (only a stone or an Orb takes the place of its item), and one Gigantamax a trainer; Primal Kyogre / Groudon; any number of legends.',
     prelude: [fileOf('03-held-gimmicks', 'prelude.js')],
     edits: require('./03-held-gimmicks/edits'),
   },

@@ -1,5 +1,6 @@
 // Engine patch 03-held-gimmicks: each Pokémon has its own Mega Stone, Orb or Gigantamax, used once.
 //
+// Of those that can Gigantamax only one a trainer does so, once a battle, as in the anime and the games.
 // A team brings gimmicks: [{ kind: 'mega', mon, form }] (team.gimmick, the engine's old single one, still works). In singles a
 // side's gimmick, megaDone and wantMega become those of the Pokémon it has out (pbSide); in battles of places (Doubles, Tag team) a
 // seat's gimmick is the one held by the Pokémon it has out (pbSeat). Kyogre and Groudon are not in roster.json, so not in the
@@ -34,14 +35,37 @@ function pbGimmicks(team) {
 const pbInHand = (list, mon) => !!list?.some((item) => item.mon === mon && item.form !== 'gmax');
 
 /**
+ * Battles of places: a trainer has one Dynamax Band, so once one of the team has Gigantamaxed, done is true for all that could. One that
+ * faints before it does so (the engine calls that done too) leaves it to the others.
+ * @param {Array<{ mon: object, form?: string, done: boolean }>} list  a trainer's gimmicks, mon: the fighter
+ * @returns {object[]} the list
+ */
+function pbOneBand(list) {
+  let worn = false;
+  for (let item of list.filter(({ form }) => form === 'gmax')) {
+    let gone = false;
+    Object.defineProperty(item, 'done', {
+      get: () => worn || gone,
+      set(done) {
+        done && (item.mon.fainted ? (gone = true) : (worn = true));
+      },
+      enumerable: true,
+    });
+  }
+  return list;
+}
+
+/**
  * Singles: turns a side's gimmick, megaDone and wantMega into those of the Pokémon it has out.
  * @param {object} side           the engine's side; gets `gimmicks`, and `gimmick` / `megaDone` / `wantMega` as accessors
  * @param {object[]} list         the team's gimmicks (pbGimmicks)
  * @param {() => number} monOut   index of the Pokémon the side has out
+ * @param {() => boolean} isDown  whether that one has fainted: asked to use its item, it did not get to (the engine calls that done too)
  * @returns {object} the side
  */
-function pbSide(side, list, monOut) {
+function pbSide(side, list, monOut, isDown) {
   let used = new Set(), // the Pokémon that have used their item
+    bandWorn = false, // one of them has Gigantamaxed: a trainer has one Dynamax Band, for one Pokémon a battle
     wantedBy = -1; // the Pokémon whose player asked to use its item, -1 none
   side.gimmicks = list;
   return Object.defineProperties(side, {
@@ -58,11 +82,13 @@ function pbSide(side, list, monOut) {
     megaDone: {
       get() {
         let item = this.gimmick;
-        return !item || used.has(item.mon);
+        return !item || used.has(item.mon) || (bandWorn && item.form === 'gmax');
       },
       set(done) {
         let item = this.gimmick;
-        item && done && used.add(item.mon);
+        if (!item || !done) return;
+        used.add(item.mon);
+        bandWorn ||= item.form === 'gmax' && !isDown();
       },
       enumerable: true,
       configurable: true,

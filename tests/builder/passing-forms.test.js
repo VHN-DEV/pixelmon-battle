@@ -61,6 +61,68 @@ async function fightInPage(name, stone, press) {
   return { cards, tabs, pictures, dexes };
 }
 
+/** Those with forms they only take in battle, and what the builder offered of them before. */
+const BATTLE_FORMS = {
+  necrozma: ['necrozmaultra'],
+  zygarde: ['zygardecomplete', 'zygardecompleteskytemple'],
+  palafin: ['palafinhero'],
+  zacian: ['zaciancrownedsword'],
+  zamazenta: ['zamazentacrownedshield'],
+  terapagos: ['terapagosterastal'],
+  meloetta: ['meloettapirouette'],
+  darmanitan: ['darmanitanzen'],
+  eiscue: ['eiscuenoice'],
+  castform: ['castformsunny', 'castformrainy', 'castformsnowy'],
+  cherrim: ['cherrimsunshine'],
+  morpeko: ['morpekohangry'],
+  aegislash: ['aegislashblade'],
+};
+
+// Runs inside the page: the pictures of forms and skins the builder offers of each of these, and how many cards `search` finds
+async function offersInPage(names, search) {
+  const $ = (id) => document.getElementById(id);
+  while (!document.querySelector('#roster .card')) await new Promise((done) => setTimeout(done, 20));
+  const find = (name) => {
+    $('search').value = name;
+    $('search').dispatchEvent(new Event('input'));
+    return document.querySelectorAll('#roster .card').length;
+  };
+  const offers = {};
+  for (const name of names) {
+    find(name);
+    document.querySelector('#roster .card').click();
+    document.querySelector('#team li button').click();
+    offers[name] = ['forms', 'skins'].flatMap((tab) => {
+      document.querySelector(`[data-f=tab-${tab}]`)?.click();
+      return [...document.querySelectorAll('#detail [data-f^=art-]')].map((art) => art.dataset.f.replace('art-', ''));
+    });
+    [...document.querySelectorAll('#detail button')].find((b) => b.textContent.includes('Bỏ khỏi đội')).click();
+  }
+  return { offers, found: find(search) };
+}
+
+test('no form that is only taken in battle is offered before it', { timeout: 120_000 }, async () => {
+  const server = await startTestServer();
+  const chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(server.url);
+    const { offers, found } = await page.evaluate(`(${offersInPage})(${JSON.stringify(Object.keys(BATTLE_FORMS))}, 'crowned')`);
+    for (const [name, forms] of Object.entries(BATTLE_FORMS))
+      assert.deepStrictEqual(
+        offers[name].filter((art) => forms.includes(art)),
+        [],
+        name,
+      );
+    assert.ok(offers.zygarde.includes('zygarde10'), 'its other forms still are');
+    assert.strictEqual(found, 2, 'the name of such a form finds the two that take it');
+    assert.deepStrictEqual(page.pageErrors, []);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
+
 test('Eternamax, Active Xerneas and Mega Tatsugiri come about in battle, not in the builder', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
