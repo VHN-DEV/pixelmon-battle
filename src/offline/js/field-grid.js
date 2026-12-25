@@ -41,7 +41,7 @@ const MAX_DEPTH_PX = 64;
 
 /** The water field's islands, as fractions of the floor: the trainers' two, then the small ones between (a zig-zag a Pokémon
  *  that cannot swim can hop across, as Pokémon leap from platform to platform in the anime). r: radius at a 480 px high floor.
- *  A 2D battle's floor is 720 x 360, 960 x 480 or 1200 x 600, by its tallest Pokémon (engine patch 02); on all, Pokémon come out 70 px
+ *  A 2D battle's floor is 1200 x 600, 1440 x 720 or 1680 x 840, by its tallest Pokémon (engine patch 02); on all, Pokémon come out 70 px
  *  from the sides (Doubles: at 0.3 and 0.7 of the height; on an upright arena 80 px, at 0.28 and 0.72), so the trainers' islands
  *  reach at least minReach px in. */
 const HOME_ISLAND = { x: 24 / 960, rx: 136, ry: 162, wobbleScale: 0.5, minReach: 116 };
@@ -52,7 +52,7 @@ const MIDDLE_ISLANDS = [
   { x: 0.61, y: 0.32, r: 48 },
   { x: 0.73, y: 0.64, r: 50 },
 ];
-/** How many times farther than on the smallest floor of a 2D battle (360 px deep) Pokémon hop on one: its islands lie that much farther apart. */
+/** How many times farther than on a floor 360 px deep Pokémon hop on one: its islands lie that much farther apart. */
 export const hopStretch = (width, height) => Math.max(1, Math.min(width, height) / 360);
 /** The lava field's river: its middle line swings this far either side of the floor's middle (fraction of the width). */
 const LAVA_RIVER = { swing: 0.07, halfWidth: 30, bridges: [0.24, 0.76], bridgeHalf: 22 };

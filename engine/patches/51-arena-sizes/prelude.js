@@ -17,6 +17,23 @@ var PB_THING_LENGTH = 80;
 var PB_BOUNCE_TURN = 0.001;
 
 /**
+ * The Silver Conference's boulders, as the engine has its own five (KXa): how far along the floor (0-1), how far off its middle line (-1 to
+ * 1), radius px. A floor longer than `from` px gets `more` as well: five alone leave a rock field that long with hardly any cover.
+ */
+var PB_BOULDERS = {
+  from: 1000,
+  more: [
+    [0.12, 0.5, 21],
+    [0.4, -0.2, 23],
+    [0.5, 0.8, 20],
+    [0.62, -0.16, 22],
+    [0.9, 0.34, 21],
+  ],
+};
+/** The boulders of a floor of W x H px. own: the engine's. */
+var pbBoulders = (own, W, H) => (Math.max(W, H) > PB_BOULDERS.from ? [...own, ...PB_BOULDERS.more] : own);
+
+/**
  * Where a coordinate of a floor drawn at one size is on a floor of another.
  * @param {number} at    the coordinate, px; outside the floor it keeps its distance to the edge
  * @param {number} drawn  the length of the floor it was drawn for

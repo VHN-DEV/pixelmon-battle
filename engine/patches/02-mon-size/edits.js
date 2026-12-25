@@ -97,7 +97,12 @@ module.exports = [
   {
     // and a free-for-all (not the island, which has its own map)
     find: 'u=MNa(a,e,f,t,XP[h])',
-    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],${BATTLE_DEXES},0,h))`,
+    replace: `u=MNa(a,e,f,t,r?XP[h]:pbArenaLayout(XP[h],${BATTLE_DEXES},s.arenaGrowth,h))`,
+  },
+  {
+    // (its teams' list is copied on the way there: what it carries goes along)
+    find: 'return t_t(a,e,s.map(({ffa:n,...l})=>l),t,1,0,{ffa:!0})',
+    replace: 'return t_t(a,e,Object.assign(s.map(({ffa:n,...l})=>l),{arenaGrowth:s.arenaGrowth,arenaForms:s.arenaForms}),t,1,0,{ffa:!0})',
   },
   {
     // the arenas' upright layouts (pbUprightLayouts), made as the engine makes its wide ones just before

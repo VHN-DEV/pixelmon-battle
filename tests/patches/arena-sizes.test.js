@@ -6,11 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const code = fs.readFileSync(path.join(__dirname, '../../engine/patches/51-arena-sizes/prelude.js'), 'utf8');
-const { pbSpread, pbSpreadOver, pbSpreadPlan } = new Function(
+const { pbSpread, pbSpreadOver, pbSpreadPlan, pbBoulders } = new Function(
   'F0',
   'XP',
   'pbUprightLayouts',
-  `${code}; return { pbSpread, pbSpreadOver, pbSpreadPlan };`,
+  `${code}; return { pbSpread, pbSpreadOver, pbSpreadPlan, pbBoulders };`,
 )({ landscape: true }, { lab: { worldW: 480, worldH: 240 } }, {});
 
 test('a place keeps its distance to a near edge, and its share of the floor between', () => {
@@ -24,6 +24,26 @@ test('a place keeps its distance to a near edge, and its share of the floor betw
     'nothing moves at its own size',
   );
   assert.deepStrictEqual(pbSpreadOver('lab', 1200, 600)(240, 608), [600, 608], 'one measured from the far edge already');
+});
+
+test("a long Silver Conference has more boulders, clear of each other and of the line between the trainers' Pokémon", () => {
+  const own = [
+    [0.22, -0.56, 22],
+    [0.34, 0.54, 24],
+    [0.52, -0.62, 20],
+    [0.66, 0.4, 23],
+    [0.78, -0.34, 21],
+  ]; // (the engine's: KXa)
+  assert.strictEqual(pbBoulders(own, 480, 240), own);
+  for (const [long, wide] of [
+    [1200, 600],
+    [1125, 675],
+  ]) {
+    const all = pbBoulders(own, long, wide).map(([along, off, r]) => ({ x: along * long, y: off * (wide / 2 - 22), r }));
+    assert.strictEqual(all.length, 10);
+    assert.ok(all.every(({ y, r }) => Math.abs(y) > r + 15));
+    all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 40)));
+  }
 });
 
 test('a plan is spread: courts grow, things keep their size, a chair stays by its desk, a cable by its machine', () => {

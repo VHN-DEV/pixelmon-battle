@@ -1145,9 +1145,9 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (knowsDragonAscentMega(k, t.moves[i])) t.pmdStones.push({ mon: i, form: DRAGON_ASCENT_STONE, sig: DRAGON_ASCENT_SIG });
   });
-  if (fmt !== 'ffa' && (!view3d || has2dOnly(teams))) {   // (a Free-for-all has its own: a square arena)
-    teams.arenaGrowth = FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
-    teams.arenaUpright = PHONE_UPRIGHT.matches;
+  if (!view3d || has2dOnly(teams)) {
+    teams.arenaGrowth = fmt === 'ffa' ? FFA_GROWTH_2D : FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
+    teams.arenaUpright = fmt !== 'ffa' && PHONE_UPRIGHT.matches;   // (a Free-for-all's arena is square)
   }
   // the cards turn over while the battle loads
   const miniorKeys = teams.flatMap(t => t.mons.flatMap((k, i) => {
@@ -1385,9 +1385,11 @@ function openRoyale() {
   location.href = '/royale.html';
 }
 
-// how much wider and deeper than the arena's own size a 2D battle's arena is (0.5: half as much again), for room to move in, in each of
+// how much wider and deeper than the arena's own size a 2D battle's arena is (0.5: half as much again), for room to run in, in each of
 // its three sizes (engine patch 02: PB_ARENA_SIZES, by the tallest Pokémon); the smart camera (patch 26) keeps the Pokémon large on it
-const ARENA_GROWTH_2D = .5;
+const ARENA_GROWTH_2D = 1.5;
+// a Free-for-all's: less, for its four are all in the picture all the time
+const FFA_GROWTH_2D = .5;
 // a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
 // The 2D canvas takes the stage's shape, the whole screen's, so no empty band is left beside the battle; the camera frames the Pokémon

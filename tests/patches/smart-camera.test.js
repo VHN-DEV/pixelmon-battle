@@ -18,7 +18,7 @@ const widthWith = (dex, growth) => pbArenaLayout(LAYOUT, [dex], growth).worldW;
 test('an arena has three sizes, and the tallest Pokémon of the battle picks one', () => {
   const pikachu = '0025', snorlax = '0143', gyarados = '0130', wailord = '0321', gmaxGengar = '0094g';
   assert.deepEqual([pikachu, snorlax, gyarados, wailord, gmaxGengar].map((dex) => widthWith(dex)), [480, 480, 720, 960, 960], 'its own size, for the smallest');
-  assert.deepEqual([pikachu, snorlax, gyarados, wailord, gmaxGengar].map((dex) => widthWith(dex, 0.5)), [720, 720, 960, 1200, 1200], 'a 2D battle');
+  assert.deepEqual([pikachu, snorlax, gyarados, wailord, gmaxGengar].map((dex) => widthWith(dex, 1.5)), [1200, 1200, 1440, 1680, 1680], 'a 2D battle');
   assert.deepEqual([pikachu, gyarados, wailord].map((dex) => widthWith(dex, 2)), [1440, 1680, 1920], 'the water arena');
   assert.equal(pbArenaLayout(LAYOUT, [pikachu, undefined, wailord, gyarados], 0.5).worldW, 1200, 'the tallest of all, one with no dex code left out');
   // the Lumiose Conference is 800 px wide at its own size, as roomy as the others' small one

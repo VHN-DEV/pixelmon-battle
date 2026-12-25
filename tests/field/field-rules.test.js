@@ -11,7 +11,7 @@ const W = 960, H = 480;
 test('the water field: the trainers stand on islands, the middle is water with islands to hop', async () => {
   const { GROUND, buildFieldGrid } = await load('field-grid.js');
   // where the Pokémon come out (Singles and Doubles) and the trainers stand, on the arena's own size and a 2D battle's three
-  for (const [width, height] of [[W / 2, H / 2], [W * 0.75, H * 0.75], [W, H], [W * 1.25, H * 1.25]]) for (let seed = 0; seed < 40; seed++) {
+  for (const [width, height] of [[W / 2, H / 2], [W * 1.25, H * 1.25], [W * 1.5, H * 1.5], [W * 1.75, H * 1.75]]) for (let seed = 0; seed < 40; seed++) {
     const grid = buildFieldGrid('water', width, height, seed);
     for (const [x, y] of [14, 70].flatMap(dx => [0.5, 0.3, 0.7].flatMap(part => [[dx, height * part], [width - dx, height * part]])))
       assert.strictEqual(grid.at(x, y), GROUND.LAND, `${width} x ${height}, seed ${seed}: ${x},${y}`);
@@ -28,7 +28,7 @@ test('the water field: the trainers stand on islands, the middle is water with i
 test('the water field: one that cannot swim hops from island to island to the other side, on each size of the floor', async () => {
   const { GROUND, buildFieldGrid, hopStretch } = await load('field-grid.js');
   const { FIELD_RULES } = await load('field-data.js');
-  for (const [width, height] of [[720, 360], [960, 480], [1200, 600], [405, 675], [675, 1125]]) for (let seed = 1; seed <= 6; seed++) {
+  for (const [width, height] of [[1200, 600], [1440, 720], [1680, 840], [675, 1125], [945, 1575]]) for (let seed = 1; seed <= 6; seed++) {
     const grid = buildFieldGrid('water', width, height, seed), range = FIELD_RULES.hopRangePx * hopStretch(width, height);
     // the land in 12 px steps; from where a Pokémon comes out, on to every spot a hop reaches
     const spots = [];

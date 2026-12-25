@@ -158,6 +158,8 @@ for (const { format, leastButtons } of FORMATS)
     const chrome = await launchChrome();
     try {
       const { page, resize } = await startBattle(chrome, server.url, format);
+      if (format === 'Free-for-all')
+        assert.strictEqual(await page.evaluate('window.__game.b.W'), 1050, 'its square, for one as tall as Palkia');
       const settings = [
         { scale: 1, isLeft: false },
         { scale: 1.25, isLeft: false },

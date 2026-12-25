@@ -49,4 +49,6 @@ module.exports = [
     find: 'z=u||c?m0(P,w,g):w;u=Math.cos(z)*S,c=Math.sin(z)*S}if(e.x+=u',
     replace: 'z=u||c?m0(P,w,i==="pinball"?g+v*PB_BOUNCE_TURN:g):w;u=Math.cos(z)*S,c=Math.sin(z)*S}if(e.x+=u',
   },
+  // More boulders on a longer Silver Conference.
+  { find: 'this.rocks=KXa.map(', replace: 'this.rocks=pbBoulders(KXa,s,t).map(' },
 ];
