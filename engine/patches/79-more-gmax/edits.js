@@ -16,7 +16,25 @@ module.exports = [
   {
     find: 'function hHt(a,e,s,t){let n=t.name,l=lHt[n];if(l){',
     replace:
-      'function hHt(a,e,s,t){if(pbGxSideEffect(a,e,s,t,{say:Ti,confuse:lt,status:S90,cure:Jvt,seat:xGa,layRocks:pbGxLayRocks(sA0,wi)}))return;' +
+      'function hHt(a,e,s,t){if(pbGxSideEffect(a,e,s,t,{say:Ti,confuse:lt,status:S90,cure:Jvt,seat:xGa,layRocks:pbGxLayRocks(sA0,wi),' +
+      'stage:Ti5,tormentTicks:mtt,trap:Bi5,sweep:ZWs}))return;' +
       'let n=t.name,l=lHt[n];if(l){',
   },
+  // Three of them strike with a power of their own, whatever move they come from, and pass over the foe's ability, as Mold Breaker does.
+  { find: 'let i=QAt(r?1:l.power,o.type)', replace: 'let i=!r&&o.pbPower||QAt(r?1:l.power,o.type)' },
+  {
+    find: 'LJ=(a,e)=>["Mold Breaker","Teravolt","Turboblaze"].includes(Ko(a))&&a!==e',
+    replace: 'LJ=(a,e)=>(["Mold Breaker","Teravolt","Turboblaze"].includes(Ko(a))||pbGxIgnoresAbility(a))&&a!==e',
+  },
+  // The steel Copperajah's leaves floating: drawn, told and reckoned as steel where the engine has Stealth Rock's stones.
+  {
+    find: 'f80(c,y.x,y.y-y.z,y.r,y.rot,1,y.seed,IS,p)',
+    replace: 'f80(c,y.x,y.y-y.z,y.r,y.rot,1,y.seed,h.pbSteel?PB_GX_METALS.steel:IS,p)',
+  },
+  {
+    find: 'a.typeEff?a.typeEff("rock",s.types):1,n=Math.max(1,Math.round(s.maxHp*t*(a.rk&&',
+    replace: 'a.typeEff?a.typeEff(e.pbSteel?"steel":"rock",s.types):1,n=Math.max(1,Math.round(s.maxHp*t*(a.rk&&',
+  },
+  { find: 'f80(f,M,k,g.r*1.1,m,1,g.seed,IS,0)', replace: 'f80(f,M,k,g.r*1.1,m,1,g.seed,e.pbSteel?PB_GX_METALS.steel:IS,0)' },
+  { find: '`POINTED STONES DUG INTO ${s.name}!`', replace: '`${e.pbSteel?"SHARP STEEL BIT INTO":"POINTED STONES DUG INTO"} ${s.name}!`' },
 ];

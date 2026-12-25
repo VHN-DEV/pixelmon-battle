@@ -182,6 +182,76 @@ const SPRITES = {
       [62, 24],
     ],
   },
+  'pikachu-gmax': {
+    dex: '0025-0001',
+    mouth: [
+      [30, 54],
+      [78, 56],
+    ],
+  },
+  'kingler-gmax': {
+    dex: '0099-0001',
+    mouth: [
+      [46, 43],
+      [60, 40],
+    ],
+  },
+  'melmetal-gmax': {
+    dex: '0809-0001',
+    mouth: [
+      [51, 39],
+      [38, 39],
+    ],
+  },
+  'rillaboom-gmax': {
+    dex: '0812-0001',
+    mouth: [
+      [41, 24],
+      [49, 26],
+    ],
+  },
+  'inteleon-gmax': {
+    dex: '0818-0001',
+    mouth: [
+      [35, 23],
+      [66, 33],
+    ],
+  },
+  'corviknight-gmax': {
+    dex: '0823-0001',
+    mouth: [
+      [46, 20],
+      [49, 25],
+    ],
+  },
+  'sandaconda-gmax': {
+    dex: '0844-0001',
+    mouth: [
+      [34, 15],
+      [64, 16],
+    ],
+  },
+  'grimmsnarl-gmax': {
+    dex: '0861-0001',
+    mouth: [
+      [39, 23],
+      [53, 19],
+    ],
+  },
+  'copperajah-gmax': {
+    dex: '0879-0001',
+    mouth: [
+      [40, 30],
+      [79, 50],
+    ],
+  },
+  'duraludon-gmax': {
+    dex: '0884-0001',
+    mouth: [
+      [49, 14],
+      [46, 11],
+    ],
+  },
   'pikachu-original': {
     dex: '0025-0008',
     mouth: [
@@ -458,7 +528,13 @@ function commonShadow() {
 function make(folder, id) {
   const { dex, mouth, noBack } = SPRITES[id],
     read = (from) => readSprite(folder, from, id);
-  writeSheets(id, { dex, mouth, front: read('front'), frontShiny: read('front-shiny'), ...(noBack ? {} : { back: read('back'), backShiny: read('back-shiny') }) });
+  writeSheets(id, {
+    dex,
+    mouth,
+    front: read('front'),
+    frontShiny: read('front-shiny'),
+    ...(noBack ? {} : { back: read('back'), backShiny: read('back-shiny') }),
+  });
 }
 
 /**
@@ -479,7 +555,12 @@ function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, b
     count = front.drawn.length,
     ticks = Math.max(2, Math.round((front.ms * TICKS) / count));
   // (a lone drawing breathes: posing.js)
-  const anims = makeAnimations(dex, rows, { size, shadow: commonShadow(), loop: count > 1 ? { durations: Array(count).fill(ticks) } : null, only });
+  const anims = makeAnimations(dex, rows, {
+    size,
+    shadow: commonShadow(),
+    loop: count > 1 ? { durations: Array(count).fill(ticks) } : null,
+    only,
+  });
   // (the engine's shadow: 6 + 3 x shadowSize px to each side)
   const shadowSize = Math.max(0, Math.round((feet.wide * 0.42 - 6) / 3)),
     file = path.join(PUBLIC, 'assets/sprites', dex, 'AnimData.xml');

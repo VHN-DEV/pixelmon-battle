@@ -2,9 +2,10 @@
 // their sheets for the picker's Pokémon. The site has no shiny ones: these are painted here, each colour moved as the nearest colour of
 // Pokémon Showdown's sprite of the Pokémon moves from its normal look to its shiny one.
 //
-// Run from the repository root: node tools/sprites/site-sheets.js <site> <showdown>
+// Run from the repository root: node tools/sprites/site-sheets.js <site> <showdown> [id ...]
 //   site: <site>/<site's dex>/<Anim>-Anim, -Offsets, -Shadow.png and AnimData.xml (pbranked.com/assets/sprites)
 //   showdown: showdown.js's folder
+//   id: by Showdown's name, only these
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
@@ -17,6 +18,8 @@ const SITE_SHEETS = {
   coalossal: { dex: '0839', site: '0839' },
   'scizor-mega': { dex: '0212-0001', site: '0212m' },
   'abomasnow-mega': { dex: '0460-0001', site: '0460m' },
+  'urshifu-gmax': { dex: '0892-0002', site: '0892gs' },
+  'urshifu-rapidstrikegmax': { dex: '0892-0003', site: '0892g' },
 };
 
 /** Paints a sheet's colours as they are when it is shiny. turnsTo: the sprite's colours, normal -> shiny, [r, g, b]. */
@@ -69,4 +72,7 @@ function make(siteFolder, showdownFolder, id) {
 }
 
 module.exports = { SITE_SHEETS };
-if (require.main === module) for (const id of Object.keys(SITE_SHEETS)) make(process.argv[2], process.argv[3], id);
+if (require.main === module) {
+  const [site, showdown, ...ids] = process.argv.slice(2);
+  for (const id of ids.length ? ids : Object.keys(SITE_SHEETS)) make(site, showdown, id);
+}

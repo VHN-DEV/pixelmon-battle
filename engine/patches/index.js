@@ -607,8 +607,8 @@ module.exports = [
   },
   {
     name: '79-more-gmax',
-    summary: 'Eleven more Pokémon Gigantamax in the middle of a battle, each with its own G-Max Move: Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Hatterene and Alcremie.',
-    prelude: ['prelude.js', 'falling.js', 'closing.js'].map((file) => fileOf('79-more-gmax', file)),
+    summary: 'The other 23 Pokémon that can Gigantamax do so in the middle of a battle, each with its own G-Max Move: from Meowth and Eevee to Pikachu, Rillaboom, Inteleon and both Urshifu.',
+    prelude: ['prelude.js', 'falling.js', 'closing.js', 'striking.js', 'whirling.js', 'fists.js'].map((file) => fileOf('79-more-gmax', file)),
     edits: require('./79-more-gmax/edits'),
   },
   {

@@ -1,4 +1,4 @@
-// Gigantamax for eleven more Pokémon than the site has it for (shared/gmax.js): what the page has to know of them, their giant form's
+// Gigantamax for 23 more Pokémon than the site has it for (shared/gmax.js): what the page has to know of them, their giant form's
 // sprite and its G-Max Move. The engine's side of them, which fights with them, is engine patch 79-more-gmax.
 // Used by main.js, once the species of adventure/species.json are in INFO: from then on INFO[key].gmax holds for these too.
 
@@ -15,6 +15,18 @@ export const MORE_GMAX = {
   appletun: ['0842-0001', 'G-Max Sweetness'],
   hatterene: ['0858-0001', 'G-Max Smite'],
   alcremie: ['0869-0063', 'G-Max Finale'],
+  pikachu: ['0025-0001', 'G-Max Volt Crash'],
+  kingler: ['0099-0001', 'G-Max Foam Burst'],
+  melmetal: ['0809-0001', 'G-Max Meltdown'],
+  rillaboomL: ['0812-0001', 'G-Max Drum Solo'],
+  inteleonM8: ['0818-0001', 'G-Max Hydrosnipe'],
+  corviknightM: ['0823-0001', 'G-Max Wind Rage'],
+  sandaconda: ['0844-0001', 'G-Max Sandblast'],
+  grimmsnarl: ['0861-0001', 'G-Max Snooze'],
+  copperajah: ['0879-0001', 'G-Max Steelsurge'],
+  duraludon: ['0884-0001', 'G-Max Depletion'],
+  urshifu: ['0892-0002', 'G-Max One Blow'],
+  urshifurapidstrike: ['0892-0003', 'G-Max Rapid Flow'],
 };
 
 /**

@@ -1,13 +1,16 @@
-// Engine patch 79-more-gmax: eleven more Pokémon Gigantamax in the middle of a battle, as in the anime and the games, where their giant
-// forms could only be worn as a skin from the start: Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun,
-// Hatterene and Alcremie. (The engine's own ten: Venusaur, Charizard, Blastoise, Butterfree, Machamp, Gengar, Lapras, Snorlax,
-// Toxtricity, Centiskorch.) They join the engine's tables of such forms (pbAddGmaxForms, edits.js), so its rules and its scene hold for
-// them too: called back and thrown out again as a giant, half as much HP again, their moves as Max Moves, back to normal after three.
+// Engine patch 79-more-gmax: twenty-three more Pokémon Gigantamax in the middle of a battle, as in the anime and the games. The first eleven
+// (Meowth to Alcremie) had their giant forms only as a skin, worn from the start; the others had none. With the engine's own ten
+// (Venusaur, Charizard, Blastoise, Butterfree, Machamp, Gengar, Lapras, Snorlax, Toxtricity, Centiskorch) that is all of them. They join
+// the engine's tables of such forms (pbAddGmaxForms, edits.js), so its rules and its scene hold for them too: called back and thrown out
+// again as a giant, half as much HP again, their moves as Max Moves, back to normal after three.
 //
 // Each has its G-Max Move, played by one course (pbGxCast): it gathers strength, a red storm rises, the foe is held where it stands, and
 // then comes the move's own show, which ends with its hardest blow. The shows:
 //   falling.js  what comes down out of the storm: coins, a ball of fire, boulders, apples, a cake
 //   closing.js  what closes round the foe: fur, stench, gravity, a spring full of rocks, lightning
+//   striking.js what strikes across the arena or up out of the ground: a tail, needles of water, blade birds, roots, steel
+//   whirling.js what swallows the foe: foam, sand, hair, a whirlwind
+//   fists.js    Urshifu's two: one blow of a fist of shadow, a rain of fists of water
 // Side effects as in the games (pbGxSideEffect); where this battle has no such rule, the nearest it has.
 //
 // Uses pbDrawFire (patch 33), pbWaterPool and pbWaterSpout (patch 35).
@@ -20,7 +23,16 @@ const PB_GX_FORMS = {
   meowth: { dex: '0052-0003', radius: 40, bodyH: 56, spot: [0.55, 1.07], move: 'G-Max Gold Rush', type: 'normal', show: pbGxGoldRush },
   eevee: { dex: '0133-0001', radius: 38, bodyH: 50, spot: [0.3, 0.7], move: 'G-Max Cuddle', type: 'normal', show: pbGxCuddle },
   garbodor: { dex: '0569-0001', radius: 42, bodyH: 55, spot: [0.04, 1.02], move: 'G-Max Malodor', type: 'poison', show: pbGxMalodor },
-  cinderace: { dex: '0815-0001', radius: 38, bodyH: 60, spot: [0.5, 1.3], move: 'G-Max Fireball', type: 'fire', show: pbGxFireball },
+  cinderace: {
+    dex: '0815-0001',
+    radius: 38,
+    bodyH: 60,
+    spot: [0.5, 1.3],
+    move: 'G-Max Fireball',
+    type: 'fire',
+    power: 160,
+    show: pbGxFireball,
+  },
   orbeetle: { dex: '0826-0001', radius: 40, bodyH: 54, spot: [0, 1.15], move: 'G-Max Gravitas', type: 'psychic', show: pbGxGravitas },
   drednaw: { dex: '0834-0001', radius: 42, bodyH: 60, spot: [0.17, 1.08], move: 'G-Max Stonesurge', type: 'water', show: pbGxStonesurge },
   coalossal: { dex: '0839-0001', radius: 42, bodyH: 60, spot: [0.1, 1.42], move: 'G-Max Volcalith', type: 'rock', show: pbGxVolcalith },
@@ -28,6 +40,67 @@ const PB_GX_FORMS = {
   appletun: { dex: '0842-0001', radius: 38, bodyH: 60, spot: [0.25, 1.28], move: 'G-Max Sweetness', type: 'grass', show: pbGxSweetness },
   hatterene: { dex: '0858-0001', radius: 36, bodyH: 62, spot: [0.15, 1], move: 'G-Max Smite', type: 'fairy', show: pbGxSmite },
   alcremie: { dex: '0869-0063', radius: 36, bodyH: 68, spot: [0.05, 1.38], move: 'G-Max Finale', type: 'fairy', show: pbGxFinale },
+  pikachu: { dex: '0025-0001', radius: 38, bodyH: 60, spot: [-0.07, 1.3], move: 'G-Max Volt Crash', type: 'electric', show: pbGxVoltCrash },
+  kingler: { dex: '0099-0001', radius: 42, bodyH: 58, spot: [0.05, 0.86], move: 'G-Max Foam Burst', type: 'water', show: pbGxFoamBurst },
+  melmetal: { dex: '0809-0001', radius: 42, bodyH: 62, spot: [0.03, 0.89], move: 'G-Max Meltdown', type: 'steel', show: pbGxMeltdown },
+  rillaboomL: {
+    dex: '0812-0001',
+    name: 'RILLABOOM',
+    radius: 42,
+    bodyH: 60,
+    spot: [0.15, 1],
+    move: 'G-Max Drum Solo',
+    type: 'grass',
+    power: 160,
+    show: pbGxDrumSolo,
+  },
+  inteleonM8: {
+    dex: '0818-0001',
+    name: 'INTELEON',
+    radius: 32,
+    bodyH: 62,
+    spot: [0.62, 0.57],
+    move: 'G-Max Hydrosnipe',
+    type: 'water',
+    power: 160,
+    show: pbGxHydrosnipe,
+  },
+  corviknightM: {
+    dex: '0823-0001',
+    name: 'CORVIKNIGHT',
+    radius: 40,
+    bodyH: 56,
+    spot: [0.07, 1.1],
+    move: 'G-Max Wind Rage',
+    type: 'flying',
+    show: pbGxWindRage,
+  },
+  sandaconda: { dex: '0844-0001', radius: 38, bodyH: 58, spot: [0.25, 1.33], move: 'G-Max Sandblast', type: 'ground', show: pbGxSandblast },
+  grimmsnarl: { dex: '0861-0001', radius: 36, bodyH: 62, spot: [0.12, 1.06], move: 'G-Max Snooze', type: 'dark', show: pbGxSnooze },
+  copperajah: { dex: '0879-0001', radius: 44, bodyH: 60, spot: [0.1, 1.07], move: 'G-Max Steelsurge', type: 'steel', show: pbGxSteelsurge },
+  duraludon: { dex: '0884-0001', radius: 38, bodyH: 62, spot: [0, 1.38], move: 'G-Max Depletion', type: 'dragon', show: pbGxDepletion },
+  urshifu: {
+    dex: '0892-0002',
+    radius: 38,
+    bodyH: 66,
+    spot: [0.66, 0.56],
+    move: 'G-Max One Blow',
+    type: 'dark',
+    pierces: true,
+    show: pbGxOneBlow,
+  },
+  urshifurapidstrike: {
+    dex: '0892-0003',
+    base: '0892-0001',
+    name: 'URSHIFU',
+    radius: 38,
+    bodyH: 66,
+    spot: [0.66, 0.56],
+    move: 'G-Max Rapid Flow',
+    type: 'water',
+    pierces: true,
+    show: pbGxRapidFlow,
+  },
 };
 
 /** The course of a G-Max Move, ticks: strength gathers, the light shoots up to the storm, and the last of it dies down. */
@@ -143,8 +216,9 @@ function* pbGxCast(b, user, target, move, form, kit) {
   for (let i = 0; i < 8; i++) yield;
 }
 
-/** It lets its strength go: a light from the giant up into the sky, where the clouds draw together over the foe. */
-function* pbGxLaunch(cast, anim, C) {
+/** It lets its strength go: a light from the giant up into the sky, where the clouds draw together over the foe. each(tick, share): the
+ *  show's own part of it. */
+function* pbGxLaunch(cast, anim, C, each) {
   const { b, user, s, at, storm, kit } = cast,
     frames = user.sp.anims[anim]?.durations.length || 4;
   b.sfx('tmvepic_roar', 0.8, user.x, 0.75);
@@ -158,6 +232,7 @@ function* pbGxLaunch(cast, anim, C) {
     storm.col = i < 16 ? Math.min(1, i / 3) : Math.max(0, 1 - (i - 16) / 8);
     storm.bank = 1 - (1 - k) ** 3;
     storm.bankA = Math.min(0.85, i / 10);
+    each?.(i, k);
   });
   kit.pose(user, 'Idle', 0);
   user.play('Idle', { loop: true });
@@ -279,29 +354,71 @@ function pbGxSparks({ b, rng, s, kit }, x, y, many, C, { speed = 2.4, up = 2.6, 
 function pbAddGmaxForms({ forms, moves, names, dexes, moveNames }, kit) {
   for (const [species, form] of Object.entries(PB_GX_FORMS)) {
     const id = `${species}GMX`;
-    forms[id] = { dex: form.dex, name: `G-MAX ${species.toUpperCase()}`, scale: 1, radius: form.radius, bodyH: form.bodyH };
+    forms[id] = { dex: form.dex, name: `G-MAX ${form.name || species.toUpperCase()}`, scale: 1, radius: form.radius, bodyH: form.bodyH };
     names[species] = id;
     dexes[species] = form.dex;
     moveNames[species] = form.move;
     moves[id] = {
-      ...{ name: form.move, type: form.type, cat: 'phys', power: 130, gmaxMove: true, cooldown: 600, range: [40, 230] },
+      ...{
+        name: form.move,
+        type: form.type,
+        cat: 'phys',
+        power: 130,
+        pbPower: form.power,
+        gmaxMove: true,
+        cooldown: 600,
+        range: [40, 230],
+      },
       *run(b, user, target) {
         yield* pbGxCast(b, user, target, this, form, kit);
       },
     };
+    if (form.pierces) moves[id].run = pbGxPiercing(moves[id].run, kit.say);
   }
 }
+/** Urshifu's blow goes through a Guard or Protect, in the way of the engine's Phantom Force: what is up falls as it is struck. */
+const pbGxPiercing = (run, say) =>
+  function* (b, user, target) {
+    const move = run.call(this, b, user, target),
+      hit = b.hit;
+    const pierce = function (by, on, ...rest) {
+      if (by === user && (on.protecting || on.guarding)) {
+        on.protecting = on.guarding = on.rkGuarding = false;
+        say(b, on, 'IT BROKE THROUGH THE GUARD!', '#d8b0ff');
+      }
+      return hit.call(this, by, on, ...rest);
+    };
+    try {
+      for (;;) {
+        b.hit = pierce;
+        const step = move.next();
+        b.hit = hit;
+        if (step.done) return;
+        yield step.value;
+      }
+    } finally {
+      b.hit = hit;
+      move.return();
+    }
+  };
+/** The moves that pass over what the foe's ability would do against them. */
+const PB_GX_THROUGH = new Set(['G-Max Fireball', 'G-Max Drum Solo', 'G-Max Hydrosnipe']);
+const pbGxIgnoresAbility = (f) => !!f.action && !!f.actionIsMove && PB_GX_THROUGH.has(f.lastMove?.name);
+
 /** The base species' sprite id of these forms' (patch 13: a form's missing portraits are its base form's). */
-const pbGxBase = (dex) => (Object.values(PB_GX_FORMS).some((form) => form.dex === dex) ? dex.slice(0, 4) : null);
+const pbGxBase = (dex) => {
+  const form = Object.values(PB_GX_FORMS).find((it) => it.dex === dex);
+  return form ? form.base || dex.slice(0, 4) : null;
+};
 
 /** Tartness: for so long, ticks, its target does not leap out of an attack's way; Cuddle: so long it forgets to fight; Gravitas: so long
- *  nobody flies. */
-const PB_GX_LASTS = { slippery: 600, smitten: 100, gravity: 900 };
+ *  nobody flies; Snooze: so long until it falls asleep, as after a Yawn; Depletion: the energy it draws off (ENERGY mode, patch 74). */
+const PB_GX_LASTS = { slippery: 600, smitten: 100, gravity: 900, drowsy: 150, drained: 20 };
 
 /**
  * What one of these moves does besides its damage, as in the games. The battle has no love and no gravity: one who is smitten stands
  * still for a moment, and under heavy gravity nobody takes to the air.
- * @param {{ say: Function, confuse: Function, status: Function, cure: Function, layRocks: Function, seat: Function }} rules the engine's (edits.js)
+ * @param {Record<string, Function>} rules the engine's (edits.js)
  * @returns {boolean} whether the move is one of these
  */
 function pbGxSideEffect(b, user, target, move, rules) {
@@ -345,23 +462,93 @@ function pbGxSideEffect(b, user, target, move, rules) {
         b.sfx('heal', 0.9, f.x);
       }
       return true;
+    case 'G-Max Volt Crash':
+      if (up) rules.status(b, target, 'par');
+      return true;
+    case 'G-Max Foam Burst':
+      if (up) rules.stage(b, target, 'spe', -2);
+      return true;
+    case 'G-Max Meltdown':
+      if (!up) return true;
+      target.rkTormentUntil = b.tick + rules.tormentTicks;
+      rules.say(b, target, `${target.name} CAN'T USE THE SAME MOVE TWICE!`, '#c8d0dc');
+      return true;
+    case 'G-Max Wind Rage':
+      pbGxSweep(b, user, target, rules);
+      return true;
+    case 'G-Max Sandblast':
+      if (!up) return true;
+      rules.trap(b, user, target, 'sand'); // (as Sand Tomb does, whose words it uses)
+      b.texts.at(-1).str = `${target.name} IS CAUGHT IN A SANDSTORM!`;
+      return true;
+    case 'G-Max Snooze':
+      if (up && !target.status && !target.yawnPending && b.rng.chance(0.5)) pbGxDrowsy(b, target, rules);
+      return true;
+    case 'G-Max Steelsurge':
+      if (rules.layRocks(b, target, true)) rules.say(b, target, 'SHARP STEEL FLOATS IN THE AIR!', '#c8d8e0');
+      return true;
+    case 'G-Max Depletion': {
+      const last = target.lastMove;
+      if (!up || !last) return true;
+      target.lastUsed[last.name] = b.tick; // (a move here has no PP: it is as if it had just been used once more)
+      if (b.pbUsesEnergy) pbAddEnergy(b, target, -PB_GX_LASTS.drained);
+      rules.say(b, target, `${last.name.toUpperCase()} WAS DRAINED!`, '#b8a8ff');
+      return true;
+    }
     default:
-      return move.name === 'G-Max Fireball';
+      return PB_GX_THROUGH.has(move.name) || /^G-Max (One Blow|Rapid Flow)$/.test(move.name);
   }
 }
 
-/** Stealth Rock on the target's side, as Drednaw's move leaves it: laid with the engine's own functions, unless it lies there already. */
-const pbGxLayRocks = (lay, inside) => (b, target) => {
-  const { x, y } = b.teams?.[target.side]?.spawn || target,
-    at = inside(b, pbLmLerp(b.W / 2, x, 0.8), pbLmLerp(b.H / 2, y, 0.8), 40),
-    stones = Array.from({ length: 6 }, (_, i) => ({
-      ...{
-        q: (i / 6) * Math.PI * 2 + b.vrng.range(-0.25, 0.25),
-        rr: b.vrng.range(0.78, 1.05),
-        h: b.vrng.range(18, 36),
-        r: b.vrng.range(4.8, 6.2),
-      },
-      ...{ rot: b.vrng.range(-0.8, 0.8) + (i % 2 ? Math.PI : 0), ph: b.vrng.range(0, Math.PI * 2), seed: b.vrng.int(0, 9999), dir: 1 },
-    }));
-  lay(b, target.side, at.x, at.y, 52, 26, stones);
-};
+/** Corviknight's wind blows away what lies about on either side, the terrain, and the walls of light on the foe's side (Defog). */
+function pbGxSweep(b, user, target, rules) {
+  const walls = b.screens?.[target.side],
+    terrains = (b.rkTerrains || []).filter(({ until }) => until > b.tick),
+    hadWalls = !!walls && ['reflect', 'light', 'm8bVeil'].some((wall) => walls[wall] > b.tick);
+  if (hadWalls) for (const wall of ['reflect', 'light', 'm8bVeil']) walls[wall] = Math.min(walls[wall] || 0, b.tick);
+  for (const terrain of terrains) terrain.until = b.tick;
+  if (rules.sweep(b) || hadWalls || terrains.length) rules.say(b, user, 'THE FIELD WAS SWEPT CLEAN!', '#d8e8f8');
+}
+
+/** It yawns, and falls asleep a little later, unless it is called back before. */
+function pbGxDrowsy(b, target, rules) {
+  const at = b.tick + PB_GX_LASTS.drowsy;
+  target.yawnPending = true;
+  rules.say(b, target, `${target.name} GREW DROWSY!`, '#c8b8ff');
+  b.visual({
+    layer: 'none',
+    owner: 'arena',
+    draw() {},
+    update() {
+      const isGone = target.fainted || target.hidden || !!target.status || !b.fighters.includes(target);
+      if (!isGone && b.tick < at) return false;
+      target.yawnPending = false;
+      if (!isGone) rules.status(b, target, 'slp');
+      return true;
+    },
+  });
+}
+
+/**
+ * Stealth Rock on the target's side, as Drednaw's move leaves it: laid with the engine's own functions, unless it lies there already.
+ * isSteel: Copperajah's, of steel, which hurts as an attack of that type does.
+ * shortcut: a side has one or the other, the games allow both; give the steel a place of its own beside b.stealthRock when that matters.
+ */
+const pbGxLayRocks =
+  (lay, inside) =>
+  (b, target, isSteel = false) => {
+    const { x, y } = b.teams?.[target.side]?.spawn || target,
+      at = inside(b, pbLmLerp(b.W / 2, x, 0.8), pbLmLerp(b.H / 2, y, 0.8), 40),
+      stones = Array.from({ length: 6 }, (_, i) => ({
+        ...{
+          q: (i / 6) * Math.PI * 2 + b.vrng.range(-0.25, 0.25),
+          rr: b.vrng.range(0.78, 1.05),
+          h: b.vrng.range(18, 36),
+          r: b.vrng.range(4.8, 6.2),
+        },
+        ...{ rot: b.vrng.range(-0.8, 0.8) + (i % 2 ? Math.PI : 0), ph: b.vrng.range(0, Math.PI * 2), seed: b.vrng.int(0, 9999), dir: 1 },
+      }));
+    if (!lay(b, target.side, at.x, at.y, 52, 26, stones)) return false;
+    b.stealthRock[target.side].pbSteel = isSteel;
+    return true;
+  };

@@ -111,13 +111,13 @@ function* pbGxGoldRush(cast) {
 
 /** A ball of fire of radius r. Its pixels grow with it, as those of the giant's own sprite do: worked out in pixels of 1, one this large
  *  would take the whole frame's time. */
-function pbGxFire(ctx, x, y, r, t, flow, { out = 0, tall = 1, reach = 2.9 } = {}) {
+function pbGxFire(ctx, x, y, r, t, flow, { out = 0, tall = 1, reach = 2.9, styles = PB_FIRE_STYLES } = {}) {
   const pixel = Math.max(1, r / 20),
     R = r / pixel;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pixel, pixel);
-  pbDrawFire(ctx, 0, 0, (dx, dy) => pbFireBallHeat(dx, dy / tall, R, flow), R * reach, t, flow, R * 0.1, out);
+  pbDrawFire(ctx, 0, 0, (dx, dy) => pbFireBallHeat(dx, dy / tall, R, flow), R * reach, t, flow, R * 0.1, out, styles);
   ctx.restore();
 }
 

@@ -537,14 +537,14 @@ function* pbGxStonesurge(cast) {
 }
 
 /** Lightning from (x0, y0) down to (x1, y1): one jagged line with twigs, another every other tick. */
-function pbGxBolt(ctx, ribbon, x0, y0, x1, y1, wide, C, alpha, seed) {
+function pbGxBolt(ctx, ribbon, x0, y0, x1, y1, wide, C, alpha, seed, halo = 'rgba(255,90,190,0.35)') {
   const steps = 9,
     points = Array.from({ length: steps + 1 }, (_, i) => {
       const u = i / steps,
         off = i && i < steps ? (pbGxHash(i, seed) - 0.5) * 26 : 0;
       return { x: pbLmLerp(x0, x1, u) + off, y: pbLmLerp(y0, y1, u) + (i && i < steps ? (pbGxHash(i, seed + 7) - 0.5) * 8 : 0) };
     });
-  const strokes = [[2.6, 'rgba(255,90,190,0.35)'], [1.35, C[2]], [0.7, C[3]], [0.34, '#ffffff']]; // prettier-ignore
+  const strokes = [[2.6, halo], [1.35, C[2]], [0.7, C[3]], [0.34, '#ffffff']]; // prettier-ignore
   for (const i of [2, 4, 6]) {
     const from = points[i],
       way = pbGxHash(i, seed + 3) < 0.5 ? -1 : 1,

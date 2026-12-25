@@ -43,7 +43,7 @@ Cho phép lệch 25%, đo trước khi sửa. 77 loài và 3 chim Galar có dòn
 | **Tổng** | **934** | **54** |
 
 - **Mega:** 43 dạng chỉ so bằng số trong bảng, 41 dạng lệch không quá 15%.
-- **G-Max:** số của cả 10 dạng trùng biểu đồ, nhưng game không vẽ con nào quá 20 m. Vì vậy 8 dạng từ 24 đến 75 m cao bằng nhau, chỉ Gengar (20 m) và Butterfree (17 m) đúng cỡ.
+- **G-Max:** số của cả 10 dạng trùng biểu đồ, nhưng game không vẽ con nào quá 20 m. Vì vậy 8 dạng từ 24 đến 75 m cao bằng nhau, chỉ Gengar (20 m) và Butterfree (17 m) đúng cỡ. Từ 2026-12-25 game có đủ 33 dạng, 23 dạng thêm sau lấy chiều cao trong Pokédex của game; trong đó Corviknight, Orbeetle (14 m), Eevee (18 m) và Kingler (19 m) đúng cỡ, còn lại cũng cao 20 m.
 - **Totem:** Raticate Alola 1,4 m và Marowak Alola 1,7 m lớn có chủ ý, không so.
 
 Xem hình từng con đáng ngờ thì có 28 dạng lệch thật. Đã sửa hết theo biểu đồ, làm hai đợt.
