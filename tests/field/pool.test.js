@@ -75,11 +75,13 @@ const blankCanvas = () => {
 /** A pool one against one, and a Pokémon whose ball has opened over its spot: what they ask of the engine does nothing. */
 async function comingOut([width, height], dex, radius, bodyH) {
   const { planPool, waterBeside } = await load('pool-plan.js'), plan = planPool(width, height, seatsOf(1, 1)), nothing = () => {}, visuals = [], state = {};
-  const mon = { spec: { dex }, radius, bodyH, scale: 3, flies: true, sp: { anims: {} }, face: nothing, play: nothing, draw: nothing, setFlying: isFlying => { mon.isFlying = isFlying; } };
+  const mon = { spec: { dex }, radius, bodyH, scale: 3, flies: true, sp: { anims: {} }, face: way => { mon.way = way; }, play: nothing, draw: nothing, setFlying: isFlying => { mon.isFlying = isFlying; } };
+  const ball = { ...waterBeside(plan, plan.platforms[0], radius), z: 34 };
+  mon.opp = { x: ball.x, y: ball.y - 300 };
   const splashes = { ...Object.fromEntries(['flash', 'drops', 'cloud', 'shower'].map(name => [name, nothing])), visual: visual => { visuals.push(visual); return visual; } };
   const b = { tick: 0, hitstopT: 0, cam: { z: 1 }, sfx: nothing, shakeAdd: nothing, loopStart: nothing, loopStop: nothing };
   const pool = { b, plan, splashes, sunk: new Set(), waves: { press: nothing, drop: nothing }, traces: { wake: nothing }, addWave: nothing, field: { breakIce: nothing, stateOf: () => state } };
-  return { pool, mon, state, visuals, ball: { ...waterBeside(plan, plan.platforms[0], radius), z: 34 } };
+  return { pool, mon, state, visuals, ball };
 }
 
 test('one that lives in the water comes out in it, Lugia out of a twister; then nothing of that is left', async t => {
@@ -99,6 +101,7 @@ test('one that lives in the water comes out in it, Lugia out of a twister; then 
     }
     assert.ok(out === 1 && b.tick <= most, `${what}: ${b.tick} ticks`);
     assert.strictEqual(held, isLugia ? b.tick : 0, `${what}: the battle waits for Lugia only`);
+    if (isLugia) assert.strictEqual(mon.way, -Math.PI / 2, `${what}: it looks at its foe, up the arena`);
     if (isLugia) assert.deepStrictEqual([b.pbFieldHolds, mon.scripted, mon.ghost, mon.freezeFrame, mon.pbEntryView, mon.isFlying, mon.action.next().done], [false, false, false, null, null, true, true], what);
     else assert.ok(state.depth > bodyH && state.ease === undefined && state.tint === undefined, what);
     for (let i = 0; i < 40; i++, b.tick++) drawAll();

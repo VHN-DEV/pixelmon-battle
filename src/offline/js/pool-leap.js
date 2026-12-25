@@ -67,10 +67,11 @@ const BUBBLES = { life: 34, each: 3 };
 /** Its poses. Each names a sheet of its own, and how far under the body's middle the sheet's anchor lies, sheet px.
  *  In the water, seen from above: with its wings spread, a few beats of them, then swept back: from its back, and from below as it rolls. */
 const SPREAD = { name: 'Howl', under: 22, row: 4, frames: [1, 2, 3, 2], ticks: 5 }, SWEPT = { name: 'RiseSpin', under: 20, row: 4, back: 0, belly: 4 };
-/** In the column it turns about itself with its wings folded round it, so many frames a tick, and faces you as they open. */
+/** In the column it turns about itself with its wings folded round it, so many frames a tick, and faces its foe as they open. (The row's
+ *  frames 1 to 8 are the eight ways it can face, in the order of the sheets' rows, the last towards you.) */
 const TURNS = { name: 'RiseSpin', under: 33, row: 1, frames: 8, speed: 0.75 };
-/** In the air, each until so many ticks after its wings open: thrown open with a roar, beating, and spread: the sheet's frame, and the way it faces, radians. */
-const AIRS = [[13, 'RiseSpin', 35, 9, Math.PI / 4], [19, 'Howl', 21, 1, Math.PI / 2], [24, 'Howl', 21, 2, Math.PI / 2], [29, 'Howl', 21, 3, Math.PI / 2], [Infinity, 'Howl', 22, 4, Math.PI / 2]];
+/** In the air, facing its foe, each until so many ticks after its wings open: thrown open with a roar, beating, and spread: the sheet's frame. */
+const AIRS = [[15, 'Howl', 21, 1], [22, 'Howl', 21, 2], [29, 'Howl', 21, 3], [Infinity, 'Howl', 22, 4]];
 /** It comes down again until its middle is so high, beside its height. */
 const CRUISE = 0.95;
 
@@ -79,6 +80,8 @@ const clamp01 = value => Math.min(1, Math.max(0, value));
 /** How far along the way from one time to another it is, 0..1. */
 const between = ([from, to], time) => clamp01((time - from) / (to - from));
 const easeOut = part => 1 - (1 - part) ** 3;
+/** The sheets' row for the way it faces, radians: 0 towards you, then on to your right. */
+const rowOf = way => (Math.round((Math.PI / 2 - way) / (Math.PI / 4)) + 8) % 8;
 const random = (from, to) => from + Math.random() * (to - from);
 
 /** A round under the water that begins and ends at a place: round the ball beside it, or else the one with the most deep water, clear of the platforms. */
@@ -246,7 +249,8 @@ export class LugiaLeap {
   // ---------- the column ----------
 
   breakOut() {
-    const { b, pool, x, y, half } = this, { splashes, waves } = pool;
+    const { b, pool, lugia: { opp }, x, y, half } = this, { splashes, waves } = pool;
+    this.way = Math.atan2(opp.y - y, opp.x - x);   // (its foe, or where that will come out)
     splashes.flash(x, y, half);
     splashes.drops(x, y, half * 1.4, SPRAY.drops, 1.6);
     for (let i = 0; i < SPRAY.clouds; i++) this.puff();
@@ -334,7 +338,7 @@ export class LugiaLeap {
 
   /** Lugia seen through the water, turning with its wings folded round it. */
   drawInside(context) {
-    const { x, y, time, swelling } = this, { name, under, row, frames, speed } = TURNS, turned = Math.floor((time - TIMES.opens) * speed);
+    const { x, y, time, swelling } = this, { name, under, row, frames, speed } = TURNS, turned = Math.floor((time - TIMES.opens) * speed) + rowOf(this.way) - 1;
     this.drawPose(context, name, 1 + ((turned % frames) + frames) % frames, row, x + this.leanAt(INSIDE.at), y - this.middle, { under, tint: [52, 150, 212, 0.62 - 0.3 * swelling], alpha: Math.min(1, 1.4 * swelling) });
   }
 
@@ -390,12 +394,12 @@ export class LugiaLeap {
 
   /** In the air with its wings open, while the rest of the column falls. */
   fly() {
-    const { b, pool, lugia, time, high, half, tall, x, y } = this, since = time - TIMES.opens, falling = between([TIMES.opens, TIMES.falls], time), [, name, under, frame, way] = AIRS.find(([until]) => since < until);
+    const { b, pool, lugia, time, high, half, tall, x, y } = this, since = time - TIMES.opens, falling = between([TIMES.opens, TIMES.falls], time), [, name, under, frame] = AIRS.find(([until]) => since < until);
     if (lugia.sp.anims[name]) {
       if (lugia.anim !== name) lugia.play(name);
       lugia.freezeFrame = frame;
     }
-    lugia.face(way);
+    lugia.face(this.way);
     const down = between([TIMES.falls - 6, TIMES.over], time), sinks = down * down * (3 - 2 * down);
     this.height = this.middle + (tall * CRUISE - this.middle) * sinks + 6 * Math.sin(since * 0.16);
     Object.assign(lugia, { x: x + this.leanAt(INSIDE.at) * (1 - easeOut(falling)), z: this.height - under * lugia.scale, vz: 0 });
