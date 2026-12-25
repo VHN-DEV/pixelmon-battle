@@ -28,13 +28,14 @@ import { withOriginMoves } from '/offline/js/origin-moves.js';
 import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
+import { eternamaxSpec, eternatusScene } from '/offline/js/scene-eternatus.js';
 import { hoopaScene } from '/offline/js/scene-hoopa.js';
 import { kyuremScene } from '/offline/js/scene-kyurem.js';
 import { necrozmaScene } from '/offline/js/scene-necrozma.js';
 import { zygardeScene } from '/offline/js/scene-zygarde.js';
 import { forceScene, keldeoScene, palafinScene, shayminScene, silvallyScene, terapagosScene, zacianScene, zamazentaScene } from '/offline/js/scenes-legends.js';
 import { LIGHT, TC, addMenu, addStick, moveButton, moveFacts, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
-import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene } from '/offline/js/scenes-short.js';
+import { castformScene, cherrimScene, darmanitanScene, deoxysScene, dittoScene, eiscueScene, genesectScene, meloettaScene, miniorScene, morpekoShows, oricorioScene, rotomScene, xerneasShows } from '/offline/js/scenes-short.js';
 const $ = id => document.getElementById(id);
 if (location.protocol === 'file:') document.body.innerHTML = '<main><h1>Cần chạy server</h1><p>Mở terminal: <code>npm run dev</code> rồi vào <a href="http://localhost:8765">http://localhost:8765</a></p></main>';
 
@@ -152,13 +153,15 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
   ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute'],
-  ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield']];   // (Aegislash: the engine's own Stance Change, SIGS)
+  ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield'], ['eternatus', 'eternatuseternamax'], ['xerneas', 'xerneasneutral']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
   dialga: 'Altered', palkia: 'Altered', giratina: 'Altered', hoopa: 'Confined', palafin: 'Zero', eiscue: 'Ice Face', zygarde10: '10%', zygarde: '50%', morpeko: 'Full Belly', morpekohangry: 'Hangry',
   cherrim: 'Overcast', cherrimsunshine: 'Sunshine', genesect: 'No Drive', genesectdouse: 'Douse', genesectshock: 'Shock', genesectburn: 'Burn', genesectchill: 'Chill',
-  keldeo: 'Ordinary', zacian: 'Hero', zaciancrownedsword: 'Crowned', zamazenta: 'Hero', zamazentacrownedshield: 'Crowned' };
+  keldeo: 'Ordinary', eternatus: 'Eternatus', xerneas: 'Active', zacian: 'Hero', zaciancrownedsword: 'Crowned', zamazenta: 'Hero', zamazentacrownedshield: 'Crowned' };
 // (Arceus, Silvally: their 18 types; Deoxys's other colours)
 FORMS.push(...['arceus', 'silvally'].map(f => [f, ...Object.keys(INFO).filter(k => k.startsWith(f) && k !== f && !INFO[k].skinOf)]), ['deoxysaltcolor', 'deoxysattackaltcolor', 'deoxysdefensealtcolor', 'deoxysspeedaltcolor']);
+/** Forms a Pokémon is only ever in for a while, in battle or out of it: nobody brings one, they are in no list of forms to pick. */
+const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral']);
 const FORM_OF = {};
 for (const f of FORMS) {
   const g = f.filter(k => INFO[k]);
@@ -179,7 +182,8 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // scene: its change is a scene of its own (form-scenes.js, scene-*.js, scenes-*.js), in place of the lights and the flash (2D);
 // quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
 // shows: what such a change shows in place of the ring and the shards (2D);
-// lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return)
+// lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return);
+// rests: the form it is in in its ball, whichever it left the field in
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 const SIGS = {
@@ -192,6 +196,12 @@ const SIGS = {
     desc: 'Rusted Sword: Zacian ngậm thanh kiếm gỉ, hoá Crowned Sword (Fairy/Steel, Atk 150, Spe 148) như trong anime khi cùng Zamazenta đánh Eternatus. Iron Head thành Behemoth Blade. Một lần mỗi trận, giữ đến hết trận.' },
   zamazenta: { name: 'Rusted Shield', once: true, pick: powerUp, scene: zamazentaScene, cols: ['#e8433a', '#ffd23a', '#fff0e0'],
     desc: 'Rusted Shield: Zamazenta mang chiếc khiên gỉ, hoá Crowned Shield (Fighting/Steel, Def/SpD 140) như trong anime khi cùng Zacian đánh Eternatus. Iron Head thành Behemoth Bash. Một lần mỗi trận, giữ đến hết trận.' },
+  // (the anime's Sword and Shield arc, JN042 to JN045; no Pokémon holds that much energy for long, and its stats are far above any other's)
+  eternatus: { name: 'Darkest Day', once: true, lasts: 900, rests: 0, pick: powerUp, scene: eternatusScene, cols: ['#ff2c5c', '#5c0454', '#ff96a0'],
+    desc: 'Darkest Day (Ngày Đen Tối Nhất): Eternatus hút năng lượng Dynamax từ khắp nơi vào lõi trên ngực rồi hoá Eternamax khổng lồ như trong anime và Sword/Shield (HP gốc 255, Def/SpD 250). Nó chỉ giữ được chừng ấy năng lượng trong 15 giây rồi trở lại như cũ; rút về cũng trở lại. Một lần mỗi trận.' },
+  // (Neutral outside a battle, Active in one, as in the games)
+  xerneas: { name: 'Active Mode', auto: true, quick: true, when: 'vừa ra sân', rests: 1, pick: () => 0, shows: xerneasShows, cols: ['#4ab8f0', '#ffd23a', '#e85ab0', '#8a62e8'],
+    desc: 'Active Mode: ngoài trận sừng Xerneas xanh nhạt (Neutral); vào trận là cặp sừng sáng lên đủ màu và nó sang Active. Chỉ số không đổi, như trong game. Tự động.' },
   deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, scene: deoxysScene, cols: ['#ff8a3c', '#5ad8ff'],
     desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
   // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
@@ -778,7 +788,7 @@ function badge(p) {
   return [p.mega && (p.altMega ? (p.bond ? 'Battle Bond or Mega' : two.every(Boolean) ? `Can Mega Evolve (${two.join(' or ')})` : 'Can Mega Evolve (two forms)') : p.bond ? 'Battle Bond' : 'Can Mega Evolve'),
     p.gmax && (p.mega ? 'G-Max' : 'Can G-Max')].filter(Boolean).join(' or ');
 }
-const ALL = [...ROSTER, ...LEGENDS].filter((k, i, a) => INFO[k] && a.indexOf(k) === i);
+const ALL = [...ROSTER, ...LEGENDS].filter((k, i, a) => INFO[k] && !PASSING_FORMS.has(k) && a.indexOf(k) === i);
 // One card a Pokémon: its forms are the same Pokémon (as in the anime), picked in its editor; a regional form has its own card. A Mega /
 // Primal card is left out when the Pokémon's own stone gives that. FAM: a card's Pokémon (its first form) → its forms; BASE: a form → its first
 const regionOf = k => INFO[k].name.match(/\((Alola|Galar|Hisui|Paldea)/)?.[1] || '';
@@ -1176,6 +1186,7 @@ async function startBattle() {
       if (specs[f.indexOf(k)] !== ft.spec) { ft.spec = specs[f.indexOf(k)]; ft.moves = ft.spec.moves; }   // (it comes out holding a Plate already)
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
+    t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.eternatus) fm.specs[1] = eternamaxSpec(fm.specs[1]); });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
     t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
       const ft = fighters?.[i], fm = ft && g.forms.get(ft);
@@ -1195,6 +1206,7 @@ async function startBattle() {
   // a shiny fighter shows shiny in the forms it takes here too (rkShinyDex: engine patch 06-shiny-forms; a copy's foes stay as they are)
   for (const [f, fm] of g.forms) for (const s of fm.specs) f.rkShinyDex?.add(s.dex);
   for (const [f, fm] of g.forms) if (fm.sig === SIGS.giratina && fm.at !== worldForm(g)) quietForm(f, fm, worldForm(g));   // (Origin only in its world)
+  for (const [f, fm] of g.forms) inBall(f, fm);
   // Ice Face: Eiscue's ice takes the first physical move on it whole (every strike of it), and breaks (iceFace)
   const hit = b.hit;
   b.hit = (e, s, t, n) => {
@@ -1461,6 +1473,7 @@ function formTick(g) {
     if (f.fainted || !b.fighters.includes(f)) {   // (away: back in its ball after being out - Zero to Hero; a copy turns back to itself)
       fm.want = fm.go = null; fm.away = fm.seen; fm.entered = false;
       if (fm.sig?.copy && fm.at && !f.fainted) { asSelf(f, fm, () => f.megaEvolve(fm.specs[0])); fm.at = 0; }
+      if (!f.fainted) inBall(f, fm);
       if (fm.sig === SIGS.giratina) { if (g.world.opener() === f) g.world.closeNow(); if (!f.fainted && fm.at !== worldForm(g)) quietForm(f, fm, worldForm(g)); }
       continue;
     }
@@ -1581,15 +1594,18 @@ function shiftWorld(b, f, fm, broken = false) {
     for (const [x, xm] of g.forms) if (xm.sig === SIGS.giratina && xm.at !== worldForm(g) && b.fighters.includes(x) && !x.fainted && !x.hidden && (x === f || !x.action)) (x === f ? takeForm : changeForm)(b, x, xm, worldForm(g));   // (its rift shows its own)
   }, broken);
 }
+/** One in its ball is in the form it rests in there (SIGS: rests). */
+function inBall(f, fm) { const { rests } = fm.sig || {}; if (rests != null && fm.at !== rests) quietForm(f, fm, rests); }
 // a form taken with nothing shown (a member in its ball, or before the battle starts), its Mega state kept
 function quietForm(f, fm, to) { const mega = f.mega; f.megaEvolve(fm.specs[to]); f.mega = mega; fm.at = to; }
 // Relic Song: the other form once Meloetta has sung the move since its last change (engine patch 07-legend-moves marks the tick it
 // sang on, pbRelicSongAt; fm.last: the tick of its last change)
 function relicSongForm(b, f, fm) { return f.pbRelicSongAt > fm.last ? 1 - fm.at : -1; }
-// Transform: the foe it faces, put in the slot it is not in (1 or 2) so a new foe is always a change; -1: it is that foe already, or a Ditto
+// Transform: the foe it faces, put in the slot it is not in (1 or 2) so a new foe is always a change; -1: it is that foe already, or a Ditto,
+// or Eternamax, which nobody can turn into (as in the games)
 function transformInto(b, f, fm) {
   const o = foeOf(b, f);
-  if (!o || o.spec === fm.specs[fm.at] || o.spec.dex === fm.specs[0].dex) return -1;
+  if (!o || o.spec === fm.specs[fm.at] || o.spec.dex === fm.specs[0].dex || o.spec.dex === INFO.eternatuseternamax?.dex) return -1;
   const slot = fm.at === 1 ? 2 : 1;
   fm.specs[slot] = o.spec; fm.labels[slot] = o.name;
   return slot;
@@ -1908,7 +1924,7 @@ function drawControls(g) {
       const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
       const ticksLeft = sig.lasts && fm.at !== fm.home ? sig.lasts - b.tick + fm.last : sig === SIGS.giratina && g.world.opener() === fh.f ? g.world.timeLeft() : null;
       const left = ticksLeft != null ? ` · ${Math.max(0, Math.ceil(ticksLeft / 60))}s` : '';   // (DNA Splicers: the seconds its fusion has left; Distortion World: the world's)
-      btn.textContent = fm.done ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}${left}`;
+      btn.textContent = fm.done && !left ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}${left}`;
       btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
       btn.disabled = b.done || fm.done || sig.auto || (none && !want);
     } else {

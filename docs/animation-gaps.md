@@ -56,7 +56,7 @@ SpriteCollab vẫn chưa vẽ thêm (tra lại 2026-12-22). `tools/sprites/idle-
 
 Bảng dưới là những gì đã có **trước khi** dựng. Muốn chạy lại công cụ thì lấy các tấm Idle gốc này từ git trước, vì nó dựng từ Idle đang có trong thư mục.
 
-Còn lại: Eternamax, chỉ có Walk 1 khung, thiếu Hurt và Sleep.
+Eternamax chỉ có Walk 1 khung, thiếu Hurt, Sleep và Hop: `tools/sprites/eternamax.js` dựng tạm ngày 2026-12-25 (Walk dùng lại Idle vì nó bay). Nó vẫn chưa có hình shiny.
 
 | Pokémon | Dex | Đang có |
 |---|---|---|

@@ -150,5 +150,44 @@
         <Duration>2</Duration>
       </Durations>
     </Anim>
+    <Anim>
+      <Name>Hop</Name>
+      <Index>13</Index>
+      <FrameWidth>128</FrameWidth>
+      <FrameHeight>176</FrameHeight>
+      <HitFrame>9</HitFrame>
+      <Durations>
+        <Duration>2</Duration>
+        <Duration>1</Duration>
+        <Duration>2</Duration>
+        <Duration>3</Duration>
+        <Duration>4</Duration>
+        <Duration>4</Duration>
+        <Duration>3</Duration>
+        <Duration>2</Duration>
+        <Duration>1</Duration>
+        <Duration>2</Duration>
+      </Durations>
+    </Anim>
+    <Anim>
+      <Name>Hurt</Name>
+      <Index>14</Index>
+      <FrameWidth>160</FrameWidth>
+      <FrameHeight>128</FrameHeight>
+      <Durations>
+        <Duration>2</Duration>
+        <Duration>8</Duration>
+      </Durations>
+    </Anim>
+    <Anim>
+      <Name>Sleep</Name>
+      <Index>15</Index>
+      <FrameWidth>120</FrameWidth>
+      <FrameHeight>104</FrameHeight>
+      <Durations>
+        <Duration>30</Duration>
+        <Duration>35</Duration>
+      </Durations>
+    </Anim>
   </Anims>
 </AnimData>

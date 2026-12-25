@@ -35,7 +35,8 @@ function standing(dex, { w, h }) {
   const normal = sheet('Anim'),
     offsets = sheet('Offsets'),
     shadows = sheet('Shadow'),
-    shiny = readPng(path.join(PUBLIC, 'baked2/shiny', dex, 'Idle.png'));
+    shinyFile = path.join(PUBLIC, 'baked2/shiny', dex, 'Idle.png'),
+    shiny = fs.existsSync(shinyFile) ? readPng(shinyFile) : null;
   const cut = ({ data, width }, row) => {
     const out = new Uint8Array(w * h * 4);
     for (let y = 0; y < h; y++) out.set(data.subarray((row * h + y) * width * 4, ((row * h + y) * width + w) * 4), y * w * 4);
@@ -48,7 +49,7 @@ function standing(dex, { w, h }) {
       {
         w,
         h,
-        looks: { normal: cut(normal, row), shiny: cut(shiny, row) },
+        looks: { normal: cut(normal, row), shiny: shiny && cut(shiny, row) },
         ground: { x: Math.floor(middle.x), y: Math.floor(middle.y) },
         marks: { center, head, lh, rh },
       },
@@ -69,15 +70,20 @@ function shadowOf(dex, { w, h }) {
   return found;
 }
 
+/** The body's height, px: it stands to the right, as most drawings are measured. */
+function tallOf(stills, { w, h }) {
+  const pixels = stills[2][0].looks.normal,
+    rows = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (pixels[(y * w + x) * 4 + 3]) rows.push(y);
+  return Math.max(...rows) - Math.min(...rows) + 1;
+}
+
 function make(dex) {
   const dir = path.join(PUBLIC, 'assets/sprites', dex),
     table = JSON.parse(fs.readFileSync(TABLE, 'utf8'))[dex],
     { Idle } = table.anims;
   const stills = standing(dex, Idle),
-    pixels = stills[2][0].looks.normal,
-    rows = [];
-  for (let y = 0; y < Idle.h; y++) for (let x = 0; x < Idle.w; x++) if (pixels[(y * Idle.w + x) * 4 + 3]) rows.push(y);
-  const size = Math.max(...rows) - Math.min(...rows) + 1;
+    size = tallOf(stills, Idle);
   const made = makeAnimations(dex, stills, { size, shadow: shadowOf(dex, Idle), skip: DRAWN[dex] });
   editJsonEntry(TABLE, dex, (entry) => Object.assign(entry.anims, made));
   for (const [name, anim] of Object.entries(made)) addToAnimData(path.join(dir, 'AnimData.xml'), name, anim);
@@ -90,5 +96,5 @@ function make(dex) {
   console.log(`${dex}: ${Object.keys(made).join(', ')} (${size} px tall)`);
 }
 
-module.exports = { DRAWN };
+module.exports = { DRAWN, TABLE, standing, shadowOf, tallOf };
 if (require.main === module) for (const dex of process.argv[2] ? process.argv.slice(2) : Object.keys(DRAWN)) make(dex);

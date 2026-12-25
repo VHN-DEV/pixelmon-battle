@@ -118,7 +118,7 @@ function bodyOfLight(b, f, scene, look, layer, measured) {
     const at = middleOf(f), zoom = Math.min(2.5, Math.abs(ctx.getTransform().a));
     ctx.save();
     ctx.translate(at.x + body.dx, at.y + body.dy); ctx.scale(body.size * body.wide, body.size); ctx.translate(-at.x, -at.y);
-    if (!body.box) measured(body.box = boxOf(f, pictureOf(b, f, 1, undefined, halfOf(f))));
+    if (!body.box) measured(body.box = drawnBox(b, f));
     if (body.light < 0.01) { f.alpha = 1; f.draw(ctx, b.scratch); f.alpha = 0; ctx.restore(); return; }
     body.sheet = paintLight(b, f, zoom, body, look, frame);
     ctx.imageSmoothingEnabled = false;
@@ -140,6 +140,9 @@ function bodyOfLight(b, f, scene, look, layer, measured) {
 
 /** Half the side, px, of a sheet its whole picture goes on (some are drawn far taller than their bodyH: Zacian). */
 const halfOf = f => { const { w = 0, h = 0 } = f.sp?.anims?.[f.anim] || {}; return Math.max(f.bodyH * 1.25, Math.max(w, h) * (f.scale || 1) * 0.65); };
+
+/** The box it fills as it is drawn now, px (boxOf); its bodyH is often less. */
+export const drawnBox = (b, f) => boxOf(f, pictureOf(b, f, 1, undefined, halfOf(f)));
 
 /** The box its picture fills, px: its middle from its feet (x, y), its width and height. */
 function boxOf(f, sheet) {

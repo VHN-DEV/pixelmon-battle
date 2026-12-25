@@ -11,11 +11,12 @@
 //  - Minior: its stone shell bursts, the core shining, or the stones come back to it;
 //  - Cherrim: in a pink glow its petals open, or close;
 //  - Ditto: its body runs in all the colours of a pearl, wobbles, and is another's;
-//  - Morpeko: a purple rage cracked with black, or a crackle of yellow (its change itself is made at once).
+//  - Morpeko: a purple rage cracked with black, or a crackle of yellow (its change itself is made at once);
+//  - Xerneas: the lights of its antlers come on in all their colours (at once too).
 // Used by main.js (SIGS: scene, shows).
 import { between, easeOut, glow, middleOf, rgba, sparkle } from './origin-moves.js';
 import { drawBolt, drawRays, puff, smooth, uneven } from './form-scenes.js';
-import { changeInLight, drawBlaze, drawBlown, drawBroken, drawFlare, drawPetal, drawSwirl, rgbOf, roomOf, sideOf, sparksOut } from './form-light.js';
+import { changeInLight, drawBlaze, drawBlown, drawBroken, drawFlare, drawPetal, drawSwirl, drawnBox, rgbOf, roomOf, sideOf, sparksOut } from './form-light.js';
 import { driveType } from './drive.js';
 
 const TAU = Math.PI * 2;
@@ -240,6 +241,33 @@ export function dittoScene(b, f, change, into) {
     back(ctx, st, frame) { const at = st.at(), h = roomOf(f); PEARL.slice(0, 5).forEach((c, i) => { const a = i / 5 * TAU + frame * 0.06; glow(ctx, at.x + Math.cos(a) * h * 0.35, at.y + Math.sin(a) * h * 0.35, h * 0.5, c, 0.26 * st.aura); }); },
     on: { light: wobble, turn: wobble, fade(st, t) { if (t === 1) { Object.assign(st.body, { wide: 1, size: 1 }); for (const c of PEARL.slice(0, 5)) sparksOut(b, st.at(), c, 4, 3.5); } } },
   });
+}
+
+// (the lights of its antlers, from its brow to their tips: how far ahead of its middle, 1: its front edge, and up, 1: its top, and their colour)
+const ANTLERS = [[0.1, 0.62, [70, 170, 255]], [-0.15, 0.7, [255, 206, 50]], [0.28, 0.73, [240, 80, 180]], [-0.36, 0.79, [255, 74, 74]], [0.02, 0.81, [140, 90, 255]], [0.42, 0.85, [70, 170, 255]],
+  [-0.2, 0.9, [240, 80, 180]], [-0.5, 0.92, [140, 90, 255]], [0.18, 0.95, [255, 206, 50]]];
+
+/** What Xerneas shows as it turns Active, already done: its antlers light up from its brow to their tips, and their colours run out over the ground. */
+export function xerneasShows(b, f) {
+  const LIFE = 64, side = sideOf(f), box = drawnBox(b, f), h = box.h;
+  const on = (ahead, up) => ({ x: f.x + box.x + side * ahead * box.w / 2, y: f.y - f.z + box.y + h * (0.5 - up) });
+  b.visual({ layer: 'depth', y: () => f.y - 0.4, life: LIFE, draw(ctx, frame, age) {
+    const u = between(age / LIFE, 0.3, 1), fades = 1 - u;
+    if (u > 0) for (const [i, [, , rgb]] of ANTLERS.slice(0, 5).entries()) {
+      ctx.strokeStyle = rgba(rgb, 0.9 * fades); ctx.lineWidth = h * 0.025 * fades + 0.5;
+      const r = h * (0.2 + (0.6 + i * 0.09) * easeOut(u));
+      ctx.beginPath(); ctx.ellipse(f.x, f.y - f.z, r, r * 0.4, 0, 0, TAU); ctx.stroke();
+    }
+  } });
+  b.visual({ layer: 'depth', y: () => f.y + 0.4, life: LIFE, draw(ctx, frame, age) {
+    const crown = on(0, 0.8);
+    glow(ctx, crown.x, crown.y, h * 0.55, [170, 215, 255], 0.7 * swell(age / LIFE));
+    for (const [i, [ahead, up, rgb]] of ANTLERS.entries()) {   // (one after another, each a glint that stays a little)
+      const t = between(age, i * 2.5, i * 2.5 + 40), k = swell(Math.sqrt(t)), { x, y } = on(ahead, up);
+      puff(ctx, x, y, h * 0.1, rgb, 0.7 * k); glow(ctx, x, y, h * 0.13, rgb, k); sparkle(ctx, x, y, h * 0.09 * k, 0.3 * i + age * 0.02, k);
+    }
+  } });
+  b.sfx?.('og11ma_glint', 0.7, f.x, 1); b.sfx?.('mega_xy_chime', 0.4, f.x, 1.5);
 }
 
 /** What Morpeko shows as it changes, already done: rage when it is hungry, a crackle when it is full again. */
