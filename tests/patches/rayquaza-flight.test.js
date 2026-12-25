@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const E = new Function(
   `${read('engine/patches/84-rayquaza-flight/body.js')};${read('engine/patches/84-rayquaza-flight/flight.js')};
-  return { PB_RQ_COILS, PB_RQ_ALONG, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRowHeading };`,
+  return { PB_RQ_COILS, PB_RQ_ALONG, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRowHeading };`,
 )();
 const SHEETS = [
   JSON.parse(read('public/assets/sprites/anims.json'))['0384'].anims,
@@ -18,12 +18,12 @@ const SHEETS = [
 
 /** Rayquaza in a battle, in `anim`, looking right. */
 function rayquaza(anim) {
-  const f = { b: { tick: 100 }, sp: { anims: SHEETS[0] }, spec: {}, side: 0, dir: 2, ang: 0, mvx: 0, mvy: 0, alpha: 1, anim, animT: 0, frame: 0 };
+  const f = { b: { tick: 100 }, sp: { anims: SHEETS[0] }, spec: {}, side: 0, dir: 2, ang: 0, alpha: 1, x: 0, y: 0, anim, animT: 0, frame: 0 };
   f.frameIndex = () => f.frame;
   return f;
 }
-const run = (f, ticks) => {
-  for (; ticks > 0; ticks--) f.b.tick++, E.pbRqStep(f);
+const run = (f, ticks, speed = 0) => {
+  for (; ticks > 0; ticks--) f.b.tick++, (f.x += speed), E.pbRqStep(f);
 };
 const TAIL = E.PB_RQ_ALONG.length - 1;
 
@@ -33,7 +33,7 @@ test('the frames where it is coiled up are named for every frame its sheets have
 });
 
 test('each version has the front the battle draws it with, shiny too', () => {
-  for (const { Front } of SHEETS) assert.equal(Front.durations.length, 3);
+  for (const { Front } of SHEETS) assert.equal(Front.durations.length, 4);
   const shiny = JSON.parse(read('public/baked2/shiny/0384.json'));
   for (const name of ['Front', 'Fly']) {
     assert.equal(shiny[name].offs.length, 8);
@@ -42,18 +42,48 @@ test('each version has the front the battle draws it with, shiny too', () => {
 });
 
 test('it stretches out as it flies, and its body follows where the head turned a while later', () => {
-  const f = rayquaza('Walk');
-  run(f, 60);
+  const f = rayquaza('Idle'); // (whatever its sheet: what counts is that it moves)
+  run(f, 60, 2);
   assert.ok(E.pbRqPast(f.pbRq, TAIL)[1] > 0.9, 'stretched to the tail');
+  assert.equal(E.pbRqFrontNow(f, 2).frame, 1, 'head and neck too');
   f.ang = Math.PI / 2;
-  run(f, 12);
+  run(f, 12, 2);
   assert.ok(E.pbRqPast(f.pbRq, 0)[0] > 1.2, 'the head has turned');
   assert.ok(E.pbRqPast(f.pbRq, TAIL)[0] < 0.1, 'the tail not yet');
-  run(f, 60);
+  run(f, 60, 2);
   assert.ok(E.pbRqPast(f.pbRq, TAIL)[0] > 1.5);
-  f.anim = 'Idle';
-  run(f, 80);
+  run(f, 100);
   assert.ok(E.pbRqPast(f.pbRq, TAIL)[1] < 0.1, 'neck up again as it waits');
+  assert.equal(E.pbRqFrontNow(f, 2).frame, 0);
+});
+
+test('as it breathes a beam its mouth is open, and the body goes on waving behind it', () => {
+  const f = rayquaza('Charge');
+  run(f, 60);
+  f.anim = 'Shoot';
+  f.frame = 2;
+  run(f, 40);
+  assert.equal(E.pbRqFrontNow(f, 2).frame, 2);
+  assert.ok(Math.abs(E.pbRqFrontNow(f, 2).cx) <= 1, 'thrown back: its mouth is where the artists have it');
+  assert.equal(E.pbRqRow(f), 2, 'drawn live');
+  const { phase } = f.pbRq;
+  run(f, 10);
+  assert.ok(f.pbRq.phase > phase + 0.5);
+  for (let i = 0; i < 40; i++) (f.ang = i % 8 < 4 ? -0.3 : -0.55), run(f, 1);
+  assert.equal(f.pbRq.row, 2, 'shaken between two directions its head stays, and the beam at its mouth');
+  f.ang = -Math.PI / 4;
+  run(f, 20);
+  assert.equal(f.pbRq.row, 3);
+});
+
+test('a move leads its head for a tick, and the body follows twice as fast (Dragon Ascent)', () => {
+  const f = rayquaza('Walk');
+  run(f, 60);
+  for (let i = 0; i < 28; i++) (f.pbRqLed = -Math.PI / 2), run(f, 1);
+  assert.equal(f.pbRq.row, 4, 'looks up the picture');
+  assert.ok(E.pbRqPast(f.pbRq, TAIL)[0] < -1.3, 'upright to the tail');
+  run(f, 40);
+  assert.ok(E.pbRqPast(f.pbRq, 0)[0] > -0.2, 'led no more it looks its own way again');
 });
 
 test('out of sight it forgets how it lay, and a frame where it is stretched stays the artists\'', () => {

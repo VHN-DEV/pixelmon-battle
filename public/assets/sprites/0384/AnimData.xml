@@ -329,7 +329,7 @@
 		</Anim>
 		<Anim>
 			<Name>Fly</Name>
-			<Index>18</Index>
+			<Index>20</Index>
 			<FrameWidth>160</FrameWidth>
 			<FrameHeight>128</FrameHeight>
 			<Durations>
@@ -353,10 +353,11 @@
 		</Anim>
 		<Anim>
 			<Name>Front</Name>
-			<Index>19</Index>
+			<Index>21</Index>
 			<FrameWidth>112</FrameWidth>
 			<FrameHeight>96</FrameHeight>
 			<Durations>
+				<Duration>1</Duration>
 				<Duration>1</Duration>
 				<Duration>1</Duration>
 				<Duration>1</Duration>

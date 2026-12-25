@@ -1,12 +1,13 @@
 // Makes what Rayquaza (0384) flies with, which its artists never drew: between moves its sheets only have it coiled up in a lump. Two
 // animations in all 8 directions:
 //
-//   Front  what a battle draws it with live (engine patch 84-rayquaza-flight): head, neck, collar and arms alone, raised and stretched
-//          out, the collar's end on the shadow's mark; the third frame holds the colours of the body, by PB_RQ_INK
+//   Front  what a battle draws it with live (engine patch 84-rayquaza-flight): head, neck, collar and arms alone: raised, stretched
+//          out, and that with the mouth open, the collar's end on the shadow's mark; the fourth frame holds the colours of the body, by
+//          PB_RQ_INK
 //   Fly    a loop of it on its way, stretched out, waves running down its long body: what the player rides through the sky on in the
 //          Adventure (src/adventure/ow.js, FLY_ANIM), with the rider's seat in each frame
 //
-// The front is the artists' own, cut out of Idle's coil and the Attack sheet's stretched pose; the body behind it is drawn by the
+// The front is the artists' own, cut out of Idle's coil and of the Attack and Shoot sheets' stretched poses; the body behind it is drawn by the
 // patch's body.js along the curves of its flight.js.
 //
 //   normal 0384, Altcolor 0384-0002 (Front only): assets/sprites/<dex>/<Anim>-Anim / -Offsets / -Shadow.png, AnimData.xml, the animation table
@@ -46,18 +47,45 @@ const isIn = (x, y, x0, y0, x1, y1) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const inkOf = new Map(NORMAL.map((rgb, i) => [rgb.join(), i + 1]));
 
 // By direction, Down to Up (the ones facing left are mirrored), in px from the drawing's corner: `keep` tells the front part from the
-// rest, `at` is where the body leaves the collar.
+// rest, `at` is where the body leaves the collar. `parts` are laid over it, each `by` px from its place in its own drawing; a head is
+// turned too, by `turn` degrees about its nape: the artists let it hang from the stretched neck, in flight it lies in line with it.
+const ATTACK = { anim: 'Attack', w: 176, h: 144, col: 5 }, REARS = { anim: 'Shoot', w: 112, h: 120, col: 1 }, SHOOTS = { anim: 'Shoot', w: 112, h: 120, col: 4 };
+const HEAD_FROM_BEHIND = { sheet: REARS, isHead: true, turn: 18, about: [42, 26], by: [41, -12], keep: (x, y) => isIn(x, y, 23, 0, 57, 27) };
 const STRETCHED = {
-  sheet: { anim: 'Attack', w: 176, h: 144, col: 5 },
+  sheet: ATTACK,
   rows: [
     { corner: [69, 28], at: [23.5, 41], keep: (x, y) => y >= 42 || isIn(x, y, 11, 37, 20, 41) },
-    { corner: [40, 29], at: [53, 55.5], keep: (x, y) => x >= 54 || (x >= 50 && y >= 60) },
-    { corner: [16, 18], at: [69, 50.5], keep: (x, y) => x >= (y <= 49 ? 69 : y <= 53 ? 70 : y === 54 ? 71 : 72) },
-    { corner: [29, 13], at: [70, 33.5], keep: (x, y) => (x - 65) * 6 - (y - 31) * 11 >= -2 },
+    {
+      corner: [40, 29],
+      at: [53, 55.5],
+      keep: (x, y) => (x >= 54 || (x >= 50 && y >= 60)) && (x <= (y <= 49 ? 68 : 69) || isIn(x, y, 70, 51, 79, 61)),
+      parts: [{ sheet: ATTACK, isHead: true, turn: -20, about: [74, 57], keep: (x, y) => x >= 76 || (x >= 71 && y <= 56 && x - 71 >= (y - 50) * 0.8) || (x >= 69 && y <= 49) || (x >= 70 && y >= 62) }],
+    },
+    {
+      corner: [16, 18],
+      at: [69, 50.5],
+      keep: (x, y) => x >= (y <= 49 ? 69 : y <= 53 ? 70 : y === 54 ? 71 : 72) && (x <= 88 || isIn(x, y, 89, 39, 98, 49) || isIn(x, y, 89, 52, 94, 60)),
+      parts: [{ sheet: ATTACK, isHead: true, turn: -26, about: [96, 45], keep: (x, y) => x >= 96 || (x >= 89 && y <= 38) || isIn(x, y, 94, 48, 95, 52) }],
+    },
+    { corner: [29, 13], at: [70, 33.5], keep: (x, y) => (x - 65) * 6 - (y - 31) * 11 >= -2 && y >= 11 && (x <= 85 || y >= 28), parts: [{ ...HEAD_FROM_BEHIND, keep: (x, y) => isIn(x, y, 23, 0, 57, 27) && !(x >= 49 && y >= 21) }] },
     { corner: [52, 17], at: [35.5, 34], keep: (x, y) => y <= 34 },
   ],
 };
-// Idle's coil lies against the arms: those of the two directions from behind come from the stretched pose (`arms`, moved by `by`).
+/** The same with the mouth wide open, as it breathes fire or a beam. */
+const BREATHING = {
+  sheet: ATTACK,
+  rows: STRETCHED.rows.map((row, i) => ({
+    ...row,
+    parts: [
+      [{ sheet: SHOOTS, isHead: true, by: [-38, 11], keep: (x, y) => isIn(x, y, 53, 65, 62, 75) }],
+      [{ sheet: SHOOTS, isHead: true, turn: -20, about: [81, 46], by: [-7, 11], keep: (x, y) => (x >= 83 && !(x <= 86 && y >= 59)) || (y <= 44 && x >= 73 + (y - 33) * 0.6) || (x >= 79 && y >= 55 && x <= 86 && y <= 59) }],
+      [{ sheet: SHOOTS, isHead: true, turn: -16, about: [89, 37], by: [7, 8], keep: (x, y) => x >= 90 || (x >= 78 && y <= 30) || (x >= 87 && y >= 40 && y <= 44) }],
+      [HEAD_FROM_BEHIND],
+      [],
+    ][i],
+  })),
+};
+// Idle's coil lies against the arms: those of the two directions from behind come from the stretched pose.
 const RAISED = {
   sheet: { anim: 'Idle', w: 80, h: 120, col: 0 },
   rows: [
@@ -72,14 +100,17 @@ const RAISED = {
       at: [20.5, 41],
       keep: (x, y) => y <= 25 || (y <= 32 && x >= 16) || isIn(x, y, 10, 32, 29, 36) || isIn(x, y, 10, 37, 25, 42) || (isIn(x, y, 18, 43, 29, 50) && !(y === 43 && x > 28)),
     },
-    { corner: [6, 6], at: [21.5, 44], keep: (x, y) => y <= 29 || isIn(x, y, 14, 30, 26, 45) || isIn(x, y, 27, 30, 31, 33), arms: { by: [-51, 9], keep: (x, y) => isIn(x, y, 77, 25, 81, 36) || isIn(x, y, 82, 28, 94, 36) } },
-    { corner: [17, 11], at: [22.5, 42], keep: (x, y) => y <= 23 || isIn(x, y, 17, 24, 28, 43), arms: { by: [-13, 9], keep: (x, y) => y >= 21 && y <= 32 && (x <= 28 || x >= 42) } },
+    { corner: [6, 6], at: [21.5, 44], keep: (x, y) => y <= 29 || isIn(x, y, 14, 30, 26, 45) || isIn(x, y, 27, 30, 31, 33), parts: [{ sheet: ATTACK, by: [-51, 9], keep: (x, y) => isIn(x, y, 77, 25, 81, 36) || isIn(x, y, 82, 28, 94, 36) }] },
+    { corner: [17, 11], at: [22.5, 42], keep: (x, y) => y <= 23 || isIn(x, y, 17, 24, 28, 43), parts: [{ sheet: ATTACK, by: [-13, 9], keep: (x, y) => y >= 21 && y <= 32 && (x <= 28 || x >= 42) }] },
   ],
 };
 
+/** The drawing's corner in a sheet's direction: [0, 0] but in Attack, where the cuts are counted from STRETCHED's. */
+const cornerOf = (sheet, row) => (sheet === ATTACK ? STRETCHED.rows[row].corner : [0, 0]);
+
 /** The inks of the kept pixels of one direction, by "x,y" from the drawing's corner. */
-function cutOut({ sheet, rows }, row, keep) {
-  const img = readPng(sheetFile(VERSIONS[0], sheet.anim)), [cx, cy] = rows[row].corner, pixels = new Map();
+function cutOut(sheet, row, [cx, cy], keep) {
+  const img = (sheet.img ||= readPng(sheetFile(VERSIONS[0], sheet.anim))), pixels = new Map();
   for (let y = cy; y < sheet.h; y++)
     for (let x = cx; x < sheet.w; x++) {
       const o = ((row * sheet.h + y) * img.width + sheet.col * sheet.w + x) * 4;
@@ -88,21 +119,61 @@ function cutOut({ sheet, rows }, row, keep) {
   return pixels;
 }
 
+const turnAbout = ([x, y], [cx, cy], deg) => {
+  const cos = Math.cos((deg * Math.PI) / 180), sin = Math.sin((deg * Math.PI) / 180);
+  return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+};
+
+/** Pixels turned about a point as pixel art: drawn 8 times as large with smooth edges (Scale2x three times), then each new pixel's middle looked up. */
+function turned(pixels, about, deg) {
+  const SIZE = 128, out = new Map();
+  let big = new Uint8Array(SIZE * SIZE), size = SIZE;
+  for (const [key, ink] of pixels) {
+    const [x, y] = key.split(',').map(Number);
+    big[y * SIZE + x] = ink;
+  }
+  for (; size < 8 * SIZE; size *= 2) {
+    const next = new Uint8Array(size * size * 4), at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : big[y * size + x]);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const ink = at(x, y), up = at(x, y - 1), right = at(x + 1, y), left = at(x - 1, y), down = at(x, y + 1), o = y * 4 * size + x * 2;
+        next[o] = left === up && left !== down && up !== right ? up : ink;
+        next[o + 1] = up === right && up !== left && right !== down ? right : ink;
+        next[o + 2 * size] = down === left && down !== right && left !== up ? left : ink;
+        next[o + 2 * size + 1] = right === down && right !== up && down !== left ? down : ink;
+      }
+    big = next;
+  }
+  for (let y = -SIZE; y < SIZE; y++)
+    for (let x = -SIZE; x < SIZE; x++) {
+      const [u, v] = turnAbout([x, y], about, -deg).map((c) => Math.floor((c + 0.5) * 8)), ink = u >= 0 && v >= 0 && u < size && v < size && big[v * size + u];
+      if (ink) out.set(`${x},${y}`, ink);
+    }
+  return out;
+}
+
+const marksOf = (sheet, row) => readMarkers((sheet.offsets ||= readPng(path.join(PUBLIC, `assets/sprites/0384/${sheet.anim}-Offsets.png`))), sheet.w, sheet.h, sheet.col, row);
+
 /** One direction's front part: its pixels [x, y, ink] from where the body leaves it, and the sheet's own marks of it (hands, head...). */
 function frontPart(source, row) {
-  const { corner, at, keep, arms } = source.rows[row], pixels = cutOut(source, row, keep);
-  if (arms) for (const [key, ink] of cutOut(STRETCHED, row, arms.keep)) pixels.set(key.split(',').map((v, i) => +v + arms.by[i]).join(), ink);
-  // a black line where the coil lay against it
+  const { corner, at, keep, parts = [] } = source.rows[row], pixels = cutOut(source.sheet, row, corner, keep), marks = marksOf(source.sheet, row);
+  for (const name in marks) marks[name] = [marks[name].x - corner[0], marks[name].y - corner[1]];
+  for (const { sheet, isHead, turn = 0, about = [0, 0], by = [0, 0], keep } of parts) {
+    const from = cornerOf(sheet, row), cut = cutOut(sheet, row, from, keep);
+    for (const [key, ink] of turn ? turned(cut, about, turn) : cut) pixels.set(key.split(',').map((v, i) => +v + by[i]).join(), ink);
+    const { head } = marksOf(sheet, row);
+    if (isHead) marks.head = turnAbout([head.x - from[0], head.y - from[1]], about, turn).map((v, i) => Math.round(v) + by[i]);
+  }
+  // a black line where something else lay against it
   for (const [key, ink] of [...pixels])
     if (ink !== PB_RQ_INK.line)
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const [x, y] = key.split(','), beside = `${+x + dx},${+y + dy}`;
         if (!pixels.has(beside)) pixels.set(beside, PB_RQ_INK.line);
       }
-  const { anim, w, h, col } = source.sheet, marks = readMarkers(readPng(path.join(PUBLIC, `assets/sprites/0384/${anim}-Offsets.png`)), w, h, col, row);
   return {
     pixels: [...pixels].map(([key, ink]) => [...key.split(',').map((v, i) => +v - Math.round(at[i])), ink]),
-    marks: ['head', 'lh', 'rh', 'center'].map((name) => [name, marks[name].x - corner[0] - Math.round(at[0]), marks[name].y - corner[1] - Math.round(at[1])]),
+    marks: ['head', 'lh', 'rh', 'center'].map((name) => [name, ...marks[name].map((v, i) => v - Math.round(at[i]))]),
   };
 }
 
@@ -117,7 +188,7 @@ const fronts = (source) =>
 // ---------- the frames ----------
 
 const ROOM = 256; // the picture a frame is drawn in, before it is cut to the size all frames need
-const FRONTS = [fronts(RAISED), fronts(STRETCHED)];
+const FRONTS = [fronts(RAISED), fronts(STRETCHED), fronts(BREATHING)];
 
 /** One moment of its flight: its inks (ROOM x ROOM, the body's middle at the centre), its marks and where a rider sits. */
 function drawFrame(row, phase) {
@@ -194,13 +265,13 @@ function writeSeats({ w, h, cols, seats }) {
   fs.writeFileSync(file, own.replace(next, `    "rayquaza:Fly": ${JSON.stringify(entry)},${text.includes('\r\n') ? '\r\n' : '\n'}${next}`));
 }
 
-/** The Front sheet: both fronts, and the palette. */
+/** The Front sheet: the three fronts, and the palette. */
 function drawFronts() {
   const frames = Array.from({ length: ROWS }, (_, row) =>
-    [0, 1, 2].map((frame) => {
+    [0, 1, 2, 3].map((frame) => {
       const inks = new Uint8Array(ROOM * ROOM), { pixels, marks } = FRONTS[frame]?.[row] || { pixels: [], marks: [] };
       for (const [x, y, ink] of pixels) inks[(ROOM / 2 + y) * ROOM + ROOM / 2 + x] = ink;
-      if (frame === 2) for (const ink of Object.values(PB_RQ_INK)) inks[(ROOM / 2 - 46) * ROOM + ROOM / 2 - 56 + 4 * ink] = ink; // 4 px apart, 4 px down
+      if (frame === 3) for (const ink of Object.values(PB_RQ_INK)) inks[(ROOM / 2 - 46) * ROOM + ROOM / 2 - 56 + 4 * ink] = ink; // 4 px apart, 4 px down
       return { inks, marks: marks.map(([mark, x, y]) => [mark, x + ROOM / 2, y + ROOM / 2]) };
     }),
   );

@@ -255,6 +255,13 @@ if (typeof Image !== 'undefined') {
 /** The trail's colours: a lime line, green under it. */
 const PB_DA_TRAIL = [[168, 255, 112], [60, 210, 80]];
 
+/**
+ * A Rayquaza that the battle draws live (engine patch 84-rayquaza-flight) gathers itself and shoots up as it is, its body following its
+ * head, to where the film dives from; there it goes over into the film, as both stand upright and the aura covers it. After the hit it
+ * comes out of it the same way, `out` frames into the pull-out, as the aura leaves it. fade: ticks from one to the other.
+ */
+const PB_DA_LIVE = { out: 19, fade: 5 };
+
 /** How long the trail takes to fade after the hit, in film frames. */
 const PB_DA_TRAIL_FADE = 34;
 
@@ -268,11 +275,17 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
   const rng = b.vrng;
   const k = user.scale; // battle units per film pixel: its pixels are its sprite's
   const at = Object.fromEntries(film.phases.map(([name, first]) => [name, { first }]));
-  const last = film.frames.length - 1, side = Math.sign(target.x - user.x) || 1;
-  const lerp = pbDaLerp;
+  const last = film.frames.length - 1, lerp = pbDaLerp, lim = b.bounds;
+  const isLive = pbRqIsLive(user), middle = isLive ? PB_RQ_LIFT * k : user.bodyH * 0.5; // its body's, above its feet
+  /** Where it dives from, for a dive to that side; and how far out of the arena that is. */
+  const topAt = (to) => target.x - to * k * (film.target[0] - film.frames[at.aura.first].centre[0]);
+  const outAt = (to) => Math.max(0, lim.minX - topAt(to), topAt(to) - lim.maxX);
+  let side = Math.sign(target.x - user.x) || 1;
+  if (isLive && outAt(-side) < outAt(side)) side = -side; // (it flies there itself: over the target, to dive back at it)
+  const goes = isLive ? Math.sign(topAt(side) - user.x) || side : side;
   /** Where the film's origin lands when its point (sx, sy) is put on the battle's (x, y). */
   const origin = (x, y, [sx, sy]) => ({ x: x - side * k * sx, y: y - k * sy });
-  const start = pbDaBody(user), home = origin(start.x, start.y, film.frames[0].centre), y0 = user.y;
+  const start = { x: user.x, y: user.y - user.z - middle }, home = origin(start.x, start.y, film.frames[0].centre), y0 = user.y;
   const toTarget = () => {
     const c = pbDaBody(target);
     return { ...origin(c.x, c.y, film.target), ground: target.y };
@@ -283,7 +296,9 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
   const top = film.frames[at.loop.first - 1].head, bottom = film.frames[0].head;
   /** The film's origin at frame i. */
   const originAt = (i) => {
-    const w = Math.min(1, Math.max(0, (film.frames[i].head - bottom) / (top - bottom)));
+    // (drawn live it is there as the film takes over: upright, the film's would slide)
+    const way = Math.min(1, Math.max(0, isLive ? (i - at.climb.first) / (at.aura.first - at.climb.first) : (film.frames[i].head - bottom) / (top - bottom)));
+    const w = isLive ? way * way * (3 - 2 * way) : way;
     return { x: lerp(home.x, aim.x, w), y: lerp(home.y, aim.y, w), ground: lerp(y0, aim.ground, w) };
   };
   const toBattle = (o, [px, py]) => ({ x: o.x + side * k * px, y: o.y + k * py });
@@ -340,7 +355,21 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
 
   user.scripted = true;
   user.face(Math.atan2(target.y - user.y, target.x - user.x));
+  if (isLive) user.play('Walk', { loop: true });
   b.sfx('dragon_charge', 0.9, user.x, 0.8);
+  /** Drawn live before and after the film: it turns to the side the film shows it from, then its head goes up. */
+  const live = (i) => {
+    const isOut = i >= at.pull.first + PB_DA_LIVE.out, step = 1 / PB_DA_LIVE.fade;
+    fade = isOut ? Math.max(0, fade - step) : i < at.aura.first ? 0 : Math.min(1, fade + step);
+    user.alpha = !isOut && fade === 1 ? 0 : 1; // (the film fades in and out over it: neither is ever seen through)
+    const up = isOut ? 1 : Math.min(1, Math.max(0, (i - at.climb.first) / 8));
+    if (!isOut || fade > 0) user.pbRqLed = (goes > 0 ? 0 : Math.PI) - (goes * up * Math.PI) / 2;
+    if (!isOut) return;
+    user.face(Math.atan2(target.y - user.y, target.x - user.x));
+    if (user.pbRq) return;
+    user.play('Idle', { loop: true });
+    pbRqStep(user); // (at once: it has not been in sight, and would show the sheet for a tick)
+  };
   for (let t = 0; ; t++) {
     const i = Math.floor((t * 1000) / 60 / film.ms);
     if (i > last) break;
@@ -373,8 +402,8 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
       }
     }
     frame = i;
-    fade = Math.min(1, (t + 1) / 6); // its sprite fades into the film
-    user.alpha = 1 - fade;
+    if (isLive) live(i);
+    else (fade = Math.min(1, (t + 1) / 6)), (user.alpha = 1 - fade); // its sprite fades into the film
     if (!hit) {
       // until the dive the meeting point follows the target, smoothly
       const next = toTarget();
@@ -382,10 +411,12 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
     }
     if (i >= at.dive.first && i < film.hit) b.dimT = 0.3;
     // its place in the battle follows the film's body, for the camera, its HP bar and whoever aims at it
-    const o = originAt(i), c = toBattle(o, film.frames[i].centre), lim = b.bounds;
+    // (live between two of its frames too: they are 30 ms apart)
+    const now = isLive && user.alpha ? Math.min(last, (t * 1000) / 60 / film.ms) : i, [c0, c1] = [film.frames[i].centre, film.frames[Math.ceil(now)].centre];
+    const o = originAt(now), c = toBattle(o, [lerp(c0[0], c1[0], now - i), lerp(c0[1], c1[1], now - i)]);
     user.x = Math.min(lim.maxX, Math.max(lim.minX, c.x));
     user.y = Math.min(lim.maxY, Math.max(lim.minY, o.ground));
-    user.z = Math.max(0, user.y - c.y - user.bodyH * 0.5);
+    user.z = Math.max(0, user.y - c.y - middle);
     // the camera keeps it, where it started and the target in view, eased
     const pts = [start, pbDaBody(target), c];
     for (const key of ['body', 'blast']) {
@@ -401,10 +432,9 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
 
   // back to its sprite: the film's last frame fades into it, looking at the target
   user.face(Math.atan2(target.y - user.y, target.x - user.x));
-  user.play('Idle', { loop: true });
+  if (!isLive) user.play('Idle', { loop: true });
   for (let t = 0; t < 8; t++) {
-    fade = 1 - (t + 1) / 8;
-    user.alpha = 1 - fade;
+    if (!isLive) (fade = 1 - (t + 1) / 8), (user.alpha = 1 - fade);
     yield;
   }
   sky.dead = blast.dead = true;
