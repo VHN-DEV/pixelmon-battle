@@ -31,6 +31,7 @@ const ENGINE = {
   pbFarOn: (one) => one.range[1],
   pbSprint: () => null, // (80-lively-pace: no chases here)
   pbRunsTo: () => null,
+  pbFliesTo: () => null, // (31-flight)
   pbRunsToGather: () => false, // (83-gather-power)
   pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
 };

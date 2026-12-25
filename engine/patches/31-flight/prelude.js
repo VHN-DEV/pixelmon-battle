@@ -151,12 +151,15 @@ function pbFly(fighter, moving) {
     fighter.ensure('Hover', { loop: true, speed: moving ? 1.2 : 0.8 });
     return;
   }
-  const at = (fighter.pbWings || 0) % PB_FLIGHT_STAGES[3];
+  const { pbAir: air, pbWings = 0, pbLift = 0 } = fighter;
+  const clock = pbWings % PB_FLIGHT_STAGES[3];
+  const at = air ? pbWingsByClimb(air.vz, clock) : clock;
   const stage = PB_FLIGHT_STAGES.findIndex((end) => at < end);
   const from = PB_FLIGHT_STAGES[stage - 1] || 0;
   const gliding = stage % 2 === 1;
   const lift = ((at - from) / (PB_FLIGHT_STAGES[stage] - from)) * 2 - 1;
-  fighter.pbLift = gliding ? -lift : lift;
+  const rises = gliding ? -lift : lift;
+  fighter.pbLift = air ? pbLift + (rises - pbLift) * 0.15 : rises; // (eased: a climb goes from beats straight to beats)
   fighter.pbWings = at + (gliding && !moving ? 2 : 1) / pbBeatTicks(fighter);
 
   const frame = gliding ? beat[beat.length - 1] : beat[Math.floor((at % 1) * beat.length)];
@@ -167,6 +170,7 @@ function pbFly(fighter, moving) {
 
 /** @returns {number} px above or below the height it cruises at */
 function pbBob(fighter) {
+  if (fighter.pbAir && (fighter.action || !pbByDex(PB_WINGBEATS, fighter.sp.dex))) return 0; // (its way of flying does it: movement.js)
   if (fighter.action || !pbByDex(PB_WINGBEATS, fighter.sp.dex)) return Math.sin(fighter.b.frame * 0.2 + fighter.side) * PB_FLIGHT_LIFT;
   return (fighter.pbLift || 0) * Math.max(PB_FLIGHT_LIFT, fighter.bodyH * PB_FLIGHT_LIFT_OF_BODY);
 }

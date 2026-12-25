@@ -13,8 +13,33 @@ module.exports = [
   // How high; and the shadow on the ground below, which the engine all but loses at that height: without it one in the air seems to stand
   {
     find: '(this.hoverTarget??this.alt9??15)+Math.sin(s.frame*.2+this.side)*1.4',
-    replace: '(this.hoverTarget??this.alt9??pbFlightHeight(this))+pbBob(this)',
+    replace: '(this.hoverTarget??this.alt9??this.pbAir?.z??pbFlightHeight(this))+pbBob(this)',
   },
+  // The way it moves through the air (movement.js): where the engine steps the ones it leads, once a tick for all, and in a move
+  { find: 'P=p*x,z=g*x,', replace: '[P,z]=pbFlightPath(e,a,s,p*x,g*x),' },
+  { find: 'physics(e=1){let s=this.b;', replace: 'physics(e=1){let s=this.b;(this.flies||this.spec.hover)&&pbFlightStep(this,e);' },
+  {
+    find: 'this.castDrift&&!this.fainted&&e9t(e,this),',
+    replace: 'this.pbAir?pbFliesOn(e,this):this.castDrift&&!this.fainted&&e9t(e,this),',
+  },
+  // ... how high one that floats is
+  {
+    find: '(this.hoverZ??this.spec.hover)+Math.sin(s.frame*.05+this.side)*4',
+    replace: '(this.hoverZ??this.pbAir?.z??this.spec.hover)+(this.pbAir?0:Math.sin(s.frame*.05+this.side)*4)',
+  },
+  // ... the ring its wings press into the floor, only from low down
+  {
+    find: 's.tick%22===0&&Math.hypot(this.mvx,this.mvy)>.5',
+    replace: 's.tick%22===0&&this.z<pbFlightHeight(this)*1.4&&Math.hypot(this.mvx,this.mvy)>.5',
+  },
+  // ... where one the player steers looks
+  {
+    find: 'm&&!m.hidden&&e.face(m0(e.ang,j(e.x,e.y,m.x,m.y),.22))',
+    replace: 'm&&!m.hidden&&e.face(m0(e.ang,pbFliesTo(e)??j(e.x,e.y,m.x,m.y),.22))',
+  },
+  // ... and how its body leans
+  { find: 'let t=this.anim_(this.anim),n=null,l=0,o=1;', replace: 'pbLeanInto(this,e);let t=this.anim_(this.anim),n=null,l=0,o=1;' },
+  { find: 'r&&WCa(e,this,this.b.frame),i&&e.restore()}}', replace: 'r&&WCa(e,this,this.b.frame),i&&e.restore(),pbLeanOut(this,e)}}' },
   {
     find: 'let s=(6+3*this.sp.shadowSize)*this.scale,t=1-Math.min(.6,this.z/40);',
     replace: 'let s=(6+3*this.sp.shadowSize)*this.scale,t=pbShadowShare(this);',
