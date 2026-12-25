@@ -1,6 +1,6 @@
 # Kế hoạch: mỗi Pokémon bay theo cách của nó
 
-Lập ngày 25/12/2026, đã duyệt cùng ngày. **Đã làm cả mười bước** (đủ mười bảy kiểu, các tình huống và chế độ chơi ở mục 7, nét riêng ở mục 5 và mười hai loài ở mục 6). Còn một chỗ chưa đạt: nhóm A thắng ít hơn trước khoảng 6 điểm (mục 9). Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
+Lập ngày 25/12/2026, đã duyệt cùng ngày. **Đã làm cả mười bước** (đủ mười bảy kiểu, các tình huống và chế độ chơi ở mục 7, nét riêng ở mục 5 và mười hai loài ở mục 6). Kết quả đo ở mục 9. Nối tiếp [bay-luon.md](bay-luon.md): file đó chốt *con nào* bay hay lơ lửng, file này chốt *bay như thế nào*.
 
 Phạm vi: 221 loài (286 dạng) ở trên không từ trước, và 12 loài từng bị xếp đi bộ mà đáng lẽ phải ở trên không (mục 6).
 
@@ -205,7 +205,7 @@ Mỗi bước là một commit, có kiểm tra và ảnh trước sau.
 | Kiểm | Trước | Nay | Đạt? |
 |---|---|---|---|
 | Tỉ lệ thắng, mười bảy kiểu chia đều | 49,4% | 48,6% (lệch −0,8 ± 2,7 điểm) | Đạt |
-| Tỉ lệ thắng riêng nhóm A, 244 trận của hai lượt | 42,6% | 36,3% (lệch −6,4 ± 2,9 điểm) | **Chưa đạt** |
+| Tỉ lệ thắng riêng nhóm A, 244 trận của hai lượt | 42,6% | 42,2% sau khi sửa (lệch −0,4 ± 2,8 điểm); trước khi sửa 36,3% | Đạt |
 | Tỉ lệ thắng các nhóm còn lại, 190 trận | 51,8% | 51,1% | Đạt |
 | Độ dài trận | 43,9 giây | 44,9 giây (+2%) | Đạt |
 | Đòn trúng con bay | 80,3% (đòn xa), 76,3% (cận chiến) | 77,9%, 74,9% | Đạt |
@@ -213,7 +213,7 @@ Mỗi bước là một commit, có kiểm tra và ảnh trước sau.
 | Nhóm A treo im, trừ chim thần | 6 đến 13% | dưới 0,5% | Đạt |
 | Thời gian vẽ một khung, Salamence đấu Volcarona, trên máy tính | 14,6 ms | 14,9 ms | Đạt trên máy tính; chưa đo trên điện thoại thật |
 
-Nhóm A yếu đi vì hai chuyện nhỏ cộng lại: mỗi phút nó trúng ít hơn 2,6%, còn đối thủ ra đòn nhiều hơn 4%. Chưa rõ do vòng lượn, độ cao hay đoạn trôi khi ra chiêu. Cách sửa đã chốt ở mục 10: thu nhỏ đường lượn, không đụng sát thương.
+Trước khi sửa, nhóm A thắng ít hơn 6,4 ± 2,9 điểm vì nó mải lượn vòng: cần lùi ra hay áp vào vẫn lượn, và chỉ rời vòng khi đòn đã sẵn sàng nên mất thời gian quay đầu. Nay nó rời vòng 20 tick (1/3 giây) trước khi ra đòn, và khi cần tiến hay lùi thì lượn ít đi tới 70% (`pbPathInCurves` trong `31-flight/movement.js`). Sát thương, tốc độ và tầm đánh không đổi. Đo thêm riêng tám loài kiểu phản lực, 64 trận: lệch +9 ± 6,5 điểm. Các dòng còn lại của bảng đo trước khi sửa; riêng phần bay về phía mình nhìn và treo im của nhóm A đã đo lại, không đổi.
 
 ## 10. Rủi ro và chỗ chưa chắc
 

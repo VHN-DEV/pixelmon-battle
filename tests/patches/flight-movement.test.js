@@ -118,6 +118,21 @@ test('one with wings always flies on, the way it looks, and leans into its turns
   }
 });
 
+test('one with wings draws off when it wants to, instead of going round all the same', () => {
+  const f = flier('0373'); // Salamence
+  fly(f, 90);
+  const gap = () => Math.hypot(f.opp.x - f.x, f.opp.y - f.y),
+    before = gap();
+  for (let i = 0; i < 60; i++) {
+    f.b.tick++;
+    const away = Math.atan2(f.y - f.opp.y, f.x - f.opp.x);
+    [f.mvx, f.mvy] = E.pbFlightPath(f.b, f, f.opp, Math.cos(away) * WALKS, Math.sin(away) * WALKS);
+    Object.assign(f, { x: f.x + f.mvx, y: f.y + f.mvy });
+    E.pbFlightStep(f, 1);
+  }
+  assert.ok(gap() - before > 60 * WALKS * 0.8, `${gap() - before} px off`);
+});
+
 test('a legendary bird stands in the air 2 s of every 7, looking at its foe, then sweeps on', () => {
   const slow = speeds(tracks.greatBird).filter((speed) => speed < 0.6).length / tracks.greatBird.length;
   assert.ok(slow > 0.1 && slow < 0.35, `it stands ${slow.toFixed(2)} of the time`);
