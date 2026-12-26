@@ -642,4 +642,10 @@ module.exports = [
     prelude: ['body.js', 'flight.js'].map((file) => fileOf('84-rayquaza-flight', file)),
     edits: require('./84-rayquaza-flight/edits'),
   },
+  {
+    name: '85-beam-tails',
+    summary: 'What is left of a beam that is over fades at the mouth of the Pokémon that fired it, also when that one is thrown back or walks off, where it stood behind in the arena.',
+    prelude: [fileOf('85-beam-tails', 'prelude.js')],
+    edits: require('./85-beam-tails/edits'),
+  },
 ];
