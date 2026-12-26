@@ -97,7 +97,7 @@ test('the grass opens to the pool once a side has lost half its team, and at onc
   const [three, upright, one] = await play(
     { mons: [['charizard', 'snorlax', 'lapras'], ['machamp', 'gyarados', 'venusaur']], frozen: true },
     { mons: [['pikachu', 'snorlax'], ['gyarados', 'machamp']], upright: true },
-    { mons: [['charizard'], ['blastoise']] },
+    { mons: [['charizard'], ['groudon']] }, // (it makes land wherever there is water under it, also where there is none)
   );
   for (const [found, isOne] of [[three], [upright], [one, true]]) {
     const what = JSON.stringify(found);

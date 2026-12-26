@@ -469,9 +469,9 @@ class BattleField {
     state.landAt = this.b.tick + LAND_MAKING_EVERY_TICKS;
     const radius = f.radius * RULES.landMakerRadiusOfBody * (/PRIMAL/i.test(f.name || '') ? RULES.primalLandMakerScale : 1);
     const ahead = { x: f.x + (f.mvx || 0) * 8, y: f.y + (f.mvy || 0) * 8 };
-    const box = unionBox(this.grid.change(f.x, f.y, radius, 'magma'), this.grid.change(ahead.x, ahead.y, radius, 'magma'));
-    if (!box) return;
-    this.markDirty(box);
+    const boxes = [f, ahead].map(({ x, y }) => this.grid.change(x, y, radius, 'magma')).filter(Boolean);   // (null where there was no water)
+    if (!boxes.length) return;
+    for (const box of boxes) this.markDirty(box);
     this.steam(ahead.x, ahead.y, radius, 4);
     this.sound('steam', 'steam', 0.5, f.x);
   }
