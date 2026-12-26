@@ -176,13 +176,13 @@ function pbRises(b, f, foe, plan) {
   return { move: plan.move };
 }
 
-/** Where it looks: at its foe; where it runs, as it runs away (80-lively-pace); or about where that one went down, while it has lost sight
- *  of it; as it comes up it turns round to it. */
+/** Where it looks: at its foe; where the player steers it, or it runs, as it runs away (80-lively-pace); or about where that one went down,
+ *  while it has lost sight of it; as it comes up it turns round to it. */
 function pbWatches(b, f, foe, line) {
   const { ai } = f,
     { follows, followsForPlayer, wide, every, turns, startles } = PB_LOST;
   if (!b.pbIsDiving?.(foe)) {
-    f.face(m0(f.ang, pbRunsTo(b, f) ?? pbFliesTo(f) ?? line, ai.pbLost ? startles : 0.22));
+    f.face(m0(f.ang, pbSteersTo(b, f) ?? pbRunsTo(b, f) ?? pbFliesTo(f) ?? line, ai.pbLost ? startles : 0.22));
     if (ai.pbLost) ai.pbLost = Math.cos(f.ang - line) > 0.95 ? null : { ...ai.pbLost, foe: null };
     return;
   }
@@ -211,7 +211,8 @@ function pbLooksAbout(b, f, foe) {
 
 /** A move begins: whoever still looks elsewhere turns to its foe first, if it can see that one. */
 function pbTurnsTo(f, move) {
-  const { b, ai, opp } = f;
-  if ((!ai?.pbLost && !f.pbAir && pbRunsTo(b, f) === null) || !opp || (b.pbIsDiving?.(opp) && !b.pbFindsDivers(move, opp))) return;
+  const { b, ai, opp } = f,
+    looksElsewhere = ai?.pbLost || f.pbAir || (pbSteersTo(b, f) ?? pbRunsTo(b, f)) !== null;
+  if (!looksElsewhere || !opp || (b.pbIsDiving?.(opp) && !b.pbFindsDivers(move, opp))) return;
   f.face(Math.atan2(opp.y - f.y, opp.x - f.x));
 }

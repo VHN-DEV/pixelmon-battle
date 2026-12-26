@@ -6,7 +6,9 @@
 //            count as before, and a dash stays faster than any run;
 //   chases   now and then, when one keeps away (its way of fighting: 77-ways-of-fighting) and the other does not, both run for it at full
 //            speed, dust at their heels, and hold their attacks for a moment: the one behind strikes as it catches up, the other turns
-//            round to strike when its turn has come (pbSprint). The computer's run after the player's as well when that one gets away;
+//            round to strike when its turn has come (pbSprint). The computer's run after the player's as well when that one gets away.
+//            Not before the two have struck each other: one that runs off right after it has come out seems to flee from the battle;
+//   looks    one the player steers looks where it goes, and at its foe as it stands or strikes (pbSteersTo): it walked backwards;
 // Battles last as long as before (measured: docs/battle/may-danh-thong-minh.md, 5), so the HP stays as it is.
 
 const PB_PACE = {
@@ -74,12 +76,13 @@ function pbSprint(b, f, foe, gap, keepsAway) {
     { gap: apart, chance, catches, hunts, flees, fastest } = PB_CHASE,
     line = Math.atan2(foe.y - f.y, foe.x - f.x),
     gathers = pbRunsToGather(b, f), // (83-gather-power: it runs whenever it can)
+    hasBegun = f.lastHitBy === foe || foe.lastHitBy === f,
     isOut = !ai.pbChase || b.tick >= ai.pbChase.until || ai.pbChase.foe !== foe;
   if (pbIsTold(b, f)) return null;
   if (isOut) {
     const isRested = b.tick >= (ai.pbChase?.rested || 0) && b.tick >= (foe.ai?.pbChase?.rested || 0);
     if (foe.action || f.underground || foe.underground || gap > apart[1]) return null;
-    if (!gathers && (!isRested || gap < apart[0] || pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance))) return null;
+    if (!gathers && (!isRested || !hasBegun || gap < apart[0] || pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance))) return null;
     pbStartChase(b, f, foe, keepsAway);
   }
   const chase = ai.pbChase;
@@ -101,6 +104,12 @@ function pbSprint(b, f, foe, gap, keepsAway) {
 function pbRunsTo(b, f) {
   const chase = f.ai?.pbChase;
   return chase?.flees && b.tick <= chase.ran + 1 ? chase.heads : null;
+}
+
+/** The direction in which the player steers it, and in which it looks; null while they let go of the stick, while it sleeps, and on Auto. */
+function pbSteersTo(b, f) {
+  const seat = xGa(b, f);
+  return seat?.manual && !seat.bot && seat.dir && f.status !== 'slp' ? ((seat.dir - 1) * Math.PI) / 4 : null;
 }
 
 /** Dust at the heels of one that runs on the ground at `speed` px a tick. */

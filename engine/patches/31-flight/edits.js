@@ -35,7 +35,7 @@ module.exports = [
   // ... where one the player steers looks
   {
     find: 'm&&!m.hidden&&e.face(m0(e.ang,j(e.x,e.y,m.x,m.y),.22))',
-    replace: 'm&&!m.hidden&&e.face(m0(e.ang,pbFliesTo(e)??j(e.x,e.y,m.x,m.y),.22))',
+    replace: 'm&&!m.hidden&&e.face(m0(e.ang,pbSteersTo(a,e)??pbFliesTo(e)??j(e.x,e.y,m.x,m.y),.22))',
   },
   // ... and what it does while they let go of the stick
   { find: 'd=i?i[1]*f:0,y=c-e.mvx', replace: 'd=i?i[1]*f:0;i||([c,d]=pbIdlesOver(e,f));let y=c-e.mvx' },

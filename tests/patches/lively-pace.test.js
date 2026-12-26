@@ -17,10 +17,10 @@ const ENGINE = {
   PB_KEEPS_AWAY: new Set(['kite', 'dart', 'away']),
   Q0: (...dust) => dusts.push(dust),
 };
-const NAMES = 'PB_PACE, PB_CHASE, pbLegsAt, pbSprint, pbRunsTo, pbRunDust';
+const NAMES = 'PB_PACE, PB_CHASE, pbLegsAt, pbSprint, pbRunsTo, pbSteersTo, pbRunDust';
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
-/** Two of the computer's `gap` apart, the first with one way of fighting, the second with another. */
+/** Two of the computer's `gap` apart in the midst of a battle, the first with one way of fighting, the second with another. */
 function pair(way, itsWay, gap = 120) {
   const b = { rk: {}, tick: 1000, rng: { chance: () => true, int: (least) => least } },
     one = (x, name) => ({
@@ -34,7 +34,7 @@ function pair(way, itsWay, gap = 120) {
       ai: { nextAttack: 1000, plan: {}, pbWay: { way: { name } } },
     }),
     [f, foe] = [one(0, way), one(gap, itsWay)];
-  Object.assign(f, { opp: foe });
+  Object.assign(f, { opp: foe, lastHitBy: foe });
   Object.assign(foe, { opp: f });
   f.ai.pbWay.foe = foe;
   foe.ai.pbWay.foe = f;
@@ -81,6 +81,23 @@ test('there is no chase between two that keep away, two that do not, or too near
   const busy = pair('press', 'kite');
   busy.foe.action = {};
   assert.equal(busy.steps(busy.f), null);
+});
+
+test('nobody runs off before the two have struck each other', () => {
+  const { f, foe, steps } = pair('press', 'kite');
+  f.lastHitBy = null;
+  assert.deepEqual([steps(f), steps(foe)], [null, null]);
+  foe.lastHitBy = f;
+  assert.ok(steps(foe), 'whichever of them was struck');
+});
+
+test('one the player steers looks where it goes, else at its foe', () => {
+  const { b, f } = pair('press', 'kite'),
+    looks = (seat, status) => E.pbSteersTo(b, Object.assign(f, { seat, status }));
+  assert.equal(looks({ manual: true, dir: 1 }), 0);
+  assert.equal(looks({ manual: true, dir: 5 }), Math.PI);
+  for (const [seat, status] of [[{ manual: true, dir: 0 }], [{ manual: false, dir: 5 }], [{ manual: true, dir: 5 }, 'slp']])
+    assert.equal(looks(seat, status), null, JSON.stringify([seat, status]));
 });
 
 test('the one behind strikes as it catches up; the other turns round once its turn has come', () => {
