@@ -263,13 +263,13 @@ async function swimmingStage(at = {}) {
   return { pool, barrel, user, foe };
 }
 
-test('one under the water is far faster than afloat, and never leaves the deep water nor comes up under a platform', async () => {
+test('one under the water is faster than afloat, not too fast to be seen, and never leaves the deep water nor comes up under a platform', async () => {
   const { roomBeside } = await load('pool-plan.js'), { GROUND } = await load('field-grid.js'), gone = { afloat: 0, under: 0 };
   for (const way of ['afloat', 'under']) {
     const { pool, user } = await swimmingStage({ x: 420, y: 560 });
     for (let tick = 0; tick < 24; tick++) { Object.assign(user, { mvx: 1, mvy: 0 }); const from = user.x; pool.swimmers.swim(user, way === 'under', true); gone[way] += user.x - from; }
   }
-  assert.ok(gone.under > 4 * gone.afloat && gone.under > 100, JSON.stringify(gone));
+  assert.ok(gone.under > 1.5 * gone.afloat && gone.under < 24 * 3, JSON.stringify(gone));
   // steered straight at everything, for a long time
   const { pool, user } = await swimmingStage();
   for (let tick = 0; tick < 1500; tick++) {
@@ -286,7 +286,7 @@ test('a blow of the body by a diver: round the foe\'s platform under the water, 
   let under = 0, struckAt = null;
   function* blow() { struckAt = { x: user.x, y: user.y, lift: user.vz, under: user.underground }; yield; }
   for (const step of runOnPool(pool, { name: 'Waterfall', cat: 'phys' }, user, foe, blow)) { under += user.underground ? 1 : 0; assert.strictEqual(step, undefined); }
-  assert.ok(under > 5 && under < 50, `${under} ticks under the water`);
+  assert.ok(under > 5 && under <= 60, `${under} ticks under the water`);
   assert.ok(struckAt.lift > 3 && !struckAt.under && Math.hypot(struckAt.x - from.x, struckAt.y - from.y) > 60);
   assert.ok(deepAt(pool.plan, struckAt.x, struckAt.y) < 0 && roomBeside(barrel, struckAt.x, struckAt.y) < 40, 'beside the platform');
   // and back into the water, on over the platform

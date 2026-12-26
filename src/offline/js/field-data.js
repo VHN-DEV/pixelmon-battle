@@ -78,7 +78,7 @@ export const FIELD_RULES = {
   diveMaxTicks: 110,
   roamDiveChance: 1 / 150,      // a swimmer ready to dive does so with no attack coming, this likely a tick (2.5 s on average)
   roamDiveTicks: 150,           // and swims under the water this long, unless it uses a move
-  ambushPace: 2.2,              // one on its way round its foe under the water: this many times as fast as it walks
+  ambushPace: 1.8,              // one on its way round its foe under the water: this many times as fast as it walks
   ambushRunPx: 60,              // on land it does so where deep water is this near
   hunterRunPx: 200,             // one that hunts from below (Lugia) flies there from this far
   ambushRoomPx: 38,             // a giant wants this much deep water round it there, at most

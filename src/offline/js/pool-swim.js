@@ -1,5 +1,6 @@
-// How those that swim and dive get about on the water arena, after the Pokémon Arena 2D trailer (Big Kid Nation): afloat they are fast,
-// and under the water they shoot through it, gathering way and gliding round the platforms. A blow of the body begins down there: a dark
+// How those that swim and dive get about on the water arena, after the Pokémon Arena 2D trailer (Big Kid Nation): afloat they are
+// a little faster than on foot, under the water more than twice as fast, gathering way and gliding round the platforms, never so fast that
+// the eye loses them. A blow of the body begins down there: a dark
 // shape races round the foe, bursts out of the water beside it, and strikes; and one with no legs to stand on does not stay on the
 // platform it came down on: it leaps on over it, back into the water.
 // Used by pool.js; field.js decides who dives of its own accord, or under an attack, and brings a leap down where this says.
@@ -8,16 +9,16 @@ import { GROUND } from '/offline/js/field-grid.js';
 import { deepAt, roomBeside } from '/offline/js/pool-plan.js';
 
 /** How many times its walking step one swims, afloat and under the water, and how fast it gathers way and loses it again, a tick. */
-const SWIM = { afloat: 2, under: 9, ease: 0.16 };
+const SWIM = { afloat: 1.2, under: 2.6, ease: 0.16 };
 /** One under the water that is not going anywhere (its steps under `idle`, px a tick), has not just been struck and is not on its way round it (engine patch 77, ambush.js), circles its foe this fast, px a tick. */
-const CIRCLING = { idle: 0.5, speed: 8 };
+const CIRCLING = { idle: 0.5, speed: 3.5 };
 /** A diver stays where the water is this deep, px from the shore: in less it would come up (field-data.js: diveMinDepthPx). */
 const DIVER_DEPTH = 16;
 /** One that lives in the water keeps this far off the platforms, px for each px of its radius and at most. */
 const KEEP_OFF = { perRadius: 0.6, most: 38 };
 /** The run up to a blow: how fast at most and at first, and faster each tick, px a tick; how long at most, ticks; how far round the foe it
  *  comes out, radians, the first way with room; how far from the platform the foe is on, or from the foe's body, px over its own reach. */
-const STRIKE = { speed: 12, first: 3, gathers: 1.2, longest: 48, ways: [1.7, 1.2, 2.3, -1.7, 0.7, -1.2, 0.2], beside: 10, besideFoe: 30, arrived: 10 };
+const STRIKE = { speed: 7, first: 2, gathers: 0.6, longest: 60, ways: [1.7, 1.2, 2.3, -1.7, 0.7, -1.2, 0.2], beside: 10, besideFoe: 30, arrived: 10 };
 /** It bursts out of the water this fast upwards, px a tick. */
 const BURST_LIFT = 4.2;
 /** The leap back into the water: as far as this, px, to water this deep, and this far past its edge, px over its own radius. */
@@ -51,7 +52,7 @@ export class PoolSwimmers {
 
   /** For the way round a foe (field.js): how many times as far as its step one gets under the water, how soon it has to slow down, and how near it gets to a place, px. */
   get pace() {
-    return { times: SWIM.under, brakes: 1 / SWIM.ease, near: 22 };
+    return { times: SWIM.under, brakes: 1 / SWIM.ease, near: 12 };
   }
 
   /** Whether the platforms leave one room at a point, and some more to glide past them. */

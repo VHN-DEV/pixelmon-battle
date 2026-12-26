@@ -11,7 +11,7 @@ import { BelowView } from '/offline/js/field-below-view.js';
 
 /** One goes down after its foe when that one has been under for so many ticks, this likely; both down, they stay so long, at least and at most, and so long more until a move is over;
  *  then nobody goes down after another for so long. */
-const TIMES = { notices: 20, follows: 0.65, least: 480, most: 720, late: 150, again: 600 };
+const TIMES = { notices: 20, follows: 0.65, least: 300, most: 420, late: 150, again: 600 };
 /** How far one that a blow has thrown on the rocks looks for deep water, px, and how fast it slides back into it, px a tick. */
 const BACK = { reach: 240, speed: 4 };
 /** They leap out of the water this fast upwards, px a tick. */
