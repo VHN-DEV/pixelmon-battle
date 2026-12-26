@@ -10,8 +10,7 @@
 //
 // Between the sides the clock counts down the time the battle has left (pbHeadClock).
 //
-// Where the page shows your team itself, in a column over the arena (battle.pbCovered, patch 26), the header leaves your team out. Where
-// each side of it ends is in battle.pbHeadEnds, for the page to put its own things under it.
+// Where each side of it ends is in battle.pbHeadEnds, for the page to put its own things under it.
 //
 // It is laid out in the px of a one-on-one battle; the panels of battles with more fighters are the same, smaller, under each other. The
 // right side is drawn mirrored (pbHeadText turns the letters back). It changes nothing in the battle and throws no dice.
@@ -347,9 +346,6 @@ const pbHeadColumn = (margin, scale) =>
 /** How far in from the sides of the canvas the panels stand: further where the screen has a notch there (battle.pbCovered.notch). */
 const pbHeadMargin = (battle) => PB_HEAD.margin + (battle.pbCovered?.notch || 0);
 
-/** Whether the page shows the team of the fighter in this place itself: yours, whose place is the first (0). */
-const pbIsTeamOnPage = (battle, place) => place === 0 && !!battle.pbCovered;
-
 /** One side of a one-on-one battle's header. */
 function pbDrawHeaderSide(ctx, battle, fighter) {
   const { top, height, team: row } = PB_HEAD,
@@ -361,7 +357,7 @@ function pbDrawHeaderSide(ctx, battle, fighter) {
   pbHeadOnSide(ctx, side, margin, () => {
     ctx.translate(0, top);
     pbHeadPanel(ctx, battle, fighter, color, battle.callouts?.[side], pbHeadColumn(margin, 1));
-    if (battle.teamMode && team && !pbIsTeamOnPage(battle, side)) {
+    if (battle.teamMode && team) {
       pbHeadTeam(ctx, battle, team, 0, height + row.below, row);
       foot += row.below + row.radius;
     }
@@ -402,7 +398,7 @@ function pbDrawHeaderTeams(ctx, battle) {
         hasLines = !F0.landscape && !isShared && places.length > 1;
       let x = 0,
         y = pbHeadFoot(places.length) + row.below - between;
-      for (const team of (isShared ? places.slice(0, 1) : places).filter(({ rkWild, fi }) => !rkWild && !pbIsTeamOnPage(battle, fi))) {
+      for (const team of (isShared ? places.slice(0, 1) : places).filter(({ rkWild }) => !rkWild)) {
         const mons = (isShared ? seats[team.fi].list : team.mons).filter(Boolean),
           end = pbHeadTeam(ctx, battle, { ...team, mons }, x, y, row);
         foot = y + row.radius;
