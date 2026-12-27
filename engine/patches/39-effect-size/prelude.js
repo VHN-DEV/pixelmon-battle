@@ -83,7 +83,8 @@ function pbSpaceThings(battle, isGlance) {
     things.push([battle, PB_SPACE_LENGTHS.battle]);
     for (const name of ['bounds', 'cam', 'camWide', 'impact']) if (battle[name]) things.push([battle[name], PB_SPACE_LENGTHS[name]]);
   }
-  for (const beam of battle.beams) things.push([beam, PB_SPACE_LENGTHS.beam]);
+  // (a beam that is over has left the battle's list, but its picture still fades: patch 85 holds it)
+  for (const beam of new Set([...battle.beams, ...(battle.pbBeamTails?.keys() || [])])) things.push([beam, PB_SPACE_LENGTHS.beam]);
   // (drawing on Royale's island, those far off are null)
   for (const f of battle.fighters) if (f) things.push([f, isGlance ? PB_BODY_LENGTHS : PB_SPACE_LENGTHS.fighter]);
   return things;

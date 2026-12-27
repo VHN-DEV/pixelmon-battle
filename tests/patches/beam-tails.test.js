@@ -42,7 +42,7 @@ test('it is not followed for ever, nor across the arena', () => {
   const blinks = firing();
   blinks.beam.alive = false;
   assert.deepEqual(blinks.next(FADES.jump + 1, 0), [108, 36]);
-  assert.equal(blinks.b.pbBeamTails.size, 0);
+  assert.deepEqual(blinks.next(1, 0), [108, 36], 'nor from where it blinked to');
   const fades = firing();
   fades.beam.alive = false;
   for (let i = 0; i <= FADES.ticks; i++) fades.next(1, 0);

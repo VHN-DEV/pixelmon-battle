@@ -139,6 +139,15 @@ test('what a move makes comes out in arena lengths, and what it does to its foe 
   assert.deepEqual([made.hits[0][1], made.hits[1].slice(2)], [233.7, [20, 40, 'MISS']]);
 });
 
+test('a beam that is over is measured in the space like the others while its picture fades (patch 85)', () => {
+  const { battle } = battleOf(),
+    [firing, over] = [240, 300].map((x0) => ({ x0, y0: 90, len: 60 }));
+  battle.beams.push(firing);
+  battle.pbBeamTails = new Map([firing, over].map((beam) => [beam, {}]));
+  engine.pbInSpace(battle, 2, () => assert.deepEqual([firing.x0, over.x0, over.y0, over.len], [120, 150, 45, 30]));
+  assert.deepEqual([firing.x0, over.x0, over.y0, over.len], [240, 300, 90, 60]);
+});
+
 test("a drawing put round a visual's sees the arena from outside the move, the move's space from inside, and scales it once", () => {
   const { battle, made } = battleOf(),
     [user] = battle.fighters,
