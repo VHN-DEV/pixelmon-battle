@@ -756,10 +756,15 @@ function pbWaterSplash(ctx, x, y, angle, size, palette, alpha, t) {
  * A jet under pressure (Hydro Pump, Hydro Cannon): a column of water twisting as it rushes, white at its heart, foam boiling off its
  * edges, bursting where it strikes.
  * @param {ReturnType<typeof pbWaterPath>} line
+ * @param {number} space  how many times as wide as `line` its user's effects are (patch 39)
  */
-function pbWaterJet(ctx, line, palette, alpha, t) {
-  // It leaves the mouth narrow, and the widest ones are drawn a little slimmer than the engine's, which hid both Pokémon.
-  for (const point of line) point.r = (point.r > 10 ? 10 + (point.r - 10) * 0.45 : point.r) * Math.min(1, 0.42 + point.s / 70);
+function pbWaterJet(ctx, line, palette, alpha, t, space) {
+  // It leaves the mouth narrow, and the widest ones are drawn a little slimmer than the engine's, which hid both Pokémon. A giant's is
+  // no wider than its length allows, or it would be a blob up close.
+  for (const point of line) {
+    const r = Math.min(point.r * space, Math.max(point.r, line.long / 4));
+    point.r = (r > 10 ? 10 + (r - 10) * 0.45 : r) * Math.min(1, 0.42 + point.s / 70);
+  }
   line.widest = Math.max(...line.map((point) => point.r));
   const { long: length, cuts, widest } = line,
     speed = 8,
@@ -962,11 +967,15 @@ let pbWaterSeen = null;
 
 /** The engine's tube: see pbWaterStream. */
 function pbWaterTube(ctx, points, halfWidth, palette, alpha, t) {
-  // (looked over in its move's space, patch 39; drawn afterwards in the arena's)
+  // (looked over in its move's space, patch 39, where its width is asked for; drawn afterwards in the arena's. What is a jet is told by
+  // the width its author gave it.)
   if (pbWaterSeen)
     pbWaterSeen.push({
-      points: points.map(({ x, y }) => ({ x: x * pbSpace, y: y * pbSpace })),
-      halfWidth: (at) => halfWidth(at) * pbSpace,
+      line: pbWaterPath(
+        points.map(({ x, y }) => ({ x: x * pbSpace, y: y * pbSpace })),
+        halfWidth,
+      ),
+      space: pbSpace,
       palette,
       alpha,
       t,
@@ -1024,10 +1033,8 @@ function pbWaterJets(battle, visual) {
  */
 function pbWaterJetsOf(tubes) {
   const straight = [];
-  for (const { points, halfWidth, palette, alpha, t } of tubes.sort((a, b) => b.alpha - a.alpha)) {
-    const line = pbWaterPath(points, halfWidth);
-    if (line && line.widest >= 2.2 && pbIsJet(line)) straight.push({ line, middle: line[line.cuts >> 1], palette, alpha, t });
-  }
+  for (const { line, space, palette, alpha, t } of tubes.sort((a, b) => b.alpha - a.alpha))
+    if (line && line.widest >= 2.2 && pbIsJet(line)) straight.push({ line, middle: line[line.cuts >> 1], space, palette, alpha, t });
   const near = (a, b, distance) => Math.hypot(a.x - b.x, a.y - b.y) < distance,
     alongside = (jet, tube) => near(jet.middle, tube.middle, jet.line.widest + tube.line.widest),
     bundled = (jet, tube) =>
@@ -1050,7 +1057,7 @@ function pbWaterVisual(battle, ctx, visual, wipe) {
   pbWaterNow = visual.wave14 ? null : visual.pbFlame;
   const wiped = wipe(ctx, visual, battle),
     jets = pbWaterNow ? pbWaterJets(battle, visual) : [];
-  if (jets.length) for (const { line, palette, alpha, t } of jets) pbWaterJet(ctx, line, palette, alpha, t);
+  if (jets.length) for (const { line, space, palette, alpha, t } of jets) pbWaterJet(ctx, line, palette, alpha, t, space);
   else visual.draw(ctx, battle.frame, visual.age);
   if (wiped) ctx.restore();
   pbWaterNow = null;
