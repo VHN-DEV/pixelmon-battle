@@ -26,22 +26,20 @@
     <div class="bcols"><div class="bleft">
     <details id="setbox" class="setbox"><summary><span class="setcap">Trận</span><span id="setsum" class="setsum"></span></summary>
     <div class="setup demosetup">
-      <div class="row wrap setuprow">
-        <div class="setcol setfmt"><span class="setcap">Chế độ</span><div class="seg" id="formats" role="tablist" aria-label="Chế độ"></div></div>
-        <div class="setcol"><span class="setcap">Độ khó bot</span><div class="seg" id="levels" role="tablist" aria-label="Độ khó bot"></div></div>
-        <div class="setcol" id="botcol"><span class="setcap">Đội đối thủ</span><div class="seg" id="botmode" role="tablist" aria-label="Đội đối thủ"></div></div>
-        <div class="setcol" id="itemcol"><span class="setcap">Vật phẩm bổ trợ</span><div class="seg" id="itemmode" role="tablist" aria-label="Vật phẩm bổ trợ"></div></div>
-        <div class="setcol" id="energycol"><span class="setcap">Năng lượng</span><div class="seg" id="energymode" role="tablist" aria-label="Năng lượng"></div></div>
-        <div class="setcol" id="viewcol"><span class="setcap">Góc nhìn</span><div class="seg" id="views" role="tablist" aria-label="Góc nhìn"></div></div>
-        <div class="setcol"><span class="setcap">Nhạc trận</span><select id="music" aria-label="Nhạc trận"></select></div>
-      </div>
-      <div id="customrow" class="row wrap setuprow customrow" hidden>
+      <div class="seg" id="formats" role="tablist" aria-label="Chế độ"></div>
+      <p id="fmtNote" class="muted small"></p>
+      <div id="customrow" class="setuprow" hidden>
         <div class="setcol"><span class="setcap">Số đội</span><div class="seg" id="teamsN" role="tablist" aria-label="Số đội"></div></div>
         <div class="setcol"><span class="setcap">Đồng minh</span><div class="seg" id="alliesN" role="tablist" aria-label="Số đồng minh"></div></div>
         <div class="setcol"><span class="setcap">Đối thủ</span><div class="seg" id="foesN" role="tablist" aria-label="Số đối thủ"></div></div>
-        <div class="setcol arenacol"><span class="setcap">Sàn đấu</span><select id="arenaPick" aria-label="Sàn đấu"></select><img id="arenaPic" alt="" hidden></div>
+        <div class="setcol"><span class="setcap">Sàn đấu</span><select id="arenaPick" aria-label="Sàn đấu"></select><img id="arenaPic" alt="" hidden></div>
       </div>
-      <p id="fmtNote" class="muted small"></p>
+      <div class="setuprow">
+        <div class="setcol" id="botcol"><span class="setcap">Đội đối thủ</span><div class="seg" id="botmode" role="tablist" aria-label="Đội đối thủ"></div></div>
+        <div class="setcol" id="viewcol"><span class="setcap">Góc nhìn</span><div class="seg" id="views" role="tablist" aria-label="Góc nhìn"></div></div>
+        <div class="setcol" id="itemcol"><span class="setcap">Vật phẩm bổ trợ</span><div class="seg" id="itemmode" role="tablist" aria-label="Vật phẩm bổ trợ"></div></div>
+        <div class="setcol"><span class="setcap">Nhạc trận</span><select id="music" aria-label="Nhạc trận"></select></div>
+      </div>
     </div>
     </details>
 
@@ -73,7 +71,7 @@
 
   <section id="battle" class="screen" hidden>
     <div class="stagebar"><span class="grow"></span>
-      <button id="viewBtn" class="ghost small" title="Đổi góc nhìn 2D / 3D">2D</button>
+      <button id="viewBtn" class="ghost small" title="Đổi góc nhìn 2D / 2.5D / 3D">2D</button>
       <button id="muteBtn2" class="ghost icon small" aria-pressed="false" aria-label="Tắt tiếng">🔊</button>
       <button id="leaveBtn" class="ghost small">Rời trận</button></div>
     <div class="stage" id="stage"><canvas id="c" aria-label="Trận đấu"></canvas><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span><span id="fieldTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><div id="result" hidden></div></div>

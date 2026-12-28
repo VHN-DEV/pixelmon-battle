@@ -1072,7 +1072,12 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   }
   // The broadcast camera: how far it may turn from the south (rad, 0.6 of it in a room) and how far above level it looks down.
   const MAX_BROADCAST_YAW = 0.96,
-    BROADCAST_PITCH = 0.47;
+    BROADCAST_PITCH = 0.47,
+    // On an upright canvas: down more steeply, as the arena is deeper than wide, and as wide an angle across as a wide canvas has up
+    // and down (else the camera stands so far off that the fog hides the fighters).
+    isUpright = layout.H > layout.W,
+    fixedPitch = isUpright ? 0.72 : BROADCAST_PITCH,
+    fixedFov = isUpright ? (Math.atan((Math.tan(Math.PI / 12) * layout.H) / layout.W) * 360) / Math.PI : 30;
   /**
    * Sets camGoal for this frame (aimCameraOld with opts.camOld), then lets the Mega Evolution close-up take over.
    * Broadcast without opts.camTurn: straight from the south, framing the 2D camera's view at its zoom (at most 1.2 floor widths).
@@ -1121,17 +1126,13 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     if (camState.mode === 'broadcast' && !opts.camTurn) {
       const zoom = cam2d.z || 1,
         viewWidth = Math.min(layout.W / zoom, floorWidth * 1.2),
-        fov = 30,
+        fov = fixedFov,
         halfWidthPerDistance = (Math.tan((fov * Math.PI) / 360) * layout.W) / layout.H,
         distance = viewWidth / 2 / halfWidthPerDistance,
         lookHeight = 18;
       ((camState.yaw = camState.yawT = 0),
         camGoal.look.set(cam2d.x - (cam2d.ox || 0), lookHeight, cam2d.y - (cam2d.oy || 0) + lookHeight * 0.5),
-        camGoal.pos.set(
-          camGoal.look.x,
-          lookHeight + Math.sin(BROADCAST_PITCH) * distance,
-          camGoal.look.z + Math.cos(BROADCAST_PITCH) * distance,
-        ),
+        camGoal.pos.set(camGoal.look.x, lookHeight + Math.sin(fixedPitch) * distance, camGoal.look.z + Math.cos(fixedPitch) * distance),
         pullIntoRoom(camGoal.pos, camGoal.look),
         (camGoal.fov = fov));
       return;

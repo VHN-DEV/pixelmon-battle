@@ -44,7 +44,7 @@ const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, legalMoves, movesWanted, 
 // Asterra Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
 const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
-// flat: no 3D model, so a battle with it stays 2D. No models at all (the GitHub Pages build leaves them out): 2D only
+// flat: no 3D model, so a battle with it has no 3D view. No models at all (the GitHub Pages build leaves them out): 2D and 2.5D only
 const NO3D = !M3;
 for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
 addGmaxForms(INFO);
@@ -67,7 +67,8 @@ const el = (tag, cls = '', text) => { const e = document.createElement(tag); if 
 const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
 const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
 const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
-const LEVELS = ['Dễ', 'Thường', 'Vừa', 'Khó', 'Rất khó'];
+/** How well the bots fight: the highest of the engine's levels, 1 to 5. */
+const BOT_LEVEL = 5;
 const megaLabel = (p, alt) => (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega');
 const pick = (list, n) => [...list].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, x]) => x);   // (a random comparator would favour the front of the list)
 let toastT;
@@ -300,9 +301,14 @@ const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm
 // custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
 // items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, the Dynamax
 // Band, Memories) always go in
-// energy: whether all of a Pokémon's moves are paid from one pool, ENERGY in the battle's header (engine patch 74-energy)
-const set = { level: 3, view: '2d', format: '3v3', items: false, energy: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
+// view: one of VIEWS
+const set = { view: '2d', format: '3v3', items: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
   custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
+/** The ways to look at a battle: the engine's own; the arena in depth with every Pokémon a flat card, as in the Adventure's; with 3D models,
+ *  from behind yours or from the side. */
+const VIEWS = NO3D ? { '2d': '2D', cards: '2.5D' } : { '2d': '2D', cards: '2.5D', chase: '3D', broadcast: '3D TV' };
+/** Whether a view shows the Pokémon as 3D models. 2.5D does not: it is the 2D battle, its arena and camera, seen in depth. */
+const showsModels = view => view === 'chase' || view === 'broadcast';
 /** The trainers besides you: on your side, and against you (a Free-for-all has none on a side). @returns {import('./custom-battle.js').Lineup} */
 const lineup = () => (set.format === 'custom' ? set.custom : set.format === 'tag' ? { allies: 1, foes: 2 } : { allies: 0, foes: 1 });
 /** More than two trainers on two sides: a battle of places, in 2D only. */
@@ -310,9 +316,12 @@ const manyTrainers = () => lineup().allies + lineup().foes > 1;
 /** How many Pokémon a team brings. @param {number} t -1 yours, else a bot's */
 const sizeOf = t => (set.format === 'custom' ? set.custom.sizes[t + 1] : SIZES[set.format]);
 const myTrainer = () => (set.format === 'custom' ? set.custom.trainer : 'red');
-const wants3d = () => !NO3D && set.view !== '2d' && set.format !== 'dbl' && !manyTrainers();
+/** Whether the view can be picked: a battle of places is in 2D only, Battle Royale has a page of its own. */
+const picksView = () => set.format !== 'dbl' && set.format !== 'royale' && !manyTrainers();
+/** Whether the battle is to be seen in depth: 2.5D or 3D. */
+const wantsDepth = () => set.view !== '2d' && picksView();
 /** Every map the battle may be fought on. A battle field (field.js) is for 2D with two sides facing, not a Free-for-all. */
-const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wants3d() && set.format !== 'ffa'));
+const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wantsDepth() && set.format !== 'ffa'));
 let editing = null, peeking = null, usage = {};
 const movesOf = k => team.moves[k] ||= legalMoves(k, INFO[k].defaults);   // (topped up to four: Magikarp's defaults are one move)
 /** What a member holds in battle: nothing while set.items is off, its pick kept for when it is on again. */
@@ -377,7 +386,7 @@ function removeMon(k) {
 }
 // Random picks, the bots' and yours: from everyone the builder lists, Asterra / PMD species too, though not one of those that can still
 // evolve (a ranked bot brings fully evolved ones). A 3D view picked: not one without a 3D model (flat), which would turn it 2D
-const canDraw = k => !(INFO[k].adv && INFO[k].nfe) && !(wants3d() && INFO[k].flat);
+const canDraw = k => !(INFO[k].adv && INFO[k].nfe) && !(wantsDepth() && showsModels(set.view) && INFO[k].flat);
 /** A Monotype team's type: one its picks share, else one at random that enough Pokémon have. @param {string[]} mons @returns {string} */
 const drawType = mons => R.sharedTypes(mons)[0]
   || pick(Object.keys(TC).filter(t => BASES.filter(k => FAM[k].some(m => canDraw(m) && INFO[m].types.includes(t))).length >= 9), 1)[0];
@@ -928,35 +937,20 @@ function drawSettings() {
     return b;
   }));
   $('fmtNote').textContent = FMT_NOTE[set.format] || '';
-  $('levels').replaceChildren(...LEVELS.map((name, i) => {
-    const b = el('button', '', `${i + 1} · ${name}`);
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.level === i + 1));
-    b.onclick = () => { set.level = i + 1; drawSettings(); };
-    return b;
-  }));
-  const views = [['2d', '2D'], ['chase', '3D'], ['broadcast', '3D TV']];
   // the folded settings' line: what is picked
   const custom = set.format === 'custom', { allies, foes } = set.custom;
-  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, `Bot ${LEVELS[set.level - 1]}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', set.energy && set.format !== 'royale' && 'Năng lượng', !NO3D && views.find(([v]) => v === set.view)[1]].filter(Boolean).join(' · ');
-  $('views').replaceChildren(...views.map(([v, name]) => {
+  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', picksView() && VIEWS[set.view]].filter(Boolean).join(' · ');
+  $('views').replaceChildren(...Object.entries(VIEWS).map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
     b.onclick = () => { set.view = v; drawSettings(); };
     return b;
   }));
-  $('viewcol').hidden = NO3D;
+  $('viewcol').hidden = !picksView();
   $('itemmode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.items === v));
     b.onclick = () => { set.items = v; drawSettings(); drawBuilder(); };
-    return b;
-  }));
-  $('energycol').hidden = set.format === 'royale';   // (Battle Royale has no header to show it)
-  $('energymode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
-    const b = el('button', '', name);
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.energy === v));
-    b.title = 'Bật: mọi chiêu tốn chung một bình 100 năng lượng, tự hồi 10 mỗi giây (ghế dự bị 20). Guard, Dodge tốn 10, trúng lúc được 20, sát lúc đòn chạm được 40: Guard làm đối thủ choáng, Dodge giúp đòn kế ra nhanh gấp đôi. Đầy 100: đòn kế mạnh hơn 20%';
-    b.onclick = () => { set.energy = v; drawSettings(); };
     return b;
   }));
   $('botcol').hidden = set.format === 'royale' || custom;   // (Battle Royale: the site's page brings its own bots; Custom: every team shows)
@@ -1102,7 +1096,7 @@ async function startBattle() {
   // Monotype fills with a type the picks share
   const picks = i => botTeamsShown() ? set.bots[i].mons.filter(k => !team.mons.some(m => BASE[m] === BASE[k])) : [];
   const used = new Set([...team.mons, ...[0, 1, 2].flatMap(picks)].map(k => BASE[k] || k)), p0 = picks(line.allies);
-  const view3d = wants3d(), monoType = fmt === 'mono' ? drawType(p0) : null;
+  const inDepth = wantsDepth(), monoType = fmt === 'mono' ? drawType(p0) : null;
   const fill = (i, n) => drawMons(n, picks(i).slice(0, n), used, monoType);
   const others = TRAINERS.filter(t => t.key !== myTrainer());
   const mine = [0, 1, 2].map(i => botTeamsShown() && others.find(t => t.key === set.bots[i].trainer)), rest = pick(others.filter(t => !mine.includes(t)), 3);
@@ -1120,10 +1114,10 @@ async function startBattle() {
   // the map wheel: every map that suits the battle (Custom: the one you picked, when you did). On a battle field each bot leads with
   // the one that suits it best
   const maps = mapsFor(E), map = fmt === 'custom' && maps.find(m => m.key === set.custom.map) || await spinForMap(maps), { field, arena } = map;
-  const floor = !view3d && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
+  const floor = !inDepth && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
-    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: set.level, ...more };
+    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: BOT_LEVEL, ...more };
   };
   let foe = drawn[line.allies];
   // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random
@@ -1145,7 +1139,7 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (knowsDragonAscentMega(k, t.moves[i])) t.pmdStones.push({ mon: i, form: DRAGON_ASCENT_STONE, sig: DRAGON_ASCENT_SIG });
   });
-  if (!view3d || has2dOnly(teams)) {
+  if (!showsModels(viewOf(teams))) {
     teams.arenaGrowth = fmt === 'ffa' ? FFA_GROWTH_2D : FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = fmt !== 'ffa' && PHONE_UPRIGHT.matches;   // (a Free-for-all's arena is square)
   }
@@ -1164,11 +1158,11 @@ async function startBattle() {
   const { shown, turned } = revealTeams(teams);
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
-  b.pbUsesEnergy = set.energy;   // (engine patch 74-energy)
+  b.pbUsesEnergy = true;   // (all of a Pokémon's moves are paid from one pool, ENERGY in the battle's header: engine patch 74-energy)
   b.pbNoItems = !set.items;   // (engine patch 52-no-items; the bots bring no other item)
   // multi: a battle of places (Doubles, Tag team, Free-for-all): inputs and status by seat = slot * 2 + side (you: side 0)
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
-  if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: teams[1].level || 3 });   // (as good as the foe's)
+  if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: BOT_LEVEL });   // (as good as the foe's)
   g.world = installDistortionWorld(b, { native: arena === DISTORTION_WORLD_ARENA, allowed: !field });   // (a field's rules hold its floor)
   // Summoning rings: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
   // fighter → { readyAt (the tick they may be used again), want, bot, level, use (the one going on), plan (what a press would do),
@@ -1381,7 +1375,7 @@ function openRoyale() {
   const mons = team.mons.slice(0, 3), items = mons.map(heldItem);
   const gimmicks = stoneList(mons).map(m => ({ ...m, act: stoneOf(mons[m.mon]).act }));   // (act: what the page's button says)
   mons.forEach((k, mon) => { if (knowsDragonAscentMega(k, movesOf(k))) gimmicks.push({ kind: 'mega', mon, form: DRAGON_ASCENT_STONE }); });
-  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks, ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: set.level }));
+  sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks, ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: BOT_LEVEL }));
   location.href = '/royale.html';
 }
 
@@ -1419,49 +1413,54 @@ new ResizeObserver(() => {
 const TURN_WAIT_TICKS = 90, TURN_FADE_MS = 450;
 function turnWithPhone(g) {
   const { b } = g, busy = f => f && !f.hidden && (f.megaing || f.appearT > 0 || f.recallT > 0);
-  if (b.rkL.landscape !== PHONE_UPRIGHT.matches || !document.body.classList.contains('flatview')) { g.turnWait = 0; return; }
+  if (b.rkL.landscape !== PHONE_UPRIGHT.matches || (g.in3d && showsModels(viewOf(g.teams)))) { g.turnWait = 0; return; }
   if (b.over || b.cinematic || g.field?.isChanging || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use)) return;
   if (b.fighters.some(f => f?.action) && ++g.turnWait < TURN_WAIT_TICKS) return;
   const turned = b.pbTurnArena();
   g.field?.turn(turned);
   fitCanvas(g);
   b.updateCamera();
+  if (g.in3d) makeRender(g);   // (2.5D: its arena is built once, for one shape)
   $('c').animate([{ opacity: 0 }, { opacity: 1 }], TURN_FADE_MS);
 }
-// a Pokémon without a 3D model in it: the battle is in 2D whatever the setting
-const has2dOnly = teams => NO3D || teams.some(t => t.mons.some(k => INFO[k]?.flat));
+/** Whether every Pokémon of a battle has a 3D model. */
+const hasModels = teams => !NO3D && !teams.some(t => t.mons.some(k => INFO[k]?.flat));
+/** Whether a battle is one of places (Doubles, Tag team): in 2D only, on the site too. */
+const hasPlaces = teams => !!teams[0].slots;
+/** The view a battle is shown in: the one picked, or 2D when it cannot be. */
+const viewOf = teams => (hasPlaces(teams) || (showsModels(set.view) && !hasModels(teams)) ? '2d' : set.view);
 
-// 2D, or the site's 3D view on top of it (app.js on() + Wc())
+// 2D, or the site's 3D view on top of it (app.js on() + Wc()), for 2.5D with cards in place of the models
 async function makeRender(g) {
   const tok = g.tok = (g.tok || 0) + 1;
   g.render?.dispose?.();
   const opts = { viewer: () => 0, scale: 1, plates: () => true, bannerText: () => null, winner: () => g.b.done ? g.E.winnerSide(g.b) : undefined };
   g.render = g.E.makeView($('c'), g.b, opts);
   g.in3d = false;
-  const flat = has2dOnly(g.teams), places = !!g.teams[0].slots;   // (places: Doubles, Tag team - 2D only on the site too)
-  const view = flat || places ? '2d' : set.view;
-  g.b.pbSmartCam = true;   // (until 3D is on, which has cameras of its own)
+  const view = viewOf(g.teams);
+  g.b.pbSmartCam = true;   // (until 3D is on, which has cameras of its own; 2.5D follows this one)
   document.body.classList.add('flatview');
   fitCanvas(g);
   if (!g.b.cam.z) g.b.updateCamera();   // (no zoom before the first tick: the first picture would show past the arena's painted edges)
-  $('viewBtn').textContent = { '2d': '2D', chase: '3D', broadcast: '3D TV' }[view];
-  $('viewBtn').disabled = flat || places;
-  $('viewBtn').title = NO3D ? 'Bản web này không có 3D' : places ? 'Doubles, Tag team và trận trên 2 đội chỉ có 2D' : flat ? 'Đội có Pokémon chưa có mô hình 3D: chỉ xem 2D' : 'Đổi góc nhìn 2D / 3D';
+  $('viewBtn').textContent = VIEWS[view];
+  $('viewBtn').disabled = hasPlaces(g.teams);
+  $('viewBtn').title = hasPlaces(g.teams) ? 'Doubles, Tag team và trận trên 2 đội chỉ có 2D' : hasModels(g.teams) ? 'Đổi góc nhìn 2D / 2.5D / 3D' : 'Đổi góc nhìn 2D / 2.5D' + (NO3D ? '' : ' (đội có Pokémon chưa có mô hình 3D)');
   if (view === '2d' || !g.E.makeBridge3D) return;
   try {
     const V = await (v3 ||= import('/view3d/index.js'));
-    if (!V.supported()) { toast('Trình duyệt này không hỗ trợ 3D, dùng 2D.'); return; }
-    const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: set.view, cardsOnly: false });
+    if (!V.supported()) { toast(`Trình duyệt này không hỗ trợ ${VIEWS[view]}, dùng 2D.`); return; }
+    const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: view === 'chase' ? 'chase' : 'broadcast', cardsOnly: view === 'cards' });
     if (game !== g || g.tok !== tok) return r3.dispose();
     g.render = r3;
     g.in3d = true;
-    g.b.pbSmartCam = false;
+    g.b.pbSmartCam = !showsModels(view);
     document.body.classList.remove('flatview');
-  } catch (e) { console.warn('[3d] back to 2D:', e); toast('Không bật được 3D, dùng 2D.'); }
+  } catch (e) { console.warn('[3d] back to 2D:', e); toast(`Không bật được ${VIEWS[view]}, dùng 2D.`); }
 }
 $('viewBtn').onclick = () => {
   if (!game) return;
-  set.view = { '2d': 'chase', chase: 'broadcast', broadcast: '2d' }[set.view];
+  const views = hasModels(game.teams) ? Object.keys(VIEWS) : ['2d', 'cards'];
+  set.view = views[(views.indexOf(viewOf(game.teams)) + 1) % views.length];
   drawSettings();
   makeRender(game);
 };
