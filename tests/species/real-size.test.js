@@ -37,6 +37,15 @@ test('every form, Mega and adventure species has its real height', () => {
   );
 });
 
+test('a female is as tall as the male', () => {
+  const females = adventure.filter((mon) => mon.key.endsWith('female') && PB_SIZE[mon.dex.replace(/-f$/, '')]);
+  assert.ok(females.length > 80, 'some to check');
+  assert.deepStrictEqual(
+    females.filter((mon) => PB_SIZE[mon.dex][0] !== PB_SIZE[mon.dex.replace(/-f$/, '')][0]).map((mon) => `${mon.key} '${mon.dex}'`),
+    [],
+  );
+});
+
 test('every adventure species is built from a ranked one', () => {
   const ranked = new Set(roster.map((mon) => mon.key));
   assert.deepStrictEqual(

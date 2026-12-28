@@ -92,8 +92,18 @@ Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega
 
 Con cái và các màu khác theo cùng số, riêng Camerupt đổi màu là 2,56. Mega Mawile và Mega Camerupt vốn đã khớp nên giữ nguyên.
 
+**Đợt 3 (28/12/2026).** Đo lại 1.024 dạng ở khung hình được giữ lâu nhất của sheet Idle, nhìn ngang: khung cao nhất có thể là lúc vẫy đuôi hay giơ vòi (Linoone, Donphan). 1.015 dạng khớp, tính cả 37 dạng ở mức tối thiểu 8 px. Trong 9 dạng lệch có 3 con sai thật, thêm Basculegion cái lớn hơn con đực.
+
+| Pokémon | Trước khi sửa | Biểu đồ, cũng là cỡ hiện tại | Số trong `heights.js` |
+| --- | --- | --- | --- |
+| Basculegion cái | dài 3,8 m | dài 3 m, bằng con đực | 3 → 2,4 |
+| Cramorant | 0,57 m | 0,8 m | 0,8 → 1,13 |
+| Furret | 1,0 m | 0,8 m | 1 → 0,8 |
+| Dragapult | 3,0 m | 2,4 m | 3 → 2,4 |
+
 Số khác nhau nhưng không phải lỗi:
 
+- Hoa xoè ngang, thấp nhưng rộng: Glimmet, Glimmora.
 - Khác tư thế: Slaking (biểu đồ vẽ lúc nằm), Fearow (giương cánh), Sirfetch'd (tính cả cây tỏi tây).
 - Đúng theo chiều dài thân: Dondozo, Clodsire, Eternatus, Stunfisk, Eelektrik, Slowpoke Galar, Miraidon (Low Power).
 - Đã chỉnh cao có chủ ý, như anime: Ekans, Serperior.
