@@ -152,7 +152,7 @@ html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--a
 .team li .helditem + .helditem { translate: 0 110%; }   /* (its trainer's Dynamax Band, under what it holds) */
 .stage.steering { touch-action: none; }
 /* before a battle (map-select.js): the map wheel, then the map it stopped on with your Pokémon to pick from. On a sideways phone
-   each is laid out in two columns, so nothing has to be scrolled to */
+   each is laid out in two columns, so nothing has to be scrolled to; the map fills the screen, in two columns on every wide one */
 .mapshade { position: fixed; inset: 0; z-index: 50; display: flex; overflow: auto; overscroll-behavior: contain; outline: none; background: rgba(5,6,9,.88);
   padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
 .mapshade .box { box-sizing: border-box; margin: auto; }
@@ -181,31 +181,33 @@ html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--a
 @keyframes mapfade { from { opacity: 0; } }
 @keyframes mapwon { from { transform: scale(.7); } }
 @keyframes maphub { 40% { box-shadow: 0 0 0 5px var(--accent), 0 0 50px 8px rgba(255,210,63,.65), inset 0 0 26px rgba(0,0,0,.2); } }
-#mapIntro .box { display: grid; width: min(760px, 100%); background: var(--panel); clip-path: var(--cut); animation: mapin .38s cubic-bezier(.2,.9,.3,1.1); }
-#mapIntro .mappic { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; max-height: 42dvh; margin: 0; background: var(--mc); }
-#mapIntro .mappic img { display: block; width: 100%; height: 100%; object-fit: cover; animation: mapzoom 1.6s cubic-bezier(.1,.7,.2,1); }
-#mapIntro figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 46px 16px 12px; background: linear-gradient(transparent, rgba(11,12,16,.92) 70%); }
+#mapIntro { padding: 0; background: var(--panel); }
+#mapIntro .box { display: grid; grid-template-rows: minmax(26dvh, 44dvh) auto minmax(auto, 1fr); width: 100%; margin: 0; animation: mapin .38s cubic-bezier(.2,.9,.3,1.1); }   /* (the picture gives way to six cards) */
+#mapIntro .mappic { position: relative; overflow: hidden; margin: 0; background: var(--mc); }
+#mapIntro .mappic img { position: absolute; width: 100%; height: 100%; object-fit: cover; animation: mapzoom 1.6s cubic-bezier(.1,.7,.2,1); }
+#mapIntro figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 46px 16px 12px max(16px, env(safe-area-inset-left)); background: linear-gradient(transparent, rgba(11,12,16,.92) 70%); }
 #mapIntro figcaption strong { font: italic 800 clamp(24px, 5vw, 36px)/1 var(--display); text-transform: uppercase; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
 #mapIntro figcaption span { color: #d5d8e0; font-size: 14px; }
-#mapIntro .mapinfo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 12px 16px; border-left: 4px solid var(--mc); background: var(--panel2); }
+#mapIntro .mapinfo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 12px 16px 12px max(12px, env(safe-area-inset-left)); border-left: 4px solid var(--mc); background: var(--panel2); }
 #mapIntro .mapinfo p { flex: 1 1 300px; margin: 0; font-size: 14px; line-height: 1.45; }
 #mapIntro .effect { padding: 3px 10px; background: rgba(255,255,255,.08); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 #mapIntro .effect.on { background: var(--mc); color: #10131a; }
-#mapIntro .mapchoose { display: grid; gap: 10px; padding: 14px 16px 0; min-width: 0; }
+#mapIntro .mapchoose { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px max(16px, env(safe-area-inset-right)) 0 16px; }
+#mapIntro .mapchoose > :is(:first-child, .go) { margin-top: auto; }   /* (the cards in the middle, the buttons at the foot) */
 #mapIntro h3 { margin: 0; text-align: center; font: italic 800 18px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
-#mapIntro .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; }
-html #mapIntro button.mapcard { position: relative; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 104px; min-height: 0; padding: 10px 6px 8px; background: var(--panel2); box-shadow: none; clip-path: var(--cut);
+#mapIntro .row { --art: 80px; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; }
+#mapIntro .row:has(> :nth-child(4)) { --art: 56px; }
+html #mapIntro button.mapcard { position: relative; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; width: min(150px, (100% - 16px) / 3); min-height: 0; padding: 10px 6px 8px; background: var(--panel2); box-shadow: none; clip-path: var(--cut);
   color: var(--text); font: 700 12.5px/1.2 Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 html #mapIntro button.mapcard:hover { background: #2a2e39; }
 html #mapIntro button.mapcard[aria-pressed=true] { background: #2a2e39; box-shadow: inset 0 0 0 2px #fff, inset 0 -5px 0 var(--red); }
 html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
-#mapIntro :is(.mapcard, .foes) :is(img, canvas) { width: 56px; height: 56px; image-rendering: pixelated; }
+#mapIntro :is(.mapcard, .foes) :is(img, canvas) { width: var(--art); height: var(--art); image-rendering: pixelated; }
 #mapIntro .order { position: absolute; left: 0; top: 0; min-width: 24px; padding: 4px 0; background: var(--red); color: #fff; font: italic 800 16px/1 var(--display); text-align: center; }
 #mapIntro .order:empty { display: none; }
-#mapIntro .foes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#mapIntro .foes { --art: 44px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 #mapIntro .foes span { display: grid; place-items: center; padding: 3px; background: var(--panel2); }
-#mapIntro .foes :is(img, canvas) { width: 44px; height: 44px; }
-#mapIntro .go { position: sticky; bottom: calc(-1 * max(10px, env(safe-area-inset-bottom))); display: flex; justify-content: flex-end; gap: 10px; margin: 0 -16px; padding: 10px 16px 14px; background: var(--panel); }
+#mapIntro .go { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 0 max(14px, env(safe-area-inset-bottom)); background: var(--panel); }
 #mapIntro .go .primary { flex: 0 1 280px; }
 .fieldnote { color: var(--muted); font-size: 10.5px; font-weight: 600; line-height: 1.25; }
 .fieldnote.good { color: #7ee08a; }
@@ -213,25 +215,28 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 @keyframes mapin { from { opacity: 0; transform: translateY(26px) scale(.96); } }
 @keyframes mapzoom { from { transform: scale(1.18); } }
 @media (max-width: 480px) {
-  #mapIntro .mappic { aspect-ratio: 2 / 1; }
   #mapIntro .mapinfo p { font-size: 13px; line-height: 1.4; }
-  #mapIntro .foes { gap: 4px; }
-  #mapIntro .foes :is(img, canvas) { width: 42px; height: 42px; }
+  #mapIntro .foes { --art: 42px; gap: 4px; }
+}
+@media (orientation: landscape) {
+  #mapIntro .box { grid-template: "pic choose" minmax(0, 1fr) "info choose" auto / minmax(0, 1fr) minmax(0, 1fr); }
+  #mapIntro .mappic { grid-area: pic; }
+  #mapIntro .mapinfo { grid-area: info; max-height: 50dvh; box-sizing: border-box; overflow: auto; }
+  #mapIntro .mapchoose { grid-area: choose; overflow: auto; padding-top: max(14px, env(safe-area-inset-top)); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #mapWheel { --s: min(52vw, 100dvh - 66px); }
   #mapWheel .box { grid-template: "wheel title" auto "wheel now" auto "wheel hint" auto / auto minmax(0, 1fr); align-content: center; gap: 8px 34px; width: min(820px, 100%); padding-top: 30px; }
   #mapWheel .wheel { grid-area: wheel; }
   #mapWheel .title { align-self: end; margin: 0 0 6px; }
-  #mapIntro .box { grid-template: "pic choose" auto "info choose" 1fr / minmax(0, 44%) minmax(0, 1fr); width: min(900px, 100%); }
-  #mapIntro .mappic { grid-area: pic; max-height: 52dvh; }
-  #mapIntro .mapinfo { grid-area: info; padding: 8px 12px; }
+  #mapIntro .box { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); }
+  #mapIntro .mapinfo { padding-block: 8px; }
   #mapIntro .mapinfo p { font-size: 12.5px; line-height: 1.35; }
-  #mapIntro .mapchoose { grid-area: choose; align-content: start; gap: 6px; padding-top: 8px; }
+  #mapIntro .mapchoose { gap: 6px; padding-top: max(8px, env(safe-area-inset-top)); }
   html #mapIntro button.mapcard { width: calc((100% - 16px) / 3); padding: 6px 4px; }
-  #mapIntro .mapcard :is(img, canvas) { width: 42px; height: 42px; }
-  #mapIntro .foes :is(img, canvas) { width: 32px; height: 32px; }
-  #mapIntro .go { padding: 4px 16px 8px; }
+  #mapIntro .row:has(> :nth-child(4)) { --art: 42px; }
+  #mapIntro .foes { --art: 32px; }
+  #mapIntro .go { padding: 4px 0 max(8px, env(safe-area-inset-bottom)); }
   html #mapIntro .go button { min-height: 40px; padding-block: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .mapshade, .mapshade * { animation: none !important; } }
