@@ -167,6 +167,18 @@ module.exports = [
     replace: 'pbIsSpecies(e,20)&&(Rp1(c,e,o.wh,d,["#0a2440","#5aa8e0","#a8e4ff","#d8f4ff","#ffffff"]),Ip1(c,e,o.k,IQs,1.05)),',
   },
   {
+    // Ice Beam (pheromosaJJ:Ice Beam): a strip of ice lay on the ground under the beam, of its colours and nearly its width, and
+    // looked like a second beam. It is not drawn; the frost on the ground and the shards at the end stay.
+    find: 'layer:"ground",owner:"arena",life:400,draw:(y,p,g)=>{let x=o.lane;',
+    replace: 'layer:"none",owner:"arena",life:400,draw:(y,p,g)=>{let x=o.lane;',
+  },
+  {
+    // ... and it leaves from the kicking foot, which is elsewhere in each direction Pheromosa is drawn in: between two of them the
+    // aim from one foot turned it to the other and back, every tick. It turns once the beam has swung on by 22.5°.
+    find: 'o.rot+=.3,e.face(x),e.tilt=T(e.tilt,-y*.22,.2)',
+    replace: 'o.rot+=.3,Math.cos(x-(o.pbFaced??=e.ang))<Math.cos(Math.PI/8)?e.face(o.pbFaced=x):e.ang=x,e.tilt=T(e.tilt,-y*.22,.2)',
+  },
+  {
     // Sludge Bomb (gengar:Sludge Bomb, borrowed by some 210): the sludge bubbled and was launched from the middle of the head.
     // It bubbles at, and is launched from, the mouth.
     find: 'let c=dQ(e);u%2===0&&n.add(',
