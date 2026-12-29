@@ -1635,12 +1635,14 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         mon.update(fighter, battle.frame),
         updateTroops(fighter));
       // A fighter without a model (none, or not loaded yet) shows as a card at least 170 × 210, 16 or more of it below the feet: room for
-      // all of a giant (a Primal Kyogre's fins) and what is round it, and for all of Rayquaza's live body. A card that grows too small
-      // is replaced; its old mesh is freed 3 s later.
+      // all of a giant (a Primal Kyogre's fins) and what is round it, for all of Rayquaza's live body and for the storm over Eternamax. A
+      // card that grows too small is replaced; its old mesh is freed 3 s later.
       let card = fighterCards.get(fighter);
       if ((mon.isCard || !mon.model) && !fighter.hidden) {
         const live = fighter.pbRq?.live?.a, // (engine patch 84-rayquaza-flight)
-          cardWidth = Math.max(170, Math.ceil(Math.max((fighter.bodyH || 30) * 2.6, live ? live.w * fighter.scale : 0) / 10) * 10),
+          reach = fighter.pbAura?.reach || 0, // (engine patch 92-legends-aura)
+          widest = Math.max((fighter.bodyH || 30) * 2.6, live ? live.w * fighter.scale : 0, 2 * reach),
+          cardWidth = Math.max(170, Math.ceil(widest / 10) * 10),
           cardHeight = Math.max(210, Math.ceil(((fighter.bodyH || 30) * 4.6 + 40) / 10) * 10);
         if (card && (card.w < cardWidth || card.h < cardHeight)) {
           const oldMesh = card.mesh;

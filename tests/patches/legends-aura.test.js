@@ -9,7 +9,7 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbHeightPx = (metres) => (36 * metres) / 1.7, pbDrawnMetres = () => 4, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/drawing.js')}
@@ -18,7 +18,8 @@ const patch = new Function(
   ${read('92-legends-aura/tao.js')}
   ${read('92-legends-aura/kalos.js')}
   ${read('92-legends-aura/alola.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/galar.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -57,6 +58,8 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ['0717', [...skin('0717'), 'public/baked2/shiny/0717'], 0.09, 0.6],
       ...ZYGARDE.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.04, 0.25]),
       ...['0791', '0792', '0800-0001', '0800-0002'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.45]),
+      ...['0888-0001', '0889-0001', '0890'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.3]),
+      ['0890-0001', skin('0890-0001'), 0.1, 0.3],
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -435,6 +438,46 @@ test('night falls round Lunala with stars, and round Necrozma with none; the lig
   assert.deepStrictEqual([fans(0.5).length, fans(1).length], [2 * 7, 5 * 7]);
 });
 
+test('swords of light rise round Zacian in a move only, half of them behind it; the shield behind Zamazenta shines up then, in one piece', () => {
+  const swords = (k, isFront) =>
+    groundOf(patch.swords, k, {}, [84, 160, 255], isFront).filter(([, , , shade]) => shade === 'gold').length / 4;
+  assert.deepStrictEqual([swords(0.75, false), swords(0.75, true), swords(1, false), swords(1, true)], [0, 0, 3, 3]);
+  const [faint, full] = [0.5, 1].map((k) => groundOf(patch.crest, k, {}, patch.SHIELD)),
+    px = (list) => list.reduce((sum, [, , w]) => sum + w, 0);
+  assert.ok(px(full) > 1.2 * px(faint));
+  // each row of it is one run after the other, from edge to edge, and it narrows to a point at its foot
+  const rows = Map.groupBy(full, ([, y]) => y);
+  for (const [y, runs] of rows) {
+    const [from, to] = [Math.min(...runs.map(([x]) => x)), Math.max(...runs.map(([x, , w]) => x + w))];
+    assert.strictEqual(px(runs), to - from, `row ${y}`);
+  }
+  const foot = Math.max(...rows.keys());
+  assert.ok(px(rows.get(foot)) < 0.25 * px(rows.get(0)));
+});
+
+test('mist lies round the feet of the two wolves, more in a move, as wide round Zacian, whose own height is that of a small Pokémon', () => {
+  const [low, high] = [0.5, 1].map((k) => [false, true].flatMap((isFront) => groundOf(patch.mist, k, {}, [230, 240, 250], isFront))),
+    px = (list) => list.reduce((sum, [, , w]) => sum + w, 0);
+  assert.ok(px(low) > 500 && px(high) > 1.3 * px(low));
+  const zacian = { x: 7, bodyH: 32, spec: { dex: '0888' } },
+    drawn = patch.asDrawn(zacian);
+  assert.deepStrictEqual([drawn.x, Math.round(drawn.bodyH), zacian.bodyH], [7, 64, 32]);
+});
+
+test('a storm turns over Eternatus, wider in a move, red light in its black clouds', () => {
+  const [low, high] = [0.5, 1].map((k) => groundOf(patch.storm, k)),
+    px = (list, shades) => list.filter(([, , , shade]) => !shades || shades.includes(shade)).reduce((sum, [, , w]) => sum + w, 0);
+  assert.ok(px(high) > 1.3 * px(low));
+  // the card of the 2.5D view is as wide as it says it is
+  const power = { k: 1, turned: 0 },
+    ctx = drawingOn();
+  patch.storm(ctx, { b: { frame: 9 }, x: 0, y: 0, z: 0, scale: 3, bodyH: 200 }, { power }, { wide: 1.9, cell: 2 });
+  const widest = Math.max(...ctx.drawn.map(([x, , w]) => Math.max(-x, x + w))) * 3;
+  assert.ok(widest <= power.reach + 6 && widest > 0.8 * power.reach, `${widest} of ${power.reach} px`);
+  const red = px(high, ['glow', 'ember']) / px(high);
+  assert.ok(red > 0.05 && red < 0.4, `${red} of it red`);
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -467,5 +510,6 @@ test('who has it', () => {
     ...['0646-0101', '0646-0102', '0646-0103'],
     ...['0716', '0716-0001', '0717', ...ZYGARDE],
     ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003'],
+    ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
   ]);
 });

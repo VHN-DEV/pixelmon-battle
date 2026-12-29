@@ -27,6 +27,10 @@
 //   Lunala            night falls round it, with stars and a moon that is a crescent at rest and full in a move; light flows to it
 //   Necrozma          it takes the light round it, which breaks into all colours in its crystals; black light burns off Dusk Mane and Dawn
 //                     Wings, a sun or a moon in eclipse behind them; Ultra Necrozma is all light
+//   Zacian, Zamazenta mist of the Slumbering Weald round their feet, winds of it in a move; with the sword or the shield a sheen slides over
+//                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
+//   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
+//                     tears space open too, red lightning over all of it
 //   Zygarde           its cells rise round it, the land lights up in a honeycomb of them; in a move light runs through all of it and up
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
@@ -37,6 +41,7 @@
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
 //   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
+//   galar.js  Zacian, Zamazenta and Eternatus
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

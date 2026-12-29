@@ -75,11 +75,13 @@ test('the Pokémon the anime shows side by side are as big as each other', () =>
     'tower duo': ['0249', '0250'],
     'Tao trio': ['0643', '0644', '0646'],
     'rivals Electivire and Magmortar': ['0466', '0467'],
+    'wolves of Galar': ['0888', '0889'],
   };
   for (const [group, dexes] of Object.entries(groups)) {
     const drawn = dexes.map((dex) => pbHeightPx(pbDrawnMetres(dex)));
     assert.ok(Math.max(...drawn) / Math.min(...drawn) < 1.25, `${group}: ${drawn.map(Math.round)} px`);
   }
+  assert.deepEqual(PB_SIZE['0888-0001'], PB_SIZE['0888'], 'Zacian grows no smaller as it takes up its sword');
   assert.equal(pbDrawnMetres('0025'), PB_SIZE['0025'][0], 'Pikachu: its Pokédex height');
   assert.ok(pbDrawnMetres('0383') > 3 * pbDrawnMetres('0006'), 'Groudon towers over Charizard');
   assert.ok(Math.abs(pbDrawnMetres('0143') - 2.9) < 0.01, 'Snorlax: 2.9 m, as the anime draws it');

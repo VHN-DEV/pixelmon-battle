@@ -69,6 +69,7 @@ function pbDrawAuraGems(ctx, f, now, { power: { k }, row, frame }, rgb) {
 /** Rents in space round it: each opens, the void and its stars in it, and closes again. */
 function pbDrawAuraRifts(ctx, f, { power: { k } }) {
   const LASTS = 46,
+    STEP = 0.7, // px: the widest that leaves no hole in one that leans
     px = pbWaterPixels();
   pbAtAuraMiddle(ctx, f, (tall) => {
     for (let n = 0; n < pbLmLerp(1, 6, k); n++) {
@@ -81,11 +82,11 @@ function pbDrawAuraRifts(ctx, f, { power: { k } }) {
         turn = Math.PI / 2 + (u3 - 0.5) * 1.8,
         half = tall * (0.2 + 0.1 * u2) * pbLmLerp(0.8, 1.3, k) * open,
         wide = half * 0.2 * open;
-      for (let along = -1.5 * half; along <= 1.5 * half; along += 0.5) {
+      for (let along = -1.5 * half; along <= 1.5 * half; along += STEP) {
         // torn, not cut: its lips are jagged, and a thin crack runs on from either end
         const w = Math.max(0, wide * (1 - (along / half) ** 2) * (0.7 + 0.6 * pbLmNoise(Math.floor(along / 2) + n * 9))),
           bent = (pbLmNoise(Math.floor(along / 3) * 3.3 + n * 5 + Math.floor(life)) - 0.5) * 2.4;
-        for (let across = -w - 1.5; across <= w + 1.5; across += 0.5) {
+        for (let across = -w - 1.5; across <= w + 1.5; across += STEP) {
           const [dx, dy] = [
               Math.round(x + Math.cos(turn) * along - Math.sin(turn) * (across + bent)),
               Math.round(y + Math.sin(turn) * along + Math.cos(turn) * (across + bent)),
