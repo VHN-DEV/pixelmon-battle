@@ -187,6 +187,40 @@ function pbDrawAuraMelt(ctx, x, y, r, u) {
   ctx.restore();
 }
 
+/** The cells pbDrawAuraGround draws are so large, px of the arena. */
+const PB_AURA_CELL = 4;
+
+/**
+ * The ground round its feet, changed by its power, in cells that keep to their places as it walks on.
+ * @param {{ reach: number[], shadeAt: (x: number, y: number, near: number) => string | null, shades: object }} how reach: how far, times its height,
+ *   at no power and at full; shadeAt: the shade of the cell (x, y), near: 1 under it, 0 at the rim; shades: pbWaterPixels'
+ */
+function pbDrawAuraGround(ctx, f, { k }, { reach, shadeAt, shades }) {
+  if (!pbFloorAt(f.b, f.x, f.y)) return;
+  const CELL = PB_AURA_CELL,
+    r = (f.bodyH * pbLmLerp(...reach, k)) / CELL,
+    [midX, midY] = [Math.round(f.x / CELL), Math.round(f.y / CELL)],
+    px = pbWaterPixels();
+  for (let dy = -Math.ceil(r * 0.46); dy <= r * 0.46; dy++) {
+    let run = null; // cells of one shade side by side are drawn as one
+    const end = () => run && px.add(run.shade, run.x, run.y, run.w);
+    for (let dx = -Math.ceil(r); dx <= r; dx++) {
+      const [x, y] = [midX + dx, midY + dy],
+        shade = shadeAt(x, y, 1 - Math.hypot(dx / r, dy / (r * 0.46)));
+      if (shade && run?.shade === shade) run.w++;
+      else {
+        end();
+        run = shade && { shade, x, y, w: 1 };
+      }
+    }
+    end();
+  }
+  ctx.save();
+  ctx.scale(CELL, CELL);
+  px.draw(ctx, shades, (f.alpha ?? 1) * Math.min(1, 2 * k));
+  ctx.restore();
+}
+
 /** One of the frame's outline spots, by a number 0 to 1. */
 const pbAuraPick = (spots, u) => spots[Math.min(spots.length - 1, Math.floor(u * spots.length))];
 
@@ -291,13 +325,13 @@ function pbDrawAuraBolts(ctx, f, now, { power, row, frame }, glow, zap = PB_ZAP)
   });
 }
 
-/** The pixels its power starts at, `frame.heat`, lit in `rgb`, `alpha` strong. */
+/** The pixels its power starts at, or those of `frame.shine`, lit in `rgb`, `alpha` strong. */
 function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
   if (frame.lit?.rgb !== `${rgb}`) {
-    const { w, h, heat } = frame,
+    const { w, h, heat, shine = heat } = frame,
       canvas = Object.assign(document.createElement('canvas'), { width: w, height: h, rgb: `${rgb}` }),
       image = new ImageData(w, h);
-    heat.forEach((warmth, at) => image.data.set([...rgb, 255 * warmth ** 1.5], at * 4));
+    shine.forEach((warmth, at) => image.data.set([...rgb, 255 * warmth ** 1.5], at * 4));
     canvas.getContext('2d').putImageData(image, 0, 0);
     frame.lit = canvas;
   }

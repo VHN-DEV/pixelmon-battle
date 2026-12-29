@@ -52,9 +52,8 @@ const pbAuraCharged = (shown) =>
 
 /** In a move bolts leap off its body into the ground under them: those behind it or, `isFront`, before it. */
 function pbDrawAuraStrikes(ctx, f, now, { power: { k }, row, frame }, { light }, isFront) {
-  const calm = PB_AURA.rest + PB_AURA.flight,
-    seen = (k - calm) / (PB_AURA.move - calm);
-  if (seen <= 0) return;
+  const seen = pbAuraSurge(k);
+  if (!seen) return;
   for (const n of isFront ? [0, 1] : [2, 3]) {
     const beat = Math.floor((f.b.tick + n * 3) / 8) * 5 + n * 37,
       [u1, u2, u3] = [1, 2, 3].map((i) => pbLmNoise(beat + i * 11));
@@ -102,41 +101,26 @@ const PB_KYUREM_ICE = [
   ...['176,200,184', '208,224,208', '136,152,144'],
 ];
 
-/** The ground freezes round its feet: hoarfrost that keeps to its place as it walks on, thinning out at the rim. */
-function pbDrawAuraFrost(ctx, f, { power: { k } }) {
-  if (f.z > 4 || !pbFloorAt(f.b, f.x, f.y)) return;
-  const CELL = 4,
-    r = (f.bodyH * pbLmLerp(0.35, 0.95, k)) / CELL,
-    [midX, midY] = [Math.round(f.x / CELL), Math.round(f.y / CELL)],
-    px = pbWaterPixels();
-  for (let dy = -Math.ceil(r * 0.46); dy <= r * 0.46; dy++) {
-    let run = null; // cells of one shade side by side are drawn as one
-    const end = () => run && px.add(run.shade, run.x, run.y, run.w);
-    for (let dx = -Math.ceil(r); dx <= r; dx++) {
-      const [x, y] = [midX + dx, midY + dy],
-        speck = pbLmNoise(x * 12.7 + y * 31.1),
-        rime = 1 - Math.hypot(dx / r, dy / (r * 0.46)) + 1.1 * (pbFireNoise(x / 4 + 400, y / 2.5 + 400) - 0.5) + 0.5 * (speck - 0.5);
-      const isGlint = speck > 0.96 && pbLmNoise(x + y * 7 + Math.floor(f.b.frame / 16)) > 0.6,
-        shade = rime < 0.2 ? null : isGlint ? 'glint' : rime > 0.72 ? 'white' : rime > 0.42 ? 'rime' : 'thin';
-      if (shade && run?.shade === shade) run.w++;
-      else {
-        end();
-        run = shade && { shade, x, y, w: 1 };
-      }
-    }
-    end();
-  }
-  ctx.save();
-  ctx.scale(CELL, CELL);
-  px.draw(ctx, { thin: [[150, 200, 232], 0.3], rime: [[186, 224, 246], 0.5], white: [[226, 244, 255], 0.65], glint: [[255, 255, 255], 1] }, (f.alpha ?? 1) * Math.min(1, 2 * k)); // prettier-ignore
-  ctx.restore();
+/** The ground freezes round its feet: hoarfrost, thinning out at the rim. */
+function pbDrawAuraFrost(ctx, f, { power }) {
+  if (f.z > 4) return;
+  pbDrawAuraGround(ctx, f, power, {
+    reach: [0.35, 0.95],
+    shadeAt(x, y, near) {
+      const speck = pbLmNoise(x * 12.7 + y * 31.1),
+        rime = near + 1.1 * (pbFireNoise(x / 4 + 400, y / 2.5 + 400) - 0.5) + 0.5 * (speck - 0.5);
+      if (rime < 0.2) return null;
+      if (speck > 0.96 && pbLmNoise(x + y * 7 + Math.floor(f.b.frame / 16)) > 0.6) return 'glint';
+      return rime > 0.72 ? 'white' : rime > 0.42 ? 'rime' : 'thin';
+    },
+    shades: { thin: [[150, 200, 232], 0.3], rime: [[186, 224, 246], 0.5], white: [[226, 244, 255], 0.65], glint: [[255, 255, 255], 1] },
+  });
 }
 
 /** In a move spikes of ice grow out of the ground round it: those behind it or, `isFront`, before it. */
 function pbDrawAuraSpikes(ctx, f, { power: { k } }, isFront) {
-  const calm = PB_AURA.rest + PB_AURA.flight,
-    grown = (k - calm) / (PB_AURA.move - calm);
-  if (grown <= 0 || f.z > 4 || !pbFloorAt(f.b, f.x, f.y)) return;
+  const grown = pbAuraSurge(k);
+  if (!grown || f.z > 4 || !pbFloorAt(f.b, f.x, f.y)) return;
   const CELL = 3,
     px = pbWaterPixels();
   for (let n = 0; n < 22; n++) {

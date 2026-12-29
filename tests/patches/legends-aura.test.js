@@ -16,7 +16,8 @@ const patch = new Function(
   ${read('92-legends-aura/looks.js')}
   ${read('92-legends-aura/creation.js')}
   ${read('92-legends-aura/tao.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/kalos.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -28,6 +29,9 @@ function frameWith([x0, y0, wide, high], [r, g, b], w = 40, h = 60) {
 
 /** Arceus and its types: 0493-0001 to 0493-0018. */
 const ARCEUS = ['0493', ...Array.from({ length: 18 }, (_, i) => `0493-${String(i + 1).padStart(4, '0')}`)];
+
+/** 50%, 10%, Complete, Mega, and the skins of the last two. */
+const ZYGARDE = ['0718', '0718-0001', '0718-0002', '0718-0005', '0718-0006', '0718-0007'];
 
 test('every sheet has the pixels the power starts at: normal, shiny and the skins', () => {
   // [dex, its sheets, the least and the most of the body that may be such pixels]
@@ -48,6 +52,9 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0646', [...skin('0646'), 'public/baked2/shiny/0646'], 0.2, 0.45], ['0646-0101', skin('0646-0101'), 0.25, 0.45]], // prettier-ignore
       ...['0646-0002', '0646-0006'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.15, 0.35]),
       ...['0646-0102', '0646-0103'].map((dex) => [dex, skin(dex), 0.05, 0.15]),
+      ...['0716', '0716-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.5]),
+      ['0717', [...skin('0717'), 'public/baked2/shiny/0717'], 0.09, 0.6],
+      ...ZYGARDE.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.04, 0.25]),
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -343,6 +350,50 @@ test('the ground freezes round Kyurem: more of it in a move, spikes then only, n
   for (const draw of [patch.frost, patch.spikes]) assert.ok(!drawn(draw, 1, { z: 40 }) && !drawn(draw, 1, { b: { floor: null } }));
 });
 
+/** What `draw` puts down round one that stands at (400, 300): [x, y, how wide, shade] each. */
+function groundOf(draw, k, more = {}, ...rest) {
+  const ctx = drawingOn(),
+    f = { b: { frame: 9, tick: 9, floor: {}, ...more.b }, x: more.x ?? 400, y: 300, z: more.z ?? 0, scale: 3, bodyH: 200 };
+  ctx.drawn = [];
+  draw(ctx, f, { power: { k, turned: 0 } }, ...rest);
+  return ctx.drawn;
+}
+
+test('flowers spring up round Xerneas, more in a move, and keep to their places as it walks', () => {
+  const flowers = (k, more) =>
+    [false, true].flatMap((isFront) => groundOf(patch.meadow, k, more, isFront)).filter(([, , , shade]) => shade === 'heart');
+  assert.ok(flowers(0.5).length > 5 && flowers(1).length > 1.5 * flowers(0.5).length);
+  const walked = new Set(flowers(1, { x: 430 }).map(([x, y]) => `${x},${y}`));
+  assert.ok(flowers(1).filter(([x, y]) => walked.has(`${x},${y}`)).length > 0.6 * flowers(1).length);
+  assert.strictEqual(flowers(1, { z: 40 }).length + flowers(1, { b: { floor: null } }).length, 0, 'none in the air, none on water');
+});
+
+test('the ground under Yveltal turns to stone also as it flies: plates with cracks between them', () => {
+  const cells = (k, more) => groundOf(patch.stone, k, more).reduce((sum, [, , w]) => sum + w, 0),
+    cracks = groundOf(patch.stone, 1).filter(([, , , shade]) => shade === 'crack');
+  assert.ok(cells(0.5, { z: 60 }) > 100 && cells(1) > 1.5 * cells(0.5) && cells(1, { b: { floor: null } }) === 0);
+  const share = cracks.reduce((sum, [, , w]) => sum + w, 0) / cells(1);
+  assert.ok(share > 0.05 && share < 0.3, `${share} of it cracks`);
+  for (let x = 0; x < 60; x++) assert.ok(patch.crackAt(x, 20) >= 0);
+});
+
+test('the land lights up in cells round Zygarde, a few at rest, all of them in a move', () => {
+  const lit = (k, more) =>
+    [false, true].flatMap((isFront) => groundOf(patch.comb, k, more, patch.GREEN, isFront)).reduce((sum, [, , w]) => sum + w, 0);
+  assert.ok(lit(0.5) > 0 && lit(1) > 3 * lit(0.5) && lit(1, { b: { floor: null } }) === 0);
+  for (const isFront of [false, true])
+    assert.ok(groundOf(patch.cells, 1, {}, patch.GREEN, isFront).length > 20, 'cells float behind it and before it');
+});
+
+test('the lights of the antlers of Xerneas are found with their own colours, and only the red of Yveltal gleams', () => {
+  const px = frameWith([5, 5, 3, 3], [255, 174, 0]);
+  for (const [x, y] of [[20, 8], [21, 8]]) px.set([48, 181, 222, 255], (y * 40 + x) * 4); // prettier-ignore
+  const gems = patch.gems(px, 40, 60, patch.LOOKS['0716'].gems);
+  assert.deepStrictEqual(gems.map(([, , rgb]) => rgb.join()).sort(), ['255,174,0', '48,181,222']);
+  const { from, gleams } = patch.LOOKS['0717'];
+  assert.ok(from.has('58,67,76') && !gleams.has('58,67,76') && gleams.has('158,23,23'));
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -373,5 +424,6 @@ test('who has it', () => {
     '0493-0019',
     ...['0643', '0643-0001', '0644', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
     ...['0646-0101', '0646-0102', '0646-0103'],
+    ...['0716', '0716-0001', '0717', ...ZYGARDE],
   ]);
 });

@@ -20,6 +20,10 @@
 //   Zekrom            lightning leaps from its tail all over it, and into the ground in a move
 //   Kyurem            freezing air sinks off its ice, the ground under it freezes, spikes of ice grow out of it in a move; Black Kyurem has
 //                     lightning with the cold, White Kyurem fire
+//   Xerneas           its antlers shine in all their colours, grass and flowers spring up round its feet, lights rise; in a move the green
+//                     light of life whirls round it
+//   Yveltal           a dark red power burns off its wings and tail, the life round it flows to it, the ground under it turns to stone
+//   Zygarde           its cells rise round it, the land lights up in a honeycomb of them; in a move light runs through all of it and up
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
@@ -28,7 +32,7 @@
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
-//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem
+//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [
@@ -70,6 +74,12 @@ function pbAuraGoal(f, speed) {
   return PB_AURA.rest + PB_AURA.flight * Math.min(1, speed / 2.5);
 }
 
+/** How far it is into a move by its strength `k`: 0 at rest and in flight, 1 at full power. */
+function pbAuraSurge(k) {
+  const calm = PB_AURA.rest + PB_AURA.flight;
+  return Math.max(0, (k - calm) / (PB_AURA.move - calm));
+}
+
 /** Its state, brought up to the battle's tick: k, how strong it is; (vx, vy), how it moves, smoothed; `isNew`, whether a tick has passed. */
 function pbAuraOf(f) {
   const { tick } = f.b,
@@ -93,14 +103,14 @@ const pbAuraFrames = new WeakMap();
 /**
  * Where on one frame of a sheet the power starts.
  * @param {{ sheet: CanvasImageSource, w: number, h: number }} anim
- * @param {{ from?: Set<string>, reach?: number, among?: number, gems?: { colours: Set<string>, least: number } }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
+ * @param {{ from?: Set<string>, reach?: number, among?: number, gems?: { colours: Set<string>, least: number }, gleams?: Set<string> }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
  *   reach: how far round them it is warm, px; among: how many of the 25 px round each must be such pixels too, itself counted in
  * @returns {{ w: number, h: number, heat: Float32Array, spots: number[][], outline: number[][] }} w, h: the frame's and PB_AURA.pad on each side; heat: 1 on
  *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's;
- *   gems: pbAuraGems'
+ *   gems: pbAuraGems'; shine: as heat, where it lights up (pbLightAura), if only at the colours `gleams`
  * @param {CanvasImageSource} [lit] a sheet of what is lit on this one: the power starts there, not at colours
  */
-function pbAuraFrame(anim, row, col, { from, reach, among, gems }, lit) {
+function pbAuraFrame(anim, row, col, { from, reach, among, gems, gleams }, lit) {
   const { sheet, w, h } = anim;
   if (!pbAuraFrames.has(sheet)) pbAuraFrames.set(sheet, new Map());
   const frames = pbAuraFrames.get(sheet),
@@ -114,7 +124,11 @@ function pbAuraFrame(anim, row, col, { from, reach, among, gems }, lit) {
         return ctx.getImageData(0, 0, w, h).data;
       },
       px = pixelsOf(sheet);
-    frames.set(key, { ...pbAuraStarts(px, w, h, from, reach, lit && pixelsOf(lit), among), gems: gems ? pbAuraGems(px, w, h, gems) : [] });
+    frames.set(key, {
+      ...pbAuraStarts(px, w, h, from, reach, lit && pixelsOf(lit), among),
+      ...(gleams && { shine: pbAuraStarts(px, w, h, gleams).heat }),
+      gems: gems ? pbAuraGems(px, w, h, gems) : [],
+    });
   }
   return frames.get(key);
 }
@@ -163,18 +177,20 @@ function pbAuraStarts(px, w, h, colours, reach = 4, lit = px, among = 2) {
   return { w: W, h: H, heat, spots, outline };
 }
 
-/** The middles, [x, y], of the gems that are seen on a frame: patches of `least` pixels or more of their colours. */
+/** The gems that are seen on a frame, patches of `least` pixels or more of their colours: [x, y] of its middle and [r, g, b] of a pixel of it. */
 function pbAuraGems(px, w, h, { colours, least }) {
   const left = [],
     gems = [];
   for (let i = 0; i < w * h; i++)
     if (px[i * 4 + 3] > 200 && colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)) left.push([i % w, Math.floor(i / w)]);
   while (left.length) {
-    const patch = [left.pop()];
+    const patch = [left.pop()],
+      at = (patch[0][1] * w + patch[0][0]) * 4;
     for (const [x, y] of patch)
       for (let i = left.length - 1; i >= 0; i--)
         if (Math.max(Math.abs(left[i][0] - x), Math.abs(left[i][1] - y)) <= 2) patch.push(...left.splice(i, 1));
-    if (patch.length >= least) gems.push([0, 1].map((i) => patch.reduce((sum, spot) => sum + spot[i], 0) / patch.length));
+    if (patch.length >= least)
+      gems.push([...[0, 1].map((i) => patch.reduce((sum, spot) => sum + spot[i], 0) / patch.length), Array.from(px.slice(at, at + 3))]);
   }
   return gems;
 }
