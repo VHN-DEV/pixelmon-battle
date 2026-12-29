@@ -47,13 +47,14 @@ async function chooseInPage(format, name, form) {
     });
   const { tick } = b;
   await new Promise((done) => setTimeout(done, 300));
-  const waited = b.tick === tick;
+  const waited = b.tick === tick,
+    drawn = cards.every((card) => card.querySelector('canvas') || card.querySelector('img')?.naturalWidth);
   cards[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   const closed = !$('pick') && mon.spec.dex === dexes[0];
   await open();
   [...document.querySelectorAll('#pick .pcard')].find((card) => card.querySelector('b').textContent === form).click();
   dexes.push(await until(() => mon.spec.dex !== dexes[0] && mon.spec.dex));
-  return { names, fit, waited, closed, dexes };
+  return { names, fit, drawn, waited, closed, dexes };
 }
 
 test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 300_000 }, async () => {
@@ -75,7 +76,8 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
       choose('1v1', 'Arceus', 'Fire'),
       choose('1v1', 'Kyurem', 'White'),
     ]);
-    for (const { fit, waited, closed } of [other, band, plate, fused]) assert.deepStrictEqual([fit, waited, closed], [true, true, true]);
+    for (const { fit, drawn, waited, closed } of [other, band, plate, fused])
+      assert.deepStrictEqual({ fit, drawn, waited, closed }, { fit: true, drawn: true, waited: true, closed: true });
     assert.deepStrictEqual([other.names, other.dexes], [CHARIZARD, ['0006', '0006y']]);
     assert.deepStrictEqual([band.names, band.dexes], [CHARIZARD, ['0006', '0006g']]);
     assert.strictEqual(plate.names.length, 17);

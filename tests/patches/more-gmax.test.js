@@ -199,7 +199,11 @@ test('twenty-three more Pokémon Gigantamax in battle and shrink back', { timeou
       fight(side, sideEffects),
       ...[0, 1, 2, 3].map((part) => fight(keys.filter((_, i) => i % 4 === part), attackThrice)), // prettier-ignore
     ]);
-    assert.deepStrictEqual(picked.brings, ['Life Orb', 'Trong trận hoá G-Max Cinderace'], 'the band is on the trainer: the Pokémon keeps its item');
+    assert.deepStrictEqual(
+      picked.brings,
+      ['Life Orb', 'Trong trận hoá G-Max Cinderace'],
+      'the band is on the trainer: the Pokémon keeps its item',
+    );
     assert.ok(!picked.tabs.includes('Skin'), 'its Gigantamax is no skin any more');
     for (const [key, { usual, giant, blows, state, after }] of Object.entries(Object.assign({}, ...parts))) {
       const [dex, move] = MORE_GMAX[key];

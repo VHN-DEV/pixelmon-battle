@@ -48,7 +48,10 @@ module.exports = [
     find: ',ji2 as battleKeys,',
     replace: ',ji2 as battleKeys,pbChooseForm as chooseForm,',
   },
-  { find: 'filter(Boolean)}),e[l]=i;for(let d of[a,...t])', replace: 'filter(Boolean)}),pbSkinStones(l,o,a,nO),e[l]=i;for(let d of[a,...t])' },
+  {
+    find: 'filter(Boolean)}),e[l]=i;for(let d of[a,...t])',
+    replace: 'filter(Boolean)}),pbSkinStones(l,o,a,nO),e[l]=i;for(let d of[a,...t])',
+  },
   // A Gigantamax's Choice item, as in the games: it neither locks its moves nor strengthens it until it has shrunk back
   { find: 'Q0e.has(t)&&e.rkLock&&s.name!==e.rkLock', replace: 'Q0e.has(t)&&!e.spec?.rkGmax&&e.rkLock&&s.name!==e.rkLock' },
   { find: 'Q0e.has(n)&&!t.rkLock)', replace: 'Q0e.has(n)&&!t.rkLock&&!t.spec?.rkGmax)' }, // (else it shrinks back locked into its G-Max Move)

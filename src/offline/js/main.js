@@ -29,6 +29,7 @@ import { withOriginMoves } from '/offline/js/origin-moves.js';
 import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
+import { formArt } from '/offline/js/form-art.js';
 import { eternamaxSpec, eternatusScene } from '/offline/js/scene-eternatus.js';
 import { hoopaScene } from '/offline/js/scene-hoopa.js';
 import { kyuremScene } from '/offline/js/scene-kyurem.js';
@@ -135,15 +136,15 @@ const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="ht
 const memURL = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1.3"><circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="#1d1d28"/><path d="M7.5 8.5a6 6 0 0 1 3.5-2.6" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`)}`;
 // 'Mega X' → Mega Charizard X, as the games name them (Zygarde (10): Mega Zygarde)
 const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name.replace(/ \(.*/, '')}${label.slice(4)}` : `${label} ${p.name}`;
-// a Pokémon's stones: { form, art, act (the button's word in battle), into (what it turns into) }
+// a Pokémon's stones: { form, art, act (the button's word in battle), label (the form's short name), into (what it turns into) }
 function stones(k) {
   const p = INFO[k], out = [], primal = megaLabel(p) === 'Primal', red = p.types.includes('ground');
-  if (p.mega) out.push(p.bond ? { form: '', art: 'bond', act: 'Battle Bond', into: 'Ash-Greninja' }
-    : primal ? { form: '', art: red ? 'red' : 'blue', act: 'Primal Reversion', into: `Primal ${p.name}` }
-    : { form: '', art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
-  if (p.altMega) out.push({ form: 'alt', art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
-  if (p.gmax) out.push({ form: 'gmax', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
-  if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
+  if (p.mega) out.push(p.bond ? { form: '', art: 'bond', act: 'Battle Bond', label: 'Ash-Greninja', into: 'Ash-Greninja' }
+    : primal ? { form: '', art: red ? 'red' : 'blue', act: 'Primal Reversion', label: 'Primal', into: `Primal ${p.name}` }
+    : { form: '', art: 'mega', act: 'Mega Evolve', label: megaLabel(p), into: megaName(p, megaLabel(p)) });
+  if (p.altMega) out.push({ form: 'alt', art: 'mega', act: 'Mega Evolve', label: megaLabel(p, true), into: megaName(p, megaLabel(p, true)) });
+  if (p.gmax) out.push({ form: 'gmax', art: 'gmax', act: 'G-Max', label: 'G-Max', into: `G-Max ${p.name}` });
+  if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, art: 'mega', act: 'Mega Evolve', label: megaLabelOf(m), into: megaName(p, megaLabelOf(m)) });
   return out;
 }
 // A Mega form the engine does not know (pmd-sprites: Mega Mewtwo Y, Mega Darkrai…): a stone of its Pokémon all the same, its stone
@@ -1432,7 +1433,7 @@ function bodyArt(k, size = 96, shiny = false) {
 function openRoyale() {
   // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
   const mons = team.mons.slice(0, 3), items = mons.map(heldItem);
-  const gimmicks = stoneList(mons).map(m => ({ ...m, act: stonesOf(mons[m.mon])[0].act }));   // (act: what the page's button says)
+  const gimmicks = stoneList(mons).map(m => ({ ...m, act: stonesOf(mons[m.mon])[0].act, labels: stonesOf(mons[m.mon]).map(s => s.label) }));   // (act: what the page's button says; labels: its forms')
   mons.forEach((k, mon) => { if (knowsDragonAscentMega(k, movesOf(k))) gimmicks.push({ kind: 'mega', mon, form: DRAGON_ASCENT_STONE }); });
   sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks, ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: BOT_LEVEL }));
   location.href = '/royale.html';
@@ -1893,7 +1894,7 @@ function openForms(g, { forms, isShiny }) {
   const box = openCards(g, 'Chọn dạng', cols, forms.map(({ label, spec, isBest, take }, i) => {
     const card = el('button', 'pcard'), types = el('div', 'types');
     if (label.toLowerCase() !== spec.types.join()) types.append(...spec.types.map(typeChip));   // (not Arceus's, named after their type)
-    card.append(el('b', '', label), types, formArt(g, spec, isShiny));
+    card.append(el('b', '', label), types, formArt(g.b.assets, spec, isShiny));
     if (isBest) card.append(el('div', 'pstate', 'Gợi ý'));
     card.style.cssText = `--tc:${TC[spec.types[0]]};--d:${i * .03}s`; card.classList.toggle('best', !!isBest);
     card.onclick = () => { closePick(g); take(); };
@@ -1904,34 +1905,6 @@ function openForms(g, { forms, isShiny }) {
   box.onclick = e => { if (!e.target.closest('.pcard')) leave(); };
   box.onkeydown = e => { if (e.key === 'Escape') leave(); };
   box.querySelector('.best')?.focus();
-}
-/** A form's picture on its card: the animated one as on the other cards, else its idle out of the sheets the battle has loaded, moving. */
-function formArt(g, spec, isShiny) {
-  const idle = () => idleArt((isShiny && g.b.assets.shiny?.[spec.dex] || g.b.assets.species[spec.dex]).anims.Idle);
-  if (LESS_MOTION.matches) return idle();
-  const img = new Image();
-  img.alt = ''; img.onerror = () => img.replaceWith(idle());
-  img.src = `/assets/cards/${isShiny ? 'shiny/' : ''}${spec.dex}.gif`;
-  return img;
-}
-/** An idle sheet of the engine's, its first row (facing you), cropped to the Pokémon and playing for as long as it is on the page. */
-function idleArt({ sheet, w, h, cols, durations, total }) {
-  const c = el('canvas'), { data } = sheet.getContext('2d').getImageData(0, 0, w * cols, h);
-  let left = w, top = h, right = 0, bottom = 0;
-  for (let i = 0; i < w * cols * h; i++) if (data[i * 4 + 3]) {
-    const x = i % (w * cols) % w, y = Math.floor(i / (w * cols));
-    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = y;
-  }
-  c.width = Math.max(1, right - left + 1); c.height = Math.max(1, bottom - top + 1);
-  const x = c.getContext('2d');
-  const draw = now => {
-    let ticks = now * 60 / 1000 % total, i = 0;
-    while (ticks >= durations[i]) ticks -= durations[i++];
-    x.clearRect(0, 0, c.width, c.height); x.drawImage(sheet, i * w + left, top, c.width, c.height, 0, 0, c.width, c.height);
-    if (!LESS_MOTION.matches) requestAnimationFrame(t => { if (c.isConnected) draw(t); });
-  };
-  draw(0);
-  return c;
 }
 /** The energy a Pokémon has, on its bar: a full one shines, as in the battle's header. @returns {number} 0 to 100 */
 function paintEnergy({ E, b }, bar, mon) {

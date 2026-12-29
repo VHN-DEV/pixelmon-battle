@@ -1,7 +1,8 @@
 // The battle cards' pictures (src/offline/js/main.js cardArt): the animated Gen 5 sprites, front view, one a Pokémon's dex, as
 // public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
 // Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (README.md credits both).
-// A look nobody has drawn (most skins) gets no file: its card keeps the idle picture. The run lists those.
+// A look nobody has drawn (most skins) gets no file: its card keeps the idle picture. The run lists those. The Gigantamax forms a card offers
+// are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
 //
 // Run from the repository root: node tools/sprites/card-art.js      (fetches only the files not there yet)
 const fs = require('node:fs');
@@ -129,6 +130,10 @@ async function main() {
   const without = [];
   const looks = [...readPokemon().map((pokemon) => [pokemon.dex, spriteName(pokemon), pokemon.key]), ...Object.entries(BATTLE_FORMS)];
   for (const [dex, name, key = name] of looks) {
+    if (BATTLE_FORMS[dex]?.endsWith('-gmax')) {
+      jobs.push([`${SHOWDOWN}gen5/${name}.png`, `${dex}.png`], [`${SHOWDOWN}gen5-shiny/${name}.png`, `shiny/${dex}.png`]);
+      continue;
+    }
     if (!sprites.normal.has(name)) without.push(key);
     else jobs.push([sprites.normal.get(name), `${dex}.gif`]);
     if (sprites.shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[dex]?.how ?? 'none') !== 'none')
@@ -142,7 +147,7 @@ async function main() {
       const [url, file] = job;
       try {
         const bytes = Buffer.from(await (await get(url)).arrayBuffer());
-        if (bytes.toString('latin1', 0, 3) !== 'GIF') throw new Error(`${url}: not a GIF`);
+        if (!['GIF', '\x89PN'].includes(bytes.toString('latin1', 0, 3))) throw new Error(`${url}: not a picture`);
         fs.writeFileSync(path.join(CARDS, file), bytes);
       } catch (error) {
         failed.push(error.message);

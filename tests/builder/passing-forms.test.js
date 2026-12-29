@@ -52,7 +52,14 @@ async function fightInPage(name, press) {
     const lasts = own.sig.lasts;
     own.last -= lasts - 30; // (its time nearly over)
     await next();
-    return { cards, tabs, pictures, dexes, lasts, over: await until(() => $('megaBtn').getAttribute('aria-disabled') === 'true' && $('megaBtn').textContent) };
+    return {
+      cards,
+      tabs,
+      pictures,
+      dexes,
+      lasts,
+      over: await until(() => $('megaBtn').getAttribute('aria-disabled') === 'true' && $('megaBtn').textContent),
+    };
   }
   return { cards, tabs, pictures, dexes };
 }

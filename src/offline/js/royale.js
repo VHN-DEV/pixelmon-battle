@@ -1,5 +1,6 @@
-import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
-import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, rankedKey, canAim, showAim, isShot, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
+import { TC, addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
+import { formArt } from '/offline/js/form-art.js';
+import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, chooseForm, rankedKey, canAim, showAim, isShot, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ONLINE = Q.has('online');   // (?online=1: PB Royale against real players, through the server; else bots in this page)
@@ -11,10 +12,10 @@ const savedT = (() => { try { const t = JSON.parse(localStorage.getItem('pbr.tea
 // species, as the online run sends them - and its bot level; everything else is the site's page)
 const demoT = (() => { try { return JSON.parse(sessionStorage.getItem('pbrdemo.royale') || 'null'); } catch { return null; } })();
 const mine = demoT?.mons?.slice(0, 3) || (Q.get('team')?.split(',') || savedT?.mons || ['charizard', 'snorlax', 'lapras']).filter(k => INFO[k]).slice(0, 3);
-// The Mega Stones: every one of the bots' that has one holds it, and yours do as you set them (without the builder's team: as the bots). Those of
+// The Mega Stones: every one of the bots' that has one holds it, and yours do as the builder sends them (without it: as the bots). Those of
 // the page's own Mega forms (main.js isPmdStone), which the engine does not know, are kept apart
 const stonesOf = mons => mons.flatMap((k, mon) => INFO[k].mega ? [{ kind: 'mega', mon }] : []), isOurStone = stone => !!stone.form?.startsWith('pmd:');
-const myStones = demoT?.gimmicks || stonesOf(mine), ourMegas = myStones.filter(isOurStone).map(stone => ({ ...stone, key: stone.form.slice('pmd:'.length), want: false, done: false }));
+const myStones = demoT?.gimmicks || stonesOf(mine), ourMegas = myStones.filter(isOurStone).map(stone => ({ ...stone, keys: [stone.form, ...stone.others || []].map(form => form.slice('pmd:'.length)), want: null, done: false }));   // (want: the key asked for)
 const T = window.__T = { start: performance.now() };   // (load timings, for the tests)
 // the island's drop map: a tap where to land within `secs` (else a town picked for you; ?auto=1: a town at once)
 function pickDrop(wseed, secs) { return new Promise(res => {
@@ -95,7 +96,7 @@ const SIDE = ME % 2, SLOT = ME >> 1;   // (your seat: player i is side i % 2, sl
 // (solo: where to land first, the Pokémon loading meanwhile; the landing goes in your team, as the server's check sets it)
 if (solo) { preload = loadMons(battleKeys(players)).catch(() => {}); const d = await pickDrop(solo.m.world, 15); players[0].drop = solo.drop = { x: Math.round(d.x), y: Math.round(d.y) }; }   // (whole numbers, as the server keeps it: half a pixel at the landing and the check plays a different match)
 $('loading').textContent = `Loading the island and ${new Set(players.flatMap(p => p.mons)).size} fighters…`; $('loading').hidden = false;
-players.arenaForms = ourMegas.map(m => m.key);   // (the arena has room for them)
+players.arenaForms = ourMegas.flatMap(m => m.keys);   // (the arena has room for them)
 await preload; await loadMons([...battleKeys(players), ...players.arenaForms]); const assets = await loadRankedAssets(battleKeys(players));   // (battleKeys: a shiny Pokémon's shiny version only) T.assets = performance.now();   // (most already loaded during the drop)
 await Promise.all([loadTrainers(players.map(p => p.trainer || 'red')), loadArena(ARENA === 'island' ? 'stadium' : ARENA)]); T.trainersArena = performance.now();
 const WSEED = net ? net.m.world : solo ? solo.m.world : +(Q.get('world') || 7);
@@ -160,7 +161,8 @@ addEventListener('keydown', e => {
   if ('1234'.includes(k)) $('moves').children[+k - 1]?.click();
   if (SWITCH_KEYS.includes(k)) $('bench').children[SWITCH_KEYS.indexOf(k)]?.click();
   if (k === 'shift') send({ kind: 'guard' });
-  if (k === 'm') $('megaBtn').click();
+  if (k === 'm') { $('megaBtn').click(); $('formTray').firstChild?.focus(); }
+  if (k === 'escape') closeTray();
   if (k === ' ') { e.preventDefault(); send({ kind: 'dodge' }); }
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (held.delete(k)) steer(); });
@@ -178,24 +180,54 @@ $('bench').replaceChildren(...my.mons.map((f, i) => {
   bt.append(face, key); onPress(bt, () => send({ kind: 'switch', to: i }));
   return bt;
 }));
-// Mega Evolution: the engine's stone (the seat's gimmick is that of the one out), or one of the page's own, begun as soon as its Pokémon can
+// Mega Evolution, Gigantamax: the engine's (the seat's gimmick is that of the one out), or one of the page's own, begun as soon as its Pokémon
+// can. With several forms the button shows them in a row above it, to pick one; the battle goes on
 for (const m of ourMegas) m.mon = my.mons[m.mon];
 const ourMega = () => ourMegas.find(m => m.mon === b.fighters[my.fi]);
-function useStone() { const own = ourMega(); if (own) own.want = !own.done; else send({ kind: 'mega' }); }
+const ourForm = (own, key) => b.speciesTable[rankedKey(key, demoT.moves[my.mons.indexOf(own.mon)], ['ownmoves'])];
+let giant = null;   // (the one of yours that has Gigantamaxed: a trainer's only one)
+/** What the one out can turn into now. @returns {{ label: string, spec: object, take: () => void }[]} none once it has */
+function formsHere() {
+  giant ||= my.mons.find(mon => mon.spec.rkGmax);
+  const own = ourMega(), item = seat.gimmick, stone = item || own;
+  if (!stone || stone.done || stone.mon.fainted) return [];
+  const { form: first = '', others = [], labels = [] } = myStones.find(m => m.mon === my.mons.indexOf(stone.mon));
+  if (!item) return own.keys.map((key, i) => ({ label: labels[i], spec: ourForm(own, key), take: () => { own.want = key; } }));
+  const keys = { '': item.pbPlain.mega, alt: item.pbPlain.megaAlt, gmax: item.pbPlain.gmaxForm };
+  return [first, ...others].map((form, i) => ({ form, label: labels[i], spec: b.speciesTable[keys[form]], take: () => { if (form !== (item.form || '')) chooseForm(item, item.mon, form); send({ kind: 'mega' }); } }))
+    .filter(({ form, spec }) => spec && (form !== 'gmax' || !giant || giant === item.mon));
+}
+function useStone() {
+  const forms = formsHere(), isOpen = $('formTray').hasChildNodes();
+  closeTray();
+  if (forms.length > 1 && !isOpen) openTray(forms); else if (forms.length === 1) forms[0].take();
+}
+const trayOf = forms => forms.map(({ spec }) => spec.name).join();
+function openTray(forms) {
+  $('formTray').dataset.forms = trayOf(forms);
+  $('formTray').replaceChildren(...forms.map(({ label, spec, take }) => {
+    const bt = document.createElement('button'), name = document.createElement('b');
+    name.textContent = label || spec.name; bt.title = spec.name; bt.setAttribute('aria-label', spec.name); bt.style.setProperty('--tc', TC[spec.types[0]]);
+    bt.append(formArt(b.assets, spec), name);
+    onPress(bt, () => { closeTray(); take(); });
+    return bt;
+  }));
+}
+function closeTray() { $('formTray').replaceChildren(); }
 function beginOurMega() {
   const own = ourMega(), f = own?.mon;
   if (!own?.want || f.hidden || f.fainted || f.action || f.megaing) return;
-  const form = b.speciesTable[rankedKey(own.key, demoT.moves[my.mons.indexOf(f)], ['ownmoves'])];
-  if (megaEvolveInto(b, f, { ...form, mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined })) Object.assign(own, { want: false, done: true });
+  if (megaEvolveInto(b, f, { ...ourForm(own, own.want), mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined })) Object.assign(own, { want: null, done: true });
 }
 function drawMega() {
-  const bt = $('megaBtn'), stone = seat.gimmick || ourMega();
+  const bt = $('megaBtn'), stone = seat.gimmick || ourMega(), forms = formsHere();
   bt.hidden = !stone || stone.mon.fainted;
+  if ($('formTray').hasChildNodes() && $('formTray').dataset.forms !== trayOf(forms)) closeTray();   // (another is out, or it has turned)
   if (bt.hidden) return;
-  const act = myStones.find(m => m.mon === my.mons.indexOf(stone.mon))?.act || 'Mega Evolve';
-  bt.textContent = !stone.done ? `${act} ${stone.mon.name}` : act === 'Mega Evolve' ? 'Mega Evolved ✓' : `${act} ✓`;
-  bt.title = `${act} (M)`; bt.disabled = stone.done;
-  bt.classList.toggle('done', stone.done); bt.classList.toggle('want', !stone.done && stone.want);
+  const act = stone.form === 'gmax' ? 'G-Max' : myStones.find(m => m.mon === my.mons.indexOf(stone.mon))?.act || 'Mega Evolve';
+  bt.textContent = forms.length > 1 ? `Choose a form for ${stone.mon.name}` : !stone.done ? `${act} ${stone.mon.name}` : act === 'Mega Evolve' ? 'Mega Evolved ✓' : `${act} ✓`;
+  bt.title = `${forms.length > 1 ? 'Change form' : act} (M)`; bt.disabled = stone.done;
+  bt.classList.toggle('done', stone.done); bt.classList.toggle('want', !stone.done && !!stone.want);
 }
 let movesOf = '';
 function drawControls() {

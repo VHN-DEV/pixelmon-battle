@@ -34,7 +34,8 @@ async function evolveInPage(name, skin, form) {
   await until(() => (wheel.click(), $('mapIntro')));
   document.querySelector('#mapIntro button.primary').click();
   const { b } = await until(() => window.__game);
-  const mon = b.teams[0].mons[0], dexes = [mon.spec.dex];
+  const mon = b.teams[0].mons[0],
+    dexes = [mon.spec.dex];
   const { stepRanked } = await import('/engine.bundle.js');
   while (b.phase !== 'fight') stepRanked(b, []); // (the entry, at once)
   for (const f of b.fighters) f.maxHp = f.hp = 1e6;
@@ -44,7 +45,7 @@ async function evolveInPage(name, skin, form) {
   return dexes;
 }
 
-test('a skin goes into the battle as it is and turns into its own Mega, else its Pokémon\'s', { timeout: 300_000 }, async () => {
+test("a skin goes into the battle as it is and turns into its own Mega, else its Pokémon's", { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
   const evolve = async (...asked) => {
@@ -56,10 +57,12 @@ test('a skin goes into the battle as it is and turns into its own Mega, else its
     return dexes;
   };
   try {
-    const [shadowX, shadowY, armored, charizard, pikachu] = await Promise.all([
+    const [shadowX, shadowY, armored] = await Promise.all([
       evolve('mewtwo', 'mewtwoshadow', 'Mega Mewtwo X'),
       evolve('mewtwo', 'mewtwoshadow', 'Mega Mewtwo Y'),
       evolve('mewtwo', 'mewtwoarmored', 'Mega Mewtwo X'),
+    ]);
+    const [charizard, pikachu] = await Promise.all([
       evolve('charizard', 'charizardaltcolor', 'Mega Charizard Y'),
       evolve('pikachu', 'pikachuhoenncap', 'G-Max Pikachu'),
     ]);

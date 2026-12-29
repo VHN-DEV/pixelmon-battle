@@ -69,7 +69,8 @@ test('Battle Royale starts on Auto, and the button hands your Pokémon over and 
   }
 });
 
-// A stone the engine knows, and one of the page's own Mega forms (main.js isPmdStone)
+// A stone the engine knows, one of the page's own Mega forms (main.js isPmdStone), and a Pokémon with several forms, one of which is
+// picked in the row over the button
 const STONES = [
   { mons: ['charizard'], gimmicks: [{ kind: 'mega', mon: 0 }], becomes: 'MEGA CHARIZARD X' },
   {
@@ -78,10 +79,17 @@ const STONES = [
     gimmicks: [{ kind: 'mega', mon: 0, form: 'pmd:lucariomega' }],
     becomes: 'LUCARIO (MEGA)',
   },
+  {
+    mons: ['charizard'],
+    gimmicks: [{ kind: 'mega', mon: 0, form: '', others: ['alt', 'gmax'], act: 'Mega Evolve', labels: ['Mega X', 'Mega Y', 'G-Max'] }],
+    form: 'G-Max',
+    becomes: 'G-MAX CHARIZARD',
+  },
 ];
 
-// Runs inside the page: the Mega button pressed while another trainer is busy, for as long as it takes.
-async function megaEvolveInPage() {
+// Runs inside the page: the Mega button pressed while another trainer is busy, and `form` in its row if there are several, for as long as
+// it takes.
+async function megaEvolveInPage(form) {
   const { stepRanked } = await import('/engine.bundle.js');
   while (!window.royale) await new Promise((done) => setTimeout(done, 100));
   const battle = window.royale,
@@ -98,27 +106,41 @@ async function megaEvolveInPage() {
   await pictureDrawn();
   const asked = { isShown: !button.hidden, words: button.textContent };
   button.click();
+  const row = [...document.querySelectorAll('#formTray button')];
+  if (form) {
+    const { frame } = battle;
+    for (let i = 0; i < 20; i++) await pictureDrawn();
+    if (battle.frame === frame) throw new Error('the battle waits for the row');
+    row.find((choice) => choice.textContent === form).click();
+  }
   let pictures = 0;
   while (!fighter().megaing && pictures++ < 120) await pictureDrawn();
   const isBegun = !!fighter().megaing;
   for (let i = 0; i < 600 && fighter().megaing; i++) stepRanked(battle, []);
   await pictureDrawn();
-  return { ...asked, isBegun, becomes: fighter().name, wordsAfter: button.textContent, isDone: button.disabled };
+  return {
+    ...asked,
+    row: row.map((choice) => choice.textContent),
+    isBegun,
+    becomes: fighter().name,
+    wordsAfter: button.textContent,
+    isDone: button.disabled,
+  };
 }
 
 test('The Mega button of Battle Royale evolves your Pokémon at once, whatever the others are doing', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
   try {
-    for (const { becomes, ...team } of STONES) {
+    for (const { becomes, form, ...team } of STONES) {
       const page = await chrome.newPage();
       await page.send('Page.addScriptToEvaluateOnNewDocument', {
         source: `sessionStorage.setItem('pbrdemo.royale', ${JSON.stringify(JSON.stringify(team))})`,
       });
       await page.send('Page.navigate', { url: `${server.url}/royale.html?n=4` });
-      assert.deepStrictEqual(await page.evaluate(`(${megaEvolveInPage})()`), {
-        ...{ isShown: true, words: `Mega Evolve ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
-        ...{ wordsAfter: 'Mega Evolved ✓', isDone: true },
+      assert.deepStrictEqual(await page.evaluate(`(${megaEvolveInPage})(${JSON.stringify(form)})`), {
+        ...{ isShown: true, words: `${form ? 'Choose a form for' : 'Mega Evolve'} ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
+        ...{ row: form ? team.gimmicks[0].labels : [], wordsAfter: form ? `${form} ✓` : 'Mega Evolved ✓', isDone: true },
       });
       assert.deepStrictEqual(page.pageErrors, []);
       await page.close();

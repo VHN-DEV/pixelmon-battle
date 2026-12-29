@@ -51,6 +51,7 @@ async function royaleInPage() {
   while (royale.frame < royale.fightStart || royale.fighters[mine.fi].hidden) stepRanked(royale, []);
   setInterval(() => mine.mons.forEach((mon) => (mon.hp = mon.maxHp = 1e6)), 100);
   document.getElementById('manualBtn').click();
+  while (document.querySelectorAll('#moves .move').length < 4) await new Promise((done) => setTimeout(done, 50)); // (drawn with its next frame)
 }
 
 // Runs inside the Adventure's page, before its own scripts: a save with six Pokémon.
