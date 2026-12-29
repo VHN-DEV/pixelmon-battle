@@ -86,3 +86,16 @@ test("the looks our engine patch puts right are left out of the adventure, whose
     server.stop();
   }
 });
+
+test("a move only this game's own engine has is neither learned nor kept: the site's engine, which fights here, leaves it out", async () => {
+  const party = [
+    { key: 'onix', level: 20, moves: ['pbCommonMoves:Bind', 'steelix:Iron Tail'] },
+    { key: 'glaceon', level: 20, moves: ['pbLugiaMoves:Secret Power'] },
+    { key: 'rockruff', level: 5 }, // (learns on the way up)
+  ];
+  const [save] = await win({ party }, ['champion_calder']);
+  for (const { key, moves } of save.party) assert.ok(!moves.some((id) => id.startsWith('pb')), `${key}: ${moves}`);
+  assert.ok(save.party[0].moves.includes('steelix:Iron Tail'));
+  assert.ok(save.party[1].moves.length > 0, 'Glaceon has none left');
+  assert.ok(!(save.learn || []).some(({ move }) => move.startsWith('pb')));
+});

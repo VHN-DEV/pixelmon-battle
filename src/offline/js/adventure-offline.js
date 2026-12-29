@@ -23,11 +23,21 @@
     'aggronW4L:Iron Tail': 'pikachu:Iron Tail', 'ninetalesW4L:Heat Wave': 'crobatG:Heat Wave', 'sandslash:Rollout': 'golemAG:Rollout',
     'hippowdon:Rock Slide': 'ursaluna:Rock Slide', 'hippowdon:Crunch': 'ursaluna:Crunch', 'hippowdon:High Horsepower': 'rillaboomL:High Horsepower',   // (white sand)
   };
+  // Nor does the site's engine know the moves our patches bring (held by pbLugiaMoves, pbCommonMoves, ...): a Pokémon would come to
+  // battle without them, so here none learns or keeps one.
+  const isSitesMove = id => !/^pb[A-Z]/.test(id);
+  function dropOurMoves(species) {
+    for (const entry of Object.values(species)) {
+      entry.pool = entry.pool.filter(move => isSitesMove(move.id)); entry.defaults = entry.defaults.filter(isSitesMove);
+    }
+    return species;
+  }
   const realFetch = window.fetch.bind(window), JSON_TYPE = { headers: { 'content-type': 'application/json' } };
   window.fetch = (u, o) => {
     if (String(u).startsWith('/api/advbug')) return Promise.resolve(new Response('{"ok":false,"error":"Bản offline không gửi báo lỗi."}', JSON_TYPE));   // (the bug report posts to Discord on the site: not from here)
     if (u !== '/roster.json' && u !== '/adventure/species.json') return realFetch(u, o);
-    return realFetch(u, o).then(async r => !r.ok ? r : new Response((await r.text()).replace(/"([^"]+:[^"]+)"/g, (id, move) => (FAULTY_LOOKS[move] ? `"${FAULTY_LOOKS[move]}"` : id)), JSON_TYPE));
+    return realFetch(u, o).then(async r => !r.ok ? r : new Response(JSON.stringify(dropOurMoves(JSON.parse(
+      (await r.text()).replace(/"([^"]+:[^"]+)"/g, (id, move) => (FAULTY_LOOKS[move] ? `"${FAULTY_LOOKS[move]}"` : id))))), JSON_TYPE));
   };
 
   // ---- the game's data
@@ -722,12 +732,16 @@
     return { chain: C.chain };
   }
 
-  // a save from before a legal-move fix: its Pokémon get the replacement moves, once per save (adventure/legalfix.js legalizeMon)
+  // a save from before a legal-move fix: its Pokémon get the replacement moves, once per save (adventure/legalfix.js legalizeMon);
+  // and one from before our patches' moves were left out loses those
   const legalized = new WeakSet();
   function legalizeSave() {
     if (!save || legalized.has(save)) return;
     legalized.add(save);
-    for (const p of [...(save.party || []), ...(save.box || [])]) g.LF.legalizeMon(p, mon => g.D.movesAt(pool(mon.key), mon.level));
+    for (const p of [...(save.party || []), ...(save.box || [])]) {
+      g.LF.legalizeMon(p, mon => g.D.movesAt(pool(mon.key), mon.level));
+      const left = p.moves?.filter(isSitesMove); if (left?.length < p.moves?.length) p.moves = left.length ? left : g.D.movesAt(pool(p.key), p.level);
+    }
   }
   async function handle(m) {
     if (m.t === 'hello') return emit({ t: 'welcome', adventure: true, token: 'demo', name: m.name || 'Trainer', trainer: m.trainer || 'red', teams: null, ladder: {}, links: [] });
