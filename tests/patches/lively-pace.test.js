@@ -4,7 +4,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/80-lively-pace/prelude.js'), 'utf8');
+const source = ['prelude.js', 'air-chase.js']
+  .map((file) => fs.readFileSync(path.join(__dirname, '../../engine/patches/80-lively-pace', file), 'utf8'))
+  .join('\n');
 const dusts = [];
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
@@ -17,6 +19,9 @@ const ENGINE = {
   pbFlyingOf: (f) => (f.airborne ? { passes: f.hasWings } : null), // (31-flight)
   pbFlightPace: () => 1.4,
   pbHeadingOf: (f) => f.heading,
+  pbTurnRate: (f) => f.turns ?? 0.13,
+  pbIsWorn: (f) => !!f.isWorn,
+  pbSeatChance: (b, f) => f.sees || 0, // (77-ways-of-fighting: whether it notices)
   pbDodgeLook: (f) => (f.jinks = (f.jinks || 0) + 1),
   PB_PASS: { dives: 20 },
   pbBides: (b, { ai }) => (ai.nextAttack = Math.max(ai.nextAttack, b.tick + 2)), // (69-battle-wits)
@@ -32,12 +37,16 @@ const ENGINE = {
   Q0: (...dust) => dusts.push(dust),
 };
 const NAMES =
-  'PB_PACE, PB_CHASE, PB_TAIL, PB_RUNNERS, pbOwnPace, pbLegsAt, pbSprint, pbRunsTo, pbTailOf, pbTailShotOf, pbTailHeight, pbSteersTo, pbRunDust';
+  'PB_PACE, PB_CHASE, PB_TAIL, PB_TRICKS, PB_RUNNERS, pbOwnPace, pbLegsAt, pbSprint, pbRunsTo, pbTailOf, pbTailShotOf, pbTailHeight, pbTrickOf, pbTricksOf, pbSteersTo, pbRunDust';
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 /** Two of the computer's `gap` apart in the midst of a battle, the first with one way of fighting, the second with another. */
 function pair(way, itsWay, gap = 120) {
-  const b = { rk: {}, tick: 1000, rng: { chance: () => true, int: (least) => least } },
+  const b = {
+      rk: {},
+      tick: 1000,
+      rng: { chance: (chance) => chance > 0, int: (least) => least, range: (least, most) => (least + most) / 2 },
+    },
     one = (x, name) => ({
       x,
       y: 0,
@@ -181,6 +190,8 @@ function birds(way = 'press', itsWay = 'press') {
       hasWings: true,
       bodyH: 30,
       flyT: 0,
+      z: 40,
+      ang: 0,
       spec: {},
       pbAir: { leapt: null },
       moves: [],
@@ -192,8 +203,9 @@ function birds(way = 'press', itsWay = 'press') {
       steps(one);
       const tail = E.pbTailOf(one);
       if (!tail) continue;
-      const turn = Math.atan2(Math.sin(tail.heads - one.heading), Math.cos(tail.heads - one.heading));
-      one.heading += Math.max(-0.13, Math.min(0.13, turn));
+      const turn = Math.atan2(Math.sin(tail.heads - one.heading), Math.cos(tail.heads - one.heading)),
+        most = E.pbTrickOf(one) ? Math.PI : 0.13;
+      one.heading += Math.max(-most, Math.min(most, turn));
       Object.assign(one, { mvx: tail.speed * Math.cos(one.heading), mvy: tail.speed * Math.sin(one.heading) });
       one.x += one.mvx;
       one.y += one.mvy;
@@ -258,6 +270,89 @@ test('it shoots what a move of its own shoots, else wind off its wings', () => {
   assert.equal(shotOf([dragon], ['dragon', 'flying'], { shrugs: 'dragon' }), 'flying', 'not what does nothing to its foe');
   assert.equal(shotOf([{ type: 'normal', shoots: true }], ['normal', 'flying']), 'flying');
   assert.equal(shotOf([{ type: 'dragon' }], ['dragon', 'ghost']), null, 'one with neither only chases');
+});
+
+/** How far `one` is ahead of the other, along the way that one flies. */
+const aheadOf = (one, { x, y, heading }) => (one.x - x) * Math.cos(heading) + (one.y - y) * Math.sin(heading);
+/** Two birds at the start of a long chase, f ahead with an eye for an opening. */
+function watchful() {
+  const two = birds();
+  Object.assign(two.f, { heading: Math.PI, sees: 1 });
+  for (const one of [two.f, two.foe]) one.walks = 2.6; // (as fast as birds are)
+  two.b.rng.int = (least, most) => most;
+  return two;
+}
+/** Such a chase up to the end of f's trick; kind: the only one its foe has not seen yet. */
+function tricks(kind, isFallenFor) {
+  const two = watchful(),
+    { b, f, foe, fly } = two;
+  foe.pbTricksSeen = Object.fromEntries(Object.keys(E.PB_TRICKS.lasts).map((name) => [name, name === kind ? 0 : 3]));
+  fly();
+  if (!isFallenFor) b.rng.chance = (chance) => chance === 1 || chance === E.PB_TAIL.shots.dodged;
+  while (fly() && !E.pbTrickOf(f));
+  two.trick = E.pbTrickOf(f);
+  two.heights = [];
+  while (fly() && E.pbTrickOf(f)) two.heights.push(two.trick.z);
+  return two;
+}
+
+for (const kind of ['brakes', 'loops', 'circles']) {
+  test(`the one ahead gets behind the other (${kind}), and is the one that chases now`, () => {
+    const { b, f, foe, fly, trick, heights } = tricks(kind, true);
+    assert.equal(trick.kind, kind);
+    assert.equal(b.tick - trick.at, E.PB_TRICKS.lasts[kind] + 1);
+    assert.ok(!f.ai.pbChase.flees && foe.ai.pbChase.flees);
+    assert.ok(aheadOf(foe, f) > 25, `the other one has flown past it: ${aheadOf(foe, f) | 0} px`);
+    assert.ok(kind === 'circles' ? heights.every((z) => z === 40) : Math.max(...heights) > 60 && Math.abs(heights.at(-1) - 40) < 5);
+    let ticks = 0;
+    for (; fly(); ticks++) for (const { x, y } of [f, foe]) assert.ok(x > 20 && x < 1180 && y > 20 && y < 680, `${x | 0}, ${y | 0}`);
+    assert.ok(ticks > 100, 'the chase goes on');
+    assert.ok(f.ai.pbChase.shot > 0, 'and it shoots now');
+  });
+
+  test(`one that sees through it (${kind}) hangs back, and is still behind`, () => {
+    const { b, f, foe, fly } = tricks(kind, false);
+    assert.ok(f.ai.pbChase.flees && !foe.ai.pbChase.flees);
+    assert.ok(aheadOf(f, foe) > 0);
+    assert.ok(foe.ai.pbChase.shot > 0 && foe.ai.pbChase.shootsAt > b.tick + E.PB_TAIL.shots.every - 4, 'and has just shot at it');
+    while (fly()) assert.ok(!E.pbTrickOf(f), 'it tries once in a chase');
+    assert.ok(b.tick >= f.ai.pbChase.until);
+  });
+}
+
+test('it takes the trick that suits it and its foe, and one its foe has seen works less well', () => {
+  const odds = (own = {}, its = {}, gap = 50) => {
+    const [f, foe] = [own, its].map((one, i) => ({ bodyH: 30, ang: 0, heading: 0, x: -gap * i, y: 0, ...one }));
+    return E.pbTricksOf(f, foe);
+  };
+  const best = (chances) => Object.keys(chances).reduce((one, other) => (chances[other] > chances[one] ? other : one));
+  assert.equal(best(odds()), 'loops');
+  assert.equal(best(odds({ turns: 0.27 }, { turns: 0.1 })), 'circles', 'a small bird before a jet');
+  assert.equal(best(odds({}, { bodyH: 75 })), 'brakes', 'before a heavy one');
+  assert.equal(odds({ heading: Math.PI / 2 }).loops, 0, 'no loop towards the one who watches');
+  const giant = odds({ turns: 0.04, bodyH: 110 }, {});
+  assert.ok(
+    Object.values(giant).every((chance) => chance < E.PB_TRICKS.least),
+    'a giant shakes no small bird off',
+  );
+  assert.ok(odds({}, { pbTricksSeen: { loops: 1 } }).loops < odds().loops - 0.2);
+});
+
+test('it tries nothing without an opening, without room, too late, or worn out', () => {
+  for (const [what, change] of Object.entries({
+    'no eye for it': ({ f }) => (f.sees = 0),
+    'worn out': ({ f }) => (f.isWorn = true),
+    'no room before the wall': ({ b }) => (b.bounds = { minX: 440, maxX: 680, minY: 230, maxY: 470 }),
+    'nothing it is good at': ({ foe }) => (foe.pbTricksSeen = { brakes: 3, loops: 3, circles: 3 }),
+  })) {
+    const two = watchful();
+    change(two);
+    while (two.fly()) assert.ok(!E.pbTrickOf(two.f), what);
+  }
+  const { b, f, fly } = watchful();
+  fly();
+  f.ai.pbChase.until = b.tick + 160;
+  while (fly()) assert.ok(!E.pbTrickOf(f), 'too late: the first shot has gone by as they are about to part');
 });
 
 test('they fly up and down, the one behind a moment later, and are low again for the blow', () => {

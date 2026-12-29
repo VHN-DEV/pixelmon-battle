@@ -16,6 +16,7 @@ const E = new Function(
   'pbRunsTo',
   'pbTailOf',
   'pbTailHeight',
+  'pbTrickOf',
   'pbIsTold',
   'pbBides',
   'pbTargetOf',
@@ -31,6 +32,7 @@ const E = new Function(
   () => null,
   (f) => f.tail || null, // (80-lively-pace: a chase through the air)
   () => 50,
+  (f) => f.tail?.trick || null,
   (b, f) => !!f.isTold,
   (b, { ai }) => Object.assign(ai, { nextAttack: Math.max(ai.nextAttack, b.tick + 2), hop: false }),
   (f) => f.opp,
@@ -554,6 +556,26 @@ test('in a chase through the air it flies and looks where that takes it, as fast
   for (const { vx, vy, ang } of track)
     assert.ok(vy > 4.5 && Math.abs(vx) < 1 && Math.abs(turnTo(ang, Math.PI / 2)) < 0.2, `${vx}, ${vy}, ${ang}`);
   assert.ok(track.at(-1).z > E.pbFlightHeight({ bodyH: 30 }) + 20, `${track.at(-1).z} px up`);
+});
+
+test('a trick in such a chase takes it exactly where it says, up too: head over heels in a loop, reared up as it brakes', () => {
+  const during = (trick, heads, speed) => {
+    const f = flier('0018');
+    fly(f, 60);
+    f.tail = { heads: 0, speed: 5 };
+    fly(f, 40);
+    Object.assign(f.tail, { heads, speed, trick });
+    const [now] = fly(f, 1);
+    return { ...now, pose: f.pbPose, height: f.z };
+  };
+  const over = during({ z: 90, turn: Math.PI }, 0, -5);
+  assert.ok(Math.abs(over.vx + 5) < 1e-9 && Math.abs(over.vy) < 1e-9, 'backwards, on its back');
+  assert.equal(over.height, 90);
+  assert.ok(Math.abs(over.ang) < 0.2, 'it is turned over, not round');
+  assert.ok(Math.abs(over.pose.turn + Math.PI) < 0.4, `${over.pose.turn}`);
+  const reared = during({ z: 70, rears: 1 }, 0, 0.5);
+  assert.equal(reared.height, 70);
+  assert.ok(reared.pose.turn < -0.4 && reared.pose.wide > 1, 'its head up, its wings wide');
 });
 
 test('with a shot on its way to it, it hardly climbs or sinks; one who strikes at it by hand finds it at its cruise height', () => {

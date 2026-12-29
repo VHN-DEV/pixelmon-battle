@@ -361,6 +361,11 @@ function pbFlightPath(b, f, foe, vx, vy) {
   if (f.pbAir.pass) return pbSteerWings(f, pbHeadingOf(f), f.pbAir.pass.heading, PB_PASS.speed * pbWalks(f), 0.2);
   if (f.ai.mode !== 'normal') return [vx, vy];
   const tail = pbTailOf(f); // (80-lively-pace: a chase through the air)
+  if (pbTrickOf(f)) {
+    // (at once, not as soon as the engine lets it: f.mvx, mvy are where that starts from)
+    [f.mvx, f.mvy] = [tail.speed * Math.cos(tail.heads), tail.speed * Math.sin(tail.heads)];
+    return [f.mvx, f.mvy];
+  }
   if (tail) return pbSteerWings(f, pbHeadingOf(f), tail.heads, tail.speed, 0.13);
   const wants = pbWantsOf(f, vx, vy),
     steps =
@@ -612,7 +617,9 @@ function pbLooksAhead(f) {
 /** The direction one with wings turns to, the one it flies in, or to its foe; null for everyone else: they look at their foe always. */
 function pbFliesTo(f) {
   if (!f.pbAir || f.action || !f.opp || !pbFlyingOf(f)?.facesAhead) return null;
-  if (f.pbAir.roll) return f.ang;
+  const trick = pbTrickOf(f);
+  if (f.pbAir.roll || trick?.turn) return f.ang;
+  if (trick) return Math.atan2(f.mvy, f.mvx);
   const isAhead = pbLooksAhead(f) && pbFlightSpeed(f) >= 0.6,
     to = isAhead ? Math.atan2(f.mvy, f.mvx) : Math.atan2(f.opp.y - f.y, f.opp.x - f.x);
   return f.ang + pbWithin(pbTurnTo(f.ang, to), PB_LOOKS.turns); // (the engine lets it turn by 0.22 a tick)
@@ -819,11 +826,13 @@ function pbFlightStep(f, ticks) {
   f.pbAir ||= { z: f.z, vz: 0, vx: 0, vy: 0, heading: null, lean: 0, leapt: f.flies && !way.steady && f.z < 3 ? 0 : null };
   const { pbAir: air } = f,
     { z, isSlow } = pbHeightAimedAt(f, way),
+    trick = pbTrickOf(f), // (80-lively-pace)
     was = air.z;
   if (f.fly9 || f.spec.soar)
     Object.assign(air, { z: f.z, vz: (f.z - air.z) / ticks }); // (the engine flies them: it only leans)
   else if (f.hoverTarget != null || f.scripted || f.vz > 0 || Math.abs(f.z - air.z) > PB_CARRIED)
     Object.assign(air, { z: f.z, vz: 0 }); // (a move or a scene has it in hand)
+  else if (trick) f.z = Object.assign(air, { z: trick.z, vz: (trick.z - air.z) / ticks }).z;
   else if (way.steady) air.z += pbWithin(z - air.z, way.steady * ticks);
   else {
     const { pull, keeps } = air.pass || pbTailOf(f) || (way.passes && pbDives(f)) ? PB_PASS : way;
@@ -837,7 +846,7 @@ function pbFlightStep(f, ticks) {
   if (way.rolls && !pbTouchOf(f)?.isLow) pbRollStep(f, air, ticks);
   if (way.passes && !f.fly9 && !f.spec.soar) pbPassStep(f, air); // (those the engine flies itself)
   if (f.action) air.isAhead = false;
-  else Object.assign(air, { vx: f.mvx, vy: f.mvy });
+  else if (!trick?.turn) Object.assign(air, { vx: f.mvx, vy: f.mvy }); // (in a loop it leans as it did before)
   pbLeanStep(f, air, way, ticks);
   pbShedStep(f, air);
   pbPoseStep(f, ticks);

@@ -57,6 +57,8 @@ function pbPoseStep(f, ticks) {
   f.pbPose = null;
   if (!way || f.frozen > 0) return;
   if (f.pbDodge && f.b.tick - f.pbDodge.tick < 2) pbDodgePose(f, pose, way);
+  const trick = pbTrickOf(f);
+  if (trick) pbTrickPose(f, pose, trick);
   if (f.pbRock) pbRockPose(f, pose, way.reels, ticks);
   if (f.pbFall) pbFallPose(f, pose, way.falls);
   if (f.pbThinUntil > f.b.tick) pose.fade = Math.max(pose.fade, (0.5 * (f.pbThinUntil - f.b.tick)) / 70); // (touches.js: gas, blown off)
@@ -76,6 +78,13 @@ function pbPoseStep(f, ticks) {
 /** The engine's dash, each tick (edits.js). at: how far through it, 0 to 1; ang: which way it goes, radians. */
 function pbDodgeLook(f, at, ang) {
   f.pbDodge = { at, ang, tick: f.b.tick };
+}
+/** In a chase through the air (80-lively-pace): head over heels in a loop, over backwards; or reared up to stop, its wings spread wide. */
+function pbTrickPose(f, pose, { turn = 0, rears = 0 }) {
+  const side = Math.sign(Math.cos(f.ang)) || 1;
+  pose.turn -= side * turn + 0.7 * Math.cos(f.ang) * rears;
+  pose.wide += 0.14 * rears;
+  pose.high += 0.08 * rears;
 }
 function pbDodgePose(f, pose, way) {
   const { at, ang } = f.pbDodge,
