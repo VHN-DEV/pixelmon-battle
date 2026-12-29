@@ -1,5 +1,5 @@
-// Engine patch 92-legends-aura: Zacian, Zamazenta and Eternatus: the mist of the Slumbering Weald, the light of the sword and the shield, and
-// the storm of the Darkest Day. What is drawn for no one else, and their looks (looks.js has the others').
+// Engine patch 92-legends-aura: Zacian, Zamazenta, Eternatus and Calyrex: the mist of the Slumbering Weald, the light of the sword and the
+// shield, the storm of the Darkest Day, the harvests of the Crown Tundra and its ice. What is drawn for no one else, and their looks (looks.js has the others').
 
 /** Fighter `f` as tall as it is drawn, for what is drawn round it: Zacian has the build of a small Pokémon (Tinkaton), whose bodyH ends at its chest. */
 const pbAsDrawn = (f) => Object.create(f, { bodyH: { value: pbHeightPx(pbDrawnMetres(f.spec.dex)) * 0.75 } });
@@ -269,6 +269,99 @@ const PB_ETERNAMAX_POWER = {
   sheds: PB_ETERNATUS_POWER.sheds,
 };
 
+/* ------------------------------------------------------------------------------------------------------------------------------- Calyrex */
+
+/** The green of its crown, the great bud on its head; its cape is as green. */
+const PB_CALYREX_GREEN = new Set(['0,119,102', '0,88,75']);
+/** Its crown shines bright green as it uses its power, dimly at rest. `share`: how much of its height the crown is, from the top. */
+function pbDrawAuraBud(ctx, f, now, shown, glow, share) {
+  const { k } = shown.power,
+    high = pbHeightPx(pbDrawnMetres(f.spec.dex)),
+    foot = f.y - f.z - high * (1 - share),
+    lit = k ** 2.5 * (0.8 + 0.2 * Math.sin(f.b.frame * 0.08));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(f.x - high * 2, foot - high * 2, high * 4, high * 2);
+  ctx.clip();
+  pbLightAura(ctx, f, now, shown, [70, 150, 40], lit);
+  ctx.restore();
+  glow(ctx, f.x, foot - (high * share) / 2, high * share * pbLmLerp(0.8, 1.5, k), [120, 255, 130], 0.45 * lit * (f.alpha ?? 1));
+}
+
+/** Fields spring up under it wherever it goes, also as it floats over them. */
+const PB_CALYREX_FIELD = { cell: 1, highest: Infinity };
+const PB_CALYREX_LEAVES = pbAuraGlitter([130, 255, 120]);
+const PB_CALYREX_POWER = {
+  from: PB_CALYREX_GREEN,
+  behind(ctx, f, now, shown, glow) {
+    pbAuraLight(ctx, f, shown.power, glow, [120, 240, 150], 0.4);
+    pbDrawAuraMeadow(ctx, f, shown, false, PB_CALYREX_FIELD);
+    pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_LIFE, false);
+  },
+  before(ctx, f, now, shown, glow) {
+    pbDrawAuraBud(ctx, f, now, shown, glow, 0.55);
+    pbDrawAuraMeadow(ctx, f, shown, true, PB_CALYREX_FIELD);
+    pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_LIFE, true);
+  },
+  sheds: (f, now, shown) =>
+    pbAuraSheds(
+      f,
+      now,
+      shown,
+      9,
+      (at, u) => ({ ...pbCrystal(shown.power, at, u), vy: -0.2 - 0.25 * u, stops: PB_CALYREX_LEAVES }),
+      'outline',
+    ),
+};
+
+/** In a move the cold of Glastrier freezes to lances behind it, a fan of them, points outwards, the middle one first. */
+function pbDrawAuraLances(ctx, f, { power: { k } }) {
+  const MANY = 5,
+    STEP = 0.7, // px: the widest that leaves no hole in one that leans
+    grown = pbAuraSurge(k),
+    px = pbWaterPixels();
+  if (!grown) return;
+  pbAtAuraMiddle(ctx, f, (tall) => {
+    for (let n = 0; n < MANY; n++) {
+      const off = (2 * n) / (MANY - 1) - 1,
+        turn = -Math.PI / 2 + off * 0.95,
+        [cos, sin] = [Math.cos(turn), Math.sin(turn)],
+        long = tall * pbLmLerp(0.84, 0.6, Math.abs(off)) * Math.min(1, Math.max(0, grown * 1.8 - 0.8 * Math.abs(off))),
+        from = tall * (0.5 + 0.025 * Math.sin(f.b.frame * 0.08 + n * 1.9));
+      for (let along = 0; along <= long; along += STEP) {
+        const u = along / long,
+          w = tall * 0.055 * (u < 0.15 ? u / 0.15 : (1 - u) / 0.85);
+        for (let across = -w - 1; across <= w + 1; across += STEP)
+          px.add(
+            Math.abs(across) > w ? 'edge' : across < -0.3 * w ? 'light' : across < 0.4 * w ? 'mid' : 'dark',
+            Math.round(cos * (from + along) - sin * across),
+            Math.round(sin * (from + along) + cos * across),
+          );
+      }
+    }
+    const shades = { edge: [[70, 121, 183], 0.9], dark: [[140, 172, 221], 1], mid: [[196, 222, 255], 1], light: [[255, 255, 255], 1] };
+    px.draw(ctx, shades, f.alpha ?? 1);
+  });
+}
+
+/** On Glastrier: the cold off its mask, its mane and its hooves, and a blizzard in a move. */
+const PB_ICE_RIDER_POWER = {
+  from: new Set(['140,172,221', '187,210,255', '70,121,183']),
+  gleams: PB_CALYREX_GREEN,
+  behind(ctx, f, now, shown, glow) {
+    pbDrawAuraFrost(ctx, f, shown, 1);
+    pbAuraLight(ctx, f, shown.power, glow, [150, 214, 255], 0.3);
+    pbDrawAuraLances(ctx, f, shown);
+    pbDrawAuraStream(ctx, f, now, shown, PB_AURA_COLD, { up: 1, length: [24, 32], hot: [0.5, 0.9], pace: 0.4, sway: 4, rough: 2 });
+    pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_SNOW, false);
+  },
+  before(ctx, f, now, shown, glow) {
+    pbDrawAuraBud(ctx, f, now, shown, glow, 0.36);
+    pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_SNOW, true);
+  },
+  sheds: (f, now, shown) => pbAuraSnow(f, now, shown, 6),
+};
+
 Object.assign(PB_AURA_LOOKS, {
   '0888': pbWealdLook([96, 164, 236], [96, 224, 236]),
   '0888-0001': PB_CROWNED_ZACIAN_POWER,
@@ -276,4 +369,6 @@ Object.assign(PB_AURA_LOOKS, {
   '0889-0001': PB_CROWNED_ZAMAZENTA_POWER,
   '0890': PB_ETERNATUS_POWER,
   '0890-0001': PB_ETERNAMAX_POWER,
+  '0898': PB_CALYREX_POWER,
+  '0898-0001': PB_ICE_RIDER_POWER,
 });

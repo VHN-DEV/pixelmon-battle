@@ -31,6 +31,11 @@
 //                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
 //                     tears space open too, red lightning over all of it
+//   Calyrex           fields bloom under it as it floats over them, its crown shines green as it uses its power; on Glastrier the cold sinks
+//                     off the horse and the ground freezes, in a move lances of ice stand in a fan behind them
+//   Koraidon          shafts of sunlight on it, its ancient pulse beats in its red and runs out over the ground; a wheel of fire in a move
+//   Miraidon          hexagons of light rise round it, its engines leave jets as it runs; in a move lightning runs over the ground and a wheel
+//                     of violet and yellow energy spins behind it
 //   Zygarde           its cells rise round it, the land lights up in a honeycomb of them; in a move light runs through all of it and up
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
@@ -41,7 +46,7 @@
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
 //   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
-//   galar.js  Zacian, Zamazenta and Eternatus
+//   galar.js  Zacian, Zamazenta, Eternatus and Calyrex      paldea.js  Koraidon and Miraidon
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

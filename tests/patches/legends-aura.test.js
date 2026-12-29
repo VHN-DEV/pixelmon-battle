@@ -19,7 +19,8 @@ const patch = new Function(
   ${read('92-legends-aura/kalos.js')}
   ${read('92-legends-aura/alola.js')}
   ${read('92-legends-aura/galar.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/paldea.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -60,6 +61,9 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...['0791', '0792', '0800-0001', '0800-0002'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.45]),
       ...['0888-0001', '0889-0001', '0890'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.3]),
       ['0890-0001', skin('0890-0001'), 0.1, 0.3],
+      ...['0898', '0898-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.15, 0.4]),
+      ['1007', skin('1007'), 0.1, 0.25], // (no shiny sheet of it yet)
+      ['1008-0001', [...skin('1008-0001'), 'public/baked2/shiny/1008-0001'], 0.01, 0.2],
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -478,6 +482,68 @@ test('a storm turns over Eternatus, wider in a move, red light in its black clou
   assert.ok(red > 0.05 && red < 0.4, `${red} of it red`);
 });
 
+test('fields bloom under Calyrex also as it floats; five lances of ice stand behind its Ice Rider in a move only', () => {
+  const flowers = (how) => groundOf(patch.meadow, 1, { z: 40 }, true, how).filter(([, , , shade]) => shade === 'heart').length;
+  assert.ok(flowers({ highest: Infinity }) > 5 && flowers() === 0);
+  assert.strictEqual(groundOf(patch.lances, 0.75).length, 0);
+  // their points, by the way they point
+  const lances = groundOf(patch.lances, 1).map(([x, y]) => ({ far: Math.hypot(x, y), turn: Math.atan2(y, x) })),
+    farthest = Math.max(...lances.map(({ far }) => far)),
+    turns = lances.filter(({ far }) => far > 0.75 * farthest).map(({ turn }) => turn).sort((a, b) => a - b); // prettier-ignore
+  assert.strictEqual(turns.filter((turn, i) => i === 0 || turn - turns[i - 1] > 0.15).length, 5);
+  assert.ok(
+    turns.every((turn) => turn < 0),
+    'all of them upwards',
+  );
+});
+
+test('the wheels of Koraidon and Miraidon turn behind them in a move only, open in the middle, whole at any turn', () => {
+  for (const wheel of patch.WHEELS) {
+    assert.strictEqual(groundOf(patch.wheel, 0.75, {}, wheel).length, 0);
+    const pictures = [0, 9, 50, 400].map((frame) => groundOf(patch.wheel, 1, { b: { frame } }, wheel));
+    for (const px of pictures) {
+      const r = Math.max(...px.map(([x, , w]) => x + w));
+      assert.ok(px.every(([, , , shade]) => wheel.shades[shade]));
+      assert.ok(!px.some(([x, y, w]) => Math.abs(y) < 0.3 * r && x < 0.3 * r && x + w > -0.3 * r), 'open in the middle');
+      // so much of the ring is lit, and as much of it at every turn
+      const share = px.reduce((sum, [, , w]) => sum + w, 0) / (Math.PI * r * r * (1 - 0.52 ** 2));
+      assert.ok(share > 0.6 && share < 1.1, `${share} of it lit`);
+      assert.ok(px.filter(([, , , shade]) => shade === 'white').length > 20);
+    }
+    assert.notDeepStrictEqual(pictures[0], pictures[1], 'it spins');
+  }
+});
+
+test("Koraidon's pulse runs out over the ground twice, then rests; none of it is seen in the air", () => {
+  const wide = (frame, more) => {
+    const px = groundOf(patch.pulse, 0.5, { ...more, b: { frame } });
+    return px.length && Math.max(...px.map(([x, , w]) => x + w)) - Math.min(...px.map(([x]) => x));
+  };
+  assert.ok(wide(4) > 0 && wide(12) > 1.5 * wide(4) && wide(36) > 1.5 * wide(12));
+  assert.ok(wide(patch.PULSE.SECOND + patch.PULSE.RUNS - 4) > wide(36), 'the second one');
+  assert.strictEqual(wide(patch.PULSE.SECOND + patch.PULSE.RUNS + 1), 0);
+  assert.strictEqual(wide(12, { z: 40 }), 0);
+});
+
+test("Miraidon's jets are behind it as it runs, longer the faster, none as it stands; lightning runs over the ground in a move only", () => {
+  const jets = (vx) => {
+    const ctx = { ...drawingOn(), drawn: [] };
+    patch.jets(ctx, { b: { frame: 9 }, x: 0, y: 0, z: 0, scale: 3, bodyH: 200 }, { power: { k: 0.75, vx, vy: 0 } });
+    return ctx.drawn.map(([x]) => x);
+  };
+  assert.strictEqual(jets(0).length, 0);
+  assert.ok(Math.max(...jets(1)) < 0 && Math.min(...jets(3)) < 1.3 * Math.min(...jets(1)) && Math.min(...jets(-3)) > 0);
+  const struck = (k, floor = {}) => {
+    const ctx = { struck: [] },
+      f = { b: { tick: 0, floor }, x: 0, y: 0, bodyH: 200 };
+    for (; f.b.tick < 60; f.b.tick += 3)
+      for (const isFront of [false, true]) patch.field(ctx, f, { power: { k } }, [255, 214, 60], isFront);
+    return ctx.struck.length;
+  };
+  assert.deepStrictEqual([struck(0.75), struck(1, null)], [0, 0]);
+  assert.ok(struck(1) > 20);
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -511,5 +577,6 @@ test('who has it', () => {
     ...['0716', '0716-0001', '0717', ...ZYGARDE],
     ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003'],
     ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
+    ...['0898', '0898-0001', '1007', '1008-0001'],
   ]);
 });

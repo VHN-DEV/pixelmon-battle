@@ -9,11 +9,13 @@ const PB_XERNEAS_LIGHTS = ['255,174,0', '246,89,82', '48,181,222', '123,105,180'
 const PB_LIFE_COLOURS = [[255, 92, 92], [255, 164, 54], [255, 226, 90], [255, 255, 255], [96, 200, 255], [150, 128, 255], [255, 134, 214]]; // prettier-ignore
 const PB_LIFE_GLITTER = PB_LIFE_COLOURS.map(pbAuraGlitter);
 
-/** Grass and flowers spring up round its feet and go again as it walks on: those behind it or, `isFront`, before it. */
-function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront) {
-  if (f.z > 4) return;
-  const CELL = 3,
-    [WIDE, DEEP] = [6, 3], // one plant to so many cells of the ground
+/**
+ * Grass and flowers spring up round its feet and go again as it walks on: those behind it or, `isFront`, before it.
+ * @param {{ cell?: number, highest?: number }} [how] cell: their pixels, px of the arena; highest: how far over the ground it can be, px
+ */
+function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, highest = 4 } = {}) {
+  if (f.z > highest) return;
+  const [WIDE, DEEP] = [6, 3], // one plant to so many cells of the ground
     [midX, midY] = [f.x / CELL, f.y / CELL],
     r = (f.bodyH * pbLmLerp(0.45, 1.35, k)) / CELL,
     px = pbWaterPixels();
@@ -253,14 +255,17 @@ const PB_CELL_SHAPES = [
   [2, 3, 3, 4, 3, 3, 2],
 ];
 
-/** Its cells rise round it, hexagons with a core; in a move they gather to it. Those behind it or, `isFront`, before it. */
-function pbDrawAuraCells(ctx, f, { power }, cells, isFront) {
+/**
+ * Its cells rise round it, hexagons with a core; in a move they gather to it. Those behind it or, `isFront`, before it.
+ * @param {{ many?: number[], hasCore?: boolean }} [how] many: so many at no power and at full
+ */
+function pbDrawAuraCells(ctx, f, { power }, cells, isFront, { many = [0, 10], hasCore = true } = {}) {
   const { k } = power,
     turned = pbAuraTurned(power, [0.008, 0.05], isFront),
     px = pbWaterPixels(),
     shades = {};
   pbAtAuraMiddle(ctx, f, (tall) => {
-    for (let n = 0; n < pbLmLerp(0, 10, k); n++) {
+    for (let n = 0; n < pbLmLerp(...many, k); n++) {
       const life = f.b.frame / 110 + n * 0.618,
         [u1, u2] = [1, 2].map((i) => pbLmNoise(Math.floor(life) * 7.7 + n * 71 + i * 13)),
         u = life % 1,
@@ -283,7 +288,7 @@ function pbDrawAuraCells(ctx, f, { power }, cells, isFront) {
         px.add(rim, x + inside + 1, top + i, w - inside);
         px.add(middle, x - inside, top + i, 2 * inside + 1);
       }
-      for (let dy = -core; dy <= core; dy++) px.add(rim, x - core, y + dy, 2 * core + 1);
+      for (let dy = -core; hasCore && dy <= core; dy++) px.add(rim, x - core, y + dy, 2 * core + 1);
     }
     px.draw(ctx, shades, (f.alpha ?? 1) * Math.min(1, 2 * k));
   });

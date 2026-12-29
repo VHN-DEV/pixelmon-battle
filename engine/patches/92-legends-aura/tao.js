@@ -102,9 +102,10 @@ const PB_KYUREM_ICE = [
 ];
 
 /** The ground freezes round its feet: hoarfrost, thinning out at the rim. */
-function pbDrawAuraFrost(ctx, f, { power }) {
+function pbDrawAuraFrost(ctx, f, { power }, cell) {
   if (f.z > 4) return;
   pbDrawAuraGround(ctx, f, power, {
+    cell,
     reach: [0.35, 0.95],
     shadeAt(x, y, near) {
       const speck = pbLmNoise(x * 12.7 + y * 31.1),

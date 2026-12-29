@@ -187,18 +187,17 @@ function pbDrawAuraMelt(ctx, x, y, r, u) {
   ctx.restore();
 }
 
-/** The cells pbDrawAuraGround draws are so large, px of the arena. */
+/** The cells pbDrawAuraGround draws are so large, px of the arena, unless a look has its own: round a small Pokémon they are finer. */
 const PB_AURA_CELL = 4;
 
 /**
  * The ground round its feet, changed by its power, in cells that keep to their places as it walks on.
- * @param {{ reach: number[], shadeAt: (x: number, y: number, near: number) => string | null, shades: object }} how reach: how far, times its height,
+ * @param {{ reach: number[], shadeAt: (x: number, y: number, near: number) => string | null, shades: object, cell?: number }} how reach: how far, times its height,
  *   at no power and at full; shadeAt: the shade of the cell (x, y), near: 1 under it, 0 at the rim; shades: pbWaterPixels'
  */
-function pbDrawAuraGround(ctx, f, { k }, { reach, shadeAt, shades }) {
+function pbDrawAuraGround(ctx, f, { k }, { reach, shadeAt, shades, cell: CELL = PB_AURA_CELL }) {
   if (!pbFloorAt(f.b, f.x, f.y)) return;
-  const CELL = PB_AURA_CELL,
-    r = (f.bodyH * pbLmLerp(...reach, k)) / CELL,
+  const r = (f.bodyH * pbLmLerp(...reach, k)) / CELL,
     [midX, midY] = [Math.round(f.x / CELL), Math.round(f.y / CELL)],
     px = pbWaterPixels();
   for (let dy = -Math.ceil(r * 0.46); dy <= r * 0.46; dy++) {
