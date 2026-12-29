@@ -256,15 +256,33 @@ function hasHighHand(kit, fighter) {
     : hand.y - Math.max(0, fighter.z || 0) > kit.H(fighter) * 0.3;
 }
 /**
+ * Where a fighter shown as a flat card fires its beam from, into out: where its 2D beam starts, else where its move says it leaves
+ * (pbShotFrom: Pheromosa's foot, engine patch 19), else just in front of the head as it is drawn. (kit.mouth only guesses from the
+ * height of the body.) A board point on the picture is that far beside and above the feet, on the card, which faces the camera.
+ */
+function shotFrom(kit, fighter, out) {
+  const beam = kit.b.beams.find((other) => other.owner === fighter && other.alive),
+    head = fighter.pt('head'),
+    from = beam
+      ? { x: beam.x0, y: beam.y0 }
+      : fighter.lastMove?.pbShotFrom?.(fighter) || { x: head.x + Math.cos(fighter.ang) * 3, y: head.y + Math.sin(fighter.ang) * 3 },
+    camera = kit.env.vfx.env.camera.position,
+    turn = Math.atan2(camera.x - fighter.x, camera.z - fighter.y),
+    beside = from.x - fighter.x;
+  return out.set(fighter.x + beside * Math.cos(turn), Math.max(0, fighter.y - from.y), fighter.y - beside * Math.sin(turn));
+}
+/**
  * The point a move starts from on the fighter, named by part (the defs' opts.from), into out: face, brow (0.4 of the way from the
  * face to the crown), crown, chest, body; hand, handFace or handChest (the hand nearer the opponent when the fighter holds one high,
  * see hasHighHand, else the mouth, face or chest); wing (the wing nearer the opponent), wingL or wingR (that wing, else the other
- * one; the mouth without wings); anything else the mouth. v2.js fromOf does the same job with another set of parts.
+ * one; the mouth without wings); shot (see shotFrom); anything else the mouth. v2.js fromOf does the same job with another set of parts.
  */
 function fromOf(kit, fighter, part = 'mouth', out = vec3()) {
   switch (part) {
     case 'face':
       return kit.head(fighter, out);
+    case 'shot':
+      return kit.at(fighter, 'mouth', out) || shotFrom(kit, fighter, out);
     case 'brow': {
       const crown = kit.crown(fighter, vec3());
       return kit.head(fighter, out).lerp(crown, 0.4);
@@ -6328,6 +6346,7 @@ const bolt = (opts = {}) => ({
     'Ice Beam': beam({
       type: 'ice',
       w: 6.5,
+      from: 'shot',
       draw: iceDraw,
       charge: iceCharge,
       onHit: iceHit,

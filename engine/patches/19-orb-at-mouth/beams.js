@@ -179,6 +179,11 @@ module.exports = [
     replace: 'o.rot+=.3,Math.cos(x-(o.pbFaced??=e.ang))<Math.cos(Math.PI/8)?e.face(o.pbFaced=x):e.ang=x,e.tilt=T(e.tilt,-y*.22,.2)',
   },
   {
+    // ... and says where its foot is, for the 2.5D view, whose beam is drawn apart (src/view3d/moves/custom/famE.js, shotFrom).
+    find: 'zWe={name:"Ice Beam",',
+    replace: 'zWe={name:"Ice Beam",pbShotFrom:f=>iN(f),',
+  },
+  {
     // Sludge Bomb (gengar:Sludge Bomb, borrowed by some 210): the sludge bubbled and was launched from the middle of the head.
     // It bubbles at, and is launched from, the mouth.
     find: 'let c=dQ(e);u%2===0&&n.add(',
