@@ -684,4 +684,10 @@ module.exports = [
     prelude: ['prelude.js', 'fire-looks.js', 'rush-looks.js', 'ghost-looks.js', 'acted-looks.js', 'new-moves.js', 'basic-attacks.js'].map((file) => fileOf('91-typhlosion-moves', file)),
     edits: require('./91-typhlosion-moves/edits'),
   },
+  {
+    name: '92-birds-power',
+    summary: "The legendary birds' power shows round their bodies all the time, as in the anime: Moltres's wings, crest and tail burn, bolts crackle over Zapdos, cold air and ice crystals sink off Articuno, a dark aura burns off Galarian Moltres; stronger in a move.",
+    prelude: ['prelude.js', 'looks.js'].map((file) => fileOf('92-birds-power', file)),
+    edits: require('./92-birds-power/edits'),
+  },
 ];
