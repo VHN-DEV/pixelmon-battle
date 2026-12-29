@@ -236,7 +236,7 @@ const PB_AURA_GALAR_PARTICLES = [
 ];
 const PB_RED_VOLTS = pbAuraVolts([255, 44, 84], [255, 224, 232]);
 /** Its core and its eyes, in the red they shine in. */
-const pbEternalCore = (shown) => ({ ...shown, frame: { ...shown.frame, gems: shown.frame.gems.map(([x, y]) => [x, y, [255, 48, 96]]) } });
+const pbEternalCore = (shown) => pbAuraGemsIn(shown, [255, 48, 96]);
 const PB_ETERNATUS_POWER = {
   from: new Set(['255,88,88', '207,41,52', '168,21,31']),
   gems: { colours: new Set(['250,182,219', '255,255,255']), least: 4 },

@@ -1,4 +1,5 @@
-// Engine patch 92-legends-aura: Dialga, Palkia, Giratina and Arceus, whose power is time, space, the world behind this one, and all of them.
+// Engine patch 92-legends-aura: Dialga, Palkia, Giratina and Arceus, whose power is time, space, the world behind this one, and all of them;
+// and Regigigas, which drew the continents into their places.
 // What is drawn for no one else, and their looks (looks.js has the others').
 
 /** Runs `draw` with the context at the middle of its body, 1 unit a px of its sprite, however that is turned; `draw` gets the body's height. */
@@ -63,6 +64,33 @@ function pbDrawAuraGems(ctx, f, now, { power: { k }, row, frame }, rgb) {
         for (let d = 1; d <= long * blaze; d++) for (const side of [-d, d]) px.add(d < (long * blaze) / 2 ? 'heart' : 'ray', cx + dx * side, cy + dy * side);
     }
     px.draw(ctx, { ray: [rgb, 0.9], heart: [[255, 255, 255], 1] }, Math.min(1, blaze) * (f.alpha ?? 1));
+  });
+}
+
+/** The same, its gems shining in `rgb`, whatever colour they have on the sheet. */
+const pbAuraGemsIn = (shown, rgb) => ({ ...shown, frame: { ...shown.frame, gems: shown.frame.gems.map(([x, y]) => [x, y, rgb]) } });
+
+/** The ground splits under its feet; in a move further out, and light of `rgb` shines out of the clefts. `cell`: px of the arena. */
+function pbDrawAuraCracks(ctx, f, { power }, rgb, cell) {
+  const heat = pbAuraSurge(power.k),
+    seams = (power.seams ||= new Map()); // (they stay where they are: worked out once for each cell)
+  if (f.z > 4) return;
+  if (seams.size > 20000) seams.clear();
+  pbDrawAuraGround(ctx, f, power, {
+    cell,
+    reach: [0.25, 1.15],
+    shadeAt(x, y, near) {
+      const at = y * 4096 + x;
+      if (!seams.has(at)) seams.set(at, pbFloorAt(f.b, x * cell, y * cell) ? pbCrackAt(x, y) : Infinity); // (none on water)
+      const seam = seams.get(at);
+      if (near < 0.04 || seam > 1.7) return null;
+      return seam < 0.35 + 0.55 * near ? (near > 0.4 ? 'heart' : 'crack') : near > 0.15 ? 'lip' : null;
+    },
+    shades: {
+      lip: [rgb.map((part, i) => pbLmLerp([44, 36, 34][i], part, heat)), 0.28],
+      crack: [rgb.map((part, i) => pbLmLerp([34, 28, 28][i], part, heat)), 0.8],
+      heart: [rgb.map((part, i) => pbLmLerp([24, 20, 22][i], pbLmLerp(part, 255, 0.6), heat)), 0.92],
+    },
   });
 }
 
@@ -324,6 +352,57 @@ const PB_GIRATINA_ORIGIN_POWER = {
   sheds: PB_GIRATINA_POWER.sheds,
 };
 
+/* --------------------------------------------------------------------------------------------------------------------------- Regigigas */
+
+/** Its gold shines, all of its outline as it uses its power; the ground splits under it, and boulders rise out of it. */
+const PB_GIGAS_BOULDERS = {
+  ...PB_AURA_RUBBLE,
+  pictures: [
+    ['   eeee   ', ' eelllmee ', 'ellmmmmmde', 'elmmmmddde', ' emmmdddde', ' eemddddee', '   eeeee  '],
+    ['  eee  ', ' ellme ', 'elmmmde', 'emmmdde', ' eddde ', '  eee  '],
+    ['    eeee  ', '  eellmme ', ' ellmmmmde', 'elmmmmddde', 'emmmmdddde', 'emmdddddde', ' eeddddde ', '   eeeee  '],
+  ],
+  many: [-5, 8],
+  wide: [0.8, 1.1],
+  high: [-0.45, 0.5],
+};
+const pbGigasLook = (rgb, pale) => {
+  const shine = pbAuraShades([[rgb, 0.2], [rgb, 0.35], [rgb, 0.5], [pale, 0.6], [pale, 0.75], [[255, 255, 255], 0.85]]), // prettier-ignore
+    motes = pbAuraGlitter(rgb);
+  return {
+    // its gold: normal, shiny
+    gleams: new Set(['215,167,0', '231,215,0', '255,247,151', '159,119,0', '84,95,128', '127,142,187', '189,203,249', '57,64,86']),
+    gems: { colours: new Set(['31,159,231', '207,0,0', '182,80,66', '63,146,141']), least: 3 },
+    behind(ctx, f, now, shown, glow) {
+      pbDrawAuraCracks(ctx, f, shown, rgb, 3);
+      pbAuraLight(ctx, f, shown.power, glow, rgb, 0.5);
+      pbDrawAuraStream(ctx, f, now, shown, shine, {
+        up: -1,
+        length: [5, 12],
+        hot: [0.4, 0.95],
+        pace: 0.6,
+        sway: 1,
+        rough: 0.6,
+        seen: [-1.2, 1],
+      });
+      pbDrawAuraPieces(ctx, f, shown, PB_GIGAS_BOULDERS, false);
+    },
+    before(ctx, f, now, shown, glow) {
+      pbDrawAuraGleam(
+        ctx,
+        f,
+        now,
+        shown,
+        pale.map((part) => part * 0.42),
+      );
+      pbDrawAuraLights(ctx, f, now, shown, glow);
+      pbDrawAuraPieces(ctx, f, shown, PB_GIGAS_BOULDERS, true);
+    },
+    sheds: (f, now, shown) =>
+      pbAuraSheds(f, now, shown, 9, (at, u) => ({ ...pbCrystal(shown.power, at, u), vy: -0.25 - 0.3 * u, stops: motes }), 'outline'),
+  };
+};
+
 /* ------------------------------------------------------------------------------------------------------------------------------ Arceus */
 
 /** Its wheel, hooves and brow on each type's sheets, normal and shiny: [light, middle, dark]. The Plates have the same colours. */
@@ -386,6 +465,7 @@ Object.assign(PB_AURA_LOOKS, {
   '0483-0006': pbDialgaLook(PB_DIALGA_LINES, PB_TIME),
   '0484': PB_PALKIA_POWER,
   '0484-0001': PB_PALKIA_POWER,
+  '0486': pbByShine(pbGigasLook([255, 206, 70], [255, 240, 170]), pbGigasLook([140, 170, 240], [214, 228, 255])),
   '0487': PB_GIRATINA_POWER,
   '0487-0002': PB_GIRATINA_POWER,
   '0487o': PB_GIRATINA_ORIGIN_POWER, // (the engine's own, which Giratina turns into)

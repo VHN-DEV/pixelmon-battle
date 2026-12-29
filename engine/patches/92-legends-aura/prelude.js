@@ -37,6 +37,21 @@
 //   Miraidon          hexagons of light rise round it, its engines leave jets as it runs; in a move lightning runs over the ground and a wheel
 //                     of violet and yellow energy spins behind it
 //   Zygarde           its cells rise round it, the land lights up in a honeycomb of them; in a move light runs through all of it and up
+//   Mew, Mewtwo       the power of the mind burns round all of the body, pink round Mew, blue round Mewtwo, dark violet round Shadow
+//                     Mewtwo; bubbles circle Mew, and what Mewtwo lifts in a move, with lightning
+//   Celebi            sunlight falls on it, flowers open under it, lights of the forest circle it; in a move green winds whirl round it
+//   Jirachi           wishing stars circle it; in a move rays of light shine off it and stars fall from the sky
+//   Deoxys            the curtain of an aurora hangs behind it, the crystal in its chest shines, violet
+//   Regigigas         its gold shines, the ground splits under it; in a move light burns on all of its outline and boulders rise
+//   Victini           its ears burn, golden glitter comes off it; in a move a great V of fire stands over it
+//   Cobalion, Terrakion, Virizion, Keldeo   a sheen of steel; split ground, dust and rocks; leaves on the wind; water. In a move a blade
+//                     of light grows out of their horns, blue, orange, mint and golden
+//   Meloetta          notes circle it, and the lines they are written on wind round it: green, in its Pirouette Forme orange
+//   Diancie           pink diamonds circle it, diamond dust falls; in a move rays shine off it; more of all that round Mega Diancie
+//   Hoopa             its golden rings circle it, in a move they open on somewhere else; dark violet power burns off Hoopa Unbound
+//   Volcanion         steam blows off the arms on its back, a cloud of it in a move
+//   Magearna          its Soul-Heart shines pink, flowers and petals circle it
+//   Terapagos         it glows, cells of its light rise round it; crystals of all the types circle its Terastal Form
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
@@ -45,8 +60,9 @@
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
-//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
-//   galar.js  Zacian, Zamazenta, Eternatus and Calyrex      paldea.js  Koraidon and Miraidon
+//   creation.js  Dialga, Palkia, Giratina, Arceus and Regigigas      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
+//   galar.js  Zacian, Zamazenta, Eternatus and Calyrex      paldea.js  Koraidon, Miraidon and Terapagos
+//   mythical.js  Mew, Mewtwo, Celebi, Jirachi, Deoxys, Diancie, Hoopa, Volcanion and Magearna      unova.js  Victini, Meloetta and the Swords of Justice
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

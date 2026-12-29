@@ -223,8 +223,8 @@ function pbDrawAuraGround(ctx, f, { k }, { reach, shadeAt, shades, cell: CELL = 
 /** One of the frame's outline spots, by a number 0 to 1. */
 const pbAuraPick = (spots, u) => spots[Math.min(spots.length - 1, Math.floor(u * spots.length))];
 
-/** How much larger what comes off it is than off a bird: its own pixels are, a Kyogre's three times. */
-const pbAuraBig = (f) => Math.max(1, f.scale / 1.6);
+/** How much larger what comes off it is than off a bird: its own pixels are, a Kyogre's three times; off a tiny Mew it is smaller. */
+const pbAuraBig = (f) => Math.max(Math.min(1, f.scale), f.scale / 1.6);
 
 /**
  * Something small comes off it every `every` ticks at rest, oftener with its power: `part(at, u)`, the particle, from a spot in the arena
@@ -254,6 +254,54 @@ const pbAuraGathers = (f, now, shown, every, stops) =>
       ...{ size: 1.2 + 0.7 * u, size1: 0.6, shape: 'streak', stretch: 1.6, stops, glow: 1.6 },
     };
   });
+
+/** A look, and that of the shiny one, which has other colours. */
+const pbByShine = (look, shiny) => {
+  const own = (f) => (f.rkShiny ? shiny : look);
+  return {
+    behind: (ctx, f, ...more) => own(f).behind(ctx, f, ...more),
+    before: (ctx, f, ...more) => own(f).before(ctx, f, ...more),
+    sheds: (f, ...more) => own(f).sheds(f, ...more),
+  };
+};
+
+/** Stones that are lifted off the ground. */
+const PB_AURA_RUBBLE = {
+  pictures: [
+    [' eee  ', 'elmme ', 'emmmde', ' emdde', '  eee '],
+    [' ee ', 'elme', 'emde', ' ee '],
+    ['  eeee ', ' ellmme', 'elmmmde', 'emmmdde', ' eedde ', '   ee  '],
+  ],
+  shades: { l: [[188, 176, 164], 1], m: [[142, 128, 118], 1], d: [[92, 80, 76], 1], e: [[46, 38, 38], 0.8] },
+  fast: [0.008, 0.045],
+};
+
+/**
+ * Small things that circle it: those behind it or, `isFront`, before it.
+ * @param {{ pictures: (string | string[])[][], shades: object, many: number[], wide: number[], high: number[], fast: number[] }} things pictures: the rows of each, a letter a px of the sprite; shades:
+ *   pbWaterPixels', by those letters; many: at no power and at full, less than 0: only once it has more; wide: how far off it, and high:
+ *   from where to where, -0.5 its top and 0.5 its feet, times its height; fast: radians a tick, at rest and at full power
+ */
+function pbDrawAuraPieces(ctx, f, { power }, { pictures, shades, many, wide, high, fast }, isFront) {
+  const { k } = power,
+    turned = pbAuraTurned(power, fast, isFront),
+    px = pbWaterPixels();
+  pbAtAuraMiddle(ctx, f, (tall) => {
+    for (let n = 0; n < pbLmLerp(...many, k); n++) {
+      const turn = n * 2.4 + turned,
+        depth = Math.sin(turn),
+        rows = pictures[n % pictures.length],
+        r = tall * pbLmLerp(...wide, pbLmNoise(n * 7.3 + 31));
+      if (depth > 0 !== isFront) continue;
+      const left = Math.round(Math.cos(turn) * r - rows[0].length / 2),
+        middle = tall * pbLmLerp(...high, (n * 0.618) % 1) + depth * r * 0.26 + 1.5 * Math.sin(f.b.frame * 0.05 + n * 1.9),
+        top = Math.round(middle - rows.length / 2);
+      for (let y = 0; y < rows.length; y++)
+        for (let x = 0; x < rows[y].length; x++) if (rows[y][x] !== ' ') px.add(rows[y][x], left + x, top + y);
+    }
+    px.draw(ctx, shades, (f.alpha ?? 1) * Math.min(1, 1.8 * k));
+  });
+}
 
 const PB_ZAP = {
   /** So many bolts can be there at once; each is there or not for so many ticks together, and jumps to another shape every few. */

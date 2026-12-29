@@ -1,6 +1,6 @@
-// Engine patch 92-legends-aura: Koraidon and Miraidon, as Pokémon Horizons shows them: the sun and the pulse of the one, the electric field
-// and the engine of the other, and the wheel each of them charges as (Collision Course and Electro Drift). What is drawn for no one else, and
-// their looks (looks.js has the others').
+// Engine patch 92-legends-aura: Koraidon, Miraidon and Terapagos, as Pokémon Horizons shows them: the sun and the pulse of the one, the
+// electric field and the engine of the other, the wheel each of them charges as (Collision Course and Electro Drift), and the crystals of
+// the third. What is drawn for no one else, and their looks (looks.js has the others').
 
 /**
  * The wheel it rolls as in its charge, spinning on the ground behind it, in a move only.
@@ -164,4 +164,53 @@ const PB_MIRAIDON_POWER = {
   sheds: (f, now, shown) => pbAuraSparks(f, now, shown, 22, PB_DRIFT_VOLTS.sparks),
 };
 
-Object.assign(PB_AURA_LOOKS, { 1007: PB_KORAIDON_POWER, '1008-0001': PB_MIRAIDON_POWER });
+/* --------------------------------------------------------------------------------------------------------------------------- Terapagos */
+
+/** The colours of its Tera energy: crystals of all the types, that circle it in its Terastal Form. */
+const PB_TERA_CRYSTALS = {
+  // (each in shades of its own: l3, m3 and d3 are the light, the middle and the dark one of the fourth)
+  pictures: PB_ARCEUS_PLATES.map((_, n) =>
+    [' l ', 'lwm', 'lmd', 'lmd', ' d '].map((row) => [...row].map((part) => (/[lmd]/.test(part) ? part + n : part))),
+  ),
+  shades: {
+    w: [[255, 255, 255], 1],
+    ...Object.fromEntries(PB_ARCEUS_PLATES.flatMap((plate, n) => plate.map((rgb, i) => ['lmd'[i] + n, [rgb, 1]]))),
+  },
+  ...{ many: [-4, 14], wide: [0.8, 1.2], high: [-0.55, 0.3], fast: [0.01, 0.06] },
+};
+const PB_TERA_LIGHT = [[[84, 226, 214], [226, 255, 246]], [[110, 200, 255], [236, 250, 255]]]; // prettier-ignore
+const PB_TERA_CELLS = { many: [-2, 5], hasCore: false };
+const PB_TERA_GLITTER = pbAuraGlitter([110, 240, 220]);
+/** It glows of itself, and cells of its light rise round it; in a move rays of it shine out. `isTera`: the Terastal Form. */
+const pbTeraLook = (isTera) => ({
+  // the crystal of its shell and the stars on its feet
+  from: new Set(['127,231,167', '95,191,223', '247,239,159']),
+  behind(ctx, f, now, shown, glow) {
+    const surge = pbAuraSurge(shown.power.k);
+    pbAuraLight(ctx, f, shown.power, glow, [90, 230, 230], isTera ? 0.6 : 0.45);
+    if (surge) pbDrawAuraRays(ctx, f, { power: { k: surge * (isTera ? 1 : 0.6) } }, [150, 244, 255]);
+    if (isTera) pbDrawAuraPieces(ctx, f, shown, PB_TERA_CRYSTALS, false);
+    else pbDrawAuraCells(ctx, f, shown, PB_TERA_LIGHT, false, PB_TERA_CELLS);
+  },
+  before(ctx, f, now, shown) {
+    pbDrawAuraGleam(ctx, f, now, shown, [70, 84, 84]);
+    if (isTera) pbDrawAuraPieces(ctx, f, shown, PB_TERA_CRYSTALS, true);
+    else pbDrawAuraCells(ctx, f, shown, PB_TERA_LIGHT, true, PB_TERA_CELLS);
+  },
+  sheds: (f, now, shown) =>
+    pbAuraSheds(
+      f,
+      now,
+      shown,
+      12,
+      (at, u) => ({ ...pbCrystal(shown.power, at, u), vy: -0.2 - 0.25 * u, stops: PB_TERA_GLITTER }),
+      'outline',
+    ),
+});
+
+Object.assign(PB_AURA_LOOKS, {
+  1007: PB_KORAIDON_POWER,
+  '1008-0001': PB_MIRAIDON_POWER,
+  1024: pbTeraLook(false),
+  '1024-0001': pbTeraLook(true),
+});

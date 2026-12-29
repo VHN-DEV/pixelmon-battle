@@ -20,7 +20,9 @@ const patch = new Function(
   ${read('92-legends-aura/alola.js')}
   ${read('92-legends-aura/galar.js')}
   ${read('92-legends-aura/paldea.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/mythical.js')}
+  ${read('92-legends-aura/unova.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -64,6 +66,9 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...['0898', '0898-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.15, 0.4]),
       ['1007', skin('1007'), 0.1, 0.25], // (no shiny sheet of it yet)
       ['1008-0001', [...skin('1008-0001'), 'public/baked2/shiny/1008-0001'], 0.01, 0.2],
+      ...[['0385', [...skin('0385'), 'public/baked2/shiny/0385'], 0.03, 0.12], ['0385-0001', skin('0385-0001'), 0.03, 0.12], ['0385-0003', skin('0385-0003'), 0.01, 0.25]], // prettier-ignore
+      ...[['0494', [...skin('0494'), 'public/baked2/shiny/0494'], 0.15, 0.3], ['0721', baked('0721'), 0.025, 0.06]], // prettier-ignore
+      ...[['1024', [...skin('1024'), 'public/baked2/shiny/1024'], 0.1, 0.3], ['1024-0001', skin('1024-0001'), 0.35, 0.45]], // prettier-ignore
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -283,6 +288,7 @@ test("Primal Groudon's footprints cool from their rims, and what comes off a gia
   };
   assert.deepStrictEqual(sizeOff(1.2), [2, -1]);
   assert.deepStrictEqual(sizeOff(3.2), [4, -2]);
+  assert.deepStrictEqual(sizeOff(0.5), [1, -0.5], 'off a tiny Mew smaller, or it hides behind it');
 });
 
 test('the diamond of Dialga and the pearls of Palkia are found on their sheets, from each side as many as one sees', () => {
@@ -544,10 +550,91 @@ test("Miraidon's jets are behind it as it runs, longer the faster, none as it st
   assert.ok(struck(1) > 20);
 });
 
+test('what circles Mew keeps to one side of it at a time, more of it in a move', () => {
+  const seen = (k) => [false, true].map((isFront) => groundOf(patch.pieces, k, {}, patch.BUBBLES, isFront).length);
+  const [rest, move] = [seen(0.5), seen(1)];
+  assert.ok(rest[0] + rest[1] > 0 && move[0] > 0 && move[1] > 0);
+  assert.ok(move[0] + move[1] > rest[0] + rest[1]);
+});
+
+test('the ground splits under Regigigas and Terrakion, further out in a move, none of it in the air or on water', () => {
+  const wide = (k, more) => {
+    const px = groundOf(patch.cracks, k, more, [255, 200, 60], 1);
+    return px.length && Math.max(...px.map(([x, , w]) => x + w)) - Math.min(...px.map(([x]) => x));
+  };
+  assert.ok(wide(0.5) > 0 && wide(1) > 1.2 * wide(0.5));
+  assert.deepStrictEqual([wide(1, { z: 40 }), wide(1, { b: { floor: null } })], [0, 0]);
+});
+
+test("the aurora behind Deoxys is green at its hem, red at the top, and dies away at both ends; one crystal shines, its chest's", () => {
+  const px = groundOf(patch.curtain, 1),
+    rows = (part) => px.filter(([, , , shade]) => shade.startsWith(part)).map(([, y]) => y),
+    middle = (part) => rows(part).reduce((sum, y) => sum + y, 0) / rows(part).length,
+    r = Math.max(...px.map(([x]) => Math.abs(x))),
+    brightest = (list) => Math.max(...list.map(([, , , shade]) => +shade.at(-1)));
+  assert.ok(middle('hem') > middle('silk') && middle('silk') > middle('tip'));
+  assert.ok(brightest(px.filter(([x]) => Math.abs(x) > 0.95 * r)) < brightest(px));
+  // (as on a frame of the shiny sheet: its face, its chest, the shade on its arm)
+  const gems = [[20, 10, []], [18, 18, []], [25, 21, []]], // prettier-ignore
+    heart = patch.heart({ frame: { w: 32 + 2 * patch.SIZES.pad, gems } }).frame.gems;
+  assert.deepStrictEqual(heart.map(([x, y]) => [x, y]), [[18, 18]]); // prettier-ignore
+});
+
+test("Hoopa's rings are empty at rest and open on somewhere else in a move only", () => {
+  const shades = (k) => {
+    const px = [false, true].flatMap((isFront) => groundOf(patch.hoops, k, {}, patch.HOOPS, isFront));
+    return new Set(px.map(([, , , shade]) => shade));
+  };
+  assert.deepStrictEqual([...shades(0.5)].sort(), ['dark', 'gold', 'light']);
+  assert.ok(shades(1).has('void') && shades(1).has('star'));
+});
+
+test('a V of fire stands over Victini in a move only: two arms, further apart the higher', () => {
+  assert.strictEqual(groundOf(patch.victory, 0.75).length, 0);
+  const px = groundOf(patch.victory, 1),
+    top = Math.min(...px.map(([, y]) => y)),
+    /** How wide the gap in the middle of the row that far up it is. */
+    gapAt = (share) => {
+      const row = px.filter(([, y]) => y === Math.round(top * share)).flatMap(([x, , w]) => Array.from({ length: w }, (_, i) => x + i));
+      return Math.min(...row.filter((x) => x >= 0)) - Math.max(...row.filter((x) => x < 0));
+    };
+  assert.ok(gapAt(0.75) > 1.3 * gapAt(0.5) && gapAt(0.5) > 5 && gapAt(0.05) <= 1);
+});
+
+test('the blade of a Sword of Justice grows out of its brow in a move only, forwards and up; that of Virizion bends back', () => {
+  const frame = patch.starts(frameWith([5, 20, 30, 30], [40, 90, 90]), 40, 60),
+    now = { a: { w: 40, h: 60 }, sx: 1, sy: 1, x: 0, y: 0, z: 0 },
+    drawn = (k, ang, curve) => {
+      const ctx = { ...drawingOn(), drawn: [] };
+      patch.blade(
+        ctx,
+        { b: { frame: 0 }, scale: 1, bodyH: 40, ang },
+        now,
+        { power: { k }, row: 0, frame: { ...frame } },
+        { rgb: [], curve },
+      );
+      return ctx.drawn;
+    },
+    tip = (px) => px.reduce((best, spot) => (spot[1] < best[1] ? spot : best));
+  assert.strictEqual(drawn(0.75, 0).length, 0);
+  const [right, left, bent] = [drawn(1, 0), drawn(1, Math.PI), drawn(1, 0, 0.9)].map(tip);
+  assert.ok(right[1] < -35 && left[1] < -35);
+  assert.ok(right[0] > 10 && left[0] < -10 && bent[0] < right[0] - 5);
+});
+
+test('a shiny one has the look of its own colours', () => {
+  const lookOf = (name) => ({ behind: () => name, before: () => name, sheds: () => name }),
+    look = patch.byShine(lookOf('own'), lookOf('shiny')),
+    shiny = { rkShiny: true };
+  assert.deepStrictEqual([look.behind({}, {}), look.before({}, {}), look.sheds({})], ['own', 'own', 'own']);
+  assert.deepStrictEqual([look.behind({}, shiny), look.before({}, shiny), look.sheds(shiny)], ['shiny', 'shiny', 'shiny']);
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
     ...birds,
+    ...['0150', '0150-0001', '0150-0002', '0150-0003', '0150-0004', '0150-0006', '0150-0007', '0150-0008', '0151', '0151-0001'],
     '0243',
     '0244',
     '0244-0002',
@@ -557,6 +644,7 @@ test('who has it', () => {
     '0249-0001',
     '0250',
     '0250-0001',
+    '0251',
     '0382',
     '0382-0001',
     '0382-0002',
@@ -568,15 +656,18 @@ test('who has it', () => {
     '0384-0001',
     '0384-0002',
     '0384m',
-    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001'],
+    ...['0385', '0385-0001', '0385-0003', '0386', '0386-0001', '0386-0002', '0386-0003'],
+    ...['0386-0004', '0386-0005', '0386-0006', '0386-0007'],
+    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001', '0486'],
     ...['0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
     ...ARCEUS,
     '0493-0019',
+    ...['0494', '0638', '0639', '0640'],
     ...['0643', '0643-0001', '0644', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
-    ...['0646-0101', '0646-0102', '0646-0103'],
-    ...['0716', '0716-0001', '0717', ...ZYGARDE],
-    ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003'],
+    ...['0646-0101', '0646-0102', '0646-0103', '0647', '0647-0001', '0648', '0648-0001'],
+    ...['0716', '0716-0001', '0717', ...ZYGARDE, '0719', '0719-0001', '0720', '0720-0001', '0721'],
+    ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003', '0801', '0801-0001', '0801ms', '0801s'],
     ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
-    ...['0898', '0898-0001', '1007', '1008-0001'],
+    ...['0898', '0898-0001', '1007', '1008-0001', '1024', '1024-0001'],
   ]);
 });
