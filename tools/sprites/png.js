@@ -36,10 +36,10 @@ function readPng(file) {
       const o = (y * width + x) * 4;
       if (colorType === 3) {
         const index = depth === 8 ? row[x] : (row[(x * depth) >> 3] >> (8 - depth - ((x * depth) & 7))) & ((1 << depth) - 1);
-        data.set(palette.subarray(index * 3, index * 3 + 3), o);
+        for (let c = 0; c < 3; c++) data[o + c] = palette[index * 3 + c];
         data[o + 3] = alphas && index < alphas.length ? alphas[index] : 255;
       } else {
-        data.set(row.subarray(x * channels, x * channels + 3), o);
+        for (let c = 0; c < 3; c++) data[o + c] = row[x * channels + c];
         data[o + 3] = channels === 4 ? row[x * 4 + 3] : 255;
       }
     }
@@ -52,12 +52,18 @@ function unfilter(raw, height, stride, step) {
   const out = new Uint8Array(height * stride);
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    if (filter > 4) throw new Error(`bad PNG filter ${filter}`);
     const row = out.subarray(y * stride, (y + 1) * stride), up = y ? out.subarray((y - 1) * stride, y * stride) : null;
     for (let i = 0; i < stride; i++) {
       const a = i >= step ? row[i - step] : 0, b = up ? up[i] : 0, c = up && i >= step ? up[i - step] : 0;
-      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-      const predictor = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter];
-      if (predictor === undefined) throw new Error(`bad PNG filter ${filter}`);
+      let predictor = 0;
+      if (filter === 1) predictor = a;
+      else if (filter === 2) predictor = b;
+      else if (filter === 3) predictor = (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        predictor = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
       row[i] = (src[i] + predictor) & 255;
     }
   }
