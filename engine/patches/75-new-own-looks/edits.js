@@ -10,6 +10,12 @@
 // - Heat Wave of Swoobat: the little hearts in it take the colours of its fire. They were pink, and of pink only the light part burns
 //   (patch 34-living-flames): their dark outlines were left standing in the fire.
 // - Tar Shot of Coalossal: the tar comes off when the Pokémon goes back into its ball, as Smack Down's hold on it does.
+// - Rollout of Sandslash (release w3) climbed from 30 to 480, as Graveler's did (patch 67-even-power): now to 120, as Golem's.
+// - High Jump Kick of Hitmonlee, Aqua Tail and Mud Shot of Quagsire, Will-O-Wisp of Drifblim and all three looks of Whiscash (w3) missed
+//   by a throw of the dice, 5 to 20 % of the time, which no other kind of these moves does in a ranked battle. Hitmonlee's Mega Kick
+//   keeps its 75 %: there is no other kind of it, and moves that inaccurate do miss (Dragon Rush, Thunder, Focus Blast).
+// - Hippowdon's sand (w3) was plain white: its streams are asked for with their colours before how opaque they are and the time, and were
+//   drawn as if the colours came last.
 module.exports = [
   {
     find: 'if(d=l1(a,e,s,t,{frac:1,kb:7,kbAng:P,fx:"dragon"',
@@ -59,4 +65,17 @@ module.exports = [
     find: 'Math.sin(v.age*.25+v.sd)*.35,a0($U5),w',
     replace: 'Math.sin(v.age*.25+v.sd)*.35,a0(EH0),w',
   },
+  { find: 'let y=30*s0(2,d),p=(3.4+.9*d)', replace: 'let y=a.rk?[30,50,70,90,120][d]:30*s0(2,d),p=(3.4+.9*d)' },
+  { find: 'powerFor:()=>90,*run(a,e,s){let t=a.vrng,n=f71(e)', replace: 'powerFor:a=>a?.b?.rk?65:90,*run(a,e,s){let t=a.vrng,n=f71(e)' },
+  { find: 'let c=a.demo||a.rng.chance(.9);H0(e,"Hop",2)', replace: 'let c=a.rk||a.demo||a.rng.chance(.9);H0(e,"Hop",2)' },
+  { find: 'let c=a.demo||a.rng.chance(.9);if(a.sfx(D$5', replace: 'let c=a.rk||a.demo||a.rng.chance(.9);if(a.sfx(D$5' },
+  { find: 'let y=a.demo||a.rng.chance(.95);H0(e,"Shoot",0)', replace: 'let y=a.rk||a.demo||a.rng.chance(.95);H0(e,"Shoot",0)' },
+  {
+    find: 'if(!(a.demo||a.rng.chance(.85))){a.sfx("tmvb24_db_drift"',
+    replace: 'if(!(a.rk||a.demo||a.rng.chance(.85))){a.sfx("tmvb24_db_drift"',
+  },
+  { find: 'E=aE(a,.85);', replace: 'E=a.rk||aE(a,.85);' },
+  { find: 'let p=aE(a,.9);a.sfx("tmvb3c_zh_lurch"', replace: 'let p=a.rk||aE(a,.9);a.sfx("tmvb3c_zh_lurch"' },
+  { find: 'let g=aE(a,.8);a.sfx("tmvb3c_se_erupt"', replace: 'let g=a.rk||aE(a,.8);a.sfx("tmvb3c_se_erupt"' },
+  { find: 'function nm1(a,e,s,t,n,l=vT,o=0){', replace: 'function nm1(a,e,s,l,t,n,o=0){' },
 ];

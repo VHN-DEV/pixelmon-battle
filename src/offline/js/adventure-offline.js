@@ -20,7 +20,8 @@
     'beedrill:Pin Missile': 'jolteon:Pin Missile', 'rkW2drapionAP:Pin Missile': 'jolteon:Pin Missile', 'rkW2chesnaughtM8N:Pin Missile': 'jolteon:Pin Missile',
     'rkW2druddigonI:Dragon Tail': 'rkMoves1127:Dragon Tail', 'arbok:Dragon Tail': 'rkMoves1127:Dragon Tail',
     'cryogonal:Freeze-Dry': 'aurorusM8:Freeze-Dry', 'cryogonal:Rapid Spin': 'blastoise:Rapid Spin',
-    'aggronW4L:Iron Tail': 'pikachu:Iron Tail', 'ninetalesW4L:Heat Wave': 'crobatG:Heat Wave',
+    'aggronW4L:Iron Tail': 'pikachu:Iron Tail', 'ninetalesW4L:Heat Wave': 'crobatG:Heat Wave', 'sandslash:Rollout': 'golemAG:Rollout',
+    'hippowdon:Rock Slide': 'ursaluna:Rock Slide', 'hippowdon:Crunch': 'ursaluna:Crunch', 'hippowdon:High Horsepower': 'rillaboomL:High Horsepower',   // (white sand)
   };
   const realFetch = window.fetch.bind(window), JSON_TYPE = { headers: { 'content-type': 'application/json' } };
   window.fetch = (u, o) => {

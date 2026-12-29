@@ -583,7 +583,7 @@ module.exports = [
   },
   {
     name: '75-new-own-looks',
-    summary: "The site's newest looks of old moves (its releases w2 and w4) keep the rules of the move: Dragon Tail drags the foe out, Pin Missile, Freeze-Dry, Iron Tail and Rapid Spin count once, and Ninetales's Heat Wave ends with its last ring.",
+    summary: "The site's newest looks of old moves (its releases w2 to w4) keep the rules of the move: Dragon Tail drags the foe out, Pin Missile, Freeze-Dry, Iron Tail and Rapid Spin count once, Sandslash's Rollout climbs as Golem's, Ninetales's Heat Wave ends with its last ring, and none misses by dice where the move does not.",
     prelude: [fileOf('75-new-own-looks', 'prelude.js')],
     edits: require('./75-new-own-looks/edits'),
   },
