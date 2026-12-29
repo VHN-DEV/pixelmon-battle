@@ -23,6 +23,10 @@
 //   Xerneas           its antlers shine in all their colours, grass and flowers spring up round its feet, lights rise; in a move the green
 //                     light of life whirls round it
 //   Yveltal           a dark red power burns off its wings and tail, the life round it flows to it, the ground under it turns to stone
+//   Solgaleo          the corona of a sun behind it, its crystals shine; in a move it burns, and the sun on its brow opens
+//   Lunala            night falls round it, with stars and a moon that is a crescent at rest and full in a move; light flows to it
+//   Necrozma          it takes the light round it, which breaks into all colours in its crystals; black light burns off Dusk Mane and Dawn
+//                     Wings, a sun or a moon in eclipse behind them; Ultra Necrozma is all light
 //   Zygarde           its cells rise round it, the land lights up in a honeycomb of them; in a move light runs through all of it and up
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
@@ -32,7 +36,7 @@
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
-//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde
+//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

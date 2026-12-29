@@ -17,7 +17,8 @@ const patch = new Function(
   ${read('92-legends-aura/creation.js')}
   ${read('92-legends-aura/tao.js')}
   ${read('92-legends-aura/kalos.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/alola.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -55,6 +56,7 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...['0716', '0716-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.5]),
       ['0717', [...skin('0717'), 'public/baked2/shiny/0717'], 0.09, 0.6],
       ...ZYGARDE.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.04, 0.25]),
+      ...['0791', '0792', '0800-0001', '0800-0002'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.45]),
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -394,6 +396,45 @@ test('the lights of the antlers of Xerneas are found with their own colours, and
   assert.ok(from.has('58,67,76') && !gleams.has('58,67,76') && gleams.has('158,23,23'));
 });
 
+test('the sun behind Solgaleo burns higher in a move, its tongues without gaps; the moon behind Lunala waxes to full', () => {
+  const wide = (list, shades) => list.filter(([, , , shade]) => shades.includes(shade)).reduce((sum, [, , w]) => sum + Math.max(0, w), 0),
+    flames = ['inner', 'outer', 'tips'],
+    [low, high] = [0.5, 1].map((k) => groundOf(patch.corona, k, {}, patch.ECLIPSE));
+  assert.ok(wide(low, ['rim']) > 50 && wide(high, flames) > 2 * wide(low, flames));
+  // each way out of the sun: its disc, its rim, then paler and paler, and nothing twice
+  const at = new Map();
+  for (const [x, y, w, shade] of high)
+    for (let i = 0; i < w; i++) {
+      assert.ok(!at.has(`${x + i},${y}`), 'no px is drawn twice');
+      at.set(`${x + i},${y}`, shade);
+    }
+  const out = Array.from({ length: 80 }, (_, x) => at.get(`${x},0`) ?? 'none');
+  assert.strictEqual(out[0], 'disc');
+  assert.ok(out.includes('rim') && out.includes('inner') && out.at(-1) === 'none');
+  const lit = [0.5, 0.75, 1].map((k) => {
+    const moon = groundOf(patch.moon, k, {}, {});
+    return wide(moon, ['light', 'seas']) / wide(moon, ['light', 'seas', 'dark']);
+  });
+  assert.ok(lit[0] > 0.1 && lit[0] < 0.4 && lit[1] > lit[0] && lit[1] < 0.9 && lit[2] === 1, `lit: ${lit}`);
+});
+
+test('night falls round Lunala with stars, and round Necrozma with none; the light that breaks in Necrozma has seven colours', () => {
+  const [lunalas, necrozmas] = [[], [0]].map((stars) => new Set(groundOf(patch.night, 1, {}, ...stars).map(([, , , shade]) => shade)));
+  assert.ok(lunalas.has('star') && lunalas.has('night') && necrozmas.has('night') && !necrozmas.has('star'));
+  const fans = (k) => {
+    const filled = [],
+      ctx = {
+        ...drawingOn(),
+        ...{ createRadialGradient: () => ({ addColorStop() {} }), beginPath() {}, moveTo() {}, lineTo() {} },
+        fill: () => filled.push(ctx.fillStyle),
+      };
+    patch.spectrum(ctx, { b: { frame: 9 }, x: 0, y: 0, z: 0, scale: 1, bodyH: 60 }, { power: { k } }, [-1, 5]);
+    return filled;
+  };
+  assert.strictEqual(new Set(fans(1)).size, 7);
+  assert.deepStrictEqual([fans(0.5).length, fans(1).length], [2 * 7, 5 * 7]);
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -425,5 +466,6 @@ test('who has it', () => {
     ...['0643', '0643-0001', '0644', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
     ...['0646-0101', '0646-0102', '0646-0103'],
     ...['0716', '0716-0001', '0717', ...ZYGARDE],
+    ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003'],
   ]);
 });

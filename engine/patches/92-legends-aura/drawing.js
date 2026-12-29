@@ -242,6 +242,20 @@ function pbAuraSheds(f, now, { power, row, frame }, every, part, where = 'spots'
   b.fx.add({ add: false, shape: 'px', ...rest, vx: vx * big, vy: vy * big, size: size * big, size1: size1 * big });
 }
 
+/** Something flows to it from all round it, every `every` ticks at rest, oftener with its power: streaks of `stops`. */
+const pbAuraGathers = (f, now, shown, every, stops) =>
+  pbAuraSheds(f, now, shown, every, (at, u) => {
+    const LASTS = 36,
+      turn = pbLmNoise(f.b.tick * 3.7) * Math.PI * 2,
+      far = f.bodyH * (1 + 0.7 * u),
+      [x, y] = [f.x + Math.cos(turn) * far, f.y + Math.sin(turn) * far * 0.46],
+      big = pbAuraBig(f);
+    return {
+      ...{ x, y, vx: (f.x - x) / LASTS / big, vy: (f.y - f.z - f.bodyH * 0.5 - y) / LASTS / big, life: LASTS },
+      ...{ size: 1.2 + 0.7 * u, size1: 0.6, shape: 'streak', stretch: 1.6, stops, glow: 1.6 },
+    };
+  });
+
 const PB_ZAP = {
   /** So many bolts can be there at once; each is there or not for so many ticks together, and jumps to another shape every few. */
   many: 6,

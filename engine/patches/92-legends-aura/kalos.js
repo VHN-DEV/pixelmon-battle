@@ -179,18 +179,7 @@ const PB_YVELTAL_POWER = {
   },
   before: (ctx, f, now, shown) => pbDrawAuraGleam(ctx, f, now, shown, [130, 16, 10]),
   // the life of all that is round it flows to it
-  sheds: (f, now, shown) =>
-    pbAuraSheds(f, now, shown, 3, (at, u) => {
-      const LASTS = 36,
-        turn = pbLmNoise(f.b.tick * 3.7) * Math.PI * 2,
-        far = f.bodyH * (1 + 0.7 * u),
-        [x, y] = [f.x + Math.cos(turn) * far, f.y + Math.sin(turn) * far * 0.46],
-        big = pbAuraBig(f);
-      return {
-        ...{ x, y, vx: (f.x - x) / LASTS / big, vy: (f.y - f.z - f.bodyH * 0.5 - y) / LASTS / big, life: LASTS },
-        ...{ size: 1.2 + 0.7 * u, size1: 0.6, shape: 'streak', stretch: 1.6, stops: PB_AURA_LIFE_TAKEN, glow: 1.6 },
-      };
-    }),
+  sheds: (f, now, shown) => pbAuraGathers(f, now, shown, 3, PB_AURA_LIFE_TAKEN),
 };
 
 /* ----------------------------------------------------------------------------------------------------------------------------- Zygarde */
