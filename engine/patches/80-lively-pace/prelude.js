@@ -3,7 +3,7 @@
 // On the scale everything is drawn at (36 px are 1.7 m) the engine's Pokémon went about 2 m a second, a brisk walk, and a heavy one took
 // most of a second to get going. Here:
 //   steps    all of them walk faster and are sooner at full speed (PB_PACE), whoever leads them; the Speed stat, the size, mud and paralysis
-//            count as before, and a dash stays faster than any run;
+//            count as before, and a dash stays faster than any run; a species whose Pokédex entries tell its speed has its own (PB_RUNNERS);
 //   chases   now and then, when one keeps away (its way of fighting: 77-ways-of-fighting) and the other does not, both run for it at full
 //            speed, dust at their heels, and hold their attacks for a moment: the one behind strikes as it catches up, the other turns
 //            round to strike when its turn has come (pbSprint). The computer's run after the player's as well when that one gets away.
@@ -19,6 +19,70 @@ const PB_PACE = {
   least: 0.65,
   /** Its legs move faster with its speed up to so many px a tick, and little faster beyond, where they would only flicker. */
   legs: 1.6,
+};
+
+/**
+ * How many times as fast as by its Speed stat and its size one runs whose Pokédex entries say how fast it is, by National Pokédex number, or
+ * by dex code for one form alone. In the air it has its flight's pace instead (31-flight: PB_TOUCHES); 1.35 at most, as fast as a bird of
+ * its Speed. Those with a number go in its order: Arcanine before Rapidash before Espathra. (Boltund's 50 mph is what its Speed gives it.)
+ */
+const PB_RUNNERS = {
+  59: 1.35, // Arcanine: 6,200 miles in a day and a night
+  '0145ga': 1.35, // Galarian Zapdos: over 180 mph
+  '0150-0001': 1.25, // Mega Mewtwo X, which stands: a hundred metres in two seconds
+  78: 1.2, // Rapidash: 150 mph after ten steps
+  77: 1.1, // Ponyta's legs grow faster as it gallops
+  956: 1.15, // Espathra: over 120 mph
+  967: 1.05, // Cyclizar: over 70 mph with a human on its back
+  264: 1.15, // Linoone: over 60 mph, straight ahead
+  84: 1.35, // Doduo: over 60 mph
+  85: 0.85, // Dodrio "can't run as fast as Doduo": 40 mph
+  882: 1.15, // Dracovish: over 40 mph
+  948: 1.1, // Toedscool: 30 mph on thin legs
+  544: 1.3, // Whirlipede: just over 60 mph
+  545: 1.15, // Scolipede chases down its foes
+  567: 1.15, // Archeops runs better than it flies
+  243: 1.3, // Raikou "embodies the speed of lightning"
+  244: 1.2, // Entei races headlong around the land
+  245: 1.3, // Suicune dashes with the north wind
+  309: 1.35, // Electrike: faster than the eye can follow
+  310: 1.3, // Manectric: as fast as lightning strikes
+  807: 1.3, // Zeraora: as fast as lightning strikes
+  523: 1.2, // Zebstrika: lightning-like movements
+  795: 1.25, // Pheromosa: "terrific speeds"
+  617: 1.25, // Accelgor: "blinding speed"
+  359: 1.25, // Absol: "swift as the wind"
+  253: 1.25, // Grovyle: nobody catches it in a forest
+  656: 1.15, // Froakie: "blinding speed"
+  657: 1.25, // Frogadier: "its swiftness is unparalleled"
+  658: 1.15, // Greninja: "swift movements"
+  392: 1.15, // Infernape: "beaten by none in terms of quickness"
+  445: 1.2, // Garchomp's wings cut down trees as it runs
+  640: 1.15, // Virizion
+  647: 1.15, // Keldeo runs over the sea
+  745: 1.15, // Lycanroc
+  128: 1.15, // Tauros charges "with astounding speed"
+  160: 1.15, // Feraligatr moves fast for all its weight
+  162: 1.15, // Furret, on short legs
+  256: 1.15, // Combusken
+  113: 1.2, // Chansey is "extremely fast at running away"
+  767: 1.2, // Wimpod too
+  115: 1.1, // Kangaskhan "is swift on its feet"
+  676: 1.1, // Furfrou, trimmed
+  51: 1.1, // Dugtrio burrows at over 60 mph
+  79: 0.8, // Slowpoke: "incredibly slow"
+  769: 0.8, // Sandygast's prey gets away
+  218: 0.8, // Slugma slithers
+  881: 0.8, // Arctozolt "went extinct because it moved so slowly"
+  129: 0.8, // Magikarp: "worthless in terms of both power and speed"
+  142: 0.8, // Aerodactyl on the ground: "its walk was weak and slow"
+  139: 0.85, // Omastar's shell is too heavy
+  372: 0.85, // Shelgon's too
+  400: 0.85, // Bibarel out of the water
+  195: 0.9, // Quagsire
+  565: 0.9, // Carracosta on land
+  740: 0.9, // Crabominable
+  749: 0.9, // Mudbray: "a slow walker"
 };
 
 const PB_CHASE = {
@@ -43,6 +107,9 @@ const PB_CHASE = {
   /** From this speed on, px a tick, dust flies up behind one that runs, every so many ticks. */
   dust: { from: 2.2, every: 5 },
 };
+
+/** How many times as fast it goes as by its Speed stat and its size: by its way of flying in the air, as its Pokédex entry says on foot. */
+const pbOwnPace = (f) => (pbFlyingOf(f) ? pbFlightPace(f) : (PB_RUNNERS[f.spec.dex] ?? PB_RUNNERS[parseInt(f.spec.dex, 10)] ?? 1));
 
 /** How fast the legs of one move that goes `speed` px a tick (the engine: 0.6 + 0.8 * speed). */
 const pbLegsAt = (speed) => 0.6 + 0.8 * Math.min(speed, PB_PACE.legs) + 0.25 * Math.max(0, speed - PB_PACE.legs);

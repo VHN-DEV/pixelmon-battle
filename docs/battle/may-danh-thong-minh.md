@@ -92,6 +92,21 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 **Tốc độ và rượt đuổi** (`80-lively-pace`, 25/12/2026). Người dùng thấy Pokémon di chuyển chậm, trận thiếu kịch tính và không có màn truy đuổi. Đo ra thì đúng: theo tỉ lệ vẽ (36 px là 1,7 m), chúng chỉ đi khoảng 2 m mỗi giây, và con nặng mất hơn nửa giây mới đạt đủ tốc độ.
 
 - **Chạy:** mọi Pokémon đi nhanh gấp 1,7 lần và lấy đà nhanh gấp 3, kể cả khi người chơi tự lái, ở cả Free-for-all và Battle Royale. Chỉ số Speed, kích thước, bùn và tê liệt vẫn tính như cũ, trừ mức thấp nhất hạ từ 0,85 xuống 0,65 (29/12/2026) để các con chậm không đi nhanh bằng nhau. Con đang bay còn nhanh hơn, theo kiểu bay và loài ([bay-luon.md](bay-luon.md), mục 5).
+- **Tốc độ riêng của loài chạy bộ** (29/12/2026, `PB_RUNNERS` trong patch 80): loài nào Pokédex có tả tốc độ thì nhân thêm một số, từ 0,8 đến 1,35, cho mọi dạng của nó. Loài không được tả giữ đúng chỉ số Speed. Khi loài đó đang bay thì tính theo kiểu bay, không tính số này.
+
+| Loài | Nhân | Pokédex |
+|---|---|---|
+| Arcanine, Galarian Zapdos | 1,35 | 10.000 km trong một ngày đêm; hơn 290 km/h |
+| Doduo, Electrike | 1,35 | Hơn 100 km/h; mắt người không theo kịp |
+| Raikou, Manectric, Zeraora, Suicune, Whirlipede | 1,3 | Nhanh như sét (ba con đầu); lao đi cùng gió bấc; hơn 100 km/h |
+| Absol, Grovyle, Frogadier, Accelgor, Pheromosa, Mega Mewtwo X | 1,25 | Nhanh như gió; không ai đuổi kịp trong rừng; nhanh vô song; Mewtwo X chạy 100 m trong 2 giây |
+| Rapidash, Entei, Zebstrika, Garchomp, Chansey, Wimpod | 1,2 | Rapidash 240 km/h; hai con cuối chạy trốn rất nhanh |
+| Espathra, Linoone, Dracovish, Greninja, Infernape, Lycanroc, Tauros, Feraligatr, Keldeo, Virizion, Archeops, Scolipede, Furret, Combusken, Froakie | 1,15 | Espathra 190 km/h; Linoone 100 km/h; Dracovish 65 km/h |
+| Ponyta, Dugtrio, Kangaskhan, Furfrou, Toedscool; Cyclizar | 1,1; 1,05 | Toedscool 50 km/h; Cyclizar 110 km/h khi chở người |
+| Quagsire, Carracosta, Crabominable, Mudbray | 0,9 | Chậm chạp |
+| Dodrio, Omastar, Shelgon, Bibarel | 0,85 | Dodrio "không chạy nhanh bằng Doduo"; vỏ quá nặng; chậm khi lên cạn |
+| Slowpoke, Slugma, Sandygast, Arctozolt, Magikarp; Aerodactyl khi ở dưới đất | 0,8 | "Chậm không tưởng"; tuyệt chủng vì quá chậm; Aerodactyl đi bộ yếu và chậm |
+
 - **Rượt đuổi:** khi một con giữ khoảng cách (thả diều, đánh rồi rút, rút lui) mà con kia thì không, thỉnh thoảng cả hai cùng chạy hết sức trong 1,5 đến 3 giây, bụi tung sau gót, và tạm giữ đòn khoảng một giây. Con đuổi kịp thì đánh ngay; con chạy thì nhìn theo hướng chạy, tới lượt mới quay lại đánh. Sau đó cả hai nghỉ lấy hơi 1,5 đến 3 giây. Người chơi tự lái mà bỏ chạy thì máy cũng đuổi theo. Lệnh của người chơi luôn được làm ngay. Từ 26/12/2026 chỉ có rượt đuổi sau khi một trong hai con đã đánh trúng con kia: trước đó 45% số trận có một con chạy lại gần rồi bỏ chạy ngay lúc mới ra sân, trông như bỏ trận.
 - **Người chơi tự lái** (26/12/2026): Pokémon nhìn theo hướng cần lái, thả cần hay ra chiêu thì quay lại phía đối thủ (`pbSteersTo`). Trước đó nó luôn nhìn đối thủ nên trông như đi lùi.
 - **Giới hạn:** lúc rượt đuổi không chạy quá 4,2 px mỗi nhịp, để cú lướt vẫn nhanh hơn. Thử đi nhanh gấp 2 lần thì đòn hụt nhiều hơn và có trận hết giờ.

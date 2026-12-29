@@ -14,10 +14,12 @@ const ENGINE = {
   pbRoomierSide: () => 1,
   pbRunsToGather: (b, f) => !!f.gathers, // (83-gather-power)
   pbWalks: (f) => f.walks,
+  pbFlyingOf: (f) => (f.airborne ? {} : null), // (31-flight)
+  pbFlightPace: () => 1.4,
   PB_KEEPS_AWAY: new Set(['kite', 'dart', 'away']),
   Q0: (...dust) => dusts.push(dust),
 };
-const NAMES = 'PB_PACE, PB_CHASE, pbLegsAt, pbSprint, pbRunsTo, pbSteersTo, pbRunDust';
+const NAMES = 'PB_PACE, PB_CHASE, PB_RUNNERS, pbOwnPace, pbLegsAt, pbSprint, pbRunsTo, pbSteersTo, pbRunDust';
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 /** Two of the computer's `gap` apart in the midst of a battle, the first with one way of fighting, the second with another. */
@@ -157,4 +159,22 @@ test('the legs move faster with the speed, but do not flicker; dust flies up beh
   E.pbRunDust(b, { ...runner, spec: { hover: 12 } }, 3);
   E.pbRunDust(b, runner, 1.5);
   assert.equal(dusts.length, 1);
+});
+
+test('one runs as fast as its Pokédex entry says, in every form, and flies at the pace of its flight', () => {
+  const pace = (dex, airborne = false) => E.pbOwnPace({ spec: { dex }, airborne });
+  assert.ok(pace('0059') > pace('0078') && pace('0078') > pace('0956'), 'Arcanine, Rapidash, Espathra');
+  assert.equal(pace('0059h'), pace('0059'), 'Hisuian Arcanine');
+  assert.ok(pace('0079') < 1, 'Slowpoke');
+  assert.equal(pace('0143'), 1, 'one of whose speed the Pokédex says nothing');
+  assert.ok(pace('0145ga') > 1, 'Galarian Zapdos runs');
+  assert.equal(pace('0145'), 1, "but Kanto's does not");
+  assert.equal(pace('0142', true), 1.4, 'Aerodactyl in the air');
+  assert.ok(pace('0142') < 1, 'and on its feet');
+  for (const [dex, own] of Object.entries(E.PB_RUNNERS)) assert.ok(own >= 0.8 && own <= 1.35, `${dex}: ${own}`);
+});
+
+test('Dodrio cannot run as fast as Doduo, though its Speed is higher', () => {
+  const walks = (spe) => 1 + (0.6 * ((spe - 80) / 45)) / Math.hypot(1, (spe - 80) / 45); // (the engine's INa)
+  assert.ok(walks(110) * E.PB_RUNNERS[85] < walks(75) * E.PB_RUNNERS[84]);
 });
