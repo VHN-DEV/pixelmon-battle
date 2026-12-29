@@ -1064,26 +1064,16 @@ function iceCharge(use, kit, palette, charge, width) {
   }
 }
 /**
- * Ice beam floor: while there is a beam it keeps the ground line under it (data.fa to data.fb, last seen data.ft, first seen
- * data.f0) and every 4th frame raises an ice spike somewhere along it, which shoots up in about 8 frames and stands for 96 frames
- * (sinking over the last 20%). Up to 130 frames after the beam was last seen a frost crack lies along that line, widening over its
- * first 20 frames and fading out; a brighter crack on top fades within 40 frames.
+ * Ice beam floor: while there is a beam, every 4th frame an ice spike rises somewhere along the ground under it, which shoots up in
+ * about 8 frames and stands for 96 frames (sinking over the last 20%). No frost lies along that line: it looked like a second beam.
  */
 function iceFloor(use, kit, palette, line, width) {
-  const data = use.data,
-    frame = kit.frame;
-  if (
-    line &&
-    ((data.fa = vec3(line.p0.x, 0.6, line.p0.z)),
-    (data.fb = vec3(line.p1.x, 0.6, line.p1.z)),
-    (data.ft = frame),
-    (data.f0 ??= frame),
-    frame % 4 === 0)
-  ) {
+  const frame = kit.frame;
+  if (line && frame % 4 === 0) {
     const spikeSeed = use.seed + frame,
-      base = data.fa
+      base = line.p0
         .clone()
-        .lerp(data.fb, 0.15 + 0.85 * kit.rnd(spikeSeed, 1))
+        .lerp(line.p1, 0.15 + 0.85 * kit.rnd(spikeSeed, 1))
         .add(vec3(kit.srnd(spikeSeed, 5) * width, 0, kit.srnd(spikeSeed, 6) * width))
         .setY(-0.5),
       spikeHeight = 5 + 8 * kit.rnd(spikeSeed, 2),
@@ -1103,22 +1093,6 @@ function iceFloor(use, kit, palette, line, width) {
       ),
     );
   }
-  if (data.ft == null) return;
-  const sinceSeen = frame - data.ft;
-  if (sinceSeen > 130 || sinceSeen < 0) return;
-  const fade = 1 - (sinceSeen / 130) ** 2,
-    grow = clamp01((frame - data.f0) / 20);
-  (kit.crack(data.fa, data.fb, width * (1.5 + 1.5 * grow), [168, 212, 246], [60, 120, 196], 0.6 * fade, {
-    erode: 0.55 - 0.2 * grow,
-    hot: 0.1,
-    scroll: 0.05,
-  }),
-    kit.crack(data.fa, data.fb, width * 0.6, [150, 210, 255], ICE_ROCK[1], 0.35 * fade * clamp01(1 - sinceSeen / 40), {
-      add: true,
-      erode: 0.3,
-      hot: 0.4,
-      scroll: 0.2,
-    }));
 }
 // Ice beam hit: shards thrown off the target, a strike burst on even hits, and an ice casing for 52 frames when the last one was
 // more than 46 frames ago (data.iceAt) and the target is not already frozen.
@@ -6350,7 +6324,7 @@ const bolt = (opts = {}) => ({
       onHit: darkHit,
     }),
     // Ice Beam: a 6.5-wide ice beam from the mouth (iceDraw) after a frosty charge, ending in ice spikes; spikes rise along the ground
-    // under it and frost lingers (iceFloor). Hits throw shards and now and then encase the target in ice (iceHit).
+    // under it (iceFloor). Hits throw shards and now and then encase the target in ice (iceHit).
     'Ice Beam': beam({
       type: 'ice',
       w: 6.5,
