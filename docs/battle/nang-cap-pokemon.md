@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol và Corviknight (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight và Gardevoir (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -168,6 +168,7 @@ Mẫu: `engine/patches/54-mewtwo-moves/`, `55-talonflame-moves/` và `56-pikachu
 | `pbLsCarry`, `pbLsLift` | patch 21 | Nhấc đối thủ lên |
 | `pbLsSplash` | patch 21 | Nước bắn tung |
 | `pbMwFlashCannon` (`look`), `pbAbAirSlash` (`look`), `pbLsHurricane` (`holds`) | patch 71, 86, 70 | Flash Cannon, Air Slash, Hurricane bằng hình, màu và tư thế của loài khác; mẫu là `PB_CK_CANNON`, `PB_CK_SLASHES` (patch 87) |
+| `pbPkThunderbolt`, `pbDxPsybeam`, `pbDxDazzlingGleam`, `pbGgHypnosis`, `pbAbFutureSight` (tham số cuối là bảng `look`), `pbGgTaunt` (tham số cuối là hàm diễn cảnh chọc tức) | patch 56, 64, 64, 66, 86, 66 | Thunderbolt, Psybeam, Dazzling Gleam, Hypnosis, Future Sight, Taunt bằng hình, màu và tư thế của loài khác; mẫu ở `89-gardevoir-moves/mind-looks.js` và `cast-looks.js` |
 
 Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co được với tia khác, quả cầu cần `projectile: true`. Chiêu trạng thái cần hàm `utility` cho máy biết khi nào đáng dùng.
 
@@ -252,8 +253,12 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Loài bay làm tư thế đứng dưới đất mà chân treo lơ lửng | Con đang bay giữ độ cao cả lúc ra đòn. Đặt `f.hoverTarget = -1` suốt tư thế đó để nó đáp xuống (`pbCkAlights`, danh sách `PB_CK_STANDS` ở patch 87); engine tự cho nó bay lại khi xong đòn |
 | Tia ở 2.5D bắn ra từ giữa thân, không phải ở mỏ hay miệng | Có từ trước, gặp ở mọi loài: thẻ phẳng của 2.5D không có điểm đầu, `kit.head` trong `src/view3d/moves/kit.js` chỉ ước lượng theo bán kính. Chưa sửa; thấy rõ nhất ở loài đầu vươn xa như Corviknight |
 | Test so sát thương báo Air Slash "0" ở lần xui nhất | Bản hai lưỡi của engine có lúc trượt hẳn. Bỏ qua phép so đó (`MISSES` trong test của Absol và Corviknight) |
+| Ánh sáng hay vật sáng vẽ sau lưng con vật bị xám đi | `b.dimT` làm tối cả lớp `depth`. Vẽ nó ở lớp `top`, đặt cao hơn đầu cho khỏi che thân (mặt trăng của Moonblast, patch 89) |
+| Ánh sáng không nổi trên thân trắng | Gom sáng ở bàn tay thay vì quanh thân, và cho thêm mảnh có màu bay ra (chùm sao của Dazzling Gleam, patch 89) |
+| Bảng hiệu ứng ở `prelude.js` báo `Cannot access … before initialization` | Các tệp nạp lần lượt, `prelude.js` trước. Hiệu ứng ghi trong bảng phải là `function`, không phải `const` (`pbGvFirePunch`) |
 | Chiêu diễn bằng tư thế mới lại kém bản cũ | Thay cái cũ thì phải so từng chiêu trước: `so-chieu.js` ở hai khoảng cách, xa và sát. Chỉ giữ chiêu nào cái mới hơn rõ (trước đó nó đứng im, hoặc ra đòn sớm hay muộn hơn lúc trúng). Groudon và Kyogre nguyên thủy làm 46 chiêu, giữ 16 (patch 90) |
 | Tia bắn ra từ miệng há thấp thì trượt đối thủ đứng sát | Con rất to cúi xuống, miệng thò qua đầu đối thủ. Hyper Beam của Groudon nguyên thủy từ 494 còn 67 sát thương. Chiêu dạng tia của loài khổng lồ giữ tư thế ngửa của PMD |
+| Hai lệnh chụp ảnh không bao giờ xong | Máy ngủ giữa chừng thì Chrome treo luôn. Bọc lệnh bằng `timeout 100`, dừng rồi chạy lại |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
@@ -276,6 +281,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Absol không dùng.** Stand, Walk, Lose, phần lớn Damage (engine và PMD đã có), Intro và các quả Poké Ball, khung lục giác của Protect (engine tự vẽ), luồng lửa (vẽ nhọn và cứng: Flamethrower giữ của engine), gió xám (cùng hình với gió băng), tia lửa trắng và đỏ, bụi chạy (engine đã có bụi), hàng phi nước đại vẽ theo nét khác, bóng xanh, hình nhỏ đổi màu, tranh cỡ lớn, hình đối thủ. Mega Absol chỉ có một khung ngồi nên dùng tấm riêng của nó, chỉ lấy tư thế thắng trận. 26 khung Mega Absol Z cũng không dùng, vì game đã có tấm riêng chi tiết hơn. Lưỡi cong hồng của Psycho Cut đổi sang xanh da trời cho Air Slash. Night Slash, Psycho Cut, Sucker Punch, Megahorn và Razor Wind giữ nguyên, vì web đã vẽ chúng cho chính Absol.
 
 **Hàng của sheet Corviknight không dùng.** Stand, Walk, các khung quay người cỡ nhỏ (engine và PMD đã có), Intro và các quả Poké Ball, viên tinh thể xanh của khiên (engine tự vẽ khiên), các hàng giống hệt nhau vẽ lại ở bên phải, biểu tượng, hình đối thủ. Lốc xoáy, vòng gió, cú xoay và các lưỡi gió giống từng điểm ảnh với sheet Talonflame: dùng thẳng atlas `talonflame-smash`. Flash Cannon để trắng ánh xanh nhạt, Steel Beam đổi sang trắng tím theo anime, vì sheet vẽ cả hai cùng màu xanh ngọc. Steel Beam là chiêu engine đã có (Registeel), thêm vào danh sách chiêu dựng đội của Corviknight và tốn nửa máu như trong game.
+
+**Hàng của sheet Gardevoir không dùng.** Stand, Crouch, Walk (engine và PMD đã có), Intro và các quả Poké Ball, bóng trắng của B + lên lúc ở trên không và bóng nằm (đã có bóng trắng đứng cho cú dịch chuyển), các hàng giống nhau (túm, Smash, Tilt lật ngược, thân của Tilt lên, các bản vẽ lại ở bên phải), Mega Stone và bóng của Mega (engine có cảnh Mega riêng), nắm đấm xanh dương vẽ dính vào tay (bóc ra, engine vẽ nắm đấm theo màu lửa, băng, điện), Ralts và Kirlia ở Win, hình đối thủ, tranh cỡ lớn. Final Smash của sheet vẽ Mega Gardevoir, nên năm tư thế ở đó thành của Mega. Moonblast, Psyshock và Future Sight web đã vẽ riêng cho Gardevoir, nhưng vẽ lại, vì hai chiêu đầu có ngay trên sheet và hố đen của sheet hợp với chiêu thứ ba; Mystical Fire giữ nguyên, chỉ đổi tư thế.
 
 **Hàng của sheet Groudon nguyên thủy và Kyogre nguyên thủy không dùng (Jhony Ryu, vẽ đúng cỡ PMD, năm hướng).** MOVIMIENTO của Groudon (Walk của PMD nhiều khung hơn), DORMIDO của cả hai (PMD đã có Sleep). Vây trắng của Kyogre shiny đổi sang hồng theo khoảng cách tới sống thân, không theo màu bên cạnh, nếu không thì mắt và cằm cũng hồng.
 
