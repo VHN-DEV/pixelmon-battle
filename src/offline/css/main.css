@@ -347,7 +347,7 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #pick .pcard:disabled { cursor: default; }
 #pick .pcard.gone { filter: grayscale(1) brightness(.6); }
 #pick .pcard b { font: min(10px, calc(var(--cw) * .075))/1.2 Pixel, monospace; white-space: nowrap; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 2px 0 #000; }
-#pick .types { display: flex; gap: 3px; justify-content: center; }
+#pick .types { position: relative; z-index: 1; display: flex; gap: 3px; justify-content: center; }   /* (above the clouds of a Gigantamax) */
 #pick .type { font-size: min(8px, calc(var(--cw) * .065)); padding: 2px 5px; border-radius: 99px; box-shadow: 0 1px 0 rgba(0,0,0,.4); }
 #pick .pcard :is(canvas, img) { flex: 1; min-height: 0; width: 92%; object-fit: contain; object-position: bottom; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
 #pick .php { width: 100%; height: 7px; flex: none; border-radius: 99px; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); overflow: hidden; }
