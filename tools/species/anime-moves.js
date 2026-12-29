@@ -1,8 +1,9 @@
-// The moves well-known Pokémon use in the anime and the movies, as the default four of tools/species/set-defaults.js.
-// Only Pokémon of public/adventure/species.json are here (the hand-made sets of public/roster.json are kept as they are).
-// The first four moves of the list that the Pokémon's pool has are taken, in order; a move the pool lacks is skipped. So a
-// list names the anime move first and a stand-in from the game after it (Aeroblast, then Air Slash): when the game gains
-// the anime move, a rerun puts it in. Places still empty are filled by the rule.
+// The moves well-known Pokémon use in the anime and the films, by hand: tools/species/set-defaults.js goes by these first, and by
+// anime-usage.json for everyone else. By key of public/roster.json, public/legends.json or public/adventure/species.json.
+// The most telling move comes first: it is in every set. The first four are the default ones, a battle draws from the whole list
+// (four listed: always those four). An attack the game has and the Pokémon used joins its pool; any other move it lacks is skipped, so
+// a list may name the anime move and a stand-in from the game after it (Aeroblast, then Air Slash). A Pokémon whose form change needs a
+// move: that move first, or a list of four.
 'use strict';
 
 module.exports = {
@@ -18,7 +19,7 @@ module.exports = {
   cyndaquil: ['Flamethrower', 'Quick Attack', 'Tackle', 'Smokescreen', 'Flame Wheel'],
   quilava: ['Flamethrower', 'Flame Wheel', 'Quick Attack', 'Swift'],
   totodile: ['Water Gun', 'Bite', 'Scary Face', 'Hydro Pump', 'Aqua Tail'],
-  noctowl: ['Confusion', 'Psybeam', 'Hypnosis', 'Peck', 'Wing Attack', 'Tackle'],
+  noctowl: ['Extrasensory', 'Sky Attack', 'Hypnosis', 'Wing Attack', 'Air Slash', 'Tackle'],
   phanpy: ['Rollout', 'Tackle', 'Defense Curl', 'Take Down'],
   treecko: ['Bullet Seed', 'Quick Attack', 'Pound', 'Absorb', 'Slam', 'Giga Drain'],
   grovyle: ['Leaf Blade', 'Bullet Seed', 'Quick Attack', 'Pound', 'Slam'],
@@ -142,11 +143,12 @@ module.exports = {
   pumpkaboo: ['Shadow Ball', 'Dark Pulse', 'Seed Bomb', 'Pain Split'],
 
   // ---- the movies' legendary and mythical Pokémon
+  rotom: ['Thunderbolt', 'Hex', 'Discharge', 'Thunder Wave'],   // (a form's own move takes the place of the Ghost one: form-moves.js)
   mewtwo: ['Psystrike', 'Psychic', 'Shadow Ball', 'Aura Sphere', 'Barrier'],
   mew: ['Psychic', 'Shadow Ball', 'Transform', 'Ancient Power'],
   lugia: ['Aeroblast', 'Hydro Pump', 'Psychic', 'Extrasensory', 'Air Slash'],
   hooh: ['Sacred Fire', 'Fire Blast', 'Brave Bird', 'Extrasensory', 'Flamethrower'],
-  entei: ['Flamethrower', 'Fire Blast', 'Fire Spin', 'Crunch'],
+  entei: ['Flamethrower', 'Fire Blast', 'Fire Spin', 'Crunch', 'Sacred Fire'],
   unown: ['Hidden Power', 'Psychic', 'Future Sight', 'Freezing Glare'],   // (Spell of the Unown)
   suicune: ['Hydro Pump', 'Aurora Beam', 'Bubble Beam', 'Mirror Coat'],
   raikou: ['Thunderbolt', 'Thunder', 'Crunch', 'Shock Wave'],
@@ -155,7 +157,7 @@ module.exports = {
   latias: ['Mist Ball', 'Psyshock', 'Dragon Pulse', 'Psychic', 'Dragon Breath'],
   jirachi: ['Doom Desire', 'Psychic', 'Swift', 'Wish'],
   deoxys: ['Psycho Boost', 'Psyshock', 'Psychic', 'Hyper Beam', 'Night Shade'],
-  rayquaza: ['Dragon Ascent', 'Hyper Beam', 'Dragon Pulse', 'Outrage'],
+  rayquaza: ['Dragon Ascent', 'Hyper Beam', 'Twister', 'Dragon Pulse'],   // (Twister: as Mega Rayquaza in the Hoopa film)
   groudon: ['Precipice Blades', 'Earthquake', 'Solar Beam', 'Fire Blast'],
   kyogre: ['Origin Pulse', 'Hydro Pump', 'Water Spout', 'Ice Beam'],
   manaphy: ['Heart Swap', 'Water Pulse', 'Bubble Beam', 'Tail Glow'],
@@ -171,7 +173,7 @@ module.exports = {
   zekrom: ['Bolt Strike', 'Fusion Bolt', 'Dragon Claw', 'Outrage', 'Wild Charge', 'Thunder Punch'],
   kyuremblack: ['Fusion Bolt', 'Freeze Shock', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],
   kyuremwhite: ['Fusion Flare', 'Ice Burn', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],
-  kyurem: ['Glaciate', 'Ice Beam', 'Dragon Pulse', 'Blizzard', 'Dragon Breath'],
+  kyurem: ['Glaciate', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],   // (fused, Blizzard turns into Fusion Bolt or Fusion Flare: form-moves.js)
   keldeo: ['Secret Sword', 'Sacred Sword', 'Hydro Pump', 'Aqua Jet', 'Aura Sphere'],
   keldeoresolute: ['Secret Sword', 'Sacred Sword', 'Hydro Pump', 'Aqua Jet', 'Aura Sphere'],
   genesect: ['Techno Blast', 'Signal Beam', 'Flash Cannon', 'U-turn'],
@@ -189,4 +191,61 @@ module.exports = {
   zamazenta: ['Behemoth Bash', 'Heavy Slam', 'Close Combat', 'Iron Head', 'Crunch'],
   meloetta: ['Relic Song', 'Psychic', 'Hyper Voice', 'Echoed Voice', 'Alluring Voice'],
   cosmog: ['Splash', 'Teleport'],
+
+  // ---- Pokémon of public/roster.json: Ash's, his friends' and rivals', and those the uses alone would get wrong
+  bulbasaur: ['Vine Whip', 'Razor Leaf', 'Solar Beam', 'Tackle', 'Leech Seed', 'Sleep Powder'],
+  venusaur: ['Solar Beam', 'Vine Whip', 'Razor Leaf', 'Sludge Bomb', 'Frenzy Plant', 'Petal Blizzard'],
+  charizard: ['Flamethrower', 'Seismic Toss', 'Fire Spin', 'Dragon Claw', 'Slash', 'Steel Wing', 'Dragon Tail', 'Blast Burn'],
+  squirtle: ['Water Gun', 'Skull Bash', 'Rapid Spin', 'Hydro Pump', 'Tackle', 'Ice Beam'],
+  blastoise: ['Hydro Pump', 'Skull Bash', 'Rapid Spin', 'Ice Beam', 'Hydro Cannon', 'Bite'],
+  butterfree: ['Psybeam', 'Gust', 'Sleep Powder', 'Bug Buzz', 'Tackle'],
+  pidgeot: ['Gust', 'Wing Attack', 'Quick Attack', 'Hurricane', 'Aerial Ace', 'Double Team'],
+  arbok: ['Bite', 'Dig', 'Glare', 'Gunk Shot', 'Headbutt', 'Toxic'],
+  pikachu: ['Thunderbolt', 'Quick Attack', 'Iron Tail', 'Volt Tackle', 'Electro Ball', 'Thunder', 'Electroweb'],
+  raichu: ['Thunderbolt', 'Thunder', 'Iron Tail', 'Volt Tackle', 'Body Slam', 'Focus Blast'],
+  ninetales: ['Flamethrower', 'Fire Spin', 'Energy Ball', 'Confuse Ray', 'Iron Tail', 'Fire Blast'],
+  arcanine: ['Flamethrower', 'Extreme Speed', 'Take Down', 'Flare Blitz', 'Fire Blast', 'Crunch'],
+  gengar: ['Shadow Ball', 'Sludge Bomb', 'Hypnosis', 'Shadow Punch', 'Night Shade', 'Dream Eater', 'Psychic', 'Lick'],
+  kingler: ['Crabhammer', 'Hyper Beam', 'Bubble Beam', 'Water Gun'],
+  mukH: ['Sludge Bomb', 'Body Slam', 'Mud Bomb', 'Focus Punch', 'Poison Gas'],
+  onix: ['Iron Tail', 'Bind', 'Rock Throw', 'Dig', 'Slam', 'Tackle', 'Double-Edge'],
+  steelixD: ['Iron Tail', 'Bind', 'Crunch', 'Dig', 'Gyro Ball', 'Sandstorm', 'Dragon Breath'],
+  scyther: ['Slash', 'Quick Attack', 'Wing Attack', 'Swords Dance', 'X-Scissor', 'Fury Cutter', 'Double Team'],
+  tauros: ['Horn Attack', 'Take Down', 'Raging Bull', 'Iron Head', 'Double Team'],
+  magikarpNM: ['Splash', 'Tackle'],
+  gyarados: ['Hydro Pump', 'Hyper Beam', 'Dragon Rage', 'Bite', 'Flamethrower', 'Aqua Tail'],
+  lapras: ['Ice Beam', 'Water Gun', 'Body Slam', 'Hydro Pump', 'Surf', 'Sing'],
+  zapdosRG: ['Thunder', 'Thunderbolt', 'Drill Peck', 'Charge Beam'],
+  moltresRG: ['Flamethrower', 'Fire Spin', 'Wing Attack', 'Fire Blast', 'Air Slash', 'Hurricane'],
+  dragoniteL: ['Draco Meteor', 'Hyper Beam', 'Dragon Rush', 'Hurricane', 'Dragon Claw', 'Twister', 'Flamethrower', 'Dragon Dance'],
+  typhlosion: ['Flamethrower', 'Flame Wheel', 'Eruption', 'Quick Attack', 'Swift', 'Thunder Punch'],
+  crobat: ['Wing Attack', 'Air Cutter', 'Supersonic', 'Cross Poison', 'Poison Fang', 'Leech Life'],
+  scizorJJ: ['Bullet Punch', 'Metal Claw', 'X-Scissor', 'Quick Attack', 'Night Slash', 'Double Team'],
+  heracross: ['Megahorn', 'Horn Attack', 'Focus Punch', 'Close Combat', 'Take Down', 'Fury Attack', 'Hyper Beam'],
+  donphan: ['Rollout', 'Take Down', 'Earthquake', 'Hyper Beam', 'Tackle'],
+  sceptile: ['Leaf Blade', 'Leaf Storm', 'Quick Attack', 'Dragon Claw', 'Bullet Seed', 'Solar Beam', 'Agility'],
+  swellow: ['Wing Attack', 'Aerial Ace', 'Quick Attack', 'Brave Bird', 'Double Team'],
+  ninjaskAP: ['X-Scissor', 'Aerial Ace', 'Fury Cutter', 'Shadow Ball', 'Dig', 'Double Team'],
+  shedinjaNM: ['Shadow Claw', 'X-Scissor', 'Phantom Force', 'Solar Beam'],
+  wailord: ['Water Spout', 'Surf', 'Body Slam', 'Water Pulse', 'Heavy Slam'],
+  torkoal: ['Flamethrower', 'Overheat', 'Body Slam', 'Iron Defense', 'Heat Wave', 'Lava Plume'],
+  glalieNM: ['Ice Beam', 'Headbutt', 'Icy Wind', 'Crunch', 'Freeze-Dry', 'Double Team'],
+  torterra: ['Leaf Storm', 'Rock Climb', 'Giga Drain', 'Frenzy Plant', 'Crunch', 'Energy Ball', 'Stone Edge', 'Synthesis'],
+  infernape: ['Flare Blitz', 'Mach Punch', 'Close Combat', 'Flamethrower', 'Dig', 'Fire Punch', 'Fire Spin'],
+  staraptor: ['Brave Bird', 'Close Combat', 'Wing Attack', 'Aerial Ace', 'Quick Attack'],
+  garchomp: ['Dragon Rush', 'Draco Meteor', 'Brick Break', 'Stone Edge', 'Dragon Claw', 'Dig', 'Giga Impact'],
+  lucario: ['Aura Sphere', 'Bone Rush', 'Force Palm', 'Close Combat', 'Metal Claw', 'Bullet Punch', 'Extreme Speed', 'Steel Beam'],
+  gliscorAP: ['X-Scissor', 'Steel Wing', 'Fire Fang', 'Stone Edge', 'Giga Impact'],
+  mamoswine: ['Ice Shard', 'Take Down', 'Ancient Power', 'Ice Fang', 'Ice Beam'],
+  chandelure: ['Flamethrower', 'Shadow Ball', 'Psychic', 'Will-O-Wisp'],
+  volcarona: ['Fire Spin', 'Heat Wave', 'Bug Buzz', 'Flamethrower', 'Quiver Dance'],
+  darmanitan: ['Flare Blitz', 'Fire Punch', 'Hammer Arm', 'Flamethrower', 'Superpower', 'Psychic'],
+  aegislash: ['Sacred Sword', "King's Shield", 'Shadow Sneak', 'Slash'],   // (King's Shield brings it back to Shield Forme)
+  greninja: ['Water Shuriken', 'Aerial Ace', 'Cut', 'Double Team', 'Night Slash', 'Quick Attack'],
+  sylveon: ['Fairy Wind', 'Moonblast', 'Swift', 'Draining Kiss', 'Protect'],
+  goodra: ['Dragon Pulse', 'Ice Beam', 'Hydro Pump', 'Rain Dance', 'Surf', 'Dragon Breath'],
+  noivern: ['Boomburst', 'Dragon Claw', 'Acrobatics', 'Supersonic', 'Super Fang', 'Dragon Pulse'],
+  incineroar: ['Darkest Lariat', 'Cross Chop', 'Fire Fang', 'Flame Charge', 'Blast Burn', 'Flamethrower', 'Bulk Up'],
+  lycanrocdusk: ['Accelerock', 'Stone Edge', 'Counter', 'Crunch', 'Rock Throw', 'Rock Slide'],
+  lycanrocM: ['Stone Edge', 'Counter', 'Crunch', 'Rock Throw', 'Crush Claw', 'Rock Slide'],
 };

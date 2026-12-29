@@ -41,7 +41,7 @@ test('Kyurem: its own moves swap, and the fused form turns the moves to the cate
 
 test("Rotom takes each appliance's own move in place of its Ghost move", async () => {
   const { formMoves } = await load();
-  const set = SPECIES.rotom.defaults; // Electro Ball, Shadow Ball, Hyper Voice, Rising Voltage
+  const set = ['plusle:Electro Ball', 'espeon:Shadow Ball', 'gardevoirD:Hyper Voice', 'rkMoves1127:Rising Voltage'];
   const own = { rotomheat: 'Overheat', rotomwash: 'Hydro Pump', rotomfrost: 'Blizzard', rotomfan: 'Air Slash', rotommow: 'Leaf Storm' };
   for (const [key, move] of Object.entries(own)) assert.deepStrictEqual(names(formMoves(set, SPECIES.rotom, SPECIES[key])), ['Electro Ball', move, 'Hyper Voice', 'Rising Voltage'], key);
 });
@@ -55,7 +55,7 @@ test('Hoopa, Meloetta, Darmanitan, Giratina change theirs; their signature moves
   assert.strictEqual(names(pirouette)[0], 'Relic Song');   // (its form change needs it)
   assert.deepStrictEqual([moveOf('meloettapirouette', pirouette[1]).type, moveOf('meloettapirouette', pirouette[1]).cat], ['fighting', 'phys']);
   // (Flare Blitz, Hammer Arm turn special; Rock Slide stays, Zen Mode has no special Rock move to take)
-  assert.deepStrictEqual(names(formMoves(SPECIES.darmanitan.defaults, SPECIES.darmanitan, SPECIES.darmanitanzen)), ['Flamethrower', 'Focus Blast', 'Rock Slide', 'Psychic']);
+  assert.deepStrictEqual(names(formMoves(['infernape:Flare Blitz', 'darmanitan:Hammer Arm', 'darmanitan:Rock Slide', 'espeon:Psychic'], SPECIES.darmanitan, SPECIES.darmanitanzen)), ['Flamethrower', 'Focus Blast', 'Rock Slide', 'Psychic']);
   assert.deepStrictEqual(formMoves(SPECIES.giratina.defaults, SPECIES.giratina, SPECIES.giratinaorigin)[0], 'giratinaODW:Shadow Force');
 });
 

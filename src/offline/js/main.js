@@ -310,8 +310,9 @@ const movesChange = k => !!FORM_OF[k]?.some(x => x !== k && changesMovesWithForm
 // custom: a Custom battle's own settings: its line-up, your trainer, the map ('' the wheel picks), each team's size (yours, then the bots')
 // items: whether the battle has the items that make a Pokémon stronger (HELD, a Pikachu's Light Ball); those that turn it (stones, Orbs, the Dynamax
 // Band, Memories) always go in
+// randomMoves: whether everyone comes with any moves it can learn, not those it is known for (drawMoves)
 // view: one of VIEWS
-const set = { view: '2d', format: '3v3', items: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
+const set = { view: '2d', format: '3v3', items: false, randomMoves: false, botPick: false, bots: [0, 1, 2].map(() => ({ trainer: '', mons: [] })),
   custom: { allies: 0, foes: 1, trainer: 'red', map: '', sizes: Array(MAX_TEAMS).fill(SIZES.custom) } };
 /** The ways to look at a battle: the engine's own; the arena in depth with every Pokémon a flat card, as in the Adventure's; with 3D models,
  *  from behind yours or from the side. */
@@ -332,7 +333,19 @@ const wantsDepth = () => set.view !== '2d' && picksView();
 /** Every map the battle may be fought on. A battle field (field.js) is for 2D with two sides facing, not a Free-for-all. */
 const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wantsDepth() && set.format !== 'ffa'));
 let editing = null, peeking = null, usage = {};
-const movesOf = k => team.moves[k] ||= legalMoves(k, INFO[k].defaults);   // (topped up to four: Magikarp's defaults are one move)
+/** Any moves a Pokémon can learn, as many as it brings, two of them attacks at least. @param {string} k @returns {string[]} move ids */
+function randomMoves(k) {
+  const { pool } = INFO[k], attacks = pick(pool.filter(m => moveCat(m) !== 'status'), 2);
+  return pick([...attacks, ...pick(pool.filter(m => !attacks.includes(m)), movesWanted(k) - attacks.length)], movesWanted(k)).map(m => m.id);
+}
+/** The moves it is known for in the anime: its most telling one and, where more than four are known, three of the others at random. */
+function knownMoves(k) {
+  const { animeMoves, defaults } = INFO[k];
+  return legalMoves(k, animeMoves ? [animeMoves[0], ...pick(animeMoves.slice(1), 3)] : defaults);   // (topped up to four: Magikarp knows two)
+}
+/** The moves a Pokémon comes with, yours or a bot's, as the switch "Chiêu ngẫu nhiên" has it. */
+const drawMoves = k => (set.randomMoves ? randomMoves : knownMoves)(k);
+const movesOf = k => team.moves[k] ||= drawMoves(k);
 /** What a member holds in battle: nothing while set.items is off, its pick kept for when it is on again. */
 const heldItem = k => (set.items && team.items[k]) || null;
 // The team the list on the right fills: -1 yours, else a custom bot team's number (Tự chọn: the pen on a team's heading picks it)
@@ -560,10 +573,10 @@ function drawMovesTab(k, body, mine) {
       } else { b.disabled = true; b.append(el('span', '', `Ô ${i + 1}: chọn chiêu bên dưới`)); }
       slots.append(b);
     }
-    const quick = el('div', 'mquick'), set4 = (text, title, draw) => { const b = el('button', 'ghost small', text); b.title = title; b.dataset.f = text; b.onclick = () => { team.moves[k] = draw(); drawBuilder(); }; quick.append(b); };
-    set4('🎲 Chiêu ngẫu nhiên', `Bốc ngẫu nhiên ${want} chiêu ${p.name} học được`, () => randomMoves(k));
-    set4('↺ Chiêu mặc định', `Bộ chiêu đặc trưng của ${p.name}`, () => legalMoves(k, p.defaults));
-    body.append(slots, quick);
+    const redraw = el('button', 'ghost small redraw', set.randomMoves ? '🎲 Bốc chiêu ngẫu nhiên' : '🎲 Bốc chiêu đặc trưng');
+    redraw.title = set.randomMoves ? `Bốc lại trong mọi chiêu ${p.name} học được` : `Bốc lại trong các chiêu ${p.name} hay dùng trong anime`; redraw.dataset.f = 'redraw';
+    redraw.onclick = () => { team.moves[k] = drawMoves(k); drawBuilder(); };
+    body.append(slots, redraw);
   }
   const tools = el('div', 'mtools'), q = el('input'), cats = el('div', 'seg movesort'), order = el('select'), count = el('p', 'muted small mcount'), list = el('div', 'pool');
   q.type = 'search'; q.value = detail.q; q.placeholder = 'Tìm chiêu: tên, hệ, tác dụng'; q.autocomplete = 'off'; q.dataset.f = 'q'; q.setAttribute('aria-label', 'Tìm chiêu');
@@ -594,12 +607,6 @@ function drawMovesTab(k, body, mine) {
   tools.append(searchBox(q), order, cats);
   body.append(tools, count, list);
   drawList();
-}
-
-/** Moves drawn from a Pokémon's pool, as many as it brings, two of them attacks at least. @param {string} k @returns {string[]} move ids */
-function randomMoves(k) {
-  const { pool } = INFO[k], attacks = pick(pool.filter(m => moveCat(m) !== 'status'), 2);
-  return pick([...attacks, ...pick(pool.filter(m => !attacks.includes(m)), movesWanted(k) - attacks.length)], movesWanted(k)).map(m => m.id);
 }
 
 // A move of the pool as the site shows it: its facts, and its Preview on a training dummy
@@ -957,7 +964,7 @@ function drawSettings() {
   $('fmtNote').textContent = FMT_NOTE[set.format] || '';
   // the folded settings' line: what is picked
   const custom = set.format === 'custom', { allies, foes } = set.custom;
-  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', picksView() && VIEWS[set.view]].filter(Boolean).join(' · ');
+  $('setsum').textContent = [formatName(set.format), custom && `${1 + allies} đấu ${foes}`, set.format !== 'royale' && !custom && `Đối thủ ${set.botPick ? 'tự chọn' : 'ngẫu nhiên'}`, set.items && 'Có vật phẩm', set.randomMoves && 'Chiêu ngẫu nhiên', picksView() && VIEWS[set.view]].filter(Boolean).join(' · ');
   $('views').replaceChildren(...Object.entries(VIEWS).map(([v, name]) => {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.view === v));
@@ -969,6 +976,12 @@ function drawSettings() {
     const b = el('button', '', name);
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.items === v));
     b.onclick = () => { set.items = v; drawSettings(); drawBuilder(); };
+    return b;
+  }));
+  $('movemode').replaceChildren(...[[false, 'Tắt'], [true, 'Bật']].map(([v, name]) => {
+    const b = el('button', '', name);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(set.randomMoves === v));
+    b.onclick = () => { if (set.randomMoves === v) return; set.randomMoves = v; team.moves = {}; drawSettings(); drawBuilder(); };   // (your team's moves are drawn again)
     return b;
   }));
   $('botcol').hidden = set.format === 'royale' || custom;   // (Battle Royale: the site's page brings its own bots; Custom: every team shows)
@@ -1083,7 +1096,7 @@ function drawBotTeams() {
       return li;
     }));
     return [head, ol];
-  }), el('p', 'muted small', 'Ô trống: bot chọn ngẫu nhiên. Bot dùng bộ chiêu mặc định.'));
+  }), el('p', 'muted small', 'Ô trống: bot chọn ngẫu nhiên. Chiêu của bot theo công tắc Chiêu ngẫu nhiên.'));
 }
 // the music pick is the same setting the site's audio.js reads
 let track = A.BATTLE_DEFAULT;
@@ -1149,7 +1162,7 @@ async function startBattle() {
   const floor = !inDepth && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
-    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(k => legalMoves(k, [])), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: BOT_LEVEL, ...more };
+    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(drawMoves), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: BOT_LEVEL, ...more };
   };
   let foe = drawn[line.allies];
   // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random

@@ -156,7 +156,7 @@ Mẫu: `engine/patches/54-mewtwo-moves/`, `55-talonflame-moves/` và `56-pikachu
 
 1. Tạo patch mới với một "loài giữ chiêu" ẩn (`pbLugiaMoves`), mỗi chiêu là một generator `function*(b, user, target, move, helpers)`.
 2. Khai báo patch trong `engine/patches/index.js`.
-3. Thêm chiêu vào `MOVES` và `GIVE` của `tools/species/add-engine-moves.js`, rồi chạy nó. Dạng và skin của loài nhận theo. **Không** chạy lại `set-defaults.js` nếu không muốn đổi bộ chiêu mặc định.
+3. Thêm chiêu vào `MOVES` và `GIVE` của `tools/species/add-engine-moves.js`, rồi chạy nó. Dạng và skin của loài nhận theo. Bộ chiêu mặc định là chiêu đặc trưng trong anime (người dùng chọn, 2026-12-29): muốn chiêu mới có mặt trong đó thì ghi tên nó vào danh sách của loài ở `tools/species/anime-moves.js`, rồi chạy `tools/species/set-defaults.js` (chạy lại bao nhiêu lần cũng được, loài không đổi thì giữ nguyên).
 
 **Hàm dùng lại được:**
 

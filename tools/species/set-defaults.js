@@ -1,12 +1,14 @@
-// Sets the default four moves of every Pokémon in public/adventure/species.json: the set the team picker starts from and the
-// one bots fight with. Two layers:
-//  1. Pokémon well known from the anime and the movies start from the moves they use there (tools/species/anime-moves.js),
-//     or the closest moves the game has for them.
-//  2. The rule fills the rest: the best move of each of its own types, a signature move (one few Pokémon have), one quick
-//     move and one move of another type; at most two moves of a type and one slow heavy move. Hyper Beam, Giga Impact and Take Down are left to
-//     Normal types: the old sets took the strongest move in the pool, which put Hyper Beam in a third of them.
-// The hand-made sets of public/roster.json are not touched, nor the skins of those Pokémon. A skin of a species.json
-// Pokémon gets its base's set. Run: node tools/species/set-defaults.js (writes species.json in place, prints a report).
+// Sets the moves a Pokémon fights with unless the player picks others: those it is known for in the anime (the user's rule,
+// 2026-12-29), in public/roster.json, public/legends.json and public/adventure/species.json. Each entry gets
+//  - `animeMoves`, when more than four are known: all of them (up to eight), its most telling one first. A battle draws four;
+//  - `defaults`, four moves: the first of them, topped up with the ones it had before.
+// Where they come from, the first that knows the Pokémon:
+//  1. tools/species/anime-moves.js: lists made by hand, for the Pokémon of the main characters and the films;
+//  2. tools/species/anime-usage.json: who used what in the whole anime (fetch-anime-usage.js), weighed by animeMovesOf.
+// A Pokémon neither knows keeps the four it has. An attack it is known for that the game has, but not in its pool, joins the pool.
+// A regional form goes by its own uses; a form of other types or of another way to attack (Mega Mewtwo X) keeps what it has; a skin
+// takes its base's. Run: node tools/species/set-defaults.js (a second run changes nothing).
+// pickDefaults, the rule of before, still picks for Pokémon new to the game (new-species.js).
 'use strict';
 
 const fs = require('fs');
@@ -15,9 +17,13 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const SPECIES_FILE = path.join(ROOT, 'public', 'adventure', 'species.json');
 const ROSTER_FILE = path.join(ROOT, 'public', 'roster.json');
+const LEGENDS_FILE = path.join(ROOT, 'public', 'legends.json');
 
 const NORMAL_ONLY = new Set(['Hyper Beam', 'Giga Impact', 'Take Down']);
 const NEVER = new Set(['Explosion', 'Self-Destruct', 'Splash']);   // faint the user, or do nothing
+// Moves that take their form's type, each its own in the pools, and those of one form alone: they join no other pool
+const TYPED_BY_FORM = new Set(['Judgment', 'Multi-Attack', 'Hidden Power', 'Tera Blast']);
+const ONE_FORMS_OWN = 'pbLegendMoves:';
 const SIGNATURE_MAX = 3;    // a move at most this many species (dex numbers) learn is that line's own
 const QUICK_CD = 160;       // cooldown of a move quick enough to strike between the big ones
 const POWER_CAP = 130;      // above this a move's power buys little: it is slow, and the rule prefers steady moves
@@ -80,41 +86,116 @@ function moveRarity(entries) {
   return new Map([...learners].map(([name, nums]) => [name, nums.size]));
 }
 
-function main() {
-  const anime = require('./anime-moves.js');
-  const species = JSON.parse(fs.readFileSync(SPECIES_FILE, 'utf8'));
-  const roster = JSON.parse(fs.readFileSync(ROSTER_FILE, 'utf8'));
-  const entries = Object.values(species);
-  const rarity = moveRarity([...roster, ...entries.filter((entry) => !entry.skinOf)]);
-  const nameOf = (entry, id) => entry.pool.find((move) => move.id === id)?.name;
-  const countMove = (name) => entries.filter((entry) => entry.defaults.some((id) => nameOf(entry, id) === name)).length;
-  const before = countMove('Hyper Beam');
+/** How telling each move is of a Pokémon is worked out from these. */
+const USES = {
+  least: 0.8,             // below this a move is a chance use, not its own
+  ownType: 1.4,
+  weakerStat: 0.8,        // an attack of the category its stats do not favour
+  status: 0.5,
+  power: [[75, 1], [55, 0.85], [40, 0.6], [30, 0.5], [0, 0.7]],   // (under 30: a move of many strikes)
+  rare: [[4, 2], [15, 1.3], [Infinity, 1]],                       // by how many Pokémon use it in the anime
+  overused: 0.7,          // Hyper Beam, Giga Impact: every strong Pokémon has used one
+};
+const KNOWN_MAX = 8;
+const GIVEN_FROM = 4;     // an attack used this much joins the pool; one of a list by hand: used at all
+const FAVOURED = 1.2;     // an attack stat this many times the other
+const NOT_IN_BATTLE = new Set([...NEVER, 'Transform', 'Teleport', 'Memento', 'Healing Wish']);
 
-  // A form (Mega, Primal, Origin, ...) that shares a type with a listed Pokémon of its dex number takes that Pokémon's list
-  const listedByNum = new Map(Object.keys(anime).filter((key) => species[key]).map((key) => [species[key].num, key]));
-  const animeList = (entry) => {
-    if (anime[entry.key]) return anime[entry.key];
-    const base = species[listedByNum.get(entry.num)];
-    return base && entry.types.some((type) => base.types.includes(type)) ? anime[base.key] : [];
+const favoured = ({ atk, spa }) => (atk >= spa * FAVOURED ? 'phys' : spa >= atk * FAVOURED ? 'spec' : null);
+
+/**
+ * The moves a Pokémon is known for by its uses in the anime, best first: the first four hold at most two of a type and one status
+ * move, all eight at most three of a type and two status moves, and an attack comes first.
+ * @param {{types: string[], stats: object, pool: object[]}} species
+ * @param {Object<string, number>} uses  move name -> weight (anime-usage.json)
+ * @param {Object<string, number>} users  move name -> how many Pokémon use it
+ * @returns {string[]} move names
+ */
+function animeMovesOf(species, uses, users) {
+  const category = favoured(species.stats);
+  const score = (move) => (uses[move.name] || 0)
+    * (isAttack(move) ? USES.power.find(([from]) => move.power >= from)[1] * (species.types.includes(move.type) ? USES.ownType : 1)
+      * (category && move.cat !== category ? USES.weakerStat : 1) : USES.status)
+    * USES.rare.find(([upTo]) => users[move.name] <= upTo || upTo === Infinity)[1] * (NORMAL_ONLY.has(move.name) ? USES.overused : 1);
+  const ranked = species.pool.filter((move) => !NOT_IN_BATTLE.has(move.name) && score(move) >= USES.least)
+    .sort((a, b) => score(b) - score(a) || (a.name < b.name ? -1 : 1));
+  const known = [];
+  const take = (upTo, ofType, ofStatus) => {
+    for (const move of ranked) {
+      if (known.length >= upTo || known.includes(move)) continue;
+      const like = known.filter((other) => (isAttack(move) ? isAttack(other) && other.type === move.type : !isAttack(other)));
+      if (like.length < (isAttack(move) ? ofType : ofStatus)) known.push(move);
+    }
   };
-
-  const missing = [];
-  for (const entry of entries.filter((entry) => !entry.skinOf)) {
-    for (const name of anime[entry.key] || []) if (!entry.pool.some((move) => move.name === name)) missing.push(`${entry.key}: ${name}`);
-    entry.defaults = pickDefaults(entry, rarity, animeList(entry));
-  }
-  // Skins of species.json Pokémon take their base's set (skins of roster Pokémon already match the roster)
-  for (const skin of entries.filter((entry) => entry.skinOf && species[entry.skinOf])) {
-    const base = species[skin.skinOf];
-    const names = base.defaults.map((id) => nameOf(base, id));
-    skin.defaults = pickDefaults(skin, rarity, names);
-  }
-  for (const key of Object.keys(anime)) if (!species[key] || species[key].skinOf) missing.push(`${key}: not a species.json Pokémon`);
-
-  fs.writeFileSync(SPECIES_FILE, JSON.stringify(species));
-  console.log(`Hyper Beam in default sets: ${before} -> ${countMove('Hyper Beam')} (of ${entries.length})`);
-  console.log(`Listed moves not in that Pokémon's pool, skipped (${missing.length}):\n  ${missing.join('\n  ')}`);
+  take(4, 2, 1);
+  if (known.length === 4) take(KNOWN_MAX, 3, 2);
+  const lead = known.findIndex(isAttack);
+  if (lead > 0) known.unshift(...known.splice(lead, 1));
+  return known.map((move) => move.name);
 }
 
-module.exports = { pickDefaults, moveRarity };
+function main() {
+  const lists = require('./anime-moves.js'), usage = require('./anime-usage.json');
+  const files = [ROSTER_FILE, LEGENDS_FILE, SPECIES_FILE].map((file) => [file, JSON.parse(fs.readFileSync(file, 'utf8'))]);
+  const entries = files.flatMap(([, data]) => Object.values(data));
+  const users = {}, held = new Map();
+  for (const uses of Object.values(usage)) for (const name of Object.keys(uses)) users[name] = (users[name] || 0) + 1;
+  // Move name -> the move as most pools have it
+  for (const move of entries.flatMap((entry) => entry.pool)) {
+    if (!held.has(move.name)) held.set(move.name, new Map());
+    const same = held.get(move.name);
+    same.set(move.id, { move, count: (same.get(move.id)?.count || 0) + 1 });
+  }
+  const usual = (name) => [...(held.get(name)?.values() || [])].sort((a, b) => b.count - a.count)[0]?.move;
+
+  const regionOf = (entry) => /\((Alola|Galar|Hisui|Paldea)/.exec(entry.name)?.[1].toLowerCase() || /(alola|galar|hisui|paldea)/i.exec(entry.key)?.[1].toLowerCase();
+  const usageKey = (entry) => (regionOf(entry) ? `${entry.num}-${regionOf(entry)}` : String(entry.num));
+  // The form a Pokémon's uses are those of: its first entry without a region's name
+  const plain = new Map();
+  for (const entry of entries) if (!entry.skinOf && !regionOf(entry) && !plain.has(entry.num)) plain.set(entry.num, entry);
+  const like = (entry, other) => entry.types.join() === other.types.join() && favoured(entry.stats) === favoured(other.stats);
+  const byKey = new Map(entries.filter((entry) => !entry.skinOf).map((entry) => [entry.key, entry]));
+  // (a form without a list of its own takes that of a form of its Pokémon that is like it)
+  const listFor = (entry) => lists[entry.key]
+    || (!regionOf(entry) && Object.entries(lists).find(([key]) => byKey.get(key)?.num === entry.num && !regionOf(byKey.get(key)) && like(entry, byKey.get(key)))?.[1]);
+
+  const nameOf = (entry, id) => entry.pool.find((move) => move.id === id)?.name;
+  const set = (entry, known) => {
+    const ids = known.map((name) => entry.pool.find((move) => move.name === name)?.id).filter(Boolean);
+    entry.defaults = [...new Set([...ids, ...entry.defaults])].slice(0, 4);
+    if (ids.length > 4) entry.animeMoves = ids;
+    else delete entry.animeMoves;
+  };
+  let given = 0, changed = 0;
+  const missing = [], knownOf = new Map();
+  for (const entry of entries.filter((entry) => !entry.skinOf)) {
+    const list = listFor(entry), uses = regionOf(entry) || like(entry, plain.get(entry.num)) ? usage[usageKey(entry)] : null;
+    if (!list && !uses) continue;
+    for (const name of list || Object.keys(uses)) {
+      if (entry.pool.some((move) => move.name === name)) continue;
+      const move = usual(name), used = uses?.[name] || 0;
+      if (used >= (list ? 1 : GIVEN_FROM) && move && isAttack(move) && !TYPED_BY_FORM.has(name) && !move.id.startsWith(ONE_FORMS_OWN)) { entry.pool.push({ ...move }); given++; }
+      else if (list) missing.push(`${entry.key}: ${name}`);
+    }
+    const known = (list || animeMovesOf(entry, uses, users)).filter((name) => entry.pool.some((move) => move.name === name)).slice(0, KNOWN_MAX);
+    const before = entry.defaults.map((id) => nameOf(entry, id));
+    set(entry, known);
+    knownOf.set(entry.key, known);
+    if (entry.defaults.some((id) => !before.includes(nameOf(entry, id)))) changed++;
+    if (process.argv.includes('--show')) console.log(`${entry.key}: ${before.join(', ')} => ${entry.defaults.map((id) => nameOf(entry, id)).join(', ')}${known.length > 4 ? ` | ${known.slice(4).join(', ')}` : ''}`);
+  }
+  // A skin has its base's pool and moves
+  for (const skin of entries.filter((entry) => knownOf.has(entry.skinOf))) {
+    const base = byKey.get(skin.skinOf);
+    for (const move of base.pool) if (!skin.pool.some((other) => other.name === move.name)) skin.pool.push({ ...move });
+    set(skin, [...new Set([...knownOf.get(skin.skinOf), ...base.defaults.map((id) => nameOf(base, id))])].slice(0, Math.max(4, knownOf.get(skin.skinOf).length)));
+  }
+
+  for (const [file, data] of files) fs.writeFileSync(file, JSON.stringify(data));
+  for (const key of Object.keys(lists)) if (!byKey.has(key)) missing.push(`${key}: no such Pokémon`);
+  console.log(`${knownOf.size} Pokémon by the anime, ${changed} with other default moves than before; ${given} moves given to pools`);
+  console.log(`Listed moves not in the pool, skipped (${missing.length}):\n  ${missing.join('\n  ')}`);
+}
+
+module.exports = { pickDefaults, moveRarity, animeMovesOf };
 if (require.main === module) main();

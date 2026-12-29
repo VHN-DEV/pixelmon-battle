@@ -64,8 +64,7 @@ html #detail button.mslot { display: flex; align-items: center; justify-content:
   background: color-mix(in srgb, var(--tc) 28%, var(--panel2)); box-shadow: inset 4px 0 0 var(--tc); font: 700 14px/1.15 Barlow, system-ui, sans-serif; text-transform: none; color: var(--text); }
 #detail .mslot i { flex: none; font-style: normal; opacity: .75; }
 html #detail button.mslot.empty { background: none; box-shadow: none; border: 1px dashed var(--line); color: var(--muted); font-weight: 600; opacity: 1; }
-#detail .mquick { display: flex; gap: 6px; margin-top: 6px; }
-#detail .mquick button { flex: 0 1 auto; }
+#detail .redraw { margin-top: 6px; }
 #detail .mtools { position: sticky; top: -10px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 -12px; padding: 8px 12px; background: var(--panel); box-shadow: 0 6px 10px -8px rgba(0,0,0,.8); }
 #detail .mtools .searchbox { flex: 1 1 200px; }
 #detail .mtools input { flex: 1; min-width: 0; min-height: 40px; padding: 6px 44px 6px 12px; }
