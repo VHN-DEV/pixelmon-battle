@@ -289,15 +289,11 @@ function pbDrawAuraBolts(ctx, f, now, { power, row, frame }, glow, zap = PB_ZAP)
   });
 }
 
-/** The thundercloud, `frame.heat`, lights up from inside: a flash now and then, flickering, oftener as it gathers its power. */
-function pbDrawAuraFlash(ctx, f, now, { power, row, frame }, rgb) {
-  const LASTS = 14,
-    turn = Math.floor(f.b.tick / LASTS),
-    age = (f.b.tick % LASTS) / LASTS;
-  if (pbLmNoise(turn * 7.7 + f.side * 13) > pbLmLerp(0.3, 0.95, power.k)) return;
-  if (!frame.lit) {
+/** The pixels its power starts at, `frame.heat`, lit in `rgb`, `alpha` strong. */
+function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
+  if (frame.lit?.rgb !== `${rgb}`) {
     const { w, h, heat } = frame,
-      canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+      canvas = Object.assign(document.createElement('canvas'), { width: w, height: h, rgb: `${rgb}` }),
       image = new ImageData(w, h);
     heat.forEach((warmth, at) => image.data.set([...rgb, 255 * warmth ** 1.5], at * 4));
     canvas.getContext('2d').putImageData(image, 0, 0);
@@ -305,10 +301,24 @@ function pbDrawAuraFlash(ctx, f, now, { power, row, frame }, rgb) {
   }
   pbOnSprite(ctx, now, row, () => {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = (f.alpha ?? 1) * (1 - age) * (age > 0.25 && age < 0.45 ? 0.25 : 1) * pbLmLerp(0.45, 0.8, power.k);
+    ctx.globalAlpha = (f.alpha ?? 1) * alpha;
     ctx.drawImage(frame.lit, -PB_AURA.pad, -PB_AURA.pad);
   });
 }
+
+/** The thundercloud lights up from inside: a flash now and then, flickering, oftener as it gathers its power. */
+function pbDrawAuraFlash(ctx, f, now, shown, rgb) {
+  const LASTS = 14,
+    { k } = shown.power,
+    turn = Math.floor(f.b.tick / LASTS),
+    age = (f.b.tick % LASTS) / LASTS;
+  if (pbLmNoise(turn * 7.7 + f.side * 13) > pbLmLerp(0.3, 0.95, k)) return;
+  pbLightAura(ctx, f, now, shown, rgb, (1 - age) * (age > 0.25 && age < 0.45 ? 0.25 : 1) * pbLmLerp(0.45, 0.8, k));
+}
+
+/** The lines on its body shine and dim, slowly at rest, and blaze as it gathers its power. */
+const pbDrawAuraGleam = (ctx, f, now, shown, rgb) =>
+  pbLightAura(ctx, f, now, shown, rgb, shown.power.k ** 1.5 * (0.75 + 0.25 * Math.sin(f.b.frame * 0.08)));
 
 /**
  * What whirls round a body. many: so many gusts at no power and at full; long: each so long; thick: so thick in its middle, px of the sheet;

@@ -12,6 +12,11 @@
 //   Groudon           shafts of harsh sunlight on it, embers; Primal Groudon's markings burn and smoke, the ground melts where it walks
 //   Rayquaza          the winds of the upper air wind along its body from head to tail, with star dust; more of them round Mega Rayquaza
 //   Ho-Oh             golden light round it and golden glitter, a rainbow trails behind it
+//   Dialga            the dial of a clock behind it, whose hands run back in a move, and glitter gathers to it; darkness burns off Primal Dialga
+//   Palkia            space tears open round it, the void and its stars in the rents, and closes again
+//   Giratina          shadows pour from the claws of its wings, a way into its world whirls under it; shadows whirl round its Origin Forme
+//   Arceus            rays of light in the colour of its type, and the 17 Plates circle it
+// The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
 // sprite that are flames, mane or feathers, whatever the pose, and is drawn in the sprite's own pixels, behind it; bolts and glitter before it.
@@ -19,6 +24,7 @@
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
+//   creation.js  Dialga, Palkia, Giratina and Arceus
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [
@@ -83,12 +89,13 @@ const pbAuraFrames = new WeakMap();
 /**
  * Where on one frame of a sheet the power starts.
  * @param {{ sheet: CanvasImageSource, w: number, h: number }} anim
- * @param {{ from?: Set<string>, reach?: number }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
+ * @param {{ from?: Set<string>, reach?: number, gems?: { colours: Set<string>, least: number } }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
  *   reach: how far round them it is warm, px
  * @returns {{ w: number, h: number, heat: Float32Array, spots: number[][], outline: number[][] }} w, h: the frame's and PB_AURA.pad on each side; heat: 1 on
- *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's
+ *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's;
+ *   gems: pbAuraGems'
  */
-function pbAuraFrame(anim, row, col, { from, reach }) {
+function pbAuraFrame(anim, row, col, { from, reach, gems }) {
   const { sheet, w, h } = anim;
   if (!pbAuraFrames.has(sheet)) pbAuraFrames.set(sheet, new Map());
   const frames = pbAuraFrames.get(sheet),
@@ -97,7 +104,8 @@ function pbAuraFrame(anim, row, col, { from, reach }) {
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }),
       ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(sheet, col * w, row * h, w, h, 0, 0, w, h);
-    frames.set(key, pbAuraStarts(ctx.getImageData(0, 0, w, h).data, w, h, from, reach));
+    const px = ctx.getImageData(0, 0, w, h).data;
+    frames.set(key, { ...pbAuraStarts(px, w, h, from, reach), gems: gems ? pbAuraGems(px, w, h, gems) : [] });
   }
   return frames.get(key);
 }
@@ -144,6 +152,22 @@ function pbAuraStarts(px, w, h, colours, reach = 4) {
         }
     }
   return { w: W, h: H, heat, spots, outline };
+}
+
+/** The middles, [x, y], of the gems that are seen on a frame: patches of `least` pixels or more of their colours. */
+function pbAuraGems(px, w, h, { colours, least }) {
+  const left = [],
+    gems = [];
+  for (let i = 0; i < w * h; i++)
+    if (px[i * 4 + 3] > 200 && colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)) left.push([i % w, Math.floor(i / w)]);
+  while (left.length) {
+    const patch = [left.pop()];
+    for (const [x, y] of patch)
+      for (let i = left.length - 1; i >= 0; i--)
+        if (Math.max(Math.abs(left[i][0] - x), Math.abs(left[i][1] - y)) <= 2) patch.push(...left.splice(i, 1));
+    if (patch.length >= least) gems.push([0, 1].map((i) => patch.reduce((sum, spot) => sum + spot[i], 0) / patch.length));
+  }
+  return gems;
 }
 
 /** Runs `draw` with the context laid on the frame `now` as the engine lays the sprite: from the frame's corner, 1 unit a px of the sheet. */

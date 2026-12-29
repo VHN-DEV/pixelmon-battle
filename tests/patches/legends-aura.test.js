@@ -14,7 +14,8 @@ const patch = new Function(
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/drawing.js')}
   ${read('92-legends-aura/looks.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/creation.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -23,6 +24,9 @@ function frameWith([x0, y0, wide, high], [r, g, b], w = 40, h = 60) {
   for (let y = y0; y < y0 + high; y++) for (let x = x0; x < x0 + wide; x++) px.set([r, g, b, 255], (y * w + x) * 4);
   return px;
 }
+
+/** Arceus and its types: 0493-0001 to 0493-0018. */
+const ARCEUS = ['0493', ...Array.from({ length: 18 }, (_, i) => `0493-${String(i + 1).padStart(4, '0')}`)];
 
 test('every sheet has the pixels the power starts at: normal, shiny and the skins', () => {
   // [dex, its sheets, the least and the most of the body that may be such pixels]
@@ -34,11 +38,19 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0245', baked('0245'), 0.08, 0.5], ['0245-0002', skin('0245-0002'), 0.08, 0.5]], // prettier-ignore
       ['0249-0001', [...skin('0249-0001'), 'public/baked2/0249-0001s'], 0.3, 0.95],
       ['0383-0001', [...skin('0383-0001'), 'public/baked2/shiny/0383-0001', ...baked('0383-0001s')], 0.05, 0.6],
+      ...['0483', '0483-0001', '0484', '0484-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.04, 0.13]),
+      ...['0483-0002', '0483-0003', '0483-0006'].map((dex) => [dex, skin(dex), 0.04, 0.13]),
+      ...['0487', '0487-0001', '0487-0002', '0487-0003'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.025, 0.1]),
+      // (one picture of each of Arceus's types: they differ in their colours only)
+      ...ARCEUS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.02, 0.25, /^Idle/]),
+      ['0493-0019', skin('0493-0019'), 0.6, 0.8],
     ];
-  for (const [dex, folders, least, most] of sheets) {
+  for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
     for (const folder of folders) {
-      const files = fs.readdirSync(path.join(root, folder)).filter((name) => /\.png$/.test(name) && !/-(Offsets|Shadow)\.png$/.test(name));
+      const files = fs
+        .readdirSync(path.join(root, folder))
+        .filter((name) => /\.png$/.test(name) && !/-(Offsets|Shadow)\.png$/.test(name) && which.test(name));
       assert.ok(files.length > 0, folder);
       for (const file of files) {
         const { data } = readPng(path.join(root, folder, file));
@@ -222,6 +234,52 @@ test("Primal Groudon's footprints cool from their rims, and what comes off a gia
   assert.deepStrictEqual(sizeOff(3.2), [4, -2]);
 });
 
+test('the diamond of Dialga and the pearls of Palkia are found on their sheets, from each side as many as one sees', () => {
+  // rows: from the front, on round by its right side, back view the fifth
+  const DIAMOND = [1, 1, 1, 0, 0, 0, 1, 1],
+    PEARLS = [2, 2, 1, 1, 0, 1, 1, 2],
+    sheets = {
+      ...{ '0483': DIAMOND, '0483-0001': DIAMOND, '0483-0002': DIAMOND, '0483-0003': DIAMOND, '0483-0006': DIAMOND },
+      ...{ '0484': [2, 1, 1, 1, 0, 1, 1, 1], '0484-0001': PEARLS },
+    };
+  for (const [dex, seen] of Object.entries(sheets)) {
+    const folder = path.join(root, 'public/assets/sprites', dex),
+      [, w, h] = fs
+        .readFileSync(path.join(folder, 'AnimData.xml'), 'utf8')
+        .match(/<Name>Charge<\/Name>[^]*?<FrameWidth>(\d+)<\/FrameWidth>\s*<FrameHeight>(\d+)/)
+        .map(Number),
+      shiny = path.join(root, 'public/baked2/shiny', dex, 'Charge.png');
+    for (const file of [path.join(folder, 'Charge-Anim.png'), shiny].filter(fs.existsSync)) {
+      const { data, width } = readPng(file);
+      for (let col = 0; col < width / w; col++) {
+        const found = seen.map((_, row) => {
+          const px = new Uint8Array(w * h * 4);
+          for (let y = 0; y < h; y++) {
+            const from = ((row * h + y) * width + col * w) * 4;
+            px.set(data.subarray(from, from + w * 4), y * w * 4);
+          }
+          return patch.gems(px, w, h, patch.LOOKS[dex].gems).length;
+        });
+        assert.deepStrictEqual(found, seen, `${file}, frame ${col}`);
+      }
+    }
+  }
+});
+
+test('all 17 Plates circle Arceus, some behind it and the others before it', () => {
+  const ctx = drawingOn(),
+    f = { b: { tick: 9, frame: 9 }, x: 0, y: 0, z: 0, scale: 1, bodyH: 40 };
+  for (const turned of [0, 40, 90]) {
+    const seen = [false, true].map((isFront) => {
+      patch.plates(ctx, f, { power: { k: 1, vx: 0, vy: 0, turned } }, patch.PLATES, isFront);
+      return [...new Set(ctx.drawn.map(([, , , shade]) => shade).filter((shade) => shade.startsWith('middle')))];
+    });
+    assert.ok(seen[0].length > 5 && seen[1].length > 5);
+    assert.strictEqual(new Set(seen.flat()).size, 17);
+    assert.strictEqual(seen.flat().length, 17, 'none on both sides at once');
+  }
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -246,5 +304,9 @@ test('who has it', () => {
     '0384-0001',
     '0384-0002',
     '0384m',
+    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001'],
+    ...['0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
+    ...ARCEUS,
+    '0493-0019',
   ]);
 });
