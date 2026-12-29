@@ -666,4 +666,10 @@ module.exports = [
     prelude: [fileOf('88-primal-markings', 'prelude.js')],
     edits: require('./88-primal-markings/edits'),
   },
+  {
+    name: '90-weather-trio-poses',
+    summary: "Primal Groudon and Primal Kyogre strike and breathe in the poses of Jhony Ryu's sheets, and fight up close with them.",
+    prelude: ['acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('90-weather-trio-poses', file)),
+    edits: [],
+  },
 ];

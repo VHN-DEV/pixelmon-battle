@@ -51,6 +51,10 @@ const PB_EXTRA_POSES = {
   '0823': '0823s', // Corviknight: tools/sprites/corviknight-smash.js
   '0282': '0282s', // Gardevoir: tools/sprites/gardevoir-smash.js
   '0282m': '0282ms', // Mega Gardevoir
+  '0382-0001': '0382-0001s', // Primal Kyogre: tools/sprites/weather-trio-poses.js
+  '0382p': '0382-0001s', // the engine's own, the same art
+  '0383-0001': '0383-0001s', // Primal Groudon
+  '0383p': '0383-0001s',
 };
 
 /**

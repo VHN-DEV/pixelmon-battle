@@ -13,9 +13,9 @@ const { PRIMAL, haloIn, draw, inDark } = new Function(
 
 test('every sheet of theirs has markings to light up, normal and shiny', () => {
   for (const dex of ['0382-0001', '0383-0001']) {
-    const folders = [path.join(root, 'public/assets/sprites', dex), path.join(root, 'public/baked2/shiny', dex)];
+    const folders = [path.join(root, 'public/assets/sprites', dex), ...[dex, `${dex}s`].map((own) => path.join(root, 'public/baked2/shiny', own)), path.join(root, 'public/baked2', `${dex}s`)];
     for (const folder of folders)
-      for (const file of fs.readdirSync(folder).filter((name) => /^[A-Z][a-z]+(-Anim)?\.png$/.test(name))) {
+      for (const file of fs.readdirSync(folder).filter((name) => /^[A-Z][A-Za-z]+(-Anim)?\.png$/.test(name))) {
         const { data } = readPng(path.join(folder, file));
         let lit = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && PRIMAL.lit[`${data[i]},${data[i + 1]},${data[i + 2]}`]) lit++;

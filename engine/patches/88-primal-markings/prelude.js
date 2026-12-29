@@ -15,6 +15,7 @@ const PB_PRIMAL = {
   /** The markings' colours on the sheets, normal and shiny, and how they light up: dim, brightest, and the light round them. */
   lit: {
     '254,249,187': [[255, 226, 92], [255, 253, 214], [255, 132, 20]], // Groudon's
+    '255,127,39': [[255, 164, 48], [255, 232, 150], [255, 110, 16]], // the fire in its open jaws (patch 90's poses)
     '255,243,173': [[255, 228, 110], [255, 254, 226], [255, 190, 60]], // Kyogre's
     '245,194,107': [[255, 196, 64], [255, 240, 160], [255, 170, 40]],
     '119,182,225': [[120, 214, 255], [200, 248, 255], [60, 170, 255]], // their edges
