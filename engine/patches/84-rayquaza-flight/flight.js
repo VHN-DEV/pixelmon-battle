@@ -5,7 +5,8 @@
 //   front  head, neck, collar and arms are the artists' own, from the sheet Front (tools/sprites/rayquaza-flight.js cuts them out, and draws
 //          the feathers of the Mega form's jaws; its arms are drawn live, mega.js);
 //   body   drawn live (body.js) along a curve that follows what the head did a moment before, so that it swings round behind as it turns.
-// The other poses where the artists stretched it (a blow, a cry) stay theirs.
+// The other poses where the artists stretched it (a blow, a cry) stay theirs, but for the Mega form's, whose sheets have neither its feathers nor
+// its golden strands: its blows and leaps are drawn live too, so that it does not turn into another shape as it strikes (mega.js).
 
 const PB_RQ_DEG = Math.PI / 180;
 const pbRqEase = (s, from, to) => {
@@ -21,6 +22,7 @@ const pbRqEase = (s, from, to) => {
 var PB_RQ_WAITS = { frame: 0, ticks: 112, wave: 96, reach: 14, rise: 14, sway: 1.4, nod: 1.2, aside: (s) => 12 + 50 * pbRqEase(s, 0, 40), climbs: () => 12, bows: (s) => 34 * pbRqEase(s, 55, 110) - 72 * (1 - pbRqEase(s, 6, 46)) };
 var PB_RQ_FLIES = { frame: 1, ticks: 80, wave: 88, reach: 28, rise: 0, sway: 2, nod: 0, aside: (s) => 22 + 32 * pbRqEase(s, 0, 70), climbs: (s) => 10 + 12 * pbRqEase(s, 0, 70), bows: () => 0 };
 var PB_RQ_VIEW = { flat: 0.8, up: 0.6 }; // how a px along the ground, and one of height, shows down the picture
+var PB_RQ_LUNGE = { back: 16, down: 14, bow: 9, body: 110 }; // px a blow draws the collar back, throws it down at the foe, and bends the neck down; how much of the body gives way to that
 var PB_RQ_LIFT = 24; // px the body's middle is above the shadow, as in the sheets of the coil
 
 /** The numbers of both ways, [waiting, flying], s px behind the collar. */
@@ -73,22 +75,24 @@ const pbRqTurn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - fro
  * @param {number} heading  the way it really looks, between two rows
  * @param {number} breath  0 to 1: how far a breath has thrown it back, until its mouth is where the artists' is as it breathes
  * @param {boolean} isOpen  whether its mouth is
- * @returns {{ frame: number, cx: number, cy: number, place: (x: number, y: number) => [number, number] }} frame: which front; cx, cy: the
- *   collar from the body's middle; place: where a pixel of the front goes, from there too
+ * @param {number} lunge  -1 to 1: how far it has drawn its head back for a blow, or thrown it at the foe
+ * @returns {{ frame: number, cx: number, cy: number, place: (x: number, y: number) => [number, number], thrown: [number, number] }} frame: which front; cx, cy: the
+ *   collar from the body's middle; place: where a pixel of the front goes, from there too; thrown: px the lunge has moved the collar
  */
-function pbRqFrontAt(row, heading, m, phase, breath = 0, isOpen = false, { ways } = PB_RQ_NORMAL) {
-  const way = ways[+(isOpen || m > 0.5)], ahead = [Math.cos(heading), Math.sin(heading)], swing = pbRqMix(ways, 'sway', m) * Math.sin(phase + 0.9);
-  const reach = pbRqMix(ways, 'reach', m) * (1 - breath), cx = Math.round(ahead[0] * reach - ahead[1] * swing);
-  const cy = Math.round((ahead[1] * reach + ahead[0] * swing) * 0.85 - pbRqMix(ways, 'rise', m));
+function pbRqFrontAt(row, heading, m, phase, breath = 0, isOpen = false, { ways } = PB_RQ_NORMAL, lunge = 0) {
+  const way = ways[+(isOpen || (m > 0.5 && lunge > -0.25))], ahead = [Math.cos(heading), Math.sin(heading)], swing = pbRqMix(ways, 'sway', m) * Math.sin(phase + 0.9);
+  const back = PB_RQ_LUNGE.back * Math.min(0, lunge), thrown = [ahead[0] * back, ahead[1] * back * 0.85 + PB_RQ_LUNGE.down * lunge];
+  const reach = pbRqMix(ways, 'reach', m) * (1 - breath), cx = Math.round(ahead[0] * reach - ahead[1] * swing + thrown[0]);
+  const cy = Math.round((ahead[1] * reach + ahead[0] * swing) * 0.85 - pbRqMix(ways, 'rise', m) + thrown[1]);
   // The neck bends by whole rows (raised, or flying straight up or down the picture) or whole columns, so that no pixel is lost.
   // Flying, it bends towards the way it really looks too.
   const drawn = pbRqRowHeading(row), dirX = Math.cos(drawn), dirY = Math.sin(drawn), isRaised = way === ways[0], byRows = isRaised || Math.abs(dirY) > 0.9;
-  const aside = isRaised ? 0 : 20 * Math.sin(pbRqTurn(drawn, heading)), most = way.nod * Math.sin(1.7 - phase) + aside * (byRows ? -Math.sign(dirY) : Math.sign(dirX));
+  const aside = isRaised ? 0 : 20 * Math.sin(pbRqTurn(drawn, heading)), most = way.nod * Math.sin(1.7 - phase) + (byRows ? aside * -Math.sign(dirY) : aside * Math.sign(dirX) + PB_RQ_LUNGE.bow * Math.max(0, lunge));
   const place = (x, y) => {
     const out = isRaised ? -y : byRows ? y * dirY : x * dirX, bend = Math.round(Math.max(0, Math.min(1, (out - 6) / 30)) * most);
     return byRows ? [cx + x + bend, cy + y] : [cx + x, cy + y + bend];
   };
-  return { frame: isOpen ? 2 : way.frame, cx, cy, place };
+  return { frame: isOpen ? 2 : way.frame, cx, cy, place, thrown };
 }
 
 // ---------- live, in a battle ----------
@@ -124,6 +128,8 @@ function pbRqFrame(f) {
 
 /** @returns {number | null} the row of the front its sheet's frame stands for, where it is drawn live */
 function pbRqRow(f) {
+  const { blows, leaps } = pbRqForm(f);
+  if (blows?.[f.anim] || leaps?.[f.anim]) return f.dir;
   const turned = PB_RQ_COILS[f.anim]?.[pbRqFrame(f)] ?? null;
   if (turned === null) return null;
   return (f.dir + (f.anim === 'Swing' && f.dir > 4 ? -turned : turned) + 8) % 8;
@@ -144,16 +150,19 @@ function pbRqStep(f) {
   f.pbRqLed = undefined;
   const { tick } = f.b, row = pbRqRow(f), isTurning = row !== null && row !== f.dir;
   let now = f.pbRq;
-  if (!now || tick - now.tick > 20) now = f.pbRq = { phase: tick * 0.06 + f.side * 2, past: Array(PB_RQ_REMEMBERS).fill([looks, +(isLed || PB_RQ_STRETCHED.has(f.anim))]), x: f.x, y: f.y, speed: 0, breath: 0, calm: +isLed, glow: 0, flow: 0 }; // (new, or out of sight for a while)
+  if (!now || tick - now.tick > 20) now = f.pbRq = { phase: tick * 0.06 + f.side * 2, past: Array(PB_RQ_REMEMBERS).fill([looks, +(isLed || PB_RQ_STRETCHED.has(f.anim))]), x: f.x, y: f.y, speed: 0, breath: 0, calm: +isLed, glow: 0, flow: 0, lunge: 0, leap: 0 }; // (new, or out of sight for a while)
   now.speed += (Math.min(6, Math.hypot(f.x - now.x, f.y - now.y)) - now.speed) * 0.2; // (at most 6: a blink elsewhere is no flight)
   now.x = f.x, now.y = f.y;
   now.flies = now.speed > (now.flies ? PB_RQ_MOVES.until : PB_RQ_MOVES.from);
   now.isOpen = f.anim === 'Shoot' && Math.abs(pbRqFrame(f) - 5.5) < 4; // the breath itself: frames 2 to 9
   now.breath += (now.isOpen - now.breath) * 0.15;
+  const { blows, leaps } = pbRqForm(f), [blow, leap] = [blows, leaps].map((poses) => poses?.[f.anim]?.[pbRqFrame(f)] || 0);
+  now.lunge += (blow - now.lunge) * (blow > 0 ? 0.6 : 0.3); // (it strikes faster than it draws back)
+  now.leap += (leap - now.leap) * 0.5;
   now.calm += (isLed - now.calm) * 0.06; // (led, it straightens like an arrow)
   now.glow += (+!!(f.action && f.actionIsMove) - now.glow) * 0.1; // what can shine on it does while it uses a move
   now.flow += now.glow * 0.5;
-  const stretched = +(isLed || now.flies || PB_RQ_STRETCHED.has(f.anim)), [heading, flying] = now.past[0], turn = pbRqTurn(heading, isTurning ? pbRqRowHeading(row) : looks), m = flying + (stretched - flying) * 0.1;
+  const stretched = +(blow >= 0 && (isLed || now.flies || PB_RQ_STRETCHED.has(f.anim))), [heading, flying] = now.past[0], turn = pbRqTurn(heading, isTurning ? pbRqRowHeading(row) : looks), m = flying + (stretched - flying) * 0.1;
   now.tick = tick;
   now.phase += (2 * Math.PI) / pbRqMix(pbRqForm(f).ways, 'ticks', m);
   const turned = isTurning ? turn : Math.max(-0.2, Math.min(0.2, turn * 0.25));
@@ -172,22 +181,22 @@ function pbRqPast({ past }, s) {
 }
 const pbRqWaves = (calm) => 1 - 0.85 * calm; // how high they go
 const pbRqFrontNow = (f, row) => {
-  const { past: [[heading, m]], phase, breath, isOpen } = f.pbRq;
-  return pbRqFrontAt(row, heading, m, phase, breath, isOpen, pbRqForm(f));
+  const { past: [[heading, m]], phase, breath, isOpen, lunge } = f.pbRq;
+  return pbRqFrontAt(row, heading, m, phase, breath, isOpen || lunge > 0.25, pbRqForm(f), lunge);
 };
 
 /** Fighter.pt where it is drawn live: a mark of its front (head, lh, rh, center) on the battle's floor plan, or null. */
 function pbRqMark(f, name) {
   const { Front } = f.sp.anims;
   if (!Front || !f.pbRq || pbRqRow(f) === null) return null;
-  const { row, phase, calm } = f.pbRq;
+  const { row, phase, calm, lunge, leap } = f.pbRq;
   const { frame, place } = pbRqFrontNow(f, row), mark = Front.offs[row][frame][name], { centroid } = Front.shad[row][frame];
   if (!mark) return null;
   let at = [mark.x - centroid.x, mark.y - centroid.y];
   // (a hand of the Mega form's: where that arm has swung to)
-  if (name !== 'head' && pbRqForm(f).strands) at = pbRqArms(row, frame, phase, pbRqWaves(calm)).find(({ hand }) => Math.hypot(hand[0] - at[0], hand[1] - at[1]) < 1)?.joints[2] || at;
+  if (name !== 'head' && pbRqForm(f).strands) at = pbRqArms(row, frame, phase, pbRqWaves(calm), lunge).find(({ hand }) => Math.hypot(hand[0] - at[0], hand[1] - at[1]) < 1)?.joints[2] || at;
   const [x, y] = place(...at);
-  return { x: f.x + x * f.sx * f.scale, y: f.y - f.z + (y - PB_RQ_LIFT) * f.sy * f.scale };
+  return { x: f.x + x * f.sx * f.scale, y: f.y - f.z + (y - PB_RQ_LIFT - leap) * f.sy * f.scale };
 }
 
 /** A sheet Front as numbers: palette (by ink) and fronts[frame][row], the pixels [x, y, colour, ink if it can shine] from the collar. Colours as in ImageData. */
@@ -223,9 +232,14 @@ const pbRqBlend = (from, to, m) => pbRqColour([0, 8, 16].map((by) => Math.round(
 var pbRqWork = null; // the room all of them are drawn in, one after another
 function pbRqRender(f, now, row) {
   const R = PB_RQ_ROOM, { room, image, colours } = (pbRqWork ||= (() => { const image = new ImageData(PB_RQ_ROOM, PB_RQ_ROOM); return { room: pbRqRoom(PB_RQ_ROOM, PB_RQ_ROOM), image, colours: new Uint32Array(image.data.buffer) }; })());
-  const form = pbRqForm(f), { fronts, palette } = pbRqFronts(f.sp.anims.Front), { frame, cx, cy, place } = pbRqFrontNow(f, row), collar = now.past[0][0] + pbRqTurn(now.past[0][0], pbRqRowHeading(row));
+  const form = pbRqForm(f), { fronts, palette } = pbRqFronts(f.sp.anims.Front), { frame, cx, cy, place, thrown } = pbRqFrontNow(f, row), collar = now.past[0][0] + pbRqTurn(now.past[0][0], pbRqRowHeading(row));
   const headingAt = (s) => collar + (pbRqPast(now, s)[0] - collar) * pbRqEase(s, -4, 16), flyingAt = (s) => pbRqPast(now, s)[1], waves = pbRqWaves(now.calm);
   const curve = pbRqCurve(R / 2 + cx, R / 2 + cy, headingAt, flyingAt, now.phase, waves, form);
+  // (a blow throws the head: the body behind gives way to it less and less, the tail stays where it is)
+  curve.forEach((p, i) => {
+    const stays = pbRqEase(i * PB_RQ_STEP, 0, PB_RQ_LUNGE.body);
+    p.x -= thrown[0] * stays, p.y -= thrown[1] * stays;
+  });
   room.inks.fill(0);
   colours.fill(0);
   let box = pbRqDrawBody(room, curve, form);
@@ -242,7 +256,7 @@ function pbRqRender(f, now, row) {
       const ink = room.inks[y * R + x];
       if (ink) colours[y * R + x] = (ink & PB_RQ_GLOWS ? shining : palette)[ink & 31];
     }
-  const arms = form.strands ? pbRqArms(row, frame, now.phase, waves) : [], drawArms = (near) => {
+  const arms = form.strands ? pbRqArms(row, frame, now.phase, waves, now.lunge) : [], drawArms = (near) => {
     for (const { joints, isNear } of arms) if (!!isNear === near) pbRqDrawArm(joints.map(([x, y]) => place(x, y)), (x, y, ink) => show(x, y, palette[ink]));
   };
   drawArms(false);
@@ -280,11 +294,12 @@ function pbRqShown(f) {
   if (!now.live) {
     const sheet = Object.assign(document.createElement('canvas'), { width: PB_RQ_ROOM, height: PB_RQ_ROOM });
     now.ctx = sheet.getContext('2d');
-    now.live = { a: { sheet, w: PB_RQ_ROOM, h: PB_RQ_ROOM, rows: 1, cols: 1, shad: [[{ centroid: { x: PB_RQ_ROOM / 2, y: PB_RQ_ROOM / 2 + PB_RQ_LIFT } }]] }, i: 0 };
+    now.live = { a: { sheet, w: PB_RQ_ROOM, h: PB_RQ_ROOM, rows: 1, cols: 1 }, i: 0 };
   }
   const drawn = `${now.tick >> 1} ${row}`; // 30 pictures a second are plenty for pixel art
   if (now.drawn !== drawn) pbRqRender(f, now, row);
   now.drawn = drawn;
+  now.live.a.shad = [[{ centroid: { x: PB_RQ_ROOM / 2, y: PB_RQ_ROOM / 2 + PB_RQ_LIFT + now.leap } }]]; // (a new one each time: an afterimage keeps its own)
   return now.live;
 }
 

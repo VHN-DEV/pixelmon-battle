@@ -77,6 +77,10 @@ function pbRqDrawFins(put, curve) {
 var PB_RQ_MEGA = { points: pbRqPoints(PB_RQ_MEGA_PARTS), finHeight: () => 0, jointInk: pbRqMegaJointInk, trunkInk: pbRqMegaTrunkInk };
 PB_RQ_MEGA.ways = [{ ...PB_RQ_WAITS, reach: 18 }, { ...PB_RQ_FLIES, reach: 32 }];
 PB_RQ_MEGA.along = pbRqAlong(PB_RQ_MEGA.points, PB_RQ_MEGA.ways);
+/** What its head does in each frame of a pose whose sheet is not shown: -1 it draws back, its neck up; 1 it lunges at the foe, its jaws open. */
+PB_RQ_MEGA.blows = { Attack: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0], Hurt: [-1, -1] };
+/** ... and how high it leaps, px: as its sheet has it. */
+PB_RQ_MEGA.leaps = { Hop: [0, 7, 13, 17, 18, 20, 22, 18, 12, 0], Double: Array(16).fill(0) };
 
 // ---------- the strands ----------
 
@@ -240,14 +244,14 @@ var PB_RQ_MEGA_ARMS = [
   ],
 ];
 /** Radians each part of an arm swings round the joint before it, and how much later than the body's wave; `apart`: the second arm than the first. */
-var PB_RQ_SWINGS = [[0.13, 0.5], [0.17, 1.3], [0.2, 2.1]], PB_RQ_SWINGS_APART = 0.5;
+var PB_RQ_SWINGS = [[0.13, 0.5], [0.17, 1.3], [0.2, 2.1]], PB_RQ_SWINGS_APART = 0.5, PB_RQ_CLAWS_AT = 0.5; // (the last: how far a lunge throws them at the foe)
 
-/** Its arms at one moment: as in PB_RQ_MEGA_ARMS, and `hand`: where the wrist is at rest. */
-function pbRqArms(row, frame, phase, waves) {
+/** Its arms at one moment: as in PB_RQ_MEGA_ARMS, and `hand`: where the wrist is at rest. lunge: as pbRqFrontAt's. */
+function pbRqArms(row, frame, phase, waves, lunge = 0) {
   const flip = row > 4 ? -1 : 1;
   return PB_RQ_MEGA_ARMS[frame ? 1 : 0][row > 4 ? 8 - row : row].map(({ joints, isNear, isOther }, i) => {
     const now = [joints[0]];
-    let turn = 0;
+    let turn = PB_RQ_CLAWS_AT * lunge * (isOther ? 1 : -1) * (row === 4 ? -1 : 1);
     PB_RQ_SWINGS.forEach(([by, late], part) => {
       turn += (isOther ? -by : by) * waves * Math.sin(phase - late - i * PB_RQ_SWINGS_APART);
       const [x, y] = now[part], dx = joints[part + 1][0] - joints[part][0], dy = joints[part + 1][1] - joints[part][1];

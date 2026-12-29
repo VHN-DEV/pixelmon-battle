@@ -162,6 +162,31 @@ test("Mega Rayquaza's arms sway with its body from the shoulders, and its hands'
     }
 });
 
+test('Mega Rayquaza strikes, is hit and leaps in the body it flies in: it draws its head back, then lunges down with its jaws open', () => {
+  const anims = SHEETS[2], f = Object.assign(rayquaza('Idle'), { sp: { dex: '0384-0001', anims } });
+  run(f, 60);
+  const waits = E.pbRqFrontNow(f, 2);
+  for (const [name, frames] of Object.entries({ ...E.PB_RQ_MEGA.blows, ...E.PB_RQ_MEGA.leaps })) assert.equal(frames.length, anims[name].durations.length, name);
+  f.anim = 'Attack', f.frame = 1;
+  run(f, 6);
+  const back = E.pbRqFrontNow(f, 2);
+  assert.equal(back.frame, 0, 'its neck up');
+  assert.ok(back.cx < waits.cx - 8 && back.cy < waits.cy - 6, 'back and up');
+  f.frame = 3;
+  run(f, 4);
+  const strikes = E.pbRqFrontNow(f, 2);
+  assert.equal(strikes.frame, 2, 'its jaws open');
+  assert.ok(strikes.cx > back.cx + 12 && strikes.cy > back.cy + 20, 'at the foe and down');
+  for (const anim of ['Attack', 'Hurt', 'Hop', 'Double'])
+    anims[anim].durations.forEach((_, frame) => assert.equal(E.pbRqRow(Object.assign(f, { anim, frame })), 2, `${anim}, frame ${frame}: drawn live`));
+  f.anim = 'Hop', f.frame = 5;
+  run(f, 12);
+  assert.ok(f.pbRq.leap > 10, `it leaps: ${f.pbRq.leap} px`);
+  f.anim = 'Idle', f.frame = 0;
+  run(f, 60);
+  assert.ok(Math.abs(f.pbRq.leap) < 0.1 && Math.abs(f.pbRq.lunge) < 0.01, 'and is as before');
+});
+
 test('what shines on Mega Rayquaza does so only while it uses a move', () => {
   const f = rayquaza('Idle');
   run(f, 60);
