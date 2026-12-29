@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar và Mawile (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile và Absol (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -243,6 +243,11 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Tư thế vung có vệt mờ thì thân nhảy khỏi bóng ở đúng khung đó | Điểm giữa thân lấy nhầm mảng màu khác to hơn (đốm vàng trên hàm Mawile, không phải váy). Chỉ rõ điểm đó trên sheet cho khung ấy (`dress` trong `mawile-smash.js`) |
 | Hiệu ứng riêng gây sát thương nhiều hơn hoặc ít hơn chiêu gốc | `b.hit` chia phần sát thương cho `move.rkPerUse` nếu chiêu có số đó. Nhân các phần của mình với `move.rkPerUse ?? 1` (Flash Cannon của Mawile) |
 | Bảng diễn tư thế lúc đúng lúc lệch | Bảng dạng mảng đếm theo số lần engine gọi `play`, mà số lần này đổi theo khoảng cách ở vài chiêu (Brutal Swing, Payback). Với chúng, viết bảng theo tên tư thế của engine: `{ Hop: …, Swing: … }` |
+| Con vật tự dưng làm tư thế của sheet khi đang tung chiêu chưa hề đụng tới | Tên tư thế trùng với tên engine tự gọi (`Stomp`, `Lunge`). Trước khi đặt tên, tìm `"Tên"` và `anims.Tên` trong bản engine đã đóng gói; Absol dùng `PawStomp`, `LongLeap` |
+| Hiệu ứng trong `pbMtCloseIn` báo `undefined` | Tham số `fx` của `draw` ở đó là atlas của Mewtwo. Mảnh của mình lấy thẳng từ atlas của mình (`PB_AB_FX.mind`), nhớ xem `ready` trước |
+| Hiệu ứng trắng không thấy đâu trong ảnh so chiêu | Sân đầu tiên của `so-chieu.js` là sân tuyết. Chụp thêm ở sân cỏ, và cho mảnh trắng một viền màu một điểm ảnh (`rimmed` trong `absol-smash-fx.js`) |
+| Dấu vết của cú đánh bị chớp sáng lúc trúng đòn che mất | `fx: 'spark'` chớp rất to. Dùng `fx: 'normal'`, phóng to dấu vết và cho nó sống lâu hơn cú chớp (Slash của Absol) |
+| Chiêu dùng lại `pbTfThrowBlades` chí mạng nhiều hơn chiêu gốc | Hàm đó mặc định `highCrit: true` vì viết cho Razor Wind. Chiêu khác ghi `highCrit: false` trong `blow` (Air Slash của Absol) |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
@@ -261,6 +266,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Gengar không dùng.** Stand, Running, Damage (engine và PMD đã có), bám tường (Wall jump), Intro, các khung sọc mờ và viền trắng lúc hiện ra (engine tự làm mờ), bóng trắng và bản Mega phóng to gấp đôi trong Final Smash, các hàng vẽ lặp lại, các bản đổi màu thu nhỏ, tranh cỡ lớn. Quả cầu bóng tối cũng không dùng: người dùng chọn giữ Shadow Ball cũ của Gengar (17/12/2026). Vũng bóng tối vẽ nhìn ngang thành một vạch nên patch vẽ lại thành vũng nằm trên sân (`pbGgDrawPool`), đĩa tròn trơn của Final Smash cũng bỏ. Quầng lửa, chất nhờn và tia sáng vẽ dính vào thân thì bóc ra khỏi tư thế; riêng bóng tối quấn quanh vuốt, nắm đấm và cái lưỡi thì giữ lại. Cánh bóng tối nổ dưới đất thử cho Explosion thì chỏi với lửa vàng của engine, nên dùng cho Phantom Force.
 
 **Hàng của sheet Mawile không dùng.** Stand, Walk, bốn khung đầu của Damage (engine và PMD đã có), Intro và các quả Poké Ball, vết cắn trắng (engine tự vẽ dấu va chạm), luồng lửa (vẽ nhọn và cứng, trong khi lửa phải mềm: Flamethrower giữ của engine), vệt quét đỏ (chỉ có một khung), các hàng tám hướng ở góc phải (là chính hình PMD), khung Mega duy nhất ở Final Smash (Mega Mawile dùng tấm riêng của nó: có đủ năm hiệu ứng, không diễn tư thế của sheet), hình nhỏ và các bản đổi màu ở góc dưới phải, tranh cỡ lớn. Gió vẽ màu tím thì đổi sang hồng tiên, Flash Cannon vẽ xanh ngọc thì đổi sang bạc theo anime. Iron Head, Crunch, Fire Fang, Sucker Punch và Swords Dance giữ nguyên, vì web đã vẽ chúng cho chính cặp hàm của Mawile.
+
+**Hàng của sheet Absol không dùng.** Stand, Walk, Lose, phần lớn Damage (engine và PMD đã có), Intro và các quả Poké Ball, khung lục giác của Protect (engine tự vẽ), luồng lửa (vẽ nhọn và cứng: Flamethrower giữ của engine), gió xám (cùng hình với gió băng), tia lửa trắng và đỏ, bụi chạy (engine đã có bụi), hàng phi nước đại vẽ theo nét khác, bóng xanh, hình nhỏ đổi màu, tranh cỡ lớn, hình đối thủ. Mega Absol chỉ có một khung ngồi nên dùng tấm riêng của nó, chỉ lấy tư thế thắng trận. 26 khung Mega Absol Z cũng không dùng, vì game đã có tấm riêng chi tiết hơn. Lưỡi cong hồng của Psycho Cut đổi sang xanh da trời cho Air Slash. Night Slash, Psycho Cut, Sucker Punch, Megahorn và Razor Wind giữ nguyên, vì web đã vẽ chúng cho chính Absol.
 
 **Hàng của sheet Blastoise không dùng.** Các quả Poké Ball, một phần Intro và Damage, Lose, Stand, Crouch, Walk (engine và PMD đã có), các hàng vẽ lặp lại ở bên phải, hai hình vẽ theo kiểu cũ, các bộ phận để rời, thân tô màu khác, tranh cỡ lớn, các tia nước xiên (là tia nằm ngang xoay đi) và quả bong bóng có Greninja bên trong. Surf giữ nguyên của engine, vì hình đó vốn vẽ cho Blastoise.
 
