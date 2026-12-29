@@ -5,29 +5,30 @@
 
 /**
  * dodges: how it looks as it dodges (a function), null: it slides, upright.
- * reels: from a blow it swings to and fro, radians at first, beats: ticks a swing takes, dies: ticks until a third is left of it; or shakes:
+ * reels: from a blow it swings to and fro, radians at first, beats: ticks a swing takes, dies: ticks until a third is left of it (a third
+ *   of a swing for those with wings: thrown over once, they catch themselves; more, and they seem to stagger through the air); or shakes:
  *   it rattles, px for one 30 px tall.
  * falls: as it is knocked down or faints: turns over, times at most (tips over a little, if there is no time for it), or tips: only
  *   so far, radians; rocks from side to side like a leaf, radians; circles, of its height;
  *   lasts: ticks at least, as it faints; waits: ticks it hangs there first, its power gone; deflates, fades: how much; thuds: it lands heavily.
  */
 var PB_SITUATIONS = {
-  hunter: { dodges: pbDodgeOnEdge, reels: { swings: 0.65, beats: 34, dies: 18 }, falls: { turns: 2, circles: 0.3, lasts: 36 } },
-  glider: { dodges: pbDodgeOnEdge, reels: { swings: 0.5, beats: 42, dies: 22 }, falls: { turns: 1, circles: 0.4, lasts: 42 } },
-  smallBird: { dodges: pbDodgeOnEdge, reels: { swings: 0.75, beats: 26, dies: 15 }, falls: { turns: 2, circles: 0.35, lasts: 34 } },
+  hunter: { dodges: pbDodgeOnEdge, reels: { swings: 0.4, beats: 34, dies: 11 }, falls: { turns: 2, circles: 0.3, lasts: 36 } },
+  glider: { dodges: pbDodgeOnEdge, reels: { swings: 0.35, beats: 42, dies: 14 }, falls: { turns: 1, circles: 0.4, lasts: 42 } },
+  smallBird: { dodges: pbDodgeOnEdge, reels: { swings: 0.45, beats: 26, dies: 9 }, falls: { turns: 2, circles: 0.35, lasts: 34 } },
   greatBird: {
     dodges: pbDodgeOnEdge,
-    reels: { swings: 0.26, beats: 52, dies: 28 },
+    reels: { swings: 0.26, beats: 52, dies: 17 },
     falls: { tips: 0.7, circles: 0.15, lasts: 46, thuds: true },
   },
-  jet: { dodges: pbDodgeInRoll, reels: { swings: 0.5, beats: 28, dies: 16 }, falls: { turns: 2, circles: 0.2, lasts: 32 } },
-  bat: { dodges: pbDodgeInZigzag, reels: { swings: 0.75, beats: 20, dies: 16 }, falls: { turns: 2, circles: 0.25, lasts: 34 } },
-  butterfly: { dodges: pbDodgeInFlutter, reels: { swings: 0.65, beats: 24, dies: 20 }, falls: { rocks: 0.6, circles: 0.35, lasts: 56 } },
+  jet: { dodges: pbDodgeInRoll, reels: { swings: 0.35, beats: 28, dies: 9 }, falls: { turns: 2, circles: 0.2, lasts: 32 } },
+  bat: { dodges: pbDodgeInZigzag, reels: { swings: 0.45, beats: 20, dies: 7 }, falls: { turns: 2, circles: 0.25, lasts: 34 } },
+  butterfly: { dodges: pbDodgeInFlutter, reels: { swings: 0.45, beats: 24, dies: 9 }, falls: { rocks: 0.6, circles: 0.35, lasts: 56 } },
   serpent: { dodges: pbDodgeInWave, reels: { swings: 0.22, beats: 44, dies: 24 }, falls: { tips: 0.45, lasts: 46, thuds: true } },
-  darter: { dodges: null, reels: { swings: 0.55, beats: 18, dies: 13 }, falls: { turns: 2, circles: 0.2, lasts: 30 } },
+  darter: { dodges: null, reels: { swings: 0.4, beats: 18, dies: 7 }, falls: { turns: 2, circles: 0.2, lasts: 30 } },
   machine: { dodges: null, reels: { shakes: 3.4, dies: 14 }, falls: { waits: 12, thuds: true } },
   solemn: { dodges: null, reels: { swings: 0.26, beats: 40, dies: 20 }, falls: { rocks: 0.16, lasts: 44 } },
-  playful: { dodges: pbDodgeHeadOver, reels: { swings: 0.7, beats: 30, dies: 20 }, falls: { turns: 1, circles: 0.2, lasts: 40 } },
+  playful: { dodges: pbDodgeHeadOver, reels: { swings: 0.45, beats: 30, dies: 10 }, falls: { turns: 1, circles: 0.2, lasts: 40 } },
   drifter: {
     dodges: pbDodgeOnWind,
     reels: { swings: 0.75, beats: 56, dies: 42 },
@@ -36,7 +37,7 @@ var PB_SITUATIONS = {
   swimmer: { dodges: pbDodgeOnStroke, reels: { swings: 0.5, beats: 50, dies: 34 }, falls: { rocks: 0.3, circles: 0.2, lasts: 56 } },
   ghost: { dodges: pbDodgeUnseen, reels: { swings: 0.35, beats: 36, dies: 20, fades: 0.6 }, falls: { rocks: 0.2, lasts: 60, fades: 0.55 } },
   giant: { dodges: pbDodgeOnWind, reels: { swings: 0.13, beats: 52, dies: 26 }, falls: { rocks: 0.12, lasts: 40, thuds: true } },
-  cloudRider: { dodges: pbDodgeOnWind, reels: { swings: 0.4, beats: 42, dies: 24 }, falls: { rocks: 0.35, lasts: 36, thuds: true } },
+  cloudRider: { dodges: pbDodgeOnWind, reels: { swings: 0.3, beats: 42, dies: 14 }, falls: { rocks: 0.35, lasts: 36, thuds: true } },
 };
 
 /** Worn out, by paralysis or with little HP left, it flies lower, at this share of its height, and unsteadily: radians. */
@@ -133,13 +134,14 @@ function pbDodgeUnseen(f, pose, at, side, swell) {
 
 // ---- reeling
 
-/** A blow has hit it (edits.js). A beam hits every few ticks: those hardly count, and never start over a harder one. */
+/** A blow has hit it (edits.js). A beam hits every few ticks: those hardly count, and never start over a harder one; nor does any while it
+ *  is still thrown over by the last one, or a row of blows would jerk it to and fro. */
 function pbRocks(f, { frac = 1, stream, kbAng = 0, fx }) {
   if (!f.pbAir || f.frozen > 0) return;
   const hard = (stream ? 0.3 : 1) * Math.min(1, 0.5 + frac) * pbBlownAbout(f, { fx, kbAng }),
     { reels } = pbSituationOf(f),
     left = f.pbRock ? f.pbRock.hard * Math.exp(-f.pbRock.at / reels.dies) : 0;
-  if (left >= hard) return;
+  if (left >= hard || f.pbRock?.at < (reels.beats || 0) / 2) return;
   f.pbRock = { at: 0, hard, side: Math.cos(kbAng) < 0 ? -1 : 1 };
   f.pbAir.vz -= Math.min(1.6, 0.035 * f.bodyH) * hard; // (it drops a little, and catches itself)
 }

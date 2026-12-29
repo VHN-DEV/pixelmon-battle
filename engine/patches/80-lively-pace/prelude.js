@@ -15,6 +15,8 @@ const PB_PACE = {
   /** How many times as fast as the engine has it a Pokémon walks, and gets up to speed. */
   walks: 1.7,
   starts: 3,
+  /** The slowest go so fast, of the engine's speed. It has 0.85, and two species in five went alike; now only those of a Speed under 43. */
+  least: 0.65,
   /** Its legs move faster with its speed up to so many px a tick, and little faster beyond, where they would only flicker. */
   legs: 1.6,
 };
@@ -32,10 +34,12 @@ const PB_CHASE = {
   rests: [90, 200],
   /** The one behind has caught up at this distance, battle units: it strikes. */
   catches: 48,
-  /** How many times as fast as it walks: after its foe, and from it; never faster than `fastest` px a tick (a dash: 4.2 and more). */
+  /** How many times as fast as it walks: after its foe, and from it; never faster than `fastest` px a tick (a dash: 4.2 and more), in the
+   *  air than `aloft` (a dash: 5 and more). */
   hunts: 1.9,
   flees: 1.7,
   fastest: 4.2,
+  aloft: 5,
   /** From this speed on, px a tick, dust flies up behind one that runs, every so many ticks. */
   dust: { from: 2.2, every: 5 },
 };
@@ -73,7 +77,8 @@ function pbStartChase(b, f, foe, flees) {
  */
 function pbSprint(b, f, foe, gap, keepsAway) {
   const { ai } = f,
-    { gap: apart, chance, catches, hunts, flees, fastest } = PB_CHASE,
+    { gap: apart, chance, catches, hunts, flees } = PB_CHASE,
+    fastest = f.airborne ? PB_CHASE.aloft : PB_CHASE.fastest,
     line = Math.atan2(foe.y - f.y, foe.x - f.x),
     gathers = pbRunsToGather(b, f), // (83-gather-power: it runs whenever it can)
     hasBegun = f.lastHitBy === foe || foe.lastHitBy === f,

@@ -22,7 +22,7 @@ Tỉ lệ thời gian đo trên 40 trận máy tự đấu (chín loài ở trê
 
 1. **Đường bay, độ cao, tư thế thân là ba thứ riêng.** Mỗi kiểu bay có số riêng cho từng thứ.
 2. **Bay ngang không phải lúc nào cũng sai.** Chim, dơi, máy bay phản lực, rồng rắn phải bay về phía mặt nó nhìn. Ong, chuồn chuồn, hồn ma, máy, siêu năng lực thì trượt ngang, bay lùi được.
-3. **Không đổi sức mạnh:** không cộng sát thương, HP, và không vượt tốc độ tối đa hiện có. Bay lượn không được thành cách né miễn phí: khi có chiêu đang nhắm tới, con bay giữ độ cao, trừ khi nó né thật.
+3. **Không đổi sức mạnh:** không cộng sát thương, HP. (Về tốc độ, từ 29/12/2026 con bay nhanh hơn con đi bộ, mỗi loài một khác: [bay-luon.md](bay-luon.md), mục 5.) Bay lượn không được thành cách né miễn phí: khi có chiêu đang nhắm tới, con bay giữ độ cao, trừ khi nó né thật.
 4. **Lớn thì chậm và rộng, nhỏ thì nhanh và gấp**, tính theo chiều cao thân, không ghi tay từng loài.
 5. **Không dựng thêm bộ điều khiển thứ hai.** Một bảng kiểu bay và năm công thức đường bay, đặt trong `engine/patches/31-flight/`. Độ cao đi qua hai biến engine đã có sẵn cho từng con (`alt9`, `hoverZ`).
 6. **Bản 2D trước, 2.5D sau.** Trận trong Adventure chạy engine gốc của trang nên không nhận được thay đổi này.

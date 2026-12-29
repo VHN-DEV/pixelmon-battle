@@ -7,8 +7,9 @@
 //   height   how high it is, and how it gets there: it climbs and swoops, flutters, rides up and down like a lift, bobs like a balloon;
 //   body     whether it looks where it flies or at its foe, and how it leans;
 //   moves    as it begins a shot it flies on a little, and drifts as it shoots where the engine lets fliers do so (castDrift).
-// None of it makes a flier stronger: it is no faster than it was, comes down to the height the moves are drawn for to strike and to be
-// struck by hand, and hardly climbs or sinks while a shot is on its way to it, or it would shake them all off.
+// In the air it is faster than on foot, each by its kind, or as fast as its Pokédex entry says (pace). Nothing else here makes a flier
+// stronger: it comes down to the height the moves are drawn for to strike and to be struck by hand, and hardly climbs or sinks while a shot
+// is on its way to it, or it would shake them all off.
 // The ways, and what they rest on: docs/battle/ke-hoach-bay.md.
 
 /**
@@ -19,7 +20,7 @@
  *   stays upright and the lower part of it, a hem or a cloud, trails behind.
  * swerves: how far aside of where it wants to go it flies, radians at most, and weave: which way now, -1 to 1 (a function).
  * rests: for how many ticks of how many it stays where it is when nothing takes it anywhere, instead of going round its foe.
- * eases: how soon it gets up to speed, 0 to 1 a tick (at once); pace: how many times the least speed of the others is its own.
+ * pace: how many times as fast as on foot it is in the air (pbFlightPace). eases: how soon it gets up to speed, 0 to 1 a tick (at once).
  * heads: along lines, which way the next one leads, radians (a function); legs: for how many ticks, by turns; stops: at least and at most
  * between two; ramps: until it is at full speed, and from there to rest; paces: how many times what the engine wants its speed is, to make
  * up for the stops; bends: how far it turns in a tick all the same, radians; isSudden: at full speed and at rest at once, where the engine
@@ -34,6 +35,7 @@
 var PB_FLYING = {
   hunter: {
     path: pbPathInCurves,
+    pace: 1.4,
     turns: 0.16,
     circles: 0.5,
     eases: 0.25,
@@ -41,27 +43,29 @@ var PB_FLYING = {
     height: pbHeightOfHunter,
     pull: 0.012,
     keeps: 0.8,
-    leans: { pitch: 0.45, bank: 0.5, ahead: 0.1, soon: 0.14 },
+    leans: { pitch: 0.28, bank: 0.32, ahead: 0.1, soon: 0.09 },
     idles: { wide: 1, pace: 0.45 },
     coasts: 0.88,
     drifts: 1.3,
   },
   glider: {
     path: pbPathInCurves,
+    pace: 1.3,
     turns: 0.1,
     circles: 0.7,
-    eases: 0.12,
+    eases: 0.2,
     facesAhead: true,
     height: pbHeightOfGlider,
     pull: 0.004,
     keeps: 0.86,
-    leans: { pitch: 0.24, bank: 0.38, ahead: 0.06, soon: 0.07 },
+    leans: { pitch: 0.2, bank: 0.34, ahead: 0.06, soon: 0.07 },
     idles: { wide: 1.2, pace: 0.45 },
     coasts: 0.92,
     drifts: 1.3,
   },
   smallBird: {
     path: pbPathInCurves,
+    pace: 1.35,
     turns: 0.3,
     circles: 0.4,
     eases: 0.4,
@@ -69,7 +73,7 @@ var PB_FLYING = {
     height: pbHeightOfSmallBird,
     pull: 0.03,
     keeps: 0.8,
-    leans: { pitch: 0.36, bank: 0.28, ahead: 0.05, soon: 0.22 },
+    leans: { pitch: 0.16, bank: 0.22, ahead: 0.05, soon: 0.12 },
     flaps: { up: 1.8, down: 0.4 },
     idles: { wide: 1, pace: 0.6 },
     coasts: 0.86,
@@ -77,28 +81,29 @@ var PB_FLYING = {
   },
   greatBird: {
     path: pbPathInSweeps,
+    pace: 1.35,
     turns: 0.1,
     circles: 0.8,
-    eases: 0.05,
+    eases: 0.12,
     facesAhead: true,
     height: pbHeightOfGreatBird,
     pull: 0.003,
     keeps: 0.88,
-    leans: { pitch: 0.24, bank: 0.42, ahead: 0.05, soon: 0.05 },
+    leans: { pitch: 0.18, bank: 0.28, ahead: 0.05, soon: 0.05 },
     coasts: 0.93,
     drifts: 1,
   },
   jet: {
     path: pbPathInCurves,
+    pace: 1.6,
     turns: 0.12,
     circles: 0.75,
-    eases: 0.1,
-    pace: 1.35,
+    eases: 0.2,
     facesAhead: true,
     height: pbHeightOfJet,
     pull: 0.004,
     keeps: 0.86,
-    leans: { pitch: 0.3, bank: 0.5, ahead: 0.14, soon: 0.09 },
+    leans: { pitch: 0.2, bank: 0.34, ahead: 0.14, soon: 0.07 },
     streams: true,
     idles: { wide: 1.4, pace: 0.55 },
     coasts: 0.94,
@@ -106,25 +111,26 @@ var PB_FLYING = {
   },
   bat: {
     path: pbPathAslant,
-    turns: 0.42,
-    swerves: 0.95,
+    pace: 1.4,
+    turns: 0.3,
+    swerves: 0.6,
     weave: pbWeaveOfBat,
     facesAhead: true,
     height: pbHeightOfBat,
     pull: 0.05,
     keeps: 0.72,
-    leans: { pitch: 0.3, bank: 0.55, ahead: 0.05, soon: 0.3 },
+    leans: { pitch: 0.14, bank: 0.28, ahead: 0.05, soon: 0.12 },
     idles: { wide: 0.7, pace: 0.7 },
     coasts: 0.84,
     drifts: 1.3,
   },
   butterfly: {
     path: pbPathAslant,
+    pace: 1.2,
     turns: 0.2,
-    swerves: 1.15,
+    swerves: 0.8,
     weave: pbWeaveOfButterfly,
-    eases: 0.15,
-    pace: 0.8,
+    eases: 0.2,
     facesAhead: true,
     height: pbHeightOfButterfly,
     pull: 0.06,
@@ -136,11 +142,12 @@ var PB_FLYING = {
   },
   serpent: {
     path: pbPathAslant,
+    pace: 1.4,
     turns: 0.26,
-    swerves: 0.9,
+    swerves: 0.7,
     weave: pbWeaveOfSerpent,
-    rests: [90, 300],
-    eases: 0.07,
+    rests: [60, 300],
+    eases: 0.15,
     facesAhead: true,
     height: pbHeightOfSerpent,
     pull: 0.006,
@@ -152,6 +159,7 @@ var PB_FLYING = {
   },
   darter: {
     path: pbPathOnLines,
+    pace: 1.25,
     heads: pbHeadAslant,
     legs: [22, 14],
     stops: [9, 28],
@@ -169,6 +177,7 @@ var PB_FLYING = {
   },
   machine: {
     path: pbPathOnLines,
+    pace: 1.2,
     heads: pbHeadSquare,
     legs: [40, 24],
     stops: [7, 7],
@@ -182,6 +191,7 @@ var PB_FLYING = {
   },
   solemn: {
     path: pbPathOnLines,
+    pace: 1.25,
     heads: pbHeadStraight,
     legs: [95, 70],
     stops: [20, 40],
@@ -197,17 +207,17 @@ var PB_FLYING = {
   },
   playful: {
     path: pbPathAslant,
-    turns: 0.45,
+    pace: 1.35,
+    turns: 0.3,
     swerves: 1,
     weave: pbWeaveOfPlayful,
     rests: [40, 260],
     eases: 0.2,
-    pace: 1.1,
     facesAhead: true,
     height: pbHeightOfPlayful,
     pull: 0.03,
     keeps: 0.8,
-    leans: { pitch: 0.35, bank: 0.5, ahead: 0.08, soon: 0.2 },
+    leans: { pitch: 0.18, bank: 0.3, ahead: 0.08, soon: 0.12 },
     rolls: true,
     idles: { wide: 0.8, pace: 0.6 },
     coasts: 0.88,
@@ -215,7 +225,8 @@ var PB_FLYING = {
   },
   drifter: {
     path: pbPathOnWind,
-    follows: 0.045,
+    pace: 1.1,
+    follows: 0.06,
     wind: 0.55,
     height: pbHeightOfDrifter,
     pull: 0.0016,
@@ -227,12 +238,13 @@ var PB_FLYING = {
   },
   swimmer: {
     path: pbPathInStrokes,
+    pace: 1.25,
     turns: 0.2,
     facesAhead: true,
     height: pbHeightOfSwimmer,
     pull: 0.02,
     keeps: 0.84,
-    leans: { pitch: 0.2, bank: 0.4, ahead: 0, soon: 0.1 },
+    leans: { pitch: 0.16, bank: 0.28, ahead: 0, soon: 0.08 },
     pulses: [592, 593, 793], // Frillish, Jellicent, Nihilego
     idles: { wide: 0.8, pace: 0.5 },
     coasts: 0.95,
@@ -240,6 +252,7 @@ var PB_FLYING = {
   },
   ghost: {
     path: pbPathOfGhost,
+    pace: 1.25,
     isSudden: true,
     height: pbHeightOfGhost,
     pull: 0.005,
@@ -253,7 +266,8 @@ var PB_FLYING = {
   },
   giant: {
     path: pbPathOfWeight,
-    follows: 0.05,
+    pace: 1.3,
+    follows: 0.12,
     height: pbHeightOfGiant,
     pull: 0.003,
     keeps: 0.92,
@@ -263,10 +277,10 @@ var PB_FLYING = {
   },
   cloudRider: {
     path: pbPathInCurves,
+    pace: 1.45,
     turns: 0.15,
     circles: 0.65,
-    eases: 0.08,
-    pace: 1.3,
+    eases: 0.18,
     facesAhead: true,
     height: pbHeightOfGlider,
     pull: 0.005,
@@ -282,6 +296,11 @@ var PB_FLYING = {
 /** px: so far from the height it flies at, a move has carried it off (Dragon Ascent, a Hydro Pump from on high), and it goes on from there. */
 const PB_CARRIED = 60;
 
+/** It turns away from its foe to fly where it wants only if its next strike is so many ticks off, and back to it so many before, or once
+ *  that is so long overdue; and it turns so far in a tick at most, radians. Most of its waits are shorter than half a second: turned away and
+ *  back again in each of them it seemed to spin. */
+const PB_LOOKS = { away: 30, back: 10, overdue: 20, turns: 0.12 };
+
 /** Ticks a somersault takes, and from one to the next at least. */
 const PB_ROLL = { lasts: 34, rests: 300 };
 
@@ -296,6 +315,9 @@ const pbStrikesSoon = (f, ticks) => !!f.ai?.plan && f.b.tick >= f.ai.nextAttack 
 const pbIsHasty = (f, wanted) => pbStrikesSoon(f, 0) || wanted > 1.3 * pbWalks(f);
 /** `speed`, but no faster than a chase goes: it makes up for its stops, no more. */
 const pbNoFaster = (f, speed, wanted) => Math.min(speed, Math.max(wanted, 1.9 * pbWalks(f)));
+/** How many times as fast as on foot it is now: in the air by its kind, a balloon hardly, a jet most, or by its own pace, where the Pokédex
+ *  tells it (touches.js). 80-lively-pace puts it in its speed, on top of its Speed stat and its size. */
+const pbFlightPace = (f) => (pbFlyingOf(f) ? (pbTouchOf(f)?.pace ?? pbFlyingOf(f).pace) : 1);
 const pbIsOneOf = (f, numbers) => !!numbers?.includes(parseInt(f.spec.dex, 10));
 
 /** @returns {object | null} its way of flying, while it is up in the air */
@@ -318,19 +340,34 @@ function pbFlyingOf(f) {
 function pbFlightPath(b, f, foe, vx, vy) {
   const way = f.pbAir && pbFlyingOf(f);
   if (!way || f.fly9 || f.ai.mode !== 'normal') return [vx, vy];
-  const steps = (pbTouchOf(f)?.path || way.path)(f, foe, vx, vy, way);
+  const wants = pbWantsOf(f, vx, vy),
+    steps =
+      way.facesAhead && !pbLooksAhead(f) ? pbPathBetweenBlows(f, foe, ...wants) : (pbTouchOf(f)?.path || way.path)(f, foe, ...wants, way);
   if (way.isSudden) [f.mvx, f.mvy] = steps;
   return steps;
 }
 
-/** How far it can turn in a tick, radians: the bigger, the less. */
-const pbTurnRate = (f, way) => way.turns / (1 + f.bodyH / 40);
+/** Where the engine's steps lead it over the last third of a second: it has them sidestep and weave as on foot, and in the air that made
+ *  one with wings swing from side to side. In a chase, or with its strike due, it follows them almost at once. */
+function pbWantsOf(f, vx, vy) {
+  const { pbAir: air, b } = f,
+    share = pbStrikesSoon(f, 20) || pbRunsTo(b, f) !== null ? 0.4 : 0.08,
+    [x, y] = air.wants?.tick === b.tick - 1 ? air.wants.steps : [vx, vy];
+  air.wants = { tick: b.tick, steps: [x + (vx - x) * share, y + (vy - y) * share] };
+  return air.wants.steps;
+}
+
+/** Its eyes on its foe between two blows, it glides on: at full speed towards that one, slower the more it backs off. */
+function pbPathBetweenBlows(f, foe, vx, vy) {
+  const share = 0.85 + 0.15 * Math.cos(Math.atan2(vy, vx) - Math.atan2(foe.y - f.y, foe.x - f.x));
+  return [f.mvx + (vx * share - f.mvx) * 0.35, f.mvy + (vy * share - f.mvy) * 0.35];
+}
+
+/** How far it can turn in a tick, radians: the bigger, the less. (Times its pace: the faster ones fly the same curves, sooner.) */
+const pbTurnRate = (f, way) => (way.turns * pbFlightPace(f)) / (1 + f.bodyH / 40);
 
 /** px a tick: the least one with wings flies at. Slowed down (paralysis, mud), it is slow in the air too. */
-function pbLeastFlight(f, pace = 1) {
-  const walks = pbWalks(f);
-  return Math.max(0.8 * walks, Math.min(pace * (1.2 + 0.01 * f.bodyH), 1.9 * walks));
-}
+const pbLeastFlight = (f) => 0.9 * pbWalks(f);
 
 /** Which way it is flying; hardly moving, as after a move, it sets off the way it looks. */
 const pbHeadingOf = (f) => (pbFlightSpeed(f) > 0.6 ? Math.atan2(f.mvy, f.mvx) : f.ang);
@@ -355,7 +392,7 @@ function pbSteerWings(f, heading, to, speed, rate, eases = 1) {
  *  climbs. It leaves its round to line up just before its strike is due, and goes round less while it wants to close in or draw off: with
  *  no eye for either it struck less often, was struck more, and won 6 battles in 100 fewer. */
 function pbPathInCurves(f, foe, vx, vy, way) {
-  const least = pbLeastFlight(f, way.pace),
+  const least = pbLeastFlight(f),
     wanted = Math.hypot(vx, vy),
     heading = pbHeadingOf(f),
     line = Math.atan2(foe.y - f.y, foe.x - f.x),
@@ -374,13 +411,13 @@ function pbPathInSweeps(f, foe, vx, vy, way) {
   if (!pbIsStanding(f) || pbStrikesSoon(f, 0) || pbRunsTo(f.b, f) !== null) return pbPathInCurves(f, foe, vx, vy, way);
   return [f.mvx + (vx * 0.3 - f.mvx) * way.eases, f.mvy + (vy * 0.3 - f.mvy) * way.eases];
 }
-/** Whether a legendary bird stands in the air now, 2 s of every 7. */
-const pbIsStanding = (f) => (f.b.tick + pbPlaceOf(f) * 170) % 420 < 120;
+/** Whether a legendary bird stands in the air now, 1.2 s of every 7. */
+const pbIsStanding = (f) => (f.b.tick + pbPlaceOf(f) * 170) % 420 < 72;
 
 /** Bats, butterflies, serpents: never straight to where it wants to go, but aside of it, now this way, now that; with nowhere to go, round
  *  its foe, or it rests. */
 function pbPathAslant(f, foe, vx, vy, way) {
-  const least = pbLeastFlight(f, way.pace),
+  const least = pbLeastFlight(f),
     wanted = Math.hypot(vx, vy),
     at = f.b.tick + pbPlaceOf(f) * 37,
     round = Math.atan2(foe.y - f.y, foe.x - f.x) + (Math.sin(at * 0.017) >= 0 ? 1 : -1) * (Math.PI / 2),
@@ -407,10 +444,10 @@ const pbWaveOfSerpent = (at, f) => (2 * Math.PI * at) / (70 + 0.5 * f.bodyH);
 
 /** Small loops, now to the left, now to the right, and S-curves between them; no loops once its strike is due. */
 function pbWeaveOfPlayful(at, f) {
-  const turn = 130 + f.bodyH,
+  const turn = 240 + f.bodyH,
     loop = 44 + 0.8 * f.bodyH,
     now = at % turn;
-  if (now >= loop) return 0.9 * Math.sin((now - loop) * 0.09);
+  if (now >= loop) return 0.7 * Math.sin((now - loop) * 0.05);
   return pbStrikesSoon(f, 0) ? 0 : ((at % (2 * turn) < turn ? 1 : -1) * 2 * Math.PI * now) / loop;
 }
 
@@ -468,7 +505,7 @@ function pbPathOnWind(f, foe, vx, vy, way) {
 /** Through the air as through water: a stroke, then on by its own weight, slower and slower, until the next. */
 function pbPathInStrokes(f, foe, vx, vy, way) {
   const at = pbStrokeOf(f),
-    wanted = Math.max(Math.hypot(vx, vy), pbLeastFlight(f, 0.8)),
+    wanted = Math.max(Math.hypot(vx, vy), pbLeastFlight(f)),
     push = at < 0.2 ? at / 0.2 : Math.exp((pbIsHasty(f, wanted) ? -0.8 : -2.2) * (at - 0.2));
   return pbSteerWings(f, pbHeadingOf(f), Math.atan2(vy, vx), pbNoFaster(f, 1.5 * wanted, wanted) * (0.3 + 0.7 * push), pbTurnRate(f, way));
 }
@@ -496,23 +533,28 @@ function pbPathOfGhost(f, foe, vx, vy) {
 
 /** Giants without wings: slow to get going and slow to stop, but once it moves, it moves by its size. */
 function pbPathOfWeight(f, foe, vx, vy, way) {
-  const pace = Math.max(1, Math.min(1.25, pbLeastFlight(f) / (pbWalks(f) || 1))), // (any faster, it slides past where it wants to be)
-    share = pbFollowsAt(f, way);
-  return [f.mvx + (vx * pace - f.mvx) * share, f.mvy + (vy * pace - f.mvy) * share];
+  const share = pbFollowsAt(f, way);
+  return [f.mvx + (vx - f.mvx) * share, f.mvy + (vy - f.mvy) * share];
 }
 
-/** The direction one with wings looks in, the one it flies in; null when it looks at its foe: as it hangs in one place, or is about to
- *  strike, and everyone else always. */
+/** Whether one with wings has the time to look where it flies, instead of at its foe (PB_LOOKS). pbAir.isAhead: whether it does so now. */
+function pbLooksAhead(f) {
+  const { pbAir: air, ai, opp: foe, b } = f,
+    due = (ai?.nextAttack ?? Infinity) - b.tick,
+    isFree = due > PB_LOOKS.away || due < -PB_LOOKS.overdue; // (it does not wait all the while a strike that is due finds no opening)
+  if (!air.isAhead) air.isAhead = isFree;
+  else if (ai?.plan && due <= PB_LOOKS.back && !isFree && Math.hypot(foe.x - f.x, foe.y - f.y) < ai.plan.range[1] * 1.15)
+    air.isAhead = false;
+  return air.isAhead;
+}
+
+/** The direction one with wings turns to, the one it flies in, or to its foe; null for everyone else: they look at their foe always. */
 function pbFliesTo(f) {
-  if (!f.pbAir || f.action || !pbFlyingOf(f)?.facesAhead) return null;
+  if (!f.pbAir || f.action || !f.opp || !pbFlyingOf(f)?.facesAhead) return null;
   if (f.pbAir.roll) return f.ang;
-  if (pbFlightSpeed(f) < 0.6) return null;
-  const { plan } = f.ai || {},
-    foe = f.opp;
-  // (not all the while a strike that is due finds no opening)
-  if (foe && plan && pbStrikesSoon(f, 5) && !pbStrikesSoon(f, -12) && Math.hypot(foe.x - f.x, foe.y - f.y) < plan.range[1] * 1.15)
-    return null;
-  return Math.atan2(f.mvy, f.mvx);
+  const isAhead = pbLooksAhead(f) && pbFlightSpeed(f) >= 0.6,
+    to = isAhead ? Math.atan2(f.mvy, f.mvx) : Math.atan2(f.opp.y - f.y, f.opp.x - f.x);
+  return f.ang + pbWithin(pbTurnTo(f.ang, to), PB_LOOKS.turns); // (the engine lets it turn by 0.22 a tick)
 }
 
 /**
@@ -730,7 +772,8 @@ function pbFlightStep(f, ticks) {
   if (air.leapt !== null) pbLeapStep(f, air, way, ticks);
   if (air.drop) pbDropStep(f, air, ticks);
   if (way.rolls && !pbTouchOf(f)?.isLow) pbRollStep(f, air, ticks);
-  if (!f.action) Object.assign(air, { vx: f.mvx, vy: f.mvy });
+  if (f.action) air.isAhead = false;
+  else Object.assign(air, { vx: f.mvx, vy: f.mvy });
   pbLeanStep(f, air, way, ticks);
   pbShedStep(f, air);
   pbPoseStep(f, ticks);
@@ -767,7 +810,8 @@ function pbLeanStep(f, air, way, ticks) {
     const heading = speed > 0.6 ? Math.atan2(air.vy, air.vx) : null,
       turn = heading === null || air.heading === null ? 0 : pbTurnTo(air.heading, heading) / ticks,
       pitch = isFree ? pbWithin(Math.atan2(air.vz, Math.max(1, speed)) * 0.8, leans.pitch) - leans.ahead * Math.min(1, speed / 3) : 0,
-      bank = (leans.bank * turn) / (Math.abs(turn) + 0.012); // (birds bank a good deal even in a wide circle)
+      turns = (air.turns = (air.turns || 0) + (turn - (air.turns || 0)) * soon(0.1)), // (over a while: it does not rock with every little swerve)
+      bank = (leans.bank * turns) / (Math.abs(turns) + 0.02); // (birds bank a good deal even in a wide circle)
     air.heading = heading;
     lean = -Math.cos(f.ang) * pitch - Math.sin(f.ang) * bank + sway;
     if (isFree && !f.action && f.b.tick % 2 === 0 && (air.vz < -0.9 || (streams && speed > 1.25 * pbWalks(f)))) pbWindOff(f, speed);

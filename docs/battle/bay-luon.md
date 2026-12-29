@@ -14,8 +14,8 @@ Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt
 
 | Nhóm | Cách di chuyển | Khai báo ở |
 |---|---|---|
-| Bay chủ động | Bay gần như cả trận, nhanh hơn 25%, bị đánh rớt được | Hệ Bay: tự động. Hệ khác: `PB_OTHER_FLIERS` trong `engine/patches/31-flight/prelude.js` |
-| Lơ lửng | Luôn cách mặt đất, tốc độ như đi bộ, không bao giờ bị đánh rớt | `FLOATERS`, `FLOATING_FORMS` trong `src/offline/js/hover.js`; một dạng đứng trên đất trong khi các dạng khác lơ lửng: `STANDING_FORMS` |
+| Bay chủ động | Bay gần như cả trận, nhanh hơn đi bộ (mục 5, Tốc độ), bị đánh rớt được | Hệ Bay: tự động. Hệ khác: `PB_OTHER_FLIERS` trong `engine/patches/31-flight/prelude.js` |
+| Lơ lửng | Luôn cách mặt đất, nhanh hơn đi bộ theo kiểu bay (mục 5, Tốc độ), không bao giờ bị đánh rớt | `FLOATERS`, `FLOATING_FORMS` trong `src/offline/js/hover.js`; một dạng đứng trên đất trong khi các dạng khác lơ lửng: `STANDING_FORMS` |
 | Engine tự nâng | Như lơ lửng, độ cao riêng: Mewtwo, Mew, Rayquaza; Reshiram và Zekrom bay rồi đáp theo kịch bản riêng | Có sẵn trong engine (`hover`, `soar`), không sửa |
 | Đi bộ | Không rời mặt đất | Không cần khai báo. Hệ Bay mà đi bộ: `PB_GROUNDED` trong `31-flight/prelude.js` |
 | Bơi | Trên sân nước thì bơi hoặc lặn, trên cạn thì đi bộ | `src/offline/js/field-fit.js` (`canSwim`, `canDive`, `runsOnWater`) |
@@ -56,6 +56,35 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 - **Bóng:** con nào cũng có, nằm ở vị trí thật trên mặt đất. Càng lên cao bóng càng nhỏ và mờ (mất 20% ở độ cao bay, nhiều nhất 60%), tính theo độ cao bay của chính con đó. Bóng mờ quá thì mắt không nhận ra là đang bay.
 - **Tư thế khi bay** (`engine/patches/29-stand-in-poses/prelude.js`): có `Hover` thì dùng `Hover`; không có thì dùng `Walk` nếu `Walk` là vỗ cánh hoặc lướt; `Walk` là bước chân thì dùng `Idle` và ghi con đó vào `PB_WALKS_ON_LEGS`. Phải mở sheet ra xem mới biết.
 - **Độ nghiêng, hướng nhìn, đường bay** đi theo kiểu bay (`PB_FLYING`); né, chao đảo, rơi, cất cánh, ngất cũng vậy (`PB_SITUATIONS` trong `31-flight/situations.js`).
+
+### Tốc độ: mỗi loài một khác
+
+Người dùng chốt ngày 29/12/2026: con bay phải nhanh hơn con đi bộ, và mỗi con một tốc độ, như trong anime. Tốc độ trên sân là tích của bốn thứ:
+
+1. **Chỉ số Speed** của loài. Mức thấp nhất là 0,65 (`least` trong `PB_PACE`, patch 80). Mức 0,85 của engine làm 751 trong 1789 dạng đi nhanh bằng nhau; nay chỉ còn các con có Speed dưới 43.
+2. **Kích thước:** con lớn bước dài hơn (patch 38).
+3. **Kiểu bay**, so với chính nó khi đi bộ (`pace` trong `PB_FLYING`): phản lực 1,6; thần cưỡi mây 1,45; chim săn, dơi, rồng rắn 1,4; chim nhỏ, chim thần, siêu năng lực tinh nghịch 1,35; lướt êm, khổng lồ 1,3; ong, siêu năng lực trang nghiêm, bơi trong không khí, hồn ma 1,25; máy, bướm 1,2; trôi theo gió 1,1.
+4. **Số riêng của loài**, thay cho số của kiểu, khi Pokédex tả rõ tốc độ (`pace` trong `PB_TOUCHES`):
+
+| Loài | So với đi bộ | Pokédex |
+|---|---|---|
+| Pidgeot, Talonflame, Dragonite | 1,75 | Mach 2; 500 km/h; vòng quanh trái đất trong 16 giờ |
+| Skarmory | 1,7 | Hơn 300 km/h dù mặc giáp sắt |
+| Tapu Koko | 1,65 | Nhanh tới mức mắt không theo kịp |
+| Rayquaza, Tornadus | 1,6 | Trông như sao băng; 320 km/h |
+| Crobat, Ninjask, Escavalier | 1,5 | Mọc thêm hai cánh để bay nhanh hơn; rất khó nhìn thấy; bay vòng quanh với tốc độ cao |
+| Dreepy | 1,4 | Bay nhanh trên biển |
+| Metang | 1,35 | Hơn 100 km/h |
+| Pidgeotto | 1,2 | Lượn vòng chậm |
+
+Engine gốc cho bay và đi **cùng một tốc độ**. Con số "nhanh hơn 25%" từng ghi ở đây không còn đúng từ khi engine tính tốc độ theo chỉ số Speed.
+
+### Bay êm, không chao đảo
+
+- **Mắt nhìn đâu:** giữa hai đòn phần lớn chỉ có chưa tới nửa giây. Con có cánh chỉ quay đi bay khi đòn sau còn hơn 30 nhịp (nửa giây), còn không thì nhìn đối thủ và lướt theo đà (`PB_LOOKS`). Trước đây lần nào nó cũng quay đi rồi quay lại, trông như xoay tròn.
+- **Đường bay** theo ý engine đã làm mượt (`pbWantsOf`): các bước lách trái phải là của con đi bộ.
+- **Nghiêng thân** theo cú rẽ kéo dài, không theo từng cú lệch nhỏ, nhiều nhất khoảng 20 độ. Chim thật nghiêng 25 đến 35 độ, nhưng trong trận con bay rẽ liên tục nên nghiêng tới mức đó trông như chao đảo.
+- **Trúng đòn** thì chao một nhịp; loạt đòn liên tiếp không làm nó lắc lại từ đầu.
 
 ### Vỗ cánh rồi lướt
 
@@ -106,7 +135,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 | Cơ chế | Trong game |
 |---|---|
 | Vị trí mặt đất tách khỏi độ cao | Có: `x`, `y` là chỗ đứng, `z` là độ cao, `sink` là độ chìm |
-| Bay nhanh hơn lơ lửng | Có: đang bay thì nhanh hơn 25%, né xa hơn |
+| Bay nhanh hơn đi bộ | Có, mỗi loài một tốc độ (mục 5, Tốc độ); con bay chủ động còn né xa hơn |
 | Chui xuống đất | Có, qua chiêu Dig: đang ở dưới đất thì chiêu thường trượt, Earthquake vẫn trúng |
 | Bơi, lặn để né, trồi lên | Có trên sân nước: `field.js`, `field-swim.js` |
 | Đi bằng bóng | Có: Shadow Sneak, Phantom Force, Shadow Force. Thân chìm vào vũng bóng, vũng bóng trườn tới đối thủ, rồi Pokémon trồi lên đánh; con đang bay hay lơ lửng cũng vậy |

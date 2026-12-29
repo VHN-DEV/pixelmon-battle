@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const WALKS = 1.4;
+/** px a tick: how fast it goes in the air. */
+const fliesAt = (f) => WALKS * E.pbFlightPace(f);
 const read = (name) => fs.readFileSync(path.join(__dirname, '../../engine/patches/31-flight', name), 'utf8');
 const E = new Function(
   'pbWalks',
@@ -13,10 +15,10 @@ const E = new Function(
   'v0',
   'Q0',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};${read('touches.js')};
-  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
+  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPace, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
     PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp, pbIdlesOver };`,
 )(
-  () => WALKS,
+  (f) => fliesAt(f),
   () => null,
   { wind: [], steam: [] },
   () => {},
@@ -55,8 +57,8 @@ function flier(dex, { floats = false, bodyH = 30 } = {}) {
   return f;
 }
 
-/** `ticks` of its flight as the engine leads it: it wants to circle its foe at a walk, or at `pace`. @returns {object[]} where it was each tick */
-function fly(f, ticks, each = () => {}, pace = WALKS) {
+/** `ticks` of its flight as the engine leads it: it wants to circle its foe at its usual speed, or at `pace`. @returns {object[]} where it was each tick */
+function fly(f, ticks, each = () => {}, pace = fliesAt(f)) {
   const track = [];
   for (let i = 0; i < ticks; i++) {
     f.b.tick++;
@@ -126,16 +128,16 @@ test('one with wings draws off when it wants to, instead of going round all the 
   for (let i = 0; i < 60; i++) {
     f.b.tick++;
     const away = Math.atan2(f.y - f.opp.y, f.x - f.opp.x);
-    [f.mvx, f.mvy] = E.pbFlightPath(f.b, f, f.opp, Math.cos(away) * WALKS, Math.sin(away) * WALKS);
+    [f.mvx, f.mvy] = E.pbFlightPath(f.b, f, f.opp, Math.cos(away) * fliesAt(f), Math.sin(away) * fliesAt(f));
     Object.assign(f, { x: f.x + f.mvx, y: f.y + f.mvy });
     E.pbFlightStep(f, 1);
   }
-  assert.ok(gap() - before > 60 * WALKS * 0.8, `${gap() - before} px off`);
+  assert.ok(gap() - before > 60 * fliesAt(f) * 0.8, `${gap() - before} px off`);
 });
 
-test('a legendary bird stands in the air 2 s of every 7, looking at its foe, then sweeps on', () => {
+test('a legendary bird stands in the air 1 s of every 7, looking at its foe, then sweeps on', () => {
   const slow = speeds(tracks.greatBird).filter((speed) => speed < 0.6).length / tracks.greatBird.length;
-  assert.ok(slow > 0.1 && slow < 0.35, `it stands ${slow.toFixed(2)} of the time`);
+  assert.ok(slow > 0.05 && slow < 0.25, `it stands ${slow.toFixed(2)} of the time`);
   assert.ok(Math.max(...speeds(tracks.greatBird)) > 1.8);
 });
 
@@ -230,7 +232,7 @@ test('a machine and a bee go from one of three levels to another', () => {
 
 test('in haste they hardly stop: a chase, or a strike that is due', () => {
   for (const way of ['machine', 'darter', 'solemn']) {
-    const chasing = fly(flier(...SAMPLES[way]), 600, undefined, 1.9 * WALKS);
+    const chasing = fly(flier(...SAMPLES[way]), 600, undefined, 1.9 * fliesAt(flier(...SAMPLES[way])));
     assert.ok(Math.max(...spells(chasing.slice(60), true), 0) <= 8, way);
   }
 });
@@ -388,8 +390,85 @@ test('one with wings that circles by the edge of the arena turns before it, inst
   }
 });
 
-test('nobody is much faster than it walks: the engine lets a chase go to 1.9 times', () => {
-  for (const way in tracks) assert.ok(Math.max(...speeds(tracks[way])) < 1.9 * WALKS * 1.36, `${way} ${Math.max(...speeds(tracks[way]))}`);
+test('everyone is faster in the air than on foot, each by its kind; nobody goes faster than a chase, 1.9 times its usual speed', () => {
+  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  for (const way in tracks) {
+    const usual = fliesAt(flier(...SAMPLES[way]));
+    assert.ok(usual > 1.05 * WALKS, way);
+    assert.ok(Math.max(...speeds(tracks[way])) < 1.9 * usual * 1.36, `${way} ${Math.max(...speeds(tracks[way]))}`);
+  }
+  for (const way of ['hunter', 'glider', 'smallBird', 'jet', 'bat', 'cloudRider'])
+    assert.ok(mean(speeds(tracks[way])) > 1.1 * WALKS, `${way} ${mean(speeds(tracks[way]))}`);
+  assert.ok(mean(speeds(tracks.jet)) > mean(speeds(tracks.hunter)) && mean(speeds(tracks.hunter)) > mean(speeds(tracks.butterfly)));
+});
+
+test('one that the Pokédex tells the speed of has its own; on the ground everyone walks', () => {
+  const pace = (dex) => E.pbFlightPace(flier(dex));
+  assert.ok(pace('0018') > pace('0277') && pace('0277') > pace('0017'), 'Pidgeot (Mach 2), Swellow, Pidgeotto (slow circles)');
+  assert.equal(E.pbFlightPace(Object.assign(flier('0018'), { airborne: false })), 1);
+});
+
+test('between two quick blows one with wings keeps its eyes on its foe; with time to fly it turns ahead', () => {
+  /** How far it turns in all, radians, over the wait of `waits` ticks for its next strike. */
+  const turned = (waits) => {
+    const f = flier('0373');
+    fly(f, 1);
+    Object.assign(f.ai, { plan: { range: [0, 400], cat: 'spec' }, nextAttack: f.b.tick + waits });
+    Object.assign(f, { ang: Math.atan2(f.opp.y - f.y, f.opp.x - f.x), mvx: 0, mvy: 0 });
+    f.pbAir.isAhead = false;
+    let last = f.ang;
+    return fly(f, waits).reduce((sum, { ang }) => {
+      const step = Math.abs(turnTo(last, ang));
+      last = ang;
+      return sum + step;
+    }, 0);
+  };
+  const f = flier('0373');
+  fly(f, 60);
+  for (const to of [2, -2, 3]) {
+    f.opp.x = f.x + 100 * Math.cos(f.ang + to);
+    f.opp.y = f.y + 100 * Math.sin(f.ang + to);
+    f.pbAir.isAhead = false;
+    f.ai.nextAttack = f.b.tick + 20;
+    assert.ok(Math.abs(turnTo(f.ang, E.pbFliesTo(f))) < 0.121, 'never at a jerk');
+  }
+  assert.ok(turned(25) < 0.7, `${turned(25)}`);
+  assert.ok(turned(120) > 1.5, `${turned(120)}`);
+});
+
+test('a row of blows does not jerk it to and fro: it is thrown over once at a time', () => {
+  const f = flier('0373');
+  fly(f, 60);
+  const hit = { frac: 0.5, kbAng: 0 };
+  E.pbRocks(f, hit);
+  const first = f.pbRock;
+  fly(f, 6);
+  E.pbRocks(f, hit);
+  assert.equal(f.pbRock, first);
+  fly(f, 40);
+  E.pbRocks(f, hit);
+  assert.notEqual(f.pbRock, first);
+});
+
+test('the engine has it sidestep and weave as on foot: one with wings flies on without rocking', () => {
+  for (const way of ['hunter', 'glider', 'jet', 'cloudRider']) {
+    const f = flier(...SAMPLES[way]);
+    let [rocks, last, side] = [0, 0, 0];
+    for (let i = 0; i < 600; i++) {
+      f.b.tick++;
+      const line = Math.atan2(f.opp.y - f.y, f.opp.x - f.x),
+        to = line + (Math.sin(i * 0.2) > 0 ? 1 : -1) * 1.2; // (its 'weave')
+      const [vx, vy] = E.pbFlightPath(f.b, f, f.opp, Math.cos(to) * WALKS, Math.sin(to) * WALKS);
+      Object.assign(f, { mvx: vx, mvy: vy, x: f.x + vx, y: f.y + vy });
+      f.opp.x = f.x + 160 * Math.cos(line);
+      f.opp.y = f.y + 160 * Math.sin(line);
+      E.pbFlightStep(f, 1);
+      const turn = f.pbAir.turns || 0;
+      if (Math.abs(turn) > 0.012 && Math.sign(turn) !== side) [rocks, side] = [rocks + 1, Math.sign(turn)];
+      last = turn;
+    }
+    assert.ok(rocks <= 8 && Number.isFinite(last), `${way} rocks ${rocks} times in 10 s`);
+  }
 });
 
 test('it comes down on its foe to strike by hand, and shoots from where it is', () => {
@@ -624,7 +703,8 @@ test('Minior drops to the ground as it means to flee, lies there a moment, rises
     const track = [];
     for (let i = 0; i < 300; i++) {
       f.b.tick++;
-      const [vx, vy] = E.pbFlightPath(f.b, f, f.opp, -WALKS, 0);
+      const away = Math.atan2(f.y - f.opp.y, f.x - f.opp.x);
+      const [vx, vy] = E.pbFlightPath(f.b, f, f.opp, Math.cos(away) * fliesAt(f), Math.sin(away) * fliesAt(f));
       Object.assign(f, { mvx: vx, mvy: vy });
       E.pbFlightStep(f, 1);
       f.z += (f.pbAir.z - f.z) * 0.1;
@@ -634,7 +714,7 @@ test('Minior drops to the ground as it means to flee, lies there a moment, rises
   };
   const track = flee(false);
   const [first, last] = [track.indexOf(0), track.lastIndexOf(0)];
-  assert.ok(first > 0 && first < 40 && last - first > 20 && last - first < 45, `${first} ${last}`);
+  assert.ok(first > 0 && first < 50 && last - first > 20 && last - first < 45, `${first} ${last}`);
   assert.ok(track.at(-1) > 8);
   assert.ok(!flee(true).includes(0));
 });

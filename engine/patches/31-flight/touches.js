@@ -1,20 +1,32 @@
 // Engine patch 31-flight: what one species alone does in the air, on top of the way of its kind, where its Pokédex entries say so
 // (docs/battle/ke-hoach-bay.md, 5). Baltoy and the Klinks need nothing here: their own sheets spin.
-// Looks and paths only, as in movement.js: no faster, and no lower or higher while a shot is on its way to it.
+// How fast, how it looks and which way it goes, as in movement.js: no lower or higher while a shot is on its way to it.
 
 /**
  * By National Pokédex number. path: in place of its kind's. height: px over the ground it makes for, from what its kind makes for.
  * sheds: what it leaves behind as it moves, once a tick. runsUp: ticks it runs before it can take off. isLow: too close to the ground
- * for somersaults. blownBy: the effect of the blows that scatter it, and its colours.
+ * for somersaults. blownBy: the effect of the blows that scatter it, and its colours. pace: how many times as fast as on foot it flies, in
+ * place of its kind's.
  */
 var PB_TOUCHES = {
+  17: { pace: 1.2 }, // Pidgeotto "slowly flies in a circular pattern"
+  18: { pace: 1.75 }, // Pidgeot: Mach 2
+  149: { pace: 1.75 }, // Dragonite: round the globe in 16 hours
+  169: { pace: 1.5 }, // Crobat grew two more wings to fly faster
+  227: { pace: 1.7 }, // Skarmory: 190 mph, for all its armour
+  375: { pace: 1.35 }, // Metang: over 60 mph
+  384: { pace: 1.6 }, // Rayquaza looks like a meteor
+  589: { pace: 1.5 }, // Escavalier flies round its foe at high speed
+  641: { pace: 1.6 }, // Tornadus: 200 mph
+  663: { pace: 1.75 }, // Talonflame: 310 mph
+  885: { pace: 1.4 }, // Dreepy: at high speeds over the ocean
   567: { runsUp: 32 }, // Archeops has to run to take off
   123: { height: pbHeightOfScyther },
   329: { path: pbPathInHops, height: pbHeightInHops }, // Vibrava's wings are not grown yet: short flights only
   279: { height: pbHeightOverWater }, // Pelipper skims the waves
   338: { sheds: pbShineAsItSpins }, // Solrock
-  291: { sheds: pbBlur, blur: [225, 220, 190] }, // Ninjask, too fast for the eye
-  785: { sheds: pbBlur, blur: [255, 225, 90] }, // Tapu Koko
+  291: { pace: 1.5, sheds: pbBlur, blur: [225, 220, 190] }, // Ninjask, too fast for the eye
+  785: { pace: 1.65, sheds: pbBlur, blur: [255, 225, 90] }, // Tapu Koko
   488: { sheds: pbVeilOff }, // Cresselia
   637: { sheds: pbScalesOff }, // Volcarona
   313: { path: pbPathInFigure, sheds: pbGlimmer, light: [215, 255, 120] }, // Volbeat, and Illumise that leads its dance
