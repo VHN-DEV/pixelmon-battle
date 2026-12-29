@@ -14,6 +14,8 @@ const read = (name) => fs.readFileSync(path.join(__dirname, '../../engine/patche
 const E = new Function(
   'pbWalks',
   'pbRunsTo',
+  'pbTailOf',
+  'pbTailHeight',
   'pbIsTold',
   'pbBides',
   'pbTargetOf',
@@ -27,6 +29,8 @@ const E = new Function(
 )(
   (f) => fliesAt(f),
   () => null,
+  (f) => f.tail || null, // (80-lively-pace: a chase through the air)
+  () => 50,
   (b, f) => !!f.isTold,
   (b, { ai }) => Object.assign(ai, { nextAttack: Math.max(ai.nextAttack, b.tick + 2), hop: false }),
   (f) => f.opp,
@@ -539,6 +543,17 @@ test('one that hovers does not sweep past its foe, nor one that struck from far 
   assert.ok(!passes('0018', { isTold: true }));
   assert.ok(!passes('0018', { stagger: 20 }));
   assert.ok(!passes('0018', { each: (f) => (f.opp.x += 200) }));
+});
+
+test('in a chase through the air it flies and looks where that takes it, as fast, and up, though its next strike is by hand', () => {
+  const f = flier('0018');
+  fly(f, 60);
+  f.tail = { heads: Math.PI / 2, speed: 5 };
+  f.ai.plan = { cat: 'phys' };
+  const track = fly(f, 60, () => (f.ai.nextAttack = f.b.tick + 2)).slice(40);
+  for (const { vx, vy, ang } of track)
+    assert.ok(vy > 4.5 && Math.abs(vx) < 1 && Math.abs(turnTo(ang, Math.PI / 2)) < 0.2, `${vx}, ${vy}, ${ang}`);
+  assert.ok(track.at(-1).z > E.pbFlightHeight({ bodyH: 30 }) + 20, `${track.at(-1).z} px up`);
 });
 
 test('with a shot on its way to it, it hardly climbs or sinks; one who strikes at it by hand finds it at its cruise height', () => {

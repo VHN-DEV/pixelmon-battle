@@ -360,6 +360,8 @@ function pbFlightPath(b, f, foe, vx, vy) {
   if (!way || f.fly9) return [vx, vy];
   if (f.pbAir.pass) return pbSteerWings(f, pbHeadingOf(f), f.pbAir.pass.heading, PB_PASS.speed * pbWalks(f), 0.2);
   if (f.ai.mode !== 'normal') return [vx, vy];
+  const tail = pbTailOf(f); // (80-lively-pace: a chase through the air)
+  if (tail) return pbSteerWings(f, pbHeadingOf(f), tail.heads, tail.speed, 0.13);
   const wants = pbWantsOf(f, vx, vy),
     steps =
       way.facesAhead && !pbLooksAhead(f) ? pbPathBetweenBlows(f, foe, ...wants) : (pbTouchOf(f)?.path || way.path)(f, foe, ...wants, way);
@@ -598,7 +600,7 @@ function pbPassStep(f, air) {
 /** Whether one with wings has the time to look where it flies, instead of at its foe (PB_LOOKS). pbAir.isAhead: whether it does so now. */
 function pbLooksAhead(f) {
   const { pbAir: air, ai, opp: foe, b } = f;
-  if (air.pass) return (air.isAhead = true);
+  if (air.pass || pbTailOf(f)) return (air.isAhead = true);
   const due = (ai?.nextAttack ?? Infinity) - b.tick,
     isFree = due > PB_LOOKS.away || due < -PB_LOOKS.overdue; // (it does not wait all the while a strike that is due finds no opening)
   if (!air.isAhead) air.isAhead = isFree;
@@ -789,7 +791,8 @@ function pbHeightAimedAt(f, way) {
     return { z: Math.hypot(foe.x - f.x, foe.y - f.y) < 90 ? Math.min(cruise, level) : cruise, isSlow: false };
   }
   const isAimedAt = !!foe.action && foe.actionIsMove && foe.opp === f,
-    over = (isAimedAt && foe.lastMove?.cat === 'phys') || (way.passes && pbDives(f)) ? 0 : way.height(f);
+    tail = pbTailOf(f),
+    over = tail ? pbTailHeight(f, tail) : (isAimedAt && foe.lastMove?.cat === 'phys') || (way.passes && pbDives(f)) ? 0 : way.height(f);
   const z = Math.max(2, cruise + Math.min(over, Math.max(0, f.y - b.bounds.minY))); // (not up over the stands)
   return { z: pbTouchOf(f)?.height?.(f, z) ?? z, isSlow: isAimedAt };
 }
@@ -823,7 +826,7 @@ function pbFlightStep(f, ticks) {
     Object.assign(air, { z: f.z, vz: 0 }); // (a move or a scene has it in hand)
   else if (way.steady) air.z += pbWithin(z - air.z, way.steady * ticks);
   else {
-    const { pull, keeps } = air.pass || (way.passes && pbDives(f)) ? PB_PASS : way;
+    const { pull, keeps } = air.pass || pbTailOf(f) || (way.passes && pbDives(f)) ? PB_PASS : way;
     air.vz = (air.vz + (z - air.z) * pull * ticks) * Math.pow(keeps, ticks);
     if (isSlow) air.vz = pbWithin(air.vz, Math.max(0.4, 0.03 * (Math.abs(z - air.z) - PB_CARRIED))); // (from high up it comes down all the same)
     air.z = Math.max(0, air.z + air.vz * ticks);
@@ -911,7 +914,9 @@ function pbRollStep(f, air, ticks) {
  */
 function pbStreamStep(f, air, speed, ticks) {
   if (pbTouchOf(f)?.sheds) return; // (too swift for the eye, it leaves a blur instead: touches.js)
-  const isFast = speed > 0 && (air.pass || air.vz < -PB_STREAMS.dive || (pbFlightPace(f) >= PB_STREAMS.swift && speed >= 0.9 * pbWalks(f))),
+  const isFast =
+      speed > 0 &&
+      (air.pass || pbTailOf(f) || air.vz < -PB_STREAMS.dive || (pbFlightPace(f) >= PB_STREAMS.swift && speed >= 0.9 * pbWalks(f))),
     { tick } = f.b;
   air.streams = Math.max(0, Math.min(1, (air.streams || 0) + ((isFast ? 1 : -1) * ticks) / PB_STREAMS.grows));
   if (!air.streams || tick === air.streamsAt) return;

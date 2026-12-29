@@ -14,12 +14,17 @@ const ENGINE = {
   pbRoomierSide: () => 1,
   pbRunsToGather: (b, f) => !!f.gathers, // (83-gather-power)
   pbWalks: (f) => f.walks,
-  pbFlyingOf: (f) => (f.airborne ? {} : null), // (31-flight)
+  pbFlyingOf: (f) => (f.airborne ? { passes: f.hasWings } : null), // (31-flight)
   pbFlightPace: () => 1.4,
+  pbHeadingOf: (f) => f.heading,
+  pbDodgeLook: (f) => (f.jinks = (f.jinks || 0) + 1),
+  PB_PASS: { dives: 20 },
+  pbBides: (b, { ai }) => (ai.nextAttack = Math.max(ai.nextAttack, b.tick + 2)), // (69-battle-wits)
   PB_KEEPS_AWAY: new Set(['kite', 'dart', 'away']),
   Q0: (...dust) => dusts.push(dust),
 };
-const NAMES = 'PB_PACE, PB_CHASE, PB_RUNNERS, pbOwnPace, pbLegsAt, pbSprint, pbRunsTo, pbSteersTo, pbRunDust';
+const NAMES =
+  'PB_PACE, PB_CHASE, PB_TAIL, PB_RUNNERS, pbOwnPace, pbLegsAt, pbSprint, pbRunsTo, pbTailOf, pbTailHeight, pbSteersTo, pbRunDust';
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 /** Two of the computer's `gap` apart in the midst of a battle, the first with one way of fighting, the second with another. */
@@ -145,6 +150,98 @@ test("the player's word comes first, and one the player steers away is run after
   let ran = 0;
   for (let n = 0; n < 30; n++, led.b.tick++) ran += !!led.steps(led.f);
   assert.ok(ran > 10, `${ran} of 30`);
+});
+
+/** Two birds in the air, face to face in an arena of 1200 by 700 px; each goes on by its steps as it flies, in curves. */
+function birds(way = 'press', itsWay = 'press') {
+  const two = pair(way, itsWay),
+    { b, f, foe, steps } = two;
+  b.bounds = { minX: 0, maxX: 1200, minY: 0, maxY: 700 };
+  Object.assign(f, { x: 500, y: 350, heading: 0 });
+  Object.assign(foe, { x: 620, y: 350, heading: Math.PI });
+  for (const one of [f, foe])
+    Object.assign(one, { b, airborne: true, hasWings: true, bodyH: 30, flyT: 0, spec: {}, pbAir: { leapt: null } });
+  /** A tick of both; whether they are in a chase through the air. */
+  two.fly = () => {
+    for (const one of [f, foe]) {
+      steps(one);
+      const tail = E.pbTailOf(one);
+      if (!tail) continue;
+      const turn = Math.atan2(Math.sin(tail.heads - one.heading), Math.cos(tail.heads - one.heading));
+      one.heading += Math.max(-0.13, Math.min(0.13, turn));
+      one.x += tail.speed * Math.cos(one.heading);
+      one.y += tail.speed * Math.sin(one.heading);
+    }
+    b.tick++;
+    return !!E.pbTailOf(f) && b.tick < f.ai.pbChase.until;
+  };
+  return two;
+}
+
+test('two with wings chase each other through the air, one on the tail of the other, whatever their ways; then they go for each other', () => {
+  const { b, f, foe, fly } = birds();
+  f.heading = Math.PI; // (it has just swept past)
+  assert.ok(fly());
+  assert.ok(f.ai.pbChase.flees && !foe.ai.pbChase.flees, 'the one that flies away has the other after it');
+  let ticks = 1;
+  for (; fly(); ticks++) {
+    assert.ok(f.ai.nextAttack > b.tick && foe.ai.nextAttack > b.tick, 'neither strikes');
+    for (const { x, y } of [f, foe]) assert.ok(x > 40 && x < 1160 && y > 40 && y < 660, `clear of the walls: ${x | 0}, ${y | 0}`);
+    if (ticks < 50 || f.ai.pbChase.until - b.tick < E.PB_TAIL.parts) continue;
+    const [x, y] = [foe.x - f.x, foe.y - f.y],
+      gap = Math.hypot(x, y);
+    assert.ok(gap > 25 && gap < 120, `${gap | 0} px`);
+    assert.ok(x * Math.cos(f.heading) + y * Math.sin(f.heading) < 0, 'behind it');
+  }
+  assert.ok(ticks >= E.PB_TAIL.lasts[0] - 1, `${ticks} ticks`);
+  assert.ok(Math.hypot(foe.x - f.x, foe.y - f.y) > 150, 'they part');
+  assert.ok(f.ai.nextAttack <= b.tick + 2 && foe.ai.nextAttack <= b.tick + 2, 'and strike at once');
+  assert.ok(f.jinks > 0 && !foe.jinks, 'the one ahead dodges now and then');
+  Object.assign(foe, { x: f.x + 100, y: f.y });
+  assert.ok(!fly(), 'not again so soon');
+  b.tick = f.ai.pbChase.rested;
+  assert.ok(fly());
+});
+
+test('they fly up and down, the one behind a moment later, and are low again for the blow', () => {
+  const { b, f, foe, fly } = birds();
+  const heights = { f: [], foe: [] };
+  while (fly()) {
+    heights.f.push(E.pbTailHeight(f, f.ai.pbChase));
+    heights.foe.push(E.pbTailHeight(foe, foe.ai.pbChase));
+  }
+  assert.ok(Math.max(...heights.f) > 35 && Math.min(...heights.f) < 5);
+  const [first, second] = f.ai.pbChase.flees ? [heights.f, heights.foe] : [heights.foe, heights.f];
+  for (let n = 20; n < 100; n++) assert.ok(Math.abs(second[n] - first[n - 15]) < 1e-9);
+  assert.equal(E.pbTailHeight(f, { flees: true, until: b.tick + 10 }), 0);
+});
+
+test('only two birds that are free chase each other like that', () => {
+  assert.ok(birds().fly());
+  for (const [what, change] of Object.entries({
+    'one that hovers': ({ foe }) => (foe.hasWings = false),
+    'one on the ground': ({ foe }) => Object.assign(foe, { airborne: false, pbAir: null }),
+    'one the player steers': ({ foe }) => (foe.seat = { bot: false, manual: true }),
+    'one asleep': ({ foe }) => (foe.status = 'slp'),
+    'one that gathers its strength': ({ foe }) => (foe.pbGathers = {}),
+    'two that have not struck yet': ({ f }) => (f.lastHitBy = null),
+    'two against two': ({ b }) => (b.doubles = {}),
+  })) {
+    const two = birds();
+    change(two);
+    assert.ok(!two.fly(), what);
+  }
+});
+
+test('a hit ends the chase through the air for both; the call of a trainer of the computer waits', () => {
+  const { f, foe, fly } = birds();
+  fly();
+  f.seat.wantMove = {};
+  assert.ok(fly());
+  assert.equal(f.seat.wantMove, null);
+  foe.stagger = 12;
+  fly();
+  assert.ok(!E.pbTailOf(foe) && f.ai.pbChase.until <= f.b.tick);
 });
 
 test('the legs move faster with the speed, but do not flicker; dust flies up behind one that runs on the ground', () => {

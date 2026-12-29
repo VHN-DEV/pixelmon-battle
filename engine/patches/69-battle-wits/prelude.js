@@ -183,7 +183,8 @@ function pbWayOut(b, f, attack, pick) {
 
 /** Until the moment has come it goes on stepping about, but begins nothing of its own. */
 function pbBides(b, { ai }) {
-  for (const wait of ['nextAttack', 'dashReady', 'jabReady', 'blinkReady', 'chaseReady']) ai[wait] = Math.max(ai[wait] || 0, b.tick + 2);
+  for (const wait of ['nextAttack', 'dashReady', 'jabReady', 'blinkReady', 'chaseReady', 'prowlReady', 'pbStrikeReady'])
+    ai[wait] = Math.max(ai[wait] || 0, b.tick + 2);
   ai.hop = false;
   return null;
 }

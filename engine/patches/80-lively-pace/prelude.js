@@ -8,6 +8,7 @@
 //            speed, dust at their heels, and hold their attacks for a moment: the one behind strikes as it catches up, the other turns
 //            round to strike when its turn has come (pbSprint). The computer's run after the player's as well when that one gets away.
 //            Not before the two have struck each other: one that runs off right after it has come out seems to flee from the battle;
+//            two with wings, one against one, chase each other through the air as well, whatever their ways of fighting (pbTailStep);
 //   looks    one the player steers looks where it goes, and at its foe as it stands or strikes (pbSteersTo): it walked backwards;
 // Battles last as long as before (measured: docs/battle/may-danh-thong-minh.md, 5), so the HP stays as it is.
 
@@ -108,6 +109,25 @@ const PB_CHASE = {
   dust: { from: 2.2, every: 5 },
 };
 
+/**
+ * A chase through the air. One is on the tail of the other, `behind` px from it, for `lasts` ticks, and neither strikes; for the last few of
+ * them (parts) they fly apart, then they turn round and go for each other. rests: ticks until the next one.
+ * The one ahead flies round the arena, on a ring of that share of its width and height (ring), swerving off it to either side, radians at most
+ * (swerves), and up and down (climbs: px a body's height, at least and at most); one such wave takes `waves` ticks. Now and then it dodges as
+ * if it were shot at: every so many ticks, for so many (jinks).
+ */
+const PB_TAIL = {
+  behind: 60,
+  lasts: [150, 230],
+  parts: 36,
+  rests: [420, 720],
+  ring: [0.33, 0.28],
+  swerves: 0.7,
+  climbs: [1.4, 40, 80],
+  waves: 115,
+  jinks: [80, 26],
+};
+
 /** How many times as fast it goes as by its Speed stat and its size: by its way of flying in the air, as its Pokédex entry says on foot. */
 const pbOwnPace = (f) => (pbFlyingOf(f) ? pbFlightPace(f) : (PB_RUNNERS[f.spec.dex] ?? PB_RUNNERS[parseInt(f.spec.dex, 10)] ?? 1));
 
@@ -123,18 +143,85 @@ function pbGetsAway(b, f, foe, line) {
   return f.ai.pbParts >= PB_CHASE.sees;
 }
 
-/** f and its foe begin a chase: `flees` whether f is the one that runs away. One the player steers goes as the player will. */
-function pbStartChase(b, f, foe, flees) {
-  const { lasts, holds, rests } = PB_CHASE,
+/** f and its foe begin a chase: `flees` whether f is the one that runs away; isAloft: through the air. One the player steers goes as the
+ *  player will. */
+function pbStartChase(b, f, foe, flees, isAloft) {
+  const { holds } = PB_CHASE,
+    { lasts, rests } = isAloft ? PB_TAIL : PB_CHASE,
     [until, held] = [b.tick + b.rng.int(...lasts), b.tick + b.rng.int(...holds)],
     rested = until + b.rng.int(...rests);
-  f.ai.pbChase = { foe, flees, until, held, rested };
-  if (foe.ai && foe.opp === f) foe.ai.pbChase = { foe: f, flees: !flees, until, held, rested };
+  f.ai.pbChase = { foe, flees, until, held, rested, isAloft };
+  if (foe.ai && foe.opp === f) foe.ai.pbChase = { foe: f, flees: !flees, until, held, rested, isAloft };
+}
+
+/** Whether these two can chase each other through the air now: one against one, both with wings, up on them, free, and led by the computer. */
+function pbCanTail(b, f, foe) {
+  const isReady = (one) =>
+    !!one.pbAir && one.pbAir.leapt === null && !one.fly9 && !one.spec.soar && !!pbFlyingOf(one)?.passes &&
+    !one.action && !(one.stagger > 0) && one.status !== 'slp' && !pbIsTold(b, one) && !one.pbGathers; // prettier-ignore
+  return !b.doubles && !b.royale && foe.opp === f && isReady(f) && isReady(foe);
+}
+
+/** How much one faces the other as it flies, 1 to -1: straight at it, straight away from it. */
+const pbFliesAt = (f, foe) => Math.cos(pbHeadingOf(f) - Math.atan2(foe.y - f.y, foe.x - f.x));
+
+/** The way round the arena, on a ring about its middle, whichever way about it is flying: radians. */
+function pbRoundArena(b, f) {
+  const { minX, maxX, minY, maxY } = b.bounds,
+    [wide, high] = [PB_TAIL.ring[0] * (maxX - minX), PB_TAIL.ring[1] * (maxY - minY)],
+    [x, y] = [(f.x - (minX + maxX) / 2) / wide, (f.y - (minY + maxY) / 2) / high],
+    along = Math.atan2(high * x, -wide * y),
+    side = Math.cos(pbHeadingOf(f) - along) < 0 ? -1 : 1,
+    off = Math.max(-0.9, Math.min(0.9, 1.2 * (Math.hypot(x, y) - 1))); // (back to the ring from outside of it, and from within)
+  return side * off + along + (side < 0 ? Math.PI : 0);
+}
+
+/** The steps of one in a chase through the air (pbSprint). chase: heads, speed: radians, px a tick, which its flight goes by (31-flight). */
+function pbTailStep(b, f, foe) {
+  const { pbChase: chase } = f.ai,
+    { behind, parts, swerves, waves, jinks } = PB_TAIL,
+    fastest = Math.min(PB_CHASE.aloft, PB_CHASE.flees * Math.min(pbWalks(f), pbWalks(foe))), // (the faster one does not leave the other behind)
+    left = chase.until - b.tick,
+    ahead = pbHeadingOf(foe);
+  let [heads, speed] = [pbHeadingOf(f), fastest];
+  if (chase.flees && left > parts) {
+    heads = pbRoundArena(b, f) + swerves * Math.sin((2 * Math.PI * left) / waves);
+    if (Math.hypot(foe.x - f.x, foe.y - f.y) > 2.5 * behind) speed *= 0.8; // (it lets the other one come up)
+    const at = (left % jinks[0]) / jinks[1];
+    if (at < 1) pbDodgeLook(f, 1 - at, heads + Math.PI / 2);
+  } else if (left <= parts) heads = chase.flees ? heads : ahead + Math.PI;
+  else {
+    const [x, y] = [foe.x - behind * Math.cos(ahead) - f.x, foe.y - behind * Math.sin(ahead) - f.y],
+      short = x * Math.cos(ahead) + y * Math.sin(ahead);
+    if (Math.hypot(x, y) > 12)
+      heads = Math.atan2(foe.y - 0.4 * behind * Math.sin(ahead) - f.y, foe.x - 0.4 * behind * Math.cos(ahead) - f.x);
+    speed = Math.max(0.6 * fastest, Math.min(1.35 * fastest, fastest + 0.04 * short));
+  }
+  Object.assign(chase, { heads, speed, ran: b.tick });
+  for (const one of [f, foe]) {
+    pbBides(b, one); // (69-battle-wits: nothing of their own until then)
+    const seat = xGa(b, one);
+    if (seat) seat.wantMove = null; // (the computer's trainers call no move into it; the player's word has ended it: pbCanTail)
+  }
+  f.flyT = Math.max(f.flyT, 30); // (it does not come down to rest its wings)
+  return { x: Math.cos(heads), y: Math.sin(heads), k: speed / (pbWalks(f) || 1) };
+}
+
+/** The chase through the air it is in now, or null. */
+const pbTailOf = (f) => (f.ai?.pbChase?.isAloft && f.b.tick <= f.ai.pbChase.ran + 1 ? f.ai.pbChase : null);
+
+/** px over its cruise height in such a chase: up and down in waves, the one behind over the same way a moment later, and low again
+ *  for the blow after it. */
+function pbTailHeight(f, { flees, until }) {
+  if (until - f.b.tick < PB_PASS.dives) return 0;
+  const [share, least, most] = PB_TAIL.climbs,
+    at = f.b.tick - until - (flees ? 0 : 15);
+  return Math.max(least, Math.min(most, share * f.bodyH)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * at) / PB_TAIL.waves));
 }
 
 /**
  * The steps of a chase, or null when there is none. Both hold their next attack for a while; the one behind strikes as soon as it has
- * caught up, the other turns round to strike once its turn has come.
+ * caught up, the other turns round to strike once its turn has come. Two in the air: pbTailStep.
  * @param {object} b the engine's battle
  * @param {object} f
  * @param {object} foe
@@ -151,11 +238,19 @@ function pbSprint(b, f, foe, gap, keepsAway) {
     hasBegun = f.lastHitBy === foe || foe.lastHitBy === f,
     isOut = !ai.pbChase || b.tick >= ai.pbChase.until || ai.pbChase.foe !== foe;
   if (pbIsTold(b, f)) return null;
+  if (!isOut && ai.pbChase.isAloft) {
+    if (pbCanTail(b, f, foe)) return pbTailStep(b, f, foe);
+    for (const one of [f, foe]) if (one.ai?.pbChase?.isAloft) one.ai.pbChase.until = b.tick; // (someone struck, or came down)
+    return null;
+  }
   if (isOut) {
     const isRested = b.tick >= (ai.pbChase?.rested || 0) && b.tick >= (foe.ai?.pbChase?.rested || 0);
     if (foe.action || f.underground || foe.underground || gap > apart[1]) return null;
-    if (!gathers && (!isRested || !hasBegun || gap < apart[0] || pbGetsAway(b, f, foe, line) === keepsAway || !b.rng.chance(chance))) return null;
-    pbStartChase(b, f, foe, keepsAway);
+    const isAloft = pbCanTail(b, f, foe),
+      isEven = !gathers && pbGetsAway(b, f, foe, line) === keepsAway;
+    if (!gathers && (!isRested || !hasBegun || gap < apart[0] || (isEven && !isAloft) || !b.rng.chance(chance))) return null;
+    pbStartChase(b, f, foe, isEven ? pbFliesAt(f, foe) < pbFliesAt(foe, f) : keepsAway, isAloft);
+    if (isAloft) return pbTailStep(b, f, foe);
   }
   const chase = ai.pbChase;
   if (!chase.flees && gap < catches) {

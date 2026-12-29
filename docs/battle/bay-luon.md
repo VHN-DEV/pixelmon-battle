@@ -104,6 +104,16 @@ Chim và rồng có cánh, chim thần, loài phản lực, dơi, loài lướt 
 - **Không lướt** khi: đang bị trúng đòn hoặc bị đánh rơi, đối thủ đang choáng (nó đánh tiếp), người chơi đang tự lái. Trong lúc lướt vẫn né và đỡ được, nhưng không ra đòn.
 - Ninjask, Yanmega, Escavalier thì lượn vòng nhanh quanh đối thủ, luôn cùng một chiều (`pbPathOnRound`).
 
+### Rượt đuổi trên không
+
+Hai con có cánh (những kiểu có `passes`) gặp nhau thì thỉnh thoảng đuổi nhau quanh sân 2,5 đến 4 giây trước khi lao vào nhau (`PB_TAIL`, `pbTailStep` trong `80-lively-pace/prelude.js`), dù cách đánh của chúng là gì.
+
+- **Ai đuổi ai:** con đang bay ra xa hơn thì chạy, thường là con vừa lướt qua xong; con kia bám đuôi, cách khoảng 60 px. Con nào chậm hơn thì cả hai theo tốc độ của con đó, nhanh gấp 1,7 lần bình thường.
+- **Đường bay:** vòng quanh sân, lượn sang hai bên, lên xuống theo sóng 40 đến 80 px tùy cỡ thân; con sau đi lại đúng đường lên xuống đó sau một phần tư giây. Con trước thỉnh thoảng lách theo kiểu né của loài nó.
+- **Kết thúc:** hơn nửa giây cuối hai con tách ra, xuống thấp, quay lại lao vào nhau. Nghỉ 7 đến 12 giây mới có lượt sau.
+- **Trong lúc đuổi không con nào ra đòn**, và huấn luyện viên của máy cũng chưa gọi chiêu. Một con trúng đòn hay rơi xuống đất thì cả hai thôi đuổi.
+- **Không có** khi: chưa con nào trúng đòn của con kia, một con đang dồn sức, người chơi đang tự lái hoặc vừa gọi chiêu, trận đôi, Battle Royale.
+
 ### Vỗ cánh rồi lướt
 
 Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, vỗ một nhịp, lại lướt**; chỉ con nhỏ và côn trùng mới vỗ suốt. Trước đây engine chạy sheet liên tục nên Lugia vỗ 5 nhịp mỗi giây.
