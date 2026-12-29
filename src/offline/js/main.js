@@ -560,7 +560,10 @@ function drawMovesTab(k, body, mine) {
       } else { b.disabled = true; b.append(el('span', '', `Ô ${i + 1}: chọn chiêu bên dưới`)); }
       slots.append(b);
     }
-    body.append(slots);
+    const quick = el('div', 'mquick'), set4 = (text, title, draw) => { const b = el('button', 'ghost small', text); b.title = title; b.dataset.f = text; b.onclick = () => { team.moves[k] = draw(); drawBuilder(); }; quick.append(b); };
+    set4('🎲 Chiêu ngẫu nhiên', `Bốc ngẫu nhiên ${want} chiêu ${p.name} học được`, () => randomMoves(k));
+    set4('↺ Chiêu mặc định', `Bộ chiêu đặc trưng của ${p.name}`, () => legalMoves(k, p.defaults));
+    body.append(slots, quick);
   }
   const tools = el('div', 'mtools'), q = el('input'), cats = el('div', 'seg movesort'), order = el('select'), count = el('p', 'muted small mcount'), list = el('div', 'pool');
   q.type = 'search'; q.value = detail.q; q.placeholder = 'Tìm chiêu: tên, hệ, tác dụng'; q.autocomplete = 'off'; q.dataset.f = 'q'; q.setAttribute('aria-label', 'Tìm chiêu');
@@ -591,6 +594,12 @@ function drawMovesTab(k, body, mine) {
   tools.append(searchBox(q), order, cats);
   body.append(tools, count, list);
   drawList();
+}
+
+/** Moves drawn from a Pokémon's pool, as many as it brings, two of them attacks at least. @param {string} k @returns {string[]} move ids */
+function randomMoves(k) {
+  const { pool } = INFO[k], attacks = pick(pool.filter(m => moveCat(m) !== 'status'), 2);
+  return pick([...attacks, ...pick(pool.filter(m => !attacks.includes(m)), movesWanted(k) - attacks.length)], movesWanted(k)).map(m => m.id);
 }
 
 // A move of the pool as the site shows it: its facts, and its Preview on a training dummy

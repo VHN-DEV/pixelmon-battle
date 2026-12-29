@@ -1,5 +1,6 @@
 // The builder's 🎲 button, in headless Chrome: it fills the empty places of your team and keeps your picks, draws a full team anew, and
-// every team it makes may go into battle (moves complete, no Pokémon twice, Monotype's one type).
+// every team it makes may go into battle (moves complete, no Pokémon twice, Monotype's one type). And the moves' two buttons in a
+// Pokémon's detail: random ones, and its default four back.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -45,6 +46,21 @@ async function pressInPage(teamsPerFormat) {
   return { picked, filled, drawnAnew, problems };
 }
 
+/** Inside the page: the moves of the Pokémon whose detail is open, after presses on the two buttons. */
+async function pressMoveButtons(presses) {
+  const { INFO } = await import('/shared/roster.js');
+  const card = document.querySelector('#roster .card');
+  card.click();
+  document.querySelector('#team li.filled button').click();
+  const name = document.querySelector('#team li.filled .nm').textContent;
+  const { pool, defaults } = Object.values(INFO).find((p) => p.name === name);
+  const picked = () => [...document.querySelectorAll('#detail .mslot:not(.empty) span')].map((e) => e.textContent);
+  const press = (text) => [...document.querySelectorAll('#detail .mquick button')].find((b) => b.textContent.includes(text)).click();
+  const sets = Array.from({ length: presses }, () => (press('ngẫu nhiên'), picked()));
+  press('mặc định');
+  return { sets, back: picked(), defaults: defaults.map((id) => id.split(':')[1]), attacks: pool.filter((m) => m.power > 0).map((m) => m.name) };
+}
+
 test('the random button fills the team, keeps the picks and always makes a team that may battle', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
@@ -61,6 +77,19 @@ test('the random button fills the team, keeps the picks and always makes a team 
     assert.notDeepStrictEqual(drawnAnew, filled);
     assert.deepStrictEqual(problems, []);
     assert.deepStrictEqual(page.pageErrors, []);
+
+    const detail = await chrome.newPage();
+    await detail.goto(server.url);
+    await detail.evaluate(
+      `new Promise((done) => { const wait = () => document.querySelector('#roster .card') ? done() : setTimeout(wait, 100); wait(); })`,
+    );
+    const { sets, back, defaults, attacks } = await detail.evaluate(`(${pressMoveButtons})(30)`);
+    for (const set of sets) {
+      assert.strictEqual(new Set(set).size, 4);
+      assert.ok(set.filter((name) => attacks.includes(name)).length >= 2, `${set}`);
+    }
+    assert.ok(new Set(sets.map(String)).size > 20);
+    assert.deepStrictEqual(back, defaults);
   } finally {
     await chrome.close();
     server.stop();
