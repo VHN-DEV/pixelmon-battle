@@ -58,13 +58,22 @@ async function royaleInPage() {
 function saveInPage() {
   const party = ['charizard', 'pikachu', 'gyarados', 'snorlax', 'gengar', 'lucario'].map((key, i) => ({
     ...{ id: i + 1, key, level: 40, xp: 64_000, hp: 1 },
+    ...(key === 'charizard' && { item: 'charizarditex' }), // (with the keystone in the bag: the change of form)
     moves: [], // (it gets those of its level)
   }));
   const home = { map: 'home', x: 6, y: 6 },
     dex = { seen: {}, caught: {} };
   localStorage['pbrdemo.adv.slot1'] = JSON.stringify({
     ...{ v: 2, slot: '1', mode: 'adventure', ...home, face: 'up', money: 0, steps: 0, playMs: 0, party, box: [], nextId: 7 },
-    ...{ bag: { potion: 3, pokeball: 5 }, flags: { starter: true }, dex, badges: [], beaten: {}, starter: 'charmander', lastCenter: home },
+    ...{
+      bag: { potion: 3, pokeball: 5, keystone: 1 },
+      flags: { starter: true },
+      dex,
+      badges: [],
+      beaten: {},
+      starter: 'charmander',
+      lastCenter: home,
+    },
   });
 }
 
@@ -127,7 +136,7 @@ const FORMATS = [
   { format: '6v6', leastButtons: 14 },
   { format: 'Free-for-all', leastButtons: 11 },
   { format: 'Battle Royale', leastButtons: 14 }, // (the map, and who is left with the ring)
-  { format: 'Adventure', leastButtons: 17 }, // (Ball, Run, Pause and Bag)
+  { format: 'Adventure', leastButtons: 18 }, // (Ball, Run, Pause and Bag)
 ];
 
 /** Opens the page as a phone sideways and starts a battle there. */
