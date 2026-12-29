@@ -6,7 +6,15 @@
 module.exports = [
   {
     find: 'Hya(ca);Bya(ca);',
-    replace: 'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},engine:{doomDesire:Ela}});',
+    replace:
+      'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},engine:{doomDesire:Ela,nihilLight:Eie}});',
+  },
+  {
+    // Nihil Light is a finisher of the engine's finale: each blow takes a set part of the target's HP. As a move (pbShare: what its
+    // blows add up to) each is that part of the move's own damage.
+    find: 'function ey0(a,e,s,t,n,l={}){return!s||s.hidden||s.fainted?0:l0(a,e,s,t,{fixed:Math.max(1,Math.round(s.maxHp*n*(a.opK11??1))),',
+    replace:
+      'function ey0(a,e,s,t,n,l={}){return!s||s.hidden||s.fainted?0:l0(a,e,s,t,{...t.pbShare?{frac:n/t.pbShare}:{fixed:Math.max(1,Math.round(s.maxHp*n*(a.opK11??1)))},',
   },
   {
     // Patch 04-beam-clash swaps a beam-looking move (PB_BEAMY, which names Moongeist Beam, Eternabeam, ...) for its plain beam when the

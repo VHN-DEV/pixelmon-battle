@@ -332,9 +332,35 @@ function* pbSecretSword(b, user, target, move, { glow }) {
 }
 
 /**
+ * Nihil Light (Mega Zygarde), the engine's own from its finale (edits.js). Its beam holds the target still: cut short (the engine drops
+ * the action, nothing of it runs on), the target is let go.
+ */
+function* pbNihilLight(b, user, target, move, { engine }) {
+  const run = engine.nihilLight.run.call(move, b, user, target),
+    action = user.action;
+  let hold = null;
+  b.visual({
+    layer: 'ground',
+    owner: 'arena',
+    update() {
+      if (user.action === action && !user.fainted) return false;
+      if (hold && target.action === hold) b.abort(target);
+      user.sx = user.sy = target.sx = target.sy = 1;
+      return true;
+    },
+  });
+  for (;;) {
+    const before = target.action;
+    if (run.next().done) return;
+    if (!hold && target.scripted && target.action !== before) hold = target.action;
+    yield;
+  }
+}
+
+/**
  * Adds pbLegendMoves, the hidden species that holds this patch's moves, to the engine's species table (as its Bya() adds rkMoves1127).
  * @param {object} table  the engine's species table
- * @param {{ glow: Function, beams: object, engine: { doomDesire: object } }} helpers  engine functions the moves draw and fire beams
+ * @param {{ glow: Function, beams: object, engine: { doomDesire: object, nihilLight: object } }} helpers  engine functions the moves draw and fire beams
  *        with, and engine moves to hold
  */
 function pbAddLegendMoves(table, helpers) {
@@ -370,6 +396,7 @@ function pbAddLegendMoves(table, helpers) {
     ["Land's Wrath", 'ground', 'phys', 90, [30, 220], 300, pbLandsWrath],
     ['Hyperspace Hole', 'psychic', 'spec', 80, [30, 240], 300, pbHyperspaceHole, { sureHit: true }],
     ['Hyperspace Fury', 'dark', 'phys', 100, [40, 240], 360, pbHyperspaceFury, { sureHit: true }],
+    ['Nihil Light', 'dragon', 'spec', 100, [40, 260], 480, pbNihilLight, { sureHit: true, pbShare: 6 * 0.028 + 0.05 }],
     ['Relic Song', 'normal', 'spec', 75, [20, 140], 300, pbRelicSong],
     ['Geomancy', 'fairy', 'status', 0, [40, 320], 900, pbGeomancy, { utility: pbLmBoostWorth('spa', 4) }],
     ['Tail Glow', 'bug', 'status', 0, [40, 320], 600, pbTailGlow, { utility: pbLmBoostWorth('spa', 3) }],

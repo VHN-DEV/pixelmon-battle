@@ -93,6 +93,16 @@ function swapOwnMoves(ids, from, to) {
   });
 }
 
+/**
+ * Mega Zygarde's moves: Nihil Light, only it has, in the place of Land's Wrath, or of the last one.
+ * @param {string[]} ids  its four moves before
+ * @returns {string[]}
+ */
+export function withNihilLight(ids) {
+  const wrath = ids.findIndex(id => moveName(id) === "Land's Wrath"), at = wrath >= 0 ? wrath : ids.length - 1;
+  return ids.map((id, i) => (i === at ? 'pbLegendMoves:Nihil Light' : id));
+}
+
 /** A move as the new form would have it: of the type it gained for one it lost, of the category its stats favour; `used`: names taken. */
 function matchToForm(id, from, to, used) {
   const move = from.pool?.find(m => m.id === id);

@@ -77,6 +77,12 @@ test('families whose forms share their types keep their moves', async () => {
   }
 });
 
+test("Mega Zygarde: Nihil Light in the place of Land's Wrath, or of its last move", async () => {
+  const { withNihilLight } = await load();
+  assert.deepStrictEqual(names(withNihilLight(SPECIES.zygarde.defaults)), ['Thousand Arrows', 'High Horsepower', 'Nihil Light', 'Earth Power']);
+  assert.deepStrictEqual(names(withNihilLight(['a:Bite', 'b:Dig'])), ['Bite', 'Nihil Light']);
+});
+
 test('every form gets legal moves, no move twice, from any form it came out in', async () => {
   const { formMoves } = await load();
   const families = [['arceus', ...Object.keys(SPECIES).filter(k => /^arceus./.test(k) && !SPECIES[k].skinOf)], ['kyurem', 'kyuremblack', 'kyuremwhite'],

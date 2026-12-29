@@ -23,7 +23,7 @@ import { installDancer } from '/offline/js/dancer.js';
 import { DRIVE_DESC, driveType, installDrive } from '/offline/js/drive.js';
 import { installCutIns, showCutIn } from '/offline/js/cut-ins.js';
 import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js';
-import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves } from '/offline/js/form-moves.js';
+import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves, withNihilLight } from '/offline/js/form-moves.js';
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
 import { ballFor } from '/offline/js/ball-choice.js';
@@ -190,9 +190,14 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // quick: its change is made at once, with no gathering of lights (Morpeko's, every few seconds, would cut its moves short);
 // shows: what such a change shows in place of the ring and the shards (2D);
 // lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return);
-// rests: the form it is in in its ball, whichever it left the field in
+// rests: the form it is in in its ball, whichever it left the field in;
+// after: the mechanic that takes this one's place from now on, or null (Zygarde: the Cube, then Power Construct, then its Mega Stone)
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
+// Zygarde's second mechanic: it takes the Zygarde Cube's place once its HP is below half (SIGS.zygarde: after)
+const POWER_CONSTRUCT = { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, scene: zygardeScene, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
+  after: (f, fm) => (fm.labels[fm.at] === 'Complete' && fm.specs[ZYGARDE_MEGA] ? ZYGARDITE_SIG : null),
+  desc: 'Power Construct: khi máu xuống dưới 50%, các Cell từ khắp nơi bay về, tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' };
 const SIGS = {
   arceus: { name: 'Multitype', cd: 480, pick: multitype, scene: arceusScene, cols: Object.values(TC),
     desc: 'Multitype + Plate: 18 tấm Plate bung ra xoay quanh Arceus, một tấm phóng lớn nhập vào bụng nó như trong loạt phim The Arceus Chronicles; Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
@@ -223,8 +228,8 @@ const SIGS = {
     desc: 'Bình Prison Bottle đổi Hoopa qua lại giữa Confined (Psychic/Ghost) và Unbound khổng lồ (Psychic/Dark, Atk 160 / SpA 170) như trong phim: bóng tối trong bình trùm lấy nó rồi phình thành khổng lồ, lúc về nó hoá ánh sáng bị hút lại vào bình. Hồi 8 giây.' },
   meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, scene: meloettaScene, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
     desc: 'Hát xong chiêu Relic Song, Meloetta đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong game và anime. Phải mang Relic Song trong 4 chiêu.' },
-  zygarde: { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, scene: zygardeScene, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
-    desc: 'Power Construct: khi máu xuống dưới 50%, các Cell từ khắp nơi bay về, tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' },
+  zygarde: { name: 'Zygarde Cube', cd: 420, pick: other, botPick: cubePick, after: f => (f.hp / f.maxHp < .5 ? POWER_CONSTRUCT : null), cols: POWER_CONSTRUCT.cols,
+    desc: `Zygarde Cube đổi Zygarde qua lại giữa 10% (nhanh hơn nhưng mỏng hơn) và 50% (trâu hơn), giữ tỉ lệ máu. Hồi 7 giây. ${POWER_CONSTRUCT.desc} Mang đá Mega thì từ dạng Complete mới tiến hoá Mega được.` },
   keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, scene: keldeoScene, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, scene: necrozmaScene, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
@@ -281,6 +286,9 @@ const SIGS = {
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
 const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick,
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
+// Zygarde's: only from its Complete Forme (POWER_CONSTRUCT), as in Legends: Z-A. ZYGARDE_MEGA: where its Mega form is among its specs
+const ZYGARDE_MEGA = FORM_OF.zygarde.length;
+const ZYGARDITE_SIG = { ...MEGA_SIG, pick: (b, f, fm) => (fm.done ? -1 : ZYGARDE_MEGA) };
 // Rayquaza's needs no stone: Dragon Ascent among its four moves, as in the games (Omega Ruby / Alpha Sapphire)
 const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
   desc: 'Mega Evolution nhờ Dragon Ascent: Rayquaza không cần đá Mega, chỉ cần mang Dragon Ascent trong 4 chiêu là tiến hoá Mega Rayquaza trong trận, như trong game. Một lần mỗi trận.' };
@@ -676,7 +684,7 @@ function drawInfoTab(k, body, mine) {
   }
   stats.append(el('div', 'stattot muted', `Tổng ${Object.values(p.stats || {}).reduce((a, b) => a + b, 0)}`));
   statbox.append(stats);
-  body.append(abil, statbox, el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', FORM_OF[k] && !(k in team.stone) ? formsText(k) : ''].filter(Boolean).join(' ')
+  body.append(abil, statbox, el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', FORM_OF[k] && (!(k in team.stone) || sigOf(k) === SIGS.zygarde) ? formsText(k) : ''].filter(Boolean).join(' ')
     : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
@@ -1211,7 +1219,9 @@ async function startBattle() {
       const mega = ft.mega; ft.megaEvolve(fm.specs[0]); ft.mega = mega;
     });
     for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
-      const ft = fighters?.[m.mon], key = m.form.slice(4), spec = ft && { ...b.speciesTable[E.rankedKey(key, t.moves[m.mon], ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
+      const ft = fighters?.[m.mon], key = m.form.slice(4), cube = g.forms.get(ft)?.sig === SIGS.zygarde ? g.forms.get(ft) : null, moves = cube ? withNihilLight(t.moves[m.mon]) : t.moves[m.mon];
+      const spec = ft && { ...b.speciesTable[E.rankedKey(key, moves, ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
+      if (cube) { if (spec?.dex && b.assets.species[spec.dex]) { cube.specs.push(spec); cube.labels.push(megaLabelOf(key)); } continue; }   // (after its other forms)
       if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
     }
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { readyAt: 0, want: false, bot: !!t.bot, level: t.level || 3, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 }); });
@@ -1511,6 +1521,8 @@ function formTick(g) {
     if (fm.sig?.onEntry && !fm.entered && !f.hidden && b.frame >= b.fightStart) { fm.entered = true; fm.last = -1e9; const to = fm.sig.onEntry(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; }
     if (fm.go && (f.action !== fm.go.run || b.tick >= fm.go.at)) { if (fm.sig?.act) fm.sig.act(b, f, fm); else changeForm(b, f, fm, fm.go.to); fm.go = null; }   // (cut short, by a flinch say: it changes now)
     if (fm.sig?.lasts && fm.at !== fm.home && b.tick - fm.last >= fm.sig.lasts && !fm.go && !f.hidden && !f.action && !f.megaing && !b.cinematic) (hasScene(fm) ? startScene : changeForm)(b, f, fm, fm.home);   // (its time over: back, once its move is done)
+    const after = !fm.go && fm.sig?.after?.(f, fm);
+    if (after) Object.assign(fm, { sig: after, want: null, done: false, last: -1e9, next: b.tick + 240 });   // (a bot looks at it 4 s later)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (onItsOwn(g, f, fm.bot) && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
     if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
@@ -1681,8 +1693,13 @@ function drivePick(b, f, fm) {
 function hungerSwitch(b, f, fm) { return 1 - fm.at; }
 // Shields Down: a Meteor above half its HP, its Core at half or less
 function shieldsDown(b, f, fm) { return f.hp / f.maxHp <= .5 ? 1 : 0; }
-// Power Construct: below half its HP, to Complete
-function powerConstruct(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Complete'); }
+// Power Construct: to Complete (below half its HP: SIGS.zygarde.after)
+function powerConstruct(b, f, fm) { return fm.done ? -1 : fm.labels.indexOf('Complete'); }
+// Zygarde Cube, a bot's: the fast 10% to catch up with a far foe, the sturdy 50% near it or against a hit coming
+function cubePick(b, f, fm) {
+  const h = foeHit(b, f);
+  return !h ? -1 : fm.labels.indexOf(!h.now && Math.hypot(h.o.x - f.x, h.o.y - f.y) > 260 ? '10%' : '50%');
+}
 // Resolute Form: below half its HP Keldeo finds its resolve, as in the movie
 function resolute(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.labels.indexOf('Resolute'); }
 // Forecast: the form of the weather out

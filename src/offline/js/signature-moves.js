@@ -14,7 +14,7 @@ export const SIGNATURE_MOVES = {
   'Dark Void': [491], 'Seed Flare': [492], 'Judgment': [493], 'V-create': [494], 'Searing Shot': [494],
   'Blue Flare': [643], 'Fusion Flare': [643, 646], 'Bolt Strike': [644], 'Fusion Bolt': [644, 646],
   'Glaciate': [646], 'Freeze Shock': [646], 'Ice Burn': [646], 'Secret Sword': [647], 'Relic Song': [648], 'Techno Blast': [649],
-  'Geomancy': [716], 'Oblivion Wing': [717], 'Thousand Arrows': [718], "Land's Wrath": [718], 'Diamond Storm': [719],
+  'Geomancy': [716], 'Oblivion Wing': [717], 'Thousand Arrows': [718], "Land's Wrath": [718], 'Nihil Light': [718], 'Diamond Storm': [719],
   'Hyperspace Hole': [720], 'Hyperspace Fury': [720], 'Steam Eruption': [721], 'Multi-Attack': [773],
   'Sunsteel Strike': [791], 'Moongeist Beam': [792], 'Prismatic Laser': [800], 'Photon Geyser': [800],
   'Fleur Cannon': [801], 'Spectral Thief': [802], 'Plasma Fists': [807], 'Double Iron Bash': [809],
