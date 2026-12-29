@@ -527,7 +527,8 @@ module.exports = [
   },
   {
     name: '67-even-power',
-    summary: "Moves that did not deal the damage their power says: Freeze-Dry counted twice on Water types, Graveler's Rollout climbed to 480, and Overheat, Drill Run and Extrasensory of some Pokémon fell short. Focus Blast and Thunder miss as often whoever uses them.",
+    summary: "Moves that did not deal the damage their power says: Freeze-Dry counted twice on Water types, Graveler's Rollout climbed to 480, and Overheat, Drill Run and Extrasensory of some Pokémon fell short. A move misses by dice as often whoever uses it (PB_SURE_THROWS: the ones that never do), and attacks that went past a foe standing still strike it.",
+    prelude: [fileOf('67-even-power', 'prelude.js')],
     edits: require('./67-even-power/edits'),
   },
   {

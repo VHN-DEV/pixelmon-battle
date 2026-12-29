@@ -59,6 +59,8 @@ const PB_DRAWN_TO = {
   'ironValiant:Psycho Cut': 165,
   'jolteonLC45:Pin Missile': 225,
   'jynx:Shadow Ball': 230,
+  'kingdraM8LA:Ice Beam': 175,
+  'kyogre:Ice Beam': 180,
   'ludicoloNM:Ice Beam': 235,
   'magmarAG:Fire Blast': 210,
   'magnezoneDW1:Thunderbolt': 200,

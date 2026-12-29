@@ -20,8 +20,22 @@ const CANNONS = [
   ['vanilluxe:Flash Cannon', 60, 130, 180, 240],
   ['hydreigonM8I:Flash Cannon', 60, 130, 180, 240],
 ];
-// Thunder that never misses, as its Pokémon has Compound Eyes
+// Moves that never miss by dice, and those that do so whoever uses them; Thunder not in rain, nor Galvantula's, which has Compound Eyes
+const SURE = [
+  ...['Air Slash', 'Crabhammer', 'Dragon Rush', 'Focus Blast', 'Gunk Shot', 'Hammer Arm', 'Hurricane', 'Hydro Pump', 'Leaf Storm'],
+  ...['Megahorn', 'Razor Shell', 'Rock Slide', 'Stone Edge', 'Toxic', 'Will-O-Wisp'],
+];
+const UNSURE = ['Charge Beam', 'Cross Chop', 'Thunder', 'Thunder Wave'];
 const SURE_THUNDER = ['galvantula:Thunder'];
+// [an attack that went past a foe standing still, how far away the foe is]
+const STRAIGHT = [
+  ['crobat:Air Slash', 45, 65, 90],
+  ['ironJugulis:Air Slash', 45, 65, 90],
+  ['alakazam:Shadow Ball', 45, 65, 90],
+  ['ironJugulis:Dark Pulse', 60, 110, 170],
+  ['rkMoves1127:Expanding Force', 60, 130, 210],
+  ['pheromosaJJ:Bug Buzz', 60, 110, 165],
+];
 const TOLERANCE = 0.05; // (each blow is rounded by itself)
 
 // Runs inside the page (sent as source text): the damage of each kind, and the power of each blow of Graveler's and Golem's Rollout.
@@ -45,8 +59,8 @@ function measureInPage(alike, cannons) {
   };
 }
 
-// Runs inside the page: which kinds of Focus Blast and Thunder strike though every throw of the dice fails, Thunder in rain as well.
-async function strikeInPage() {
+// Runs inside the page: which kinds of each move strike though every throw of the dice fails, and those of Thunder that do in rain.
+async function strikeInPage(names) {
   const { duel, play } = window,
     { INFO } = await import('/shared/roster.js');
   const kindsOf = (name) => [
@@ -55,16 +69,31 @@ async function strikeInPage() {
   const strikes = (id, weather) => {
     const set = duel('mew', id, { chance: false });
     if (weather) set.b.rk.weather = { kind: weather, until: set.b.tick + 1000 };
-    return play(set, set.moves[0]).damage > 0;
+    const { damage, status } = play(set, set.moves[0]);
+    return damage > 0 || !!status;
   };
   const tryAll = (name, weather) => {
     const all = kindsOf(name);
-    return { count: all.length, struck: all.filter((id) => strikes(id, weather)) };
+    return { all, struck: all.filter((id) => strikes(id, weather)) };
   };
-  return { focusBlast: tryAll('Focus Blast'), thunder: tryAll('Thunder'), thunderInRain: tryAll('Thunder', 'rain') };
+  return { kinds: Object.fromEntries(names.map((name) => [name, tryAll(name)])), thunderInRain: tryAll('Thunder', 'rain') };
 }
 
-test('a move misses by dice as often whoever uses it: Focus Blast never, Thunder except in rain', { timeout: 5 * 60_000 }, async (t) => {
+// Runs inside the page: the damage of each attack from each distance, each of the ways it can go (the throw that picks one: 0, .5, .999).
+function flyInPage(attacks) {
+  const { duel, play } = window;
+  return attacks.map(([id, ...distances]) =>
+    distances.map((apart) =>
+      [0, 0.5, 0.999].map((throwOfWay) => {
+        const set = duel('mew', id, { chance: false });
+        set.b.rng.next = () => throwOfWay;
+        return play(set, set.moves[0], { apart }).damage;
+      }),
+    ),
+  );
+}
+
+test('a move misses by dice as often whoever uses it, and never past a foe that stands still', { timeout: 5 * 60_000 }, async (t) => {
   const server = await startTestServer();
   t.after(() => server.stop());
   const chrome = await launchChrome();
@@ -72,11 +101,25 @@ test('a move misses by dice as often whoever uses it: Focus Blast never, Thunder
   const page = await chrome.newPage();
   await page.goto(`${server.url}/manifest.json`);
   await page.evaluate(`(${setUpDuels})(["mew"], ["slowbro"])`);
-  const { focusBlast, thunder, thunderInRain } = await page.evaluate(`(${strikeInPage})()`);
-  assert.ok(focusBlast.count > 10 && thunder.count > 10, `${focusBlast.count} and ${thunder.count} kinds`);
-  assert.strictEqual(focusBlast.struck.length, focusBlast.count, `Focus Blast that strikes: ${focusBlast.struck}`);
-  assert.deepStrictEqual(thunder.struck, SURE_THUNDER);
-  assert.strictEqual(thunderInRain.struck.length, thunderInRain.count, `Thunder that strikes in rain: ${thunderInRain.struck}`);
+  const { kinds, thunderInRain } = await page.evaluate(`(${strikeInPage})(${JSON.stringify([...SURE, ...UNSURE])})`);
+  for (const name of SURE) {
+    assert.ok(kinds[name].all.length > 1, `${name}: ${kinds[name].all}`);
+    assert.deepStrictEqual(kinds[name].struck, kinds[name].all, `the kinds of ${name} that strike`);
+  }
+  for (const name of UNSURE) {
+    assert.ok(kinds[name].all.length > 1, `${name}: ${kinds[name].all}`);
+    assert.deepStrictEqual(kinds[name].struck, name === 'Thunder' ? SURE_THUNDER : [], `the kinds of ${name} that never miss`);
+  }
+  assert.deepStrictEqual(thunderInRain.struck, thunderInRain.all, 'the kinds of Thunder that strike in rain');
+
+  const flights = await page.evaluate(`(${flyInPage})(${JSON.stringify(STRAIGHT)})`);
+  STRAIGHT.forEach(([id, ...distances], n) =>
+    distances.forEach((apart, i) =>
+      flights[n][i].forEach((damage, way) =>
+        assert.ok(damage > 100, `${id} from ${apart} px, way ${way + 1}: ${damage} (all: ${flights[n]})`),
+      ),
+    ),
+  );
   assert.deepStrictEqual(page.pageErrors, []);
 });
 
