@@ -20,6 +20,8 @@ const CANNONS = [
   ['vanilluxe:Flash Cannon', 60, 130, 180, 240],
   ['hydreigonM8I:Flash Cannon', 60, 130, 180, 240],
 ];
+// Thunder that never misses, as its Pokémon has Compound Eyes
+const SURE_THUNDER = ['galvantula:Thunder'];
 const TOLERANCE = 0.05; // (each blow is rounded by itself)
 
 // Runs inside the page (sent as source text): the damage of each kind, and the power of each blow of Graveler's and Golem's Rollout.
@@ -42,6 +44,41 @@ function measureInPage(alike, cannons) {
     rollouts: ['golemAG:Rollout', 'graveler:Rollout'].map((id) => use(id).powers),
   };
 }
+
+// Runs inside the page: which kinds of Focus Blast and Thunder strike though every throw of the dice fails, Thunder in rain as well.
+async function strikeInPage() {
+  const { duel, play } = window,
+    { INFO } = await import('/shared/roster.js');
+  const kindsOf = (name) => [
+    ...new Set(Object.values(INFO).flatMap(({ pool = [] }) => pool.filter((move) => move.name === name).map(({ id }) => id))),
+  ];
+  const strikes = (id, weather) => {
+    const set = duel('mew', id, { chance: false });
+    if (weather) set.b.rk.weather = { kind: weather, until: set.b.tick + 1000 };
+    return play(set, set.moves[0]).damage > 0;
+  };
+  const tryAll = (name, weather) => {
+    const all = kindsOf(name);
+    return { count: all.length, struck: all.filter((id) => strikes(id, weather)) };
+  };
+  return { focusBlast: tryAll('Focus Blast'), thunder: tryAll('Thunder'), thunderInRain: tryAll('Thunder', 'rain') };
+}
+
+test('a move misses by dice as often whoever uses it: Focus Blast never, Thunder except in rain', { timeout: 5 * 60_000 }, async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.stop());
+  const chrome = await launchChrome();
+  t.after(() => chrome.close());
+  const page = await chrome.newPage();
+  await page.goto(`${server.url}/manifest.json`);
+  await page.evaluate(`(${setUpDuels})(["mew"], ["slowbro"])`);
+  const { focusBlast, thunder, thunderInRain } = await page.evaluate(`(${strikeInPage})()`);
+  assert.ok(focusBlast.count > 10 && thunder.count > 10, `${focusBlast.count} and ${thunder.count} kinds`);
+  assert.strictEqual(focusBlast.struck.length, focusBlast.count, `Focus Blast that strikes: ${focusBlast.struck}`);
+  assert.deepStrictEqual(thunder.struck, SURE_THUNDER);
+  assert.strictEqual(thunderInRain.struck.length, thunderInRain.count, `Thunder that strikes in rain: ${thunderInRain.struck}`);
+  assert.deepStrictEqual(page.pageErrors, []);
+});
 
 test('moves deal the damage their power says', { timeout: 5 * 60_000 }, async (t) => {
   const server = await startTestServer();

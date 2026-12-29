@@ -13,7 +13,7 @@
 // - Rollout of Sandslash (release w3) climbed from 30 to 480, as Graveler's did (patch 67-even-power): now to 120, as Golem's.
 // - High Jump Kick of Hitmonlee, Aqua Tail and Mud Shot of Quagsire, Will-O-Wisp of Drifblim and all three looks of Whiscash (w3) missed
 //   by a throw of the dice, 5 to 20 % of the time, which no other kind of these moves does in a ranked battle. Hitmonlee's Mega Kick
-//   keeps its 75 %: there is no other kind of it, and moves that inaccurate do miss (Dragon Rush, Thunder, Focus Blast).
+//   keeps its 75 %: there is no other kind of it, and moves that inaccurate do miss (Dragon Rush, Thunder).
 // - Hippowdon's sand (w3) was plain white: its streams are asked for with their colours before how opaque they are and the time, and were
 //   drawn as if the colours came last.
 module.exports = [

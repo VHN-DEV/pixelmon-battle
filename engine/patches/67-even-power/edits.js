@@ -11,6 +11,11 @@
 // - Flash Cannon of Magnezone, Vanilluxe and Hydreigon strikes five times, a fifth each, at set moments; the first came before the beam
 //   had reached a foe far away, and was lost. The five now count from when the beam is on the foe, every 6 ticks, and every 5 on one so
 //   far away that the beam, 32 ticks long, would end before the fifth (Magnezone's does not reach that far).
+// - Focus Blast never missed by dice as most Pokémon have it, but 30 % of the time as Raichu, Alakazam, Typhlosion and a dozen more do,
+//   who threw it wide of their target. All throw it straight now, and one can still get out of its way: the accuracy throw is won, as it is
+//   by a Pokémon with No Guard.
+// - Thunder misses 30 % of the time, never in rain. Aurorus's (Regirock has it too) had no such throw: when it fails now, the spot marked
+//   on the ground, where the lightning will come down, is beside the target. Galvantula's never misses: it has Compound Eyes in the games.
 module.exports = [
   { find: 'p={...n,power:n.power*tr1(s)}', replace: 'p={...n,power:n.power*(a.rk?1:tr1(s))}' },
   { find: '{frac:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"', replace: '{frac:a.rk?1:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"' },
@@ -39,5 +44,12 @@ module.exports = [
     replace:
       'lucarioG:{"Flash Cannon":.32,"Extreme Speed":1.1},' +
       'charizardM8:{Overheat:.55},torkoal:{Overheat:.665},ironMoth:{Overheat:.685},skarmoryM8ST:{"Drill Run":.32},raikou:{Extrasensory:.34}};',
+  },
+  // (e: the move)
+  { find: '!(Ko(s)==="No Guard"||', replace: '!(e.name==="Focus Blast"||Ko(s)==="No Guard"||' },
+  // (h: the marked spot, s: the target; it is struck within 1.35 radii and a little)
+  {
+    find: 'm===c&&(h.locked=!0,h.x=s.x,h.y=s.y,',
+    replace: 'm===c&&(h.locked=!0,h.x=s.x,h.y=s.y,a.weather?.kind==="rain"||a.rng.chance(.7)||(h.x+=a.rng.sign()*(1.4*s.radius+20)),',
   },
 ];
