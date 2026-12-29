@@ -29,7 +29,7 @@ module.exports = [
   {
     find: '=>y[x]=g.mons[m]);let p=d.gimmick?.kind==="mega"&&V0e(d.mons,d.gimmick.mon)&&XGa(d.mons[d.gimmick.mon])?{mon:y[d.gimmick.mon],done:!1,want:!1}:null;return p&&(p.mon.spec=JGa(d.gimmick,p.mon.spec,d.mons[d.gimmick.mon])),{side:d.side,slots:d.slo',
     replace:
-      '=>y[x]=g.mons[m]);let p=pbOneBand(pbGimmicks(d).filter(m=>y[m.mon]&&XGa(d.mons[m.mon])).map(m=>{let v=y[m.mon],pbPlain=v.spec;v.spec=JGa(m,pbPlain,d.mons[m.mon]);return{mon:v,form:m.form,pbPlain,want:!1}}));return{side:d.side,slots:d.slo',
+      '=>y[x]=g.mons[m]);let p=pbOneBand(pbGimmicks(d).filter(m=>y[m.mon]&&XGa(d.mons[m.mon])).map(m=>{let v=y[m.mon],pbPlain=v.spec;v.spec=JGa(m,pbPlain,d.mons[m.mon]);return{mon:v,form:m.form,others:m.others,pbPlain,want:!1}}));return{side:d.side,slots:d.slo',
   },
   {
     find: 'oosing:!1,chooseLeft:0},d.megaUsed=!0;for(let p of d.mons)p!==y.gimmick?.mon&&(p.spec={...p.spec,mega:',
@@ -46,8 +46,14 @@ module.exports = [
   },
   {
     find: ',ji2 as battleKeys,',
-    replace: ',ji2 as battleKeys,pbChooseForm as chooseForm,',
+    replace: ',ji2 as battleKeys,pbChooseForm as chooseForm,pbFormScore as formScore,',
   },
+  // a bot turns its Pokémon: in singles, and in battles of places
+  {
+    find: '{t.megaDone=!0,e.ctl=Ui5(a,e,l);return}if(t.wantMove)',
+    replace: '{pbPickForm(a,i,l,o),t.megaDone=!0,e.ctl=Ui5(a,e,l);return}if(t.wantMove)',
+  },
+  { find: '{l.done=!0,e.ctl=Ui5(a,e,t);return}', replace: '{pbPickForm(a,l,t,t.opp),l.done=!0,e.ctl=Ui5(a,e,t);return}' },
   {
     find: 'filter(Boolean)}),e[l]=i;for(let d of[a,...t])',
     replace: 'filter(Boolean)}),pbSkinStones(l,o,a,nO),e[l]=i;for(let d of[a,...t])',

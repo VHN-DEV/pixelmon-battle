@@ -5,6 +5,7 @@
 //   - the bar flashes white, trembles, and swells and springs back, the harder the blow the more;
 //   - the HP lost shows as a number for a while (pbHpLost); blows close together (a beam) add up in one number;
 //   - its colour goes from green over yellow to red, and it throbs when little is left;
+//   - on the field, the number that leaps off who is hit is as large as the share of its HP the blow took (pbNumberSize);
 //   - when HP comes back, the bar rises in a sheen of light with sparkles over the part won back.
 //
 // All of it is drawn from what the fighter's HP was when the bar was last drawn, timed in the battle's frames: it changes nothing in the
@@ -45,6 +46,18 @@ function pbHpColour(share) {
   const [from, a] = stops[next - 1],
     [to, b] = stops[next];
   return pbHpMix(a, b, (share - from) / (to - from));
+}
+
+/** The letters of a number on the field, px: a blow's (style.of: the most HP who is hit has) by the share it took; others as the engine has them. */
+function pbNumberSize({ str, style: { big, of } }) {
+  if (!of) return big ? 46 : 34;
+  return Math.round(pbHpClamp(20 + 80 * Math.sqrt(parseFloat(str) / of), 26, 72)); // (a hundredth: 28, an eighth: 48, two fifths: 71)
+}
+
+/** ... and the room it takes: the engine sets the lines of two texts (h + h') / 2 apart, so that one of its status texts (38) over it is clear of it. */
+function pbNumberRoom(text) {
+  const size = pbNumberSize(text);
+  return { h: Math.max(30, 2 * size - 38), w: text.str.length * size };
 }
 
 /** What has happened to the fighter's HP since its bar was last drawn. */

@@ -23,7 +23,10 @@ module.exports = [
   },
   // When it may begin, the player's and the computer's (pbMegaWaits)
   { find: 'let e=s=>a.teams.some(t=>t.ctl&&t!==s);', replace: 'let e=s=>pbMegaWaits(a,s);' },
-  { find: '!a.teams.some(i=>i.ctl&&i!==e)){l.done=!0,e.ctl=', replace: '!pbMegaWaits(a,e)){l.done=!0,e.ctl=' },
+  {
+    find: '!a.teams.some(i=>i.ctl&&i!==e)){pbPickForm(a,l,t,t.opp),l.done=!0,e.ctl=',
+    replace: '!pbMegaWaits(a,e)){pbPickForm(a,l,t,t.opp),l.done=!0,e.ctl=',
+  },
   {
     // The camera's close-up (b.pbMegaShot): only the Pokémon has to stay in the frame while it Mega Evolves, its trainer comes in as
     // one who is acting (pbCameraExtras, patch 26). `megaing`: over at once when the sequence is cut short.

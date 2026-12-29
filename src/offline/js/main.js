@@ -29,7 +29,7 @@ import { withOriginMoves } from '/offline/js/origin-moves.js';
 import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
-import { formArt } from '/offline/js/form-art.js';
+import { STATS, formArt, formStats } from '/offline/js/form-art.js';
 import { eternamaxSpec, eternatusScene } from '/offline/js/scene-eternatus.js';
 import { hoopaScene } from '/offline/js/scene-hoopa.js';
 import { kyuremScene } from '/offline/js/scene-kyurem.js';
@@ -75,7 +75,6 @@ const usagePromise = fetch('/api/usage').then(r => r.json()).then(u => Object.fr
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
 const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
-const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 /** How well the bots fight: the highest of the engine's levels, 1 to 5. */
 const BOT_LEVEL = 5;
 // (Mega Garchomp Z, Mega Absol Z: the site's roster calls them just Mega)
@@ -163,13 +162,11 @@ const inSkin = (k, form) => {
 };
 // the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form?, others? } each, any number; others: the
 // further forms to pick from)
-const stoneList = mons => mons.flatMap((k, mon) => {
-  const [form, ...others] = stonesOf(k).map(s => inSkin(k, s.form));
-  return form == null ? [] : [{ kind: 'mega', mon, form, others }];
-});
-// a bot's: each member that has a stone holds one (of two or three, one at random), and one of them is to Gigantamax, a trainer's most (engine
-// patch 03); the engine's bot uses it (H51 megaAfter: sooner by level)
-const botStones = mons => { let band = false; return mons.flatMap((k, mon) => { const s = pick(stones(k).filter(s => !band || !WORN.has(s.form)), 1)[0]; band ||= WORN.has(s?.form); return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; }); };
+const asGimmick = ([form, ...others], mon) => (form == null ? [] : [{ kind: 'mega', mon, form, others }]);
+const stoneList = mons => mons.flatMap((k, mon) => asGimmick(stonesOf(k).map(s => inSkin(k, s.form)), mon));
+// a bot's: each member brings all it has, and turns into the one that does best on the foe before it then (engine patch 03 pbPickForm;
+// MEGA_SIG botPick), sooner by level (H51 megaAfter)
+const botStones = mons => mons.flatMap((k, mon) => asGimmick(stones(k).map(s => s.form), mon));
 // Form changes in battle, as in the anime: a member of one of these families switches between its forms at will (its moves change with
 // its form where form-moves.js says so, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
@@ -303,11 +300,11 @@ const SIGS = {
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
-const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick, forms: fm => (fm.done ? [] : fm.specs.map((_, i) => i).slice(1).sort((a, b) => (fm.labels[a] < fm.labels[b] ? -1 : 1))),
+const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick, botPick: powerUp, forms: fm => (fm.done ? [] : fm.specs.map((_, i) => i).slice(1).sort((a, b) => (fm.labels[a] < fm.labels[b] ? -1 : 1))),
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 // Zygarde's: only from its Complete Forme (POWER_CONSTRUCT), as in Legends: Z-A. ZYGARDE_MEGA: where its Mega form is among its specs
 const ZYGARDE_MEGA = FORM_OF.zygarde.length;
-const ZYGARDITE_SIG = { ...MEGA_SIG, pick: (b, f, fm) => (fm.done ? -1 : ZYGARDE_MEGA), forms: undefined };
+const ZYGARDITE_SIG = { ...MEGA_SIG, pick: (b, f, fm) => (fm.done ? -1 : ZYGARDE_MEGA), botPick: undefined, forms: undefined };
 // Rayquaza's needs no stone: Dragon Ascent among its four moves, as in the games (Omega Ruby / Alpha Sapphire)
 const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
   desc: 'Mega Evolution nhờ Dragon Ascent: Rayquaza không cần đá Mega, chỉ cần mang Dragon Ascent trong 4 chiêu là tiến hoá Mega Rayquaza trong trận, như trong game. Một lần mỗi trận.' };
@@ -1637,7 +1634,7 @@ function shift(b, f, fm) {
     : formScores(b, fm, h.o).map(v => -v);
   return sc.indexOf(Math.min(...sc));
 }
-// Ultra Burst (once), DNA Splicers: to the other form (not the first) with the best matchup on the foe
+// Ultra Burst (once), DNA Splicers, a bot's Mega Evolution: to the other form (not the first) with the best matchup on the foe
 function powerUp(b, f, fm) {
   const o = foeOf(b, f), sc = o ? formScores(b, fm, o) : fm.specs.map(() => 1);
   sc[0] = sc[fm.at] = -1;
@@ -1759,13 +1756,8 @@ function botSig(b, f, fm) {
   const to = (fm.sig.botPick || fm.sig.pick)(b, f, fm);
   if (to >= 0 && to !== fm.at) fm.want = to;
 }
-// each form's matchup on the foe o, as a trainer in the anime would see it: its best hit over the foe's best on it (type matchups, STAB,
-// attack over defense) and a little speed
-function formScores(b, fm, o) {
-  const hit = (ms, a, d) => Math.max(1, ...ms.filter(m => m.power > 0 && (m.cat === 'phys' || m.cat === 'spec')).map(m =>
-    m.power * b.typeEff(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * (m.cat === 'phys' ? a.base.atk / d.base.def : a.base.spa / d.base.spd)));
-  return fm.specs.map(s => hit(s.moves, s, o.spec) / Math.sqrt(hit(o.moves, o.spec, s)) * (s.base.spe / 100) ** .25);
-}
+// each form's matchup on the foe o (engine patch 03)
+function formScores(b, fm, o) { return fm.specs.map(spec => game.E.formScore(b, spec, o)); }
 // A bot's pick: the best matchup on the foe out, with a little luck; it changes when one form is clearly better. A look every 7 s at
 // level 1 … 3 s at 5
 function botForm(b, f, fm) {
@@ -1888,13 +1880,14 @@ function openCards(g, title, cols, cards) {
 }
 /** The forms one of yours can turn into now, a card each; a press beside them, ✕ or Esc: none of them. @param {Turn} turn  see turnHere */
 function openForms(g, { forms, isShiny }) {
+  const now = g.b.fighters[seatOf(g)].spec;
   // as many side by side as makes the cards the largest (#pick's own sum, main.css)
   const widthOf = cols => { const rows = Math.ceil(forms.length / cols); return Math.min(160, (innerWidth * .94 - (cols - 1) * 10) / cols, (innerHeight * .94 - 70 - (rows - 1) * 10) / (rows * 1.42)); };
   const cols = forms.reduce((best, _, i) => (widthOf(i + 1) >= widthOf(best) ? i + 1 : best), 1);
   const box = openCards(g, 'Chọn dạng', cols, forms.map(({ label, spec, isBest, take }, i) => {
     const card = el('button', 'pcard'), types = el('div', 'types');
     if (label.toLowerCase() !== spec.types.join()) types.append(...spec.types.map(typeChip));   // (not Arceus's, named after their type)
-    card.append(el('b', '', label), types, formArt(g.b.assets, spec, isShiny));
+    card.append(el('b', '', label), types, formArt(g.b.assets, spec, isShiny), formStats(spec, now));
     if (isBest) card.append(el('div', 'pstate', 'Gợi ý'));
     card.style.cssText = `--tc:${TC[spec.types[0]]};--d:${i * .03}s`; card.classList.toggle('best', !!isBest);
     card.onclick = () => { closePick(g); take(); };

@@ -1,5 +1,5 @@
 import { TC, addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
-import { formArt } from '/offline/js/form-art.js';
+import { formArt, formStats } from '/offline/js/form-art.js';
 import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, chooseForm, rankedKey, canAim, showAim, isShot, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -12,9 +12,13 @@ const savedT = (() => { try { const t = JSON.parse(localStorage.getItem('pbr.tea
 // species, as the online run sends them - and its bot level; everything else is the site's page)
 const demoT = (() => { try { return JSON.parse(sessionStorage.getItem('pbrdemo.royale') || 'null'); } catch { return null; } })();
 const mine = demoT?.mons?.slice(0, 3) || (Q.get('team')?.split(',') || savedT?.mons || ['charizard', 'snorlax', 'lapras']).filter(k => INFO[k]).slice(0, 3);
-// The Mega Stones: every one of the bots' that has one holds it, and yours do as the builder sends them (without it: as the bots). Those of
+// The Mega Stones, the Dynamax Band: every one of the bots' brings all it has (it turns into the one that does best on its foe: engine patch
+// 03 pbPickForm), and yours do as the builder sends them (without it: as the bots). Those of
 // the page's own Mega forms (main.js isPmdStone), which the engine does not know, are kept apart
-const stonesOf = mons => mons.flatMap((k, mon) => INFO[k].mega ? [{ kind: 'mega', mon }] : []), isOurStone = stone => !!stone.form?.startsWith('pmd:');
+const stonesOf = mons => mons.flatMap((k, mon) => {
+  const { mega, altMega, gmax } = INFO[k], [form, ...others] = [mega && '', altMega && 'alt', gmax && 'gmax'].filter(x => x != null && x !== false);
+  return form == null ? [] : [{ kind: 'mega', mon, form, others }];
+}), isOurStone = stone => !!stone.form?.startsWith('pmd:');
 const myStones = demoT?.gimmicks || stonesOf(mine), ourMegas = myStones.filter(isOurStone).map(stone => ({ ...stone, keys: [stone.form, ...stone.others || []].map(form => form.slice('pmd:'.length)), want: null, done: false }));   // (want: the key asked for)
 const T = window.__T = { start: performance.now() };   // (load timings, for the tests)
 // the island's drop map: a tap where to land within `secs` (else a town picked for you; ?auto=1: a town at once)
@@ -208,7 +212,7 @@ function openTray(forms) {
   $('formTray').replaceChildren(...forms.map(({ label, spec, take }) => {
     const bt = document.createElement('button'), name = document.createElement('b');
     name.textContent = label || spec.name; bt.title = spec.name; bt.setAttribute('aria-label', spec.name); bt.style.setProperty('--tc', TC[spec.types[0]]);
-    bt.append(formArt(b.assets, spec), name);
+    bt.append(formArt(b.assets, spec), name, formStats(spec, b.fighters[my.fi].spec, 1));
     onPress(bt, () => { closeTray(); take(); });
     return bt;
   }));

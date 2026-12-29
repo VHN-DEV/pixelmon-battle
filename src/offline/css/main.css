@@ -359,6 +359,10 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #pick.forms .pcard b { font: 800 clamp(9px, calc(var(--cw) * .11), 15px)/1.1 system-ui, 'Segoe UI', Roboto, sans-serif; white-space: normal; text-align: center; }
 #pick.forms .type { font-size: min(9px, calc(var(--cw) * .085)); }
 #pick.forms .pstate { color: var(--accent); }
+#pick .formstats { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+#pick .formstats:empty { display: none; }
+#pick .formstats i { padding: 2px 5px; border-radius: 99px; background: rgba(8,10,20,.72); color: #8dffa8; font: 800 min(10px, calc(var(--cw) * .072))/1.1 system-ui, 'Segoe UI', Roboto, sans-serif; white-space: nowrap; }
+#pick .formstats .less { color: #ff9d9d; }
 #pick.forms .best { border-color: var(--accent); }
 #pick#pick .pclose { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; clip-path: none; background: rgba(255,255,255,.14); color: #fff; font-size: 18px; box-shadow: none; }
 @keyframes pfade { from { opacity: 0; } }

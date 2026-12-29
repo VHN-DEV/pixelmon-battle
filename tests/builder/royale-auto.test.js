@@ -111,7 +111,7 @@ async function megaEvolveInPage(form) {
     const { frame } = battle;
     for (let i = 0; i < 20; i++) await pictureDrawn();
     if (battle.frame === frame) throw new Error('the battle waits for the row');
-    row.find((choice) => choice.textContent === form).click();
+    row.find((choice) => choice.querySelector('b').textContent === form).click();
   }
   let pictures = 0;
   while (!fighter().megaing && pictures++ < 120) await pictureDrawn();
@@ -120,7 +120,7 @@ async function megaEvolveInPage(form) {
   await pictureDrawn();
   return {
     ...asked,
-    row: row.map((choice) => choice.textContent),
+    row: row.map((choice) => choice.querySelector('b').textContent),
     isBegun,
     becomes: fighter().name,
     wordsAfter: button.textContent,

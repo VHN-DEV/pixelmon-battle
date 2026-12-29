@@ -91,3 +91,12 @@ test('green, then yellow, then red', () => {
   assert.strictEqual(colourAt(0.42), 'rgb(243,198,58)');
   assert.match(colourAt(0.25), /^rgb\(24[0-3],1\d\d,58\)$/);
 });
+
+test('the number of a blow is as large as the share of the HP it took; those of no blow keep their size', () => {
+  const { pbNumberSize } = vm.runInNewContext(`${fs.readFileSync(PRELUDE, 'utf8')}; ({ pbNumberSize })`),
+    size = (str, style) => pbNumberSize({ str, style });
+  const [scratch, blow, heavy, all] = ['15', '250', '800', '2000'].map((str) => size(str, { of: 2000 }));
+  assert.ok(scratch < blow && blow < heavy && heavy < all, [scratch, blow, heavy, all].join());
+  assert.ok(scratch >= 26 && all <= 72);
+  assert.deepStrictEqual([size('+300', { big: true }), size('40', {})], [46, 34]);
+});

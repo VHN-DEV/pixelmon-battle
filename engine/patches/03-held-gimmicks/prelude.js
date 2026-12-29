@@ -6,6 +6,7 @@
 // seat's gimmick is the one held by the Pokémon it has out (pbSeat). Kyogre and Groudon are not in roster.json, so not in the
 // engine's species table: they get an entry, with the engine's own kyogreP / groudonP as their "Mega", so they can Primal Revert.
 // A skin has the stones of the Pokémon it is a look of (pbSkinStones).
+// A bot's Pokémon with several forms turns into the one that does best on the foe it has before it then (pbPickForm).
 // Teams may bring any number of legends: the engine's check (a 600+ legend takes the team's gimmick and the others' Mega is
 // dropped) always allows them now. The engine calls these helpers where it builds sides and seats (edits.js).
 
@@ -40,7 +41,7 @@ const pbInHand = (list, mon) => !!list?.some((item) => item.mon === mon && item.
  * Battles of places: a trainer has one Dynamax Band, so once one of the team has Gigantamaxed, done is true for all that could. One that
  * faints before it does so (the engine calls that done too) leaves it to the others.
  * @param {Array<{ mon: object, form?: string, done: boolean }>} list  a trainer's gimmicks, mon: the fighter
- * @returns {object[]} the list
+ * @returns {object[]} the list; isBandGone: another of the team has Gigantamaxed
  */
 function pbOneBand(list) {
   let worn = false;
@@ -55,6 +56,7 @@ function pbOneBand(list) {
       },
       enumerable: true,
     });
+    Object.defineProperty(item, 'isBandGone', { get: () => worn });
   }
   return list;
 }
@@ -71,6 +73,50 @@ function pbChooseForm(item, mon, form) {
   mon.spec = { ...mon.spec, mega: form === 'gmax' ? gmaxForm : form === 'alt' ? megaAlt : mega, bond: form ? undefined : bond };
 }
 
+/** What its short time takes off a Gigantamax beside a Mega, which stays to the end of the battle: it shrinks back after three blows. */
+const PB_GIANT_SHARE = 0.85;
+
+/**
+ * How well a form does against a foe, as a trainer in the anime would see it: its best hit over the foe's best on it (type matchups, STAB,
+ * attack over defense) and a little speed.
+ * @param {object} battle
+ * @param {object} spec  the form's species entry, with its moves
+ * @param {object} foe  the fighter
+ * @returns {number} the higher the better, for comparing the forms of one Pokémon
+ */
+function pbFormScore(battle, spec, foe) {
+  const best = (moves, from, on) =>
+    Math.max(
+      1,
+      ...moves
+        .filter(({ power, cat }) => power > 0 && (cat === 'phys' || cat === 'spec'))
+        .map(
+          ({ power, type, cat }) =>
+            power *
+            battle.typeEff(type, on.types) *
+            (from.types.includes(type) ? 1.5 : 1) *
+            (cat === 'phys' ? from.base.atk / on.base.def : from.base.spa / on.base.spd),
+        ),
+    );
+  const score = (best(spec.moves, spec, foe.spec) / Math.sqrt(best(foe.moves, foe.spec, spec))) * (spec.base.spe / 100) ** 0.25;
+  return spec.rkGmax ? score * PB_GIANT_SHARE : score;
+}
+
+/** A bot's Pokémon is about to turn: into the one of its forms (pbGimmicks: form, others) that does best on `foe`. */
+function pbPickForm(battle, item, mon, foe) {
+  if (!item.others?.length || !foe) return;
+  const { mega, megaAlt, gmaxForm } = item.pbPlain,
+    keys = { '': mega, alt: megaAlt, gmax: item.isBandGone ? undefined : gmaxForm },
+    score = (form) => pbFormScore(battle, battle.speciesTable[keys[form]], foe),
+    forms = [item.form || '', ...item.others].filter((form) => battle.speciesTable[keys[form]]);
+  if (forms.length)
+    pbChooseForm(
+      item,
+      mon,
+      forms.reduce((best, form) => (score(form) > score(best) ? form : best)),
+    );
+}
+
 /**
  * Singles: turns a side's gimmick, megaDone and wantMega into those of the Pokémon it has out.
  * @param {object} side           the engine's side; gets `gimmicks`, and `gimmick` / `megaDone` / `wantMega` as accessors
@@ -84,6 +130,7 @@ function pbSide(side, list, monOut, isDown) {
     bandWorn = false, // one of them has Gigantamaxed: a trainer has one Dynamax Band, for one Pokémon a battle
     wantedBy = -1; // the Pokémon whose player asked to use its item, -1 none
   side.gimmicks = list;
+  for (const item of list) Object.defineProperty(item, 'isBandGone', { get: () => bandWorn, configurable: true }); // (the same list in the next battle)
   return Object.defineProperties(side, {
     gimmick: {
       get() {

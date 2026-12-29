@@ -1,5 +1,5 @@
-// The picture of a form a Pokémon can turn into, where the player picks one: on the cards of a battle (main.js openForms) and in Battle
-// Royale's small row of them (royale.js).
+// A form a Pokémon can turn into, where the player picks one, on the cards of a battle (main.js openForms) and in Battle Royale's small row
+// of them (royale.js): its picture, and what it makes stronger.
 
 const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -19,6 +19,23 @@ export function formArt(assets, spec, isShiny) {
   img.src = `/assets/cards/${isShiny ? 'shiny/' : ''}${spec.dex}.${spec.rkGmax ? 'png' : 'gif'}`;
   if (art !== img) { art.className = 'giant'; art.append(img); }
   return art;
+}
+
+export const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+/**
+ * What a form changes in the stats a Pokémon has now, the greatest gain first ("SpA +50"; of two alike the higher stat). A Gigantamax's are
+ * the same, but for half as much HP again.
+ * @param {{ base: Record<string, number>, rkGmax?: boolean }} spec  the form's
+ * @param {{ base: Record<string, number> }} now  the Pokémon's
+ * @param {number} [most]  how many to show
+ * @returns {HTMLElement} empty if it changes none
+ */
+export function formStats(spec, now, most = 6) {
+  const row = document.createElement('div'), gains = Object.entries(STATS).map(([stat, name]) => ({ name, by: spec.base[stat] - now.base[stat], to: spec.base[stat] })).filter(({ by }) => by).sort((a, b) => b.by - a.by || b.to - a.to);
+  const texts = spec.rkGmax ? ['HP +50%'] : gains.map(({ name, by }) => `${name} ${by > 0 ? '+' : '−'}${Math.abs(by)}`);
+  row.className = 'formstats';
+  row.append(...texts.slice(0, most).map(text => Object.assign(document.createElement('i'), { textContent: text, className: text.includes('−') ? 'less' : '' })));
+  return row;
 }
 
 /** An idle sheet of the engine's, its first row (facing you), cropped to the Pokémon and playing for as long as it is on the page. */

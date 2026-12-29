@@ -1,5 +1,5 @@
 // The round button that changes form, in headless Chrome: a Pokémon with several forms shows them on cards with their moving pictures
-// while the battle waits, and turns into the one picked; Esc closes them with nothing done.
+// and the stats they change, while the battle waits, and turns into the one picked; Esc closes them with nothing done.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -41,6 +41,7 @@ async function chooseInPage(format, name, form) {
   const box = (await open()).getBoundingClientRect(),
     cards = [...document.querySelectorAll('#pick .pcard')],
     names = cards.map((card) => card.querySelector('b').textContent),
+    stats = cards.map((card) => [...card.querySelectorAll('.formstats i')].map((i) => i.textContent).join(' ')),
     fit = cards.every((card) => {
       const r = card.getBoundingClientRect();
       return r.left >= 0 && r.right <= box.right && r.bottom <= box.bottom;
@@ -48,13 +49,13 @@ async function chooseInPage(format, name, form) {
   const { tick } = b;
   await new Promise((done) => setTimeout(done, 300));
   const waited = b.tick === tick,
-    drawn = cards.every((card) => card.querySelector('canvas') || card.querySelector('img')?.naturalWidth);
+    drawn = await until(() => cards.every((card) => card.querySelector('canvas') || card.querySelector('img')?.naturalWidth));
   cards[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   const closed = !$('pick') && mon.spec.dex === dexes[0];
   await open();
   [...document.querySelectorAll('#pick .pcard')].find((card) => card.querySelector('b').textContent === form).click();
   dexes.push(await until(() => mon.spec.dex !== dexes[0] && mon.spec.dex));
-  return { names, fit, drawn, waited, closed, dexes };
+  return { names, stats, fit, drawn, waited, closed, dexes };
 }
 
 test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 300_000 }, async () => {
@@ -80,7 +81,12 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
       assert.deepStrictEqual({ fit, drawn, waited, closed }, { fit: true, drawn: true, waited: true, closed: true });
     assert.deepStrictEqual([other.names, other.dexes], [CHARIZARD, ['0006', '0006y']]);
     assert.deepStrictEqual([band.names, band.dexes], [CHARIZARD, ['0006', '0006g']]);
+    assert.deepStrictEqual(other.stats, ['Atk +46 Def +33 SpA +21', 'SpA +50 SpD +30 Atk +20', 'HP +50%']);
     assert.strictEqual(plate.names.length, 17);
+    assert.ok(
+      plate.stats.every((text) => !text),
+      'only its type changes',
+    );
     assert.strictEqual(plate.dexes[0], '0493');
     assert.notStrictEqual(plate.dexes[1], '0493');
     assert.deepStrictEqual(fused.names, ['Black', 'White']);
