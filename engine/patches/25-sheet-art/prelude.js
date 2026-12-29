@@ -49,6 +49,8 @@ const PB_EXTRA_POSES = {
   '0359m': '0359ms', // Mega Absol
   '0359-0001': '0359ms', // Mega Absol out of the Adventure's species: the same art
   '0823': '0823s', // Corviknight: tools/sprites/corviknight-smash.js
+  '0282': '0282s', // Gardevoir: tools/sprites/gardevoir-smash.js
+  '0282m': '0282ms', // Mega Gardevoir
 };
 
 /**

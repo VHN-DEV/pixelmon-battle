@@ -1,6 +1,6 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
 // braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js,
-// gengar-smash.js, mawile-smash.js, absol-smash.js, corviknight-smash.js) beside the sprite they join:
+// gengar-smash.js, mawile-smash.js, absol-smash.js, corviknight-smash.js, gardevoir-smash.js) beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -28,7 +28,8 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Mawile's jaws, bigger than itself, swing out before it, behind it and over its head, and hide it as it hops.
 // Absol curls up into a ball as it rolls and turns over, and has won sitting up on a rock, Mega Absol sitting with its wings spread.
 // Corviknight stands upright, its wings shut, and spreads them wide; seen from its narrow front and back it turns on itself.
-const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6]; // prettier-ignore
+// Gardevoir stands in a long gown, seen from its narrow front and back as it turns, and leaps and floats, its feet as high as the third number.
+const SIZES = [0.7, 1.45], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.5, 13]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -94,6 +95,10 @@ const LOOKS = [
   ['shiny Mega Absol', '0359m', 'baked2/shiny/0359ms', SIZES_ABSOL],
   ['Corviknight', '0823', 'baked2/0823s', SIZES_CORVIKNIGHT],
   ['shiny Corviknight', '0823', 'baked2/shiny/0823s', SIZES_CORVIKNIGHT],
+  ['Gardevoir', '0282', 'baked2/0282s', SIZES_GARDEVOIR],
+  ['shiny Gardevoir', '0282', 'baked2/shiny/0282s', SIZES_GARDEVOIR],
+  ['Mega Gardevoir', '0282m', 'baked2/0282ms', SIZES_GARDEVOIR],
+  ['shiny Mega Gardevoir', '0282m', 'baked2/shiny/0282ms', SIZES_GARDEVOIR],
 ];
 
 /** The Idle of a look, baked: its colours, and in each row how many pixels it has. */
@@ -131,6 +136,7 @@ for (const [name, dex, folder, [least, most, highest = 11, lowest = -9]] of LOOK
           const ratio = body.length / idle.size[i], feet = ground - Math.max(...body.map(([, y]) => y));
           if (pose === 'ComeBack' && col === 0) continue; // Chandelure comes back out of a line of light
           if (/^(Burrow|FinSwim|BurstOut|RiseOut|Win)$/.test(pose) && dex.startsWith('0445') && ratio < least && ratio > 0) continue; // Garchomp half in the ground
+          if (/^(FadeOut|FadeIn|GownSpin)$/.test(pose) && dex === '0282' && ratio < least) continue; // Gardevoir is a white shape as it teleports, a blur as it spins
           if (/^(Shrinking|DrillUp)$/.test(pose) && dex === '0094' && ratio < least && ratio > 0) continue; // Gengar half in its shadow
           if (ratio < least || ratio > most || feet < lowest || feet > highest) off.push(`${pose}, row ${row}, frame ${col}: ${ratio.toFixed(2)} times Idle's pixels, feet ${feet.toFixed(1)} px up`);
         }
