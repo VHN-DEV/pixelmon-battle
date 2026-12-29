@@ -44,6 +44,10 @@ const PB_EXTRA_POSES = {
   '0094-0001': '0094ms', // Mega Gengar out of the Adventure's species: the same art
   '0303': '0303s', // Mawile: tools/sprites/mawile-smash.js
   '0303-0003': '0303-0003s', // Altcolor Mawile
+  '0359': '0359s', // Absol: tools/sprites/absol-smash.js
+  '0359-0004': '0359-0004s', // Alternate Absol
+  '0359m': '0359ms', // Mega Absol
+  '0359-0001': '0359ms', // Mega Absol out of the Adventure's species: the same art
 };
 
 /**

@@ -14,7 +14,7 @@
 // markers are: rh its foremost claw, head its mouth.
 //
 // Run from the repository root: node tools/sprites/garchomp-smash.js   (it writes all of the above again each time)
-const { bakedSprite, beside, buildPose, cutPose, pmdSprite, smashSheet, smearOf, trunk, writeLooks } = require('./smash-poses');
+const { bakedSprite, beside, buildPose, cutPose, drawSmall, pmdSprite, smashSheet, smearOf, trunk, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.72;
 /** How much a pixel of a line within the body counts as the frame is made smaller. */
@@ -179,7 +179,7 @@ function cutOut([x0, y0, w, h]) {
 
 /**
  * A frame PMD's size and in a look's colours, as a picture of its own with 1 px round it; its eyes there ([x, y]), and its foremost claw.
- * The line round it is taken off before it is made smaller, or it would be there in some places and not in others, and drawn after.
+ * (How it is made smaller: drawSmall.)
  */
 function drawing(frame, colours) {
   const [x0, y0, w, h] = frame.box, px = cutOut(frame.box), light = frame.lit ? LIT : UNLIT; // prettier-ignore
@@ -190,29 +190,10 @@ function drawing(frame, colours) {
     if (!to) throw new Error(`frame ${[x0, y0]}: the colour ${colour} is not in COLOURS`);
     return colours[Object.keys(COLOURS).find((key) => COLOURS[key] === to)] || to; // (an unlit fin is in the look's own colours)
   };
-  const isEdge = (x, y) => known(get(x, y)) === BLACK && AROUND.some(([dx, dy]) => !get(x + dx, y + dy));
+  const isEdge = (x, y) => get(x, y) && known(get(x, y)) === BLACK && AROUND.some(([dx, dy]) => !get(x + dx, y + dy));
   const to = (x, y) => (!get(x, y) || isEdge(x, y) ? null : blurred.has(`${x0 + x},${y0 + y}`) ? blurOf(known(get(x, y))) : known(get(x, y)));
-  const small = { w: Math.ceil(w * SCALE) + 2, h: Math.ceil(h * SCALE) + 2 }, data = new Uint8Array(small.w * small.h * 4);
-  const put = (x, y, colour) => data.set([...numbers(colour), 255], (y * small.w + x) * 4), covered = (cell, i) => Math.min((cell + 1) / SCALE, i + 1) - Math.max(cell / SCALE, i);
-  for (let y = 0; y < small.h - 2; y++)
-    for (let x = 0; x < small.w - 2; x++) {
-      const votes = new Map();
-      for (let v = Math.floor(y / SCALE); v < Math.min(h, (y + 1) / SCALE); v++)
-        for (let u = Math.floor(x / SCALE); u < Math.min(w, (x + 1) / SCALE); u++) {
-          const colour = to(u, v);
-          votes.set(colour, (votes.get(colour) || 0) + covered(x, u) * covered(y, v) * (colour === BLACK ? LINE_WEIGHT : 1));
-        }
-      const most = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (most) put(x + 1, y + 1, most);
-    }
-  // the line again, where the sheet has one: round the body, not round a smear
-  const isThere = (x, y) => x >= 0 && y >= 0 && x < small.w && y < small.h && data[(y * small.w + x) * 4 + 3], outline = [];
-  const hadLine = (x, y) => {
-    for (let v = Math.floor((y - 1.5) / SCALE); v < (y + 0.5) / SCALE; v++) for (let u = Math.floor((x - 1.5) / SCALE); u < (x + 0.5) / SCALE; u++) if (get(u, v) && isEdge(u, v)) return true; // prettier-ignore
-    return false;
-  };
-  for (let y = 0; y < small.h; y++) for (let x = 0; x < small.w; x++) if (!isThere(x, y) && AROUND.some(([dx, dy]) => isThere(x + dx, y + dy)) && hadLine(x, y)) outline.push([x, y]); // prettier-ignore
-  for (const [x, y] of outline) put(x, y, BLACK);
+  const own = drawSmall({ w, h, scale: SCALE, colourAt: to, isEdge, lineWeight: LINE_WEIGHT }), small = { w: own.width, h: own.height }, { data } = own;
+  const put = (x, y, colour) => data.set([...numbers(colour), 255], (y * small.w + x) * 4);
   // its eyes, which the shrinking may lose: a few yellow pixels, one of them darker
   const toSmall = (v) => Math.floor((v + 0.5) * SCALE) + 1, middle = (part) => [part.reduce((sum, i) => sum + (i % w), 0) / part.length, part.reduce((sum, i) => sum + Math.floor(i / w), 0) / part.length]; // prettier-ignore
   const yellow = parts(w, h, (i) => px[i] === '255,236,21' || px[i] === '197,148,16');
@@ -222,7 +203,7 @@ function drawing(frame, colours) {
   // its claws (or scythes): the largest white pieces above its legs
   const claws = parts(w, h, (i) => (px[i] === '244,244,244' || px[i] === '244,242,244') && !blurred.has(`${x0 + (i % w)},${y0 + Math.floor(i / w)}`)).filter((part) => part.length > 5 && middle(part)[1] < h * 0.78);
   const claw = claws.map((part) => part.map((i) => [i % w, Math.floor(i / w)]).sort((a, b) => b[0] - a[0])[0]).sort((a, b) => b[0] - a[0])[0];
-  return { img: { width: small.w, height: small.h, data }, eyes, claw: claw && { x: toSmall(claw[0]), y: toSmall(claw[1]) } };
+  return { img: own, eyes, claw: claw && { x: toSmall(claw[0]), y: toSmall(claw[1]) } };
 }
 
 /** What the game's Mega Garchomp has that the sheet's has not: a red face, before and under its eyes, and white teeth along its scythes. */

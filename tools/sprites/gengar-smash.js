@@ -12,7 +12,7 @@
 // slime, flames, lines) is left out: the engine draws it (gengar-smash-fx.js), where the markers are: head its mouth, rh its foremost hand.
 //
 // Run from the repository root: node tools/sprites/gengar-smash.js   (it writes all of the above again each time)
-const { bakedSprite, beside, buildPose, cutPose, smashSheet, trunk, writeLooks } = require('./smash-poses');
+const { bakedSprite, beside, buildPose, cutPose, drawSmall, smashSheet, trunk, writeLooks } = require('./smash-poses');
 
 const SCALE = 0.72;
 /** How much a pixel of a line within the body counts as the frame is made smaller. */
@@ -177,38 +177,14 @@ function cutOut([x0, y0, w, h], kept, isWhole) {
   return px.map((colour, i) => (own.has(i) ? colour : null));
 }
 
-/**
- * A frame PMD's size and in a look's colours, as a picture of its own with 1 px round it.
- * The line round it is taken off before it is made smaller, or it would be there in some places and not in others, and drawn after.
- */
+/** A frame PMD's size and in a look's colours, as a picture of its own with 1 px round it (drawSmall). */
 function drawing(frame, colours, scale) {
   const [x0, y0, w, h] = frame.box, kept = KEPT[frame.keeps] || {}, px = cutOut(frame.box, kept, colours === MEGA); // prettier-ignore
   const get = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? px[y * w + x] : null);
   const known = (colour) => kept[colour] || colours[colour];
   const isEdge = (x, y) => get(x, y) === BLACK && AROUND.some(([dx, dy]) => !get(x + dx, y + dy));
   const to = (x, y) => (!get(x, y) || isEdge(x, y) ? null : known(get(x, y)));
-  const small = { w: Math.ceil(w * scale) + 2, h: Math.ceil(h * scale) + 2 }, data = new Uint8Array(small.w * small.h * 4);
-  const put = (x, y, colour) => data.set([...numbers(colour), 255], (y * small.w + x) * 4), covered = (cell, i) => Math.min((cell + 1) / scale, i + 1) - Math.max(cell / scale, i);
-  for (let y = 0; y < small.h - 2; y++)
-    for (let x = 0; x < small.w - 2; x++) {
-      const votes = new Map();
-      for (let v = Math.floor(y / scale); v < Math.min(h, (y + 1) / scale); v++)
-        for (let u = Math.floor(x / scale); u < Math.min(w, (x + 1) / scale); u++) {
-          const colour = to(u, v);
-          votes.set(colour, (votes.get(colour) || 0) + covered(x, u) * covered(y, v) * (colour === BLACK ? LINE_WEIGHT : 1));
-        }
-      const most = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (most) put(x + 1, y + 1, most);
-    }
-  // the line again, where the sheet has one: round the body, not round its tongue or a shadow
-  const isThere = (x, y) => x >= 0 && y >= 0 && x < small.w && y < small.h && data[(y * small.w + x) * 4 + 3], outline = [];
-  const hadLine = (x, y) => {
-    for (let v = Math.floor((y - 1.5) / scale); v < (y + 0.5) / scale; v++) for (let u = Math.floor((x - 1.5) / scale); u < (x + 0.5) / scale; u++) if (get(u, v) && isEdge(u, v)) return true; // prettier-ignore
-    return false;
-  };
-  for (let y = 0; y < small.h; y++) for (let x = 0; x < small.w; x++) if (!isThere(x, y) && AROUND.some(([dx, dy]) => isThere(x + dx, y + dy)) && hadLine(x, y)) outline.push([x, y]); // prettier-ignore
-  for (const [x, y] of outline) put(x, y, BLACK);
-  return { width: small.w, height: small.h, data };
+  return drawSmall({ w, h, scale, colourAt: to, isEdge, lineWeight: LINE_WEIGHT });
 }
 
 /** The head's pixels, whose middle is its mouth: its teeth; or, its face turned away, the middle of its trunk's upper half. */

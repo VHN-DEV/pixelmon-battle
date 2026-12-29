@@ -15,6 +15,7 @@ const { markerGrid, shrink, writeJsonEntry } = require('./sheets');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUTLINE = [26, 16, 24];
+const LINE = '0,0,0'; // PMD's lines, within the outline
 const LIFT = 8; // how far above the ground a flying pose's foot line is
 const ROWS = ['Down', 'DownRight', 'Right', 'UpRight', 'Up', 'UpLeft', 'Left', 'DownLeft'];
 const FROM_BEHIND = new Set(['UpRight', 'Up', 'UpLeft']);
@@ -215,6 +216,38 @@ function beside({ durations, hit: blow }, count, hit) {
   return Array.from({ length: count }, (_, i) => (i <= hit ? Math.round((i * blow) / Math.max(1, hit)) : blow + Math.round(((i - hit) * (last - blow)) / (count - 1 - hit))));
 }
 
+/**
+ * A frame `scale` times its size (less than 1), as a picture of its own with 1 px round it. The line round it is left out as it is made
+ * smaller, or it would be there in some places and not in others, and drawn after, where the sheet has one.
+ * @param {{w: number, h: number, scale: number, colourAt: (x: number, y: number) => ?string, isEdge: (x: number, y: number) => boolean,
+ *          lineWeight: number}} frame
+ *   the colour ('r,g,b') a pixel of it is drawn in, or nothing (also where `isEdge`: that line's pixels); how much a pixel of a LINE
+ *   within it counts
+ */
+function drawSmall({ w, h, scale, colourAt, isEdge, lineWeight }) {
+  const small = { w: Math.ceil(w * scale) + 2, h: Math.ceil(h * scale) + 2 }, data = new Uint8Array(small.w * small.h * 4);
+  const put = (x, y, colour) => data.set([...colour.split(',').map(Number), 255], (y * small.w + x) * 4), covered = (cell, i) => Math.min((cell + 1) / scale, i + 1) - Math.max(cell / scale, i);
+  for (let y = 0; y < small.h - 2; y++)
+    for (let x = 0; x < small.w - 2; x++) {
+      const votes = new Map();
+      for (let v = Math.floor(y / scale); v < Math.min(h, (y + 1) / scale); v++)
+        for (let u = Math.floor(x / scale); u < Math.min(w, (x + 1) / scale); u++) {
+          const colour = colourAt(u, v);
+          votes.set(colour, (votes.get(colour) || 0) + covered(x, u) * covered(y, v) * (colour === LINE ? lineWeight : 1));
+        }
+      const most = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (most) put(x + 1, y + 1, most);
+    }
+  const isThere = (x, y) => x >= 0 && y >= 0 && x < small.w && y < small.h && data[(y * small.w + x) * 4 + 3], outline = [];
+  const hadLine = (x, y) => {
+    for (let v = Math.floor((y - 1.5) / scale); v < (y + 0.5) / scale; v++) for (let u = Math.floor((x - 1.5) / scale); u < (x + 0.5) / scale; u++) if (isEdge(u, v)) return true; // prettier-ignore
+    return false;
+  };
+  for (let y = 0; y < small.h; y++) for (let x = 0; x < small.w; x++) if (!isThere(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isThere(x + dx, y + dy)) && hadLine(x, y)) outline.push([x, y]); // prettier-ignore
+  for (const [x, y] of outline) put(x, y, LINE);
+  return { width: small.w, height: small.h, data };
+}
+
 /** The pixels ('x,y') of a frame that what a blow leaves in the air covers: of its colours (`smear`), and joined to the background through them. */
 function smearOf({ box: [x0, y0, w, h], smear = [] }, at, background) {
   const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]], found = new Set(), next = []; // prettier-ignore
@@ -253,4 +286,4 @@ function writeLooks(looks, table = 'public/adventure/anims.json') {
     writeJsonEntry(path.join(ROOT, table), dex, { ...species, anims: Object.fromEntries(built.map(({ name, w, h, durations, hit }) => [name, { w, h, durations, rush: null, hit, ret: null, file: `${name}-Anim.png` }])) });
 }
 
-module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, pmdSprite, bakedSprite, beside, smearOf, recolour, writeLooks };
+module.exports = { ROOT, OUTLINE, smashSheet, cutPose, trunk, buildPose, pmdSprite, bakedSprite, beside, drawSmall, smearOf, recolour, writeLooks };
