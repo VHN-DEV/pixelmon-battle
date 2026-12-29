@@ -216,3 +216,67 @@ function pbRqStrandFinInk(s, u, lit) {
   if (s > 7.2 && a < 1.3 + (s - 7.2) * 2) return a < 0.8 && s < 10 ? INK.mid : 0;
   return edge < 1.2 && u * lit > 0 ? INK.light : a < 1.2 && s < 6 ? INK.dark : INK.mid;
 }
+
+// ---------- the arms ----------
+
+/**
+ * Its arms as it waits and as it flies, in px from its collar, by direction from Down to Up: shoulder, elbow, wrist and tip of the middle claw.
+ * isNear: over its front, not under it; isOther: the other one of a pair seen from the front or behind, which swings the other way round.
+ */
+var PB_RQ_MEGA_ARMS = [
+  [
+    [{ joints: [[-6, -4], [-16, -3], [-20, 5], [-18, 12]] }, { joints: [[4, -4], [14, -3], [18, 5], [16, 12]], isOther: true }],
+    [{ joints: [[1, -5], [-8, -1], [-7, 8], [-3, 14]], isNear: true }],
+    [{ joints: [[4, 1], [0, 9], [7, 15], [13, 17]], isNear: true }, { joints: [[9, 2], [9, 7], [15, 9], [19, 9]] }],
+    [{ joints: [[9, -3], [10, 5], [16, 12], [21, 15]], isNear: true }],
+    [{ joints: [[-8, -10], [-16, -5], [-21, 2], [-21, 9]] }, { joints: [[6, -10], [14, -5], [19, 2], [19, 9]], isOther: true }],
+  ],
+  [
+    [{ joints: [[-7, 11], [-16, 7], [-25, 11], [-29, 17]] }, { joints: [[5, 11], [14, 7], [23, 11], [27, 17]], isOther: true }],
+    [{ joints: [[4, 2], [-4, 8], [-1, 17], [2, 23]], isNear: true }, { joints: [[10, -6], [17, -12], [30, -13], [37, -8]] }],
+    [{ joints: [[5, 2], [1, 10], [9, 16], [15, 18]], isNear: true }, { joints: [[10, 2], [9, 8], [16, 11], [21, 12]] }],
+    [{ joints: [[7, -3], [13, 4], [22, 1], [27, -3]], isNear: true }, { joints: [[0, -10], [-9, -15], [-9, -24], [-6, -29]] }],
+    [{ joints: [[-9, -7], [-17, -2], [-26, -6], [-30, -11]] }, { joints: [[5, -7], [13, -2], [22, -6], [26, -11]], isOther: true }],
+  ],
+];
+/** Radians each part of an arm swings round the joint before it, and how much later than the body's wave; `apart`: the second arm than the first. */
+var PB_RQ_SWINGS = [[0.13, 0.5], [0.17, 1.3], [0.2, 2.1]], PB_RQ_SWINGS_APART = 0.5;
+
+/** Its arms at one moment: as in PB_RQ_MEGA_ARMS, and `hand`: where the wrist is at rest. */
+function pbRqArms(row, frame, phase, waves) {
+  const flip = row > 4 ? -1 : 1;
+  return PB_RQ_MEGA_ARMS[frame ? 1 : 0][row > 4 ? 8 - row : row].map(({ joints, isNear, isOther }, i) => {
+    const now = [joints[0]];
+    let turn = 0;
+    PB_RQ_SWINGS.forEach(([by, late], part) => {
+      turn += (isOther ? -by : by) * waves * Math.sin(phase - late - i * PB_RQ_SWINGS_APART);
+      const [x, y] = now[part], dx = joints[part + 1][0] - joints[part][0], dy = joints[part + 1][1] - joints[part][1];
+      now.push([x + dx * Math.cos(turn) - dy * Math.sin(turn), y + dx * Math.sin(turn) + dy * Math.cos(turn)]);
+    });
+    return { isNear, hand: [joints[2][0] * flip, joints[2][1]], joints: now.map(([x, y]) => [x * flip, y]) };
+  });
+}
+
+/** Draws a long thin arm, a black line round it: put(x, y, ink). */
+function pbRqDrawArm([shoulder, elbow, wrist, claw], put) {
+  const INK = PB_RQ_INK, WIDE = 512, arm = new Map(), palm = [wrist[0] + (claw[0] - wrist[0]) * 0.4, wrist[1] + (claw[1] - wrist[1]) * 0.4];
+  const stroke = ([ax, ay], [bx, by], from, to, inkAt) => {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    for (let y = Math.floor(Math.min(ay, by) - 3); y <= Math.max(ay, by) + 3; y++)
+      for (let x = Math.floor(Math.min(ax, bx) - 3); x <= Math.max(ax, bx) + 3; x++) {
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), ox = x - ax - dx * t, oy = y - ay - dy * t, r = from + (to - from) * t;
+        if (ox * ox + oy * oy <= r * r) arm.set(y * WIDE + x, inkAt(t, ox * PB_RQ_LIGHT.x + oy * PB_RQ_LIGHT.y));
+      }
+  };
+  const skin = (t, lit) => (lit > 0.6 ? INK.light : lit > -0.8 ? INK.mid : INK.dark), white = (t) => (t > 0.75 ? INK.ice : INK.white);
+  for (const [cos, sin, long] of [[0.74, -0.67, 0.92], [0.74, 0.67, 0.92], [1, 0, 1]]) {
+    const dx = (claw[0] - palm[0]) * long, dy = (claw[1] - palm[1]) * long;
+    stroke(palm, [palm[0] + dx * cos - dy * sin, palm[1] + dx * sin + dy * cos], 0.75, 0.5, white);
+  }
+  stroke(shoulder, elbow, 1.4, 1.2, skin);
+  stroke(elbow, wrist, 1.3, 2, skin);
+  stroke(palm, palm, 2.4, 2.4, skin);
+  const at = (key) => [((key + WIDE / 2) & (WIDE - 1)) - WIDE / 2, Math.floor((key + WIDE / 2) / WIDE)];
+  for (const key of arm.keys()) for (const by of [1, -1, WIDE, -WIDE]) if (!arm.has(key + by)) put(...at(key + by), INK.line);
+  for (const [key, ink] of arm) put(...at(key), ink);
+}

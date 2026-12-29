@@ -654,4 +654,10 @@ module.exports = [
     prelude: ['prelude.js', 'body-looks.js', 'horn-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('86-absol-moves', file)),
     edits: [],
   },
+  {
+    name: '88-primal-markings',
+    summary: "The markings on Primal Groudon and Primal Kyogre light up while they use a move, brightest with Precipice Blades and Origin Pulse, with light round them.",
+    prelude: [fileOf('88-primal-markings', 'prelude.js')],
+    edits: require('./88-primal-markings/edits'),
+  },
 ];

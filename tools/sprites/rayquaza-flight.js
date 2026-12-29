@@ -8,8 +8,8 @@
 //          Adventure (src/adventure/ow.js, FLY_ANIM), with the rider's seat in each frame
 //
 // The front is the artists' own, cut out of Idle's coil and of the Attack and Shoot sheets' stretched poses; the body behind it is drawn by the
-// patch's body.js along the curves of its flight.js. The Mega form's front gets the feathers of its jaws and its long arms here (MEGA_LIMBS), and
-// two frames more: the sheet's last three have the places where a battle draws its strands on.
+// patch's body.js along the curves of its flight.js. The Mega form's front gets the feathers of its jaws here (MEGA_LIMBS) and has no
+// arms, a battle draws them live too; it has two frames more: the sheet's last three have the places where a battle draws its strands on.
 //
 //   normal 0384, Altcolor 0384-0002 and Mega 0384-0001 (Front only): assets/sprites/<dex>/<Anim>-Anim / -Offsets / -Shadow.png, AnimData.xml, the animation table
 //   shiny 0384 and 0384-0001: baked2/shiny/<dex>/<Anim>.png and its markers in baked2/shiny/<dex>.json
@@ -22,9 +22,9 @@ const { readPng, writePng } = require('./png');
 const { ROWS, blankSheet, readMarkers, markerGrid, bakeSheet, editJson, editJsonEntry, addToAnimData } = require('./sheets');
 
 const PATCH = path.resolve(__dirname, '..', '..', 'engine/patches/84-rayquaza-flight');
-const { PB_RQ_INK, PB_RQ_LIGHT, PB_RQ_FLIES, PB_RQ_LIFT, PB_RQ_VIEW, pbRqRoom, pbRqDrawBody, pbRqCurve, pbRqFrontAt, pbRqRowHeading } = new Function(
-  `${['body.js', 'flight.js'].map((file) => fs.readFileSync(path.join(PATCH, file), 'utf8')).join('\n')}
-  return { PB_RQ_INK, PB_RQ_LIGHT, PB_RQ_FLIES, PB_RQ_LIFT, PB_RQ_VIEW, pbRqRoom, pbRqDrawBody, pbRqCurve, pbRqFrontAt, pbRqRowHeading };`,
+const { PB_RQ_INK, PB_RQ_LIGHT, PB_RQ_FLIES, PB_RQ_LIFT, PB_RQ_VIEW, PB_RQ_MEGA_ARMS, pbRqRoom, pbRqDrawBody, pbRqCurve, pbRqFrontAt, pbRqRowHeading } = new Function(
+  `${['body.js', 'flight.js', 'mega.js'].map((file) => fs.readFileSync(path.join(PATCH, file), 'utf8')).join('\n')}
+  return { PB_RQ_INK, PB_RQ_LIGHT, PB_RQ_FLIES, PB_RQ_LIFT, PB_RQ_VIEW, PB_RQ_MEGA_ARMS, pbRqRoom, pbRqDrawBody, pbRqCurve, pbRqFrontAt, pbRqRowHeading };`,
 )();
 
 const PUBLIC = path.resolve(__dirname, '..', '..', 'public');
@@ -199,11 +199,10 @@ const MEGA_RAISED = {
 
 /**
  * What the front of the Mega form has in the anime and its sheets only hint at, drawn anew in px from its collar, by direction: along the rear of
- * each jaw a row of golden feathers, and long thin arms, bent at the elbow, with three white claws. drop: what
- * of the sheet makes room; feathers: `from` the corner where the jaw's strand begins `to` near the jaw's tip, their points on a bow through
- * `tips`, the longest first, `green` px of jaw before them; arms: shoulder, elbow, wrist, tip of the middle claw, `isNear`: over the rest, not
- * under it. With `middle` there is another of each on the other side of that x, and `mirror` is the box of a horn that is whole, for the
- * other. First comes the jaw on its own right, which seen from the side is the nearer one.
+ * each jaw a row of golden feathers. (Its long arms a battle draws live: PB_RQ_MEGA_ARMS.) drop: what of the sheet makes room for both;
+ * feathers: `from` the corner where the jaw's strand begins `to` near the jaw's tip, their points on a bow through `tips`, the longest first,
+ * `green` px of jaw before them. With `middle` there is another of each on the other side of that x, and `mirror` is the box of a horn that
+ * is whole, for the other. First comes the jaw on its own right, which seen from the side is the nearer one.
  */
 const isBeside = (x, y, middle, x0, y0, x1, y1) => isIn(Math.abs(x - middle), y, x0, y0, x1, y1);
 const MEGA_LIMBS_STRETCHED = [
@@ -212,7 +211,6 @@ const MEGA_LIMBS_STRETCHED = [
     drop: (x, y) => isBeside(x, y, -1, 6, 10, 30, 12) || isBeside(x, y, -1, 6, 13, 11, 13) || isBeside(x, y, -1, 6, 14, 10, 14) || isBeside(x, y, -1, 6, 15, 9, 15) || isBeside(x, y, -1, 13, 18, 30, 25) || isIn(x, y, 6, 13, 20, 19),
     mirror: [-30, 13, -8, 19],
     feathers: [{ from: [-13, 28], to: [-13, 43], tips: [[-25, 23], [-24, 35], [-17, 46]], count: 5 }],
-    arms: [{ joints: [[-7, 11], [-16, 7], [-25, 11], [-29, 17]] }],
   },
   {
     drop: (x, y) => (y >= 4 && x <= 4) || (y >= 6 && x <= 8) || isIn(x, y, 16, 8, 21, 12),
@@ -220,23 +218,19 @@ const MEGA_LIMBS_STRETCHED = [
       { from: [21, 11], to: [32, 22], tips: [[11, 9], [13, 23], [27, 26]], count: 5 },
       { from: [43, 11], to: [45, 17], tips: [[50, 5], [52, 11], [49, 18]], count: 4 },
     ],
-    arms: [{ joints: [[4, 2], [-4, 8], [-1, 17], [2, 23]], isNear: true }, { joints: [[10, -6], [17, -12], [30, -13], [37, -8]] }],
   },
   {
     drop: (x, y) => y >= 4 && x <= 22,
     feathers: [{ from: [28, 3], to: [42, 6], tips: [[18, 6], [26, 15], [38, 11]], count: 5 }],
-    arms: [{ joints: [[5, 2], [1, 10], [9, 16], [15, 18]], isNear: true }, { joints: [[10, 2], [9, 8], [16, 11], [21, 12]] }],
   },
   {
     drop: (x, y) => (y >= -2 && x >= 7) || (y >= -5 && x >= 17) || (y >= -12 && x >= 20),
     feathers: [{ from: [17, -17], to: [32, -18], tips: [[11, -9], [21, -5], [34, -11]], count: 5 }],
-    arms: [{ joints: [[7, -3], [13, 4], [22, 1], [27, -3]], isNear: true }, { joints: [[0, -10], [-9, -15], [-9, -24], [-6, -29]] }],
   },
   {
     middle: -2,
     drop: (x, y) => isBeside(x, y, -2, 7, -13, 30, -4) || isBeside(x, y, -2, 8, -3, 30, 3),
     feathers: [{ from: [8, -19], to: [11, -27], tips: [[16, -13], [22, -18], [20, -28]], count: 4 }],
-    arms: [{ joints: [[-9, -7], [-17, -2], [-26, -6], [-30, -11]] }],
   },
 ];
 const MEGA_LIMBS = {
@@ -265,7 +259,6 @@ const MEGA_LIMBS = {
       middle: -1,
       drop: (x, y) => isBeside(x, y, -1, 9, -4, 30, 4) || isIn(x, y, 5, -2, 8, 1),
       feathers: [{ from: [-15, -20], to: [-16, -8], tips: [[-28, -25], [-28, -13], [-19, -4]], count: 5 }],
-      arms: [{ joints: [[-6, -4], [-16, -3], [-20, 5], [-18, 12]] }],
     },
     {
       drop: (x, y) => (x <= 0 && y >= -6) || (x <= 1 && y >= -3) || isIn(x, y, 5, 16, 9, 18),
@@ -273,23 +266,19 @@ const MEGA_LIMBS = {
         { from: [13, 10], to: [21, 20], tips: [[3, 7], [4, 21], [17, 25]], count: 5 },
         { from: [34, 12], to: [35, 20], tips: [[41, 6], [43, 13], [40, 21]], count: 4 },
       ],
-      arms: [{ joints: [[1, -5], [-8, -1], [-7, 8], [-3, 14]], isNear: true }],
     },
     {
       drop: (x, y) => (y >= 1 && x <= 5) || (y >= 5 && x <= 12),
       feathers: [{ from: [23, 11], to: [31, 19], tips: [[13, 11], [16, 23], [27, 24]], count: 5 }],
-      arms: [{ joints: [[4, 1], [0, 9], [7, 15], [13, 17]], isNear: true }, { joints: [[9, 2], [9, 7], [15, 9], [19, 9]] }],
     },
     {
       drop: (x, y) => y >= -1 && x >= 5 && x <= 20,
       feathers: [{ from: [24, 1], to: [34, 5], tips: [[16, 6], [22, 15], [33, 12]], count: 5 }],
-      arms: [{ joints: [[9, -3], [10, 5], [16, 12], [21, 15]], isNear: true }],
     },
     {
       middle: -1,
       drop: (x, y) => isBeside(x, y, -1, 8, -14, 30, 3),
       feathers: [{ from: [7, -20], to: [7, -11], tips: [[22, -21], [22, -12], [13, -7]], count: 4, green: 4 }],
-      arms: [{ joints: [[-8, -10], [-16, -5], [-21, 2], [-21, 9]] }],
     },
   ],
 };
@@ -386,32 +375,10 @@ function drawFeathers(pixels, { from, to, tips: [first, bow, last], count, green
     }
 }
 
-/** A long thin arm: its pixels and the line round them. */
-function drawArm([shoulder, elbow, wrist, claw]) {
-  const { dark, mid, light, white, ice } = PB_RQ_INK, arm = new Map(), palm = between(wrist, claw, 0.4);
-  const stroke = (a, b, ra, rb, inkAt) => {
-    for (let y = Math.floor(Math.min(a[1], b[1]) - 4); y <= Math.max(a[1], b[1]) + 4; y++)
-      for (let x = Math.floor(Math.min(a[0], b[0]) - 4); x <= Math.max(a[0], b[0]) + 4; x++) {
-        const at = besideStretch(x, y, a, b);
-        if (at.off <= ra + (rb - ra) * at.t) arm.set(`${x},${y}`, inkAt(at));
-      }
-  };
-  const skin = ({ lit }) => (lit > 0.6 ? light : lit > -0.8 ? mid : dark);
-  for (const turn of [-42, 42, 0]) stroke(palm, turnAbout(turn ? between(palm, claw, 0.92) : claw, palm, turn), 0.75, 0.5, ({ t }) => (t > 0.75 ? ice : white));
-  stroke(shoulder, elbow, 1.4, 1.2, skin);
-  stroke(elbow, wrist, 1.3, 2, skin);
-  stroke(palm, palm, 2.4, 2.4, skin);
-  outline(arm);
-  return arm;
-}
-
-/** Gives a front its feathers and arms; returns where the strands of its jaws begin and where its hands are. */
-function addLimbs(pixels, { middle, drop, mirror, feathers, arms }) {
+/** Gives a front its feathers, takes its arms; returns where the strands of its jaws begin. */
+function addFeathers(pixels, { middle, drop, mirror, feathers }) {
   const other = ([x, y]) => [2 * middle - x, y];
-  if (middle !== undefined) {
-    feathers = [...feathers, ...feathers.map((row) => ({ ...row, from: other(row.from), to: other(row.to), tips: row.tips.map(other) }))];
-    arms = [...arms, ...arms.map(({ joints }) => ({ joints: joints.map(other) }))];
-  }
+  if (middle !== undefined) feathers = [...feathers, ...feathers.map((row) => ({ ...row, from: other(row.from), to: other(row.to), tips: row.tips.map(other) }))];
   for (const [key, ink] of [...pixels]) if (isGolden(ink) || drop(...key.split(',').map(Number))) pixels.delete(key);
   if (mirror) for (const [key, ink] of [...pixels]) if (isIn(...key.split(',').map(Number), ...mirror)) pixels.set(other(key.split(',').map(Number)).join(), ink);
   for (const [key, ink] of [...pixels]) { // the lines round what is gone
@@ -419,9 +386,7 @@ function addLimbs(pixels, { middle, drop, mirror, feathers, arms }) {
     if (ink === PB_RQ_INK.line && !BESIDE.some(([dx, dy]) => (pixels.get(`${x + dx},${y + dy}`) || 1) !== PB_RQ_INK.line)) pixels.delete(key);
   }
   for (const row of feathers) drawFeathers(pixels, row);
-  outline(pixels);
-  for (const { joints, isNear } of arms) for (const [key, ink] of drawArm(joints)) if (isNear || !pixels.has(key)) pixels.set(key, ink);
-  return { jaws: feathers.map(({ from }) => from), hands: arms.map(({ joints }) => joints[2]) };
+  return feathers.map(({ from }) => from);
 }
 
 /** One direction's front part: its pixels [x, y, ink] from where the body leaves it, the sheet's own marks of it (hands, head...), and its roots. */
@@ -440,8 +405,8 @@ function frontPart(source, row) {
   const front = new Map([...pixels].map(([key, ink]) => [fromCollar(key.split(',')).join(), ink]));
   for (const name in marks) marks[name] = fromCollar(marks[name]);
   roots = roots.map(fromCollar);
-  if (source.limbs) {
-    const { jaws: [right, left], hands } = addLimbs(front, source.limbs[row]), names = ['lh', 'rh'], heading = pbRqRowHeading(row);
+  if (source.arms) {
+    const [right, left] = addFeathers(front, source.limbs[row]), hands = source.arms[row].map(({ joints }) => joints[2]), names = ['lh', 'rh'], heading = pbRqRowHeading(row);
     roots.push(left || [right[0] + Math.round(7 * Math.sin(heading)), right[1] - Math.round(7 * PB_RQ_VIEW.flat * Math.cos(heading))], right); // (the farther jaw hides behind the nearer)
     const apart = (name, hand) => (hands[hand] ? Math.hypot(marks[name][0] - hands[hand][0], marks[name][1] - hands[hand][1]) : 0);
     if (apart('lh', 0) + apart('rh', 1) > apart('rh', 0) + apart('lh', 1)) names.reverse(); // (which hand the sheets call the left one differs)
@@ -469,9 +434,9 @@ const fronts = (source) =>
 const ROOM = 256; // the picture a frame is drawn in, before it is cut to the size all frames need
 const FRONTS = [fronts(RAISED), fronts(STRETCHED), fronts(BREATHING)];
 const MEGA_FRONTS = [
-  fronts({ ...MEGA_RAISED, limbs: MEGA_LIMBS.raised }),
-  fronts({ ...MEGA_STRETCHED, limbs: MEGA_LIMBS.stretched }),
-  fronts({ ...MEGA_BREATHING, limbs: MEGA_LIMBS.breathing }),
+  fronts({ ...MEGA_RAISED, limbs: MEGA_LIMBS.raised, arms: PB_RQ_MEGA_ARMS[0] }),
+  fronts({ ...MEGA_STRETCHED, limbs: MEGA_LIMBS.stretched, arms: PB_RQ_MEGA_ARMS[1] }),
+  fronts({ ...MEGA_BREATHING, limbs: MEGA_LIMBS.breathing, arms: PB_RQ_MEGA_ARMS[1] }),
 ];
 
 /** One moment of its flight: its inks (ROOM x ROOM, the body's middle at the centre), its marks and where a rider sits. */

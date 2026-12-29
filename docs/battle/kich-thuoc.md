@@ -101,6 +101,19 @@ Con cái và các màu khác theo cùng số, riêng Camerupt đổi màu là 2,
 | Furret | 1,0 m | 0,8 m | 1 → 0,8 |
 | Dragapult | 3,0 m | 2,4 m | 3 → 2,4 |
 
+**Bộ ba thời tiết (29/12/2026).** Từ khi Rayquaza duỗi thân ra lúc bay, Groudon và Kyogre trông nhỏ đi bên cạnh nó: 9 m và 13 m đặt cho chúng là chiều cao ở hướng cao nhất, nhìn ngang Groudon chỉ còn 7,8 m, dạng nguyên thủy 11,2 m. Cột anime là số ước lượng của một người hâm mộ ([bài trên X](https://x.com/Godzill60740717/status/1814718966537060538), chỉ đọc được qua máy tìm kiếm), không phải số chính thức.
+
+| Pokémon | Đo thế nào | Trước khi sửa | Anime | Hiện tại |
+| --- | --- | --- | --- | --- |
+| Groudon | cao, nhìn ngang | 7,8 m | 9,1 m | 9,1 m |
+| Kyogre | dài | 9,4 m | 13,7 m | 12 m |
+| Rayquaza | dài, lúc duỗi thân | 20,7 m | 15,2 m | 20,7 m |
+| Groudon nguyên thủy | cao, nhìn ngang | 11,2 m | 13 m | 13,1 m |
+| Kyogre nguyên thủy | dài | 13,6 m | 18,2 m | 16,7 m |
+| Mega Rayquaza | dài, không tính râu và dải đuôi | 24 m | 19,8 m | 24 m |
+
+Kyogre chưa đủ dài vì hình của nó có vây rất rộng, dài thêm nữa thì vây rộng quá. Rayquaza giữ nguyên: dài gấp đôi chiều cao Groudon, đúng tỉ lệ Pokédex (7 m và 3,5 m).
+
 Số khác nhau nhưng không phải lỗi:
 
 - Hoa xoè ngang, thấp nhưng rộng: Glimmet, Glimmora.

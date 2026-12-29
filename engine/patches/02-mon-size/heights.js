@@ -1907,12 +1907,14 @@ var PB_SIZE = {
 // their beams still meet its own (bigger, the mouth reaches past it). A species missing here is the size its Pokédex gives, as the
 // anime mostly draws it. Each comment is the height reached.
 var PB_ANIME_SCALE = {
-  // the weather trio (AG; the Primal forms in the ORAS Mega special)
-  382: 9 / 3.2, // Kyogre 9 m (its 4.5 m length: ~13 m)
-  '0382-0001': 13 / 7, // Primal Kyogre 13 m
-  '0382p': 13 / 9.8, // (the engine's own Primal Kyogre)
-  383: 9 / 3.5, // Groudon 9 m, Primal Groudon 12.9 m
-  384: 10 / 7, // Rayquaza 10 m, Mega Rayquaza 12 m
+  // the weather trio (AG; the Primal forms in the ORAS Mega special), by what is seen of them from the side: there Groudon stands 9.1 m
+  // tall, its Primal form 13 m; Kyogre is 13.7 m long and 18.2 m; Rayquaza, stretched out, 15.2 m and 19.8 m (a fan's estimates). Kyogre a
+  // bit shorter here, as its fins are wide on its sprite; Rayquaza as long beside Groudon as the Pokédex has it, twice Groudon's height.
+  382: 11.5 / 3.2, // Kyogre 12 m long
+  '0382-0001': 16 / 7, // Primal Kyogre 16.7 m long
+  '0382p': 16 / 9.8, // (the engine's own Primal Kyogre)
+  383: 10.5 / 3.5, // Groudon 9.1 m tall, Primal Groudon 13.1 m
+  384: 10 / 7, // Rayquaza 20.7 m long, Mega Rayquaza 24 m, its ribbons and strands not counted
   '0384m': 12 / 10.8, // (the engine's own Mega Rayquaza)
   // the creation trio and Arceus (films 10 to 12): 10 m; the Origin forms 12 m
   483: 10 / 5.4, // Dialga

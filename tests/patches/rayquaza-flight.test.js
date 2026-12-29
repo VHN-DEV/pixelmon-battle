@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const E = new Function(
   `${['body.js', 'flight.js', 'mega.js'].map((file) => read(`engine/patches/84-rayquaza-flight/${file}`)).join(';')};
-  return { PB_RQ_COILS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading };`,
+  return { PB_RQ_COILS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading, pbRqArms };`,
 )();
 const SHEETS = [
   JSON.parse(read('public/assets/sprites/anims.json'))['0384'].anims,
@@ -142,6 +142,23 @@ test('Mega Rayquaza has a body and strands of its own, that begin at its horns a
       const [left, top, right, bottom] = E.pbRqDrawStrands(room, body, roots, curve, () => heading, () => 1, 1, 1);
       assert.ok(room.inks.filter(Boolean).length > before + 250);
       room.inks.forEach((ink, i) => ink && assert.ok(i % size >= left && i % size <= right && i / size >= top && i / size < bottom + 1, 'all of it is inside what it says it drew in'));
+    }
+});
+
+test("Mega Rayquaza's arms sway with its body from the shoulders, and its hands' marks go with them", () => {
+  const { offs, shad } = JSON.parse(read('public/baked2/shiny/0384-0001.json')).Front, quarter = Math.PI / 2;
+  for (let row = 0; row < 8; row++)
+    for (const frame of [0, 1, 2]) {
+      const beats = [0, 1, 2, 3].map((i) => E.pbRqArms(row, frame, i * quarter, 1)), calm = [0, 1, 2, 3].map((i) => E.pbRqArms(row, frame, i * quarter, 0));
+      beats[0].forEach(({ hand }, arm) => {
+        const swayOf = (moments, joint) => Math.max(...moments.map((arms) => Math.hypot(arms[arm].joints[joint][0] - moments[0][arm].joints[joint][0], arms[arm].joints[joint][1] - moments[0][arm].joints[joint][1])));
+        const name = `row ${row}, frame ${frame}, arm ${arm}`;
+        assert.equal(swayOf(beats, 0), 0, name);
+        assert.ok(swayOf(beats, 2) > 1.5 && swayOf(beats, 2) < 9, `${name}: its wrist sways ${swayOf(beats, 2)} px`);
+        assert.equal(swayOf(calm, 3), 0, name);
+        const { centroid } = shad[row][frame];
+        assert.ok(['lh', 'rh'].some((side) => Math.hypot(offs[row][frame][side].x - centroid.x - hand[0], offs[row][frame][side].y - centroid.y - hand[1]) < 1), `${name}: a mark for its hand`);
+      });
     }
 });
 

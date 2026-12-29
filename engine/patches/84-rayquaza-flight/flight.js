@@ -3,7 +3,7 @@
 // hanging below, swaying. Its sheets have it coiled up in a lump instead whenever it is between two blows, and stiff as it breathes fire or
 // a beam. There a battle draws it so:
 //   front  head, neck, collar and arms are the artists' own, from the sheet Front (tools/sprites/rayquaza-flight.js cuts them out, and draws
-//          the Mega form's arms and the feathers of its jaws);
+//          the feathers of the Mega form's jaws; its arms are drawn live, mega.js);
 //   body   drawn live (body.js) along a curve that follows what the head did a moment before, so that it swings round behind as it turns.
 // The other poses where the artists stretched it (a blow, a cry) stay theirs.
 
@@ -170,6 +170,7 @@ function pbRqPast({ past }, s) {
   const at = Math.max(0, s) / PB_RQ_RUNS, i = Math.floor(at), [a, b] = [past[i], past[i + 1]];
   return [a[0] + (b[0] - a[0]) * (at - i), a[1] + (b[1] - a[1]) * (at - i)];
 }
+const pbRqWaves = (calm) => 1 - 0.85 * calm; // how high they go
 const pbRqFrontNow = (f, row) => {
   const { past: [[heading, m]], phase, breath, isOpen } = f.pbRq;
   return pbRqFrontAt(row, heading, m, phase, breath, isOpen, pbRqForm(f));
@@ -179,10 +180,13 @@ const pbRqFrontNow = (f, row) => {
 function pbRqMark(f, name) {
   const { Front } = f.sp.anims;
   if (!Front || !f.pbRq || pbRqRow(f) === null) return null;
-  const { row } = f.pbRq;
+  const { row, phase, calm } = f.pbRq;
   const { frame, place } = pbRqFrontNow(f, row), mark = Front.offs[row][frame][name], { centroid } = Front.shad[row][frame];
   if (!mark) return null;
-  const [x, y] = place(mark.x - centroid.x, mark.y - centroid.y);
+  let at = [mark.x - centroid.x, mark.y - centroid.y];
+  // (a hand of the Mega form's: where that arm has swung to)
+  if (name !== 'head' && pbRqForm(f).strands) at = pbRqArms(row, frame, phase, pbRqWaves(calm)).find(({ hand }) => Math.hypot(hand[0] - at[0], hand[1] - at[1]) < 1)?.joints[2] || at;
+  const [x, y] = place(...at);
   return { x: f.x + x * f.sx * f.scale, y: f.y - f.z + (y - PB_RQ_LIFT) * f.sy * f.scale };
 }
 
@@ -220,24 +224,33 @@ var pbRqWork = null; // the room all of them are drawn in, one after another
 function pbRqRender(f, now, row) {
   const R = PB_RQ_ROOM, { room, image, colours } = (pbRqWork ||= (() => { const image = new ImageData(PB_RQ_ROOM, PB_RQ_ROOM); return { room: pbRqRoom(PB_RQ_ROOM, PB_RQ_ROOM), image, colours: new Uint32Array(image.data.buffer) }; })());
   const form = pbRqForm(f), { fronts, palette } = pbRqFronts(f.sp.anims.Front), { frame, cx, cy, place } = pbRqFrontNow(f, row), collar = now.past[0][0] + pbRqTurn(now.past[0][0], pbRqRowHeading(row));
-  const headingAt = (s) => collar + (pbRqPast(now, s)[0] - collar) * pbRqEase(s, -4, 16), flyingAt = (s) => pbRqPast(now, s)[1], waves = 1 - 0.85 * now.calm;
+  const headingAt = (s) => collar + (pbRqPast(now, s)[0] - collar) * pbRqEase(s, -4, 16), flyingAt = (s) => pbRqPast(now, s)[1], waves = pbRqWaves(now.calm);
   const curve = pbRqCurve(R / 2 + cx, R / 2 + cy, headingAt, flyingAt, now.phase, waves, form);
   room.inks.fill(0);
   colours.fill(0);
   let box = pbRqDrawBody(room, curve, form);
   if (form.strands) box = pbRqDrawStrands(room, box, pbRqRoots(f.sp.anims.Front, row, frame, place), curve, headingAt, flyingAt, now.phase, waves, now.flow);
   let [left, top, right, bottom] = box;
+  const show = (dx, dy, colour, ink = 0) => {
+    const x = R / 2 + dx, y = R / 2 + dy;
+    colours[y * R + x] = colour, room.inks[y * R + x] = ink;
+    left = Math.min(left, x), right = Math.max(right, x), top = Math.min(top, y), bottom = Math.max(bottom, y);
+  };
   const glow = now.glow < 0.03 ? 0 : now.glow, shining = form.strands && palette.map((colour, ink) => pbRqBlend(palette[PB_RQ_DULL[ink] || ink], colour, glow));
   for (let y = top; y <= bottom; y++)
     for (let x = left; x <= right; x++) {
       const ink = room.inks[y * R + x];
       if (ink) colours[y * R + x] = (ink & PB_RQ_GLOWS ? shining : palette)[ink & 31];
     }
+  const arms = form.strands ? pbRqArms(row, frame, now.phase, waves) : [], drawArms = (near) => {
+    for (const { joints, isNear } of arms) if (!!isNear === near) pbRqDrawArm(joints.map(([x, y]) => place(x, y)), (x, y, ink) => show(x, y, palette[ink]));
+  };
+  drawArms(false);
   for (const [px, py, colour, ink] of fronts[frame][row]) {
-    const [dx, dy] = place(px, py), x = R / 2 + dx, y = R / 2 + dy;
-    colours[y * R + x] = ink ? shining[ink] : colour, room.inks[y * R + x] = ink ? ink | PB_RQ_GLOWS : 0;
-    left = Math.min(left, x), right = Math.max(right, x), top = Math.min(top, y), bottom = Math.max(bottom, y);
+    const [dx, dy] = place(px, py);
+    show(dx, dy, ink ? shining[ink] : colour, ink && ink | PB_RQ_GLOWS);
   }
+  drawArms(true);
   // the line round everything; round what shines a warm one, and light beyond it
   const rim = pbRqColour(PB_RQ_RIM), warm = pbRqBlend(rim, pbRqColour(PB_RQ_WARM), glow), halo = glow ? PB_RQ_HALO.map(([r, g, b, a]) => pbRqColour([r, g, b, a * glow])) : [], beside = [1, -1, R, -R];
   let edge = [];

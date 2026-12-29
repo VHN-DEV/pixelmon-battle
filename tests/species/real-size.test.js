@@ -71,8 +71,6 @@ test('Primal Kyogre and Groudon outgrow their base forms', () => {
 
 test('the Pokémon the anime shows side by side are as big as each other', () => {
   const groups = {
-    'weather trio': ['0382', '0383', '0384'],
-    'their Primal and Mega forms': ['0382-0001', '0383-0001', '0384-0001'],
     'creation trio': ['0483', '0484', '0487'],
     'tower duo': ['0249', '0250'],
     'Tao trio': ['0643', '0644', '0646'],
@@ -85,6 +83,20 @@ test('the Pokémon the anime shows side by side are as big as each other', () =>
   assert.equal(pbDrawnMetres('0025'), PB_SIZE['0025'][0], 'Pikachu: its Pokédex height');
   assert.ok(pbDrawnMetres('0383') > 3 * pbDrawnMetres('0006'), 'Groudon towers over Charizard');
   assert.ok(Math.abs(pbDrawnMetres('0143') - 2.9) < 0.01, 'Snorlax: 2.9 m, as the anime draws it');
+});
+
+test('the weather trio is as big beside each other as in the anime', () => {
+  // What is seen of them from the side, in px of their sheets: how high Groudon stands, how long Kyogre and the stretched out Rayquaza are.
+  const metres = (dex, px) => (pbDrawnMetres(dex) * px) / PB_SIZE[dex][1];
+  const trios = [
+    [metres('0383', 47), metres('0382', 47), metres('0384', 143), 'Groudon, Kyogre, Rayquaza'],
+    [metres('0383-0001', 47), metres('0382-0001', 47), metres('0384-0001', 164), 'their Primal and Mega forms'],
+  ];
+  for (const [groudon, kyogre, rayquaza, name] of trios) {
+    assert.ok(kyogre > 1.2 * groudon && kyogre < 1.5 * groudon, `${name}: Kyogre ${kyogre} m long, Groudon ${groudon} m tall`);
+    assert.ok(rayquaza > 1.4 * kyogre && rayquaza < 2.3 * groudon, `${name}: Rayquaza ${rayquaza} m long`);
+  }
+  assert.ok(Math.abs(trios[0][0] - 9.1) < 0.2 && Math.abs(trios[1][0] - 13) < 0.2, 'Groudon and Primal Groudon stand 9.1 m and 13 m tall');
 });
 
 test('an evolution the anime resizes is never drawn smaller than what it evolves from', () => {
