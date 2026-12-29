@@ -8,27 +8,42 @@ const path = require('node:path');
 const WALKS = 1.4;
 /** px a tick: how fast it goes in the air. */
 const fliesAt = (f) => WALKS * E.pbFlightPace(f);
+/** A frame of 8 by 8 px that is one block, seen from the front: the tips of its wings are its upper corners. */
+const FRAME = { w: 8, h: 8, data: new Uint8ClampedArray(8 * 8 * 4).fill(255) };
 const read = (name) => fs.readFileSync(path.join(__dirname, '../../engine/patches/31-flight', name), 'utf8');
 const E = new Function(
   'pbWalks',
   'pbRunsTo',
   'v0',
   'Q0',
+  'io',
+  'document',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};${read('touches.js')};
   return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPace, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
-    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp, pbIdlesOver };`,
+    PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp, pbIdlesOver, pbTipsOn, PB_STREAMS };`,
 )(
   (f) => fliesAt(f),
   () => null,
   { wind: [], steam: [] },
   () => {},
+  () => ({ a: { sheet: FRAME, rows: 8, w: FRAME.w, h: FRAME.h }, i: 0, r: 0, sx: 1, sy: 1 }),
+  { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => FRAME }) }) },
 );
 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** Someone in the air with its foe 160 px off, in an arena without edges near. */
 function flier(dex, { floats = false, bodyH = 30 } = {}) {
-  const b = { tick: 0, phase: 'fight', W: 2000, H: 2000, bounds: { minX: 0, maxX: 2000, minY: 0, maxY: 2000 }, fx: { add() {} }, sfx() {} };
+  const b = {
+    tick: 0,
+    phase: 'fight',
+    W: 2000,
+    H: 2000,
+    bounds: { minX: 0, maxX: 2000, minY: 0, maxY: 2000 },
+    fx: { add() {} },
+    sfx() {},
+    visual() {},
+  };
   let draws = 0;
   b.rng = { int: (low, high) => low + ((++draws * 7) % (high - low + 1)) };
   const opp = { x: 1160, y: 1000, z: 0, bodyH: 32, radius: 13, action: null };
@@ -830,4 +845,58 @@ test('one that walks and floats only over water has no way of flying: frozen or 
   const f = Object.assign(flier('0094', { floats: true }), { hp: 0, maxHp: 100, fainted: true });
   for (let i = 0; i < 40; i++, f.b.tick++) E.pbFlightStep(f, 1);
   assert.equal(f.pbFall, null);
+});
+
+/** The pixels of a drawing, one character each: '.' is empty. */
+function frameOf(...rows) {
+  const px = new Uint8ClampedArray(rows.length * rows[0].length * 4);
+  rows.forEach((row, y) => [...row].forEach((c, x) => (px[(y * row.length + x) * 4 + 3] = c === '.' ? 0 : 255)));
+  return [px, rows[0].length, rows.length];
+}
+
+test('the tips of the wings are found on the sprite: both from the front, the far one from the side, never on the head', () => {
+  const front = frameOf('#.........#', '.##.....##.', '...#####...', '....###....', '....#.#....');
+  assert.deepEqual(
+    E.pbTipsOn(...front, 0),
+    [
+      [0, 0],
+      [10, 0],
+    ],
+    'towards us its right wing is on our left',
+  );
+  assert.deepEqual(E.pbTipsOn(...front, 4), [
+    [10, 0],
+    [0, 0],
+  ]);
+  const side = frameOf('..#.......#', '..##.....##', '...#######.', '#######....', '...#..#....'); // (its head on the right, as high as its wing)
+  assert.deepEqual(E.pbTipsOn(...side, 2), [null, [2, 0]]);
+  assert.deepEqual(E.pbTipsOn(...side, 2, { x: 3, y: 1 }), [null, null], 'a crest is no wing');
+});
+
+test('wind streams off the wings of a swift one at full speed, in an unbroken line, and off nobody who flies at leisure', () => {
+  const streams = (dex, share) => {
+    const f = flier(dex);
+    let wind = null;
+    f.b.visual = (visual) => (wind = visual);
+    f.afterimage = () => {};
+    for (let i = 0; i < 60; i++) {
+      f.b.tick++;
+      [f.mvx, f.mvy] = [share * fliesAt(f), 0];
+      f.x += f.mvx;
+      E.pbFlightStep(f, 1);
+      wind?.update();
+    }
+    return { f, wind, lines: f.pbAir.lines };
+  };
+  const { f, wind, lines } = streams('0018', 1.2);
+  for (const line of lines) {
+    assert.ok(line.length > 15 && line.length <= E.PB_STREAMS.lasts, `it does not grow for ever: ${line.length}`);
+    line.slice(1).forEach(({ from }, i) => assert.deepEqual(from, [line[i].x, line[i].y], 'each begins where the last one ended'));
+    assert.ok(line[0].x < line.at(-1).x, 'behind it');
+  }
+  f.b.tick += E.PB_STREAMS.lasts;
+  assert.ok(wind.update(), 'and it is gone once the wind is');
+  assert.equal(streams('0018', 0.7).wind, null, 'Pidgeot at leisure');
+  assert.equal(streams('0017', 1.2).wind, null, 'Pidgeotto is not swift');
+  assert.equal(streams('0785', 1.2).wind, null, 'Tapu Koko leaves a blur');
 });

@@ -86,6 +86,14 @@ Engine gốc cho bay và đi **cùng một tốc độ**. Con số "nhanh hơn 2
 - **Nghiêng thân** theo cú rẽ kéo dài, không theo từng cú lệch nhỏ, nhiều nhất khoảng 20 độ. Chim thật nghiêng 25 đến 35 độ, nhưng trong trận con bay rẽ liên tục nên nghiêng tới mức đó trông như chao đảo.
 - **Trúng đòn** thì chao một nhịp; loạt đòn liên tiếp không làm nó lắc lại từ đầu.
 
+### Vệt gió ở đầu cánh
+
+Con bay nhanh gấp 1,5 lần đi bộ trở lên (Pidgeot, Talonflame, Dragonite, Skarmory, Crobat, Latias, Latios và các con phản lực) để lại vệt gió trắng sau đầu cánh khi bay hết tốc lực; con có cánh nào bổ nhào cũng có (`PB_STREAMS`, patch 31).
+
+- **Đầu cánh** tìm từ chính pixel của khung hình đang vẽ (`pbTipsOn`): điểm xa nhất hai bên ở nửa trên thân; nhìn ngang thì chỉ thấy một cánh. Không lấy điểm sát đầu, vì đó là mào.
+- **Vệt** là một hình vẽ liền, nằm sau thân, tan trong gần nửa giây. Không dùng hạt rời: 2.5D rải hạt ra quanh thân nên vệt bị đứt.
+- Con có vệt mờ riêng (Ninjask, Tapu Koko) thì không có vệt gió.
+
 ### Vỗ cánh rồi lướt
 
 Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, vỗ một nhịp, lại lướt**; chỉ con nhỏ và côn trùng mới vỗ suốt. Trước đây engine chạy sheet liên tục nên Lugia vỗ 5 nhịp mỗi giây.

@@ -27,7 +27,6 @@
  * takes its time; climbsAsItGoes: from level to level along the line, not where it stops.
  * flaps: how fast its sheet runs as it rises and as it falls: small birds beat their wings by fits and starts, insects without a pause.
  * rolls: now and then it turns a somersault.
- * streams: whether wind streams off it whenever it is fast, not only in a dive.
  * coasts: what is left of its speed each tick as it begins a shot; drifts: how fast it drifts in one, next to the engine's fliers.
  * fades: the ones, by number, that fade as they glide; pulses: the ones that draw together and spread with each stroke, as jellyfish do.
  * puffs: it leaves shreds of its cloud behind.
@@ -104,7 +103,6 @@ var PB_FLYING = {
     pull: 0.004,
     keeps: 0.86,
     leans: { pitch: 0.2, bank: 0.34, ahead: 0.14, soon: 0.07 },
-    streams: true,
     idles: { wide: 1.4, pace: 0.55 },
     coasts: 0.94,
     drifts: 1.5,
@@ -300,6 +298,10 @@ const PB_CARRIED = 60;
  *  that is so long overdue; and it turns so far in a tick at most, radians. Most of its waits are shorter than half a second: turned away and
  *  back again in each of them it seemed to spin. */
 const PB_LOOKS = { away: 30, back: 10, overdue: 20, turns: 0.12 };
+
+/** Wind streams off the tips of its wings at full speed, if it is so many times as fast in the air as on foot, and off anyone's in a dive, px a
+ *  tick downwards. Ticks it takes to come up, and ticks it hangs in the air behind. (No tip is so near the head, px of the sheet: its crest.) */
+const PB_STREAMS = { swift: 1.5, dive: 0.9, grows: 6, lasts: 28, head: 8 };
 
 /** Ticks a somersault takes, and from one to the next at least. */
 const PB_ROLL = { lasts: 34, rests: 300 };
@@ -797,7 +799,7 @@ function pbWingsByClimb(f, at) {
 }
 
 function pbLeanStep(f, air, way, ticks) {
-  const { leans, streams, puffs } = way;
+  const { leans, puffs } = way;
   if (!leans) return;
   const isFree = !(f.spec.soar && f.z < 4) && !(f.stagger > 0) && !f.scripted && !(f.action && !f.actionIsMove),
     speed = isFree ? Math.hypot(air.vx, air.vy) : 0,
@@ -814,7 +816,7 @@ function pbLeanStep(f, air, way, ticks) {
       bank = (leans.bank * turns) / (Math.abs(turns) + 0.02); // (birds bank a good deal even in a wide circle)
     air.heading = heading;
     lean = -Math.cos(f.ang) * pitch - Math.sin(f.ang) * bank + sway;
-    if (isFree && !f.action && f.b.tick % 2 === 0 && (air.vz < -0.9 || (streams && speed > 1.25 * pbWalks(f)))) pbWindOff(f, speed);
+    pbStreamStep(f, air, isFree && !f.action ? speed : 0, ticks);
   } else {
     // Everyone else leans the way it goes, and one on the wind sways
     lean = f.scripted ? 0 : pbWithin((air.vx + f.kvx) * leans.ahead, leans.most) + sway;
@@ -843,22 +845,109 @@ function pbRollStep(f, air, ticks) {
   }
 }
 
-/** Wind off the tips of its wings. */
-function pbWindOff(f, speed) {
-  const { b, x, y, z, bodyH } = f,
-    side = (Math.floor(b.tick / 2) % 2 ? 1 : -1) * bodyH * 0.45,
-    [cos, sin] = [Math.cos(f.ang), Math.sin(f.ang)];
-  b.fx.add({
-    x: x - sin * side - cos * bodyH * 0.3,
-    y: y - z - bodyH * 0.5 + cos * side * 0.5 - sin * bodyH * 0.3,
-    vx: -cos * speed * 0.6,
-    vy: -sin * speed * 0.6 + f.pbAir.vz,
-    life: 10,
-    size: 1.3,
-    stops: v0.wind,
-    shape: 'streak',
-    stretch: 4,
+/**
+ * Wind off the tips of its wings, a line behind each that bends the way it has flown. pbAir.streams: how strong it is, 0 to 1; lines: for
+ * each wing where its tip was, tick by tick, and how far from the body (`off`, eased: the beats of its wings would make a zigzag of it).
+ * @param {number} speed px a tick; 0 while it is not free to fly
+ */
+function pbStreamStep(f, air, speed, ticks) {
+  if (pbTouchOf(f)?.sheds) return; // (too swift for the eye, it leaves a blur instead: touches.js)
+  const isFast = speed > 0 && (air.vz < -PB_STREAMS.dive || (pbFlightPace(f) >= PB_STREAMS.swift && speed >= 0.9 * pbWalks(f))),
+    { tick } = f.b;
+  air.streams = Math.max(0, Math.min(1, (air.streams || 0) + ((isFast ? 1 : -1) * ticks) / PB_STREAMS.grows));
+  if (!air.streams || tick === air.streamsAt) return;
+  if (!air.lines || air.lines.isOver) pbStreamLines(f, air);
+  air.streamsAt = tick;
+  const body = [f.x, f.y - f.z];
+  pbWingTips(f).forEach((tip, i) => {
+    if (!tip) return;
+    const line = air.lines[i],
+      was = line.at(-1)?.tick === tick - 1 ? line.at(-1) : null,
+      off = was ? was.off.map((from, k) => from + (tip[k] - from) * 0.2) : tip,
+      [x, y] = body.map((at, k) => at + off[k]),
+      flew = was && Math.atan2(body[1] - was.body[1], body[0] - was.body[0]),
+      // Not where it was set down elsewhere, nor where the tip only changes sides as it turns round: that would be a kink
+      isWhole = was && Math.hypot(x - was.x, y - was.y) < 30 && Math.abs(pbTurnTo(flew, Math.atan2(y - was.y, x - was.x))) < 1;
+    line.push({ x, y, body, off, tick, strength: air.streams, from: isWhole ? [was.x, was.y] : null });
   });
+}
+
+/** Both lines as one drawing, behind its body, until the last of the wind is gone. (Drawn, not particles: 2.5D strews those about.) */
+function pbStreamLines(f, air) {
+  const { b, bodyH } = f,
+    lines = (air.lines = [[], []]),
+    ageOf = (point) => (b.tick - point.tick) / PB_STREAMS.lasts;
+  b.visual({
+    layer: 'depth',
+    owner: 'arena',
+    y: () => f.y - 1,
+    update() {
+      for (const line of lines) while (line.length && ageOf(line[0]) >= 1) line.shift();
+      lines.isOver = !lines[0].length && !lines[1].length;
+      return lines.isOver;
+    },
+    draw(ctx) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const point of lines.flat()) {
+        const left = 1 - ageOf(point);
+        if (!point.from || left <= 0) continue;
+        ctx.strokeStyle = `rgba(${232 + 23 * left},${244 + 11 * left},255,${0.8 * left * point.strength})`;
+        ctx.lineWidth = (0.4 + 0.6 * left) * (1.1 + 0.018 * bodyH);
+        ctx.beginPath();
+        ctx.moveTo(...point.from);
+        ctx.lineTo(point.x, point.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  });
+}
+
+const pbTipsOfSheets = new WeakMap();
+/** @returns {([number, number] | null)[]} the tips of its right and its left wing as it is drawn now, px from where it is; null: out of sight */
+function pbWingTips(f) {
+  const { a, i, r, sx, sy } = io(f),
+    row = r < a.rows ? r : 0,
+    key = row * 1000 + i;
+  if (!pbTipsOfSheets.has(a.sheet)) pbTipsOfSheets.set(a.sheet, new Map());
+  const frames = pbTipsOfSheets.get(a.sheet);
+  if (!frames.has(key)) {
+    const { w, h } = a,
+      ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }),
+      feet = a.shad?.[row]?.[i]?.centroid || { x: w / 2, y: h * 0.75 };
+    ctx.drawImage(a.sheet, i * w, row * h, w, h, 0, 0, w, h);
+    const tips = pbTipsOn(ctx.getImageData(0, 0, w, h).data, w, h, row, a.offs?.[row]?.[i]?.head).map(
+      (tip) => tip && [tip[0] - feet.x, tip[1] - feet.y],
+    );
+    frames.set(key, tips);
+  }
+  return frames.get(key).map((tip) => tip && [tip[0] * sx, tip[1] * sy]);
+}
+
+/**
+ * The tips of the right and the left wing on one frame: the furthest points of its upper half to both sides (below are its feet and its
+ * tail). From the side only the wing on the far side shows, as the highest point behind the middle.
+ * @param {Uint8ClampedArray} px RGBA
+ * @param {number} row the direction it looks in: 0 towards us, 2 to the right, 4 away, 6 to the left
+ * @param {{ x: number, y: number }} [head]
+ */
+function pbTipsOn(px, w, h, row, head) {
+  const body = [];
+  for (let i = 0; i < w * h; i++) if (px[i * 4 + 3] > 200) body.push([i % w, Math.floor(i / w)]);
+  const [cx, cy] = [0, 1].map((k) => body.reduce((sum, at) => sum + at[k], 0) / body.length),
+    upper = body.filter(([, y]) => y <= cy + (row === 4 ? 0.12 * h : 0)),
+    furthest = (worth) => {
+      const tip = upper.reduce((best, at) => (best && worth(...best) >= worth(...at) ? best : at), null);
+      return tip && head && Math.hypot(tip[0] - head.x, tip[1] - head.y) < PB_STREAMS.head ? null : tip;
+    };
+  if (row % 4 === 2) {
+    const ahead = row === 2 ? 1 : -1,
+      far = furthest((x, y) => cy - y - 0.6 * Math.max(0, (x - cx) * ahead));
+    return row === 2 ? [null, far] : [far, null];
+  }
+  const right = row >= 3 && row <= 5 ? 1 : -1;
+  return [right, -right].map((side) => furthest((x, y) => side * (x - cx) + (row % 4 ? 0.5 : 0.1) * (cy - y)));
 }
 
 /** A tuft of the cloud it rides on, left behind. */
