@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const E = new Function(
   `${['body.js', 'flight.js', 'mega.js'].map((file) => read(`engine/patches/84-rayquaza-flight/${file}`)).join(';')};
-  return { PB_RQ_COILS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading, pbRqArms };`,
+  return { PB_RQ_COILS, PB_RQ_BLOWS, PB_RQ_LEAPS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqMark, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading, pbRqArms };`,
 )();
 const SHEETS = [
   JSON.parse(read('public/assets/sprites/anims.json'))['0384'].anims,
@@ -90,7 +90,7 @@ test('a move leads its head for a tick, and the body follows twice as fast (Drag
   assert.ok(E.pbRqPast(f.pbRq, 0)[0] > -0.2, 'led no more it looks its own way again');
 });
 
-test('out of sight it forgets how it lay, and a frame where it is stretched stays the artists\'', () => {
+test('out of sight it forgets how it lay, and a cry stays the artists\'', () => {
   const f = rayquaza('Walk');
   run(f, 60);
   f.alpha = 0;
@@ -99,7 +99,7 @@ test('out of sight it forgets how it lay, and a frame where it is stretched stay
   f.ang = Math.PI;
   run(f, 1);
   assert.equal(E.pbRqPast(f.pbRq, TAIL)[0], Math.PI);
-  f.anim = 'Attack';
+  f.anim = 'Roar';
   f.frame = 5;
   assert.equal(E.pbRqRow(f), null);
   f.anim = 'Idle';
@@ -162,29 +162,46 @@ test("Mega Rayquaza's arms sway with its body from the shoulders, and its hands'
     }
 });
 
-test('Mega Rayquaza strikes, is hit and leaps in the body it flies in: it draws its head back, then lunges down with its jaws open', () => {
-  const anims = SHEETS[2], f = Object.assign(rayquaza('Idle'), { sp: { dex: '0384-0001', anims } });
-  run(f, 60);
-  const waits = E.pbRqFrontNow(f, 2);
-  for (const [name, frames] of Object.entries({ ...E.PB_RQ_MEGA.blows, ...E.PB_RQ_MEGA.leaps })) assert.equal(frames.length, anims[name].durations.length, name);
-  f.anim = 'Attack', f.frame = 1;
-  run(f, 6);
-  const back = E.pbRqFrontNow(f, 2);
-  assert.equal(back.frame, 0, 'its neck up');
-  assert.ok(back.cx < waits.cx - 8 && back.cy < waits.cy - 6, 'back and up');
-  f.frame = 3;
-  run(f, 4);
-  const strikes = E.pbRqFrontNow(f, 2);
-  assert.equal(strikes.frame, 2, 'its jaws open');
-  assert.ok(strikes.cx > back.cx + 12 && strikes.cy > back.cy + 20, 'at the foe and down');
-  for (const anim of ['Attack', 'Hurt', 'Hop', 'Double'])
-    anims[anim].durations.forEach((_, frame) => assert.equal(E.pbRqRow(Object.assign(f, { anim, frame })), 2, `${anim}, frame ${frame}: drawn live`));
-  f.anim = 'Hop', f.frame = 5;
-  run(f, 12);
-  assert.ok(f.pbRq.leap > 10, `it leaps: ${f.pbRq.leap} px`);
-  f.anim = 'Idle', f.frame = 0;
-  run(f, 60);
-  assert.ok(Math.abs(f.pbRq.leap) < 0.1 && Math.abs(f.pbRq.lunge) < 0.01, 'and is as before');
+test('it strikes, is hit and leaps in the body it flies in: it draws its head back, then lunges down with its jaws open', () => {
+  for (const [dex, anims] of [['0384', SHEETS[0]], ['0384-0002', SHEETS[1]], ['0384-0001', SHEETS[2]]]) {
+    const f = Object.assign(rayquaza('Idle'), { sp: { dex, anims } });
+    run(f, 60);
+    const waits = E.pbRqFrontNow(f, 2);
+    for (const [name, frames] of Object.entries({ ...E.PB_RQ_BLOWS, ...E.PB_RQ_LEAPS })) if (anims[name]) assert.equal(frames.length, anims[name].durations.length, `${dex} ${name}`);
+    f.anim = 'Attack', f.frame = 1;
+    run(f, 6);
+    const back = E.pbRqFrontNow(f, 2);
+    assert.equal(back.frame, 0, 'its neck up');
+    assert.ok(back.cx < waits.cx - 8 && back.cy < waits.cy - 6, 'back and up');
+    f.frame = 3;
+    run(f, 4);
+    const strikes = E.pbRqFrontNow(f, 2);
+    assert.equal(strikes.frame, 2, 'its jaws open');
+    assert.ok(strikes.cy > back.cy + 20, 'down at the foe');
+    for (const anim of ['Attack', 'QuickStrike', 'Hurt', 'Hop', 'Double'])
+      anims[anim]?.durations.forEach((_, frame) => assert.equal(E.pbRqRow(Object.assign(f, { anim, frame })), 2, `${dex} ${anim}, frame ${frame}: drawn live`));
+    f.anim = 'Hop', f.frame = 5;
+    run(f, 12);
+    assert.ok(f.pbRq.leap > 10, `it leaps: ${f.pbRq.leap} px`);
+    f.anim = 'Idle', f.frame = 0;
+    run(f, 60);
+    assert.ok(Math.abs(f.pbRq.leap) < 0.1 && Math.abs(f.pbRq.lunge) < 0.01, 'and is as before');
+  }
+});
+
+test('a blow lands where the artists have its mouth, close before it, not past the foe', () => {
+  for (const [dex, anims] of [['0384', SHEETS[0]], ['0384-0001', SHEETS[2]]]) {
+    const { Front, Attack } = JSON.parse(read(`public/baked2/shiny/${dex}.json`));
+    for (let row = 0; row < 8; row++) {
+      const f = Object.assign(rayquaza('Idle'), { sp: { dex, anims: { ...anims, Front: { ...anims.Front, ...Front } } }, dir: row, ang: E.pbRqRowHeading(row), z: 0, sx: 1, sy: 1, scale: 1 });
+      run(f, 60);
+      f.anim = 'Attack';
+      for (f.frame = 0; f.frame < 7; f.frame++) run(f, anims.Attack.durations[f.frame]);
+      const { x, y } = E.pbRqMark(f, 'head'), { head } = Attack.offs[row][7], { centroid } = Attack.shad[row][7];
+      const past = Math.hypot(x - head.x + centroid.x, y - head.y + centroid.y);
+      assert.ok(past < 17, `${dex}, row ${row}: ${past} px from there`);
+    }
+  }
 });
 
 test('what shines on Mega Rayquaza does so only while it uses a move', () => {

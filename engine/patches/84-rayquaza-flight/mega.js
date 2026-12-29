@@ -77,10 +77,6 @@ function pbRqDrawFins(put, curve) {
 var PB_RQ_MEGA = { points: pbRqPoints(PB_RQ_MEGA_PARTS), finHeight: () => 0, jointInk: pbRqMegaJointInk, trunkInk: pbRqMegaTrunkInk };
 PB_RQ_MEGA.ways = [{ ...PB_RQ_WAITS, reach: 18 }, { ...PB_RQ_FLIES, reach: 32 }];
 PB_RQ_MEGA.along = pbRqAlong(PB_RQ_MEGA.points, PB_RQ_MEGA.ways);
-/** What its head does in each frame of a pose whose sheet is not shown: -1 it draws back, its neck up; 1 it lunges at the foe, its jaws open. */
-PB_RQ_MEGA.blows = { Attack: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0], Hurt: [-1, -1] };
-/** ... and how high it leaps, px: as its sheet has it. */
-PB_RQ_MEGA.leaps = { Hop: [0, 7, 13, 17, 18, 20, 22, 18, 12, 0], Double: Array(16).fill(0) };
 
 // ---------- the strands ----------
 
