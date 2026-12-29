@@ -1,13 +1,13 @@
 // Zygarde's forms in a battle, in headless Chrome: the Zygarde Cube turns it between 50% and 10%, below half its HP it is Complete by
-// itself, and only from there its Mega Stone works; as Mega it has Nihil Light.
+// itself, and only from there it Mega Evolves; as Mega it has Nihil Light.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 const { setUpDuels } = require('../browser/duels');
 
-// Runs inside the page (sent as source text): Zygarde goes into a 1v1, with a Mega Stone or none. What the button said and its dex at each step
-async function fightInPage(stone) {
+// Runs inside the page (sent as source text): Zygarde goes into a 1v1. What the button said and its dex at each step
+async function fightInPage() {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 20) {
       const value = ready();
@@ -24,10 +24,6 @@ async function fightInPage(stone) {
   $('search').dispatchEvent(new Event('input'));
   document.querySelector('#roster .card').click();
   document.querySelector('#team li button').click();
-  if (stone) {
-    document.querySelector('[data-f=tab-held]').click();
-    pressText('#detail .heldbtn', stone);
-  }
   dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   await until(() => !$('findBtn').disabled);
   $('findBtn').click();
@@ -50,40 +46,32 @@ async function fightInPage(stone) {
   await told('50%');
   mon.hp = mon.maxHp * 0.4; // (while the Cube is still cooling down)
   await turned('0718-0002');
-  await told(stone ? 'Mega' : 'Power Construct ✓');
-  if (stone) {
-    $('megaBtn').click();
-    await turned('0718-0005');
-    await told('✓');
-  }
-  return { steps, moves: mon.moves.map((move) => move.name) };
+  await told('Mega');
+  const moves = [mon.moves.map((move) => move.name)];
+  $('megaBtn').click();
+  await turned('0718-0005');
+  await told('✓');
+  return { steps, moves: [...moves, mon.moves.map((move) => move.name)] };
 }
 
 test('Zygarde: 50% and 10% by the Cube, Complete below half its HP, Mega only from there', { timeout: 280_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
-  const fight = async (stone) => {
+  try {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/?debug=1`);
-    const fought = await page.evaluate(`(${fightInPage})(${JSON.stringify(stone)})`);
+    const { steps, moves } = await page.evaluate(`(${fightInPage})()`);
     assert.deepStrictEqual(page.pageErrors, []);
     await page.close();
-    return fought;
-  };
-  try {
-    const [plain, holder] = await Promise.all([fight(null), fight('Mega Stone')]);
     assert.deepStrictEqual(
-      plain.steps.map(([dex]) => dex),
-      ['0718', '0718-0001', '0718-0002'],
-    );
-    assert.deepStrictEqual(
-      holder.steps.map(([dex]) => dex),
+      steps.map(([dex]) => dex),
       ['0718', '0718-0001', '0718-0002', '0718-0005'],
     );
-    assert.match(holder.steps[0][1], /^Zygarde Cube/, 'its stone waits for the Complete Forme');
-    assert.ok(holder.steps[2][2] <= 45, `HP kept in proportion: ${holder.steps[2][2]}%`);
-    assert.ok(holder.moves.includes('Nihil Light') && !holder.moves.includes("Land's Wrath"), `${holder.moves}`);
-    assert.ok(!plain.moves.includes('Nihil Light'), `${plain.moves}`);
+    assert.match(steps[0][1], /^Zygarde Cube/, 'its Mega Evolution waits for the Complete Forme');
+    assert.ok(steps[2][2] <= 45, `HP kept in proportion: ${steps[2][2]}%`);
+    const [complete, mega] = moves;
+    assert.ok(mega.includes('Nihil Light') && !mega.includes("Land's Wrath"), `${mega}`);
+    assert.ok(!complete.includes('Nihil Light'), `${complete}`);
   } finally {
     await chrome.close();
     server.stop();

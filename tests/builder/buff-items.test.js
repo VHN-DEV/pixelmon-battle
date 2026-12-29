@@ -1,5 +1,5 @@
-// The builder's "Vật phẩm bổ trợ" switch, in headless Chrome: off at first, it leaves only the stones to hold and no one in the battle
-// has an item, nor a Pikachu its Light Ball's strength (engine patch 52-no-items); on, a picked item goes into the battle.
+// The builder's "Vật phẩm bổ trợ" switch, in headless Chrome: off at first, there is nothing to hold and no one in the battle has
+// an item, nor a Pikachu its Light Ball's strength (engine patch 52-no-items); on, a picked item goes into the battle.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -18,7 +18,8 @@ async function fightInPage(withItems) {
   const $ = (id) => document.getElementById(id);
   const press = (selector, text) => [...document.querySelectorAll(selector)].find((b) => b.textContent === text).click();
   const holdable = () => [...document.querySelectorAll('#detail .heldbtn')].map((b) => b.textContent);
-  const heldPictures = () => document.querySelectorAll('#team .helditem').length;
+  const tabs = () => [...document.querySelectorAll('#detail [role=tab]')].map((b) => b.textContent);
+  const brings = () => [...document.querySelectorAll('#team .helditem')].map((img) => img.title);
 
   await until(() => document.querySelector('#roster .card'));
   const atFirst = document.querySelector('#itemmode [aria-selected=true]').textContent;
@@ -27,15 +28,16 @@ async function fightInPage(withItems) {
   $('search').dispatchEvent(new Event('input'));
   document.querySelector('#roster .card').click();
   document.querySelector('#team li button').click();
-  press('#detail [role=tab]', 'Đồ cầm');
-  const whenOff = holdable();
+  const whenOff = tabs(),
+    pictures = [brings()];
   press('#itemmode button', 'Bật');
+  press('#detail [role=tab]', 'Đồ cầm');
   const whenOn = holdable();
   press('#detail .heldbtn', 'Life Orb');
-  const pictures = [heldPictures()];
+  pictures.push(brings());
   for (const choice of ['Tắt', 'Bật']) {
     press('#itemmode button', choice);
-    pictures.push(heldPictures());
+    pictures.push(brings());
   }
   if (!withItems) press('#itemmode button', 'Tắt');
   dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -126,9 +128,12 @@ test('buff items stay out of the battle until they are switched on', { timeout: 
       runInPage(`(${pikachuInPage})()`),
     ]);
     assert.strictEqual(off.atFirst, 'Tắt');
-    assert.deepStrictEqual(off.whenOff, ['Mega Stone X', 'Mega Stone Y', 'Dynamax Band']);
-    assert.ok(off.whenOn.includes('Life Orb') && off.whenOn.includes('Dynamax Band'));
-    assert.deepStrictEqual(off.pictures, [1, 0, 1], 'the pick is kept while the switch is off');
+    assert.ok(!off.whenOff.includes('Đồ cầm'));
+    assert.ok(off.whenOn.includes('Life Orb'));
+    // (an item in its hand leaves it no Mega Stone, only its trainer's Dynamax Band; the pick is kept while the switch is off)
+    const free = ['Trong trận hoá Mega Charizard X / Mega Charizard Y / G-Max Charizard'],
+      holding = ['Life Orb', 'Trong trận hoá G-Max Charizard'];
+    assert.deepStrictEqual(off.pictures, [free, holding, free, holding]);
     assert.deepStrictEqual([off.noItems, off.held], [true, [[null], [null]]]);
     assert.deepStrictEqual([on.noItems, on.held], [false, [['lifeorb'], [null]]]);
     assert.ok(bare > 0 && Math.abs(withBall / bare - 2) < 0.1, `Light Ball: ${withBall} against ${bare}`);

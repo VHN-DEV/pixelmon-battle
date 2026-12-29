@@ -1,13 +1,13 @@
 // Forms a Pokémon only takes in battle, in headless Chrome: nobody picks them before it. Eternatus turns into Eternamax by its button, for
-// a while, once; Xerneas comes out Neutral and turns Active by itself; Tatsugiri Mega Evolves with a Mega Stone, no longer by a skin.
+// a while, once; Xerneas comes out Neutral and turns Active by itself; Tatsugiri Mega Evolves by its button, no longer by a skin.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 
-// Runs inside the page (sent as source text): `name` goes into a 1v1, with this in its hand; `press`: its button is pressed.
+// Runs inside the page (sent as source text): `name` goes into a 1v1; `press`: its button is pressed.
 // Its dexes one after another, and what the builder offered.
-async function fightInPage(name, stone, press) {
+async function fightInPage(name, press) {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 20) {
       const value = ready();
@@ -30,10 +30,6 @@ async function fightInPage(name, stone, press) {
   for (const tab of tabs.filter((tab) => ['forms', 'skins'].includes(tab))) {
     document.querySelector(`[data-f=tab-${tab}]`).click();
     pictures.push(...[...document.querySelectorAll('#detail [data-f^=art-]')].map((art) => art.dataset.f.replace('art-', '')));
-  }
-  if (stone) {
-    document.querySelector('[data-f=tab-held]').click();
-    pressText('#detail .heldbtn', stone);
   }
   dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
@@ -136,9 +132,9 @@ test('Eternamax, Active Xerneas and Mega Tatsugiri come about in battle, not in 
   };
   try {
     const [eternatus, xerneas, tatsugiri] = await Promise.all([
-      fight('eternatus', '', true),
-      fight('xerneas', '', false),
-      fight('tatsugiri', 'Mega Stone', true),
+      fight('eternatus', true),
+      fight('xerneas', false),
+      fight('tatsugiri', true),
     ]);
     assert.deepStrictEqual(eternatus.dexes, ['0890', '0890-0001', '0890'], 'Eternamax for a while');
     assert.deepStrictEqual([eternatus.cards, eternatus.lasts, eternatus.over], [1, 900, 'Darkest Day ✓']);

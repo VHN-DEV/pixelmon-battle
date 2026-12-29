@@ -128,7 +128,7 @@ async function sideEffects(key, type) {
   return { ...left, slept: isAsleep() };
 }
 
-// Runs inside the page: in the builder a Cinderace is given the band and a Life Orb.
+// Runs inside the page: in the builder a Cinderace is given a Life Orb.
 async function bandInPage() {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 50) {
@@ -149,9 +149,8 @@ async function bandInPage() {
   document.querySelector('#team li button').click();
   const tabs = [...document.querySelectorAll('#detail [role=tab]')].map((tab) => tab.textContent.trim());
   document.querySelector('[data-f=tab-held]').click();
-  press('#detail .heldbtn', 'Dynamax Band');
   press('#detail .heldbtn', 'Life Orb');
-  return { tabs, on: [...document.querySelectorAll('#detail .heldbtn.on')].map((b) => b.textContent.trim()) };
+  return { tabs, brings: [...document.querySelectorAll('#team .helditem')].map((img) => img.title) };
 }
 
 test('twenty-three more Pokémon Gigantamax in battle and shrink back', { timeout: 600_000 }, async () => {
@@ -200,7 +199,7 @@ test('twenty-three more Pokémon Gigantamax in battle and shrink back', { timeou
       fight(side, sideEffects),
       ...[0, 1, 2, 3].map((part) => fight(keys.filter((_, i) => i % 4 === part), attackThrice)), // prettier-ignore
     ]);
-    assert.deepStrictEqual(picked.on, ['Dynamax Band', 'Life Orb'], 'the band is on the trainer: the Pokémon keeps its item');
+    assert.deepStrictEqual(picked.brings, ['Life Orb', 'Trong trận hoá G-Max Cinderace'], 'the band is on the trainer: the Pokémon keeps its item');
     assert.ok(!picked.tabs.includes('Skin'), 'its Gigantamax is no skin any more');
     for (const [key, { usual, giant, blows, state, after }] of Object.entries(Object.assign({}, ...parts))) {
       const [dex, move] = MORE_GMAX[key];

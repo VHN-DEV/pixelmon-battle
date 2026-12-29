@@ -3,10 +3,10 @@
 
 /**
  * The dex codes of every Pokémon the sides (s) of a battle bring, for pbArenaLayout: their Mega forms, the G-Max form of those that
- * hold Max Soup, and the page's own forms (arenaForms) included.
+ * can take it in the battle, and the page's own forms (arenaForms) included.
  */
 const BATTLE_DEXES =
-  '[...s.flatMap(g=>(g.mons||[]).flatMap((m,i)=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex,pbGimmicks(g).some(c=>c.mon===i&&M0e(m,c.form,yi)==="gmax")?jd0[nO[m]]?.dex:void 0])),...(s.arenaForms||[]).map(k=>yi[k]?.dex)]';
+  '[...s.flatMap(g=>(g.mons||[]).flatMap((m,i)=>[ca[m]?.dex,ca[yi[m]?.mega]?.dex,pbGimmicks(g).some(c=>c.mon===i&&(c.others?.includes("gmax")||M0e(m,c.form,yi)==="gmax"))?jd0[nO[m]]?.dex:void 0])),...(s.arenaForms||[]).map(k=>yi[k]?.dex)]';
 
 module.exports = [
   {

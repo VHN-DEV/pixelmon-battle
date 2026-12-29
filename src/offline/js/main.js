@@ -47,6 +47,11 @@ const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, legalMoves, movesWanted, 
 const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
 // flat: no 3D model, so a battle with it has no 3D view. No models at all (the GitHub Pages build leaves them out): 2D and 2.5D only
 const NO3D = !M3;
+// (another colouring of a Mega form is a skin of it, as its Pokémon's is: Chimecho's Altcolor, Slowbro's)
+for (const p of Object.values(ADV || {})) {
+  const [, skin] = p.name.match(/\(Mega (Altcolor|Skytemple)\)/) || [];
+  if (skin) Object.assign(p, { name: p.name.replace(` ${skin}`, ''), skinOf: p.key.replace(skin.toLowerCase(), ''), skin });
+}
 for (const p of Object.values(ADV || {})) if (!INFO[p.key]) { INFO[p.key] = { ...p, adv: true, flat: !M3?.models?.[p.dex] }; if (!p.skinOf) ROSTER.push(p.key); }
 addGmaxForms(INFO);
 /**
@@ -57,6 +62,8 @@ const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozma
   'meloettapirouette', 'darmanitanzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
+// a skin turns into what its Pokémon turns into (the engine's side: patch 03, pbSkinStones)
+for (const [k, skins] of Object.entries(SKINS)) for (const s of skins) for (const [field, value] of Object.entries(INFO[k])) if (/^(mega|altMega|gmax|bond)/.test(field)) INFO[s][field] = value;
 const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));
 // shiny: the dexes /shiny.json has sheets for (the site's, and the demo's copy adds the pmd-sprites ones)
 const SHINY = new Set(Object.entries(SHJ?.dex || {}).filter(([, v]) => v.how !== 'none').map(([d]) => d)), hasShiny = k => SHINY.has(INFO[k]?.dex);   // (an adventure species fights with the moves picked, as in the adventure)
@@ -70,7 +77,8 @@ const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION
 const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 /** How well the bots fight: the highest of the engine's levels, 1 to 5. */
 const BOT_LEVEL = 5;
-const megaLabel = (p, alt) => (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega');
+// (Mega Garchomp Z, Mega Absol Z: the site's roster calls them just Mega)
+const megaLabel = (p, alt) => ((alt ? p.altMegaDex : p.megaDex)?.endsWith('z') ? 'Mega Z' : (alt ? p.altMegaLabel : p.megaLabel) || (!alt && p.bond ? 'Ash-Greninja' : 'Mega'));
 const pick = (list, n) => [...list].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, x]) => x);   // (a random comparator would favour the front of the list)
 let toastT;
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); };
@@ -106,17 +114,13 @@ const FMT_NOTE = { '1v1': 'Bạn đấu 1 bot, mỗi bên 1 con.', '3v3': 'Bạn
   royale: 'Battle Royale: 16 trainer trên sân lớn, người cuối cùng còn lại thắng (trang Royale của web, đấu với bot).',
   custom: 'Custom: tự chọn số đội, số đồng minh, số đối thủ và sàn đấu; trainer và số Pokémon chọn ngay ở từng đội. Đối thủ cùng một phe. Trận trên 2 đội chỉ có 2D.' };
 let SIZE = 3;
-// stone: the members holding a Mega Stone or an Orb, or Gigantamaxing by the trainer's Dynamax Band (key → the form it takes: '' its Mega,
-// 'alt' its other one, 'gmax')
-const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
-// the Mega form its stone gives a member in the look of its skin (Shadow Mewtwo: Shadow Mega Mewtwo X and Y); most skins have none
-const skinMegaOf = (k, form = team.stone[k]) => isPmdStone(form) && (SKINS[form.slice(4)] || []).find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
-// what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species) its skin has no form for
-const worn = k => (team.skin[k] && (!(k in team.stone) || skinMegaOf(k)) ? team.skin[k] : k);
+const team = { mons: [], moves: {}, items: {}, shiny: {}, skin: {} };
+// what a team member fights as: its skin, if it wears one
+const worn = k => team.skin[k] || k;
 // The items that turn a Pokémon in battle, as in the anime: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), the
-// Dynamax Band (G-Max); Ash-Greninja's Battle Bond as one too. A member holds one in its item place, but for the band, which the trainer
-// wears (WORN: it leaves the Pokémon its item); a team brings any number of them, apart from the other items' limit; in battle a button
-// turns the one out, once each
+// Dynamax Band (G-Max); Ash-Greninja's Battle Bond as one too. Whoever has one brings it by itself, all of them if it has several; in
+// battle a button turns the one out, once each. Only an item in its hand leaves it no stone, as in the games; the band is on its
+// trainer's wrist (WORN)
 const orb = (c, l) => `<circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="4.5" fill="${l}" opacity=".55"/><circle cx="9" cy="8.5" r="1.8" fill="#fff" opacity=".85"/>`;
 const STONE_ART = {
   mega: '<defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff5c8a"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs><circle cx="12" cy="12" r="8.5" fill="url(#m)" stroke="#1d1d28"/><path d="M9 6.5c4.5 2 1.5 9 6 11" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M10.6 9.5l2.4-.6M11 14.6l2.4-.6" stroke="#fff" stroke-width="1.2" opacity=".8"/><circle cx="8.6" cy="8.6" r="1.3" fill="#fff" opacity=".9"/>',
@@ -129,17 +133,17 @@ const WORN = new Set(['gmax']);
 const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">${STONE_ART[art]}</svg>`)}`;
 // a Silvally Memory: a disc in its type's colour
 const memURL = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1.3"><circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="#1d1d28"/><path d="M7.5 8.5a6 6 0 0 1 3.5-2.6" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`)}`;
-// 'Mega X' → Mega Charizard X, as the games name them
-const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name}${label.slice(4)}` : `${label} ${p.name}`;
-// a Pokémon's stones: { form, name, art, act (the button's word in battle), into (what it turns into) }
+// 'Mega X' → Mega Charizard X, as the games name them (Zygarde (10): Mega Zygarde)
+const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name.replace(/ \(.*/, '')}${label.slice(4)}` : `${label} ${p.name}`;
+// a Pokémon's stones: { form, art, act (the button's word in battle), into (what it turns into) }
 function stones(k) {
   const p = INFO[k], out = [], primal = megaLabel(p) === 'Primal', red = p.types.includes('ground');
-  if (p.mega) out.push(p.bond ? { form: '', name: 'Battle Bond', art: 'bond', act: 'Battle Bond', into: 'Ash-Greninja' }
-    : primal ? { form: '', name: red ? 'Red Orb' : 'Blue Orb', art: red ? 'red' : 'blue', act: 'Primal Reversion', into: `Primal ${p.name}` }
-    : { form: '', name: megaLabel(p).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
-  if (p.altMega) out.push({ form: 'alt', name: megaLabel(p, true).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
-  if (p.gmax) out.push({ form: 'gmax', name: 'Dynamax Band', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
-  if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, name: megaLabelOf(m).replace(/^Mega/, 'Mega Stone'), art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
+  if (p.mega) out.push(p.bond ? { form: '', art: 'bond', act: 'Battle Bond', into: 'Ash-Greninja' }
+    : primal ? { form: '', art: red ? 'red' : 'blue', act: 'Primal Reversion', into: `Primal ${p.name}` }
+    : { form: '', art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p)) });
+  if (p.altMega) out.push({ form: 'alt', art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabel(p, true)) });
+  if (p.gmax) out.push({ form: 'gmax', art: 'gmax', act: 'G-Max', into: `G-Max ${p.name}` });
+  if (!canDragonAscentMega(k)) for (const m of pmdMegasOf(k)) out.push({ form: `pmd:${m}`, art: 'mega', act: 'Mega Evolve', into: megaName(p, megaLabelOf(m)) });
   return out;
 }
 // A Mega form the engine does not know (pmd-sprites: Mega Mewtwo Y, Mega Darkrai…): a stone of its Pokémon all the same, its stone
@@ -147,9 +151,21 @@ function stones(k) {
 const isPmdStone = form => typeof form === 'string' && form.startsWith('pmd:');
 const megaLabelOf = k => INFO[k].name.match(/\((Mega[^)]*)\)/)?.[1] || 'Mega';
 const pmdMegasOf = k => (INFO[k] && !megaCard(k) && PMD_MEGAS[BASE[INFO[k].skinOf || k]]) || [];
-const stoneOf = (k, form = team.stone[k]) => form == null ? null : stones(k).find(s => s.form === form) || null;
-// the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form? } each, any number)
-const stoneList = mons => mons.flatMap((k, mon) => k in team.stone ? [{ kind: 'mega', mon, ...team.stone[k] ? { form: skinMegaOf(k) ? `pmd:${skinMegaOf(k)}` : team.stone[k] } : {} }] : []);
+const stoneOf = (k, form) => stones(k).find(s => s.form === form) || null;
+// those a team member brings
+const stonesOf = k => stones(k).filter(s => WORN.has(s.form) || !heldItem(k));
+const stoneForms = k => stonesOf(k).map(s => s.into).join(' / ');
+// a pmd Mega form in the look of the skin a member wears, if there is one (Shadow Mewtwo: Shadow Mega Mewtwo X and Y); most skins have none
+const inSkin = (k, form) => {
+  const mega = isPmdStone(form) && SKINS[form.slice(4)]?.find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
+  return mega ? `pmd:${mega}` : form;
+};
+// the engine's list for the members going in (patched engine: { kind: 'mega', mon: index, form?, others? } each, any number; others: the
+// further forms to pick from)
+const stoneList = mons => mons.flatMap((k, mon) => {
+  const [form, ...others] = stonesOf(k).map(s => inSkin(k, s.form));
+  return form == null ? [] : [{ kind: 'mega', mon, form, others }];
+});
 // a bot's: each member that has a stone holds one (of two or three, one at random), and one of them is to Gigantamax, a trainer's most (engine
 // patch 03); the engine's bot uses it (H51 megaAfter: sooner by level)
 const botStones = mons => { let band = false; return mons.flatMap((k, mon) => { const s = pick(stones(k).filter(s => !band || !WORN.has(s.form)), 1)[0]; band ||= WORN.has(s?.form); return s ? [{ kind: 'mega', mon, ...s.form ? { form: s.form } : {} }] : []; }); };
@@ -231,7 +247,7 @@ const SIGS = {
   meloetta: { name: 'Relic Song', auto: true, quick: true, when: 'sau khi hát Relic Song', pick: relicSongForm, scene: meloettaScene, cols: ['#5ad0a0', '#ffffff', '#ffd75a'],
     desc: 'Hát xong chiêu Relic Song, Meloetta đổi qua lại giữa Aria (Normal/Psychic, đánh đặc biệt) và Pirouette (Normal/Fighting, đánh vật lý, nhanh), như trong game và anime. Phải mang Relic Song trong 4 chiêu.' },
   zygarde: { name: 'Zygarde Cube', cd: 420, pick: other, botPick: cubePick, after: f => (f.hp / f.maxHp < .5 ? POWER_CONSTRUCT : null), cols: POWER_CONSTRUCT.cols,
-    desc: `Zygarde Cube đổi Zygarde qua lại giữa 10% (nhanh hơn nhưng mỏng hơn) và 50% (trâu hơn), giữ tỉ lệ máu. Hồi 7 giây. ${POWER_CONSTRUCT.desc} Mang đá Mega thì từ dạng Complete mới tiến hoá Mega được.` },
+    desc: `Zygarde Cube đổi Zygarde qua lại giữa 10% (nhanh hơn nhưng mỏng hơn) và 50% (trâu hơn), giữ tỉ lệ máu. Hồi 7 giây. ${POWER_CONSTRUCT.desc} Từ dạng Complete nó còn tiến hoá Mega được.` },
   keldeo: { name: 'Resolute Form', auto: true, once: true, when: 'máu < 50%', pick: resolute, scene: keldeoScene, cols: ['#e8433a', '#4ab8f0', '#ffe07a'],
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, scene: necrozmaScene, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
@@ -369,7 +385,7 @@ function drawBuilder() {
       if (i === 0) b.append(el('div', 'lead', 'Lead'));
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
       if (heldItem(k)) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
-      if (stoneOf(k)) { const s = stoneOf(k), img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
+      if (stonesOf(k).length) { const img = new Image(); img.src = stoneURL(stonesOf(k)[0].art); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(k)}`; b.append(img); }
       if (short) { const ml = el('div', 'mlist'); ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`)); b.append(ml); }   // (its moves: in its detail)
       b.onclick = () => openDetail(k);
       li.append(b, removeX(INFO[k].name, () => removeMon(k)));
@@ -404,7 +420,7 @@ function addMon(k, btn) {
 function removeMon(k) {
   const i = team.mons.indexOf(k);
   team.mons.splice(i, 1);
-  delete team.items[k]; delete team.shiny[k]; delete team.skin[k]; delete team.stone[k];
+  delete team.items[k]; delete team.shiny[k]; delete team.skin[k];
   toast(`Đã bỏ ${INFO[k].name} khỏi đội.`);
   editing === k ? closeDetail() : drawBuilder();
 }
@@ -431,18 +447,18 @@ function drawMons(size, have, used, type) {
 /** The 🎲 button: fills your team's empty places at random; a full team, or picks of no one type in Monotype, are drawn anew. */
 function randomTeam() {
   const mono = set.format === 'mono';
-  if (team.mons.length >= SIZE || (mono && !R.sharedTypes(team.mons).length)) Object.assign(team, { mons: [], items: {}, stone: {}, shiny: {}, skin: {} });
+  if (team.mons.length >= SIZE || (mono && !R.sharedTypes(team.mons).length)) Object.assign(team, { mons: [], items: {}, shiny: {}, skin: {} });
   const others = botTeamsShown() ? botNames(set.format).flatMap((_, i) => set.bots[i].mons) : [];
   team.mons = drawMons(SIZE, team.mons, new Set([...team.mons, ...others].map(k => BASE[k])), mono ? drawType(team.mons) : null);
   drawBuilder();
 }
 $('randomBtn').onclick = randomTeam;
-// a member takes another of its forms: the same place, held item and shiny; its moves where the form has them; its stone and skin were the old form's
+// a member takes another of its forms: the same place, held item and shiny; its moves where the form has them; its skin was the old form's
 function swapMon(k, m) {
   team.mons[team.mons.indexOf(k)] = m;
   for (const o of [team.items, team.shiny]) if (k in o) { o[m] = o[k]; delete o[k]; }
   team.moves[m] = legalMoves(m, team.moves[k] || []);
-  delete team.moves[k]; delete team.stone[k]; delete team.skin[k];
+  delete team.moves[k]; delete team.skin[k];
   if (editing === k) editing = m;
 }
 
@@ -497,7 +513,8 @@ function drawEditor() {
   for (const part of [document.querySelector('header.bar'), document.querySelector('main')]) part.inert = !!k;
   if (!k) { dlg.replaceChildren(); detail.shown = ''; return; }
   const hasForms = FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally';   // (Silvally: its Memory, in the held items)
-  const tabs = ['moves', ...mine ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : [], 'info'];
+  const canHold = mine && (set.items || BASE[k] === 'silvally');   // (items switched off: a Memory only)
+  const tabs = ['moves', ...canHold ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : [], 'info'];
   if (!tabs.includes(detail.tab)) detail.tab = 'moves';
   const box = el('div', 'dbox'), body = el('div', 'dbody');
   body.id = 'detailBody'; body.setAttribute('role', 'tabpanel');
@@ -537,7 +554,7 @@ function detailSide(k, mine, tabs) {
     const b = el('button', 'flat dtab' + (t === 'moves' && mine && mv.length < want ? ' short' : ''));
     b.append(el('span', '', DETAIL_TABS[t]));
     if (n) b.append(el('i', '', String(n)));
-    const held = t === 'held' && (stoneOf(k) ? stoneURL(stoneOf(k).art) : heldItem(k) && itemIconURL(team.items[k]));
+    const held = t === 'held' && heldItem(k) && itemIconURL(team.items[k]);
     if (held) { const img = new Image(); img.src = held; img.alt = ''; b.append(img); }
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === detail.tab)); b.setAttribute('aria-controls', 'detailBody'); b.dataset.f = `tab-${t}`;
     b.onclick = () => { detail.tab = t; detail.page = null; drawEditor(); };
@@ -673,7 +690,7 @@ function drawArtTab(body, sub, opts) {
   };
   draw();
 }
-const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${k in team.stone && !skinMegaOf(k) ? ' · đang cầm đá nên vào trận bằng hình gốc' : ''}`,
+const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`,
   [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
     pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })));
 const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
@@ -702,20 +719,19 @@ function drawInfoTab(k, body, mine) {
   }
   stats.append(el('div', 'stattot muted', `Tổng ${Object.values(p.stats || {}).reduce((a, b) => a + b, 0)}`));
   statbox.append(stats);
-  body.append(abil, statbox, el('p', 'muted small', mine ? [p.mega ? 'Dạng Mega giữ nguyên các chiêu này.' : '', FORM_OF[k] && (!(k in team.stone) || sigOf(k) === SIGS.zygarde) ? formsText(k) : ''].filter(Boolean).join(' ')
+  body.append(abil, statbox, el('p', 'muted small', mine ? [stonesOf(k).length ? `Trong trận, nút tròn trên nút Guard hoá nó thành ${stoneForms(k)}, một lần mỗi trận.${p.mega ? ' Dạng Mega giữ nguyên các chiêu này.' : ''}` : '', FORM_OF[k] ? formsText(k) : ''].filter(Boolean).join(' ')
     : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
-// The site's held item grid (rules from helditems.js), its stones first: one thing in its hand, a stone or an item
+// The site's held item grid (rules from helditems.js); Silvally's Memories first
 function heldPick(k) {
-  const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
+  const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), stone = stones(k).find(s => !WORN.has(s.form));
   const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
-  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút chuyển dạng để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}${stones(k).length > 1 ? ', hoặc chọn dạng khác của nó ngay trong trận' : ''}. ${WORN.has(s.form) ? 'Mỗi trận bạn chỉ dùng vòng được một lần, cho một con; vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'Một lần mỗi trận; chiếm chỗ đồ cầm'}.`;
   // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
   const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
   const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
-  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', !set.items ? '' : ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stones(k).length ? ' · đá Mega / Orb / Dynamax Band không tính vào số này' : silv ? ' · Memory không tính vào số này' : ''}`));
-  const note = el('p', 'small heldnote' + (why && !stones(k).length && !silv ? ' muted' : ''), st ? [stoneText(st), cur && `${H.HELD[cur].name}: ${H.HELD[cur].text}`].filter(Boolean).join(' ') : mem ? memText(mem) : !set.items ? `Vật phẩm bổ trợ đang tắt (bật ở mục Trận): ${stones(k).length || silv ? 'chỉ cầm được đồ tiến hoá, đổi dạng.' : `${INFO[k].name} không có đồ tiến hoá, đổi dạng nào để cầm.`}${INFO[k].item ? ` ${INFO[k].item} có sẵn của nó cũng không có tác dụng.` : ''}` : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
+  box.append(el('b', '', 'Đồ cầm'), el('span', 'muted small', !set.items ? '' : ` ${team.mons.filter(m => team.items[m]).length} / ${limit} trong đội${stone ? ` · cầm đồ thì không ${stone.act} được` : silv ? ' · Memory không tính vào số này' : ''}`));
+  const note = el('p', 'small heldnote' + (why && !silv ? ' muted' : ''), mem ? memText(mem) : !set.items ? 'Vật phẩm bổ trợ đang tắt (bật ở mục Trận): chỉ cầm được Memory.' : why || (cur ? `${H.HELD[cur].name}: ${H.HELD[cur].text}` : full ? `Đội đã có đồ (${others.map(m => `${INFO[m].name}: ${H.HELD[team.items[m]].name}`).join(', ')}). Bỏ món đó để cho ${INFO[k].name}.` : `Bấm một món để cho ${INFO[k].name} cầm.`));
   const grid = el('div', 'heldgrid');
   if (silv) for (const m of FAM.silvally.slice(1)) {
     const on = m === k, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
@@ -724,15 +740,6 @@ function heldPick(k) {
     b.append(img, el('span', '', memName(m)));
     b.onmouseenter = b.onfocus = () => { note.textContent = memText(m); };
     b.onclick = () => { swapMon(k, on ? 'silvally' : m); if (!on) delete team.items[m]; drawBuilder(); };
-    grid.append(b);
-  }
-  for (const s of stones(k)) {
-    const on = st?.form === s.form, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
-    b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.title = stoneText(s);
-    const img = new Image(); img.src = stoneURL(s.art); img.alt = '';
-    b.append(img, el('span', '', s.name));
-    b.onmouseenter = b.onfocus = () => { note.textContent = stoneText(s); };
-    b.onclick = () => { if (on) delete team.stone[k]; else { team.stone[k] = s.form; if (!WORN.has(s.form)) delete team.items[k]; } drawBuilder(); };
     grid.append(b);
   }
   for (const id of set.items ? H.HELD_KEYS.filter(id => !H.RETIRED.has(id)) : []) {
@@ -745,7 +752,7 @@ function heldPick(k) {
     const img = new Image(); img.src = itemIconURL(id); img.alt = '';
     b.append(img, el('span', '', H.HELD[id].name));
     b.onmouseenter = b.onfocus = () => { if (!why && !mem) note.textContent = no || `${H.HELD[id].name}: ${H.HELD[id].text}`; };
-    b.onclick = () => { if (on) delete team.items[k]; else { team.items[k] = id; if (!WORN.has(team.stone[k])) delete team.stone[k]; } drawBuilder(); };
+    b.onclick = () => { if (on) delete team.items[k]; else team.items[k] = id; drawBuilder(); };
     grid.append(b);
   }
   box.append(note, grid);   // (the note above: on a phone, under the grid it would be out of view)
@@ -841,7 +848,7 @@ for (const ks of Object.values(byDex)) {
   const base = forms.find(k => !INFO[k].name.includes('(')) || forms.find(k => INFO[k].name.endsWith(`(${regionOf(k)})`)) || forms[0];
   FAM[base] = [base, ...forms.filter(k => k !== base)];
   for (const k of ks) BASE[k] = base;
-  if (plain.length && !ks.some(k => INFO[k].mega && !megaCard(k))) { const megas = ks.filter(megaCard); if (megas.length) PMD_MEGAS[base] = megas; }   // (no engine stone: ours)
+  if (plain.length && !ks.some(k => INFO[k].mega && !megaCard(k))) { const megas = ks.filter(megaCard).sort(); if (megas.length) PMD_MEGAS[base] = megas; }   // (no engine stone: ours)
 }
 const BASES = Object.keys(FAM);
 const famLabel = k => FORM_OF[k] || FORM_BASE[k] ? formLabel(k) : INFO[k].name.match(/\((.+)\)/)?.[1] || (k === BASE[k] ? 'Gốc' : `Kiểu ${FAM[BASE[k]].indexOf(k) + 1}`);
@@ -1186,9 +1193,6 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (knowsDragonAscentMega(k, t.moves[i])) t.pmdStones.push({ mon: i, form: DRAGON_ASCENT_STONE, sig: DRAGON_ASCENT_SIG });
   });
-  // (yours may turn into another Mega than the one its stone was picked for: Mewtwo's X and Y, in the skin it wears)
-  for (const m of teams[0].pmdStones) if (!m.sig) m.others = stones(mons[m.mon]).filter(s => isPmdStone(s.form) && s.form !== team.stone[mons[m.mon]])
-    .map(s => (wear[m.mon] === mons[m.mon] ? s.form.slice(4) : skinMegaOf(mons[m.mon], s.form))).filter(Boolean);
   if (!showsModels(viewOf(teams))) {
     teams.arenaGrowth = fmt === 'ffa' ? FFA_GROWTH_2D : FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = fmt !== 'ffa' && PHONE_UPRIGHT.matches;   // (a Free-for-all's arena is square)
@@ -1199,7 +1203,7 @@ async function startBattle() {
     const core = (t.miniorCores ||= {})[i] = CORE_KEYS.includes(k) ? k : pick(CORE_KEYS.filter(c => INFO[c]), 1)[0];
     return alsoShiny(t, i, ['minior', core]);
   }));
-  const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4), ...m.others || []]))]).concat(miniorKeys);
+  const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form, ...m.others || []].map(form => form.slice(4))))]).concat(miniorKeys);
   teams.arenaForms = formKeys;   // (the arena has room for them: Primal Kyogre, Mega Rayquaza)
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
@@ -1250,7 +1254,7 @@ async function startBattle() {
       const specOf = key => ({ ...b.speciesTable[E.rankedKey(key, moves, ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }), isLoaded = s => s?.dex && b.assets.species[s.dex];
       const spec = ft && specOf(key);
       if (cube) { if (isLoaded(spec)) { cube.specs.push(spec); cube.labels.push(megaLabelOf(key)); } continue; }   // (after its other forms)
-      const others = (m.others || []).filter(x => isLoaded(specOf(x)));
+      const others = (m.others || []).map(form => form.slice(4)).filter(x => isLoaded(specOf(x)));
       if (isLoaded(spec)) g.forms.set(ft, { specs: [ft.spec, spec, ...others.map(specOf)], labels: [INFO[t.mons[m.mon]].name, ...[key, ...others].map(megaLabelOf)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
     }
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { readyAt: 0, want: false, bot: !!t.bot, level: t.level || 3, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 }); });
@@ -1428,7 +1432,7 @@ function bodyArt(k, size = 96, shiny = false) {
 function openRoyale() {
   // the demo's copy of royale.html reads the team from here: moves, held items, gimmick, Asterra species, the bots' level
   const mons = team.mons.slice(0, 3), items = mons.map(heldItem);
-  const gimmicks = stoneList(mons).map(m => ({ ...m, act: stoneOf(mons[m.mon]).act }));   // (act: what the page's button says)
+  const gimmicks = stoneList(mons).map(m => ({ ...m, act: stonesOf(mons[m.mon])[0].act }));   // (act: what the page's button says)
   mons.forEach((k, mon) => { if (knowsDragonAscentMega(k, movesOf(k))) gimmicks.push({ kind: 'mega', mon, form: DRAGON_ASCENT_STONE }); });
   sessionStorage.setItem('pbrdemo.royale', JSON.stringify({ mons: mons.map(worn), moves: mons.map(movesOf), monBoons: own(mons.map(worn)), gimmicks, ...items.some(Boolean) ? { items } : {}, noItems: !set.items, level: BOT_LEVEL }));
   location.href = '/royale.html';
@@ -1836,8 +1840,8 @@ function buildBench(g) {
     b.append(portrait(k), el('span', '', INFO[k].name), hp, st);
     if (g.b.pbUsesEnergy) { const energy = el('div', 'hp energy'); energy.append(el('i')); hp.after(energy); }   // (the bench fills up twice as fast)
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
-    const gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stoneOf(k, gm.form || '');
-    if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `${s.name}: ${s.into}`; b.append(img); }
+    const base = INFO[k].skinOf || k, gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stonesOf(base)[0];
+    if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(base)}`; b.append(img); }
     b.setAttribute('aria-label', b.title = `Đổi sang ${INFO[k].name}`);
     onPress(b, () => { g.wantSwitch = g.wantSwitch === i ? null : i; });
     return b;
@@ -2033,7 +2037,7 @@ function formTurn(g) {
   const here = formHere(g), { b } = g;
   if (!here) return null;
   const { f, fm } = here, { sig, labels } = fm, name = sig?.name || 'Đổi dạng', isWanted = fm.want != null, to = sig ? sig.pick(b, f, fm) : -1;
-  const forms = (sig ? sig.forms?.(fm) || [] : anyOther(fm)).map(i => ({ label: sig?.mega ? megaName({ name: labels[0].replace(/ \(.*/, '') }, labels[i]) : labels[i], spec: fm.specs[i], isBest: i === to && !sig?.mega, take: () => { fm.want = fm.choice = i; } }));
+  const forms = (sig ? sig.forms?.(fm) || [] : anyOther(fm)).map(i => ({ label: sig?.mega ? megaName({ name: labels[0] }, labels[i]) : labels[i], spec: fm.specs[i], isBest: i === to && !sig?.mega, take: () => { fm.want = fm.choice = i; } }));
   // (DNA Splicers: the seconds its fusion has left; Distortion World: the world's)
   const ticksLeft = sig?.lasts && fm.at !== fm.home ? sig.lasts - b.tick + fm.last : sig === SIGS.giratina && g.world.opener() === f ? g.world.timeLeft() : null;
   const left = ticksLeft == null ? '' : `${Math.max(0, Math.ceil(ticksLeft / 60))}s`;

@@ -5,9 +5,9 @@ const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 
-// Runs inside the page (sent as source text): `name` leads a battle of this format, holding `stone` if it has any, and turns into `form`;
-// its cards' names and its dex before and after
-async function chooseInPage(format, name, stone, form) {
+// Runs inside the page (sent as source text): `name` leads a battle of this format and turns into `form`; its cards'
+// names and its dex before and after
+async function chooseInPage(format, name, form) {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 20) {
       const value = ready();
@@ -25,12 +25,6 @@ async function chooseInPage(format, name, stone, form) {
     $('search').value = mon;
     $('search').dispatchEvent(new Event('input'));
     document.querySelector('#roster .card').click();
-  }
-  if (stone) {
-    document.querySelector('#team li button').click();
-    document.querySelector('[data-f=tab-held]').click();
-    pressText('#detail .heldbtn', stone);
-    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   }
   await until(() => !$('findBtn').disabled);
   $('findBtn').click();
@@ -76,10 +70,10 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
   const CHARIZARD = ['Mega Charizard X', 'Mega Charizard Y', 'G-Max Charizard'];
   try {
     const [other, band, plate, fused] = await Promise.all([
-      choose('1v1', 'Charizard', 'Mega Stone X', 'Mega Charizard Y'),
-      choose('Doubles', 'Charizard', 'Mega Stone X', 'G-Max Charizard'),
-      choose('1v1', 'Arceus', null, 'Fire'),
-      choose('1v1', 'Kyurem', null, 'White'),
+      choose('1v1', 'Charizard', 'Mega Charizard Y'),
+      choose('Doubles', 'Charizard', 'G-Max Charizard'),
+      choose('1v1', 'Arceus', 'Fire'),
+      choose('1v1', 'Kyurem', 'White'),
     ]);
     for (const { fit, waited, closed } of [other, band, plate, fused]) assert.deepStrictEqual([fit, waited, closed], [true, true, true]);
     assert.deepStrictEqual([other.names, other.dexes], [CHARIZARD, ['0006', '0006y']]);

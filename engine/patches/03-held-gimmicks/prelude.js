@@ -5,6 +5,7 @@
 // side's gimmick, megaDone and wantMega become those of the Pokémon it has out (pbSide); in battles of places (Doubles, Tag team) a
 // seat's gimmick is the one held by the Pokémon it has out (pbSeat). Kyogre and Groudon are not in roster.json, so not in the
 // engine's species table: they get an entry, with the engine's own kyogreP / groudonP as their "Mega", so they can Primal Revert.
+// A skin has the stones of the Pokémon it is a look of (pbSkinStones).
 // Teams may bring any number of legends: the engine's check (a 600+ legend takes the team's gimmick and the others' Mega is
 // dropped) always allows them now. The engine calls these helpers where it builds sides and seats (edits.js).
 
@@ -12,7 +13,8 @@
  * A team's held gimmicks, cleaned: Mega Stones / Orbs / Gigantamax ({ kind: 'mega' }) of one of the team's own Pokémon, at most one
  * per Pokémon (the first listed wins).
  * @param {object} team  { gimmicks?: object[], gimmick?: object, mons: string[] }
- * @returns {Array<{ kind: 'mega', mon: number, form?: string }>}  mon: the holder's index in team.mons
+ * @returns {Array<{ kind: 'mega', mon: number, form?: string, others?: string[] }>}  mon: the holder's index in team.mons; others: the
+ *   forms it may be asked for in form's place (pbChooseForm)
  */
 function pbGimmicks(team) {
   let list = Array.isArray(team?.gimmicks) ? team.gimmicks : team?.gimmick ? [team.gimmick] : [];
@@ -136,6 +138,18 @@ function pbSeat(seat, list, battle, fighterIndex) {
     enumerable: true,
     configurable: true,
   });
+}
+
+/**
+ * Gives a skin (adventure/species.json: a look of a Pokémon, skinOf) what its Pokémon turns into: its Megas and its Gigantamax.
+ * @param {string} key  the skin's
+ * @param {object} skin  its entry; gets the fields
+ * @param {Record<string, object>} pokemon  the engine's roster, by key
+ * @param {Record<string, string>} giants  Pokémon → the key of its Gigantamax; gets the skin
+ */
+function pbSkinStones(key, skin, pokemon, giants) {
+  for (const [field, value] of Object.entries(pokemon[skin.skinOf] || {})) if (/^(mega|altMega|bond)/.test(field)) skin[field] = value;
+  if (giants[skin.skinOf]) giants[key] = giants[skin.skinOf];
 }
 
 /** Primal Kyogre / Groudon's sprites ship under their pmd-sprites dex folders. */
