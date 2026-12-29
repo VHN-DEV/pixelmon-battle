@@ -1,8 +1,6 @@
 // Engine patch 92-legends-aura: the ways the power is drawn, for looks.js to choose from and to colour: flames, smoke or mist streaming off the
 // sprite, bolts leaping over it, light in it, wind or water whirling round it or along it, small things coming off it.
 
-const PB_AURA_BOLT = { edge: 'rgba(255,196,0,0.6)', core: '#fffde0' };
-
 /** The arena spot of a pixel of the sprite's frame. */
 function pbAuraSpot(now, row, [px, py]) {
   const { a } = now,
@@ -223,6 +221,10 @@ const PB_ZAP = {
   /** A leg of its zigzag is so long, and strays so far to either side, px of the sheet. */
   leg: 3.5,
   strays: 5,
+  /** A line of the one colour between two of the other, and its light. */
+  core: '#fffde0',
+  edge: 'rgba(255,196,0,0.6)',
+  light: PB_PK_LIGHT,
 };
 
 /** The bolts there are now: lists of [x, y], px of the frame. Each jumps from a spot where the power starts to another of the outline, bowed out from the body. */
@@ -257,19 +259,19 @@ function pbAuraBolts({ spots, outline, w, h }, tick, k, { many, lasts, jumps, of
   return bolts;
 }
 
-/** Draws them in the sprite's own pixels: a white line, gold on both sides. */
+/** Draws them in the sprite's own pixels: a pale line, its colour on both sides. */
 function pbDrawAuraBolts(ctx, f, now, { power, row, frame }, glow, zap = PB_ZAP) {
   const bolts = frame.spots.length ? pbAuraBolts(frame, f.b.tick, power.k, zap) : [];
   if (!bolts.length) return;
   for (const bolt of bolts) {
     const { x, y } = pbAuraSpot(now, row, bolt[bolt.length >> 1]);
-    glow(ctx, x, y, 16 * Math.abs(now.sx), PB_PK_LIGHT, 0.14 * (f.alpha ?? 1));
+    glow(ctx, x, y, 16 * Math.abs(now.sx), zap.light, 0.14 * (f.alpha ?? 1));
   }
   pbOnSprite(ctx, now, row, () => {
     ctx.globalAlpha = f.alpha ?? 1;
     for (const [colour, wide] of [
-      [PB_AURA_BOLT.edge, 1],
-      [PB_AURA_BOLT.core, 0],
+      [zap.edge, 1],
+      [zap.core, 0],
     ]) {
       // prettier-ignore
       const seen = new Set();

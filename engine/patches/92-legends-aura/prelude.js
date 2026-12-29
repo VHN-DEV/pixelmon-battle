@@ -16,6 +16,10 @@
 //   Palkia            space tears open round it, the void and its stars in the rents, and closes again
 //   Giratina          shadows pour from the claws of its wings, a way into its world whirls under it; shadows whirl round its Origin Forme
 //   Arceus            rays of light in the colour of its type, and the 17 Plates circle it
+//   Reshiram          fire streams off what glows on it, out of its tail as out of a jet as it flies; in a move it whirls round it too
+//   Zekrom            lightning leaps from its tail all over it, and into the ground in a move
+//   Kyurem            freezing air sinks off its ice, the ground under it freezes, spikes of ice grow out of it in a move; Black Kyurem has
+//                     lightning with the cold, White Kyurem fire
 // The diamond on Dialga's chest and the pearls on Palkia's shoulders blaze as they attack.
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
@@ -24,7 +28,7 @@
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
 //   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
-//   creation.js  Dialga, Palkia, Giratina and Arceus
+//   creation.js  Dialga, Palkia, Giratina and Arceus      tao.js  Reshiram, Zekrom and Kyurem
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [
@@ -61,7 +65,7 @@ const PB_AURA = {
 
 /** How strong fighter `f`'s power should be now, 0 to 1. */
 function pbAuraGoal(f, speed) {
-  if (f.fainted || f.hidden) return 0;
+  if (f.fainted || f.hidden || (PB_TURBINES[f.spec?.dex] && pbTbRelaxed(f))) return 0; // (a turbine wakes with the fight)
   if (f.action && f.actionIsMove) return PB_AURA.move;
   return PB_AURA.rest + PB_AURA.flight * Math.min(1, speed / 2.5);
 }
@@ -89,23 +93,28 @@ const pbAuraFrames = new WeakMap();
 /**
  * Where on one frame of a sheet the power starts.
  * @param {{ sheet: CanvasImageSource, w: number, h: number }} anim
- * @param {{ from?: Set<string>, reach?: number, gems?: { colours: Set<string>, least: number } }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
- *   reach: how far round them it is warm, px
+ * @param {{ from?: Set<string>, reach?: number, among?: number, gems?: { colours: Set<string>, least: number } }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
+ *   reach: how far round them it is warm, px; among: how many of the 25 px round each must be such pixels too, itself counted in
  * @returns {{ w: number, h: number, heat: Float32Array, spots: number[][], outline: number[][] }} w, h: the frame's and PB_AURA.pad on each side; heat: 1 on
  *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's;
  *   gems: pbAuraGems'
+ * @param {CanvasImageSource} [lit] a sheet of what is lit on this one: the power starts there, not at colours
  */
-function pbAuraFrame(anim, row, col, { from, reach, gems }) {
+function pbAuraFrame(anim, row, col, { from, reach, among, gems }, lit) {
   const { sheet, w, h } = anim;
   if (!pbAuraFrames.has(sheet)) pbAuraFrames.set(sheet, new Map());
   const frames = pbAuraFrames.get(sheet),
     key = row * 1000 + col;
   if (!frames.has(key)) {
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }),
-      ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(sheet, col * w, row * h, w, h, 0, 0, w, h);
-    const px = ctx.getImageData(0, 0, w, h).data;
-    frames.set(key, { ...pbAuraStarts(px, w, h, from, reach), gems: gems ? pbAuraGems(px, w, h, gems) : [] });
+      ctx = canvas.getContext('2d', { willReadFrequently: true }),
+      pixelsOf = (image) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(image, col * w, row * h, w, h, 0, 0, w, h);
+        return ctx.getImageData(0, 0, w, h).data;
+      },
+      px = pixelsOf(sheet);
+    frames.set(key, { ...pbAuraStarts(px, w, h, from, reach, lit && pixelsOf(lit), among), gems: gems ? pbAuraGems(px, w, h, gems) : [] });
   }
   return frames.get(key);
 }
@@ -116,8 +125,8 @@ function pbAuraLiveFrame({ w, h, body }) {
   return { w, h, spots, outline: spots };
 }
 
-/** pbAuraFrame's, from the frame's pixels. */
-function pbAuraStarts(px, w, h, colours, reach = 4) {
+/** pbAuraFrame's, from the frame's pixels, and those of what is lit on it. */
+function pbAuraStarts(px, w, h, colours, reach = 4, lit = px, among = 2) {
   const { pad } = PB_AURA,
     W = w + 2 * pad,
     H = h + 2 * pad,
@@ -128,14 +137,14 @@ function pbAuraStarts(px, w, h, colours, reach = 4) {
     /** 1 where a pixel is of those colours, 0 elsewhere and past the frame's edge, 2 px on. */
     marks = new Uint8Array((w + 4) * (h + 4)),
     markAt = (x, y) => (y + 2) * (w + 4) + x + 2,
-    /** A flame off a pixel all by itself, elsewhere on the body, would be a spike. */
+    /** A flame off a pixel (almost) all by itself, elsewhere on the body, would be a spike. */
     isAlone = (x, y) => {
       let near = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near += marks[markAt(x + dx, y + dy)];
-      return near === 1;
+      return near < among;
     };
   for (let i = 0; i < w * h; i++)
-    if (px[i * 4 + 3] > 200 && (!colours || colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)))
+    if (px[i * 4 + 3] > 200 && lit[i * 4 + 3] > 200 && (!colours || colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)))
       marks[markAt(i % w, Math.floor(i / w))] = 1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -187,21 +196,24 @@ function pbOnSprite(ctx, now, row, draw) {
 function pbAuraNow(f, now) {
   const look = PB_AURA_LOOKS[f.spec?.dex];
   if (!look || !now.a?.sheet) return null;
+  const turbine = PB_TURBINES[f.spec.dex];
+  if (turbine) now = { ...now, ...f.spec.drawAs?.(f, now.a) }; // (a fused Kyurem's Overdrive stands in for its Idle)
   const power = pbAuraOf(f),
-    row = now.r >= now.a.rows ? 0 : now.r;
-  return { look, power, row, frame: now.a.body ? pbAuraLiveFrame(now.a) : pbAuraFrame(now.a, row, now.i, look) };
+    row = now.r >= now.a.rows ? 0 : now.r,
+    lit = look.isLit && turbine && pbTurbineSheets(now.a, turbine, f.sp?.anims).cool;
+  return { look, now, power, row, frame: now.a.body ? pbAuraLiveFrame(now.a) : pbAuraFrame(now.a, row, now.i, look, lit) };
 }
 
 /** Called right before a fighter's sprite is drawn. `now`: its frame and place, as the engine draws it; `glow`: the engine's light. */
 function pbDrawAuraBehind(ctx, f, now, glow) {
   const shown = pbAuraNow(f, now);
   if (!shown) return;
-  if (shown.power.isNew) shown.look.sheds(f, now, shown);
-  if (shown.power.k > 0.02) shown.look.behind?.(ctx, f, now, shown, glow);
+  if (shown.power.isNew) shown.look.sheds(f, shown.now, shown);
+  if (shown.power.k > 0.02) shown.look.behind?.(ctx, f, shown.now, shown, glow);
 }
 
 /** Called right after it, with the same. */
 function pbDrawAuraBefore(ctx, f, now, glow) {
   const shown = pbAuraNow(f, now);
-  if (shown?.power.k > 0.02) shown.look.before?.(ctx, f, now, shown, glow);
+  if (shown?.power.k > 0.02) shown.look.before?.(ctx, f, shown.now, shown, glow);
 }

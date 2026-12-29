@@ -9,13 +9,14 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/drawing.js')}
   ${read('92-legends-aura/looks.js')}
   ${read('92-legends-aura/creation.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/tao.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -44,6 +45,9 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       // (one picture of each of Arceus's types: they differ in their colours only)
       ...ARCEUS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.02, 0.25, /^Idle/]),
       ['0493-0019', skin('0493-0019'), 0.6, 0.8],
+      ...[['0646', [...skin('0646'), 'public/baked2/shiny/0646'], 0.2, 0.45], ['0646-0101', skin('0646-0101'), 0.25, 0.45]], // prettier-ignore
+      ...['0646-0002', '0646-0006'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.15, 0.35]),
+      ...['0646-0102', '0646-0103'].map((dex) => [dex, skin(dex), 0.05, 0.15]),
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -122,6 +126,37 @@ test('it is quiet at rest, stronger in flight, strongest in a move, and dies awa
   assert.strictEqual(run(30), move);
   f.fainted = true;
   assert.strictEqual(run(60), 0);
+});
+
+test('one with a turbine rests as it comes out, and wakes with the fight', () => {
+  const f = { b: { tick: 0 }, x: 0, y: 0, z: 0, spec: { dex: '0644' }, isResting: true },
+    run = (ticks) => {
+      for (let i = 0; i < ticks; i++) (f.b.tick++, patch.powerOf(f));
+      return f.pbAura.k;
+    };
+  patch.powerOf(f);
+  assert.strictEqual(run(40), 0);
+  f.isResting = false;
+  assert.strictEqual(run(40), patch.SIZES.rest);
+});
+
+test('the power starts at what is lit on the sheet, or at colours where enough of them are together', () => {
+  const white = [232, 232, 248],
+    px = frameWith([8, 10, 24, 40], white),
+    lit = frameWith([8, 10, 24, 5], [255, 0, 0]),
+    low = ({ spots }) => Math.max(...spots.map(([, y]) => y));
+  assert.ok(low(patch.starts(px, 40, 60)) > 45 && low(patch.starts(px, 40, 60, undefined, 4, lit)) < 15);
+  // a wing of white, and a claw of as white
+  const body = frameWith([8, 10, 24, 40], [90, 90, 90]);
+  for (const [x0, y0, size] of [
+    [8, 10, 10],
+    [8, 46, 3],
+  ])
+    // prettier-ignore
+    for (let y = y0; y < y0 + size; y++) for (let x = x0; x < x0 + size; x++) body.set([...white, 255], (y * 40 + x) * 4);
+  const { from, among } = patch.LOOKS['0646-0002'];
+  assert.ok(low(patch.starts(body, 40, 60, from)) > 45, 'the claw too');
+  assert.ok(low(patch.starts(body, 40, 60, from, 4, undefined, among)) < 25, 'the wing alone');
 });
 
 test("Zapdos's bolts run from one spot of its outline to another, more of them in a move", () => {
@@ -280,6 +315,34 @@ test('all 17 Plates circle Arceus, some behind it and the others before it', () 
   }
 });
 
+test("Zekrom's lightning leaps from all over it when its tail is out of sight, and strikes the ground in a move only", () => {
+  const frame = patch.starts(frameWith([5, 10, 30, 40], [40, 40, 40]), 40, 60),
+    now = { a: { w: 40, h: 60 }, sx: 3, sy: 3, x: 0, y: 0, z: 30 },
+    f = { b: { tick: 0 }, x: 0, y: 0, bodyH: 120 },
+    [seen, hidden] = [frame.outline.slice(0, 20), frame.outline.slice(0, 2)];
+  assert.strictEqual(patch.charged({ frame: { ...frame, spots: seen } }).frame.spots, seen);
+  assert.strictEqual(patch.charged({ frame: { ...frame, spots: hidden } }).frame.spots, frame.outline);
+  const struck = (k) => {
+    const ctx = { struck: [] };
+    for (f.b.tick = 0; f.b.tick < 80; f.b.tick++) patch.strikes(ctx, f, now, { power: { k }, row: 0, frame }, {}, true);
+    return ctx.struck;
+  };
+  assert.strictEqual(struck(patch.SIZES.rest + patch.SIZES.flight).length, 0);
+  assert.ok(struck(1).length > 20 && struck(1).every((bolt) => bolt.at(-1).y > 0 && bolt.at(-1).y < 30));
+});
+
+test('the ground freezes round Kyurem: more of it in a move, spikes then only, none in the air or on water', () => {
+  const ctx = drawingOn(),
+    drawn = (draw, k, more = {}) => {
+      ctx.drawn = [];
+      draw(ctx, { b: { frame: 9, floor: {}, ...more.b }, x: 400, y: 300, z: more.z ?? 0, bodyH: 200 }, { power: { k } }, true);
+      return ctx.drawn.reduce((sum, [, , w]) => sum + w, 0);
+    };
+  assert.ok(drawn(patch.frost, 0.5) > 100 && drawn(patch.frost, 1) > 2 * drawn(patch.frost, 0.5));
+  assert.ok(drawn(patch.spikes, 1) > 50 && drawn(patch.spikes, 0.75) === 0);
+  for (const draw of [patch.frost, patch.spikes]) assert.ok(!drawn(draw, 1, { z: 40 }) && !drawn(draw, 1, { b: { floor: null } }));
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -308,5 +371,7 @@ test('who has it', () => {
     ...['0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
     ...ARCEUS,
     '0493-0019',
+    ...['0643', '0643-0001', '0644', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
+    ...['0646-0101', '0646-0102', '0646-0103'],
   ]);
 });
