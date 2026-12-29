@@ -614,7 +614,7 @@ function moveCard(k, m, mine) {
   const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
   b.style.setProperty('--tc', TC[m.type] || '#888');
   b.setAttribute('aria-pressed', String(on)); b.dataset.f = `move-${m.id}`;
-  b.append(...moveFacts(m));
+  b.append(...moveFacts(m, engineLoaded?.isShot));
   const pv = el('span', 'pvbtn', '▶ Preview');
   pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
   const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
@@ -1889,7 +1889,7 @@ function takeOverPartner(g) {
 /** The card of a move held down. @param {object} m  as moveStatus gives it */
 function moveDetails(m) {
   const found = ks => { for (const k of ks) { const f = INFO[k].pool.find(x => x.name === m.name); if (f) return f; } };
-  return showMoveCard($('battle'), found(game.teams[0].mons) || found(ALL), m);   // (its own reach and cooldown first)
+  return showMoveCard($('battle'), found(game.teams[0].mons) || found(ALL), m, game.E.isShot);   // (its own reach and cooldown first)
 }
 // A move dragged from its button: the way it points on the floor, an angle (the 3D camera turns it, as it does the stick's), and that way shown there
 const aimOf = ({ dx, dy }) => { const { x, y } = game.render?.steerDir?.(dx, dy) || { x: dx, y: dy }; return Math.atan2(y, x); };

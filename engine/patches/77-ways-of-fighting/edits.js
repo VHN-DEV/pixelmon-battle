@@ -21,7 +21,7 @@ module.exports = [
   { find: 'function AI1(a,e){let s=a.b,t=a.ai;', replace: 'function AI1(a,e){let s=a.b,t=a.ai;pbTurnsTo(a,e);' },
   { find: 'let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)', replace: 'if(pbLooksAbout(e,a,s))return;let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)' },
   // It does not strike at one under the water with a move that goes over it there.
-  { find: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&!pbWaitsForDiver(e,a,s)&&pbStrikesNow(e,a,s)){' },
+  { find: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&!pbWaitsForDiver(e,a,s)&&pbStrikesNow(e,a,s)&&!pbGainsRoom(e,a,s)){' },
   // The player's Pokémon that waits for an order has no moves while the engine leads it (MIt): its steps go by those it knows.
   { find: 'e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i}', replace: 'e.pbMoves=i;e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i,e.pbMoves=null}' },
 ];

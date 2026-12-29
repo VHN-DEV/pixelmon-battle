@@ -1,5 +1,5 @@
 import { addMenu, addStick, moveButton, onPress, onTapOrHold, paintMove, placeControls, shakeOnHits, showMoveCard } from '/offline/js/battle-controls.js';
-import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, rankedKey, canAim, showAim, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
+import { loadRankedAssets, battleKeys, loadTrainers, loadArena, createRoyale, stepRanked, makeView, ROSTER, INFO, moveStatusDbl, megaEvolveInto, rankedKey, canAim, showAim, isShot, islandWorld, islandPlay, useSpritePacks } from '/engine.bundle.js';
 useSpritePacks(true);   // (one picture a Pokémon: ~1 800 requests for 50 players otherwise - rk.js)
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const ONLINE = Q.has('online');   // (?online=1: PB Royale against real players, through the server; else bots in this page)
@@ -206,7 +206,7 @@ function drawControls() {
       const bt = moveButton(m), now = () => moves().find(x => x.name === m.name) || m;
       const known = Object.values(INFO).flatMap(p => p.pool).find(x => x.name === m.name);
       const aimOf = ({ dx, dy }) => Math.atan2(dy, dx);
-      onTapOrHold(bt, drag => send({ kind: 'move', name: m.name, ...drag ? { aim: aimOf(drag) } : now().called ? { cancel: true } : {} }), () => showMoveCard($('battle'), known, now()),
+      onTapOrHold(bt, drag => send({ kind: 'move', name: m.name, ...drag ? { aim: aimOf(drag) } : now().called ? { cancel: true } : {} }), () => showMoveCard($('battle'), known, now(), isShot),
         canAim(m) ? drag => showAim(b, b.fighters[my.fi], m.name, drag && aimOf(drag)) : undefined);
       return bt;
     }));

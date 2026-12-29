@@ -35,10 +35,19 @@ function pbEffectScale(spec, move) {
   return Math.abs(k - 1) < PB_EFFECT_SAME ? 1 : k;
 }
 
+/** ... and that many times when used on `target`: more, if it is a shot that is not drawn as far as that one is (38-size-logic, PB_DRAWN_TO). */
+function pbScaleFrom(f, target, move) {
+  const k = pbEffectScale(f.spec, move);
+  if (!move.pbDrawnTo || !target) return k;
+  const far = Math.min(Math.hypot(target.x - f.x, target.y - f.y), move.range[1] + pbSpan(target));
+  return Math.max(k, (far + PB_SHOT_SPARE) / move.pbDrawnTo);
+}
+
 /** Starts a move, in the space of its user's size (the engine's AI1). */
 function pbRunMove(battle, f, move) {
   pbTakeSpaces(battle);
-  const k = pbEffectScale(f.spec, move),
+  const target = pbAimAt(battle, f, f.pbAim ?? f.opp, move), // (patch 78: aimed past the foe; patch 57: a wall may stand in the way)
+    k = pbScaleFrom(f, target, move),
     aimed = pbAimedAt(move, f.opp),
     action = (
       k === 1 || !aimed.range
@@ -47,7 +56,7 @@ function pbRunMove(battle, f, move) {
             aimed,
             aimed.range.map((px) => px / k),
           )
-    ).run(battle, f, pbAimAt(battle, f, f.pbAim ?? f.opp, move)); // (patch 78: aimed past the foe; patch 57: a wall may stand in the way)
+    ).run(battle, f, target);
   action.pbSpace = k;
   return action;
 }

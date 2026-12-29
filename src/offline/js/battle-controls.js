@@ -126,13 +126,17 @@ export function onPress(button, action) {
 export const TC = { fire: '#f08030', water: '#4a8cf0', flying: '#9a86e8', ice: '#5cc8d8', dragon: '#6a3cf0', normal: '#a8a878', electric: '#e8c020', grass: '#5ab848', poison: '#a040a0', psychic: '#f85888', fighting: '#c03028', ground: '#e0c068', rock: '#b8a038', bug: '#a8b820', ghost: '#705898', dark: '#705848', steel: '#b8b8d0', fairy: '#ee99ac' };
 export const LIGHT = new Set(['electric', 'ground', 'steel', 'normal', 'ice', 'fairy', 'bug', 'rock', 'flying']);
 const REACH = { close: 'Close', mid: 'Mid range', long: 'Long range' };
-// What there is to know of a move: type, category, power, cooldown, reach, what it does
-export function moveFacts(m) {
+/**
+ * What there is to know of a move: type, category, power, cooldown, reach, what it does.
+ * @param {object} m  the move in its species' pool
+ * @param {(m: object) => boolean} [isShot]  the engine's: a shot reaches further than its pool says, but for the Adventure, whose engine is the site's
+ */
+export function moveFacts(m, isShot) {
   const meta = el('span', 'meta');
   meta.append(el('span', 'mt', m.type), el('span', 'mc', m.cat === 'phys' ? 'Physical' : m.cat === 'spec' ? 'Special' : 'Status'));
   if (m.power) meta.append(el('span', 'mp', `${m.power} pow`));
   if (m.cd) { const c = el('span', 'ma', `${(m.cd / 60).toFixed(1)} s`); c.title = TEXT.cooldown; meta.append(c); }
-  if (m.reach) meta.append(el('span', 'ma', REACH[m.reach]));
+  if (m.reach) meta.append(el('span', 'ma', REACH[m.reach === 'close' && isShot?.(m) ? 'mid' : m.reach]));
   return [el('span', 'nm', m.name), meta, ...m.desc ? [el('span', 'desc', m.desc)] : []];
 }
 const EFF = [[0, 'No effect'], [.5, 'Not very effective'], [1, 'Effective'], [99, 'Super effective']];
@@ -164,11 +168,12 @@ export function paintMove(btn, m) {
  * @param {HTMLElement} root  what holds the arena and the controls
  * @param {object} known  the move in its species' pool: its cooldown, its reach, what it does
  * @param {object} m  as moveStatus gives it
+ * @param {(m: object) => boolean} [isShot]  see moveFacts
  */
-export function showMoveCard(root, known, m) {
+export function showMoveCard(root, known, m, isShot) {
   const card = el('div', 'movecard');
   card.setAttribute('role', 'tooltip'); card.style.setProperty('--tc', TC[m.type] || '#888');
-  card.append(...moveFacts({ ...known, name: m.name, type: m.type, cat: m.cat, power: m.power }));
+  card.append(...moveFacts({ ...known, name: m.name, type: m.type, cat: m.cat, power: m.power }, isShot));
   const now = [m.cost != null && TEXT.energy(m.cost), m.eff != null && EFF.find(([v]) => m.eff <= v)[1], m.left != null && TEXT.left(m.left)].filter(Boolean);
   if (now.length) card.append(el('span', 'now', now.join(' · ')));
   root.append(card);

@@ -107,6 +107,13 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - **Không có nút bấm.** Người chơi ở Manual tự lái cho Pokémon chạy và tự bấm chiêu, nên nút chỉ làm hộ một việc đã làm được; người dùng thấy nó thừa và không hợp thế giới Pokémon. Ở Auto, Pokémon của người chơi tự câu giờ, và thôi ngay khi được ra lệnh.
 - **Đo được gì:** 50 trận đơn, một con còn 24% máu và vừa dùng hết chiêu: thắng 32% khi biết câu giờ, 24% khi không. Chờ khoảng 4 giây, dùng được chiêu 30 trên 35 lần, trúng 25.
 
+**Bắn từ xa** (`38-size-logic`, `77-ways-of-fighting`, 29/12/2026). Tầm chiêu của engine tính cho sân rộng 440 px, còn sân của ta từ 1100 px trở lên: Ice Beam chỉ bắn được từ 74 px nên trông như cận chiến.
+
+- **Tầm:** chiêu bắn xa (tia, đạn, luồng hơi: danh sách `PB_SHOTS`) với tới ít nhất 180 px, con nào dùng cũng vậy; con to với xa hơn vì tính từ mép thân. Đòn cận chiến, chiêu nổ quanh mình (Discharge, Dazzling Gleam), chiêu âm thanh và chiêu hút máu giữ tầm cũ.
+- **Hình vẽ:** tia tự dài theo tầm (`pbBeamLength`). Chiêu có quãng bay riêng ngắn hơn thì khi bắn từ xa được vẽ to lên vừa đủ để tới nơi, đứng gần thì giữ cỡ cũ (`PB_DRAWN_TO`, `pbScaleFrom`). Thêm chiêu bắn xa mới thì thử ở 180 px.
+- **Máy lùi ra rồi mới bắn** (`pbGainsRoom`): tới lượt bắn mà đối thủ ở gần hơn 70% tầm thì nó lùi hoặc lướt ra trước, chờ tối đa 55 nhịp. Không chờ khi đang ép sân hay áp sát, khi đối thủ đang choáng hoặc đóng băng, hay khi người chơi đã ra lệnh.
+- **Phiêu lưu không đổi**, vì trận ở đó chạy engine gốc của trang.
+
 **Lẩn trốn.** Con đang giữ khoảng cách hoặc đang lép vế còn biết trốn:
 
 - **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên, không giơ khiên theo phản xạ để rồi lộ mình. Riêng động đất (Earthquake, Magnitude), Surf, Whirlpool và chiêu Điện đặc biệt vẫn đánh trúng dưới nước, nên nó không nằm yên, và không lặn để trốn khi đối thủ đang có sẵn chiêu như vậy. Ngược lại, thấy đối thủ ở dưới nước thì máy đổi sang chiêu đánh trúng được dưới đó; không có thì chờ con kia trồi lên rồi mới ra chiêu. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.

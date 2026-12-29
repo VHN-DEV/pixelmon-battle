@@ -22,6 +22,6 @@ module.exports = [
   { find: 'if(!pbW)return;[s,n]=pbW;', replace: 'if(!pbW)return;[s,n]=pbW;if(s.pbCaught&&!(s=pbStruckByAim(this,e,s,t,n)))return;' },
   {
     find: 'export{pbMegaEvolveInto as megaEvolveInto,',
-    replace: 'export{pbShowAim as showAim,pbCanAim as canAim,pbMegaEvolveInto as megaEvolveInto,',
+    replace: 'export{pbIsShot as isShot,pbShowAim as showAim,pbCanAim as canAim,pbMegaEvolveInto as megaEvolveInto,',
   },
 ];

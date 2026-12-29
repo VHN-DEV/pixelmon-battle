@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const NAMES =
-  'pbEffectScale, pbInSpace, pbTakeSpaces, pbRunMove, pbActInSpace, pbGravityOf, pbSpaceBall, PB_FIELD_WIDE, PB_EFFECT_LEAST, PB_EFFECT_MOST, spaceNow: () => pbSpace';
+  'pbEffectScale, pbScaleFrom, pbInSpace, pbTakeSpaces, pbRunMove, pbActInSpace, pbGravityOf, pbSpaceBall, PB_FIELD_WIDE, PB_EFFECT_LEAST, PB_EFFECT_MOST, spaceNow: () => pbSpace';
 const engine = vm.runInNewContext(
   [
     '02-mon-size/heights.js',
@@ -76,6 +76,16 @@ test('an effect grows with its user within bounds; field-wide moves and those dr
   assert.equal(engine.pbEffectScale(specOf('wailord'), move), engine.PB_EFFECT_MOST);
   assert.equal(engine.pbEffectScale(specOf('wailord'), { name: 'Surf' }), 1);
   assert.equal(engine.pbEffectScale(specOf('wailord'), { ...move, pbOwnSize: true }), 1);
+});
+
+test('a shot drawn less far than its foe is grows just enough to get there, and keeps its size from nearer', () => {
+  const user = { spec: specOf('pikachu'), x: 0, y: 0 },
+    shot = { name: 'Air Slash', power: 75, range: [45, 180], pbDrawnTo: 200 },
+    from = (x, move = shot) => engine.pbScaleFrom(user, { x, y: 0, radius: 11 }, move);
+  assert.equal(from(100), engine.PB_EFFECT_LEAST);
+  assert.equal(from(170), 0.9);
+  assert.equal(from(900), 0.95, 'no further than its range');
+  assert.equal(from(170, { ...shot, pbDrawnTo: undefined }), engine.PB_EFFECT_LEAST);
 });
 
 test('every field-wide move is in some pool', () => {

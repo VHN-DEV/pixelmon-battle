@@ -9,6 +9,8 @@
 // - press: it is winning, by its power or its thick skin, so it walks the foe down and gives no ground;
 // - duel: an even match, circling at its best distance;
 // - away: its strong moves are on their wait, so it runs and keeps out of reach until one is back.
+// One about to shoot (pbIsShot, 38-size-logic) with its foe close by gets some room first, by its steps or a dash (pbGainsRoom): so those who
+// fight from afar are seen to.
 // Those that keep away or are in danger hide where they can: under deep water between two attacks, in the air as long as they fly, and with
 // the moves that take them into the ground, the air or the shadows. What comes at one meanwhile it answers as before (patch
 // 69-battle-wits), and walls draw it (patch 57-elements, cover.js).
@@ -41,6 +43,8 @@ const PB_WAYS = {
   runs: { in: 1.3, out: 1.2, walks: 1 },
   /** It breaks away with a dash from a foe nearer than this part of that one's reach, with this chance a tick. */
   breaks: { near: 0.6, chance: 0.12 },
+  /** One about to shoot gets away first from a foe nearer than this part of its range, for so many ticks at most. */
+  room: { near: 0.7, lasts: 55 },
   /** How far ahead it looks for room when it chooses to which side to go, battle units, how much better the other side has to be, and how
    *  near an edge it goes. */
   looks: 70,
@@ -291,14 +295,30 @@ function pbSwimsUnder(b, f, foe) {
   f.moveAnim(speed > 0, 1);
 }
 
-/** One that keeps away dashes off when its foe has come too near: { name, ang, len }, or null. */
+/**
+ * Whether one whose turn has come to shoot gets some room before it does, its foe being close: once for each attack, and not when that one
+ * cannot strike back, when it wants to be close itself, or when the player has given it an order.
+ */
+function pbGainsRoom(b, f, foe) {
+  const { ai } = f,
+    { near, lasts } = PB_WAYS.room,
+    way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null;
+  if (!way || way.name === 'close' || way.name === 'press' || ai.mode !== 'normal' || !pbIsShot(ai.plan) || pbIsTold(b, f)) return false;
+  if (pbGap(f, foe) >= ai.plan.range[1] * near) return false;
+  if (ai.pbRoom?.turn !== ai.nextAttack) ai.pbRoom = { turn: ai.nextAttack, until: b.tick + lasts };
+  return b.tick < ai.pbRoom.until;
+}
+
+/** One that keeps away, or gets room for its shot, dashes off when its foe has come too near: { name, ang, len }, or null. */
 function pbBreaksAway(b, f, foe) {
   const { ai } = f,
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null,
-    seat = way && xGa(b, f);
-  if (!PB_KEEPS_AWAY.has(way?.name) || (seat?.wantMove && !seat.bot) || b.tick < ai.dashReady || pbIsLost(b, f, foe)) return null;
+    seat = way && xGa(b, f),
+    gainsRoom = way && ai.pbRoom?.turn === ai.nextAttack && b.tick < ai.pbRoom.until;
+  if (!(PB_KEEPS_AWAY.has(way?.name) || gainsRoom) || (seat?.wantMove && !seat.bot) || b.tick < ai.dashReady || pbIsLost(b, f, foe))
+    return null;
   const { near, chance } = PB_WAYS.breaks,
-    isDue = ai.plan && b.tick >= ai.nextAttack;
+    isDue = ai.plan && b.tick >= ai.nextAttack && !gainsRoom;
   if (isDue || pbGap(f, foe) > way.reach * near || !b.rng.chance(chance)) return null;
   ai.dashReady = b.tick + b.rng.int(70, 140); // (the engine's wait for its dashes in and out)
   const side = pbRoomierSide(b, f, foe);

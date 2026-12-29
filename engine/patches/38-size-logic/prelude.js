@@ -5,7 +5,7 @@
 //   steps    a big Pokémon takes long, slow ones and a small one short, quick ones (pbStepOf); it also gets on a little faster or
 //            slower (pbPaceOf), little enough that the Speed stat still decides who is the faster;
 //   reach    a move's range is counted from the edge of the bodies, not from their middles (pbSpan), and grows a little with its
-//            user (pbReachOf), but for the attacks drawn to a set distance (moves.js); small ones have to come closer to touch each other (pbTouch);
+//            user (pbReachOf), but for the attacks drawn to a set distance (moves.js); a shot reaches 180 px whoever fires it (PB_SHOTS); small ones have to come closer to touch each other (pbTouch);
 //   dodges   and dashes are short and quick for a small one, long enough to get out of the way for a big one, which dodges less;
 //   blows    throw a very light Pokémon further (PB_LIGHT_KNOCKBACK); the engine already throws a heavy one less.
 // All of it is measured against a Pokémon of 1.7 m, for which nothing changes. The edits (edits.js) call these where the engine
@@ -22,6 +22,8 @@ const PB_SMALL_PAIR = 22;
 const PB_SMALL_PAIR_SHARE = 0.6;
 /** ... but never closer than this, px: the engine keeps two bodies 18 px apart. */
 const PB_CLOSEST_TOUCH = 21;
+/** A shot gets that much further than its foe or its range, px. */
+const PB_SHOT_SPARE = 10;
 /** How much further a blow throws a Pokémon of up to so many kg. */
 const PB_LIGHT_KNOCKBACK = [
   [5, 1.3],
@@ -69,18 +71,26 @@ function pbReachOf(spec) {
   return spec.moves.map((move) => {
     const size = pbEffectScale(spec, move);
     // (one drawn to a set distance covers more ground if it grows with its user)
-    if (!move.range || (isBig && move.pbFixedReach && size === 1)) return move;
+    const isSet = isBig && move.pbFixedReach && size === 1,
+      least = pbIsShot(move) ? PB_SHOT_LEAST : 0;
+    if (!move.range || (isSet && move.range[1] >= least)) return move;
     const [near, far] = move.range,
-      reach = size === 1 ? pace : Math.min(pace, size);
-    return Object.assign(pbWithRange(move, [near && near * Math.min(1, reach) + span, far * reach + span]), { pbPlain: move });
+      reach = isSet ? 1 : size === 1 ? pace : Math.min(pace, size);
+    return Object.assign(pbWithRange(move, [near && near * Math.min(1, reach) + span, Math.max(far * reach, least) + span]), {
+      pbPlain: move,
+    });
   });
 }
 
-/** Marks the attacks of PB_FIXED_REACH (moves.js); copies of a move keep the mark. moveOf: the engine's own, a move by its pool id. */
+/** Marks the attacks of PB_FIXED_REACH and PB_DRAWN_TO (moves.js); copies of a move keep the mark. moveOf: the engine's own, a move by its pool id. */
 function pbMarkFixedReach(moveOf) {
   for (const id of PB_FIXED_REACH) {
     const move = moveOf(id);
     if (move) move.pbFixedReach = true;
+  }
+  for (const id in PB_DRAWN_TO) {
+    const move = moveOf(id);
+    if (move) move.pbDrawnTo = PB_DRAWN_TO[id];
   }
 }
 
@@ -97,6 +107,19 @@ function pbFarOn(move, foe) {
 function pbAimedAt(move, foe) {
   const span = move.range && foe ? pbSpan(foe) : 0;
   return span ? pbWithRange(move, [move.range[0], move.range[1] + span]) : move;
+}
+
+/**
+ * How long a beam of fighter f may get, whose move asks for `length`: a big one's in proportion, and a shot's (PB_SHOTS) as far as that
+ * reaches, for many are drawn to the shorter range the engine gave them.
+ */
+function pbBeamLength(b, f, length) {
+  if (!b.rk || !f) return length;
+  const move = f.lastMove,
+    foe = pbTargetOf(f),
+    span = foe ? pbSpan({ radius: foe.radius * pbSpace }) : 0,
+    shot = pbIsShot(move) ? (move.range[1] + span) / pbSpace + PB_SHOT_SPARE : 0;
+  return Math.max(length * (pbSpace === 1 ? Math.max(1, pbPaceOf(f.spec)) : 1), shot);
 }
 
 /** How near two fighters have to be for a blow whose reach is `reach` px between two of the usual size (the engine's k1). */

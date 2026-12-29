@@ -35,8 +35,9 @@ const ENGINE = {
   pbFliesTo: () => null, // (31-flight)
   pbRunsToGather: () => false, // (83-gather-power)
   pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
+  pbIsShot: ({ name }) => name === 'Flamethrower', // (38-size-logic)
 };
-const NAMES = `PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
+const NAMES = `pbGainsRoom, PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
   PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
@@ -145,6 +146,30 @@ test('it breaks away with a dash from a foe that has come too near, but not from
   assert.equal(E.pbBreaksAway(one.b, one.f, one.foe), null, 'the dash has its wait');
   Object.assign(one.f.ai, { dashReady: 0, plan: FLAMETHROWER, nextAttack: 0 });
   assert.equal(E.pbBreaksAway(one.b, one.f, one.foe), null);
+});
+
+test('one about to shoot gets room first from a foe close by, for a moment, but a blow, an order and a helpless foe do not wait', () => {
+  const near = (more, gap = 60) => {
+    const one = duel({ moves: [FLAMETHROWER], ...more }, { moves: [FLAMETHROWER] }, gap);
+    Object.assign(one.f.ai, { mode: 'normal', plan: FLAMETHROWER, nextAttack: 1000 });
+    E.pbStepsOf(one.b, one.f, one.foe, FLAMETHROWER, gap);
+    return one;
+  };
+  const { b, f, foe } = near();
+  assert.equal(E.pbGainsRoom(b, f, foe), true);
+  assert.ok(E.pbStepsOf(b, f, foe, FLAMETHROWER, 60).x < 0, 'away from it');
+  assert.equal(E.pbBreaksAway(b, f, foe).name, 'dash-out');
+  b.tick += E.PB_WAYS.room.lasts;
+  assert.equal(E.pbGainsRoom(b, f, foe), false, 'then it shoots from where it is');
+  const gainsRoom = ({ b, f, foe }) => E.pbGainsRoom(b, f, foe);
+  assert.equal(gainsRoom(near({}, 180)), false, 'far enough');
+  const blow = near();
+  blow.f.ai.plan = CRUNCH;
+  assert.equal(gainsRoom(blow), false);
+  const punish = near();
+  punish.f.ai.mode = 'punish';
+  assert.equal(gainsRoom(punish), false);
+  assert.equal(gainsRoom(near({ seat: { bot: false, level: 3, wantMove: { name: 'Flamethrower' } } })), false, "the player's order");
 });
 
 test('one that kites likes the moves that reach further than its foe', () => {
