@@ -109,9 +109,11 @@ Chim và rồng có cánh, chim thần, loài phản lực, dơi, loài lướt 
 Hai con có cánh (những kiểu có `passes`) gặp nhau thì thỉnh thoảng đuổi nhau quanh sân 2,5 đến 4 giây trước khi lao vào nhau (`PB_TAIL`, `pbTailStep` trong `80-lively-pace/prelude.js`), dù cách đánh của chúng là gì.
 
 - **Ai đuổi ai:** con đang bay ra xa hơn thì chạy, thường là con vừa lướt qua xong; con kia bám đuôi, cách khoảng 60 px. Con nào chậm hơn thì cả hai theo tốc độ của con đó, nhanh gấp 1,7 lần bình thường.
-- **Đường bay:** vòng quanh sân, lượn sang hai bên, lên xuống theo sóng 40 đến 80 px tùy cỡ thân; con sau đi lại đúng đường lên xuống đó sau một phần tư giây. Con trước thỉnh thoảng lách theo kiểu né của loài nó.
+- **Đường bay:** vòng quanh sân, lượn sang hai bên, lên xuống theo sóng 40 đến 80 px tùy cỡ thân; con sau đi lại đúng đường lên xuống đó sau một phần tư giây.
 - **Kết thúc:** hơn nửa giây cuối hai con tách ra, xuống thấp, quay lại lao vào nhau. Nghỉ 7 đến 12 giây mới có lượt sau.
-- **Trong lúc đuổi không con nào ra đòn**, và huấn luyện viên của máy cũng chưa gọi chiêu. Một con trúng đòn hay rơi xuống đất thì cả hai thôi đuổi.
+- **Con sau bắn hai phát** (`pbTailShoots`, `PB_TAIL.shots`), khi đã ở ngay sau lưng con trước. Bắn theo hệ của chiêu bắn mà nó có (trừ hệ Thường, và trừ hệ không ăn thua với đối thủ); không có chiêu bắn mà là hệ Bay thì quạt ra lưỡi gió; không có cả hai (Drakloak) thì chỉ đuổi. Lửa, rồng, bóng tối, ma là luồng lửa theo màu hệ; điện là cầu tóe sét; gió và lá là lưỡi cong; còn lại là cầu có đuôi (`PB_TAIL_SHOTS`).
+- **Con trước né được khoảng 7 trên 10 phát:** nó lách về phía giữa sân theo kiểu né của loài nó, phát bắn vụt qua phía bên kia. Trúng thì mất khoảng 1,5 đến 4% máu, không bao giờ gục vì phát này, và vẫn đuổi tiếp. Bắn không tốn năng lượng, như cú đánh nhanh.
+- **Trong lúc đuổi không con nào dùng chiêu**, và huấn luyện viên của máy cũng chưa gọi chiêu. Một con trúng đòn mạnh hay rơi xuống đất thì cả hai thôi đuổi.
 - **Không có** khi: chưa con nào trúng đòn của con kia, một con đang dồn sức, người chơi đang tự lái hoặc vừa gọi chiêu, trận đôi, Battle Royale.
 
 ### Vỗ cánh rồi lướt
