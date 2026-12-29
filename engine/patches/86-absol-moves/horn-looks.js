@@ -4,7 +4,18 @@
 
 const PB_AB_BLADES = { visual: pbAbVisual, burst: pbAbBurst, effect: 'blade', part: 'air', turns: true };
 
-function* pbAbAirSlash(b, user, target, move) {
+/** What shows it: the blades and how many times their size they are, the colours of the wind and where it gathers, and its poses as it
+ *  `gathers` it (tick i) and `cuts` (`since` the last cut began). */
+const PB_AB_SLASHES = {
+  drawn: PB_AB_BLADES,
+  size: 0.78,
+  stops: PB_AB_STOPS.air,
+  at: pbAbHorn,
+  gathers: (user, i) => pbGgPlay(user, 'HornCleave', i, 0, 2, 5),
+  cuts: (user, since) => pbMtHold(user, 'HornCleave', since < 4 ? 4 : since < 9 ? 5 : 2),
+};
+
+function* pbAbAirSlash(b, user, target, move, helpers, look = PB_AB_SLASHES) {
   const GATHER = 16, SWING = 14;
   let facing = pbLmAngle(user, target);
   try {
@@ -12,23 +23,23 @@ function* pbAbAirSlash(b, user, target, move) {
     b.sfx('og11_wind_bed', 0.4, user.x, 1.3);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbGgPlay(user, 'HornCleave', i, 0, 2, 5);
-      pbLmInflow(b, pbAbHorn(user), PB_AB_STOPS.air, { near: 10, far: 28, shape: 'streak' });
+      look.gathers(user, i);
+      pbLmInflow(b, look.at(user), look.stops, { near: 10, far: 28, shape: 'streak' });
       yield;
     }
     // ... and cuts three times: each cut flies off, a crescent.
     b.threat(user, target, 'proj', { ...pbTfMiddle(user) });
-    const blades = [-0.2, 0.2, 0].map((way, n) => ({ way, wait: n * SWING, size: 0.78 }));
+    const blades = [-0.2, 0.2, 0].map((way, n) => ({ way, wait: n * SWING, size: look.size }));
     yield* pbTfThrowBlades(b, user, target, move, blades, {
       speed: 6.5,
       ticks: 76,
       steer: (off) => off * 0.14,
       blow: { kb: 1.6, hitstop: 5, shake: 0.35, flinch: 0.1, highCrit: false },
-      drawn: PB_AB_BLADES,
+      drawn: look.drawn,
       onTick: (i) => {
         if (i < blades.length * SWING) {
           user.face(pbLmCanHit(target) ? pbLmAngle(user, target) : facing);
-          pbMtHold(user, 'HornCleave', i % SWING < 4 ? 4 : i % SWING < 9 ? 5 : 2);
+          look.cuts(user, i % SWING);
         } else if (i === blades.length * SWING) pbTfRest(user);
       },
     });

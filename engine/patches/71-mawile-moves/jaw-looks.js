@@ -6,50 +6,67 @@
 /** Its light: the halo, the rim and the middle of the ball. */
 const PB_MW_SILVER = { halo: [214, 226, 255], rim: [176, 194, 226], core: [255, 255, 255] };
 
-function* pbMwFlashCannon(b, user, target, move, helpers) {
-  const k = pbMwSize(user), size = k * 0.8;
+/**
+ * What shows the beam: its atlas (gleam: star, muzzle, middle, head) and what bursts out of it, `size` a pixel of it; the light it is drawn in
+ * and the colours of what it gathers and throws up; where it leaves, `r` before the mouth; its poses: the engine's one it gathers in (`pose`), as
+ * it `opens` its mouth (tick i) and as it `fires` (`tail`, 0..1: how far the last of it has left).
+ */
+const PB_MW_CANNON = {
+  fx: PB_MW_FX,
+  burst: pbMwBurst,
+  size: pbMwSize,
+  light: PB_MW_SILVER,
+  stops: PB_MW_STOPS.silver,
+  mouth: pbMwJaws,
+  pose: ['JawCannon', 'Shoot'],
+  opens: pbMwOpens,
+  fires: pbMwFires,
+};
+
+function* pbMwFlashCannon(b, user, target, move, helpers, look = PB_MW_CANNON) {
+  const k = look.size(user), size = k * 0.8, { light, stops } = look;
   // (the engine counts a use of the move Mawile has as `rkPerUse` of its power, and makes up for that in b.hit: what it deals is that much)
   const whole = move.rkPerUse ?? 1, FIRST = 0.5, AGAIN = 0.125;
   yield* pbBlShoots(b, user, target, move, helpers, {
-    from: ({ facing, orb }) => pbMwJaws(user, facing, 5 * k * orb),
+    from: ({ facing, orb }) => look.mouth(user, facing, 5 * k * orb),
     gather: 34,
     fire: 46,
-    orb: { colors: PB_MW_SILVER, radius: 6 * k },
+    orb: { colors: light, radius: 6 * k },
     width: 14 * k,
-    stops: PB_MW_STOPS.silver,
-    pose: ['JawCannon', 'Shoot'],
+    stops,
+    pose: look.pose,
     hold: () => {},
     gatherSfx: [['lg13r3b_steel_charge', 0.9, 1.05]],
     fireSfx: [['lg13r3b_cannon_blast', 1, 1.05], ['mf4_boom', 0.45, 1]],
     hit: { frac: whole * FIRST, kb: 2.4, hitstop: 9, shake: 0.6, punch: 0.14, fx: 'spark' },
     again: { count: 4, every: 6, hit: { frac: whole * AGAIN, kb: 0.6, hitstop: 2, shake: 0.2, fx: 'spark' } },
-    onGather: (i) => pbMwOpens(user, i),
+    onGather: (i) => look.opens(user, i),
     drawOrb: (ctx, p, r, t, { orb, fired }) => {
-      if (r < 0.5 || fired || !PB_MW_FX.ready) return;
-      helpers.glow(ctx, p.x, p.y, r * 4.4, PB_MW_SILVER.halo, 0.6);
+      if (r < 0.5 || fired || !look.fx.ready) return;
+      helpers.glow(ctx, p.x, p.y, r * 4.4, light.halo, 0.6);
       // rays flash off it, longer and longer, another way every few ticks
-      pbFxPieceAt(ctx, pbFxFrame(PB_MW_FX.gleam.star, t, 3), p, k * (0.2 + 0.55 * orb), { angle: Math.floor(t / 3) * 1.3, alpha: 0.9 });
-      pbLmDrawOrb(ctx, p, r, PB_MW_SILVER, t, helpers.glow, 1);
+      pbFxPieceAt(ctx, pbFxFrame(look.fx.gleam.star, t, 3), p, k * (0.2 + 0.55 * orb), { angle: Math.floor(t / 3) * 1.3, alpha: 0.9 });
+      pbLmDrawOrb(ctx, p, r, light, t, helpers.glow, 1);
     },
     drawBeam: (ctx, from, end, t, { tail }) => {
-      if (!PB_MW_FX.ready) return;
-      const { muzzle, middle: body, head } = PB_MW_FX.gleam, half = pbLmLerp(1, 0.55, tail);
-      helpers.glow(ctx, from.x, from.y, 26 * k * (1 - tail), PB_MW_SILVER.halo, 0.6);
+      if (!look.fx.ready) return;
+      const { muzzle, middle: body, head } = look.fx.gleam, half = pbLmLerp(1, 0.55, tail);
+      helpers.glow(ctx, from.x, from.y, 26 * k * (1 - tail), light.halo, 0.6);
       pbFxBeam(ctx, from, end, size, { start: tail ? null : pbFxFrame(muzzle, t, 2), body: pbFxFrame(body, t, 2), end: pbFxFrame(head, t, 2), sy: half * (1 + 0.08 * Math.sin(t * 1.1)) });
     },
     onFire(i, { ang, end, tail, len }) {
-      pbMwFires(user, i, tail);
+      look.fires(user, i, tail);
       if (i === 0) b.punch(0.12);
       if (i < 16) pbLmStep(b, user, ang + Math.PI, 1.2 * 0.9 ** i);
       b.shakeAdd(0.04);
-      if (!tail && len > 10 && i % 2 === 0) pbLmSparks(b, end, PB_MW_STOPS.silver, 2, [1.4, 4]);
+      if (!tail && len > 10 && i % 2 === 0) pbLmSparks(b, end, stops, 2, [1.4, 4]);
     },
     strikes(state, isFirst) {
       b.sfx('lg13r3b_steel_hit', isFirst ? 0.9 : 0.35, target.x, isFirst ? 1 : 1.2);
       if (!isFirst) return;
       b.flash([235, 242, 255], 0.12, 5);
-      pbMwBurst(b, 'gleam.star', state.end, { k: k * 0.9, ticks: 3, grow: 0.5 });
-      pbLmSparks(b, state.end, PB_MW_STOPS.silver, 12, [2, 5]);
+      look.burst(b, 'gleam.star', state.end, { k: k * 0.9, ticks: 3, grow: 0.5 });
+      pbLmSparks(b, state.end, stops, 12, [2, 5]);
     },
   });
 }

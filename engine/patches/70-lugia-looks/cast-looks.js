@@ -191,7 +191,8 @@ function pbLsDrawStorm(ctx, storm, height, half, t, isFront) {
   px.draw(ctx, PB_LS_STORM, storm.alpha);
 }
 
-function* pbLsHurricane(b, user, target, move, { glow, confuse }) {
+/** `holds`: puts it in quarter `n` (0..3) of a beat of its wings. */
+function* pbLsHurricane(b, user, target, move, { glow, confuse }, holds = (n) => pbLsHold(user, 'Flap', n)) {
   const rng = b.vrng, k = user.scale * 0.65, GATHER = 34, BLOWS = 18, CARRIES = 64, CLOSES = 10;
   // (as high as it is itself, or as a larger target, and round all of that one, in pixels nearly as large as its own)
   const storm = { x: target.x, y: target.y, rise: 0, wide: 1, alpha: 1 }, height = Math.max(user.bodyH, target.bodyH) * 1.15, size = Math.max(height / 2.1, target.radius * 1.8);
@@ -208,7 +209,7 @@ function* pbLsHurricane(b, user, target, move, { glow, confuse }) {
   visuals.push(b.visual({ layer: 'ground', owner: 'arena', draw: (ctx) => glow(ctx, storm.x, storm.y, size * 1.6 * storm.rise, [190, 225, 255], 0.35 * storm.alpha) }));
   /** It beats its wings, `ticks` a beat. */
   const beat = (i, ticks) => {
-    pbLsHold(user, 'Flap', Math.floor((i * 4) / ticks) % 4);
+    holds(Math.floor((i * 4) / ticks) % 4);
     if (i % ticks === 0) b.sfx('wing_flap', 0.9, user.x, 0.8);
   };
   /** What the wind whirls round it: streaks, and dust off the ground. */

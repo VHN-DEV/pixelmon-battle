@@ -655,6 +655,12 @@ module.exports = [
     edits: [],
   },
   {
+    name: '87-corviknight-moves',
+    summary: "Corviknight's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Flash Cannon, Steel Beam, Air Slash, Take Down, Aerial Ace, Hurricane, ...), and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'cast-looks.js', 'rush-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('87-corviknight-moves', file)),
+    edits: [],
+  },
+  {
     name: '88-primal-markings',
     summary: "The markings on Primal Groudon and Primal Kyogre light up while they use a move, brightest with Precipice Blades and Origin Pulse, with light round them.",
     prelude: [fileOf('88-primal-markings', 'prelude.js')],
