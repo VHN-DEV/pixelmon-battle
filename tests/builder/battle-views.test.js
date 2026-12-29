@@ -56,7 +56,7 @@ test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000
   };
   try {
     const [withModel, without] = await Promise.all([fight('charizard'), fight('fearow')]);
-    assert.deepStrictEqual(withModel.settings, ['Đội đối thủ', 'Góc nhìn', 'Vật phẩm bổ trợ', 'Nhạc trận']);
+    assert.deepStrictEqual(withModel.settings, ['Đội đối thủ', 'Góc nhìn', 'Vật phẩm bổ trợ', 'Chiêu ngẫu nhiên', 'Nhạc trận']);
     assert.deepStrictEqual([withModel.energy, withModel.botLevel], [true, 5]);
     assert.strictEqual(withModel.views[0], '2.5D');
     assert.deepStrictEqual(without.views, ['2.5D', '2D']);

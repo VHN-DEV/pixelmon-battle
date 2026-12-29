@@ -2,7 +2,7 @@
    controls lie over it, the same on a phone held either way and on a computer:
      top left      your team, a column of round faces under your plate, the ring round each its HP; the one out is on the plate
      top right     Auto / Manual and the menu (view, sound, leave), under the foe's plate
-     bottom right  the moves, the first one large in the corner and the others round it, then Dodge, Guard, Mega
+     bottom right  the moves, the first one large in the corner and the others round it, then Dodge, Guard, the change of form
      bottom left   the stick, in Manual on a touch screen
    For the left hand (body.lefty) the moves and the stick change places; on a phone sideways so do your team and the menu (body.teamright).
    battle-controls.js measures: --u is one px of the plan below at this size of screen, --b the same for the buttons under the thumbs, as large
@@ -26,14 +26,14 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle :is(.note, .spotname) { display: none; }
 /* while the trainers and their Pokémon come on, the screen is the show's */
 .fullstage #controls :is(button, .bench) { transition: opacity .3s, transform .13s; }
-.fullstage #controls :is(.move, .dodge:not(:disabled), .mega:not(:disabled), .aim:not(:disabled), .bench), .fullstage #battle .stick { opacity: var(--fade, 1); }
+.fullstage #controls :is(.move, .dodge:not(:disabled), .mega:not(:disabled, [aria-disabled=true]), .aim:not(:disabled), .bench), .fullstage #battle .stick { opacity: var(--fade, 1); }
 .fullstage #controls.waiting :is(button, .bench) { opacity: 0; pointer-events: none; }
 
 /* ---- the round buttons: --x, --y their middle from the bottom right corner, --d how wide (battle-controls.js BUTTONS_REACH: how far they go) */
-.fullstage #battle#battle :is(.move, .dodge) { position: absolute; box-sizing: border-box; width: calc(var(--d) * var(--b)); height: calc(var(--d) * var(--b)); min-width: 0; min-height: 0;
+.fullstage #battle#battle :is(.move, .dodge, .mega) { position: absolute; box-sizing: border-box; width: calc(var(--d) * var(--b)); height: calc(var(--d) * var(--b)); min-width: 0; min-height: 0;
   left: calc(var(--moves) + (var(--in) * var(--x) - var(--d) / 2) * var(--b)); right: auto; bottom: calc(var(--notch-bottom) + (var(--y) - var(--d) / 2) * var(--b));
   margin: 0; padding: 0; border: 0; border-radius: 50%; clip-path: none; overflow: visible; }
-.fullstage #battle#battle :is(.move, .dodge):not(:disabled):active { transform: scale(.93); }
+.fullstage #battle#battle :is(.move, .dodge, .mega):not(:disabled, [aria-disabled=true]):active { transform: scale(.93); }
 .fullstage #battle#battle .moves { counter-reset: move; }
 .fullstage #battle#battle .move { --d: 60; --ring: rgba(8, 10, 20, .75); counter-increment: move; display: block;
   background: radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--tc) 88%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 65%, #000)); box-shadow: 0 0 0 calc(3 * var(--b)) var(--ring), 0 3px 8px rgba(0, 0, 0, .45); }
@@ -43,6 +43,8 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .move:nth-child(4) { --x: 50; --y: 142; }
 .fullstage #battle#battle #dodgeBtn { --d: 52; --x: 208; --y: 40; --tint: #ffd23f; }
 .fullstage #battle#battle #guardBtn { --d: 52; --x: 184; --y: 104; --tint: #6fb2ff; }
+.fullstage #battle#battle .mega { --d: 46; --x: 163; --y: 153; }
+.fullstage #battle#battle #ringBtn { --x: 212; --y: 150; }
 .fullstage #battle#battle .move.placeholder { background: rgba(14, 16, 32, .6); font-size: 0; }
 
 /* a move: its name and power, as large as the longest word allows (--long: its letters, main.js moveButton) */
@@ -78,12 +80,18 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .dodge::before { inset: 0; width: 100%; border-radius: 50%; background: conic-gradient(rgba(6, 8, 18, .72) var(--cd, 0%), transparent 0); }
 .fullstage #battle#battle .dodge[data-energy]:not([data-energy=""])::after { inset: auto 0 calc(-5 * var(--b)); width: fit-content; margin: auto; padding: calc(2 * var(--b)) calc(5 * var(--b)); border-radius: 99px; background: #0b0d16; color: #a6f1ff; font-size: calc(9.5 * var(--b)); font-weight: 800; }
 
-/* Mega Evolution, a change of form, Hoopa's rings: a slip above Guard; Doubles and Tag team: whom the moves are aimed at, above the moves */
-.fullstage #battle#battle .sigbtns { position: absolute; right: calc(var(--notch-right) + 156 * var(--b)); bottom: calc(var(--notch-bottom) + 138 * var(--b)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(6 * var(--b)); max-width: calc(100% - 166 * var(--b)); }
-.fullstage #battle#battle .mega { min-width: 0; max-width: 100%; min-height: calc(32 * var(--b)); margin: 0; padding: 0 calc(12 * var(--b)); font-size: calc(12 * var(--b)); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the change of form (a Mega Stone, the Dynamax Band, its own mechanic: main.js turnHere) and Hoopa's rings, small above Guard: a picture in a
+   ring, their words for screen readers and on the card of a finger held down; over it what is left of its rest or of the form, or that it is used */
+.fullstage #battle#battle .mega { font-size: 0; color: #fff; background: rgba(14, 16, 32, .72) var(--icon) center / 62% no-repeat; box-shadow: inset 0 0 0 calc(2 * var(--b)) var(--tint, #ff8ad0);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.500 10.500A7.800 7.800 0 0 0 5.600 7.500M5.200 3.600v4.200h4.200M4.500 13.500a7.800 7.800 0 0 0 13.900 3M18.800 20.400v-4.200h-4.200'/%3E%3Ccircle cx='12' cy='12' r='2.300' fill='%23fff' stroke='none'/%3E%3C/svg%3E"); }
+.fullstage #battle#battle #ringBtn { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2.4'%3E%3Ccircle cx='12' cy='12' r='8' stroke='%23ffd23a'/%3E%3Ccircle cx='12' cy='12' r='4' stroke='%23ff7ad8'/%3E%3C/svg%3E"); }
+.fullstage #battle#battle .mega::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(6, 8, 18, .72) var(--cd, 0%), transparent 0); }
+.fullstage #battle#battle .mega[data-note]:not([data-note=""])::after { content: attr(data-note); position: absolute; inset: calc(-6 * var(--b)) 0 auto; width: fit-content; margin: auto; padding: calc(2 * var(--b)) calc(5 * var(--b)); border-radius: 99px; background: #0b0d16; color: #fff; font: 800 calc(9.5 * var(--b))/1.1 Barlow, system-ui, sans-serif; letter-spacing: 0; }
+.fullstage #battle#battle .mega.want { box-shadow: 0 0 0 calc(3 * var(--b)) var(--sel, #d6f531); }
+.fullstage #battle#battle .mega:is(:disabled, [aria-disabled=true]) { filter: grayscale(.7); opacity: .6; }
+/* Doubles and Tag team: whom the moves are aimed at, above the moves */
 .fullstage #battle#battle .aim { position: absolute; right: calc(var(--notch-right) + 12 * var(--b)); bottom: calc(var(--notch-bottom) + 184 * var(--b)); min-height: calc(30 * var(--b)); padding: 0 calc(12 * var(--b)); border: 0; border-radius: 99px; clip-path: none; background: rgba(14, 16, 32, .8); color: #fff; font-size: calc(12 * var(--b)); white-space: nowrap; }
 
-.lefty.fullstage #battle#battle .sigbtns { right: auto; left: calc(var(--notch-left) + 156 * var(--b)); align-items: flex-start; }
 .lefty.fullstage #battle#battle .aim { right: auto; left: calc(var(--notch-left) + 12 * var(--b)); }
 /* (a phone sideways: beside the buttons, for with larger ones there is no room between them and the menu) */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -116,11 +124,14 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 .fullstage #battle#battle .mon .energy { position: absolute; inset: auto 12% -3px; width: auto; height: 4px; margin: 0; }
 
 /* ---- Auto / Manual and the menu */
-.fullstage #battle#battle :is(.manual, .menubtn) { position: absolute; top: calc(var(--head1) + 8 * var(--u)); display: grid; place-items: center; height: calc(36 * var(--u)); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; clip-path: none; color: #fff; background: rgba(14, 16, 32, .72); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); }
-.fullstage #battle#battle .menubtn { right: calc(var(--notch-right) + 10 * var(--u)); width: calc(36 * var(--u)); min-width: 0; font-size: calc(20 * var(--u)); line-height: 1; }
-.fullstage #battle#battle .manual { right: calc(var(--notch-right) + 54 * var(--u)); width: calc(78 * var(--u)); min-width: 0; font-size: calc(13.5 * var(--u)); letter-spacing: .04em; }
+.fullstage #battle#battle :is(.manual, .menubtn) { position: absolute; top: calc(var(--head1) + 8 * var(--u)); display: grid; place-items: center; height: calc(28 * var(--u)); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; clip-path: none; color: #fff; background: rgba(14, 16, 32, .72); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); }
+.fullstage #battle#battle .menubtn { right: calc(var(--notch-right) + 10 * var(--u)); width: calc(28 * var(--u)); min-width: 0; }
+.fullstage #battle#battle .menubtn::before { content: ''; position: absolute; inset: 18%; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' stroke='%23000' stroke-width='1.4' stroke-linejoin='round' d='M10.4 5L10.6 2.5L13.4 2.5L13.6 5A7.2 7.2 0 0 1 15.9 5.9L17.7 4.3L19.7 6.3L18.1 8.1A7.2 7.2 0 0 1 19 10.4L21.5 10.6L21.5 13.4L19 13.6A7.2 7.2 0 0 1 18.1 15.9L19.7 17.7L17.7 19.7L15.9 18.1A7.2 7.2 0 0 1 13.6 19L13.4 21.5L10.6 21.5L10.4 19A7.2 7.2 0 0 1 8.1 18.1L6.3 19.7L4.3 17.7L5.9 15.9A7.2 7.2 0 0 1 5 13.6L2.5 13.4L2.5 10.6L5 10.4A7.2 7.2 0 0 1 5.9 8.1L4.3 6.3L6.3 4.3L8.1 5.9A7.2 7.2 0 0 1 10.4 5ZM12 8.2A3.8 3.8 0 1 0 12 15.8A3.8 3.8 0 1 0 12 8.2Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fullstage #battle#battle .menubtn[aria-expanded=true] { color: var(--accent, #ffd23f); }
+.fullstage #battle#battle :is(.manual, .menubtn)::after { content: ''; position: absolute; inset: calc(-8 * var(--u)) calc(-4 * var(--u)); }   /* (a finger needs more room than the eye) */
+.fullstage #battle#battle .manual { right: calc(var(--notch-right) + 46 * var(--u)); width: calc(58 * var(--u)); min-width: 0; font-size: calc(11 * var(--u)); letter-spacing: .04em; }
 .fullstage #battle#battle .manual:not(.on) { background: var(--accent, #ffd23f); color: #1a1400; box-shadow: none; }
-.fullstage #battle#battle .stagebar { position: absolute; right: calc(var(--notch-right) + 10 * var(--u)); top: calc(var(--head1) + 52 * var(--u)); z-index: 6; display: none; width: auto; margin: 0; padding: 8px; border-radius: 12px; background: rgba(14, 16, 32, .92); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+.fullstage #battle#battle .stagebar { position: absolute; right: calc(var(--notch-right) + 10 * var(--u)); top: calc(var(--head1) + 44 * var(--u)); z-index: 6; display: none; width: auto; margin: 0; padding: 8px; border-radius: 12px; background: rgba(14, 16, 32, .92); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
 .fullstage #battle#battle .stagebar.open { display: flex; flex-wrap: wrap; gap: 6px; width: min(300px, 100vw - 40px); }
 .fullstage #battle#battle .stagebar button { min-height: 40px; flex: 1 1 auto; }
 .fullstage #battle#battle .stagebar .grow { display: none; }
@@ -130,7 +141,7 @@ body.fullstage main { max-width: none; margin: 0; padding: 0; }
 body:not(.fullstage) :is(.menubtn, .ctlline, .ctlline + button) { display: none; }
 .teamright.fullstage #battle#battle :is(.manual, .menubtn) { top: calc(var(--head0) + 8 * var(--u)); right: auto; }
 .teamright.fullstage #battle#battle .menubtn { left: calc(var(--notch-left) + 10 * var(--u)); }
-.teamright.fullstage #battle#battle .manual { left: calc(var(--notch-left) + 54 * var(--u)); }
+.teamright.fullstage #battle#battle .manual { left: calc(var(--notch-left) + 46 * var(--u)); }
 /* (a phone sideways: in the middle, so that the buttons can be seen changing) */
 @media (orientation: landscape) and (max-height: 500px) { .fullstage #battle#battle .stagebar { top: calc(70 * var(--u)); right: auto; left: 50%; translate: -50%; } }
 

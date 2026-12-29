@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const PRELUDE = fs.readFileSync(path.join(__dirname, '../../engine/patches/03-held-gimmicks/prelude.js'), 'utf8');
-const { pbSide, pbOneBand } = vm.runInNewContext(`${PRELUDE}; ({ pbSide, pbOneBand })`);
+const { pbSide, pbOneBand, pbChooseForm } = vm.runInNewContext(`${PRELUDE}; ({ pbSide, pbOneBand, pbChooseForm })`);
 const LIST = [{ mon: 0, form: 'gmax' }, { mon: 1, form: 'gmax' }, { mon: 2 }, { mon: 3 }];
 
 test('singles: once one has Gigantamaxed the others cannot, a Mega Stone still works', () => {
@@ -53,4 +53,25 @@ test('battles of places: the same, for the Pokémon of one trainer', () => {
   list[1].done = true;
   assert.deepStrictEqual(done(list), [true, true, true, false]);
   assert.deepStrictEqual(done(partner), [false, false, false, false], "another trainer's band is its own");
+});
+
+test('a form picked in the battle: its spec turns into that one, and only a Gigantamax takes the band', () => {
+  const plain = { dex: '0006', mega: 'X', megaAlt: 'Y', gmaxForm: 'G' },
+    mon = { spec: { ...plain, mega: 'G', megaAlt: undefined, gmaxForm: undefined } },
+    list = pbOneBand([
+      { mon, form: 'gmax', pbPlain: plain },
+      { mon: {}, form: 'gmax' },
+    ]);
+  pbChooseForm(list[0], mon, 'alt');
+  assert.strictEqual(mon.spec.mega, 'Y');
+  list[0].done = true;
+  assert.deepStrictEqual(
+    list.map((item) => item.done),
+    [true, false],
+    'Mega Charizard Y leaves the band to the other',
+  );
+  pbChooseForm(list[0], mon, '');
+  assert.strictEqual(mon.spec.mega, 'X');
+  pbChooseForm(list[0], mon, 'gmax');
+  assert.strictEqual(mon.spec.mega, 'G');
 });

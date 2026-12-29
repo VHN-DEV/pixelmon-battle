@@ -44,6 +44,24 @@ const BY_KEY = {
   basculinblue: 'basculin-bluestriped',
   basculinwhite: 'basculin-whitestriped',
 };
+/** The forms the engine turns a Pokémon into in battle (its Mega Stones, the Dynamax Band), by their dex, for the cards that offer them. */
+const BATTLE_FORMS = {
+  '0003m3': 'venusaur-mega',
+  '0003g': 'venusaur-gmax',
+  '0006x': 'charizard-megax',
+  '0006y': 'charizard-megay',
+  '0006g': 'charizard-gmax',
+  '0009m': 'blastoise-mega',
+  '0009g': 'blastoise-gmax',
+  '0026x': 'raichu-megax',
+  '0026y': 'raichu-megay',
+  '0094m': 'gengar-mega',
+  '0094g': 'gengar-gmax',
+  '0359m': 'absol-mega',
+  '0359z': 'absol-megaz',
+  '0658a': 'greninja-ash',
+  '0658m': 'greninja-mega',
+};
 /** Their shiny files have the normal colours, unlike the game's shinies: not taken, so the card shows the game's own shiny picture. */
 const NOT_SHINY = new Set([
   'pangoro',
@@ -109,12 +127,12 @@ async function main() {
   const shinyDex = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'shiny.json'), 'utf8')).dex;
   const jobs = [];
   const without = [];
-  for (const pokemon of readPokemon()) {
-    const name = spriteName(pokemon);
-    if (!sprites.normal.has(name)) without.push(pokemon.key);
-    else jobs.push([sprites.normal.get(name), `${pokemon.dex}.gif`]);
-    if (sprites.shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[pokemon.dex]?.how ?? 'none') !== 'none')
-      jobs.push([sprites.shiny.get(name), `shiny/${pokemon.dex}.gif`]);
+  const looks = [...readPokemon().map((pokemon) => [pokemon.dex, spriteName(pokemon), pokemon.key]), ...Object.entries(BATTLE_FORMS)];
+  for (const [dex, name, key = name] of looks) {
+    if (!sprites.normal.has(name)) without.push(key);
+    else jobs.push([sprites.normal.get(name), `${dex}.gif`]);
+    if (sprites.shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[dex]?.how ?? 'none') !== 'none')
+      jobs.push([sprites.shiny.get(name), `shiny/${dex}.gif`]);
   }
   fs.mkdirSync(path.join(CARDS, 'shiny'), { recursive: true });
   const wanted = jobs.filter(([, file]) => !fs.existsSync(path.join(CARDS, file)));

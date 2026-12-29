@@ -42,6 +42,8 @@ async function evolveInPage(skin, stone) {
   while (b.phase !== 'fight') stepRanked(b, []); // (the entry, at once)
   for (const f of b.fighters) f.maxHp = f.hp = 1e6;
   $('megaBtn').click();
+  // (both its Megas on cards, in its own look: the one its stone was picked for)
+  (await until(() => [...document.querySelectorAll('#pick .pcard')].find((card) => card.querySelector('b').textContent.endsWith(stone.at(-1))))).click();
   dexes.push(await until(() => mewtwo.spec.dex !== dexes[0] && mewtwo.spec.dex));
   return dexes;
 }

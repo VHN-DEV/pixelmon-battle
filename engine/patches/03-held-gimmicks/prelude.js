@@ -42,17 +42,31 @@ const pbInHand = (list, mon) => !!list?.some((item) => item.mon === mon && item.
  */
 function pbOneBand(list) {
   let worn = false;
-  for (let item of list.filter(({ form }) => form === 'gmax')) {
-    let gone = false;
+  for (let item of list) {
+    let isUsed = false; // (by itself, or it fainted first)
     Object.defineProperty(item, 'done', {
-      get: () => worn || gone,
+      get: () => isUsed || (worn && item.form === 'gmax'),
       set(done) {
-        done && (item.mon.fainted ? (gone = true) : (worn = true));
+        if (!done) return;
+        isUsed = true;
+        worn ||= item.form === 'gmax' && !item.mon.fainted;
       },
       enumerable: true,
     });
   }
   return list;
+}
+
+/**
+ * Has a Pokémon turn into another of its forms than the one its team came with (Mega Charizard X, Y, its Gigantamax), before it does.
+ * @param {{ form?: string, pbPlain: object }} item  its gimmick; pbPlain: its spec as it was before the form was chosen, with all of them
+ * @param {object} mon  the fighter
+ * @param {string} form  '' its Mega, 'alt' its other one, 'gmax'
+ */
+function pbChooseForm(item, mon, form) {
+  const { mega, megaAlt, gmaxForm, bond } = item.pbPlain;
+  item.form = form;
+  mon.spec = { ...mon.spec, mega: form === 'gmax' ? gmaxForm : form === 'alt' ? megaAlt : mega, bond: form ? undefined : bond };
 }
 
 /**

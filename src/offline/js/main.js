@@ -110,7 +110,7 @@ let SIZE = 3;
 // 'alt' its other one, 'gmax')
 const team = { mons: [], moves: {}, items: {}, stone: {}, shiny: {}, skin: {} };
 // the Mega form its stone gives a member in the look of its skin (Shadow Mewtwo: Shadow Mega Mewtwo X and Y); most skins have none
-const skinMegaOf = k => isPmdStone(team.stone[k]) && (SKINS[team.stone[k].slice(4)] || []).find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
+const skinMegaOf = (k, form = team.stone[k]) => isPmdStone(form) && (SKINS[form.slice(4)] || []).find(m => INFO[m].skin === INFO[team.skin[k]]?.skin);
 // what a team member fights as: its skin, unless it holds a stone (its Mega / G-Max form comes from the base species) its skin has no form for
 const worn = k => (team.skin[k] && (!(k in team.stone) || skinMegaOf(k)) ? team.skin[k] : k);
 // The items that turn a Pokémon in battle, as in the anime: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), the
@@ -191,18 +191,20 @@ const FORM_CD = 120;   // (ticks between two changes: 2 s)
 // shows: what such a change shows in place of the ring and the shards (2D);
 // lasts: ticks a change holds before it goes back to the form it came out in (its cd counts from that return);
 // rests: the form it is in in its ball, whichever it left the field in;
-// after: the mechanic that takes this one's place from now on, or null (Zygarde: the Cube, then Power Construct, then its Mega Stone)
+// after: the mechanic that takes this one's place from now on, or null (Zygarde: the Cube, then Power Construct, then its Mega Stone);
+// forms: the forms (their places among its specs) the player picks one of, on cards; pick is then what the cards suggest, and what a bot does
 const ILLUSION = { name: 'Illusion', engine: true, ability: 'Illusion',
   desc: 'Illusion: vừa ra sân Zoroark giả làm Pokémon cuối cùng còn đứng được trong đội (hình, tên và hệ hiện ra là của con đó), như trong phim Zoroark: Bậc thầy ảo ảnh. Trúng đòn đầu tiên thì ảo ảnh tan, lộ nguyên hình. Tự động.' };
 // Zygarde's second mechanic: it takes the Zygarde Cube's place once its HP is below half (SIGS.zygarde: after)
 const POWER_CONSTRUCT = { name: 'Power Construct', auto: true, once: true, when: 'máu < 50%', pick: powerConstruct, scene: zygardeScene, cols: ['#3ce07a', '#1a2a20', '#a8ffcc'],
   after: (f, fm) => (fm.labels[fm.at] === 'Complete' && fm.specs[ZYGARDE_MEGA] ? ZYGARDITE_SIG : null),
   desc: 'Power Construct: khi máu xuống dưới 50%, các Cell từ khắp nơi bay về, tụ lại thành Zygarde Complete (HP gốc 216) như trong anime XY&Z. Tự động, một lần mỗi trận.' };
+const anyOther = fm => fm.specs.map((_, i) => i).filter(i => i !== fm.at);
 const SIGS = {
-  arceus: { name: 'Multitype', cd: 480, pick: multitype, scene: arceusScene, cols: Object.values(TC),
-    desc: 'Multitype + Plate: 18 tấm Plate bung ra xoay quanh Arceus, một tấm phóng lớn nhập vào bụng nó như trong loạt phim The Arceus Chronicles; Arceus đổi hệ và hình dạng sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
-  silvally: { name: 'RKS System', cd: 480, pick: multitype, scene: silvallyScene, cols: Object.values(TC),
-    desc: 'RKS System + Memory: Silvally lắp đĩa Memory để đổi hệ sang hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như Gladion ném Fire Memory cho Silvally giữa trận trong anime. Multi-Attack đổi theo hệ của Memory, chiêu hệ cũ thành chiêu hệ mới (Silvally Lửa: Crush Claw thành chiêu Lửa). Hồi 8 giây.' },
+  arceus: { name: 'Multitype', cd: 480, pick: multitype, forms: anyOther, scene: arceusScene, cols: Object.values(TC),
+    desc: 'Multitype + Plate: 18 tấm Plate bung ra xoay quanh Arceus, một tấm phóng lớn nhập vào bụng nó như trong loạt phim The Arceus Chronicles; Arceus đổi hệ và hình dạng theo tấm bạn chọn, gợi ý là hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như trong phim. Judgment đổi theo hệ của Plate, chiêu hệ cũ thành chiêu hệ mới (Arceus Lửa: Hyper Beam thành Overheat). Hồi 8 giây.' },
+  silvally: { name: 'RKS System', cd: 480, pick: multitype, forms: anyOther, scene: silvallyScene, cols: Object.values(TC),
+    desc: 'RKS System + Memory: Silvally lắp đĩa Memory bạn chọn để đổi hệ, gợi ý là hệ chịu tốt nhất chiêu của đối thủ (chiêu đang nhắm vào nó, không thì chiêu vừa dùng, không thì chiêu mạnh nhất), như Gladion ném Fire Memory cho Silvally giữa trận trong anime. Multi-Attack đổi theo hệ của Memory, chiêu hệ cũ thành chiêu hệ mới (Silvally Lửa: Crush Claw thành chiêu Lửa). Hồi 8 giây.' },
   // (Zacian and Zamazenta take up the Rusted Sword and Shield in the middle of a battle in the anime, JN045, and keep their Crowned forms)
   zacian: { name: 'Rusted Sword', once: true, pick: powerUp, scene: zacianScene, cols: ['#4ab8f0', '#ffd23a', '#e8f4ff'],
     desc: 'Rusted Sword: Zacian ngậm thanh kiếm gỉ, hoá Crowned Sword (Fairy/Steel, Atk 150, Spe 148) như trong anime khi cùng Zamazenta đánh Eternatus. Iron Head thành Behemoth Blade. Một lần mỗi trận, giữ đến hết trận.' },
@@ -214,8 +216,8 @@ const SIGS = {
   // (Neutral outside a battle, Active in one, as in the games)
   xerneas: { name: 'Active Mode', auto: true, quick: true, when: 'vừa ra sân', rests: 1, pick: () => 0, shows: xerneasShows, cols: ['#4ab8f0', '#ffd23a', '#e85ab0', '#8a62e8'],
     desc: 'Active Mode: ngoài trận sừng Xerneas xanh nhạt (Neutral); vào trận là cặp sừng sáng lên đủ màu và nó sang Active. Chỉ số không đổi, như trong game. Tự động.' },
-  deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, scene: deoxysScene, cols: ['#ff8a3c', '#5ad8ff'],
-    desc: 'Deoxys chuyển 4 dạng theo thế trận, như trong phim: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
+  deoxys: { name: 'Forme Change', cd: 300, pick: formeChange, forms: anyOther, scene: deoxysScene, cols: ['#ff8a3c', '#5ad8ff'],
+    desc: 'Deoxys chuyển sang dạng bạn chọn trong 4 dạng, như trong phim. Gợi ý theo thế trận: Defense khi đòn đang lao tới hoặc còn ít máu, Speed khi đối thủ ở xa hoặc rất nhanh, Attack để tấn công. Chỉ số đổi theo dạng. Hồi 5 giây.' },
   // (Dialga's and Palkia's Origin Formes, their true forms, come from the games, Legends: Arceus: no film shows them change)
   dialga: { name: 'Adamant Crystal', cd: 420, pick: other, botPick: shift, scene: dialgaScene, cols: ['#d8ecff', '#3c6ee0', '#9adcf4'],
     desc: 'Adamant Crystal: Dialga đổi qua lại giữa dạng thường và Origin Forme, hình dạng đích thực của nó, như trong Legends: Arceus (anime chưa có cảnh này): thời gian ngừng, pha lê Adamant mọc trùm lên nó, vỡ tung là nó đã đổi dạng. Origin to lớn hơn, đổi Atk 120 lấy SpD 120; cùng hệ nên giữ nguyên chiêu, Roar of Time vẫn là chiêu đặc trưng nhưng Origin dùng theo cách riêng: đồng hồ lớn hiện sau lưng, thế giới mất màu khi thời gian ngừng, đối thủ bị phong trong pha lê adamant rồi vỡ tung. Hồi 7 giây.' },
@@ -234,16 +236,16 @@ const SIGS = {
     desc: 'Resolute Form: khi máu xuống dưới 50%, Keldeo tìm được quyết tâm và hoá dạng Resolute (sừng dài, bờm rực) như trong phim Kyurem vs. the Sword of Justice. Chỉ số giữ nguyên như trong game. Tự động, một lần mỗi trận. Hình dạng Resolute: PowerCristal.' },
   necrozma: { name: 'Ultra Burst', once: true, pick: powerUp, scene: necrozmaScene, cols: ['#fff6c0', '#ffd84a', '#ffffff'],
     desc: 'Ultra Burst: ánh sáng từ khắp nơi đổ về, thân Necrozma vỡ thành những mảnh vàng rồi ghép lại thành Ultra Necrozma như trong anime (Psychic/Dragon, Atk/SpA 167, Spe 129). Một lần mỗi trận, không trở lại.' },
-  kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, scene: kyuremScene, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
-    desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); Kyurem tự chọn dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa); Black đổi chiêu đặc biệt sang chiêu vật lý cùng hệ (Dragon Pulse thành Dragon Claw), White đổi chiêu vật lý sang chiêu đặc biệt. Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
-  rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, scene: rotomScene, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
-    desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), chọn dạng có hệ chịu tốt nhất chiêu của đối thủ. Chiêu hệ Ghost đổi thành chiêu riêng của từng dạng: Overheat, Hydro Pump, Blizzard, Air Slash, Leaf Storm. Hồi 6 giây.' },
+  kyurem: { name: 'DNA Splicers', cd: 1200, lasts: 900, pick: dnaSplicers, forms: fusions, scene: kyuremScene, cols: ['#9ad8ff', '#3a3a58', '#ff9a5a'],
+    desc: 'DNA Splicers: bấm để Kyurem hoá Black Kyurem (Atk 170) hoặc White Kyurem (SpA 170); bạn chọn dạng, gợi ý là dạng có lợi thế trước hệ của đối thủ. Chiêu đổi theo dạng như trong Black 2/White 2: Glaciate thành Freeze Shock / Ice Burn, Blizzard (hoặc Scary Face) thành Fusion Bolt (hệ Điện) / Fusion Flare (hệ Lửa); Black đổi chiêu đặc biệt sang chiêu vật lý cùng hệ (Dragon Pulse thành Dragon Claw), White đổi chiêu vật lý sang chiêu đặc biệt. Giữ 15 giây rồi trở về dạng ban đầu. Hồi 20 giây.' },
+  rotom: { name: 'Rotom Catalog', cd: 360, pick: multitype, forms: anyOther, scene: rotomScene, cols: ['#ffe14a', '#ff7a3c', '#4aa8ff', '#aef0ff', '#d8e8f8', '#6ad04a'],
+    desc: 'Rotom nhập vào đồ điện như trong anime (Heat: lò vi sóng, Wash: máy giặt, Frost: tủ lạnh, Fan: quạt, Mow: máy cắt cỏ), bạn chọn dạng, gợi ý là dạng có hệ chịu tốt nhất chiêu của đối thủ. Chiêu hệ Ghost đổi thành chiêu riêng của từng dạng: Overheat, Hydro Pump, Blizzard, Air Slash, Leaf Storm. Hồi 6 giây.' },
   castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, scene: castformScene, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
     desc: 'Forecast: Castform tự đổi dạng theo thời tiết như trong anime: nắng thành Sunny (Fire), mưa thành Rainy (Water), mưa đá thành Snowy (Ice), hết thời tiết lại Normal. Cần có người gọi thời tiết (Sunny Day, Rain Dance, Hail, Drought, Drizzle…).' },
   darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, scene: darmanitanScene, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
     desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Tự động.' },
-  oricorio: { name: 'Nectar', cd: 360, pick: multitype, scene: oricorioScene, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
-    desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Chọn điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
+  oricorio: { name: 'Nectar', cd: 360, pick: multitype, forms: anyOther, scene: oricorioScene, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
+    desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Bạn chọn điệu, gợi ý là điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
   landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
     desc: 'Gương Reveal Glass đổi Landorus qua lại giữa Incarnate và Therian (Atk 145, Intimidate) như trong anime. Hồi 7 giây.' },
   tornadus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#6ad04a', '#a070e0', '#ffffff'],
@@ -268,7 +270,7 @@ const SIGS = {
   kecleon: { name: 'Color Change', engine: true, keys: ['kecleon'], desc: COLOR_CHANGE_DESC },
   cramorant: { name: 'Gulp Missile', engine: true, keys: ['cramorant'], desc: GULP_DESC },
   cherrim: { name: 'Flower Gift', auto: true, cd: 30, when: 'trời nắng', pick: flowerGift, scene: cherrimScene, cols: ['#ff8ac8', '#ffd870', '#ffffff'], desc: FLOWER_GIFT_DESC },
-  genesect: { name: 'Drive', cd: 300, pick: drivePick, scene: genesectScene, cols: ['#4a8cf0', '#ffd23a', '#ff6a3a', '#9ae8ff'], desc: DRIVE_DESC },
+  genesect: { name: 'Drive', cd: 300, pick: drivePick, forms: anyOther, scene: genesectScene, cols: ['#4a8cf0', '#ffd23a', '#ff6a3a', '#9ae8ff'], desc: DRIVE_DESC },
   golisopod: { name: 'Emergency Exit', engine: true, ability: 'Emergency Exit',
     desc: 'Emergency Exit: một đòn làm máu Golisopod tụt xuống dưới nửa thì được đổi Pokémon ngay, không phải chờ, như trong game. Tự động.' },
   wimpod: { name: 'Wimp Out', engine: true, keys: ['wimpod'],
@@ -284,11 +286,11 @@ const SIGS = {
     desc: "Stance Change: Aegislash tự sang Blade Forme khi tung chiêu tấn công và về Shield Forme khi dùng King's Shield (đổi Atk/SpA với Def/SpD)." },
 };
 // a pmd Mega form's evolution (isPmdStone): the member's own button, once a battle, as a Mega Evolution is
-const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick,
+const MEGA_SIG = { name: 'Mega Evolution', once: true, mega: true, pick: megaPick, forms: fm => (fm.done ? [] : fm.specs.map((_, i) => i).slice(1).sort((a, b) => (fm.labels[a] < fm.labels[b] ? -1 : 1))),
   desc: 'Mega Evolution: đá Mega phản ứng với Key Stone, Pokémon tiến hoá Mega đến hết trận. Một lần mỗi trận.' };
 // Zygarde's: only from its Complete Forme (POWER_CONSTRUCT), as in Legends: Z-A. ZYGARDE_MEGA: where its Mega form is among its specs
 const ZYGARDE_MEGA = FORM_OF.zygarde.length;
-const ZYGARDITE_SIG = { ...MEGA_SIG, pick: (b, f, fm) => (fm.done ? -1 : ZYGARDE_MEGA) };
+const ZYGARDITE_SIG = { ...MEGA_SIG, pick: (b, f, fm) => (fm.done ? -1 : ZYGARDE_MEGA), forms: undefined };
 // Rayquaza's needs no stone: Dragon Ascent among its four moves, as in the games (Omega Ruby / Alpha Sapphire)
 const DRAGON_ASCENT_SIG = { ...MEGA_SIG,
   desc: 'Mega Evolution nhờ Dragon Ascent: Rayquaza không cần đá Mega, chỉ cần mang Dragon Ascent trong 4 chiêu là tiến hoá Mega Rayquaza trong trận, như trong game. Một lần mỗi trận.' };
@@ -708,7 +710,7 @@ function drawInfoTab(k, body, mine) {
 function heldPick(k) {
   const box = el('div', 'heldpick'), limit = H.heldLimit(SIZE), i = team.mons.indexOf(k), st = stoneOf(k);
   const why = H.cantHold(k, i, null, INFO), others = team.mons.filter(m => m !== k && team.items[m]), full = others.length >= limit, cur = team.items[k] || null;
-  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút ${s.act} để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}. ${WORN.has(s.form) ? 'Mỗi trận bạn chỉ dùng vòng được một lần, cho một con; vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'Một lần mỗi trận; chiếm chỗ đồ cầm'}.`;
+  const stoneText = s => `${s.name}: khi ${INFO[k].name} ra sân, bấm nút chuyển dạng để hoá ${s.into}${s.form === 'gmax' ? ' (khổng lồ, +50% HP, chiêu thành Max move trong 3 đòn)' : ''}${stones(k).length > 1 ? ', hoặc chọn dạng khác của nó ngay trong trận' : ''}. ${WORN.has(s.form) ? 'Mỗi trận bạn chỉ dùng vòng được một lần, cho một con; vòng đeo ở tay bạn, nó vẫn cầm được đồ khác' : 'Một lần mỗi trận; chiếm chỗ đồ cầm'}.`;
   // Silvally: a Memory in its hand gives it that type and form (RKS System, as in the games); it takes the item's place
   const silv = BASE[k] === 'silvally', memName = m => `${INFO[m].types[0][0].toUpperCase()}${INFO[m].types[0].slice(1)} Memory`;
   const memText = m => `${memName(m)}: Silvally mang hệ ${INFO[m].types[0]}. Chiếm chỗ đồ cầm.`, mem = silv && k !== 'silvally' ? k : null;
@@ -1184,6 +1186,9 @@ async function startBattle() {
   for (const t of teams) t.mons.forEach((k, i) => {   // (Rayquaza with Dragon Ascent: its Mega form on the same once-a-battle button)
     if (knowsDragonAscentMega(k, t.moves[i])) t.pmdStones.push({ mon: i, form: DRAGON_ASCENT_STONE, sig: DRAGON_ASCENT_SIG });
   });
+  // (yours may turn into another Mega than the one its stone was picked for: Mewtwo's X and Y, in the skin it wears)
+  for (const m of teams[0].pmdStones) if (!m.sig) m.others = stones(mons[m.mon]).filter(s => isPmdStone(s.form) && s.form !== team.stone[mons[m.mon]])
+    .map(s => (wear[m.mon] === mons[m.mon] ? s.form.slice(4) : skinMegaOf(mons[m.mon], s.form))).filter(Boolean);
   if (!showsModels(viewOf(teams))) {
     teams.arenaGrowth = fmt === 'ffa' ? FFA_GROWTH_2D : FIELDS[field]?.arenaGrowth ?? ARENA_GROWTH_2D;
     teams.arenaUpright = fmt !== 'ffa' && PHONE_UPRIGHT.matches;   // (a Free-for-all's arena is square)
@@ -1194,7 +1199,7 @@ async function startBattle() {
     const core = (t.miniorCores ||= {})[i] = CORE_KEYS.includes(k) ? k : pick(CORE_KEYS.filter(c => INFO[c]), 1)[0];
     return alsoShiny(t, i, ['minior', core]);
   }));
-  const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4)]))]).concat(miniorKeys);
+  const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form.slice(4), ...m.others || []]))]).concat(miniorKeys);
   teams.arenaForms = formKeys;   // (the arena has room for them: Primal Kyogre, Mega Rayquaza)
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
@@ -1242,9 +1247,11 @@ async function startBattle() {
     });
     for (const m of t.pmdStones) {   // (its Mega form, a mechanic of the member's: specs [itself, the Mega], once a battle)
       const ft = fighters?.[m.mon], key = m.form.slice(4), cube = g.forms.get(ft)?.sig === SIGS.zygarde ? g.forms.get(ft) : null, moves = cube ? withNihilLight(t.moves[m.mon]) : t.moves[m.mon];
-      const spec = ft && { ...b.speciesTable[E.rankedKey(key, moves, ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined };
-      if (cube) { if (spec?.dex && b.assets.species[spec.dex]) { cube.specs.push(spec); cube.labels.push(megaLabelOf(key)); } continue; }   // (after its other forms)
-      if (spec?.dex && b.assets.species[spec.dex]) g.forms.set(ft, { specs: [ft.spec, spec], labels: [INFO[t.mons[m.mon]].name, megaLabelOf(key)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
+      const specOf = key => ({ ...b.speciesTable[E.rankedKey(key, moves, ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }), isLoaded = s => s?.dex && b.assets.species[s.dex];
+      const spec = ft && specOf(key);
+      if (cube) { if (isLoaded(spec)) { cube.specs.push(spec); cube.labels.push(megaLabelOf(key)); } continue; }   // (after its other forms)
+      const others = (m.others || []).filter(x => isLoaded(specOf(x)));
+      if (isLoaded(spec)) g.forms.set(ft, { specs: [ft.spec, spec, ...others.map(specOf)], labels: [INFO[t.mons[m.mon]].name, ...[key, ...others].map(megaLabelOf)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
     }
     t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { readyAt: 0, want: false, bot: !!t.bot, level: t.level || 3, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 }); });
     t.mons.forEach((k, i) => { if (fighters?.[i]) { grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable); grantSigAbility(fighters[i].spec, INFO[k].ability); } });   // (before the fight: the engine acts on a setter as it comes out)
@@ -1388,10 +1395,11 @@ function revealTeams(teams) {
     }),
   };
 }
+const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 // a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js); the still one below for a look
 // without one, and for who asks for less motion
 function cardArt(k, shiny) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return bodyArt(k, 96, shiny);
+  if (LESS_MOTION.matches) return bodyArt(k, 96, shiny);
   const img = new Image();
   img.alt = ''; img.onerror = () => img.replaceWith(bodyArt(k, 96, shiny));
   img.src = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}.gif`;
@@ -1526,7 +1534,7 @@ function formTick(g) {
   const { b } = g;
   for (const [f, fm] of g.forms) {
     if (f.fainted || !b.fighters.includes(f)) {   // (away: back in its ball after being out - Zero to Hero; a copy turns back to itself)
-      fm.want = fm.go = null; fm.away = fm.seen; fm.entered = false;
+      fm.want = fm.choice = fm.go = null; fm.away = fm.seen; fm.entered = false;
       if (fm.sig === SIGS.palafin) f.pbEager = fm.away && !fm.at ? HERO_WANTS_IN : 0;
       if (fm.sig?.copy && fm.at && !f.fainted) { asSelf(f, fm, () => f.megaEvolve(fm.specs[0])); fm.at = 0; }
       if (!f.fainted) inBall(f, fm);
@@ -1559,15 +1567,15 @@ function startScene(b, f, fm, to) {
   f.actionSerial = (f.actionSerial || 0) + 1;
   fm.go = { run: f.action, to, at: Infinity }; fm.last = b.tick;
 }
-// A signature mechanic used: the form it picks now, after 10 ticks of its lights gathering, as an action of the fighter's (no move then);
+// A signature mechanic used: the form picked on its cards (choice), else the one it picks now, after 10 ticks of its lights gathering, as an action of the fighter's (no move then);
 // nothing to change: the press is dropped
 function useSig(b, f, fm) {
-  const to = fm.sig.pick(b, f, fm), H = f.bodyH || 30;
+  const to = fm.choice ?? fm.sig.pick(b, f, fm), H = f.bodyH || 30;
   if (to >= 0 && fm.sig.mega) {   // (the engine's own Mega Evolution, engine patch 49; asked again next tick while a trainer is busy)
     if (game.E.megaEvolveInto(b, f, fm.specs[to])) Object.assign(fm, { at: to, last: b.tick, want: null, done: true });
     return;
   }
-  fm.want = null;
+  fm.want = fm.choice = null;
   if (to < 0 || to === fm.at) return;
   if (fm.sig.once || to === fm.sig.final) fm.done = true;
   const say = () => b.text?.(f.x, f.y - Math.max(H, 40) - 12, `${fm.sig.name}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
@@ -1634,6 +1642,7 @@ function powerUp(b, f, fm) {
 // DNA Splicers: from the form it came out in, Black or White Kyurem - the one whose moves (Fusion Bolt: Electric, Fusion Flare: Fire)
 // and stats do best on the foe's types; nothing while fused (back once SIGS.kyurem.lasts is over: formTick)
 function dnaSplicers(b, f, fm) { return fm.at === fm.home ? powerUp(b, f, fm) : -1; }
+function fusions(fm) { return fm.at === fm.home ? anyOther(fm).filter(i => i > 0) : []; }
 // a press of Shaymin's, Hoopa's: the other form (the player decides when)
 function other(b, f, fm) { return 1 - fm.at; }
 // Distortion World (distortion-world.js): Giratina is Origin in its world and Altered outside (FORMS order), so a press that pulls the
@@ -1841,11 +1850,9 @@ function buildBench(g) {
 // for your pick, as a game's "choose your Pokémon" screen; the one picked goes out as from the bench. Fainted ones are greyed out,
 // your Doubles partner still fighting too
 function openPick(g, mons, ally) {
-  const keys = g.teams[0].mons, shiny = g.teams[0].shiny || [], box = el('div'), row = el('div', 'pcards');
+  const keys = g.teams[0].mons, shiny = g.teams[0].shiny || [];
   const cols = matchMedia('(orientation: portrait)').matches ? Math.min(3, mons.length) : mons.length;
-  box.id = 'pick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Chọn Pokémon tiếp theo');
-  box.style.cssText = `--cols:${cols};--rows:${Math.ceil(mons.length / cols)}`;
-  row.append(...mons.map((mon, i) => {
+  openCards(g, 'Chọn Pokémon', cols, mons.map((mon, i) => {
     const k = keys[i], p = INFO[k], card = el('button', 'pcard'), types = el('div', 'types'), bar = el('div', 'php'), fill = el('i'), nums = el('div', 'pnums');
     const hp = Math.max(0, mon.hp / mon.maxHp), fighting = mon === ally && !mon.hidden && !mon.fainted;
     p.types.forEach(t => types.append(typeChip(t)));
@@ -1863,9 +1870,64 @@ function openPick(g, mons, ally) {
     card.onclick = () => { g.wantSwitch = i; closePick(g); };
     return card;
   }));
-  box.append(el('h2', '', 'Chọn Pokémon'), row);
+}
+/** Cards over the battle, which waits until closePick. @returns {HTMLElement} the dialog */
+function openCards(g, title, cols, cards) {
+  const box = el('div'), row = el('div', 'pcards');
+  box.id = 'pick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
+  box.style.cssText = `--cols:${cols};--rows:${Math.ceil(cards.length / cols)}`;
+  row.append(...cards); box.append(el('h2', '', title), row);
   $('pick')?.remove(); document.body.append(box); g.pick = box;
   row.querySelector('.pcard:not(:disabled)')?.focus();
+  return box;
+}
+/** The forms one of yours can turn into now, a card each; a press beside them, ✕ or Esc: none of them. @param {Turn} turn  see turnHere */
+function openForms(g, { forms, isShiny }) {
+  // as many side by side as makes the cards the largest (#pick's own sum, main.css)
+  const widthOf = cols => { const rows = Math.ceil(forms.length / cols); return Math.min(160, (innerWidth * .94 - (cols - 1) * 10) / cols, (innerHeight * .94 - 70 - (rows - 1) * 10) / (rows * 1.42)); };
+  const cols = forms.reduce((best, _, i) => (widthOf(i + 1) >= widthOf(best) ? i + 1 : best), 1);
+  const box = openCards(g, 'Chọn dạng', cols, forms.map(({ label, spec, isBest, take }, i) => {
+    const card = el('button', 'pcard'), types = el('div', 'types');
+    if (label.toLowerCase() !== spec.types.join()) types.append(...spec.types.map(typeChip));   // (not Arceus's, named after their type)
+    card.append(el('b', '', label), types, formArt(g, spec, isShiny));
+    if (isBest) card.append(el('div', 'pstate', 'Gợi ý'));
+    card.style.cssText = `--tc:${TC[spec.types[0]]};--d:${i * .03}s`; card.classList.toggle('best', !!isBest);
+    card.onclick = () => { closePick(g); take(); };
+    return card;
+  }));
+  const close = el('button', 'pclose', '✕'), leave = () => { closePick(g); $('megaBtn').focus(); };
+  close.setAttribute('aria-label', 'Đóng'); box.classList.add('forms'); box.append(close);
+  box.onclick = e => { if (!e.target.closest('.pcard')) leave(); };
+  box.onkeydown = e => { if (e.key === 'Escape') leave(); };
+  box.querySelector('.best')?.focus();
+}
+/** A form's picture on its card: the animated one as on the other cards, else its idle out of the sheets the battle has loaded, moving. */
+function formArt(g, spec, isShiny) {
+  const idle = () => idleArt((isShiny && g.b.assets.shiny?.[spec.dex] || g.b.assets.species[spec.dex]).anims.Idle);
+  if (LESS_MOTION.matches) return idle();
+  const img = new Image();
+  img.alt = ''; img.onerror = () => img.replaceWith(idle());
+  img.src = `/assets/cards/${isShiny ? 'shiny/' : ''}${spec.dex}.gif`;
+  return img;
+}
+/** An idle sheet of the engine's, its first row (facing you), cropped to the Pokémon and playing for as long as it is on the page. */
+function idleArt({ sheet, w, h, cols, durations, total }) {
+  const c = el('canvas'), { data } = sheet.getContext('2d').getImageData(0, 0, w * cols, h);
+  let left = w, top = h, right = 0, bottom = 0;
+  for (let i = 0; i < w * cols * h; i++) if (data[i * 4 + 3]) {
+    const x = i % (w * cols) % w, y = Math.floor(i / (w * cols));
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = y;
+  }
+  c.width = Math.max(1, right - left + 1); c.height = Math.max(1, bottom - top + 1);
+  const x = c.getContext('2d');
+  const draw = now => {
+    let ticks = now * 60 / 1000 % total, i = 0;
+    while (ticks >= durations[i]) ticks -= durations[i++];
+    x.clearRect(0, 0, c.width, c.height); x.drawImage(sheet, i * w + left, top, c.width, c.height, 0, 0, c.width, c.height);
+    if (!LESS_MOTION.matches) requestAnimationFrame(t => { if (c.isConnected) draw(t); });
+  };
+  draw(0);
+  return c;
 }
 /** The energy a Pokémon has, on its bar: a full one shines, as in the battle's header. @returns {number} 0 to 100 */
 function paintEnergy({ E, b }, bar, mon) {
@@ -1929,6 +1991,97 @@ function drawMovesMulti(g) {
   aim.style.boxShadow = seatHit != null ? `inset 4px 0 0 ${AIM_COL[seatHit]}` : '';
   st.forEach((m, i) => paintMove(row.querySelector('.moves').children[i], m));
 }
+/**
+ * What a round button that changes the form of the one of yours that is out does now.
+ * @typedef {object} Turn
+ * @property {string} name  with desc, for who holds the button down
+ * @property {string} desc
+ * @property {string} text  what a press would do, for screen readers
+ * @property {string} [art]  its picture (STONE_ART), else the button's own
+ * @property {string} [tint]
+ * @property {string} [note]  a few letters over it: the seconds left, ✓ once it is used
+ * @property {number} [wait]  how much of its rest is left, 0 to 1
+ * @property {boolean} isReady  a press does something
+ * @property {boolean} [isUsed]
+ * @property {boolean} [isWanted]  asked for, done as soon as it can be
+ * @property {{ label: string, spec: object, isBest?: boolean, take: () => void }[]} forms  to pick from: one is taken at once, more are shown as cards
+ * @property {boolean} [isShiny]
+ * @property {() => void} [press]  what a press does in place of that
+ */
+const turnHere = g => stoneTurn(g) || formTurn(g);
+/** Its Mega Stones and its trainer's Dynamax Band: one brought to the battle, any of its own to pick there. @returns {Turn | null} */
+function stoneTurn(g) {
+  const { b } = g, seat = seatOf(g), side = g.multi ? b.rk.seats[seat] : b.rk.sides[0], item = side?.gimmick;
+  if (!item) return null;
+  // (in a battle of places: { mon: the fighter, done, want }; else { mon: its place }, with the side's megaDone and wantMega)
+  const list = g.multi ? side.list : b.teams[0].mons, at = g.multi ? list.indexOf(item.mon) : item.mon, mon = list[at], k = g.teams[0].mons[at], { name } = INFO[k];
+  g.giant ||= list.find(m => m.spec.rkGmax);
+  const isBandGone = !!g.giant && g.giant !== mon, holdsItem = !!g.teams[0].items?.[at];   // (a trainer Gigantamaxes one Pokémon a battle; no Mega Stone beside another item)
+  const isUsed = (g.multi ? item.done : side.megaDone) && !(isBandGone && item.form === 'gmax');
+  const keys = { '': item.pbPlain.mega, alt: item.pbPlain.megaAlt, gmax: item.pbPlain.gmaxForm };
+  const forms = isUsed || mon.fainted ? [] : stones(k).filter(s => keys[s.form] && (WORN.has(s.form) ? !isBandGone : !holdsItem)).map(s => ({
+    label: s.into, act: s.act, art: s.art, spec: b.speciesTable[keys[s.form]],
+    take: () => { if (s.form !== (item.form || '')) g.E.chooseForm(item, mon, s.form); send({ kind: 'mega' }); },
+  }));
+  const { act, art } = forms.length === 1 ? forms[0] : stoneOf(k, item.form || '') || { act: 'Mega Evolve', art: 'mega' };
+  const text = isUsed ? `${act === 'Mega Evolve' ? 'Mega Evolved' : act} ✓` : mon.fainted ? `${act}: ${name} fainted` : !forms.length ? 'Dynamax Band đã dùng' : forms.length > 1 ? `Chọn dạng cho ${name}` : `${act} ${name}`;
+  const desc = [isUsed && 'Đã dùng trong trận này.', forms.length && `Hoá ${forms.map(f => f.label).join(' hoặc ')}. Một lần mỗi trận.`, isBandGone && keys.gmax && 'Mỗi trainer chỉ Gigantamax một con mỗi trận.'].filter(Boolean).join(' ');
+  return { name: act, desc, text, art, forms, isUsed, note: isUsed ? '✓' : '', isReady: forms.length > 0 && !b.done, isWanted: g.multi ? item.want : side.wantMega, isShiny: !!g.teams[0].shiny?.[at] };
+}
+/** Its own mechanic (SIGS). @returns {Turn | null} */
+function formTurn(g) {
+  const here = formHere(g), { b } = g;
+  if (!here) return null;
+  const { f, fm } = here, { sig, labels } = fm, name = sig?.name || 'Đổi dạng', isWanted = fm.want != null, to = sig ? sig.pick(b, f, fm) : -1;
+  const forms = (sig ? sig.forms?.(fm) || [] : anyOther(fm)).map(i => ({ label: sig?.mega ? megaName({ name: labels[0].replace(/ \(.*/, '') }, labels[i]) : labels[i], spec: fm.specs[i], isBest: i === to && !sig?.mega, take: () => { fm.want = fm.choice = i; } }));
+  // (DNA Splicers: the seconds its fusion has left; Distortion World: the world's)
+  const ticksLeft = sig?.lasts && fm.at !== fm.home ? sig.lasts - b.tick + fm.last : sig === SIGS.giratina && g.world.opener() === f ? g.world.timeLeft() : null;
+  const left = ticksLeft == null ? '' : `${Math.max(0, Math.ceil(ticksLeft / 60))}s`;
+  const rest = sig ? sig.cd || 0 : FORM_CD, resting = sig?.auto || left ? 0 : Math.max(0, rest - b.tick + fm.last);
+  const next = fm.choice ?? (forms.length > 1 ? fm.at : to), stays = next < 0 || next === fm.at;
+  return {
+    name, desc: sig?.desc || 'Đổi qua lại giữa các dạng của nó.', forms, art: sig?.mega ? 'mega' : '', tint: sig?.cols?.[0], isUsed: !!fm.done, isWanted, wait: rest && resting / rest, isShiny: !!g.teams[0].shiny?.[fightersOf(g, 0).indexOf(f)],
+    text: fm.done && !left ? `${name} ✓` : sig?.auto ? `${name} · ${sig.when}` : stays && sig?.act ? name : `${name}${stays ? ':' : ' ▸'} ${labels[stays ? fm.at : next]}${left && ` · ${left}`}`,
+    note: left || (fm.done ? '✓' : sig?.auto ? 'AUTO' : resting ? `${Math.ceil(resting / 60)}s` : ''),
+    isReady: !b.done && !fm.done && !sig?.auto && (isWanted || forms.length > 0 || (to >= 0 && to !== fm.at)),
+    // (pressed again while it waits: not after all; a mechanic with no forms to pick from picks as it is used)
+    press: isWanted ? () => { fm.want = fm.choice = null; } : forms.length ? undefined : () => { fm.want = 0; },
+  };
+}
+/** Hoopa's rings, a button of their own next to Prison Bottle's. @returns {Turn | null} */
+function ringTurn(g) {
+  const here = ringHere(g), { b } = g;
+  if (!here) return null;
+  const { rg } = here, { name, desc } = SUMMONING_RINGS, resting = rg.use ? 0 : Math.max(0, rg.readyAt - b.tick);
+  return { name, desc, forms: [], isWanted: rg.want, isReady: !b.done && !rg.use, wait: Math.min(1, resting / RING_REST_TICKS), note: resting ? `${Math.ceil(resting / 60)}s` : '',
+    text: rg.use ? `${name} · ${rg.use.label}` : rg.plan ? `${name} ▸ ${RING_USES[rg.plan.use]}` : name, press: () => { rg.want = !rg.want; } };
+}
+/** @param {HTMLButtonElement} btn  @param {Turn | null} turn  null: the one out has none */
+function paintTurn(btn, turn) {
+  btn.hidden = !turn;
+  if (!turn) return;
+  const { art = '' } = turn;
+  btn.textContent = turn.text; btn.title = `${turn.name}: ${turn.desc}`; btn.dataset.note = turn.note || '';
+  if ((btn.dataset.art || '') !== art) { btn.dataset.art = art; btn.style.setProperty('--icon', art && `url("${stoneURL(art)}")`); }
+  btn.style.setProperty('--tint', turn.tint || ''); btn.style.setProperty('--cd', `${(turn.wait || 0) * 100}%`);
+  btn.setAttribute('aria-disabled', String(!turn.isReady));   // (not disabled: held down it tells what it is)
+  btn.toggleAttribute('data-cards', turn.forms.length > 1);
+  btn.classList.toggle('done', !!turn.isUsed); btn.classList.toggle('want', !turn.isUsed && !!turn.isWanted);
+}
+/** What such a button does pressed, and held down, as a move's. */
+function onTurn(btn, turnOf) {
+  onTapOrHold(btn, () => {
+    const turn = game && turnOf(game);
+    if (!turn?.isReady) return;
+    if (turn.press) turn.press(); else if (turn.forms.length > 1) openForms(game, turn); else turn.forms[0].take();
+  }, () => {
+    const card = el('div', 'movecard'), turn = turnOf(game);
+    card.setAttribute('role', 'tooltip'); card.style.setProperty('--tc', turn?.tint || '#ff8ad0');
+    if (turn) card.append(el('span', 'nm', turn.name), el('span', 'desc', turn.desc));
+    $('battle').append(card);
+    return card;
+  });
+}
 function drawControls(g) {
   const { E, b } = g;
   const seat = seatOf(g), side = g.multi ? b.rk.seats[seat] : b.rk.sides[0], out = b.fighters[seat];
@@ -1969,50 +2122,11 @@ function drawControls(g) {
     if (bst.dataset.st !== s) { bst.dataset.st = s; bst.textContent = s.toUpperCase(); bst.className = 'bst' + (s ? ' st-' + s : ''); bst.hidden = !s; }
     btn.querySelector('.helditem')?.classList.toggle('gone', !!mon.rkItemGone);
   });
-  $('megaBtn').hidden = !side?.gimmick; $('megaBtn').title = '';
-  if (side?.gimmick) {   // (the one out, when it holds a stone - places: { mon: the fighter, done, want }; else { mon: index, form } with megaDone / wantMega)
-    const gi = g.multi ? t.mons.indexOf(side.gimmick.mon) : side.gimmick.mon, mon = t.mons[gi], k = g.teams[0].mons[gi], name = INFO[k].name;
-    const s = stoneOf(k, g.teams[0].gimmicks?.find(m => m.mon === gi)?.form || '') || { act: 'Mega Evolve' };
-    const done = g.multi ? side.gimmick.done : side.megaDone, want = g.multi ? side.gimmick.want : side.wantMega;
-    const state = done ? 'done' : mon.fainted ? 'gone' : 'ready';
-    const btn = $('megaBtn');
-    if (mon.spec.rkGmax) g.giant = mon;
-    const bandGone = s.form === 'gmax' && g.giant && g.giant !== mon;   // (another of yours has Gigantamaxed)
-    btn.title = bandGone ? 'Mỗi trainer chỉ Gigantamax một con mỗi trận' : '';
-    btn.textContent = state === 'done' && bandGone ? 'Dynamax Band đã dùng' : state === 'done' ? `${s.act === 'Mega Evolve' ? 'Mega Evolved' : s.act} ✓` : state === 'gone' ? `${s.act}: ${name} fainted` : `${s.act} ${name}`;
-    btn.disabled = state !== 'ready' || b.done;
-    btn.classList.toggle('done', state !== 'ready'); btn.classList.toggle('waiting', state === 'ready' && mon !== out); btn.classList.toggle('want', state === 'ready' && !!want);
-  }
-  const fh = formHere(g);
-  if (fh) {   // (the same button changes form: it names the next one; waiting while the last change cools down)
-    const btn = $('megaBtn'), want = fh.fm.want != null, sig = fh.fm.sig;
-    btn.hidden = false;
-    if (sig) {   // (a signature mechanic: the form it would take now; nothing to change, nothing to press; an ability's: shown only)
-      const fm = fh.fm, to = sig.pick(b, fh.f, fm), none = to < 0 || to === fm.at;
-      const ticksLeft = sig.lasts && fm.at !== fm.home ? sig.lasts - b.tick + fm.last : sig === SIGS.giratina && g.world.opener() === fh.f ? g.world.timeLeft() : null;
-      const left = ticksLeft != null ? ` · ${Math.max(0, Math.ceil(ticksLeft / 60))}s` : '';   // (DNA Splicers: the seconds its fusion has left; Distortion World: the world's)
-      btn.textContent = fm.done && !left ? `${sig.name} ✓` : sig.auto ? `${sig.name} · ${sig.when}` : none ? (sig.act ? sig.name : `${sig.name}: ${fm.labels[fm.at]}${left}`) : `${sig.name} ▸ ${fm.labels[to]}${left}`;
-      btn.title = `Cơ chế đặc trưng: ${sig.desc}`;
-      btn.disabled = b.done || fm.done || sig.auto || (none && !want);
-    } else {
-      btn.textContent = `Đổi dạng ▸ ${fh.fm.labels[want ? fh.fm.want : (fh.fm.at + 1) % fh.fm.labels.length]}`;
-      btn.disabled = b.done;
-    }
-    btn.classList.toggle('done', !!fh.fm.done); btn.classList.toggle('want', want);
-    btn.classList.toggle('waiting', !want && b.tick - fh.fm.last < (sig ? sig.cd || 0 : FORM_CD));
-  }
+  paintTurn($('megaBtn'), turnHere(g));
   showTag($('wxTag'), g.weather.status(), 'Thời tiết');   // (the weather out and the time it has left; its effects on hover)
   showTag($('timeTag'), g.dayNight.status(), 'Thời gian');   // (day or night, when a legend brought one)
   showTag($('fieldTag'), g.field?.status() || null, 'Sàn đấu');   // (the field the map wheel stopped on)
-  const rh = ringHere(g);   // (summoning rings: a button of its own next to Prison Bottle, naming what a press would do, or what they do)
-  $('ringBtn').hidden = !rh;
-  if (rh) {
-    const btn = $('ringBtn'), { rg } = rh;
-    btn.textContent = rg.use ? `${SUMMONING_RINGS.name} · ${rg.use.label}` : rg.plan ? `${SUMMONING_RINGS.name} ▸ ${RING_USES[rg.plan.use]}` : SUMMONING_RINGS.name;
-    btn.title = `Cơ chế đặc trưng: ${SUMMONING_RINGS.desc}`;
-    btn.disabled = b.done || !!rg.use;
-    btn.classList.toggle('want', rg.want); btn.classList.toggle('waiting', !rg.want && !rg.use && b.tick < rg.readyAt);
-  }
+  paintTurn($('ringBtn'), ringTurn(g));
   const guard = Math.min(E.guardReadyIn?.(b, 0, g.spot) ?? 0, 180), dodge = g.manual ? E.dodgeReadyIn(b, 0, g.spot) : 0;
   $('guardBtn').classList.toggle('cooling', guard > 0); $('guardBtn').style.setProperty('--cd', `${guard / 180 * 100}%`);
   for (const id of ['guardBtn', 'dodgeBtn']) $(id).dataset.energy = b.pbUsesEnergy ? `⚡${E.PB_ENERGY.reflex.costs}` : '';
@@ -2120,12 +2234,8 @@ function showResult(won) {
 $('leaveBtn').onclick = showBuilder;
 // the menu of a battle that fills the screen (view, sound, leave); a press anywhere else closes it
 const toggleMenu = addMenu($('menuBtn'), document.querySelector('.stagebar'), { onChange: () => game && fitCanvas(game), toast });
-onPress($('megaBtn'), () => {
-  const fh = game && formHere(game);
-  if (!fh) return send({ kind: 'mega' });
-  fh.fm.want = fh.fm.want != null ? null : fh.fm.sig ? 0 : (fh.fm.at + 1) % fh.fm.specs.length;   // (pressed again while waiting: cancel; a mechanic picks its form when used)
-});
-onPress($('ringBtn'), () => { const rh = game && ringHere(game); if (rh) rh.rg.want = !rh.rg.want; });   // (pressed again while waiting: cancel)
+onTurn($('megaBtn'), turnHere);
+onTurn($('ringBtn'), ringTurn);
 onPress($('guardBtn'), () => send({ kind: 'guard' }));
 onPress($('dodgeBtn'), () => send({ kind: 'dodge' }));
 let muted = false;

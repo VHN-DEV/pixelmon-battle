@@ -355,6 +355,12 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #pick .pnums { display: flex; align-items: center; justify-content: center; gap: 6px; font: min(7px, calc(var(--cw) * .055))/1.3 Pixel, monospace; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
 #pick .pstate { font: 800 min(11px, calc(var(--cw) * .08))/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
 #pick .bst { font: 800 min(9px, calc(var(--cw) * .07))/1.4 Barlow, sans-serif; font-style: normal; padding: 0 4px; border-radius: 99px; background: #2e2a55; box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+/* its forms (main.js openForms): the picture has the card to itself */
+#pick.forms .pcard b { font: 800 clamp(9px, calc(var(--cw) * .11), 15px)/1.1 system-ui, 'Segoe UI', Roboto, sans-serif; white-space: normal; text-align: center; }
+#pick.forms .type { font-size: min(9px, calc(var(--cw) * .085)); }
+#pick.forms .pstate { color: var(--accent); }
+#pick.forms .best { border-color: var(--accent); }
+#pick#pick .pclose { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; clip-path: none; background: rgba(255,255,255,.14); color: #fff; font-size: 18px; box-shadow: none; }
 @keyframes pfade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #pick, #pick .pcard { animation: none; } }
 /* after a battle: what each Pokémon did (the engine's b.monStats): MVP, the best of the winners; SVP, the best of the losers.

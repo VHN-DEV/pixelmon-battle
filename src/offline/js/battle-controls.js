@@ -13,10 +13,14 @@ const TEXT = {
 // ---- what the player sets: size and fade, shares of the plan's; isLeft: the moves are under the left thumb, the stick under the right;
 // shakes: the phone does, on hard blows
 const STORE = 'pbr.battleButtons', RANGES = { size: { min: .8, max: 1.25 }, fade: { min: .4, max: 1 } };
-const settings = { size: 1, fade: 1, isLeft: false, shakes: true };
+// (at first both as low as they go: small and see-through, the arena shows; isLowAtFirst: kept since that is so)
+const settings = { size: RANGES.size.min, fade: RANGES.fade.min, isLeft: false, shakes: true, isLowAtFirst: true };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE)) || {};
-  for (const [name, { min, max }] of Object.entries(RANGES)) if (saved[name] >= min && saved[name] <= max) settings[name] = saved[name];
+  for (const [name, { min, max }] of Object.entries(RANGES)) {
+    const isOldDefault = saved[name] === 1 && !saved.isLowAtFirst;   // (kept along with another setting, not picked)
+    if (saved[name] >= min && saved[name] <= max && !isOldDefault) settings[name] = saved[name];
+  }
   settings.isLeft = saved.isLeft === true; settings.shakes = saved.shakes !== false;
 } catch {}
 
