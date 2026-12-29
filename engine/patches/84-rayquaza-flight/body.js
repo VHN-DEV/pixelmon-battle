@@ -1,9 +1,9 @@
 // Engine patch 84-rayquaza-flight: Rayquaza's body behind its collar, drawn along any curve pixel by pixel the way its PMD sheet draws
 // it: joints with red-edged fins, yellow rings on the flanks, a two-leaved tail fin, black lines, light from above.
-// tools/sprites/rayquaza-flight.js draws its sheets with this file and flight.js, a battle draws it live with them.
+// tools/sprites/rayquaza-flight.js draws its sheets with this file and flight.js, a battle draws it live with them. Its Mega form: mega.js.
 
 /** What a pixel is, as a number of a palette, so that every version of the species is the same drawing in its own colours. */
-var PB_RQ_INK = { line: 1, dark: 2, mid: 3, light: 4, glint: 5, yellow: 6, gold: 7, brown: 8, red: 9, wine: 10, rose: 11, white: 12, ice: 13 };
+var PB_RQ_INK = { line: 1, dark: 2, mid: 3, light: 4, glint: 5, yellow: 6, gold: 7, brown: 8, red: 9, wine: 10, rose: 11, white: 12, ice: 13, grey: 14, cream: 15, tan: 16, salmon: 17, gleam: 18, amber: 19, ochre: 20 }; // (from grey on: the Mega form's)
 
 // From the collar to the tail, in px of the sheets, measured on their stretched pose. r: the half-width inside the black line at a part's
 // start, middle and end; fin: how high a joint's fins stand; rings: middle and half-length of each yellow ring.
@@ -22,17 +22,18 @@ var PB_RQ_FOLD = 13; // px of body: two places nearer than this are one stretch;
 var PB_RQ_LIGHT = { x: -0.3, y: -0.95 }; // where on the screen it comes from
 
 /** For each point of the curve: its part (that of the tail fin has no radius), how far into it, the half-width there. */
-var PB_RQ_POINTS = [];
-{
+function pbRqPoints(parts) {
+  const points = [];
   let start = 0;
-  for (const part of [...PB_RQ_PARTS, { len: PB_RQ_TAIL_FIN + PB_RQ_STEP / 2, r: [0, 0, 0], isTail: true }]) {
+  for (const part of parts) {
     const [a, b, c] = part.r;
-    for (let s = PB_RQ_POINTS.length * PB_RQ_STEP; s < start + part.len; s += PB_RQ_STEP) {
+    for (let s = points.length * PB_RQ_STEP; s < start + part.len; s += PB_RQ_STEP) {
       const f = (s - start) / part.len, bulge = Math.sin(f * Math.PI);
-      PB_RQ_POINTS.push({ part, s: s - start, r: f < 0.5 ? a + (b - a) * bulge : c + (b - c) * bulge });
+      points.push({ part, s: s - start, r: f < 0.5 ? a + (b - a) * bulge : c + (b - c) * bulge });
     }
     start += part.len;
   }
+  return points;
 }
 
 /** How high a joint's fin stands s px along the joint. */
@@ -69,7 +70,7 @@ function pbRqJointInk(part, s, u, r, lit, toLight) {
 }
 
 /** A stretch between two joints: light along its upper side, dark below, the yellow rings where its flanks show. */
-function pbRqTrunkInk(part, s, u, r, lit, toLight, flanks) {
+function pbRqTrunkInk(part, s, u, r, lit, toLight, { flanks }) {
   const v = u / r, off = Math.abs(v - 0.36 * toLight * lit), f = s / part.len, INK = PB_RQ_INK;
   let ink = off < 0.25 ? INK.light : off < 0.72 ? INK.mid : INK.dark;
   if (off < 0.13 && f > 0.25 && f < 0.75 && r > 3.4) ink = INK.glint;
@@ -84,15 +85,25 @@ function pbRqTrunkInk(part, s, u, r, lit, toLight, flanks) {
   return ink;
 }
 
+/** How a form's body is built and painted; flight.js adds how it moves. */
+var PB_RQ_NORMAL = {
+  points: pbRqPoints([...PB_RQ_PARTS, { len: PB_RQ_TAIL_FIN + PB_RQ_STEP / 2, r: [0, 0, 0], isTail: true }]),
+  finHeight: pbRqFinHeight,
+  jointInk: pbRqJointInk,
+  trunkInk: pbRqTrunkInk,
+};
+
 /** What the drawing of a w x h picture works in: which point of the body a pixel shows (-1: none), how far across it, how near. */
 const pbRqRoom = (w, h) => ({ w, h, inks: new Uint8Array(w * h), owner: new Float32Array(w * h), across: new Float32Array(w * h), near: new Float32Array(w * h) });
 
 /**
  * Draws the body into room.inks, and says where: [left, top, right, bottom].
- * @param {{ x: number, y: number, z: number, flanks: number[] }[]} curve  one per PB_RQ_POINTS, from the collar back: where on the picture,
- *   how near the viewer (larger: nearer), where across the body its flanks show (-1..1; positive: the side of the curve's normal)
+ * @param {{ x: number, y: number, z: number, flanks: number[], belly: number }[]} curve  one per point of the form, from the collar back:
+ *   where on the picture, how near the viewer (larger: nearer), where across the body its flanks show (-1..1; positive: the side of the
+ *   curve's normal), how far round the body from the viewer its belly is (radians, to the same side)
  */
-function pbRqDrawBody(room, curve) {
+function pbRqDrawBody(room, curve, form = PB_RQ_NORMAL) {
+  const { points, finHeight, jointInk, trunkInk } = form;
   const { w, h, inks, owner, across, near } = room, last = curve.length - 1, PAD = 10;
   let left = w, top = h, right = 0, bottom = 0;
   curve.forEach((p, i) => {
@@ -107,7 +118,7 @@ function pbRqDrawBody(room, curve) {
   // whose each pixel is: of one stretch the nearest point's, of two that cross the one's nearer the viewer
   for (let i = 0; i < last; i++) {
     const p = curve[i], q = curve[i + 1], dx = q.x - p.x, dy = q.y - p.y, l2 = dx * dx + dy * dy || 1e-6;
-    const { part, s: into, r } = PB_RQ_POINTS[i], reach = part.isTail ? 7.5 : r + (part.fin || 0), isTrunk = !!part.rings;
+    const { part, s: into, r } = points[i], reach = part.isTail ? 7.5 : r + (part.fin || 0), isTrunk = !!part.rings;
     const x0 = Math.max(left, Math.floor(Math.min(p.x, q.x) - reach)), x1 = Math.min(right, Math.ceil(Math.max(p.x, q.x) + reach));
     const y0 = Math.max(top, Math.floor(Math.min(p.y, q.y) - reach)), y1 = Math.min(bottom, Math.ceil(Math.max(p.y, q.y) + reach));
     for (let y = y0; y <= y1; y++)
@@ -119,27 +130,27 @@ function pbRqDrawBody(room, curve) {
         const at = y * w + x, own = i + t, z = p.z + (q.z - p.z) * t;
         if (owner[at] >= 0 && (Math.abs(owner[at] - own) * PB_RQ_STEP < PB_RQ_FOLD ? Math.abs(across[at]) <= d : near[at] >= z)) continue;
         const s = into + t * PB_RQ_STEP, u = ox * p.nx + oy * p.ny >= 0 ? d : -d;
-        if (part.isTail ? !pbRqTailInk(s, u, 1) : d > (part.fin ? r + pbRqFinHeight(part, s) : r)) continue;
+        if (part.isTail ? !pbRqTailInk(s, u, 1) : d > (part.fin ? r + finHeight(part, s) : r)) continue;
         owner[at] = own, across[at] = u, near[at] = z;
       }
   }
 
   for (let y = top; y <= bottom; y++)
     for (let x = left; x <= right; x++) {
-      const at = y * w + x, own = owner[at], i = Math.floor(own), { part, s: into, r } = PB_RQ_POINTS[Math.max(0, i)];
+      const at = y * w + x, own = owner[at], i = Math.floor(own), { part, s: into, r } = points[Math.max(0, i)];
       let isLine = false;
       for (let n = 0; n < 4; n++) {
         const o = at + (n === 0 ? 1 : n === 1 ? -1 : n === 2 ? w : -w), other = owner[o];
         if (other < 0) continue;
         // black: round the body, where a nearer stretch passes over this one, at the ends of the joints
-        if (own < 0 || (Math.abs(other - own) * PB_RQ_STEP > PB_RQ_FOLD ? near[o] > near[at] : part.rings && PB_RQ_POINTS[Math.floor(other)].part !== part)) isLine = true;
+        if (own < 0 || (Math.abs(other - own) * PB_RQ_STEP > PB_RQ_FOLD ? near[o] > near[at] : part.rings && points[Math.floor(other)].part !== part)) isLine = true;
       }
       if (isLine) inks[at] = PB_RQ_INK.line;
       if (isLine || own < 0) continue;
-      const { nx, ny, flanks } = curve[i], facing = nx * PB_RQ_LIGHT.x + ny * PB_RQ_LIGHT.y, lit = facing >= 0 ? 1 : -1;
+      const { nx, ny } = curve[i], facing = nx * PB_RQ_LIGHT.x + ny * PB_RQ_LIGHT.y, lit = facing >= 0 ? 1 : -1;
       const s = into + (own - i) * PB_RQ_STEP, u = across[at];
       if (part.isTail) inks[at] = pbRqTailInk(s, u, lit);
-      else inks[at] = part.fin ? pbRqJointInk(part, s, u, r, lit, Math.abs(facing)) : pbRqTrunkInk(part, s, u, r, lit, Math.abs(facing), flanks);
+      else inks[at] = (part.fin ? jointInk : trunkInk)(part, s, u, r, lit, Math.abs(facing), curve[i]);
     }
   return [left - 1, top - 1, right + 1, bottom + 1];
 }

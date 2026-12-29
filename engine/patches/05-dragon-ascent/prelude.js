@@ -235,9 +235,10 @@ function pbDaDrawFloor(ctx, st, colors, unit) {
  * and the blast at the target, as crops) in its colours and one in its shiny colours, packed the same, and their JSON (the frame
  * time, the phases, the hit frame, the meeting point, the trail, each frame's crops, head (its distance along the flight) and body
  * centre, in the film's pixels), all made by tools/sprites/dragon-ascent/export.py. Loaded once; until they are in, the move plays
- * as above.
+ * as above. The Mega's tail ends stream out from its body: lean: how far ahead of that centre the body stands as the aura comes; lift: how
+ * far above it as it leaves.
  */
-const PB_DA_FILMS = { '0384': { name: 'normal' }, '0384-0001': { name: 'mega' } };
+const PB_DA_FILMS = { '0384': { name: 'normal', lean: 0, lift: 0 }, '0384-0001': { name: 'mega', lean: 18, lift: 25 } };
 if (typeof Image !== 'undefined') {
   for (const film of Object.values(PB_DA_FILMS)) {
     for (const [key, file] of [['img', ''], ['shiny', '-shiny']]) {
@@ -247,7 +248,7 @@ if (typeof Image !== 'undefined') {
     }
     fetch(`assets/fx/dragon-ascent-${film.name}.json`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => (film.data = data))
+      .then((data) => (film.data = data && { ...data, lean: film.lean, lift: film.lift }))
       .catch(() => {});
   }
 }
@@ -278,7 +279,7 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
   const last = film.frames.length - 1, lerp = pbDaLerp, lim = b.bounds;
   const isLive = pbRqIsLive(user), middle = isLive ? PB_RQ_LIFT * k : user.bodyH * 0.5; // its body's, above its feet
   /** Where it dives from, for a dive to that side; and how far out of the arena that is. */
-  const topAt = (to) => target.x - to * k * (film.target[0] - film.frames[at.aura.first].centre[0]);
+  const topAt = (to) => target.x - to * k * (film.target[0] - film.frames[at.aura.first].centre[0] - film.lean);
   const outAt = (to) => Math.max(0, lim.minX - topAt(to), topAt(to) - lim.maxX);
   let side = Math.sign(target.x - user.x) || 1;
   if (isLive && outAt(-side) < outAt(side)) side = -side; // (it flies there itself: over the target, to dive back at it)
@@ -413,7 +414,10 @@ function* pbDragonAscentFilm(b, user, target, move, film, atlas) {
     // its place in the battle follows the film's body, for the camera, its HP bar and whoever aims at it
     // (live between two of its frames too: they are 30 ms apart)
     const now = isLive && user.alpha ? Math.min(last, (t * 1000) / 60 / film.ms) : i, [c0, c1] = [film.frames[i].centre, film.frames[Math.ceil(now)].centre];
-    const o = originAt(now), c = toBattle(o, [lerp(c0[0], c1[0], now - i), lerp(c0[1], c1[1], now - i)]);
+    // (drawn live it goes over into the film, and out of it, where the film's body stands, not at the centre of it all)
+    const near = (from, to, until, gone) => (isLive ? Math.max(0, Math.min(1, (now - from) / (to - from), (gone - now) / (gone - until))) : 0), out = at.pull.first + PB_DA_LIVE.out;
+    const lean = film.lean * near(at.climb.first, at.aura.first, at.loop.first - 10, at.loop.first), lift = film.lift * near(out - 10, out, out + 4, out + 18);
+    const o = originAt(now), c = toBattle(o, [lerp(c0[0], c1[0], now - i) + lean, lerp(c0[1], c1[1], now - i) - lift]);
     user.x = Math.min(lim.maxX, Math.max(lim.minX, c.x));
     user.y = Math.min(lim.maxY, Math.max(lim.minY, o.ground));
     user.z = Math.max(0, user.y - c.y - middle);

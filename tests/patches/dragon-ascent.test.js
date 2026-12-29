@@ -51,15 +51,17 @@ test('the dive and pull-out stay smooth and in bounds', () => {
 });
 
 test('drawn live, Rayquaza flies by itself to where the film takes over and on from where it leaves it, inside the arena', () => {
-  const film = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/assets/fx/dragon-ascent-normal.json'), 'utf8')), middle = 24;
-  const run = new Function('pbRqIsLive', 'PB_RQ_LIFT', 'pbRqStep', `${source}; return pbDragonAscentFilm;`)(() => true, middle, (f) => (f.pbRq = {}));
-  for (const [from, to] of [[60, 160], [420, 330], [100, 400], [240, 240]]) {
+  const middle = 24;
+  const { run, films } = new Function('pbRqIsLive', 'PB_RQ_LIFT', 'pbRqStep', `${source}; return { run: pbDragonAscentFilm, films: Object.values(PB_DA_FILMS) };`)(() => true, middle, (f) => (f.pbRq = {}));
+  const battles = [[60, 160], [420, 330], [100, 400], [240, 240]].flatMap(([from, to]) => films.map((kind) => ({ from, to, kind })));
+  for (const { from, to, kind } of battles) {
+    const film = { ...JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/assets/fx/dragon-ascent-${kind.name}.json`), 'utf8')), ...kind };
     const nothing = () => {}, fighter = (x) => ({ x, y: 120, z: 30, bodyH: 60, radius: 14, scale: 0.6, alpha: 1, name: 'RAYQUAZA', spec: {}, pbRq: {}, face: nothing, play: nothing });
     const user = fighter(from), target = fighter(to), b = { W: 480, H: 270, bounds, vrng: { range: () => 0 }, fighters: [user, target], visual: () => ({}) };
     for (const name of ['sfx', 'threat', 'addLight', 'flash', 'shakeAdd', 'punch', 'hit', 'splashCrowd', 'changeStage', 'text', 'miss']) b[name] = nothing;
     let last = { ...user }, handovers = 0;
     for (const _ of run(b, user, target, {}, film, {})) {
-      const label = `from ${from} to ${to}`, step = Math.hypot(user.x - last.x, user.y - user.z - (last.y - last.z));
+      const label = `${kind.name} from ${from} to ${to}`, step = Math.hypot(user.x - last.x, user.y - user.z - (last.y - last.z));
       if (user.alpha && last.alpha) assert.ok(step < 28, `${label}: jumps ${step.toFixed(0)} px`);
       if (user.alpha !== last.alpha) handovers++;
       assert.ok(user.alpha === 0 || user.alpha === 1, `${label}: seen through`);

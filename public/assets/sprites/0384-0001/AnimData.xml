@@ -214,5 +214,19 @@
         <Duration>3</Duration>
       </Durations>
     </Anim>
+    <Anim>
+      <Name>Front</Name>
+      <Index>14</Index>
+      <FrameWidth>128</FrameWidth>
+      <FrameHeight>112</FrameHeight>
+      <Durations>
+        <Duration>1</Duration>
+        <Duration>1</Duration>
+        <Duration>1</Duration>
+        <Duration>1</Duration>
+        <Duration>1</Duration>
+        <Duration>1</Duration>
+      </Durations>
+    </Anim>
   </Anims>
 </AnimData>

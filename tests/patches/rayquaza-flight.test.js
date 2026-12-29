@@ -8,12 +8,13 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const E = new Function(
-  `${read('engine/patches/84-rayquaza-flight/body.js')};${read('engine/patches/84-rayquaza-flight/flight.js')};
-  return { PB_RQ_COILS, PB_RQ_ALONG, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRowHeading };`,
+  `${['body.js', 'flight.js', 'mega.js'].map((file) => read(`engine/patches/84-rayquaza-flight/${file}`)).join(';')};
+  return { PB_RQ_COILS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading };`,
 )();
 const SHEETS = [
   JSON.parse(read('public/assets/sprites/anims.json'))['0384'].anims,
   JSON.parse(read('public/adventure/anims.json'))['0384-0002'].anims,
+  JSON.parse(read('public/adventure/anims.json'))['0384-0001'].anims, // Mega
 ];
 
 /** Rayquaza in a battle, in `anim`, looking right. */
@@ -25,19 +26,22 @@ function rayquaza(anim) {
 const run = (f, ticks, speed = 0) => {
   for (; ticks > 0; ticks--) f.b.tick++, (f.x += speed), E.pbRqStep(f);
 };
-const TAIL = E.PB_RQ_ALONG.length - 1;
+const TAIL = E.PB_RQ_NORMAL.along.length - 1;
 
 test('the frames where it is coiled up are named for every frame its sheets have', () => {
   for (const anims of SHEETS)
-    for (const [name, turned] of Object.entries(E.PB_RQ_COILS)) if (anims[name]) assert.equal(anims[name].durations.length, turned.length, name);
+    for (const [name, turned] of Object.entries(E.PB_RQ_COILS))
+      if (anims[name]) {
+        const frames = anims[name].durations.length;
+        assert.ok(turned.length === frames || (turned.length > frames && turned.every((rows) => rows === 0)), `${name}: ${frames} frames`);
+      }
 });
 
 test('each version has the front the battle draws it with, shiny too', () => {
-  for (const { Front } of SHEETS) assert.equal(Front.durations.length, 4);
-  const shiny = JSON.parse(read('public/baked2/shiny/0384.json'));
-  for (const name of ['Front', 'Fly']) {
-    assert.equal(shiny[name].offs.length, 8);
-    assert.ok(fs.existsSync(path.join(ROOT, `public/baked2/shiny/0384/${name}.png`)), `shiny ${name}: without it the whole shiny is dropped`);
+  assert.deepEqual(SHEETS.map(({ Front }) => Front.durations.length), [4, 4, 6]);
+  for (const [dex, name] of [['0384', 'Front'], ['0384', 'Fly'], ['0384-0001', 'Front']]) {
+    assert.equal(JSON.parse(read(`public/baked2/shiny/${dex}.json`))[name].offs.length, 8);
+    assert.ok(fs.existsSync(path.join(ROOT, `public/baked2/shiny/${dex}/${name}.png`)), `shiny ${name}: without it the whole shiny is dropped`);
   }
 });
 
@@ -101,24 +105,59 @@ test('out of sight it forgets how it lay, and a frame where it is stretched stay
   f.anim = 'Idle';
   f.frame = 0;
   f.sp = { anims: { Idle: SHEETS[0].Idle } };
-  assert.equal(E.pbRqShown(f), null, 'nor is another form drawn so (Mega Rayquaza)');
+  assert.equal(E.pbRqShown(f), null, 'nor is a form without a front drawn so');
 });
 
 test('its body is one piece from collar to tail, whichever way it looks', () => {
-  for (let row = 0; row < 8; row++)
-    for (const flying of [0, 1]) {
-      const size = 296, room = E.pbRqRoom(size, size), heading = E.pbRqRowHeading(row);
-      E.pbRqDrawBody(room, E.pbRqCurve(size / 2, size / 2, () => heading, () => flying, 1));
-      const seen = new Set(), next = [room.inks.findIndex(Boolean)];
-      while (next.length) {
-        const at = next.pop();
-        if (!room.inks[at] || seen.has(at)) continue;
-        seen.add(at);
-        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) next.push(at + dy * size + dx);
-      }
-      assert.equal(seen.size, room.inks.reduce((sum, ink) => sum + (ink ? 1 : 0), 0), `row ${row}`);
-      assert.ok(seen.size > 700);
+  for (let i = 0; i < 32; i++) {
+    const row = i % 8, flying = (i >> 3) % 2, form = i < 16 ? E.PB_RQ_NORMAL : E.PB_RQ_MEGA;
+    const size = 336, room = E.pbRqRoom(size, size), heading = E.pbRqRowHeading(row);
+    E.pbRqDrawBody(room, E.pbRqCurve(size / 2, size / 2, () => heading, () => flying, 1, 1, form), form);
+    const seen = new Set(), next = [room.inks.findIndex(Boolean)];
+    while (next.length) {
+      const at = next.pop();
+      if (!room.inks[at] || seen.has(at)) continue;
+      seen.add(at);
+      for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) next.push(at + dy * size + dx);
     }
+    assert.equal(seen.size, room.inks.reduce((sum, ink) => sum + (ink ? 1 : 0), 0), `row ${row}`);
+    assert.ok(seen.size > 700);
+  }
+});
+
+test('Mega Rayquaza has a body and strands of its own, that begin at its horns and jaws in every pose', () => {
+  assert.equal(E.pbRqForm({ sp: { dex: '0384' } }), E.PB_RQ_NORMAL);
+  assert.equal(E.pbRqForm({ sp: { dex: '0384-0001' } }), E.PB_RQ_MEGA);
+  assert.ok(E.PB_RQ_MEGA.points.length > E.PB_RQ_NORMAL.points.length, '10.8 m, not 7');
+  const { offs, shad } = JSON.parse(read('public/baked2/shiny/0384-0001.json')).Front, size = 336;
+  for (let row = 0; row < 8; row++)
+    for (const frame of [0, 1, 2]) {
+      const roots = E.pbRqRoots({ offs, shad }, row, frame, (x, y) => [x, y]), heading = E.pbRqRowHeading(row), room = E.pbRqRoom(size, size);
+      assert.ok(roots.every(({ dx, dy }) => Math.hypot(dx, dy) > 8 && Math.hypot(dx, dy) < 60), `row ${row}, frame ${frame}`);
+      for (const kind of ['horn', 'jaw']) {
+        const [left, right] = [-1, 1].map((side) => roots.find((root) => root.kind === kind && root.side === side));
+        assert.ok((left.dx - right.dx) * Math.sin(heading) + (right.dy - left.dy) * Math.cos(heading) > 0, `row ${row}, frame ${frame}: each ${kind}'s strand is on its own side, none cross behind the neck`);
+      }
+      const curve = E.pbRqCurve(size / 2, size / 2, () => heading, () => 1, 1, 1, E.PB_RQ_MEGA), body = E.pbRqDrawBody(room, curve, E.PB_RQ_MEGA), before = room.inks.filter(Boolean).length;
+      const [left, top, right, bottom] = E.pbRqDrawStrands(room, body, roots, curve, () => heading, () => 1, 1, 1);
+      assert.ok(room.inks.filter(Boolean).length > before + 250);
+      room.inks.forEach((ink, i) => ink && assert.ok(i % size >= left && i % size <= right && i / size >= top && i / size < bottom + 1, 'all of it is inside what it says it drew in'));
+    }
+});
+
+test('what shines on Mega Rayquaza does so only while it uses a move', () => {
+  const f = rayquaza('Idle');
+  run(f, 60);
+  assert.equal(f.pbRq.glow, 0);
+  f.action = {}; // a quick attack
+  run(f, 60);
+  assert.equal(f.pbRq.glow, 0);
+  f.actionIsMove = true;
+  run(f, 60);
+  assert.ok(f.pbRq.glow > 0.95);
+  f.action = null;
+  run(f, 60);
+  assert.ok(f.pbRq.glow < 0.03, 'less than pbRqRender shows');
 });
 
 test('the player rides on its back through the sky, with a seat in every frame', () => {
