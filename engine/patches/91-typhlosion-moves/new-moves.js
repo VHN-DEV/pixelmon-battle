@@ -19,6 +19,7 @@ function pbAddTyphlosionMoves(table, helpers) {
     power,
     range,
     cooldown,
+    pbOwnSize: true, // (drawn to its user's size already: patch 39)
     ...flags,
     *run(b, user, target) {
       yield* play(b, user, target, this, helpers);
@@ -99,6 +100,19 @@ function* pbTyIncinerate(b, user, target, move, { glow }) {
 
 /* --------------------------------------------------------------------------------------------------------------- Inferno */
 
+/** Inferno's fire, darker than any other (patch 34's flames). */
+PB_FLAME_COLORS.dark = {
+  hues: PB_FLAME_COLORS.fire.hues,
+  bands: [
+    [0, [64, 6, 10], 0.45],
+    [0.1, [112, 12, 12], 0.95],
+    [0.22, [178, 32, 12], 1],
+    [0.34, [230, 80, 18], 1],
+    [0.5, [255, 150, 44], 1],
+    [0.72, [255, 224, 136], 1],
+  ],
+};
+
 /** The thick fire of the sheet's breath, standing on the ground at (x, y) and burning out there, `ticks` a frame. */
 function pbTyThickFire(b, x, y, k, { flip = false, ticks = 5, from = 0 } = {}) {
   const HELD = 27, WIDE = 34; // (the ground under where the sheet holds it, and half its width)
@@ -106,8 +120,9 @@ function pbTyThickFire(b, x, y, k, { flip = false, ticks = 5, from = 0 } = {}) {
     layer: 'depth',
     y: () => y,
     owner: 'arena',
+    pbFlame: 'dark',
     life: (5 - from) * ticks,
-    draw: (ctx, t, age, { breath }) => pbFxPieceAt(ctx, breath.out[Math.min(4, from + Math.floor(age / ticks))], { x: x - (flip ? -1 : 1) * WIDE * k, y: y - HELD * k }, k, { flip }),
+    draw: (ctx, t, age, { breath }) => pbFxFireAt(ctx, breath.out[Math.min(4, from + Math.floor(age / ticks))], { x: x - (flip ? -1 : 1) * WIDE * k, y: y - HELD * k }, k, { flip }),
   });
 }
 

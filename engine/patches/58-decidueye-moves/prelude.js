@@ -2,8 +2,8 @@
 // public/assets/fx/decidueye-smash.png (tools/sprites/decidueye-smash-fx.js) and the extra poses of patch 25-sheet-art
 // (tools/sprites/decidueye-smash.js).
 //
-// None of its moves is new: each is a look of its own (PB_DC_LOOKS, patch 54) of a move it has, with the move's own name, power, range,
-// cooldown and effects; for everybody else the move stays as it was. Hisuian Decidueye (0724h) is drawn otherwise and has none of them.
+// Each but one is a look of its own (PB_DC_LOOKS, patch 54) of a move it has, with the move's own name, power, range, cooldown and
+// effects; for everybody else the move stays as it was. Hisuian Decidueye (0724h) is drawn otherwise and has none of them.
 //
 //   of the night (ghost-looks.js)
 //     Spirit Shackle  it plucks a quill, its wing the bow; the arrow, in ghostly fire, nails the target's shadow to the ground.
@@ -16,6 +16,8 @@
 //     Grassy Glide    it shoots off low over the ground, leaf green light bowing before it.
 //   as Talonflame has them (patch 55), in its own poses
 //     Brave Bird, Steel Wing, Dual Wingbeat
+//   new (new-moves.js): the engine has Water Pledge only
+//     Grass Pledge    it strikes the ground with its wings; pillars of light break out of it, over to the target, the greatest under it.
 //
 // Its other moves (PB_DC_ACTS, acted-looks.js) are the engine's own playing, acted out in the sheet's poses; to some the sheet's effects
 // are added: the ring and the pillar of light of Grassy Terrain, Synthesis's column, Hurricane's whirlwind, Night Shade's rings...

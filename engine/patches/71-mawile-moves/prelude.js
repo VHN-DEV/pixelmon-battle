@@ -14,7 +14,8 @@
 //     Play Rough      it throws itself at the target, and they roll about in a cloud of dust, stars and hearts flying out of it.
 //     Taunt           it giggles, turns to us, and beckons: a hand on a flash of white says so.
 //
-// Its other moves (acted-looks.js) are the engine's own playing, acted out in the sheet's poses. Those the site drew for Mawile itself
+// Its other moves (acted-looks.js) are the engine's own playing, acted out in the sheet's poses, Flamethrower with the sheet's jets of
+// fire. Those the site drew for Mawile itself
 // (Iron Head, Crunch, Fire Fang, Sucker Punch, Swords Dance) stay as they are: they are made for its jaws already.
 //
 // Mega Mawile is on the sheet in a single frame: it has the new effects, and its own sheets' anims stand in for the poses

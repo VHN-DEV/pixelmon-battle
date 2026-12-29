@@ -19,6 +19,7 @@
 //   of the night (ghost-looks.js)
 //     Shadow Ball     a ball of the dark packs itself before it, between its arms; it breaks up on the target into shadow.
 //     Poltergeist     desks, chairs and plates rise round the target, and are flung into it one after another.
+//     Will-O-Wisp     it turns round, and four ghost fires with an eye each light up about it; they drift over and burst on the target.
 //     Taunt           it snickers at the target behind its arms, its eyes flashing.
 //
 // Its other moves (PB_CH_ACTS, acted-looks.js) are the engine's own playing, acted out in the sheet's poses; to some the sheet's effects
@@ -121,6 +122,7 @@ const PB_CH_LOOKS = {
   'Temper Flare': pbChTemperFlare,
   'Shadow Ball': pbChShadowBall,
   Poltergeist: pbChPoltergeist,
+  'Will-O-Wisp': pbChWillOWisp,
   Taunt: pbChTaunt,
 };
 PB_OWN_LOOKS['0609'] = PB_CH_LOOKS;

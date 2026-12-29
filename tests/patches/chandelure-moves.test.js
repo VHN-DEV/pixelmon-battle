@@ -11,10 +11,10 @@ const { startTestServer } = require('../browser/test-server');
 
 const { anims } = require('../../public/assets/sprites/anims.json')['0609s'];
 const STRIKES = ['Shadow Ball', 'Fire Blast', 'Fire Spin', 'Heat Wave', 'Mystical Fire', 'Hyper Beam', 'Flame Charge', 'Flare Blitz', 'Temper Flare', 'Poltergeist'];
-const DRAWN = [...STRIKES, 'Taunt'];
+const DRAWN = [...STRIKES, 'Taunt', 'Will-O-Wisp'];
 const BURNS = ['Fire Blast', 'Fire Spin', 'Heat Wave', 'Hyper Beam', 'Flame Charge', 'Flare Blitz', 'Temper Flare', 'Flamethrower', 'Overheat', 'Will-O-Wisp']; // orange, when the shiny uses them
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/63-chandelure-moves/acted-looks.js'), 'utf8');
-const ACTS = new Function('PB_CH_LOOKS', 'pbDcActing', 'pbChHasPoses', 'pbChRing', `${source}; return PB_CH_ACTS;`)({}, () => () => {});
+const ACTS = new Function('PB_CH_LOOKS', 'pbDcActing', 'pbChHasPoses', 'pbChRing', `${source}; return PB_CH_ACTS;`)({ 'Will-O-Wisp': () => {} }, () => () => {});
 
 test('the parts of poses that act out a move are there', () => {
   for (const [name, acts] of Object.entries(ACTS))

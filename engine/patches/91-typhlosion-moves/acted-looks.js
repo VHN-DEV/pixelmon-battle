@@ -88,24 +88,26 @@ const pbTyCrown = (b, user) => pbTyGroundFire(b, 'crown.up', user.x, user.y + 5 
 /** Fire shooting up out of the ground where it stamps, to one side and the other. */
 const pbTyStampFire = (side) => (b, user) => pbTyGroundFire(b, 'pillar.up', user.x + side * 13 * user.scale, user.y + 1, user.scale * 0.8, { flip: side < 0 });
 
-/** The sheet's jets of fire out of its mouth while the engine's stream pours: they burn with it, as one. */
-function pbTyJets(b, user, target) {
+/** The sheet's jets of fire out of its mouth, while it is in `pose` and the engine's stream pours, `life` ticks: they burn with it, as one.
+ *  (Mawile's and Absol's sheets have the very same: patches 71 and 86.) */
+function pbTyJets(pose, life) {
   const TILT = 0.26; // (how far down they point on the sheet)
-  pbTyVisual(b, {
-    layer: 'top',
-    pbFlame: 'fire',
-    life: 106,
-    draw(ctx, t, age, { jet }) {
-      if (user.hidden || user.anim !== 'FireBreath') return;
-      const at = user.pt('head'), { flip, angle } = pbFxToward(pbLmAngle(at, pbLmBody(target)));
-      pbFxFireAt(ctx, pbFxFrame(jet.out, t, 3), at, user.scale * 0.9 * Math.min(1, age / 8), { flip, angle: angle + (flip ? TILT : -TILT) });
-    },
-  });
+  return (b, user, target) =>
+    pbTyVisual(b, {
+      layer: 'top',
+      pbFlame: 'fire',
+      life,
+      draw(ctx, t, age, { jet }) {
+        if (user.hidden || user.anim !== pose) return;
+        const at = user.pt('head'), { flip, angle } = pbFxToward(pbLmAngle(at, pbLmBody(target)));
+        pbFxFireAt(ctx, pbFxFrame(jet.out, t, 3), at, user.scale * 0.9 * Math.min(1, age / 8), { flip, angle: angle + (flip ? TILT : -TILT) });
+      },
+    });
 }
 
 /** The effects added to a move, by the tick of its playing they come at: (b, user, target) => void. */
 const PB_TY_ADDS = {
-  Flamethrower: { 6: pbTyJets },
+  Flamethrower: { 6: pbTyJets('FireBreath', 106) },
   // (sparks between its jaws as they close)
   'Fire Fang': { 1: (b, user) => pbTyShows('NeckWhip', 3, 'spark.burst', { at: pbTyMouth, ticks: 4 })(b, user) },
   'Temper Flare': { 4: pbTyStampFire(1), 11: pbTyStampFire(-1), 18: pbTyStampFire(1), 25: pbTyStampFire(-1), 32: pbTyCrown },

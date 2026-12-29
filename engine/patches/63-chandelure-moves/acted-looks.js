@@ -27,7 +27,6 @@ const PB_CH_ACTS = {
   Toxic: [{ 0: ['Reach', 0, 2, 7] }, { 0: ['Reach', 3, 5, 10] }],
   Trailblaze: [{ 0: ['LowSlide', 0, 1, 6] }, { 0: ['LowSlide', 2, 3, 4] }, { 0: ['LowSlide', 4, 6, 4] }],
   'Trick Room': [{ 0: ['TurnRound', 0, 5, 5, true] }, { 0: ['PulseOpen', 2, 5, 5], 20: ['WideSpin', 0, 7, 4, true] }, { 0: ['PulseOpen', 2, 5, 6] }],
-  'Will-O-Wisp': [{ 0: ['RiseUp', 0, 2, 5], 15: ['CalmFloat', 0, 1, 10, true] }, { 0: ['PulseOpen', 2, 5, 6], 24: ['CalmFloat', 0, 1, 12, true] }],
 }; // prettier-ignore
 
 /** The swirl of two halves turning over a fighter. */

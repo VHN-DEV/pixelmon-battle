@@ -77,4 +77,6 @@ const PB_MW_ACTS = {
   Torment: [PB_MW_GIGGLES, PB_MW_BECKONS],
 }; // prettier-ignore
 
-for (const [name, acts] of Object.entries(PB_MW_ACTS)) PB_MW_LOOKS[name] = pbDcActing(acts, {}, pbBzHasPoses(acts));
+/** The effects added to a move, by the tick of its playing they come at: the sheet's jets of fire, that are Typhlosion's too (patch 91). */
+const PB_MW_ADDS = { Flamethrower: { 18: (...on) => pbTyJets('JawCannon', 112)(...on) } };
+for (const [name, acts] of Object.entries(PB_MW_ACTS)) PB_MW_LOOKS[name] = pbDcActing(acts, PB_MW_ADDS[name], pbBzHasPoses(acts));

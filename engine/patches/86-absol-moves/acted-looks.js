@@ -70,4 +70,6 @@ const PB_AB_ACTS = {
   Wish: [PB_AB_SITS, PB_AB_LOOKS_UP, PB_AB_SITS],
 }; // prettier-ignore
 
-for (const [name, acts] of Object.entries(PB_AB_ACTS)) PB_AB_LOOKS[name] = pbDcActing(acts, {}, pbBzHasPoses(acts));
+/** The effects added to a move, by the tick of its playing they come at: the sheet's jets of fire, that are Typhlosion's too (patch 91). */
+const PB_AB_ADDS = { Flamethrower: { 22: (...on) => pbTyJets('LowBreath', 90)(...on) } };
+for (const [name, acts] of Object.entries(PB_AB_ACTS)) PB_AB_LOOKS[name] = pbDcActing(acts, PB_AB_ADDS[name], pbBzHasPoses(acts));

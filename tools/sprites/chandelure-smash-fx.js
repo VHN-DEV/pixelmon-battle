@@ -2,6 +2,7 @@
 // chandelure-smash.js, which cuts its poses) into an atlas for engine patch 63-chandelure-moves:
 //   blast    the ball of Fire Blast, the star it flies as, 大, and that breaking up
 //   plume    fire breaking out of the ground (Flare Blitz); spikes: tongues of it shooting up (Temper Flare)
+//   wisp     a ghost fire with an eye (Will-O-Wisp)
 //   ember    a ball of ghost fire in flight, and jet: what bursts out of the end of its arm (its basic attacks); arc: a swing's
 //   whirl    a whirl of fire, rising (Fire Spin); wave: fire rolling over the ground (Heat Wave)
 //   ring     a ring of its power opening (Night Shade, its body thrown open), and one of its heat (Heat Wave)
@@ -53,7 +54,7 @@ const SHINY = {
   '182,90,211': '255,150,36', '238,186,248': '255,226,120', '249,242,249': '255,253,232', // (the beam's)
 }; // prettier-ignore
 /** The pieces that are its fire; the rest is of the night, and the shiny's too. */
-const BURNS = ['blast', 'plume', 'spikes', 'ember', 'jet', 'arc', 'side', 'round', 'whirl', 'wave', 'ring.heat', 'crown', 'curls', 'bow', 'beam'];
+const BURNS = ['blast', 'plume', 'spikes', 'wisp', 'ember', 'jet', 'arc', 'side', 'round', 'whirl', 'wave', 'ring.heat', 'crown', 'curls', 'bow', 'beam'];
 
 /** Held at the middle of its left or of its right edge. */
 const leftEnd = ([x, y, , h]) => [x, y + h / 2];
@@ -73,6 +74,8 @@ const PIECES = {
   plume: { fire: cut([[356, 608, 99, 77], [459, 590, 90, 96], [555, 578, 85, 109], [648, 580, 71, 107], [730, 587, 52, 92]], onGround, { recolour: FIRE, scale: 1 }) },
   spikes: { up: cut([[2285, 2035, 30, 56], [2347, 2031, 32, 60], [2415, 2027, 31, 63], [2480, 2025, 34, 65], [2549, 2028, 32, 61]], onGround, { only: Object.keys(FIRE).slice(0, 4), recolour: FIRE }) },
   ember: { ball: cut([[628, 1742, 31, 14], [668, 1742, 31, 14], [708, 1742, 32, 13], [745, 1741, 34, 15], [787, 1741, 32, 15]], middle, { recolour: FIRE }) },
+  // (held at the eye)
+  wisp: { eyed: cut([[628, 1772, 28, 16], [660, 1771, 28, 17], [692, 1771, 28, 17], [724, 1771, 28, 17], [757, 1771, 27, 17], [788, 1772, 28, 16]], ([x, , w]) => [x + w - 5, 1780], { recolour: { ...FIRE, '138,111,234': '170,98,250', '219,216,252': '236,214,255' } }) },
   jet: { tip: cut([[1936, 2140, 16, 40], [2029, 2140, 26, 40], [2137, 2140, 34, 40], [2252, 2140, 34, 40]], leftEnd, { only: Object.keys(FIRE).slice(0, 4), recolour: FIRE }) },
   arc: { swing: cut([[2378, 2384, 22, 36], [2446, 2392, 30, 40], [2515, 2394, 35, 39], [2591, 2402, 34, 31]], middle, { only: ['127,147,237', '128,207,240'], recolour: FIRE }) },
   side: { fire: cut([[2191, 2883, 36, 34], [2250, 2881, 32, 47], [2309, 2879, 36, 51], [2369, 2879, 35, 51], [2428, 2877, 36, 54]], middle, { recolour: FIRE }) },

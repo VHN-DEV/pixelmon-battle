@@ -71,7 +71,7 @@ test("Typhlosion's looks of its moves", { timeout: 600000 }, async (t) => {
       for (const after of [state, ...left]) assert.deepEqual(after, CLEAN, `${what} leaves it as it was`);
       assert.ok(poses.some((pose) => pose in POSES[form]), `${what}: ${poses}`);
       if (DRAWN.includes(name) || NEW.includes(name)) assert.ok(damage > 0, `${what} strikes`);
-      assert.equal(own, DRAWN.includes(name) || (form === 'typhlosionHisui' && name === 'Will-O-Wisp'), `${what} is drawn anew`);
+      assert.equal(own, DRAWN.includes(name) || NEW.includes(name) || (form === 'typhlosionHisui' && name === 'Will-O-Wisp'), `${what} is drawn anew`);
       assert.deepEqual(now, then, `${what} keeps its type, category, power and cooldown`);
       assert.deepEqual(told, now, `the pool tells what ${what} is`);
     }

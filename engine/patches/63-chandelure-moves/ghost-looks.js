@@ -154,6 +154,29 @@ function pbChSplinters(b, at, count, size) {
     }); // prettier-ignore
 }
 
+/* ----------------------------------------------------------------------------------------------------------- Will-O-Wisp */
+
+/** What of Fennekin's Will-O-Wisp (patch 60) is Chandelure's, its fire `fire` (PB_CH_FIRES). */
+const pbChWisps = (fire) => ({
+  lights: (user, i) => pbLsHold(user, 'TurnRound', Math.floor(i / 4) % 6),
+  sends: (user, i) => pbLsHold(user, 'PulseOpen', Math.min(5, 2 + Math.floor(i / 5))),
+  count: 4,
+  wide: 1.3,
+  light: fire.glow,
+  flame: fire.flame,
+  trail: fire.flame,
+  stops: fire.stops,
+  draw: (ctx, at, n, t, k, way) => fire.fx.ready && pbFxPieceAt(ctx, pbFxFrame(fire.fx.wisp.eyed, t + n * 5, 4), at, k * 1.15, pbFxToward(way)),
+  bursts(b, at, k, isLit) {
+    fire.burst(b, 'ring.heat', at, { k: k * (isLit ? 0.6 : 0.35), ticks: 3 });
+    pbChPuffs(b, fire, at, -Math.PI / 2, isLit ? 7 : 3, { speed: 1.4, spread: 5 * k });
+  },
+});
+
+function* pbChWillOWisp(b, user, target, move, helpers) {
+  yield* pbFkWillOWisp(b, user, target, move, helpers, pbChWisps(pbChFire(user)));
+}
+
 /* ----------------------------------------------------------------------------------------------------------------- Taunt */
 
 function* pbChTaunt(b, user, target, move, { anger }) {

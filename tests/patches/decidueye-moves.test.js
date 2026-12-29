@@ -52,7 +52,7 @@ test("Decidueye's looks of its moves", { timeout: 600000 }, async (t) => {
   const parts = (names, count) => Array.from({ length: count }, (_, i) => names.filter((_, n) => n % count === i));
   try {
     await t.test('each is played to its end in its own poses, and leaves it as it was', async () => {
-      await Promise.all([DRAWN, ...parts(ACTED, 3)].map(async (names) => {
+      await Promise.all([[...DRAWN, 'Grass Pledge'], ...parts(ACTED, 3)].map(async (names) => {
         const page = await duels();
         const { missing, moves } = (await page.evaluate(`(${playAll})(["decidueye"], ["decidueye"], ${JSON.stringify(names)})`)).decidueye;
         assert.deepEqual(page.pageErrors, []);
@@ -64,7 +64,7 @@ test("Decidueye's looks of its moves", { timeout: 600000 }, async (t) => {
           assert.ok(poses.some((pose) => pose in anims), `${name}: ${poses}`);
           assert.deepEqual(now, then, `${name} keeps its type, category, power and cooldown`);
           assert.deepEqual(told, now, `the pool tells what ${name} is`);
-          if (DRAWN.includes(name)) assert.ok(damage > 0, `${name} deals damage`);
+          if (names.includes(DRAWN[0])) assert.ok(damage > 0, `${name} deals damage`);
         }
       }));
     });
@@ -80,6 +80,12 @@ test("Decidueye's looks of its moves", { timeout: 600000 }, async (t) => {
             assert.deepEqual(ownEffects, effects, what);
           });
       }));
+    });
+
+    await t.test('Grass Pledge, the move it did not have, hits as hard as it says', async () => {
+      const compared = await (await duels()).evaluate(`(${compareLooks})("decidueye", ["Grass Pledge", "Leaf Storm"])`);
+      const [pledge, storm] = ['Grass Pledge', 'Leaf Storm'].map((name) => compared[name][0][1].damage), ratio = pledge / storm;
+      assert.ok(Math.abs(ratio - 80 / 130) < 0.05, `80 to 130: ${ratio}`);
     });
 
     await t.test('Sucker Punch: it is gone, and strikes the foe that was about to', async () => {

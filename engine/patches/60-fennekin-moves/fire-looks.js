@@ -247,7 +247,7 @@ function* pbFkEmber(b, user, target, move, helpers, look = PB_FK_EMBERS) {
 
 /**
  * What of Will-O-Wisp is Fennekin's: its poses, for tick i of lighting them and of sending them over; how many wisps there are, how `wide`
- * their ring is, their fire (patch 34) and that of the trail behind them (false: sparks only), and what draws one, and one that bursts, `k` large. (Gengar's differ: patch 66.)
+ * their ring is, their fire (patch 34) and that of the trail behind them (false: sparks only), and what draws one (heading the way `way` points), and one that bursts, `k` large. (Gengar's differ: patch 66.)
  */
 const PB_FK_WISPS = {
   lights: (user, i) => pbLsHold(user, 'MindLift', i < 6 ? 0 : 2 + (Math.floor(i / 8) % 2)),
@@ -270,10 +270,10 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, its = {}) {
     layer: 'top',
     owner: 'arena',
     draw: (ctx, t) => {
-      for (const { at, size, n } of wisps) {
+      for (const { at, size, n, way } of wisps) {
         if (!at || size <= 0.02) continue;
         glow(ctx, at.x, at.y, 18 * e * size, look.light, 0.5);
-        look.draw(ctx, at, n, t, e * size);
+        look.draw(ctx, at, n, t, e * size, way);
       }
     },
   });
@@ -282,6 +282,7 @@ function* pbFkWillOWisp(b, user, target, move, { glow, inflict }, its = {}) {
   const circle = (wisp, tick, { x, y }) => {
     const a = tick * 0.07 + (wisp.n / COUNT) * Math.PI * 2;
     wisp.at = { x: x + Math.cos(a) * 20 * look.wide * e, y: y + Math.sin(a) * 10 * look.wide * e - 2 };
+    wisp.way = Math.atan2(Math.cos(a) * 0.5, -Math.sin(a));
   };
   try {
     // One after another they light up round it...

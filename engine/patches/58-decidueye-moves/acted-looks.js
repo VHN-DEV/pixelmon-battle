@@ -79,20 +79,26 @@ function pbDcAround(b, f, [effect, part], { k = 1, ticks = 4, behind = false, gr
   });
 }
 
-/** The meadow opens: rings of grass run out over the ground, and a pillar of light stands on it for a while. */
-function pbDcMeadow(b, user) {
-  const LIFE = 44, k = user.scale;
-  pbDcAround(b, user, ['meadow', 'ring'], { k: 1.3, ticks: 6, grow: 0.9 });
-  pbDcLeaves(b, { x: user.x, y: user.y - 4 }, 16, k, { far: 70, life: 46 });
+/** A pillar of leaf green light standing on the ground at `at` (a fighter, or a place), `tiles` pieces high over its foot. */
+function pbDcPillar(b, at, k, { tiles = 3, life = 44 } = {}) {
   pbDcVisual(b, {
     layer: 'depth',
-    y: () => user.y - 1,
-    life: LIFE,
+    y: () => at.y - 1,
+    owner: 'arena',
+    life,
     draw: (ctx, t, age, { pillar }) => {
-      const at = { x: user.x, y: user.y + 2 }, foot = pbFxOnce(pillar.foot, age / LIFE), tile = pbFxOnce(pillar.up, age / LIFE), TILES = 3;
-      for (let n = TILES; n >= 0; n--) pbFxPieceAt(ctx, n ? tile : foot, { x: at.x, y: at.y - (n ? foot.h + (n - 1) * tile.h : 0) * k }, k, { alpha: 0.8 * (1 - n / (TILES + 1)) });
+      const foot = pbFxOnce(pillar.foot, age / life), tile = pbFxOnce(pillar.up, age / life);
+      for (let n = tiles; n >= 0; n--) pbFxPieceAt(ctx, n ? tile : foot, { x: at.x, y: at.y + 2 - (n ? foot.h + (n - 1) * tile.h : 0) * k }, k, { alpha: 0.8 * (1 - n / (tiles + 1)) });
     },
   });
+}
+
+/** The meadow opens: rings of grass run out over the ground, and a pillar of light stands on it for a while. */
+function pbDcMeadow(b, user) {
+  const k = user.scale;
+  pbDcAround(b, user, ['meadow', 'ring'], { k: 1.3, ticks: 6, grow: 0.9 });
+  pbDcLeaves(b, { x: user.x, y: user.y - 4 }, 16, k, { far: 70, life: 46 });
+  pbDcPillar(b, user, k);
 }
 
 /** Light, leaves rising in it, on both sides of it for `life` ticks. */

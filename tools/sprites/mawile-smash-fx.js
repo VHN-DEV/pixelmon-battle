@@ -7,8 +7,8 @@
 //   scuffle   the cloud of dust it romps in, a star, hearts and swirls flying out of it (Play Rough)
 //   spikes    stone breaking out of the ground under its jaws, held on the ground (basic attacks)
 //   beckon    the hand that beckons, on a flash of white (Taunt)
-// Left out: the stream of fire (it is drawn pointed and hard; Mawile's Flamethrower stays the engine's, soft); the red sweep of one kick, a
-// single frame; its opponents, its icons and the one frame of Mega Mawile.
+// Left out: the jets of fire (Typhlosion's sheet has the very same: typhlosion-smash-fx.js); the red sweep of one kick, a single frame; its
+// opponents, its icons and the one frame of Mega Mawile.
 //
 //   public/assets/fx/mawile-smash.png and public/assets/fx/mawile-smash.json
 //

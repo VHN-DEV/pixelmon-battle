@@ -7,8 +7,8 @@
 //   dark     a ring of the night bursting off it (Night Shade, its cloak thrown open)
 //   rift     the hole into the dark it slips through (Phantom Force); veil: the dust it leaves (the same, and other ghostly moves)
 //   leaf     leaves of light; whirl: a whirl of them bursting apart (Leaf Storm); sweep: four crescents round it (Leaf Blade)
-//   meadow   a ring of grass and light opening over the ground (Grassy Terrain); column: light with leaves rising round it (Synthesis)
-//   pillar   a pillar of leaf green light, its foot and the tile that carries on upwards (Grassy Terrain)
+//   meadow   a ring of grass and light opening over the ground (Grassy Terrain, Grass Pledge); column: light with leaves rising round it (Synthesis)
+//   pillar   a pillar of leaf green light, its foot and the tile that carries on upwards (Grass Pledge, Grassy Terrain)
 //   roots    roots breaking out of the ground and sinking back (Frenzy Plant); vine: a small one (Grass Knot)
 //   gale     a white whirlwind: rising, and lying (Hurricane; Tailwind, Defog); ring: a ring of wind opening (Tailwind, Acrobatics)
 //   dust     dust kicked up as it dashes off

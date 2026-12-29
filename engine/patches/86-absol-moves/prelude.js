@@ -21,7 +21,8 @@
 //     Future Sight    it sits down, its eyes shut, and an eye opens over it: it opens over the target before the blow falls.
 //     Taunt           it sits down as if there were nobody to mind, its eyes shut, and tosses its head.
 //
-// Its other moves (acted-looks.js) are the engine's own playing, acted out in the sheet's poses. Those the site drew for Absol itself
+// Its other moves (acted-looks.js) are the engine's own playing, acted out in the sheet's poses, Flamethrower with the sheet's jets of
+// fire. Those the site drew for Absol itself
 // (Night Slash, Psycho Cut, Sucker Punch, Megahorn, Razor Wind) stay as they are.
 //
 // Mega Absol is on the sheet in a single frame, sitting: it has the new effects, and its own sheets' anims stand in for the poses

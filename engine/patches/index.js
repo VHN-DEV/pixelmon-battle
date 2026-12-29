@@ -419,15 +419,16 @@ module.exports = [
   },
   {
     name: '58-decidueye-moves',
-    summary: "Decidueye's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Spirit Shackle, Leaf Blade, Phantom Force, Frenzy Plant, ...), and its close combat as basic attacks (patch 24).",
+    summary: "Decidueye's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Spirit Shackle, Leaf Blade, Phantom Force, Frenzy Plant, ...), and one it lacked: Grass Pledge; and its close combat as basic attacks (patch 24).",
     prelude: [
       fileOf('58-decidueye-moves', 'prelude.js'),
       fileOf('58-decidueye-moves', 'ghost-looks.js'),
       fileOf('58-decidueye-moves', 'grass-looks.js'),
       fileOf('58-decidueye-moves', 'acted-looks.js'),
+      fileOf('58-decidueye-moves', 'new-moves.js'),
       fileOf('58-decidueye-moves', 'basic-attacks.js'),
     ],
-    edits: [],
+    edits: require('./58-decidueye-moves/edits'),
   },
   {
     name: '59-blastoise-moves',
