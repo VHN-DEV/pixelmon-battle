@@ -73,14 +73,14 @@ const pbRqTurn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - fro
  * Where the collar is and how the neck bends, at one moment.
  * @param {number} row  of the front's drawing: its direction as in the sheets
  * @param {number} heading  the way it really looks, between two rows
- * @param {number} breath  0 to 1: how far a breath has thrown it back, until its mouth is where the artists' is as it breathes
+ * @param {number} breath  0 to 1: how far a breath has thrown it back, until its mouth is where the artists' is as it breathes; below 0: out
  * @param {boolean} isOpen  whether its mouth is
  * @param {number} lunge  -1 to 1: how far it has drawn its head back for a blow, or thrown it at the foe
  * @returns {{ frame: number, cx: number, cy: number, place: (x: number, y: number) => [number, number], thrown: [number, number] }} frame: which front; cx, cy: the
  *   collar from the body's middle; place: where a pixel of the front goes, from there too; thrown: px the lunge has moved the collar
  */
 function pbRqFrontAt(row, heading, m, phase, breath = 0, isOpen = false, { ways } = PB_RQ_NORMAL, lunge = 0) {
-  const way = ways[+(isOpen || (m > 0.5 && lunge > -0.25))], ahead = [Math.cos(heading), Math.sin(heading)], swing = pbRqMix(ways, 'sway', m) * Math.sin(phase + 0.9);
+  const way = ways[+(isOpen || lunge > 0.25 || (m > 0.5 && lunge > -0.25))], ahead = [Math.cos(heading), Math.sin(heading)], swing = pbRqMix(ways, 'sway', m) * Math.sin(phase + 0.9);
   // (a blow lands where the artists' does, close before it: stretched out as in flight the mouth would be past the foe)
   const reach = pbRqMix(ways, 'reach', m) * (1 - breath), back = PB_RQ_LUNGE.back * Math.min(0, lunge) - reach * Math.max(0, lunge);
   const thrown = [ahead[0] * back, ahead[1] * back * 0.85 + PB_RQ_LUNGE.down * lunge], cx = Math.round(ahead[0] * reach - ahead[1] * swing + thrown[0]);
@@ -113,14 +113,27 @@ var PB_RQ_COILS = {
   RearUp: [0, 0, 0, ...Array(10).fill(null)],
   Hop: Array(10).fill(0),
   Double: Array(16).fill(0),
+  JawSnap: Array(10).fill(0),
+  TailWhip: Array(9).fill(0),
   Roar: [0, 0, ...Array(9).fill(null)],
 };
 PB_RQ_COILS.SpAttack = PB_RQ_COILS.Rumble = PB_RQ_COILS.RearUp; // the same sheet
 /** What its head does in each frame of a blow: -1 it draws back, its neck up; 1 it lunges at the foe, its jaws open. */
-var PB_RQ_BLOWS = { Attack: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0], QuickStrike: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0, 0], Hurt: [-1, -1] };
+var PB_RQ_BLOWS = { Attack: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0], QuickStrike: [0, -1, -1, 1, 1, 1, 1, 1, 0, 0, 0], Hurt: [-1, -1], JawSnap: [0, -1, -1, 1, 1, 0.5, 1, 0.5, 0, 0] };
+var PB_RQ_BITES = { JawSnap: 4 }; // from this frame on its jaws are shut
 /** ... and how high it leaps, px: as its sheets have it. */
-var PB_RQ_LEAPS = { Hop: [0, 7, 13, 17, 18, 20, 22, 18, 12, 0] };
-var PB_RQ_STRETCHED = new Set(['Shoot', 'Attack', 'QuickStrike', 'Dive', 'Ascend', 'Descend']); // even in one place
+var PB_RQ_LEAPS = { Hop: [0, 7, 13, 17, 18, 20, 22, 18, 12, 0], JawSnap: [0, 4, 4, 0, 0, 0, 0, 0, 0, 0] };
+var PB_RQ_STRETCHED = new Set(['Shoot', 'Attack', 'QuickStrike', 'JawSnap', 'TailWhip', 'Dive', 'Ascend', 'Descend']); // even in one place
+/** Poses of its basic attacks (basic-attacks.js) that no sheet has, as they are only ever drawn live: the pose that lends what else one needs, and the ticks of each frame. */
+var PB_RQ_POSES = { JawSnap: ['Attack', [2, 4, 1, 4, 2, 2, 2, 2, 3, 3]], TailWhip: ['Swing', [5, 4, 3, 3, 3, 3, 3, 4, 5]] };
+/**
+ * TailWhip: it draws back a little, then turns once round, away from the viewer, so that its tail comes round after it past the viewer's
+ * side and strikes the foe. back: degrees; from, until: ticks; trails: ticks the tail is behind the head; out: px its head goes out
+ * meanwhile, so that the middle of its body stays where it stands.
+ */
+var PB_RQ_WHIP = { back: 30, from: 5, until: 25, trails: 2.5, out: 22 };
+/** In these poses it comes down, or up, to the foe, so that a small one is not struck over its head: from and to which frame; what strikes, px above its shadow. */
+var PB_RQ_MEETS = { JawSnap: { from: 3, to: 7, above: 15 }, TailWhip: { from: 2, to: 6, above: 24 } };
 var PB_RQ_MOVES = { from: 0.6, until: 0.3 }; // px a tick: it flies stretched out from the one speed on, until it is slower than the other
 var PB_RQ_ROOM = 336; // px: the picture it is drawn in, with room for the longest body and its strands on any side
 var PB_RQ_RUNS = 3.6; // px of body a tick: how fast what the head does runs down to the tail; half a second in all, as in the anime
@@ -143,6 +156,29 @@ function pbRqRow(f) {
 /** The form whose body it has: mega.js has the Mega one's. */
 const pbRqForm = (f) => (f.sp.dex === '0384-0001' ? PB_RQ_MEGA : PB_RQ_NORMAL);
 
+/** How far up it goes to meet the foe with a basic attack, px of its sheets (below 0: down). */
+function pbRqMeets({ y, z, sy, scale, opp }, { above }) {
+  return Math.max(-24, Math.min(20, (y - z - opp.y + opp.z + opp.bodyH / 2) / (sy * scale) - above));
+}
+
+/** How far it has turned so many ticks into TailWhip, radians, for a foe on its right. */
+function pbRqWhipped(ticks) {
+  const { back, from, until } = PB_RQ_WHIP;
+  return (back * pbRqEase(ticks, 0, from) - (360 + back) * pbRqEase(ticks, from, until)) * PB_RQ_DEG;
+}
+/** ... and how far its head is out then, 0 to 1. */
+const pbRqWhipOut = (ticks) => pbRqEase(ticks, PB_RQ_WHIP.from, 13) * (1 - pbRqEase(ticks, 18, PB_RQ_WHIP.until));
+
+/** A tick of TailWhip: its whole body turns with its head, the tail a moment behind. */
+function pbRqWhips(f, now, looks) {
+  const { animT } = f, { ways, along } = pbRqForm(f), [heading] = now.past[0];
+  if (animT < 1 || !now.whip) now.whip = { from: heading + pbRqTurn(heading, looks), side: Math.cos(looks) < 0 ? -1 : 1 };
+  const { from, side } = now.whip, sets = Math.min(1, animT / PB_RQ_WHIP.from), lag = (PB_RQ_WHIP.trails * PB_RQ_RUNS) / along.length;
+  now.past = now.past.map(([was, m], i) => [was + (from + side * pbRqWhipped(animT - i * lag) - was) * sets, m + (1 - m) * sets]);
+  now.breath = (-PB_RQ_WHIP.out / ways[1].reach) * pbRqWhipOut(animT);
+  now.calm += (0.8 - now.calm) * 0.25;
+}
+
 /** Whether a battle draws it live now (a move that shows it in frames of its own hands over from and to that: Dragon Ascent). */
 const pbRqIsLive = (f) => !!f.pbRq && !!f.sp.anims.Front && pbRqRow(f) !== null;
 
@@ -150,6 +186,7 @@ const pbRqIsLive = (f) => !!f.pbRq && !!f.sp.anims.Front && pbRqRow(f) !== null;
 function pbRqStep(f) {
   if (!f.sp.anims.Front || f.frozen > 0) return;
   if (f.hidden || f.skyHide || f.alpha <= 0) return void (f.pbRq = null); // (it comes back into sight stretched out the way it then looks)
+  for (const [pose, [from, durations]] of Object.entries(PB_RQ_POSES)) f.sp.anims[pose] ||= { ...f.sp.anims[from], durations, total: durations.reduce((sum, ticks) => sum + ticks) };
   f.spec.drawAs ||= pbRqShown;
   const isLed = f.pbRqLed !== undefined, looks = f.pbRqLed ?? f.ang;
   f.pbRqLed = undefined;
@@ -161,7 +198,9 @@ function pbRqStep(f) {
   now.flies = now.speed > (now.flies ? PB_RQ_MOVES.until : PB_RQ_MOVES.from);
   now.isOpen = f.anim === 'Shoot' && Math.abs(pbRqFrame(f) - 5.5) < 4; // the breath itself: frames 2 to 9
   now.breath += (now.isOpen - now.breath) * 0.15;
-  const [blow, leap] = [PB_RQ_BLOWS, PB_RQ_LEAPS].map((poses) => poses[f.anim]?.[pbRqFrame(f)] || 0);
+  const frame = pbRqFrame(f), meets = PB_RQ_MEETS[f.anim], blow = PB_RQ_BLOWS[f.anim]?.[frame] || 0;
+  const leap = frame >= meets?.from && frame <= meets.to ? pbRqMeets(f, meets) : PB_RQ_LEAPS[f.anim]?.[frame] || 0;
+  now.isShut = frame >= PB_RQ_BITES[f.anim];
   now.lunge += (blow - now.lunge) * (blow > 0 ? 0.6 : 0.3); // (it strikes faster than it draws back)
   now.leap += (leap - now.leap) * 0.5;
   now.calm += (isLed - now.calm) * 0.06; // (led, it straightens like an arrow)
@@ -173,6 +212,7 @@ function pbRqStep(f) {
   const turned = isTurning ? turn : Math.max(-0.2, Math.min(0.2, turn * 0.25));
   for (const part of isLed ? [0.5, 1] : [1]) now.past.unshift([heading + turned * part, m]); // (led, it shoots off: the body follows twice as fast)
   now.past.length = PB_RQ_REMEMBERS;
+  if (f.anim === 'TailWhip') pbRqWhips(f, now, looks);
   // The front turns only once it looks well past the middle between two rows: shaken there, as beams push at each other, it would jump to
   // and fro, and its mouth away from its beam.
   if (isTurning) now.row = row;
@@ -186,8 +226,8 @@ function pbRqPast({ past }, s) {
 }
 const pbRqWaves = (calm) => 1 - 0.85 * calm; // how high they go
 const pbRqFrontNow = (f, row) => {
-  const { past: [[heading, m]], phase, breath, isOpen, lunge } = f.pbRq;
-  return pbRqFrontAt(row, heading, m, phase, breath, isOpen || lunge > 0.25, pbRqForm(f), lunge);
+  const { past: [[heading, m]], phase, breath, isOpen, isShut, lunge } = f.pbRq;
+  return pbRqFrontAt(row, heading, m, phase, breath, isOpen || (lunge > 0.25 && !isShut), pbRqForm(f), lunge);
 };
 
 /** Fighter.pt where it is drawn live: a mark of its front (head, lh, rh, center) on the battle's floor plan, or null. */

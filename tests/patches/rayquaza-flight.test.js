@@ -8,8 +8,8 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const E = new Function(
-  `${['body.js', 'flight.js', 'mega.js'].map((file) => read(`engine/patches/84-rayquaza-flight/${file}`)).join(';')};
-  return { PB_RQ_COILS, PB_RQ_BLOWS, PB_RQ_LEAPS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqMark, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading, pbRqArms };`,
+  `const PB_BASIC_ATTACKS = {}; ${['body.js', 'flight.js', 'mega.js', 'basic-attacks.js'].map((file) => read(`engine/patches/84-rayquaza-flight/${file}`)).join(';')};
+  return { PB_BASIC_ATTACKS, PB_RQ_POSES, pbRqWhippedTo, PB_RQ_COILS, PB_RQ_BLOWS, PB_RQ_LEAPS, PB_RQ_NORMAL, PB_RQ_MEGA, pbRqStep, pbRqShown, pbRqRow, pbRqPast, pbRqForm, pbRqFrontNow, pbRqMark, pbRqCurve, pbRqRoom, pbRqDrawBody, pbRqRoots, pbRqDrawStrands, pbRqRowHeading, pbRqArms };`,
 )();
 const SHEETS = [
   JSON.parse(read('public/assets/sprites/anims.json'))['0384'].anims,
@@ -202,6 +202,44 @@ test('a blow lands where the artists have its mouth, close before it, not past t
       assert.ok(past < 17, `${dex}, row ${row}: ${past} px from there`);
     }
   }
+});
+
+test('its basic attacks: poses only ever drawn live, whose hits fall on frames they have and deal one blow in all', () => {
+  for (const [dex, anims] of [['0384', SHEETS[0]], ['0384-0002', SHEETS[1]], ['0384-0001', SHEETS[2]]]) {
+    const f = Object.assign(rayquaza('Idle'), { sp: { dex, anims: { ...anims } } });
+    run(f, 1);
+    for (const { anim, hits } of E.PB_BASIC_ATTACKS[dex].strikes) {
+      const { durations, total } = f.sp.anims[anim];
+      assert.equal(total, durations.reduce((sum, ticks) => sum + ticks), anim);
+      assert.ok(Math.abs(hits.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9, anim);
+      for (const [frame] of hits) assert.ok(frame < durations.length, `${dex} ${anim} frame ${frame}`);
+      durations.forEach((_, frame) => assert.equal(E.pbRqRow(Object.assign(f, { anim, frame })), 2, `${dex} ${anim}, frame ${frame}: drawn live`));
+    }
+  }
+});
+
+test('it turns once round and its tail is at the foe as that is hit, on either side; it bites down at a small foe', () => {
+  for (const [dex, anims] of [['0384', SHEETS[0]], ['0384-0001', SHEETS[2]]])
+    for (const side of [1, -1]) {
+      const { Front } = JSON.parse(read(`public/baked2/shiny/${dex}.json`));
+      const f = Object.assign(rayquaza('Idle'), { sp: { dex, anims: { ...anims, Front: { ...anims.Front, ...Front } } }, ang: side > 0 ? 0 : Math.PI, dir: side > 0 ? 2 : 6, z: 0, sx: 1, sy: 1, scale: 3, opp: { x: side * 110, y: 0, z: 0, bodyH: 48 } });
+      run(f, 60);
+      const plays = (anim, until) => {
+        f.anim = anim;
+        const starts = f.sp.anims[anim].durations.map((_, i, all) => all.slice(0, i).reduce((sum, ticks) => sum + ticks, 0));
+        for (f.animT = 0; f.animT < until(starts); f.animT++) (f.frame = starts.findLastIndex((start) => start <= f.animT)), run(f, 1);
+      };
+      plays('TailWhip', (starts) => starts[5]);
+      const tail = E.pbRqWhippedTo(f, f.animT, E.pbRqForm(f).along.length), [turned] = f.pbRq.past[0];
+      assert.ok(tail.x * side > 90 && Math.abs(tail.y - f.opp.y + 24) < 60, `${dex}: its tail is at ${tail.x}, ${tail.y}`);
+      plays('TailWhip', () => 33);
+      assert.ok(Math.abs(turned - f.pbRq.past[0][0]) > 0.5 && Math.cos(f.pbRq.past[0][0]) * side > 0.98, 'and it looks at the foe again');
+      f.opp.bodyH = 8;
+      plays('JawSnap', (starts) => starts[4] + 1);
+      const { x, y } = E.pbRqMark(f, 'head');
+      assert.ok(x * side > 60 && x * side < 150 && y > -40, `${dex}: its mouth is at ${x}, ${y}`);
+      assert.equal(E.pbRqFrontNow(f, f.pbRq.row).frame, 1, 'its jaws shut');
+    }
 });
 
 test('what shines on Mega Rayquaza does so only while it uses a move', () => {
