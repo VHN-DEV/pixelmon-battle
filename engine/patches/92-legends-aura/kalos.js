@@ -211,8 +211,8 @@ const pbHexHalf = (r, h, dy) => r * (1 - Math.abs(dy) / (2 * h));
 
 /** The land lights up round it in cells of a honeycomb that keep to their places, a few at rest; in a move waves of light run out through all of them and shoot up out of it. */
 function pbDrawAuraComb(ctx, f, { power: { k } }, cells, isFront) {
-  const CELL = 3,
-    r = Math.max(5, (f.bodyH * 0.16) / CELL),
+  const CELL = f.scale < 2 ? 1 : 3, // (the small 10% would have a few bars for cells)
+    r = Math.max(7, (f.bodyH * 0.16) / CELL),
     h = r * 0.866 * 0.6,
     reach = (f.bodyH * pbLmLerp(0.6, 1.1, k)) / CELL,
     [midX, midY] = [f.x / CELL, f.y / CELL],
