@@ -14,6 +14,7 @@ import { FIELDS } from '/offline/js/field-data.js';
 import { leadForField } from '/offline/js/field-fit.js';
 import { allMaps } from '/offline/js/map-data.js';
 import { introduceMap, spinForMap } from '/offline/js/map-select.js';
+import { pickPicture, showPicture } from '/offline/js/picture-picker.js';
 import { MAX_MONS, MAX_TEAMS, seatOfBot, withAllies, withFoes, withTeams } from '/offline/js/custom-battle.js';
 import { installDefense } from '/offline/js/defense.js';
 import { HUNGER_DESC, HUNGER_TICKS, installHungerSwitch } from '/offline/js/hunger-switch.js';
@@ -359,7 +360,7 @@ function drawBuilder() {
   $('editMine').hidden = !botTeamsShown();
   $('editMine').setAttribute('aria-pressed', String(target < 0));
   $('editMine').parentElement.classList.toggle('on', botTeamsShown() && target < 0);
-  $('myTools').replaceChildren(...set.format === 'custom' ? [trainerSelect('đội của bạn', TRAINERS, myTrainer(), t => { set.custom.trainer = t; drawBuilder(); }), sizeSelect(-1, 'đội của bạn')] : []);
+  $('myTools').replaceChildren(...set.format === 'custom' ? [trainerButton('đội của bạn', TRAINERS, myTrainer(), t => { set.custom.trainer = t; drawBuilder(); }), sizeSelect(-1, 'đội của bạn')] : []);
   drawBotTeams();
   drawEditor();
   drawRoster();
@@ -997,13 +998,29 @@ function heldBy(k, t) {
   const teams = [[-1, 'đội của bạn', team.mons], ...botTeamsShown() ? botNames(set.format).map((name, i) => [i, name, set.bots[i].mons]) : []];
   return teams.find(([i, , ms]) => i !== t && ms.some(m => BASE[m] === BASE[k]))?.[1] || null;
 }
+/**
+ * Makes a button show what is picked by its picture, and open the dialog of pictures to pick another.
+ * @param {HTMLButtonElement} button
+ * @param {string} title
+ * @param {import('./picture-picker.js').PictureOption[]} options  the first is picked when `key` is none of them
+ */
+function setPictureButton(button, title, options, key, onPick, wide = false) {
+  const now = options.find(o => o.key === key) || options[0];
+  button.dataset.f = title;
+  showPicture(button, now);
+  button.setAttribute('aria-label', `${title}: ${now.name}`);
+  button.onclick = async () => {
+    const chosen = await pickPicture(title, options, now.key, wide);
+    if (chosen !== null) onPick(chosen);
+    refocus(document, title);   // (picking draws a team's heading again, this button with it)
+  };
+}
 /** A team's trainer, on its heading. @param {{ key: string, name: string }[]} trainers  to pick from; the first when `key` is none of them */
-function trainerSelect(name, trainers, key, onPick) {
-  const sel = el('select');
-  sel.setAttribute('aria-label', `Trainer của ${name}`);
-  sel.append(...trainers.map(t => new Option(t.name, t.key, false, t.key === key)));
-  sel.onchange = () => onPick(sel.value);
-  return sel;
+function trainerButton(name, trainers, key, onPick) {
+  const button = el('button', 'flat picbtn');
+  button.type = 'button';
+  setPictureButton(button, `Trainer của ${name}`, trainers.map(t => ({ ...t, picture: t.key && `/faces/${t.key}.png` })), key, onPick);
+  return button;
 }
 /** Custom: how many Pokémon a team brings, on its heading. @param {number} t -1 yours, else a bot's */
 function sizeSelect(t, name) {
@@ -1025,11 +1042,9 @@ function drawCustom() {
   counts('teamsN', 2, MAX_TEAMS, 1 + custom.allies + custom.foes, withTeams);
   counts('alliesN', 0, MAX_TEAMS - 2, custom.allies, withAllies);
   counts('foesN', 1, MAX_TEAMS - 1, custom.foes, withFoes);
-  const maps = engineLoaded ? mapsFor(engineLoaded) : [], map = maps.find(m => m.key === custom.map), sel = $('arenaPick');
-  sel.replaceChildren(new Option('Vòng quay ngẫu nhiên', ''), ...maps.map(m => new Option(`${m.no} · ${m.name}${m.region ? ` (${m.region})` : ''}`, m.key, false, m === map)));
-  sel.onchange = () => setCustom({ map: sel.value });
-  $('arenaPic').hidden = !map;
-  if (map) $('arenaPic').src = map.picture;
+  const maps = engineLoaded ? mapsFor(engineLoaded) : [];
+  setPictureButton($('arenaPick'), 'Sàn đấu', [{ key: '', name: 'Vòng quay ngẫu nhiên' }, ...maps.map(m => ({ key: m.key, name: `${m.no} · ${m.name}`, note: m.region, picture: m.picture }))],
+    custom.map, key => setCustom({ map: key }), true);
 }
 function drawBotTeams() {
   const box = $('botTeams');
@@ -1038,9 +1053,9 @@ function drawBotTeams() {
   box.replaceChildren(...botNames(set.format).flatMap((name, i) => {
     const bt = set.bots[i], head = el('div', 'row wrap teamhead' + (target === i ? ' on' : '')), h = el('h2', 'grow', `${name} `), pen = el('button', 'ghost icon penbtn'), ol = el('ol', 'team');
     h.append(el('span', 'muted', `(${bt.mons.length}/${sizeOf(i)})`));
-    const sel = trainerSelect(name, [{ key: '', name: 'Trainer ngẫu nhiên' }, ...TRAINERS.filter(t => t.key !== myTrainer())], bt.trainer, t => { bt.trainer = t; });
+    const trainer = trainerButton(name, [{ key: '', name: 'Trainer ngẫu nhiên' }, ...TRAINERS.filter(t => t.key !== myTrainer())], bt.trainer, t => { bt.trainer = t; drawBotTeams(); });
     pen.innerHTML = PEN; pen.setAttribute('aria-label', `Chọn Pokémon cho ${name}`); pen.setAttribute('aria-pressed', String(target === i)); pen.onclick = () => editTeam(i);
-    head.append(h, sel, ...set.format === 'custom' ? [sizeSelect(i, name)] : [], pen);
+    head.append(h, trainer, ...set.format === 'custom' ? [sizeSelect(i, name)] : [], pen);
     ol.append(...Array.from({ length: sizeOf(i) }, (_, j) => {
       const k = bt.mons[j], li = el('li', k ? 'filled' : ''), b = el('button');
       b.append(...k ? [portrait(k), el('div', 'nm', INFO[k].name)] : [el('span', 'add', '+'), el('span', 'empty', 'Ngẫu nhiên')]);
@@ -1070,7 +1085,7 @@ drawBuilder();
 const bars = [document.querySelector('header.bar'), document.querySelector('#builder .actionbar')], barsRO = new ResizeObserver(() => bars.forEach((b, i) => document.documentElement.style.setProperty(i ? '--act' : '--hdr', `${b.offsetHeight}px`)));
 bars.forEach(b => barsRO.observe(b));
 // on a wide screen the open settings lie over the columns: a press anywhere else folds them
-addEventListener('pointerdown', e => { if ($('setbox').open && innerWidth >= 760 && !e.target.closest('#setbox')) $('setbox').open = false; });
+addEventListener('pointerdown', e => { if ($('setbox').open && innerWidth >= 760 && !e.target.closest('#setbox, #picker')) $('setbox').open = false; });
 $('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast('Không tải được trận đấu: ' + e.message); showBuilder(); });
 
 // ---------- battle ----------

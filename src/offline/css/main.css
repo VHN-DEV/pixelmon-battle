@@ -13,7 +13,7 @@ html #builder .demosetup #formats { display: grid; grid-template-columns: repeat
 html #builder .demosetup #formats button { min-height: 40px; white-space: normal; }
 html #builder .demosetup #fmtNote { grid-column: 1 / -1; margin: 0 0 4px; }
 html #builder .demosetup select { flex: 1 1 0; width: 0; min-width: 0; min-height: 46px; border: 0; border-radius: 10px; background-color: rgba(0,0,0,.3); }
-html #builder .demosetup #arenaPic { flex: none; height: 46px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+html #builder .demosetup .picbtn { flex: 1 1 0; background: rgba(0,0,0,.3); }
 @media (min-width: 701px) {
   html #builder .setup.demosetup { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 16px; }
   html #builder .demosetup #formats { grid-template-columns: repeat(10, minmax(0, 1fr)); }
@@ -121,14 +121,46 @@ html #detail .pager button:disabled { opacity: .35; }
   #detail .artgrid canvas { width: 52px; height: 52px; }
   html #detail .artgrid button { gap: 2px; padding: 4px; }
 }
+/* a button with the picture of what is picked, and the dialog of pictures it opens (picture-picker.js): the whole screen on a phone,
+   a large panel on a computer; faces, or landscapes (.wide) */
+html[data-look] button.picbtn { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 46px; padding: 0 12px 0 0; overflow: hidden; border-radius: 10px; background: var(--panel2); font: 600 14px/1.2 Barlow, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: left; }
+html button.picbtn::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.picbtn > :is(img, i) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; font: 24px/1 system-ui; }
+.picbtn > img { image-rendering: pixelated; }
+#arenaPick > img { width: 82px; height: 46px; object-fit: cover; image-rendering: auto; }
+.picbtn > span { min-width: 0; max-height: 2.4em; overflow: hidden; }
+.picbtn small { display: none; }   /* (the note is for the dialog: here the name has the room) */
+html:has(#picker[open]) { overflow: hidden; }
+#picker { --cell-w: 80px; --art-w: 66px; box-sizing: border-box; width: 100%; max-width: none; height: 100%; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 0; background: var(--bands, none), var(--panel); color: var(--text); }
+#picker.wide { --cell-w: 150px; --art-w: 100%; }
+#picker::backdrop { background: rgba(0,0,0,.72); }
+#picker .box { box-sizing: border-box; height: 100%; display: grid; grid-template: "title close" auto "search search" auto "pictures pictures" minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); }
+#picker h2 { grid-area: title; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#picker input { grid-area: search; min-width: 0; min-height: 40px; padding: 6px 12px; }
+html #picker button.close { grid-area: close; width: 44px; height: 44px; padding: 0; background: var(--panel2); font-size: 18px; }
+#picker .pictures { grid-area: pictures; align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-w), 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; overflow: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+#picker p { grid-area: pictures; align-self: start; margin: 12px 0; text-align: center; pointer-events: none; }
+html #picker .pictures button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); font: 700 12px/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; text-transform: none; text-align: center; }
+html #picker .pictures button[hidden] { display: none; }
+html #picker .pictures button[aria-pressed=true] { outline: 3px solid var(--sel, var(--accent)); outline-offset: -3px; background: color-mix(in srgb, var(--sel, var(--accent)) 18%, var(--panel2)); }
+#picker .pictures :is(img, i) { display: grid; place-items: center; width: var(--art-w); aspect-ratio: 1; image-rendering: pixelated; font: 40px/1 system-ui; }
+#picker.wide .pictures :is(img, i) { aspect-ratio: 16 / 9; border-radius: 6px; object-fit: cover; image-rendering: auto; }
+#picker .pictures small { display: block; margin-top: 2px; color: var(--muted); font-weight: 600; }
+@media (min-width: 760px) and (min-height: 501px) {
+  #picker { --cell-w: 104px; --art-w: 88px; width: min(1180px, 94vw); height: min(900px, 94vh); border: 1px solid var(--line); border-radius: 12px; }
+  #picker.wide { --cell-w: 210px; }
+}
+/* a wide screen: the title and the search on one line */
+@media (min-width: 600px) { #picker .box { grid-template: "title search close" auto "pictures pictures pictures" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 320px) auto; } }
 /* custom bot teams (main.js drawBotTeams): under yours, each with its trainer and the pen that makes the list fill it */
 #botTeams { margin-top: 14px; }
 #botTeams .team + .teamhead { margin-top: 14px; }
 #botTeams > p { margin: 10px 0 0; }
-.teamhead select { order: 1; flex: 1 1 100%; min-width: 0; min-height: 36px; margin-bottom: 6px; padding: 4px 10px; font-size: 14px; }   /* (its own line: beside the heading a narrow column cuts its name) */
+.teamhead :is(select, .picbtn) { order: 1; flex: 1 1 100%; min-width: 0; min-height: 46px; margin-bottom: 6px; padding: 4px 10px; font-size: 14px; }   /* (its own line: beside the heading a narrow column cuts its name) */
 /* Custom: a team's trainer and its size share that line */
 #myTools { display: contents; }
-.teamhead select:has(+ .teamsize) { flex-basis: 55%; }
+.teamhead .picbtn:has(+ .teamsize) { flex-basis: 55%; }
 .teamhead select.teamsize { flex: 1 0 112px; }
 html .teamhead button.penbtn { flex: none; width: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 10px; clip-path: none; color: var(--muted); }
 html .teamhead button.penbtn[aria-pressed=true] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
