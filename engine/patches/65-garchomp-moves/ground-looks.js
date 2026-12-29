@@ -116,18 +116,21 @@ function pbGcCrystal(b, x, y, way, size, stands = 16) {
   b.impactAt(x, y, 8);
 }
 
-function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }) {
-  const k = pbGcSize(user), GATHER = 24, DRAGS = 8, STEP = 13 * k, FAR = move.range[1] + 50, light = { power: 0 }, rng = b.vrng;
+/** What shows it: its size, its poses (frames 0-7: drawn back, dragged through the ground, torn up, at rest), where it glows, and the stone. */
+const PB_GC_EDGE = { size: pbGcSize, holds: (user, n) => pbMtHold(user, 'RockUpper', n), light: (user) => user.pt('rh'), stone: pbGcCrystal };
+
+function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }, { size: sizeOf, holds, light: lit, stone } = PB_GC_EDGE) {
+  const k = sizeOf(user), GATHER = 24, DRAGS = 8, STEP = 13 * k, FAR = move.range[1] + 50, light = { power: 0 }, rng = b.vrng;
   let facing = pbLmAngle(user, target);
   user.forceVariant = null; // (the engine's has two)
-  const visual = pbGcVisual(b, { layer: 'top', draw: (ctx) => light.power > 0.02 && !user.hidden && glow(ctx, user.pt('rh').x, user.pt('rh').y, 26 * k * light.power, [90, 180, 255], 0.55 * light.power) });
+  const visual = pbGcVisual(b, { layer: 'top', draw: (ctx) => light.power > 0.02 && !user.hidden && glow(ctx, lit(user).x, lit(user).y, 26 * k * light.power, [90, 180, 255], 0.55 * light.power) });
   let hasStruck = false;
   try {
     // Its claws are lowered, drawn apart...
     b.sfx('rock', 0.5, user.x, 1.3);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
-      pbMtHold(user, 'RockUpper', i < 5 ? 0 : 1);
+      holds(user, i < 5 ? 0 : 1);
       light.power = pbLmChargeGrowth(i, GATHER);
       // (the ground glows where it is about to tear it open)
       pbLmInflow(b, { x: user.x + Math.cos(facing) * 14 * k, y: user.y + 1 }, PB_GC_STOPS.crystal, { near: 14, far: 34, size: [1, 2.4], squash: 0.4 });
@@ -138,7 +141,7 @@ function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }) {
     // ... dragged through the ground and torn up...
     b.threat(user, target, 'proj', {});
     for (let i = 0; i < DRAGS; i++) {
-      pbMtHold(user, 'RockUpper', i < 3 ? 2 : i < 6 ? 3 : 4);
+      holds(user, i < 3 ? 2 : i < 6 ? 3 : 4);
       if (i > 1) pbGcClods(b, user.x + Math.cos(facing) * 12 * k, user.y + 2, 2, 0.8);
       yield;
     }
@@ -151,14 +154,14 @@ function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }) {
     const at = { x: user.x + Math.cos(facing) * 20 * k, y: user.y + Math.sin(facing) * 20 * k };
     for (let gone = 0, n = 0; gone < FAR && !hasStruck; n++) {
       if (at.x < b.bounds.minX - 10 || at.x > b.bounds.maxX + 10 || at.y < b.bounds.minY - 10 || at.y > b.bounds.maxY + 10) break;
-      pbMtHold(user, 'RockUpper', 4 + Math.min(2, Math.floor(n / 3)));
+      holds(user, 4 + Math.min(2, Math.floor(n / 3)));
       const side = n % 2 ? 1 : -1, size = k * (0.55 + 0.05 * Math.min(6, n)), isUnder = pbLmCanHit(target) && target.z <= 16 && pbLmDistance(at, target) < 15 + STEP / 2;
       if (isUnder) {
         // the greatest of them, and others leaning off it on every side
         const under = Math.max(k * 1.15, target.bodyH / 40);
         hasStruck = true;
-        pbGcCrystal(b, target.x - Math.cos(facing) * 10 * under, target.y - 2, facing, under, 26);
-        for (const [dx, dy, size1] of [[-16, 3, 0.6], [15, 4, 0.65], [2, 7, 0.5]]) pbGcCrystal(b, target.x + dx * under, target.y + dy * under, dx < 0 ? Math.PI : 0, under * size1, 22);
+        stone(b, target.x - Math.cos(facing) * 10 * under, target.y - 2, facing, under, 26);
+        for (const [dx, dy, size1] of [[-16, 3, 0.6], [15, 4, 0.65], [2, 7, 0.5]]) stone(b, target.x + dx * under, target.y + dy * under, dx < 0 ? Math.PI : 0, under * size1, 22);
         const { x, y } = pbLmBody(target);
         b.hit(user, target, move, { frac: 1, kb: 2.4, kbAng: facing, hitstop: 12, shake: 0.9, punch: 0.16, fx: 'rock', launch: 5, highCrit: true });
         pbStrikeBurst(b, x, y, Math.max(26, target.bodyH), PB_STRIKE.ice);
@@ -167,7 +170,7 @@ function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }) {
         b.sfx('rock', 1, target.x, 1.1);
         b.sfx('shatter', 0.5, target.x, 0.9);
       } else {
-        pbGcCrystal(b, at.x - Math.sin(facing) * side * 6 * k, at.y + Math.cos(facing) * side * 4 * k, facing, size);
+        stone(b, at.x - Math.sin(facing) * side * 6 * k, at.y + Math.cos(facing) * side * 4 * k, facing, size);
         dust(b, at.x, at.y, 1, 1);
         if (n % 2 === 0) b.sfx('rock', 0.4, at.x, 1.2 + n * 0.02);
         b.shakeAdd(0.05);
@@ -179,7 +182,7 @@ function* pbGcStoneEdge(b, user, target, move, { dust, glow, slam }) {
     }
     if (!hasStruck) b.miss(target, move);
     for (let i = 0; i < 22; i++) {
-      pbMtHold(user, 'RockUpper', i < 12 ? 6 : 7);
+      holds(user, i < 12 ? 6 : 7);
       yield;
     }
     pbTfRest(user);

@@ -648,4 +648,10 @@ module.exports = [
     prelude: [fileOf('85-beam-tails', 'prelude.js')],
     edits: require('./85-beam-tails/edits'),
   },
+  {
+    name: '86-absol-moves',
+    summary: "Absol's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Slash, Iron Tail, Aerial Ace, Air Slash, Stone Edge, Future Sight, ...), and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'body-looks.js', 'horn-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('86-absol-moves', file)),
+    edits: [],
+  },
 ];

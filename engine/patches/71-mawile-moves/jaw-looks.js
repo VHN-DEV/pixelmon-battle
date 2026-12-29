@@ -72,44 +72,65 @@ pbMwFlashCannon.pbEngineBeam = pbMwIceBeam.pbEngineBeam = true;
 
 /* ------------------------------------------------------------------------------------------------------------ Fairy Wind */
 
-function* pbMwFairyWind(b, user, target, move, { glow }) {
-  const k = pbMwSize(user), OPENS = 12, BLOWS = 20, SPEED = 6.5, WHIRLS = 28, gusts = [], whirl = { since: null, size: pbMwCovers(user, target, 62) };
+/**
+ * What shows the wind: `visual` draws with its atlas (pbFxDrawnWith), `mouth` is where it leaves, its poses as it `opens` its mouth (tick
+ * i) and `blows`; gusts: the pieces, the first as it leaves; `lands` draws what the wind does round the target, at `u` (0..1).
+ */
+const PB_MW_WIND = {
+  visual: pbMwVisual,
+  size: pbMwSize,
+  mouth: (user, facing) => pbMwJaws(user, facing),
+  opens: (user, i) => pbGgPlay(user, 'JawGape', i, 0, 1, 6),
+  blows: (user) => pbMtHold(user, 'JawGape', 1),
+  gusts: ({ wind }) => wind.gust,
+  lands: (ctx, t, u, { wind }, target, size) => pbFxPieceAt(ctx, pbFxOnce(wind.whirl, u), { x: target.x, y: target.y - target.z + 3 }, size, { alpha: 0.92, flip: Math.floor(t / 4) % 2 > 0 && u > 0.5 && u < 0.8 }),
+  halo: [255, 170, 222],
+  stops: PB_MW_STOPS.fairy,
+  shape: 'star',
+  fx: 'psychic',
+  sounds: { opens: ['lv46md_pr_sparkle', 0.5], lands: ['dbj_wind_gust', 0.6, 1.6] },
+};
+
+function* pbMwFairyWind(b, user, target, move, { glow }, look = PB_MW_WIND) {
+  const k = look.size(user), OPENS = 12, BLOWS = 20, SPEED = 6.5, WHIRLS = 28, gusts = [], whirl = { since: null, size: pbMwCovers(user, target, 62) };
   let facing = pbLmAngle(user, target), dealt = 0;
-  const visual = pbMwVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
-    draw: (ctx, t, age, { wind }) => {
+    draw: (ctx, t, age, fx) => {
+      const [leaving, ...coils] = look.gusts(fx);
       for (const { x, y, way, gone, left } of gusts) {
         const size = k * Math.min(1, 0.3 + gone / 60) * 0.85;
-        glow(ctx, x, y, 26 * size, [255, 170, 222], 0.35 * left);
+        glow(ctx, x, y, 26 * size, look.halo, 0.35 * left);
         // (narrow as it leaves its jaws, then coil after coil)
-        pbFxPieceAt(ctx, gone < 10 ? wind.gust[0] : wind.gust[1 + (Math.floor(t / 3) % 3)], { x, y }, size, { ...pbFxToward(way), alpha: left });
+        pbFxPieceAt(ctx, gone < 10 ? leaving : pbFxFrame(coils, t, 3), { x, y }, size, { ...pbFxToward(way), alpha: left });
       }
       if (whirl.since === null || target.hidden) return;
       const u = (b.tick - whirl.since) / WHIRLS;
-      if (u < 1) pbFxPieceAt(ctx, pbFxOnce(wind.whirl, u), { x: target.x, y: target.y - target.z + 3 }, whirl.size, { alpha: 0.92, flip: Math.floor(t / 4) % 2 > 0 && u > 0.5 && u < 0.8 });
+      if (u < 1) look.lands(ctx, t, u, fx, target, whirl.size);
     },
   });
   const sparkle = (x, y, way, spread) => {
     const rng = b.vrng;
-    b.fx.add({ x: x + rng.range(-spread, spread), y: y + rng.range(-spread, spread), vx: Math.cos(way) * 1.6, vy: Math.sin(way) * 1.6 - 0.2, life: rng.int(14, 22), size: rng.range(1.6, 2.8), size1: 0.5, stops: PB_MW_STOPS.fairy, shape: 'star', glow: 1 });
+    b.fx.add({ x: x + rng.range(-spread, spread), y: y + rng.range(-spread, spread), vx: Math.cos(way) * 1.6, vy: Math.sin(way) * 1.6 - 0.2, life: rng.int(14, 22), size: rng.range(1.6, 2.8), size1: 0.5, stops: look.stops, shape: look.shape, glow: 1 });
   };
+  const [opens, loud] = look.sounds.opens, [lands, landsLoud, pitch] = look.sounds.lands;
   try {
     // It turns its back on the target, and its jaws gape...
-    b.sfx('lv46md_pr_sparkle', 0.5, user.x);
+    b.sfx(opens, loud, user.x);
     for (let i = 0; i < OPENS; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.3);
-      pbGgPlay(user, 'JawGape', i, 0, 1, 6);
-      if (i > 5) pbLmInflow(b, pbMwJaws(user, facing), PB_MW_STOPS.fairy, { near: 10, far: 22 });
+      look.opens(user, i);
+      if (i > 5) pbLmInflow(b, look.mouth(user, facing), look.stops, { near: 10, far: 22 });
       yield;
     }
     // ... gust after gust blows out of them, to the target...
     b.sfx('dbj_wind_gust', 0.8, user.x, 1.25);
     for (let i = 0; i < 70 && (i < BLOWS || gusts.length); i++) {
       facing = pbLmTurnTo(user, target, facing, 0.1);
-      if (i < BLOWS + 6) pbMtHold(user, 'JawGape', 1);
+      if (i < BLOWS + 6) look.blows(user, i);
       if (i === BLOWS + 6) pbTfRest(user);
-      if (i < BLOWS && i % 5 === 0) gusts.push({ ...pbMwJaws(user, facing), way: facing, gone: 0, left: 1 });
+      if (i < BLOWS && i % 5 === 0) gusts.push({ ...look.mouth(user, facing), way: facing, gone: 0, left: 1 });
       const to = pbLmBody(target), isThere = pbLmCanHit(target);
       for (const gust of gusts) {
         const near = pbLmDistance(gust, to) < target.radius + SPEED;
@@ -122,8 +143,8 @@ function* pbMwFairyWind(b, user, target, move, { glow }) {
         // ... and the first to reach it whirls up round it.
         if (!isThere || !near || whirl.since !== null) continue;
         whirl.since = b.tick;
-        dealt = b.hit(user, target, move, { frac: 1, kb: 1.6, kbAng: facing, hitstop: 5, shake: 0.3, punch: 0.08, fx: 'psychic', burst: false, impact: false, launch: 1.6 }) || 0;
-        b.sfx('dbj_wind_gust', 0.6, target.x, 1.6);
+        dealt = b.hit(user, target, move, { frac: 1, kb: 1.6, kbAng: facing, hitstop: 5, shake: 0.3, punch: 0.08, fx: look.fx, burst: false, impact: false, launch: 1.6 }) || 0;
+        b.sfx(lands, landsLoud, target.x, pitch);
       }
       while (gusts[0]?.left <= 0) gusts.shift();
       if (whirl.since !== null) sparkle(target.x, target.y - target.bodyH * 0.6, -Math.PI / 2, target.radius + 6);

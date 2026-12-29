@@ -1,7 +1,10 @@
 // Engine patch 55-talonflame-moves: Talonflame's moves of wing and wind (what each shows: prelude.js).
 
+/** What pbTfThrowBlades throws: the pieces fx[effect][part] of an atlas (pbFxDrawnWith); turns: they point the way they fly. */
+const PB_TF_BLADES = { visual: pbTfVisual, burst: pbTfBurst, effect: 'crescents', part: 'air', turns: false };
+
 /**
- * Throws blades of air at the target, whirls of the sheet's crescents.
+ * Throws blades of air at the target, whirls of the sheet's crescents, or `drawn`.
  * @param {{way: number, wait: number, size: number}[]} blades  for each: the way it leaves, off the way to the target; the ticks before it
  * @param {object} how
  * @param {(off: number) => number} how.steer  how far one turns in a tick towards the target, `off` its way
@@ -9,15 +12,16 @@
  * @param {(i: number) => void} how.onTick
  * @returns {Generator<void, number>} how many struck
  */
-function* pbTfThrowBlades(b, user, target, move, blades, { speed, ticks, steer, blow, onTick }) {
+function* pbTfThrowBlades(b, user, target, move, blades, { speed, ticks, steer, blow, onTick, drawn = PB_TF_BLADES }) {
   const k = user.scale, { minX, maxX, minY, maxY } = b.bounds, WAKE = [1, 0.35, 0.18];
   const flying = blades.map((blade) => ({ ...blade, wake: [] }));
   let struck = 0;
-  const visual = pbTfVisual(b, {
+  const { effect, part, turns } = drawn;
+  const visual = drawn.visual(b, {
     layer: 'top',
-    draw: (ctx, t, age, { crescents }) => {
-      for (const { wake, size } of flying)
-        wake.forEach((at, n) => pbFxPieceAt(ctx, pbFxFrame(crescents.air, t + n, 2), at, k * size * (1 - 0.12 * n), { alpha: WAKE[n] }));
+    draw: (ctx, t, age, fx) => {
+      for (const { wake, size, way } of flying)
+        wake.forEach((at, n) => pbFxPieceAt(ctx, pbFxFrame(fx[effect][part], t + n, 2), at, k * size * (1 - 0.12 * n), { ...(turns && pbFxToward(way)), alpha: WAKE[n] }));
     },
   });
   try {
@@ -41,7 +45,7 @@ function* pbTfThrowBlades(b, user, target, move, blades, { speed, ticks, steer, 
         if (hasReached || blade.x < minX - 20 || blade.x > maxX + 20 || blade.y < minY - 60 || blade.y > maxY + 20) flying.splice(flying.indexOf(blade), 1);
         if (!hasReached || !b.hit(user, target, move, { frac: 1 / blades.length, kbAng: blade.way, fx: 'wind', highCrit: true, ...blow })) continue;
         struck++;
-        pbTfBurst(b, 'crescents.air', to, { k: k * blade.size * 1.1, ticks: 3, grow: 0.6 });
+        drawn.burst(b, `${effect}.${part}`, to, { k: k * blade.size * 1.1, ticks: 3, grow: 0.6, ...(turns && pbFxToward(blade.way)) });
         pbLmSparks(b, to, PB_TF_STOPS.wind, 10);
         b.sfx('og11ma_rend_slash', 0.6, target.x, 1.1);
       }
