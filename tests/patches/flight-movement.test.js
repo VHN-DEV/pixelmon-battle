@@ -14,6 +14,9 @@ const read = (name) => fs.readFileSync(path.join(__dirname, '../../engine/patche
 const E = new Function(
   'pbWalks',
   'pbRunsTo',
+  'pbIsTold',
+  'pbBides',
+  'pbTargetOf',
   'v0',
   'Q0',
   'io',
@@ -24,6 +27,9 @@ const E = new Function(
 )(
   (f) => fliesAt(f),
   () => null,
+  (b, f) => !!f.isTold,
+  (b, { ai }) => Object.assign(ai, { nextAttack: Math.max(ai.nextAttack, b.tick + 2), hop: false }),
+  (f) => f.opp,
   { wind: [], steam: [] },
   () => {},
   () => ({ a: { sheet: FRAME, rows: 8, w: FRAME.w, h: FRAME.h }, i: 0, r: 0, sx: 1, sy: 1 }),
@@ -501,6 +507,40 @@ test('it comes down on its foe to strike by hand, and shoots from where it is', 
   assert.ok(fly(shooter, 60).at(-1).z > 35);
 });
 
+/** Its strike by hand is due: it dives, strikes its foe from 60 px off, reaches it, and is free again; then it flies for `ticks`. */
+function strikes(dex, ticks, { each, ...more } = {}) {
+  const f = Object.assign(flier(dex, { floats: ['0151', '0425'].includes(dex) }), more);
+  fly(f, 200);
+  f.ai = { ...f.ai, plan: { cat: 'phys', range: [0, 80] }, nextAttack: f.b.tick + 20 };
+  fly(f, 25);
+  Object.assign(f, { x: f.opp.x - 60, y: f.opp.y, mvx: 0, mvy: 0, action: {}, actionIsMove: true, lastMove: { cat: 'phys' } });
+  fly(f, 20, () => (f.x += (f.opp.x - 25 - f.x) * 0.2));
+  const from = f.pbAir.z;
+  Object.assign(f, { action: null, ang: 0, ai: { ...f.ai, plan: null, nextAttack: 1e9, hop: true } });
+  return { f, from, track: fly(f, ticks, each) };
+}
+
+test('out of its strike by hand one with wings sweeps on past its foe and up, on its right, and comes round again', () => {
+  for (const dex of ['0018', '0149', '0381', '0169', '0021', '0249']) {
+    const { f, from, track } = strikes(dex, 36);
+    assert.ok(from < 14, `${dex} strikes from low down: ${from}`);
+    assert.ok(f.x > f.opp.x + 15 && f.y > f.opp.y + 10, `${dex} is past it: ${f.x - f.opp.x}, ${f.y - f.opp.y}`);
+    assert.ok(track.at(-1).z > from + 8, `${dex} is up again: ${from} -> ${track.at(-1).z}`);
+    assert.equal(f.ai.hop, false);
+    fly(f, 5);
+    assert.equal(f.pbAir.pass, null, 'and then it goes where the engine leads it');
+  }
+});
+
+test('one that hovers does not sweep past its foe, nor one that struck from far off, is thrown over, or is steered by the player', () => {
+  const passes = (dex, more) => !!strikes(dex, 1, more).f.pbAir.pass;
+  assert.ok(passes('0018'));
+  assert.ok(!passes('0151') && !passes('0425'), 'Mew, Drifloon');
+  assert.ok(!passes('0018', { isTold: true }));
+  assert.ok(!passes('0018', { stagger: 20 }));
+  assert.ok(!passes('0018', { each: (f) => (f.opp.x += 200) }));
+});
+
 test('with a shot on its way to it, it hardly climbs or sinks; one who strikes at it by hand finds it at its cruise height', () => {
   const aimedAt = (cat) => {
     const f = flier('0373');
@@ -734,18 +774,19 @@ test('Minior drops to the ground as it means to flee, lies there a moment, rises
   assert.ok(!flee(true).includes(0));
 });
 
-test('Sigilyph goes round its foe the same way about, whichever way the engine would have it', () => {
-  const f = flier('0561', { bodyH: 40 });
-  const about = [];
-  for (let i = 0; i < 900; i++) {
-    const { x, y } = f;
-    fly(f, 1, () => {}, i % 200 < 100 ? WALKS : -WALKS);
-    about.push(turnTo(Math.atan2(y - f.opp.y, x - f.opp.x), Math.atan2(f.y - f.opp.y, f.x - f.opp.x)));
+test('Sigilyph, Ninjask, Yanmega and Escavalier go round their foe the same way about, whichever way the engine would have it', () => {
+  for (const dex of ['0561', '0291', '0469', '0589']) {
+    const f = flier(dex, { bodyH: 40 });
+    const about = [];
+    for (let i = 0; i < 900; i++) {
+      const { x, y } = f;
+      fly(f, 1, () => {}, i % 200 < 100 ? WALKS : -WALKS);
+      about.push(turnTo(Math.atan2(y - f.opp.y, x - f.opp.x), Math.atan2(f.y - f.opp.y, f.x - f.opp.x)));
+    }
+    const settled = about.slice(120).filter((turn) => Math.abs(turn) > 1e-3);
+    const share = settled.filter((turn) => turn > 0).length / settled.length;
+    assert.ok(share > 0.95 || share < 0.05, `${dex}: ${share}`);
   }
-  const settled = about.slice(120).filter((turn) => Math.abs(turn) > 1e-3);
-  assert.ok(
-    settled.filter((turn) => turn > 0).length / settled.length > 0.95 || settled.filter((turn) => turn < 0).length / settled.length > 0.95,
-  );
 });
 
 test('a gust thins Gastly for a moment and swings it harder than another blow', () => {

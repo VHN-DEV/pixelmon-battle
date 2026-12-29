@@ -124,6 +124,7 @@ Chỉ làm khi Pokédex tả rõ. Không vẽ sheet mới. Khai báo theo số P
 | Flittle | Ngón chân chỉ cách đất hơn 1 cm: hạ thấp hẳn, không để ở độ cao chung |
 | Minior | Định bỏ chạy thì rơi bịch xuống đất, nằm nửa giây rồi mới nổi lên lại; nhiều nhất tám giây một lần, không làm khi đang bị nhắm đánh |
 | Sigilyph | Luôn bay theo một vòng cố định quanh đối thủ, chỉ rời vòng khi ra đòn |
+| Ninjask, Yanmega, Escavalier | Cũng lượn vòng quanh đối thủ, nhanh (29/12/2026; trước đó phóng từng đoạn như các con ong khác) |
 
 ## 6. Loài từng xếp sai
 

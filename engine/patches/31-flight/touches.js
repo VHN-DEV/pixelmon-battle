@@ -16,7 +16,7 @@ var PB_TOUCHES = {
   227: { pace: 1.7 }, // Skarmory: 190 mph, for all its armour
   375: { pace: 1.35 }, // Metang: over 60 mph
   384: { pace: 1.6 }, // Rayquaza looks like a meteor
-  589: { pace: 1.5 }, // Escavalier flies round its foe at high speed
+  589: { pace: 1.5, path: pbPathOnRound }, // Escavalier flies round its foe at high speed
   641: { pace: 1.6 }, // Tornadus: 200 mph
   663: { pace: 1.75 }, // Talonflame: 310 mph
   885: { pace: 1.4 }, // Dreepy: at high speeds over the ocean
@@ -25,7 +25,8 @@ var PB_TOUCHES = {
   329: { path: pbPathInHops, height: pbHeightInHops }, // Vibrava's wings are not grown yet: short flights only
   279: { height: pbHeightOverWater }, // Pelipper skims the waves
   338: { sheds: pbShineAsItSpins }, // Solrock
-  291: { pace: 1.5, sheds: pbBlur, blur: [225, 220, 190] }, // Ninjask, too fast for the eye
+  291: { pace: 1.5, path: pbPathOnRound, sheds: pbBlur, blur: [225, 220, 190] }, // Ninjask, too fast for the eye
+  469: { path: pbPathOnRound }, // Yanmega, a dragonfly on the hunt
   785: { pace: 1.65, sheds: pbBlur, blur: [255, 225, 90] }, // Tapu Koko
   488: { sheds: pbVeilOff }, // Cresselia
   637: { sheds: pbScalesOff }, // Volcarona

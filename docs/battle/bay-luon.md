@@ -88,11 +88,21 @@ Engine gốc cho bay và đi **cùng một tốc độ**. Con số "nhanh hơn 2
 
 ### Vệt gió ở đầu cánh
 
-Con bay nhanh gấp 1,5 lần đi bộ trở lên (Pidgeot, Talonflame, Dragonite, Skarmory, Crobat, Latias, Latios và các con phản lực) để lại vệt gió trắng sau đầu cánh khi bay hết tốc lực; con có cánh nào bổ nhào cũng có (`PB_STREAMS`, patch 31).
+Con bay nhanh gấp 1,5 lần đi bộ trở lên (Pidgeot, Talonflame, Dragonite, Skarmory, Crobat, Latias, Latios và các con phản lực) để lại vệt gió trắng sau đầu cánh khi bay hết tốc lực; con có cánh nào bổ nhào hoặc lướt qua đối thủ cũng có (`PB_STREAMS`, patch 31).
 
 - **Đầu cánh** tìm từ chính pixel của khung hình đang vẽ (`pbTipsOn`): điểm xa nhất hai bên ở nửa trên thân; nhìn ngang thì chỉ thấy một cánh. Không lấy điểm sát đầu, vì đó là mào.
 - **Vệt** là một hình vẽ liền, nằm sau thân, tan trong gần nửa giây. Không dùng hạt rời: 2.5D rải hạt ra quanh thân nên vệt bị đứt.
 - Con có vệt mờ riêng (Ninjask, Tapu Koko) thì không có vệt gió.
+
+### Bổ nhào ra đòn tay rồi lướt qua
+
+Chim và rồng có cánh, chim thần, loài phản lực, dơi, loài lướt êm (`passes` trong `PB_FLYING`) tới lượt ra đòn tay thì lao nhanh xuống (20 nhịp trước đó), đánh xong **lướt qua đối thủ và vút lên**, rồi mới vòng lại (`PB_PASS`, patch 31). Loài lơ lửng (Mew, hồn ma, bóng bay) và loài nặng thì không.
+
+- **Lướt qua bên phải của mình**, lệch khoảng 25 độ: hai con chim lao vào nhau sẽ lướt qua nhau ở hai bên. Qua đối thủ 70 px thì hết, nhiều nhất một giây.
+- **Phải xuống thấp trước khi vào chiêu:** có chiêu tự nâng con đánh lên rồi mới lao xuống; vào chiêu từ trên cao thì nó lướt qua đầu đối thủ mà không trúng.
+- Nhiều chiêu tự đẩy con đánh bật lùi khoảng 100 px; nó vẫn lướt qua từ chỗ đó.
+- **Không lướt** khi: đang bị trúng đòn hoặc bị đánh rơi, đối thủ đang choáng (nó đánh tiếp), người chơi đang tự lái. Trong lúc lướt vẫn né và đỡ được, nhưng không ra đòn.
+- Ninjask, Yanmega, Escavalier thì lượn vòng nhanh quanh đối thủ, luôn cùng một chiều (`pbPathOnRound`).
 
 ### Vỗ cánh rồi lướt
 
