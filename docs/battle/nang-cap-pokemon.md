@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile và Absol (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol và Corviknight (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -167,6 +167,7 @@ Mẫu: `engine/patches/54-mewtwo-moves/`, `55-talonflame-moves/` và `56-pikachu
 | `pbLsPlay`, `pbLsHold` | patch 21 `prelude.js` | Chạy một tư thế theo khung, hoặc giữ một khung |
 | `pbLsCarry`, `pbLsLift` | patch 21 | Nhấc đối thủ lên |
 | `pbLsSplash` | patch 21 | Nước bắn tung |
+| `pbMwFlashCannon` (`look`), `pbAbAirSlash` (`look`), `pbLsHurricane` (`holds`) | patch 71, 86, 70 | Flash Cannon, Air Slash, Hurricane bằng hình, màu và tư thế của loài khác; mẫu là `PB_CK_CANNON`, `PB_CK_SLASHES` (patch 87) |
 
 Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co được với tia khác, quả cầu cần `projectile: true`. Chiêu trạng thái cần hàm `utility` cho máy biết khi nào đáng dùng.
 
@@ -248,6 +249,9 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Hiệu ứng trắng không thấy đâu trong ảnh so chiêu | Sân đầu tiên của `so-chieu.js` là sân tuyết. Chụp thêm ở sân cỏ, và cho mảnh trắng một viền màu một điểm ảnh (`rimmed` trong `absol-smash-fx.js`) |
 | Dấu vết của cú đánh bị chớp sáng lúc trúng đòn che mất | `fx: 'spark'` chớp rất to. Dùng `fx: 'normal'`, phóng to dấu vết và cho nó sống lâu hơn cú chớp (Slash của Absol) |
 | Chiêu dùng lại `pbTfThrowBlades` chí mạng nhiều hơn chiêu gốc | Hàm đó mặc định `highCrit: true` vì viết cho Razor Wind. Chiêu khác ghi `highCrit: false` trong `blow` (Air Slash của Absol) |
+| Loài bay làm tư thế đứng dưới đất mà chân treo lơ lửng | Con đang bay giữ độ cao cả lúc ra đòn. Đặt `f.hoverTarget = -1` suốt tư thế đó để nó đáp xuống (`pbCkAlights`, danh sách `PB_CK_STANDS` ở patch 87); engine tự cho nó bay lại khi xong đòn |
+| Tia ở 2.5D bắn ra từ giữa thân, không phải ở mỏ hay miệng | Có từ trước, gặp ở mọi loài: thẻ phẳng của 2.5D không có điểm đầu, `kit.head` trong `src/view3d/moves/kit.js` chỉ ước lượng theo bán kính. Chưa sửa; thấy rõ nhất ở loài đầu vươn xa như Corviknight |
+| Test so sát thương báo Air Slash "0" ở lần xui nhất | Bản hai lưỡi của engine có lúc trượt hẳn. Bỏ qua phép so đó (`MISSES` trong test của Absol và Corviknight) |
 
 **Hàng của sheet Talonflame không dùng.** Intro và các quả Poké Ball, Damage, Lose, Crouch, Jump, Walk, Stand (engine và PMD đã có), khung lục giác xanh của Protect (engine tự vẽ), đĩa tròn của Defog (patch tự vẽ), các hàng vẽ lặp lại, hình Fletchling và chim khác, tranh cỡ lớn.
 
@@ -268,6 +272,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Mawile không dùng.** Stand, Walk, bốn khung đầu của Damage (engine và PMD đã có), Intro và các quả Poké Ball, vết cắn trắng (engine tự vẽ dấu va chạm), luồng lửa (vẽ nhọn và cứng, trong khi lửa phải mềm: Flamethrower giữ của engine), vệt quét đỏ (chỉ có một khung), các hàng tám hướng ở góc phải (là chính hình PMD), khung Mega duy nhất ở Final Smash (Mega Mawile dùng tấm riêng của nó: có đủ năm hiệu ứng, không diễn tư thế của sheet), hình nhỏ và các bản đổi màu ở góc dưới phải, tranh cỡ lớn. Gió vẽ màu tím thì đổi sang hồng tiên, Flash Cannon vẽ xanh ngọc thì đổi sang bạc theo anime. Iron Head, Crunch, Fire Fang, Sucker Punch và Swords Dance giữ nguyên, vì web đã vẽ chúng cho chính cặp hàm của Mawile.
 
 **Hàng của sheet Absol không dùng.** Stand, Walk, Lose, phần lớn Damage (engine và PMD đã có), Intro và các quả Poké Ball, khung lục giác của Protect (engine tự vẽ), luồng lửa (vẽ nhọn và cứng: Flamethrower giữ của engine), gió xám (cùng hình với gió băng), tia lửa trắng và đỏ, bụi chạy (engine đã có bụi), hàng phi nước đại vẽ theo nét khác, bóng xanh, hình nhỏ đổi màu, tranh cỡ lớn, hình đối thủ. Mega Absol chỉ có một khung ngồi nên dùng tấm riêng của nó, chỉ lấy tư thế thắng trận. 26 khung Mega Absol Z cũng không dùng, vì game đã có tấm riêng chi tiết hơn. Lưỡi cong hồng của Psycho Cut đổi sang xanh da trời cho Air Slash. Night Slash, Psycho Cut, Sucker Punch, Megahorn và Razor Wind giữ nguyên, vì web đã vẽ chúng cho chính Absol.
+
+**Hàng của sheet Corviknight không dùng.** Stand, Walk, các khung quay người cỡ nhỏ (engine và PMD đã có), Intro và các quả Poké Ball, viên tinh thể xanh của khiên (engine tự vẽ khiên), các hàng giống hệt nhau vẽ lại ở bên phải, biểu tượng, hình đối thủ. Lốc xoáy, vòng gió, cú xoay và các lưỡi gió giống từng điểm ảnh với sheet Talonflame: dùng thẳng atlas `talonflame-smash`. Flash Cannon để trắng ánh xanh nhạt, Steel Beam đổi sang trắng tím theo anime, vì sheet vẽ cả hai cùng màu xanh ngọc. Steel Beam là chiêu engine đã có (Registeel), thêm vào danh sách chiêu dựng đội của Corviknight và tốn nửa máu như trong game.
 
 **Hàng của sheet Blastoise không dùng.** Các quả Poké Ball, một phần Intro và Damage, Lose, Stand, Crouch, Walk (engine và PMD đã có), các hàng vẽ lặp lại ở bên phải, hai hình vẽ theo kiểu cũ, các bộ phận để rời, thân tô màu khác, tranh cỡ lớn, các tia nước xiên (là tia nằm ngang xoay đi) và quả bong bóng có Greninja bên trong. Surf giữ nguyên của engine, vì hình đó vốn vẽ cho Blastoise.
 
