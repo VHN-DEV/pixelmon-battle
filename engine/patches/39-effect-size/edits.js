@@ -14,6 +14,8 @@ module.exports = [
   { find: 'let s=this.action.next();e.actor=pbFlameNow=null', replace: 'let s=pbActInSpace(this);e.actor=pbFlameNow=null' },
   { find: 'this.z+=this.vz*e,this.vz-=.3*e', replace: 'this.z+=this.vz*e,this.vz-=pbGravityOf(this)*e' },
   { find: 'rgb:e,life:s,t:0,...t})}update(){', replace: 'rgb:e,life:s,t:0,...t}),pbTrailInArena(this)}update(){' },
+  // the damage number is put beside who is hit after the hit is over: a text is the arena's
+  { find: '(g.x=c,g.y=d,g.total=f,', replace: '(g.x=c*pbSpace,g.y=d*pbSpace,g.total=f,' },
   // a status it gives is the target's, at its own size
   { find: 'function bs(a,e,s,t={}){if(', replace: 'function bs(a,e,s,t={}){if(pbSpace!==1)return pbInSpace(a,1,()=>bs(a,e,s,t));if(' },
 ];

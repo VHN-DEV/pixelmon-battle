@@ -149,6 +149,19 @@ test('what a move makes comes out in arena lengths, and what it does to its foe 
   assert.deepEqual([made.hits[0][1], made.hits[1].slice(2)], [233.7, [20, 40, 'MISS']]);
 });
 
+test('the damage number a hit puts beside its foe stands there in the arena, whatever the space of the move', () => {
+  const bundle = read('engine/pb-ranked/engine.bundle.js'),
+    from = bundle.indexOf('function l0(a,e,s,t,n={}){ls(a)');
+  let code = bundle.slice(from, bundle.indexOf('function Xle(', from));
+  for (const { find, replace } of require(path.join(ROOT, 'engine/patches/39-effect-size/edits.js')))
+    code = code.replace(find, () => replace);
+  const strike = vm.runInNewContext(`const pbSpace = 2, ls = () => {}, Xle = ls; ${code}; l0`),
+    texts = [],
+    battle = { texts, lights: [], fx: { list: [] }, hit: () => texts.push({ x: 200, y: 60, style: { kind: 'dmg' } }) };
+  strike(battle, { x: 0, side: 0, lastUsed: {} }, { x: 100, y: 50, z: 0, radius: 10, bodyH: 20 }, { name: 'Thunderbolt' });
+  assert.deepEqual([texts[0].x, texts[0].y], [2 * (100 + 7 + 12), 2 * (50 - 15 - 6)]);
+});
+
 test('a beam that is over is measured in the space like the others while its picture fades (patch 85)', () => {
   const { battle } = battleOf(),
     [firing, over] = [240, 300].map((x0) => ({ x0, y0: 90, len: 60 }));
