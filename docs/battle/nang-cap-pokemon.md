@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir và Typhlosion (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion và Zoroark (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -285,6 +285,16 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Gardevoir không dùng.** Stand, Crouch, Walk (engine và PMD đã có), Intro và các quả Poké Ball, bóng trắng của B + lên lúc ở trên không và bóng nằm (đã có bóng trắng đứng cho cú dịch chuyển), các hàng giống nhau (túm, Smash, Tilt lật ngược, thân của Tilt lên, các bản vẽ lại ở bên phải), Mega Stone và bóng của Mega (engine có cảnh Mega riêng), nắm đấm xanh dương vẽ dính vào tay (bóc ra, engine vẽ nắm đấm theo màu lửa, băng, điện), Ralts và Kirlia ở Win, hình đối thủ, tranh cỡ lớn. Final Smash của sheet vẽ Mega Gardevoir, nên năm tư thế ở đó thành của Mega. Moonblast, Psyshock và Future Sight web đã vẽ riêng cho Gardevoir, nhưng vẽ lại, vì hai chiêu đầu có ngay trên sheet và hố đen của sheet hợp với chiêu thứ ba; Mystical Fire giữ nguyên, chỉ đổi tư thế.
 
 **Hàng của sheet Typhlosion và Typhlosion Hisui không dùng.** Stand, Crouch, Walk, Sleep và bảng PMD năm hướng (engine và PMD đã có), Intro, các quả Poké Ball và bóng trắng, khung chuyển của Taunt (chỉ lấy lúc cổ tắt lửa, làm dáng kiệt sức của Overheat và Blast Burn), các hàng vẽ lặp lại, các quả cầu và bản đổi màu khác, hình đùa với huấn luyện viên, tranh cỡ lớn. Hai sheet là một bộ hình tô hai bộ màu, nên lửa cắt một lần từ sheet thường; ma trơi, quả cầu bóng tối và vòng lửa tím cắt từ sheet Hisui. Quả cầu lửa xoắn và luồng lửa đặc không hợp với chiêu nào nó đang có, nên thành hai chiêu mới Incinerate và Inferno. Fire Blast giữ hình chữ 大 của anime, không lấy quả cầu lửa.
+
+**Hàng của sheet Zoroark không dùng.** Stand, phần lớn Crouch (engine và PMD đã có), Intro và các quả Poké Ball, các bản đổi màu lúc trúng đòn, hình mẫu Lucario, cú đá ngược soi gương, các hàng vẽ lặp lại (Tilt, Taunt 1, Final Smash), vệt mờ chéo và dọc (xoay vệt mờ nằm ngang bằng `tilt`), khung quay trái, Zorua đi một mình (đã có ở Win và cú cắn thò ra từ bờm), khung nước bắn thứ ba, nửa thân, tranh cỡ lớn, ảnh mẫu Night Daze và Night Slash. Night Daze web đã vẽ riêng cho Zoroark theo phim: giữ nguyên, chỉ đổi tư thế và thêm vòm đêm. Final Smash của sheet là Fury Swipes, engine chưa có, nên thành chiêu mới. Zoroark vốn không mang Thunderbolt và Substitute trong danh sách chiêu dựng đội dù học được: thêm vào, vì sheet vẽ Raikou phóng điện và con búp bê. Sheet "in progress" (dfjoi1x) chỉ có những khung sheet này cũng có.
+
+**Zoroark cải trang (Illusion) thì không có tư thế của sheet.** Trong trận dựng đội nó mang hình, tên và hệ của con cuối đội cho tới khi trúng đòn, nhưng `f.spec.dex` vẫn là `0571`, nên `PB_OWN_LOOKS` và `PB_BASIC_ATTACKS` vẫn tìm thấy nó. Mỗi hình vẽ riêng vì thế đi qua `pbZrOpenly`: đang cải trang thì diễn đúng như engine, để không lộ. Muốn chụp chiêu của chính nó trong trận thật thì phải đánh trúng nó trước; `so-chieu.js` dựng đội một con nên không gặp.
+
+**Biến thành con khác giữa chiêu là một tư thế, không đổi sprite.** `RaikouForm`, `EnteiForm`… nằm trong bộ tư thế của Zoroark, nên cỡ thân, chỗ trúng đòn và lúc bị cắt ngang vẫn là của nó. `pbZrTurns` thêm ánh hồng tím quanh thân trong những khung còn là bóng sáng.
+
+**Xoay hình thì giữ nguyên `f.ang`.** `f.face()` đổi cả hướng nhìn lẫn `f.ang` mà chiêu của engine còn dùng để đi tiếp. Vệt mờ chỉ vẽ nằm ngang, nên `pbZrBlurs` quay mặt sang trái hoặc phải, trả lại `f.ang`, rồi mới nghiêng bằng `f.tilt`.
+
+**Counter đứng thế bằng hình của engine cho tới khi trúng đòn.** Engine giữ nguyên chiêu trong lúc chờ, nên bảng diễn chỉ chạy từ lúc đó.
 
 **Dáng cuộn tròn dùng hình nhìn ngang cho cả tám hướng.** Cuộn tròn thì nhìn từ phía nào cũng như nhau, còn Tumble của PMD ở hướng quay mặt ra là một con nằm ngửa (Rollout, Gyro Ball trông như bị ngã).
 

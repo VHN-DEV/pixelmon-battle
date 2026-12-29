@@ -691,4 +691,10 @@ module.exports = [
     prelude: ['prelude.js', 'drawing.js', 'looks.js', 'creation.js', 'tao.js', 'kalos.js', 'alola.js', 'galar.js', 'paldea.js', 'mythical.js', 'unova.js'].map((file) => fileOf('92-legends-aura', file)),
     edits: require('./92-legends-aura/edits'),
   },
+  {
+    name: '93-zoroark-moves',
+    summary: "Zoroark's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Night Slash, Shadow Claw, Dark Pulse, Night Daze, ...), its illusions among them: it turns into Entei for Flamethrower, Raikou for Thunderbolt and Suicune for Rain Dance, and leaves a doll in its place in Counter and Substitute; Fury Swipes, which it lacked; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'night-looks.js', 'illusion-looks.js', 'acted-looks.js', 'new-moves.js', 'basic-attacks.js'].map((file) => fileOf('93-zoroark-moves', file)),
+    edits: require('./93-zoroark-moves/edits'),
+  },
 ];

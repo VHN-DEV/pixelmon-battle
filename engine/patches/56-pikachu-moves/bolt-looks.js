@@ -3,7 +3,8 @@
 
 /* ----------------------------------------------------------------------------------------------------------- Thunderbolt */
 
-/** What of Thunderbolt is Pikachu's (Gardevoir's: patch 89): its poses, for tick i of the `ticks` of gathering, of firing and of what comes after. */
+/** What of Thunderbolt is Pikachu's (Gardevoir's: patch 89, Zoroark's: patch 93): its poses, for tick i of the `ticks` of gathering, of firing
+ *  and of what comes after; and, if not before its chest, where the bolt starts (`from`). */
 const PB_PK_THRUST = {
   gathers: (user, i, ticks) => pbMtHold(user, 'SparkThrust', i > ticks - 8 ? 4 : i % 12 < 6 ? 2 : 3),
   fires: (user, i) => pbMtHold(user, 'SparkThrust', i < 3 ? 5 : i < 6 ? 6 : 7 + (Math.floor(i / 4) % 2)),
@@ -21,8 +22,8 @@ function* pbPkThunderbolt(b, user, target, move, { glow }, look = PB_PK_THRUST) 
       pbPkDrawCharge(ctx, user, t, charge.power, glow);
       if (!bolt.on) return;
       // one thick bolt, threads of it straying from its way, and the target alight at its end
-      const from = pbTfMiddle(user), end = { x: pbLmLerp(from.x, bolt.end.x, bolt.reach), y: pbLmLerp(from.y, bolt.end.y, bolt.reach) };
-      from.x += Math.cos(user.ang) * user.bodyH * 0.3;
+      const from = { ...(look.from || pbTfMiddle)(user) }, end = { x: pbLmLerp(from.x, bolt.end.x, bolt.reach), y: pbLmLerp(from.y, bolt.end.y, bolt.reach) };
+      if (!look.from) from.x += Math.cos(user.ang) * user.bodyH * 0.3;
       pbMtDrawBolt(ctx, from, end, t, k, 1, true, PB_PK_THREAD);
       pbPkDrawBolt(ctx, from, end, t, k * (1.2 + 0.3 * (Math.floor(t / 3) % 2)));
       if (bolt.reach < 1) return;
