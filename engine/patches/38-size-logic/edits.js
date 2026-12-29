@@ -81,6 +81,11 @@ module.exports = [
     replace: 'p={...n,power:n.power*tr1(s)},g=Math.max(175*l,n.range[1]+PB_SHOT_SPARE);',
   },
   {
+    // Breloom's Bullet Seed: a seed flies as far as its range too, and a big user's, 20 px a step, does not jump over a small foe
+    find: 'X(k.x,k.y,v.x,v.y)<s.radius*.7+3;(w||k.trav>200*n)&&',
+    replace: 'X(k.x,k.y,v.x,v.y)<Math.max(s.radius*.7+3,k.v*.6);(w||k.trav>Math.max(200*n,l.range[1]+PB_SHOT_SPARE))&&',
+  },
+  {
     find: 'k1=(a,e,s)=>Math.hypot(e.x-a.x,e.y-a.y)<s+Math.max(0,a.radius+e.radius-25)',
     replace: 'k1=(a,e,s)=>Math.hypot(e.x-a.x,e.y-a.y)<pbTouch(a,e,s)',
   },
@@ -109,5 +114,16 @@ module.exports = [
   {
     find: 'R<1&&(t={...t,kb:(t.kb??1)*R',
     replace: 'R!==1&&(t={...t,kb:(t.kb??1)*R',
+  },
+  // ---- balls that burst at the edge of the foe's body: what they strike is as large as that body
+  {
+    // Fire Blast (Moltres's, that most fire Pokémon and many others use)
+    find: 'X(p.x,p.y,O(s).x,O(s).y)<32',
+    replace: 'X(p.x,p.y,O(s).x,O(s).y)<Math.max(32,s.radius+14)',
+  },
+  {
+    // Fire Blast (Arcanine's)
+    find: 'x=gt(s)&&X(y.x,y.y,g.x,g.y)<28',
+    replace: 'x=gt(s)&&X(y.x,y.y,g.x,g.y)<Math.max(28,s.radius+14)',
   },
 ];

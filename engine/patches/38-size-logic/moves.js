@@ -32,7 +32,8 @@ const pbIsShot = (move) => move?.power > 0 && PB_SHOTS.has(move.name);
 /**
  * Shots whose flight ends before that, by pool id: how far each is drawn, px of its own space (patch 39-effect-size). One used on a foe
  * further off is drawn as much larger as it takes to get there (pbScaleFrom). Beams need no entry (pbBeamLength).
- * shortcut: measured on 2026-12-29 on the shots then in the game; a new shot with a flight of its own that falls short of 180 px needs one.
+ * shortcut: measured on 2026-12-29 on the shots then in the game; a new shot with a flight of its own that falls short of 180 px, or
+ * of a giant from the end of its range, needs one.
  */
 const PB_DRAWN_TO = {
   'aegislashL:Flash Cannon': 230,
@@ -41,26 +42,34 @@ const PB_DRAWN_TO = {
   'ampharos:Thunderbolt': 155,
   'arcanineGG48:Fire Blast': 220,
   'aurorusM8:Freeze-Dry': 140,
-  'breloomNM:Bullet Seed': 155,
+  'bulbasaur:Razor Leaf': 235,
   'butterfree:Air Slash': 210,
   'butterfree:Psychic': 135,
   'charizardAG:Dragon Rage': 185,
   'claydolM8ST:Psychic': 135,
   'crobat:Air Slash': 185,
+  'dragapultL:Thunderbolt': 145,
   'dragonair:Thunderbolt': 160,
   'dragonair:Twister': 170,
   'espeon:Psychic': 160,
   'espeon:Shadow Ball': 215,
   'galladeSP:Psycho Cut': 165,
+  'gengarD:Thunderbolt': 240,
   'goodraA:Ice Beam': 190,
   'ironValiant:Psycho Cut': 165,
   'jolteonLC45:Pin Missile': 225,
   'jynx:Shadow Ball': 230,
   'ludicoloNM:Ice Beam': 235,
   'magmarAG:Fire Blast': 210,
+  'magnezoneDW1:Thunderbolt': 200,
   'malamar:Psycho Cut': 160,
+  'malamarLC45:Psycho Cut': 240,
+  'miloticM8:Scald': 270,
   'pelipperNM:Hydro Pump': 220,
   'solrock:Psychic': 135,
+  'spiritomb:Dark Pulse': 270,
+  'vanilluxeNH47:Icy Wind': 270,
+  'weezingH:Flamethrower': 225,
   'weezingH:Thunderbolt': 170,
 };
 
