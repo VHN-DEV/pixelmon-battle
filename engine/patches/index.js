@@ -638,8 +638,8 @@ module.exports = [
   },
   {
     name: '84-rayquaza-flight',
-    summary: "Rayquaza flies stretched out, its long body waving behind its head as in the anime, and waits with its neck up and the body swaying below, where its sheets have it coiled up in a lump; up close it bites and whips its tail round.",
-    prelude: ['body.js', 'flight.js', 'mega.js', 'basic-attacks.js'].map((file) => fileOf('84-rayquaza-flight', file)),
+    summary: "Rayquaza flies stretched out, its long body waving behind its head as in the anime, and waits with its neck up and the body swaying below, where its sheets have it coiled up in a lump; up close it bites and whips its tail round. Its Twister is the one of the film: it circles in black clouds, its whiskers golden lightning, and a whirlwind comes down from them.",
+    prelude: ['body.js', 'flight.js', 'mega.js', 'basic-attacks.js', 'storm.js', 'twister.js'].map((file) => fileOf('84-rayquaza-flight', file)),
     edits: require('./84-rayquaza-flight/edits'),
   },
   {

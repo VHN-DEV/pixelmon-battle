@@ -44,9 +44,10 @@ PB_RQ_NORMAL.along = pbRqAlong(PB_RQ_NORMAL.points, PB_RQ_NORMAL.ways);
  * @param {number} phase  of the wave, radians
  * @param {number} waves  how high the waves go: 1 as they are, 0 none
  * @param {{ ways: object[], along: object[] }} form  whose body it is
+ * @param {number} flat  how a px along the ground shows down the picture, where not as in PB_RQ_VIEW
  */
-function pbRqCurve(x, y, headingAt, flyingAt, phase, waves = 1, form = PB_RQ_NORMAL) {
-  const curve = [], { flat, up } = PB_RQ_VIEW;
+function pbRqCurve(x, y, headingAt, flyingAt, phase, waves = 1, form = PB_RQ_NORMAL, flat = PB_RQ_VIEW.flat) {
+  const curve = [], { up } = PB_RQ_VIEW;
   let gx = 0, gy = 0, gz = 0; // on the ground, and above it
   for (const { s, ways } of form.along) {
     const m = flyingAt(s), wave = (2 * Math.PI * s) / pbRqMix(form.ways, 'wave', m) - phase;
@@ -182,22 +183,39 @@ function pbRqWhips(f, now, looks) {
 /** Whether a battle draws it live now (a move that shows it in frames of its own hands over from and to that: Dragon Ascent). */
 const pbRqIsLive = (f) => !!f.pbRq && !!f.sp.anims.Front && pbRqRow(f) !== null;
 
+/**
+ * A tick of a flight a move takes it on (f.pbRqTrack: how flat its round is seen): its body lies along the way it has come, however fast.
+ * now.owed: how far it is past the last of what it remembers, in steps of that.
+ */
+function pbRqFollows(f, now) {
+  const k = f.sx * f.scale, dx = (f.x - now.x) / k, dy = (f.y - f.z - now.y + now.z) / (k * now.flat), [was] = now.past[0];
+  now.owed += Math.hypot(dx, dy) / PB_RQ_RUNS;
+  const heading = was + pbRqTurn(was, Math.atan2(dy, dx)), steps = Math.floor(now.owed);
+  for (let i = 1; i <= steps; i++) now.past.unshift([was + ((heading - was) * i) / steps, 1]);
+  now.owed -= steps;
+  now.breath += (1 - now.breath) * 0.2; // (its collar is where it is, not ahead of there)
+  now.calm += (1 - now.calm) * 0.2;
+}
+
 /** Once a tick: what the head does now, before what it did, which the body behind it follows. A move may lead its head: f.pbRqLed, radians, for a tick. */
 function pbRqStep(f) {
   if (!f.sp.anims.Front || f.frozen > 0) return;
   if (f.hidden || f.skyHide || f.alpha <= 0) return void (f.pbRq = null); // (it comes back into sight stretched out the way it then looks)
   for (const [pose, [from, durations]] of Object.entries(PB_RQ_POSES)) f.sp.anims[pose] ||= { ...f.sp.anims[from], durations, total: durations.reduce((sum, ticks) => sum + ticks) };
   f.spec.drawAs ||= pbRqShown;
-  const isLed = f.pbRqLed !== undefined, looks = f.pbRqLed ?? f.ang;
-  f.pbRqLed = undefined;
+  const isLed = f.pbRqLed !== undefined, looks = f.pbRqLed ?? f.ang, track = f.pbRqTrack;
+  f.pbRqLed = f.pbRqTrack = undefined;
   const { tick } = f.b, row = pbRqRow(f), isTurning = row !== null && row !== f.dir;
   let now = f.pbRq;
-  if (!now || tick - now.tick > 20) now = f.pbRq = { phase: tick * 0.06 + f.side * 2, past: Array(PB_RQ_REMEMBERS).fill([looks, +(isLed || PB_RQ_STRETCHED.has(f.anim))]), x: f.x, y: f.y, speed: 0, breath: 0, calm: +isLed, glow: 0, flow: 0, lunge: 0, leap: 0 }; // (new, or out of sight for a while)
+  if (!now || tick - now.tick > 20) now = f.pbRq = { phase: tick * 0.06 + f.side * 2, past: Array(PB_RQ_REMEMBERS).fill([looks, +(isLed || PB_RQ_STRETCHED.has(f.anim))]), x: f.x, y: f.y, z: f.z, flat: PB_RQ_VIEW.flat, owed: 0, speed: 0, breath: 0, calm: +isLed, glow: 0, flow: 0, lunge: 0, leap: 0 }; // (new, or out of sight for a while)
   now.speed += (Math.min(6, Math.hypot(f.x - now.x, f.y - now.y)) - now.speed) * 0.2; // (at most 6: a blink elsewhere is no flight)
-  now.x = f.x, now.y = f.y;
+  now.flat += ((track || PB_RQ_VIEW.flat) - now.flat) * 0.1;
+  if (track) pbRqFollows(f, now);
+  else now.owed = Math.max(0, now.owed - 0.1);
+  now.x = f.x, now.y = f.y, now.z = f.z;
   now.flies = now.speed > (now.flies ? PB_RQ_MOVES.until : PB_RQ_MOVES.from);
   now.isOpen = f.anim === 'Shoot' && Math.abs(pbRqFrame(f) - 5.5) < 4; // the breath itself: frames 2 to 9
-  now.breath += (now.isOpen - now.breath) * 0.15;
+  if (!track) now.breath += (now.isOpen - now.breath) * 0.15;
   const frame = pbRqFrame(f), meets = PB_RQ_MEETS[f.anim], blow = PB_RQ_BLOWS[f.anim]?.[frame] || 0;
   const leap = frame >= meets?.from && frame <= meets.to ? pbRqMeets(f, meets) : PB_RQ_LEAPS[f.anim]?.[frame] || 0;
   now.isShut = frame >= PB_RQ_BITES[f.anim];
@@ -210,7 +228,7 @@ function pbRqStep(f) {
   now.tick = tick;
   now.phase += (2 * Math.PI) / pbRqMix(pbRqForm(f).ways, 'ticks', m);
   const turned = isTurning ? turn : Math.max(-0.2, Math.min(0.2, turn * 0.25));
-  for (const part of isLed ? [0.5, 1] : [1]) now.past.unshift([heading + turned * part, m]); // (led, it shoots off: the body follows twice as fast)
+  for (const part of track ? [] : isLed ? [0.5, 1] : [1]) now.past.unshift([heading + turned * part, m]); // (led, it shoots off: the body follows twice as fast)
   now.past.length = PB_RQ_REMEMBERS;
   if (f.anim === 'TailWhip') pbRqWhips(f, now, looks);
   // The front turns only once it looks well past the middle between two rows: shaken there, as beams push at each other, it would jump to
@@ -220,8 +238,8 @@ function pbRqStep(f) {
 }
 
 /** What the head did when that reached the body s px behind the collar: [heading, flying]. */
-function pbRqPast({ past }, s) {
-  const at = Math.max(0, s) / PB_RQ_RUNS, i = Math.floor(at), [a, b] = [past[i], past[i + 1]];
+function pbRqPast({ past, owed }, s) {
+  const at = Math.max(0, s / PB_RQ_RUNS - owed), i = Math.floor(at), [a, b] = [past[i], past[i + 1]];
   return [a[0] + (b[0] - a[0]) * (at - i), a[1] + (b[1] - a[1]) * (at - i)];
 }
 const pbRqWaves = (calm) => 1 - 0.85 * calm; // how high they go
@@ -279,7 +297,7 @@ function pbRqRender(f, now, row) {
   const R = PB_RQ_ROOM, { room, image, colours } = (pbRqWork ||= (() => { const image = new ImageData(PB_RQ_ROOM, PB_RQ_ROOM); return { room: pbRqRoom(PB_RQ_ROOM, PB_RQ_ROOM), image, colours: new Uint32Array(image.data.buffer) }; })());
   const form = pbRqForm(f), { fronts, palette } = pbRqFronts(f.sp.anims.Front), { frame, cx, cy, place, thrown } = pbRqFrontNow(f, row), collar = now.past[0][0] + pbRqTurn(now.past[0][0], pbRqRowHeading(row));
   const headingAt = (s) => collar + (pbRqPast(now, s)[0] - collar) * pbRqEase(s, -4, 16), flyingAt = (s) => pbRqPast(now, s)[1], waves = pbRqWaves(now.calm);
-  const curve = pbRqCurve(R / 2 + cx, R / 2 + cy, headingAt, flyingAt, now.phase, waves, form);
+  const curve = pbRqCurve(R / 2 + cx, R / 2 + cy, headingAt, flyingAt, now.phase, waves, form, now.flat);
   // (a blow throws the head: the body behind gives way to it less and less, the tail stays where it is)
   curve.forEach((p, i) => {
     const stays = pbRqEase(i * PB_RQ_STEP, 0, PB_RQ_LUNGE.body);
