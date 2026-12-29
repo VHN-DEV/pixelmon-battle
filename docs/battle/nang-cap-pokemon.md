@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight và Gardevoir (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir và Typhlosion (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -8,7 +8,7 @@ Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa v�
 
 1. **Một bản duy nhất, không tách skin.** Skin riêng chỉ có một hướng nhìn và trông kém cân đối hơn hình PMD.
 2. **Thân PMD giữ cho lúc đứng, đi, bay.** Tư thế của sheet chỉ dùng cho đòn đánh thường và chiêu.
-3. **Hiệu ứng của sheet thành hiệu ứng riêng cho chiêu con đó đang có** (chốt ngày 2026-12-23, lúc làm Mewtwo). Con khác dùng chiêu đó vẫn thấy hiệu ứng cũ. Chỉ thêm **chiêu mới** khi hình trong sheet không hợp với chiêu nào nó đang có, và game có chiêu đúng như vậy. Lugia làm trước quy tắc này nên có 16 chiêu mới (patch 21); ngày 2026-12-24 thêm hiệu ứng riêng cho sáu chiêu cũ không hợp với nó (patch 70: Dragon Rush, Brave Bird, Thunder Wave, Water Pulse, Hurricane, Reflect), các chiêu cũ còn lại giữ nguyên.
+3. **Hiệu ứng của sheet thành hiệu ứng riêng cho chiêu con đó đang có** (chốt ngày 2026-12-23, lúc làm Mewtwo). Con khác dùng chiêu đó vẫn thấy hiệu ứng cũ. Hình nào trong sheet không hợp với chiêu nào nó đang có thì **tạo chiêu mới** cho hình đó, miễn là hợp với anime Pokémon (người dùng chốt lại ngày 2026-12-29; trước đó đòi con đó phải học được chiêu ấy, nên vài hình bị bỏ phí). Lugia làm trước quy tắc này nên có 16 chiêu mới (patch 21); ngày 2026-12-24 thêm hiệu ứng riêng cho sáu chiêu cũ không hợp với nó (patch 70: Dragon Rush, Brave Bird, Thunder Wave, Water Pulse, Hurricane, Reflect), các chiêu cũ còn lại giữ nguyên.
 4. **Dùng hết sheet.** Mỗi hàng của sheet phải có chỗ dùng, hoặc có lý do bỏ ghi ở mục 8.
 5. **Chiêu mới chỉ thêm cho chế độ dựng đội**, không thêm vào Adventure.
 6. **Skin cùng dáng (Shadow, shiny…) được đổi màu theo**, không cắt lại. Skin có sheet riêng (Shadow Mewtwo) thì cắt từ sheet đó, nhưng vẫn là skin.
@@ -283,6 +283,16 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hàng của sheet Corviknight không dùng.** Stand, Walk, các khung quay người cỡ nhỏ (engine và PMD đã có), Intro và các quả Poké Ball, viên tinh thể xanh của khiên (engine tự vẽ khiên), các hàng giống hệt nhau vẽ lại ở bên phải, biểu tượng, hình đối thủ. Lốc xoáy, vòng gió, cú xoay và các lưỡi gió giống từng điểm ảnh với sheet Talonflame: dùng thẳng atlas `talonflame-smash`. Flash Cannon để trắng ánh xanh nhạt, Steel Beam đổi sang trắng tím theo anime, vì sheet vẽ cả hai cùng màu xanh ngọc. Steel Beam là chiêu engine đã có (Registeel), thêm vào danh sách chiêu dựng đội của Corviknight và tốn nửa máu như trong game.
 
 **Hàng của sheet Gardevoir không dùng.** Stand, Crouch, Walk (engine và PMD đã có), Intro và các quả Poké Ball, bóng trắng của B + lên lúc ở trên không và bóng nằm (đã có bóng trắng đứng cho cú dịch chuyển), các hàng giống nhau (túm, Smash, Tilt lật ngược, thân của Tilt lên, các bản vẽ lại ở bên phải), Mega Stone và bóng của Mega (engine có cảnh Mega riêng), nắm đấm xanh dương vẽ dính vào tay (bóc ra, engine vẽ nắm đấm theo màu lửa, băng, điện), Ralts và Kirlia ở Win, hình đối thủ, tranh cỡ lớn. Final Smash của sheet vẽ Mega Gardevoir, nên năm tư thế ở đó thành của Mega. Moonblast, Psyshock và Future Sight web đã vẽ riêng cho Gardevoir, nhưng vẽ lại, vì hai chiêu đầu có ngay trên sheet và hố đen của sheet hợp với chiêu thứ ba; Mystical Fire giữ nguyên, chỉ đổi tư thế.
+
+**Hàng của sheet Typhlosion và Typhlosion Hisui không dùng.** Stand, Crouch, Walk, Sleep và bảng PMD năm hướng (engine và PMD đã có), Intro, các quả Poké Ball và bóng trắng, khung chuyển của Taunt (chỉ lấy lúc cổ tắt lửa, làm dáng kiệt sức của Overheat và Blast Burn), các hàng vẽ lặp lại, các quả cầu và bản đổi màu khác, hình đùa với huấn luyện viên, tranh cỡ lớn. Hai sheet là một bộ hình tô hai bộ màu, nên lửa cắt một lần từ sheet thường; ma trơi, quả cầu bóng tối và vòng lửa tím cắt từ sheet Hisui. Quả cầu lửa xoắn và luồng lửa đặc không hợp với chiêu nào nó đang có, nên thành hai chiêu mới Incinerate và Inferno. Fire Blast giữ hình chữ 大 của anime, không lấy quả cầu lửa.
+
+**Dáng cuộn tròn dùng hình nhìn ngang cho cả tám hướng.** Cuộn tròn thì nhìn từ phía nào cũng như nhau, còn Tumble của PMD ở hướng quay mặt ra là một con nằm ngửa (Rollout, Gyro Ball trông như bị ngã).
+
+**Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
+
+**Tác dụng phụ bị tính hai lần, hoặc mất.** Engine tự gây tác dụng phụ của một số chiêu (bảng `eHt`); chiêu tự gây thì phải có `rkOwnSecondary`. Cùng tên Shadow Ball nhưng bản của Typhlosion không giảm Sp. Def, bản của Hisui có: xem chiêu gốc của từng con trước khi viết chung.
+
+**Bảng diễn không được đè bảng vẽ riêng.** Nạp `acted-looks.js` sau thì gán bằng `??=`, nếu không hình vẽ riêng mất mà không báo lỗi gì (Will-O-Wisp của Hisui).
 
 **Hàng của sheet Groudon nguyên thủy và Kyogre nguyên thủy không dùng (Jhony Ryu, vẽ đúng cỡ PMD, năm hướng).** MOVIMIENTO của Groudon (Walk của PMD nhiều khung hơn), DORMIDO của cả hai (PMD đã có Sleep). Vây trắng của Kyogre shiny đổi sang hồng theo khoảng cách tới sống thân, không theo màu bên cạnh, nếu không thì mắt và cằm cũng hồng.
 

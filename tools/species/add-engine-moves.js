@@ -81,6 +81,9 @@ const MOVES = {
   playNice: ['pbCommonMoves:Play Nice', 'normal', 'status', 0, 360, 220, 'Befriends the target, lowering its Attack. Never misses, even through Protect.'],
   storedPower: ['pbCommonMoves:Stored Power', 'psychic', 'spec', 20, 180, 220, 'Attacks with stored power: 20 more for each stage its stats are raised.'],
   viseGrip: ['pbCommonMoves:Vise Grip', 'normal', 'phys', 55, 150, 120, 'Grips the target from both sides with huge pincers and squeezes.'],
+  // Typhlosion's (patch 91-typhlosion-moves)
+  incinerate: ['pbTyphlosionMoves:Incinerate', 'fire', 'spec', 60, 200, 220, 'Spits three balls of fire at the target, one after another.'],
+  inferno: ['pbTyphlosionMoves:Inferno', 'fire', 'spec', 100, 420, 190, 'Engulfs the target in an intense, dark fire. Always burns it.'],
   // Lugia's moves (patch 21-lugia-moves)
   teraBlast: ['pbLugiaMoves:Tera Blast', 'normal', 'spec', 80, 270, 300, 'Crosses its wings, then fires a huge beam of crystalline light.'],
   brine: ['pbLugiaMoves:Brine', 'water', 'spec', 65, 210, 220, 'A jet of salt water. Twice as strong on a target down to half its HP.'],
@@ -168,6 +171,7 @@ const GIVE = {
   fennekin: ['ember', 'lightScreen', 'ironTail'],
   braixen: ['ember', 'lightScreen', 'psybeam', 'hiddenPower'],
   mawilealtcolor: ['fairyWind'], mawilemega: ['fairyWind'], // (Mawile itself is in public/roster.json)
+  typhlosionaltcolor: ['incinerate', 'inferno'], // (Typhlosion itself and Hisuian Typhlosion, that learns only Inferno, are in public/roster.json)
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

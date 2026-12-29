@@ -678,4 +678,10 @@ module.exports = [
     prelude: ['acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('90-weather-trio-poses', file)),
     edits: [],
   },
+  {
+    name: '91-typhlosion-moves',
+    summary: "Typhlosion's and Hisuian Typhlosion's own looks, in the art and the poses of two Smash-style sheets, of the moves they share with others (Eruption, Overheat, Lava Plume, Blast Burn, Flame Wheel, Flare Blitz, Focus Punch, Infernal Parade, Shadow Ball, ...), and two they lacked: Incinerate and Inferno; and their close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'fire-looks.js', 'rush-looks.js', 'ghost-looks.js', 'acted-looks.js', 'new-moves.js', 'basic-attacks.js'].map((file) => fileOf('91-typhlosion-moves', file)),
+    edits: require('./91-typhlosion-moves/edits'),
+  },
 ];

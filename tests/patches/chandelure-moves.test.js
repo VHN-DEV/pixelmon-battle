@@ -56,7 +56,7 @@ test("Chandelure's looks of its moves", { timeout: 600000 }, async (t) => {
   const duels = async () => {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
-    await page.evaluate(`(${setUpDuels})(["chandelure", "typhlosionHisui"], ["slowbro"])`);
+    await page.evaluate(`(${setUpDuels})(["chandelure", "slowbro"], ["slowbro"])`);
     return page;
   };
   try {
@@ -103,7 +103,7 @@ test("Chandelure's looks of its moves", { timeout: 600000 }, async (t) => {
             assert.deepEqual(ownEffects, effects, what);
           });
       });
-      assert.equal(await pages[0].evaluate(`!!window.duel('typhlosionHisui', 'chandelure:Shadow Ball').moves[0].pbOwnSize`), false, 'others keep the look they had');
+      assert.equal(await pages[0].evaluate(`!!window.duel('slowbro', 'chandelure:Shadow Ball').moves[0].pbOwnSize`), false, 'others keep the look they had');
     });
   } finally {
     server.stop();

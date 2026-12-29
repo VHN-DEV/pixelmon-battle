@@ -89,7 +89,7 @@ const DIVE = inHisui(row([[1480, 1026, 34, 21]]), [[1483, 1044, 34, 21]])[0]; //
 const HIND_KICK = smeared(inHisui(row([[1432, 1068, 22, 25], [1460, 1072, 30, 21], [1495, 1073, 32, 17], [1534, 1073, 30, 17]]), [[1435, 1086, 22, 25], [1463, 1090, 30, 21], [1498, 1091, 32, 17], [1537, 1091, 30, 17]]), [1], ['251,178,132']); // "Back Air"
 
 // Each pose sheet the engine gets (buildPose in smash-poses.js); `pmd`: the PMD sprite's anim its rows not drawn on the sheet show, its
-// blow on the pose's. The basic attacks' hits are in patch 91.
+// blow on the pose's (rolled up it looks the same from every side: without one). The basic attacks' hits are in patch 91.
 const POSES = {
   // basic attacks and quick moves
   PalmSwing: { side: pick(SWING, [0, 1, 2, 2]), ticks: [5, 3, 6, 4], hit: 1, pmd: 'Strike' },
@@ -98,11 +98,11 @@ const POSES = {
   NeckFlare: { side: NECK_FLARE, ticks: [4, 4, 7, 5], hit: 2, pmd: 'Shoot' },
   KneeFlare: { side: lifted([3, 6, 7, 3], KNEE), ticks: [4, 4, 6, 5], hit: 2, pmd: 'Shoot' },
   FlareSpin: { side: SPIN, ticks: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4], hit: 4, pmd: 'Rotate' },
-  RingRoll: { side: lifted([1, 2, 1, 1, 1, 2, 0], RING_ROLL), ticks: [3, 2, 2, 2, 2, 3, 4], hit: 3, pmd: 'Tumble' },
+  RingRoll: { side: lifted([1, 2, 1, 1, 1, 2, 0], RING_ROLL), ticks: [3, 2, 2, 2, 2, 3, 4], hit: 3 },
   CurlFlip: { side: lifted([2, 7, 10, 7, 3], FLIP), ticks: [3, 3, 4, 4, 5], hit: 3, pmd: 'Hop' },
   HindKick: { side: HIND_KICK, turned: true, ticks: [4, 5, 5, 4], hit: 1, pmd: 'Attack' },
   Pounce: { side: [CROUCH, ...lifted([7, 2], [DIVE, DIVE]), CROUCH], ticks: [4, 6, 6, 5], hit: 2, pmd: 'Attack' },
-  BallRoll: { side: lifted([1, 1, 1, 1, 1, 1, 0], BALL), ticks: [3, 2, 2, 2, 2, 2, 3], hit: 3, pmd: 'Tumble' },
+  BallRoll: { side: lifted([1, 1, 1, 1, 1, 1, 0], BALL), ticks: [3, 2, 2, 2, 2, 2, 3], hit: 3 },
   FourRun: { side: lifted([0, 0, 2, 2], RUN), ticks: [3, 3, 3, 3], pmd: 'Walk' },
   // its own looks of moves
   CollarFlare: { side: pick(FLARE, [0, 1, 1, 2]), ticks: [4, 6, 6, 5], hit: 1, pmd: 'Shoot' },
