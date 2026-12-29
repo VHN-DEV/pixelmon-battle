@@ -3,7 +3,14 @@
 
 /* ----------------------------------------------------------------------------------------------------------- Thunderbolt */
 
-function* pbPkThunderbolt(b, user, target, move, { glow }) {
+/** What of Thunderbolt is Pikachu's (Gardevoir's: patch 89): its poses, for tick i of the `ticks` of gathering, of firing and of what comes after. */
+const PB_PK_THRUST = {
+  gathers: (user, i, ticks) => pbMtHold(user, 'SparkThrust', i > ticks - 8 ? 4 : i % 12 < 6 ? 2 : 3),
+  fires: (user, i) => pbMtHold(user, 'SparkThrust', i < 3 ? 5 : i < 6 ? 6 : 7 + (Math.floor(i / 4) % 2)),
+  rests: (user, i) => pbMtHold(user, 'SparkThrust', 9 + Math.min(3, Math.floor(i / 5))),
+};
+
+function* pbPkThunderbolt(b, user, target, move, { glow }, look = PB_PK_THRUST) {
   const k = user.scale, GATHER = 52, FIRES = 44, HITS = { 6: 0.3, 19: 0.3, 33: 0.4 };
   const charge = { power: 0 }, bolt = { on: false, end: pbLmBody(target), reach: 0 };
   let dealt = 0;
@@ -28,7 +35,7 @@ function* pbPkThunderbolt(b, user, target, move, { glow }) {
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
       charge.power = pbLmChargeGrowth(i, GATHER);
-      pbMtHold(user, 'SparkThrust', i > GATHER - 8 ? 4 : i % 12 < 6 ? 2 : 3);
+      look.gathers(user, i, GATHER);
       pbPkGather(b, user, i, charge.power);
       yield;
     }
@@ -44,7 +51,7 @@ function* pbPkThunderbolt(b, user, target, move, { glow }) {
       facing = pbLmTurnTo(user, target, facing, 0.1);
       if (pbLmCanHit(target)) bolt.end = pbLmBody(target);
       bolt.reach = Math.min(1, (i + 1) / 4);
-      pbMtHold(user, 'SparkThrust', i < 3 ? 5 : i < 6 ? 6 : 7 + (Math.floor(i / 4) % 2));
+      look.fires(user, i);
       if (i % 4 < 2) pbMtRim(user, [255, 250, 200]);
       if (pbLmCanHit(target) && bolt.reach === 1) {
         if (i % 4 < 2) pbMtRim(target, [255, 244, 150]);
@@ -70,7 +77,7 @@ function* pbPkThunderbolt(b, user, target, move, { glow }) {
     b.loopStop?.(`pk${user.side}`);
     for (let i = 0; i < 20; i++) {
       charge.power = Math.max(0, 0.7 - i / 14);
-      pbMtHold(user, 'SparkThrust', 9 + Math.min(3, Math.floor(i / 5)));
+      look.rests(user, i);
       yield;
     }
     pbTfRest(user);

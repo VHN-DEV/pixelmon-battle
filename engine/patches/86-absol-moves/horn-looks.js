@@ -188,40 +188,50 @@ function* pbAbFireBlast(b, user, target, move, helpers) {
 
 /* ---------------------------------------------------------------------------------------------------------- Future Sight */
 
+/** What of Future Sight is Absol's (Gardevoir's: patch 89): its pose at tick i, what it gathers, and what opens over a fighter, the light round it
+ *  and what it is, `open` wide (0 shut, 1 wide open, over 1: it flares), at tick t. */
+const PB_AB_SIGHT = {
+  visual: pbAbVisual,
+  sees: (user, i) => pbGgPlay(user, 'SitProud', i, 0, 3, 6),
+  stops: PB_AB_STOPS.dark,
+  light: (open) => (open > 1 ? [255, 80, 200] : [170, 90, 220]),
+  draw: (ctx, { sight }, at, k, open) => pbFxPieceAt(ctx, sight.eye[open > 1 ? 4 : Math.min(3, Math.floor(open * 4))], at, k, { alpha: Math.min(1, open * 5) }),
+};
+
 /** An eye over fighter `of()`, as far open as `opens()` says (0 shut, 1 wide open, over 1: it flares). */
-function pbAbEye(b, of, opens, glow, more) {
-  return pbAbVisual(b, {
+function pbAbEye(b, of, opens, glow, look, more) {
+  return look.visual(b, {
     layer: 'top',
     ...more,
-    draw: (ctx, t, age, { sight }) => {
+    draw: (ctx, t, age, fx) => {
       const f = of(), open = opens();
       if (!f || f.hidden || open <= 0) return;
       const k = pbAbSize(f) * 1.1, at = { x: f.x, y: f.y - f.z - f.bodyH - 20 * k + Math.sin(t * 0.08) * 1.5 };
-      glow(ctx, at.x, at.y, 30 * k * open, open > 1 ? [255, 80, 200] : [170, 90, 220], 0.5);
-      pbFxPieceAt(ctx, sight.eye[open > 1 ? 4 : Math.min(3, Math.floor(open * 4))], at, k, { alpha: Math.min(1, open * 5) });
+      glow(ctx, at.x, at.y, 30 * k * open, look.light(open), 0.5);
+      look.draw(ctx, fx, at, k, open, t);
     },
   });
 }
 
 /** It opens over the foe shortly before what it saw comes true, and flares as it does. */
-function pbAbOmen(b, strike, glow) {
+function pbAbOmen(b, strike, glow, look) {
   const OPENS = 44, FLARES = 8;
   pbAbEye(b, () => b.fighters.find((f) => f && f.side === strike.side && pbLmCanHit(f)), () => {
     const left = strike.at - b.tick;
     return left > OPENS ? 0 : left > FLARES ? Math.min(1, (OPENS - left) / 20) : 1.2;
-  }, glow, { owner: 'arena', update: () => strike.done || b.tick > strike.at + 6 }); // prettier-ignore
+  }, glow, look, { owner: 'arena', update: () => strike.done || b.tick > strike.at + 6 }); // prettier-ignore
 }
 
-function* pbAbFutureSight(b, user, target, move, { glow, foresee }) {
+function* pbAbFutureSight(b, user, target, move, { glow, foresee }, look = PB_AB_SIGHT) {
   const SITS = 22, OPENS = 34, eye = { open: 0 };
-  const visual = pbAbEye(b, () => user, () => eye.open, glow);
+  const visual = pbAbEye(b, () => user, () => eye.open, glow, look);
   try {
     // It sits down, and shuts its eyes...
     b.sfx('psy_loop', 0.6, user.x, 0.7);
     user.face(pbLmAngle(user, target));
     for (let i = 0; i < SITS + OPENS; i++) {
-      pbGgPlay(user, 'SitProud', i, 0, 3, 6);
-      pbLmInflow(b, pbLmBody(user), PB_AB_STOPS.dark, { near: 20, far: 44 });
+      look.sees(user, i);
+      pbLmInflow(b, pbLmBody(user), look.stops, { near: 20, far: 44 });
       // ... and another opens over it.
       if (i === SITS) b.sfx('twinkle', 0.6, user.x, 0.6);
       eye.open = Math.max(0, Math.min(1, (i - SITS) / (OPENS - 10)));
@@ -231,7 +241,7 @@ function* pbAbFutureSight(b, user, target, move, { glow, foresee }) {
     // It has seen it.
     b.sfx('m8b_psy_burst', 0.6, user.x, 0.8);
     foresee(b, user, target.side, move);
-    pbAbOmen(b, b.futures[b.futures.length - 1], glow);
+    pbAbOmen(b, b.futures[b.futures.length - 1], glow, look);
     pbLmSay(b, user, `${user.name} FORESAW AN ATTACK!`, '#ffa0e8');
     for (let i = 0; i < 20; i++) {
       eye.open = 1.2;

@@ -15,10 +15,19 @@ function* pbDxPsyshock(b, user, target, move, helpers) {
 
 /* --------------------------------------------------------------------------------------------------------------- Psybeam */
 
-function* pbDxPsybeam(b, user, target, move, helpers) {
+/** What of Psybeam is Delphox's (Gardevoir's: patch 89): where it gathers and leaves it, its poses, for tick i of gathering and as it fires, and the
+ *  sheet's beam: a `ball`, and a `body` of light, `size` times as large. */
+const PB_DX_BEAM = {
+  from: pbDxTip,
+  gathers: (user, i) => (i < 24 ? pbDxPlay(user, 'StickRaise', i, 0, 3) : pbDxPlay(user, 'StickAim', i - 24, 0, 2, 2)),
+  fires: (user) => pbDxHold(user, 'StickAim', 2),
+  beam: () => PB_DX_FX.ready && { ball: PB_DX_FX.ray.end[0], body: PB_DX_FX.ray.body[0], size: 1 },
+};
+
+function* pbDxPsybeam(b, user, target, move, helpers, look = PB_DX_BEAM) {
   const e = pbFkSize(user), { glow, confuse } = helpers;
   yield* pbLmChargedBeam(b, user, target, move, helpers, {
-    from: () => pbDxTip(user),
+    from: () => look.from(user),
     gather: 30,
     fire: 44,
     orb: { colors: { halo: PB_FK_VIOLET, rim: [240, 170, 250], core: [255, 255, 255] }, radius: 4 * e },
@@ -28,23 +37,24 @@ function* pbDxPsybeam(b, user, target, move, helpers) {
     gatherSfx: [['whirl', 0.4, 1.2], ['psy_loop', 0.5, 1.1]],
     fireSfx: [['m8b_psy_launch', 0.8, 0.95], ['psy_loop', 0.6, 1.3]],
     onGather: (i) => {
-      if (i < 24) pbDxPlay(user, 'StickRaise', i, 0, 3);
-      else pbDxPlay(user, 'StickAim', i - 24, 0, 2, 2);
+      look.gathers(user, i);
       pbMtRim(user, PB_FK_VIOLET);
     },
-    hold: () => pbDxHold(user, 'StickAim', 2),
+    hold: look.fires,
     onFire: () => {
-      pbDxHold(user, 'StickAim', 2);
+      look.fires(user);
       pbMtRim(user, PB_FK_VIOLET);
     },
     drawOrb: (ctx, p, r, t) => {
-      if (!PB_DX_FX.ready || r <= 0) return;
+      const beam = look.beam();
+      if (!beam || r <= 0) return;
       glow(ctx, p.x, p.y, 3.5 * r, PB_FK_VIOLET, 0.6);
-      pbFxPieceAt(ctx, PB_DX_FX.ray.end[0], p, (r / 5) * (1 + 0.1 * Math.sin(t * 0.6)));
+      pbFxPieceAt(ctx, beam.ball, p, beam.size * (r / 5) * (1 + 0.1 * Math.sin(t * 0.6)));
     },
     drawBeam: (ctx, p, end, t, { beam }) => {
-      if (!PB_DX_FX.ready) return;
-      const { body: [body], end: [ball] } = PB_DX_FX.ray;
+      const drawn = look.beam();
+      if (!drawn) return;
+      const { ball, body, size } = drawn;
       ctx.save();
       ctx.lineCap = 'round';
       for (const [width, alpha] of [[13, 0.2], [8, 0.3]]) {
@@ -56,8 +66,8 @@ function* pbDxPsybeam(b, user, target, move, helpers) {
         ctx.stroke();
       }
       ctx.restore();
-      pbFxBeam(ctx, p, end, e, { body, sy: 1.2 + 0.15 * Math.sin(t * 0.8), alpha: beam });
-      pbFxPieceAt(ctx, ball, end, e * (1.1 + 0.15 * Math.sin(t * 0.8)), { alpha: beam });
+      pbFxBeam(ctx, p, end, e, { body, sy: size * (1.2 + 0.15 * Math.sin(t * 0.8)), alpha: beam });
+      pbFxPieceAt(ctx, ball, end, size * e * (1.1 + 0.15 * Math.sin(t * 0.8)), { alpha: beam });
     },
     onHit: () => {
       b.sfx('m8b_psy_hit', 0.8, target.x);
@@ -144,23 +154,38 @@ function* pbDxExpandingForce(b, user, target, move, { glow }) {
 
 /* ------------------------------------------------------------------------------------------------------- Dazzling Gleam */
 
-function* pbDxDazzlingGleam(b, user, target, move, { glow }) {
-  const e = pbFkSize(user), rng = b.vrng, GATHER = 28, SPREADS = 26, ball = { size: 0, out: 0 };
-  const STARS = [[0, [255, 255, 255], 1], [0.4, [255, 214, 240], 1], [1, [255, 150, 210], 0]]; // prettier-ignore
-  const chest = () => {
+/** What of Dazzling Gleam is Delphox's (Gardevoir's: patch 89): where it gathers the light, its poses, for tick i of gathering the light and of letting it out; the light at `at`,
+ *  `size` (0..1) of it gathered at tick t, and then `on` ticks after it broke out; and what bursts on the target, `k` times the sheet's size. */
+const PB_DX_GLEAM = {
+  visual: pbDxVisual,
+  from(user, e) {
     const { x, y } = pbTfMiddle(user);
     return { x, y: y - 2 * e };
-  };
+  },
+  gathers: (user, i) => pbDxPlay(user, 'MindRise', i, 0, 2, 8),
+  opens: (user, i) => pbDxHold(user, 'RobeOpen', i < 20 ? 1 : 2),
+  drawGathered: (ctx, { orb: { light } }, at, e, size, t) => pbFxPieceAt(ctx, light[1 + (Math.floor(t / 4) % 2)], at, e * 0.42 * size),
+  drawOut(ctx, { orb: { light, spikes } }, at, e, on) {
+    if (on < 12) pbFxPieceAt(ctx, light[on < 6 ? 2 : on < 9 ? 3 : 4], at, e * 0.75);
+    if (on < 14) pbFxPieceAt(ctx, spikes[Math.min(2, Math.floor(on / 4))], at, e * 0.9);
+  },
+  strikes: (b, target, k) => pbDxBurst(b, 'orb.spikes', pbLmBody(target), { k, ticks: 4, grow: 0.3 }),
+};
+
+function* pbDxDazzlingGleam(b, user, target, move, { glow }, look = PB_DX_GLEAM) {
+  const e = pbFkSize(user), rng = b.vrng, GATHER = 28, SPREADS = 26, ball = { size: 0, out: 0 };
+  const STARS = [[0, [255, 255, 255], 1], [0.4, [255, 214, 240], 1], [1, [255, 150, 210], 0]]; // prettier-ignore
+  const source = () => look.from(user, e);
   const reachOf = () => 30 + 130 * ball.out; // (the engine's)
-  const visual = pbDxVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
-    draw: (ctx, t, age, { orb: { light, spikes } }) => {
+    draw: (ctx, t, age, fx) => {
       if (user.hidden) return;
-      const at = chest();
+      const at = source();
       if (!ball.out) {
         if (ball.size < 0.02) return;
         glow(ctx, at.x, at.y, 40 * e * ball.size, [255, 240, 190], 0.6);
-        return pbFxPieceAt(ctx, light[1 + (Math.floor(t / 4) % 2)], at, e * 0.42 * ball.size);
+        return look.drawGathered(ctx, fx, at, e, ball.size, t);
       }
       // its light runs out over the ground, as wide as it strikes, and rays of it
       const r = reachOf(), fades = 1 - ball.out;
@@ -184,9 +209,7 @@ function* pbDxDazzlingGleam(b, user, target, move, { glow }) {
       }
       ctx.restore();
       glow(ctx, at.x, at.y, r, [255, 240, 250], 0.7 * fades);
-      const on = ball.out * SPREADS;
-      if (on < 12) pbFxPieceAt(ctx, light[on < 6 ? 2 : on < 9 ? 3 : 4], at, e * 0.75);
-      if (on < 14) pbFxPieceAt(ctx, spikes[Math.min(2, Math.floor(on / 4))], at, e * 0.9);
+      look.drawOut(ctx, fx, at, e, ball.out * SPREADS);
     },
   });
   let hasStruck = false;
@@ -197,9 +220,9 @@ function* pbDxDazzlingGleam(b, user, target, move, { glow }) {
     let facing = pbLmAngle(user, target);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbDxPlay(user, 'MindRise', i, 0, 2, 8);
+      look.gathers(user, i);
       ball.size = pbLmChargeGrowth(i, GATHER);
-      pbLmInflow(b, chest(), STARS, { near: 18, far: 40 });
+      pbLmInflow(b, source(), STARS, { near: 18, far: 40 });
       b.dimT = 0.3 * ball.size;
       yield;
     }
@@ -210,17 +233,17 @@ function* pbDxDazzlingGleam(b, user, target, move, { glow }) {
     b.punch(0.1);
     b.threat(user, target, 'proj');
     for (let i = 0; i < SPREADS; i++) {
-      pbDxHold(user, 'RobeOpen', i < 20 ? 1 : 2);
+      look.opens(user, i);
       ball.out = Math.max(0.001, i / SPREADS);
       if (i % 2 === 0)
         for (let n = 0; n < 4; n++) {
-          const a = rng.range(0, Math.PI * 2), v = rng.range(3, 6), { x, y } = chest();
+          const a = rng.range(0, Math.PI * 2), v = rng.range(3, 6), { x, y } = source();
           b.fx.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, drag: 0.05, life: rng.int(14, 24), size: 2.6, size1: 0, stops: STARS, shape: 'star', rot: a, glow: 2 });
         }
       if (!hasStruck && pbLmCanHit(target) && pbLmDistance(user, target) < reachOf()) {
         hasStruck = true;
         b.hit(user, target, move, { frac: 1, kb: 3, kbAng: pbLmAngle(user, target), hitstop: 9, shake: 0.6, fx: 'spark' });
-        pbDxBurst(b, 'orb.spikes', pbLmBody(target), { k: e * Math.min(1.4, target.bodyH / 40), ticks: 4, grow: 0.3 });
+        look.strikes(b, target, e * Math.min(1.4, target.bodyH / 40));
         pbLmBurst(b, target, { stops: STARS, count: 20, ring: 46 });
       }
       yield;

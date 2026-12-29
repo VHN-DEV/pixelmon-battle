@@ -667,6 +667,12 @@ module.exports = [
     edits: require('./88-primal-markings/edits'),
   },
   {
+    name: '89-gardevoir-moves',
+    summary: "Gardevoir's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Moonblast, Psyshock, Magical Leaf, Psybeam, Hypnosis, Future Sight, ...), and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'cast-looks.js', 'mind-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('89-gardevoir-moves', file)),
+    edits: [],
+  },
+  {
     name: '90-weather-trio-poses',
     summary: "Primal Groudon and Primal Kyogre strike and breathe in the poses of Jhony Ryu's sheets, and fight up close with them.",
     prelude: ['acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('90-weather-trio-poses', file)),

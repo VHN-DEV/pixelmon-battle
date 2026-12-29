@@ -4,12 +4,12 @@
 
 /**
  * A strike's `starts`: as Absol reaches `frame` of `pose`, the pieces `name` ('effect.part') play once beside it, `dx` forwards of its feet
- * and `dy` over them (px of the sheet), `k` times the sheet's size; behind: behind its body.
+ * and `dy` over them (px of the sheet), `k` times the sheet's size; behind: behind its body. (visual: what draws them, another atlas's: patch 89.)
  */
-const pbAbShows = (pose, frame, name, { dx, dy, k = 1, ticks = 3, behind = false }) => (b, f) => {
+const pbAbShows = (pose, frame, name, { dx, dy, k = 1, ticks = 3, behind = false, visual }) => (b, f) => {
   const [effect, part] = name.split('.');
   let since = null;
-  pbAbVisual(b, {
+  (visual || pbAbVisual)(b, {
     layer: behind ? 'depth' : 'top',
     y: () => f.y - 1,
     life: 70,

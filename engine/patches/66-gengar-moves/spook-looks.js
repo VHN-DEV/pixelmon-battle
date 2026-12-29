@@ -6,19 +6,29 @@ const pbGgEyesFlash = (b, user) => pbGgBurst(b, 'glint.eye', user.pt('head'), { 
 
 /* -------------------------------------------------------------------------------------------------------------- Hypnosis */
 
-function* pbGgHypnosis(b, user, target, move, { glow, inflict }) {
+/** What of Hypnosis is Gengar's (Gardevoir's: patch 89): its pose at tick i of staring, the light in its eyes, and its rings, `u` (0..1) of the
+ *  way from its eyes to being as large as the target: what they are, and how large. */
+const PB_GG_STARE = {
+  visual: pbGgVisual,
+  stares: (user, i) => pbGgPlay(user, 'Entrance', i, 0, 3, 7, true),
+  eyes: [255, 60, 100],
+  ring: ({ wave }, u) => wave.ring[Math.min(2, Math.floor(u * 3))],
+  size: (k, target, u) => pbLmLerp(k * 0.9, Math.max(k * 1.5, Math.min(3 * k, target.bodyH / 30)), u),
+};
+
+function* pbGgHypnosis(b, user, target, move, { glow, inflict }, look = PB_GG_STARE) {
   const k = pbGgSize(user), STARES = 84, SPEED = 2.8, isTrue = b.rng.chance(0.6), waves = [], eyes = { on: 0 };
   let facing = pbLmAngle(user, target), isOver = false;
-  const visual = pbGgVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
-    draw: (ctx, t, age, { wave }) => {
-      if (eyes.on > 0.02 && !user.hidden) glow(ctx, user.pt('head').x, user.pt('head').y - 3 * k, 15 * k * eyes.on, [255, 60, 100], 0.6 + 0.2 * Math.sin(t * 0.4));
+    draw: (ctx, t, age, fx) => {
+      if (eyes.on > 0.02 && !user.hidden) glow(ctx, user.pt('head').x, user.pt('head').y - 3 * k, 15 * k * eyes.on, look.eyes, 0.6 + 0.2 * Math.sin(t * 0.4));
       for (const { x, y, way, since, past } of waves) {
         // pink as it leaves its eyes, blue by the time it is there, and as large as the target
-        const u = Math.min(1, (b.tick - since) / 26), size = pbLmLerp(k * 0.9, Math.max(k * 1.5, Math.min(3 * k, target.bodyH / 30)), u), gone = Math.min(1, past ? (b.tick - past) / 12 : Math.max(0, (b.tick - since - 60) / 20));
+        const u = Math.min(1, (b.tick - since) / 26), size = look.size(k, target, u), gone = Math.min(1, past ? (b.tick - past) / 12 : Math.max(0, (b.tick - since - 60) / 20));
         glow(ctx, x, y, 17 * size, u < 0.5 ? [255, 100, 210] : [130, 140, 255], 0.3 * (1 - gone));
-        pbFxPieceAt(ctx, wave.ring[Math.min(2, Math.floor(u * 3))], { x, y }, size, { ...pbFxToward(way), alpha: 1 - gone });
+        pbFxPieceAt(ctx, look.ring(fx, u), { x, y }, size, { ...pbFxToward(way), alpha: 1 - gone });
       }
     },
   });
@@ -29,7 +39,7 @@ function* pbGgHypnosis(b, user, target, move, { glow, inflict }) {
     b.threat(user, target, 'proj', {});
     for (let i = 0; i < STARES; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.06);
-      pbGgPlay(user, 'Entrance', i, 0, 3, 7, true);
+      look.stares(user, i);
       eyes.on = Math.min(1, eyes.on + 0.12);
       if (i > 6 && i < 58 && i % 7 === 0) {
         waves.push({ ...user.pt('head'), way: pbLmAngle(user, target) + (isTrue ? 0 : 0.7), since: b.tick });
