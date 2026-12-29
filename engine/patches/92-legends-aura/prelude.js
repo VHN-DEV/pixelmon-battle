@@ -1,0 +1,170 @@
+// Engine patch 92-legends-aura: the power of legendary Pokémon shows round their bodies all the time, as in the anime.
+//
+//   Moltres           its wings, crest and tail burn: soft flames stream up off them and lean back as it flies, embers come off
+//   Zapdos            short bolts crackle over its feathers now and then, one after the other as it gathers its power
+//   Articuno          cold air sinks off its wings and its long tail, ice crystals glitter in it and drift down
+//   Galarian Moltres  a dark aura burns off its wings, black, crimson and pink, as with its Fiery Wrath
+//   Raikou            the thundercloud on its back lights up from inside, bolts leap from it to its body and its legs
+//   Entei             smoke and embers rise from its back as from a volcano, and flames once it gathers its power
+//   Suicune           an aurora streams off its mane in the north wind, violet, blue and green, and glitters
+//   Ho-Oh             golden light round it and golden glitter, a rainbow trails behind it
+//
+// It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
+// sprite that are flames, mane or feathers, whatever the pose, and is drawn in the sprite's own pixels, behind it; bolts and glitter before it.
+// Looks only: none of it takes a random number of the battle or plays a part in it. It is drawn with the sprite, so the 2.5D view, whose
+// cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
+//
+//   prelude.js  who has which, how strong it is now, where on the sprite it starts      looks.js  how each looks
+
+/** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
+const PB_MOLTRES_FLAMES = [
+  ...['215,63,0', '159,0,0', '255,135,191', '255,135,95'],
+  ...['212,0,26', '151,0,0', '255,179,53', '243,99,51'],
+  ...['231,63,0', '255,151,47', '255,135,39'],
+];
+const PB_GALAR_MOLTRES_FLAMES = [
+  ...['160,0,49', '233,32,117', '246,93,156', '255,149,197', '164,14,57', '230,0,76'],
+  ...['160,51,17', '206,65,22', '198,110,33', '235,130,38', '173,60,29', '211,74,35'],
+];
+/** Raikou's thundercloud, the plume on Entei's back and Suicune's mane, in the same order. */
+const PB_RAIKOU_CLOUD = ['87,47,159', '143,103,191', '183,151,223', '219,150,5', '249,215,74', '255,249,116'];
+const PB_ENTEI_PLUME = ['167,207,239', '79,159,215', '231,227,211', '223,215,215', '175,175,167'];
+const PB_SUICUNE_MANE = [
+  ...['135,63,135', '175,111,183', '215,151,223'],
+  ...['12,43,168', '54,102,213', '101,150,253'],
+  ...['136,68,130', '162,93,162', '185,121,180'],
+];
+
+const PB_AURA = {
+  /** How strong it is at rest, how much fast flight adds, and in a move; it rises and falls so much a tick. */
+  rest: 0.5,
+  flight: 0.25,
+  move: 1,
+  rises: 1 / 14,
+  falls: 1 / 40,
+  /** It reaches this far past the sprite's frame, px of the sheet. */
+  pad: 32,
+};
+
+/** How strong fighter `f`'s power should be now, 0 to 1. */
+function pbAuraGoal(f, speed) {
+  if (f.fainted || f.hidden) return 0;
+  if (f.action && f.actionIsMove) return PB_AURA.move;
+  return PB_AURA.rest + PB_AURA.flight * Math.min(1, speed / 2.5);
+}
+
+/** Its state, brought up to the battle's tick: k, how strong it is; (vx, vy), how it moves, smoothed; `isNew`, whether a tick has passed. */
+function pbAuraOf(f) {
+  const { tick } = f.b,
+    power = (f.pbAura ||= { k: 0, at: tick, x: f.x, y: f.y - f.z, vx: 0, vy: 0 }),
+    ticks = Math.min(60, tick - power.at),
+    y = f.y - f.z;
+  power.isNew = ticks > 0;
+  if (!power.isNew) return power;
+  const ease = 1 - 0.8 ** ticks,
+    [dx, dy] = [(f.x - power.x) / ticks, (y - power.y) / ticks],
+    isLeap = Math.hypot(dx, dy) > 14; // (set down elsewhere, not flown there)
+  power.vx += ((isLeap ? 0 : dx) - power.vx) * ease;
+  power.vy += ((isLeap ? 0 : dy) - power.vy) * ease;
+  const goal = pbAuraGoal(f, Math.hypot(power.vx, power.vy));
+  power.k = goal > power.k ? Math.min(goal, power.k + ticks * PB_AURA.rises) : Math.max(goal, power.k - ticks * PB_AURA.falls);
+  return Object.assign(power, { at: tick, x: f.x, y });
+}
+
+const pbAuraFrames = new WeakMap();
+
+/**
+ * Where on one frame of a sheet the power starts.
+ * @param {{ sheet: CanvasImageSource, w: number, h: number }} anim
+ * @param {{ from?: Set<string>, reach?: number }} look from: 'r,g,b' of the pixels it starts at, all of the body if there are none;
+ *   reach: how far round them it is warm, px
+ * @returns {{ w: number, h: number, heat: Float32Array, spots: number[][], outline: number[][] }} w, h: the frame's and PB_AURA.pad on each side; heat: 1 on
+ *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's
+ */
+function pbAuraFrame(anim, row, col, { from, reach }) {
+  const { sheet, w, h } = anim;
+  if (!pbAuraFrames.has(sheet)) pbAuraFrames.set(sheet, new Map());
+  const frames = pbAuraFrames.get(sheet),
+    key = row * 1000 + col;
+  if (!frames.has(key)) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(sheet, col * w, row * h, w, h, 0, 0, w, h);
+    frames.set(key, pbAuraStarts(ctx.getImageData(0, 0, w, h).data, w, h, from, reach));
+  }
+  return frames.get(key);
+}
+
+/** pbAuraFrame's, from the frame's pixels. */
+function pbAuraStarts(px, w, h, colours, reach = 4) {
+  const { pad } = PB_AURA,
+    W = w + 2 * pad,
+    H = h + 2 * pad,
+    heat = new Float32Array(W * H),
+    spots = [],
+    outline = [],
+    isBody = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4 + 3] > 200,
+    /** 1 where a pixel is of those colours, 0 elsewhere and past the frame's edge, 2 px on. */
+    marks = new Uint8Array((w + 4) * (h + 4)),
+    markAt = (x, y) => (y + 2) * (w + 4) + x + 2,
+    /** A flame off a pixel all by itself, elsewhere on the body, would be a spike. */
+    isAlone = (x, y) => {
+      let near = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near += marks[markAt(x + dx, y + dy)];
+      return near === 1;
+    };
+  for (let i = 0; i < w * h; i++)
+    if (px[i * 4 + 3] > 200 && (!colours || colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)))
+      marks[markAt(i % w, Math.floor(i / w))] = 1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!isBody(x, y)) continue;
+      // The outline is a dark line of its own, up to 2 px wide, so the coloured pixels begin inside it.
+      const isEdge = ![-3, 3].every((d) => isBody(x + d, y) && isBody(x, y + d));
+      if (isEdge) outline.push([x, y]);
+      if (!marks[markAt(x, y)] || isAlone(x, y)) continue;
+      if (isEdge) spots.push([x, y]);
+      for (let dy = -reach; dy <= reach; dy++)
+        for (let dx = -reach; dx <= reach; dx++) {
+          const at = (y + pad + dy) * W + x + pad + dx;
+          heat[at] = Math.max(heat[at], 1 - Math.sqrt(dx * dx + dy * dy) / (reach + 1));
+        }
+    }
+  return { w: W, h: H, heat, spots, outline };
+}
+
+/** Runs `draw` with the context laid on the frame `now` as the engine lays the sprite: from the frame's corner, 1 unit a px of the sheet. */
+function pbOnSprite(ctx, now, row, draw) {
+  const { a } = now,
+    c = a.shad?.[row]?.[now.i]?.centroid || { x: a.w / 2, y: a.h * 0.75 };
+  ctx.save();
+  ctx.translate(Math.round(now.x), Math.round(now.y - now.z));
+  if (now.tilt) ctx.rotate(now.tilt);
+  ctx.scale(now.sx, now.sy);
+  ctx.translate(-c.x, -c.y);
+  draw();
+  ctx.restore();
+}
+
+/** What both drawings need to know, or null: its look (PB_AURA_LOOKS, looks.js), its state, the frame and where on it the power starts. */
+function pbAuraNow(f, now) {
+  const look = PB_AURA_LOOKS[f.spec?.dex];
+  if (!look || !now.a?.sheet) return null;
+  const power = pbAuraOf(f),
+    row = now.r >= now.a.rows ? 0 : now.r;
+  return { look, power, row, frame: pbAuraFrame(now.a, row, now.i, look) };
+}
+
+/** Called right before a fighter's sprite is drawn. `now`: its frame and place, as the engine draws it; `glow`: the engine's light. */
+function pbDrawAuraBehind(ctx, f, now, glow) {
+  const shown = pbAuraNow(f, now);
+  if (!shown) return;
+  if (shown.power.isNew) shown.look.sheds(f, now, shown);
+  if (shown.power.k > 0.02) shown.look.behind?.(ctx, f, now, shown, glow);
+}
+
+/** Called right after it, with the same. */
+function pbDrawAuraBefore(ctx, f, now, glow) {
+  const shown = pbAuraNow(f, now);
+  if (shown?.power.k > 0.02) shown.look.before?.(ctx, f, now, shown, glow);
+}

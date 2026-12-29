@@ -1,5 +1,5 @@
-// The legendary birds' power round their bodies (engine patch 92-birds-power): it starts at the flames of every sheet they have, streams
-// the way it should, thins out at the ground, and rises and dies away with what the bird does.
+// The power round the bodies of legendary Pokémon (engine patch 92-legends-aura): it starts at the flames, the mane or the plume of every
+// sheet they have, streams the way it should, thins out at the ground, and rises and dies away with what the Pokémon does.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -11,9 +11,9 @@ const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 
 const patch = new Function(
   `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [];
   ${read('33-fire-blast/prelude.js')}
-  ${read('92-birds-power/prelude.js')}
-  ${read('92-birds-power/looks.js')}
-  return { SIZES: PB_BIRD, LOOKS: PB_BIRD_LOOKS, MOLTRES: PB_MOLTRES_FLAMES, GALAR: PB_GALAR_MOLTRES_FLAMES, powerOf: pbBirdOf, starts: pbBirdStarts, warmth: pbBirdWarmth, paint: pbPaintBirdStream, flow: pbBirdFlow, bolts: pbZapdosBolts, shades: pbBirdShades };`,
+  ${read('92-legends-aura/prelude.js')}
+  ${read('92-legends-aura/looks.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -23,25 +23,31 @@ function frameWith([x0, y0, wide, high], [r, g, b], w = 40, h = 60) {
   return px;
 }
 
-test('every sheet of both Moltres has flames for the power to start at: normal, shiny and the skin', () => {
-  const folders = [
-    ...['public/baked2/0146', 'public/baked2/shiny/0146', 'public/assets/sprites/0146-0003'].map((folder) => [folder, patch.MOLTRES]),
-    ...['public/baked2/0146ga', 'public/baked2/shiny/0146ga'].map((folder) => [folder, patch.GALAR]),
-  ];
-  for (const [folder, flames] of folders) {
-    const colours = new Set(flames),
-      files = fs.readdirSync(path.join(root, folder)).filter((name) => /\.png$/.test(name) && !/-(Offsets|Shadow)\.png$/.test(name));
-    assert.ok(files.length > 5, folder);
-    for (const file of files) {
-      const { data } = readPng(path.join(root, folder, file));
-      let body = 0,
-        burning = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] <= 200) continue;
-        body++;
-        if (colours.has(`${data[i]},${data[i + 1]},${data[i + 2]}`)) burning++;
+test('every sheet has the pixels the power starts at: normal, shiny and the skins', () => {
+  // [dex, its sheets, the least and the most of the body that may be such pixels]
+  const baked = (dex) => [`public/baked2/${dex}`, `public/baked2/shiny/${dex}`],
+    skin = (dex) => [`public/assets/sprites/${dex}`],
+    sheets = [
+      ...[['0146', baked('0146'), 0.2, 0.7], ['0146-0003', skin('0146-0003'), 0.2, 0.7], ['0146ga', baked('0146ga'), 0.2, 0.7]], // prettier-ignore
+      ...[['0243', baked('0243'), 0.05, 0.5], ['0244', baked('0244'), 0.03, 0.4], ['0244-0002', skin('0244-0002'), 0.03, 0.4]], // prettier-ignore
+      ...[['0245', baked('0245'), 0.08, 0.5], ['0245-0002', skin('0245-0002'), 0.08, 0.5]], // prettier-ignore
+    ];
+  for (const [dex, folders, least, most] of sheets) {
+    const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
+    for (const folder of folders) {
+      const files = fs.readdirSync(path.join(root, folder)).filter((name) => /\.png$/.test(name) && !/-(Offsets|Shadow)\.png$/.test(name));
+      assert.ok(files.length > 5, folder);
+      for (const file of files) {
+        const { data } = readPng(path.join(root, folder, file));
+        let body = 0,
+          starts = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] <= 200) continue;
+          body++;
+          if (colours.has((data[i] * 256 + data[i + 1]) * 256 + data[i + 2])) starts++;
+        }
+        assert.ok(starts > least * body && starts < most * body, `${folder}/${file}: ${starts} of ${body} px`);
       }
-      assert.ok(burning > 0.2 * body && burning < 0.7 * body, `${folder}/${file}: ${burning} of ${body} px`);
     }
   }
 });
@@ -85,11 +91,11 @@ test('the mist is gone by the ground', () => {
   assert.strictEqual(painted(40)(40), 0);
 });
 
-test('it is quiet at rest, stronger in flight, strongest in a move, and dies away as the bird faints', () => {
+test('it is quiet at rest, stronger in flight, strongest in a move, and dies away as they faint', () => {
   const f = { b: { tick: 0 }, x: 0, y: 0, z: 0 };
   const run = (ticks, each = () => {}) => {
     for (let i = 0; i < ticks; i++) (f.b.tick++, each(), patch.powerOf(f));
-    return f.pbBird.k;
+    return f.pbAura.k;
   };
   patch.powerOf(f);
   const { rest, flight, move } = patch.SIZES;
@@ -112,6 +118,44 @@ test("Zapdos's bolts run from one spot of its outline to another, more of them i
   assert.ok(count(0.5) > 0 && count(1) > 1.4 * count(0.5));
 });
 
-test('only the three birds and Galarian Moltres have it', () => {
-  assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga']);
+test("Raikou's bolts leap from the thundercloud, also to where there is none", () => {
+  const px = frameWith([8, 15, 24, 30], [223, 183, 0]);
+  for (let y = 15; y < 25; y++) for (let x = 8; x < 32; x++) px.set([143, 103, 191, 255], (y * 40 + x) * 4);
+  const frame = patch.starts(px, 40, 60, patch.LOOKS['0243'].from),
+    bolts = Array.from({ length: 200 }, (_, tick) => patch.bolts(frame, tick, 1)).flat();
+  assert.ok(bolts.length > 0 && bolts.every(([[, y]]) => y < 25));
+  assert.ok(bolts.some((bolt) => bolt.at(-1)[1] > 27));
+});
+
+test("Ho-Oh's rainbow only trails it: red next to it, violet at the end, each band as wide as the next", () => {
+  const { pad } = patch.SIZES,
+    frame = patch.starts(frameWith([10, 10, 20, 10], [215, 63, 0]), 40, 60, undefined, 0),
+    flow = { x: 0, y: 1 },
+    warm = patch.warmth(frame, flow, 28, new Float32Array(frame.w * frame.h)),
+    px = new Uint8ClampedArray(frame.w * frame.h * 4);
+  patch.paint(px, frame, warm, flow, 0, 1, 0, patch.RAINBOW, Infinity, 0);
+  const column = Array.from({ length: frame.h }, (_, y) =>
+    patch.RAINBOW.findIndex(([r, g, b]) => [r, g, b].every((c, i) => c === px[(y * frame.w + pad + 20) * 4 + i])),
+  );
+  const below = column.slice(pad + 20).filter((band) => band >= 0);
+  assert.deepStrictEqual([...new Set(below)], [5, 4, 3, 2, 1, 0]);
+  for (const band of [1, 2, 3, 4]) assert.ok(Math.abs(below.filter((b) => b === band).length - 3.5) <= 1, `band ${band}`);
+  assert.ok(
+    column.slice(0, pad + 10).every((band) => band < 0),
+    'none before it',
+  );
+});
+
+test('who has it', () => {
+  const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
+  assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
+    ...birds,
+    '0243',
+    '0244',
+    '0244-0002',
+    '0245',
+    '0245-0002',
+    '0250',
+    '0250-0001',
+  ]);
 });
