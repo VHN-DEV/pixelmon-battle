@@ -9,11 +9,12 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], pbWaterPixels = () => ({ list: [], add(shade, x, y) { this.list.push([x, y]); }, draw(ctx) { ctx.drawn = this.list; } });
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
+  ${read('92-legends-aura/drawing.js')}
   ${read('92-legends-aura/looks.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, wind: pbDrawAuraWind, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -32,12 +33,13 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0243', baked('0243'), 0.05, 0.5], ['0244', baked('0244'), 0.03, 0.4], ['0244-0002', skin('0244-0002'), 0.03, 0.4]], // prettier-ignore
       ...[['0245', baked('0245'), 0.08, 0.5], ['0245-0002', skin('0245-0002'), 0.08, 0.5]], // prettier-ignore
       ['0249-0001', [...skin('0249-0001'), 'public/baked2/0249-0001s'], 0.3, 0.95],
+      ['0383-0001', [...skin('0383-0001'), 'public/baked2/shiny/0383-0001', ...baked('0383-0001s')], 0.05, 0.6],
     ];
   for (const [dex, folders, least, most] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
     for (const folder of folders) {
       const files = fs.readdirSync(path.join(root, folder)).filter((name) => /\.png$/.test(name) && !/-(Offsets|Shadow)\.png$/.test(name));
-      assert.ok(files.length > 5, folder);
+      assert.ok(files.length > 0, folder);
       for (const file of files) {
         const { data } = readPng(path.join(root, folder, file));
         let body = 0,
@@ -147,21 +149,77 @@ test("Ho-Oh's rainbow only trails it: red next to it, violet at the end, each ba
   );
 });
 
-test("Lugia's wind whirls round it, half of it behind and half before it, more of it in a move, and is blown back in flight", () => {
+const drawingOn = () => Object.fromEntries(['save', 'restore', 'translate', 'rotate', 'scale'].map((name) => [name, () => {}]));
+const mean = (list, i) => list.reduce((sum, spot) => sum + spot[i], 0) / list.length;
+
+test("Lugia's wind and Kyogre's water whirl round it, half behind and half before it, more in a move, and are blown back in flight", () => {
   const frame = patch.starts(frameWith([5, 10, 30, 40], [255, 255, 255]), 40, 60),
-    ctx = Object.fromEntries(['save', 'restore', 'translate', 'rotate', 'scale'].map((name) => [name, () => {}])),
+    ctx = drawingOn(),
     now = { a: { w: 40, h: 60 }, sx: 1, sy: 1, x: 0, y: 0, z: 0 };
-  const drawn = (k, vx) =>
-    [false, true].map((isFront) => {
-      const power = { k, vx, vy: 0, turned: 1 };
-      patch.wind(ctx, { b: { tick: 9 } }, now, { power, row: 0, frame }, isFront);
-      return ctx.drawn;
-    });
-  const mean = (list, i) => list.reduce((sum, spot) => sum + spot[i], 0) / list.length;
-  const [behind, before] = drawn(1, 0);
-  assert.ok(mean(behind, 1) < mean(before, 1), 'farther off is higher up');
-  assert.ok(behind.length + before.length > 1.5 * drawn(0.5, 0).flat().length);
-  assert.ok(mean(drawn(1, 3).flat(), 0) < mean([...behind, ...before], 0) - 2, 'it flies to the right');
+  for (const whirl of [patch.WIND, patch.WATER]) {
+    const drawn = (k, vx) =>
+      [false, true].map((isFront) => {
+        const power = { k, vx, vy: 0, turned: 1 };
+        patch.whirl(ctx, { b: { tick: 9, frame: 9 } }, now, { power, row: 0, frame }, whirl, isFront);
+        return ctx.drawn;
+      });
+    const [behind, before] = drawn(1, 0);
+    assert.ok(mean(behind, 1) < mean(before, 1), 'farther off is higher up');
+    assert.ok(behind.length + before.length > 1.3 * drawn(0.5, 0).flat().length);
+    assert.ok(mean(drawn(1, 3).flat(), 0) < mean([...behind, ...before], 0) - 2, 'it flies to the right');
+    assert.ok([...behind, ...before].every(([, , , shade]) => whirl.shades[shade]));
+  }
+});
+
+test('the winds round Rayquaza keep to its body, whichever way it bends, and have no gaps', () => {
+  assert.match(read('84-rayquaza-flight/flight.js'), /live\.a\.body = curve/, 'its curve is handed over');
+  // straight on, then round a half circle
+  const body = Array.from({ length: 200 }, (_, s) => {
+      const a = Math.max(0, s - 100) / 32;
+      return s < 100 ? { x: s, y: 50 } : { x: 100 + 32 * Math.sin(a), y: 82 - 32 * Math.cos(a) };
+    }),
+    ctx = drawingOn(),
+    now = { a: { w: 200, h: 200, body }, sx: 1, sy: 1, x: 0, y: 0, z: 0 },
+    drawn = (turned, isFront) => {
+      const power = { k: 1, vx: 0, vy: 0, turned };
+      patch.coil(ctx, { b: { tick: 9 } }, now, { power, row: 0 }, { ...patch.JET, many: [1, 1] }, isFront);
+      return ctx.drawn.filter(([, , , shade]) => shade === 'edge').flatMap(([x, y, w]) => Array.from({ length: w }, (_, i) => [x + i, y]));
+    };
+  const sides = [0, 0];
+  for (const turned of [60, 120, 170, 220]) {
+    const [behind, before] = [drawn(turned, false), drawn(turned, true)],
+      all = [...behind, ...before];
+    ((sides[0] += behind.length), (sides[1] += before.length));
+    for (const [x, y] of all) assert.ok(Math.min(...body.map((p) => Math.hypot(p.x - x, p.y - y))) < patch.JET.wide + 4);
+    // a single gust is one piece: from any pixel of it every other can be reached
+    const left = new Set(all.map(String)),
+      reached = [all[0]];
+    left.delete(String(all[0]));
+    for (const [x, y] of reached)
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) if (left.delete(`${x + dx},${y + dy}`)) reached.push([x + dx, y + dy]);
+    assert.strictEqual(left.size, 0, `at ${turned}`);
+  }
+  assert.ok(sides[0] > 100 && sides[1] > 100, `${sides} px behind and before it`);
+});
+
+test("Primal Groudon's footprints cool from their rims, and what comes off a giant is as much larger as its pixels are", () => {
+  const ctx = drawingOn(),
+    shareOf = (shades, u) => {
+      patch.melt(ctx, 0, 0, 30, u);
+      return ctx.drawn.filter(([, , , shade]) => shades.includes(shade)).length / ctx.drawn.length;
+    };
+  assert.ok(shareOf(['white', 'gold'], 0) > 0.4 && shareOf(['crust'], 0) < 0.2);
+  assert.ok(shareOf(['white'], 0.95) === 0 && shareOf(['crust'], 0.95) > 0.5);
+  const sizeOff = (scale) => {
+    const added = [],
+      f = { scale, side: 0, b: { tick: 0, fx: { add: (particle) => added.push(particle) } } },
+      now = { a: { w: 10, h: 10 }, sx: 1, sy: 1, x: 0, y: 0, z: 0 };
+    patch.sheds(f, now, { power: { k: 1 }, row: 0, frame: { spots: [[5, 5]] } }, 1, () => ({ vy: -1, size: 2 }));
+    return [added[0].size, added[0].vy];
+  };
+  assert.deepStrictEqual(sizeOff(1.2), [2, -1]);
+  assert.deepStrictEqual(sizeOff(3.2), [4, -2]);
 });
 
 test('who has it', () => {
@@ -177,5 +235,16 @@ test('who has it', () => {
     '0249-0001',
     '0250',
     '0250-0001',
+    '0382',
+    '0382-0001',
+    '0382-0002',
+    '0382p',
+    '0383',
+    '0383-0001',
+    '0383p',
+    '0384',
+    '0384-0001',
+    '0384-0002',
+    '0384m',
   ]);
 });

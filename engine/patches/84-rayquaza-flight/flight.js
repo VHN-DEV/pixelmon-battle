@@ -347,6 +347,7 @@ function pbRqRender(f, now, row) {
     edge = next;
   }
   now.ctx.putImageData(image, 0, 0);
+  now.live.a.body = curve; // (what goes along it: patch 92-legends-aura)
 }
 
 /** Its spec's drawAs: what the engine draws in place of the sheet of its pose, or null for the sheet itself. */

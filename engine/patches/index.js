@@ -687,8 +687,8 @@ module.exports = [
   },
   {
     name: '92-legends-aura',
-    summary: "The power of legendary Pokémon shows round their bodies all the time, as in the anime: flames, bolts, cold air and a dark aura on the birds and Galarian Moltres, lightning in Raikou's thundercloud, smoke and fire off Entei's back, an aurora off Suicune's mane, the wind round Lugia and violet darkness round Shadow Lugia, golden light and a rainbow behind Ho-Oh; stronger in a move.",
-    prelude: ['prelude.js', 'looks.js'].map((file) => fileOf('92-legends-aura', file)),
+    summary: "The power of legendary Pokémon shows round their bodies all the time, as in the anime: flames, bolts, cold air and a dark aura on the birds and Galarian Moltres, lightning in Raikou's thundercloud, smoke and fire off Entei's back, an aurora off Suicune's mane, the wind round Lugia and violet darkness round Shadow Lugia, golden light and a rainbow behind Ho-Oh, the sea and rain round Kyogre, harsh sunlight on Groudon, fire off Primal Groudon and molten footprints, the winds along Rayquaza's body; stronger in a move.",
+    prelude: ['prelude.js', 'drawing.js', 'looks.js'].map((file) => fileOf('92-legends-aura', file)),
     edits: require('./92-legends-aura/edits'),
   },
 ];

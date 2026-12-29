@@ -8,6 +8,9 @@
 //   Entei             smoke and embers rise from its back as from a volcano, and flames once it gathers its power
 //   Suicune           an aurora streams off its mane in the north wind, violet, blue and green, and glitters
 //   Lugia             the wind whirls round it, silver light and sea spray; round Shadow Lugia burns a violet darkness instead
+//   Kyogre            it lies in a pool of the sea, water whirls round it in ropes and rain falls about it; more of it round Primal Kyogre
+//   Groudon           shafts of harsh sunlight on it, embers; Primal Groudon's markings burn and smoke, the ground melts where it walks
+//   Rayquaza          the winds of the upper air wind along its body from head to tail, with star dust; more of them round Mega Rayquaza
 //   Ho-Oh             golden light round it and golden glitter, a rainbow trails behind it
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
@@ -15,7 +18,7 @@
 // Looks only: none of it takes a random number of the battle or plays a part in it. It is drawn with the sprite, so the 2.5D view, whose
 // cards are the sprites, has it as well. Lives in the engine module's scope (engine/build.js); the call points are in edits.js.
 //
-//   prelude.js  who has which, how strong it is now, where on the sprite it starts      looks.js  how each looks
+//   prelude.js  how strong it is now, where on the sprite it starts      drawing.js  the ways it is drawn      looks.js  who has which
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [
@@ -36,6 +39,8 @@ const PB_SUICUNE_MANE = [
   ...['136,68,130', '162,93,162', '185,121,180'],
 ];
 const PB_SHADOW_LUGIA_BODY = ['86,84,135', '53,51,89'];
+/** What glows on Primal Groudon: its markings, and the fire in its open jaws. */
+const PB_PRIMAL_GROUDON_LAVA = ['254,249,187', '255,127,39'];
 
 const PB_AURA = {
   /** How strong it is at rest, how much fast flight adds, and in a move; it rises and falls so much a tick. */
@@ -97,6 +102,12 @@ function pbAuraFrame(anim, row, col, { from, reach }) {
   return frames.get(key);
 }
 
+/** The same for Rayquaza, whose picture is another every moment (patch 84-rayquaza-flight): all along its body. */
+function pbAuraLiveFrame({ w, h, body }) {
+  const spots = body.map(({ x, y }) => [x, y]);
+  return { w, h, spots, outline: spots };
+}
+
 /** pbAuraFrame's, from the frame's pixels. */
 function pbAuraStarts(px, w, h, colours, reach = 4) {
   const { pad } = PB_AURA,
@@ -154,7 +165,7 @@ function pbAuraNow(f, now) {
   if (!look || !now.a?.sheet) return null;
   const power = pbAuraOf(f),
     row = now.r >= now.a.rows ? 0 : now.r;
-  return { look, power, row, frame: pbAuraFrame(now.a, row, now.i, look) };
+  return { look, power, row, frame: now.a.body ? pbAuraLiveFrame(now.a) : pbAuraFrame(now.a, row, now.i, look) };
 }
 
 /** Called right before a fighter's sprite is drawn. `now`: its frame and place, as the engine draws it; `glow`: the engine's light. */

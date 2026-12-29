@@ -609,12 +609,15 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
    * above the card's bottom edge (the plane reaches that far below the ground). Returns { mesh, w, h, draw }.
    */
   const makeCard = (width, height, belowFeet) => {
-      const pixelRatio = isLite ? 2 : 3,
-        canvas = makeCanvas(width * pixelRatio, height * pixelRatio),
+      // A giant's pixels are large by themselves: its card needs fewer of its own, and as many would take long to upload every frame.
+      const pixelRatio = Math.min(isLite ? 2 : 3, Math.sqrt((isLite ? 1.3e6 : 3e6) / (width * height))),
+        canvas = makeCanvas(Math.round(width * pixelRatio), Math.round(height * pixelRatio)),
         context = canvas.getContext('2d'),
         texture = makeCanvasTexture(canvas, true),
-        geometry = new THREE.PlaneGeometry(width, height);
+        geometry = new THREE.PlaneGeometry(width, height, 1, 2),
+        { position: corners, uv } = geometry.attributes;
       geometry.translate(0, height / 2 - belowFeet, 0);
+      for (const middle of [2, 3]) (corners.setY(middle, 0), uv.setY(middle, belowFeet / height)); // (its middle row: where the feet stand)
       const mesh = new THREE.Mesh(
         geometry,
         makePremultipliedMaterial(texture, {
@@ -623,6 +626,19 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
           side: THREE.DoubleSide,
         }),
       );
+      // What is drawn below the feet lies on the ground in front of them, as in 2D: at its depth, or the floor would hide it.
+      mesh.material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          vec3 corner = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          if (corner.y < 0.01) {
+            vec3 onGround = mix(cameraPosition, corner, (cameraPosition.y - 0.5) / (cameraPosition.y - corner.y));
+            vec4 near = projectionMatrix * viewMatrix * vec4(onGround, 1.0);
+            gl_Position.z = near.z / near.w * gl_Position.w;
+          }`,
+        );
+      };
       return (
         (mesh.renderOrder = 5),
         scene.add(mesh),
@@ -1618,11 +1634,13 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         ),
         mon.update(fighter, battle.frame),
         updateTroops(fighter));
-      // A fighter without a model (none, or not loaded yet) shows as a card at least 170 × 210, 16 of it below the feet. A card
-      // that grows too small is replaced; its old mesh is freed 3 s later.
+      // A fighter without a model (none, or not loaded yet) shows as a card at least 170 × 210, 16 or more of it below the feet: room for
+      // all of a giant (a Primal Kyogre's fins) and what is round it, and for all of Rayquaza's live body. A card that grows too small
+      // is replaced; its old mesh is freed 3 s later.
       let card = fighterCards.get(fighter);
       if ((mon.isCard || !mon.model) && !fighter.hidden) {
-        const cardWidth = Math.max(170, Math.ceil(((fighter.radius || 12) * 6) / 10) * 10),
+        const live = fighter.pbRq?.live?.a, // (engine patch 84-rayquaza-flight)
+          cardWidth = Math.max(170, Math.ceil(Math.max((fighter.bodyH || 30) * 2.6, live ? live.w * fighter.scale : 0) / 10) * 10),
           cardHeight = Math.max(210, Math.ceil(((fighter.bodyH || 30) * 4.6 + 40) / 10) * 10);
         if (card && (card.w < cardWidth || card.h < cardHeight)) {
           const oldMesh = card.mesh;
@@ -1632,7 +1650,8 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             }, 3e3),
             (card = null));
         }
-        (card || fighterCards.set(fighter, (card = makeCard(cardWidth, cardHeight, 16))), (card.mesh.visible = true));
+        (card || fighterCards.set(fighter, (card = makeCard(cardWidth, cardHeight, Math.max(16, Math.ceil((fighter.bodyH || 30) * 0.6))))),
+          (card.mesh.visible = true));
         const visuals = cardVisuals.get(fighter);
         card.draw(fighter.x, fighter.y, (context) => {
           if (visuals)
