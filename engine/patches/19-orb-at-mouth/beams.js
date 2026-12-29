@@ -179,7 +179,7 @@ module.exports = [
     replace: 'o.rot+=.3,Math.cos(x-(o.pbFaced??=e.ang))<Math.cos(Math.PI/8)?e.face(o.pbFaced=x):e.ang=x,e.tilt=T(e.tilt,-y*.22,.2)',
   },
   {
-    // ... and says where its foot is, for the 2.5D view, whose beam is drawn apart (src/view3d/moves/custom/famE.js, shotFrom).
+    // ... and says where its foot is, for the 2.5D view, whose beam is drawn apart (src/view3d/moves/kit.js, mouth).
     find: 'zWe={name:"Ice Beam",',
     replace: 'zWe={name:"Ice Beam",pbShotFrom:f=>iN(f),',
   },

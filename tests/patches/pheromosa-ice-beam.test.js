@@ -1,5 +1,5 @@
-// Pheromosa's Ice Beam is one beam from one foot (engine/patches/19-orb-at-mouth), and every Ice Beam leaves its user in 2.5D where it does
-// in 2D (src/view3d/moves/custom/famE.js, shotFrom): played in the engine, in headless Chrome.
+// Pheromosa's Ice Beam is one beam from one foot (engine/patches/19-orb-at-mouth), and in 2.5D what is fired from the mouth leaves
+// its user where it does in 2D (src/view3d/moves/kit.js, mouth): played in the engine, in headless Chrome.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -64,7 +64,7 @@ async function rootInPage(key, id) {
     if (!user.action) break;
     Object.assign(camera.position, { x: user.x, z: user.y + 1000 });
     use.beam = b.beams.find((beam) => beam.owner === user && beam.alive) || null;
-    MOVES3D_V2['Ice Beam'].frame(use, kit);
+    MOVES3D_V2[moves[0].name].frame(use, kit);
     const { beam } = use,
       drawn = beam ? { x: beam.x0, y: beam.y0 } : key === 'pheromosaJJ' ? moves[0].pbShotFrom(user) : user.pt('head');
     if (beam) fired++;
@@ -95,16 +95,17 @@ test("Pheromosa's Ice Beam is one beam and leaves from one foot", async (t) => {
       const shot = await fire(0, 100, 0.03);
       assert.ok(shot.to !== shot.from && shot.turns <= 3, JSON.stringify(shot));
     });
-    // From its foot, its head, and its finger, where the 2D beam starts.
-    for (const [key, id] of [
-      ['pheromosaJJ', 'pheromosaJJ:Ice Beam'],
-      ['lapras', 'lapras:Ice Beam'],
-      ['inteleonM8', 'inteleonM8:Ice Beam'],
+    // From its foot, its head (twice), and its finger, where the 2D beam starts.
+    for (const [key, id, hasBeam] of [
+      ['pheromosaJJ', 'pheromosaJJ:Ice Beam', false],
+      ['lapras', 'lapras:Ice Beam', false],
+      ['lapras', 'altariaLC45:Dragon Pulse', true],
+      ['inteleonM8', 'inteleonM8:Ice Beam', true],
     ])
-      await t.test(`in 2.5D the beam of ${key} leaves it where the 2D one does`, async () => {
+      await t.test(`in 2.5D ${id} leaves ${key} where the 2D one does`, async () => {
         const { off, fired } = await page.evaluate(`(${rootInPage})('${key}', '${id}')`);
         assert.ok(off <= 4, `${off} px away`);
-        assert.equal(fired > 0, key === 'inteleonM8');
+        assert.equal(fired > 0, hasBeam);
       });
   } finally {
     await chrome.close();

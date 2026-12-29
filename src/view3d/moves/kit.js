@@ -298,7 +298,8 @@ class Kit {
           p1: vec3(origin.x + cos * length, origin.y, origin.z + sin * length),
         };
   }
-  // Points on a fighter: the model's anchors when it has them, otherwise estimated from its position, facing and height (H).
+  // Points on a fighter: the model's anchors when it has them; the head and the mouth of one shown as a flat card are those of its
+  // picture (onCard); the others are estimated from its position, facing and height (H).
   H(fighter) {
     return Math.max(14, (fighter.bodyH || 30) * 1.25);
   }
@@ -310,18 +311,25 @@ class Kit {
   }
   head(fighter, out = vec3()) {
     if (this.at(fighter, 'face', out)) return out;
-    const reach = (fighter.radius || 12) * 0.5;
-    return out.set(
-      fighter.x + Math.cos(fighter.ang) * reach,
-      Math.max(0, fighter.z || 0) + this.H(fighter) * 0.82,
-      fighter.y + Math.sin(fighter.ang) * reach,
-    );
+    const { x, y } = fighter.pt('head');
+    return this.onCard(fighter, x + Math.cos(fighter.ang) * 3, y + Math.sin(fighter.ang) * 3, out);
+  }
+  /** A board point on the picture of a fighter shown as a flat card, in 3D: as far beside and above its feet, on the card, which faces the camera. */
+  onCard(fighter, x, y, out = vec3()) {
+    const camera = this.env.vfx.env.camera.position,
+      turn = Math.atan2(camera.x - fighter.x, camera.z - fighter.y),
+      beside = x - fighter.x;
+    return out.set(fighter.x + beside * Math.cos(turn), Math.max(0, fighter.y - y), fighter.y - beside * Math.sin(turn));
   }
   at(fighter, name, out = vec3()) {
     return fighter && this.env.anchor ? this.env.anchor(fighter, name, out) : null;
   }
+  /** Where a fighter fires from: a card where its 2D beam starts, else where its move says (pbShotFrom: Pheromosa's foot, engine patch 19). */
   mouth(fighter, out = vec3()) {
-    return this.at(fighter, 'mouth', out) || this.head(fighter, out);
+    if (this.at(fighter, 'mouth', out)) return out;
+    const beam = this.b.beams.find((other) => other.owner === fighter && other.alive),
+      from = beam ? { x: beam.x0, y: beam.y0 } : fighter.lastMove?.pbShotFrom?.(fighter);
+    return from ? this.onCard(fighter, from.x, from.y, out) : this.head(fighter, out);
   }
   face(fighter, out = vec3()) {
     return this.head(fighter, out);
