@@ -10,6 +10,7 @@ const PB_AURA_COLD = pbAuraShades([[[96, 176, 255], 0.12], [[124, 198, 255], 0.1
 
 const PB_AURA_BOLT = { edge: 'rgba(255,196,0,0.6)', core: '#fffde0' };
 
+const PB_AURA_SHADOW = pbAuraShades([[[14, 6, 28], 0.4], [[40, 14, 74], 0.65], [[78, 28, 138], 0.75], [[124, 54, 206], 0.8], [[180, 110, 250], 0.85], [[226, 188, 255], 0.9]]); // prettier-ignore
 /** Entei's: smoke, and fire where it is hot. */
 const PB_AURA_VOLCANO = pbAuraShades([[[96, 88, 94], 0.24], [[136, 128, 134], 0.28], [[180, 172, 176], 0.32], [[190, 84, 58], 0.45], [[232, 84, 22], 0.7], [[255, 150, 40], 0.95], [[255, 224, 130], 1]], [-0.3, -0.05, 0.2, 0.48, 0.62, 0.78, 0.95]); // prettier-ignore
 /** Suicune's aurora, from its tips to the mane. */
@@ -29,6 +30,18 @@ const PB_AURA_CINDERS = [
   [0.35, [240, 50, 116], 1],
   [0.75, [130, 8, 48], 0.9],
   [1, [20, 2, 12], 0],
+];
+const PB_AURA_GLOOM = [
+  [0, [226, 188, 255], 1],
+  [0.35, [158, 84, 255], 1],
+  [0.75, [74, 26, 134], 0.9],
+  [1, [14, 6, 28], 0],
+];
+const PB_AURA_SPRAY = [
+  [0, [255, 255, 255], 0],
+  [0.12, [255, 255, 255], 1],
+  [0.6, [176, 220, 255], 0.9],
+  [1, [96, 160, 235], 0],
 ];
 const PB_AURA_CRYSTALS = [
   [0, [255, 255, 255], 0],
@@ -336,6 +349,58 @@ function pbDrawAuraFlash(ctx, f, now, { power, row, frame }, rgb) {
   });
 }
 
+const PB_AURA_WIND = {
+  /** So many gusts at no power and at full (4 at rest), each so long, radians, and so thick in its middle, px of the sheet. */
+  many: [1, 6],
+  long: [1.6, 2.6],
+  thick: [2, 4],
+  /** Half as wide as the body times this; how flat its rings lie; how far a gust climbs from its tail to its head, px. */
+  wide: [0.42, 0.56],
+  flat: 0.26,
+  climbs: 9,
+  /** How fast it whirls, radians a tick, at rest and at full power; how far back flight blows it, px for each px a tick. */
+  fast: [0.05, 0.11],
+  lags: 5,
+};
+/** Its shades (pbWaterPixels): the air at a gust's edges and its bright middle. */
+const PB_AURA_AIR = { edge: [[122, 178, 238], 0.5], core: [[236, 247, 255], 0.75] };
+
+/** The wind that whirls round the body, climbing: the half behind it or, `isFront`, before it. */
+function pbDrawAuraWind(ctx, f, now, { power, row, frame }, isFront) {
+  const { many, long, thick, wide, flat, climbs, fast, lags } = PB_AURA_WIND,
+    { k } = power,
+    px = pbWaterPixels();
+  if (!frame.box) {
+    const [xs, ys] = [0, 1].map((i) => frame.outline.map((spot) => spot[i])),
+      [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    frame.box = { x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top };
+  }
+  const { x, y, w, h } = frame.box,
+    back = { x: (-power.vx / now.sx) * lags, y: (-power.vy / now.sy) * lags };
+  // It whirls faster as the power rises: the turns are added up, or a change of speed would throw it round.
+  if (power.isNew && !isFront) power.turned = (power.turned ?? 0) + pbLmLerp(...fast, k);
+  for (let n = 0; n < pbLmLerp(...many, k); n++) {
+    const [u1, u2] = [1, 2].map((i) => pbLmNoise(n * 7.3 + i * 31)),
+      r = w * pbLmLerp(...wide, u1),
+      high = ((n * 0.618) % 1) - 0.5, // (0.618 and, for a turn, 2.4: spread out evenly, however many there are)
+      head = n * 2.4 + (power.turned ?? 0),
+      length = pbLmLerp(...long, u2),
+      steps = Math.ceil(length * r);
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps,
+        a = head - length * u;
+      if (Math.sin(a) > 0 !== isFront) continue;
+      const half = (pbLmLerp(...thick, k) / 2) * Math.sin(Math.PI * Math.sqrt(u)) * Math.abs(Math.sin(a)), // (thickest near its head, edge on where it turns)
+        gustX = Math.round(x + Math.cos(a) * r + back.x * u),
+        gustY = y + high * h * 0.8 + Math.sin(a) * r * flat + climbs * (u - 0.5) + back.y * u;
+      for (let dy = Math.round(gustY - half); dy <= Math.round(gustY + half); dy++)
+        px.add(Math.abs(dy - gustY) < half * 0.55 ? 'core' : 'edge', gustX, dy);
+    }
+  }
+  const alpha = (f.alpha ?? 1) * Math.min(1, k * 3) * pbLmLerp(0.5, 1, k) * (isFront ? 0.65 : 1); // (before it, its face is to be seen)
+  pbOnSprite(ctx, now, row, () => px.draw(ctx, PB_AURA_AIR, alpha));
+}
+
 /** The look of one that burns: `from`, its flames' colours on the sheets; `fire` and `shinyFire`, how they burn: { shades, embers, light (round it) }. */
 const pbFlameLook = (from, fire, shinyFire = fire) => ({
   from: new Set(from),
@@ -419,6 +484,16 @@ const PB_HOOH_POWER = {
 };
 const PB_MOLTRES_POWER = pbFlameLook(PB_MOLTRES_FLAMES, { shades: PB_AURA_FIRE, embers: PB_AURA_EMBERS, light: PB_FIRE_GLOW });
 
+const PB_LUGIA_POWER = {
+  behind(ctx, f, now, shown, glow) {
+    pbAuraLight(ctx, f, shown.power, glow, [176, 212, 255], 0.4);
+    pbDrawAuraWind(ctx, f, now, shown, false);
+  },
+  before: (ctx, f, now, shown) => pbDrawAuraWind(ctx, f, now, shown, true),
+  sheds: (f, now, shown) =>
+    pbAuraSheds(f, now, shown, 6, (at, u) => ({ ...pbCrystal(shown.power, at, u), shape: 'px', stops: PB_AURA_SPRAY })),
+};
+
 /** By the sprite's dex; the skins come under a number of their own. */
 const PB_AURA_LOOKS = {
   '0144': PB_ARTICUNO_POWER,
@@ -437,6 +512,8 @@ const PB_AURA_LOOKS = {
   '0244-0002': PB_ENTEI_POWER,
   '0245': PB_SUICUNE_POWER,
   '0245-0002': PB_SUICUNE_POWER,
+  '0249': PB_LUGIA_POWER,
+  '0249-0001': pbFlameLook(PB_SHADOW_LUGIA_BODY, { shades: PB_AURA_SHADOW, embers: PB_AURA_GLOOM, light: [120, 54, 206] }),
   '0250': PB_HOOH_POWER,
   '0250-0001': PB_HOOH_POWER,
 };

@@ -9,11 +9,11 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [];
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], pbWaterPixels = () => ({ list: [], add(shade, x, y) { this.list.push([x, y]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/looks.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, wind: pbDrawAuraWind, powerOf: pbAuraOf, starts: pbAuraStarts, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -31,6 +31,7 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0146', baked('0146'), 0.2, 0.7], ['0146-0003', skin('0146-0003'), 0.2, 0.7], ['0146ga', baked('0146ga'), 0.2, 0.7]], // prettier-ignore
       ...[['0243', baked('0243'), 0.05, 0.5], ['0244', baked('0244'), 0.03, 0.4], ['0244-0002', skin('0244-0002'), 0.03, 0.4]], // prettier-ignore
       ...[['0245', baked('0245'), 0.08, 0.5], ['0245-0002', skin('0245-0002'), 0.08, 0.5]], // prettier-ignore
+      ['0249-0001', [...skin('0249-0001'), 'public/baked2/0249-0001s'], 0.3, 0.95],
     ];
   for (const [dex, folders, least, most] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
@@ -146,6 +147,23 @@ test("Ho-Oh's rainbow only trails it: red next to it, violet at the end, each ba
   );
 });
 
+test("Lugia's wind whirls round it, half of it behind and half before it, more of it in a move, and is blown back in flight", () => {
+  const frame = patch.starts(frameWith([5, 10, 30, 40], [255, 255, 255]), 40, 60),
+    ctx = Object.fromEntries(['save', 'restore', 'translate', 'rotate', 'scale'].map((name) => [name, () => {}])),
+    now = { a: { w: 40, h: 60 }, sx: 1, sy: 1, x: 0, y: 0, z: 0 };
+  const drawn = (k, vx) =>
+    [false, true].map((isFront) => {
+      const power = { k, vx, vy: 0, turned: 1 };
+      patch.wind(ctx, { b: { tick: 9 } }, now, { power, row: 0, frame }, isFront);
+      return ctx.drawn;
+    });
+  const mean = (list, i) => list.reduce((sum, spot) => sum + spot[i], 0) / list.length;
+  const [behind, before] = drawn(1, 0);
+  assert.ok(mean(behind, 1) < mean(before, 1), 'farther off is higher up');
+  assert.ok(behind.length + before.length > 1.5 * drawn(0.5, 0).flat().length);
+  assert.ok(mean(drawn(1, 3).flat(), 0) < mean([...behind, ...before], 0) - 2, 'it flies to the right');
+});
+
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
   assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
@@ -155,6 +173,8 @@ test('who has it', () => {
     '0244-0002',
     '0245',
     '0245-0002',
+    '0249',
+    '0249-0001',
     '0250',
     '0250-0001',
   ]);

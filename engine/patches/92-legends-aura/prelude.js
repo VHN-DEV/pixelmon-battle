@@ -7,6 +7,7 @@
 //   Raikou            the thundercloud on its back lights up from inside, bolts leap from it to its body and its legs
 //   Entei             smoke and embers rise from its back as from a volcano, and flames once it gathers its power
 //   Suicune           an aurora streams off its mane in the north wind, violet, blue and green, and glitters
+//   Lugia             the wind whirls round it, silver light and sea spray; round Shadow Lugia burns a violet darkness instead
 //   Ho-Oh             golden light round it and golden glitter, a rainbow trails behind it
 //
 // It is quiet at rest, stronger as they move fast, strongest during a move, and dies away as they faint. It starts at the pixels of the
@@ -34,6 +35,7 @@ const PB_SUICUNE_MANE = [
   ...['12,43,168', '54,102,213', '101,150,253'],
   ...['136,68,130', '162,93,162', '185,121,180'],
 ];
+const PB_SHADOW_LUGIA_BODY = ['86,84,135', '53,51,89'];
 
 const PB_AURA = {
   /** How strong it is at rest, how much fast flight adds, and in a move; it rises and falls so much a tick. */
