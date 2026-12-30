@@ -16,7 +16,7 @@
 // showAxis, FULL_SWEEP and the colour pairs ICE_ROCK to GREY_SMOKE), drawing (drawRing, drawFlatRing, drawDisc, drawLens,
 // coatBody, tubeCircle, drawTube, lineFrame, glowPool, drawDecal, drawHoop, jaggedRing, drawNote, drawNoteStream, drawGem,
 // forkBolt, drawLightning), small helpers (stageSignature, shake, hitWeight, shellRadius), points on fighters (hasHighHand,
-// fromOf, overHead, castPoint, nearerAnchor, shotPoint), effects on fighters (throwShards, splashDrops, encaseInIce, sleepZs,
+// fromOf, boltSource, castPoint, nearerAnchor, shotPoint), effects on fighters (throwShards, splashDrops, encaseInIce, sleepZs,
 // dizzyStars, statDrop), the 2D beam line (segment, frontSegment), and per element the beam draw, charge, hit and floor parts
 // (ice, water and mud, dark, steel, solar, dragon, gem, drain, dragon breath), breathCharge, breathHit, FELL_ASLEEP,
 // freezeHitFor, soundMiss. Not used: Z_AXIS, DRAGON_COLORS, NORMAL_COLORS, BUG_COLORS, flameDrawFor and flameHit.
@@ -292,12 +292,15 @@ function fromOf(kit, fighter, part = 'mouth', out = vec3()) {
       return kit.mouth(fighter, out);
   }
 }
-// A point just over the head: 0.3 of the way from the crown to the face, 3 higher. Thunderbolt's charge sits there.
-const overHead = (kit, fighter) =>
-    kit
-      .crown(fighter)
-      .lerp(kit.head(fighter), 0.3)
-      .add(vec3(0, 3, 0)),
+// Where Thunderbolt's charge sits and its bolts start: just over a model's head (0.3 of the way from the crown to the face, 3 higher); before
+// the mouth in the picture of a card, whose head is not always at the top of it.
+const boltSource = (kit, fighter) =>
+    kit.cards
+      ? kit.mouth(fighter).addScaledVector(kit.fwd(fighter), 5)
+      : kit
+          .crown(fighter)
+          .lerp(kit.head(fighter), 0.3)
+          .add(vec3(0, 3, 0)),
   // Where Hex's wisps leave the user: its hand when held high (hasHighHand), else its nearer wing, else its face.
   castPoint = (kit, fighter) =>
     hasHighHand(kit, fighter)
@@ -5482,7 +5485,7 @@ const bolt = (opts = {}) => ({
       if (!use.live) return;
       const body = kit.body(user),
         reach = (user.radius || 12) * 1.7,
-        orbPos = overHead(kit, user),
+        orbPos = boltSource(kit, user),
         grow = Math.min(1, use.age / 10);
       if (
         (kit.orb(orbPos, 1.6 + 0.8 * grow + 0.4 * Math.sin(frame * 0.9), WHITE, palette[0], 0.95, {
@@ -5550,7 +5553,7 @@ const bolt = (opts = {}) => ({
         kit.spawn(big ? 20 : 16, (progress, age) => {
           if (data.boltN !== hit.n && age > 7) return;
           !fromSky && age < 3 && kit.frame - (data.skyAt ?? -99) < 5 && (fromSky = true);
-          const from = fromSky ? skyPoint : overHead(kit, user),
+          const from = fromSky ? skyPoint : boltSource(kit, user),
             shapeSeed = boltSeed + Math.floor(age / 3) * 13,
             boltAlpha = (age < 9 ? 1 : 1 - (age - 9) / (big ? 11 : 7)) * (age % 4 === 3 ? 0.35 : 1),
             bodyNow = kit.body(target);
@@ -5568,7 +5571,7 @@ const bolt = (opts = {}) => ({
             ),
             fromSky && age < 7)
           ) {
-            const head = overHead(kit, user);
+            const head = boltSource(kit, user);
             drawLightning(
               kit,
               head,
@@ -5730,7 +5733,7 @@ const bolt = (opts = {}) => ({
         }),
         opts.wave)
       ) {
-        const head = overHead(kit, user),
+        const head = boltSource(kit, user),
           toBody = body.clone().sub(head),
           ringAxis = showAxis(
             aim(kit, {
@@ -5776,7 +5779,7 @@ const bolt = (opts = {}) => ({
       (kit.spawn(8, (progress, age) =>
         drawLightning(
           kit,
-          overHead(kit, user),
+          boltSource(kit, user),
           missPoint,
           opts.w || 1.5,
           palette,
@@ -6333,7 +6336,7 @@ const bolt = (opts = {}) => ({
       onHit: iceHit,
       floor: iceFloor,
     }),
-    // Thunderbolt: a crackling orb over the user's head, then a lightning bolt to the target on each hit (from the sky when the 2D bolt
+    // Thunderbolt: a crackling orb over the user's head (on a card before its mouth), then a lightning bolt to the target on each hit (from the sky when the 2D bolt
     // comes from above); big hits strike the ground too (bolt).
     Thunderbolt: bolt({
       type: 'electric',
