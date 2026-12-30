@@ -1228,5 +1228,19 @@
 "calyrexicerider":{"height":2.4,"male":null,"eggs":["Undiscovered"],"line":[["Calyrex"]]},
 "pikachustarter":{"height":0.4,"male":0.5,"eggs":["Undiscovered"],"line":[["Pichu"],["Pikachu"],["Raichu","Raichu (Alola)"]]},
 "eeveestarter":{"height":0.3,"male":0.875,"eggs":["Undiscovered"],"line":[["Eevee"],["Vaporeon","Jolteon","Flareon","Espeon","Umbreon","Leafeon","Glaceon","Sylveon"]]},
-"rockruffdusk":{"height":0.5,"male":0.5,"eggs":["Field"],"line":[["Rockruff"],["Lycanroc"]]}
+"rockruffdusk":{"height":0.5,"male":0.5,"eggs":["Field"],"line":[["Rockruff"],["Lycanroc"]]},
+"oranguru":{"height":1.5,"male":0.5,"eggs":["Field"],"line":[["Oranguru"]]},
+"zarude":{"height":1.8,"male":null,"eggs":["Undiscovered"],"line":[["Zarude"]]},
+"squawkabilly":{"height":0.6,"male":0.5,"eggs":["Flying"],"line":[["Squawkabilly"]]},
+"maschiff":{"height":0.5,"male":0.5,"eggs":["Field"],"line":[["Maschiff"],["Mabosstiff"]]},
+"mabosstiff":{"height":1.1,"male":0.5,"eggs":["Field"],"line":[["Maschiff"],["Mabosstiff"]]},
+"shroodle":{"height":0.2,"male":0.5,"eggs":["Field"],"line":[["Shroodle"],["Grafaiai"]]},
+"brambleghast":{"height":1.2,"male":0.5,"eggs":["Grass"],"line":[["Bramblin"],["Brambleghast"]]},
+"toedscruel":{"height":1.9,"male":0.5,"eggs":["Field"],"line":[["Toedscool"],["Toedscruel"]]},
+"klawf":{"height":1.3,"male":0.5,"eggs":["Water 3"],"line":[["Klawf"]]},
+"rabsca":{"height":0.3,"male":0.5,"eggs":["Bug"],"line":[["Rellor"],["Rabsca"]]},
+"flamigo":{"height":1.6,"male":0.5,"eggs":["Flying"],"line":[["Flamigo"]]},
+"okidogi":{"height":1.8,"male":1,"eggs":["Undiscovered"],"line":[["Okidogi"]]},
+"ironboulder":{"height":1.5,"male":null,"eggs":["Undiscovered"],"line":[["Iron Boulder"]]},
+"ironcrown":{"height":1.6,"male":null,"eggs":["Undiscovered"],"line":[["Iron Crown"]]}
 }

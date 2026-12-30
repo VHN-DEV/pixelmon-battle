@@ -79,13 +79,13 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 
 ## 4. Từng loài thuộc kiểu nào
 
-Đã kiểm bằng máy: đủ 221 loài, không loài nào thiếu hay nằm ở hai kiểu. Skin theo loài gốc. Bảng chưa kể mười hai loài cho lên không ở mục 6.
+Đã kiểm bằng máy: đủ 223 loài, không loài nào thiếu hay nằm ở hai kiểu. Skin theo loài gốc. Bảng chưa kể mười hai loài cho lên không ở mục 6.
 
 | Kiểu | Loài |
 |---|---|
 | 1. Chim săn, rồng có cánh (26) | Charizard, Pidgeotto, Pidgeot, Fearow, Aerodactyl, Dragonite, Skarmory, Swellow, Flygon, Salamence, Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Archeops, Braviary (cả Hisui), Mandibuzz, Hydreigon, Tornadus Therian, Talonflame, Noivern, Corviknight, Kilowattrel, Bombirdier, Iron Jugulis |
 | 2. Lướt êm (16) | Noctowl, Togetic, Togekiss, Xatu, Gligar, Gliscor, Wingull, Pelipper, Altaria (cả Mega), Tropius, Swanna, Emolga, Rowlet, Dartrix, Cramorant, Fezandipiti |
-| 3. Chim nhỏ (20) | Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek, Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Wattrel |
+| 3. Chim nhỏ (21) | Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek, Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Squawkabilly, Wattrel |
 | 4. Chim thần (10) | Articuno, Zapdos, Moltres (cả Articuno và Moltres Galar), Lugia, Ho-Oh, Yveltal, Lunala, Necrozma Dawn Wings, Reshiram, Zekrom |
 | 5. Phản lực (7) | Latias, Latios (cả Mega), Mega Salamence, Drakloak, Dragapult, Celesteela, Roaring Moon |
 | 6. Dơi (6) | Zubat, Golbat, Crobat, Woobat, Swoobat, Noibat |
@@ -93,7 +93,7 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 | 8. Rồng rắn (6) | Rayquaza (cả Mega), Giratina Origin, Tynamo, Eelektrik, Eelektross, Thundurus Therian |
 | 9. Ong, chuồn chuồn (16) | Beedrill (cả Mega), Scyther, Ledyba, Ledian, Yanma, Yanmega, Ninjask, Volbeat, Illumise, Vibrava, Combee, Vespiquen, Vikavolt, Cutiefly, Ribombee, Naganadel |
 | 10. Máy, nam châm, đá (26) | Magnemite, Magneton, Magnezone, Porygon, Porygon2, Porygon-Z, Unown, Lunatone, Solrock, Baltoy, Claydol, Glalie, Beldum, Metang, Bronzor, Bronzong, Rotom năm dạng máy, Klink, Klang, Klinklang, Cryogonal, Minior, Cosmoem, Kartana, Sandy Shocks, Iron Moth |
-| 11. Siêu năng lực, trang nghiêm (13) | Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini, Necrozma (cả Ultra), Calyrex |
+| 11. Siêu năng lực, trang nghiêm (14) | Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini, Necrozma (cả Ultra), Calyrex, Rabsca |
 | 12. Siêu năng lực, tinh nghịch (16) | Mew, Celebi, Jirachi, Rotom thường, Uxie, Mesprit, Azelf, Shaymin Sky, Victini, Meloetta, Klefki, Tapu Koko, Cosmog, Poipole, Flittle, Scream Tail |
 | 13. Trôi theo gió (14) | Gastly, Koffing, Weezing, Hoppip, Skiploom, Jumpluff, Castform, Chimecho, Chingling, Drifloon, Drifblim, Carnivine, Floette Eternal, Comfey |
 | 14. Bơi trong không khí (7) | Mantine, Kyogre, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu |

@@ -41,8 +41,8 @@ var PB_FLIGHT_STYLES = new Map(
     // Fezandipiti
     glider: [164, 176, 178, 207, 278, 279, 334, 357, 468, 472, 581, 587, 722, 723, 845, 1016],
     // Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek,
-    // Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Wattrel
-    smallBird: [16, 21, 163, 198, 276, 333, 396, 441, 519, 580, 627, 661, 662, 731, 732, 733, 741, 821, 822, 940],
+    // Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Squawkabilly, Wattrel
+    smallBird: [16, 21, 163, 198, 276, 333, 396, 441, 519, 580, 627, 661, 662, 731, 732, 733, 741, 821, 822, 931, 940],
     // Articuno, Zapdos, Moltres, Lugia, Ho-Oh, Reshiram, Zekrom, Yveltal, Lunala, Dawn Wings Necrozma
     greatBird: [144, 145, 146, 249, 250, 643, 644, 717, 792, '0800-0002'],
     // Latias, Latios, Celesteela, Drakloak, Dragapult, Roaring Moon, Mega Salamence
@@ -95,8 +95,8 @@ var PB_FLIGHT_STYLES = new Map(
       '0479-0005',
     ],
     // Psychic power, solemn: Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini,
-    // Necrozma, Calyrex
-    solemn: [150, 386, 488, 561, 577, 578, 579, 719, 720, 787, 788, 800, 898],
+    // Necrozma, Calyrex, Rabsca
+    solemn: [150, 386, 488, 561, 577, 578, 579, 719, 720, 787, 788, 800, 898, 954],
     // Psychic power, playful: Mew, Celebi, Jirachi, Rotom, Uxie, Mesprit, Azelf, Shaymin's Sky Forme, Victini, Meloetta, Klefki, Tapu Koko,
     // Cosmog, Poipole, Flittle, Scream Tail
     playful: [151, 251, 385, 479, 480, 481, 482, 492, 494, 648, 707, 785, 789, 803, 955, 985],

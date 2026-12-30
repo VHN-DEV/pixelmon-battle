@@ -12,6 +12,13 @@ function pbAbAfterBlow(b, user, foe, move, o, dealt) {
     if (ability === 'Water Compaction' && move.type === 'water' && isFirst(foe, 'clay', user, move)) raise(b, foe, 'def', 2, ability);
     if (ability === 'Thermal Exchange' && move.type === 'fire' && isFirst(foe, 'heat', user, move)) raise(b, foe, 'atk', 1, ability);
     if (ability === 'Wind Power' && PB_AB_WINDS.has(move.name) && isFirst(foe, 'wind', user, move)) pbAbCharges(b, foe);
+    if (ability === 'Anger Shell' && foe.hp <= foe.maxHp / 2 && foe.hp + dealt > foe.maxHp / 2) {
+      pbAbSay(b, foe, ability, '#ff9a6a');
+      pbAbActing(b, foe, () => {
+        for (const stat of ['def', 'spd']) b.changeStage(foe, stat, -1);
+        for (const stat of ['atk', 'spa', 'spe']) b.changeStage(foe, stat, 1);
+      });
+    }
     if (own === 'Parental Bond' && !o.pbIsSecond && !pbAbEngine.manyBlows.has(move.name) && isFirst(user, 'bond', user, move)) {
       (b.pbAbSecond ||= []).push({ at: b.tick + 14, user, foe, move });
     }

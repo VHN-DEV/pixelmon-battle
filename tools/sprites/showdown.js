@@ -1,6 +1,6 @@
 // Pokémon and forms nobody has drawn Pokémon Mystery Dungeon sprites of (SpriteCollab, checked 2026-12-22), from the animated front and
 // back sprites of the Smogon Sprite Project, as Pokémon Showdown serves them (play.pokemonshowdown.com/sprites: gen5ani, gen5ani-back,
-// their -shiny folders, and gen5-back's stills for those with no animated back). Their idle loop is kept as drawn; posing.js makes the
+// their -shiny folders, and gen5-back's stills for those with no animated back; the 14 species of 2026-12-30: ani, ani-back). Their idle loop is kept as drawn; posing.js makes the
 // battle animations out of its frames. The sprites are free to use, not for profit, with credit to the project (README.md).
 //
 // Run from the repository root: node tools/sprites/showdown.js <folder> [id ...]
@@ -84,6 +84,104 @@ const SPRITES = {
   },
   wochien: { dex: '1001', mouth: [[24, 52]], noBack: true },
   chienpao: { dex: '1002', mouth: [[76, 44]], noBack: true },
+  oranguru: {
+    dex: '0765',
+    mouth: [
+      [21, 33],
+      [66, 17],
+    ],
+  },
+  zarude: {
+    dex: '0893',
+    mouth: [
+      [49, 34],
+      [80, 18],
+    ],
+  },
+  squawkabilly: {
+    dex: '0931',
+    mouth: [
+      [53, 41],
+      [65, 45],
+    ],
+  },
+  maschiff: {
+    dex: '0942',
+    mouth: [
+      [22, 32],
+      [76, 27],
+    ],
+  },
+  mabosstiff: {
+    dex: '0943',
+    mouth: [
+      [21, 30],
+      [97, 28],
+    ],
+  },
+  shroodle: {
+    dex: '0944',
+    mouth: [
+      [8, 34],
+      [44, 32],
+    ],
+  },
+  brambleghast: {
+    dex: '0947',
+    mouth: [
+      [37, 47],
+      [47, 45],
+    ],
+  },
+  toedscruel: {
+    dex: '0949',
+    mouth: [
+      [30, 38],
+      [49, 38],
+    ],
+  },
+  klawf: {
+    dex: '0950',
+    mouth: [
+      [53, 31],
+      [92, 25],
+    ],
+  },
+  rabsca: {
+    dex: '0954',
+    mouth: [
+      [35, 91],
+      [44, 86],
+    ],
+  },
+  flamigo: {
+    dex: '0973',
+    mouth: [
+      [5, 13],
+      [31, 15],
+    ],
+  },
+  okidogi: {
+    dex: '1014',
+    mouth: [
+      [52, 43],
+      [67, 28],
+    ],
+  },
+  ironboulder: {
+    dex: '1022',
+    mouth: [
+      [23, 51],
+      [62, 41],
+    ],
+  },
+  ironcrown: {
+    dex: '1023',
+    mouth: [
+      [30, 28],
+      [69, 38],
+    ],
+  },
   'beedrill-mega': {
     dex: '0015-0001',
     mouth: [

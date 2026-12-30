@@ -2,7 +2,7 @@
 // with their shiny entry (public/shiny.json), portraits and real height (engine patch 02-mon-size, heights.js). An entry already there
 // is made again. Their sheets come first: tools/sprites/showdown.js and site-sheets.js; Totem Pokémon and the starters of Let's Go use their species' own.
 //
-// Run from the repository root: node tools/species/new-species.js <folder>
+// Run from the repository root: node tools/species/new-species.js <folder> [id ...]      (only those; without any, all of them)
 //   folder: pokedex.json and learnsets.json (play.pokemonshowdown.com/data), portraits/<dex>_<Face>.png and shiny_<dex>_<Face>.png
 //   (SpriteCollab's)
 // Default moves: the rule of set-defaults.js, for these entries only (it would choose again for every Pokémon). A skin keeps its base's.
@@ -23,6 +23,7 @@ const FACES = ['Normal', 'Determined', 'Pain'];
 
 // from: the ranked fighter (public/roster.json) whose build and voice the engine gives it, as every species.json Pokémon has.
 // over: px its idle sprite shows over its head (wings, an arm, spikes), which are no part of a Pokédex height.
+// stands: m, where it stands less tall than its Pokédex height (docs/battle/kich-thuoc.csv).
 /** New species, by Showdown's name. */
 const SPECIES = {
   simisear: { from: 'simipour' },
@@ -37,6 +38,20 @@ const SPECIES = {
   mrrime: { from: 'mrmime' },
   wochien: { from: 'gastrodonAP' },
   chienpao: { from: 'persian' },
+  oranguru: { from: 'slakingNM', stands: 1.05 },
+  zarude: { from: 'rillaboomL' },
+  squawkabilly: { from: 'swellow' },
+  maschiff: { from: 'mightyenaH' },
+  mabosstiff: { from: 'mightyenaH' },
+  shroodle: { from: 'raticate' },
+  brambleghast: { from: 'whimsicott' },
+  toedscruel: { from: 'dugtrio' },
+  klawf: { from: 'crabominable', stands: 1 },
+  rabsca: { from: 'shedinjaNM' },
+  flamigo: { from: 'swanna' },
+  okidogi: { from: 'pangoro', over: 15 },
+  ironboulder: { from: 'terrakion' },
+  ironcrown: { from: 'virizion', over: 12 },
 };
 /** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has. */
 const FORMS = {
@@ -116,7 +131,8 @@ function setHeights(lines) {
   fs.writeFileSync(HEIGHTS_FILE, text);
 }
 
-function main(folder) {
+function main(folder, ids) {
+  const wanted = (table) => Object.entries(table).filter(([id]) => !ids.length || ids.includes(id));
   const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
   const dexData = read(path.join(folder, 'pokedex.json')),
     learnsets = read(path.join(folder, 'learnsets.json'));
@@ -128,12 +144,21 @@ function main(folder) {
     sizes = require('vm').runInNewContext(`${fs.readFileSync(HEIGHTS_FILE, 'utf8')};PB_SIZE`),
     mine = [];
 
-  // every move by name, as most Pokémon have it (the engine has several of some, one a fighter's own)
+  // every move by name, as most Pokémon have it (the engine has several of some, one a fighter's own); one of our own that a single
+  // species has is acted in poses only that one's sheets have (Scolipede's Poison Tail): nobody else gets it
   const seen = {},
     moves = {};
-  for (const { pool = [] } of [...Object.values(roster), ...Object.values(species)])
-    for (const move of pool) ((seen[move.name] ||= {})[move.id] ||= { move, times: 0 }).times++;
-  for (const [name, all] of Object.entries(seen)) moves[slug(name)] = Object.values(all).sort((a, b) => b.times - a.times)[0].move;
+  for (const { num, pool = [] } of [...Object.values(roster), ...Object.values(species)])
+    for (const move of pool) {
+      const known = ((seen[move.name] ||= {})[move.id] ||= { move, times: 0, users: new Set() });
+      known.times++;
+      known.users.add(num);
+    }
+  const isShared = ({ move, users }) => !move.id.startsWith('pb') || users.size > 1;
+  for (const [name, all] of Object.entries(seen))
+    moves[slug(name)] = Object.values(all)
+      .filter(isShared)
+      .sort((a, b) => b.times - a.times)[0]?.move;
   const byName = (a, b) => (a.name < b.name ? -1 : 1);
   const learned = (id) => {
     const own = Object.keys(learnsets[id]?.learnset || {}),
@@ -162,12 +187,13 @@ function main(folder) {
     mine.push(entry.key);
   };
   /** What a Showdown sprite gives an entry, and its shiny look and height. */
-  const drawn = (id, over = 0) => {
+  const drawn = (id, over = 0, stands) => {
     const { dex } = SPRITES[id] || SITE_SHEETS[id],
       { w, h, tall } = idleOf(dex, anims),
       { heightm } = dexData[slug(id)];
     // (its height is its head's: over it, the sprite shows more)
-    heights.push([dex, `[${+((heightm * tall) / (tall - over)).toFixed(2)}, ${tall}],${over ? ` // ${heightm} m to its head` : ''}`]);
+    const note = stands ? ` // stands ${stands} m` : over ? ` // ${heightm} m to its head` : '';
+    heights.push([dex, `[${+(((stands || heightm) * tall) / (tall - over)).toFixed(2)}, ${tall}],${note}`]);
     if (fs.existsSync(path.join(PUBLIC, 'baked2/shiny', `${dex}.json`)))
       shiny.dex[dex] = { how: 'sprite + portrait', from: 'play.pokemonshowdown.com', faces: faces(dex, true) };
     return { dex, faces: faces(dex), idleH: h, idleVis: tall, icon: { file: `assets/sprites/${dex}/Idle-Anim.png`, w, h } };
@@ -179,15 +205,15 @@ function main(folder) {
     return { ...base, from: roster[key] ? key : base.from };
   };
 
-  for (const [id, { from, over }] of Object.entries(SPECIES)) {
+  for (const [id, { from, over, stands }] of wanted(SPECIES)) {
     const { name, num } = dexData[id],
       pool = [...new Set(learned(id))]
         .map((move) => moves[move])
         .filter(Boolean)
         .sort(byName);
-    add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over), from, pool });
+    add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over, stands), from, pool });
   }
-  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over }] of Object.entries(FORMS)) {
+  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over }] of wanted(FORMS)) {
     const parent = baseOf(base),
       extra = more.map((name) => moves[slug(name)]).filter((move) => move && !parent.pool.some((own) => own.name === move.name));
     add({
@@ -202,11 +228,11 @@ function main(folder) {
       pool: [...parent.pool, ...extra].sort(byName),
     });
   }
-  for (const [id, { base, skin }] of Object.entries(SKINS)) {
+  for (const [id, { base, skin }] of wanted(SKINS)) {
     const parent = baseOf(base);
     add({ ...parent, key: base + slug(skin), ...drawn(id), skinOf: base, skin });
   }
-  for (const base of TOTEMS) {
+  for (const base of TOTEMS.filter((key) => !ids.length || ids.includes(key))) {
     const parent = baseOf(base),
       id = Object.keys(dexData).find((name) => name.endsWith('totem') && dexData[name].num === parent.num),
       dex = `${parent.dex}-t`,
@@ -224,7 +250,7 @@ function main(folder) {
     shiny.dex[dex] = { how: 'sprite', from: parent.dex, faces: [] };
     add({ ...parent, key: `${base}totem`, dex, faces: [], weight: dexData[id].weightkg, skinOf: base, skin: 'Totem' });
   }
-  for (const [id, { base, form }] of Object.entries(LOOKALIKES)) {
+  for (const [id, { base, form }] of wanted(LOOKALIKES)) {
     const parent = baseOf(base);
     add({ ...parent, key: id, name: `${parent.name} (${form})`, ...facts(dexData[id]), nfe: parent.nfe });
   }
@@ -244,4 +270,4 @@ function main(folder) {
 }
 
 module.exports = { TOTEMS };
-if (require.main === module) main(process.argv[2]);
+if (require.main === module) main(process.argv[2], process.argv.slice(3));

@@ -28,7 +28,7 @@ const LAND_MAKERS = new Set([383]);
 /** Not Flying types, but the games fly them over water: Jigglypuff, Geodude, Gengar, Mewtwo, Heracross, Metagross, Latios, Dialga, Giratina, Zekrom, Lunala, Malamar…;
  *  and Kyogre, which flies through its storm in the anime (Advanced Generation, episode 98). */
 const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 150, 174, 182, 205, 214, 334, 376, 380, 381, 382, 402, 476, 483, 484, 487, 493, 517, 546, 547, 589, 643, 644, 648, 669, 670, 671, 686, 687, 703, 719,
-  724, 791, 792, 841, 868, 895, 938, 965, 966, 969, 970, 985, 1004, 1008, 1016, 1025]);
+  724, 791, 792, 841, 868, 895, 938, 954, 965, 966, 969, 970, 985, 1004, 1008, 1016, 1025]);
 /** Flying types that cannot fly: Doduo, Dodrio, Natu, Archen, Vullaby; and Galarian Zapdos, which runs (its form's sprite id). */
 const FLIGHTLESS = new Set([84, 85, 177, 566, 629]);
 const FLIGHTLESS_FORMS = new Set(['0145ga']);

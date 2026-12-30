@@ -22,7 +22,7 @@ const PB_ABILITIES = new Set([
   ...['Rivalry', 'Neuroforce', 'Punk Rock', 'Stakeout', 'Merciless', 'Compound Eyes', 'Victory Star', 'Dark Aura', 'Aura Break', 'Sword of Ruin', 'Beads of Ruin', 'Tablets of Ruin', 'Vessel of Ruin', 'Tera Shell', 'Friend Guard', 'Battery', 'Power Spot', 'Plus', 'Minus', 'Parental Bond', 'Unseen Fist', 'Quick Draw', 'Mycelium Might'],
   ...['Psychic Surge', 'Grassy Surge', 'Misty Surge', 'Hadron Engine', 'Supersweet Syrup', 'Curious Medicine', 'Hospitality', 'Receiver', 'Forewarn', 'Shed Skin', 'Hydration', 'Healer', 'Bad Dreams', 'Ice Body', 'Honey Gather', 'Ball Fetch'],
   ...['Frisk', 'Unnerve', 'Pickup', 'Gluttony', 'Ripen', 'Cheek Pouch', 'Cud Chew', 'Sticky Hold', 'Magician'],
-  ...['Aftermath', 'Innards Out', 'Water Compaction', 'Cotton Down', 'Seed Sower', 'Wind Power', 'Lingering Aroma', 'Wandering Spirit', 'Liquid Ooze', 'Corrosion', 'Poison Puppeteer', 'As One'],
+  ...['Aftermath', 'Innards Out', 'Anger Shell', 'Water Compaction', 'Cotton Down', 'Seed Sower', 'Wind Power', 'Lingering Aroma', 'Wandering Spirit', 'Liquid Ooze', 'Corrosion', 'Poison Puppeteer', 'As One'],
 ]); // prettier-ignore
 
 /** One of the games' turns, in ticks (3.6 s): the engine's weather lasts five of them. */

@@ -25,7 +25,7 @@ Kiểm tra ngày 2026-12-22, đọc từ trang web và mã game của họ, chư
 | 0616 | Shelmet | 1001 | Wo-Chien |
 | 0732 | Trumbeak | 1002 | Chien-Pao |
 
-Mình còn thiếu 14 loài nữa mà họ cũng không có: Oranguru, Zarude, Squawkabilly, Maschiff, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi, Iron Boulder, Iron Crown.
+Ngày 30/12/2026 thêm nốt 14 loài mà họ cũng không có, nên game đủ mọi loài: Oranguru, Zarude, Squawkabilly, Maschiff, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi, Iron Boulder, Iron Crown.
 
 ### 40 dạng
 

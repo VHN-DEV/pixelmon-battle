@@ -48,6 +48,7 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 | Doduo, Dodrio, Natu, Archen, Vullaby, Zapdos Galar | Không biết bay hoặc chưa biết bay (Pokédex); Doduo và Zapdos Galar phải đứng trên phao ở SV |
 | Farfetch'd, Delibird, Hawlucha | Không được dự Sky Battle ở X và Y; đánh bằng cọng hành, bao quà, đòn vật |
 | Gyarados | Bơi |
+| Flamigo | SV cho nó bay, nhưng hình đang dùng tạm chỉ vẽ nó đứng một chân, cánh khép. Có hình nó bay thì bỏ khỏi `PB_GROUNDED` và cho vào một kiểu ở `31-flight/styles.js` |
 | Silvally (Flying) | Chỉ đổi hệ nhờ đĩa nhớ |
 
 ## 5. Độ cao, bóng, tư thế
@@ -151,7 +152,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 | Metagross, Gengar, Jigglypuff, Probopass | Đi bộ; bay qua mặt nước | SV ghi "Fly", nhưng sheet của Metagross và Gengar vẽ bước chân. Có sheet lơ lửng thì xét lại |
 | Garchomp, Golurk, Dragonair | Đi bộ | Pokédex nói bay được, nhưng ở SV hai con đầu phải đứng phao, Dragonair thì bơi |
 | Lugia trong phim thứ hai | Vỗ nhẹ mà lực, chậm, rồi lướt | Theo trí nhớ của người làm game; không tìm được bài viết nào tả cảnh này |
-| Ting-Lu, Munkidori, Ogerpon, Terapagos, Wo-Chien, Chien-Pao; Okidogi (chưa có trong game) | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
+| Ting-Lu, Munkidori, Ogerpon, Terapagos, Wo-Chien, Chien-Pao, Okidogi | Đi bộ | Trang SV không ghi rõ trên mặt nước chúng làm gì |
 
 ## 7. Thêm một Pokémon mới
 

@@ -430,6 +430,12 @@ async function tryAbilities() {
     is('Water Compaction', 'water', stage('Water Compaction', { type: 'water' }, 'def'), 2);
     is('Water Compaction', 'fire', stage('Water Compaction', { type: 'fire' }, 'def'), 0);
     is('Thermal Exchange', 'fire', stage('Thermal Exchange', { type: 'fire' }, 'atk'), 1);
+    for (const [when, part, change] of [['past half its HP', 0.5, 1], ['with HP left', 1, 0]]) { // prettier-ignore
+      const { b, a, foe, strike } = fight({ theirs: 'Anger Shell' });
+      foe.hp = Math.ceil(foe.maxHp * part) + (part < 1 ? 1 : 0);
+      strike(a, foe);
+      is('Anger Shell', when, ['atk', 'spa', 'spe', 'def', 'spd'].map((stat) => foe.stages?.[stat] || 0).join(), [change, change, change, -change, -change].join()); // prettier-ignore
+    }
     is('Cotton Down', "the striker's Speed", stage('Cotton Down', {}, 'spe', 'a'), -1);
     const seeds = fight({ theirs: 'Seed Sower' });
     seeds.strike(seeds.a, seeds.foe);

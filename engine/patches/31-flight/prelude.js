@@ -14,6 +14,7 @@ var PB_GROUNDED = new Set([
   84, 85, 177, 566, 629, '0145ga', // cannot fly (field-fit.js's FLIGHTLESS): Doduo, Dodrio, Natu, Archen, Vullaby, Galarian Zapdos
   83, 225, 701, // kept out of Sky Battles, they fight with a leek, a sack, wrestling holds: Farfetch'd, Delibird, Hawlucha
   130, // Gyarados swims
+  973, // Flamigo flies, but the only drawings there are of it stand on one leg, wings folded: until there is one of it flying
   773, // Silvally: only its memory disc is Flying-type
 ]);
 

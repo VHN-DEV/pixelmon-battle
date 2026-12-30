@@ -1,0 +1,59 @@
+Hình cho Pokémon chưa có hoạt ảnh nhiều hướng, và ảnh chân dung còn thiếu (tìm ngày 30/12/2026).
+Mở link, bấm nút Download (phải đăng nhập DeviantArt, 10 lượt tải miễn phí mỗi tuần), lưu vào thư mục docs/pmd-tai-ve.
+Trong ngoặc vuông là điều kiện dùng ghi trên trang. "Không ghi": tác giả giữ quyền, nên hỏi trước khi phát hành.
+
+
+1. TẤM PMD NHIỀU HƯỚNG (đúng kiểu hình của game)
+
+Throh (trang viết nhầm tên là "Thorh") - PowerCristal [không ghi]
+  https://www.deviantart.com/powercristal/art/Thorh---PMD-custom-sprites-316984111
+Grimmsnarl Gigantamax - P1nkKecleon, tệp ZIP, đủ Idle, Walk, Sleep, Hurt, Attack, Charge, Shoot, Swing, Double, Rotate, Hop [không ghi]
+  https://www.deviantart.com/p1nkkecleon/art/PMD---Gigantamax-Grimmsnarl-Sprites-1191266589
+Ampharos Mega - SnazThePMUGuy, một tấm 277x169, sửa từ Ampharos PMD [ghi công spritersresource.com]
+  https://www.deviantart.com/snazthepmuguy/art/Mega-Ampharos-Sprite-541406859
+
+Kho 148 tấm của PowerCristal đã xem hết: ngoài Throh, mọi loài khác game đều đã có hình.
+
+
+2. TẤM ĐI THEO NHÂN VẬT (overworld: chỉ có đứng và bước, không có đánh; nhỏ hơn và khác nét PMD)
+   Trang không ghi số hướng. Chỉ nên dùng nếu không ai vẽ bản PMD.
+
+Thế hệ 9: Squawkabilly, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi, Iron Boulder, Iron Crown;
+Maschiff (do người khác vẽ); Dolliv, Grafaiai, Toedscool, Iron Treads, Wo-Chien, Chien-Pao, Ting-Lu - DarkusShadow [dùng tự do, phải ghi công]
+  https://www.deviantart.com/darkusshadow/art/Gen-9-Paldea-Pokemon-Overworld-Sprites-967776690
+Bản shiny của tấm trên
+  https://www.deviantart.com/darkusshadow/art/SHINY-Gen-9-%28Paldea%29-Pokemon-Overworld-Sprites-967779547
+Zarude - Wolfang62 [chưa đọc trang]
+  https://www.deviantart.com/wolfang62/art/Zarude---Sprite-Overworld-867932880
+Trumbeak, Toucannon - princess-phoenix [dùng tự do]
+  https://www.deviantart.com/princess-phoenix/art/Pikipek-Trumbeak-and-Toucannon-Overworlds-777316538
+Thế hệ 7, trang ghi là đủ cả thế hệ (Oranguru, Gumshoos, Shiinotic...) - Larryturbo [không ghi]
+  https://www.deviantart.com/larryturbo/art/Gen-7-Alola-Overworld-Sprites-805455576
+Thế hệ 8, tệp ZIP, có Copperajah - SageDeoxys [phải xin phép và ghi công]
+  https://www.deviantart.com/sagedeoxys/art/ZIP-Pokemon-Gen-8-Overworld-Spritesheets-by-Sage-827405664
+
+
+3. ẢNH CHÂN DUNG CÒN THIẾU BIỂU CẢM (chưa mở được ảnh để đếm biểu cảm; điều kiện dùng chưa ghi hoặc chưa đọc)
+
+Linoone (thiếu Determined, Pain) - HeartTheGlaceon
+  https://www.deviantart.com/hearttheglaceon/art/PMD-Linoone-Portraits-1146879126
+Arrokuda (thiếu Determined, Pain) - Caitemis
+  https://www.deviantart.com/caitemis/art/Arrokuda-PMD-Portraits-926224491
+Nidorino (thiếu Determined) - koshechkazlatovlaska
+  https://www.deviantart.com/koshechkazlatovlaska/art/PMD-Nidorino-portrait-sprites-1116928080
+Quilladin (thiếu Determined) - Tweed63
+  https://www.deviantart.com/tweed63/art/PMD-Chespin%2C-Quilladin-and-Chesnaught-Portraits-619148249
+Ogerpon (ba mặt nạ Wellspring, Hearthflame, Cornerstone thiếu Determined, Pain; chưa rõ tấm này vẽ mặt nạ nào) - HeartTheGlaceon
+  https://www.deviantart.com/hearttheglaceon/art/PMD-Ogerpon-Portraits-1124095314
+
+Kho của palstheartist1 (390 tranh) chỉ có đúng một bộ chân dung PMD là Tinkaton, game đã có đủ ba biểu cảm của nó.
+Bergmite, Klefki, Komala, Torracat cũng có link (Medyne) nhưng mỗi trang chỉ một ảnh, nhiều khả năng là mặt thường mà game đã có.
+
+
+4. TÌM MÀ KHÔNG THẤY TẤM PMD NÀO
+
+Cả 14 loài mới: Oranguru, Zarude, Squawkabilly, Maschiff, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi,
+Iron Boulder, Iron Crown. Và: Simisear, Blitzle, Tirtouga, Shelmet, Trumbeak, Gumshoos, Shiinotic, Mr. Rime, Wo-Chien, Chien-Pao, Ting-Lu,
+Aromatisse, Toucannon, Copperajah, Dolliv, Grafaiai, Toedscool, Iron Treads; Mega Beedrill, Salamence, Chimecho, Scrafty; Necrozma Dusk Mane
+(chỉ có một ảnh đứng yên) và Dawn Wings; Calyrex Ice Rider; các dạng Gigantamax khác; Pikachu đội mũ.
+Chưa tìm hết DeviantArt: trang ngừng trả kết quả tìm kiếm sau khoảng 1.000 mục.
