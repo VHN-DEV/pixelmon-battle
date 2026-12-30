@@ -734,4 +734,10 @@ module.exports = [
     prelude: [fileOf('99-lasting-damage', 'prelude.js')],
     edits: require('./99-lasting-damage/edits'),
   },
+  {
+    name: '100-tinkaton-moves',
+    summary: "Tinkaton's own looks, in the art and the poses of a Smash-style sheet, of moves it has: Smack Down, a rock struck into the sky with its hammer, and wind and smoke round its Gigaton Hammer; Fairy Wind, which it lacked, a pink whirlwind; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'hammer-looks.js', 'fairy-wind.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('100-tinkaton-moves', file)),
+    edits: [],
+  },
 ];

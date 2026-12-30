@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario và Iron Valiant (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Tinkaton, Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant và Tinkaton (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -328,6 +328,16 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hiệu ứng thêm vào chiêu của engine thì chờ lúc trúng.** Nhịp trúng của Throat Chop, Liquidation và Low Kick tuỳ đối thủ đứng gần hay xa, nên hiệu ứng ghi theo nhịp cố định thì nổ sớm hoặc muộn. `pbIvAtBlow` vẽ đúng lúc đối thủ mất máu.
 
 **Protect mới phải đứng lâu bằng bản gốc.** Đếm số nhịp `user.protecting` bật, so với chiêu của engine (`iron-valiant-moves.test.js`): dựng vòm chậm hơn vài nhịp là che chắn lâu hơn, tức là mạnh hơn.
+
+**Con mang vũ khí to hơn người thì canh giữa theo thân, không theo cả hình.** Búa của Tinkaton lớn hơn nó, vung sang bên nào là trọng tâm cả hình lệch sang bên đó, và nó nhảy qua nhảy lại khi đánh. `tinkaton-smash.js` lấy trọng tâm của riêng cô bé (tóc, mặt, chân) cho mọi dáng.
+
+**Điểm bàn tay đặt vào giữa vũ khí.** Engine vẽ băng của Ice Hammer, ánh sáng gom lực và vuốt lên hai điểm `lh` và `rh`. Để theo phần nhô ra phía trước thì băng phủ hai đầu người; đặt cả hai vào giữa đầu búa thì băng bọc đúng cây búa. Rock Smash và Slam gom lực trên điểm đầu (`head`), nên lúc Tinkaton giơ búa lấy đà điểm đó cũng dời sang búa, ánh sáng khỏi che mặt nó.
+
+**Đặt cạnh bản cũ rồi mới thay.** Đám mây ẩu đả có sao, tim và kẹo của sheet Tinkaton trùng với của Mawile. Thử cho Play Rough của nó thì chớp trắng lúc trúng che gần hết cảnh, còn bản web vẽ riêng (mây hồng, thấy rõ nó vung búa) dễ xem hơn, nên giữ bản web.
+
+**Phim thử một chọi một không có Stealth Rock.** Đối thủ chỉ có một con thì luật của game cho chiêu này trượt, và phim chỉ thấy nó đứng 20 nhịp. Không phải lỗi của dáng.
+
+**Hàng của sheet Tinkaton không dùng.** Walk (PMD đã có), các hàng ở bên phải (vẽ lặp lại, hoặc không cầm búa), vương miện và tinh thể Terastal cùng con dao phay (trò chơi không có Terastal), bóng trắng và các quả Poké Ball (trận đấu có cảnh ra sân riêng), hình lớn và các bản đổi màu ở góc dưới, đám mây ẩu đả (Play Rough giữ bản của web). Dáng vung búa nặng không dùng cho Gigaton Hammer: engine đã vẽ chiêu đó riêng cho Tinkaton, bám theo búa của hình PMD từng khung; sheet chỉ thêm gió dưới chân và khói lúc búa đập xuống.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 
