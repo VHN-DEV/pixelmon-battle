@@ -28,6 +28,8 @@ const PB_BOUT = {
   catches: 0.6,
   wide: 1.5,
   swings: 28,
+  /** A throw over its back (108-incineroar-moves) needs so much room behind it. */
+  behind: 80,
 };
 /** Those that catch and throw: they wrestle, or do so in the anime (by the number their sprites' names start with). */
 const PB_GRAPPLERS = new Set(['0057', '0068', '0214', '0448', '0701', '0727']);
@@ -167,7 +169,8 @@ function* pbWaits(ticks) {
   for (let t = 0; t < ticks; t++) yield;
 }
 
-/** It has caught the other's blow: it swings that one round itself, once or once and a half, and throws it where there is more room. */
+/** It has caught the other's blow: it swings that one round itself, once or once and a half, and throws it where there is more room; or, if
+ *  it has a throw of its own (`throws` of its basic attacks) and room behind it, that. */
 function* pbThrows(b, f, foe) {
   const from = Math.atan2(foe.y - f.y, foe.x - f.x),
     far = (f.radius + foe.radius) * 1.1,
@@ -178,6 +181,8 @@ function* pbThrows(b, f, foe) {
   b.text(x, y - f.bodyH * 0.5 - 10, 'CAUGHT!', { kind: 'clash', life: 45 });
   b.sfx('ag31mb_st_grab', 0.8, x);
   b.hitstopT = Math.max(b.hitstopT, 5);
+  const { throws } = pbBaOf(f);
+  if (throws && room(from + Math.PI) > PB_BOUT.behind) return yield* throws(b, f, foe, from);
   f.play('Charge', { loop: true });
   let way = from,
     apart = Math.hypot(foe.x - f.x, foe.y - f.y);

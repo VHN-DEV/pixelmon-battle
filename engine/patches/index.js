@@ -776,4 +776,10 @@ module.exports = [
     prelude: ['prelude.js', 'leaf-looks.js', 'paw-looks.js', 'light-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('106-meowscarada-moves', file)),
     edits: require('./106-meowscarada-moves/edits'),
   },
+  {
+    name: '108-incineroar-moves',
+    summary: "Incineroar's own looks, in the poses of a Smash-style sheet, of the moves it shares with others: Darkest Lariat as a red blur under a blazing disc, Take Down out of the ropes of a ring, a magenta Throat Chop, Bulk Up in white light, Taunt with a red target on the foe; its fire shoots out of its belt; its other moves in the sheet's poses, Cross Chop with a golden cross; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'ring-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('108-incineroar-moves', file)),
+    edits: [],
+  },
 ];

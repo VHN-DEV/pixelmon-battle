@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny và Meowscarada (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Incineroar, Luxray, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada và Incineroar (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Luxray, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -376,6 +376,16 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Anime trước, sheet sau.** Sheet vẽ Magical Leaf là vài chiếc lá bay quanh người; Meowscarada của Liko phun cả một dòng lá sáng từ bàn tay. Tia Tera Blast của sheet màu ngọc lam, đổi thành xanh lá vì hệ Tera của nó là Cỏ.
 
 **Hàng của sheet Meowscarada không dùng.** Stand và Walk (PMD đã có), các dáng bị đánh văng và nằm bẹp (lúc bị đánh dùng hình PMD), hạt giống nảy mầm (engine tự vẽ hạt của Leech Seed), chớp sáng cạnh tia Tera, búp bê chibi, màn ra sân với Poké Ball và các bóng trắng, các Pokémon vẽ kèm, bản đổi màu, và các hàng vẽ lặp lại.
+
+**Con đã có đòn ở patch 96 thì gỡ đòn cũ.** Incineroar đánh tay chân bằng hình PMD ở `96-brawlers/prelude.js`; có đòn theo sheet rồi thì mục của nó ở đó thành thừa, xoá đi. Nó vẫn còn trong danh sách biết chụp và ném của `bout.js`.
+
+**Dáng quật ngửa dùng cho cú ném.** Không chiêu nào của Incineroar là quật ngửa (Submission không có trong bể chiêu), nhưng giao đấu tay đôi có lúc nó chụp được đối thủ. Đòn cơ bản nhận thêm `throws(b, f, foe, from)`: có thì cú ném diễn theo cách của con đó, sát thương vẫn là `pbThrowBlow`.
+
+**Anime trước, sheet sau (Incineroar của Kukui).** Darkest Lariat trong anime là một con quay đỏ dưới đĩa lửa rộng, nên thân lúc quay vẽ bằng code, sheet chỉ cho lúc lấy đà và lúc dừng. Cross Chop thêm chữ thập vàng, Throat Chop thêm lửa hồng tím ở tay giơ cao, Revenge thêm nắm đấm cháy cam.
+
+**Lửa phun từ thắt lưng.** Điểm `head` của `BeltBlast` và `BeltWinds` đặt ở thắt lưng, nên Flamethrower, Fire Blast, Heat Wave và Overheat của engine tự phun ra từ đó.
+
+**Hàng của sheet Incineroar không dùng.** Stand, Walk và Lose (PMD đã có), màn ra sân với Poké Ball và các bóng trắng (trận đấu có cảnh ra sân riêng), cả sàn đấu dây nhìn ngang (sân nhìn từ trên xuống; chỉ lấy cọc và dây cho Take Down), các Pokémon vẽ kèm, tranh lớn, bản đổi màu, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

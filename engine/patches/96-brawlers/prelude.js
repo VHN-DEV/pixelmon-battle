@@ -1,6 +1,6 @@
 // Engine patch 96-brawlers: some Pokémon fight with their bodies between their moves, as they do in the anime.
 //
-// Twelve that are known for it, and have no Smash-style sheet, get basic attacks (patch 24-basic-attacks: when they strike and dash in) in
+// Eleven that are known for it, and have no Smash-style sheet, get basic attacks (patch 24-basic-attacks: when they strike and dash in) in
 // the poses of their own sprites: their fists, feet, horn, tail or arm blades. In the sprites the blow is the frame its white or yellow arc
 // is drawn in, a little after the one the engine takes for it. When two that have basic attacks meet, they fight hand to hand: bout.js.
 
@@ -71,12 +71,6 @@ const PB_BW_STRIKES = {
     { anim: 'Kick', type: 'fighting', power: 40, hits: [[4, 1, 2.8]], push: true },
     { anim: 'Attack', type: 'flying', power: 40, hits: [[5, 1, 2.2]], up: true },
     { anim: 'Swing', type: 'normal', power: 30, hits: [[5, 1, 2.2]] },
-  ],
-  '0727': [
-    // Incineroar: a wrestler, its arms spread in a lariat
-    { anim: 'Ricochet', type: 'dark', power: 40, hits: [[5, 0.3, 0.4], [9, 0.3, 0.4], [14, 0.4, 3]], push: true },
-    { anim: 'Punch', type: 'fighting', power: 40, hits: [[4, 1, 2.4]] },
-    { anim: 'Kick', type: 'fire', power: 40, hits: [[7, 1, 2.8]], push: true, fx: 'fire' },
   ],
 }; // prettier-ignore
 

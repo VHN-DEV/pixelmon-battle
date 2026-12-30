@@ -158,6 +158,7 @@ function parryInPage([one, name, two, way]) {
   foe.face(Math.PI);
   const full = [user.hp, foe.hp],
     texts = [],
+    poses = new Set(),
     { text } = b;
   b.text = (...at) => (texts.push(at[2]), text.apply(b, at));
   b.rkHits.length = 0;
@@ -166,9 +167,12 @@ function parryInPage([one, name, two, way]) {
   for (let n = 0, met = 0; n < 420 && !(met && n > met + 120); n++) {
     if (!met && !foe.action) foe.pbThink();
     b.step();
+    poses.add(foe.anim);
     if (!met && foe.pbParry?.met) met = n;
   }
   return {
+    poses: [...poses],
+    tilts: [user.tilt || 0, foe.tilt || 0],
     lost: [full[0] - user.hp, full[1] - foe.hp],
     texts: texts.filter((says) => /[A-Z]/.test(says)),
     struck: b.rkHits.filter((hit) => hit.t === foe && !hit.miss).length,
@@ -182,7 +186,7 @@ test('a ball is swatted away, and a foe that comes close is caught and thrown', 
   try {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
-    await page.evaluate(`(${setUpDuels})(["gengar", "lucario", "infernape", "hitmonlee"], ["machamp", "pikachu", "hawlucha"])`);
+    await page.evaluate(`(${setUpDuels})(["gengar", "lucario", "infernape", "hitmonlee"], ["machamp", "pikachu", "hawlucha", "incineroar"])`);
     const parry = (...pair) => page.evaluate(`(${parryInPage})(${JSON.stringify(pair)})`);
     for (const pair of [
       ['gengar', 'Shadow Ball', 'machamp'],
@@ -192,14 +196,17 @@ test('a ball is swatted away, and a foe that comes close is caught and thrown', 
       assert.deepEqual({ lost, texts, struck, over }, { lost: [0, 0], texts: ['SWATTED AWAY!'], struck: 0, over: true }, pair.join(' '));
     }
     const caught = await parry('infernape', 'Close Combat', 'machamp', 'catch'),
-      crash = await parry('hitmonlee', 'High Jump Kick', 'hawlucha', 'catch');
-    for (const { lost, texts, struck, over } of [caught, crash]) {
+      crash = await parry('hitmonlee', 'High Jump Kick', 'hawlucha', 'catch'),
+      suplex = await parry('hitmonlee', 'High Jump Kick', 'incineroar', 'catch');
+    for (const { lost, texts, struck, over } of [caught, crash, suplex]) {
       assert.ok(lost[0] > 0 && lost[0] < 300, `a throw's worth, no crash landing: ${lost}`);
       assert.equal(lost[1], 0);
       assert.ok(texts.includes('CAUGHT!') && !texts.includes('MISS'), texts.join(', '));
       assert.equal(struck, 0, 'no impact for the 2.5D view to draw');
       assert.ok(over);
     }
+    assert.ok(suplex.poses.includes('Suplex'), 'Incineroar throws in its own way (patch 108)');
+    assert.deepEqual(suplex.tilts, [0, 0], 'the foe stands upright again');
     assert.deepEqual(page.pageErrors, []);
   } finally {
     server.stop();
