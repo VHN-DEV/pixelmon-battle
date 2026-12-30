@@ -2862,7 +2862,7 @@ const flamethrower = (opts = {}) => ({
       if (!use.live) return;
       const palette = opts.colors || THUNDER_COLORS,
         user = use.f,
-        fist = kit.hasHands(user) ? kit.hand(user) : kit.chest(user).addScaledVector(kit.fwd(user), (user.radius || 12) * 0.45),
+        fist = kit.fist(user, kit.fwd(user)),
         frame = kit.frame,
         grow = Math.min(1, use.age / 10),
         body = kit.body(user),
@@ -2873,25 +2873,27 @@ const flamethrower = (opts = {}) => ({
           light: false,
           scroll: 3,
         }),
-        kit.knob?.(fist, 3.6 + 1.4 * grow, [
-          [212, 150, 20],
-          [110, 60, 0],
-        ]),
-        kit.orb(fist, 4.4 + 1.6 * grow, palette[1], palette[0], 0.55, {
-          scroll: 4,
-          erode: 0.35,
-          hot: 0.4,
-        }),
-        kit.shell(fist, 7 + 2.5 * grow, palette[1], palette[0], 0.55, {
-          scroll: 3,
-          erode: 0.35,
-        }),
-        kit.shell(fist, 8.5 + 2.5 * grow, THUNDER_DARK, [20, 10, 0], 0.4, {
-          add: false,
-          erode: 0.5,
-          scroll: -2,
-          hot: 0,
-        }),
+        // (A flat card shows the fist itself: no solid ball over it.)
+        kit.cards ||
+          (kit.knob?.(fist, 3.6 + 1.4 * grow, [
+            [212, 150, 20],
+            [110, 60, 0],
+          ]),
+          kit.orb(fist, 4.4 + 1.6 * grow, palette[1], palette[0], 0.55, {
+            scroll: 4,
+            erode: 0.35,
+            hot: 0.4,
+          }),
+          kit.shell(fist, 7 + 2.5 * grow, palette[1], palette[0], 0.55, {
+            scroll: 3,
+            erode: 0.35,
+          }),
+          kit.shell(fist, 8.5 + 2.5 * grow, THUNDER_DARK, [20, 10, 0], 0.4, {
+            add: false,
+            erode: 0.5,
+            scroll: -2,
+            hot: 0,
+          })),
         kit.flare(fist, 8 + 3 * Math.sin(frame * 1.7), palette[2], palette[0], 0.6, frame * 0.4),
         kit.bloom(fist, 10, palette[0], 0.22),
         kit.light(fist, palette[1], 0.5 + 0.3 * (frame % 3 === 0 ? 1 : 0), 80),

@@ -355,6 +355,21 @@ class Kit {
       targetZ = opponent ? opponent.y : fighter.y + Math.sin(fighter.ang) * 50;
     return out.copy(Math.hypot(right.x - targetX, right.z - targetZ) <= Math.hypot(left.x - targetX, left.z - targetZ) ? right : left);
   }
+  /** True in the 2.5D view, where every fighter is a flat card: its picture shows the fist or foot that strikes. */
+  get cards() {
+    return this.b.pbIs3DView === 'cards';
+  }
+  /** Where a blow along dir is struck with the fist: the hand in the picture of a card (the one nearer the foe), a model's hand, else before the chest. */
+  fist(fighter, dir) {
+    if (this.cards) {
+      const foe = fighter.opp || { x: fighter.x + dir.x * 50, y: fighter.y + dir.z * 50 },
+        [near] = ['rh', 'lh']
+          .map((name) => fighter.pt(name))
+          .sort((a, b) => Math.hypot(a.x - foe.x, a.y - foe.y) - Math.hypot(b.x - foe.x, b.y - foe.y));
+      return this.onCard(fighter, near.x, near.y);
+    }
+    return this.hasHands(fighter) ? this.hand(fighter) : this.chest(fighter).addScaledVector(dir, (fighter.radius || 12) * 0.45);
+  }
   hasHands(fighter) {
     return !!(this.at(fighter, 'handR') || this.at(fighter, 'handL'));
   }
@@ -1111,12 +1126,14 @@ class Kit {
       radius = (fighter.radius || 12) * 1.2 * (opts.size || 1),
       height = this.H(fighter) * 0.62 * (opts.size || 1);
     if (
-      (this.shell(centre, [radius, height, radius], palette[1], palette[0], 0.55 * strength, {
-        scroll: opts.scroll ?? 1.4,
-        erode: 0.25,
-        hot: 0.15,
-        seed: (fighter.x * 0.01) % 1,
-      }),
+      (this.cards // (round a flat card the shell would show as an egg)
+        ? this.bloom(centre, height * 1.3, palette[0], 0.6 * strength)
+        : this.shell(centre, [radius, height, radius], palette[1], palette[0], 0.55 * strength, {
+            scroll: opts.scroll ?? 1.4,
+            erode: 0.25,
+            hot: 0.15,
+            seed: (fighter.x * 0.01) % 1,
+          }),
       opts.light !== false)
     ) {
       const offset = this.toCam(centre, tmpTo).multiplyScalar(-radius * 1.6);

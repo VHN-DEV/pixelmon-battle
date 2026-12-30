@@ -78,10 +78,9 @@ const X_AXIS = new THREE.Vector3(1, 0, 0),
     const hand = kit.at(fighter, 'handR') || kit.at(fighter, 'handL');
     return !!hand && hand.y - feetY(fighter) > kit.H(fighter) * 0.3;
   };
-// Where a punch starts: the hand nearer the opponent (kit.hand), or on a fighter without hands its chest moved 0.45 of its radius
-// along dir.
+// Where a punch starts: the hand nearer the opponent, or before the chest of a model without hands (kit.fist).
 function fistPoint(kit, fighter, dir) {
-  return kit.hasHands(fighter) ? kit.hand(fighter) : kit.chest(fighter).addScaledVector(dir, (fighter.radius || 12) * 0.45);
+  return kit.fist(fighter, dir);
 }
 // Where a chop starts: the hand (kit.hand) when the fighter holds one high (hasHighHand), else its chest moved 0.45 of its radius
 // along dir and up 0.08 of its height.
@@ -414,11 +413,15 @@ function userMotion(use, kit) {
  * falling; drain, green dots circling; steel, gold glints that flash on and off; water, drops circling; poison, drips falling
  * and bubbles rising; wood, leaves circling; ground and rock, chunks circling; electric, two short bolts out of it every other
  * frame; any other element (plain, bug, psychic, bone), four streaks circling.
+ * On a flat card the picture shows the fist or foot itself: no solid body over it, only a glow round it and what circles it.
  */
 function drawElementOrb(kit, element, pos, size, palette, frame, alpha, seed) {
   if (!(alpha < 0.02))
     switch (
-      (element === 'steel'
+      (kit.cards
+        ? (['fire', 'dark', 'ghost'].includes(element) || kit.flare(pos, size * 1.6, palette[2], palette[1], 0.55 * alpha, frame * 0.4),
+          kit.bloom(pos, size * 2.2, palette[0], 0.35 * alpha))
+        : element === 'steel'
         ? (kit.knob(pos, size * 0.6, STEEL_GREY, alpha),
           kit.shell(pos, size * 1.12, palette[1], palette[0], 0.75 * alpha, {
             scroll: 2,
