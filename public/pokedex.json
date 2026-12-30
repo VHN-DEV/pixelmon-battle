@@ -1242,5 +1242,8 @@
 "flamigo":{"height":1.6,"male":0.5,"eggs":["Flying"],"line":[["Flamigo"]]},
 "okidogi":{"height":1.8,"male":1,"eggs":["Undiscovered"],"line":[["Okidogi"]]},
 "ironboulder":{"height":1.5,"male":null,"eggs":["Undiscovered"],"line":[["Iron Boulder"]]},
-"ironcrown":{"height":1.6,"male":null,"eggs":["Undiscovered"],"line":[["Iron Crown"]]}
+"ironcrown":{"height":1.6,"male":null,"eggs":["Undiscovered"],"line":[["Iron Crown"]]},
+"pidgeotmega":{"height":2.2,"male":0.5,"eggs":["Flying"],"line":[["Pidgey"],["Pidgeotto"],["Pidgeot"]]},
+"staraptormega":{"height":1.9,"male":0.5,"eggs":["Flying"],"line":[["Starly"],["Staravia"],["Staraptor"]]},
+"barbaraclemega":{"height":2.2,"male":0.5,"eggs":["Water 3"],"line":[["Binacle"],["Barbaracle"]]}
 }

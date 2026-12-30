@@ -90,6 +90,7 @@ var PB_WINGBEATS = new Map(
     [[3, 4, 6, 7], 22], // Fearow
     [[3, 4, 5, 0, 1, 2], 149], // Dragonite
     [[2, 3], 176], // Togetic
+    [[3, 1], '0398-0001'], // Mega Staraptor
     [[6, 7, 0], 207], // Gligar
     [[4, 5], 227], // Skarmory
     [[3, 0, 1, 2], 279], // Pelipper
@@ -107,13 +108,14 @@ var PB_WINGBEATS = new Map(
  *  down, then up. (FlapAround turns about: only its first beat faces ahead.) */
 var PB_FLIGHT_SHEETS = new Map(
   [
-    ['FlapAround', [0, 1], 16, 17, 276, 519, 580, 581, 627, 661, 821, 940], // Pidgey, Pidgeotto, Taillow, Pidove, Ducklett, Swanna, Rufflet, Fletchling, Rookidee, Wattrel
+    ['FlapAround', [0, 1], 16, 17, '0018-0001', 276, 519, 580, 581, 627, 661, 821, 940], // Pidgey, Pidgeotto, Mega Pidgeot, Taillow, Pidove, Ducklett, Swanna, Rufflet, Fletchling, Rookidee, Wattrel
     ['Attack', [0, 1], 520], // Tranquill
     ['Attack', [0, 3], 723], // Dartrix
     ['Shoot', [0, 3, 5], 178], // Xatu
     ['Shoot', [0, 1], 441], // Chatot
     ['Shoot', [1, 2], 163], // Hoothoot
     ['Shoot', [4, 5], 845], // Cramorant
+    ['Shoot', [3, 1], '0398-0001'], // Mega Staraptor
     ['Shoot', [1, 5], 741], // Oricorio, Baile and Sensu Style
     ['Shoot', [17, 18], '0741-0001'], // Pom-Pom Style
     ['Shoot', [8, 9], '0741-0002'], // Pa'u Style

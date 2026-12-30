@@ -56,6 +56,9 @@ const SPECIES = {
 /** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has. */
 const FORMS = {
   'beedrill-mega': { base: 'beedrill', form: 'Mega', over: 12 },
+  'pidgeot-mega': { base: 'pidgeot', form: 'Mega' },
+  'staraptor-mega': { base: 'staraptor', form: 'Mega' },
+  'barbaracle-mega': { base: 'barbaracle', form: 'Mega' },
   'ampharos-mega': { base: 'ampharos', form: 'Mega' },
   'scizor-mega': { base: 'scizorJJ', key: 'scizormega', form: 'Mega' },
   'salamence-mega': { base: 'salamence', form: 'Mega', over: 5 },

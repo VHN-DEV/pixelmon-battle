@@ -13,9 +13,13 @@ const { bakeSheet, markerGrid } = require('./sheets');
 const { readSprite, coloursOf } = require('./showdown');
 
 const PUBLIC = path.resolve(__dirname, '..', '..', 'public');
-/** By Showdown's name: dex, the picker's; site, the site's sprite id. */
+/** By Showdown's name: dex, the picker's; site, the site's sprite id; without: a sheet left out (Mega Staraptor's Hover only stands: it flies
+ *  on another, engine patch 31-flight). */
 const SITE_SHEETS = {
   coalossal: { dex: '0839', site: '0839' },
+  'pidgeot-mega': { dex: '0018-0001', site: '0018m' },
+  'staraptor-mega': { dex: '0398-0001', site: '0398m', without: 'Hover' },
+  'barbaracle-mega': { dex: '0689-0001', site: '0689m' },
   'scizor-mega': { dex: '0212-0001', site: '0212m' },
   'abomasnow-mega': { dex: '0460-0001', site: '0460m' },
   'urshifu-gmax': { dex: '0892-0002', site: '0892gs' },
@@ -46,15 +50,17 @@ function painted(sheet, turnsTo) {
 }
 
 function make(siteFolder, showdownFolder, id) {
-  const { dex, site } = SITE_SHEETS[id],
+  const { dex, site, without } = SITE_SHEETS[id],
     from = path.join(siteFolder, site),
     to = path.join(PUBLIC, 'assets/sprites', dex),
     shinyTo = path.join(PUBLIC, 'baked2/shiny', dex);
   const table = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'assets/sprites/anims.json'), 'utf8'))[site],
     turnsTo = coloursOf(...['front', 'front-shiny'].map((side) => readSprite(showdownFolder, side, id)));
+  delete table.anims[without];
   fs.mkdirSync(to, { recursive: true });
   fs.mkdirSync(shinyTo, { recursive: true });
-  for (const file of fs.readdirSync(from)) fs.copyFileSync(path.join(from, file), path.join(to, file));
+  for (const file of fs.readdirSync(from))
+    if (!file.startsWith(`${without}-`)) fs.copyFileSync(path.join(from, file), path.join(to, file));
   const markers = {};
   for (const { file, w, h } of Object.values(table.anims)) {
     const name = file.replace('-Anim.png', ''),
