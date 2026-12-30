@@ -36,8 +36,9 @@ const ENGINE = {
   pbRunsToGather: () => false, // (83-gather-power)
   pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
   pbIsShot: ({ name }) => name === 'Flamethrower', // (38-size-logic)
+  pbWouldStruggle: (one, other) => one.name === 'Flamethrower' && other.name === 'Flamethrower', // (69-battle-wits)
 };
-const NAMES = `pbGainsRoom, PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
+const NAMES = `pbLetsFoeBegin, pbGainsRoom, PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
   PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
@@ -170,6 +171,41 @@ test('one about to shoot gets room first from a foe close by, for a moment, but 
   punish.f.ai.mode = 'punish';
   assert.equal(gainsRoom(punish), false);
   assert.equal(gainsRoom(near({ seat: { bot: false, level: 3, wantMove: { name: 'Flamethrower' } } })), false, "the player's order");
+});
+
+test('one whose turn has come lets a foe begin that is about to strike, for a moment, once for each attack of its own', () => {
+  const due = (mine = {}, its = {}) => {
+    const one = duel(mine, its, 90);
+    Object.assign(one.f.ai, { mode: 'normal', nextAttack: 1000, ...mine.ai });
+    Object.assign(one.foe.ai, { nextAttack: 1020, ...its.ai });
+    return one;
+  };
+  const lets = ({ b, f, foe }) => E.pbLetsFoeBegin(b, f, foe);
+  const one = due();
+  assert.equal(lets(one), true);
+  Object.assign(one.foe.ai, { mode: 'normal', nextAttack: 1000 });
+  assert.equal(E.pbLetsFoeBegin(one.b, one.foe, one.f), false, 'of two one strikes');
+  Object.assign(one.foe, { action: {}, actionIsMove: true });
+  assert.equal(lets(one), false, 'while its foe is at it, it strikes itself');
+  one.foe.action = null;
+  one.b.tick += E.PB_WAYS.lets.lasts[1];
+  assert.equal(lets(one), false, 'long enough');
+  one.f.lastMove = CRUNCH;
+  one.f.lastUsed.Crunch = one.b.tick;
+  one.foe.ai.nextAttack = one.b.tick;
+  assert.equal(lets(one), true, 'before its next attack again');
+
+  assert.equal(lets(due({ ai: { mode: 'punish' } })), false, 'a helpless foe');
+  assert.equal(lets(due({}, { ai: { nextAttack: 1500 } })), false, 'one that will not strike for long');
+  assert.equal(lets(due({}, { lastUsed: { Crunch: 990 } })), false, 'one that has nothing ready');
+  assert.equal(lets(due({ seat: { bot: false, level: 3, wantMove: CRUNCH } })), false, "the player's order");
+  assert.equal(lets(due({ seat: { bot: true, level: 3, dodgeReady: 1e9, guardReady: 1e9 } })), false, 'it could not answer');
+  const beam = { moves: [FLAMETHROWER], seat: { bot: true, level: 3, dodgeReady: 1e9, guardReady: 1e9 } };
+  assert.equal(lets(due(beam, { moves: [FLAMETHROWER] })), true, 'but a beam with a beam');
+  assert.equal(lets(due(beam)), false, 'not a blow');
+  const elsewhere = due();
+  elsewhere.foe.opp = {};
+  assert.equal(lets(elsewhere), false, 'one that is after somebody else');
 });
 
 test('one that kites likes the moves that reach further than its foe', () => {

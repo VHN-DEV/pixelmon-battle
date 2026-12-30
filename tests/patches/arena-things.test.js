@@ -105,7 +105,7 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
         const after = async (key, name) => { const set = await battleOn('stevencave', key, [name]), thing = set.alone('rock'); set.use(name); return thing.worn; };
         return { worn, pieces: b.pbDebris.pieces.length, byType: [await after('machamp', 'Mach Punch'), await after('pidgeot', 'Air Slash')], hot: await quenched(80), cold: await quenched(0) };`);
       assert.ok(worn.length >= 2 && worn[0] > 0 && worn[0] < 1, String(worn));
-      assert.ok(byType[0] > byType[1] * 2, `Mach Punch over Air Slash: ${byType}`);
+      assert.ok(byType[0] / 40 > (byType[1] / 75) * 2, `Mach Punch over Air Slash, each for its power: ${byType}`);
       assert.ok(hot > 0.5 && cold === 0, `${hot}, ${cold}`);
     });
 

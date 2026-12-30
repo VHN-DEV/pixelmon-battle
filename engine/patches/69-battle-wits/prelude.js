@@ -8,15 +8,15 @@
 //   throw  Counter, Mirror Coat or Metal Burst, whichever throws this attack back,
 //   wade   if it resists or is immune to the attack's type: through it, taking it on its body as Arceus does, up to its user, to strike there,
 //   leap   a leap aside at the last moment,
-//   guard  its guard, if nothing else is left.
+//   guard  its guard, if nothing else is left, at the latest as the attack strikes.
 // The waits are the engine's: a move's cooldown, the one wait all dashes share, the guard's. jue, the engine's thinking, asks pbAnswer
 // first; a hit asks pbLeapAway. A leap aside evades what arrives within PB_WITS.evades ticks, the player's too (before, in a ranked battle
 // a dodge was only a step). A Pokémon the player steers, or has told which move to use, does none of it.
 
 const PB_WITS = {
   /** How often it reads an attack: by the level of the computer's seat (1 to 6), and one that fights for the player. */
-  reads: [0, 0.2, 0.35, 0.55, 0.65, 0.75, 0.85],
-  readsForPlayer: 0.6,
+  reads: [0, 0.2, 0.35, 0.55, 0.7, 0.9, 0.95],
+  readsForPlayer: 0.8,
   /** How many times as often it reads the attack of one that is not the foe it faces and strikes from behind its back. */
   behind: 0.35,
   /** It sees what is coming so many ticks after the attack began, at least and at most. */
@@ -38,9 +38,9 @@ const PB_WITS = {
   wades: 100,
   /** Its own beam or ball must be so strong beside theirs, at least. A beam holds on so long, ticks: so much later its own may be fired. */
   holds: 0.65,
-  streams: 45,
+  streams: 20,
   /** What each way is worth; chance makes it so many times more or less. */
-  worth: { away: 1.5, clash: 1.6, shield: 1, throw: 1.4, wade: 1.5, leap: 0.8, blink: 1.2, guard: 0.45, trade: 0.45 },
+  worth: { away: 1.5, clash: 1.6, shield: 1, throw: 1.4, wade: 1.5, leap: 0.8, blink: 1.2, guard: 0.6, trade: 0.3 },
   chance: [0.6, 1.4],
 };
 
@@ -83,8 +83,22 @@ const PB_SHIELDS = new Set(['Protect', 'Detect', 'Spiky Shield', 'Baneful Bunker
 /** What holds its target fast before it hurts: nobody leaps away from that. */
 const PB_GRIPS = new Set(['Psychic']);
 
-const pbCanStruggle = (move) => !!move.beam || PB_BALLS.has(move.name);
-const pbFiresAfter = (move) => move.windup ?? Gp5[move.name] ?? PB_WITS.fires;
+/** Whether a move fires a beam, or does so against another one (patch 04-beam-clash). */
+const pbIsBeamy = (move) => PB_BEAMY.has(move.name) || (!!move.beam && move.pbLetsGo !== 0);
+/** Whether a move lets go something that can be met in the air (move.pbLetsGo: lets-go.js; a ring round its user, a glob in an arc cannot). */
+const pbCanBeMet = (move) => move.pbLetsGo !== 0 && (!!move.beam || PB_BALLS.has(move.name));
+/** Whether two attacks fired at each other's users struggle: two beams, or two of which each can be met. */
+const pbWouldStruggle = (one, other) => (pbIsBeamy(one) && pbIsBeamy(other)) || (pbCanBeMet(one) && pbCanBeMet(other));
+/** How many ticks after it began a move fires. */
+const pbFiresAfter = (move) => move.pbLetsGo || (move.windup ?? Gp5[move.name] ?? PB_WITS.fires);
+
+/** Marks when the beams and the balls are let go; copies of a move keep the mark. moveOf: the engine's own, a move by its pool id. */
+function pbMarkLetsGo(moveOf) {
+  for (const id in PB_LETS_GO) {
+    const move = moveOf(id);
+    if (move) move.pbLetsGo = PB_LETS_GO[id];
+  }
+}
 
 /** The attack under way against a Pokémon: { user, move, action, began }, or undefined. */
 function pbAttackOn(b, f) {
@@ -148,19 +162,17 @@ function pbWayOut(b, f, attack, pick) {
     worth.away,
     pbPickOf(f, pick, (one) => PB_AWAY[one.name]?.[0] <= hits && gap <= one.range[1]),
   );
-  if (pbCanStruggle(move)) {
-    const theirs = pbStrength(user, move.power, move, t1s),
-      late = hits + (move.beam ? PB_WITS.streams : 0);
-    add(
-      'clash',
-      worth.clash,
-      pbPickOf(
-        f,
-        pick,
-        (one) => pbCanStruggle(one) && pbFiresAfter(one) <= late && pbStrength(f, one.power, one, t1s) >= PB_WITS.holds * theirs,
-      ),
-    );
-  }
+  const theirs = pbStrength(user, move.power, move, t1s),
+    late = hits + (pbIsBeamy(move) ? PB_WITS.streams : 0);
+  add(
+    'clash',
+    worth.clash,
+    pbPickOf(
+      f,
+      pick,
+      (one) => pbWouldStruggle(one, move) && pbFiresAfter(one) <= late && pbStrength(f, one.power, one, t1s) >= PB_WITS.holds * theirs,
+    ),
+  );
   if (takes <= 0.5 && (!takes || f.hp > f.maxHp * PB_WITS.healthy))
     add(
       'wade',
@@ -273,7 +285,7 @@ function pbAnswer(b, f, pick) {
   const answer = read.way && PB_ANSWERS[read.way.name];
   if (read.way && !answer) return null;
   pbSkipsReflexes(b, f, attack.user);
-  if (!answer) return null;
+  if (!answer) return pbBides(b, f); // (it sees it in a moment)
   const sees = pbSeesIt(b, attack, f);
   return answer(b, f, attack, read.way, sees ?? pbReckons(b, attack, f), sees);
 }
@@ -290,7 +302,10 @@ const pbHasAnswer = (f, foe) => !!PB_ANSWERS[pbWayOf(f, foe)];
 /** Whether it is wading through this foe's attack. */
 const pbWades = (f, foe) => pbWayOf(f, foe) === 'wade';
 
-/** An attack arrives (hit): who has gone out of its reach with a move, or leaps aside in this very moment, is missed (dodgedFrom). */
+/**
+ * An attack arrives (hit): who has gone out of its reach with a move, or leaps aside in this very moment, is missed (dodgedFrom); one that
+ * meant to guard and did not see it come has its guard up now.
+ */
 function pbLeapAway(b, user, f, move) {
   const away = f.action && f.actionIsMove && PB_AWAY[f.lastMove?.name];
   if (away) {
@@ -300,9 +315,17 @@ function pbLeapAway(b, user, f, move) {
     if (f.dodgedFrom?.owner !== user || f.dodgedFrom.until < b.tick) f.dodgedFrom = { owner: user, until: began + away[1], shown: false };
     return;
   }
-  const seat = b.rk && xGa(b, f);
-  if (f.action || f.stagger > 0 || pbWayOf(f, user) !== 'leap' || b.tick < (seat.dodgeReady || 0)) return;
+  const seat = b.rk && xGa(b, f),
+    way = pbWayOf(f, user);
+  if (way === 'guard' && uGa(b, f, seat)) {
+    pbDone(f);
+    pGa(b, f, seat);
+    f.action.next(); // (it is up from its first tick on, and this blow is still to be weighed)
+    return;
+  }
+  if ((f.action && (f.actionIsMove || f.rkGuarding)) || f.stagger > 0 || way !== 'leap' || b.tick < (seat.dodgeReady || 0)) return;
   pbDone(f);
+  if (f.action) b.abort(f); // (a hop or a dash of its own)
   aIt(b, f, seat);
 }
 

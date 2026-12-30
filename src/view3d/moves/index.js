@@ -186,7 +186,8 @@ class Moves3D {
   }
   /**
    * Fills use.blobs with the screen boxes of the move's own 2D visuals that the 3D effect hides (skipVisual), found by recording
-   * each visual's draw call (env.recorder), and use.parts with the move's own 2D particles; ground-layer ones are left out.
+   * each visual's draw call (env.recorder), and use.parts with the move's own 2D particles; ground-layer ones are left out, and what is
+   * drawn beside the move's projectile and is none (pbAside). A visual that tells where its ball is (pbBall) is as big as that, without its glow.
    * A blob is { v: the visual, x0, y0, x1, y1, cx, cy (centre), w, h }; both are in the use's space (MoveSpace).
    */
   marks(use) {
@@ -199,12 +200,16 @@ class Moves3D {
         visual.layer === 'ground' ||
         !visual.draw ||
         visual.dead ||
+        visual.pbAside ||
         !this.skipVisual(visual)
       )
         continue;
-      const recording = this.env.recorder.record((context) => visual.draw(context, battle.frame, visual.age));
-      if (!recording.box) continue;
-      const [x0, y0, x1, y1] = recording.box.map((edge) => edge / use.space);
+      const ball = visual.pbBall?.(),
+        box = ball
+          ? [ball.x - ball.r, ball.y - ball.r, ball.x + ball.r, ball.y + ball.r]
+          : this.env.recorder.record((context) => visual.draw(context, battle.frame, visual.age)).box?.map((edge) => edge / use.space);
+      if (!box) continue;
+      const [x0, y0, x1, y1] = box;
       use.blobs.push({
         v: visual,
         x0: x0,

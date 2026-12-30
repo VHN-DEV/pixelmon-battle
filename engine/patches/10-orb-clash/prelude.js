@@ -71,6 +71,12 @@ function pbFlyingOrbs(b) {
   return flying;
 }
 
+/** A ball leaves its user, whose move told of it only as it began: from now on the battle knows where it is. */
+function pbBallFlies(b, user, ball) {
+  const threat = b.threats.findLast((one) => one.owner === user && one.kind === 'proj');
+  if (threat) threat.obj = ball;
+}
+
 /** The move a fighter is using now (patch 04 notes it on the fighter in ranked battles; else its last move). */
 const pbOrbMove = (f) => f.pbMove || f.lastMove || { power: 60, type: 'normal', cat: 'spec' };
 

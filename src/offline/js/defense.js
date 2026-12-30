@@ -36,6 +36,12 @@ export function installDefense(b) {
     f.style = { ...style, dodge: Math.max(style.dodge || 0, dodge), sharpened: true };
   }
 
+  /** Whether the defender is about to answer this move its own way (engine patch 69-battle-wits: a leap, a beam, ...): a guard would cut that off. */
+  function hasAnswer(f, t) {
+    const read = f.ai?.pbRead;
+    return !!read?.way && read.way.name !== 'trade' && !read.done && read.action === t.action;
+  }
+
   /** Whether the attacker's move is about to land on the defender. */
   function landing(t, f) {
     if (Math.hypot(t.x - f.x, t.y - f.y) < (t.radius || 16) + (f.radius || 16) + MELEE_REACH) return true;
@@ -68,7 +74,7 @@ export function installDefense(b) {
       const seen = rolled.get(f) || rolled.set(f, new WeakMap()).get(f);
       for (const t of b.fighters) {
         if (!t || t.side === f.side || t.hidden || t.fainted || !t.action || !t.actionIsMove || seen.get(t) === t.actionSerial) continue;
-        if (!landing(t, f)) continue;
+        if (hasAnswer(f, t) || !landing(t, f)) continue;
         seen.set(t, t.actionSerial);   // (one look a move: not a fresh roll every tick)
         if (b.rng.chance(guardChance(f, t.lastMove, skill))) { side.wantGuard = b.tick; break; }
       }

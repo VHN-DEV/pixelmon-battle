@@ -209,6 +209,7 @@ function pbWithOwnLooks(dex, moves, helpers) {
       ...move,
       rkSafe: false,
       pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
+      pbLetsGo: PB_LETS_GO[`${dex.slice(0, 4)}:${move.name}`] ?? move.pbLetsGo, // (69-battle-wits)
       pbEngineBeam: look.pbEngineBeam ?? move.pbEngineBeam, // (it fires a beam of the engine's, that can clash: patch 07)
       *run(b, user, target) {
         yield* look(b, user, target, this, { ...helpers, plain: () => rkOrig.call(this, b, user, target) });

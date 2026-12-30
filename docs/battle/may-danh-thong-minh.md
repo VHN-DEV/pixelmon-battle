@@ -26,22 +26,43 @@ Các bước tiếp theo (tính cách, đỡ đòn thay đồng đội, chiêu k
 
 Trước bước này, máy né ngay khi đối thủ vừa ra chiêu, tức là quá sớm, và trong trận xếp hạng cú né không làm đòn trượt. Khoảng 9 trên 10 đòn vẫn trúng.
 
-**Nhận ra đòn.** Máy không phải lúc nào cũng đọc được. Tỉ lệ theo cấp của máy: 20%, 35%, 55%, 65%, 75%, 85% (cấp 1 đến 6). Pokémon của người chơi ở chế độ Tự động: 60%. Nhận ra rồi vẫn cần 6 đến 14 nhịp phản ứng, nên đòn rất nhanh thì không kịp trả lời.
+**Nhận ra đòn.** Máy không phải lúc nào cũng đọc được. Tỉ lệ theo cấp của máy: 20%, 35%, 55%, 70%, 90%, 95% (cấp 1 đến 6; trận trong Battle Builder luôn là cấp 5). Pokémon của người chơi ở chế độ Tự động: 80%. Nhận ra rồi vẫn cần 6 đến 14 nhịp phản ứng, nên đòn rất nhanh thì không kịp trả lời. Trong lúc đó nó không tự ra chiêu mới.
 
 **Chọn cách trả lời.** Máy so các cách đang dùng được rồi chọn một, có chút ngẫu nhiên:
 
 | Cách                       | Khi nào                                                                                                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rời khỏi chỗ đó bằng chiêu | Có chiêu ẩn mình hoặc dịch chuyển kịp giờ (Shadow Sneak, Extreme Speed, Aerial Ace, Fly, Dig, Phantom Force...). Đòn trượt, và máy đánh từ sau lưng                                   |
-| Bắn trả để giằng co        | Đòn tới là tia hoặc cầu năng lượng, và chiêu của mình mạnh ít nhất 65% so với nó                                                                                                      |
+| Bắn trả để giằng co        | Hai đòn gặp nhau được (xem dưới bảng), chiêu của mình kịp bắn ra và mạnh ít nhất 65% so với nó                                                                                        |
 | Lấy thân đỡ                | Hệ của mình kháng hoặc miễn nhiễm hệ của chiêu, và còn trên 35% HP (miễn nhiễm thì không cần). Máy lao xuyên qua đòn tới sát đối thủ rồi ra chiêu, kể cả khi chiêu của đối thủ đã tắt |
 | Dội lại                    | Có Counter (đòn vật lý), Mirror Coat (đòn đặc biệt) hoặc Metal Burst                                                                                                                  |
 | Dựng khiên                 | Có Protect hay chiêu tương tự, dựng lên ngay trước lúc đòn tới                                                                                                                        |
 | Nhảy né                    | Lượt lướt đã hồi. Con càng to càng ít chọn cách này. Mewtwo dịch chuyển ra sau lưng đối thủ                                                                                           |
-| Thủ                        | Khi các cách trên không dùng được                                                                                                                                                     |
+| Thủ                        | Khi các cách trên không dùng được. Không thấy đòn tới thì khiên lên đúng lúc đòn chạm                                                                                                 |
 | Đánh đổi                   | Cứ đánh theo ý mình                                                                                                                                                                   |
 
 Mọi thời gian chờ (hồi chiêu, lượt lướt 90 nhịp, lượt thủ) vẫn như cũ.
+
+**Chờ đối thủ ra chiêu trước** (30/12/2026, `pbLetsFoeBegin` trong `77-ways-of-fighting`). Đang dở chiêu của mình thì không né, không giơ khiên, không bắn trả được: đo ra 44% số đòn tới đúng lúc đó. Giờ tới lượt mà đối thủ cũng sắp ra đòn, máy thường giữ chiêu lại 40 đến 80 nhịp, trả lời đòn kia rồi mới đánh.
+
+- **Khi nào:** đối thủ có chiêu sẵn và đang trong tầm, còn mình có sẵn cú lướt, lượt thủ hoặc một chiêu giằng co được. Mỗi đòn của mình chỉ chờ một lần. Không chờ khi đối thủ đang choáng hay khi người chơi đã ra lệnh.
+- **Bao nhiêu:** 10%, 20%, 40%, 55%, 75%, 85% theo cấp; Pokémon của người chơi ở chế độ Tự động 65%.
+- **Hai con cùng chờ** thì một con ra đòn, nên trận không đứng im.
+
+**Đòn nào giằng co được.** Tia với tia, và tia hoặc cầu với cầu. Trong 243 kiểu tia và cầu, 105 kiểu không chặn được trên đường bay, ví dụ Dark Pulse thường là vòng sóng quanh mình, chỉ thành tia khi gặp tia. Lúc chiêu rời tay cũng khác số engine ghi: Aura Sphere ghi 22 nhịp, thật ra 51 đến 62. Vì vậy cả hai điều này được đo sẵn vào bảng `69-battle-wits/lets-go.js`. **Thêm hoặc đổi một chiêu tia, cầu thì đo lại:** `node tools/battle-wits/lets-go-probe.js` (khoảng 40 giây).
+
+**Đo được gì** (30/12/2026, 9 trận 3 đấu 3, cùng đội hình và hạt giống, trước → sau):
+
+| | Trước | Sau |
+|---|---|---|
+| Đòn đánh trúng | 52% | 40% |
+| Tia trúng | 36% | 25% |
+| Cầu trúng | 45% | 32% |
+| Cận chiến trúng | 58% | 58% |
+| Đòn gặp đòn, giằng co | 7% | 11% |
+| Độ dài trận | 136 giây | 164 giây |
+
+Trận dài hơn khoảng 20%, vẫn dưới giới hạn 240 giây.
 
 **Luật mới cho cả hai bên:**
 

@@ -51,6 +51,17 @@ const PB_FB_RAY = {
 };
 
 /**
+ * While Focus Blast's ball struggles with another attack (10-orb-clash) its user stands still, and its trail with it: a thrown ball has
+ * none then, or it would hang in the air where the ball no longer is, and the ray from a mouth goes on to where the ball is pushed.
+ * @param {object} o  the move's state (see pbFbDrawRay); orb: the ball
+ */
+function pbFbTrail({ orb, wake, mouth }) {
+  if (!orb || !pbStruggling.has(orb)) return;
+  if (!mouth) wake.length = 0;
+  else if (wake.length) Object.assign(wake.at(-1), { x: orb.x, y: orb.y });
+}
+
+/**
  * Focus Blast fired from a mouth: a ray of blue-white aura from the ball held there (from where the ball was when the trail
  * began, once the ball is gone) to its head (the trail's last point, where the unseen thrown ball is), flaring at its head; it
  * fades as the trail fades once it has struck. The ball is drawn over it after (edits.js), hiding where they meet.

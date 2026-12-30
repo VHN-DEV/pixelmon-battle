@@ -57,10 +57,10 @@ module.exports = [
     replace: 'o={r:0,k:0,held:null,draw:0,fl:1,orb:null,wake:[],flash:0,mouth:!pbHasHands(e)}',
   },
   {
-    // Fired from a mouth: the ball is still held there, and the ray's trail starts at it.
+    // Fired from a mouth: the ball is still held there, and the ray's trail starts at it. Either can be met in the air (10-orb-clash).
     find: 'o.orb={x:c.x,y:c.y,r:o.r},o.held=null,o.flash=1,',
     replace:
-      'o.orb={x:c.x,y:c.y,r:o.r},o.held=o.mouth?{x:c.x,y:c.y,behind:c.behind}:null,o.mouth&&o.wake.push({x:c.x,y:c.y,a:1}),o.flash=1,',
+      'o.orb={x:c.x,y:c.y,r:o.r},pbBallFlies(a,e,o.orb),o.held=o.mouth?{x:c.x,y:c.y,behind:c.behind}:null,o.mouth&&o.wake.push({x:c.x,y:c.y,a:1}),o.flash=1,',
   },
   {
     // The held ball shrinks away while the ray flies.
@@ -79,10 +79,10 @@ module.exports = [
   },
   {
     // The ray is a beam of aura (pbFbDrawRay, prelude.js) in place of the thrown ball's ribbed trail; the ball held at the mouth
-    // is drawn again over it, hiding where the ray leaves it.
+    // is drawn again over it, hiding where the ray leaves it. While the ball struggles its trail does as pbFbTrail says. pbBall tells the 2.5D view where it is.
     find: 'draw:(g,x)=>{if(o.wake.length>1){let M=o.wake.length-1,',
     replace:
-      'draw:(g,x)=>{if(o.mouth&&o.wake.length>1){pbFbDrawRay(g,o,x,B);o.held&&o.r>.4&&Fl1(g,o.held.x,o.held.y,o.r,o.k,1,x,5)}else if(o.wake.length>1){let M=o.wake.length-1,',
+      'pbBall:()=>o.orb,draw:(g,x)=>{pbFbTrail(o);if(o.mouth&&o.wake.length>1){pbFbDrawRay(g,o,x,B);o.held&&o.r>.4&&Fl1(g,o.held.x,o.held.y,o.r,o.k,1,x,5)}else if(o.wake.length>1){let M=o.wake.length-1,',
   },
   {
     // The flash as the ray leaves (rays of light off the ball, long as the move is scaled to a big body): kept to a mouth's size.
@@ -98,6 +98,11 @@ module.exports = [
     // Charizard's tail flame (Focus Blast, Overheat, ...): on Charizard only.
     find: 'function bj0(a,e,s,t,n,l){if(s<=.03)return;',
     replace: 'function bj0(a,e,s,t,n,l){if(s<=.03||!e.spec?.dex?.startsWith("0006"))return;',
+  },
+  {
+    // Its visual is not the ball: the 2.5D view, which looks for the ball near its user's body, followed the flame (view3d/moves/index.js).
+    find: 'bj0(g,e,o.fl,b$,n,x)},()=>PD(e).behind,{dy:.5})',
+    replace: 'bj0(g,e,o.fl,b$,n,x)},()=>PD(e).behind,{dy:.5,pbAside:!0})',
   },
   {
     // Focus Blast's tail flame relighting after the throw: Charizard's only.

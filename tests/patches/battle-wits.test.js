@@ -10,6 +10,7 @@ const leaps = [];
 // The names of the engine (and of other patches) the code uses.
 const ENGINE = {
   Gp5: {},
+  PB_BEAMY: new Set(['Dark Pulse']),
   Np5: (move) => move.name !== 'Earthquake',
   Io: (type, types) => ({ 'fire>water': 0.5, 'normal>ghost': 0 })[`${type}>${types[0]}`] ?? 1,
   TI1: () => false,
@@ -21,6 +22,14 @@ const ENGINE = {
     leaps.push(f);
     seat.dodgeReady = b.tick + 90;
     ENGINE.dodges?.(b, f); // (as edits.js makes the engine's aIt do)
+  },
+  uGa: (b, f, seat) => b.tick >= (seat.guardReady || 0) && !(f.action && f.actionIsMove),
+  pGa(b, f) {
+    f.actionIsMove = false;
+    f.action = (function* () {
+      f.guarding = true;
+      yield;
+    })();
   },
   pbStrength: (f, power) => power * (f.strong ?? 1),
   pbPaceOf: () => 1,
@@ -103,6 +112,42 @@ test('what it does not see come it leaps away from as it strikes, if it can dash
   }
 });
 
+test('a hop of its own does not keep it from leaping away, a move does', () => {
+  for (const [actionIsMove, leapt] of [
+    [false, 1],
+    [true, 0],
+  ]) {
+    const one = duel({ attack: move('Zen Shock', 'psychic') });
+    one.wait(40);
+    Object.assign(one.f, { action: {}, actionIsMove, lastMove: TACKLE });
+    one.b.abort = (f) => (f.action = null);
+    leaps.length = 0;
+    E.pbLeapAway(one.b, one.user, one.f, one.user.lastMove);
+    assert.equal(leaps.length, leapt);
+  }
+});
+
+test('one that cannot leap has its guard up as what it did not see come strikes', () => {
+  for (const [guardReady, guards] of [
+    [0, true],
+    [90, false],
+  ]) {
+    const one = duel({ attack: move('Zen Shock', 'psychic'), seat: { dodgeReady: 1e9 }, gap: 250 });
+    one.wait(30);
+    one.b.seats.get(one.f).guardReady = guardReady;
+    E.pbLeapAway(one.b, one.user, one.f, one.user.lastMove);
+    assert.equal(!!one.f.guarding, guards);
+  }
+});
+
+test('it begins nothing of its own in the moment before it sees what comes', () => {
+  const one = duel();
+  one.b.rng.int = () => 10;
+  one.f.ai.nextAttack = 0;
+  E.pbAnswer(one.b, one.f, () => null);
+  assert.ok(!one.f.ai.pbRead.way && one.f.ai.nextAttack > one.b.tick);
+});
+
 test('a move that takes it out of reach is its answer, if that is in time', () => {
   const slow = move('Slow Shot', 'normal', { windup: 60 });
   assert.equal(duel({ moves: [SHADOW_SNEAK] }).wait(60).answer.move, SHADOW_SNEAK);
@@ -130,6 +175,17 @@ test('a beam meets a beam, but not one much stronger', () => {
   assert.equal(duel({ moves: [ICE_BEAM] }).wait(60).answer.move, ICE_BEAM);
   const weak = duel({ moves: [ICE_BEAM], foe: { strong: 2 } });
   assert.equal(weak.wait(60, beamOf(weak, 30)).answer.name, 'dodge');
+});
+
+test('a ball meets a ball, but not a ring round its user, nor when it would leave too late', () => {
+  const sphere = move('Aura Sphere', 'fighting', { pbLetsGo: 50 }),
+    ball = move('Shadow Ball', 'ghost', { pbLetsGo: 36 }),
+    ring = move('Dark Pulse', 'dark', { pbLetsGo: 0 });
+  assert.equal(duel({ attack: sphere, moves: [ball] }).wait(60).answer.move, ball);
+  assert.notEqual(duel({ attack: ring, moves: [ball] }).wait(60)?.answer.move, ball);
+  assert.equal(duel({ attack: ring, moves: [ICE_BEAM] }).wait(60).answer.move, ICE_BEAM, 'against a beam it is a beam itself');
+  const late = { ...ball, pbLetsGo: 120 };
+  assert.notEqual(duel({ attack: sphere, moves: [late] }).wait(60)?.answer.move, late);
 });
 
 test('it wades through what it resists, up to its foe, and strikes there; badly hurt it does not, unless it is immune', () => {

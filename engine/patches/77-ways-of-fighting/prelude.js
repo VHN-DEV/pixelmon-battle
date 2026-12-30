@@ -11,11 +11,16 @@
 // - away: its strong moves are on their wait, so it runs and keeps out of reach until one is back.
 // One about to shoot (pbIsShot, 38-size-logic) with its foe close by gets some room first, by its steps or a dash (pbGainsRoom): so those who
 // fight from afar are seen to.
+// One whose turn has come while its foe is about to strike too often lets that one begin (pbLetsFoeBegin): while it is busy with a move of its
+// own it can neither leap aside, nor guard, nor meet a beam with a beam. It answers what comes (patch 69-battle-wits) and strikes back then.
 // Those that keep away or are in danger hide where they can: under deep water between two attacks, in the air as long as they fly, and with
 // the moves that take them into the ground, the air or the shadows. What comes at one meanwhile it answers as before (patch
 // 69-battle-wits), and walls draw it (patch 57-elements, cover.js).
 
 const PB_WAYS = {
+  /** How often it lets its foe begin, by the level of its seat (1 to 6), and one that fights for the player; for how long at most, ticks; and
+   *  how much nearer that one may still come to strike, battle units. */
+  lets: { chance: [0, 0.1, 0.2, 0.4, 0.55, 0.75, 0.85], forPlayer: 0.65, lasts: [40, 80], nears: 25 },
   /** Two further apart than this do not fight yet (the big island), battle units. */
   fights: 600,
   /** It sizes the duel up again after so many ticks, at least and at most. */
@@ -307,6 +312,29 @@ function pbGainsRoom(b, f, foe) {
   if (pbGap(f, foe) >= ai.plan.range[1] * near) return false;
   if (ai.pbRoom?.turn !== ai.nextAttack) ai.pbRoom = { turn: ai.nextAttack, until: b.tick + lasts };
   return b.tick < ai.pbRoom.until;
+}
+
+/**
+ * Whether one whose turn has come holds its attack back for its foe to strike first: once for each attack of its own, as long as that one is
+ * about to strike at it and it has an answer ready. Of two that would both wait the second one strikes.
+ */
+function pbLetsFoeBegin(b, f, foe) {
+  const { ai } = f,
+    { chance, forPlayer, lasts, nears } = PB_WAYS.lets,
+    seat = b.rk && xGa(b, f);
+  if (!seat || ai.mode !== 'normal' || b.tick < ai.nextAttack || pbIsTold(b, f)) return false;
+  const turn = f.lastUsed[f.lastMove?.name];
+  if (!ai.pbLets || ai.pbLets.turn !== turn)
+    ai.pbLets = { turn, until: b.rng.chance(pbSeatChance(b, f, chance, forPlayer)) ? b.tick + b.rng.int(...lasts) : 0 };
+  const lets = ai.pbLets,
+    gap = pbGap(f, foe);
+  if (b.tick >= lets.until || (foe.action && foe.actionIsMove) || foe.ai.pbLets?.at >= b.tick - 1 || pbTargetOf(foe) !== f) return false;
+  const isDue = foe.ai.nextAttack <= lets.until || pbIsTold(b, foe), // (when the player will strike nobody knows)
+    strikes = isDue ? foe.moves.filter((move) => move.power > 0 && mu0(foe, move) && gap <= move.range[1] + nears) : [],
+    meets = () => f.moves.some((move) => mu0(f, move) && strikes.some((theirs) => pbWouldStruggle(move, theirs)));
+  if (!strikes.length || (b.tick < Math.min(seat.dodgeReady || 0, seat.guardReady || 0) && !meets())) return false;
+  lets.at = b.tick;
+  return true;
 }
 
 /** One that keeps away, or gets room for its shot, dashes off when its foe has come too near: { name, ang, len }, or null. */
