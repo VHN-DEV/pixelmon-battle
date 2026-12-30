@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada và Incineroar (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Luxray, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar và Luxray (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -386,6 +386,16 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Lửa phun từ thắt lưng.** Điểm `head` của `BeltBlast` và `BeltWinds` đặt ở thắt lưng, nên Flamethrower, Fire Blast, Heat Wave và Overheat của engine tự phun ra từ đó.
 
 **Hàng của sheet Incineroar không dùng.** Stand, Walk và Lose (PMD đã có), màn ra sân với Poké Ball và các bóng trắng (trận đấu có cảnh ra sân riêng), cả sàn đấu dây nhìn ngang (sân nhìn từ trên xuống; chỉ lấy cọc và dây cho Take Down), các Pokémon vẽ kèm, tranh lớn, bản đổi màu, và các hàng vẽ lặp lại.
+
+**Đuôi trên sheet khác màu trên hình PMD.** Đuôi Luxray trên sheet xám như thân, trên hình PMD thì đen. `luxray-smash.js` tìm ngôi sao vàng ở chót đuôi rồi tô đen phần nối ngôi sao với thân, trước khi thu nhỏ.
+
+**Màu điện của Luxray.** Trong anime Spark và Shock Wave của nó màu xanh nhạt, các chiêu điện khác màu vàng. Sheet cũng có cả hai màu. `PB_LX_YELLOW` và `PB_LX_BLUE` là hai bộ màu đưa vào các hàm vẽ điện của Pikachu và Zeraora.
+
+**Dùng lại chiêu điện có sẵn.** Thunderbolt, Thunder, Discharge (patch 56) và Thunder Wave (patch 95) nhận thêm một tham số cuối: màu, tư thế, chỗ điện bắn ra. Con hệ Điện sau chỉ cần viết tham số đó.
+
+**Cầu tích điện đi theo tư thế.** Engine đặt cầu trước mũi hay mõm đang chìa ra xa nhất. Ở tư thế hai chân trước duỗi dài (`Skids`), nó tưởng chân là mõm nên cầu tụt xuống thấp: Charge Beam dùng `Braces`. Hyper Beam ghi chỗ đặt cầu một lần, nên tư thế lúc nạp không được cúi đầu xuống.
+
+**Hàng của sheet Luxray không dùng.** Màn ra sân với Poké Ball (trận đấu có cảnh ra sân riêng), Stand, Walk và Sleep (PMD đã có), nhảy và bám tường, bơi, ngồi xe, bám mép sàn (sân nhìn từ trên xuống), tinh thể băng của Ice Fang và các ngôi sao vàng của Charge Beam (engine vẽ hai chiêu này đẹp hơn), mây giông với cột sét (cùng hình với sheet Mewtwo, Thunder đã dùng), tia sét vàng của Final Smash, bụi, bản đổi màu, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

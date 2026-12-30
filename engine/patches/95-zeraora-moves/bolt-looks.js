@@ -245,24 +245,43 @@ function* pbZeElectroBall(b, user, target, move, { glow }) {
 
 /* ---------------------------------------------------------------------------------------------------------- Thunder Wave */
 
-function* pbZeThunderWave(b, user, target, move, { glow }) {
-  const size = pbZeSize(user), GATHER = 20, SPEED = 5, ring = { power: 0, at: null, closes: -1 };
+/** What of Thunder Wave is Zeraora's (Luxray's: patch 109): its electricity, its sheet, the frames of the ring on it, how large they are
+ *  and how many of its pixels they are wide, how many rings fly one behind another, where they leave it, and its poses for tick i of gathering and as it lets them go. */
+const PB_ZE_WAVE = {
+  colours: PB_ZE_BLUE,
+  drawnWith: pbZeVisual,
+  ring: ({ ring: { electric } }) => electric,
+  size: pbZeSize,
+  wide: 48,
+  rings: 1,
+  from: pbZeFist,
+  gathers: (user, i) => pbZrHold(user, 'ReachOut', i < 8 ? 0 : 1),
+  sends: (user) => pbZrHold(user, 'ReachOut', 2),
+};
+
+function* pbZeThunderWave(b, user, target, move, { glow }, look = PB_ZE_WAVE) {
+  const { colours, from } = look, size = look.size(user), GATHER = 20, SPEED = 5, ring = { power: 0, at: null, closes: -1 };
   let facing = pbLmAngle(user, target);
-  const visual = pbZeVisual(b, {
+  const visual = look.drawnWith(b, {
     layer: 'top',
-    draw: (ctx, t, age, { ring: { electric } }) => {
+    draw: (ctx, t, age, fx) => {
       if (user.hidden || ring.power <= 0.02) return;
-      const how = { angle: t * 0.12 }, frame = pbFxFrame(electric, t, 4);
+      const how = { angle: t * 0.12 }, frame = pbFxFrame(look.ring(fx), t, 4);
       if (ring.closes < 0) {
-        const at = ring.at || pbZeFist(user), k = size * (ring.at ? Math.min(1.1, 0.45 + ring.at.gone / 90) : 0.45 * ring.power);
-        glow(ctx, at.x, at.y, 30 * k, PB_ZE_BLUE.light, 0.6);
-        return pbFxPieceAt(ctx, frame, at, k, how);
+        const at = ring.at || from(user), k = size * (ring.at ? Math.min(1.1, 0.45 + ring.at.gone / 90) : 0.45 * ring.power);
+        glow(ctx, at.x, at.y, 30 * k, colours.light, 0.6);
+        for (let n = 0; n < look.rings; n++) {
+          const back = n * 13 * size;
+          if (n && !(ring.at?.gone > back)) break;
+          pbFxPieceAt(ctx, frame, n ? { x: at.x - Math.cos(ring.at.way) * back, y: at.y - Math.sin(ring.at.way) * back } : at, k * (1 - 0.18 * n), how);
+        }
+        return;
       }
       // rings close round it, one within another
-      const body = pbLmBody(target), wide = Math.max(target.bodyH, target.radius * 2) / 48;
+      const body = pbLmBody(target), wide = Math.max(target.bodyH, target.radius * 2) / look.wide;
       for (const late of [0, 7, 14]) {
         const u = (ring.closes - late) / 12;
-        if (u > 0 && u < 1.4) pbFxPieceAt(ctx, frame, body, wide * (2 - 1.1 * Math.min(1, u)), { ...how, alpha: 1.4 - u });
+        if (u >= 0 && u < 1.4) pbFxPieceAt(ctx, frame, body, wide * (2 - 1.1 * Math.min(1, u)), { ...how, alpha: 1.4 - u });
       }
     },
   });
@@ -271,16 +290,17 @@ function* pbZeThunderWave(b, user, target, move, { glow }) {
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
       ring.power = pbLmChargeGrowth(i, GATHER);
-      pbZrHold(user, 'ReachOut', i < 8 ? 0 : 1);
-      pbLmInflow(b, pbZeFist(user), PB_ZE_BLUE.stops, { near: 10, far: 28 });
+      look.gathers(user, i);
+      pbLmInflow(b, from(user), colours.stops, { near: 10, far: 28 });
       yield;
     }
-    pbZrHold(user, 'ReachOut', 2);
+    look.sends(user);
     b.sfx('zap', 0.9, user.x, 0.8);
-    ring.at = { ...pbZeFist(user), r: 14, gone: 0 };
+    ring.at = { ...from(user), r: 14, gone: 0 };
     b.threat(user, target, 'proj', ring.at);
     // (to where the target was going, as the engine's)
     const body = pbLmBody(target), way = pbLmAngle(ring.at, { x: body.x + target.mvx * 8, y: body.y + target.mvy * 8 });
+    ring.at.way = way;
     let hits = false;
     for (let i = 0; i < Math.ceil((move.range[1] + 60) / SPEED) && !hits; i++) {
       ring.at.x += Math.cos(way) * SPEED;
@@ -300,7 +320,7 @@ function* pbZeThunderWave(b, user, target, move, { glow }) {
       for (; ring.closes < 26; ring.closes++) {
         if (ring.closes % 7 === 0) b.sfx('zap', 0.4, target.x, 0.9 + ring.closes / 60);
         if (ring.closes === 12) pbTfRest(user);
-        if (ring.closes % 3 === 0) pbLmSparks(b, pbLmBody(target), PB_ZE_BLUE.stops, 2, [1, 2.4]);
+        if (ring.closes % 3 === 0) pbLmSparks(b, pbLmBody(target), colours.stops, 2, [1, 2.4]);
         yield;
       }
     } else b.miss(target, move);

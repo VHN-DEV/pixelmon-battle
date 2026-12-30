@@ -159,7 +159,16 @@ function* pbPkThunder(b, user, target, move, helpers, look = PB_PK_CALL) {
 
 /* ------------------------------------------------------------------------------------------------------------- Discharge */
 
-function* pbPkDischarge(b, user, target, move, { glow }) {
+/** What of Discharge is Pikachu's (Luxray's: patch 109): its poses, for tick i of gathering, of the lightning breaking out of it, and after
+ *  that; and what of its sheet breaks out of it with the bolts, a tick at a time (`burst`). */
+const PB_PK_RELEASE = {
+  gathers: (user) => pbMtHold(user, 'SparkBurst', 0),
+  fires: (user, i) => pbMtHold(user, 'SparkBurst', 1 + Math.min(7, Math.floor(i / 3.5))),
+  // the ring, again and again
+  burst: (b, user, i) => i % 9 === 0 && i < 20 && pbPkBurst(b, 'ring.electric', pbTfMiddle(user), { from: 1, k: user.scale * (1.1 + i * 0.03), ticks: 4, grow: 0.6 }),
+};
+
+function* pbPkDischarge(b, user, target, move, { glow }, look = PB_PK_RELEASE) {
   const k = user.scale, GATHER = 40, LASTS = 28, FAR = move.range[1] + 25;
   const charge = { power: 0, reach: 0, fade: 1 };
   let dealt = 0;
@@ -187,7 +196,7 @@ function* pbPkDischarge(b, user, target, move, { glow }) {
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
       charge.power = pbLmChargeGrowth(i, GATHER);
-      pbMtHold(user, 'SparkBurst', 0);
+      look.gathers(user, i);
       if (i === 26) b.threat(user, target, 'quake');
       pbPkGather(b, user, i, charge.power);
       yield;
@@ -199,9 +208,8 @@ function* pbPkDischarge(b, user, target, move, { glow }) {
     b.shakeAdd(0.6);
     b.decals.scorch(user.x, user.y + 1, 9);
     for (let i = 0; i < LASTS; i++) {
-      // the sheet's ring breaks out of it, again and again
-      if (i % 9 === 0 && i < 20) pbPkBurst(b, 'ring.electric', pbTfMiddle(user), { from: 1, k: k * (1.1 + i * 0.03), ticks: 4, grow: 0.6 });
-      pbMtHold(user, 'SparkBurst', 1 + Math.min(7, Math.floor(i / 3.5)));
+      look.burst(b, user, i);
+      look.fires(user, i);
       charge.reach = FAR * pbLmEaseOut(Math.min(1, i / 9));
       charge.fade = Math.min(1, (LASTS - i) / 10);
       if (i % 4 < 2) pbMtRim(user, [255, 250, 200]);

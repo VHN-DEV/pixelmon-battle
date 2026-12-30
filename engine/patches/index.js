@@ -788,4 +788,10 @@ module.exports = [
     prelude: ['prelude.js', 'ring-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('108-incineroar-moves', file)),
     edits: [],
   },
+  {
+    name: '109-luxray-moves',
+    summary: "Luxray's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Spark in a ball of light-blue lightning, Wild Charge in a golden one, Shock Wave with a star at its head, Rising Voltage in pillars out of the ground, a net of lightning for Electroweb, Thunderbolt, Thunder, Discharge, Electro Ball and Thunder Wave; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'rush-looks.js', 'bolt-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('109-luxray-moves', file)),
+    edits: [],
+  },
 ];
