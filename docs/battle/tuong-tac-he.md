@@ -150,7 +150,7 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 
 - Groudon đứng trong dung nham; khi đi, từng dòng tràn ra trước theo hướng nó đi. Nền nó đi qua nóng chảy, rồi vỏ đen khép dần, khe nứt sáng lâu nhất, nguội hẳn sau 5,5 giây (dạng nguyên thủy 9 giây và rộng hơn).
 - Băng tan, vũng nước bốc hơi, tường băng chảy. Trên sân nước, nền đá nó tạo ra cũng phủ dung nham.
-- Không gây sát thương, không làm ai chậm lại. Cỏ, cây và rơm không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
+- Không gây sát thương, không làm ai chậm lại. Trên sàn băng và tuyết, cây sát dòng dung nham cháy thành than (cây cháy không làm đau ai). Trên các sàn khác, cỏ và cây không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
 
 ## 5. Đề xuất thêm
 

@@ -2,8 +2,8 @@
 // the ground it has passed over is molten rock, that cools: plates of black crust grow on it, the seams between them glow longest, then it is
 // gone. Primal Groudon stands in more of it, and it lasts longer.
 //
-// It harms nobody and slows nobody down. Its heat does what fire does to ice, to water that lies about and to walls of ice; the grass and the
-// trees it spares, whose fires would hurt who stands there.
+// It harms nobody and slows nobody down. Its heat does what fire does to ice, to water that lies about and to walls of ice; on a floor of ice
+// or snow the trees close by burn too. Where grass grows it lights nothing: a grass fire would hurt who stands there.
 //
 // The battle keeps one field of it (battle.pbLava) in cells, each with the tick at which it is cold. The picture of it is painted anew every
 // few ticks and drawn in one piece: a phone would not keep up with its cells one by one.
