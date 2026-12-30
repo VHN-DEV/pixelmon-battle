@@ -692,18 +692,26 @@ function spaceSlamsShut(b, palkia, foe, c) {
 }
 
 const LIGHT_WHITE = [255, 255, 255];
-/** A blast `size` px wide, as large as the one that set it off: light and its rays over the foe, two rings along the ground, which it leaves broken. */
+const BLAST = { ticks: 28, points: 13, layers: [1, 0.78, 0.5] };   // (layers: the star of light in the haze's colour, the rays', white)
+/** A blast as large as the one that set it off (`size` px): a star of light and its rays over the foe, two rings along the ground, which it leaves broken. */
 function greatBlast(b, foe, c, size, s, { haze, ring, ray }) {
   const rays = Array.from({ length: 13 }, (_, i) => ({ a: (i + Math.random() * 0.7) / 13 * TAU, long: size * (0.45 + Math.random() * 0.5), half: size * (0.012 + Math.random() * 0.016) }));
+  const star = Array.from({ length: BLAST.points * 2 }, (_, i) => ({ a: (i + (Math.random() - 0.5) * 0.5) / BLAST.points * Math.PI, r: size * (i % 2 ? 0.22 + Math.random() * 0.06 : 0.5 + Math.random() * 0.4) }));
   b.visual({
-    layer: 'top', owner: 'arena', life: 20,
+    layer: 'top', owner: 'arena', life: BLAST.ticks,
     draw: (ctx, frame, age) => {
-      const k = age / 20, out = easeOut(k * 1.6);
-      glow(ctx, c.x, c.y, size * (0.35 + 0.55 * out), haze, 0.9 * (1 - k)); glow(ctx, c.x, c.y, size * (0.2 + 0.25 * out), LIGHT_WHITE, 1 - k * k);
+      const k = age / BLAST.ticks, out = easeOut(0.35 + k * 1.6), fade = Math.min(1, 2 * (1 - k));
+      glow(ctx, c.x, c.y, size * (0.5 + 0.6 * out), haze, 0.9 * (1 - k));
+      BLAST.layers.forEach((share, i) => {
+        ctx.fillStyle = rgba([haze, ray, LIGHT_WHITE][i], [0.7, 0.9, 1][i] * fade); ctx.beginPath();
+        for (const { a, r } of star) ctx.lineTo(c.x + Math.cos(a) * r * share * out, c.y + Math.sin(a) * r * share * out * 0.85);
+        ctx.fill();
+      });
+      glow(ctx, c.x, c.y, size * (0.2 + 0.25 * out), LIGHT_WHITE, 1 - k * k);
       for (const { a, long, half } of rays) spindle(ctx, c, a, long * out * k * 0.9, long * out, half * (1 - k), ray, 1 - k);
     },
   });
-  for (const [life, reach, width] of [[14, 0.8, 7], [26, 1.25, 3]]) {
+  for (const [life, reach, width] of [[16, 0.95, 9], [28, 1.5, 4]]) {
     b.visual({
       layer: 'ground', owner: 'arena', life,
       draw: (ctx, frame, age) => {
