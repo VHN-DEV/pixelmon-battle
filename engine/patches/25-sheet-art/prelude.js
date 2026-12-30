@@ -67,6 +67,7 @@ const PB_EXTRA_POSES = {
   '0727': '0727s', // Incineroar: tools/sprites/incineroar-smash.js
   '0405': '0405s', // Luxray: tools/sprites/luxray-smash.js
   '0405-f': '0405s', // its female, the same art
+  '0495': '0495s', // Snivy: tools/sprites/snivy-smash.js
   '0509': '0509s', // Purrloin: tools/sprites/purrloin-smash.js
   '0405-0001': '0405-0001s', // Altcolor Luxray
   '0405-0001-f': '0405-0001s',

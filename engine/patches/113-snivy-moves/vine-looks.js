@@ -1,0 +1,269 @@
+// Engine patch 113-snivy-moves: what Snivy does with its vines (what each shows: prelude.js). In the anime they are two plain green vines
+// that come out from under the yellow leaves at its shoulders; the sheet draws only their ends.
+
+/**
+ * A vine, pixel by pixel: from `from` to `tip`, leaving the one the way `out` points and coming to the other from where `back` points.
+ * @returns {{x: number, y: number}[]} its line, a point about every pixel
+ */
+function pbSvVineLine(from, tip, out, back) {
+  const [a, c] = [{ x: from.x + out.x, y: from.y + out.y }, { x: tip.x + back.x, y: tip.y + back.y }];
+  const steps = Math.ceil(Math.hypot(a.x - from.x, a.y - from.y) + Math.hypot(c.x - a.x, c.y - a.y) + Math.hypot(tip.x - c.x, tip.y - c.y)) + 1;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const u = i / steps, v = 1 - u, w = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+    return { x: w[0] * from.x + w[1] * a.x + w[2] * c.x + w[3] * tip.x, y: w[0] * from.y + w[1] * a.y + w[2] * c.y + w[3] * tip.y };
+  });
+}
+/** Draws such a line `wide` across, thinner at its very end. */
+function pbSvDrawVine(ctx, line, wide, { edge, dark, light }) {
+  const last = line.length - 1;
+  for (const [colour, more, up] of [[edge, 2, 0], [dark, 0, 0], [light, -wide * 0.65, -wide * 0.22]]) {
+    ctx.fillStyle = pbLmRgba(colour, 1);
+    line.forEach(({ x, y }, i) => {
+      const size = Math.max(1, Math.round(wide * Math.min(1, 0.45 + (last - i) / 7) + more));
+      ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2 + up), size, size);
+    });
+  }
+}
+
+/** A point `far` along a vine curled up over its head, ready to lash: how it leaves its shoulder, where it ends, how it comes there. */
+const pbSvCurl = (f, n, on, t) => {
+  const k = f.scale * on, side = pbSvSide(f), sway = 1.5 * Math.sin(t * 0.35 + n * 2);
+  return {
+    out: { x: -side * (9 - 13 * n) * k, y: -(24 - 5 * n) * k },
+    tip: { x: side * (10 + 9 * n + sway) * k, y: -(17 - 5 * n + sway) * k },
+    back: { x: side * (3 + 4 * n) * k, y: -13 * k },
+  };
+};
+const pbSvBetween = (a, c, u) => ({ x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) });
+const pbSvShoulder = (f, n) => {
+  const { x, y } = f.pt('center');
+  return { x: x + pbSvSide(f) * (n ? 2 : -2) * f.scale, y: y - 3 * f.scale };
+};
+
+/**
+ * Its two vines, drawn while `vines` lives: each {on: how far it has grown, u: how far it has come from over its head to `to`, bow: how
+ * high it swings there}. What a lash leaves in the air is the way its end has come in the last ticks.
+ */
+function pbSvVinesOf(b, user, vines) {
+  return b.visual({
+    layer: 'top',
+    pbFlame: false,
+    draw: (ctx, t) => {
+      if (user.hidden) return;
+      const colours = pbSvVineColours(user), wide = Math.max(2, 2.6 * user.scale);
+      vines.forEach((vine, n) => {
+        if (vine.on <= 0.05) return (vine.ways = []);
+        const from = pbSvShoulder(user, n), curl = pbSvCurl(user, n, vine.on, t), over = { x: from.x + curl.tip.x, y: from.y + curl.tip.y }, { u, to = over, bow = 0 } = vine;
+        const swing = bow * Math.sin(Math.PI * Math.min(1, u)) , tip = pbSvBetween(over, to, u), far = { x: to.x - from.x, y: to.y - from.y };
+        tip.y += swing;
+        const out = pbSvBetween(curl.out, { x: far.x * 0.35, y: far.y * 0.35 + bow * 0.5 }, u), back = pbSvBetween(curl.back, { x: -far.x * 0.3, y: -far.y * 0.3 + bow * 0.35 }, u);
+        const line = pbSvVineLine(from, tip, out, back);
+        if (vine.ways.at(-1)?.t !== t) vine.ways.push({ t, line });
+        vine.ways = vine.ways.filter((way) => t - way.t < 4);
+        if (vine.isFast) {
+          ctx.fillStyle = 'rgba(226,255,190,0.4)';
+          ctx.beginPath();
+          for (const way of vine.ways) ctx.lineTo(way.line.at(-1).x, way.line.at(-1).y);
+          for (const way of [...vine.ways].reverse()) ctx.lineTo(way.line[Math.floor(way.line.length * 0.72)].x, way.line[Math.floor(way.line.length * 0.72)].y);
+          ctx.fill();
+        }
+        pbSvDrawVine(ctx, line, wide, colours);
+      });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------------------------------------------------- Vine Whip */
+
+/** The crack of a lash at `at`: a star of light and leaves. */
+function pbSvCracks(b, at, k, isLast) {
+  const LIFE = 9;
+  b.visual({ layer: 'top', owner: 'arena', life: LIFE, draw: (ctx, t, age) => pbDrawGlint(ctx, at.x, at.y, (isLast ? 15 : 11) * k * (1 - (age / LIFE) ** 2), PB_DC_BLADE) });
+  pbSvLeaves(b, at, isLast ? 7 : 4, k, { far: 30, life: 24 });
+  pbLmSparks(b, at, PB_DC_STOPS.leaf, isLast ? 10 : 6);
+}
+
+function* pbSvVineWhip(b, user, target, move) {
+  const GATHER = 14, OUT = 7, BACK = 5, END = 14, k = user.scale;
+  const vines = [0, 1].map(() => ({ on: 0, u: 0, ways: [] })), visual = pbSvVinesOf(b, user, vines);
+  let facing = pbLmAngle(user, target), dealt = 0;
+  const turns = () => (facing = pbLmTurnTo(user, target, facing, 0.3));
+  try {
+    // They grow out of its shoulders and curl up over its head,
+    b.sfx('ab42ma_vw_out', 0.7, user.x);
+    for (let i = 0; i < GATHER; i++) {
+      turns();
+      pbZrHold(user, 'CrossesArms', Math.min(4, Math.floor(i / 3)));
+      for (const vine of vines) vine.on = pbLmChargeGrowth(i, GATHER - 2);
+      yield;
+    }
+    // and lash the target, one from above and one from the side.
+    b.threat(user, target, 'proj', {});
+    for (const [n, vine] of vines.entries()) {
+      vine.bow = (n ? 20 : -34) * k;
+      vine.isFast = true;
+      b.sfx('ab42ma_vw_swish', 0.8, user.x, 1 + 0.1 * n);
+      for (let i = 0; i < OUT; i++) {
+        turns();
+        pbZrHold(user, 'CrossesArms', i < 2 ? 5 + n : 7);
+        const to = pbLmCanHit(target) ? pbLmBody(target) : vine.to || { x: user.x + Math.cos(facing) * 80, y: user.y - 14 * k + Math.sin(facing) * 80 };
+        vine.to = { x: to.x - Math.cos(facing) * target.radius * 0.3, y: to.y + (n ? 3 : -3) * k };
+        vine.u = ((i + 1) / OUT) ** 1.7;
+        yield;
+      }
+      if (pbLmCanHit(target)) {
+        const got = b.hit(user, target, move, { frac: 0.5, kb: n ? 1.5 : 1, kbAng: facing, hitstop: n ? 7 : 5, shake: n ? 0.45 : 0.3, punch: 0.06, fx: 'leaf', burst: false, impact: !!n, tflash: 0, merge: true }) || 0;
+        dealt += got;
+        if (got) {
+          b.sfx('ab42ma_vw_lash', 0.85, target.x, 1 + 0.08 * n);
+          pbSvCracks(b, vine.to, Math.max(pbSvSize(user), target.bodyH / 36), !!n);
+        }
+      }
+      for (let i = 0; i < BACK; i++) {
+        vine.u = 1 - ((i + 1) / BACK) ** 1.4;
+        vine.isFast = false;
+        yield;
+      }
+    }
+    if (!dealt) b.miss(target, move);
+    for (let i = 0; i < END; i++) {
+      pbZrHold(user, 'CrossesArms', i < 5 ? 8 : 9);
+      for (const vine of vines) vine.on = 1 - (i + 1) / END;
+      yield;
+    }
+    pbTfRest(user);
+  } finally {
+    visual.dead = true;
+    user.freezeFrame = null;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ Wrap */
+
+/** The colour most of its back has: that of its species' entry is only its type's. */
+function pbBodyColour(f) {
+  const { sheet, w, h, rows } = f.anim_('Idle'), { data } = pbReadPixels(sheet, 0, Math.min(4, rows - 1) * h, w, h), counts = {}; // prettier-ignore
+  for (let i = 0; i < data.length; i += 4) {
+    const rgb = data.subarray(i, i + 3);
+    if (data[i + 3] > 200 && Math.max(...rgb) > 100) counts[rgb] = (counts[rgb] || 0) + 1; // (not its outline)
+  }
+  const [most = '192,160,96'] = Object.keys(counts).sort((a, c) => counts[c] - counts[a]);
+  return most.split(',').map(Number);
+}
+
+/** Wrap, for those who coil their own body round the target: Bind's playing (patch 11), in the colour of that body. */
+function* pbWrap(b, user, target, move, helpers) {
+  if (user.sp?.anims?.CrossesArms) return yield* pbSvWrap(b, user, target, move, helpers);
+  const dark = pbBodyColour(user);
+  yield* pbBind(b, user, target, move, helpers, { colors: { edge: dark.map((c) => c * 0.4), dark, light: dark.map((c) => 255 - (255 - c) * 0.6) } });
+}
+
+/** ... for Snivy, whose vines do it from where it stands. */
+function* pbSvWrap(b, user, target, move, helpers) {
+  const GATHER = 10, OUT = 10, k = user.scale;
+  const vines = [0, 1].map((n) => ({ on: 0, u: 0, bow: (n ? 16 : -22) * k, ways: [] })), visual = pbSvVinesOf(b, user, vines);
+  let isHolding = false, loose = 0;
+  const reaches = function* (aim) {
+    b.sfx('ab42ma_vw_out', 0.7, user.x);
+    for (let i = 0; i < GATHER; i++) {
+      aim.facing = pbLmTurnTo(user, target, aim.facing, 0.3);
+      pbZrHold(user, 'CrossesArms', Math.min(4, Math.floor(i / 2)));
+      for (const vine of vines) vine.on = pbLmChargeGrowth(i, GATHER);
+      yield;
+    }
+    b.threat(user, target, 'proj', {});
+    b.sfx('ab42ma_vw_swish', 0.8, user.x, 0.9);
+    for (let i = 0; i < OUT; i++) {
+      aim.facing = pbLmTurnTo(user, target, aim.facing, 0.3);
+      pbZrHold(user, 'CrossesArms', i < 3 ? 5 : 7);
+      for (const vine of vines) Object.assign(vine, { to: pbLmBody(target), u: ((i + 1) / OUT) ** 1.5, isFast: true });
+      yield;
+    }
+    for (const vine of vines) vine.isFast = false;
+    return (isHolding = pbLmCanHit(target) && pbLmDistance(user, target) < move.range[1] + 60);
+  };
+  const run = pbBind(b, user, target, move, helpers, { colors: pbSvVineColours(user), reaches });
+  try {
+    while (!run.next().done) {
+      // (Bind's playing puts it back in Idle once it lets go)
+      if (isHolding && user.anim !== 'Idle') {
+        const { x, y } = pbLmBody(target);
+        vines.forEach((vine, n) => (vine.to = { x: x - Math.cos(user.ang) * target.radius * 0.9, y: y + (n ? 0.16 : -0.14) * target.bodyH }));
+        pbZrHold(user, 'CrossesArms', 7);
+      } else if (user.anim === 'Idle') {
+        loose++;
+        for (const vine of vines) Object.assign(vine, { on: Math.max(0, 1 - loose / 7), u: Math.max(0, 1 - loose / 5) });
+      }
+      yield;
+    }
+  } finally {
+    run.return();
+    visual.dead = true;
+    user.freezeFrame = null;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------ Leech Seed */
+
+/** The engine's playing, its sounds, times and rules; but the seed, what grips the target and what comes back are the sheet's. */
+const pbSvLeechActs = pbZrActing([{ 0: ['CrossesArms', 0, 4, 4], 19: ['HoldsOut', 0, 0], 22: ['HoldsOut', 1, 5, 8], 46: ['CrossesArms', 1, 4, 5, true] }], undefined, '');
+function* pbSvLeechSeed(b, user, target, move, helpers) {
+  const FLIES = 20, GRIPS = 32, DRAINS = 46, ENDS = 85, FADES = 10, PULL = 13, k = pbSvSize(user), { visual } = b; // prettier-ignore
+  const run = pbSvLeechActs(b, user, target, move, helpers);
+  let i = -1, from = null, isFirst = true, isSeeded = false;
+  const grip = (ctx, { tangle }, n, alpha = 1) =>
+    pbLmCanHit(target) && pbFxPieceAt(ctx, tangle[n], { x: target.x, y: target.y - target.z + 2 }, pbSvCovers(user, target, 46, 0.45), { alpha });
+  const drawSeed = (ctx, t) => {
+    if (!PB_SV_FX.ready || i < 0) return;
+    const { seed, ball } = PB_SV_FX;
+    if (i < FLIES) {
+      const { x, y } = user.pt('rh');
+      if (!user.hidden) pbFxPieceAt(ctx, pbFxFrame(seed.turns, t, 4), { x: x + pbSvSide(user) * 2 * k, y: y - 1 }, k * 0.8 * Math.min(1, (i + 1) / 10));
+    } else if (i < GRIPS) {
+      const u = (i - FLIES + 1) / (GRIPS - FLIES), to = pbLmBody(target);
+      if (from) pbFxPieceAt(ctx, pbFxFrame(seed.turns, t, 2), { x: pbLmLerp(from.x, to.x, u), y: pbLmLerp(from.y, target.y - target.z, u) - 26 * k * Math.sin(Math.PI * u) }, k * 1.25);
+    } else {
+      // it bursts open at the target's feet, and grows up round it;
+      const grown = i - GRIPS, goes = isSeeded ? 0 : Math.max(0, i - ENDS) / FADES;
+      if (grown < 4) pbFxPieceAt(ctx, pbFxOnce(seed.opens, grown / 4), { x: target.x, y: target.y - target.z - 4 * k }, k * 1.3);
+      else grip(ctx, seed, grown < 7 ? 0 : grown < 10 ? 1 : 2, 1 - goes);
+      // what it takes goes back to Snivy, three times.
+      if (i < DRAINS || user.hidden || !pbLmCanHit(target)) return;
+      const a = pbLmBody(target), c = pbLmBody(user);
+      for (let n = 0; n < 9; n++) {
+        const u = (i - DRAINS - Math.floor(n / 3) * PULL - (n % 3) * 3) / (PULL + 3);
+        if (u <= 0 || u >= 1) continue;
+        const side = (n % 3) - 1, at = { x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) + (side * 9 - 6) * k * Math.sin(Math.PI * u) };
+        helpers.glow(ctx, at.x, at.y, 9 * k, [140, 240, 110], 0.4);
+        pbFxPieceAt(ctx, ball.grows[side ? 0 : 1], at, k * (side ? 0.8 : 0.6));
+      }
+    }
+  };
+  try {
+    for (;;) {
+      b.visual = (effect) => {
+        // the first thing that it shows is the seed and all it does, the lasting one the vines that stay on the target
+        const { life } = effect;
+        if (isFirst && effect.draw) effect.draw = drawSeed;
+        else if (effect.draw && effect.owner === 'arena' && life >= 100) {
+          isSeeded = true;
+          effect.draw = (ctx, t, age) => PB_SV_FX.ready && i >= ENDS && grip(ctx, PB_SV_FX.seed, age < life - 60 ? 1 : 0, Math.min(1, (life - age) / 30));
+        }
+        isFirst &&= !effect.draw;
+        return visual.call(b, effect);
+      };
+      let done;
+      try {
+        ({ done } = run.next());
+      } finally {
+        b.visual = visual;
+      }
+      if (done) return;
+      if (++i === FLIES) from = user.pt('rh');
+      yield;
+    }
+  } finally {
+    run.return();
+  }
+}
+pbSvLeechSeed.pbOwnSize = false; // (the engine's playing)

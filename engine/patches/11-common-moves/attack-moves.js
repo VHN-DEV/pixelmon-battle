@@ -91,10 +91,10 @@ function pbCmDrawCoils(ctx, f, colors, squeeze, alpha, front, t) {
   ctx.lineCap = 'round';
   for (let n = 0; n < 3; n++) {
     const y = at.y + h * (0.35 - n * 0.35) + Math.sin(t * 0.25 + n) * 0.6;
-    for (const [width, color] of [
-      [Math.max(3, f.bodyH * 0.12), colors.dark],
-      [Math.max(1.5, f.bodyH * 0.06), colors.light],
-    ]) {
+    // (vines are as thin round a large target as on their way to it)
+    const { edge, dark, light, isThin } = colors,
+      wide = isThin ? 2.2 : Math.max(3, f.bodyH * 0.12);
+    for (const [width, color] of [...(edge ? [[wide + 1.5, edge]] : []), [wide, dark], [wide / (edge ? 3 : 2), light]]) {
       ctx.strokeStyle = pbLmRgba(color, alpha);
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -106,9 +106,12 @@ function pbCmDrawCoils(ctx, f, colors, squeeze, alpha, front, t) {
   ctx.restore();
 }
 
-function* pbBind(b, user, target, move, { glow }) {
-  const vine = user.types?.includes('grass'),
-    colors = vine ? { dark: [46, 120, 52], light: [130, 210, 100] } : { dark: [150, 120, 70], light: [236, 214, 160] };
+/** The colours of what it coils round the target: a grass type's vines, or its body. */
+const pbCmCoilColors = (f) =>
+  f.types?.includes('grass') ? { dark: [46, 120, 52], light: [130, 210, 100] } : { dark: [150, 120, 70], light: [236, 214, 160] };
+
+/** `reaches` (aim): what brings its coils to the target, and says whether it got there, instead of it running up (Snivy's vines, patch 113). */
+function* pbBind(b, user, target, move, { glow }, { colors = pbCmCoilColors(user), reaches = null } = {}) {
   const coil = { k: 0, squeeze: 0, on: null };
   const coils = (front) =>
     b.visual({
@@ -121,13 +124,16 @@ function* pbBind(b, user, target, move, { glow }) {
   const back = coils(false),
     front = coils(true),
     aim = { facing: pbLmAngle(user, target) };
-  user.melee = true;
+  const runsUp = function* () {
+    user.melee = true;
+    b.threat(user, target, 'dash');
+    user.play(pbLmPose(user, 'Walk', 'Idle'), { loop: true, speed: 2 });
+    return yield* pbLmChargeAt(b, user, target, aim, { speed: 6, ticks: 22, gap: 6 });
+  };
   let dealt = 0;
   try {
     // It closes in on the target...
-    b.threat(user, target, 'dash');
-    user.play(pbLmPose(user, 'Walk', 'Idle'), { loop: true, speed: 2 });
-    const reached = yield* pbLmChargeAt(b, user, target, aim, { speed: 6, ticks: 22, gap: 6 });
+    const reached = yield* (reaches || runsUp)(aim);
     if (reached) {
       // ...coils round it and squeezes, three times, the target's body pressed thin.
       user.play(pbLmPose(user, 'Attack', 'Idle'));

@@ -25,7 +25,15 @@ function pbDcPledgePillar(b, at, k, { tiles = 3, life = 30 } = {}) {
   pbDcLeaves(b, { x: at.x, y: at.y - 6 }, 4 * tiles, k, { way: -Math.PI / 2, far: 20 * tiles, life });
 }
 
-function* pbDcGrassPledge(b, user, target, move, { slam }) {
+/** Its poses as it gathers its power (tick `i`), strikes the ground, and holds itself there as the n-th pillar rises. */
+const pbDcPledgePoses = (user) => ({
+  gathers: (i) => pbLsHold(user, 'WingRaise', Math.min(6, Math.floor(i / 3.5))),
+  strikes: () => pbLsHold(user, 'WingBeat', 1),
+  holds: (n) => pbLsHold(user, 'WingBeat', n < 3 ? 1 : 2),
+});
+
+/** `poses`: another's (Snivy's, patch 113). */
+function* pbDcGrassPledge(b, user, target, move, { slam }, poses = pbDcPledgePoses(user)) {
   const k = user.scale, GATHER = 26, STEPS = 5, EACH = 5, z = user.z;
   let facing = pbLmAngle(user, target);
   try {
@@ -34,7 +42,7 @@ function* pbDcGrassPledge(b, user, target, move, { slam }) {
     b.sfx('og11_creak', 0.35, user.x, 1.2);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbLsHold(user, 'WingRaise', Math.min(6, Math.floor(i / 3.5)));
+      poses.gathers(i);
       user.z = z + 7 * k * pbDcEase(i / (GATHER - 1));
       user.vz = 0;
       pbLmInflow(b, pbTfMiddle(user), PB_DC_STOPS.leaf, { near: 14, far: 34, size: [1, 2] });
@@ -43,7 +51,7 @@ function* pbDcGrassPledge(b, user, target, move, { slam }) {
     }
     // and strikes the ground with them.
     for (let i = 0; i < 3; i++) {
-      pbLsHold(user, 'WingBeat', 1);
+      poses.strikes(i);
       user.z = z + 7 * k * (1 - (i + 1) / 3);
       yield;
     }
@@ -56,7 +64,7 @@ function* pbDcGrassPledge(b, user, target, move, { slam }) {
     let at = from;
     for (let n = 1; n <= STEPS; n++) {
       for (let i = 0; i < EACH; i++) {
-        pbLsHold(user, 'WingBeat', n < 3 ? 1 : 2);
+        poses.holds(n);
         yield;
       }
       const u = n / (STEPS + 1), to = pbLmCanHit(target) ? target : at;

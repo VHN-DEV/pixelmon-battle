@@ -120,6 +120,15 @@ const MOVES = {
   attract: ['pbLopunnyMoves:Attract', 'normal', 'status', 0, 600, 200, 'Hearts stream over to the target and it falls in love: for a moment it forgets to fight.'],
   thief: ['pbPurrloinMoves:Thief', 'dark', 'phys', 60, 150, 120, 'Snatches at the target and leaps away, with the item it holds if the user holds none.'],
   assist: ['pbPurrloinMoves:Assist', 'normal', 'phys', 70, 210, 200, 'Calls one of its team to strike for it, with that one\'s type; if nobody is left, Meowth or Oshawott comes.'],
+  // Snivy's (patch 113-snivy-moves): two the engine lacked, and those it has for others
+  leafTornado: ['pbSnivyMoves:Leaf Tornado', 'grass', 'spec', 65, 168, 180, "Sends a whirlwind of sharp leaves after the target. 50% chance to lower its Accuracy."],
+  wrap: ['pbSnivyMoves:Wrap', 'normal', 'phys', 15, 480, 120, 'Coils round the target and squeezes. It is bound: it cannot switch out and loses a little HP every 3 s.'],
+  energyBall: ['grotleAP:Energy Ball', 'grass', 'spec', 90, 210, 200, "10% chance to lower the target's Sp. Def by 1."],
+  grassKnot: ['raichu:Grass Knot', 'grass', 'spec', 80, 192, 200, 'Snares the target with grass and trips it. The heavier the target, the stronger: 20 power, up to 120 at 200 kg.'],
+  grassPledge: ['pbDecidueyeMoves:Grass Pledge', 'grass', 'spec', 80, 300, 200, 'Strikes the ground: pillars of light run over to the target, and the greatest rises under it.'],
+  slam: ['onix:Slam', 'normal', 'phys', 80, 300, 240, 'No additional effect.'],
+  taunt: ['crawdauntYT:Taunt', 'dark', 'status', 0, 360, 220, "Target can't use status moves its next 3 turns."],
+  protect: ['weavile:Protect', 'normal', 'status', 0, 600, 400, 'Raises a dome that blocks every attack while it stands. Waits 7 s, and 3 s longer after each use (back to 7 s on a switch).'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -183,6 +192,9 @@ const GIVE = {
   typhlosionaltcolor: ['incinerate', 'inferno'], // (Typhlosion itself and Hisuian Typhlosion, that learns only Inferno, are in public/roster.json)
   scolipede: ['poisonTail'],
   purrloin: ['furySwipes', 'sandAttack', 'attract', 'thief', 'assist'],
+  snivy: ['leafTornado', 'wrap', 'energyBall', 'grassKnot', 'grassPledge', 'ironTail', 'slam', 'attract', 'taunt', 'protect'], servine: ['leafTornado'],
+  // (Wrap: who uses it in the anime)
+  ekans: ['wrap'], arbok: ['wrap'], lickitung: ['wrap'], lickilicky: ['wrap'], seviper: ['wrap'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

@@ -813,6 +813,12 @@ module.exports = [
     edits: require('./112-own-jaws-and-arms/edits'),
   },
   {
+    name: '113-snivy-moves',
+    summary: "Snivy's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Vine Whip with two vines out of its shoulders, Leaf Blade and Leaf Storm with the leaf of its tail, Leech Seed, Energy Ball, Grass Pledge, Attract, Taunt and Protect; Leaf Tornado and Wrap, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'vine-looks.js', 'leaf-looks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('113-snivy-moves', file)),
+    edits: require('./113-snivy-moves/edits'),
+  },
+  {
     name: '114-eevee-moves',
     summary: "Eevee's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Swift off its tail, Refresh, Take Down in a comet of light, Hyper Beam, Reflect, rocks round it in Dig; Extreme Evoboost and Last Resort, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
     prelude: ['prelude.js', 'tail-looks.js', 'body-looks.js', 'last-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('114-eevee-moves', file)),

@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax và Eevee (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Greninja, Meowth, Machamp… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee và Snivy (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Greninja, Meowth, Machamp… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -432,6 +432,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Hai chiêu mới của Eevee: Extreme Evoboost và Last Resort** (`last-moves.js`). Tám dạng tiến hoá vẽ trên sheet đứng quanh Eevee như trong anime (EP1008), rồi mọi chỉ số tăng 2 bậc. Chiêu tăng chỉ số phải có tên trong hai danh sách của engine (`edits.js`), nếu không máy không biết dùng và luật "hai lần mỗi lượt ra sân" không tính tới; chiêu Z thì thêm vào danh sách một lần. Luật này chỉ chạy qua `stepRanked`, không chạy khi test gọi `b.step`. Last Resort chỉ dùng được khi đã dùng hết các chiêu còn lại từ lúc ra sân (`finisher`, máy và người chơi đều theo), như trong game.
 
 **Hàng của sheet Eevee không dùng.** Màn ra sân với Poké Ball (trận đấu có cảnh ra sân riêng), Stand, Walk và Lose (PMD đã có), vòng ngắm đỏ của đòn trên không, bóng của Shadow Ball (bản của engine giống anime hơn), nét đỏ của tiếng hét, viền đỏ ở B + Down (dáng thì dùng cho Last Resort, ánh sáng vẽ vàng như anime), tinh thể đỡ đòn và khung né mờ (của riêng Smash), lông vũ và khung nhạt màu ở B + Up (trong anime Eevee không có chiêu nào như vậy), chấm lấp lánh ở đuôi (engine tự vẽ), các đầu nhỏ, hai tranh lớn của người khác vẽ, và bản đổi màu.
+
+**Snivy cũng tí hon như Eevee.** `pbSvSize` cho hiệu ứng cỡ của một Pokémon bình thường; dây leo, đuôi và chỗ hiệu ứng bám vào thân vẫn theo cỡ thân (`user.scale`).
+
+**Dây leo vẽ bằng nét, không cắt từ sheet.** Dây trên sheet dài cố định. `pbSvVineLine` và `pbSvDrawVine` (patch 113) vẽ dây từ vai tới đúng chỗ đối thủ đứng, cong và dày tuỳ ý, màu lấy theo thân (Shiny xanh lam hơn). Con khác có dây leo thì dùng lại hai hàm này.
+
+**Lá nhỏ thì dùng lá vẽ sẵn của engine.** Bốn chiếc lá cong trên sheet thu nhỏ lại trông như nút thắt. Lá sáng của anime vẽ bằng `pbMcDrawSliver` với màu `PB_MC_LEAF` (patch 106).
+
+**Vòng quấn lấy màu thân.** Wrap là chiêu mới, dùng `pbBind` (patch 11) với hai tham số thêm: màu vòng quấn, và có vươn tới từ xa hay phải chạy lại. Snivy quấn bằng dây leo; Ekans, Arbok, Lickitung, Lickilicky và Seviper quấn bằng thân hoặc lưỡi, màu lấy từ chính hình của chúng (`pbBodyColour`). `spec.color` chỉ là màu của hệ, đừng dùng cho việc này.
+
+**Leaf Storm làm giảm Sp. Atk.** Bản của Serperior tăng Sp. Atk cho bất cứ ai dùng, vì viết cho đặc tính Contrary của nó. Giờ Snivy và Servine giảm hai bậc như thẻ chiêu ghi, Serperior vẫn tăng.
+
+**Hàng của sheet Snivy không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), bơi, bám mép sàn, các khung đang tóm đối thủ, khúc gỗ và ngôi sao, vòm xanh lam (Protect đã có của Iron Valiant), bốn chiếc lá cong, tranh lớn, bản đổi màu, và các hàng vẽ lặp lại hoặc lật ngược.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 
