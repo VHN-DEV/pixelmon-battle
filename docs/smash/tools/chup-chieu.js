@@ -58,7 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const step = async () => page.evaluate(`(() => { const wheel = document.querySelector('#mapWheel'), go = document.querySelector('#mapIntro .go .primary'); if (wheel) { Math.random = window.__r; wheel.click(); } go?.click(); return [!!wheel, !!go, !!window.__game]; })()`);
     for (let i = 0; i < 20; i++) { console.log(JSON.stringify(await step())); await sleep(500); if (await page.evaluate(`!!(window.__game && __game.b)`)) break; }
     await until(`!!(window.__game && __game.b && __game.b.phase === 'fight' && __game.b.fighters[1])`, 120000);
-    await page.evaluate(`(() => { const b = __game.b; for (const t of [...b.teams, ...(b.rk?.sides || [])]) { t.lastSwitch = 1e12; t.enteredAt = 1e12; } for (const f of b.fighters) { f.think = () => {}; b.abort(f); } return true; })()`);
+    await page.evaluate(`(() => { const b = __game.b; for (const t of [...b.teams, ...(b.rk?.sides || [])]) { t.lastSwitch = 1e12; t.enteredAt = 1e12; t.noAutoGuard = true; t.guardReady = 1e8; } for (const f of b.fighters) { f.think = () => {}; b.abort(f); } return true; })()`);
     await sleep(1500);
     for (const mv of process.env.MOVES.split(';').map((m) => { const [id, t, gap] = m.split('|'); return { id, key: id.split(':').pop().replace(/ /g, ''), ticks: t.split(',').map(Number), gap: +gap || 0 }; })) {
     const setup = await page.evaluate(`(async () => {

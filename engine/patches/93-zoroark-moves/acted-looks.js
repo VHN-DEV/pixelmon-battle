@@ -70,9 +70,9 @@ const PB_ZR_ADDS = {
   Substitute: { 27: (b, user) => user.subProxy && pbZrPuff(b, { x: user.subProxy.x, y: user.subProxy.y - 8 }, user) },
 };
 
-/** The move `name` acted out: as a blur it points the way it moves. */
-function pbZrActing(name) {
-  const acted = pbDcActing(PB_ZR_ACTS[name], PB_ZR_ADDS[name], pbBzHasPoses(PB_ZR_ACTS[name]));
+/** A move acted out as `acts` say, with what `adds` says added: as a blur (its pose of that name) it points the way it moves. */
+function pbZrActing(acts, adds, blur = 'BlurDash') {
+  const acted = pbDcActing(acts, adds, pbBzHasPoses(acts));
   function* look(b, user, target, move, helpers) {
     const run = acted(b, user, target, move, helpers);
     let { x, y, ang: way } = user;
@@ -81,7 +81,7 @@ function pbZrActing(name) {
         const dx = user.x - x, dy = user.y - y;
         if (Math.hypot(dx, dy) > 0.5) way = Math.atan2(dy, dx);
         ({ x, y } = user);
-        if (user.anim === 'BlurDash') pbZrBlurs(user, way, Math.floor(i / 2));
+        if (user.anim === blur) pbZrBlurs(user, way, Math.floor(i / 2), blur);
         yield;
       }
     } finally {
@@ -92,4 +92,4 @@ function pbZrActing(name) {
   look.pbOwnSize = false;
   return look;
 }
-for (const name in PB_ZR_ACTS) PB_ZR_LOOKS[name] = pbZrActing(name);
+for (const name in PB_ZR_ACTS) PB_ZR_LOOKS[name] = pbZrActing(PB_ZR_ACTS[name], PB_ZR_ADDS[name]);

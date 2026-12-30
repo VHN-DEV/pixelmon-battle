@@ -111,6 +111,8 @@ const MOVES = {
   ironTail: ['pikachu:Iron Tail', 'steel', 'phys', 100, 240, 80, 'Swings a steel-hard tail into the target. 30% chance to lower its Defense.'],
   // Braixen's (patch 61-braixen-moves)
   psybeam: ['masquerain:Psybeam', 'psychic', 'spec', 65, 156, 130, 'A peculiar ray. 10% chance to confuse the target.'],
+  // Zeraora's: Zoroark's (patch 93-zoroark-moves), with its own claws (patch 95-zeraora-moves)
+  furySwipes: ['pbZoroarkMoves:Fury Swipes', 'normal', 'phys', 18, 110, 120, 'Rakes with its claws 2 to 5 times in a row.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -135,7 +137,7 @@ const GIVE = {
   reshiram: ['blueFlare', 'fusionFlare'], kyuremwhite: ['fusionFlare'], kyuremwhiteskytemple: ['fusionFlare'],
   zekrom: ['boltStrike', 'fusionBolt'], kyuremblack: ['fusionBolt'], kyuremblackskytemple: ['fusionBolt'],
   genesect: ['technoBlast'],
-  zeraora: ['plasmaFists'], zeraoramega: ['plasmaFists'],
+  zeraora: ['plasmaFists', 'furySwipes'], zeraoramega: ['plasmaFists', 'furySwipes'],
   sirfetchd: ['meteorAssault'],
   silvally: ['multiAttack'],
   keldeo: ['secretSword'], keldeoresolute: ['secretSword'],

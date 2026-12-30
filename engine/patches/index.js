@@ -698,4 +698,10 @@ module.exports = [
     prelude: ['prelude.js', 'night-looks.js', 'illusion-looks.js', 'acted-looks.js', 'new-moves.js', 'basic-attacks.js'].map((file) => fileOf('93-zoroark-moves', file)),
     edits: require('./93-zoroark-moves/edits'),
   },
+  {
+    name: '95-zeraora-moves',
+    summary: "Zeraora's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Plasma Fists as in the 21st film, Thunder, Discharge, Volt Switch and the rest of its lightning, white with an edge of light blue; Fury Swipes, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'fist-looks.js', 'bolt-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('95-zeraora-moves', file)),
+    edits: require('./95-zeraora-moves/edits'),
+  },
 ];

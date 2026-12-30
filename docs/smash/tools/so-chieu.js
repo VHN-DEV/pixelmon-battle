@@ -40,6 +40,7 @@ async function compareLooks({ species, isShiny, id, gap, height }) {
     const [user, foe] = battle.fighters;
     for (const fighter of [user, foe]) {
       fighter.think = () => {};
+      Object.assign(battle.rk.sides[fighter.side], { noAutoGuard: true, guardReady: 1e8 }); // (a guard would hide the blow)
       battle.abort(fighter);
       fighter.hp = fighter.hpShown = fighter.hpChip = fighter.maxHp = 9999;
     }

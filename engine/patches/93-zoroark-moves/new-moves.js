@@ -29,7 +29,20 @@ function pbAddZoroarkMoves(table, helpers) {
 /** How many times it swipes: 2 or 3 as a rule, now and then 4 or 5 (as in the games). */
 const pbZrSwipes = (roll) => (roll < 0.35 ? 2 : roll < 0.7 ? 3 : roll < 0.85 ? 4 : 5);
 
-function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
+/** What of Fury Swipes is its own (Zeraora's: patch 95): its poses as it lies in wait (tick i), dashes, stands between two swipes, and comes
+ *  down (`part`: 1 leaping, 2 the blow, 3 and 4 after it); its claws' light, their sparks, what it leaves behind it, and the ring under the last. */
+const PB_ZR_SWIPES = {
+  lies: (user, i) => pbZrHold(user, 'Stalk', Math.min(2, Math.floor(i / 4))),
+  dashes: (user, way, i) => pbZrBlurs(user, way, i),
+  stands: (user, i) => pbZrHold(user, 'BlinkFront', Math.floor(i / 2)),
+  dives: (user, part) => pbZrHold(user, 'DiveRake', part),
+  claws: (n, isLast) => PB_ZR_FX.ready && (isLast ? PB_ZR_FX.claw.over[0] : PB_ZR_FX.claw.night[n % 2]),
+  stops: PB_ZR_STOPS.claws,
+  trail: [150, 20, 60],
+  ring: '#ff8a9a',
+};
+
+function* pbZrFurySwipes(b, user, target, move, { slam, clash }, look = PB_ZR_SWIPES) {
   const k = user.scale, GATHER = 12, PASS = 6, REST = 4, RISE = 9, aim = { facing: pbLmAngle(user, target) }, height = user.z; // prettier-ignore
   const near = () => pbLmCanHit(target) && pbLmDistance(user, target) < user.radius + target.radius + 34;
   let count = pbZrSwipes(b.rng.range(0, 1)), landed = 0; // prettier-ignore
@@ -39,8 +52,9 @@ function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
     const way = pbLmAngle(user, target), at = pbLmBody(target); // prettier-ignore
     if (!b.hit(user, target, move, { frac: 1, kb: isLast ? 3.4 : 0.2, kbAng: way, hitstop: isLast ? 11 : 4, shake: isLast ? 0.8 : 0.3, punch: isLast ? 0.16 : 0.05, fx: 'dark', burst: false, impact: isLast, ...(isLast && { launch: 2 }) })) return false;
     landed++;
-    if (PB_ZR_FX.ready) pbFxBurst(b, isLast ? [PB_ZR_FX.claw.over[0]] : [PB_ZR_FX.claw.night[n % 2]], at, { k: pbZrCovers(user, target, 42), ticks: 10, flip: Math.cos(way) < 0, grow: 0.25 });
-    pbLmSparks(b, at, PB_ZR_STOPS.claws, isLast ? 16 : 8, [1.6, 4.6]);
+    const claws = look.claws(n, isLast);
+    if (claws) pbFxBurst(b, [claws], at, { k: pbZrCovers(user, target, 42), ticks: 10, flip: Math.cos(way) < 0, grow: 0.25 });
+    pbLmSparks(b, at, look.stops, isLast ? 16 : 8, [1.6, 4.6]);
     b.sfx(isLast ? 'vr44b_claw_big' : 'vr44b_claw_hit', isLast ? 1 : 0.8, target.x, 0.9 + 0.08 * n);
     return true;
   };
@@ -49,7 +63,7 @@ function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
     b.sfx('ghost', 0.4, user.x, 1.7);
     for (let i = 0; i < GATHER; i++) {
       aim.facing = pbLmTurnTo(user, target, aim.facing, 0.3);
-      pbZrHold(user, 'Stalk', Math.min(2, Math.floor(i / 4)));
+      look.lies(user, i);
       yield;
     }
     // ... is a blur, and there...
@@ -60,8 +74,8 @@ function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
       speed: 8,
       ticks: 22,
       onStep: (i) => {
-        pbZrBlurs(user, aim.facing, i);
-        if (i % 2 === 0) user.afterimage([150, 20, 60], 8);
+        look.dashes(user, aim.facing, i);
+        if (i % 2 === 0) user.afterimage(look.trail, 8);
       },
     });
     if (near() && target.melee && target.action) return clash(b, user, target);
@@ -73,13 +87,13 @@ function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
       b.sfx('vr44b_swish', 0.7, user.x, 1.05 + 0.06 * n);
       for (let i = 0; i < PASS; i++) {
         pbLmStep(b, user, way, far / PASS);
-        pbZrBlurs(user, way, i);
-        if (i % 2 === 0) user.afterimage([150, 20, 60], 8);
+        look.dashes(user, way, i);
+        if (i % 2 === 0) user.afterimage(look.trail, 8);
         if (i === PASS / 2 && !swipe(n, false)) count = 0;
         yield;
       }
       for (let i = 0; i < REST; i++) {
-        pbZrHold(user, 'BlinkFront', Math.floor(i / 2));
+        look.stands(user, i);
         yield;
       }
     }
@@ -94,9 +108,9 @@ function* pbZrFurySwipes(b, user, target, move, { slam, clash }) {
           user.y = pbLmLerp(user.y, target.y, 0.25);
         }
         user.z = height + (i < RISE ? 26 * k * Math.sin((i / RISE) * Math.PI * 0.75) : Math.max(0, 18 * k * (1 - (i - RISE) / 4)));
-        pbZrHold(user, 'DiveRake', i < RISE - 1 ? 1 : i < RISE + 4 ? 2 : i < RISE + 9 ? 3 : 4);
+        look.dives(user, i < RISE - 1 ? 1 : i < RISE + 4 ? 2 : i < RISE + 9 ? 3 : 4);
         if (i === RISE) b.sfx('vr44b_swish', 1, user.x, 0.8);
-        if (i === RISE + 2 && swipe(landed, true)) slam(b, target.x, target.y, 0.9, { sfx: false, ringCol: '#ff8a9a' });
+        if (i === RISE + 2 && swipe(landed, true)) slam(b, target.x, target.y, 0.9, { sfx: false, ringCol: look.ring });
         yield;
       }
     }

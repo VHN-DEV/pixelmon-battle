@@ -36,6 +36,20 @@ const PB_PK_LIGHT = [255, 226, 96];
 const PB_PK_STOPS = PB_MT_STOPS.bolt;
 const PB_PK_PLASMA = [[[250, 190, 0], 0.5], [[255, 214, 30], 0.95], [[255, 234, 80], 1], [[255, 246, 150], 1], [[255, 253, 220], 1], [[255, 255, 255], 1]]; // prettier-ignore
 
+/** What draws its electricity draws another's in these stead (Zeraora's: patch 95): its bolt, a thread of it, its light, its sparks, its
+ *  outline as it flashes, what the engine shows where it strikes (a hit's `fx`), the flash as it breaks out; and the sheet's sparks round it as it gathers, and its ring out of what it strikes. */
+const PB_PK_YELLOW = {
+  bolt: PB_PK_BOLT,
+  thread: PB_PK_THREAD,
+  light: PB_PK_LIGHT,
+  stops: PB_PK_STOPS,
+  rim: [255, 244, 150],
+  fx: 'elec',
+  flash: [255, 250, 200],
+  sparks: (b, at, k) => pbPkBurst(b, 'spark.small', at, { k: k * 1.2, ticks: 3 }),
+  ring: (b, at, k) => pbPkBurst(b, 'ring.electric', at, { from: 1, k: k * 0.9, ticks: 4, grow: 0.5 }),
+};
+
 const PB_PK_VEIL = PB_PK_PLASMA.map((_, band) => [[255, 255, 215], 0.12 + 0.03 * band]);
 
 /** Pikachu whose sheets have no poses of the Smash sheet (Pikachu Libre, those in caps) play these instead, as Mewtwo's do (patch 54). */
@@ -56,7 +70,7 @@ Object.assign(PB_MT_BLOWS, { SparkThrust: 5, ThunderCall: 14, SparkBurst: 1, Qui
 const pbPkHasPoses = (f) => !!f.sp?.anims?.SkullDrill;
 
 /** Its bolt from `from` to `to`, a sharp zigzag that is another one every 3 ticks, forking at its corners. */
-function pbPkDrawBolt(ctx, from, to, t, k, seed = 0) {
+function pbPkDrawBolt(ctx, from, to, t, k, seed = 0, { bolt, thread } = PB_PK_YELLOW) {
   const long = pbLmDistance(from, to), way = pbLmAngle(from, to), legs = Math.max(2, Math.round(long / (15 * k)));
   let draw = Math.floor(t / 3) * 61 + seed * 977;
   const spot = (u, off) => ({ x: pbLmLerp(from.x, to.x, u) - Math.sin(way) * off, y: pbLmLerp(from.y, to.y, u) + Math.cos(way) * off });
@@ -67,9 +81,9 @@ function pbPkDrawBolt(ctx, from, to, t, k, seed = 0) {
     if (pbLmNoise(draw++) > 0.45) continue;
     const { x, y } = points[i], a = way + side * (0.5 + 0.5 * pbLmNoise(draw++)), r = (10 + 12 * pbLmNoise(draw++)) * k;
     const knee = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
-    pbMtDrawLightning(ctx, [{ x, y }, knee, { x: knee.x + Math.cos(a - side * 1.2) * r * 0.7, y: knee.y + Math.sin(a - side * 1.2) * r * 0.7 }], k * 0.8, true, PB_PK_THREAD);
+    pbMtDrawLightning(ctx, [{ x, y }, knee, { x: knee.x + Math.cos(a - side * 1.2) * r * 0.7, y: knee.y + Math.sin(a - side * 1.2) * r * 0.7 }], k * 0.8, true, thread);
   }
-  pbMtDrawLightning(ctx, [...points, to], k, false, PB_PK_BOLT);
+  pbMtDrawLightning(ctx, [...points, to], k, false, bolt);
 }
 
 /**
@@ -78,45 +92,45 @@ function pbPkDrawBolt(ctx, from, to, t, k, seed = 0) {
  * @param {number} from  how far from there they start
  * @param {number} to  ... and how far they reach
  */
-function pbPkDrawThreads(ctx, at, from, to, count, t, k) {
+function pbPkDrawThreads(ctx, at, from, to, count, t, k, { thread } = PB_PK_YELLOW) {
   const draw = Math.floor(t / 3) * 13;
   for (let n = 0; n < count; n++) {
     const a = ((n + pbLmNoise(draw + n * 31)) / count) * Math.PI * 2, far = pbLmLerp(from, to, 0.5 + 0.5 * pbLmNoise(draw + n * 31 + 1));
     const point = (r) => ({ x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r * 0.8 });
-    pbMtDrawBolt(ctx, point(from), point(far), t, k, n, true, PB_PK_THREAD);
+    pbMtDrawBolt(ctx, point(from), point(far), t, k, n, true, thread);
   }
 }
 
 /** Fighter `f` charged, `power` (0..1) strong: alight, lightning crackling off it. */
-function pbPkDrawCharge(ctx, f, t, power, glow) {
+function pbPkDrawCharge(ctx, f, t, power, glow, colours = PB_PK_YELLOW) {
   const at = pbTfMiddle(f);
-  glow(ctx, at.x, at.y, f.bodyH * (0.7 + 0.6 * power), PB_PK_LIGHT, 0.7 * power);
-  pbPkDrawThreads(ctx, at, f.bodyH * 0.5, f.bodyH * (0.7 + 0.75 * power), 2 + Math.round(4 * power), t, f.scale * 0.8);
+  glow(ctx, at.x, at.y, f.bodyH * (0.7 + 0.6 * power), colours.light, 0.7 * power);
+  pbPkDrawThreads(ctx, at, f.bodyH * 0.5, f.bodyH * (0.7 + 0.75 * power), 2 + Math.round(4 * power), t, f.scale * 0.8, colours);
 }
 
 /** A tick of it gathering its power, `power` (0..1) strong by now: sparks are drawn in, and its outline lights up in flashes. */
-function pbPkGather(b, user, i, power) {
+function pbPkGather(b, user, i, power, { sparks, rim, stops } = PB_PK_YELLOW) {
   if (i === 0) b.sfx('elec_charge', 0.8, user.x, 1.1);
   if (i % 12 === 8) {
     b.sfx('zap', 0.15 + 0.3 * power, user.x, 1.3);
-    pbPkBurst(b, 'spark.small', user.pt('head'), { k: user.scale * 1.2, ticks: 3 });
+    sparks(b, user.pt('head'), user.scale);
   }
-  if (power > 0.3 && i % 6 < 3) pbMtRim(user, [255, 244, 150]);
-  pbLmInflow(b, pbTfMiddle(user), PB_PK_STOPS, { near: 16, far: 38 });
+  if (power > 0.3 && i % 6 < 3) pbMtRim(user, rim);
+  pbLmInflow(b, pbTfMiddle(user), stops, { near: 16, far: 38 });
   b.dimT = Math.max(b.dimT || 0, 0.3 * power);
 }
 
 /** Lightning bursting out of the target it has struck: the sheet's ring of it, bolts, and sparks, `size` strong. */
-function pbPkStrikes(b, target, size = 1) {
+function pbPkStrikes(b, target, size = 1, colours = PB_PK_YELLOW) {
   const LIFE = 20, k = Math.min(1.5, target.bodyH / 30), at = pbLmBody(target);
-  pbPkBurst(b, 'ring.electric', at, { from: 1, k: k * 0.9 * size, ticks: 4, grow: 0.5 });
+  colours.ring(b, at, k * size);
   pbPkVisual(b, {
     layer: 'top',
     owner: 'arena',
     life: LIFE,
-    draw: (ctx, t, age) => !target.hidden && pbPkDrawThreads(ctx, pbLmBody(target), target.bodyH * 0.2, target.bodyH * 1.1 * size * (1 - (0.6 * age) / LIFE), 6, t, k * 0.8),
+    draw: (ctx, t, age) => !target.hidden && pbPkDrawThreads(ctx, pbLmBody(target), target.bodyH * 0.2, target.bodyH * 1.1 * size * (1 - (0.6 * age) / LIFE), 6, t, k * 0.8, colours),
   });
-  pbLmSparks(b, at, PB_PK_STOPS, Math.round(16 * size));
+  pbLmSparks(b, at, colours.stops, Math.round(16 * size));
   b.sfx('zap', 0.9, target.x);
 }
 

@@ -55,13 +55,13 @@ function pbZrHold(f, pose, n) {
   pbMtHold(f, pose, n);
 }
 
-/** Tick `i` of its dash, a blur the way `way` points. */
-function pbZrBlurs(f, way, i) {
+/** Tick `i` of its dash, a blur the way `way` points (`blur`: the pose of it, Zeraora's in patch 95). */
+function pbZrBlurs(f, way, i, blur = 'BlurDash') {
   const { ang } = f;
   f.face(Math.cos(way) < 0 ? Math.PI : 0); // (the sheet draws it sideways only)
   f.ang = ang;
-  pbZrHold(f, 'BlurDash', i % 2);
-  if (f.anim === 'BlurDash') f.tilt = pbFxToward(way).angle;
+  pbZrHold(f, blur, i % 2);
+  if (f.anim === blur) f.tilt = pbFxToward(way).angle;
 }
 
 /** A puff of smoke at (x, y), as large as fighter `f`. */

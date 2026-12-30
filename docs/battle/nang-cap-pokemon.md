@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion và Zoroark (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax, Zeraora… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark và Zeraora (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Lucario, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -252,6 +252,7 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 | Chiêu dùng lại `pbTfThrowBlades` chí mạng nhiều hơn chiêu gốc | Hàm đó mặc định `highCrit: true` vì viết cho Razor Wind. Chiêu khác ghi `highCrit: false` trong `blow` (Air Slash của Absol) |
 | Loài bay làm tư thế đứng dưới đất mà chân treo lơ lửng | Con đang bay giữ độ cao cả lúc ra đòn. Đặt `f.hoverTarget = -1` suốt tư thế đó để nó đáp xuống (`pbCkAlights`, danh sách `PB_CK_STANDS` ở patch 87); engine tự cho nó bay lại khi xong đòn |
 | Tia ở 2.5D bắn ra từ giữa thân, không phải ở mỏ hay miệng | Có từ trước, gặp ở mọi loài: thẻ phẳng của 2.5D không có điểm đầu, `kit.head` trong `src/view3d/moves/kit.js` chỉ ước lượng theo bán kính. Chưa sửa; thấy rõ nhất ở loài đầu vươn xa như Corviknight |
+| Quả cầu ở 2.5D bám vào chỗ khác (lửa đuôi) hoặc biến mất lúc giằng co | 2.5D dò quả cầu trong hình vẽ 2D: hình tròn gần thân nhất, rộng 5 đến 96 px kể cả quầng sáng (`focus` trong `src/view3d/moves/arch.js`). Cho hình vẽ của quả cầu `pbBall: () => ({ x, y, r })`, và `pbAside: true` cho hình đi kèm không phải quả cầu. Làm mẫu: Focus Blast trong patch 15 (30/12/2026) |
 | Test so sát thương báo Air Slash "0" ở lần xui nhất | Bản hai lưỡi của engine có lúc trượt hẳn. Bỏ qua phép so đó (`MISSES` trong test của Absol và Corviknight) |
 | Ánh sáng hay vật sáng vẽ sau lưng con vật bị xám đi | `b.dimT` làm tối cả lớp `depth`. Vẽ nó ở lớp `top`, đặt cao hơn đầu cho khỏi che thân (mặt trăng của Moonblast, patch 89) |
 | Ánh sáng không nổi trên thân trắng | Gom sáng ở bàn tay thay vì quanh thân, và cho thêm mảnh có màu bay ra (chùm sao của Dazzling Gleam, patch 89) |
@@ -295,6 +296,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Xoay hình thì giữ nguyên `f.ang`.** `f.face()` đổi cả hướng nhìn lẫn `f.ang` mà chiêu của engine còn dùng để đi tiếp. Vệt mờ chỉ vẽ nằm ngang, nên `pbZrBlurs` quay mặt sang trái hoặc phải, trả lại `f.ang`, rồi mới nghiêng bằng `f.tilt`.
 
 **Counter đứng thế bằng hình của engine cho tới khi trúng đòn.** Engine giữ nguyên chiêu trong lúc chờ, nên bảng diễn chỉ chạy từ lúc đó.
+
+**Hàng của hai sheet Zeraora không dùng.** Walk, Crouch, Stand và bảng PMD (engine và PMD đã có), Intro và các quả Poké Ball, các hàng vẽ lặp lại hoặc soi gương (hai sheet trùng nhau nhiều hàng), các đầu vẽ rời, tranh cỡ lớn, vệt mờ chéo (xoay vệt mờ nằm ngang bằng `tilt`). Hai vòng cung sét úp và ngửa nằm cạnh thân lúc nhảy và lúc giậm xuống, nên dùng cho Bounce và đòn thường AirStomps. Không làm chiêu mới Supercell Slam từ hai vòng cung đó: không tìm được bản game nào cho Zeraora học chiêu này. Final Smash là Plasma Fists. Fury Swipes thì Zeraora học được, dùng lại chiêu của Zoroark với móng của nó (`PB_ZR_SWIPES`).
+
+**Điện của mỗi loài một màu.** Sét của Pikachu vàng, của Zeraora trắng viền xanh nhạt như trong phim. Các hàm vẽ sét ở patch 56 nhận bảng màu (`PB_PK_YELLOW`, `PB_ZE_BLUE`), và cú trúng đòn có `fx: 'blueelec'` bên cạnh `'elec'` của engine: quên nó thì hình xanh mà tia nổ lúc trúng vẫn vàng.
+
+**Quả cầu sét to thì vẽ dưới thân.** Vẽ ở lớp `top` là che mất Pokémon đang ra đòn. `pbZeBallBursts` vẽ quả cầu dưới mọi con (`PB_ZE_UNDER`), thêm một lớp mờ ở trên để thấy tia sét phủ lên thân. Đừng dùng lớp `ground` cho chiêu đã có hiệu ứng riêng ở 2.5D: 2.5D ẩn hình 2D của những chiêu đó nhưng chừa lớp `ground` và những hình lớp `depth` nằm sát sau lưng con đang đánh (`y` cách nó không quá 1), nên hai hiệu ứng chồng lên nhau. Quả cầu của Wild Charge vì vậy lùi ra 1,5.
+
+**Tìm mắt bằng tròng mắt, không bằng màu trắng.** Mắt trắng của Zeraora có nhiều sắc trắng khác nhau, lại giống màu răng và tia sáng: lấy điểm trắng có tròng xanh ngay bên cạnh. Khung nhắm mắt hay quay lưng thì ghi toạ độ miệng bằng tay.
+
+**Vệt mờ của bản shiny phải lệch thân một chút màu.** Vệt trùng đúng màu thân thì bị đo thành thân, và test cỡ báo khung phình ra.
+
+**Chụp ảnh thì phải tắt đỡ đòn của đối thủ.** Con đứng yên vẫn tự đỡ (`noAutoGuard`), hình bị che và sát thương còn một phần ba. `so-chieu.js` và `chup-chieu.js` đã tắt sẵn. Trong `chup-chieu.js` phải gọi chiêu bằng tên (Pokémon mang chiêu đó trong trận) thì mới ra hình vẽ riêng; gọi bằng mã chiêu là ra hình gốc của engine.
 
 **Dáng cuộn tròn dùng hình nhìn ngang cho cả tám hướng.** Cuộn tròn thì nhìn từ phía nào cũng như nhau, còn Tumble của PMD ở hướng quay mặt ra là một con nằm ngửa (Rollout, Gyro Ball trông như bị ngã).
 

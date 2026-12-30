@@ -612,7 +612,8 @@ const PB_MT_STORM_BANK = [[-46, 2, 13], [45, 4, 16], [-24, 8, 5], [25, 7, 9]]; /
 /**
  * @param {object} [helpers]
  * @param {{gather: Function, strike: Function, rest: Function, at: Function}} [act]  who calls it: its pose each tick (from 0) as the storm
- *   gathers, as it strikes and after that, and where on it the power gathers; left out, Mewtwo
+ *   gathers, as it strikes and after that, and where on it the power gathers; left out, Mewtwo. For lightning that is not yellow its sparks
+ *   (`stops`), its flash, its hits' `fx`, and what a piece of the storm is shown as (`shows`: Zeraora's, patch 95)
  */
 function* pbMtThunder(b, user, target, move, helpers, act = {
   gather: (i) => pbMtHold(user, 'CallDown', i < 6 ? 0 : 1),
@@ -624,7 +625,7 @@ function* pbMtThunder(b, user, target, move, helpers, act = {
   const isSure = rains || (b.rk && user.lockOnYT === target && b.tick <= (user.lockOnYTUntil ?? -1)) || b.rng.chance(0.7);
   // The cloud hangs well over the target, however tall it is (it is drawn 150 sheet pixels up).
   const k = Math.max(pbMtScale(user), (target.z + target.bodyH * 1.4 + 26) / 150), storm = { x: target.x, y: target.y, part: 'cloud', since: 0 };
-  const facing = pbLmAngle(user, target);
+  const facing = pbLmAngle(user, target), stops = act.stops ?? PB_MT_STOPS.bolt, fx = act.fx ?? 'elec';
   let dealt = 0;
   const vis = pbMtVisual(b, {
     layer: 'top',
@@ -635,7 +636,7 @@ function* pbMtThunder(b, user, target, move, helpers, act = {
       for (const [beside, above, late] of PB_MT_STORM_BANK)
         if (age >= late) pbFxPieceAt(ctx, frameAt(fx.storm.cloud, Math.floor((age - late) / 4), late), { x: x + beside * k, y: y - above * k }, k, { alpha: isGoing ? 1 - since / 16 : 1 });
       const frames = fx.storm[storm.part], n = Math.floor(since / 4);
-      if (!isGoing || n < frames.length) pbFxPieceAt(ctx, frameAt(frames, n), storm, k);
+      if (!isGoing || n < frames.length) pbFxPieceAt(ctx, act.shows ? act.shows(frameAt(frames, n)) : frameAt(frames, n), storm, k);
     },
   });
   const turn = (part) => Object.assign(storm, { part, since: b.tick });
@@ -654,8 +655,8 @@ function* pbMtThunder(b, user, target, move, helpers, act = {
         storm.y = pbLmLerp(storm.y, target.y, 0.2);
       }
       if (i % 9 === 5) b.sfx('thunder', 0.15, storm.x, 1.6);
-      if (i % 3 === 0) b.fx.add({ x: storm.x + rng.range(-50, 50) * k, y: storm.y - 150 * k, vy: rng.range(0.5, 2), life: 10, size: 1.6, stops: PB_MT_STOPS.bolt, shape: 'streak', stretch: 2.5, glow: 1 });
-      pbLmInflow(b, act.at(), PB_MT_STOPS.bolt, { near: 6, far: 20 });
+      if (i % 3 === 0) b.fx.add({ x: storm.x + rng.range(-50, 50) * k, y: storm.y - 150 * k, vy: rng.range(0.5, 2), life: 10, size: 1.6, stops, shape: 'streak', stretch: 2.5, glow: 1 });
+      pbLmInflow(b, act.at(), stops, { near: 6, far: 20 });
       b.dimT = 0.3 * Math.min(1, i / 16);
       yield;
     }
@@ -669,20 +670,20 @@ function* pbMtThunder(b, user, target, move, helpers, act = {
       act.strike(i);
       if (i === 4) {
         b.sfx('thunder', 1.2, storm.x);
-        b.flash([255, 250, 210], 0.55, 8);
+        b.flash(act.flash ?? [255, 250, 210], 0.55, 8);
         b.shakeAdd(0.8);
         b.punch(0.2);
         b.decals.scorch(storm.x, storm.y, 10);
         for (let n = 0; n < 5; n++) b.decals.crack(storm.x, storm.y, rng.range(7, 14), rng.range(0, Math.PI * 2));
-        b.fx.add({ x: storm.x, y: storm.y, life: 24, size: 6, size1: 100, stops: PB_MT_STOPS.bolt, shape: 'ring', layer: 'ground', width: 3, squash: 0.5 });
+        b.fx.add({ x: storm.x, y: storm.y, life: 24, size: 6, size1: 100, stops, shape: 'ring', layer: 'ground', width: 3, squash: 0.5 });
         for (let n = 0; n < 20; n++) {
           const a = rng.range(0, Math.PI * 2), v = rng.range(1.5, 4.5);
-          b.fx.add({ x: storm.x, y: storm.y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rng.range(1, 3.5), grav: 0.2, life: rng.int(12, 20), size: 1.6, stops: PB_MT_STOPS.bolt, shape: 'streak', stretch: 2.5, glow: 2 });
+          b.fx.add({ x: storm.x, y: storm.y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rng.range(1, 3.5), grav: 0.2, life: rng.int(12, 20), size: 1.6, stops, shape: 'streak', stretch: 2.5, glow: 2 });
         }
-        if (isSure && pbLmCanHit(target)) dealt += b.hit(user, target, move, { frac: 1, kb: 2, kbAng: facing, hitstop: 12, shake: 0.8, punch: 0.2, fx: 'elec', status: { s: 'par', p: 0.3 } }) || 0;
+        if (isSure && pbLmCanHit(target)) dealt += b.hit(user, target, move, { frac: 1, kb: 2, kbAng: facing, hitstop: 12, shake: 0.8, punch: 0.2, fx, status: { s: 'par', p: 0.3 } }) || 0;
         // whoever else stands where it strikes is caught by it
         for (const foe of pbLmFoesNear(b, user, target, storm, 70))
-          if (foe !== target && foe.z < 20) b.hit(user, foe, move, { frac: 0.3, kb: 1, kbAng: pbLmAngle(storm, foe), hitstop: 4, fx: 'elec' });
+          if (foe !== target && foe.z < 20) b.hit(user, foe, move, { frac: 0.3, kb: 1, kbAng: pbLmAngle(storm, foe), hitstop: 4, fx });
       }
       yield;
     }
