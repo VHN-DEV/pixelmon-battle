@@ -806,4 +806,10 @@ module.exports = [
     prelude: ['prelude.js', 'body-looks.js', 'pancake.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('111-snorlax-moves', file)),
     edits: require('./111-snorlax-moves/edits'),
   },
+  {
+    name: '112-own-jaws-and-arms',
+    summary: "Crunch and Hammer Arm without a body part of the Pokémon the engine drew them for: jaws of dark energy with magenta edges instead of Brute Bonnet's red cap, the user's own arm in white light instead of Darmanitan's orange one.",
+    prelude: [fileOf('112-own-jaws-and-arms', 'prelude.js')],
+    edits: require('./112-own-jaws-and-arms/edits'),
+  },
 ];
