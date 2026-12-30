@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin và Snorlax (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax và Eevee (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Greninja, Meowth, Machamp… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -424,6 +424,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Ba chiêu Snorlax dùng trong anime: Mega Punch, Mega Kick, Snore** (`punch-kick-snore.js`). Mega Punch và Snore engine chưa có; Mega Kick của engine vẽ hẳn thân và chân lò xo của Hitmonlee, nên Snorlax có bản riêng. Snore chỉ dùng được khi đang ngủ: lúc ngủ nó tự dùng khi đối thủ ở trong tầm (`pbAsleepMove` chọn giữa Snore và Sleep Talk). `set-defaults.js` tự thêm chiêu mới vào bể chiêu của loài nào từng dùng nó nhiều trong anime (ở đây là Slowbro với Mega Punch), nên chiêu mới phải khai tư thế thay thế trong `PB_MT_STAND_INS`; `tests/species/shared-moves.test.js` bắt lỗi nếu quên.
 
 **Hàng của sheet Snorlax không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), dãy Snorlax lớn gấp đôi nhìn thẳng ở Final Smash (chỉ có mặt trước, đứng cạnh hình nhỏ thì như phình to), tranh lớn đầu sheet, hình kiểu PMD chép kèm, và các hàng vẽ lặp lại.
+
+**Con vật rất nhỏ.** Eevee cao 0,3 m nên hiệu ứng theo cỡ thân thì gần như không thấy. Thứ dính vào thân dùng `pbEvSize` (theo thân), thứ rời thân bay đi dùng `pbEvShotSize` (không nhỏ hơn cỡ của một con bình thường).
+
+**Ngôi sao của Eevee được đổi sang vàng ấm.** Trên sheet nó màu vàng chanh, viền đen, kèm nét trắng nguệch ngoạc. `eevee-smash-fx.js` đổi màu theo anime và bỏ nét trắng; vệt sao nhỏ dần phía sau do chiêu Swift vẽ. Sao chổi của Take Down có tua nhọn, nên chỉ in mờ trên luồng sáng vàng mềm của Snorlax (`pbSxFire`, chỉ dùng khi đang chạy: đứng yên thì hình bị cắt vuông).
+
+**Hai chiêu mới của Eevee: Extreme Evoboost và Last Resort** (`last-moves.js`). Tám dạng tiến hoá vẽ trên sheet đứng quanh Eevee như trong anime (EP1008), rồi mọi chỉ số tăng 2 bậc. Chiêu tăng chỉ số phải có tên trong hai danh sách của engine (`edits.js`), nếu không máy không biết dùng và luật "hai lần mỗi lượt ra sân" không tính tới; chiêu Z thì thêm vào danh sách một lần. Luật này chỉ chạy qua `stepRanked`, không chạy khi test gọi `b.step`. Last Resort chỉ dùng được khi đã dùng hết các chiêu còn lại từ lúc ra sân (`finisher`, máy và người chơi đều theo), như trong game.
+
+**Hàng của sheet Eevee không dùng.** Màn ra sân với Poké Ball (trận đấu có cảnh ra sân riêng), Stand, Walk và Lose (PMD đã có), vòng ngắm đỏ của đòn trên không, bóng của Shadow Ball (bản của engine giống anime hơn), nét đỏ của tiếng hét, viền đỏ ở B + Down (dáng thì dùng cho Last Resort, ánh sáng vẽ vàng như anime), tinh thể đỡ đòn và khung né mờ (của riêng Smash), lông vũ và khung nhạt màu ở B + Up (trong anime Eevee không có chiêu nào như vậy), chấm lấp lánh ở đuôi (engine tự vẽ), các đầu nhỏ, hai tranh lớn của người khác vẽ, và bản đổi màu.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

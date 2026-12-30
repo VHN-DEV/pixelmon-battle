@@ -101,7 +101,7 @@ module.exports = {
   beautifly: ['Silver Wind', 'Gust', 'Absorb', 'Morning Sun', 'Air Cutter', 'Giga Drain'],
   skitty: ['Tackle', 'Blizzard', 'Double Slap', 'Attract'],
   munchlax: ['Metronome', 'Tackle', 'Focus Punch', 'Solar Beam', 'Body Slam'],
-  eevee: ['Quick Attack', 'Shadow Ball', 'Dig', 'Tackle'],
+  eevee: ['Swift', 'Quick Attack', 'Shadow Ball', 'Dig', 'Tackle', 'Take Down', 'Iron Tail', 'Last Resort'],
   glaceon: ['Ice Shard', 'Shadow Ball', 'Secret Power', 'Mirror Coat'],
   piplup: ['Bubble Beam', 'Peck', 'Drill Peck', 'Whirlpool', 'Bide', 'Water Gun'],
   buneary: ['Ice Beam', 'Dizzy Punch', 'Bounce', 'Healing Wish'],

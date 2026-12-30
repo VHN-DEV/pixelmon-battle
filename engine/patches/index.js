@@ -802,7 +802,7 @@ module.exports = [
   },
   {
     name: '111-snorlax-moves',
-    summary: "Snorlax's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Body Slam always as a belly flop out of a leap, Rollout as a whirl, Yawn in pink bubbles, Rest in a ring of light, Swallow with a berry; Pulverizing Pancake, its Z-Move, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    summary: "Snorlax's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Body Slam always as a belly flop out of a leap, Rollout as a whirl, Yawn in pink bubbles, Rest in a ring of light, Swallow with a berry; Pulverizing Pancake, its Z-Move, Mega Punch, Mega Kick and Snore, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
     prelude: ['prelude.js', 'body-looks.js', 'pancake.js', 'punch-kick-snore.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('111-snorlax-moves', file)),
     edits: require('./111-snorlax-moves/edits'),
   },
@@ -811,5 +811,11 @@ module.exports = [
     summary: "Crunch and Hammer Arm without a body part of the Pokémon the engine drew them for: jaws of dark energy with magenta edges instead of Brute Bonnet's red cap, the user's own arm in white light instead of Darmanitan's orange one.",
     prelude: [fileOf('112-own-jaws-and-arms', 'prelude.js')],
     edits: require('./112-own-jaws-and-arms/edits'),
+  },
+  {
+    name: '114-eevee-moves',
+    summary: "Eevee's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Swift off its tail, Refresh, Take Down in a comet of light, Hyper Beam, Reflect, rocks round it in Dig; Extreme Evoboost and Last Resort, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'tail-looks.js', 'body-looks.js', 'last-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('114-eevee-moves', file)),
+    edits: require('./114-eevee-moves/edits'),
   },
 ];

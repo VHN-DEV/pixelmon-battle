@@ -72,6 +72,10 @@ const PB_EXTRA_POSES = {
   '0405-0001-f': '0405-0001s',
   '0143': '0143s', // Snorlax: tools/sprites/snorlax-smash.js
   '0143-0002': '0143-0002s', // Altcolor Snorlax
+  '0133': '0133s', // Eevee: tools/sprites/eevee-smash.js
+  '0133-f': '0133s', // its female, the same art
+  '0133-0002': '0133-0002s', // Alternate Eevee
+  '0133-0002-f': '0133-0002s',
   '0382-0001': '0382-0001s', // Primal Kyogre: tools/sprites/weather-trio-poses.js
   '0382p': '0382-0001s', // the engine's own, the same art
   '0383-0001': '0383-0001s', // Primal Groudon
