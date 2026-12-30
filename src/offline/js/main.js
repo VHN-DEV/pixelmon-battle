@@ -1230,7 +1230,7 @@ async function startBattle() {
       // Cudgel of the mask's type)
       if (ft && /^ogerpon/.test(k)) { ft.spec = withFormTypedMoves(ft.spec); ft.moves = ft.spec.moves; }
       if (!f || !ft) return;
-      // (Arceus, Silvally: Judgment, Multi-Attack of their Plate's, Memory's type; Dialga's and Palkia's Origin Formes: their signature
+      // (Arceus, Silvally: Judgment, Multi-Attack of their Plate's, Memory's type; Origin Dialga and Palkia in either Forme: their signature
       // move drawn their own way)
       const plate = s => withOriginMoves(/^(arceus|silvally)/.test(k) ? withFormTypedMoves(s) : s);
       const specs = f.map(x => plate(x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, formMoves(t.moves[i], INFO[k], INFO[x]), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }));

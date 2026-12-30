@@ -1,5 +1,6 @@
 // Dialga's and Palkia's Origin Formes use their signature moves their own way, as Legends: Arceus gives the Origin Formes their own
-// animations of them. No film shows those, so they are drawn after the anime's word on the moves:
+// animations of them. No film shows those, so they are drawn after the anime's word on the moves (and ordinary Palkia, the one the film
+// shows, uses its Spacial Rend likewise):
 //  - Roar of Time: a great clock rises behind Dialga, its hands running back, and colour drains from the world as time stops; Dialga
 //    roars a beam of time that seals the foe in adamant crystal, then time snaps forward and the crystal bursts;
 //  - Spacial Rend: after the tenth film, where Palkia's pearls and arm blaze and a swing of its whole body throws off a crescent of magenta
@@ -32,16 +33,18 @@ const framing = (f, foe, pad, top = 0) => ({
   b: Math.abs(f.y - foe.y) / 2 + Math.max(f.bodyH, foe.bodyH) * 0.5 + pad,
 });
 
-/** Each Origin Forme's own runs of its signature move (windup: ticks to the attack, for the bots' timing; drawnFlat: the 2.5D view shows this drawing, too). */
+const PALKIAS_REND = { run: spacialRend, windup: 30, pbOwnSize: true, drawnFlat: true };
+/** The runs of our own (windup: ticks to the attack, for the bots' timing; drawnFlat: the 2.5D view shows this drawing, too). */
 const ORIGIN_RUNS = {
   '0483-0001': { 'Roar of Time': { run: roarOfTime, windup: 56, pbOwnSize: true } },
-  '0484-0001': { 'Spacial Rend': { run: spacialRend, windup: 30, pbOwnSize: true, drawnFlat: true } },
+  '0484': { 'Spacial Rend': PALKIAS_REND },   // (the film's Palkia: there was no Origin Forme of it yet)
+  '0484-0001': { 'Spacial Rend': PALKIAS_REND },
 };
 
 /**
- * A fighter spec with its Origin Forme's own signature move, if it is Dialga's or Palkia's Origin Forme.
+ * A fighter spec with its signature move's own run, if it is Dialga's Origin Forme or Palkia in either Forme.
  * @param {object} spec  a fighter spec of the engine's ({ dex, moves })
- * @returns {object} the same spec when it has no such move, else a copy whose move runs the Origin's animation
+ * @returns {object} the same spec when it has no such move, else a copy whose move runs the animation here
  */
 export function withOriginMoves(spec) {
   const own = ORIGIN_RUNS[spec?.dex];
@@ -472,7 +475,9 @@ export function crystalBursts(b, cr, foe, s) {
 
 // ---------- Spacial Rend ----------
 
-const REND = { chargeTicks: 30, swingTicks: 4, waveTicks: 8, waveFadeTicks: 12, cutGapTicks: 6, tearTicks: 14, flareTicks: 4, closeTicks: 26 };
+const REND = { chargeTicks: 30, swingTicks: 4, waveTicks: 8, waveFadeTicks: 12, cutGapTicks: 6, tearTicks: 14, flareTicks: 4, closeTicks: 26,
+  // its Attack frames once it lunges, and how long before the wave flies it has to begin for that
+  lunge: { ticks: 21, hold: { holdFrom: 10, holdTo: 13 } }, originLunge: { ticks: 16, hold: { holdFrom: 6, holdTo: 8 } } };
 /** The slashes that cross the wave's rent at the foe: their turn from the wave's way (radians). */
 const REND_CROSSES = [1.05, -0.8];
 /** The three cuts of its change of form (form-scenes.js): their tilt (radians from level) and length against the first. */
@@ -482,8 +487,11 @@ const SPACE_SHARDS = 30;
 const SPACE_MAGENTA = [235, 40, 200], SPACE_PINK = [255, 110, 210], SPACE_PALE = [255, 215, 245], SPACE_WHITE = [255, 250, 255], VOID_DEEP = [10, 4, 28], VOID_VIOLET = [64, 20, 110];
 export const SPACE_SPECKS = [[0, [255, 255, 255], 1], [0.4, [255, 170, 230], 1], [1, SPACE_PINK, 0]];
 
-/** The Lustrous pearl on Origin Palkia's shoulder, the one the sprite shows: just above the body's middle (measured on its frames). */
+export const isOrigin = f => /ORIGIN/.test(f.name);
+/** The pearl on Palkia's shoulder, the one the sprite shows, in either Forme (measured on their frames). */
 export function pearlOf(f) {
+  const at = middleOf(f);
+  if (!isOrigin(f)) return { x: at.x + Math.cos(f.ang) * f.bodyH * 0.02, y: at.y + f.bodyH * 0.15 };
   const head = f.pt('head'), center = f.pt('center');
   return { x: center.x, y: center.y + (head.y - center.y) * 0.4 };
 }
@@ -514,7 +522,7 @@ function* spacialRend(b, palkia, foe) {
 }
 
 function* rendScript(b, palkia, foe, move, st, hold) {
-  const s = palkia.bodyH / 48, waveRadius = palkia.bodyH * 0.82;
+  const s = palkia.bodyH / 48, waveRadius = palkia.bodyH * 0.82, lunge = isOrigin(palkia) ? REND.originLunge : REND.lunge;
   palkia.face(angleTo(palkia, foe));
   b.threat(palkia, foe, 'proj');
   if (canStrike(foe)) b.camWide = framing(palkia, foe, 30);
@@ -524,7 +532,7 @@ function* rendScript(b, palkia, foe, move, st, hold) {
     const p = (t + 1) / REND.chargeTicks;
     st.pearl = 1.4 * easeOut(between(t, 0, 18)); st.arm = between(t, 6, REND.chargeTicks); st.mark = between(t, 10, REND.chargeTicks);
     if (canStrike(foe)) { palkia.face(angleTo(palkia, foe)); st.center = middleOf(foe); }
-    if (t === REND.chargeTicks - 16) palkia.play('Attack', { holdFrom: 6, holdTo: 8 });   // (it rears, to lunge as it slashes)
+    if (t === REND.chargeTicks - lunge.ticks) palkia.play('Attack', lunge.hold);   // (it rears, to lunge as it slashes)
     if (t % 2 === 0) inflow(b, pearlOf(palkia), 20 * s, SPACE_SPECKS, 1.3 * Math.min(2, s));
     inflow(b, armOf(palkia), 26 * s, SPACE_SPECKS, 1.5 * Math.min(2, s));
     if (t === REND.chargeTicks - REND.swingTicks) {
@@ -684,10 +692,10 @@ export function spaceBursts(b, c, s, spread = 8) {
   });
 }
 
-/** Palkia's pearl glowing (p: where it is). */
-export function drawPearl(ctx, palkia, k, frame, p = pearlOf(palkia)) {
+/** Palkia's pearl glowing. */
+export function drawPearl(ctx, palkia, k, frame) {
   if (k <= 0.01) return;
-  const s = Math.min(2.2, palkia.bodyH / 48), r = (2.4 + 1.6 * k + 0.6 * Math.sin(frame * 0.3)) * s;
+  const p = pearlOf(palkia), s = Math.min(2.2, palkia.bodyH / 48), r = (2.4 + 1.6 * k + 0.6 * Math.sin(frame * 0.3)) * s;
   glow(ctx, p.x, p.y, r * 7, [255, 140, 220], 0.5 * k);
   ctx.fillStyle = rgba(SPACE_PALE, 0.9 * k); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
   sparkle(ctx, p.x, p.y, r * 2.6, frame * 0.04, 0.8 * k);

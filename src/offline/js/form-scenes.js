@@ -12,7 +12,7 @@
 // and fighter (play, face, draw, alpha, ghost, megaing, megaGlow, heatRgb, heatTint).
 import {
   between, burstSparks, chestOf, crystalBursts, crystalShape, drawClock, drawCrystal, drawCut, drawGlobe, drawPearl, drawStilledWorld, easeOut, freezeParticles,
-  glow, globeOf, guarded, inflow, middleOf, pearlOf, REND_CUTS, rgba, spaceBursts, SPACE_SPECKS, sparkle, starsFor, TIME_SPECKS,
+  glow, globeOf, guarded, inflow, isOrigin, middleOf, pearlOf, REND_CUTS, rgba, spaceBursts, SPACE_SPECKS, sparkle, starsFor, TIME_SPECKS,
 } from './origin-moves.js';
 
 const TAU = Math.PI * 2;
@@ -150,8 +150,6 @@ export function drawBolt(ctx, a, c, rgb, width, seed, k = 1, jag = 0.13) {
   for (const [w, c2, alpha] of [[3.6, rgb, 0.22], [1.7, rgb, 0.75], [0.7, [255, 255, 255], 1]]) { ctx.strokeStyle = rgba(c2, alpha * k); ctx.lineWidth = width * w; ctx.stroke(); }
   ctx.restore();
 }
-
-const isOrigin = f => /ORIGIN/.test(f.name);
 
 /** The new form's name over it. */
 export function nameIt(b, f, text = `${f.name}!`) { b.text?.(f.x, f.y - (f.z || 0) - (f.bodyH || 30) - 12, text, { kind: 'status', color: '#d8c8ff', life: 70 }); }
@@ -342,7 +340,7 @@ export function palkiaScene(b, palkia, change) {
   const st = { pearl: 0, globe: 0, size: 1, spin: 0, orb: 0, cuts: [], center: globeOf(palkia) };
   return playScene(b, palkia, scene => {
     // (over the dark that falls on the rest)
-    scene.show('top', (ctx, frame) => drawPearl(ctx, palkia, st.pearl, frame, pearlIn(palkia)));
+    scene.show('top', (ctx, frame) => drawPearl(ctx, palkia, st.pearl, frame));
     scene.show('top', (ctx, frame) => drawFoldedSpace(ctx, st, frame));
     return palkiaChanges(b, palkia, change, st, scene);
   });
@@ -356,7 +354,7 @@ function* palkiaChanges(b, palkia, change, st, scene) {
   for (let t = 0; t < PALKIA.curl; t++) {
     st.center = globeOf(palkia);
     st.pearl = easeOut(between(t, 0, 16)); st.globe = easeOut(between(t, 4, PALKIA.curl)); st.spin += 0.05;
-    if (t % 2 === 0) inflow(b, pearlIn(palkia), 26 * s, SPACE_SPECKS, 1.6);
+    if (t % 2 === 0) inflow(b, pearlOf(palkia), 26 * s, SPACE_SPECKS, 1.6);
     dim(t / PALKIA.curl); b.shakeAdd(0.006);
     yield;
   }
@@ -408,12 +406,6 @@ function* palkiaChanges(b, palkia, change, st, scene) {
   body.shown = false; palkia.alpha = 1; palkia.heatTint = 0;
   scene.pullBack();
   for (let t = 1; t <= PALKIA.close; t++) { st.pearl = 1 - t / PALKIA.close; yield; }
-}
-
-/** The pearl on its shoulder, in either form (measured on their frames). */
-function pearlIn(f) {
-  const at = middleOf(f);
-  return isOrigin(f) ? pearlOf(f) : { x: at.x + Math.cos(f.ang) * f.bodyH * 0.02, y: at.y + f.bodyH * 0.15 };
 }
 
 /** The globe of bent space, the Lustrous Globe it draws together into, and the cuts through it. */

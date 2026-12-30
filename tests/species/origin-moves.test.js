@@ -37,7 +37,7 @@ function tickUntilQuiet(b, fighters, until = () => false) {
   return Infinity;
 }
 
-test('only the Origin Formes get their own run of their own signature move', async () => {
+test('the Origin Formes, and Palkia in either, get their own run of their own signature move', async () => {
   const { withOriginMoves } = await load();
   const dialgaOrigin = { dex: '0483-0001', moves: [roar, pulse] };
   const own = withOriginMoves(dialgaOrigin);
@@ -45,8 +45,8 @@ test('only the Origin Formes get their own run of their own signature move', asy
   assert.notStrictEqual(own.moves[0].run, engineRun);
   assert.deepStrictEqual({ ...own.moves[0], run: null, windup: null }, { ...roar, run: null, windup: null, pbOwnSize: true });   // (power, type, range kept)
   assert.strictEqual(own.moves[1], pulse);
-  assert.notStrictEqual(withOriginMoves({ dex: '0484-0001', moves: [rend] }).moves[0].run, engineRun);
-  for (const spec of [{ dex: '0483', moves: [roar] }, { dex: '0484', moves: [rend] }, { dex: '0483-0001', moves: [pulse] }, { dex: '0484-0001', moves: [roar] }]) {
+  for (const dex of ['0484', '0484-0001']) assert.notStrictEqual(withOriginMoves({ dex, moves: [rend] }).moves[0].run, engineRun);
+  for (const spec of [{ dex: '0483', moves: [roar] }, { dex: '0484', moves: [pulse] }, { dex: '0483-0001', moves: [pulse] }, { dex: '0484-0001', moves: [roar] }]) {
     assert.strictEqual(withOriginMoves(spec), spec);
   }
 });
