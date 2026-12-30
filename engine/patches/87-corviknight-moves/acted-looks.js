@@ -38,7 +38,7 @@ const PB_CK_ACTS = {
   'Rain Dance': [{ 0: ['SkyBeat', 1, 3, 9] }, { 0: ['GustBeat', 0, 5, 5, true] }, PB_CK_OPENS],
   'Sunny Day': [{ 0: ['SkyBeat', 1, 3, 9] }],
   // no blow
-  Agility: [PB_CK_BRACES, PB_CK_FLIES, PB_CK_COMES_BACK],
+  Agility: [{ 0: ['BarrelRoll', 5, 7, 5], 14: ['Sprint', 0, 5, 2, true] }], // (by ticks: patch 30 acts out its opening)
   'Bulk Up': { Hop: { 0: ['GustBeat', 5, 5] }, Attack: [{ 0: ['GustBeat', 3, 3], 7: ['GustBeat', 4, 4], 14: ['GustBeat', 3, 3], 18: ['GustBeat', 4, 4], 25: ['GustBeat', 1, 2, 5] }] },
   Curse: [PB_CK_WRAPS_UP, PB_CK_OPENS],
   'Fake Tears': [{ 0: ['Bowed', 0, 1, 7, true] }, null],
