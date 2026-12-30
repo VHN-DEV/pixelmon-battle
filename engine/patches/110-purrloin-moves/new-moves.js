@@ -60,15 +60,30 @@ function* pbPlThief(b, user, target, move, helpers) {
 
 /* ---------------------------------------------------------------------------------------------------------------- Assist */
 
-/** The two who come when it calls, by their part of the atlas: the type they strike with, and how. */
+/** The two who come when it calls and has nobody else, by their part of the atlas: the type they strike with, and how. */
 const PB_PL_FRIENDS = {
   meowth: { type: 'normal', stops: PB_PL_STOPS.gold, fx: 'spark', sound: ['vr44b_claw_hit', 1.1] },
   oshawott: { type: 'water', stops: PB_PL_STOPS.water, fx: 'water', sound: ['splash', 1.1] },
 };
 
-function* pbPlAssist(b, user, target, move) {
-  const CALLS = 26, COMES = 10, RUNS = 58, SPEED = 5.4, FLIES = 26, k = pbPlSize(user), rng = b.vrng; // prettier-ignore
-  const name = b.rng.chance(0.5) ? 'meowth' : 'oshawott', { type, stops, fx, sound } = PB_PL_FRIENDS[name]; // prettier-ignore
+/** Who of its own team comes when it calls: one who waits its turn and can still fight, or null. A copy: the one on the bench stays as it is. */
+function pbPlMate(b, user) {
+  const team = b.teams?.find(({ mons }) => mons?.includes(user));
+  const waits = (team?.mons || []).filter((mon) => mon !== user && mon.hidden && !mon.fainted && mon.hp > 0);
+  if (!waits.length) return null;
+  const mate = Object.assign(Object.create(b.rng.pick(waits)), { hidden: false, z: 0, sx: 1, sy: 1, tilt: 0, trail: [] });
+  mate.play('Walk', { loop: true });
+  return mate;
+}
+
+/**
+ * @param {{mon: Function, fxOf: Function}} helpers  draws a fighter's frame (ctx, fighter, alpha), and the engine's burst of a type
+ */
+function* pbPlAssist(b, user, target, move, { mon, fxOf: burstOf }) {
+  const CALLS = 26, COMES = 10, RUNS = 58, SPEED = 5.4, FLIES = 26, HOLDS = 8, k = pbPlSize(user), rng = b.vrng; // prettier-ignore
+  const mate = pbPlMate(b, user), name = mate ? '' : b.rng.chance(0.5) ? 'meowth' : 'oshawott'; // prettier-ignore
+  const { type, stops, fx, sound } = PB_PL_FRIENDS[name] || { type: mate.types[0], fx: burstOf(mate.types[0]) };
+  const radius = mate ? mate.radius : 9 * k, shadow = mate ? (6 + 3 * mate.sp.shadowSize) * mate.scale : 9 * k; // prettier-ignore
   const friend = { at: null, z: 0, part: 'comes', frame: 0, isLeft: false, alpha: 1 };
   const visual = pbPlVisual(b, {
     layer: 'depth',
@@ -76,14 +91,16 @@ function* pbPlAssist(b, user, target, move) {
     y: () => friend.at?.y ?? user.y,
     draw: (ctx, t, age, fxOf) => {
       if (!friend.at || friend.alpha <= 0) return;
-      const { x, y } = friend.at, frames = fxOf[name][friend.part], isSpinning = friend.part === 'spins'; // prettier-ignore
+      const { x, y } = friend.at;
       ctx.save();
       ctx.globalAlpha *= 0.3 * friend.alpha;
       ctx.fillStyle = '#0a0a18';
       ctx.beginPath();
-      ctx.ellipse(x, y, 9 * k, 3.4 * k, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y, shadow, 0.38 * shadow, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      if (mate) return mon(ctx, Object.assign(mate, { x, y, z: friend.z }), friend.alpha);
+      const frames = fxOf[name][friend.part], isSpinning = friend.part === 'spins'; // prettier-ignore
       pbFxPieceAt(ctx, frames[friend.frame % frames.length], { x, y: y - friend.z - (isSpinning ? 13 * k : 0) }, k, { flip: friend.isLeft, alpha: friend.alpha, angle: isSpinning && name === 'oshawott' ? age * 0.4 : 0 });
     },
   });
@@ -103,9 +120,17 @@ function* pbPlAssist(b, user, target, move) {
     const isLeft = Math.cos(way) < 0;
     Object.assign(friend, { isLeft, at: { x: user.x + Math.cos(way) * 26 * k, y: user.y + Math.sin(way) * 18 * k + 7 * k } });
     b.sfx('twinkle', 0.5, friend.at.x, 1.2);
+    // (a teammate leaps over it from behind, as far ahead as there is room before the foe)
+    const beside = user.radius + radius, room = pbLmDistance(user, target) - target.radius - radius - 8; // prettier-ignore
+    const ahead = Math.max(0, Math.min(beside + 4, room));
     for (let i = 0; i < COMES; i++) {
       pbZrHold(user, 'CallsOut', 6);
       friend.frame = i < 5 ? 0 : 1;
+      if (mate) {
+        const u = (i + 1) / COMES, far = pbLmLerp(-beside, ahead, u); // prettier-ignore
+        mate.face(way);
+        Object.assign(friend, { at: { x: user.x + Math.cos(way) * far, y: user.y + Math.sin(way) * far + 1 }, z: Math.sin(u * Math.PI) * (user.bodyH + 6), alpha: Math.min(1, u * 2) });
+      }
       yield;
     }
     // ... runs at the foe, shouting...
@@ -118,14 +143,23 @@ function* pbPlAssist(b, user, target, move) {
       friend.at.x += Math.cos(way) * SPEED;
       friend.at.y += Math.sin(way) * SPEED;
       Object.assign(friend, { frame: Math.floor(i / 2), z: Math.abs(Math.sin(i * 0.5)) * 4 * k, isLeft: Math.cos(way) < 0 });
+      if (mate) {
+        mate.face(way);
+        mate.animT += 1.8;
+      }
       pbZrHold(user, 'Giggles', Math.floor(i / 5) % 6);
       if (i % 4 === 0) b.fx.add({ x: friend.at.x, y: friend.at.y, vx: -Math.cos(way) * 0.6, vy: -0.2, life: 16, size: 2, size1: 5 * k, stops: PB_PL_STOPS.sand, shape: 'pxpuff', add: false, layer: 'ground' });
-      if (pbLmCanHit(target) && pbLmDistance(friend.at, target) < target.radius + 9 * k + 4)
-        got = b.hit(user, target, { ...move, type }, { frac: 1, kb: 3.4, kbAng: way, hitstop: 11, shake: 0.75, punch: 0.16, fx, burst: false, impact: true }) || 0;
+      if (pbLmCanHit(target) && pbLmDistance(friend.at, target) < target.radius + radius + 4)
+        got = b.hit(user, target, { ...move, type }, { frac: 1, kb: 3.4, kbAng: way, hitstop: 11, shake: 0.75, punch: 0.16, fx, burst: Boolean(mate), impact: true }) || 0;
       yield;
     }
     if (got === null) b.miss(target, move);
-    if (got) {
+    else if (mate) {
+      mate.play('Attack');
+      mate.freezeFrame = mate.anim_(mate.anim).hit ?? null;
+      if (got) b.sfx('hit_heavy', 0.9, target.x, 1);
+    }
+    if (got && !mate) {
       const at = pbLmBody(target);
       if (name === 'meowth') pbPlBurst(b, 'claw.white', at, { k: pbPlCovers(user, target, 27), ticks: 7, grow: 0.3, flip: friend.isLeft });
       else
@@ -137,11 +171,18 @@ function* pbPlAssist(b, user, target, move) {
       b.sfx(sound[0], 1, target.x, sound[1]);
       b.sfx('hit_heavy', 0.6, target.x, 1.1);
     }
-    // ... and is flung back head over heels, out of sight.
+    // ... and is flung back head over heels, out of sight; a teammate leaps back.
     if (got !== null) friend.part = 'spins';
     for (let i = 0; i < FLIES; i++) {
       const u = (i + 1) / FLIES;
-      if (got !== null) {
+      if (mate && got !== null) {
+        if (i === HOLDS) mate.play('Walk', { loop: true });
+        if (i >= HOLDS) {
+          friend.at.x -= Math.cos(way) * 2.6;
+          friend.at.y -= Math.sin(way) * 2.6;
+          friend.z = Math.sin(((i - HOLDS) / (FLIES - HOLDS)) * Math.PI) * 14;
+        } else friend.z *= 0.7;
+      } else if (got !== null) {
         friend.at.x -= Math.cos(way) * 3.2 * (1 - u * 0.5);
         friend.at.y -= Math.sin(way) * 1.6;
         Object.assign(friend, { frame: Math.floor(i / 3), z: Math.sin(u * Math.PI * 0.85) * 26 * k });
@@ -160,7 +201,8 @@ function* pbPlAssist(b, user, target, move) {
 /**
  * Adds the hidden species pbPurrloinMoves, the holder of the moves the engine lacked, to the species table (as pbLugiaMoves: patch 21).
  * @param {object} table  the engine's species table
- * @param {{glow: Function, clash: Function}} helpers  the engine's soft glow, and its clash of two who rush at each other
+ * @param {{glow: Function, clash: Function, mon: Function, fxOf: Function}} helpers  the engine's soft glow, its clash of two who rush at each
+ *   other, its drawing of a fighter's frame, and its burst of a type
  */
 function pbAddPurrloinMoves(table, helpers) {
   const base = table.bisharp;
@@ -189,7 +231,7 @@ function pbAddPurrloinMoves(table, helpers) {
     projectile: true,
     pbOwnSize: true,
     *run(b, user, target) {
-      yield* pbPlAssist(b, user, target, this);
+      yield* pbPlAssist(b, user, target, this, helpers);
     },
   };
   table.pbPurrloinMoves = { ...base, moves: [thief, assist], locked: true, held: true, mega: undefined, megaAlt: undefined };

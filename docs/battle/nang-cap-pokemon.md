@@ -403,7 +403,7 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Dùng lại chiêu của con khác.** Play Rough của Mawile (patch 71), Taunt của Gengar (patch 66), Fury Swipes của Zoroark (patch 93) nhận thêm một bảng tư thế (`PB_MW_ROMP`, `gloats`, `PB_ZR_SWIPES`); Charm và Attract lấy của Lopunny (patch 103). Con sau chỉ cần viết bảng của nó. Loài không có tư thế của Zoroark (Meowth, Persian, Sneasel, …) dùng `PB_ZR_OTHERS_SWIPES`: cào ở dáng Attack, vết cào trắng.
 
-**Chiêu gọi bạn.** Assist của Purrloin gọi Meowth (cào, hệ Thường) hoặc Oshawott (nước, hệ Nước), mỗi con một nửa số lần, đúng hai con trên sheet. Thief chỉ lấy vật phẩm khi trận bật vật phẩm, và nhờ `pbAbSteals` của patch 107.
+**Chiêu gọi bạn.** Assist của Purrloin gọi một đồng đội còn sức trong đội mình (`pbPlMate`): con đó nhảy qua đầu Purrloin, chạy tới đánh bằng hệ đầu tiên của nó, rồi lui. Con được vẽ là một bản sao, con trên ghế dự bị không đổi gì. Khi không còn đồng đội nào thì hai con trên sheet tới thay: Meowth (cào, hệ Thường) hoặc Oshawott (nước, hệ Nước). Thief chỉ lấy vật phẩm khi trận bật vật phẩm, và nhờ `pbAbSteals` của patch 107.
 
 **Fake Out trong test.** Chiêu này chỉ dùng được trong 5 giây đầu sau khi ra sân, nên test phải cho nó đánh trước tiên.
 

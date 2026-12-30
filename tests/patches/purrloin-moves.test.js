@@ -37,18 +37,23 @@ const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/110-pu
 const ACTS = new Function('PB_PL_LOOKS', 'pbZrActing', 'pbTkAtBlow', `${source}; return PB_PL_ACTS;`)({}, ...Array(2).fill(() => {}));
 const parts = (names, count) => Array.from({ length: count }, (_, part) => names.filter((_, n) => n % count === part));
 
-// Runs inside the page (sent as source text): who comes when Purrloin calls, by the throw of the dice, and what type strikes the foe.
-function assistInPage() {
+// Runs inside the page (sent as source text): who comes when Purrloin calls, alone by the throw of the dice, or with `mates` in its team, and what
+// type strikes the foe.
+function assistInPage(mates = [], isMateOut = false) {
   const id = window.poolOf('purrloin').find(({ name }) => name === 'Assist').id;
   return [true, false].map((chance) => {
-    const { b, user, foe, moves } = window.duel('purrloin', id, { chance });
+    const { b, user, foe, moves } = window.duel('purrloin', id, { chance, mates });
+    const bench = b.teams[user.side].mons.filter((mon) => mon !== user);
+    if (isMateOut) for (const mon of bench) Object.assign(mon, { hp: 0, fainted: true });
+    const before = JSON.stringify(bench.map(({ x, y, z, hidden, anim, hp }) => [x, y, z, hidden, anim, hp]));
     Object.assign(foe, { maxHp: 1e5, hp: 1e5, x: user.x + 80, y: user.y });
     const types = [],
       hit = b.hit;
     b.hit = (by, target, move, ...rest) => (types.push(move.type), hit.call(b, by, target, move, ...rest));
     window.start(b, user, foe, moves[0]);
     for (let i = 0; user.action && i < 400; i++) b.step();
-    return { types, damage: 1e5 - foe.hp };
+    const after = JSON.stringify(bench.map(({ x, y, z, hidden, anim, hp }) => [x, y, z, hidden, anim, hp]));
+    return { types, damage: 1e5 - foe.hp, isBenchAsBefore: before === after };
   });
 }
 
@@ -137,10 +142,17 @@ test("Purrloin's looks of its moves", { timeout: 600000 }, async (t) => {
       assert.deepEqual(page.pageErrors, []);
     });
 
-    await t.test('Assist: Meowth comes with its claws, or Oshawott with water', async () => {
-      const [first, second] = await (await duels()).evaluate(`(${assistInPage})()`);
-      assert.ok(first.damage > 0 && second.damage > 0);
-      assert.deepEqual([...new Set([...first.types, ...second.types])].sort(), ['normal', 'water']);
+    await t.test('Assist: one of its team comes with its own type; Meowth with its claws or Oshawott with water if there is nobody', async () => {
+      const page = await chrome.newPage();
+      await page.goto(`${server.url}/manifest.json`);
+      await page.evaluate(`(${setUpDuels})(["purrloin", "pikachu"], ["slowbro"])`);
+      for (const [args, types] of [['["pikachu"]', ['electric']], ['["pikachu"], true', ['normal', 'water']], ['', ['normal', 'water']]]) {
+        const [first, second] = await page.evaluate(`(${assistInPage})(${args})`);
+        assert.ok(first.damage > 0 && second.damage > 0, args);
+        assert.deepEqual([...new Set([...first.types, ...second.types])].sort(), types, args);
+        assert.ok(first.isBenchAsBefore && second.isBenchAsBefore, 'who waits on the bench is not touched');
+      } // prettier-ignore
+      assert.deepEqual(page.pageErrors, []);
     });
 
     await t.test('Thief takes what the foe holds, where items are held', async () => {

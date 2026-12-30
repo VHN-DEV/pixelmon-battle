@@ -4,6 +4,6 @@ module.exports = [
   {
     // next to patch 106's holder of moves, the one of this patch's new moves
     find: 'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});',
-    replace: 'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});pbAddPurrloinMoves(ca,{glow:B,clash:_0});',
+    replace: 'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});pbAddPurrloinMoves(ca,{glow:B,clash:_0,mon:(e,f,o)=>cn(e,io(f),null,0,o),fxOf:t=>d2s[t]||"spark"});',
   },
 ];

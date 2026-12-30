@@ -119,7 +119,7 @@ const MOVES = {
   sandAttack: ['advEevee:Sand Attack', 'ground', 'status', 0, 300, 160, 'Kicks sand in the target\'s face, lowering its Accuracy.'],
   attract: ['pbLopunnyMoves:Attract', 'normal', 'status', 0, 600, 200, 'Hearts stream over to the target and it falls in love: for a moment it forgets to fight.'],
   thief: ['pbPurrloinMoves:Thief', 'dark', 'phys', 60, 150, 120, 'Snatches at the target and leaps away, with the item it holds if the user holds none.'],
-  assist: ['pbPurrloinMoves:Assist', 'normal', 'phys', 70, 210, 200, 'Calls a friend to strike for it: Meowth with its claws, or Oshawott with water.'],
+  assist: ['pbPurrloinMoves:Assist', 'normal', 'phys', 70, 210, 200, 'Calls one of its team to strike for it, with that one\'s type; if nobody is left, Meowth or Oshawott comes.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];

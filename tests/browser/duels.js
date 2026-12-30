@@ -15,9 +15,9 @@ async function setUpDuels(mons, foes) {
   await Promise.all([engine.loadRankedAssets(engine.battleKeys([team('A', 'red', mons), team('B', 'blue', foes)])), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
   const assets = await engine.loadRankedAssets([]);
 
-  /** A battle of `form`, holding the moves `ids`, against `foes`; chance: what every throw of the dice says. */
-  window.duel = (form, ids, { foes = ['slowbro'], chance } = {}) => {
-    const b = engine.createBattle(assets, 7, [team('A', 'red', [form], [[].concat(ids)]), team('B', 'blue', foes)], arena);
+  /** A battle of `form`, holding the moves `ids`, against `foes`; mates: who waits on its bench; chance: what every throw of the dice says. */
+  window.duel = (form, ids, { foes = ['slowbro'], mates = [], chance } = {}) => {
+    const b = engine.createBattle(assets, 7, [team('A', 'red', [form, ...mates], [[].concat(ids), ...mates.map((key) => INFO[key].defaults)]), team('B', 'blue', foes)], arena);
     while (b.phase !== 'fight') b.step();
     const [user, foe] = b.fighters;
     for (const f of b.fighters) f.pbThink = f.think, (f.think = () => {});

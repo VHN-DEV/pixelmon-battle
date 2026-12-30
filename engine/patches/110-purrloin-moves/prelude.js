@@ -22,7 +22,8 @@
 //     Attract        Lopunny's too; then it holds up the heart it has won.
 //   new moves (new-moves.js)
 //     Thief          it snatches at the foe, leaps off, and shows what it has got: the foe's item, where held items are on.
-//     Assist         it calls Meowth or Oshawott, who runs at the foe shouting, bumps into it, and is flung back.
+//     Assist         it calls one of its team off the bench, who leaps over it, runs at the foe and strikes with its own type; with nobody left,
+//                    the sheet's Meowth or Oshawott, who runs at the foe shouting, bumps into it, and is flung back.
 //   the engine's own playing (acted-looks.js)
 //     its other moves, acted out in the sheet's poses, but for Rest and Sleep Talk, that it does asleep.
 //
