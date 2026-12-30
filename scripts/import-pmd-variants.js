@@ -76,4 +76,5 @@ function main() {
   console.log(`${added} variants added`);
 }
 
-main();
+module.exports = { readAnimData };
+if (require.main === module) main();

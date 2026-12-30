@@ -15,7 +15,7 @@ function readPng(file) {
   if (!buf.subarray(0, 8).equals(SIGNATURE)) throw new Error(`${file}: not a PNG`);
   let width, height, depth, colorType, interlace, palette = null, alphas = null;
   const idat = [];
-  for (let at = 8; at < buf.length; ) {
+  for (let at = 8; at + 12 <= buf.length; ) { // (a few bytes left over after the last chunk are no harm)
     const len = buf.readUInt32BE(at), type = buf.toString('latin1', at + 4, at + 8), body = buf.subarray(at + 8, at + 8 + len);
     if (type === 'IHDR') [width, height, depth, colorType, interlace] = [body.readUInt32BE(0), body.readUInt32BE(4), body[8], body[9], body[12]];
     else if (type === 'PLTE') palette = body;

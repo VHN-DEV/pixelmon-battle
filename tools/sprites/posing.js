@@ -336,11 +336,12 @@ function drawSheets(stills, { poses, rows = ROWS }, shadow) {
  * Makes a Pokémon's animations and writes their sheets.
  * @param {string} dex
  * @param {Still[][]} stills  [row][drawing]
- * @param {{ size: number, shadow: object[], loop?: { durations: number[] }, skip?: string[], only?: string[] }} options  size: the body's height,
- *   px; loop: the drawings are its idle loop, this long each; skip: the animations it has already; only: none but these
+ * @param {{ size: number, shadow: object[], loop?: { durations: number[] }, skip?: string[], only?: string[], animations?: object }} options  size: the body's height,
+ *   px; loop: the drawings are its idle loop, this long each; skip: the animations it has already; only: none but these; animations:
+ *   made instead of the usual ones, each { durations, rush?, hit?, ret?, rows?, poses: Pose[] }
  * @returns {Record<string, object>}  the animations' table, as anims.json keeps it
  */
-function makeAnimations(dex, stills, { size, shadow, loop, skip = [], only }) {
+function makeAnimations(dex, stills, { size, shadow, loop, skip = [], only, animations }) {
   const idle = loop
     ? {
         durations: loop.durations,
@@ -351,7 +352,7 @@ function makeAnimations(dex, stills, { size, shadow, loop, skip = [], only }) {
       }
     : breathing(size);
   const table = {},
-    all = { Idle: idle, ...battlePoses(size, stills[0].length) },
+    all = animations || { Idle: idle, ...battlePoses(size, stills[0].length) },
     dir = path.join(PUBLIC, 'assets/sprites', dex),
     shinyDir = path.join(PUBLIC, 'baked2/shiny', dex),
     markers = {};

@@ -76,7 +76,7 @@ const PB_GX_FORMS = {
     show: pbGxWindRage,
   },
   sandaconda: { dex: '0844-0001', radius: 38, bodyH: 58, spot: [0.25, 1.33], move: 'G-Max Sandblast', type: 'ground', show: pbGxSandblast },
-  grimmsnarl: { dex: '0861-0001', radius: 36, bodyH: 62, spot: [0.12, 1.06], move: 'G-Max Snooze', type: 'dark', show: pbGxSnooze },
+  grimmsnarl: { dex: '0861-0001', radius: 36, bodyH: 62, spot: [0.12, 1.02], move: 'G-Max Snooze', type: 'dark', show: pbGxSnooze },
   copperajah: { dex: '0879-0001', radius: 44, bodyH: 60, spot: [0.1, 1.07], move: 'G-Max Steelsurge', type: 'steel', show: pbGxSteelsurge },
   duraludon: { dex: '0884-0001', radius: 38, bodyH: 62, spot: [0, 1.38], move: 'G-Max Depletion', type: 'dragon', show: pbGxDepletion },
   urshifu: {

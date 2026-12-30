@@ -217,4 +217,4 @@ if (require.main === module) {
   const keys = process.argv.slice(2);
   for (const key of keys.length ? keys : Object.keys(PLAN)) build(key);
 }
-module.exports = { findSprites };
+module.exports = { findSprites, groundPoint };

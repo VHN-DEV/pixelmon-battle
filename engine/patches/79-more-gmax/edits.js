@@ -37,4 +37,9 @@ module.exports = [
   },
   { find: 'f80(f,M,k,g.r*1.1,m,1,g.seed,IS,0)', replace: 'f80(f,M,k,g.r*1.1,m,1,g.seed,e.pbSteel?PB_GX_METALS.steel:IS,0)' },
   { find: '`POINTED STONES DUG INTO ${s.name}!`', replace: '`${e.pbSteel?"SHARP STEEL BIT INTO":"POINTED STONES DUG INTO"} ${s.name}!`' },
+  // Grimmsnarl's own drawing has the red clouds of a giant round it: the engine's would lie over its face.
+  {
+    find: 'let r=O(e),i=r.y-e.bodyH*.66-18,h=e.radius*.19',
+    replace: 'if(e.spec.dex==="0861-0001")return;let r=O(e),i=r.y-e.bodyH*.66-18,h=e.radius*.19',
+  },
 ];

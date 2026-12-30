@@ -43,6 +43,7 @@ SpriteCollab, nguồn ảnh 8 hướng của mình, chưa có ảnh trận cho n
 
 - **Coalossal, Mega Scizor, Mega Abomasnow:** bộ hình gốc của pbranked.com (`tools/sprites/site-sheets.js`).
 - **Totem, Pikachu và Eevee Starter, Rockruff Own Tempo:** dùng lại hình loài gốc. Totem được phóng to đúng chiều cao Totem (`engine/patches/42-new-forms`).
+- **Throh, Mega Ampharos:** tấm PMD của người hâm mộ, từ 30/12/2026 (`tools/sprites/fan-sheets.js`).
 - **Số còn lại:** hình trước và hình lưng của Smogon Sprite Project trên Pokémon Showdown. `tools/sprites/showdown.js` dựng thành đủ 11 hoạt ảnh trận, bản thường và shiny. Vì dựng từ hai hình nên chúng ít hướng hơn bộ vẽ tay. Wo-Chien và Chien-Pao chưa ai vẽ hình lưng, đang dùng hình trước lật lại.
 
 Khi SpriteCollab vẽ xong con nào thì thay bằng bộ của họ.

@@ -33,13 +33,6 @@ const SPRITES = {
       [42, 29],
     ],
   },
-  throh: {
-    dex: '0538',
-    mouth: [
-      [36, 27],
-      [37, 15],
-    ],
-  },
   tirtouga: {
     dex: '0564',
     mouth: [
@@ -189,13 +182,6 @@ const SPRITES = {
       [52, 33],
     ],
   },
-  'ampharos-mega': {
-    dex: '0181-0001',
-    mouth: [
-      [38, 27],
-      [67, 23],
-    ],
-  },
   'salamence-mega': {
     dex: '0373-0001',
     mouth: [
@@ -327,13 +313,6 @@ const SPRITES = {
     mouth: [
       [34, 15],
       [64, 16],
-    ],
-  },
-  'grimmsnarl-gmax': {
-    dex: '0861-0001',
-    mouth: [
-      [39, 23],
-      [53, 19],
     ],
   },
   'copperajah-gmax': {
@@ -675,7 +654,7 @@ function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, b
   console.log(`${id} ${dex}: ${size} px tall, ${count} frames of ${ticks} ticks, shadow ${shadowSize}${back ? '' : ', no back'}`);
 }
 
-module.exports = { SPRITES, readSprite, coloursOf, writeSheets };
+module.exports = { SPRITES, readSprite, coloursOf, commonShadow, writeSheets };
 if (require.main === module) {
   const [folder, ...ids] = process.argv.slice(2);
   for (const id of ids.length ? ids : Object.keys(SPRITES)) make(folder, id);

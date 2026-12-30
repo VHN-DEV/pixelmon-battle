@@ -93,14 +93,15 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 | Nhóm | Pokémon |
 |---|---|
 | Thêm ngày 30/12/2026 | Oranguru (0765), Zarude (0893), Squawkabilly (0931), Maschiff (0942), Mabosstiff (0943), Shroodle (0944), Brambleghast (0947), Toedscruel (0949), Klawf (0950), Rabsca (0954), Flamigo (0973), Okidogi (1014), Iron Boulder (1022), Iron Crown (1023) |
-| Thêm ngày 22/12/2026 | Simisear (0514), Blitzle (0522), Throh (0538), Tirtouga (0564), Shelmet (0616), Trumbeak (0732), Gumshoos (0735), Shiinotic (0756), Mr. Rime (0866), Wo-Chien (1001), Chien-Pao (1002) |
-| Mega | Beedrill, Ampharos, Salamence |
+| Thêm ngày 22/12/2026 | Simisear (0514), Blitzle (0522), Tirtouga (0564), Shelmet (0616), Trumbeak (0732), Gumshoos (0735), Shiinotic (0756), Mr. Rime (0866), Wo-Chien (1001), Chien-Pao (1002) |
+| Mega | Beedrill, Salamence |
 | Dạng khác | Necrozma Dusk Mane và Dawn Wings, Calyrex Ice Rider, 8 Pikachu đội mũ |
-| Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Grimmsnarl, Copperajah, Duraludon |
+| Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Copperajah, Duraludon |
 
+- **Đã có hình thật (30/12/2026):** Throh, Mega Ampharos và Grimmsnarl Gigantamax, từ các tấm trong `docs/pmd-tai-ve` (`tools/sprites/fan-sheets.js`). Tấm của Mega Ampharos chỉ vẽ mặt trước, lưng và ngang, nên lúc đi chéo nó vẫn dùng hình ngang.
 - **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
 - **Flamigo:** hình chỉ vẽ nó đứng một chân, nên tạm cho nó đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`).
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal.
 - **Nơi tải hình thật:** [can-tai-pmd.txt](can-tai-pmd.txt) có link những tấm đã tìm thấy, và tên những con chưa thấy ở đâu.
 
-**Khi có hình thật:** chép các tấm vào `public/assets/sprites/<dex>/` và `public/baked2/shiny/<dex>/`, sửa mục của nó trong `public/adventure/anims.json`, bỏ nó khỏi `SPRITES` trong `tools/sprites/showdown.js`, rồi đo lại chiều cao trong `engine/patches/02-mon-size/heights.js`.
+**Khi có hình thật:** chép các tấm vào `public/assets/sprites/<dex>/` và `public/baked2/shiny/<dex>/`, sửa mục của nó trong `public/adventure/anims.json` (dạng Gigantamax thì cả trong `public/assets/sprites/anims.json`), bỏ nó khỏi `SPRITES` trong `tools/sprites/showdown.js`, rồi đo lại chiều cao trong `engine/patches/02-mon-size/heights.js`.
