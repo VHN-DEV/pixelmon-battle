@@ -273,7 +273,8 @@ function* pbIvThunderbolt(b, user, target, move, helpers) {
 
 /* --------------------------------------------------------------------------------------------------------------- Protect */
 
-function* pbIvProtect(b, user, target, move, helpers) {
+/** `pose`: its guard, two frames of it (Scolipede's in patch 102). */
+function* pbIvProtect(b, user, target, move, helpers, pose = 'BladeGuard') {
   const RISES = 8, STANDS = user.protectHold ?? 70, FALLS = 9, { blockHit } = b, dome = { stage: 0, alpha: 0, flash: 0 }; // prettier-ignore
   const visual = pbIvVisual(b, {
     layer: 'top',
@@ -299,7 +300,7 @@ function* pbIvProtect(b, user, target, move, helpers) {
     let caught = user.protectHit || 0;
     for (let i = 0; i < RISES + STANDS && !(i >= RISES && user.protectEnd12); i++) {
       if (target !== user && pbLmCanHit(target)) user.face(pbLmAngle(user, target));
-      pbZrHold(user, 'BladeGuard', i < 4 ? 0 : 1);
+      pbZrHold(user, pose, i < 4 ? 0 : 1);
       // it flashes as it closes, and stands
       Object.assign(dome, { stage: i < 3 ? 0 : i < 6 ? 1 : 2, alpha: Math.min(1, (i + 1) / 4), flash: Math.max(i < RISES ? 1 - i / RISES : 0, dome.flash - 0.12) });
       if ((user.protectHit || 0) > caught) {

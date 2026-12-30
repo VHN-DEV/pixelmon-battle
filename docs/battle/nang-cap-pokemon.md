@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant và Tinkaton (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton và Scolipede (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -338,6 +338,20 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Phim thử một chọi một không có Stealth Rock.** Đối thủ chỉ có một con thì luật của game cho chiêu này trượt, và phim chỉ thấy nó đứng 20 nhịp. Không phải lỗi của dáng.
 
 **Hàng của sheet Tinkaton không dùng.** Walk (PMD đã có), các hàng ở bên phải (vẽ lặp lại, hoặc không cầm búa), vương miện và tinh thể Terastal cùng con dao phay (trò chơi không có Terastal), bóng trắng và các quả Poké Ball (trận đấu có cảnh ra sân riêng), hình lớn và các bản đổi màu ở góc dưới, đám mây ẩu đả (Play Rough giữ bản của web). Dáng vung búa nặng không dùng cho Gigaton Hammer: engine đã vẽ chiêu đó riêng cho Tinkaton, bám theo búa của hình PMD từng khung; sheet chỉ thêm gió dưới chân và khói lúc búa đập xuống.
+
+**Xem con đó dùng chiêu trong anime trước khi vẽ theo sheet.** Scolipede của Roxie phun Toxic thành một luồng tím có vòng sáng bao quanh, Sludge Bomb là quả bùn **nâu**, và Rock Tomb bắt đầu bằng quả cầu trắng tụ giữa hai đầu sừng. Sheet chỉ có luồng độc và quả bùn tím, nên màu bùn đổi lúc cắt, vòng sáng và quả cầu vẽ thêm bằng code.
+
+**Điểm bàn tay của con không có tay.** Scolipede đánh bằng sừng và đuôi: `rh` và `lh` đặt ở đầu sừng, ở dáng quật đuôi thì đặt ở chót đuôi. Nhờ vậy lưỡi kiếm sáng của Cut, mũi giáo tím của Poison Jab và ánh thép của Iron Tail tự nằm đúng chỗ. Ánh sáng của Megahorn bám theo điểm đầu, nên riêng dáng sừng sáng (`LitHorns`) điểm đầu cũng dời lên sừng; các dáng khác để ở miệng cho chiêu phun.
+
+**Màu vệt vung trùng màu thân thì giới hạn vùng tìm vệt.** Vệt sừng của Scolipede dùng đúng hai màu của cổ nó, không có viền đen ngăn ở giữa, nên vệt loang vào cổ. Ghi thêm vùng của vệt cho từng khung (`within` trong `scolipede-smash.js`).
+
+**Đá của engine dùng lại được.** `edits.js` của patch 102 đưa hàm vẽ đá của engine vào Rock Tomb, tô đúng màu bức tường đá còn đứng lại sau chiêu (patch 57), nên đá rơi và tường là một chất liệu.
+
+**Chiêu engine có hai kiểu thì giữ đủ hai kiểu.** Sludge Bomb của engine bốc thăm giữa một quả to (đủ sức) và ba quả nhỏ (mỗi quả 45 %, thường chỉ một quả trúng). Lúc đầu Scolipede luôn ném quả to nên mạnh hơn mọi con khác dùng chiêu này; test so với engine bắt được. `edits.js` đưa hàm bốc thăm (`pickVariant`) vào, mỗi kiểu dùng đúng số của engine.
+
+**Phim thử thì Spikes và Toxic Spikes trượt.** Hai chiêu này chỉ dùng được khi đứng ở nửa sân của đối thủ ("GO TO THE FOE'S SIDE!"), phải dời cả hai con sang đó rồi mới quay.
+
+**Hàng của sheet Scolipede không dùng.** Stand, Walk và Crouch (engine và PMD đã có), hai vết chém của X-Scissor (chữ X của engine đầy hơn), hàng Poison Sting và Smart Strike (cùng dáng với `LowThrust`; engine không có hai chiêu này), tia sáng của Mega Scolipede và chính Mega Scolipede (trò chơi không có), cú húc lên trời (tia nổ che kín thân), dáng bẹp trong Taunt, khiên lục giác (giống hệt của Iron Valiant, dùng lại `pbIvProtect`), Venipede đi kèm, các dáng bị đốt, dính mực, buộc bóng, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

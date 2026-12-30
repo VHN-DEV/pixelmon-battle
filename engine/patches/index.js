@@ -746,4 +746,10 @@ module.exports = [
     prelude: [fileOf('101-origin-pulse', 'prelude.js')],
     edits: require('./101-origin-pulse/edits'),
   },
+  {
+    name: '102-scolipede-moves',
+    summary: "Scolipede's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Toxic, a stream out of its mouth with rings of light round it, brown Sludge Bombs, Venoshock, Pin Missile and Rock Tomb out of its horns, Swords Dance, Iron Tail and Protect; Poison Tail, which it lacked; its other moves in the sheet's poses, Rollout as a wheel; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'venom-looks.js', 'horn-looks.js', 'tail-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('102-scolipede-moves', file)),
+    edits: require('./102-scolipede-moves/edits'),
+  },
 ];

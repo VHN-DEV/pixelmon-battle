@@ -113,6 +113,8 @@ const MOVES = {
   psybeam: ['masquerain:Psybeam', 'psychic', 'spec', 65, 156, 130, 'A peculiar ray. 10% chance to confuse the target.'],
   // Zeraora's: Zoroark's (patch 93-zoroark-moves), with its own claws (patch 95-zeraora-moves)
   furySwipes: ['pbZoroarkMoves:Fury Swipes', 'normal', 'phys', 18, 110, 120, 'Rakes with its claws 2 to 5 times in a row.'],
+  // Scolipede's (patch 102-scolipede-moves)
+  poisonTail: ['pbScolipedeMoves:Poison Tail', 'poison', 'phys', 50, 120, 80, 'Strikes with a venomous tail. Critical hits land more often; 10% chance to poison.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -174,6 +176,7 @@ const GIVE = {
   braixen: ['ember', 'lightScreen', 'psybeam', 'hiddenPower'],
   mawilealtcolor: ['fairyWind'], mawilemega: ['fairyWind'], // (Mawile itself is in public/roster.json)
   typhlosionaltcolor: ['incinerate', 'inferno'], // (Typhlosion itself and Hisuian Typhlosion, that learns only Inferno, are in public/roster.json)
+  scolipede: ['poisonTail'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };
