@@ -710,4 +710,10 @@ module.exports = [
     prelude: ['prelude.js', 'fist-looks.js', 'bolt-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('95-zeraora-moves', file)),
     edits: require('./95-zeraora-moves/edits'),
   },
+  {
+    name: '96-brawlers',
+    summary: "Some Pokémon fight with their bodies between their moves, as in the anime: twelve more, Lucario, Machamp, Hawlucha and Incineroar among them, strike with fists, feet, horn or tail in their own sprites' poses (patch 24-basic-attacks), and two that fight so box when they meet: they block, fist meets fist, and the last blow gets through, or is caught and its owner thrown.",
+    prelude: ['prelude.js', 'bout.js'].map((file) => fileOf('96-brawlers', file)),
+    edits: require('./96-brawlers/edits'),
+  },
 ];

@@ -19,6 +19,7 @@ Tài liệu này ghi cách máy điều khiển Pokémon đọc tình huống v�
 | 2    | Đọc đòn đang tới và trả lời đúng lúc (`69-battle-wits`)                                                | Xong       |
 | 3    | Phối hợp trong đấu đội (`73-teamwork`)                                                                 | Xong       |
 | 4    | Lối đánh riêng của từng con, và lẩn trốn (`77-ways-of-fighting`)                                       | Xong       |
+| 5    | Đánh bằng cơ thể, giao đấu tay đôi (`96-brawlers`)                                                     | Xong       |
 
 Các bước tiếp theo (tính cách, đỡ đòn thay đồng đội, chiêu kết hợp, ...): [ke-hoach-giong-anime.md](ke-hoach-giong-anime.md).
 
@@ -185,8 +186,26 @@ Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB
 
 **Đo được gì.** Cho bên có lối đánh đấu với bên không có, mỗi cặp đấu hai lượt đổi bên, 120 trận: thắng 61, thua 59, gây 50,9% tổng sát thương. Vậy là máy đánh có bài bản hơn chứ chưa mạnh hơn. Khác biệt nằm ở cách di chuyển: thời gian đến lượt mà còn ngoài tầm giảm từ 8,1% xuống 6,9%, ra được nhiều đòn hơn 5%. Phần này không cộng sát thương.
 
-## 6. Kiểm tra
+## 6. Bước 5: đánh bằng cơ thể (30/12/2026)
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/field/field-ambush.test.js`: đường bơi vòng.
+Ngoài chiêu, một số Pokémon đánh bằng tay chân, sừng, đuôi như trong anime. Mẫu là [tập 29](https://www.serebii.net/anime/epiguide/indigo/029.shtml), giải đấu của các Pokémon hệ Giác đấu: Primeape đỡ hết cú đá này tới cú đá khác của Hitmonlee rồi đánh trả, Machop tóm chân Primeape, quay vòng và ném đi.
+
+**Ai đánh được.** Mười hai con mới, dùng tư thế trong sprite của chính nó: Primeape, Machamp, Hitmonlee, Hitmonchan, Hitmontop, Heracross, Sceptile, Infernape, Lucario, Greninja, Hawlucha, Incineroar, cùng Mega, con cái và màu khác của chúng. Mỗi con có ba đòn (`PB_BW_STRIKES`). Những con đã có đòn cơ bản từ trước (`24-basic-attacks`: Blaziken, Mewtwo, Pikachu, Garchomp, ...) cũng giao đấu được. Giữa hai chiêu, chúng đấm đá đối thủ bất kỳ như luật đòn cơ bản đã có.
+
+**Giao đấu tay đôi** (`bout.js`). Khi cả hai con đều có đòn cơ bản và cách nhau không quá 150 px, thỉnh thoảng cả hai cùng quyết định giao đấu:
+
+1. Cả hai không ra chiêu mới. Rảnh tay là lao vào nhau.
+2. Thay phiên đánh 3 đến 5 đòn. Bên kia giơ tay đỡ, hoặc cũng đánh ra và hai nắm đấm chạm nhau (35%). Các đòn này không mất máu.
+3. Đòn cuối lọt qua. Hoặc bên kia chụp được (60%, hiện chữ "CAUGHT!"), quay vòng rồi ném đi. Chỉ Primeape, Machamp, Heracross, Lucario, Hawlucha, Incineroar biết chụp, và chỉ chụp được con to không quá 1,5 lần mình.
+
+**Luật giữ công bằng.** Cả lượt giao đấu chỉ mất máu bằng đúng một đòn cơ bản, dù dài bao nhiêu. Ai ra đòn trước là ngẫu nhiên. Một đòn từ bên ngoài đánh trúng, hoặc người chơi ra lệnh, là dừng ngay. Lệnh của huấn luyện viên máy thì chờ hết lượt. Chế độ Tự động của người chơi theo cùng luật, chế độ Thủ công thì không bao giờ tự giao đấu.
+
+**Đo được gì.** 6 trận 3 đấu 3 giữa các con kể trên, máy cấp 5, cùng đội hình và hạt giống: mỗi trận khoảng 5 lượt giao đấu (8% thời gian), gần 2 lượt kết thúc bằng chụp và ném. Trận dài 88 giây, không có giao đấu là 87 giây. Đấu với đội không có đòn cơ bản thì không có lượt giao đấu nào.
+
+Thêm một con: thêm ba đòn vào `PB_BW_STRIKES`. Khung hình trúng đòn là khung có vệt trắng hoặc vàng, thường trễ hơn khung engine ghi, nên phải nhìn sprite.
+
+## 7. Kiểm tra
+
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/patches/brawlers.test.js`: khi nào giao đấu, chụp và ném, mất máu một lần. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.
