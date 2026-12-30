@@ -777,6 +777,12 @@ module.exports = [
     edits: require('./106-meowscarada-moves/edits'),
   },
   {
+    name: '107-more-abilities',
+    summary: 'The 84 abilities that Pokémon have on their cards and that did nothing in battle: Sweet Veil, Shed Skin, Rivalry, Dark Aura, the Surge abilities, Aftermath and others, as in the games.',
+    prelude: ['prelude.js', 'guards.js', 'strength.js', 'on-the-field.js', 'after-blows.js'].map((file) => fileOf('107-more-abilities', file)),
+    edits: require('./107-more-abilities/edits'),
+  },
+  {
     name: '108-incineroar-moves',
     summary: "Incineroar's own looks, in the poses of a Smash-style sheet, of the moves it shares with others: Darkest Lariat as a red blur under a blazing disc, Take Down out of the ropes of a ring, a magenta Throat Chop, Bulk Up in white light, Taunt with a red target on the foe; its fire shoots out of its belt; its other moves in the sheet's poses, Cross Chop with a golden cross; and its close combat as basic attacks (patch 24).",
     prelude: ['prelude.js', 'ring-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('108-incineroar-moves', file)),
