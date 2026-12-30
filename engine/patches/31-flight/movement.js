@@ -301,7 +301,7 @@ var PB_FLYING = {
 /** px: so far from the height it flies at, a move has carried it off (Dragon Ascent, a Hydro Pump from on high), and it goes on from there. */
 const PB_CARRIED = 60;
 
-/** px in one tick: a move that sets one in the air so much lower was drawn for a species on foot (pbKeepsItsHeight). */
+/** px in one tick: a move that sets one in the air so much lower was drawn for a species on foot (pbKeepsItsHeight, pbComesDown). */
 const PB_SET_DOWN = 12;
 
 /** It turns away from its foe to fly where it wants only if its next strike is so many ticks off, and back to it so many before, or once
@@ -671,6 +671,7 @@ function pbIdlesOver(f, walks) {
 function pbFliesOn(b, f) {
   const { pbAir: air, castDrift: drift, opp: foe } = f,
     way = pbFlyingOf(f);
+  pbMovesOwnHeight(f);
   air.held = null;
   if (!way || f.fainted || f.scripted || f.underground || !f.actionIsMove || f.lastMove?.cat === 'phys') return;
   air.held = f.z;
@@ -815,6 +816,38 @@ function pbKeepsItsHeight(f) {
   const { held } = f.pbAir;
   if (held != null && f.airborne && f.hoverTarget == null && !f.scripted && !f.hidden && !(f.vz > 0) && held - f.z > PB_SET_DOWN)
     f.z = held;
+}
+
+/**
+ * After its tick: the moves that strike with the body (Body Slam, Earthquake) set their user on the ground from one tick to the next as well,
+ * and there they need it. One in the air falls that far instead, faster and faster, 100 px in 10 ticks. Its move knows nothing of it: it
+ * finds its user where it put it (pbMovesOwnHeight), so it strikes when and where it did.
+ * pbAir.down: { from: px, ticks, over: px it is higher now than its move has it }; pbAir.last: { x, y, z, vz } a tick ago, by its move;
+ * pbAir.isOwn: whether its move had its own height back in this tick.
+ */
+function pbComesDown(f) {
+  const { pbAir: air } = f;
+  if (!air) return;
+  const { last, isOwn } = air,
+    { x, y, z } = f,
+    fell = last && isOwn ? last.z - z : 0,
+    isSet = fell > PB_SET_DOWN && last.vz > -PB_SET_DOWN / 2; // (not in the midst of a dive)
+  Object.assign(air, { last: { x, y, z, vz: -fell }, isOwn: false });
+  if (f.hidden || !isOwn) air.down = null; // (without its move it goes on from where it is)
+  else if (isSet && Math.hypot(x - last.x, y - last.y) < PB_CARRIED) air.down = { from: fell + (air.down?.over || 0), ticks: 0 };
+  const { down } = air;
+  if (!down) return;
+  down.over = Math.max(0, down.from - ++down.ticks ** 2);
+  f.z = z + down.over;
+  if (!f.action) air.z = f.z; // (its move is over: it flies on from there)
+  if (!f.action || !down.over) air.down = null;
+}
+
+/** Before its move goes on: its height as the move left it. */
+function pbMovesOwnHeight(f) {
+  const { pbAir: air } = f;
+  if (air.down) f.z = air.last.z;
+  air.isOwn = true;
 }
 
 /**

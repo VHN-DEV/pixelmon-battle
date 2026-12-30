@@ -25,7 +25,7 @@ const E = new Function(
   'io',
   'document',
   `${read('prelude.js')};${read('styles.js')};${read('movement.js')};${read('situations.js')};${read('touches.js')};
-  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPace, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
+  return { PB_FLYING, PB_FLIGHT_STYLES, pbFlightPace, pbFlightPath, pbFlightStep, pbFliesTo, pbFliesOn, pbComesDown, pbFlightHeight, pbFly, pbBob, pbLeanInto, pbLeanOut,
     PB_SITUATIONS, pbDodgeLook, pbRocks, pbTakesWing, pbRunsUp, pbIdlesOver, pbTipsOn, PB_STREAMS };`,
 )(
   (f) => fliesAt(f),
@@ -614,6 +614,46 @@ test('a shot drawn for one that walks does not set it on the ground; a blow, or 
   assert.strictEqual(height({ cat: 'status' }), 1);
   assert.ok(height({ cat: 'phys' }) < 0.1);
   assert.ok(height({ cat: 'spec' }, { hoverTarget: 6 }) < 0.1);
+});
+
+test('a blow with the body that sets it on the ground lets it fall there, and strikes as if it were down at once', () => {
+  /** A tick of its move, which says where it is now; what the move finds its user at. */
+  const goesOn = (f, step) => {
+    f.b.tick++;
+    E.pbFliesOn(f.b, f);
+    const found = f.z;
+    Object.assign(f, step);
+    E.pbFlightStep(f, 1);
+    E.pbComesDown(f);
+    return found;
+  };
+  const strikes = () => {
+    const f = flier('0382', { bodyH: 177 });
+    fly(f, 200);
+    Object.assign(f, { action: {}, actionIsMove: true, actionSerial: 1, lastMove: { cat: 'phys' }, hoverTarget: 0, z: 100 });
+    goesOn(f, {});
+    return f;
+  };
+  const f = strikes(),
+    seen = [f.z];
+  for (let tick = 0; tick < 14; tick++) {
+    const found = goesOn(f, { z: 0 });
+    assert.strictEqual(found, tick ? 0 : 100);
+    seen.push(f.z);
+  }
+  const steps = seen.slice(1).map((z, i) => seen[i] - z);
+  assert.ok(Math.max(...steps) <= 19 && steps.slice(1, 9).every((step, i) => step > steps[i]), `${seen}`);
+  assert.deepStrictEqual(seen.slice(10), [0, 0, 0, 0, 0]);
+
+  const dives = strikes(); // (faster and faster, as its move has it)
+  for (const z of [96, 88, 74, 52, 20, 0]) (goesOn(dives, { z }), assert.strictEqual(dives.z, z));
+  const blinks = strikes();
+  goesOn(blinks, { z: 0, x: blinks.x + 200 });
+  assert.strictEqual(blinks.z, 0);
+  const ends = strikes(); // (its move is over while it falls: it flies on from there)
+  goesOn(ends, { z: 0 });
+  goesOn(ends, { action: null });
+  assert.deepStrictEqual([ends.z, ends.pbAir.z, ends.pbAir.down], [96, 96, null]);
 });
 
 test('one that never leaves the ground goes as the engine wants, and nobody has any of it on the ground', () => {
