@@ -10,9 +10,9 @@
 //
 // The camera (patch 26) closes in on the two of them meanwhile, wherever the foe stands: the battle waits.
 //
-// Rayquaza holds no Mega Stone: what answers the Key Stone is the power of the meteorites in its body, emerald and gold, and lights
-// fall to it out of the sky. Primal Reversion, which no Key Stone calls, is primal.js. Everything is painted pixel by pixel, one battle
-// unit each.
+// Rayquaza holds no Mega Stone and needs no trainer: it evolves by itself, by the power of the meteorites in its body, and lights fall to it
+// out of the sky (rayquaza.js: its answer and link). Primal Reversion, which no Key Stone calls either, is primal.js. Everything is painted
+// pixel by pixel, one battle unit each.
 // Uses pbWaterPixels (patch 09), pbLmNoise and pbLmLerp (patch 07).
 
 /** Ticks of each part, the same as in the engine's sequence, which other code counts on (Falinks' troops, the 3D close-up).
@@ -21,6 +21,7 @@ const PB_MEGA_TICKS = { answer: 40, link: 126, light: 123, reveal: 46, shape: 84
 /** Within the link: the strands meet at `meet`, and are drawn into the Pokémon from `pull` on. */
 const PB_MEGA_LINK = { meet: 42, pull: 82 };
 const PB_MEGA_STRANDS = 5; // from each stone
+const PB_MEGA_FAR = 420; // battle units between the stones from which on their strands are drawn in larger pixels
 
 /** Whether a Mega Evolution has to wait for another trainer who is sending one out or evolving: the battle stops for each. In a Battle
  *  Royale it does not, and with sixteen trainers one of them is busy half the time. */
@@ -106,12 +107,20 @@ const PB_MEGA_EMERALD = [
   [[186, 255, 200], 1],
   [[255, 255, 255], 1],
 ];
+const PB_MEGA_STARLIGHT = [
+  null,
+  [[255, 236, 110], 0.16],
+  [[255, 226, 80], 0.5],
+  [[255, 243, 150], 1],
+  [[255, 252, 214], 1],
+  [[255, 255, 255], 1],
+];
 /** What differs from one Mega Evolution to another: the light of the stone's strands, the seven colours of the rim round the
  *  body, and the glow behind it. */
 const PB_MEGA_LOOK = { stone: PB_MEGA_BLUE, rim: PB_MEGA_RAINBOW, glow: [255, 240, 200] };
-/** Rayquaza's: `meteors`, lights fall to it from the sky, and it comes out in a whirl of wind. */
+/** Rayquaza's: `meteors`, it evolves by itself (rayquaza.js), lights fall to it from the sky, and it comes out in a whirl of wind. */
 const PB_MEGA_LOOK_RAYQUAZA = {
-  stone: PB_MEGA_EMERALD,
+  stone: PB_MEGA_STARLIGHT,
   rim: [
     [40, 220, 120],
     [255, 214, 70],
@@ -148,7 +157,16 @@ function pbLightSheet(left, top, right, bottom) {
     y0 = Math.floor(top),
     width = Math.ceil(right) - x0 + 1,
     height = Math.ceil(bottom) - y0 + 1,
-    levels = new Uint8Array(width * height);
+    levels = new Uint8Array(width * height),
+    // the part of each row there is light on: a strand right across the arena is a thin line in a large sheet
+    first = new Int32Array(height).fill(width),
+    last = new Int32Array(height).fill(-1),
+    light = (row, from, to, level) => {
+      if (from > to) return;
+      if (from < first[row]) first[row] = from;
+      if (to > last[row]) last[row] = to;
+      for (let at = row * width + from; at <= row * width + to; at++) if (levels[at] < level) levels[at] = level;
+    };
   return {
     /** A disc of radius r about (x, y); what falls outside the sheet is left out. */
     stamp(x, y, r, level) {
@@ -156,8 +174,7 @@ function pbLightSheet(left, top, right, bottom) {
         cy = Math.round(y) - y0;
       for (let row = Math.max(0, Math.ceil(cy - r)); row <= Math.min(height - 1, cy + r); row++) {
         const half = Math.floor(Math.sqrt(r * r - (row - cy) ** 2));
-        for (let i = Math.max(0, cx - half); i <= Math.min(width - 1, cx + half); i++)
-          if (levels[row * width + i] < level) levels[row * width + i] = level;
+        light(row, Math.max(0, cx - half), Math.min(width - 1, cx + half), level);
       }
     },
     /** A dot of a strand r thick: white-hot in the middle, out to a faint halo. */
@@ -175,8 +192,7 @@ function pbLightSheet(left, top, right, bottom) {
             .map(([from, to]) => from[0] - x0 + ((y - from[1] + y0) / (to[1] - from[1])) * (to[0] - from[0]))
             .sort((a, z) => a - z);
         for (let i = 0; i < crossings.length; i += 2)
-          for (let x = Math.max(0, Math.ceil(crossings[i] - 0.5)); x < Math.min(width, crossings[i + 1] - 0.5); x++)
-            if (levels[row * width + x] < level) levels[row * width + x] = level;
+          light(row, Math.max(0, Math.ceil(crossings[i] - 0.5)), Math.ceil(Math.min(width, crossings[i + 1] - 0.5)) - 1, level);
       }
     },
     /** A line from one point ([x, y]) to another, r to each side. */
@@ -186,18 +202,19 @@ function pbLightSheet(left, top, right, bottom) {
     },
     /** @param {Array} shades  shade → [colour, alpha]  @param {Function} [shadeOf]  (level, x, y) → shade, when not the level itself */
     draw(ctx, shades, alpha = 1, shadeOf = (level) => level) {
-      const pixels = pbWaterPixels(),
-        shadeAt = (x, row) => {
-          const level = levels[row * width + x];
-          return level && shadeOf(level, x0 + x, y0 + row);
-        };
-      for (let row = 0; row < height; row++)
-        for (let x = 0; x < width;) {
-          const shade = shadeAt(x, row),
-            start = x;
-          while (x < width && shadeAt(x, row) === shade) x++;
+      const pixels = pbWaterPixels();
+      for (let row = 0; row < height; row++) {
+        let shade = 0, // of the run of pixels from `start` on
+          start = 0;
+        for (let x = first[row]; x <= last[row] + 1; x++) {
+          const level = x <= last[row] ? levels[row * width + x] : 0,
+            next = level && shadeOf(level, x0 + x, y0 + row);
+          if (next === shade) continue;
           if (shade) pixels.add(shade, x0 + start, y0 + row, x - start);
+          shade = next;
+          start = x;
         }
+      }
       pixels.draw(ctx, shades, alpha);
     },
   };
@@ -221,24 +238,29 @@ function pbMegaStrand(key, stone, i, open, t) {
     /** The point `far` along the line from `from` and `off` to its side. */
     place = (from, far, off) => ({ x: from.x + along.x * far - along.y * off, y: from.y + along.y * far + along.x * off }),
     middle = place(key, distance * (0.5 + (pbLmNoise(i + 20) - 0.5) * 0.2 * open), side * 30 * open);
-  // Half a strand, from a stone (sign 1: the Key Stone) to the middle: a curve that leaves at a wide angle and arrives along the line,
-  // with a curl on the way. No two are alike.
-  const half = (from, sign, v) => {
+  // Half a strand, from a stone (sign 1: the Key Stone; v = 0) to the middle (v = 1): a curve that leaves at a wide angle and arrives
+  // along the line, with a curl on the way. No two are alike.
+  const half = (from, sign) => {
     const seed = i * 2 + (sign > 0 ? 0 : 31),
       angle = side * 2.1 + (pbLmNoise(seed) - 0.5) * 0.9,
       far = Math.min(100, 24 + distance * 0.45) * (0.65 + 0.6 * pbLmNoise(seed + 1)) * open,
       out = place(from, sign * Math.min(Math.cos(angle) * far, distance * 0.2), Math.sin(angle) * far),
       near = place(middle, -sign * distance * 0.17, 0),
-      w = 1 - v,
-      at = (axis) => w ** 3 * from[axis] + 3 * w * w * v * out[axis] + 3 * w * v * v * near[axis] + v ** 3 * middle[axis],
       // Every other strand loops the loop once, outwards: half-way along (v = 0.5) the curl runs straight against the strand's way.
-      curl = (i % 2 === (sign > 0 ? 1 : 0) ? Math.min(34, distance * 0.22) : 0) * open * Math.sin(Math.PI * v) ** 2,
-      spin = side < 0 ? -sign : sign,
-      turn = (sign > 0 ? Math.PI : 0) + spin * (-Math.PI / 2 + (v - 0.5) * 7.5);
-    return place({ x: at('x'), y: at('y') }, Math.cos(turn) * curl, Math.sin(turn) * curl);
+      widest = (i % 2 === (sign > 0 ? 1 : 0) ? Math.min(34, distance * 0.22) : 0) * open,
+      spin = side < 0 ? -sign : sign;
+    return (v) => {
+      const w = 1 - v,
+        at = (axis) => w * w * w * from[axis] + 3 * w * w * v * out[axis] + 3 * w * v * v * near[axis] + v * v * v * middle[axis],
+        curl = widest && widest * Math.sin(Math.PI * v) ** 2,
+        turn = (sign > 0 ? Math.PI : 0) + spin * (-Math.PI / 2 + (v - 0.5) * 7.5);
+      return place({ x: at('x'), y: at('y') }, Math.cos(turn) * curl, Math.sin(turn) * curl);
+    };
   };
+  const fromKey = half(key, 1),
+    fromStone = half(stone, -1);
   return (u) => {
-    const point = u <= 0.5 ? half(key, 1, u * 2) : half(stone, -1, 2 - u * 2);
+    const point = u <= 0.5 ? fromKey(u * 2) : fromStone(2 - u * 2);
     // Drawn tight, they wind round one another as a double helix.
     return place(point, 0, Math.sin(Math.PI * u) ** 0.5 * (1 - open) * 8 * Math.sin(u * 15 - t * 0.2 + (i % 2) * Math.PI + i * 0.22));
   };
@@ -265,16 +287,20 @@ function pbDrawMegaLink(ctx, key, stone, now, t, weight, shades) {
     reach = pbMegaEase(now / meet) / 2, // how far each half has grown out of its stone
     drawnIn = pbMegaPart(now, pull, PB_MEGA_TICKS.link) ** 2, // the end that has left the trainer
     open = 1 - 0.9 * pbMegaEase(pbMegaPart(now, meet + 4, pull + 16)),
+    distance = Math.hypot(stone.x - key.x, stone.y - key.y),
+    // Far apart, the camera is far back too: pixels twice as large do, and the long strands cost no more than short ones.
+    grain = distance > PB_MEGA_FAR ? 2 : 1,
+    thick = Math.max(weight / grain, 0.85), // in pixels of that size; thinner, its shades would not show
     room = 100,
     box = [
       Math.min(key.x, stone.x) - room,
       Math.min(key.y, stone.y) - room,
       Math.max(key.x, stone.x) + room,
       Math.max(key.y, stone.y) + room,
-    ],
+    ].map((edge) => edge / grain),
     gold = pbLightSheet(...box),
     cool = pbLightSheet(...box),
-    steps = Math.min(260, Math.ceil(Math.hypot(stone.x - key.x, stone.y - key.y) * 1.1) + 60);
+    steps = Math.min(260, Math.ceil(distance * 1.1) + 60);
   for (let i = 0; i < PB_MEGA_STRANDS; i++) {
     const points = pbMegaStrandPoints(pbMegaStrand(key, stone, i, open, t), steps);
     for (let n = 0; n <= steps; n++) {
@@ -284,11 +310,14 @@ function pbDrawMegaLink(ctx, key, stone, now, t, weight, shades) {
         // beads of light run along it, to the Pokémon
         bead = now > meet ? Math.max(0, Math.cos((u * 5 - t * 0.075 + i * 0.37) * Math.PI * 2) - 0.72) * 4 : 0,
         { x, y } = points[n];
-      (u <= 0.5 ? gold : cool).dot(x, y, ((now < meet ? 0.8 + Math.min(1, tip * 12) : 1.7) + bead) * weight);
+      (u <= 0.5 ? gold : cool).dot(x / grain, y / grain, ((now < meet ? 0.8 + Math.min(1, tip * 12) : 1.7) + bead) * thick);
     }
   }
+  ctx.save();
+  ctx.scale(grain, grain);
   cool.draw(ctx, shades);
   gold.draw(ctx, PB_MEGA_GOLD);
+  ctx.restore();
 }
 
 /** A stone's flare: a cross of light `size` long about (x, y), over a soft bloom. */
@@ -458,6 +487,13 @@ function pbDrawMeteorLights(ctx, at, reach, t, alpha) {
 const pbMegaName = (f) => f.name[0] + f.name.slice(1).toLowerCase();
 const pbMegaFaceFoe = (f) => f.opp && f.face(Math.atan2(f.opp.y - f.y, f.opp.x - f.x));
 
+/** Draws f's sprite again, over the dark: draw(its frame), leaning as it does in the air (patch 31), so that it lies right on the first. */
+function pbMegaSprite(ctx, f, spriteNow, draw) {
+  pbLeanInto(f, ctx);
+  draw(spriteNow(f));
+  pbLeanOut(f, ctx);
+}
+
 /** The battle stops for f, which is about to take this form. */
 function pbMegaBegin(b, team, f, form) {
   b.cinematic = true;
@@ -581,10 +617,12 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
     now = 0; // ticks into the part
 
   pbMegaBegin(b, team, f, form);
-  callOut(b, team, `${name}, Mega Evolve!`, 'mega', f);
-  tr.anim = 'throw';
-  tr.t = 10;
-  b.sfx('mega_xy_chime', 1, tr.x);
+  if (!look.meteors) {
+    callOut(b, team, `${name}, Mega Evolve!`, 'mega', f);
+    tr.anim = 'throw';
+    tr.t = 10;
+  }
+  b.sfx('mega_xy_chime', 1, look.meteors ? f.x : tr.x);
 
   const show = b.visual({
     layer: 'top', // over the dimmed arena, so the light is bright
@@ -598,7 +636,8 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
         const falling = part === 'answer' ? now / answer : part === 'link' ? 1 : 1 - now / 40;
         pbDrawMeteorLights(ctx, at, f.bodyH * 0.6 + 60, t, falling);
       }
-      if (part === 'answer') {
+      if (look.meteors && (part === 'answer' || part === 'link')) drawRisen(ctx, at, t);
+      else if (part === 'answer') {
         pbDrawMegaFlare(ctx, key.x, key.y, 22 * pbMegaEase(now / 22) * flicker, PB_MEGA_GOLD, glow);
         pbDrawMegaFlare(ctx, at.x, at.y, stoneSize * pbMegaEase((now - 16) / 18) * flicker, look.stone, glow);
       } else if (part === 'link') {
@@ -628,6 +667,20 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
       }
     },
   });
+  /** Rayquaza as its power breaks out of it: it stands out of the dark, shines from within, and the streams sweep round it. */
+  const drawRisen = (ctx, at, t) => {
+    const shine = part === 'answer' ? now / answer : 1,
+      stream = (isFront) => part === 'link' && pbDrawRayquazaStreams(ctx, at, f.bodyH, Math.max(1, Math.round(f.scale)), now, t, isFront);
+    glow(ctx, at.x, at.y, f.bodyH * 0.8, PB_MEGA_STARLIGHT[2][0], 0.3 * shine);
+    stream(false);
+    if (b.pbIs3DView !== true) {
+      pbMegaSprite(ctx, f, spriteNow, (sprite) => {
+        drawSprite(ctx, sprite);
+        drawSprite(ctx, sprite, PB_MEGA_STARLIGHT[3][0], 1, shine * (0.22 + 0.12 * Math.sin(t * 0.25)));
+      });
+    }
+    stream(true);
+  };
   /** The body of light: rays, the strands wound round it, a coloured rim that fits its shape, and the white of it. */
   const drawBody = (ctx, at, t) => {
     const lit = part === 'light' ? Math.min(1, now / 24) : Math.max(0, 1 - now / 20),
@@ -653,14 +706,15 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
     coil(false);
     if (lit > 0.02 && b.pbIs3DView !== true) {
       // (a 3D model turns white by itself; 2.5D's flat cards are the sprites)
-      const sprite = spriteNow(f),
-        out = 1.6 + 0.5 * Math.sin(t * 0.25);
-      for (let i = 0; i < 14; i++) {
-        const angle = (i / 14) * Math.PI * 2 + t * 0.06;
-        drawSprite(ctx, sprite, look.rim[i % 7], 1, lit, { dx: Math.cos(angle) * out, dy: Math.sin(angle) * out });
-      }
-      drawSprite(ctx, sprite); // itself, over the rim, and the white of it over that
-      drawSprite(ctx, sprite, [255, 253, 244], 1, f.megaGlow);
+      const out = 1.6 + 0.5 * Math.sin(t * 0.25);
+      pbMegaSprite(ctx, f, spriteNow, (sprite) => {
+        for (let i = 0; i < 14; i++) {
+          const angle = (i / 14) * Math.PI * 2 + t * 0.06;
+          drawSprite(ctx, sprite, look.rim[i % 7], 1, lit, { dx: Math.cos(angle) * out, dy: Math.sin(angle) * out });
+        }
+        drawSprite(ctx, sprite); // itself, over the rim, and the white of it over that
+        drawSprite(ctx, sprite, [255, 253, 244], 1, f.megaGlow);
+      });
     }
     coil(true);
   };
@@ -695,16 +749,19 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
   for (now = 0; now < answer; now++) {
     b.dimT = 0.62 * (now / answer);
     if (now === 16) b.sfx('twinkle', 0.8, f.x, 1.1);
+    // (one long roar at the sky, until it is all light)
+    if (now === 16 && look.meteors && f.sp.anims.Roar) f.play('Roar', { speed: f.sp.anims.Roar.total / (answer - now + link) });
     yield;
   }
   part = 'link';
   b.sfx('mega_xy_charge', 1.1, f.x);
+  if (look.meteors) b.sfx('roar', 1, f.x, 0.9);
   for (now = 0; now < link; now++) {
     b.dimT = 0.62;
     if (now === PB_MEGA_LINK.meet) {
       b.flash([255, 240, 190], 0.3, 8);
       b.shakeAdd(0.25);
-      b.sfx('twinkle', 1, (tr.x + f.x) / 2, 0.8);
+      b.sfx('twinkle', 1, look.meteors ? f.x : (tr.x + f.x) / 2, 0.8);
     }
     if (now > PB_MEGA_LINK.pull) gather(1);
     yield;

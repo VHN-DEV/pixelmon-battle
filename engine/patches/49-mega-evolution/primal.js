@@ -340,9 +340,10 @@ function* pbPrimalReversion(b, team, f, form, { glow, callOut, settle, drawSprit
     const sign = (alpha) => pbDrawMegaSymbol(ctx, at.x, at.y - f.bodyH * 0.3, r * (0.7 + 0.5 * pbMegaEase(now / 14)), alpha, look.sign);
     sign(0.95 * shown);
     if (b.pbIs3DView !== true) {
-      const sprite = spriteNow(f);
-      drawSprite(ctx, sprite);
-      if (f.megaGlow > 0) drawSprite(ctx, sprite, [255, 255, 255], 1, f.megaGlow);
+      pbMegaSprite(ctx, f, spriteNow, (sprite) => {
+        drawSprite(ctx, sprite);
+        if (f.megaGlow > 0) drawSprite(ctx, sprite, [255, 255, 255], 1, f.megaGlow);
+      });
     }
     sign(0.8 * (1 - pbMegaPart(now, 14, 34)));
     pbDrawPrimalFlames(ctx, f.x, f.y - f.z + f.bodyH * 0.2, wide * 0.8, f.bodyH * 0.12, t + 30, look.flames, out);

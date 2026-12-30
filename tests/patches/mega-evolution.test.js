@@ -1,6 +1,6 @@
 // Mega Evolution as in the anime (engine/patches/49-mega-evolution/prelude.js): the strands of light tie the two stones together
 // whatever lies between them, and the sequence takes as long as the engine's, changes the form once, in the light, and gives the
-// battle back as it was. Primal Reversion (primal.js) does the same in its gem.
+// battle back as it was. Rayquaza does it by itself, without its trainer (rayquaza.js); Primal Reversion (primal.js) does the same in its gem.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -12,6 +12,7 @@ const source = [
   '09-water-moves/prelude.js',
   '33-fire-blast/prelude.js',
   '49-mega-evolution/prelude.js',
+  '49-mega-evolution/rayquaza.js',
   '49-mega-evolution/primal.js',
 ]
   .map((file) => fs.readFileSync(path.join(patches, file), 'utf8'))
@@ -23,13 +24,15 @@ const {
   pbPrimalReversion,
   pbMegaGrowth,
   pbLightSheet,
+  pbDrawMegaLink,
+  PB_MEGA_BLUE,
   PB_MEGA_STRANDS,
   PB_MEGA_TICKS,
   PB_PRIMAL_TICKS,
   PB_PRIMAL_FACETS,
 } = new Function(
   'PB_TRAINER_SCALE',
-  `${source}; return { pbMegaStrand, pbMegaStrandPoints, pbMegaEvolution, pbPrimalReversion, pbMegaGrowth, pbLightSheet,
+  `${source}; return { pbMegaStrand, pbMegaStrandPoints, pbMegaEvolution, pbPrimalReversion, pbMegaGrowth, pbLightSheet, pbDrawMegaLink, PB_MEGA_BLUE,
     PB_MEGA_STRANDS, PB_MEGA_TICKS, PB_PRIMAL_TICKS, PB_PRIMAL_FACETS };`,
 )(1.36);
 const { answer, link, light, reveal, shape } = PB_MEGA_TICKS;
@@ -57,6 +60,16 @@ test('every strand runs from the Key Stone to the Mega Stone without a break', (
             `strand ${i} breaks at ${n}`,
           );
       }
+});
+
+test('strands right across the arena are drawn in no more pieces than short ones: they made the game stutter', () => {
+  const pieces = (distance) => {
+    let count = 0;
+    const ctx = { save() {}, restore() {}, scale() {}, beginPath() {}, fill() {}, rect: () => void count++ };
+    pbDrawMegaLink(ctx, { x: 0, y: 0 }, { x: distance * 0.3, y: distance * 0.95 }, 60, 60, 1, PB_MEGA_BLUE);
+    return count;
+  };
+  assert.ok(pieces(1300) < 1.5 * pieces(400), `${pieces(1300)}, near by ${pieces(400)}`);
 });
 
 test('the new form grows into its own height, whichever form is taller', () => {
@@ -94,16 +107,17 @@ test('the facets of the gem lie side by side: no gap, no overlap', () => {
     for (let x = -50; x <= 50; x++) if (Math.hypot(x, y) < size * 0.85) assert.ok(all.has(`${x},${y}`), `a hole at ${x},${y}`);
 });
 
-for (const { name, form, sequence, ticks: expected, changeAt, title, line } of [
-  {
-    name: 'RAYQUAZA',
-    form: { name: 'RAYQUAZA (MEGA)' },
+for (const { name, form, sequence, ticks: expected, changeAt, title, line, byItself } of [
+  ...['LUCARIO', 'RAYQUAZA'].map((name) => ({
+    name,
+    form: { name: `${name} (MEGA)` },
     sequence: pbMegaEvolution,
     ticks: answer + link + light + reveal,
     changeAt: answer + link + shape,
-    title: 'MEGA RAYQUAZA!',
-    line: 'RAYQUAZA MEGA EVOLVED!',
-  },
+    title: `MEGA ${name}!`,
+    line: `${name} MEGA EVOLVED!`,
+    byItself: name === 'RAYQUAZA',
+  })),
   ...['KYOGRE', 'GROUDON'].map((name) => ({
     name,
     form: { name: `PRIMAL ${name}` },
@@ -175,12 +189,13 @@ for (const { name, form, sequence, ticks: expected, changeAt, title, line } of [
       ticks++;
       assert.ok(b.cinematic && f.megaing, 'the battle goes on meanwhile');
       assert.strictEqual(b.pbMegaShot.f, f, 'the camera is elsewhere');
+      if (byItself) assert.strictEqual(tr.anim, 'idle', 'its trainer raises no Key Stone');
       if (changedAt === null && f.spec === form) changedAt = ticks - 1;
     }
     assert.strictEqual(ticks, expected);
     assert.strictEqual(ticks, 335, "not as long as the engine's own");
     assert.strictEqual(changedAt, changeAt);
-    assert.deepStrictEqual(calls, ['call', 'evolve', 'settle']);
+    assert.deepStrictEqual(calls, [...(byItself ? [] : ['call']), 'evolve', 'settle']);
     assert.deepStrictEqual(texts, [title, line]);
     assert.deepStrictEqual([b.cinematic, f.megaing, f.megaGlow, f.alpha, f.sx, f.sy, tr.anim], [false, false, 0, 1, 1, 1, 'idle']);
     assert.strictEqual(b.pbMegaShot, null, 'the camera stays on it');
