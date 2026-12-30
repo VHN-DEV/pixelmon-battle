@@ -11,7 +11,7 @@
 //   Kyogre            it lies in a pool of the sea, water whirls round it in ropes and rain falls about it; more of it round Primal Kyogre
 //   Groudon           shafts of harsh sunlight on it, embers; Primal Groudon's markings burn and smoke, the ground melts where it walks
 //   Rayquaza          the winds of the upper air wind along its body from head to tail, with star dust; more of them round Mega Rayquaza
-//   Ho-Oh             golden light round it and golden glitter, a rainbow trails behind it
+//   Ho-Oh             golden light before the bow of a rainbow, golden glitter; in flight a rainbow along its way instead (rainbow.js)
 //   Dialga            the dial of a clock behind it, whose hands run back in a move, and glitter gathers to it; darkness burns off Primal Dialga
 //   Palkia            space tears open round it, the void and its stars in the rents, and closes again
 //   Giratina          shadows pour from the claws of its wings, a way into its world whirls under it; shadows whirl round its Origin Forme

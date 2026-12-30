@@ -13,8 +13,6 @@ const PB_AURA_SHADOW = pbAuraShades([[[14, 6, 28], 0.4], [[40, 14, 74], 0.65], [
 const PB_AURA_VOLCANO = pbAuraShades([[[96, 88, 94], 0.24], [[136, 128, 134], 0.28], [[180, 172, 176], 0.32], [[190, 84, 58], 0.45], [[232, 84, 22], 0.7], [[255, 150, 40], 0.95], [[255, 224, 130], 1]], [-0.3, -0.05, 0.2, 0.48, 0.62, 0.78, 0.95]); // prettier-ignore
 /** Suicune's aurora, from its tips to the mane. */
 const PB_AURA_NORTHERN = pbAuraShades([[[110, 255, 190], 0.16], [[90, 240, 230], 0.2], [[100, 190, 255], 0.24], [[130, 140, 255], 0.28], [[180, 110, 255], 0.32], [[236, 150, 255], 0.36]]); // prettier-ignore
-/** Ho-Oh's rainbow, violet outside: not one colour over the other, they would turn muddy, and each band as wide as the next. */
-const PB_AURA_RAINBOW = [[150, 70, 255, 110, -0.08], [50, 120, 255, 150, 0.18], [50, 230, 110, 160, 0.4], [255, 240, 60, 170, 0.6], [255, 156, 30, 170, 0.77], [255, 70, 60, 160, 0.9]]; // prettier-ignore
 
 /** What comes off them (the engine's fx stops: [age, [r, g, b], alpha]). */
 const PB_AURA_EMBERS = [
@@ -180,15 +178,17 @@ const PB_SUICUNE_POWER = {
   },
 };
 const PB_HOOH_POWER = {
-  reach: 0, // the rainbow only trails it, and is not all round it
-  behind(ctx, f, now, shown, glow) {
-    pbAuraLight(ctx, f, shown.power, glow, [255, 206, 84], 0.4);
-    pbDrawAuraStream(ctx, f, now, shown, PB_AURA_RAINBOW, {
-      ...{ up: 0.5, length: [12, 32], hot: [1, 1], pace: 0.4, sway: 3, rough: 0.35 },
-      seen: [0, 0.75], // faint at rest, plain in flight
-    });
+  reach: 0, // (light, not warmth)
+  behind(ctx, f, now, { power }, glow) {
+    power.reach = f.bodyH * PB_RAINBOW.trail.long; // (its card in 2.5D is as wide)
+    pbDrawRainbowTrail(ctx, f, power);
+    pbDrawRainbowHalo(ctx, f, power);
+    pbAuraLight(ctx, f, power, glow, [255, 206, 84], 0.4);
   },
-  sheds: (f, now, shown) => pbAuraSheds(f, now, shown, 4, (at, u) => ({ ...pbCrystal(shown.power, at, u), stops: PB_AURA_GOLD })),
+  sheds(f, now, shown) {
+    pbRainbowStep(f, shown.power);
+    pbAuraSheds(f, now, shown, 4, (at, u) => ({ ...pbCrystal(shown.power, at, u), stops: PB_AURA_GOLD }));
+  },
 };
 const PB_MOLTRES_POWER = pbFlameLook(PB_MOLTRES_FLAMES, { shades: PB_AURA_FIRE, embers: PB_AURA_EMBERS, light: PB_FIRE_GLOW });
 

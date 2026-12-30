@@ -9,7 +9,7 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbHeightPx = (metres) => (36 * metres) / 1.7, pbDrawnMetres = () => 4, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, pbLmDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbHeightPx = (metres) => (36 * metres) / 1.7, pbDrawnMetres = () => 4, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/drawing.js')}
@@ -22,7 +22,8 @@ const patch = new Function(
   ${read('92-legends-aura/paldea.js')}
   ${read('92-legends-aura/mythical.js')}
   ${read('92-legends-aura/unova.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/rainbow.js')}
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -197,23 +198,37 @@ test("Raikou's bolts leap from the thundercloud, also to where there is none", (
   assert.ok(bolts.some((bolt) => bolt.at(-1)[1] > 27));
 });
 
-test("Ho-Oh's rainbow only trails it: red next to it, violet at the end, each band as wide as the next", () => {
-  const { pad } = patch.SIZES,
-    frame = patch.starts(frameWith([10, 10, 20, 10], [215, 63, 0]), 40, 60, undefined, 0),
-    flow = { x: 0, y: 1 },
-    warm = patch.warmth(frame, flow, 28, new Float32Array(frame.w * frame.h)),
-    px = new Uint8ClampedArray(frame.w * frame.h * 4);
-  patch.paint(px, frame, warm, flow, 0, 1, 0, patch.RAINBOW, Infinity, 0);
-  const column = Array.from({ length: frame.h }, (_, y) =>
-    patch.RAINBOW.findIndex(([r, g, b]) => [r, g, b].every((c, i) => c === px[(y * frame.w + pad + 20) * 4 + i])),
-  );
-  const below = column.slice(pad + 20).filter((band) => band >= 0);
-  assert.deepStrictEqual([...new Set(below)], [5, 4, 3, 2, 1, 0]);
-  for (const band of [1, 2, 3, 4]) assert.ok(Math.abs(below.filter((b) => b === band).length - 3.5) <= 1, `band ${band}`);
-  assert.ok(
-    column.slice(0, pad + 10).every((band) => band < 0),
-    'none before it',
-  );
+test("Ho-Oh's rainbow lies along the way it flew: none while it hangs still, red on its upper side whichever way it goes", (t) => {
+  const bands = [],
+    small = { setTransform() {}, beginPath: () => bands.push([]), lineTo: (x, y) => bands.at(-1).push([x, y]), fill() {}, createRadialGradient: () => ({ addColorStop() {} }) }; // prettier-ignore
+  globalThis.document = { createElement: () => ({ getContext: () => small }) };
+  t.after(() => delete globalThis.document);
+  const flown = (vx) => {
+    const f = { x: 0, y: 200, z: 50, bodyH: 100 },
+      power = {};
+    for (let tick = 0; tick < 100; tick++, f.x += vx) patch.rainbowStep(f, power);
+    bands.length = 0;
+    patch.rainbowTrail({ save() {}, restore() {}, drawImage() {} }, f, power);
+    return { f, power, way: patch.rainbowWay(f, power.path) };
+  };
+  const still = flown(0);
+  assert.strictEqual(patch.rainbowSeen(still.f, still.way), 0);
+  assert.strictEqual(bands.length, 0);
+  for (const vx of [4, -4]) {
+    const { f, power, way } = flown(vx);
+    assert.strictEqual(patch.rainbowSeen(f, way), 1);
+    assert.ok(way.at(-1).far <= patch.RAINBOW.trail.long * f.bodyH);
+    assert.ok(
+      way.every(({ x }) => Math.sign(vx) * (f.x - x) > 0),
+      'behind it',
+    );
+    const heights = bands.map((band) => mean(band, 1));
+    assert.strictEqual(heights.length, patch.RAINBOW.colours.length);
+    assert.ok(heights.every((y, n) => !n || y > heights[n - 1]), 'red, the first, is the highest'); // prettier-ignore
+    f.x += 500; // (put somewhere else, as by a blink)
+    patch.rainbowStep(f, power);
+    assert.strictEqual(power.path.length, 1);
+  }
 });
 
 const drawingOn = () => Object.fromEntries(['save', 'restore', 'translate', 'rotate', 'scale'].map((name) => [name, () => {}]));
