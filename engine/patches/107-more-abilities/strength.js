@@ -16,6 +16,7 @@ function pbAbStrength(b, user, foe, move, eff) {
   // who strikes, and its partner
   if (own === 'Neuroforce' && eff > 1) k *= 1.25;
   if (own === 'Punk Rock' && isSound(move)) k *= 1.3;
+  if (own === 'Fire Mane' && move.type === 'fire') k *= 1.5;
   if (own === 'Rivalry' && user.types.some((type) => foe.types.includes(type))) k *= 1.25;
   if (own === 'Stakeout' && pbAbHasSwitchedIn(b, user, foe)) k *= 2;
   if (own === 'Hadron Engine' && !isPhysical && terrainAt(b, user.x, user.y) === 'electric') k *= 4 / 3;
@@ -28,6 +29,7 @@ function pbAbStrength(b, user, foe, move, eff) {
 
   // who is struck, and its partner
   if (guard === 'Punk Rock' && isSound(move)) k *= 0.5;
+  if (guard === 'Aura Guard' && pbAbEngine.isContact(move)) k *= 0.5;
   if (guard === 'Tera Shell' && eff >= 1 && foe.hp >= foe.maxHp) {
     k *= 0.5 / eff;
     b[`eff_${user.side}:${move.name}:${user.lastUsed[move.name]}`] = true; // (nor is it told to be super effective)
@@ -83,6 +85,16 @@ function pbAbSharpEye(b, move, user, foe) {
   };
   return () => {
     dice.chance = chance;
+  };
+}
+
+/** Mega Sol: round each step of its holder's moves, and each of their blows, the sun shines for them alone. @returns {?() => void} ends it */
+function pbAbOwnSun(b, move, user) {
+  if (!b.rk || pbAbOf(user) !== 'Mega Sol') return null;
+  const { weather } = b.rk, own = { kind: 'sun', until: b.tick + 1, at: b.tick }; // prettier-ignore
+  b.rk.weather = own;
+  return () => {
+    if (b.rk.weather === own) b.rk.weather = weather; // (or its move has brought another)
   };
 }
 

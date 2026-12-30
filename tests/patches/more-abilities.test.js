@@ -217,6 +217,13 @@ async function tryAbilities() {
   is('Neuroforce', 'neutral', strength('Neuroforce', 'mine', {}), 1);
   is('Punk Rock', 'its sound', strength('Punk Rock', 'mine', SOUND), 1.3);
   is('Punk Rock', "others' sound", strength('Punk Rock', 'theirs', SOUND), 0.5);
+  is('Dragonize', 'a Normal move', strength('Dragonize', 'mine', { type: 'normal' }), 1.2);
+  is('Fire Mane', 'fire', strength('Fire Mane', 'mine', { type: 'fire' }), 1.5);
+  is('Aura Guard', 'a blow on it', strength('Aura Guard', 'theirs', {}), 0.5);
+  is('Aura Guard', 'a beam on it', strength('Aura Guard', 'theirs', { cat: 'spec', projectile: true }), 1);
+  is('Mega Sol', 'its fire', strength('Mega Sol', 'mine', { type: 'fire' }), 1.5);
+  is('Mega Sol', "the foe's fire", strength('Mega Sol', 'theirs', { type: 'fire' }), 1);
+  is('Mega Sol', 'its fire in the rain', strength('Mega Sol', 'mine', { type: 'fire' }, { before: ({ weather }) => weather('rain') }), 3);
   is('Stakeout', 'a foe that was there', strength('Stakeout', 'mine', {}), 1);
   is('Stakeout', 'one just in', strength('Stakeout', 'mine', {}, { before: ({ b, foe }) => (foe.rkInAt = b.tick) }), 2);
   is('Merciless', 'a poisoned foe', strength('Merciless', 'mine', {}, { before: ({ foe }) => (foe.status = 'psn') }), 1.5);
@@ -437,6 +444,14 @@ async function tryAbilities() {
       is('Anger Shell', when, ['atk', 'spa', 'spe', 'def', 'spd'].map((stat) => foe.stages?.[stat] || 0).join(), [change, change, change, -change, -change].join()); // prettier-ignore
     }
     is('Cotton Down', "the striker's Speed", stage('Cotton Down', {}, 'spe', 'a'), -1);
+    const spicy = fight({ theirs: 'Spicy Spray' });
+    spicy.strike(spicy.a, spicy.foe, { cat: 'spec' });
+    is('Spicy Spray', 'the striker', spicy.a.status, 'brn');
+    const cleared = fight();
+    cleared.weather('rain');
+    give(cleared.a, 'Teraform Zero');
+    cleared.step(2);
+    is('Teraform Zero', 'the rain', cleared.b.rk.weather?.until > cleared.b.tick, false);
     const seeds = fight({ theirs: 'Seed Sower' });
     seeds.strike(seeds.a, seeds.foe);
     is('Seed Sower', 'terrain', seeds.b.rkTerrains?.[0]?.kind, 'grassy');

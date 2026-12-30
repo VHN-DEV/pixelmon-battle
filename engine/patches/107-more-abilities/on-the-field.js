@@ -56,6 +56,11 @@ function pbAbComesOut(b, f, ability) {
     }
   }
   if (ability === 'Receiver') pbAbReceives(b, f);
+  if (ability === 'Teraform Zero' && (pbAbEngine.weatherOf(b) || b.rkTerrains?.length)) {
+    for (const one of [b.rk.weather, b.weather14, ...(b.rkTerrains || [])]) if (one) one.until = b.tick;
+    pbAbSay(b, f, ability, '#c8f0ff');
+    tell(b, f, 'WEATHER AND TERRAIN ARE GONE!', '#c8f0ff');
+  }
   if (ability === 'Ball Fetch') {
     const seat = pbAbEngine.seatOf(b, f);
     if (seat) seat.lastSwitch -= pbAbEngine.SWITCH_WAIT / 2;

@@ -43,7 +43,9 @@ module.exports = [
   { find: '||s.types.includes("ghost")||t&&nr5(s)?!1:', replace: '||s.types.includes("ghost")||Ko(s)==="Run Away"||t&&nr5(s)?!1:' },
   { find: '||Ko(n)==="Arena Trap"&&', replace: '||Ko(n)==="Magnet Pull"&&s.types.includes("steel")||Ko(n)==="Arena Trap"&&' },
 
-  // strength.js: b.hit (a: who strikes, e: who is struck, s: the move, r: its type, f: how effective that is)
+  // strength.js: the type a Normal move becomes
+  { find: 'tc0={Pixilate:"fairy",', replace: 'tc0={Dragonize:"dragon",Pixilate:"fairy",' },
+  // b.hit (a: who strikes, e: who is struck, s: the move, r: its type, f: how effective that is)
   { find: '*xRt(this,a,e,{...s,type:r},f),', replace: '*xRt(this,a,e,{...s,type:r},f)*pbAbStrength(this,a,e,{...s,type:r},f),' },
   { find: 'i=Ko(a)==="Scrappy"&&', replace: 'i=["Scrappy","Mind\'s Eye"].includes(Ko(a))&&' },
   { find: 'if(Ko(e)==="Scrappy"&&', replace: 'if(["Scrappy","Mind\'s Eye"].includes(Ko(e))&&' },

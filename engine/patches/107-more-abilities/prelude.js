@@ -1,6 +1,7 @@
 // Engine patch 107-more-abilities: the abilities that Pokémon have on their cards and that did nothing in battle. The engine runs an
-// ability only when its own list (jja) names it, and 83 were missing from it. Those run here as they do in the games, in this battle's own
-// time: a turn is 3.6 s, as for the engine's weather. What each does is told in src/shared/abilities.js.
+// ability only when its own list (jja) names it, and 83 were missing from it; six more came with the Megas of Legends: Z-A and with
+// Terapagos's Stellar Form. Those run here as they do in the games, in this battle's own time: a turn is 3.6 s, as for the engine's
+// weather. What each does is told in src/shared/abilities.js.
 //
 // The files, by when an ability acts:
 //   guards.js        keeps something off its holder: a status, a stat drop, a move, a blow, the weather, being held in battle
@@ -23,6 +24,7 @@ const PB_ABILITIES = new Set([
   ...['Psychic Surge', 'Grassy Surge', 'Misty Surge', 'Hadron Engine', 'Supersweet Syrup', 'Curious Medicine', 'Hospitality', 'Receiver', 'Forewarn', 'Shed Skin', 'Hydration', 'Healer', 'Bad Dreams', 'Ice Body', 'Honey Gather', 'Ball Fetch'],
   ...['Frisk', 'Unnerve', 'Pickup', 'Gluttony', 'Ripen', 'Cheek Pouch', 'Cud Chew', 'Sticky Hold', 'Magician'],
   ...['Aftermath', 'Innards Out', 'Anger Shell', 'Water Compaction', 'Cotton Down', 'Seed Sower', 'Wind Power', 'Lingering Aroma', 'Wandering Spirit', 'Liquid Ooze', 'Corrosion', 'Poison Puppeteer', 'As One'],
+  ...['Dragonize', 'Fire Mane', 'Aura Guard', 'Spicy Spray', 'Mega Sol', 'Teraform Zero'],
 ]); // prettier-ignore
 
 /** One of the games' turns, in ticks (3.6 s): the engine's weather lasts five of them. */
@@ -77,9 +79,11 @@ function pbAbInstall(engine) {
         return hit.call(this, user, foe, move, o);
       if (pbAbTurnsAside(this, user, foe, move, o)) return undefined;
       this.pbAbHitting = (this.pbAbHitting || 0) + 1;
+      const endSun = pbAbOwnSun(this, move, user);
       try {
         return hit.call(this, user, foe, move, pbAbAims(user, foe, o));
       } finally {
+        endSun?.();
         this.pbAbHitting--;
       }
     },
@@ -96,5 +100,5 @@ function pbAbInstall(engine) {
       return text.call(this, x, y, words, ...rest);
     },
   });
-  engine.aroundSteps.push(pbAbSharpEye, pbAbOoze, pbAbSlowSpores);
+  engine.aroundSteps.push(pbAbSharpEye, pbAbOoze, pbAbSlowSpores, pbAbOwnSun);
 }

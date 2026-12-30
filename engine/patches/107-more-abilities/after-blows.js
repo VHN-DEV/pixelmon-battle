@@ -24,6 +24,9 @@ function pbAbAfterBlow(b, user, foe, move, o, dealt) {
     }
     if (own === 'Magician' && b.rkItems) pbAbSteals(b, user, foe, move);
   }
+  if (ability === 'Spicy Spray' && !user.fainted && isFirst(foe, 'spice', user, move)) {
+    pbAbActing(b, foe, () => b.applyStatus(b, user, 'brn') && pbAbSay(b, foe, ability, '#ff9a5a'));
+  }
   if (ability === 'Cotton Down' && isFirst(foe, 'cotton', user, move)) {
     pbAbSay(b, foe, ability, '#f0f0ff');
     pbAbActing(b, foe, () => pbAbOut(b).forEach((other) => other !== foe && b.changeStage(other, 'spe', -1)));
