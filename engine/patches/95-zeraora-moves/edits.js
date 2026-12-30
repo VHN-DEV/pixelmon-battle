@@ -9,4 +9,7 @@ module.exports = [
   },
   // ... and it sounds as any blow of lightning
   { find: 'S==="elec"?(this.sfx("zap"', replace: 'S==="elec"||S==="blueelec"?(this.sfx("zap"' },
+  // the ground its Electric Terrain leaves (blue-ink.js): the colour on it, and the bolts that run over it
+  { find: 'y=ci5[d.kind]', replace: 'y=pbZeIsZone(d)?PB_ZE_ZONE:ci5[d.kind]' },
+  { find: 't(n,{x:l.x,y:l.y,at:l.born,until:l.until})', replace: 't(pbZeIsZone(l)?pbZeBlueInk(n):n,{x:l.x,y:l.y,at:l.born,until:l.until})' },
 ];

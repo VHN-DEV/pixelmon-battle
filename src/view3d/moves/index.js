@@ -80,7 +80,7 @@ class Moves3D {
   /** Runs one of a use's hooks in the space its move is played in (its user's size: MoveSpace); what it throws is logged. */
   hook(use, name, ...args) {
     try {
-      this.space.run(use.space, () => use.def[name]?.(use, this.K, ...args));
+      this.space.run(use.space, () => use.def[name]?.(use, this.K, ...args), use.move.pbTint);
     } catch (error) {
       this.warn(use.name, error);
     }
