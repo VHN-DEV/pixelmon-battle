@@ -83,8 +83,6 @@ const PB_SUICUNE_MANE = [
   ...['136,68,130', '162,93,162', '185,121,180'],
 ];
 const PB_SHADOW_LUGIA_BODY = ['86,84,135', '53,51,89'];
-/** What glows on Primal Groudon: its markings, and the fire in its open jaws. */
-const PB_PRIMAL_GROUDON_LAVA = ['254,249,187', '255,127,39'];
 
 const PB_AURA = {
   /** How strong it is at rest, how much fast flight adds, and in a move; it rises and falls so much a tick. */

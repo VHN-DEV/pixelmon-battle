@@ -170,23 +170,6 @@ function pbDrawAuraSun(ctx, f, { k }, rgb) {
   ctx.restore();
 }
 
-/** Molten ground, `r` wide, that cools as `u` goes from 0 to 1: from its rim to its middle, a dark crust on it last. */
-function pbDrawAuraMelt(ctx, x, y, r, u) {
-  const CELL = 3,
-    [w, h] = [r / CELL, (r * 0.46) / CELL],
-    px = pbWaterPixels();
-  for (let dy = -Math.ceil(h); dy <= h; dy++)
-    for (let dx = -Math.ceil(w); dx <= w; dx++) {
-      const heat = 1 - Math.hypot(dx / w, dy / h) + 0.4 * (pbLmNoise(dx * 5.1 + dy * 17.3 + x) - 0.5) - 0.7 * u;
-      if (heat > -0.4 * u) px.add(heat > 0.55 ? 'white' : heat > 0.3 ? 'gold' : heat > 0.08 ? 'red' : 'crust', dx, dy);
-    }
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.scale(CELL, CELL);
-  px.draw(ctx, { crust: [[38, 14, 12], 0.75], red: [[204, 52, 12], 0.9], gold: [[255, 146, 32], 0.95], white: [[255, 236, 150], 1] }, Math.min(1, 3 - 3 * u)); // prettier-ignore
-  ctx.restore();
-}
-
 /** The cells pbDrawAuraGround draws are so large, px of the arena, unless a look has its own: round a small Pokémon they are finer. */
 const PB_AURA_CELL = 4;
 

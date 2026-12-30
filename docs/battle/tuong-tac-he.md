@@ -146,6 +146,12 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 
 **Đã xong 13 bước.** Các đề xuất ở mục 5 đã làm hết.
 
+**Dung nham của Groudon. Xong ngày 30/12/2026** (`engine/patches/92-legends-aura/lava.js`). Trong Mega Evolution Special III, Groudon nguyên thủy đi tới đâu để lại đường dung nham sôi tới đó.
+
+- Groudon đứng trong dung nham; khi đi, từng dòng tràn ra trước theo hướng nó đi. Nền nó đi qua nóng chảy, rồi vỏ đen khép dần, khe nứt sáng lâu nhất, nguội hẳn sau 5,5 giây (dạng nguyên thủy 9 giây và rộng hơn).
+- Băng tan, vũng nước bốc hơi, tường băng chảy. Trên sân nước, nền đá nó tạo ra cũng phủ dung nham.
+- Không gây sát thương, không làm ai chậm lại. Cỏ, cây và rơm không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
+
 ## 5. Đề xuất thêm
 
 Chưa có đề xuất mới.

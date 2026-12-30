@@ -230,28 +230,26 @@ const pbSeaLook = (water, rains, light) => ({
 const PB_KYOGRE_POWER = pbSeaLook(PB_AURA_WATER, 3, [70, 150, 255]);
 const PB_PRIMAL_KYOGRE_POWER = pbSeaLook(PB_AURA_FLOOD, 1, [96, 170, 255]);
 
+/** Groudon does not burn: the sun shines harshly on it, and it stands in lava (lava.js) that sparks. */
+const pbLavaSparks = (every) => (f, now, shown) =>
+  f.z < 3 &&
+  pbAuraSheds(f, now, shown, every, (at, u) => ({
+    ...pbEmber(PB_AURA_EMBERS, shown.power, at, u),
+    ...{ x: f.x + (2 * pbLmNoise(f.b.tick * 3.7) - 1) * f.radius * 1.2, y: f.y + (2 * pbLmNoise(f.b.tick * 5.3) - 1) * f.radius * 0.5 },
+  }));
 const PB_GROUDON_POWER = {
   behind(ctx, f, now, shown, glow) {
     pbAuraLight(ctx, f, shown.power, glow, [255, 170, 60], 0.45);
     pbDrawAuraSun(ctx, f, shown.power, [255, 206, 110]);
   },
-  sheds: (f, now, shown) => pbAuraSheds(f, now, shown, 8, (at, u) => pbEmber(PB_AURA_EMBERS, shown.power, at, u), 'outline'),
+  sheds: pbLavaSparks(8),
 };
 const PB_PRIMAL_GROUDON_POWER = {
-  from: new Set(PB_PRIMAL_GROUDON_LAVA),
   behind(ctx, f, now, shown, glow) {
     pbAuraLight(ctx, f, shown.power, glow, PB_FIRE_GLOW, 0.5);
-    pbDrawAuraStream(ctx, f, now, shown, PB_AURA_VOLCANO, { up: -1, length: [24, 32], hot: [0.35, 1.15], pace: 0.6, sway: 2 });
+    pbDrawAuraSun(ctx, f, shown.power, [255, 170, 84]);
   },
-  sheds(f, now, shown) {
-    const { power } = shown;
-    pbAuraSheds(f, now, shown, 5, (at, u) => pbEmber(PB_AURA_EMBERS, power, at, u), 'outline');
-    // where it walks, the ground melts
-    if (f.z > 2 || f.b.tick % 12 || Math.hypot(power.vx, power.vy) < 0.6 || !pbFloorAt(f.b, f.x, f.y)) return;
-    const [x, y, r] = [f.x + ((f.b.tick / 12) % 2 ? 0.45 : -0.45) * f.radius, f.y + 1, f.radius * 0.55],
-      life = 170;
-    f.b.visual({ layer: 'ground', owner: 'arena', life, draw: (ctx, frame, age) => pbDrawAuraMelt(ctx, x, y, r, age / life) });
-  },
+  sheds: pbLavaSparks(4),
 };
 
 /** The winds along its body; where the artists' own picture of a pose stands in for the live body, round it. */

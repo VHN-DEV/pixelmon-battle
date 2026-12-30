@@ -22,7 +22,7 @@ const patch = new Function(
   ${read('92-legends-aura/paldea.js')}
   ${read('92-legends-aura/mythical.js')}
   ${read('92-legends-aura/unova.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -47,7 +47,6 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0243', baked('0243'), 0.05, 0.5], ['0244', baked('0244'), 0.03, 0.4], ['0244-0002', skin('0244-0002'), 0.03, 0.4]], // prettier-ignore
       ...[['0245', baked('0245'), 0.08, 0.5], ['0245-0002', skin('0245-0002'), 0.08, 0.5]], // prettier-ignore
       ['0249-0001', [...skin('0249-0001'), 'public/baked2/0249-0001s'], 0.3, 0.95],
-      ['0383-0001', [...skin('0383-0001'), 'public/baked2/shiny/0383-0001', ...baked('0383-0001s')], 0.05, 0.6],
       ...['0483', '0483-0001', '0484', '0484-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.04, 0.13]),
       ...['0483-0002', '0483-0003', '0483-0006'].map((dex) => [dex, skin(dex), 0.04, 0.13]),
       ...['0487', '0487-0001', '0487-0002', '0487-0003'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.025, 0.1]),
@@ -271,14 +270,7 @@ test('the winds round Rayquaza keep to its body, whichever way it bends, and hav
   assert.ok(sides[0] > 100 && sides[1] > 100, `${sides} px behind and before it`);
 });
 
-test("Primal Groudon's footprints cool from their rims, and what comes off a giant is as much larger as its pixels are", () => {
-  const ctx = drawingOn(),
-    shareOf = (shades, u) => {
-      patch.melt(ctx, 0, 0, 30, u);
-      return ctx.drawn.filter(([, , , shade]) => shades.includes(shade)).length / ctx.drawn.length;
-    };
-  assert.ok(shareOf(['white', 'gold'], 0) > 0.4 && shareOf(['crust'], 0) < 0.2);
-  assert.ok(shareOf(['white'], 0.95) === 0 && shareOf(['crust'], 0.95) > 0.5);
+test('what comes off a giant is as much larger as its pixels are', () => {
   const sizeOff = (scale) => {
     const added = [],
       f = { scale, side: 0, b: { tick: 0, fx: { add: (particle) => added.push(particle) } } },

@@ -3,6 +3,8 @@
 // looks like before it (pbDrawAuraBefore). Not while it is frozen, sent out or called back. Each find must occur exactly once
 // (engine/build.js).
 module.exports = [
+  // Groudon's lava (lava.js): once a tick, before it moves
+  { find: 'update(){let e=this.b;if(!this.hidden){', replace: 'update(){let e=this.b;pbPourLava(this);if(!this.hidden){' },
   {
     find: 'if(r&&qCa(e,this,this.b.frame),',
     replace: 'if(!r&&o>.95&&pbDrawAuraBehind(e,this,{...io(this),z:h},B),r&&qCa(e,this,this.b.frame),',
