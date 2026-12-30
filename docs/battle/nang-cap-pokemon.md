@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark và Zeraora (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Lucario, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora và Lucario (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Tinkaton, Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -306,6 +306,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Luồng điện quanh người theo patch 92, nhưng bớt cho con nhỏ.** Số tia và độ dài của Zekrom đặt lên Zeraora là che kín thân: chỉ để hai tia ngắn, và tia đánh xuống đất chỉ vẽ phía sau (`aura.js`).
 
 **Tìm mắt bằng tròng mắt, không bằng màu trắng.** Mắt trắng của Zeraora có nhiều sắc trắng khác nhau, lại giống màu răng và tia sáng: lấy điểm trắng có tròng xanh ngay bên cạnh. Khung nhắm mắt hay quay lưng thì ghi toạ độ miệng bằng tay.
+
+**Hàng của sheet Lucario không dùng.** Stand, Crouch, Walk (engine và PMD đã có), các bản vẽ lại trên không của hàng B, khung chụp X-quang và khung sao, khung đóng băng lúc trúng đòn, các hàng lặp lại ở bên phải, Lose, tranh cỡ lớn. Sheet chỉ vẽ thân, không vẽ hiệu ứng, còn engine đã vẽ riêng cho Lucario phần lớn chiêu của nó. Vì vậy không có hình vẽ mới nào: cả 73 chiêu (trừ Sleep Talk) giữ nguyên hiệu ứng, chỉ diễn bằng dáng của sheet.
+
+**Chiêu có hai bản vẽ.** Bảng `S5e` của engine cho Lucario (và Pikachu, Charizard, Snorlax…) hai bản vẽ của vài chiêu, mỗi lần dùng chọn ngẫu nhiên. Đặt `globalThis.RK_ALT_FORCE` là `'old'` hoặc `'new'` để xem từng bản. Trong một bản lại có thể có nhiều cách đánh (`r5`: Close Combat đánh dồn hoặc vật một cái, Bone Rush đánh dồn hoặc nhảy bổ): đổi số hạt giống của trận để gặp đủ. Cách đánh khác nhau mà vào cùng một dáng thì phân biệt bằng nhịp: đòn dồn đổi dáng sau 9 nhịp, nên phần từ nhịp 10 trở đi chỉ cú vật mới tới (`PB_LC_ACTS`).
+
+**Chiêu mà patch 30 diễn theo nhịp thì bảng dáng cũng ghi theo nhịp.** Agility và Follow Me có `opening` ở `30-acted-moves/moves.js`: engine không đổi dáng giữa chừng nữa, nên phần thứ hai của danh sách tới lúc chiêu gần xong mới chạy.
+
+**Quả cầu to thì giữ trước hai lòng bàn tay, đừng để ở hông.** Ở hông chỉ hợp với quả cầu nhỏ (Shadow Ball). Aura Sphere, Flash Cannon, Focus Blast, Water Pulse và Hyper Beam lớn dần tới che cả thân. Chỗ đặt quả cầu tuỳ chiêu: điểm giữa hai tay (`rh`, `lh`) hoặc miệng (`head`), nên khung nào tung chiêu thì cả ba điểm đều đặt ở lòng bàn tay (`paws(…, true)`).
 
 **Vệt mờ của bản shiny phải lệch thân một chút màu.** Vệt trùng đúng màu thân thì bị đo thành thân, và test cỡ báo khung phình ra.
 

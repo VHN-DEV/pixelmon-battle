@@ -716,4 +716,10 @@ module.exports = [
     prelude: ['prelude.js', 'bout.js', 'parries.js'].map((file) => fileOf('96-brawlers', file)),
     edits: require('./96-brawlers/edits'),
   },
+  {
+    name: '97-lucario-moves',
+    summary: "Lucario acts out its moves in the poses of a Smash-style sheet: it gathers a ball between its paws, at its hip or, a large one such as its Aura Sphere, before it, and thrusts it out with both palms, fires its beams from its paws, beckons its foes in Follow Me and Counter; and it has the close combat of that sheet as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('97-lucario-moves', file)),
+    edits: [],
+  },
 ];
