@@ -31,7 +31,7 @@ let pbSpace = 1;
  */
 function pbEffectScale(spec, move) {
   if (!move || move.pbOwnSize || PB_FIELD_WIDE.has(move.name)) return 1;
-  const k = pbBySize(spec, PB_EFFECT_POWER, PB_EFFECT_LEAST, PB_EFFECT_MOST);
+  const k = pbBySize(spec, PB_EFFECT_POWER, move.pbNoSmaller ? 1 : PB_EFFECT_LEAST, PB_EFFECT_MOST);
   return Math.abs(k - 1) < PB_EFFECT_SAME ? 1 : k;
 }
 

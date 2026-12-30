@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const ROOT = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const NAMES =
-  'pbEffectScale, pbScaleFrom, pbInSpace, pbTakeSpaces, pbRunMove, pbActInSpace, pbGravityOf, pbSpaceBall, PB_FIELD_WIDE, PB_EFFECT_LEAST, PB_EFFECT_MOST, spaceNow: () => pbSpace';
+  'pbMarkOwnSizeMoves, pbEffectScale, pbScaleFrom, pbInSpace, pbTakeSpaces, pbRunMove, pbActInSpace, pbGravityOf, pbSpaceBall, PB_FIELD_WIDE, PB_EFFECT_LEAST, PB_EFFECT_MOST, spaceNow: () => pbSpace';
 const engine = vm.runInNewContext(
   [
     '02-mon-size/heights.js',
@@ -23,6 +23,13 @@ const engine = vm.runInNewContext(
 );
 const species = [...JSON.parse(read('public/roster.json')), ...Object.values(JSON.parse(read('public/adventure/species.json')))];
 const specOf = (key) => species.find((mon) => mon.key === key);
+
+/** The holders of our own moves for the legendaries, marked as the engine marks them. */
+function marked() {
+  const table = { pbLegendMoves: { moves: [{ name: 'Eternabeam' }] }, pbLugiaMoves: { moves: [{ name: 'Aeroblast' }] } };
+  engine.pbMarkOwnSizeMoves(table);
+  return table;
+}
 
 /** A battle with what a move measures and calls; made: what reached the arena. */
 function battleOf() {
@@ -76,6 +83,10 @@ test('an effect grows with its user within bounds; field-wide moves and those dr
   assert.equal(engine.pbEffectScale(specOf('wailord'), move), engine.PB_EFFECT_MOST);
   assert.equal(engine.pbEffectScale(specOf('wailord'), { name: 'Surf' }), 1);
   assert.equal(engine.pbEffectScale(specOf('wailord'), { ...move, pbOwnSize: true }), 1);
+  const { pbLegendMoves, pbLugiaMoves } = marked();
+  assert.equal(engine.pbEffectScale(specOf('wailord'), pbLugiaMoves.moves[0]), 1, "Lugia's are drawn at its size");
+  assert.equal(engine.pbEffectScale(specOf('wailord'), pbLegendMoves.moves[0]), engine.pbEffectScale(specOf('wailord'), move));
+  assert.equal(engine.pbEffectScale(specOf('ribombee'), pbLegendMoves.moves[0]), 1, "a small legendary's does not shrink");
 });
 
 test('a shot drawn less far than its foe is grows just enough to get there, and keeps its size from nearer', () => {
