@@ -213,6 +213,6 @@ function pbCutUp(inks, { wide, high, foot }, pieces, edge) {
       for (let x = x0; x <= x1; x++)
         if (isIn(x, y))
           cut[(y - y0) * w + x - x0] = isIn(x - 1, y) && isIn(x + 1, y) && isIn(x, y - 1) && isIn(x, y + 1) ? inks[y * wide + x] : edge;
-    return { canvas: pbToCanvas(cut, w, h), x: (x0 + x1 + 1) / 2 - wide / 2, y: (y0 + y1 + 1) / 2 - foot };
+    return { cut, canvas: pbToCanvas(cut, w, h), x: (x0 + x1 + 1) / 2 - wide / 2, y: (y0 + y1 + 1) / 2 - foot };
   });
 }

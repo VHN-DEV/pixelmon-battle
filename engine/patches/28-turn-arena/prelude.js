@@ -41,14 +41,20 @@ function pbTurnFighter(fighter, upright) {
 
 /** The marks moves left on the old floor (decals: scorches, cracks), drawn turned onto the new one's. */
 function pbTurnMarks(old, next, upright) {
-  old.flush();
   let { g, W, H } = next, across = W / old.H, along = H / old.W;
-  g.save();
-  g.imageSmoothingEnabled = false;
-  upright ? g.setTransform(0, -along, across, 0, 0, H) : g.setTransform(0, along, -across, 0, W, 0);
-  g.drawImage(old.canvas, 0, 0);
-  g.restore();
-  next.img = g.getImageData(0, 0, W, H);
+  let turned = (marks) => {
+    old.g.putImageData(marks, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.save();
+    g.imageSmoothingEnabled = false;
+    upright ? g.setTransform(0, -along, across, 0, 0, H) : g.setTransform(0, along, -across, 0, W, 0);
+    g.drawImage(old.canvas, 0, 0);
+    g.restore();
+    return g.getImageData(0, 0, W, H);
+  };
+  next.pbKept = turned(old.pbKept || old.img);   // (what stays of them: patch 99)
+  next.img = turned(old.img);
+  next.pbFades = old.pbFades;
 }
 
 /**
@@ -84,6 +90,7 @@ function pbTurnArena(battle) {
   if (lumiconf) lumiconf.keepOn = () => {};   // (the old stage's edge; the new one holds them on itself)
   battle.pbLayArena();
   pbTurnMarks(decals, battle.decals, upright);
+  battle.pbLava?.end();
   pbPlaceTrainers(battle);
   let { spots, rocks } = pbThingsOnFloor(battle), turned = (spot) => pbTurnedSpot(spot, { W, H }, battle, upright);
   for (let spot of spots) Object.assign(spot, turned(spot));

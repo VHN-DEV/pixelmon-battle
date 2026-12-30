@@ -722,4 +722,10 @@ module.exports = [
     prelude: ['prelude.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('97-lucario-moves', file)),
     edits: [],
   },
+  {
+    name: '99-lasting-damage',
+    summary: "What moves do to an arena's floor stays until the battle ends: scorch marks, cracks and craters no longer fade, the arenas no longer wipe off their own marks, and broken stone and felled trees lie where they fell; only what dries, melts or shines goes.",
+    prelude: [fileOf('99-lasting-damage', 'prelude.js')],
+    edits: require('./99-lasting-damage/edits'),
+  },
 ];

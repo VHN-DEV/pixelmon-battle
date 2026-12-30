@@ -1,5 +1,5 @@
 // Groudon's lava (engine patch 92-legends-aura, lava.js): it runs ahead of Groudon the way it walks, lies where it has been, closes over
-// with crust from the oldest end and is gone; none on water, none under one in the air, and nobody else has any. It hurts and slows who
+// with crust from the oldest end and is black rock then; none on water, none under one in the air, and nobody else has any. It hurts and slows who
 // stands in it, and the computer keeps out of it.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -35,6 +35,8 @@ function walk(ticks, { dex = '0383', z = 0, floorAt = () => ({}) } = {}) {
     heated: [],
     fireAt: (...at) => b.heated.push(at),
     visual: (visual) => visual,
+    rock: new Set(),
+    decals: { px: (x, y, [r], alpha, lasts) => r < 90 && lasts && b.rock.add(y * 10000 + x) },
   };
   const f = { b, spec: { dex }, x: 200, y: 360, z, radius: 40, ang: 0, mvx: 1.5, mvy: 0, side: 0 };
   while (b.tick < ticks) {
@@ -66,16 +68,18 @@ test('it runs ahead of Groudon the way it walks, and lies where it has been, old
   assert.ok(leftAt(b, f.x) > leftAt(b, f.x - 150) && leftAt(b, f.x - 150) > leftAt(b, f.x - 280) && leftAt(b, f.x - 280) > 0);
 });
 
-test('behind it the ground cools, and once it is gone nothing is left of it', () => {
+test('behind it the ground cools; cold, it is black rock, part of the floor, but where there is no ground any more', () => {
   const { b, f } = walk(700);
   assert.ok(leftAt(b, 200) < 0);
+  const { rock, pbLava: lava } = b,
+    cellOf = (at) => Math.floor(at / 40000) * lava.wide + Math.floor((at % 10000) / 4);
+  assert.ok(rock.size > 5000, `${rock.size} px of rock`);
+  assert.ok(![...rock].some((at) => lava.cold[cellOf(at)] > b.tick), 'hard where it is molten');
   f.fainted = true;
-  for (let i = 0; i < E.PB_LAVA_FROM['0383'].stays + E.PB_LAVA.fades + E.PB_LAVA.tongue.lasts + 6 && b.pbLava; i++) {
-    b.tick++;
-    E.pbPourLava(f);
-    b.pbLava.tick();
-  }
-  assert.strictEqual(b.pbLava, null);
+  b.floorAt = () => null;
+  rock.clear();
+  for (let i = 0; i < 600 && b.pbLava; i++) (b.tick++, E.pbPourLava(f), b.pbLava.tick());
+  assert.ok(!b.pbLava && !rock.size);
 });
 
 test('crust grows over it as it cools, the seams glow longest', () => {

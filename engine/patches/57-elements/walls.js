@@ -403,7 +403,7 @@ function pbPillarPicture(kind, { wide, high, seed }, worn, isHot = false) {
   return canvas;
 }
 
-/** The pieces of a wall that has come down: each pillar in three, tumbling, then lying there until they crumble away. */
+/** The pieces of a wall that has come down: each pillar in three, tumbling, then lying there: ice melts away, stone stays. */
 class PbRubble {
   constructor(wall, ang, speed) {
     const { b, kind } = wall,
@@ -438,8 +438,11 @@ class PbRubble {
       owner: 'arena',
       mv: 'wall',
       life,
-      draw: (ctx, _, age) => this.draw(ctx, kind, 1 - (age - life + 20) / 20),
-      update: () => void this.tick(),
+      draw: (ctx, _, age) => this.draw(ctx, kind, kind === 'ice' ? 1 - (age - life + 20) / 20 : 1),
+      update: (age) => {
+        this.tick();
+        if (age === life - 1 && kind !== 'ice') this.settle(b, kind);
+      },
     });
   }
 
@@ -451,6 +454,17 @@ class PbRubble {
       piece.y += piece.vy;
       piece.z = Math.max(0, piece.z + piece.vz);
       piece.turn += piece.spin;
+    }
+  }
+
+  /** They become part of the floor. */
+  settle(b, kind) {
+    for (const { pillar, from, third, x, y, turn } of this.pieces) {
+      const picture = pbPillarPicture(kind, pillar, 2),
+        high = Math.min(third, picture.height - from);
+      if (high < 1) continue;
+      const { data, width } = pbReadPixels(picture, 0, from, picture.width, high);
+      pbLeaveOnFloor(b, new Uint32Array(data.buffer), width, high, x, y - third / 2, turn);
     }
   }
 

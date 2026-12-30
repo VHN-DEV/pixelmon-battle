@@ -1,6 +1,6 @@
 // Engine patch 92-legends-aura: the lava of Groudon, which "expands the lands". Wherever it goes on foot, lava spills out ahead of it, and
-// the ground it has passed over is molten rock, that cools: plates of black crust grow on it, the seams between them glow longest, then it is
-// gone. Primal Groudon stands in more of it, and it lasts longer.
+// the ground it has passed over is molten rock, that cools: plates of black crust grow on it, the seams between them glow longest. Cold, it is
+// black rock, part of the arena's floor until the battle ends. Primal Groudon stands in more of it, and it lasts longer.
 //
 // Whoever stands in it while it is hot is hurt a little, may be burned and wades slowly: not Fire types, not Groudon itself or who is on its
 // side, nor who flies or floats. The computer's Pokémon walk round it and leap out of it, but for one that is about to strike by hand.
@@ -24,10 +24,12 @@ const PB_LAVA = {
   flat: 0.5,
   paints: 3,
   looks: 20,
-  /** Plates of crust swim on it from the start, so much of the pattern; with so many ticks left they begin to close over it; cold, it fades within so many. */
+  /** Plates of crust swim on it from the start, so much of the pattern; with so many ticks left they begin to close over it; so many ticks after it is
+   *  cold it becomes part of the floor, all that has since the last time at once, every so many ticks. */
   open: 0.93,
   crusts: 250,
-  fades: 90,
+  fades: 30,
+  hardens: 60,
   /** A tongue: how fast it starts, times its owner's radius, what it keeps of that a tick, how thick it is, how far it strays to a side, how long it runs. */
   tongue: { fast: 0.16, keeps: 0.95, thick: 0.4, strays: 0.8, lasts: 36 },
   /** It heats what it reaches every so many ticks; ice, which lies over it, it melts so many times as far as it is wide itself. */
@@ -47,6 +49,8 @@ const PB_LAVA = {
 };
 /** What it glows by, a wave that runs through it. */
 const PB_LAVA_WAVE = Float32Array.from({ length: 64 }, (_, n) => 0.5 + 0.5 * Math.sin((n / 32) * Math.PI));
+/** Cold: from which part of a plate on (0: a seam, 1: its middle) it has which colour. */
+const PB_LAVA_ROCK = [[0, [17, 12, 14]], [0.13, [70, 60, 58]], [0.27, [44, 37, 38]], [0.7, [52, 44, 44]]]; // prettier-ignore
 /** Its colours, from the coldest: crust, the crust's rim, red, orange, gold, white hot. */
 const PB_LAVA_TONES = [[27, 20, 23], [70, 30, 24], [186, 40, 12], [240, 104, 22], [255, 178, 52], [255, 240, 172]]; // prettier-ignore
 
@@ -186,20 +190,21 @@ class PbLavaField {
     }
     const { ctx, image, pixels } = this.picture,
       { at, mask, SIZE } = PB_LAVA_PLATES,
-      { fades } = PB_LAVA,
+      hardens = b.tick % PB_LAVA.hardens === 0,
       [x0, y0, x1, y1] = box,
-      tones = PB_LAVA_TONES.map((rgb) => pbPacked([...rgb, 1])),
-      [r, g, blue] = PB_LAVA_TONES[0];
+      tones = PB_LAVA_TONES.map((rgb) => pbPacked([...rgb, 1]));
     let hot = null;
     for (let row = y0; row <= y1; row++) {
       const sways = b.tick * 0.45 + 20 * Math.sin(row * 0.4 + b.tick * 0.02);
       for (let column = x0, i = row * wide + x0; column <= x1; column++, i++) {
         if (!cold[i]) continue;
-        const left = cold[i] - b.tick,
-          tone = pbLavaTone(left, at[(row & mask) * SIZE + (column & mask)], PB_LAVA_WAVE[(sways + column * 3) & 63]);
-        if (tone < 0) cold[i] = pixels[i] = 0;
-        else {
-          pixels[i] = left < 0 ? pbPacked([r, g, blue, 1 + left / fades]) : tones[tone];
+        const plate = at[(row & mask) * SIZE + (column & mask)],
+          tone = pbLavaTone(cold[i] - b.tick, plate, PB_LAVA_WAVE[(sways + column * 3) & 63]);
+        if (tone < 0 && hardens) {
+          if (this.isFloor(column, row)) pbHardenLava(b, column, row, plate);
+          cold[i] = pixels[i] = 0;
+        } else {
+          pixels[i] = tones[Math.max(0, tone)];
           hot ||= [column, row, column, row];
           if (column < hot[0]) hot[0] = column;
           if (column > hot[2]) hot[2] = column;
@@ -221,6 +226,17 @@ class PbLavaField {
     ctx.drawImage(this.picture.canvas, x0, y0, w, h, x0 * cell, y0 * cell, w * cell, h * cell);
     ctx.restore();
   }
+}
+
+/** Lava that is cold is rock: one cell of it, laid on the marks the floor has already, under those still to come. */
+function pbHardenLava(b, column, row, plate) {
+  const { cell } = PB_LAVA,
+    [, rgb] = PB_LAVA_ROCK.findLast(([from]) => plate >= from);
+  for (let y = row * cell; y < (row + 1) * cell; y++)
+    for (let x = column * cell; x < (column + 1) * cell; x++) {
+      const grain = 14 * pbCellHash(x, y, 39) - 7;
+      b.decals.px(x, y, [rgb[0] + grain, rgb[1] + grain, rgb[2] + grain], 0.93, true);
+    }
 }
 
 /** What its heat does where it lies: ice melts and water boils off, as under any fire. */

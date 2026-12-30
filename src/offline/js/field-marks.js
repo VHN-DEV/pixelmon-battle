@@ -113,10 +113,12 @@ class FieldMarks {
     const { b, grid, liquid } = this, marks = b.decals;
     if (!marks) return;
     const px = marks.px;
-    marks.px = function (x, y, colour, alpha) {
+    marks.px = function (x, y, colour, alpha, lasts) {
       if (liquid.below?.hides(b.actor)) return;   // (what happens under the water leaves the islands as they are)
       const kind = grid.at(x, y);
-      if (!isLiquid(kind)) px.call(this, x, y, kind === GROUND.ICE ? iceMark(colour) : colour, alpha);
+      if (isLiquid(kind)) return;
+      const marked = kind === GROUND.ICE && lasts === undefined ? iceMark(colour) : colour;
+      px.call(this, x, y, marked, alpha, marked === colour ? lasts : true);   // (broken ice stays broken: engine patch 99)
     };
     for (const name of ['crater', 'crack', 'scorch']) {
       const mark = marks[name], field = this;

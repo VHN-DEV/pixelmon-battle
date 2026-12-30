@@ -1,11 +1,11 @@
 // Engine patch 82-arena-things: what comes off the things of an arena: leaves that flutter down, and the pieces a rock, a block of ice or
-// a frozen tree breaks into, which tumble, bounce, lie there for a while and are gone. A tree that is felled tips over (PbFelled).
+// a frozen tree breaks into, which tumble, bounce, and lie there until the battle ends; ice melts. A tree that is felled tips over (PbFelled).
 
 const PB_DEBRIS = {
   /** What falls, battle units a tick, and what is left of its speed after a bounce. */
   grav: 0.24,
   bounce: 0.34,
-  /** Ticks a piece lies there before it goes, and in how many it fades. */
+  /** Ticks a piece lies there before it becomes part of the floor (or melts), and in how many it, or a leaf, fades. */
   lies: 150,
   fades: 40,
   /** Leaves in the air at once, at most, and how fast they sink. */
@@ -28,7 +28,7 @@ class PbDebris {
   breakUp(thing, ang, force) {
     const { b } = this,
       { picture, inks, pieces, seed } = thing;
-    for (const [n, { canvas, x, y }] of pbCutUp(inks, picture, pieces, thing.brokenEdge).entries()) {
+    for (const [n, { cut, canvas, x, y }] of pbCutUp(inks, picture, pieces, thing.brokenEdge).entries()) {
       const chance = (k) => pbCellHash(n, seed, k + 90),
         // each flies away from the middle, and on with the blow
         out = Math.atan2(y + picture.foot * 0.4, x),
@@ -36,6 +36,7 @@ class PbDebris {
         burst = force * (ang === null ? 1.5 : 0.7);
       this.pieces.push({
         canvas,
+        cut: thing.kind !== 'ice' && cut,
         x: thing.x + x,
         y: thing.y + 3 * (chance(2) - 0.5),
         z: Math.max(0, -y - canvas.height / 2),
@@ -95,6 +96,8 @@ class PbDebris {
       if (!leaf.z) leaf.until = b.tick + 90 + 20 * leaf.phase;
     }
     const isThere = ({ until }) => b.tick < until;
+    for (const { cut, canvas, x, y, turn } of this.pieces.filter((piece) => piece.cut && !isThere(piece)))
+      pbLeaveOnFloor(b, cut, canvas.width, canvas.height, x, y - canvas.height / 2, turn);
     this.pieces = this.pieces.filter(isThere);
     this.leaves = this.leaves.filter(isThere);
   }
@@ -105,8 +108,8 @@ class PbDebris {
     if (!pieces.length && !leaves.length) return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    for (const { canvas, x, y, z, turn, until } of pieces) {
-      ctx.globalAlpha = Math.min(1, (until - b.tick) / fades);
+    for (const { cut, canvas, x, y, z, turn, until } of pieces) {
+      ctx.globalAlpha = cut ? 1 : Math.min(1, (until - b.tick) / fades);
       if (z > 1) {
         ctx.fillStyle = 'rgba(16, 10, 6, 0.25)';
         ctx.fillRect(Math.round(x - canvas.width * 0.4), Math.round(y - 1), Math.round(canvas.width * 0.8), 3);
@@ -134,8 +137,8 @@ const PB_DUST_PUFF = [
   [1, [170, 156, 132], 0],
 ];
 
-/** Ticks a felled tree takes to come down, lies there, and fades. */
-const PB_FELLED = { falls: 38, lies: 170, fades: 40 };
+/** Ticks a felled tree takes to come down. */
+const PB_FELLED = { falls: 38 };
 
 /** A tree that has been felled: it tips over away from the blow, comes down in a burst of leaves and dust, and lies there. */
 class PbFelled {
@@ -148,14 +151,14 @@ class PbFelled {
       owner: 'arena',
       y: () => thing.y,
       draw: (ctx) => this.draw(ctx, b.tick - this.at),
-      update: () => this.tick(b.tick - this.at),
+      update: () => void this.tick(b.tick - this.at),
     });
   }
 
   tick(age) {
     const { thing, way } = this,
       { b, x, y, high } = thing,
-      { falls, lies, fades } = PB_FELLED;
+      { falls } = PB_FELLED;
     if (age === falls) {
       b.sfx('og11_thud', 0.8, x + way * high * 0.5);
       b.shakeAdd(0.3);
@@ -163,20 +166,18 @@ class PbFelled {
       for (let n = 0; n < 5; n++)
         pbDebrisOf(b).shed({ ...thing, x: x + way * high * (0.45 + 0.12 * n), high: 16, picture: { wide: 22 } }, 7);
     }
-    return age > falls + lies + fades;
   }
 
   draw(ctx, age) {
     const { thing, way } = this,
       { x, y, canvas, picture, high } = thing,
-      { falls, lies, fades } = PB_FELLED,
+      { falls } = PB_FELLED,
       down = Math.min(1, age / falls),
       // slowly at first, as it tears loose, then faster and faster; it springs back a little
       spring = age > falls ? 0.05 * Math.exp(-(age - falls) / 7) * Math.abs(Math.sin((age - falls) * 0.35)) : 0,
       turn = way * (Math.PI / 2) * (down ** 2.6 - spring) * 0.97;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = Math.max(0, Math.min(1, (falls + lies + fades - age) / fades));
     ctx.fillStyle = 'rgba(16, 10, 6, 0.28)';
     ctx.beginPath();
     ctx.ellipse(Math.round(x + (way * high * down) / 2), Math.round(y + 2), 12 + (high / 2) * down, 6, 0, 0, 7);

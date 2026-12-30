@@ -138,7 +138,7 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 - Chiêu trúng mục tiêu đứng cạnh, hoặc bay ngang qua, thì vật cũng trúng. **Sát thương theo bảng khắc hệ**: tảng đá là hệ Đá, khối băng hệ Băng, cây hệ Cỏ, nhân với sức của chiêu và độ gần. Đá nứt dần theo ba mức rồi mới vỡ; cây trụi lá dần rồi mới đổ. Earthquake lay mọi vật trên sân. Pokémon bị ném vào cũng làm hỏng, con càng to và nhanh càng mạnh.
 - **Lửa**: đốt cây từ phía lửa tới, cây cháy thành than trong 4 đến 9 giây và làm cháy cỏ quanh đó, nước dập được. Đá bị nung thì đỏ lên; gặp nước hay băng lúc còn nóng thì bốc hơi, nứt, có khi vỡ. Băng tan nhỏ dần rồi để lại vũng nước, nắng gắt cũng làm nó tan; chiêu Băng vá nó lại.
 - **Băng** phủ sương giá lên cây, không làm cây gãy; cây đã đông cứng thì đòn sau dễ làm vỡ tan gấp hơn hai lần. **Sét** làm cây bén lửa. **Gió** làm cây nghiêng và cuốn lá đi. **Surf** cuốn khối băng theo rồi đập vỡ, còn đá và cây thì đứng vững.
-- Cây đổ về phía bị đánh, để lại gốc; vật đã hỏng thì không mọc lại trong trận.
+- Cây đổ về phía bị đánh, để lại gốc; vật đã hỏng thì không mọc lại trong trận. Cây đổ và mảnh đá vỡ nằm lại đó tới hết trận (từ ngày 30/12/2026).
 - **Cỏ cao** (`grass.js`) mọc thành vạt trên 5 sân cỏ và rừng cùng sân cỏ: che chân Pokémon đứng trong đó, rẽ và rạp xuống khi có con đi qua, rạp theo gió. Đòn đánh phạt nó còn gốc rạ, lửa ăn lan từ khóm này sang khóm khác tới hết vạt, bị đóng băng thì vỡ vụn. Chỉ là hình, không cản đường, không giúp né đòn.
 - **Vũng nước** (`puddles.js`) nằm sẵn trên 9 sân cỏ, rừng, hang đá và núi tuyết cùng sân cỏ. Mỗi vũng là một mảnh nhỏ của nước Surf (`PbFlood`) nhưng không tự khô. Lửa làm bốc hơi nhiều hay ít tùy ngọn lửa to hay nhỏ, phần còn lại dồn về giữa thành vũng nhỏ hơn; cạn hẳn thì để lại đất ẩm rồi khô dần. Chiêu Nước và mưa làm đầy lại, nắng gắt làm cạn từ từ. Băng làm nó đông cứng, khoảng 15 giây sau thì tan; trên sân tuyết thì ngược lại, nó là mảng băng, lửa làm tan rồi đông lại. **Đứng trong vũng nước thì chiêu Điện trúng nặng hơn 1,25 lần và lan sang con khác cùng đứng trong đó** (luật của bước 7, nay có nước ngay từ đầu trận); máy biết và chuộng chiêu Điện hơn khi đối thủ đứng trong nước. Bước qua thì nước gợn, đòn mạnh làm nước văng, Surf tràn qua thì vũng vẫn còn. Không cản đường, không làm chậm.
 - Máy đi vòng qua vật thể, không bị kẹt; trận dài như trước (đo 18 trận có và không có vật thể).
@@ -148,11 +148,19 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 
 **Dung nham của Groudon. Xong ngày 30/12/2026** (`engine/patches/92-legends-aura/lava.js`). Trong Mega Evolution Special III, Groudon nguyên thủy đi tới đâu để lại đường dung nham sôi tới đó.
 
-- Groudon đứng trong dung nham; khi đi, từng dòng tràn ra trước theo hướng nó đi. Nền nó đi qua nóng chảy, rồi vỏ đen khép dần, khe nứt sáng lâu nhất, nguội hẳn sau 5,5 giây (dạng nguyên thủy 9 giây và rộng hơn).
+- Groudon đứng trong dung nham; khi đi, từng dòng tràn ra trước theo hướng nó đi. Nền nó đi qua nóng chảy, rồi vỏ đen khép dần, khe nứt sáng lâu nhất, nguội hẳn sau 5,5 giây (dạng nguyên thủy 9 giây và rộng hơn). Nguội rồi thì thành nền đá đen, ở lại tới hết trận.
 - Băng tan, vũng nước bốc hơi, tường băng chảy. Trên sân nước, nền đá nó tạo ra cũng phủ dung nham.
 - **Đứng trong dung nham còn nóng thì đau:** cứ 1,5 giây mất 1/120 máu, 2% bị bỏng, và đi chậm hơn 20%. Lớp vỏ đen đã khép gần kín (còn khoảng 2 giây nữa là nguội) thì đi qua được. Không sao cả: hệ Lửa, Groudon, đồng đội của Groudon, con đang bay hay lơ lửng. Sát thương nhỏ hơn lửa cỏ nhiều (1/16) vì Groudon đánh sát, đối thủ đứng trong dung nham khoảng một phần tư trận, phần lớn là lúc đang ra chiêu.
 - **Máy biết tránh:** đi men theo mép dung nham, đang đứng trong đó thì lao ra lối gần nhất, và ra khỏi đó rồi mới bắn (`pbRoundLava`, `pbLavaWayOut`, `pbGainsRoom`). Sắp ra đòn tay thì nó chấp nhận bước vào.
 - Trên sàn băng và tuyết, cây sát dòng dung nham cháy thành than (cây cháy không làm đau ai). Trên các sàn khác, cỏ và cây không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
+
+**Hư hỏng trên sân giữ đến cuối trận. Xong ngày 30/12/2026** (engine patch `99-lasting-damage`; người dùng yêu cầu: trước đó sân tự lành dần).
+
+- Vết cháy, vết nứt, hố, vết cày không mờ đi nữa. Các sân có vết riêng (cứ vài giây xóa bớt một vết) cũng thôi xóa. Gạch đá của tường Stone Edge và của tảng đá vỡ nằm lại.
+- Đòn nặng đánh trúng con đang đứng trên đất luôn để lại dấu, kể cả trên những sân trước đây không có vết nào.
+- Chỉ những thứ ngoài đời cũng tự mất thì mới hết: nước khô, sương giá và băng tan, bùn khô, ánh sáng của vết nóng tắt đi. Vết màu lạnh hay sáng (nước, sương) được coi là loại này, xem `pbMarkLasts`.
+- Xoay điện thoại giữa trận: các vết chung vẫn còn; riêng những vết mà sân tự đóng thì mất, vì sân được dựng lại theo chiều mới.
+- Trận trong Adventure chạy engine gốc nên vẫn như cũ.
 
 ## 5. Đề xuất thêm
 
