@@ -4,7 +4,7 @@
 const { launchChrome } = require('../../../tests/browser/chrome'), { startTestServer } = require('../../../tests/browser/test-server');
 const [mon, holder] = process.argv.slice(2);
 async function sim(mon,holder){const E=await import('/engine.bundle.js'),ro=await import('/shared/roster.js');const sp=await(await fetch('/adventure/species.json')).json();
-const {pool,dex:dex0}=sp[mon]||ro.INFO[mon],P=pool.filter(m=>m.id.startsWith(holder+':')||holder.split(',').includes(m.name)).map(m=>m.id),N=P.length,out={uses:{},dmg:{},jabs:{},battles:[]};
+const {pool,dex:dex0}=ro.INFO[mon]||sp[mon],P=pool.filter(m=>m.id.startsWith(holder+':')||holder.split(',').includes(m.name)).map(m=>m.id),N=P.length,out={uses:{},dmg:{},jabs:{},battles:[]};
 const foes=[['snorlax','gengar','charizard'],['slowbro','pikachu','tyranitar'],['blastoise','lucario','gardevoir'],['garchomp','scizor','alakazam']];
 for(let n=0;n<8;n++){const me=mon,mv=[0,1,2,3].map(i=>P[(n*4+i)%N]);
 const foe=foes[n%4].filter(k=>ro.INFO[k]);

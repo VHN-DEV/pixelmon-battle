@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede và Lopunny (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny và Meowscarada (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Incineroar, Luxray, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -368,6 +368,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Chiêu cuối cùng trong bài kiểm tra là chiêu tự ngất.** Healing Wish làm Lopunny ngất, chiêu thử ngay sau đó bị báo là không kết thúc.
 
 **Hàng của hai sheet Lopunny không dùng.** Hai sheet vẽ cùng những dáng đó theo thứ tự khác, nên mọi dáng cắt từ sheet "my version", sheet kia chỉ lấy các trái tim. Bỏ: Stand, Walk và chạy chậm (PMD đã có), màn ra sân với Poké Ball và các bóng trắng, tranh lớn, bản đổi màu, hình Cinderace và Gardevoir đi kèm, đầu rời, lửa trên nắm tay (engine tự vẽ), và các hàng vẽ lặp lại.
+
+**Con có tên ở cả hai danh sách thì danh sách xếp hạng thắng.** Meowscarada có trong `public/roster.json` lẫn `public/adventure/species.json`, và trò chơi dùng bản xếp hạng. Vì vậy chiêu mới thêm vào `roster.json`, bảng khung hình ghi vào `public/assets/sprites/anims.json` (đưa tên bảng vào `writeLooks`). Ghi nhầm sang bảng Adventure thì engine không thấy dáng nào và mọi chiêu riêng kết thúc ngay từ nhịp 0. Bể chiêu của hai danh sách cũng khác nhau: Knock Off, Play Rough và U-turn của bản xếp hạng do web vẽ riêng, nên phải liệt kê động tác của đúng bản đó.
+
+**Chiêu web vẽ riêng gọi lại động tác mỗi nhịp.** Danh sách sẽ bị đếm lố; dùng bảng theo tên động tác (`Charge`, `Hop`, `Attack`…).
+
+**Anime trước, sheet sau.** Sheet vẽ Magical Leaf là vài chiếc lá bay quanh người; Meowscarada của Liko phun cả một dòng lá sáng từ bàn tay. Tia Tera Blast của sheet màu ngọc lam, đổi thành xanh lá vì hệ Tera của nó là Cỏ.
+
+**Hàng của sheet Meowscarada không dùng.** Stand và Walk (PMD đã có), các dáng bị đánh văng và nằm bẹp (lúc bị đánh dùng hình PMD), hạt giống nảy mầm (engine tự vẽ hạt của Leech Seed), chớp sáng cạnh tia Tera, búp bê chibi, màn ra sân với Poké Ball và các bóng trắng, các Pokémon vẽ kèm, bản đổi màu, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

@@ -758,4 +758,10 @@ module.exports = [
     prelude: ['prelude.js', 'heart-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('103-lopunny-moves', file)),
     edits: require('./103-lopunny-moves/edits'),
   },
+  {
+    name: '106-meowscarada-moves',
+    summary: "Meowscarada's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Flower Trick with bombs of flowers round the foe, a river of glowing leaves for Magical Leaf, Petal Blizzard, Dark Pulse in rings like flowers, Foul Play and Thunder Punch with a flower of power in its paw, Night Slash and Quick Attack; Tera Blast, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'leaf-looks.js', 'paw-looks.js', 'light-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('106-meowscarada-moves', file)),
+    edits: require('./106-meowscarada-moves/edits'),
+  },
 ];

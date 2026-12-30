@@ -9,7 +9,7 @@ async function setUpDuels(mons, foes) {
   const engine = (window.engine = await import('/engine.bundle.js')), { INFO } = await import('/shared/roster.js');
   const species = await (await fetch('/adventure/species.json')).json();
   for (const key in species) INFO[key] ||= species[key];
-  window.poolOf = (key) => (species[key] || INFO[key]).pool;
+  window.poolOf = (key) => (INFO[key] || species[key]).pool; // (as the builder: a species of both lists has the ranked pool)
   const arena = engine.ARENAS[0].key;
   const team = (name, trainer, mons, moves) => ({ name, trainer, mons, moves: moves || mons.map((key) => INFO[key].defaults), monBoons: mons.map(() => ['ownmoves']), gimmick: null, gimmicks: [], bot: true, level: 3 });
   await Promise.all([engine.loadRankedAssets(engine.battleKeys([team('A', 'red', mons), team('B', 'blue', foes)])), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
