@@ -11,6 +11,8 @@ const {
   pbFlameHeat,
   pbFlameHeatOf,
   pbFlameBurn,
+  pbFlameReadFuel,
+  pbFlameBrush,
   pbFlameArea,
   pbFlameMove,
   pbMarkFlameMoves,
@@ -21,7 +23,7 @@ const {
   ['07-legend-moves/prelude.js', '33-fire-blast/prelude.js', '34-living-flames/moves.js', '34-living-flames/prelude.js']
     .map((file) => read(`engine/patches/${file}`))
     .join('\n') +
-    '; return { pbFlameHeat, pbFlameHeatOf, pbFlameBurn, pbFlameArea, pbFlameMove, pbMarkFlameMoves, PB_FLAME_COLORS, PB_FLAME_COLOR_OF, PB_FLAMES_AS_DRAWN };',
+    '; return { pbFlameHeat, pbFlameHeatOf, pbFlameBurn, pbFlameReadFuel, pbFlameBrush, pbFlameArea, pbFlameMove, pbMarkFlameMoves, PB_FLAME_COLORS, PB_FLAME_COLOR_OF, PB_FLAMES_AS_DRAWN };',
 )();
 
 test('only the colours of fire burn, the paler the hotter', () => {
@@ -55,6 +57,91 @@ test('a fire climbs above its fuel while it is fed, then burns out', () => {
   while (field.hot && step < 100) pbFlameBurn(field, null, step++);
   assert.strictEqual(field.hot, null, 'it never burns out');
   assert.ok(field.heat.every((heat) => heat === 0));
+});
+
+test('leaving out the stretches that are cold changes nothing: two fires that wander, beside a field worked out in full', () => {
+  const [w, h] = [200, 120],
+    fieldOf = () => ({ heat: new Float32Array(w * h), w, h, hot: null }),
+    [quick, full] = [fieldOf(), fieldOf()],
+    fuelAt = (x, y) => ({ x, y, w: 9, h: 9, heat: new Float32Array(81).fill(0.7) });
+  let skipped = 0;
+  for (let step = 0; step < 90; step++) {
+    const fuel = step < 50 ? fuelAt(step % 2 ? 10 + step : 150 - step, 60 + (step % 30)) : null;
+    full.live = null; // (every stretch of the part that burns counts as hot)
+    pbFlameBurn(quick, fuel, step);
+    pbFlameBurn(full, fuel, step);
+    assert.deepStrictEqual(quick.hot, full.hot, `step ${step}`);
+    assert.deepStrictEqual(quick.heat, full.heat, `step ${step}`);
+    skipped = Math.max(skipped, quick.live.filter((is) => !is).length);
+  }
+  assert.ok(skipped > quick.live.length / 2, 'nearly all of it is worked out');
+  assert.strictEqual(quick.hot, null);
+});
+
+test('the fuel is smeared: each point is the mean of the 7 by 7 round it', () => {
+  const [w, h] = [30, 24],
+    red = (x, y) => (x > 4 && x < 20 && (y === 6 || y === 17) ? 60 + 9 * x : 0),
+    getImageData = (left, top, wide, high) => {
+      const data = new Uint8ClampedArray(wide * high * 4);
+      for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) data.set([red(left + x, top + y), 0, 0, 255], (y * wide + x) * 4);
+      return { data };
+    },
+    fuel = pbFlameReadFuel({ view: { x: 0, y: 0, w, h }, fuel: { getImageData }, brush: { box: [2, 2, 27, 21] } });
+  for (let row = 0; row < fuel.h; row++)
+    for (let col = 0; col < fuel.w; col++) {
+      let sum = 0;
+      for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) sum += red(fuel.x + col + x, fuel.y + row + y);
+      assert.ok(Math.abs(fuel.heat[row * fuel.w + col] - sum / (255 * 49)) < 1e-6, `${col}, ${row}`);
+    }
+});
+
+test('the screen hears of a colour when something is painted in it, and not of those of the fire', (t) => {
+  const NAMES = ['fillStyle', 'strokeStyle', 'globalAlpha', 'globalCompositeOperation', 'lineWidth', 'lineCap', 'lineJoin'];
+  globalThis.CanvasRenderingContext2D = class {
+    log = [];
+    kept = { globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '#000000' };
+    fillRect() {
+      this.log.push(`${this.kept.fillStyle} ${this.kept.globalAlpha}`);
+    }
+    save() {}
+    restore() {}
+    getTransform() {
+      return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    }
+  };
+  t.after(() => delete globalThis.CanvasRenderingContext2D);
+  for (const name of NAMES)
+    Object.defineProperty(CanvasRenderingContext2D.prototype, name, {
+      get() {
+        return this.kept[name];
+      },
+      set(to) {
+        this.kept[name] = to;
+        this.told = (this.told || 0) + 1;
+      },
+    });
+  const [screen, fuel] = [new CanvasRenderingContext2D(), new CanvasRenderingContext2D()],
+    brush = pbFlameBrush(fuel, 'fire'),
+    burnt = 'rgb(255,130,30)';
+  brush.begin(screen, null, true);
+  brush.fillStyle = burnt;
+  brush.globalAlpha = 0.5;
+  brush.globalAlpha = 7; // (a canvas ignores that)
+  brush.fillRect(0, 0, 9, 9);
+  assert.deepStrictEqual([screen.log.length, fuel.log.length, screen.told], [0, 1, undefined]);
+  assert.match(fuel.log[0], / 0\.5$/);
+  assert.deepStrictEqual(brush.box, [0, 0, 9, 9]);
+  brush.fillStyle = '#8899ff';
+  brush.fillRect(0, 0, 9, 9);
+  assert.deepStrictEqual(screen.log, ['#8899ff 0.5']);
+  brush.save();
+  brush.globalAlpha = 0.1;
+  brush.restore();
+  assert.strictEqual(brush.globalAlpha, 0.5);
+  brush.begin(screen, null, false); // (a frame between two steps of the fire)
+  brush.fillStyle = burnt;
+  brush.fillRect(0, 0, 9, 9);
+  assert.deepStrictEqual([screen.log.length, fuel.log.length], [1, 1]);
 });
 
 test("a usual arena has a field for all of it, Royale's island one for the part in view, which fire is taken along to", () => {

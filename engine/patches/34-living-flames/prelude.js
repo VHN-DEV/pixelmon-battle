@@ -19,6 +19,7 @@ const PB_FLAME_WHOLE = 4e6; // an arena of more battle units² than this (Royale
 const PB_FLAME_ROUND = 300; // ... and this far round it
 const PB_FLAME_SOFTEN = 3; // how far the fuel's shape is smeared: thorns thinner than this go out
 const PB_FLAME_SPARK = 1.7; // a particle no larger than this is a spark, shown as it is
+const PB_FLAME_STRETCH = 16; // the heat is worked out in stretches of a row this long: a stretch that is cold costs nothing
 
 /** The fire of the move whose code is running (a name in PB_FLAME_COLORS), or null: what it adds now is marked with it (edits.js). */
 let pbFlameNow = null;
@@ -38,29 +39,49 @@ function pbFlameHeat(r, g, b, fire) {
   return hue > hues[1] - hues[0] ? null : Math.max(0, ((r + g + b) / 765 - 0.1) / 0.9);
 }
 
-/** pbFlameHeat of a canvas's fillStyle: { heat, alpha }, or null. */
+/** pbFlameHeat of a canvas's fillStyle: { heat, alpha, fuel: the colour it is drawn in as fuel }, or null.
+ *  @param {() => string} [spelled] the style as the canvas spells it, for one that is written another way ('white', '#fff') */
 const pbFlameHeatOf = (() => {
-  const known = new Map();
-  return (style, fire) => {
+  const known = {},
+    PLAIN = /^(#[\da-f]{6}|rgba?\([\d., ]+\))$/i;
+  return (style, fire, spelled) => {
     if (typeof style !== 'string') return null; // a gradient or a pattern
-    const key = `${fire} ${style}`;
-    if (!known.has(key)) {
-      const [r, g, b, alpha = 1] =
-          style[0] === '#' ? [1, 3, 5].map((i) => parseInt(style.slice(i, i + 2), 16)) : style.match(/[\d.]+/g).map(Number),
+    const ofFire = (known[fire] ||= new Map());
+    let lit = ofFire.get(style);
+    if (lit === undefined) {
+      const plain = PLAIN.test(style) ? style : spelled(),
+        [r, g, b, alpha = 1] =
+          plain[0] === '#' ? [1, 3, 5].map((i) => parseInt(plain.slice(i, i + 2), 16)) : plain.match(/[\d.]+/g).map(Number),
         heat = pbFlameHeat(r, g, b, fire);
-      known.set(key, heat === null || (!heat && alpha < 0.7) ? null : { heat, alpha }); // (faint black is a shadow)
+      // (faint black is a shadow)
+      lit = heat === null || (!heat && alpha < 0.7) ? null : { heat, alpha, fuel: `rgba(${Math.round(heat * 255)},0,0,${alpha})` };
+      ofFire.set(style, lit);
     }
-    return known.get(key);
+    return lit;
   };
 })();
 
 /**
  * A brush drawing code uses as the canvas it is given: what it paints in the fire's colours goes to the fuel, all else to the screen.
- * It keeps the box its fuel lies in (`box`, in the fuel's pixels), so that no more than that is read back.
+ * It keeps the box its fuel lies in (`box`, in the fuel's pixels), so that no more than that is read back; and what it is told of colours
+ * and lines, which the screen hears of only when it is painted on: asking a canvas, and telling it, costs more than the painting. In a
+ * frame between two steps of the fire (`isRead`) nobody looks at the fuel, and none is drawn.
  */
 const pbFlameBrush = (() => {
   const PAINTS = { fill: 'fillStyle', fillRect: 'fillStyle', stroke: 'strokeStyle', strokeRect: 'strokeStyle' };
-  const LINE = ['lineWidth', 'lineCap', 'lineJoin', 'globalAlpha'];
+  const LINE = ['lineWidth', 'lineCap', 'lineJoin'];
+  /** What it keeps, and which values a canvas takes: any other it ignores. */
+  const isStyle = (to) => typeof to === 'string' || (typeof to === 'object' && to !== null);
+  const KEPT = {
+    fillStyle: isStyle,
+    strokeStyle: isStyle,
+    globalAlpha: (to) => to >= 0 && to <= 1,
+    globalCompositeOperation: isStyle,
+    lineWidth: (to) => to > 0 && to < Infinity,
+    lineCap: isStyle,
+    lineJoin: isStyle,
+  };
+  const KEPT_NAMES = Object.keys(KEPT);
   const corners = (x, y, w, h) => [x, y, x + w, y, x, y + h, x + w, y + h];
   /** The points a piece of a path lies between. */
   const PATHS = {
@@ -109,9 +130,22 @@ const pbFlameBrush = (() => {
 
   class FlameBrush {
     /** Starts a frame: `fuel` is blank and drawn in the units `screen` is. */
-    begin(screen, fuelFromScreen) {
+    begin(screen, fuelFromScreen, isRead) {
       const { a, b, c, d, e, f } = this.fuel.getTransform();
-      Object.assign(this, { screen, fuelFromScreen, matrix: [a, b, c, d, e, f], saved: [], path: noBox(), box: noBox(), later: [] });
+      Object.assign(this, { screen, fuelFromScreen, isRead, now: {}, late: 0 });
+      Object.assign(this, { matrix: [a, b, c, d, e, f], saved: [], path: noBox(), box: noBox(), later: [] });
+      this.look();
+    }
+    /** Colours and lines as the screen has them, on which others have painted since. */
+    look() {
+      for (const name of KEPT_NAMES) this.now[name] = this.screen[name];
+    }
+    /** The screen, told of all that has changed. */
+    tell() {
+      const { screen, now, late } = this;
+      if (late) KEPT_NAMES.forEach((name, i) => late & (1 << i) && (screen[name] = now[name]));
+      this.late = 0;
+      return screen;
     }
     /** Keeps a drawing for when this frame's fire is shown, to go over it, drawn where the screen stands now. */
     over(draw) {
@@ -124,22 +158,26 @@ const pbFlameBrush = (() => {
       });
     }
     save() {
-      this.screen.save();
-      this.fuel.save();
-      this.saved.push(this.matrix);
+      this.tell().save();
+      if (this.isRead) this.fuel.save();
+      this.saved.push({ matrix: this.matrix, now: { ...this.now } });
     }
     restore() {
+      const last = this.saved.pop();
+      if (!last) return;
       this.screen.restore();
-      this.fuel.restore();
-      this.matrix = this.saved.pop() || this.matrix;
+      if (this.isRead) this.fuel.restore();
+      Object.assign(this, last, { late: 0 });
     }
     beginPath() {
       this.screen.beginPath();
+      if (!this.isRead) return;
       this.fuel.beginPath();
       this.path = noBox();
     }
     setTransform(...to) {
       this.screen.setTransform(...to);
+      if (!this.isRead) return;
       const m = this.fuelFromScreen.multiply(this.screen.getTransform());
       this.fuel.setTransform(m);
       this.matrix = [m.a, m.b, m.c, m.d, m.e, m.f];
@@ -149,6 +187,7 @@ const pbFlameBrush = (() => {
     }
     /** An image of fuel, or the part of one from (fromX, fromY) on. */
     burn(image, w, h, x, y, fromX = 0, fromY = 0) {
+      if (!this.isRead) return;
       widen(this.box, this.matrix, corners(x, y, w, h));
       this.fuel.drawImage(image, fromX, fromY, w, h, x, y, w, h);
     }
@@ -157,41 +196,53 @@ const pbFlameBrush = (() => {
   function complete(brush) {
     for (const name of Object.getOwnPropertyNames(CanvasRenderingContext2D.prototype)) {
       if (Object.hasOwn(brush, name)) continue;
-      const { value } = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, name);
+      const { value } = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, name),
+        bit = 1 << KEPT_NAMES.indexOf(name);
       if (typeof value !== 'function')
         Object.defineProperty(brush, name, {
           get() {
-            return this.screen[name];
+            return this.tell()[name];
           },
-          set(to) {
-            this.screen[name] = to;
-          },
+          set: KEPT[name]
+            ? function (to) {
+                if (!KEPT[name](to)) return;
+                this.now[name] = to;
+                this.late |= bit;
+              }
+            : function (to) {
+                this.screen[name] = to;
+              },
         });
       else if (PATHS[name] || MOVES[name] || name === 'closePath' || name === 'clip' || name === 'setLineDash')
         brush[name] = function (...args) {
           this.screen[name](...args);
+          if (!this.isRead) return;
           this.fuel[name](...args);
           if (PATHS[name]) widen(this.path, this.matrix, PATHS[name](...args));
           else if (MOVES[name]) this.matrix = times(this.matrix, MOVES[name](...args));
         };
-      else if (PAINTS[name])
+      else if (PAINTS[name]) {
+        const style = PAINTS[name],
+          rect = name.endsWith('Rect'),
+          isLine = name.startsWith('stroke');
         brush[name] = function (...args) {
-          const { screen, fuel, matrix } = this,
-            lights = screen.globalCompositeOperation === 'source-over' || screen.globalCompositeOperation === 'lighter',
-            rect = name.endsWith('Rect'),
+          const { now, fuel, matrix } = this,
+            lights = now.globalCompositeOperation === 'source-over' || now.globalCompositeOperation === 'lighter',
             wash = rect && args[2] > 200 && args[3] > 200, // light over the whole view
-            lit = lights && !wash && pbFlameHeatOf(screen[PAINTS[name]], this.fire);
-          if (!lit) return screen[name](...args);
-          for (const property of LINE) fuel[property] = screen[property];
-          fuel[PAINTS[name]] = `rgba(${Math.round(lit.heat * 255)},0,0,${lit.alpha})`;
+            lit = lights && !wash && pbFlameHeatOf(now[style], this.fire, () => this.tell()[style]);
+          if (!lit) return this.tell()[name](...args);
+          if (!this.isRead || !lit.heat) return; // (ink lights nothing: only what is hotter than the rest shows)
+          fuel.globalAlpha = now.globalAlpha;
+          fuel[style] = lit.fuel;
+          if (isLine) for (const property of LINE) fuel[property] = now[property];
           fuel[name](...args);
-          const line = name.startsWith('stroke') ? screen.lineWidth * Math.hypot(matrix[0], matrix[1]) : 0;
+          const line = isLine ? now.lineWidth * Math.hypot(matrix[0], matrix[1]) : 0;
           if (rect) widen(this.box, matrix, corners(...args), line);
           else if (this.path[0] <= this.path[2]) widen(this.box, IDENTITY, this.path, line);
         };
-      else
+      } else
         brush[name] = function (...args) {
-          return this.screen[name](...args);
+          return this.tell()[name](...args);
         };
     }
     return brush;
@@ -219,7 +270,8 @@ function pbFlameFit(canvas, w, h) {
 const pbFlamePainting = (() => {
   let parts = null;
   return (brush, painting, margin) => {
-    const { screen, fuel, fire } = brush,
+    const { fuel, fire } = brush,
+      screen = brush.tell(),
       { g, w, h, box, pbX = margin, pbY = margin } = painting;
     const x = Math.max(0, Math.floor(box[0] + pbX) - 2),
       y = Math.max(0, Math.floor(box[1] + pbY) - 2),
@@ -251,8 +303,9 @@ const pbFlamePainting = (() => {
       plain.putImageData(rest, 0, 0);
       screen.drawImage(plain.canvas, 0, 0, outW, outH, x - pbX, y - pbY, outW, outH);
     }
+    if (!brush.isRead) return;
     hot.putImageData(burning, 0, 0);
-    fuel.globalAlpha = screen.globalAlpha;
+    fuel.globalAlpha = brush.globalAlpha;
     brush.burn(hot.canvas, outW, outH, x - pbX, y - pbY);
   };
 })();
@@ -262,13 +315,15 @@ const pbFlamePainting = (() => {
  * @typedef {object} PbFlameField
  * @property {Float32Array} heat  w x h, its corner at (x, y) of the arena
  * @property {number[] | null} hot  [left, top, right, bottom] of the part that burns
+ * @property {Uint8Array} [live]  which stretches of its rows have heat in them (pbFlameLive)
+ * @property {number} phase  0 or 1: the fires of a battle take their steps by turns, one half of them in every frame
  * @property {{ x: number, y: number, w: number, h: number, frame: number }} view  the part on screen, which its fuel covers, and the
  *   frame that fuel was last drawn in
  * @property {CanvasRenderingContext2D} shown  what burns, as last painted
  */
 
 /** @returns {PbFlameField} */
-function pbFlameField(fire, { x, y, w, h }) {
+function pbFlameField(fire, { x, y, w, h }, phase) {
   const fuel = document.createElement('canvas').getContext('2d', { alpha: false, willReadFrequently: true });
   return {
     fire,
@@ -278,6 +333,7 @@ function pbFlameField(fire, { x, y, w, h }) {
     h,
     heat: new Float32Array(w * h),
     hot: null,
+    phase,
     step: -1,
     fuel,
     view: { frame: -1 },
@@ -301,7 +357,7 @@ function pbFlameArea(battle, seen, field) {
 
 /** A field moved to another part of a large arena: what burns in both goes on burning. */
 function pbFlameMove(field, area) {
-  const moved = { ...field, ...area, heat: new Float32Array(area.w * area.h), hot: null, step: -1 };
+  const moved = { ...field, ...area, heat: new Float32Array(area.w * area.h), hot: null, live: null, step: -1 };
   if (!field.hot) return moved;
   // (the points at the edges are never burnt, so heat brought there would stay: see pbFlameBurn)
   const dx = field.x - area.x,
@@ -318,6 +374,9 @@ function pbFlameMove(field, area) {
   moved.hot = [left, top, right, bottom];
   return moved;
 }
+
+/** The step a fire is at. */
+const pbFlameStepOf = ({ frame }, { phase }) => Math.floor((frame + phase) / PB_FLAME_STEP);
 
 /** The brush for what burns in that layer and colour this frame. `ctx` draws in the arena's own units. */
 function pbFlameBrushFor(battle, ctx, layer, fire) {
@@ -337,17 +396,20 @@ function pbFlameBrushFor(battle, ctx, layer, fire) {
       area = pbFlameArea(battle, { x: left, y: top, w, h }, field);
     if (area !== field) {
       const isPart = area.w * area.h < (battle.W + 2 * PB_FLAME_PAD) * (battle.H + 2 * PB_FLAME_PAD);
-      fields.set(key, (field = field && isPart ? pbFlameMove(field, area) : pbFlameField(fire, area)));
+      fields.set(key, (field = field && isPart ? pbFlameMove(field, area) : pbFlameField(fire, area, fields.size % 2)));
     }
-    const { view, fuel, brush } = field;
+    const { view, fuel, brush } = field,
+      isRead = field.step !== pbFlameStepOf(battle, field);
     Object.assign(view, { x: left - field.x, y: top - field.y, w, h, frame: battle.frame });
     pbFlameFit(fuel.canvas, w, h);
     fuel.setTransform(1, 0, 0, 1, 0, 0);
-    Object.assign(fuel, { globalCompositeOperation: 'source-over', globalAlpha: 1, fillStyle: '#000' });
-    fuel.fillRect(0, 0, w, h);
-    fuel.globalCompositeOperation = 'lighten'; // the hottest of what overlaps
+    if (isRead) {
+      Object.assign(fuel, { globalCompositeOperation: 'source-over', globalAlpha: 1, fillStyle: '#000' });
+      fuel.fillRect(0, 0, w, h);
+      fuel.globalCompositeOperation = 'lighten'; // the hottest of what overlaps
+    }
     fuel.translate(-left, -top);
-    brush.begin(ctx, fuel.getTransform().multiply(toArena));
+    brush.begin(ctx, fuel.getTransform().multiply(toArena), isRead);
   }
   return field.brush;
 }
@@ -359,27 +421,40 @@ function pbFlameReadFuel({ view: { x, y, w, h }, fuel, brush: { box } }) {
     inW = Math.min(w, Math.ceil(box[2]) + 1) - left,
     inH = Math.min(h, Math.ceil(box[3]) + 1) - top;
   if (!(inW > 0 && inH > 0)) return null;
-  const pixels = fuel.getImageData(left, top, inW, inH).data,
+  const pixels = new Uint32Array(fuel.getImageData(left, top, inW, inH).data.buffer),
     pad = PB_FLAME_SOFTEN,
     side = 2 * pad + 1,
     outW = inW + 2 * pad,
     outH = inH + 2 * pad,
-    along = new Float32Array(outW * inH),
+    along = new Uint16Array(outW * inH),
+    lit = new Uint8Array(inH), // the rows with fuel in them
     heat = new Float32Array(outW * outH),
-    column = new Float32Array(outW);
+    column = new Uint16Array(outW),
+    part = 1 / (255 * side * side),
+    black = 0xff000000;
   // Each point becomes the mean of those round it, along the rows and then down the columns: running sums.
-  for (let row = 0; row < inH; row++)
-    for (let col = 0, sum = 0; col < outW; col++) {
-      if (col < inW) sum += pixels[(row * inW + col) * 4];
-      if (col >= side) sum -= pixels[(row * inW + col - side) * 4];
-      along[row * outW + col] = sum;
+  for (let row = 0; row < inH; row++) {
+    const from = row * inW,
+      to = row * outW;
+    let col = 0;
+    while (col < inW && pixels[from + col] === black) col++;
+    if (col === inW) continue;
+    lit[row] = 1;
+    for (let sum = 0; col < outW; col++) {
+      if (col < inW) sum += pixels[from + col] & 255;
+      if (col >= side) sum -= pixels[from + col - side] & 255;
+      along[to + col] = sum;
     }
-  for (let row = 0; row < outH; row++)
-    for (let col = 0; col < outW; col++) {
-      if (row < inH) column[col] += along[row * outW + col];
-      if (row >= side) column[col] -= along[(row - side) * outW + col];
-      heat[row * outW + col] = column[col] / (255 * side * side);
+  }
+  for (let row = 0, last = -side; row < outH; row++) {
+    const to = row * outW;
+    if (lit[row]) {
+      last = row;
+      for (let col = 0; col < outW; col++) column[col] += along[to + col];
     }
+    if (lit[row - side]) for (let col = 0; col < outW; col++) column[col] -= along[to - side * outW + col];
+    if (row - last < side) for (let col = 0; col < outW; col++) heat[to + col] = column[col] * part;
+  }
   return { x: x + left - pad, y: y + top - pad, w: outW, h: outH, heat };
 }
 
@@ -391,6 +466,16 @@ function pbFlameNoise(w, h) {
   return { w: 32 * w, h: 32 * h, at };
 }
 
+/** Which stretches of a field's rows have heat in them, taking all of the part that burns for hot. */
+function pbFlameLive({ w, h, hot }) {
+  const across = Math.ceil(w / PB_FLAME_STRETCH),
+    live = new Uint8Array(across * h);
+  if (hot)
+    for (let y = hot[1]; y <= hot[3]; y++)
+      live.fill(1, y * across + Math.floor(hot[0] / PB_FLAME_STRETCH), y * across + Math.floor(hot[2] / PB_FLAME_STRETCH) + 1);
+  return live;
+}
+
 /** One step of the fire: its heat climbs, sways and cools, and the fuel lights it again. `t` counts the steps. */
 const pbFlameBurn = (() => {
   let licks = null, // as wide as a paw, climbing with the heat
@@ -399,37 +484,68 @@ const pbFlameBurn = (() => {
     licks ||= pbFlameNoise(5.5, 10);
     embers ||= pbFlameNoise(4, 7);
     const { heat, w, h, hot } = field,
-      left = Math.max(3, Math.min(hot ? hot[0] - 2 : w, fuel ? fuel.x : w)),
-      top = Math.max(0, Math.min(hot ? hot[1] - 2 : h, fuel ? fuel.y : h)),
-      right = Math.min(w - 4, Math.max(hot ? hot[2] + 2 : 0, fuel ? fuel.x + fuel.w - 1 : 0)),
-      bottom = Math.min(h - 3, Math.max(hot ? hot[3] : 0, fuel ? fuel.y + fuel.h - 1 : 0));
+      live = (field.live ||= pbFlameLive(field)),
+      across = Math.ceil(w / PB_FLAME_STRETCH);
     let [minX, minY, maxX, maxY] = [w, h, -1, -1];
-    // From the top down: each row takes the heat of one that has not been written yet.
-    for (let y = top; y <= bottom; y++) {
-      const lickRow = (Math.round(y + t * 2.1) % licks.h) * licks.w,
-        emberRow = (Math.round(y + t * 2.8) % embers.h) * embers.w,
-        fed = fuel && y >= fuel.y && y < fuel.y + fuel.h,
-        fuelRow = fed ? (y - fuel.y) * fuel.w - fuel.x : 0,
-        fuelFrom = fed ? fuel.x : w,
-        fuelTo = fed ? fuel.x + fuel.w : 0;
-      for (let x = left; x <= right; x++) {
-        const at = y * w + x,
-          lick = licks.at[lickRow + (x % licks.w)],
-          below = at + 2 * w + (lick > 0.66 ? 1 : lick < 0.34 ? -1 : 0);
-        let value = (heat[below - 1] + 2 * heat[below] + heat[below + 1]) / 4 - 0.2 * lick * lick - 0.012;
-        if (x >= fuelFrom && x < fuelTo) {
+    if (hot) {
+      const left = Math.max(3, hot[0] - 2),
+        right = Math.min(w - 4, hot[2] + 2),
+        bottom = Math.min(h - 3, hot[3]),
+        firstStretch = Math.floor(left / PB_FLAME_STRETCH),
+        lastStretch = Math.floor(right / PB_FLAME_STRETCH);
+      // From the top down: each row takes the heat of one that has not been written yet.
+      for (let y = Math.max(0, hot[1] - 2); y <= bottom; y++) {
+        const lickRow = (Math.round(y + t * 2.1) % licks.h) * licks.w;
+        for (let n = firstStretch; n <= lastStretch; n++) {
+          const here = y * across + n,
+            under = here + 2 * across;
+          if (!(live[here] || live[under] || live[under - 1] || live[under + 1])) continue;
+          const from = Math.max(left, n * PB_FLAME_STRETCH),
+            to = Math.min(right, (n + 1) * PB_FLAME_STRETCH - 1);
+          let first = -1,
+            last = -1;
+          for (let x = from, at = y * w + from, noise = from % licks.w; x <= to; x++, at++) {
+            const lick = licks.at[lickRow + noise],
+              below = at + 2 * w + (lick > 0.66 ? 1 : lick < 0.34 ? -1 : 0),
+              value = (heat[below - 1] + 2 * heat[below] + heat[below + 1]) / 4 - 0.2 * lick * lick - 0.012;
+            if (++noise === licks.w) noise = 0;
+            if (value <= 0) {
+              heat[at] = 0;
+              continue;
+            }
+            heat[at] = value > 1.1 ? 1.1 : value;
+            if (first < 0) first = x;
+            last = x;
+          }
+          live[here] = first < 0 ? 0 : 1;
+          if (first < 0) continue;
+          minX = Math.min(minX, first);
+          maxX = Math.max(maxX, last);
+          minY = Math.min(minY, y);
+          maxY = y;
+        }
+      }
+    }
+    if (fuel) {
+      const left = Math.max(3, fuel.x),
+        right = Math.min(w - 4, fuel.x + fuel.w - 1),
+        bottom = Math.min(h - 3, fuel.y + fuel.h - 1);
+      for (let y = Math.max(0, fuel.y); y <= bottom; y++) {
+        const emberRow = (Math.round(y + t * 2.8) % embers.h) * embers.w,
+          fuelRow = (y - fuel.y) * fuel.w - fuel.x;
+        for (let x = left; x <= right; x++) {
           const lit = fuel.heat[fuelRow + x];
-          if (lit > 0.02) value = Math.max(value, lit * 1.75 - 0.1 - 0.35 * embers.at[emberRow + (x % embers.w)]);
+          if (lit <= 0.02) continue;
+          const at = y * w + x,
+            value = Math.min(1.1, lit * 1.75 - 0.1 - 0.35 * embers.at[emberRow + (x % embers.w)]);
+          if (value <= heat[at]) continue;
+          heat[at] = value;
+          live[y * across + Math.floor(x / PB_FLAME_STRETCH)] = 1;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         }
-        if (value <= 0) {
-          heat[at] = 0;
-          continue;
-        }
-        heat[at] = Math.min(1.1, value);
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        maxY = y;
       }
     }
     field.hot = maxY < 0 ? null : [minX, minY, maxX, maxY];
@@ -448,12 +564,19 @@ const pbFlamePaint = (() => {
       const [, [r, g, b], alpha] = band;
       return ((Math.round(alpha * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0;
     }));
-  return ({ heat, w, hot: [left, top, right, bottom], fire, shown }) => {
+  return ({ heat, live, w, hot: [left, top, right, bottom], fire, shown }) => {
     const image = shown.createImageData(right - left + 1, bottom - top + 1),
       pixels = new Uint32Array(image.data.buffer),
-      palette = paletteOf(fire);
-    for (let y = top, i = 0; y <= bottom; y++)
-      for (let x = left; x <= right; x++, i++) pixels[i] = palette[Math.min(SHADES - 1, (heat[y * w + x] * (SHADES / HOTTEST)) | 0)];
+      palette = paletteOf(fire),
+      across = Math.ceil(w / PB_FLAME_STRETCH);
+    for (let y = top; y <= bottom; y++)
+      for (let n = Math.floor(left / PB_FLAME_STRETCH); n * PB_FLAME_STRETCH <= right; n++) {
+        if (!live[y * across + n]) continue;
+        const row = (y - top) * image.width - left,
+          to = Math.min(right, (n + 1) * PB_FLAME_STRETCH - 1);
+        for (let x = Math.max(left, n * PB_FLAME_STRETCH); x <= to; x++)
+          pixels[row + x] = palette[Math.min(SHADES - 1, (heat[y * w + x] * (SHADES / HOTTEST)) | 0)];
+      }
     pbFlameFit(shown.canvas, image.width, image.height);
     shown.putImageData(image, 0, 0);
   };
@@ -463,7 +586,7 @@ const pbFlamePaint = (() => {
 function pbFlamesBurn(battle, ctx, layer) {
   for (const [key, field] of battle.pbFlames || []) {
     if (!key.startsWith(`${layer} `)) continue;
-    const step = Math.floor(battle.frame / PB_FLAME_STEP),
+    const step = pbFlameStepOf(battle, field),
       fed = field.view.frame === battle.frame;
     if (!fed && !field.hot) continue;
     if (field.step !== step) {
@@ -488,23 +611,33 @@ const pbFlameOver = (ctx, draw) => (ctx.fuel ? ctx.over(draw) : draw(ctx));
 /** Draws one of the battle's visuals: as fuel if it is a Fire move's, else as it is. `wipe` is the engine's own clipping of it. */
 function pbFlameVisual(battle, ctx, layer, visual, wipe) {
   if (visual.pbFlame === 'water' || visual.pbFlame === 'mud') return pbWaterVisual(battle, ctx, visual, wipe);
-  const brush = visual.pbFlame ? pbFlameBrushFor(battle, ctx, layer, visual.pbFlame) : ctx,
-    wiped = wipe(brush, visual, battle);
+  const brush = visual.pbFlame ? pbFlameBrushFor(battle, ctx, layer, visual.pbFlame) : ctx;
+  if (brush !== ctx) brush.look();
+  const wiped = wipe(brush, visual, battle);
   visual.draw(brush, battle.frame, visual.age);
   if (wiped) brush.restore();
+  if (brush !== ctx) brush.tell();
 }
+
+/** What burns of a particle's shapes that are drawn row by row: a disc, in one stroke. */
+const PB_FLAME_DISCS = new Set(['px', 'pxball', 'pxpuff']);
 
 /** Draws a layer's particles: a Fire move's are fuel too, its sparks and glows aside. */
 function pbFlameParticles(battle, ctx, layer, drawParticle) {
+  const brushes = new Set();
   for (const p of battle.fx.list) {
     if (p.layer !== layer) continue;
     const size = p.size + (p.size1 - p.size) * (p.t / p.life),
       burns = p.pbFlame && PB_FLAME_COLORS[p.pbFlame] && p.shape !== 'glow' && (p.shape !== 'px' || size > PB_FLAME_SPARK);
-    if (!burns) drawParticle(ctx, p);
-    // A square of fire is a puff of it: rounder, and wide enough to hold its heat.
-    else if (p.shape === 'px') drawParticle(pbFlameBrushFor(battle, ctx, layer, p.pbFlame), { ...p, shape: 'pxball', size, size1: size });
-    else drawParticle(pbFlameBrushFor(battle, ctx, layer, p.pbFlame), p);
+    if (!burns) {
+      drawParticle(ctx, p);
+      continue;
+    }
+    const brush = pbFlameBrushFor(battle, ctx, layer, p.pbFlame);
+    brushes.add(brush);
+    drawParticle(brush, PB_FLAME_DISCS.has(p.shape) ? { ...p, shape: 'soft', size, size1: size } : p);
   }
+  for (const brush of brushes) brush.tell();
 }
 
 /** The layer of what stands among the Pokémon: those drawn between the same two of them burn together. */
