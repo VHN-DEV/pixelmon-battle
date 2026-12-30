@@ -106,48 +106,57 @@ function pbFinsIn(colourAt, w, h, head, look) {
 
 const pbFinsMade = new WeakMap();
 
-/** A sheet's plates lit, all else clear: `cool`, a sheet for each step, `hot`, all of them; and in each frame ("row,column") the middle of each step's. */
-function pbFinSheets(anim) {
+/** The one of PB_FIN_LOOKS a sheet has most pixels of. */
+function pbFinLook(sheet) {
+  const px = pbReadPixels(sheet).data,
+    keyOf = (r, g, b) => (r << 16) | (g << 8) | b,
+    counts = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] <= 200) continue;
+    const key = keyOf(px[i], px[i + 1], px[i + 2]);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const has = ({ fins }) => fins.reduce((sum, colour) => sum + (counts.get(keyOf(...colour.split(',').map(Number))) || 0), 0);
+  return PB_FIN_LOOKS.reduce((best, other) => (has(other) > has(best) ? other : best));
+}
+
+/**
+ * A sheet's plates lit, all else clear: `cool`, a sheet for each step, `hot`, all of them; and in each frame ("row,column") the middle of each
+ * step's. On them are the frame `row`, `col` and those asked for before: all of a sheet at once stopped the game for a moment.
+ */
+function pbFinSheets(anim, row, col) {
   const { sheet, w, h } = anim;
-  if (pbFinsMade.has(sheet)) return pbFinsMade.get(sheet);
-  const { width, height } = sheet,
-    canvas = () => Object.assign(document.createElement('canvas'), { width, height }),
-    source = canvas().getContext('2d');
-  source.drawImage(sheet, 0, 0);
-  const px = source.getImageData(0, 0, width, height).data,
-    counts = new Map(),
-    colourOf = (i) => (px[i + 3] > 200 ? `${px[i]},${px[i + 1]},${px[i + 2]}` : '');
-  for (let i = 0; i < px.length; i += 4) counts.set(colourOf(i), (counts.get(colourOf(i)) || 0) + 1);
-  const has = ({ fins }) => fins.reduce((sum, colour) => sum + (counts.get(colour) || 0), 0),
-    look = PB_FIN_LOOKS.reduce((best, other) => (has(other) > has(best) ? other : best)),
-    outs = Array.from({ length: PB_FINS.steps + 1 }, () => source.createImageData(width, height)),
-    spots = new Map();
-  for (let row = 0; (row + 1) * h <= height; row++)
-    for (let col = 0; (col + 1) * w <= width; col++) {
-      const head = anim.offs?.[row]?.[col]?.head;
-      if (!head) continue;
-      const indexOf = (x, y) => ((row * h + y) * width + col * w + x) * 4,
-        middles = [];
-      for (const { step, pixels } of pbFinsIn((x, y) => colourOf(indexOf(x, y)), w, h, head, look)) {
-        for (const [x, y] of pixels) {
-          outs[step].data.set([...look.cool, 255], indexOf(x, y));
-          outs[PB_FINS.steps].data.set([...look.hot, 255], indexOf(x, y));
-        }
-        middles.push({
-          step,
-          x: pixels.reduce((sum, [x]) => sum + x, 0) / pixels.length,
-          y: pixels.reduce((sum, [, y]) => sum + y, 0) / pixels.length,
-        });
-      }
-      if (middles.length) spots.set(`${row},${col}`, middles);
+  if (!pbFinsMade.has(sheet)) {
+    const sheets = Array.from({ length: PB_FINS.steps + 1 }, () =>
+      Object.assign(document.createElement('canvas'), { width: sheet.width, height: sheet.height }),
+    );
+    pbFinsMade.set(sheet, { look: pbFinLook(sheet), cool: sheets.slice(0, PB_FINS.steps), hot: sheets[PB_FINS.steps], spots: new Map() });
+  }
+  const made = pbFinsMade.get(sheet),
+    { look, cool, hot, spots } = made,
+    key = `${row},${col}`,
+    head = anim.offs?.[row]?.[col]?.head;
+  if (spots.has(key) || !head) return made;
+  const px = pbReadPixels(sheet, col * w, row * h, w, h).data,
+    outs = Array.from({ length: PB_FINS.steps + 1 }, () => new ImageData(w, h)),
+    middles = [],
+    colourAt = (x, y) => {
+      const i = (y * w + x) * 4;
+      return px[i + 3] > 200 ? `${px[i]},${px[i + 1]},${px[i + 2]}` : '';
+    };
+  for (const { step, pixels } of pbFinsIn(colourAt, w, h, head, look)) {
+    for (const [x, y] of pixels) {
+      outs[step].data.set([...look.cool, 255], (y * w + x) * 4);
+      outs[PB_FINS.steps].data.set([...look.hot, 255], (y * w + x) * 4);
     }
-  const sheets = outs.map((out) => {
-    const made = canvas();
-    made.getContext('2d').putImageData(out, 0, 0);
-    return made;
-  });
-  const made = { look, cool: sheets.slice(0, PB_FINS.steps), hot: sheets[PB_FINS.steps], spots };
-  pbFinsMade.set(sheet, made);
+    middles.push({
+      step,
+      x: pixels.reduce((sum, [x]) => sum + x, 0) / pixels.length,
+      y: pixels.reduce((sum, [, y]) => sum + y, 0) / pixels.length,
+    });
+  }
+  spots.set(key, middles);
+  if (middles.length) [...cool, hot].forEach((to, n) => to.getContext('2d').putImageData(outs[n], col * w, row * h));
   return made;
 }
 
@@ -166,10 +175,10 @@ function pbDrawFins(ctx, f, now, drawSprite, glow) {
   f.pbFinsAt = tick;
   if (k <= 0.01) return;
   const { a } = now,
-    { look, cool, hot, spots } = pbFinSheets(a),
     row = now.r >= a.rows ? 0 : now.r,
+    { look, cool, hot, spots } = pbFinSheets(a, row, now.i),
     middles = spots.get(`${row},${now.i}`);
-  if (!middles) return;
+  if (!middles?.length) return;
   const lit = (step) => Math.min(1, Math.max(0, (k - step * PB_FINS.later) / (0.8 - (PB_FINS.steps - 1) * PB_FINS.later))),
     pulse = 0.5 + 0.5 * Math.sin(f.b.frame * 0.3),
     heat = Math.max(0, (k - 0.6) / 0.4) * (0.45 + 0.55 * pulse),

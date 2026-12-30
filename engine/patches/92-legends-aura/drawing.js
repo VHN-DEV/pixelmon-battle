@@ -391,8 +391,13 @@ function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
   if (frame.lit?.rgb !== `${rgb}`) {
     const { w, h, heat, shine = heat } = frame,
       canvas = Object.assign(document.createElement('canvas'), { width: w, height: h, rgb: `${rgb}` }),
-      image = new ImageData(w, h);
-    shine.forEach((warmth, at) => image.data.set([...rgb, 255 * warmth ** 1.5], at * 4));
+      image = new ImageData(w, h),
+      px = image.data;
+    for (let at = 0; at < shine.length; at++) {
+      if (!shine[at]) continue;
+      for (let i = 0; i < 3; i++) px[at * 4 + i] = rgb[i];
+      px[at * 4 + 3] = 255 * shine[at] ** 1.5;
+    }
     canvas.getContext('2d').putImageData(image, 0, 0);
     frame.lit = canvas;
   }

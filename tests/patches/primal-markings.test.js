@@ -7,9 +7,20 @@ const path = require('node:path');
 const { readPng } = require('../../tools/sprites/png');
 
 const root = path.join(__dirname, '../..');
+const framesRead = []; // [x, y, w, h] of the parts of a sheet that were read
 const { PRIMAL, haloIn, draw, inDark } = new Function(
+  'pbReadPixels',
+  'ImageData',
   `${fs.readFileSync(path.join(root, 'engine/patches/88-primal-markings/prelude.js'), 'utf8')}; return { PRIMAL: PB_PRIMAL, haloIn: pbPrimalHalo, draw: pbDrawPrimalMarkings, inDark: pbPrimalInDark };`,
-)();
+)(
+  (_sheet, ...part) => {
+    framesRead.push(part);
+    return { data: [] };
+  },
+  class {
+    data = [];
+  },
+);
 
 test('every sheet of theirs has markings to light up, normal and shiny', () => {
   for (const dex of ['0382-0001', '0383-0001']) {
@@ -34,14 +45,8 @@ test('the light round a marking fades with the distance and stays in its frame',
 });
 
 test('they light up over a move, brightest with its own, and die away after it; other Pokémon have none', () => {
-  global.document = {
-    createElement: () => {
-      const canvas = {};
-      canvas.getContext = () => ({ canvas, drawImage() {}, putImageData() {}, getImageData: () => ({ data: [] }), createImageData: () => ({ data: [] }) });
-      return canvas;
-    },
-  };
-  const now = { r: 0, i: 0, a: { sheet: { width: 10, height: 10 }, w: 10, h: 10, rows: 1 } }, ctx = { save() {}, restore() {} };
+  global.document = { createElement: () => ({ getContext: () => ({ putImageData() {} }) }) };
+  const now = { r: 0, i: 2, a: { sheet: { width: 40, height: 10 }, w: 10, h: 10, rows: 1 } }, ctx = { save() {}, restore() {} };
   for (const dex of ['0382-0001', '0382p', '0383-0001', '0383p', '0383']) {
     let drawn = 0;
     const f = { b: { tick: 0, frame: 0 }, spec: { dex }, action: {}, actionIsMove: false, lastMove: { name: 'Fire Blast' } };
@@ -77,4 +82,5 @@ test('they light up over a move, brightest with its own, and die away after it; 
     f.action = null;
     assert.strictEqual(run(40), 0);
   }
+  assert.deepStrictEqual(framesRead, [[20, 0, 10, 10]], 'only the frame shown is read, once: a whole sheet stops the game');
 });

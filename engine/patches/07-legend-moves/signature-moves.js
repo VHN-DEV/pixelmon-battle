@@ -22,15 +22,21 @@ function pbLmMouth(f, facing) {
   return { x: head.x + Math.cos(facing) * 3, y: head.y + Math.sin(facing) * 3 };
 }
 
+/** The pixels of an image, or of the part of it w x h at (x, y). Its canvas is one for reading: from one on the graphics card the game would
+ *  wait several ms for them, on a phone longer. */
+function pbReadPixels(image, x = 0, y = 0, w = image.width, h = image.height) {
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h);
+}
+
 /** The pixels of a sprite sheet, read once per sheet (null where the browser will not give them). */
 const pbLmSheetPixels = new WeakMap();
 function pbLmPixels(sheet) {
   let px = pbLmSheetPixels.get(sheet);
   if (px === undefined) {
     try {
-      const ctx = new OffscreenCanvas(sheet.width, sheet.height).getContext('2d');
-      ctx.drawImage(sheet, 0, 0);
-      px = ctx.getImageData(0, 0, sheet.width, sheet.height);
+      px = pbReadPixels(sheet);
     } catch {
       px = null;
     }

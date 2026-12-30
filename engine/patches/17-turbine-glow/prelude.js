@@ -488,46 +488,52 @@ function pbTbTail(px, width, x0, y0, w, h, row, rows) {
 
 const pbTbLearnt = new WeakMap();
 
-/** Where a turbine's artist lights the end of its tail in its standing frames (`idle`, the sprite set's Idle), row by row, in
+/** Where a turbine's artist lights the end of its tail in its standing frames (`idle`, the sprite set's Idle) on row `row`, in
  *  the row's most lit frame: the places (pbTbTail) of its pixels in `set`'s lit colours (`lit`) and of all its pixels round
  *  the end of the tail (`shape`, to fit other frames to it); none for a row with no lit frame. */
-function pbTbTemplates(idle, turbine, set) {
-  let made = pbTbLearnt.get(idle.sheet);
-  if (made) return made;
-  const { width, height } = idle.sheet,
-    g = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
-  g.drawImage(idle.sheet, 0, 0);
-  const px = g.getImageData(0, 0, width, height).data,
-    lit = new Set(set.drawn ? set.drawn.map(([rgb]) => rgb.join()) : set.tones.map((rgb) => rgb.join()));
-  made = [];
-  for (let row = 1; row < 8 && row * idle.h < height; row++) {
+function pbTbTemplate(idle, turbine, set, row) {
+  if (!pbTbLearnt.has(idle.sheet)) pbTbLearnt.set(idle.sheet, []);
+  const made = pbTbLearnt.get(idle.sheet),
+    { width, height } = idle.sheet;
+  if (row in made) return made[row];
+  made[row] = null;
+  if (row >= 1 && row < 8 && row * idle.h < height) {
+    const px = pbReadPixels(idle.sheet, 0, row * idle.h, width, idle.h).data,
+      lit = new Set(set.drawn ? set.drawn.map(([rgb]) => pbTbKey(rgb)) : set.tones.map(pbTbKey));
+    const isLit = (i) => lit.has((px[i] << 16) + (px[i + 1] << 8) + px[i + 2]);
     let most = { lit: new Set() };
     for (let col = 0; col * idle.w < width; col++) {
-      const tail = pbTbTail(px, width, col * idle.w, row * idle.h, idle.w, idle.h, row, turbine.rows),
+      let count = 0; // its lit pixels anywhere: a frame with fewer than the best has round its tail needs no closer look
+      for (let y = 0; y < idle.h; y++) for (let x = 0; x < idle.w; x++) if (isLit((y * width + col * idle.w + x) * 4)) count++;
+      if (count < 8 || count <= most.lit.size) continue;
+      const tail = pbTbTail(px, width, col * idle.w, 0, idle.w, idle.h, row, turbine.rows),
         frame = { lit: new Set(), shape: new Set() };
       if (!tail) continue;
       for (let y = 0; y < idle.h; y++)
         for (let x = 0; x < idle.w; x++) {
           if (!tail.near(x, y)) continue;
           const i = tail.at(x, y),
-            place = tail.place(x, y).join();
+            place = pbTbPlaceKey(...tail.place(x, y));
           frame.shape.add(place);
-          if (lit.has(`${px[i]},${px[i + 1]},${px[i + 2]}`)) frame.lit.add(place);
+          if (isLit(i)) frame.lit.add(place);
         }
       if (frame.lit.size > most.lit.size) most = frame;
     }
-    made[row] = most.lit.size >= 8 ? most : null;
+    if (most.lit.size >= 8) made[row] = most;
   }
-  pbTbLearnt.set(idle.sheet, made);
-  return made;
+  return made[row];
 }
+
+/** A place from the tip, or a colour, as one number: to look up many of them quickly. */
+const pbTbPlaceKey = (along, across) => (along + 512) * 1024 + across + 512;
+const pbTbKey = ([r, g, b]) => (r << 16) + (g << 8) + b;
 
 /** Whether `template` (places from the tip) has [along, across], or most of the places round it (filling its holes). */
 function pbTbMatches(template, [along, across]) {
-  if (template.has(`${along},${across}`)) return true;
+  if (template.has(pbTbPlaceKey(along, across))) return true;
   let round = 0;
   for (let da = -1; da <= 1; da++)
-    for (let dc = -1; dc <= 1; dc++) if ((da || dc) && template.has(`${along + da},${across + dc}`)) round++;
+    for (let dc = -1; dc <= 1; dc++) if ((da || dc) && template.has(pbTbPlaceKey(along + da, across + dc))) round++;
   return round >= 5;
 }
 
@@ -554,15 +560,15 @@ function pbTbPatches(lit, w) {
 }
 
 /** Lights one frame (cell) of a sheet's pixels `px` (the sheet `width` wide) into `outs`, cool and hot, in the colours of `set`
- *  (one of `turbine`'s sets; `learnt`, its artist's light, pbTbTemplates), unless its artist lit it already in this frame; with
+ *  (one of `turbine`'s sets; `template`, its artist's light on that row, pbTbTemplate), unless its artist lit it already in this frame; with
  *  `accents`, its artist's own light too (in `set.tones`, from `set.drawn` if the artist's colours differ). Hot is a tone
  *  brighter, but at the rim. Gives the middle of its light round the turbine, the turbine's radius and the way out along the
  *  tail, [x, y, radius, ux, uy], or none. */
-function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt, recolour) {
+function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, template, recolour) {
   const at = (x, y) => ((y0 + y) * width + x0 + x) * 4,
-    colour = (i) => `${px[i]},${px[i + 1]},${px[i + 2]}`,
-    tones = new Map(set.from.map(([rgb, tone]) => [rgb.join(), tone])),
-    drawn = new Map(set.drawn ? set.drawn.map(([rgb, tone]) => [rgb.join(), tone]) : set.tones.map((rgb, tone) => [rgb.join(), tone])),
+    colour = (i) => (px[i] << 16) + (px[i + 1] << 8) + px[i + 2],
+    tones = new Map(set.from.map(([rgb, tone]) => [pbTbKey(rgb), tone])),
+    drawn = new Map(set.drawn ? set.drawn.map(([rgb, tone]) => [pbTbKey(rgb), tone]) : set.tones.map((rgb, tone) => [pbTbKey(rgb), tone])),
     last = set.tones.length - 1,
     tail = pbTbTail(px, width, x0, y0, w, h, row, turbine.rows),
     own = new Map(), // its artist's light, by pixel (y * w + x): [i, tone]
@@ -587,8 +593,7 @@ function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt,
       if (patch.length < turbine.sections || patch.reduce((sum, p) => sum + (p - (p % w)) / w, 0) / patch.length < my - 0.4 * size)
         for (const p of patch) lit.delete(p);
   } else if (already < 4 && tail) {
-    const { cx, cy, r, near, place } = tail,
-      template = turbine.learn && learnt?.[row];
+    const { cx, cy, r, near, place } = tail;
     let fit = (place) => place;
     if (template) {
       // The tip is found a pixel or so off from frame to frame: shift the frame onto the template where its shape fits best.
@@ -597,7 +602,7 @@ function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt,
       let best = -1;
       for (let da = -3; da <= 3; da++)
         for (let dc = -2; dc <= 2; dc++) {
-          const fits = places.filter(([along, across]) => template.shape.has(`${along + da},${across + dc}`)).length;
+          const fits = places.filter(([along, across]) => template.shape.has(pbTbPlaceKey(along + da, across + dc))).length;
           if (fits > best) {
             best = fits;
             fit = ([along, across]) => [along + da, across + dc];
@@ -617,7 +622,7 @@ function pbTbLightCell(px, outs, width, x0, y0, w, h, row, turbine, set, learnt,
   const unlit = (x, y) => {
     const i = at(x, y),
       p = y * w + x;
-    return x >= 0 && y >= 0 && x < w && y < h && px[i + 3] >= 200 && colour(i) !== '0,0,0' && !lit.has(p) && !own.has(p);
+    return x >= 0 && y >= 0 && x < w && y < h && px[i + 3] >= 200 && colour(i) !== 0 && !lit.has(p) && !own.has(p);
   };
   const paint = (p, [i, tone], mine) => {
     const x = p % w,
@@ -838,7 +843,7 @@ function pbTbPieces(places, w) {
  *  `h`) beside it, above or below, rgb(26, 16, 24). */
 function pbTbOutlined(img, w, h) {
   const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }),
-    g = c.getContext('2d');
+    g = c.getContext('2d', { willReadFrequently: true }); // (its frames are read again: pbReadPixels)
   g.drawImage(img, 0, 0);
   const out = g.getImageData(0, 0, c.width, c.height),
     px = out.data.slice(),
@@ -990,9 +995,7 @@ function pbTbArtist(dex, od, anims, turbine) {
         img.src = src;
       }),
     pixels = (img) => {
-      const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
-      g.drawImage(img, 0, 0);
-      return g.getImageData(0, 0, img.width, img.height).data;
+      return pbReadPixels(img).data;
     },
     tone = new Map(turbine.tubes.colours.flatMap((colours, n) => colours.map((rgb) => [rgb.join(), n]))),
     toneAt = (q, i) => (q[i + 3] >= 200 ? tone.get(`${q[i]},${q[i + 1]},${q[i + 2]}`) : undefined),
@@ -1106,82 +1109,82 @@ function pbTbDrawTubes(ctx, now, row, pixels, out, tones, hot) {
 
 const pbTbSheets = new WeakMap();
 
+/** How many pixels of each colour (black aside) a sheet has: (r << 16) + (g << 8) + b → the number. */
+function pbTbColours(sheet) {
+  const px = pbReadPixels(sheet).data,
+    counts = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 200) continue;
+    const colour = (px[i] << 16) + (px[i + 1] << 8) + px[i + 2];
+    if (colour) counts.set(colour, (counts.get(colour) || 0) + 1);
+  }
+  return counts;
+}
+
+/** A sheet's empty glow sheets, and the turbine and the set of colours that light it: normal or shiny, whichever it has most of. */
+function pbTbSheetsOf({ sheet }, turbine) {
+  const { width, height } = sheet,
+    counts = pbTbColours(sheet),
+    many = (colours) => colours.reduce((n, rgb) => n + (counts.get(pbTbKey(rgb)) || 0), 0),
+    paletted = (palette) => many(palette.flatMap(([colours]) => colours));
+  if (turbine.shiny && paletted(turbine.shiny.palette) > paletted(turbine.palette)) turbine = { ...turbine, ...turbine.shiny };
+  const has = (s) => many(s.from.map(([rgb]) => rgb)),
+    set = turbine.palette
+      ? turbine.tail // its tail's colours, for its halo and specks
+      : turbine.sets.reduce((best, s) => (has(s) > has(best) ? s : best)),
+    canvas = () => Object.assign(document.createElement('canvas'), { width, height });
+  return { turbine, set, cool: canvas(), hot: canvas(), own: set?.drawn ? canvas() : null, off: set?.off ? canvas() : null, spots: new Map(), lit: new Map() };
+}
+
 /** A sprite sheet's two glow sheets, cool and hot, for `turbine` (PB_TURBINES; `anims`, its sprite set's anims, its Idle to
  *  learn from): its turbine lit, all else clear; `own`, its artist's own light recoloured, if its set says so, and `off`, that
  *  light grey (its set's `off`), as it is before its Overdrive; where its light is in each frame (`spots`, by "row,column"),
- *  if found frame by frame; and the set of colours it took (`set`). Made once. */
-function pbTurbineSheets(anim, turbine, anims) {
-  const { sheet } = anim,
-    idle = anims?.Idle;
-  let made = pbTbSheets.get(sheet);
-  if (made) return made;
-  const { width, height } = sheet,
-    canvas = () => Object.assign(document.createElement('canvas'), { width, height }),
-    source = canvas().getContext('2d');
-  source.drawImage(sheet, 0, 0);
-  const px = source.getImageData(0, 0, width, height).data,
-    outs = [0, 1].map(() => source.createImageData(width, height)),
-    recolour = source.createImageData(width, height), // its artist's own light in its turbine's colours, if they differ
-    unlit = source.createImageData(width, height), // its artist's own light grey
-    // each frame: its row and column, its cell, and the way it faces (pbTbFacing)
-    cells = (each) => {
-      for (let row = 0; row * anim.h < height; row++)
-        for (let col = 0; col * anim.w < width; col++)
-          each(row, col, [col * anim.w, row * anim.h, anim.w, anim.h], pbTbFacing(anim, anims, row, col));
-    },
-    spots = new Map(),
-    counts = new Map(); // how many pixels of each colour (black aside) it has
-  for (let i = 0; i < px.length; i += 4) {
-    const colour = `${px[i]},${px[i + 1]},${px[i + 2]}`;
-    if (px[i + 3] >= 200 && colour !== '0,0,0') counts.set(colour, (counts.get(colour) || 0) + 1);
-  }
-  const many = (colours) => colours.reduce((n, rgb) => n + (counts.get(rgb.join()) || 0), 0),
-    paletted = (palette) => many(palette.flatMap(([colours]) => colours));
-  let set = null;
-  if (turbine.shiny && paletted(turbine.shiny.palette) > paletted(turbine.palette)) turbine = { ...turbine, ...turbine.shiny };
+ *  if found frame by frame, and the pixels of each on `cool` (`lit`, by the same); and the set of colours it took (`set`). On
+ *  them are the frame `row`, `col` and those asked for before: all of a sheet at once stopped the game for half a second. */
+function pbTurbineSheets(anim, turbine, anims, row, col) {
+  const { sheet, w, h } = anim;
+  if (!pbTbSheets.has(sheet)) pbTbSheets.set(sheet, pbTbSheetsOf(anim, turbine));
+  const made = pbTbSheets.get(sheet),
+    key = `${row},${col}`;
+  if (!made.lit.has(key)) pbTbLightFrame(made, anim, anims, row, col, key, pbReadPixels(sheet, col * w, row * h, w, h).data);
+  return made;
+}
+
+/** Lights the frame `row`, `col` on `made`, its sheet's (pbTurbineSheets); `px`: the frame's pixels. */
+function pbTbLightFrame(made, anim, anims, row, col, key, px) {
+  const { w, h } = anim,
+    { turbine, set, spots } = made,
+    [cool, hot, recolour, unlit] = [0, 1, 2, 3].map(() => new ImageData(w, h)),
+    outs = [cool, hot],
+    glows = [cool.data, hot.data],
+    facing = pbTbFacing(anim, anims, row, col);
+  let spot = null;
   if (turbine.palette) {
-    set = turbine.tail; // its tail's colours, for its halo and specks
-    const palette = new Map(turbine.palette.flatMap(([colours, lit]) => colours.map((rgb) => [rgb.join(), lit])));
+    made.palette ||= new Map(turbine.palette.flatMap(([colours, lit]) => colours.map((rgb) => [pbTbKey(rgb), lit])));
     for (let i = 0; i < px.length; i += 4) {
-      const lit = px[i + 3] > 200 && palette.get(`${px[i]},${px[i + 1]},${px[i + 2]}`);
-      if (lit) outs.forEach((out, hot) => out.data.set([...lit[hot], 255], i));
+      const lit = px[i + 3] > 200 && made.palette.get(pbTbKey([px[i], px[i + 1], px[i + 2]]));
+      if (lit) outs.forEach((out, n) => out.data.set([...lit[n], 255], i));
     }
-    if (turbine.crest)
-      cells((row, col, cell, facing) => {
-        const head = anim.offs?.[row]?.[col]?.head;
-        if (head) pbRsLightCrest(px, outs.map((out) => out.data), width, ...cell, facing, head, turbine.crest);
-      });
-    if (turbine.tail)
-      cells((row, col, cell, facing) => {
-        const spot = pbRsLightTail(px, outs.map((out) => out.data), width, ...cell, facing, turbine.tail);
-        if (spot) spots.set(`${row},${col}`, spot);
-      });
+    const head = turbine.crest && anim.offs?.[row]?.[col]?.head;
+    if (head) pbRsLightCrest(px, glows, w, 0, 0, w, h, facing, head, turbine.crest);
+    if (turbine.tail) spot = pbRsLightTail(px, glows, w, 0, 0, w, h, facing, turbine.tail);
   } else {
-    // The set whose colours the sheet has most of: normal or shiny.
-    const has = (s) => many(s.from.map(([rgb]) => rgb));
-    set = turbine.sets.reduce((best, s) => (has(s) > has(best) ? s : best));
-    const learnt = turbine.learn && idle?.sheet ? pbTbTemplates(idle, turbine, set) : null;
-    cells((row, col, cell, facing) => {
-      const spot = pbTbLightCell(px, outs.map((out) => out.data), width, ...cell, facing, turbine, set, learnt, recolour.data);
-      if (spot) spots.set(`${row},${col}`, spot);
-      if (turbine.ends) pbTbLightEnds(px, outs.map((out) => out.data), width, ...cell, turbine.ends, set);
-    });
+    const idle = anims?.Idle,
+      template = turbine.learn && idle?.sheet ? pbTbTemplate(idle, turbine, set, facing) : null;
+    spot = pbTbLightCell(px, glows, w, 0, 0, w, h, facing, turbine, set, template, recolour.data);
+    if (turbine.ends) pbTbLightEnds(px, glows, w, 0, 0, w, h, turbine.ends, set);
     if (set.off) {
-      const grey = new Map(set.off.map(([rgb, to]) => [rgb.join(), to]));
+      made.grey ||= new Map(set.off.map(([rgb, to]) => [pbTbKey(rgb), to]));
       for (let i = 0; i < px.length; i += 4) {
-        const to = px[i + 3] >= 200 && grey.get(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+        const to = px[i + 3] >= 200 && made.grey.get(pbTbKey([px[i], px[i + 1], px[i + 2]]));
         if (to) unlit.data.set([...to, 255], i);
       }
     }
   }
-  const [cool, hot, own, off] = [...outs, recolour, unlit].map((out) => {
-    const c = canvas();
-    c.getContext('2d').putImageData(out, 0, 0);
-    return c;
-  });
-  made = { cool, hot, own: set?.drawn ? own : null, off: set?.off ? off : null, spots, set };
-  pbTbSheets.set(sheet, made);
-  return made;
+  if (spot) spots.set(key, spot);
+  made.lit.set(key, cool.data);
+  for (const [to, image] of [[made.cool, cool], [made.hot, hot], [made.own, recolour], [made.off, unlit]])
+    to?.getContext('2d').putImageData(image, col * w, row * h);
 }
 
 const pbTbTubeSheets = new WeakMap(); // pbTbTubes' makings, by sheet
@@ -1205,15 +1208,13 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
   const { sheet } = anim;
   let made = pbTbTubeSheets.get(sheet);
   if (!made) {
-    const source = Object.assign(document.createElement('canvas'), { width: sheet.width, height: sheet.height }).getContext('2d');
-    source.drawImage(sheet, 0, 0);
-    made = { px: source.getImageData(0, 0, sheet.width, sheet.height).data, frames: new Map() };
+    made = { px: pbReadPixels(sheet).data, frames: new Map() };
     pbTbTubeSheets.set(sheet, made);
   }
   const key = `${row},${col}`;
   if (made.frames.has(key)) return made.frames.get(key);
   const along = (pixels, a, r, c) => {
-      const spot = pbTurbineSheets(a, turbine, anims).spots.get(`${r},${c}`),
+      const spot = pbTurbineSheets(a, turbine, anims, r, c).spots.get(`${r},${c}`),
         [tx, ty] = spot || [pixels.reduce((x, p) => x + p[0], 0) / pixels.length, Math.max(...pixels.map((p) => p[1]))],
         far = pixels.map(([x, y]) => Math.hypot(x - tx, y - ty)),
         most = Math.max(...far) || 1;
@@ -1245,8 +1246,8 @@ function pbTbTubes(anim, turbine, anims, row, col, od, dex) {
       centre = anim.offs?.[row]?.[col]?.center,
       was = stand?.offs?.[as]?.[standCol]?.center;
     if ((byHand || from?.length) && stand && centre && was) {
-      const spot = pbTurbineSheets(anim, turbine, anims).spots.get(key),
-        wasSpot = pbTurbineSheets(stand, turbine, anims).spots.get(`${as},${standCol}`),
+      const spot = pbTurbineSheets(anim, turbine, anims, row, col).spots.get(key),
+        wasSpot = pbTurbineSheets(stand, turbine, anims, as, standCol).spots.get(`${as},${standCol}`),
         // turned and sized as the line from the middle of its body to its turbine is: a point here (x, y) the point there
         // [was.x + dx * cos - dy * sin, was.y + dx * sin + dy * cos], dx and dy its way from the middle of its body
         [vx, vy] = spot && wasSpot ? [wasSpot[0] - was.x, wasSpot[1] - was.y] : [1, 0],
@@ -1506,10 +1507,10 @@ function pbDrawTurbineGlow(ctx, f, now, drawSprite, glow) {
   f.pbTurbineK = goal > was ? Math.min(goal, was + ticks / 10) : Math.max(goal, was - ticks / 20);
   f.pbTurbineAt = tick;
   const k = f.pbTurbineK,
-    { cool, hot, own, off, spots, set } = pbTurbineSheets(now.a, turbine, f.sp?.anims),
     drawn = (sheet) => ({ ...now, a: Object.assign(Object.create(now.a), { sheet }) }),
     a = now.a,
     row = now.r >= a.rows ? 0 : now.r,
+    { cool, hot, own, off, spots, set } = pbTurbineSheets(a, turbine, f.sp?.anims, row, now.i),
     pulse = 0.45 + 0.55 * Math.sin(f.b.frame * 0.35) ** 2,
     heat = Math.max(0, (k - 0.45) / 0.55); // past the dim light: brighter, pulsing
   // Its artist's own light in its turbine's colours even while it is dark (Zekrom's teal in the anime's light blue), grey at rest.

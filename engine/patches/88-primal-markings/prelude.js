@@ -25,51 +25,62 @@ const PB_PRIMAL = {
   },
 };
 
+/** The steps from a marking to what it lights: [dx, dy, how far]. */
+const PB_PRIMAL_ROUND = Array.from({ length: (2 * PB_PRIMAL.reach + 1) ** 2 }, (_, n) => {
+  const side = 2 * PB_PRIMAL.reach + 1,
+    [dx, dy] = [(n % side) - PB_PRIMAL.reach, Math.floor(n / side) - PB_PRIMAL.reach];
+  return [dx, dy, Math.hypot(dx, dy)];
+}).filter(([, , away]) => away < PB_PRIMAL.reach + 1);
+
 /** One frame's light round its markings: put(x, y, [r, g, b, a]), from haloAt(x, y), the colour of the light a marking there gives, if any. */
 function pbPrimalHalo(haloAt, w, h, put) {
-  const { reach } = PB_PRIMAL;
+  const near = new Float64Array(w * h).fill(PB_PRIMAL.reach + 1),
+    colours = [];
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      let near = reach + 1,
-        colour = null;
-      for (let dy = -reach; dy <= reach; dy++)
-        for (let dx = -reach; dx <= reach; dx++) {
-          const away = Math.hypot(dx, dy),
-            halo = away < near && x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h && haloAt(x + dx, y + dy);
-          if (halo) (near = away), (colour = halo);
-        }
-      if (colour) put(x, y, [...colour, 255 * (1 - near / (reach + 1)) ** 2]);
+      const halo = haloAt(x, y);
+      if (!halo) continue;
+      for (const [dx, dy, away] of PB_PRIMAL_ROUND) {
+        const at = (y + dy) * w + x + dx;
+        if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || away >= near[at]) continue;
+        near[at] = away;
+        colours[at] = halo;
+      }
     }
+  colours.forEach((colour, at) => put(at % w, Math.floor(at / w), [...colour, 255 * (1 - near[at] / (PB_PRIMAL.reach + 1)) ** 2]));
 }
 
 const pbPrimalMade = new WeakMap();
+const pbPrimalLit = new Map(Object.entries(PB_PRIMAL.lit).map(([rgb, lit]) => [pbPrimalKey(...rgb.split(',').map(Number)), lit]));
+function pbPrimalKey(r, g, b) {
+  return (r << 16) | (g << 8) | b;
+}
 
-/** A sheet's markings lit, all else clear: [dim, brightest, the light round them]. Made once. */
-function pbPrimalSheets({ sheet, w, h }) {
-  if (pbPrimalMade.has(sheet)) return pbPrimalMade.get(sheet);
-  const { width, height } = sheet,
-    canvas = () => Object.assign(document.createElement('canvas'), { width, height }).getContext('2d'),
-    source = canvas();
-  source.drawImage(sheet, 0, 0);
-  const px = source.getImageData(0, 0, width, height).data,
-    outs = [0, 1, 2].map(() => source.createImageData(width, height)),
-    litAt = (i) => px[i + 3] > 200 && PB_PRIMAL.lit[`${px[i]},${px[i + 1]},${px[i + 2]}`];
-  for (let i = 0; i < px.length; i += 4) {
-    const lit = litAt(i);
-    if (lit) for (const k of [0, 1]) outs[k].data.set([...lit[k], 255], i);
+/**
+ * A sheet's markings lit, all else clear: [dim, brightest, the light round them], with `now`'s frame on them. Each frame is made when it is
+ * first shown: a whole sheet at once stopped the game for seconds.
+ */
+function pbPrimalSheets({ a: { sheet, w, h, rows }, r, i: col }) {
+  if (!pbPrimalMade.has(sheet)) {
+    const { width, height } = sheet;
+    pbPrimalMade.set(sheet, { outs: [0, 1, 2].map(() => Object.assign(document.createElement('canvas'), { width, height })), done: new Set() });
   }
-  for (let top = 0; top + h <= height; top += h)
-    for (let left = 0; left + w <= width; left += w) {
-      const indexOf = (x, y) => ((top + y) * width + left + x) * 4;
-      pbPrimalHalo((x, y) => litAt(indexOf(x, y))?.[2], w, h, (x, y, colour) => outs[2].data.set(colour, indexOf(x, y)));
+  const { outs, done } = pbPrimalMade.get(sheet),
+    row = r >= rows ? 0 : r,
+    key = row * 1000 + col;
+  if (!done.has(key)) {
+    done.add(key);
+    const px = pbReadPixels(sheet, col * w, row * h, w, h).data,
+      images = outs.map(() => new ImageData(w, h)),
+      litAt = (i) => px[i + 3] > 200 && pbPrimalLit.get(pbPrimalKey(px[i], px[i + 1], px[i + 2]));
+    for (let i = 0; i < px.length; i += 4) {
+      const lit = litAt(i);
+      if (lit) for (const k of [0, 1]) images[k].data.set([...lit[k], 255], i);
     }
-  const made = outs.map((out) => {
-    const to = canvas();
-    to.putImageData(out, 0, 0);
-    return to.canvas;
-  });
-  pbPrimalMade.set(sheet, made);
-  return made;
+    pbPrimalHalo((x, y) => litAt((y * w + x) * 4)?.[2], w, h, (x, y, colour) => images[2].data.set(colour, (y * w + x) * 4));
+    outs.forEach((out, k) => out.getContext('2d').putImageData(images[k], col * w, row * h));
+  }
+  return outs;
 }
 
 /** Draws one of `now`'s sheets' makings (pbPrimalSheets) where its frame is, with the engine's frame drawer. */
@@ -88,7 +99,7 @@ function pbDrawPrimalMarkings(ctx, f, now, drawSprite) {
   f.pbPrimalAt = tick;
   if (k <= 0.01) return;
   const pulse = 0.5 + 0.5 * Math.sin(frame * 0.3),
-    [dim, bright, halo] = pbPrimalSheets(now.a),
+    [dim, bright, halo] = pbPrimalSheets(now),
     draw = (sheet, alpha) => pbPrimalLay(ctx, now, drawSprite, sheet, alpha);
   // (their light first tints the body, else gold on Kyogre's blue turns pink, then a little of it is added on top)
   const light = k * (0.6 + 0.4 * pulse);
@@ -113,7 +124,7 @@ function pbPrimalInDark(ctx, b, drawSprite) {
     }, 1);
     if (!clear) continue;
     const { now, light } = f.pbPrimalShown,
-      [dim, , halo] = pbPrimalSheets(now.a),
+      [dim, , halo] = pbPrimalSheets(now),
       shine = clear * light * Math.min(1, 1.6 * b.dim);
     pbPrimalLay(ctx, now, drawSprite, halo, 0.5 * shine);
     pbPrimalLay(ctx, now, drawSprite, dim, shine);

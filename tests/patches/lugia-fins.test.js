@@ -6,9 +6,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/81-lugia-fins/prelude.js'), 'utf8');
+const partsRead = []; // [x, y, w, h] of the parts of a sheet that were read, [] for all of it
 const { looks, pieces, finsIn, draw } = new Function(
+  'pbReadPixels',
+  'ImageData',
   `${source}; return { looks: PB_FIN_LOOKS, pieces: pbFinPieces, finsIn: pbFinsIn, draw: pbDrawFins };`,
-)();
+)(
+  (_sheet, ...part) => {
+    partsRead.push(part);
+    return { data: [] };
+  },
+  class {
+    data = [];
+  },
+);
 
 test('the plates are found by their colour and place: not the mask, the tail or the belly', () => {
   const [normal] = looks,
@@ -42,12 +53,8 @@ test('they light up over a move and die away after it, on Lugia only', () => {
   const clear = { r: 0, i: 0, a: null },
     f = { b: { tick: 0, frame: 0 }, spec: { dex: '0249' }, action: {}, actionIsMove: true, lastMove: { name: 'Psychic' } };
   // (its sheet has no plates: what is looked at is how bright they would be)
-  global.document = {
-    createElement: () => ({
-      getContext: () => ({ drawImage() {}, putImageData() {}, getImageData: () => ({ data: [] }), createImageData: () => ({ data: [] }) }),
-    }),
-  };
-  clear.a = { sheet: { width: 10, height: 10 }, w: 10, h: 10, rows: 1 };
+  global.document = { createElement: () => ({}) };
+  clear.a = { sheet: { width: 40, height: 10 }, w: 10, h: 10, rows: 1, offs: [[{ head: { x: 5, y: 2 } }]] };
   const run = (ticks) => {
     for (let i = 0; i < ticks; i++, f.b.tick++) draw(null, f, clear, null, null);
     return f.pbFins;
@@ -62,5 +69,6 @@ test('they light up over a move and die away after it, on Lugia only', () => {
   const other = { ...f, spec: { dex: '0250' }, actionIsMove: true, pbFins: undefined };
   draw(null, other, clear, null, null);
   assert.strictEqual(other.pbFins, undefined);
+  assert.deepStrictEqual(partsRead, [[], [0, 0, 10, 10]], 'the sheet once for its colours, then only the frame shown');
   delete global.document;
 });

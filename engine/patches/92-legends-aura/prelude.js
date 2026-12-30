@@ -138,7 +138,7 @@ const pbAuraFrames = new WeakMap();
  * @returns {{ w: number, h: number, heat: Float32Array, spots: number[][], outline: number[][] }} w, h: the frame's and PB_AURA.pad on each side; heat: 1 on
  *   those pixels, falling to 0 a few px off them; spots: those on the outline, [x, y] from the frame's corner; outline: all of the body's;
  *   gems: pbAuraGems'; shine: as heat, where it lights up (pbLightAura), if only at the colours `gleams`
- * @param {CanvasImageSource} [lit] a sheet of what is lit on this one: the power starts there, not at colours
+ * @param {Uint8ClampedArray} [lit] the pixels of what is lit on this frame: the power starts there, not at colours
  */
 function pbAuraFrame(anim, row, col, { from, reach, among, gems, gleams }, lit) {
   const { sheet, w, h } = anim;
@@ -146,16 +146,9 @@ function pbAuraFrame(anim, row, col, { from, reach, among, gems, gleams }, lit) 
   const frames = pbAuraFrames.get(sheet),
     key = row * 1000 + col;
   if (!frames.has(key)) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }),
-      ctx = canvas.getContext('2d', { willReadFrequently: true }),
-      pixelsOf = (image) => {
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(image, col * w, row * h, w, h, 0, 0, w, h);
-        return ctx.getImageData(0, 0, w, h).data;
-      },
-      px = pixelsOf(sheet);
+    const px = pbReadPixels(sheet, col * w, row * h, w, h).data;
     frames.set(key, {
-      ...pbAuraStarts(px, w, h, from, reach, lit && pixelsOf(lit), among),
+      ...pbAuraStarts(px, w, h, from, reach, lit, among),
       ...(gleams && { shine: pbAuraStarts(px, w, h, gleams).heat }),
       gems: gems ? pbAuraGems(px, w, h, gems) : [],
     });
@@ -177,7 +170,14 @@ function pbAuraStarts(px, w, h, colours, reach = 4, lit = px, among = 2) {
     heat = new Float32Array(W * H),
     spots = [],
     outline = [],
+    starts = [], // where in `heat` it starts
     isBody = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4 + 3] > 200,
+    keyOf = (r, g, b) => (r << 16) | (g << 8) | b,
+    keys = colours && new Set([...colours].map((rgb) => keyOf(...rgb.split(',').map(Number)))),
+    /** What a pixel warms round it: [dx, dy, how warm]. */
+    round = Array.from({ length: (2 * reach + 1) ** 2 }, (_, n) => [(n % (2 * reach + 1)) - reach, Math.floor(n / (2 * reach + 1)) - reach])
+      .map(([dx, dy]) => [dx, dy, 1 - Math.sqrt(dx * dx + dy * dy) / (reach + 1)])
+      .filter(([, , warmth]) => warmth > 0),
     /** 1 where a pixel is of those colours, 0 elsewhere and past the frame's edge, 2 px on. */
     marks = new Uint8Array((w + 4) * (h + 4)),
     markAt = (x, y) => (y + 2) * (w + 4) + x + 2,
@@ -188,7 +188,7 @@ function pbAuraStarts(px, w, h, colours, reach = 4, lit = px, among = 2) {
       return near < among;
     };
   for (let i = 0; i < w * h; i++)
-    if (px[i * 4 + 3] > 200 && lit[i * 4 + 3] > 200 && (!colours || colours.has(`${px[i * 4]},${px[i * 4 + 1]},${px[i * 4 + 2]}`)))
+    if (px[i * 4 + 3] > 200 && lit[i * 4 + 3] > 200 && (!keys || keys.has(keyOf(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]))))
       marks[markAt(i % w, Math.floor(i / w))] = 1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -198,16 +198,18 @@ function pbAuraStarts(px, w, h, colours, reach = 4, lit = px, among = 2) {
       if (isEdge) outline.push([x, y]);
       if (!marks[markAt(x, y)] || isAlone(x, y)) continue;
       if (isEdge) spots.push([x, y]);
-      for (let dy = -reach; dy <= reach; dy++)
-        for (let dx = -reach; dx <= reach; dx++) {
-          const at = (y + pad + dy) * W + x + pad + dx;
-          heat[at] = Math.max(heat[at], 1 - Math.sqrt(dx * dx + dy * dy) / (reach + 1));
-        }
+      starts.push((y + pad) * W + x + pad);
     }
+  for (const at of starts) heat[at] = 1;
+  for (const at of starts)
+    // (one with others all round it warms nothing that they do not)
+    if (heat[at - 1] < 1 || heat[at + 1] < 1 || heat[at - W] < 1 || heat[at + W] < 1)
+      for (const [dx, dy, warmth] of round) heat[at + dy * W + dx] = Math.max(heat[at + dy * W + dx], warmth);
   return { w: W, h: H, heat, spots, outline };
 }
 
-/** The gems that are seen on a frame, patches of `least` pixels or more of their colours: [x, y] of its middle and [r, g, b] of a pixel of it. */
+/** The gems that are seen on a frame, patches of `least` pixels or more of their colours: [x, y] of its middle, [r, g, b] of a pixel
+ * of it, and [x, y] of the middle of the box round it. */
 function pbAuraGems(px, w, h, { colours, least }) {
   const left = [],
     gems = [];
@@ -219,8 +221,14 @@ function pbAuraGems(px, w, h, { colours, least }) {
     for (const [x, y] of patch)
       for (let i = left.length - 1; i >= 0; i--)
         if (Math.max(Math.abs(left[i][0] - x), Math.abs(left[i][1] - y)) <= 2) patch.push(...left.splice(i, 1));
-    if (patch.length >= least)
-      gems.push([...[0, 1].map((i) => patch.reduce((sum, spot) => sum + spot[i], 0) / patch.length), Array.from(px.slice(at, at + 3))]);
+    if (patch.length < least) continue;
+    const [mean, box] = [[], []];
+    for (const i of [0, 1]) {
+      const along = patch.map((spot) => spot[i]);
+      mean.push(along.reduce((sum, part) => sum + part, 0) / patch.length);
+      box.push((Math.min(...along) + Math.max(...along)) / 2);
+    }
+    gems.push([...mean, Array.from(px.slice(at, at + 3)), box]);
   }
   return gems;
 }
@@ -246,7 +254,7 @@ function pbAuraNow(f, now) {
   if (turbine) now = { ...now, ...f.spec.drawAs?.(f, now.a) }; // (a fused Kyurem's Overdrive stands in for its Idle)
   const power = pbAuraOf(f),
     row = now.r >= now.a.rows ? 0 : now.r,
-    lit = look.isLit && turbine && pbTurbineSheets(now.a, turbine, f.sp?.anims).cool;
+    lit = look.isLit && turbine && pbTurbineSheets(now.a, turbine, f.sp?.anims, row, now.i).lit.get(`${row},${now.i}`);
   return { look, now, power, row, frame: now.a.body ? pbAuraLiveFrame(now.a) : pbAuraFrame(now.a, row, now.i, look, lit) };
 }
 
