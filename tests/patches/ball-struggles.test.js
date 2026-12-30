@@ -8,7 +8,7 @@ const { setUpDuels } = require('../browser/duels');
 
 const USERS = ['charizard', 'hydreigon']; // (by hand, from a mouth)
 
-/** For how many ticks each one's Focus Blast struggles with an Aura Sphere fired in the same moment. Runs inside the page, as source text. */
+/** For how many ticks each one's Focus Blast struggles with an Aura Sphere fired in the same moment, and whether a beaten one flies on. Runs inside the page, as source text. */
 function meetAuraSpheres(users) {
   const { engine, duel, poolOf, start } = window,
     idOf = (key, name) => poolOf(key).find((move) => move.name === name).id;
@@ -21,12 +21,14 @@ function meetAuraSpheres(users) {
     foe.face(Math.PI);
     start(b, user, foe, moves[0]);
     start(b, foe, user, engine.moveObj(idOf('lucario', 'Aura Sphere')));
-    let struggles = 0;
+    let struggles = 0,
+      fliesOn = false;
     for (let tick = 0; tick < 300; tick++) {
       b.step();
       if (user.pbStruggleAt === b.tick) struggles++;
+      fliesOn ||= b.rkDetached?.length > 0;
     }
-    return { key, struggles, ended: !user.action && !foe.action };
+    return { key, struggles, fliesOn, ended: !user.action && !foe.action };
   });
 }
 
@@ -39,7 +41,10 @@ test('Focus Blast struggles with a ball that comes at it', { timeout: 120000 }, 
     await page.evaluate(`(${setUpDuels})(${JSON.stringify(USERS)}, ["lucario"])`);
     const met = await page.evaluate(`(${meetAuraSpheres})(${JSON.stringify(USERS)})`);
     assert.deepEqual(page.pageErrors, []);
-    for (const { key, struggles, ended } of met) assert.ok(struggles > 60 && ended, `${key}: ${struggles} ticks, over: ${ended}`);
+    for (const { key, struggles, fliesOn, ended } of met) {
+      assert.ok(struggles > 60 && ended, `${key}: ${struggles} ticks, over: ${ended}`);
+      assert.ok(!fliesOn, `${key}: the beaten ball is gone for good`);
+    }
   } finally {
     server.stop();
     await chrome.close();

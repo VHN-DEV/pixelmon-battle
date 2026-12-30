@@ -39,6 +39,8 @@ Trước bước này, máy né ngay khi đối thủ vừa ra chiêu, tức là
 | Dội lại                    | Có Counter (đòn vật lý), Mirror Coat (đòn đặc biệt) hoặc Metal Burst                                                                                                                  |
 | Dựng khiên                 | Có Protect hay chiêu tương tự, dựng lên ngay trước lúc đòn tới                                                                                                                        |
 | Nhảy né                    | Lượt lướt đã hồi. Con càng to càng ít chọn cách này. Mewtwo dịch chuyển ra sau lưng đối thủ                                                                                           |
+| Gạt bằng tay, đuôi         | Quả cầu không quá mạnh, mình có đòn cơ bản và lượt thủ đã hồi (mục 6)                                                                                                                 |
+| Chụp rồi ném               | Đối thủ lao vào đánh gần, mình biết vật và lượt thủ đã hồi (mục 6)                                                                                                                    |
 | Thủ                        | Khi các cách trên không dùng được. Không thấy đòn tới thì khiên lên đúng lúc đòn chạm                                                                                                 |
 | Đánh đổi                   | Cứ đánh theo ý mình                                                                                                                                                                   |
 
@@ -198,9 +200,19 @@ Ngoài chiêu, một số Pokémon đánh bằng tay chân, sừng, đuôi như 
 2. Thay phiên đánh 3 đến 5 đòn. Bên kia giơ tay đỡ, hoặc cũng đánh ra và hai nắm đấm chạm nhau (35%). Các đòn này không mất máu.
 3. Đòn cuối lọt qua. Hoặc bên kia chụp được (60%, hiện chữ "CAUGHT!"), quay vòng rồi ném đi. Chỉ Primeape, Machamp, Heracross, Lucario, Hawlucha, Incineroar biết chụp, và chỉ chụp được con to không quá 1,5 lần mình.
 
+**Gạt cầu và chụp đòn** (`parries.js`). Hai cách trả lời đòn mới, xếp cạnh né, thủ và giằng co trong bảng ở mục 3:
+
+- **Gạt:** quả cầu vừa tới thì con đó đấm, đá, quật cánh hoặc đuôi vào nó. Cầu văng xéo sang bên rộng chỗ hơn, nảy một lần rồi nổ, hiện chữ "SWATTED AWAY!". Không ai mất máu. Con nào có đòn cơ bản cũng gạt được. Tia thì không gạt được.
+- **Chụp:** đối thủ lao vào bằng chiêu cận chiến (Close Combat, High Jump Kick, Dragon Claw, ...) thì con biết vật đứng thủ thế, chụp lấy, quay vòng rồi ném. Cú ném mất máu bằng một đòn cơ bản. Chỉ sáu con biết chụp kể trên, và chỉ khi đang đứng dưới đất. Không chụp được con ma, con quá to, chiêu bay lên hay ẩn mình rồi mới đánh (Fly, Phantom Force, ...). Vine Whip và Power Whip quất từ xa nên chỉ chụp được khi đối thủ đã ở gần.
+- **Chỉ đòn yếu:** đòn được so như khi hai chiêu giằng co (sức mạnh, chỉ số, cùng hệ). Gạt và chụp được đòn không mạnh hơn một cú đánh 120 của chính nó. Quá mức đó thì phải né hoặc thủ. Gạt được ưu tiên hơn né và giằng co, nhưng không phải lần nào cũng chọn.
+- **Giá:** đúng bằng một lần thủ. Dùng chung lượt chờ 180 nhịp và năng lượng của khiên, làm đúng lúc thì được trả lại như khiên. Người chơi tắt tự thủ thì Pokémon không tự gạt, tự chụp.
+- High Jump Kick bị chụp thì không tính là đá hụt, nên con đá chỉ mất máu vì cú ném.
+
 **Luật giữ công bằng.** Cả lượt giao đấu chỉ mất máu bằng đúng một đòn cơ bản, dù dài bao nhiêu. Ai ra đòn trước là ngẫu nhiên. Một đòn từ bên ngoài đánh trúng, hoặc người chơi ra lệnh, là dừng ngay. Lệnh của huấn luyện viên máy thì chờ hết lượt. Chế độ Tự động của người chơi theo cùng luật, chế độ Thủ công thì không bao giờ tự giao đấu.
 
 **Đo được gì.** 6 trận 3 đấu 3 giữa các con kể trên, máy cấp 5, cùng đội hình và hạt giống: mỗi trận khoảng 5 lượt giao đấu (8% thời gian), gần 2 lượt kết thúc bằng chụp và ném. Trận dài 88 giây, không có giao đấu là 87 giây. Đấu với đội không có đòn cơ bản thì không có lượt giao đấu nào.
+
+Gạt và chụp, cùng cách đo: trong 10 trận giữa các con kể trên có 37 lần chụp được đòn của đối thủ (8 lần chụp hụt, không mất máu lúc đó) và 5 lần gạt cầu. Trận dài 90 giây, không có hai động tác này là 92 giây. Trong 8 trận với đội hay bắn cầu (Gengar, Gardevoir, Mewtwo, Blastoise, Delphox, Decidueye) có 10 lần gạt: Moonblast, Aura Sphere, Shadow Ball. Trận dài 94 giây so với 97 giây.
 
 Thêm một con: thêm ba đòn vào `PB_BW_STRIKES`. Khung hình trúng đòn là khung có vệt trắng hoặc vàng, thường trễ hơn khung engine ghi, nên phải nhìn sprite.
 

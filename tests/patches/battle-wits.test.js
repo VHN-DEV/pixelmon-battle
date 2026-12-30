@@ -33,6 +33,7 @@ const ENGINE = {
   },
   pbStrength: (f, power) => power * (f.strong ?? 1),
   pbPaceOf: () => 1,
+  pbBodyWays: () => [], // (patch 96-brawlers)
   pbGap: (f, foe) => Math.hypot(foe.x - f.x, foe.y - f.y),
   pbOrbLastSeen: new WeakMap(),
   pbSpotAside: (b, f) => ({ x: f.x, y: f.y + 45 }),

@@ -4,7 +4,7 @@
 // attacking stat, same-type bonus: pbStrength). Of about equal strength (within PB_ORB_CLASH.even of each other) neither gives way and
 // both burst at the end ("CANCELLED OUT!"); otherwise the weaker first rallies and pushes back, then the stronger drives the meeting
 // point toward the weaker side, blasts through ("OVERPOWERED!") and goes on. (Two beams struggle in the engine's resolveClashes, as
-// patch 04-beam-clash extends it.) A beaten attack's move is stopped (b.abort), so it neither hits nor goes on drawing.
+// patch 04-beam-clash extends it.) A beaten attack's move is stopped (pbStopAttack), so it neither hits nor goes on drawing.
 //
 // The engine has no list of projectiles in flight, but its projectile moves tell the battle where their ball is: b.threat(user,
 // target, 'proj', ball) with the ball's screen position (ball.x, ball.y), which its dodging fighters read. pbResolveOrbClashes, run
@@ -339,6 +339,12 @@ function pbStruggleGoesOn(b, s, helpers) {
   return true;
 }
 
+/** Stops an attack for good. (b.abort alone lets what a move has already let go fly on without its user, in a ranked battle: rkRel.) */
+function pbStopAttack(b, user) {
+  user.rkRel = null;
+  b.abort(user);
+}
+
 /** The end of a struggle: the weaker attack, or both, burst and stop; the stronger goes on. Returns false. */
 function pbEndStruggle(b, s, helpers) {
   const { one, two, even } = s,
@@ -346,7 +352,7 @@ function pbEndStruggle(b, s, helpers) {
   for (const side of [one, two]) pbStruggling.delete(side.ball || side.beam);
   for (const loser of losers) {
     if (loser.ball) pbOrbCancelled.add(loser.ball);
-    if (!pbSideGone(loser)) b.abort(loser.owner);
+    if (!pbSideGone(loser)) pbStopAttack(b, loser.owner);
   }
   b.loopStop(s.sound);
   pbOrbClashBurst(b, s.clash.px ?? s.x0, s.clash.py ?? s.y0, one, two, even, helpers);

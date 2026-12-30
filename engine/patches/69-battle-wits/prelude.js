@@ -8,6 +8,7 @@
 //   throw  Counter, Mirror Coat or Metal Burst, whichever throws this attack back,
 //   wade   if it resists or is immune to the attack's type: through it, taking it on its body as Arceus does, up to its user, to strike there,
 //   leap   a leap aside at the last moment,
+//   swat, catch  with its body, if it fights with it (patch 96-brawlers, parries.js),
 //   guard  its guard, if nothing else is left, at the latest as the attack strikes.
 // The waits are the engine's: a move's cooldown, the one wait all dashes share, the guard's. jue, the engine's thinking, asks pbAnswer
 // first; a hit asks pbLeapAway. A leap aside evades what arrives within PB_WITS.evades ticks, the player's too (before, in a ranked battle
@@ -188,6 +189,7 @@ function pbWayOut(b, f, attack, pick) {
   if (Np5(move) && !move.sureHit && !PB_GRIPS.has(move.name) && b.tick + hits >= (seat.dodgeReady || 0))
     ways.push({ name: 'leap', worth: f.spec.rkTeleport ? worth.blink : worth.leap / Math.max(1, pbPaceOf(f.spec)) });
   if (!seat.noAutoGuard && b.tick + hits >= (seat.guardReady || 0)) ways.push({ name: 'guard', worth: worth.guard * Math.max(1, takes) });
+  ways.push(...pbBodyWays(b, f, attack, hits));
   const [least, most] = PB_WITS.chance;
   for (const way of ways) way.worth *= b.rng.range(least, most);
   return ways.reduce((best, way) => (way.worth > best.worth ? way : best));

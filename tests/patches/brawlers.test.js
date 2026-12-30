@@ -1,5 +1,6 @@
 // Pokémon that fight with their bodies (engine patch 96-brawlers): their strikes fall on frames their sprites have; two of them that meet
-// box, in headless Chrome: they block and strike by turns, one blow in all hurts, and one that can catches it and throws the other.
+// box, in headless Chrome: they block and strike by turns, one blow in all hurts, and one that can catches it and throws the other. And they
+// stop attacks with their bodies: they swat balls away, and catch a foe that comes at them.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -30,6 +31,57 @@ test("the brawlers' hits fall on frames their poses have, and deal one blow in a
     }
     assert.ok(anims[strikes[0].anim], `${dex}: its first strike tells that its poses are there`);
   }
+});
+
+/** pbBodyWays and pbMeetsBlow of the patch, among stand-ins: strength is power alone, `gap` how far apart any two are. */
+function parryCode({ gap = 60, ghost = false, ready = 0 } = {}) {
+  const sources = ['prelude.js', 'bout.js', 'parries.js'].map((file) =>
+    fs.readFileSync(path.join(root, 'engine/patches/96-brawlers', file), 'utf8'),
+  );
+  return new Function(
+    'xGa, TI1, pbGap',
+    `const PB_BASIC_ATTACKS = {}, PB_ANSWERS = {}, PB_AWAY = { Fly: [1] }, t1s = 1;
+     const pbBaOf = (f) => PB_BASIC_ATTACKS[f.spec.dex], pbCanBeMet = (move) => !!move.ball, pbStrength = (f, power) => power;
+     ${sources.join('\n')}; return { pbBodyWays, pbMeetsBlow };`,
+  )(
+    () => ({ guardReady: ready }),
+    () => ghost,
+    () => gap,
+  );
+}
+
+/** The ways of stopping an attack with its body, of a Pokémon and a foe by the numbers of their sprites. */
+function bodyWays(dex, move, { from = '0057', wide = 10, airborne = false, ...among } = {}) {
+  const f = { spec: { dex }, radius: 10, airborne };
+  return parryCode(among)
+    .pbBodyWays({ tick: 0 }, f, { user: { spec: { dex: from }, radius: wide }, move }, 10)
+    .map(({ name }) => name);
+}
+
+test('one that fights with its body stops what is not too much for it', () => {
+  const ball = { name: 'Shadow Ball', ball: true, power: 80 },
+    blow = { name: 'Close Combat', contact: true, power: 120 };
+  assert.deepEqual(bodyWays('0068', ball), ['swat']);
+  assert.deepEqual(bodyWays('0068', { ...ball, power: 130 }), [], 'a ball that is too strong');
+  assert.deepEqual(bodyWays('0068', { ...ball, beam: true }), [], 'a beam');
+  assert.deepEqual(bodyWays('0068', ball, { ready: 90 }), [], 'it has just guarded');
+  assert.deepEqual(bodyWays('0068', blow), ['catch']);
+  assert.deepEqual(bodyWays('0107', blow), [], 'one that does not grapple');
+  assert.deepEqual(bodyWays('0068', { ...blow, name: 'Fly' }), [], 'one that comes from above');
+  assert.deepEqual(bodyWays('0068', blow, { ghost: true }), [], 'a ghost');
+  assert.deepEqual(bodyWays('0068', blow, { wide: 20 }), [], 'one much wider than itself');
+  assert.deepEqual(bodyWays('0068', blow, { airborne: true }), [], 'it is in the air itself');
+  assert.deepEqual(bodyWays('0068', { ...blow, name: 'Vine Whip' }, { gap: 150 }), [], 'vines from afar');
+});
+
+test('a ball that comes sooner than reckoned is swatted all the same, wherever its user is', () => {
+  const { pbMeetsBlow } = parryCode({ gap: 200 }),
+    [move, action, own] = [{ name: 'Aura Sphere' }, {}, {}],
+    user = { action, z: 0 },
+    meets = (way, does = own) => pbMeetsBlow({}, user, { action: does, pbParry: { user, action, move, way, own, met: false } }, move);
+  assert.equal(meets('swat'), true);
+  assert.equal(meets('swat', null), false, 'it has been broken off');
+  assert.equal(meets('catch'), false, 'nobody is caught from so far away');
 });
 
 /** Two a few steps apart, one thinks; `says` answers the dice. What happens to them until both are done. Runs inside the page. */
@@ -88,6 +140,67 @@ test('two that fight with their bodies box when they meet', { timeout: 120000 },
     assert.equal(kicker.lost.filter((hp) => hp > 0).length, 1, JSON.stringify(kicker));
     assert.equal(never.begun, 0, 'now and then only');
     assert.equal(bird.begun, 0, 'one that has no such blows is left alone');
+  } finally {
+    server.stop();
+    await chrome.close();
+  }
+});
+
+/** One attacks, the other has made up its mind to stop that with its body. What happens until two seconds later. Runs inside the page. */
+function parryInPage([one, name, two, way]) {
+  const { b, user, foe } = window.duel(one, window.poolOf(one).find((move) => move.name === name).id, { foes: [two] }),
+    x = (b.bounds.minX + b.bounds.maxX) / 2,
+    y = (b.bounds.minY + b.bounds.maxY) / 2;
+  b.props.crates = [];
+  Object.assign(user, { x: x - 75, y });
+  Object.assign(foe, { x: x + 75, y });
+  user.face(0);
+  foe.face(Math.PI);
+  const full = [user.hp, foe.hp],
+    texts = [],
+    { text } = b;
+  b.text = (...at) => (texts.push(at[2]), text.apply(b, at));
+  b.rkHits.length = 0;
+  window.start(b, user, foe, user.moves[0]);
+  foe.ai.pbRead = { action: user.action, user, at: 0, way: { name: way, worth: 9 } };
+  for (let n = 0, met = 0; n < 420 && !(met && n > met + 120); n++) {
+    if (!met && !foe.action) foe.pbThink();
+    b.step();
+    if (!met && foe.pbParry?.met) met = n;
+  }
+  return {
+    lost: [full[0] - user.hp, full[1] - foe.hp],
+    texts: texts.filter((says) => /[A-Z]/.test(says)),
+    struck: b.rkHits.filter((hit) => hit.t === foe && !hit.miss).length,
+    over: !user.action && !foe.action && !b.rkDetached?.length,
+  };
+}
+
+test('a ball is swatted away, and a foe that comes close is caught and thrown', { timeout: 120000 }, async () => {
+  const server = await startTestServer(),
+    chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    await page.evaluate(`(${setUpDuels})(["gengar", "lucario", "infernape", "hitmonlee"], ["machamp", "pikachu", "hawlucha"])`);
+    const parry = (...pair) => page.evaluate(`(${parryInPage})(${JSON.stringify(pair)})`);
+    for (const pair of [
+      ['gengar', 'Shadow Ball', 'machamp'],
+      ['lucario', 'Aura Sphere', 'pikachu'],
+    ]) {
+      const { lost, texts, struck, over } = await parry(...pair, 'swat');
+      assert.deepEqual({ lost, texts, struck, over }, { lost: [0, 0], texts: ['SWATTED AWAY!'], struck: 0, over: true }, pair.join(' '));
+    }
+    const caught = await parry('infernape', 'Close Combat', 'machamp', 'catch'),
+      crash = await parry('hitmonlee', 'High Jump Kick', 'hawlucha', 'catch');
+    for (const { lost, texts, struck, over } of [caught, crash]) {
+      assert.ok(lost[0] > 0 && lost[0] < 300, `a throw's worth, no crash landing: ${lost}`);
+      assert.equal(lost[1], 0);
+      assert.ok(texts.includes('CAUGHT!') && !texts.includes('MISS'), texts.join(', '));
+      assert.equal(struck, 0, 'no impact for the 2.5D view to draw');
+      assert.ok(over);
+    }
+    assert.deepEqual(page.pageErrors, []);
   } finally {
     server.stop();
     await chrome.close();

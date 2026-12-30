@@ -712,8 +712,8 @@ module.exports = [
   },
   {
     name: '96-brawlers',
-    summary: "Some Pokémon fight with their bodies between their moves, as in the anime: twelve more, Lucario, Machamp, Hawlucha and Incineroar among them, strike with fists, feet, horn or tail in their own sprites' poses (patch 24-basic-attacks), and two that fight so box when they meet: they block, fist meets fist, and the last blow gets through, or is caught and its owner thrown.",
-    prelude: ['prelude.js', 'bout.js'].map((file) => fileOf('96-brawlers', file)),
+    summary: "Some Pokémon fight with their bodies between their moves, as in the anime: twelve more, Lucario, Machamp, Hawlucha and Incineroar among them, strike with fists, feet, horn or tail in their own sprites' poses (patch 24-basic-attacks), and two that fight so box when they meet: they block, fist meets fist, and the last blow gets through, or is caught and its owner thrown. They swat a ball that is not too strong for them out of the air, and those that grapple catch a foe that comes at them with a blow of its own.",
+    prelude: ['prelude.js', 'bout.js', 'parries.js'].map((file) => fileOf('96-brawlers', file)),
     edits: require('./96-brawlers/edits'),
   },
 ];
