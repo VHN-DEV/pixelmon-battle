@@ -1,5 +1,6 @@
 // Groudon's lava (engine patch 92-legends-aura, lava.js): it runs ahead of Groudon the way it walks, lies where it has been, closes over
-// with crust from the oldest end and is gone; none on water, none under one in the air, and nobody else has any.
+// with crust from the oldest end and is gone; none on water, none under one in the air, and nobody else has any. It hurts and slows who
+// stands in it, and the computer keeps out of it.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -10,13 +11,31 @@ const waters = read('09-water-moves/floor-water.js'),
   cut = (from, to) => waters.slice(waters.indexOf(from), waters.indexOf(to, waters.indexOf(from)) + to.length);
 const E = new Function(
   'pbFloorAt',
+  'aAt',
+  'pbStrikesSoon',
+  'pbRunsTo',
   `${cut('const pbPacked = ', ';')}\n${cut('function pbCellHash', '\n}')}\n${read('92-legends-aura/lava.js')}
-  return { pbPourLava, pbLavaTone, PB_LAVA, PB_LAVA_FROM, PB_LAVA_PLATES };`,
-)((b, x, y) => b.floorAt(x, y));
+  return { pbPourLava, pbLavaTone, pbLavaSlows, pbLavaWayOut, pbRoundLava, PB_LAVA, PB_LAVA_FROM, PB_LAVA_PLATES };`,
+)(
+  (b, x, y) => b.floorAt(x, y),
+  (f) => !f.flies && !(f.z > 10), // (on its feet)
+  (f) => !!f.ai?.isDue,
+  () => null,
+);
 
 /** A Groudon that walks to the right at 1.5 px a tick, for so many ticks. */
 function walk(ticks, { dex = '0383', z = 0, floorAt = () => ({}) } = {}) {
-  const b = { W: 1440, H: 720, tick: 0, floorAt, heated: [], fireAt: (...at) => b.heated.push(at), visual: (visual) => visual };
+  const b = {
+    W: 1440,
+    H: 720,
+    tick: 0,
+    phase: 'fight',
+    fighters: [],
+    floorAt,
+    heated: [],
+    fireAt: (...at) => b.heated.push(at),
+    visual: (visual) => visual,
+  };
   const f = { b, spec: { dex }, x: 200, y: 360, z, radius: 40, ang: 0, mvx: 1.5, mvy: 0, side: 0 };
   while (b.tick < ticks) {
     b.tick++;
@@ -80,4 +99,76 @@ test('none under one in the air, none on water, none from anybody else; Primal G
 test('its heat melts ice', () => {
   assert.ok(walk(60, { floorAt: () => ({ freezes: true }) }).b.heated.length > 5);
   assert.strictEqual(walk(60).b.heated.length, 0);
+});
+
+test('who stands in it while it is hot is hurt now and then, may be burned, and is slower', () => {
+  const { b, f: groudon } = walk(200),
+    one = (more) => ({
+      b,
+      opp: groudon,
+      x: groudon.x + 10,
+      y: 362,
+      z: 0,
+      radius: 13,
+      side: 1,
+      types: ['normal'],
+      spec: { dex: '0143' },
+      maxHp: 480,
+      ...more,
+    }),
+    hurtBy = (f, ticks = 180) => {
+      const seen = { hp: 0, burns: 0 };
+      Object.assign(b, {
+        fighters: [f],
+        chip: (of, hp) => (seen.hp += hp),
+        rng: { chance: (share) => share > 0 },
+        applyStatus: () => seen.burns++,
+      });
+      for (let i = 0; i < ticks; i++) (b.pbLava.scorch(f), b.tick++);
+      b.tick -= ticks;
+      return seen;
+    };
+  const { hurts, hurtsEvery, slows } = E.PB_LAVA;
+  assert.deepStrictEqual(hurtBy(one()), { hp: (180 / hurtsEvery) * 480 * hurts, burns: 180 / hurtsEvery });
+  assert.strictEqual(E.pbLavaSlows(one()), 1 - slows);
+  for (const [what, spared] of Object.entries({
+    'a Fire type': { types: ['fire'] },
+    'a Groudon': { spec: { dex: '0383p' } },
+    'its own side': { side: 0 },
+    'one that flies': { flies: true },
+    'one in a leap': { z: 40 },
+    'one beside it': { x: 200, y: 600 },
+    'one off the arena': { x: -30 },
+  })) {
+    assert.deepStrictEqual(hurtBy(one(spared)), { hp: 0, burns: 0 }, what);
+    assert.strictEqual(E.pbLavaSlows(one(spared)), 1, what);
+  }
+  b.tick += E.PB_LAVA_FROM['0383'].stays - E.PB_LAVA.bears; // (the crust bears)
+  assert.deepStrictEqual(hurtBy(one()), { hp: 0, burns: 0 });
+});
+
+test('the computer leaps out of it the shortest way and walks round it, but not on its way to a strike by hand', () => {
+  const { b, f: groudon } = walk(200),
+    one = (more) => ({ b, opp: groudon, x: 400, y: 340, z: 0, radius: 13, side: 1, types: ['normal'], spec: { dex: '0143' }, ...more }),
+    lava = b.pbLava,
+    inIt = one(),
+    way = E.pbLavaWayOut(inIt);
+  assert.ok(lava.isHotFor(inIt, inIt.x, inIt.y) && Math.sin(way) < 0, 'out over the nearer edge');
+  assert.ok([30, 55, 80].some((far) => !lava.isHotFor(inIt, 400 + Math.cos(way) * far, 340 + Math.sin(way) * far)));
+  inIt.opp = { x: 400, y: 200 };
+  assert.strictEqual(E.pbLavaWayOut(inIt), way, 'it keeps to it');
+  assert.deepStrictEqual(E.pbRoundLava(inIt, 0, 1), [Math.cos(way), Math.sin(way)]);
+  const beside = one({ y: 300 }),
+    [x, y] = E.pbRoundLava(beside, 0, 1);
+  assert.strictEqual(E.pbLavaWayOut(beside), null);
+  assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-9 && y < 0.9, `along its edge: ${x}, ${y}`);
+  const [again] = E.pbRoundLava(beside, 0, 1);
+  assert.strictEqual(Math.sign(again), Math.sign(x), 'to the same side');
+  assert.strictEqual(E.pbRoundLava(beside, 0, -1)[1], -1, 'away from it as it likes');
+  for (const plan of ['phys', 'spec']) {
+    const ai = { plan: { cat: plan }, isDue: true },
+      minds = plan !== 'phys';
+    assert.strictEqual(E.pbLavaWayOut(one({ ai })) !== null, minds);
+    assert.strictEqual(E.pbRoundLava(one({ ai, y: 300 }), 0, 1)[1] !== 1, minds);
+  }
 });

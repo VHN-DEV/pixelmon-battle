@@ -35,6 +35,7 @@ const ENGINE = {
   pbFliesTo: () => null, // (31-flight)
   pbRunsToGather: () => false, // (83-gather-power)
   pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
+  pbIsInLava: (f) => !!f.isInLava, // (92-legends-aura)
   pbIsShot: ({ name }) => name === 'Flamethrower', // (38-size-logic)
   pbWouldStruggle: (one, other) => one.name === 'Flamethrower' && other.name === 'Flamethrower', // (69-battle-wits)
 };
@@ -164,6 +165,7 @@ test('one about to shoot gets room first from a foe close by, for a moment, but 
   assert.equal(E.pbGainsRoom(b, f, foe), false, 'then it shoots from where it is');
   const gainsRoom = ({ b, f, foe }) => E.pbGainsRoom(b, f, foe);
   assert.equal(gainsRoom(near({}, 180)), false, 'far enough');
+  assert.equal(gainsRoom(near({ isInLava: true }, 180)), true, "out of Groudon's lava");
   const blow = near();
   blow.f.ai.plan = CRUNCH;
   assert.equal(gainsRoom(blow), false);

@@ -2,8 +2,10 @@
 // the ground it has passed over is molten rock, that cools: plates of black crust grow on it, the seams between them glow longest, then it is
 // gone. Primal Groudon stands in more of it, and it lasts longer.
 //
-// It harms nobody and slows nobody down. Its heat does what fire does to ice, to water that lies about and to walls of ice; on a floor of ice
-// or snow the trees close by burn too. Where grass grows it lights nothing: a grass fire would hurt who stands there.
+// Whoever stands in it while it is hot is hurt a little, may be burned and wades slowly: not Fire types, not Groudon itself or who is on its
+// side, nor who flies or floats. The computer's Pokémon walk round it and leap out of it, but for one that is about to strike by hand.
+// Its heat does what fire does to ice, to water that lies about and to walls of ice; on a floor of ice or snow the trees close by burn too.
+// Where grass grows it lights nothing: a grass fire would hurt Groudon's own side.
 //
 // The battle keeps one field of it (battle.pbLava) in cells, each with the tick at which it is cold. The picture of it is painted anew every
 // few ticks and drawn in one piece: a phone would not keep up with its cells one by one.
@@ -31,6 +33,17 @@ const PB_LAVA = {
   /** It heats what it reaches every so many ticks; ice, which lies over it, it melts so many times as far as it is wide itself. */
   heats: 7,
   melts: 1.5,
+  /** It is hot until so many ticks before it is cold: then the crust bears. Who stands in it loses this share of the whole HP every so many
+   *  ticks, is burned with this chance each time, and is so much slower in it. (It is little beside a grass fire's 1/16: Groudon fights at close
+   *  quarters, and its foe stands in lava for a quarter of the battle, mostly as it uses its own moves.) */
+  bears: 130,
+  hurts: 1 / 120,
+  hurtsEvery: 90,
+  burnChance: 0.02,
+  slows: 0.2,
+  /** The computer's Pokémon look so far ahead for it, px, and keep to the way out they have chosen for so many ticks. */
+  sees: 26,
+  leaves: 20,
 };
 /** What it glows by, a wave that runs through it. */
 const PB_LAVA_WAVE = Float32Array.from({ length: 64 }, (_, n) => 0.5 + 0.5 * Math.sin((n / 32) * Math.PI));
@@ -71,11 +84,14 @@ function pbLavaTone(left, plate, glow) {
   return heat > 1.32 ? 5 : heat > 1.05 ? 4 : heat > 0.72 ? 3 : 2;
 }
 
+const pbLavaSide = (side) => 1 << ((side || 0) & 7);
+
 class PbLavaField {
   constructor(b) {
     const { cell } = PB_LAVA,
       [wide, high] = [Math.ceil(b.W / cell), Math.ceil(b.H / cell)];
-    Object.assign(this, { b, W: b.W, H: b.H, wide, high, cold: new Int32Array(wide * high), tongues: [], box: null });
+    Object.assign(this, { b, W: b.W, H: b.H, wide, high, cold: new Int32Array(wide * high), from: new Uint8Array(wide * high) });
+    Object.assign(this, { tongues: [], box: null, hurtAt: new WeakMap() });
     Object.assign(this, { floors: new Int32Array(Math.ceil(wide / 4) * Math.ceil(high / 4)), picture: null });
     this.visual = b.visual({ layer: 'ground', owner: 'arena', update: () => this.tick(), draw: (ctx) => this.draw(ctx) });
   }
@@ -92,9 +108,29 @@ class PbLavaField {
     return floors[at] > 0;
   }
 
-  /** The ground melts round a spot, `r` px to each side, and is cold after so many ticks, sooner at its uneven rim. */
-  melt(x, y, r, stays) {
-    const { b, cold, wide, high } = this,
+  /** Whether it is hot at a spot, and not only of the Groudon on that one's own side. (`from`: a bit for each side.) */
+  isHotFor({ side }, x, y) {
+    const { b, cold, from, wide, high } = this,
+      [column, row] = [Math.round(x / PB_LAVA.cell), Math.round(y / PB_LAVA.cell)],
+      i = row * wide + column;
+    return (
+      column >= 0 && row >= 0 && column < wide && row < high && cold[i] - b.tick > PB_LAVA.bears && (from[i] & ~pbLavaSide(side)) !== 0
+    );
+  }
+
+  /** What it does to one that stands in it. */
+  scorch(f) {
+    const { b, hurtAt } = this,
+      { hurts, hurtsEvery, burnChance } = PB_LAVA;
+    if (!pbIsInLava(f) || b.tick - (hurtAt.get(f) ?? -1e9) < hurtsEvery) return;
+    hurtAt.set(f, b.tick);
+    b.chip(f, Math.max(1, Math.round(f.maxHp * hurts)));
+    if (!f.status && b.rng.chance(burnChance)) b.applyStatus(b, f, 'brn');
+  }
+
+  /** The ground melts round a spot, `r` px to each side, and is cold after so many ticks, sooner at its uneven rim; `side`: whose lava it is. */
+  melt(x, y, r, stays, side) {
+    const { b, cold, from, wide, high } = this,
       { cell, flat } = PB_LAVA,
       { at, mask, SIZE } = PB_LAVA_PLATES,
       [rx, ry] = [r / cell, (r * flat) / cell],
@@ -107,6 +143,8 @@ class PbLavaField {
         const far = Math.hypot((column - midX) / rx, (row - midY) / ry) + 0.28 * at[(row & mask) * SIZE + (column & mask)];
         if (far > 1 || !this.isFloor(column, row)) continue;
         const i = row * wide + column;
+        if (cold[i] <= b.tick) from[i] = 0;
+        from[i] |= pbLavaSide(side);
         cold[i] = Math.max(cold[i], b.tick + Math.round(stays * (1 - 0.4 * far * far)));
         melts = true;
       }
@@ -125,8 +163,9 @@ class PbLavaField {
       run.y += Math.sin(run.ang) * run.speed * (0.5 + flat / 2);
       run.speed *= tongue.keeps;
       if (b.tick % heats === 0) pbLavaHeats(b, run.x, run.y, run.r);
-      return --run.left > 0 && this.melt(run.x, run.y, run.r * (0.55 + (0.45 * run.left) / tongue.lasts), run.stays);
+      return --run.left > 0 && this.melt(run.x, run.y, run.r * (0.55 + (0.45 * run.left) / tongue.lasts), run.stays, run.side);
     });
+    if (b.phase === 'fight') for (const f of b.fighters) if (f) this.scorch(f);
     if (b.tick % paints === 0) this.paint();
     if (!this.box && !this.tongues.length) this.end();
   }
@@ -191,25 +230,77 @@ function pbLavaHeats(b, x, y, r) {
   b.pbWalls?.warm(x, y, r, 0.2);
 }
 
-/** Every tick, for each fighter, before it moves: Groudon on foot stands in lava, and tongues of it run ahead the way it goes. */
+/** Every tick, for each fighter, before it moves: Groudon on foot stands in lava, and tongues of it run ahead the way it goes. Not on
+ *  Royale's island, 32000 px each way: a field of all of it would take 256 MB. */
 function pbPourLava(f) {
   const from = PB_LAVA_FROM[f.spec?.dex],
     { b } = f;
-  if (!from || f.hidden || f.fainted || f.underground || f.frozen > 0 || f.z > 3) return;
+  if (!from || b.island || f.hidden || f.fainted || f.underground || f.frozen > 0 || f.z > 3) return;
   if (b.pbLava && (b.pbLava.W !== b.W || b.pbLava.H !== b.H)) b.pbLava.end(); // (another arena, or this one turned with the phone)
   const lava = (b.pbLava ||= new PbLavaField(b)),
     walks = Math.hypot(f.mvx, f.mvy) > 0.35,
     way = walks ? Math.atan2(f.mvy, f.mvx) : f.ang,
     { tongue, heats } = PB_LAVA;
-  if (b.tick % 2 === 0) lava.melt(f.x, f.y + 2, f.radius * from.wide, from.stays);
+  if (b.tick % 2 === 0) lava.melt(f.x, f.y + 2, f.radius * from.wide, from.stays, f.side);
   const turn = Math.floor(b.tick / (walks ? from.runs : from.rests));
   if (b.tick % (walks ? from.runs : from.rests) === 0) {
     const side = (2 * pbCellHash(turn, f.side || 0, 77) - 1) * tongue.strays;
     lava.tongues.push({
       ...{ x: f.x + Math.cos(way + side) * f.radius * 0.6, y: f.y + 2 + Math.sin(way + side) * f.radius * 0.3 },
       ...{ ang: way + side * 0.6, speed: f.radius * tongue.fast * (walks ? 1 : 0.6), r: f.radius * tongue.thick * from.wide },
-      ...{ left: tongue.lasts, stays: from.stays, sways: turn * 1.7 },
+      ...{ left: tongue.lasts, stays: from.stays, sways: turn * 1.7, side: f.side },
     });
   }
   if (b.tick % heats === 0) pbLavaHeats(b, f.x, f.y + 2, f.radius * from.wide);
+}
+
+/** Whether lava would hurt it: on its feet, neither a Fire type nor a Groudon. */
+const pbFearsLava = (f) => !!f.b?.pbLava && aAt(f) && !f.types.includes('fire') && !PB_LAVA_FROM[f.spec?.dex];
+const pbIsInLava = (f) => pbFearsLava(f) && f.b.pbLava.isHotFor(f, f.x, f.y);
+
+/** How fast one can walk where it is, 1 on firm ground. */
+const pbLavaSlows = (f) => (pbIsInLava(f) ? 1 - PB_LAVA.slows : 1);
+
+/** Whether it is on its way to a strike by hand, and minds no lava. */
+const pbGoesToStrike = (f) => (f.ai?.plan?.cat === 'phys' && pbStrikesSoon(f, 40)) || pbRunsTo(f.b, f) !== null;
+
+const PB_EIGHT_WAYS = Array.from({ length: 8 }, (_, n) => (n * Math.PI) / 4);
+
+/** Which way one of the computer's gets out of the lava it stands in soonest, rather away from its foe; null for one that stands in none, or
+ *  is about to strike by hand. */
+function pbLavaWayOut(f) {
+  if (!pbIsInLava(f) || pbGoesToStrike(f)) return null;
+  const { b, opp: foe, pbLavaExit: chosen } = f;
+  if (b.tick < chosen?.until) return chosen.way;
+  const away = Math.atan2(f.y - foe.y, f.x - foe.x),
+    ways = PB_EIGHT_WAYS.map((turn) => away + turn).sort((one, other) => Math.cos(other - away) - Math.cos(one - away)),
+    isFree = (way, far) => {
+      const [x, y] = [f.x + Math.cos(way) * far, f.y + Math.sin(way) * far];
+      return x > 20 && y > 20 && x < b.W - 20 && y < b.H - 20 && !b.pbLava.isHotFor(f, x, y);
+    },
+    far = [30, 55, 80].find((px) => ways.some((way) => isFree(way, px))),
+    way = far ? ways.find((one) => isFree(one, far)) : away;
+  f.pbLavaExit = { way, until: b.tick + PB_LAVA.leaves };
+  return way;
+}
+
+/** Where one of the computer's walks that wants to go along (x, y): out of the lava it stands in; along the edge of what lies in its way,
+ *  always to the side it has begun with; it waits where there is no way round. */
+function pbRoundLava(f, x, y) {
+  if (!pbFearsLava(f) || pbGoesToStrike(f)) return [x, y];
+  const { pbLavaExit: exit } = f,
+    out = f.b.tick < exit?.until ? exit.way : pbLavaWayOut(f), // (on, once it is out: it does not turn round at the very edge)
+    wish = Math.hypot(x, y);
+  if (out !== null) return [Math.cos(out), Math.sin(out)];
+  if (wish < 0.1) return [x, y];
+  const line = Math.atan2(y, x),
+    far = f.radius + PB_LAVA.sees,
+    side = f.pbLavaRound || 1;
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) {
+    const way = line + turn * side;
+    if (f.b.pbLava.isHotFor(f, f.x + Math.cos(way) * far, f.y + Math.sin(way) * far)) continue;
+    if (turn < 0) f.pbLavaRound = -side;
+    return [Math.cos(way) * wish, Math.sin(way) * wish];
+  }
+  return [0, 0];
 }

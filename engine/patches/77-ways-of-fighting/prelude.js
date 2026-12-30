@@ -309,7 +309,7 @@ function pbGainsRoom(b, f, foe) {
     { near, lasts } = PB_WAYS.room,
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null;
   if (!way || way.name === 'close' || way.name === 'press' || ai.mode !== 'normal' || !pbIsShot(ai.plan) || pbIsTold(b, f)) return false;
-  if (pbGap(f, foe) >= ai.plan.range[1] * near) return false;
+  if (pbGap(f, foe) >= ai.plan.range[1] * near && !pbIsInLava(f)) return false; // (Groudon's lava, 92-legends-aura: out of it first)
   if (ai.pbRoom?.turn !== ai.nextAttack) ai.pbRoom = { turn: ai.nextAttack, until: b.tick + lasts };
   return b.tick < ai.pbRoom.until;
 }

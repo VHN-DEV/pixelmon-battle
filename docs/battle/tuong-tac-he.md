@@ -150,7 +150,9 @@ Sân đặc biệt nằm ở `src/offline/js/field.js` (`touchGround`). Sân th�
 
 - Groudon đứng trong dung nham; khi đi, từng dòng tràn ra trước theo hướng nó đi. Nền nó đi qua nóng chảy, rồi vỏ đen khép dần, khe nứt sáng lâu nhất, nguội hẳn sau 5,5 giây (dạng nguyên thủy 9 giây và rộng hơn).
 - Băng tan, vũng nước bốc hơi, tường băng chảy. Trên sân nước, nền đá nó tạo ra cũng phủ dung nham.
-- Không gây sát thương, không làm ai chậm lại. Trên sàn băng và tuyết, cây sát dòng dung nham cháy thành than (cây cháy không làm đau ai). Trên các sàn khác, cỏ và cây không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
+- **Đứng trong dung nham còn nóng thì đau:** cứ 1,5 giây mất 1/120 máu, 2% bị bỏng, và đi chậm hơn 20%. Lớp vỏ đen đã khép gần kín (còn khoảng 2 giây nữa là nguội) thì đi qua được. Không sao cả: hệ Lửa, Groudon, đồng đội của Groudon, con đang bay hay lơ lửng. Sát thương nhỏ hơn lửa cỏ nhiều (1/16) vì Groudon đánh sát, đối thủ đứng trong dung nham khoảng một phần tư trận, phần lớn là lúc đang ra chiêu.
+- **Máy biết tránh:** đi men theo mép dung nham, đang đứng trong đó thì lao ra lối gần nhất, và ra khỏi đó rồi mới bắn (`pbRoundLava`, `pbLavaWayOut`, `pbGainsRoom`). Sắp ra đòn tay thì nó chấp nhận bước vào.
+- Trên sàn băng và tuyết, cây sát dòng dung nham cháy thành than (cây cháy không làm đau ai). Trên các sàn khác, cỏ và cây không cháy theo, vì lửa cỏ làm đau người đứng trong đó.
 
 ## 5. Đề xuất thêm
 
