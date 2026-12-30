@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray và Purrloin (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin và Snorlax (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -408,6 +408,20 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Fake Out trong test.** Chiêu này chỉ dùng được trong 5 giây đầu sau khi ra sân, nên test phải cho nó đánh trước tiên.
 
 **Hàng của sheet Purrloin không dùng.** Stand, Walk và các khung xoay người (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), Lose, phần lớn Damage (chỉ lấy lúc lảo đảo và lộn vòng), hình tan thành chấm của B + Left/Right và Final Smash (engine tự làm mờ khi lướt), thanh HP của Meowth và Oshawott (hai con chỉ ra đánh một đòn), hai ngôi sao vàng ở hàng Up Tilt, ba tranh lớn của người khác vẽ, và các hàng vẽ lặp lại hoặc đổi màu.
+
+**Sheet vẽ con vật nhỏ hơn hình PMD.** Snorlax trên sheet chỉ cỡ hai phần ba hình PMD, nên tư thế phải phóng to 1,35 lần. `snorlax-smash.js` bỏ viền đen trước khi phóng rồi để bước đóng gói vẽ lại viền dày một điểm ảnh. Hai răng nanh, mỗi cái một điểm ảnh, phóng lên thành đốm trắng trên mặt nên bỏ, như hình PMD.
+
+**Dáng cuộn tròn thì mọi hướng như nhau.** `Tumble` (xoáy tròn khi lăn) không khai `pmd`: tám hướng dùng chung một hình. Khai `pmd` thì lúc quay lưng nó hiện dáng đứng giữa cú lăn.
+
+**Bụi bắn lên có chân phẳng.** Trên sheet, bụi mọc từ sàn nhìn ngang nên chân là một đường thẳng, phóng to thấy như bị cắt. `bend` trong `snorlax-smash-fx.js` uốn chân bụi thành nửa vòng ôm trước thân.
+
+**Chỉ thay hình, giữ nguyên chiêu.** Yawn chạy đúng bản của engine; chỉ hàm vẽ đầu tiên của nó được đổi thành bong bóng hồng như trong anime (`pbSxYawn`). Chiêu có hàm vẽ gọn một chỗ thì làm cách này, khỏi viết lại luật.
+
+**Chiêu engine vẽ riêng cho Snorlax.** High Horsepower có cú giậm kiểu sumo vẽ cho chính Snorlax: giữ nguyên. Belly Drum có vòng xoáy nằm đúng trên bụng của hình PMD: giữ nguyên.
+
+**Chiêu mới: Pulverizing Pancake.** Hình Snorlax khổng lồ nhìn từ dưới lên ở Final Smash là cảnh của chiêu Z riêng của nó trong anime. Chiêu có trong bể chiêu của trang dựng đội, không nằm trong bốn chiêu mặc định. Sức mạnh 210 như trong game, hồi 21 giây: lâu hơn Giga Impact theo đúng tỉ lệ mạnh hơn.
+
+**Hàng của sheet Snorlax không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), dãy Snorlax lớn gấp đôi nhìn thẳng ở Final Smash (chỉ có mặt trước, đứng cạnh hình nhỏ thì như phình to), tranh lớn đầu sheet, hình kiểu PMD chép kèm, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

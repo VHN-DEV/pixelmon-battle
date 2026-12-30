@@ -70,6 +70,8 @@ const PB_EXTRA_POSES = {
   '0509': '0509s', // Purrloin: tools/sprites/purrloin-smash.js
   '0405-0001': '0405-0001s', // Altcolor Luxray
   '0405-0001-f': '0405-0001s',
+  '0143': '0143s', // Snorlax: tools/sprites/snorlax-smash.js
+  '0143-0002': '0143-0002s', // Altcolor Snorlax
   '0382-0001': '0382-0001s', // Primal Kyogre: tools/sprites/weather-trio-poses.js
   '0382p': '0382-0001s', // the engine's own, the same art
   '0383-0001': '0383-0001s', // Primal Groudon
