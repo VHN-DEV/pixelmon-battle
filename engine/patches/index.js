@@ -723,6 +723,12 @@ module.exports = [
     edits: [],
   },
   {
+    name: '98-iron-valiant-moves',
+    summary: "Iron Valiant's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Night Slash with a dark wind along the ground, Aerial Ace that cuts on the way up and on the way down under a curtain of light, Thunderbolt out of the tip of its glaive, Moonblast struck off by it, a Protect of hexagons and more; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'blade-looks.js', 'mind-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('98-iron-valiant-moves', file)),
+    edits: [],
+  },
+  {
     name: '99-lasting-damage',
     summary: "What moves do to an arena's floor stays until the battle ends: scorch marks, cracks and craters no longer fade, the arenas no longer wipe off their own marks, and broken stone and felled trees lie where they fell; only what dries, melts or shines goes.",
     prelude: [fileOf('99-lasting-damage', 'prelude.js')],

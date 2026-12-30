@@ -81,7 +81,15 @@ function* pbGvMoonblast(b, user, target, move, { glow }) {
 
 /* -------------------------------------------------------------------------------------------------------------- Psyshock */
 
-function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
+/** What of it is Gardevoir's own (Iron Valiant's: patch 98): `sends` holds it as it sends off orb `n`, `tick` ticks after (null: all are off). */
+const PB_GV_SHOCK = {
+  visual: pbGvVisual,
+  burst: pbGvBurst,
+  gathers: (user, i) => pbGgPlay(user, 'ArmsWide', i, 0, 3, 5),
+  sends: (user, n, tick) => pbMtHold(user, 'BeamCast', n === null ? 4 : tick < 2 ? 2 : 3 + (n % 2)),
+  rests: (user) => pbMtHold(user, 'BeamCast', 5),
+};
+function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }, look = PB_GV_SHOCK) {
   const k = pbGvSize(user), GATHER = 30, COUNT = 7, REST = 4, SPEED = 9, EACH = 0.08;
   const strength = defenseRatio(target); // (it strikes the target's Defense: the engine's rule)
   const orbs = Array.from({ length: COUNT }, (_, n) => ({ n, x: 0, y: 0, on: 0, turn: 0, way: null, gone: 0, isOver: false }));
@@ -93,7 +101,7 @@ function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
       pbFxPieceAt(ctx, pbFxFrame(shock.orb, t + orb.n * 4, 3), orb, k * 0.62 * orb.on);
     }
   };
-  const visuals = [pbGvVisual(b, { layer: 'depth', y: () => user.y - 0.7, draw: drawOrbs(false) }), pbGvVisual(b, { layer: 'top', owner: 'arena', draw: drawOrbs(true) })];
+  const visuals = [look.visual(b, { layer: 'depth', y: () => user.y - 0.7, draw: drawOrbs(false) }), look.visual(b, { layer: 'top', owner: 'arena', draw: drawOrbs(true) })];
   /** A tick of the orbs: those round it, and those in the air. */
   const carry = () => {
     spin += 0.12;
@@ -118,7 +126,7 @@ function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
       landed++;
       dealt += b.hit(user, target, move, { frac: EACH * strength, kb: 0.6, kbAng: orb.way, hitstop: 2, shake: 0.2, fx: 'dark', stream: true }) || 0;
       b.sfx('m8b_psy_hit', 0.5, target.x, 1.1 + landed * 0.05);
-      pbGvBurst(b, 'shock.ring', orb, { k: k * 0.6, ticks: 4, grow: 0.4 });
+      look.burst(b, 'shock.ring', orb, { k: k * 0.6, ticks: 4, grow: 0.4 });
     }
   };
   try {
@@ -128,7 +136,7 @@ function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
     b.sfx('elec_charge', 0.35, user.x, 1.3);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbGgPlay(user, 'ArmsWide', i, 0, 3, 5);
+      look.gathers(user, i);
       for (const orb of orbs) orb.on = Math.max(0, Math.min(1, (i - orb.n * 2.5) / 12));
       carry();
       pbLmInflow(b, pbLmBody(user), PB_GV_STOPS.mind, { near: 18, far: 40 });
@@ -146,7 +154,7 @@ function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
         Object.assign(next, { on: 1, way: pbLmAngle(next, pbLmBody(target)) });
         b.sfx('m8b_psy_launch', 0.55, user.x, 1.1 + i * 0.01);
       }
-      pbMtHold(user, 'BeamCast', i < COUNT * REST ? (i % REST < 2 ? 2 : 3 + (Math.floor(i / REST) % 2)) : 4);
+      look.sends(user, i < COUNT * REST ? Math.floor(i / REST) : null, i % REST);
       carry();
       if (i % 2) pbMtRim(user, PB_FK_VIOLET);
       b.dimT = 0.3;
@@ -157,12 +165,12 @@ function* pbGvPsyshock(b, user, target, move, { glow, defenseRatio }) {
       for (let i = 0; i < 5; i++) yield;
       dealt += b.hit(user, target, move, { frac: (1 - EACH * landed) * strength, kb: 2.6, kbAng: facing, hitstop: 11, shake: 0.8, punch: 0.16, fx: 'dark' }) || 0;
       b.sfx('m8b_psy_burst', 0.9, target.x);
-      pbGvBurst(b, 'shock.ring', pbLmBody(target), { k: pbGvCovers(user, target, 32), ticks: 6, grow: 0.5 });
+      look.burst(b, 'shock.ring', pbLmBody(target), { k: pbGvCovers(user, target, 32), ticks: 6, grow: 0.5 });
       pbLmBurst(b, target, { stops: PB_GV_STOPS.mind, count: 22, ring: 46, flash: [240, 180, 250] });
       pbLmSparks(b, pbLmBody(target), PB_GV_STOPS.gold, 12);
     }
     if (!dealt) b.miss(target, move);
-    pbMtHold(user, 'BeamCast', 5);
+    look.rests(user);
     for (let i = 0; i < 12; i++) {
       if (i === 5) pbTfRest(user);
       yield;

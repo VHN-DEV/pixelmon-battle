@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora và Lucario (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Tinkaton, Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario và Iron Valiant (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Tinkaton, Scolipede, Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -320,6 +320,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Chụp ảnh thì phải tắt đỡ đòn của đối thủ.** Con đứng yên vẫn tự đỡ (`noAutoGuard`), hình bị che và sát thương còn một phần ba. `so-chieu.js` và `chup-chieu.js` đã tắt sẵn. Trong `chup-chieu.js` phải gọi chiêu bằng tên (Pokémon mang chiêu đó trong trận) thì mới ra hình vẽ riêng; gọi bằng mã chiêu là ra hình gốc của engine.
 
 **Dáng cuộn tròn dùng hình nhìn ngang cho cả tám hướng.** Cuộn tròn thì nhìn từ phía nào cũng như nhau, còn Tumble của PMD ở hướng quay mặt ra là một con nằm ngửa (Rollout, Gyro Ball trông như bị ngã).
+
+**Hàng của sheet Iron Valiant không dùng.** Walk (PMD đã có), hàng đánh ra sau lưng trên không, hai hàng Up air và Psycho Cut, Final Smash và các hàng ở bên phải (vẽ lặp lại), nắm đấm sáng của Close Combat và luồng sáng của Spirit Break, vương miện và tinh thể Terastal (trò chơi không có Terastal), cột sáng lúc ra sân và các quả Poké Ball (trận đấu có cảnh ra sân riêng), các phần thân và đầu vẽ rời, các Pokémon khác trong hàng mẫu.
+
+**Chiêu engine đã vẽ riêng cho chính con đó thì để nguyên.** Spirit Break, Close Combat và Psycho Cut của Iron Valiant có sẵn lưỡi kiếm sáng vẽ lên hai tay của hình PMD. Diễn bằng dáng của sheet (tay cầm sẵn một lưỡi kiếm) là thấy hai bộ kiếm chồng lên nhau.
+
+**Hiệu ứng thêm vào chiêu của engine thì chờ lúc trúng.** Nhịp trúng của Throat Chop, Liquidation và Low Kick tuỳ đối thủ đứng gần hay xa, nên hiệu ứng ghi theo nhịp cố định thì nổ sớm hoặc muộn. `pbIvAtBlow` vẽ đúng lúc đối thủ mất máu.
+
+**Protect mới phải đứng lâu bằng bản gốc.** Đếm số nhịp `user.protecting` bật, so với chiêu của engine (`iron-valiant-moves.test.js`): dựng vòm chậm hơn vài nhịp là che chắn lâu hơn, tức là mạnh hơn.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 
