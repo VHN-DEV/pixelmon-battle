@@ -393,7 +393,7 @@ function* pbMtExpandingForce(b, user, target, move) {
     b.sfx('dbmb_ring_surge', 0.6, user.x, 0.8);
     b.sfx('og11_quake_sub', isWide ? 0.45 : 0.25, user.x);
     Object.assign(from, { x: user.x, y: user.y });
-    const gap = pbLmDistance(user, target) + target.radius, reach = isWide ? Math.max(gap + 40, 170) : b.rk ? Math.min(gap + 6, 110) : gap + 6;
+    const gap = pbLmDistance(user, target) + target.radius, reach = isWide ? Math.max(gap + 40, 170) : gap + 6;
     let reached = false;
     for (let i = 0; i < 34; i++) {
       pbMtHold(user, 'ArmsOpen', 3 + (Math.floor(i / 5) % 3));

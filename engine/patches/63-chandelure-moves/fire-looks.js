@@ -350,10 +350,8 @@ function* pbChMysticalFire(b, user, target, move, { glow }) {
 
 function* pbChHyperBeam(b, user, target, move, helpers) {
   const e = pbFkSize(user), radius = 13 * e, size = e * 1.5, fire = pbChFire(user), lit = fire.beam;
-  yield* pbBlShoots(b, user, target, move, helpers, {
+  yield* pbBlHyperBeam(b, user, target, move, helpers, {
     from: ({ orb, facing, fired }) => pbLmOrbAtMouth(user, facing, radius * (fired ? 1 : orb), true),
-    gather: 86,
-    fire: 64,
     orb: { colors: { halo: lit.glow, rim: lit.light, core: [255, 255, 255] }, radius },
     width: 22 * e,
     stops: lit.stops,
@@ -361,8 +359,6 @@ function* pbChHyperBeam(b, user, target, move, helpers) {
     hold: () => {},
     gatherSfx: [['beam_charge', 1, 0.8]],
     fireSfx: [['beam', 1, 0.8], ['explosion', 0.6, 0.8]],
-    hit: { frac: 0.38, kb: 3.2, hitstop: 13, shake: 1.2, punch: 0.28, fx: 'spark' },
-    again: { count: 5, every: 7, hit: { frac: 0.14, kb: 2.2, hitstop: 3, shake: 0.4, fx: 'spark' } },
     onGather(i, { orb }) {
       pbChTips(user, i);
       b.shakeAdd(0.02 * orb);
@@ -388,28 +384,23 @@ function* pbChHyperBeam(b, user, target, move, helpers) {
         ctx.stroke();
       }
     },
-    // it rolls like a drill, and is pushed back
+    // it rolls like a drill
     onFire(i, { ang, tail, end, len }) {
       pbLsHold(user, 'HeadRoll', tail ? 7 : 1 + (Math.floor(i / 2) % 6));
       if (tail) return;
-      if (i < 30) pbLmStep(b, user, ang + Math.PI, 1.2 * 0.93 ** i);
       if (i % 2 === 0) pbLmSparks(b, end, lit.stops, 3, [1.5, 4.5]);
       if (len > 10 && i % 3 === 0) b.decals.scorch(user.x + Math.cos(ang) * len * b.vrng.range(0.2, 1), user.y + Math.sin(ang) * len * b.vrng.range(0.2, 1), 4 * e);
       b.shakeAdd(0.07);
     },
-    strikes(state, isFirst) {
-      const at = pbLmBody(target);
-      fire.burst(b, 'round.fire', at, { k: e * (isFirst ? 2 : 1.3), ticks: 3, grow: 0.5 });
-      if (!isFirst) return;
-      helpers.slam(b, target.x, target.y, 1.5, { ang: state.ang, sfx: false, ringCol: lit.ring });
+    strikes: () => fire.burst(b, 'round.fire', pbLmBody(target), { k: e * 1.3, ticks: 3, grow: 0.5 }),
+    bursts({ ang }) {
+      fire.burst(b, 'round.fire', pbLmBody(target), { k: e * 2, ticks: 3, grow: 0.5 });
+      helpers.slam(b, target.x, target.y, 1.5, { ang, sfx: false, ringCol: lit.ring });
       b.flash(lit.light, 0.3, 7);
       b.sfx('explosion', 0.9, target.x);
     },
   });
-  // It must rest, whether it struck or not.
   if (user.fainted) return;
-  pbLmRecharge(b, user, 90);
-  user.recoverUntil = b.tick + 90;
   pbTfRest(user);
   for (let i = 0; i < 80; i++) yield;
 }

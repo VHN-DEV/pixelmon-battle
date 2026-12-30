@@ -37,6 +37,14 @@ const STRAIGHT = [
   ['pheromosaJJ:Bug Buzz', 60, 110, 165],
 ];
 const TOLERANCE = 0.05; // (each blow is rounded by itself)
+// [who has a look of its own of a move, the move, how far off the engine's it may be]: from near and far, on heavy and light foes, in all.
+// Hyper Beam pushes its target out of the beam, which no two looks of it do to the pixel.
+const OWN = [
+  ['mewtwo', 'Expanding Force', TOLERANCE],
+  ['delphox', 'Expanding Force', TOLERANCE],
+  ['chandelure', 'Hyper Beam', 0.12],
+  ['eevee', 'Hyper Beam', 0.12],
+];
 
 // Runs inside the page (sent as source text): the damage of each kind, and the power of each blow of Graveler's and Golem's Rollout.
 function measureInPage(alike, cannons) {
@@ -92,6 +100,40 @@ function flyInPage(attacks) {
     ),
   );
 }
+
+// Runs inside the page: the damage each look of its own does in all, and the engine's of the same move.
+function compareOwnInPage(own) {
+  const { engine, duel, play, poolOf } = window;
+  return own.map(([key, name]) => {
+    const { id } = poolOf(key).find((move) => move.name === name);
+    return [false, true].map((isOwn) => {
+      let damage = 0;
+      for (const foe of ['slowbro', 'pikachu', 'ribombee'])
+        for (const apart of [60, 120, 180]) {
+          const set = duel(key, id, { foes: [foe], chance: false });
+          damage += play(set, isOwn ? set.moves[0] : engine.moveObj(id), { apart }).damage;
+        }
+      return damage;
+    });
+  });
+}
+
+test('a look of its own is as strong as the move is for everybody, near and far', { timeout: 5 * 60_000 }, async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.stop());
+  const chrome = await launchChrome();
+  t.after(() => chrome.close());
+  const page = await chrome.newPage();
+  await page.goto(`${server.url}/manifest.json`);
+  const users = [...new Set(OWN.map(([key]) => key))];
+  await page.evaluate(`(${setUpDuels})(${JSON.stringify(users)}, ["slowbro", "pikachu", "ribombee"])`);
+  const compared = await page.evaluate(`(${compareOwnInPage})(${JSON.stringify(OWN)})`);
+  OWN.forEach(([key, name, tolerance], n) => {
+    const [damage, ownDamage] = compared[n];
+    assert.ok(damage > 0 && Math.abs(ownDamage / damage - 1) <= tolerance, `${name} of ${key} deals ${ownDamage}, everybody's ${damage}`);
+  });
+  assert.deepStrictEqual(page.pageErrors, []);
+});
 
 test('a move misses by dice as often whoever uses it, and never past a foe that stands still', { timeout: 5 * 60_000 }, async (t) => {
   const server = await startTestServer();

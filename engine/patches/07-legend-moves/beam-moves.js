@@ -76,6 +76,7 @@ const PB_BEAM_TAIL = 8;
  * @param {{glow: Function, beams: {make, block, visible, touches}}} helpers  the engine's glow and beam functions (edits.js)
  * @param {object} o
  * @param {(state: object) => {x: number, y: number}} o.from  where the orb sits and the beam leaves
+ * @param {number} [o.setsOut]  how far from its user that is, taken off the beam's length (else it reaches that much further)
  * @param {number} o.gather  ticks of gathering
  * @param {number} o.fire  ticks the beam is fired for, its tail's run included
  * @param {object} o.orb  {colors, radius}: pbLmDrawOrb's colours, its full radius
@@ -150,7 +151,7 @@ function* pbLmChargedBeam(b, user, target, move, { glow, beams }, o) {
     (o.hold || pbLmHoldShot)(user);
     state.fired = true;
     for (const [name, vol, pitch] of o.fireSfx || []) b.sfx(name, vol, user.x, pitch);
-    engineBeam = beams.make(b, user, move.type, move.power, move.range[1] + 40);
+    engineBeam = beams.make(b, user, move.type, move.power, move.range[1] + 40 - (o.setsOut || 0));
     let struck = false;
     for (let i = 0; i < o.fire; i++) {
       const p = o.from(state),

@@ -30,6 +30,39 @@ function* pbBlShoots(b, user, target, move, helpers, { again, strikes, onFire, .
   return hits;
 }
 
+/**
+ * Hyper Beam as the engine has it, in a look of the user's own (as for pbBlShoots; Chandelure, Eevee): the beam bites evenly, shoves the
+ * target off and its user back, so one far away or light is out of it before the end and takes less; the last of it bursts on the target
+ * (`bursts`). Afterwards the user must rest, whether it struck or not.
+ */
+function* pbBlHyperBeam(b, user, target, move, helpers, { onFire, bursts, ...look }) {
+  const FIRES = 64, pulse = { frac: 0.13, kb: 1.6, stream: true, hitstop: 4, shake: 0.4, fx: 'spark' };
+  yield* pbBlShoots(b, user, target, move, helpers, {
+    gather: 86,
+    fire: FIRES,
+    hit: pulse,
+    again: { count: 5, every: 9, hit: pulse },
+    ...look,
+    setsOut: pbLmDistance(user, look.from({ orb: 1, facing: pbLmAngle(user, target), fired: true })),
+    onFire(i, state) {
+      const { ang, tail, len, reach } = state;
+      onFire(i, state);
+      if (tail) return;
+      user.kvx -= Math.cos(ang) * 0.11;
+      user.kvy -= Math.sin(ang) * 0.11;
+      if (!pbLmCanHit(target) || len < reach - 6) return;
+      target.kvx += Math.cos(ang) * 0.5;
+      target.kvy += Math.sin(ang) * 0.5;
+      if (i !== FIRES - PB_BEAM_TAIL - 1) return;
+      b.hit(user, target, move, { frac: 0.3, kb: 7, kbAng: ang, stream: true, hitstop: 13, shake: 1.2, punch: 0.28, fx: 'spark', launch: 3.8 });
+      bursts(state);
+    },
+  });
+  if (user.fainted) return;
+  pbLmRecharge(b, user, 90);
+  user.recoverUntil = b.tick + 90;
+}
+
 /** Its jets side by side, one from each cannon, `apart` from each other at their ends: [{from, to}], `tail` (0..1) of each run off. */
 function pbBlJets(user, way, end, apart, tail) {
   const across = ({ x, y }) => y * Math.cos(way) - x * Math.sin(way), muzzles = pbBlMuzzles(user).sort((p, q) => across(p) - across(q));

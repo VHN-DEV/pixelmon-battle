@@ -80,10 +80,10 @@ function pbEvDrawBall(ctx, p, r, glow, t) {
 
 function* pbEvHyperBeam(b, user, target, move, helpers) {
   const e = pbEvShotSize(user) / 0.62, radius = 12 * e, k = e * 0.8, { glow } = helpers; // prettier-ignore
-  yield* pbBlShoots(b, user, target, move, helpers, {
+  const rings = (size) =>
+    b.fx.add({ ...pbLmBody(target), life: 14, size: 8, size1: size * e, stops: PB_EV_STOPS.rose, shape: 'ring', width: 3 });
+  yield* pbBlHyperBeam(b, user, target, move, helpers, {
     from: ({ orb, facing, fired }) => pbLmOrbAtMouth(user, facing, radius * (fired ? 0.2 : orb), false),
-    gather: 86,
-    fire: 64,
     orb: { colors: { halo: PB_EV_ROSE, rim: [255, 190, 224], core: [255, 255, 255] }, radius },
     width: 22 * e,
     stops: PB_EV_STOPS.rose,
@@ -91,8 +91,6 @@ function* pbEvHyperBeam(b, user, target, move, helpers) {
     hold: () => {},
     gatherSfx: [['beam_charge', 1, 1]],
     fireSfx: [['beam', 1, 1], ['explosion', 0.5, 1]], // prettier-ignore
-    hit: { frac: 0.38, kb: 3.2, hitstop: 13, shake: 1.2, punch: 0.28, fx: 'spark' },
-    again: { count: 5, every: 7, hit: { frac: 0.14, kb: 2.2, hitstop: 3, shake: 0.4, fx: 'spark' } },
     onGather(i, { orb }) {
       pbZrHold(user, 'BeamStance', Math.min(3, Math.floor(i / 7)));
       b.shakeAdd(0.02 * orb);
@@ -121,28 +119,23 @@ function* pbEvHyperBeam(b, user, target, move, helpers) {
         ctx.stroke();
       }
     },
-    // it braces itself, and is pushed back
+    // it braces itself
     onFire(i, { ang, tail, end, len }) {
       pbZrHold(user, 'BeamStance', 4 + (Math.floor(i / 3) % 4));
       if (tail) return;
-      if (i < 30) pbLmStep(b, user, ang + Math.PI, 1.4 * 0.93 ** i);
       if (i % 2 === 0) pbLmSparks(b, end, PB_EV_STOPS.rose, 3, [1.5, 4.5]);
       if (len > 10 && i % 3 === 0) b.decals.scorch(user.x + Math.cos(ang) * len * b.vrng.range(0.2, 1), user.y + Math.sin(ang) * len * b.vrng.range(0.2, 1), 4 * e); // prettier-ignore
       b.shakeAdd(0.07);
     },
-    strikes(state, isFirst) {
-      const at = pbLmBody(target);
-      b.fx.add({ ...at, life: 14, size: 8, size1: (isFirst ? 70 : 40) * e, stops: PB_EV_STOPS.rose, shape: 'ring', width: 3 });
-      if (!isFirst) return;
-      helpers.slam(b, target.x, target.y, 1.5, { ang: state.ang, sfx: false, ringCol: '#ffb0d4' });
+    strikes: () => rings(40),
+    bursts({ ang }) {
+      rings(70);
+      helpers.slam(b, target.x, target.y, 1.5, { ang, sfx: false, ringCol: '#ffb0d4' });
       b.flash([255, 210, 232], 0.3, 7);
       b.sfx('explosion', 0.9, target.x, 1.1);
     },
   });
-  // It must rest, whether it struck or not.
   if (user.fainted) return;
-  pbLmRecharge(b, user, 90);
-  user.recoverUntil = b.tick + 90;
   for (let i = 0; i < 80; i++) {
     pbZrHold(user, 'Dazed', Math.floor(i / 6) % 6);
     yield;

@@ -119,8 +119,7 @@ function* pbDxExpandingForce(b, user, target, move, { glow }) {
     b.sfx('d18tf_psy_launch', 0.8, user.x, 0.9);
     b.sfx('dbmb_ring_surge', 0.6, user.x, 0.8);
     b.sfx('og11_quake_sub', isWide ? 0.45 : 0.25, user.x);
-    // (how far it reaches: the engine's rule)
-    const reaches = pbLmCanHit(target) && (isWide || !b.rk || pbLmDistance(user, target) - target.radius <= 110), at = pbLmBody(target);
+    const reaches = pbLmCanHit(target), at = pbLmBody(target);
     if (!reaches) {
       size = e; // (and it opens before the target)
       Object.assign(at, { x: user.x + Math.cos(facing) * 70, y: user.y + Math.sin(facing) * 70 - 10 });
