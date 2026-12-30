@@ -87,7 +87,67 @@ html #detail .pager button { min-width: 40px; min-height: 40px; border-radius: 8
 html #detail .pager button[aria-current=page] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
 html #detail .pager button:disabled { opacity: .35; }
 #detail .heldpick { margin-top: 0; }
-#detail .statbox { margin-top: 12px; }
+/* the Pokémon's card, in the look of a battle's (#pick .pcard, which has the border and the colours of its front): it turns over to its
+   stats and facts. In the info tab it is as wide as the phone allows, its text under it. System fonts: the look's have no Vietnamese
+   letters, which would come out of another font one by one */
+#detail .pokecard { --cw: min(340px, 100vw - 32px); position: relative; flex: none; width: var(--cw); max-width: 100%; margin: 0 auto; color: #fff; cursor: pointer; perspective: 1400px; font: 700 13px/1.25 system-ui, 'Segoe UI', Roboto, sans-serif; }
+/* (on a phone it grows with what its back holds; on a computer it has the height it is given) */
+#detail .pokein { display: grid; grid-template-columns: minmax(0, 1fr); min-height: calc(var(--cw) * 1.62); transform-style: preserve-3d; transition: transform .8s cubic-bezier(.45,.05,.2,1); }
+#detail .pokecard.turned .pokein { transform: rotateY(180deg); }
+#detail .pokeface { position: relative; grid-area: 1 / 1; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+#detail .pokename { font: min(17px, (var(--cw) - 40px) / var(--n))/1.25 Pixel, monospace; font-variant-ligatures: none; white-space: nowrap; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 3px 0 #000; }
+#detail .pokenum { font: 800 13px/1 system-ui, 'Segoe UI', Roboto, sans-serif; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+#detail .pokelabel, #detail .pokefacts dt { color: rgba(255,255,255,.66); font: 700 11px/1.2 system-ui, 'Segoe UI', Roboto, sans-serif; }
+html #detail button.poketurn { position: absolute; top: 9px; right: 9px; z-index: 1; display: grid; place-items: center; width: 40px; min-width: 0; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 50%; clip-path: none; background: rgba(8,10,20,.5); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+html #detail button.poketurn::before { content: none; }
+/* its front: a fine frame inside the border, the picture standing on a disc of light */
+#detail .pokefront { align-items: center; gap: 9px; padding: 20px 18px 20px; }
+#detail .pokefront::before { content: ''; position: absolute; inset: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); pointer-events: none; }
+#detail .pokefront .pokenum { align-self: flex-start; padding: 6px 10px; border-radius: 99px; background: rgba(8,10,20,.5); }
+#detail .pokefront .types { display: flex; gap: 6px; margin: 0; }
+#detail .pokefront .type { padding: 5px 12px; border-radius: 99px; font: 800 11px/1 system-ui, 'Segoe UI', Roboto, sans-serif; letter-spacing: .05em; text-transform: uppercase; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55), 0 2px 4px rgba(0,0,0,.35); }
+#detail .pokeart { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
+#detail .pokeart::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: 0; height: 15%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.42), rgba(255,255,255,.16) 72%, transparent); }
+#detail .pokeart > :is(canvas, img) { position: relative; width: 84%; height: 94%; object-fit: contain; object-position: bottom; image-rendering: pixelated; filter: drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+#detail .pokeshiny { position: absolute; top: 0; right: 4%; font-size: 24px; font-style: normal; }
+#detail .pokehint { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 99px; background: rgba(8,10,20,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+#detail .pokehint svg { width: 16px; height: 16px; }
+/* its back: panels on a dark ground, the type's colour in the top band and the border, each stat's own in the chart */
+#detail .pokeback { transform: rotateY(180deg); gap: 7px; padding: 12px; overflow: auto; scrollbar-width: none; border: 2px solid color-mix(in srgb, var(--tc) 55%, #fff); box-shadow: 0 0 22px color-mix(in srgb, var(--tc) 35%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 78%, #10132a), color-mix(in srgb, var(--tc) 34%, #10132a) 58px, #12152b 130px, #0c0e1e); }
+#detail .pokehead { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; height: 36px; padding: 0 48px 0 4px; }
+#detail .pokehead .pokename { font-size: min(14px, (var(--cw) - 84px) / var(--n)); text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+#detail .pokehead .pokenum { font-size: 11px; opacity: .85; }
+#detail .pokepanel { box-sizing: border-box; min-width: 0; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.065); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+#detail .pokechart { position: relative; flex: 1 1 196px; min-height: 176px; padding: 4px; background: rgba(9,11,24,.62); }
+#detail .stathex { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+.stathex .ring { fill: rgba(255,255,255,.045); stroke: rgba(255,255,255,.2); stroke-width: 1; }   /* (one in the other: lighter towards the middle) */
+.stathex .spoke { stroke: var(--stat); stroke-opacity: .55; stroke-width: 1.5; }
+.stathex .slice { fill: var(--stat); fill-opacity: .7; }
+.stathex .edge { fill: none; stroke: var(--stat); stroke-width: 2.5; stroke-linejoin: round; }
+.stathex .dot { fill: #fff; stroke: var(--stat); stroke-width: 2.5; }
+.stathex text { fill: color-mix(in srgb, var(--stat) 80%, #fff); font: 700 11px system-ui, 'Segoe UI', Roboto, sans-serif; }
+.stathex .value { fill: color-mix(in srgb, var(--stat) 58%, #fff); font-size: 15px; font-weight: 800; }
+#detail .poketotal { position: absolute; left: 10px; top: 8px; display: grid; gap: 2px; }
+#detail .poketotal b { font: 800 19px/1 system-ui, 'Segoe UI', Roboto, sans-serif; }
+#detail .pokeside { flex: none; display: flex; flex-direction: column; gap: 7px; }
+#detail .pokefacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; }
+#detail .pokefacts .pokepanel { padding: 6px 8px; }
+#detail .pokefacts dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+#detail .male { color: #7ab8ff; } #detail .female { color: #ff9ac4; }
+#detail .pokerow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; }
+#detail .pokeline .pokerow { justify-content: center; gap: 4px; flex-wrap: nowrap; }
+#detail .pokeline i { flex: none; font: 800 18px/1 system-ui, sans-serif; opacity: .6; }
+#detail .pokeline span { flex: 0 1 84px; min-width: 0; display: grid; justify-items: center; gap: 3px; }
+#detail .pokeline :is(img, canvas) { width: 100%; max-width: 36px; aspect-ratio: 1; border-radius: 9px; background: rgba(0,0,0,.35); image-rendering: pixelated; }
+#detail .pokeline .own :is(img, canvas) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, #fff); }
+#detail .pokeline small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
+#detail .pokeline .pokerow:has(span:nth-of-type(6)) small { display: none; }   /* (Eevee and its eight: the portraits alone) */
+#detail .pokeweak span { display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#detail .pokeweak .worst { color: #ffb0a0; }
+#detail .pokeweak img { width: 22px; height: 22px; }
+#detail .withcard .abilities { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { #detail .pokein { transition: none; } }
 @media (min-width: 760px), (orientation: landscape) and (max-height: 500px) {
   #detail .dbox { grid-template: "head head" auto "side body" minmax(0, 1fr) / clamp(150px, 20vw, 200px) minmax(0, 1fr); }
   #detail .dside { justify-content: space-between; gap: 12px; overflow: auto; padding: 10px; border-bottom: 0; border-right: 1px solid var(--line); }
@@ -99,8 +159,32 @@ html #detail .pager button:disabled { opacity: .35; }
   #detail { place-items: center; padding: 3vh 3vw; }
   #detail .dbox { width: min(1180px, 100%); height: min(900px, 100%); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 }
+/* a computer: the card down the left with what can be done with its Pokémon under it, beside whichever tab is open */
+@media (min-width: 960px) and (min-height: 501px) {
+  #detail .dbox { grid-template: "head head" auto "card tabs" auto "card body" minmax(0, 1fr) "acts body" auto / 352px minmax(0, 1fr); }
+  #detail .dside { display: contents; }
+  #detail .dtabs { grid-area: tabs; flex-direction: row; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  #detail .dacts { grid-area: acts; flex-flow: row wrap; padding: 0 14px 14px; }
+  html #detail .dacts button { flex: 1 1 auto; width: auto; }
+  #detail .pokecard { --cw: 324px; grid-area: card; align-self: center; height: min(100% - 28px, var(--cw) * 1.72); }
+  #detail .pokein { grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
+}
 /* a phone held sideways: a slimmer top and tabs, so the list keeps the height */
 @media (orientation: landscape) and (max-height: 500px) {
+  /* the card lies on its side, as wide as the tab: the picture and the chart on the left, the rest beside them */
+  #detail .pokecard { display: grid; width: 100%; min-height: calc(100% - 22px); container-type: inline-size; }
+  #detail .pokein { min-height: 0; }
+  #detail .pokefront { display: grid; grid-template: "art num" 1fr "art name" auto "art types" auto "art hint" 1fr / minmax(0, 1.05fr) minmax(0, 1fr); align-items: end; justify-items: start; gap: 12px 26px; padding: 18px 24px; }
+  #detail .pokefront .pokenum { align-self: end; } #detail .pokefront .pokename { grid-area: name; font-size: min(17px, (48cqw - 40px) / var(--n)); } #detail .pokefront .types { grid-area: types; } #detail .pokehint { grid-area: hint; align-self: start; }
+  #detail .pokeart { grid-area: art; align-self: stretch; contain: size; }
+  #detail .pokeback { display: grid; grid-template: "head side" 36px "chart side" minmax(0, 1fr) / minmax(0, .82fr) minmax(0, 1fr); gap: 6px 10px; }
+  html #detail button.poketurn { right: auto; left: 9px; }   /* (at the right it would cover a fact) */
+  #detail .pokehead { padding: 0 0 0 46px; }
+  #detail .pokehead .pokename { font-size: min(14px, (45cqw - 66px) / var(--n)); }
+  #detail .pokechart { grid-area: chart; min-height: 0; }
+  #detail .pokeside { grid-area: side; justify-content: center; gap: 6px; }
+  #detail .pokefacts { gap: 6px; grid-template-columns: 1fr 1fr 1.15fr; }
+  #detail .withcard .abilities { margin-top: 10px; }
   #detail .dhead { padding-block: 4px; }
   #detail .dhead > :is(canvas, img) { width: 36px; height: 36px; }
   #detail .dname b { font-size: 18px; }
@@ -340,9 +424,9 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #pick h2 { margin: 0; font: italic 900 clamp(22px, 4.2vh, 34px)/1 system-ui, 'Segoe UI', Roboto, sans-serif; color: #fff; text-transform: uppercase; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 14px rgba(110,205,255,.7); }
 #pick .pcards { display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); gap: 10px; justify-content: center; }
 #pick .pcard { position: relative; height: calc(var(--cw) * 1.42); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 8px 9px; border-radius: 12px; clip-path: none; color: #fff; cursor: pointer;
-  border: 2px solid color-mix(in srgb, var(--tc) 55%, #fff); box-shadow: 0 6px 14px rgba(0,0,0,.4);
-  background: radial-gradient(circle at 50% 48%, rgba(255,255,255,.3), transparent 55%), var(--hex) center / calc(var(--cw) * .42) auto, linear-gradient(165deg, color-mix(in srgb, var(--tc) 80%, #fff), var(--tc) 38%, color-mix(in srgb, var(--tc) 40%, #0a0c18));
   animation: rdeal .4s cubic-bezier(.2,.9,.3,1.15) var(--d) both; transition: transform .15s, box-shadow .15s; }
+#pick .pcard, #detail .pokefront { border: 2px solid color-mix(in srgb, var(--tc) 55%, #fff); box-shadow: 0 6px 14px rgba(0,0,0,.4);
+  background: radial-gradient(circle at 50% 48%, rgba(255,255,255,.3), transparent 55%), var(--hex) center / calc(var(--cw) * .42) auto, linear-gradient(165deg, color-mix(in srgb, var(--tc) 80%, #fff), var(--tc) 38%, color-mix(in srgb, var(--tc) 40%, #0a0c18)); }
 #pick .pcard:not(:disabled):hover, #pick .pcard:focus-visible { outline: none; transform: translateY(-5px); box-shadow: 0 0 0 3px #fff, 0 0 22px color-mix(in srgb, var(--tc) 85%, transparent); }
 #pick .pcard:disabled { cursor: default; }
 #pick .pcard.gone { filter: grayscale(1) brightness(.6); }

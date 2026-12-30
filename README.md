@@ -63,6 +63,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 ├── public/                File tĩnh, phục vụ nguyên trạng theo đúng đường dẫn URL
 │   ├── sprites/           Ảnh Pokémon cho builder
 │   ├── shiny.json         Danh sách shiny (của web + phần game thêm)
+│   ├── pokedex.json       Chiều cao, giới tính, nhóm trứng, tiến hoá trên mặt sau thẻ Pokémon
 │   ├── adventure/         species.json, anims.json (của web + loài từ pmd-sprites) và tài nguyên Adventure
 │   └── assets/ audio/ baked2/ models3d/ bundles/ fonts/ …   Tài nguyên game (ảnh, âm thanh, mô hình 3D…)
 │
@@ -143,6 +144,8 @@ Không thấy ở đâu thì trả về 404: game chạy hoàn toàn offline, kh
 - Hai dạng Gigantamax của Urshifu, Single Strike (`0892-0002`) và Rapid Strike (`0892-0003`): hình gốc của web, tấm shiny cũng tô bằng `tools/sprites/site-sheets.js`.
 - Ảnh động trên thẻ lúc vào trận và lúc chọn Pokémon ra thay (`public/assets/cards`, tải bằng `tools/sprites/card-art.js`; hình G-Max là hình tĩnh, nhịp thở và mây đỏ do trang vẽ): hình trước của Pokémon Black/White cho thế hệ 1–5, hình cùng kiểu của Smogon Sprite Project cho các thế hệ sau, lấy từ [Pokémon Showdown](https://play.pokemonshowdown.com/sprites/); dạng nào ở đó không có thì lấy từ kho [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
 - 6 sàn đấu Grass Stadium, Forest Clearing, Seaside Deck, Volcanic Crater, Frozen Rink và Unown Ruins (`public/assets/arena/poke2darena`): hình của [poke2darena.com](https://poke2darena.com), dùng với sự cho phép của họ.
+- 18 biểu tượng hệ trên thẻ Pokémon (`public/assets/types`): [partywhale/pokemon-type-icons](https://github.com/partywhale/pokemon-type-icons), © 2022 James Watkins, giấy phép MIT (kèm trong thư mục).
+- Chiều cao, tỉ lệ giới tính, nhóm trứng và chuỗi tiến hoá trên mặt sau thẻ (`public/pokedex.json`): tạo bằng `tools/species/make-pokedex.js` từ dữ liệu của [Pokémon Showdown](https://github.com/smogon/pokemon-showdown), giấy phép MIT.
 
 ### Tham số hữu ích khi thử
 

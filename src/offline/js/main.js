@@ -30,6 +30,7 @@ import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
 import { STATS, formArt, formStats } from '/offline/js/form-art.js';
+import { statHexagon } from '/offline/js/stat-hexagon.js';
 import { eternamaxSpec, eternatusScene } from '/offline/js/scene-eternatus.js';
 import { hoopaScene } from '/offline/js/scene-hoopa.js';
 import { kyuremScene } from '/offline/js/scene-kyurem.js';
@@ -45,7 +46,8 @@ const [R, H, { itemIconURL }, { abilityText }, A, { isLegend }] = await Promise.
 const { INFO, ROSTER, LEGENDS, TRAINERS, NEW, canMega, legalMoves, movesWanted, moveName } = R;
 // Asterra Adventure's species (first and middle stages, a few legends): the engine fights with them too (adventure/species.json).
 // The demo's copy of that file adds the pmd-sprites species the site lacks (pmd: true), in the same form
-const [ADV, M3, SHJ] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
+// POKEDEX: height, gender, egg groups, evolution line (tools/species/make-pokedex.js)
+const [ADV, M3, SHJ, POKEDEX] = await Promise.all(['/adventure/species.json', '/models3d/manifest.json', '/shiny.json', '/pokedex.json'].map(u => fetch(u).then(r => r.json()).catch(() => null)));
 // flat: no 3D model, so a battle with it has no 3D view. No models at all (the GitHub Pages build leaves them out): 2D and 2.5D only
 const NO3D = !M3;
 // (another colouring of a Mega form is a skin of it, as its Pokémon's is: Chimecho's Altcolor, Slowbro's)
@@ -461,17 +463,21 @@ function swapMon(k, m) {
 }
 
 // ---------- a Pokémon's detail ----------
-// One dialog over the builder with the Pokémon's parts in tabs, so none of them takes a long scroll: moves (search, category,
-// order), held item, forms and skins (picture grids a page at a time), info (abilities, mechanics, stats). The whole screen on a
-// phone, upright (tabs across the top) or sideways (tabs down the left, as on a computer, where it is a large panel).
+// One dialog over the builder: the Pokémon's card, as those of a battle, which turns over to its stats and facts, and its parts in tabs,
+// so none of them takes a long scroll: info (abilities, mechanics), moves (search, category, order), held item, forms and skins (picture
+// grids a page at a time). The whole screen on a phone, upright (tabs across the top) or sideways (tabs down the left), the card in the
+// info tab; a large panel on a computer, the card beside whichever tab is open (CARD_BESIDE).
 // A team member's can be changed (editing); a Pokémon not in the team is only looked at, with a button to add it (peeking).
 // Opening it adds a history entry, so Back (a phone's; the app's too: MainActivity goes back in the page) closes it
-const DETAIL_TABS = { moves: 'Chiêu', held: 'Đồ cầm', forms: 'Dạng', skins: 'Skin', info: 'Thông tin' };
+const DETAIL_TABS = { info: 'Thông tin', moves: 'Chiêu', held: 'Đồ cầm', forms: 'Dạng', skins: 'Skin' };
+const CARD_BESIDE = matchMedia('(min-width: 960px) and (min-height: 501px)');   // (main.css has the same)
+CARD_BESIDE.onchange = () => drawEditor();
 const MOVE_CATS = { '': 'Tất cả', phys: 'Vật lý', spec: 'Đặc biệt', status: 'Trạng thái' }, MOVE_ORDERS = { '': 'Thứ tự gốc', pow: 'Mạnh nhất trước' };
 const moveCat = m => m.cat === 'phys' || m.cat === 'spec' ? m.cat : 'status';
 // what the dialog shows: its tab, the move list's search / category / order, the picture grid's search and page (null: the page
-// of the picked one); shown: the Pokémon and tab drawn last (a redraw of the same keeps the scroll); opener: the focus to go back to
-const detail = { tab: 'moves', q: '', cat: '', order: '', artQ: '', page: null, shown: '', opener: '' };
+// of the picked one); shown: the Pokémon and tab drawn last (a redraw of the same keeps the scroll); opener: the focus to go back to;
+// turned: whether its card shows the back; card: the one drawn last, and of whom (a redraw of the same keeps it, its picture playing on)
+const detail = { tab: CARD_BESIDE.matches ? 'moves' : 'info', q: '', cat: '', order: '', artQ: '', page: null, shown: '', opener: '', turned: false, card: null, cardOf: '' };
 // controls carry data-f, a name that outlives a redraw: the focus goes back to the control of the same name
 const refocus = (root, f) => f && root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
 // the history entry the dialog adds, this page load's own (a reload keeps an entry's state: an older one is not the dialog's)
@@ -512,11 +518,13 @@ function drawEditor() {
   if (!k) { dlg.replaceChildren(); detail.shown = ''; return; }
   const hasForms = FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally';   // (Silvally: its Memory, in the held items)
   const canHold = mine && (set.items || BASE[k] === 'silvally');   // (items switched off: a Memory only)
-  const tabs = ['moves', ...canHold ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : [], 'info'];
+  const tabs = ['info', 'moves', ...canHold ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : []];
   if (!tabs.includes(detail.tab)) detail.tab = 'moves';
   const box = el('div', 'dbox'), body = el('div', 'dbody');
   body.id = 'detailBody'; body.setAttribute('role', 'tabpanel');
   box.append(detailHead(k, mine), detailSide(k, mine, tabs), body);
+  if (CARD_BESIDE.matches) box.append(detailCard(k, mine));
+  else if (detail.tab === 'info') { body.classList.add('withcard'); body.append(detailCard(k, mine)); }
   dlg.replaceChildren(box);
   ({ moves: drawMovesTab, held: () => body.append(heldPick(k)), forms: drawFormsTab, skins: drawSkinsTab, info: drawInfoTab })[detail.tab](k, body, mine);
   if (detail.shown === `${k}|${detail.tab}`) body.scrollTop = keep.top;
@@ -525,14 +533,14 @@ function drawEditor() {
   else refocus(dlg, `tab-${detail.tab}`);   // (into the dialog, not its search box: on a phone the keyboard would pop up)
 }
 
-// The dialog's top: the Pokémon as it fights (its skin, shiny), its place in the team with the way to the others, close
+// The dialog's top: its portrait (its skin's), its place in the team with the way to the others, close
 function detailHead(k, mine) {
   const p = INFO[k], head = el('div', 'dhead'), name = el('div', 'dname'), types = el('span', 'types'), title = el('b', '', p.name);
   const iconBtn = (text, label, f, onClick) => { const b = el('button', 'ghost icon', text); b.setAttribute('aria-label', label); b.dataset.f = f; b.onclick = onClick; return b; };
   p.types.forEach(t => types.append(typeChip(t)));
   title.id = 'detailTitle';
   name.append(title, types);
-  head.append(bodyArt(mine ? worn(k) : k, 48, mine && !!team.shiny[k] && hasShiny(worn(k))), name);
+  head.append(portrait(mine ? worn(k) : k), name);
   if (mine && team.mons.length > 1) {
     const i = team.mons.indexOf(k), n = team.mons.length, nav = el('div', 'dnav');
     nav.append(iconBtn('‹', 'Con trước trong đội', 'prev', () => openDetail(team.mons[(i + n - 1) % n])), el('span', 'muted small', `${i + 1}/${n}`),
@@ -542,6 +550,82 @@ function detailHead(k, mine) {
   head.append(iconBtn('✕', 'Đóng', 'close', closeDetail));
   return head;
 }
+
+// Its card, kept from the last redraw when it is the same Pokémon in the same look
+function detailCard(k, mine) {
+  const look = mine ? worn(k) : k, shiny = mine && !!team.shiny[k] && hasShiny(look), cardOf = `${k}|${look}|${shiny}`;
+  if (detail.cardOf !== cardOf) Object.assign(detail, { card: pokemonCard(k, look, shiny), cardOf });
+  return detail.card;
+}
+const TURN_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4L3 10M4 13a8 8 0 0 0 14.3 4L21 14"/><path d="M3 4.5V10h5.5M21 19.5V14h-5.5"/></svg>';
+/**
+ * A Pokémon's card, in the look of those of a battle (openPick): a press turns it over to its base stats and what the Pokédex tells of it.
+ * @param {string} k  species key
+ * @param {string} look  the key it is drawn as: its skin, if it wears one
+ * @param {boolean} shiny
+ */
+function pokemonCard(k, look, shiny) {
+  const p = INFO[k], card = el('div', 'pokecard'), inner = el('div', 'pokein'), front = el('div', 'pokeface pokefront'), back = el('div', 'pokeface pokeback');
+  const types = el('div', 'types'), art = el('div', 'pokeart'), hint = el('div', 'pokehint'), turn = el('button', 'flat poketurn');
+  const title = () => [el('div', 'pokenum', `No.${String(p.num).padStart(4, '0')}`), el('b', 'pokename', p.name)];
+  card.style.setProperty('--tc', TC[p.types[0]]); card.style.setProperty('--n', Math.max(9, p.name.length));
+  p.types.forEach(t => types.append(typeChip(t)));
+  art.append(cardArt(look, shiny)); if (shiny) art.append(el('i', 'pokeshiny', '✨'));
+  hint.innerHTML = `${TURN_ICON}<span>Xem chỉ số</span>`; turn.innerHTML = TURN_ICON;
+  front.append(...title(), types, art, hint);
+  const head = el('div', 'pokehead'); head.append(...title());
+  back.append(head, ...cardBack(k));
+  inner.append(front, back); card.append(inner, turn);
+  turn.type = 'button'; turn.dataset.f = 'turn'; turn.title = 'Xoay thẻ'; turn.setAttribute('aria-label', 'Xoay thẻ: chỉ số và thông tin');
+  const show = () => { card.classList.toggle('turned', detail.turned); turn.setAttribute('aria-pressed', String(detail.turned)); front.inert = detail.turned; back.inert = !detail.turned; };
+  card.onclick = () => { detail.turned = !detail.turned; show(); };
+  show();
+  return card;
+}
+// The back: the hexagon of its base stats, those it fights with (engine patch 105); beside or under it its facts, the line it evolves in
+// and the types it is weak to
+function cardBack(k) {
+  const p = INFO[k], dex = POKEDEX?.[k] || POKEDEX?.[p.skinOf], num = n => n.toLocaleString('vi-VN');
+  const chart = el('div', 'pokepanel pokechart'), side = el('div', 'pokeside'), facts = el('dl', 'pokefacts');
+  const fact = (label, ...value) => { const row = el('div', 'pokepanel'), dd = el('dd'); dd.append(...value); row.append(el('dt', '', label), dd); facts.append(row); };
+  const section = (label, cls, ...content) => { const part = el('div', `pokepanel ${cls}`), row = el('div', 'pokerow'); row.append(...content); part.append(el('div', 'pokelabel', label), row); side.append(part); return row; };
+  chart.innerHTML = statHexagon(p.stats);
+  const total = el('div', 'poketotal'); total.append(el('span', 'pokelabel', 'Tổng'), el('b', '', String(Object.values(p.stats).reduce((a, b) => a + b, 0)))); chart.append(total);
+  if (dex) fact('Cao', `${num(dex.height)} m`);
+  if (p.weight) fact('Nặng', `${num(p.weight)} kg`);
+  fact('Vùng', regionOf(k) || REGION[p.gen]);
+  if (dex) fact('Giới tính', ...genderOf(dex.male));
+  fact('Ability', p.ability || 'Không có');
+  if (dex) fact('Nhóm trứng', dex.eggs[0] === 'Undiscovered' ? 'Không có' : dex.eggs.join(', '));
+  side.append(facts);
+  if (dex?.line.length > 1) section('Tiến hoá', 'pokeline', ...dex.line.flatMap((stage, i) => [...i ? [el('i', '', '›')] : [], ...stage.map(name => stageOf(name, k))]));
+  // (by the engine's own chart, once it has loaded)
+  const weak = section('Yếu trước', 'pokeweak');
+  enginePromise.then(E => weak.append(...weaknesses(E, p).map(([type, times]) => {
+    const chip = el('span'), icon = new Image();
+    icon.src = `/assets/types/${type}.svg`; icon.alt = chip.title = type; chip.append(icon, `×${times}`); chip.classList.toggle('worst', times > 2);
+    return chip;
+  })), () => {});
+  return [chart, side];
+}
+/** How many males there are to a female, as the games have it: ♂ 7 : 1 ♀. @param {?number} male  its share of males; null: genderless */
+function genderOf(male) {
+  const sign = (cls, text) => el('span', cls, text);
+  if (male == null) return ['Không có'];
+  if (male === 1) return [sign('male', '♂'), ' Chỉ đực'];
+  if (!male) return [sign('female', '♀'), ' Chỉ cái'];
+  const least = Math.min(male, 1 - male);
+  return [sign('male', '♂'), ` ${male / least} : ${(1 - male) / least} `, sign('female', '♀')];
+}
+/** One of the line a Pokémon evolves in: its portrait and name, or its name alone when the game does not have it. */
+function stageOf(name, k) {
+  const m = ALL.find(x => INFO[x].name === name), stage = el('span', BASE[m] && BASE[m] === BASE[k] ? 'own' : '');
+  stage.title = name; if (m) stage.append(portrait(m)); stage.append(el('small', '', name.replace(/ \(.*/, '')));
+  return stage;
+}
+/** The types whose moves hurt a Pokémon more, the worst first. @returns {[type: string, times: number][]} */
+const weaknesses = (E, { types, ability }) => Object.keys(TC).map(type => [type, E.effOn({ type, cat: 'phys', power: 1 }, { types, spec: { levitate: ability === 'Levitate' } })])
+  .filter(([, times]) => times > 1).sort((a, b) => b[1] - a[1]);
 
 // The tabs (down the left on a wide screen) and what can be done with the Pokémon: shiny, lead, out of the team; or into it
 function detailSide(k, mine, tabs) {
@@ -694,7 +778,7 @@ const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiể
 const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
   FAM[BASE[k]].map(m => ({ key: m, art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })));
 
-// Info: abilities, the signature mechanics, base stats, and what carries over (Mega forms, form changes)
+// Info: abilities, the signature mechanics, and what carries over (Mega forms, form changes)
 function drawInfoTab(k, body, mine) {
   const p = INFO[k], abil = el('div', 'abilities');
   const ab = (label, name, desc) => { if (!name) return; const d = el('div', 'abil'), t = abilityText(name) || WEATHER_ABILITY_TEXT[name] || desc; d.append(el('b', '', `${label}: ${name}`), el('span', t ? '' : 'muted', t || 'Chưa có tác dụng trong ranked.')); abil.append(d); };
@@ -708,16 +792,8 @@ function drawInfoTab(k, body, mine) {
   if (ts) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${ts.name}`), el('span', '', ts.desc)); abil.append(d); }
   if (canDragonAscentMega(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${DRAGON_ASCENT_SIG.name}`), el('span', '', DRAGON_ASCENT_SIG.desc)); abil.append(d); }
   if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${SUMMONING_RINGS.name}`), el('span', '', SUMMONING_RINGS.desc)); abil.append(d); }
-  const statbox = el('div', 'statbox'), stats = el('div', 'stats');
-  for (const [s, label] of Object.entries(STATS)) {
-    const v = p.stats?.[s] ?? 0, row = el('div', 'stat'), bar = el('div', 'sbar'), fill = el('i');
-    fill.style.width = `${Math.min(100, v / 1.6)}%`;
-    fill.style.background = v >= 110 ? 'var(--good)' : v >= 75 ? 'var(--accent)' : 'var(--bad)';
-    bar.append(fill); row.append(el('b', '', label), document.createTextNode(String(v)), bar); stats.append(row);
-  }
-  stats.append(el('div', 'stattot muted', `Tổng ${Object.values(p.stats || {}).reduce((a, b) => a + b, 0)}`));
-  statbox.append(stats);
-  body.append(abil, statbox, el('p', 'muted small', mine ? [stonesOf(k).length ? `Trong trận, nút tròn trên nút Guard hoá nó thành ${stoneForms(k)}, một lần mỗi trận.${p.mega ? ' Dạng Mega giữ nguyên các chiêu này.' : ''}` : '', FORM_OF[k] ? formsText(k) : ''].filter(Boolean).join(' ')
+  const text = el('div', 'infotext'); body.append(text);
+  text.append(abil, el('p', 'muted small', mine ? [stonesOf(k).length ? `Trong trận, nút tròn trên nút Guard hoá nó thành ${stoneForms(k)}, một lần mỗi trận.${p.mega ? ' Dạng Mega giữ nguyên các chiêu này.' : ''}` : '', FORM_OF[k] ? formsText(k) : ''].filter(Boolean).join(' ')
     : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 

@@ -765,6 +765,12 @@ module.exports = [
     edits: require('./104-focus-punch/edits'),
   },
   {
+    name: '105-told-stats',
+    summary: "A Pokémon fights with the base stats and the weight on its card: Lucario, its Mega form, Gourgeist and Mega Gyarados had others, and Kyogre, Groudon and Rayquaza no weight.",
+    prelude: [],
+    edits: require('./105-told-stats/edits'),
+  },
+  {
     name: '106-meowscarada-moves',
     summary: "Meowscarada's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Flower Trick with bombs of flowers round the foe, a river of glowing leaves for Magical Leaf, Petal Blizzard, Dark Pulse in rings like flowers, Foul Play and Thunder Punch with a flower of power in its paw, Night Slash and Quick Attack; Tera Blast, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
     prelude: ['prelude.js', 'leaf-looks.js', 'paw-looks.js', 'light-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('106-meowscarada-moves', file)),
