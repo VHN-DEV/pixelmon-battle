@@ -138,3 +138,20 @@ function pbKyogreSpout(ctx, t, top, foot, core, rise) {
   }
   pixels.draw(ctx, PB_KYOGRE_SPOUT_STYLES, Math.min(1, rise * 1.5));
 }
+
+/** Where a whale blows: the top of Kyogre's head on screen, three quarters of the way from its middle to its mouth, in the frame it is in. */
+function pbKyogreBlowhole(f) {
+  const a = f.anim_(f.anim),
+    t = f.frameIndex(),
+    row = f.dir < a.rows ? f.dir : 0,
+    points = a.offs?.[row]?.[t];
+  const mouth = f.pt('head'),
+    middle = f.pt('center'),
+    x = middle.x + (mouth.x - middle.x) * 0.75;
+  const px = points?.head && points.center && a.sheet ? pbLmPixels(a.sheet) : null;
+  if (!px) return { x, y: mouth.y - 2 };
+  const column = t * a.w + Math.round(points.center.x + (points.head.x - points.center.x) * 0.75);
+  let top = 0;
+  while (top < points.head.y && px.data[((row * a.h + top) * px.width + column) * 4 + 3] < 100) top++;
+  return { x, y: mouth.y + (top - points.head.y) * f.sy * f.scale + 2 };
+}

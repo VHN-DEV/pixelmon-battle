@@ -9,10 +9,11 @@ const read = (patch) => fs.readFileSync(path.join(__dirname, '../../engine/patch
 // The tip of the head is at (100, 100); patch 07's pbLmOrbAtMouth puts an orb of radius r its radius + 2 in front of it.
 const tip = { x: 100, y: 100 };
 const pbLmOrbAtMouth = (user, facing, r) => ({ x: tip.x + Math.cos(facing) * (r + 2), y: tip.y + Math.sin(facing) * (r + 2) });
-const { pbKyogreVortex } = new Function(
+const { pbKyogreVortex, pbKyogreBlowhole } = new Function(
   'pbLmOrbAtMouth',
-  `${read('09-water-moves')}\n${read('14-kyogre-hydro-pump')}; return { pbKyogreVortex };`,
-)(pbLmOrbAtMouth);
+  'pbLmPixels',
+  `${read('09-water-moves')}\n${read('14-kyogre-hydro-pump')}; return { pbKyogreVortex, pbKyogreBlowhole };`,
+)(pbLmOrbAtMouth, (sheet) => sheet);
 
 /** A canvas that keeps the pixels drawn (pbWaterPixels draws them as 1-high rects); the glow is not a pixel. */
 function recordingCanvas() {
@@ -58,4 +59,22 @@ test('the whirlpool stays in front of the mouth, off the head', () => {
         const behind = Math.min(...ctx.pixels.map((p) => (p.x - tip.x) * Math.cos(ang) + (p.y - tip.y) * Math.sin(ang)));
         assert.ok(behind > -1.5, `facing ${ang}, orb ${orb}, frame ${t}: a pixel ${-behind.toFixed(1)} behind the tip of the head`);
       }
+});
+
+test('it blows from the top of its head, between its middle and its mouth', () => {
+  // A frame of 20 by 20 px: a body from row 6 down, its middle at (8, 12), its mouth at (16, 12).
+  const sheet = { width: 20, height: 20, data: new Uint8ClampedArray(20 * 20 * 4) };
+  for (let i = 6 * 20; i < 400; i++) sheet.data[i * 4 + 3] = 255;
+  const points = { center: { x: 8, y: 12 }, head: { x: 16, y: 12 } };
+  const user = {
+    anim: 'Idle',
+    dir: 0,
+    sx: 1,
+    sy: 1,
+    scale: 5,
+    frameIndex: () => 0,
+    anim_: () => ({ w: 20, h: 20, rows: 1, sheet, offs: [[points]] }),
+    pt: (name) => ({ x: points[name].x * 5, y: points[name].y * 5 }),
+  };
+  assert.deepStrictEqual(pbKyogreBlowhole(user), { x: 70, y: 32 });
 });

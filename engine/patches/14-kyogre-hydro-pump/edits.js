@@ -10,9 +10,11 @@ module.exports = [
   {
     // The ranked species builder (rk_<key>_<n>): Kyogre's Hydro Pump is a copy of the pool's move running kyogreH's animation,
     // wrapped again by Eee (the ranked checks: Torment, move use, ...).
+    // Its Water Spout, and Primal Kyogre's (ca[y]), comes out of the top of its head (spoutPt, as Wailord's does): it stood in the air before
+    // its snout.
     find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',
     replace:
-      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),a==="kyogre"&&(d.moves=d.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,pbOwnSize:!0,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
+      'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),a==="kyogre"&&(d.spoutPt=pbKyogreBlowhole,ca[y]&&(ca[y].spoutPt=pbKyogreBlowhole),d.moves=d.moves.map(pbMove=>{let pbOwn=pbMove.name==="Hydro Pump"&&ca.kyogreH?.moves.find(m=>m.name===pbMove.name);if(!pbOwn)return pbMove;let pbCopy={...pbMove,rkSafe:!1,pbOwnSize:!0,run:pbOwn.rkOrig||pbOwn.run};return Eee(pbCopy),pbCopy})),',
   },
   {
     // The charge: a whirlpool in front of the mouth drawing the water in (pbKyogreVortex, prelude.js) where the engine drew five
@@ -28,8 +30,29 @@ module.exports = [
     replace: 'r.orb=_1(z,10,g)',
   },
   {
-    // The jet starts at the mouth: its round foaming start (0.9 of its width across) just touching the tip of the head.
+    // It flies (patch 31): it comes down on its pool as the water rises, and floats on it until the jet is over. Without this the
+    // engine set it on the ground from one tick to the next, and it was back up in the air, its pool left behind, while it still fired.
+    find: 'e.z=6*fe(_1(z,4,30)),e.vz=0,LF(e,j(e.x,e.y,s.x,s.y)),z>g-12',
+    replace: 'e.flying?e.hoverTarget=6:(e.z=6*fe(_1(z,4,30)),e.vz=0),LF(e,j(e.x,e.y,s.x,s.y)),z>g-12',
+  },
+  {
+    find: 'yield;e.z=0,c.dead=!0;for(let z of u)z.dead=!0;let P=',
+    replace: 'yield;e.flying||(e.z=0),c.dead=!0;for(let z of u)z.dead=!0;let P=',
+  },
+  {
+    // The jet starts at the mouth: its round foaming start (0.9 of its width across) just touching the tip of the head, the way
+    // the body looks (LF), which is at the foe over the ground. The engine turned the body after the jet's slant on the screen: down
+    // at a foe close by it kept changing between two poses, and the jet hung under the chin.
+    find: 'let x=j(Ek(e).x,Ek(e).y,O(s).x,O(s).y),m=a.rng.chance(.2)?a.rng.sign()*a.rng.range(.32,.45):0;r.ang=x+m,LF(e,x),',
+    replace:
+      'let x=j(Ek(e).x,Ek(e).y,O(s).x,O(s).y),m=a.rng.chance(.2)?a.rng.sign()*a.rng.range(.32,.45):0;r.ang=x+m,LF(e,j(e.x,e.y,s.x,s.y)),',
+  },
+  {
     find: 'for(let z=0;z<S;z++){let A=Ek(e);',
-    replace: 'for(let z=0;z<S;z++){let A=pbLmOrbAtMouth(e,r.ang,r.W*.7,!1);',
+    replace: 'for(let z=0;z<S;z++){let A=pbLmOrbAtMouth(e,e.ang,r.W*.7,!1);',
+  },
+  {
+    find: 'r.ang=Kx5(r.ang,_,m?.012:.08),LF(e,r.ang),z<8',
+    replace: 'r.ang=Kx5(r.ang,_,m?.012:.08),LF(e,j0(s)?j(e.x,e.y,s.x,s.y):e.ang),z<8',
   },
 ];

@@ -599,6 +599,23 @@ test('as it begins a shot it flies on a little and comes to rest', () => {
   assert.ok(Math.hypot(track.at(-1).x - track.at(-10).x, track.at(-1).y - track.at(-10).y) < 0.2);
 });
 
+test('a shot drawn for one that walks does not set it on the ground; a blow, or a move that knows of fliers, may', () => {
+  const height = (move, more = {}) => {
+    const f = flier('0382', { bodyH: 177 });
+    fly(f, 200);
+    const { z } = f;
+    Object.assign(f, { action: {}, actionIsMove: true, actionSerial: 1, lastMove: move, ...more });
+    E.pbFliesOn(f.b, f);
+    f.z = 4; // (the move's own step)
+    E.pbFlightStep(f, 1);
+    return f.z / z;
+  };
+  assert.strictEqual(height({ cat: 'spec' }), 1);
+  assert.strictEqual(height({ cat: 'status' }), 1);
+  assert.ok(height({ cat: 'phys' }) < 0.1);
+  assert.ok(height({ cat: 'spec' }, { hoverTarget: 6 }) < 0.1);
+});
+
 test('one that never leaves the ground goes as the engine wants, and nobody has any of it on the ground', () => {
   const f = flier('0009', { floats: true });
   E.pbFlightStep(f, 1);

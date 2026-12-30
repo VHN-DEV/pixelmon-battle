@@ -301,6 +301,9 @@ var PB_FLYING = {
 /** px: so far from the height it flies at, a move has carried it off (Dragon Ascent, a Hydro Pump from on high), and it goes on from there. */
 const PB_CARRIED = 60;
 
+/** px in one tick: a move that sets one in the air so much lower was drawn for a species on foot (pbKeepsItsHeight). */
+const PB_SET_DOWN = 12;
+
 /** It turns away from its foe to fly where it wants only if its next strike is so many ticks off, and back to it so many before, or once
  *  that is so long overdue; and it turns so far in a tick at most, radians. Most of its waits are shorter than half a second: turned away and
  *  back again in each of them it seemed to spin. */
@@ -668,7 +671,9 @@ function pbIdlesOver(f, walks) {
 function pbFliesOn(b, f) {
   const { pbAir: air, castDrift: drift, opp: foe } = f,
     way = pbFlyingOf(f);
+  air.held = null;
   if (!way || f.fainted || f.scripted || f.underground || !f.actionIsMove || f.lastMove?.cat === 'phys') return;
+  air.held = f.z;
   if (air.serial !== f.actionSerial) {
     air.serial = f.actionSerial;
     const line = Math.atan2(foe.y - f.y, foe.x - f.x),
@@ -804,6 +809,14 @@ function pbHeightAimedAt(f, way) {
   return { z: pbTouchOf(f)?.height?.(f, z) ?? z, isSlow: isAimedAt };
 }
 
+/** Many shots and status moves set their user on the ground at once (Rain Dance, Origin Pulse), as they were drawn for one that walks: one
+ *  in the air stays up there. A move that knows of fliers says so (hoverTarget). */
+function pbKeepsItsHeight(f) {
+  const { held } = f.pbAir;
+  if (held != null && f.airborne && f.hoverTarget == null && !f.scripted && !f.hidden && !(f.vz > 0) && held - f.z > PB_SET_DOWN)
+    f.z = held;
+}
+
 /**
  * Once a tick, whatever it does: its height (pbAir.z, which the engine's own physics follows), and how its body leans.
  * pbAir: z, vz: px, px a tick; vx, vy: px a tick, its flight; heading: radians, null as it hangs; lean: radians, clockwise.
@@ -824,6 +837,7 @@ function pbFlightStep(f, ticks) {
   f.pbFall = null;
   // (from the ground, on wings, it leaps: situations.js)
   f.pbAir ||= { z: f.z, vz: 0, vx: 0, vy: 0, heading: null, lean: 0, leapt: f.flies && !way.steady && f.z < 3 ? 0 : null };
+  pbKeepsItsHeight(f);
   const { pbAir: air } = f,
     { z, isSlow } = pbHeightAimedAt(f, way),
     trick = pbTrickOf(f), // (80-lively-pace)

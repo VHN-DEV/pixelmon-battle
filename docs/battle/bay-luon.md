@@ -7,7 +7,7 @@ Căn cứ để xếp một Pokémon mới vào đúng cách di chuyển. Chốt
 1. **Con biết bay thì phần lớn trận đấu ở trên không**, như trong anime, kể cả khi chơi Manual.
 2. **Trúng đòn mạnh hoặc chiêu hệ Đất đánh rớt thì nó đi bộ** khoảng 2,5 giây rồi mới cất cánh lại. Bị ngủ thì nằm dưới đất.
 3. **Hệ Bay không đồng nghĩa với biết bay, và không có cánh vẫn bay được.** Doduo hệ Bay mà không bay; Dialga, Palkia, Giratina, Arceus không thuộc hệ Bay mà vẫn bay.
-4. **Không phải huyền thoại nào cũng bay.** Trong 90 loài huyền thoại và huyền ảo của game, 50 loài bay hoặc lơ lửng (ít nhất ở một dạng), 40 loài chỉ đi bộ hoặc bơi.
+4. **Không phải huyền thoại nào cũng bay.** Trong 90 loài huyền thoại và huyền ảo của game, 51 loài bay hoặc lơ lửng (ít nhất ở một dạng), 39 loài chỉ đi bộ hoặc bơi.
 5. **Xếp theo game chính trước, anime và Pokédex sau, hệ và ngoại hình sau cùng.** Không tìm được nguồn thì để đi bộ và ghi vào mục 6.
 
 ## 2. Năm nhóm và nơi khai báo
@@ -32,14 +32,14 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 
 | Nhóm | Pokémon |
 |---|---|
-| Bay chủ động | Articuno, Zapdos, Moltres (Zapdos Galar thì chạy), Lugia\*, Ho-Oh, Latias, Latios, Dialga, Palkia, Giratina thường, Arceus, Shaymin Sky, Tornadus, Thundurus, Landorus, Enamorus, Black và White Kyurem, Yveltal\*, Solgaleo, Lunala, Necrozma Dusk Mane và Dawn Wings\*, Fezandipiti |
+| Bay chủ động | Articuno, Zapdos, Moltres (Zapdos Galar thì chạy), Lugia\*, Ho-Oh, Latias, Latios, Kyogre\*, Dialga, Palkia, Giratina thường, Arceus, Shaymin Sky, Tornadus, Thundurus, Landorus, Enamorus, Black và White Kyurem, Yveltal\*, Solgaleo, Lunala, Necrozma Dusk Mane và Dawn Wings\*, Fezandipiti |
 | Engine tự nâng | Mewtwo, Mew, Rayquaza, Reshiram, Zekrom |
 | Lơ lửng | Celebi\*, Jirachi, Deoxys, Uxie, Mesprit, Azelf, Giratina Origin, Cresselia, Darkrai, Meloetta Aria, Diancie, Hoopa, Cosmog, Cosmoem, Necrozma, Eternatus, Regidrago, Calyrex, Chi-Yu, Pecharunt, Victini\*, Tapu Koko\*, Lele\*, Bulu\*, Fini\* |
 | Đi bộ, SV cho đứng trên phao | Zapdos Galar, Raikou, Entei, Regirock, Regice, Registeel, Groudon, Heatran, Regigigas, Shaymin Land, Cobalion, Terrakion, Virizion, Kyurem thường, Volcanion, Magearna, Zacian, Zamazenta, Kubfu, Urshifu, Regieleki, Glastrier, Spectrier, Calyrex Ice Rider\* |
 | Đi bộ, theo hình dáng và Pokédex | Xerneas, Zygarde, Type: Null, Silvally, Marshadow, Zeraora, Meltan, Melmetal, Meloetta Pirouette (múa trên đất), Miraidon (game chỉ có dạng Low Power), Ting-Lu, Wo-Chien, Chien-Pao, Munkidori, Ogerpon, Terapagos, Genesect; Mega Mewtwo X (Pokédex: chạy 100 m trong 2 giây; trên sân nước nó lướt qua mặt nước) |
-| Bơi | Kyogre, Phione, Manaphy; Keldeo và Suicune chạy trên mặt nước; Koraidon |
+| Bơi | Phione, Manaphy; Keldeo và Suicune chạy trên mặt nước; Koraidon |
 
-\* Lugia: SV cho nó bơi, nhưng nó hệ Bay và phim thứ hai cho nó vừa bay vừa lặn, nên trên cạn thì bay, trên sân nước thì lặn. Yveltal, Celebi, Victini và bốn Tapu không có ở SV: Yveltal hệ Bay, có cánh; các con còn lại nổi trên không trong game gốc của chúng. Necrozma Dusk Mane và Dawn Wings mang thân Solgaleo và Lunala nên bay như hai con đó. Calyrex Ice Rider cưỡi Glastrier nên đi bộ, dù Calyrex một mình thì lơ lửng (`STANDING_FORMS` trong `hover.js`).
+\* Lugia: SV cho nó bơi, nhưng nó hệ Bay và phim thứ hai cho nó vừa bay vừa lặn, nên trên cạn thì bay, trên sân nước thì lặn. Kyogre: SV cũng cho nó bơi, nhưng trong anime (loạt Advanced Generation, tập 98) nó bay giữa cơn bão rồi lặn xuống biển, và bản nguyên thủy bay trong phim Hoopa. Người dùng chốt ngày 30/12/2026: trên cạn nó bay như bơi trong không khí; trên sân nước nó ở dưới nước là chính, thỉnh thoảng mới bay lên (`finnedTakesOff` trong `field-data.js`). Yveltal, Celebi, Victini và bốn Tapu không có ở SV: Yveltal hệ Bay, có cánh; các con còn lại nổi trên không trong game gốc của chúng. Necrozma Dusk Mane và Dawn Wings mang thân Solgaleo và Lunala nên bay như hai con đó. Calyrex Ice Rider cưỡi Glastrier nên đi bộ, dù Calyrex một mình thì lơ lửng (`STANDING_FORMS` trong `hover.js`).
 
 ## 4. Hệ Bay mà không bay
 
@@ -53,6 +53,7 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 ## 5. Độ cao, bóng, tư thế
 
 - **Độ cao bay:** 15 px, hoặc 40% chiều cao thân nếu con đó lớn. Lơ lửng: 12 px, hoặc 30% chiều cao thân. Đây là độ cao gốc: mỗi kiểu bay lên xuống quanh nó theo cách riêng (`height` trong `PB_FLYING`, `31-flight/movement.js`), và về lại gần nó khi ra đòn cận chiến hay khi có đòn đang bay tới, để chiêu vẫn trúng như cũ. Dialga bay 15 px trông như đang đứng, vì thân nó cao hơn 70 px.
+- **Khi ra chiêu:** nhiều chiêu của engine vẽ cho loài đi bộ, vừa bắt đầu đã đặt con dùng xuống đất (Origin Pulse, Water Spout). Con đang bay thì chiêu đặc biệt và chiêu trạng thái không kéo nó xuống nữa (`pbKeepsItsHeight`). Chiêu nào cần nó ở độ cao khác thì ghi `hoverTarget`: Hydro Pump của Kyogre hạ nó xuống vũng nước rồi giữ ở đó tới khi tia nước tắt.
 - **Bóng:** con nào cũng có, nằm ở vị trí thật trên mặt đất. Càng lên cao bóng càng nhỏ và mờ (mất 20% ở độ cao bay, nhiều nhất 60%), tính theo độ cao bay của chính con đó. Bóng mờ quá thì mắt không nhận ra là đang bay.
 - **Tư thế khi bay** (`engine/patches/29-stand-in-poses/prelude.js`): có `Hover` thì dùng `Hover`; không có thì dùng `Walk` nếu `Walk` là vỗ cánh hoặc lướt; `Walk` là bước chân thì dùng `Idle` và ghi con đó vào `PB_WALKS_ON_LEGS`. Phải mở sheet ra xem mới biết.
 - **Độ nghiêng, hướng nhìn, đường bay** đi theo kiểu bay (`PB_FLYING`); né, chao đảo, rơi, cất cánh, ngất cũng vậy (`PB_SITUATIONS` trong `31-flight/situations.js`).

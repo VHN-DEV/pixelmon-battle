@@ -76,6 +76,7 @@ export const FIELD_RULES = {
   hunterCooldownTicks: 90,      // one that hunts from below (field-fit.js: Lugia) is soon under again
   diveMinTicks: 40,
   diveMaxTicks: 110,
+  finnedTakesOff: 1 / 12,      // one with fins that can fly (Kyogre) stays in the water so many of the times it could take to the air (one a second, about)
   roamDiveChance: 1 / 150,      // a swimmer ready to dive does so with no attack coming, this likely a tick (2.5 s on average)
   roamDiveTicks: 150,           // and swims under the water this long, unless it uses a move
   ambushPace: 1.8,              // one on its way round its foe under the water: this many times as fast as it walks

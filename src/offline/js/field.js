@@ -361,7 +361,7 @@ class BattleField {
   /**
    * A fighter's own hooks on the field, once each: drawn sunk when it swims; a flier does not set down where it cannot stand (the
    * engine's wish to land waits for land, except in a cut-in: a Mega Evolution lands it); one that swims too (Lugia) bursts out of
-   * the water as it takes off; one that walks but can cross water in the air glides.
+   * the water as it takes off, but one that lives in it (Kyogre) only now and then; one that walks but can cross water in the air glides.
    */
   hookFighter(f) {
     if (f.spec && !this.hooked.has(f.spec) && this.liquid && shouldGlide(f)) f.spec.hover = GLIDE_HEIGHT;
@@ -376,6 +376,7 @@ class BattleField {
     f.setFlying = function (on) {
       const kind = field.grid.at(this.x, this.y), traits = traitsOf(this);
       if (on && field.below?.isOn) return;   // (under the water it swims)
+      if (on && !this.flying && traits.finned && kind === GROUND.WATER && Math.random() >= RULES.finnedTakesOff) return;
       if (!on && this.flying && !field.b.cinematic && !field.mayStand(this, traits, kind, this.x, this.y)) return;
       if (on && !this.flying && this.z <= AIRBORNE_Z + 4 && isLiquid(kind)) field.liquid?.splash(this.x, this.y, field.splashOf(this) * 1.3, 'leap');
       return setFlying.call(this, on);

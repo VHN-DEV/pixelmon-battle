@@ -25,8 +25,9 @@ const WATER_HATERS = new Set([76, 185, 438]);
 /** Groudon, which "expanded the lands by evaporating water with intense heat" (Pokédex): water it steps on boils away into land,
  *  and it walks on lava as Fire types do. */
 const LAND_MAKERS = new Set([383]);
-/** Not Flying types, but the games fly them over water: Jigglypuff, Geodude, Gengar, Mewtwo, Heracross, Metagross, Latios, Dialga, Giratina, Zekrom, Lunala, Malamar… */
-const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 150, 174, 182, 205, 214, 334, 376, 380, 381, 402, 476, 483, 484, 487, 493, 517, 546, 547, 589, 643, 644, 648, 669, 670, 671, 686, 687, 703, 719,
+/** Not Flying types, but the games fly them over water: Jigglypuff, Geodude, Gengar, Mewtwo, Heracross, Metagross, Latios, Dialga, Giratina, Zekrom, Lunala, Malamar…;
+ *  and Kyogre, which flies through its storm in the anime (Advanced Generation, episode 98). */
+const AIRBORNE = new Set([39, 40, 70, 71, 74, 94, 150, 174, 182, 205, 214, 334, 376, 380, 381, 382, 402, 476, 483, 484, 487, 493, 517, 546, 547, 589, 643, 644, 648, 669, 670, 671, 686, 687, 703, 719,
   724, 791, 792, 841, 868, 895, 938, 965, 966, 969, 970, 985, 1004, 1008, 1016, 1025]);
 /** Flying types that cannot fly: Doduo, Dodrio, Natu, Archen, Vullaby; and Galarian Zapdos, which runs (its form's sprite id). */
 const FLIGHTLESS = new Set([84, 85, 177, 566, 629]);
@@ -37,8 +38,8 @@ const FINNED = new Set([72, 73, 86, 87, 90, 91, 116, 117, 118, 119, 129, 130, 13
   366, 367, 368, 369, 370, 382, 456, 457, 458, 550, 592, 593, 594, 690, 691, 746, 779, 781, 846, 847, 902, 904, 963, 976, 977]);
 
 /** Those that come at a foe from under the water again and again: Lugia, which lives at the bottom of the sea (its Pokédex entries) and rises
- *  out of it to fight and goes down into it again in the second film. */
-const DEEP_HUNTERS = new Set([249]);
+ *  out of it to fight and goes down into it again in the second film; and Kyogre, which does the same in the anime. */
+const DEEP_HUNTERS = new Set([249, 382]);
 
 const dexOf = mon => parseInt(mon.dex, 10);
 /**

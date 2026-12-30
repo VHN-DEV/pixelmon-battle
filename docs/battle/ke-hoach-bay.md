@@ -96,7 +96,7 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 | 11. Siêu năng lực, trang nghiêm (13) | Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini, Necrozma (cả Ultra), Calyrex |
 | 12. Siêu năng lực, tinh nghịch (16) | Mew, Celebi, Jirachi, Rotom thường, Uxie, Mesprit, Azelf, Shaymin Sky, Victini, Meloetta, Klefki, Tapu Koko, Cosmog, Poipole, Flittle, Scream Tail |
 | 13. Trôi theo gió (14) | Gastly, Koffing, Weezing, Hoppip, Skiploom, Jumpluff, Castform, Chimecho, Chingling, Drifloon, Drifblim, Carnivine, Floette Eternal, Comfey |
-| 14. Bơi trong không khí (6) | Mantine, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu |
+| 14. Bơi trong không khí (7) | Mantine, Kyogre, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu |
 | 15. Hồn ma (23) | Haunter, Misdreavus, Mismagius, Shedinja, Shuppet, Duskull, Dusknoir, Froslass, Darkrai, Yamask, Lampent, Chandelure, Honedge, Doublade, Aegislash, Phantump, Sinistea, Polteageist, Poltchageist, Sinistcha, Dreepy, Flutter Mane, Pecharunt |
 | 16. Khổng lồ không cánh (11) | Dialga, Palkia, Giratina thường, Arceus, Solgaleo, Necrozma Dusk Mane, Black và White Kyurem, Eternatus, Regidrago, Landorus Therian, Enamorus Therian |
 | 17. Thần cưỡi mây (4) | Tornadus, Thundurus, Landorus, Enamorus |

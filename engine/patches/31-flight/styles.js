@@ -103,8 +103,8 @@ var PB_FLIGHT_STYLES = new Map(
     // On the wind: Gastly, Koffing, Weezing, Hoppip, Skiploom, Jumpluff, Castform, Chimecho, Drifloon, Drifblim, Chingling, Carnivine,
     // Eternal Floette, Comfey, Munna, Cottonee, Whimsicott, Flabébé, Floette, Florges
     drifter: [92, 109, 110, 187, 188, 189, 351, 358, 425, 426, 433, 455, 517, 546, 547, 669, 670, 671, 764],
-    // Swimming through the air: Mantine, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu, Tadbulb
-    swimmer: [226, 458, 592, 593, 793, 938, 1004],
+    // Swimming through the air: Mantine, Kyogre, Mantyke, Frillish, Jellicent, Nihilego, Chi-Yu, Tadbulb
+    swimmer: [226, 382, 458, 592, 593, 793, 938, 1004],
     // Haunter, Misdreavus, Shedinja, Shuppet, Duskull, Mismagius, Dusknoir, Froslass, Darkrai, Yamask, Lampent, Chandelure, Honedge,
     // Doublade, Aegislash, Phantump, Sinistea, Polteageist, Dreepy, Flutter Mane, Poltchageist, Sinistcha, Pecharunt
     ghost: [93, 200, 292, 353, 355, 429, 477, 478, 491, 562, 608, 609, 679, 680, 681, 708, 854, 855, 885, 987, 1012, 1013, 1025],
