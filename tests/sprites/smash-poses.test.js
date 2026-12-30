@@ -1,7 +1,7 @@
 // The poses from the Smash-style sheets (tools/sprites/mewtwo-smash.js, mewtwo-megas.js, talonflame-smash.js, pikachu-smash.js, fennekin-smash.js,
 // braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js,
 // gengar-smash.js, mawile-smash.js, absol-smash.js, corviknight-smash.js, gardevoir-smash.js, typhlosion-smash.js,
-// zoroark-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
+// zoroark-smash.js, zeraora-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -32,8 +32,9 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Gardevoir stands in a long gown, seen from its narrow front and back as it turns, and leaps and floats, its feet as high as the third number.
 // Typhlosion curls up into a ball, runs on all fours, and its collar bursts into flames as high as itself.
 // Zoroark curls up into a ball as it rolls, lies down, and part of it is a blur in its kicks.
+// Zeraora curls up into a ball as it rolls, crouches, and is a blur or a flash as it dashes.
 // Primal Groudon's tail and Primal Kyogre's fins lie before their shadow, in PMD's Idle too.
-const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.5, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13]; // prettier-ignore
+const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.5, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -111,6 +112,8 @@ const LOOKS = [
   ['shiny Hisuian Typhlosion', '0157h', 'baked2/shiny/0157hs', SIZES_TYPHLOSION],
   ['Zoroark', '0571', 'baked2/0571s', SIZES_ZOROARK],
   ['shiny Zoroark', '0571', 'baked2/shiny/0571s', SIZES_ZOROARK],
+  ['Zeraora', '0807', 'baked2/0807s', SIZES_ZERAORA],
+  ['shiny Zeraora', '0807', 'baked2/shiny/0807s', SIZES_ZERAORA],
   ['Primal Groudon', '0383-0001', 'baked2/0383-0001s', SIZES_GROUDON],
   ['shiny Primal Groudon', '0383-0001', 'baked2/shiny/0383-0001s', SIZES_GROUDON],
   ['Primal Kyogre', '0382-0001', 'baked2/0382-0001s', SIZES_KYOGRE],
@@ -155,6 +158,7 @@ for (const [name, dex, folder, [least, most, highest = 11, lowest = -9]] of LOOK
           if (/^(FadeOut|FadeIn|GownSpin)$/.test(pose) && dex === '0282' && ratio < least) continue; // Gardevoir is a white shape as it teleports, a blur as it spins
           if (/^(Shrinking|DrillUp)$/.test(pose) && dex === '0094' && ratio < least && ratio > 0) continue; // Gengar half in its shadow
           if (/^(LightLeap|BlurDash|ShapeShift|ShapeBack|\w+Form)$/.test(pose) && dex === '0571' && ratio < least) continue; // Zoroark is light, a blur, or something else
+          if (/^(LineDash|FlashOut|FlashUp)$/.test(pose) && dex === '0807' && ratio < least) continue; // Zeraora is a blur, or lightning
           if (ratio < least || ratio > most || feet < lowest || feet > highest) off.push(`${pose}, row ${row}, frame ${col}: ${ratio.toFixed(2)} times Idle's pixels, feet ${feet.toFixed(1)} px up`);
         }
       });
