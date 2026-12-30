@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar và Luxray (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray và Purrloin (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -396,6 +396,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Cầu tích điện đi theo tư thế.** Engine đặt cầu trước mũi hay mõm đang chìa ra xa nhất. Ở tư thế hai chân trước duỗi dài (`Skids`), nó tưởng chân là mõm nên cầu tụt xuống thấp: Charge Beam dùng `Braces`. Hyper Beam ghi chỗ đặt cầu một lần, nên tư thế lúc nạp không được cúi đầu xuống.
 
 **Hàng của sheet Luxray không dùng.** Màn ra sân với Poké Ball (trận đấu có cảnh ra sân riêng), Stand, Walk và Sleep (PMD đã có), nhảy và bám tường, bơi, ngồi xe, bám mép sàn (sân nhìn từ trên xuống), tinh thể băng của Ice Fang và các ngôi sao vàng của Charge Beam (engine vẽ hai chiêu này đẹp hơn), mây giông với cột sét (cùng hình với sheet Mewtwo, Thunder đã dùng), tia sét vàng của Final Smash, bụi, bản đổi màu, và các hàng vẽ lặp lại.
+
+**Vệt cào to hơn thân thì bị cắt nhầm.** `cutPose` giữ hình liền khối lớn nhất. Ở vài khung của Purrloin, vệt đuôi quất lớn hơn cả con mèo, nên thân bị bỏ đi. `purrloin-smash.js` cân từng khối: một điểm viền đen nặng 100, điểm khác nặng 1, khối nặng nhất là thân.
+
+**Hình mảng phẳng trên sheet phải tô thêm.** Bàn tay hồng của Fake Out trên sheet chỉ có một màu, phóng lên cạnh đối thủ thì trông thô. `purrloin-smash-fx.js` thêm viền sẫm, mặt sáng phía trên và mặt tối phía dưới.
+
+**Dùng lại chiêu của con khác.** Play Rough của Mawile (patch 71), Taunt của Gengar (patch 66), Fury Swipes của Zoroark (patch 93) nhận thêm một bảng tư thế (`PB_MW_ROMP`, `gloats`, `PB_ZR_SWIPES`); Charm và Attract lấy của Lopunny (patch 103). Con sau chỉ cần viết bảng của nó.
+
+**Chiêu gọi bạn.** Assist của Purrloin gọi Meowth (cào, hệ Thường) hoặc Oshawott (nước, hệ Nước), mỗi con một nửa số lần, đúng hai con trên sheet. Thief chỉ lấy vật phẩm khi trận bật vật phẩm, và nhờ `pbAbSteals` của patch 107.
+
+**Fake Out trong test.** Chiêu này chỉ dùng được trong 5 giây đầu sau khi ra sân, nên test phải cho nó đánh trước tiên.
+
+**Hàng của sheet Purrloin không dùng.** Stand, Walk và các khung xoay người (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), Lose, phần lớn Damage (chỉ lấy lúc lảo đảo và lộn vòng), hình tan thành chấm của B + Left/Right và Final Smash (engine tự làm mờ khi lướt), thanh HP của Meowth và Oshawott (hai con chỉ ra đánh một đòn), hai ngôi sao vàng ở hàng Up Tilt, ba tranh lớn của người khác vẽ, và các hàng vẽ lặp lại hoặc đổi màu.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

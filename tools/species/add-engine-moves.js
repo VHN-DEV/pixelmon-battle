@@ -115,6 +115,11 @@ const MOVES = {
   furySwipes: ['pbZoroarkMoves:Fury Swipes', 'normal', 'phys', 18, 110, 120, 'Rakes with its claws 2 to 5 times in a row.'],
   // Scolipede's (patch 102-scolipede-moves)
   poisonTail: ['pbScolipedeMoves:Poison Tail', 'poison', 'phys', 50, 120, 80, 'Strikes with a venomous tail. Critical hits land more often; 10% chance to poison.'],
+  // Purrloin's (patch 110-purrloin-moves): two the engine has for others, two it lacked
+  sandAttack: ['advEevee:Sand Attack', 'ground', 'status', 0, 300, 160, 'Kicks sand in the target\'s face, lowering its Accuracy.'],
+  attract: ['pbLopunnyMoves:Attract', 'normal', 'status', 0, 600, 200, 'Hearts stream over to the target and it falls in love: for a moment it forgets to fight.'],
+  thief: ['pbPurrloinMoves:Thief', 'dark', 'phys', 60, 150, 120, 'Snatches at the target and leaps away, with the item it holds if the user holds none.'],
+  assist: ['pbPurrloinMoves:Assist', 'normal', 'phys', 70, 210, 200, 'Calls a friend to strike for it: Meowth with its claws, or Oshawott with water.'],
 };
 // Hidden Power of each type it can take (every type but Normal and Fairy): hiddenPowerFire, ...
 const HIDDEN_POWER_TYPES = ['fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
@@ -177,6 +182,7 @@ const GIVE = {
   mawilealtcolor: ['fairyWind'], mawilemega: ['fairyWind'], // (Mawile itself is in public/roster.json)
   typhlosionaltcolor: ['incinerate', 'inferno'], // (Typhlosion itself and Hisuian Typhlosion, that learns only Inferno, are in public/roster.json)
   scolipede: ['poisonTail'],
+  purrloin: ['furySwipes', 'sandAttack', 'attract', 'thief', 'assist'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

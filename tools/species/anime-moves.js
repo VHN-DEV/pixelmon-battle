@@ -246,6 +246,7 @@ module.exports = {
   goodra: ['Dragon Pulse', 'Ice Beam', 'Hydro Pump', 'Rain Dance', 'Surf', 'Dragon Breath'],
   noivern: ['Boomburst', 'Dragon Claw', 'Acrobatics', 'Supersonic', 'Super Fang', 'Dragon Pulse'],
   incineroar: ['Darkest Lariat', 'Cross Chop', 'Fire Fang', 'Flame Charge', 'Blast Burn', 'Flamethrower', 'Bulk Up'],
+  purrloin: ['Night Slash', 'Fury Swipes', 'Sand Attack', 'Thief', 'Sucker Punch'],
   lycanrocdusk: ['Accelerock', 'Stone Edge', 'Counter', 'Crunch', 'Rock Throw', 'Rock Slide'],
   lycanrocM: ['Stone Edge', 'Counter', 'Crunch', 'Rock Throw', 'Crush Claw', 'Rock Slide'],
 };

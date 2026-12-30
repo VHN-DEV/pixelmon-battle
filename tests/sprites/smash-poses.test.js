@@ -2,7 +2,7 @@
 // braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js,
 // gengar-smash.js, mawile-smash.js, absol-smash.js, corviknight-smash.js, gardevoir-smash.js, typhlosion-smash.js,
 // zoroark-smash.js, zeraora-smash.js, lucario-smash.js, iron-valiant-smash.js, tinkaton-smash.js, scolipede-smash.js, lopunny-smash.js, meowscarada-smash.js,
-// incineroar-smash.js, luxray-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
+// incineroar-smash.js, luxray-smash.js, purrloin-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -40,8 +40,9 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Lopunny's ears swing in broad arcs of light, not in Idle's colours, that hide it, or fly out wide; it curls up as it rolls.
 // Incineroar, seen from the side narrower in Idle, spreads its thick arms wide, and leaps as high as the third number.
 // Luxray, sitting with its head turned in Idle, is a streak as it darts past, and stretches out long; it leaps as high as the third number.
+// Purrloin strikes with its tail in a somersault, as high as the third number, and shrinks to a ball of light.
 // Primal Groudon's tail and Primal Kyogre's fins lie before their shadow, in PMD's Idle too.
-const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.5, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14]; // prettier-ignore
+const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.5, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14], SIZES_PURRLOIN = [0.48, 1.5, 21]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -142,6 +143,8 @@ const LOOKS = [
   ['shiny Luxray', '0405', 'baked2/shiny/0405s', SIZES_LUXRAY],
   ['Altcolor Luxray', '0405-0001', 'baked2/0405-0001s', SIZES_LUXRAY],
   ['shiny Altcolor Luxray', '0405-0001', 'baked2/shiny/0405-0001s', SIZES_LUXRAY],
+  ['Purrloin', '0509', 'baked2/0509s', SIZES_PURRLOIN],
+  ['shiny Purrloin', '0509', 'baked2/shiny/0509s', SIZES_PURRLOIN],
   ['Primal Groudon', '0383-0001', 'baked2/0383-0001s', SIZES_GROUDON],
   ['shiny Primal Groudon', '0383-0001', 'baked2/shiny/0383-0001s', SIZES_GROUDON],
   ['Primal Kyogre', '0382-0001', 'baked2/0382-0001s', SIZES_KYOGRE],

@@ -2,12 +2,21 @@
 
 /* ------------------------------------------------------------------------------------------------------------ Play Rough */
 
-function* pbMwPlayRough(b, user, target, move, { clash }) {
+/** What the romp looks like when Mawile does it; Purrloin's (patch 110) has the same fields. `looksOut`: what shows out of the cloud. */
+const PB_MW_ROMP = {
+  visual: pbMwVisual,
+  giggles: (user, i) => pbGgPlay(user, 'Giggle', i, 0, 3, 5),
+  runs: (user, i) => pbGgPlay(user, 'JawRun', i, 0, 2, 3, true),
+  pounces: (user, i) => pbGgPlay(user, 'Pounce', i, 1, 2, 4),
+  looksOut: [['JawRoll', 3], ['LeapBite', 1], ['RoughPlay', 1], ['JawSwing', 3], ['RoughPlay', 3], ['Whirling', 2]],
+  leapsOff: (user, i) => (i < 10 ? pbGgPlay(user, 'SkyFlip', i, 0, 1, 5) : pbGgPlay(user, 'Bound', i - 10, 3, 4, 4)),
+}; // prettier-ignore
+
+function* pbMwPlayRough(b, user, target, move, { clash }, look = PB_MW_ROMP) {
   const k = pbMwSize(user), aim = { facing: pbLmAngle(user, target) }, ROMPS = 50, LEAPS = 8, size = pbMwCovers(user, target, 40);
   const BLOWS = { 13: 0.25, 27: 0.25, 43: 0.5 }; // (the move's own)
-  const LOOKS_OUT = [['JawRoll', 3], ['LeapBite', 1], ['RoughPlay', 1], ['JawSwing', 3], ['RoughPlay', 3], ['Whirling', 2]]; // prettier-ignore
   const cloud = { at: null, size: 0, frame: 0, flip: false, alpha: 1 };
-  const visual = pbMwVisual(b, {
+  const visual = look.visual(b, {
     layer: 'depth',
     y: () => (cloud.at ? cloud.at.y + 6 : user.y),
     draw: (ctx, t, age, { scuffle }) => {
@@ -28,14 +37,14 @@ function* pbMwPlayRough(b, user, target, move, { clash }) {
     b.sfx('nm3mawi_step', 0.5, user.x, 1.3);
     for (let i = 0; i < 18; i++) {
       aim.facing = pbLmTurnTo(user, target, aim.facing, 0.3);
-      pbGgPlay(user, 'Giggle', i, 0, 3, 5);
+      look.giggles(user, i);
       yield;
     }
     // ... runs over...
     if (!pbLmCanHit(target)) return;
     b.threat(user, target, 'dash');
     user.melee = true;
-    const isNear = yield* pbLmChargeAt(b, user, target, aim, { speed: 6, ticks: 24, gap: 16, onStep: (i) => pbGgPlay(user, 'JawRun', i, 0, 2, 3, true) });
+    const isNear = yield* pbLmChargeAt(b, user, target, aim, { speed: 6, ticks: 24, gap: 16, onStep: (i) => look.runs(user, i) });
     if (!isNear || !pbLmCanHit(target)) return void b.miss(target, move);
     if (target.melee && target.action) return clash(b, user, target);
     // ... and throws itself at the target, head over heels.
@@ -44,7 +53,7 @@ function* pbMwPlayRough(b, user, target, move, { clash }) {
     user.ghost = true;
     for (let i = 1; i <= LEAPS; i++) {
       const u = i / LEAPS;
-      pbGgPlay(user, 'Pounce', i, 1, 2, 4);
+      look.pounces(user, i);
       Object.assign(user, { x: pbLmLerp(from.x, target.x - Math.cos(aim.facing) * 4, u), y: pbLmLerp(from.y, target.y - Math.sin(aim.facing) * 4, u), z: Math.sin(u * Math.PI) * 9 });
       yield;
     }
@@ -58,7 +67,7 @@ function* pbMwPlayRough(b, user, target, move, { clash }) {
       if (pbLmCanHit(target)) cloud.at = { x: target.x, y: target.y };
       Object.assign(cloud, { size: Math.min(1, cloud.size + 0.14), frame: i < 6 ? 0 : 1 + (Math.floor(i / 5) % 3), flip: Math.floor(i / 15) % 2 > 0 });
       turn += 0.34 + 0.1 * Math.sin(i * 0.7);
-      const wide = 17 * size, [pose, n] = LOOKS_OUT[Math.floor(i / 8) % LOOKS_OUT.length];
+      const wide = 17 * size, [pose, n] = look.looksOut[Math.floor(i / 8) % look.looksOut.length];
       user.face(turn + Math.PI);
       pbMtHold(user, pose, n);
       Object.assign(user, { x: cloud.at.x + Math.cos(turn) * wide * 0.8, y: cloud.at.y + Math.sin(turn) * wide * 0.35, z: Math.abs(Math.sin(i * 0.45)) * 6 * k });
@@ -88,8 +97,7 @@ function* pbMwPlayRough(b, user, target, move, { clash }) {
     user.face(aim.facing);
     for (let i = 0; i < 16; i++) {
       const u = (i + 1) / 16;
-      if (i < 10) pbGgPlay(user, 'SkyFlip', i, 0, 1, 5);
-      else pbGgPlay(user, 'Bound', i - 10, 3, 4, 4);
+      look.leapsOff(user, i);
       pbLmStep(b, user, Math.atan2(end.y - user.y, end.x - user.x), pbLmDistance(user, end) / (17 - i));
       Object.assign(user, { z: Math.sin(u * Math.PI) * 16 });
       Object.assign(cloud, { frame: i < 8 ? 4 : 5, alpha: Math.min(1, (16 - i) / 8), size: 1 + 0.012 * i });

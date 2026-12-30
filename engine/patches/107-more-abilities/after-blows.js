@@ -75,13 +75,13 @@ function pbAbStrikesTwice(b) {
   }
 }
 
-/** Magician takes the item of the one it strikes, if it has none itself. */
-function pbAbSteals(b, user, foe, move) {
+/** Magician takes the item of the one it strikes, if it has none itself; so does the move Thief (patch 110). */
+function pbAbSteals(b, user, foe, move, how) {
   const item = pbAbEngine.itemOf(foe);
   if (!item || pbAbEngine.itemOf(user) || pbAbAgainst(foe, user) === 'Sticky Hold') return;
   pbAbEngine.knockOff(b, foe, user, `${move.name}@${user.lastUsed[move.name]}`);
   Object.assign(user, { rkItem: item, rkItemGone: false, rkItemSt: null });
-  pbAbSay(b, user);
+  pbAbSay(b, user, how);
 }
 
 /** Whether `by`'s poison takes hold of Poison and Steel types too. */

@@ -794,4 +794,10 @@ module.exports = [
     prelude: ['prelude.js', 'rush-looks.js', 'bolt-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('109-luxray-moves', file)),
     edits: [],
   },
+  {
+    name: '110-purrloin-moves',
+    summary: "Purrloin's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Night Slash in magenta, Shadow Claw, Fury Swipes, Fake Out with two pink hands, Sucker Punch, Fake Tears in fountains, Taunt with its loot, Sand Attack, Dark Pulse in rings that open, Play Rough, Charm and Attract; Thief and Assist, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'claw-looks.js', 'trick-looks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('110-purrloin-moves', file)),
+    edits: require('./110-purrloin-moves/edits'),
+  },
 ];

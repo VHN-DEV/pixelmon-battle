@@ -311,11 +311,12 @@ function* pbGgMocks(b, user, target) {
 }
 
 /** Taunt: `mocks` plays how it mocks the target. */
-function* pbGgTaunt(b, user, target, move, { anger }, mocks = pbGgMocks) {
+function* pbGgTaunt(b, user, target, move, { anger }, mocks = pbGgMocks, gloats = () => {}) {
   try {
     yield* mocks(b, user, target);
     pbTfRest(user);
     for (let i = 0; i < 22; i++) {
+      gloats(user, i);
       if (i === 2 && !pbLmCanHit(target)) b.miss(target, move);
       else if (i === 2) {
         b.sfx('og11_thud', 0.5, target.x, 1.2);
