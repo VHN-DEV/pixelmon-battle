@@ -14,7 +14,7 @@ const pulse = { name: 'Dragon Pulse', type: 'dragon', cat: 'spec', power: 85, ru
 
 function standInBattle() {
   return {
-    visuals: [], hits: [], loops: {}, camWide: null, dimT: 0, decals: { crater() {} },
+    visuals: [], hits: [], loops: {}, camWide: null, dimT: 0, decals: { crater() {}, crack() {}, px() {} },
     fx: { list: [], add(p) { this.list.push({ t: 0, ...p }); } },
     visual(v) { Object.assign(v, { age: 0, dead: false }); this.visuals.push(v); return v; },
     sfx() {}, flash() {}, punch() {}, shakeAdd() {}, addLight() {}, threat() {},
@@ -66,6 +66,16 @@ for (const [name, dex, move] of [['Roar of Time', '0483-0001', roar], ['Spacial 
     assert.ok(b.visuals.every(v => v.life), 'only the burst bits stay a while');
   });
 }
+
+test('Origin Spacial Rend splits the ground from Palkia past the foe, and the 2.5D view shows its own drawing', async () => {
+  const { withOriginMoves } = await load();
+  const b = standInBattle(), user = fighterAt(0), foe = fighterAt(200), own = withOriginMoves({ dex: '0484-0001', moves: [rend] }).moves[0], split = [];
+  b.decals.px = x => split.push(x);
+  user.action = own.run(b, user, foe);
+  tickUntilQuiet(b, [user, foe]);
+  assert.ok(Math.min(...split) < 60 && Math.max(...split) > 220, `split from ${Math.min(...split)} to ${Math.max(...split)}`);
+  assert.strictEqual(own.drawnFlat, true);
+});
 
 test('Origin Roar of Time cut short while time is stopped: the foe and the specks in the air go free', async () => {
   const { withOriginMoves } = await load();

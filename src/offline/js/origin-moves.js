@@ -2,8 +2,9 @@
 // animations of them. No film shows those, so they are drawn after the anime's word on the moves:
 //  - Roar of Time: a great clock rises behind Dialga, its hands running back, and colour drains from the world as time stops; Dialga
 //    roars a beam of time that seals the foe in adamant crystal, then time snaps forward and the crystal bursts;
-//  - Spacial Rend: the space round the foe curls into a globe of lines; Palkia rears and slashes, three cuts slice space through the
-//    foe (each side slipping along the cut, the void showing through), then space snaps back and the cuts burst.
+//  - Spacial Rend: after the tenth film, where Palkia's pearls and arm blaze and a swing of its whole body throws off a crescent of magenta
+//    light longer than Palkia is tall. The wave rips space open on its way (the void shows through, the ground splits), goes through the foe
+//    and on; two more slashes cross the rent there, then space slams shut on the foe and bursts.
 // Used by main.js (withOriginMoves on each form's spec) and form-scenes.js (their changes of form, drawn with the same clock, crystal, globe…). Depends on the engine's battle (visual, fx, sfx, hit, threat, abort, camWide)
 // and fighter (play, pt, face, freezeFrame), as hyperspace-hole.js does.
 
@@ -31,10 +32,10 @@ const framing = (f, foe, pad, top = 0) => ({
   b: Math.abs(f.y - foe.y) / 2 + Math.max(f.bodyH, foe.bodyH) * 0.5 + pad,
 });
 
-/** Each Origin Forme's own runs of its signature move (windup: ticks to the attack, for the bots' timing). */
+/** Each Origin Forme's own runs of its signature move (windup: ticks to the attack, for the bots' timing; drawnFlat: the 2.5D view shows this drawing, too). */
 const ORIGIN_RUNS = {
   '0483-0001': { 'Roar of Time': { run: roarOfTime, windup: 56, pbOwnSize: true } },
-  '0484-0001': { 'Spacial Rend': { run: spacialRend, windup: 30, pbOwnSize: true } },
+  '0484-0001': { 'Spacial Rend': { run: spacialRend, windup: 30, pbOwnSize: true, drawnFlat: true } },
 };
 
 /**
@@ -178,7 +179,7 @@ function* roarOfTime(b, dialga, foe) {
   const st = { dial: 0, hand: 0, grey: 0, gem: 0, orb: 0, beam: 0, len: 0, ang: 0, from: null, rings: [], shouts: [], seal: 0, crack: 0, crystal: null, gone: false };
   const hold = { foe: null };
   const gone = () => st.gone;
-  b.visual({ layer: 'depth', y: () => dialga.y - 2, update: gone, draw: ctx => drawClock(ctx, clockOf(dialga), st) });
+  b.visual({ layer: 'depth', y: () => dialga.y - 0.9, update: gone, draw: ctx => drawClock(ctx, clockOf(dialga), st) });   // (less than 1 behind it: on its card, under it, in the 2.5D view)
   b.visual({ layer: 'depth', y: () => frontOf(dialga), update: gone, draw: (ctx, frame) => !dialga.hidden && drawTimeCharge(ctx, dialga, st, frame) });
   b.visual({ layer: 'top', update: gone, draw: ctx => drawStilledWorld(ctx, clockOf(dialga), st.grey) });
   b.visual({ layer: 'top', update: gone, draw: (ctx, frame) => drawTimeBeam(ctx, st, dialga.bodyH / 48, frame) });
@@ -471,12 +472,14 @@ export function crystalBursts(b, cr, foe, s) {
 
 // ---------- Spacial Rend ----------
 
-const REND = { chargeTicks: 30, bladeTicks: 8, cutGapTicks: 6, tearTicks: 14, flareTicks: 4, closeTicks: 26 };
-/** The three cuts: their tilt (radians from level) and length against the first. */
+const REND = { chargeTicks: 30, swingTicks: 4, waveTicks: 8, waveFadeTicks: 12, cutGapTicks: 6, tearTicks: 14, flareTicks: 4, closeTicks: 26 };
+/** The slashes that cross the wave's rent at the foe: their turn from the wave's way (radians). */
+const REND_CROSSES = [1.05, -0.8];
+/** The three cuts of its change of form (form-scenes.js): their tilt (radians from level) and length against the first. */
 export const REND_CUTS = [{ tilt: -0.62, size: 1 }, { tilt: 0.55, size: 1 }, { tilt: 0.04, size: 1.35 }];
-const CUT_OPEN_TICKS = 6;
-const SPACE_SHARDS = 16;
-const SPACE_PINK = [255, 110, 210], SPACE_PALE = [255, 215, 245], SPACE_WHITE = [255, 250, 255], VOID_DEEP = [10, 4, 28], VOID_VIOLET = [64, 20, 110];
+const RENT_OPEN_TICKS = 6;
+const SPACE_SHARDS = 30;
+const SPACE_MAGENTA = [235, 40, 200], SPACE_PINK = [255, 110, 210], SPACE_PALE = [255, 215, 245], SPACE_WHITE = [255, 250, 255], VOID_DEEP = [10, 4, 28], VOID_VIOLET = [64, 20, 110];
 export const SPACE_SPECKS = [[0, [255, 255, 255], 1], [0.4, [255, 170, 230], 1], [1, SPACE_PINK, 0]];
 
 /** The Lustrous pearl on Origin Palkia's shoulder, the one the sprite shows: just above the body's middle (measured on its frames). */
@@ -487,12 +490,21 @@ export function pearlOf(f) {
 /** The globe of bent space round the foe. */
 export const globeOf = foe => ({ ...middleOf(foe), r: Math.max(50, foe.bodyH * 0.9 + foe.radius * 0.6) });
 
+/** The edge of Palkia's body on the side it faces (seen from above and before): there its arm gathers the light, and from there the wave flies. */
+const armOf = f => ({ x: f.x + Math.cos(f.ang) * f.radius * 1.1, y: f.y - f.z - f.bodyH * (0.5 - 0.42 * Math.sin(f.ang)) });
+
+/** Where the wave flies from: the arm; or, where a foe close to so tall a body would have it fly the wrong way, just short of the foe. */
+function waveStart(f, to) {
+  const arm = armOf(f), dx = Math.cos(f.ang), dy = Math.sin(f.ang), near = f.bodyH * 0.5;
+  return (to.x - arm.x) * dx + (to.y - arm.y) * dy > near ? arm : { x: to.x - dx * near, y: to.y - dy * near };
+}
+
 function* spacialRend(b, palkia, foe) {
-  const st = { pearl: 0, globe: 0, spin: 0, center: globeOf(foe), blade: null, cuts: [], gone: false };
+  const st = { pearl: 0, arm: 0, mark: 0, center: middleOf(foe), wave: null, rents: [], gone: false };
   const hold = { foe: null };
-  const gone = () => st.gone;
-  b.visual({ layer: 'depth', y: () => frontOf(palkia), update: gone, draw: (ctx, frame) => !palkia.hidden && drawPearl(ctx, palkia, st.pearl, frame) });
-  b.visual({ layer: 'top', update: gone, draw: (ctx, frame) => drawRend(ctx, st, palkia.bodyH / 48, frame) });
+  const gone = () => st.gone, s = palkia.bodyH / 48;
+  b.visual({ layer: 'depth', y: () => frontOf(palkia), update: gone, draw: (ctx, frame) => !palkia.hidden && drawRendCharge(ctx, palkia, st, frame) });
+  b.visual({ layer: 'top', update: gone, draw: (ctx, frame) => drawRend(ctx, b, palkia, foe, st, Math.min(2.2, s), frame) });
   const cleanup = () => {
     st.gone = true;
     hold.foe?.release();
@@ -502,76 +514,151 @@ function* spacialRend(b, palkia, foe) {
 }
 
 function* rendScript(b, palkia, foe, move, st, hold) {
-  const s = palkia.bodyH / 48;
+  const s = palkia.bodyH / 48, waveRadius = palkia.bodyH * 0.82;
   palkia.face(angleTo(palkia, foe));
   b.threat(palkia, foe, 'proj');
   if (canStrike(foe)) b.camWide = framing(palkia, foe, 30);
   palkia.play('Charge', { loop: true });
-  b.sfx('og11ma_void', 0.6, palkia.x, 0.8); b.sfx('mf_e_space_crack', 0.45, foe.x, 0.9); b.sfx('d18th_psy_grip', 0.35, foe.x, 0.7);
+  b.sfx('og11ma_void', 0.6, palkia.x, 0.8); b.sfx('mf4_rumble', 0.5, palkia.x, 0.7); b.sfx('d18th_psy_grip', 0.35, foe.x, 0.7);
   for (let t = 0; t < REND.chargeTicks; t++) {
     const p = (t + 1) / REND.chargeTicks;
-    st.pearl = easeOut(between(t, 0, 18)); st.globe = easeOut(between(t, 4, REND.chargeTicks)); st.spin += 0.03 + 0.05 * p;
-    if (canStrike(foe)) { palkia.face(angleTo(palkia, foe)); st.center = globeOf(foe); }
+    st.pearl = 1.4 * easeOut(between(t, 0, 18)); st.arm = between(t, 6, REND.chargeTicks); st.mark = between(t, 10, REND.chargeTicks);
+    if (canStrike(foe)) { palkia.face(angleTo(palkia, foe)); st.center = middleOf(foe); }
     if (t === REND.chargeTicks - 16) palkia.play('Attack', { holdFrom: 6, holdTo: 8 });   // (it rears, to lunge as it slashes)
     if (t % 2 === 0) inflow(b, pearlOf(palkia), 20 * s, SPACE_SPECKS, 1.3 * Math.min(2, s));
-    b.dimT = Math.max(b.dimT || 0, 0.45 * p);
-    b.shakeAdd(0.006 + 0.012 * p);
+    inflow(b, armOf(palkia), 26 * s, SPACE_SPECKS, 1.5 * Math.min(2, s));
+    if (t === REND.chargeTicks - REND.swingTicks) {
+      b.sfx('cry_palkia', 0.95, palkia.x, 0.95); b.sfx('og11ma_rend_slash', 1, palkia.x, 0.8);
+      b.flash([255, 190, 240], 0.14, 5);
+    }
+    const arm = armOf(palkia), swing = between(t, REND.chargeTicks - REND.swingTicks - 1, REND.chargeTicks - 1);
+    if (swing > 0) st.wave = { from: waveStart(palkia, st.center), to: st.center, r: waveRadius, swept: swing, t: 0 };   // (it swings the wave out along its body)
+    b.addLight(arm.x, arm.y, 60 * s, SPACE_PINK, 0.6 * st.arm, 1);
+    b.dimT = Math.max(b.dimT || 0, 0.55 * p);
+    b.shakeAdd(0.008 + 0.02 * p);
     yield;
   }
   if (!canStrike(foe)) return yield* rendCloses(palkia, st);
-  b.sfx('cry_palkia', 0.9, palkia.x, 1); b.sfx('og11ma_rend_slash', 0.9, palkia.x, 1);
-  const start = { x: palkia.x + Math.cos(palkia.ang) * palkia.radius, y: palkia.y - palkia.bodyH * 0.55 };
-  for (let t = 1; t <= REND.bladeTicks; t++) {   // (a crescent of space flies from its claws)
-    st.blade = { from: start, to: st.center, k: t / REND.bladeTicks };
+  b.shakeAdd(0.7); b.punch(0.2);
+  st.wave = { from: waveStart(palkia, st.center), to: st.center, r: waveRadius, swept: 1, t: 0 };
+  for (let t = 1; t <= REND.waveTicks; t++) {
+    st.wave.t = t; st.arm = st.mark = 1 - t / REND.waveTicks;
+    b.shakeAdd(0.12);
+    b.dimT = Math.max(b.dimT || 0, 0.55);
     yield;
   }
-  st.blade = null;
   if (!canStrike(foe)) return yield* rendCloses(palkia, st);
   hold.foe = holdStill(b, foe);
   foe.play(foe.sp?.anims?.Hurt ? 'Hurt' : 'Idle'); foe.freezeFrame = 0;
-  yield* cutSpace(b, foe, st, s);
+  yield* cutSpace(b, palkia, foe, st);
   const kbAng = angleTo(palkia, foe);
   hold.foe.release(); hold.foe = null;
   const fxBefore = b.fx.list.length;
-  b.hit(palkia, foe, move, { frac: 1, highCrit: true, kb: 5, kbAng, hitstop: 14, shake: 1, punch: 0.3, fx: 'spark' });
+  b.hit(palkia, foe, move, { frac: 1, highCrit: true, kb: 5, kbAng, hitstop: 14, shake: 1.5, punch: 0.34, fx: 'spark' });
   b.fx.list.length = Math.min(b.fx.list.length, fxBefore);   // (space's own burst in place of the engine's)
-  spaceBursts(b, st.center, s);
+  st.rents = [];
+  spaceSlamsShut(b, palkia, foe, st.center);
   yield* rendCloses(palkia, st);
 }
 
-/** Three cuts through space, one after another, each opening on the void; then they flare as space is torn. */
-function* cutSpace(b, foe, st, s) {
-  const c = st.center, reach = Math.max(48, foe.bodyH + foe.radius * 0.8);
-  const total = REND_CUTS.length * REND.cutGapTicks + REND.tearTicks;
+/** The wave goes through the foe and rips space open from Palkia to behind it; two more slashes cross the rent there; then all flare. */
+function* cutSpace(b, palkia, foe, st) {
+  const c = st.center, { from } = st.wave, ang = Math.atan2(c.y - from.y, c.x - from.x), size = Math.max(palkia.bodyH, foe.bodyH + foe.radius);
+  const across = (turn, before, beyond, half, peak) => rentBetween(
+    { x: c.x - Math.cos(ang + turn) * before, y: c.y - Math.sin(ang + turn) * before }, { x: c.x + Math.cos(ang + turn) * beyond, y: c.y + Math.sin(ang + turn) * beyond }, half, peak);
+  const total = REND_CROSSES.length * REND.cutGapTicks + REND.cutGapTicks + REND.tearTicks;
   for (let t = 0; t < total; t++) {
     const i = t / REND.cutGapTicks;
-    if (Number.isInteger(i) && REND_CUTS[i]) {
-      const cut = REND_CUTS[i];
-      st.cuts.push({ x: c.x + (Math.random() - 0.5) * 6, y: c.y + (Math.random() - 0.5) * 6, ang: cut.tilt, len: reach * cut.size, open: 0, age: 0, stars: starsFor(), flare: 0 });
-      b.sfx('og11m_rift_tear', 0.7, foe.x, 1 - i * 0.1); b.sfx('mf_e_space_crack', 0.5, foe.x, 1.1 + i * 0.1);
-      b.shakeAdd(0.35); b.flash([255, 200, 240], 0.08, 3);
+    if (t === 0) {
+      const way = Math.hypot(c.x - from.x, c.y - from.y);
+      st.rents.push(across(0, way, size * 0.6, size * 0.15, way / (way + size * 0.6)));
+      splitGround(b, { x: palkia.x + Math.cos(palkia.ang) * palkia.radius, y: palkia.y + Math.sin(palkia.ang) * palkia.radius * 0.6 }, foe, size * 0.6);
+      b.sfx('og11m_rift_tear', 0.9, foe.x, 0.7); b.sfx('mf_b_boom', 0.6, foe.x, 0.8); b.sfx('mf_e_space_crack', 0.6, foe.x, 0.8);
+      b.flash([255, 205, 242], 0.2, 5); b.shakeAdd(0.8);
+    } else if (REND_CROSSES[i - 1]) {
+      st.rents.push(across(REND_CROSSES[i - 1], size * 0.55, size * 0.75, size * 0.08, 0.45));
+      b.sfx('og11ma_rend_slash', 0.6, foe.x, 1 + i * 0.1); b.sfx('mf_e_space_crack', 0.5, foe.x, 1 + i * 0.1);
+      b.shakeAdd(0.5);
     }
-    for (const cut of st.cuts) { cut.age++; cut.open = easeOut(between(cut.age, 1, CUT_OPEN_TICKS)); }
-    st.spin += 0.05;
-    b.dimT = Math.max(b.dimT || 0, 0.45);
+    if (st.wave && ++st.wave.t > REND.waveTicks + REND.waveFadeTicks) st.wave = null;
+    for (const rent of st.rents) { rent.age++; rent.open = easeOut(between(rent.age, 1, RENT_OPEN_TICKS)) * (1 + 0.05 * Math.sin(t * 1.3)); }
+    if (t % 2) inflow(b, c, size * 0.7, SPACE_SPECKS, 2);   // (the void draws in what is round it)
+    b.addLight(c.x, c.y, size, SPACE_PINK, 0.7, 1);
+    b.dimT = Math.max(b.dimT || 0, 0.6);
+    b.shakeAdd(0.05);
     yield;
   }
-  b.sfx('og11ma_rend_snap', 1, foe.x, 1); b.sfx('lg13r3d_void_boom', 0.8, foe.x, 0.9);
+  b.sfx('og11ma_rend_snap', 1, foe.x, 0.9); b.sfx('lg13r3d_void_boom', 1, foe.x, 0.75);
   for (let t = 1; t <= REND.flareTicks; t++) {
-    for (const cut of st.cuts) { cut.flare = t / REND.flareTicks; cut.open = 1 + 0.5 * cut.flare; }
+    const k = t / REND.flareTicks;
+    for (const rent of st.rents) { rent.heat = k; rent.open = 1.25 - 0.9 * k * k; }   // (white hot, they slam shut)
+    b.dimT = Math.max(b.dimT || 0, 0.6);
     yield;
   }
 }
 
-/** Space closes over the cuts, the globe fades, Palkia stands. */
+/** What is left of it fades, Palkia stands. */
 function* rendCloses(palkia, st) {
   palkia.play('Idle', { loop: true });
-  const globe = st.globe, pearl = st.pearl;
+  const { pearl, arm } = st;
+  st.wave = null; st.mark = 0;
   for (let t = 1; t <= REND.closeTicks; t++) {
     const k = 1 - t / REND.closeTicks;
-    for (const cut of st.cuts) { cut.open = Math.min(cut.open, 1.5 * k * k); cut.flare *= 0.8; }
-    st.globe = globe * k; st.pearl = pearl * k; st.spin += 0.02;
+    st.pearl = pearl * k; st.arm = arm * k;
     yield;
+  }
+}
+
+/** Space slams shut on the foe and bursts, as large as Palkia is: rings, a blast on along the wave's way, a crater. */
+function spaceSlamsShut(b, palkia, foe, c) {
+  const s = palkia.bodyH / 48, size = Math.max(palkia.bodyH, foe.bodyH + foe.radius), ang = palkia.ang;
+  spaceBursts(b, c, s, size * 0.08);
+  b.flash([255, 225, 248], 0.34, 7);
+  const rays = Array.from({ length: 13 }, (_, i) => ({ a: (i + Math.random() * 0.7) / 13 * TAU, long: size * (0.45 + Math.random() * 0.5), half: size * (0.012 + Math.random() * 0.016) }));
+  b.visual({
+    layer: 'top', owner: 'arena', life: 20,
+    draw: (ctx, frame, age) => {
+      const k = age / 20, out = easeOut(k * 1.6);
+      glow(ctx, c.x, c.y, size * (0.35 + 0.55 * out), SPACE_MAGENTA, 0.9 * (1 - k)); glow(ctx, c.x, c.y, size * (0.2 + 0.25 * out), SPACE_WHITE, 1 - k * k);
+      for (const ray of rays) spindle(ctx, c, ray.a, ray.long * out * k * 0.9, ray.long * out, ray.half * (1 - k), SPACE_PALE, 1 - k);
+    },
+  });
+  for (const [life, reach, width] of [[14, 0.8, 7], [26, 1.25, 3]]) {
+    b.visual({
+      layer: 'ground', owner: 'arena', life,
+      draw: (ctx, frame, age) => {
+        const k = age / life, r = size * reach * easeOut(k);
+        ctx.strokeStyle = rgba(width > 4 ? SPACE_WHITE : SPACE_PINK, 0.95 * (1 - k)); ctx.lineWidth = width * Math.min(2, s) * (1 - k);
+        ctx.beginPath(); ctx.ellipse(foe.x, foe.y, r, r * 0.42, 0, 0, TAU); ctx.stroke();
+      },
+    });
+  }
+  for (let i = 0; i < 34; i++) {
+    const a = ang + (Math.random() - 0.5) * 0.9, v = size * (0.04 + Math.random() * 0.07);
+    b.fx.add({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.08, life: 14 + Math.floor(Math.random() * 12), size: 2 + Math.random() * 2, stops: SPACE_SPECKS, shape: 'streak', stretch: 4, glow: 1 });
+  }
+  b.decals.crater(foe.x, foe.y, Math.max(12, size * 0.16));
+}
+
+/** A streak of light that runs out thin at both ends, from `near` to `far` px off a point. */
+function spindle(ctx, at, ang, near, far, half, rgb, a) {
+  ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(ang); ctx.fillStyle = rgba(rgb, a);
+  ctx.beginPath(); ctx.moveTo(near, 0); ctx.quadraticCurveTo((near + far) / 2, -half * 2, far, 0); ctx.quadraticCurveTo((near + far) / 2, half * 2, near, 0); ctx.fill();
+  ctx.restore();
+}
+
+const SPLIT_DARK = [22, 14, 16], SPLIT_RIM = [150, 130, 112];
+/** The ground splits under the wave's way, from Palkia's feet through the foe's and `beyond` px on; it stays so, as all damage to an arena does. */
+function splitGround(b, from, foe, beyond) {
+  const ang = Math.atan2(foe.y - from.y, foe.x - from.x), dx = Math.cos(ang), dy = Math.sin(ang), long = Math.hypot(foe.x - from.x, foe.y - from.y) + beyond;
+  let sway = 0;
+  for (let d = 0; d < long; d += 0.7) {
+    sway = (sway + (Math.random() - 0.5) * 1.1) * 0.98;
+    const half = beyond * 0.035 * Math.sin(Math.PI * d / long) ** 0.6 * (0.6 + 0.6 * Math.random());
+    const at = v => [from.x + dx * d - dy * (v + sway), from.y + dy * d + dx * (v + sway)];
+    for (let v = -half; v <= half; v += 0.7) b.decals.px(...at(v), SPLIT_DARK, 0.85);
+    b.decals.px(...at(dx >= 0 ? half + 1 : -half - 1), SPLIT_RIM, 0.4);   // (its lower lip, in the light)
+    if (Math.random() < 0.04) b.decals.crack(...at(0), beyond * (0.1 + Math.random() * 0.2), ang + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8));
   }
 }
 
@@ -584,14 +671,15 @@ export function spaceBursts(b, c, s, spread = 8) {
   b.flash([255, 205, 240], 0.22, 6);
   b.fx.add({ x: c.x, y: c.y, life: 20, size: 8, size1: 90 * Math.min(2, s), stops: [[0, [255, 255, 255], 0.9], [1, SPACE_PINK, 0]], shape: 'ring', width: 3 });
   burstSparks(b, c, 20, SPACE_SPECKS, 4);
+  const big = Math.min(2.2, Math.max(1, s));
   const pieces = Array.from({ length: SPACE_SHARDS }, (_, i) => {
-    const a = i / SPACE_SHARDS * TAU + Math.random() * 0.4, v = 1.6 + Math.random() * 2.4;
-    return { x: c.x + Math.cos(a) * spread, y: c.y + Math.sin(a) * spread * 0.75, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.75, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.3, r: (4 + Math.random() * 5) * Math.min(2, Math.max(1, s)) };
+    const a = i / SPACE_SHARDS * TAU + Math.random() * 0.4, v = (1.5 + Math.random() * 3.5) * big;
+    return { x: c.x + Math.cos(a) * spread, y: c.y + Math.sin(a) * spread * 0.75, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.75, rot: a + (Math.random() - 0.5), vr: (Math.random() - 0.5) * 0.35, r: (3 + Math.random() * 6) * big, thin: 0.18 + Math.random() * 0.25, rgb: i % 3 ? VOID_VIOLET : SPACE_PALE };
   });
-  flingBits(b, pieces, 40, 0.03, (ctx, p, a) => {   // (space has little weight)
+  flingBits(b, pieces, 34, 0.03, (ctx, p, a) => {   // (slivers of it, the void in them; space has little weight)
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = a;
-    ctx.beginPath(); ctx.moveTo(-p.r, -p.r * 0.3); ctx.lineTo(p.r * 0.2, -p.r * 0.7); ctx.lineTo(p.r * 0.8, p.r * 0.4); ctx.lineTo(-p.r * 0.3, p.r * 0.6); ctx.closePath();
-    ctx.fillStyle = rgba(VOID_VIOLET, 0.9); ctx.fill(); ctx.strokeStyle = rgba(SPACE_PINK, 1); ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.r, 0); ctx.lineTo(-p.r * 0.5, -p.r * p.thin); ctx.lineTo(-p.r * 0.8, p.r * p.thin * 0.7); ctx.closePath();
+    ctx.fillStyle = rgba(p.rgb, 0.9); ctx.fill(); ctx.strokeStyle = rgba(SPACE_PINK, 1); ctx.lineWidth = 0.9; ctx.stroke();
     ctx.restore();
   });
 }
@@ -605,12 +693,30 @@ export function drawPearl(ctx, palkia, k, frame, p = pearlOf(palkia)) {
   sparkle(ctx, p.x, p.y, r * 2.6, frame * 0.04, 0.8 * k);
 }
 
-/** The globe of bent space, the flying crescent, and the cuts. */
-function drawRend(ctx, st, s, frame) {
-  const c = st.center;
-  if (st.globe > 0.01) drawGlobe(ctx, c, c.r * (0.7 + 0.3 * st.globe), st.globe, st.spin, frame);
-  if (st.blade) drawBlade(ctx, st.blade, s);
-  for (const cut of st.cuts) if (cut.open > 0.01 || cut.age < 4) drawCut(ctx, cut, s);
+/** Palkia's pearls blazing, and the light its arm gathers. */
+function drawRendCharge(ctx, palkia, st, frame) {
+  drawPearl(ctx, palkia, st.pearl, frame);
+  if (st.arm <= 0.01) return;
+  const at = armOf(palkia), s = palkia.bodyH / 48, r = (2 + 3.5 * st.arm + 0.4 * Math.sin(frame * 0.6)) * s;
+  glow(ctx, at.x, at.y, r * 4, SPACE_MAGENTA, 0.7 * st.arm); glow(ctx, at.x, at.y, r * 1.5, SPACE_WHITE, st.arm);
+  sparkle(ctx, at.x, at.y, r * 2.8, frame * 0.05, st.arm);
+}
+
+/** The line along which space will part, the wave, the rents at the foe, and the light of each slash. */
+function drawRend(ctx, b, palkia, foe, st, s, frame) {
+  const c = st.center, from = st.wave?.from || waveStart(palkia, c);
+  if (st.mark > 0.01) spindle(ctx, from, angleTo(from, c), 0, Math.hypot(c.x - from.x, c.y - from.y) * 1.25, (0.5 + 0.4 * Math.sin(frame * 0.9)) * s, SPACE_PALE, 0.8 * st.mark);
+  if (st.rents.length) {
+    slipAlong(ctx, st.rents[0]);
+    drawRents(ctx, st.rents, s);
+    if (!foe.hidden && b.pbIs3DView !== true && foe.bodyH < palkia.bodyH / 2) foe.draw(ctx, b.scratch);   // (a small foe hangs in the void; a giant's body is cut open itself)
+  }
+  if (st.wave) drawWave(ctx, st.wave);
+  for (const rent of st.rents) {
+    const k = Math.max(0.14, 1 - rent.age / 7);   // (a burning line through the foe is left of it)
+    for (const [half, rgb, a] of [[9, SPACE_MAGENTA, 0.5], [5, SPACE_PINK, 0.9], [2.4, SPACE_WHITE, 1]]) spindle(ctx, rent.from, rent.ang, -rent.long * 0.15, rent.long * 1.15, half * s * k, rgb, a * Math.min(1, k * 1.5));
+    if (rent.heat > 0) glow(ctx, c.x, c.y, rent.long * 0.45, SPACE_PALE, 0.35 * rent.heat);
+  }
 }
 
 /** Space round the foe swells like a lens and shows its lines, a globe turning. */
@@ -634,20 +740,105 @@ export function drawGlobe(ctx, c, r, k, spin, frame) {
   ctx.restore();
 }
 
-/** The crescent flying from Palkia to the foe, a fading trail behind. */
-function drawBlade(ctx, blade, s) {
-  const { from, to, k } = blade, e = easeOut(k), x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e;
-  const ang = Math.atan2(to.y - from.y, to.x - from.x), r = (14 + 16 * k) * s;
+const WAVE_SHEET = { w: 300, h: 460, r: 220 };   // (the crescent's middle lies r px right of its left edge)
+let waveSheet = null;
+/** The crescent of light, bulging to the right: brush strokes along its bow, white hot in the middle, magenta at the rims, frayed behind. */
+function waveSheetOf() {
+  if (waveSheet) return waveSheet;
+  waveSheet = Object.assign(document.createElement('canvas'), { width: WAVE_SHEET.w, height: WAVE_SHEET.h });
+  const ctx = waveSheet.getContext('2d'), { h, r } = WAVE_SHEET;
+  ctx.translate(0, h / 2); ctx.lineCap = 'round';
+  const crescent = (front, back, reach) => {   // (between two bows that meet at its points)
+    ctx.beginPath();
+    for (let i = -20; i <= 20; i++) ctx.lineTo(front * Math.cos(i / 20 * reach), r * Math.sin(i / 20 * reach));
+    for (let i = 20; i >= -20; i--) ctx.lineTo(back * Math.cos(i / 20 * reach) + (front - back) * Math.cos(reach) * 0.9, r * Math.sin(i / 20 * reach));
+    ctx.closePath();
+  };
+  for (const [front, back, rgb, a, blur] of [[1.08, 0.36, SPACE_MAGENTA, 0.4, 24], [1.03, 0.52, SPACE_MAGENTA, 0.85, 9], [1, 0.62, SPACE_PINK, 1, 6], [0.97, 0.74, SPACE_WHITE, 1, 5]]) {
+    ctx.filter = `blur(${blur}px)`; crescent(r * front, r * back, 1.3); ctx.fillStyle = rgba(rgb, a); ctx.fill();
+  }
+  ctx.filter = 'none';
+  for (let i = 0; i < 110; i++) {   // (the brush's hairs, longer than its bow behind)
+    const deep = Math.random(), bow = r * (1.05 - 0.72 * deep), mid = (Math.random() - 0.5) * 1.2, half = 0.25 + Math.random() * 0.7;
+    ctx.strokeStyle = rgba(deep < 0.15 || deep > 0.55 ? SPACE_MAGENTA : Math.random() < 0.6 ? SPACE_WHITE : SPACE_PINK, 0.25 + 0.4 * Math.random() * (1 - deep));
+    ctx.lineWidth = 0.8 + Math.random() * 3 * (1 - deep);
+    ctx.beginPath();
+    for (let j = -8; j <= 8; j++) { const a = Math.max(-1.32, Math.min(1.32, mid + j / 8 * half)); ctx.lineTo(bow * Math.cos(a) + r * 0.25 * deep * (1 - Math.cos(a)), r * Math.sin(a)); }
+    ctx.stroke();
+  }
+  return waveSheet;
+}
+
+/** The wave: thrown off Palkia's body, to the foe in REND.waveTicks, through it and on, fading; what it was a moment ago trails behind. */
+function drawWave(ctx, { from, to, r, swept, t }) {
+  const sheet = waveSheetOf(), ang = Math.atan2(to.y - from.y, to.x - from.x), way = Math.hypot(to.x - from.x, to.y - from.y), k = t / REND.waveTicks;
+  const wayAt = u => (u <= 1 ? way * u ** 1.3 : way + (u - 1) * Math.max(way, r)), left = clamp01(1 - (t - REND.waveTicks) / REND.waveFadeTicks);
+  for (let i = t ? 3 : 0; i >= 0; i--) {
+    const u = k - i * 0.13;
+    if (u < 0) continue;
+    const d = wayAt(u), scale = r / WAVE_SHEET.r * (0.8 + 0.25 * Math.min(1.6, u));
+    ctx.save();
+    ctx.translate(from.x + Math.cos(ang) * d, from.y + Math.sin(ang) * d); ctx.rotate(ang); ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true;
+    if (swept < 1) { ctx.translate(0, WAVE_SHEET.h / 2 * (swept - 1)); ctx.scale(1, swept); }   // (it lengthens from one point as it is swung)
+    ctx.globalAlpha *= left * (i ? 0.5 - 0.13 * i : 1);
+    ctx.drawImage(sheet, -WAVE_SHEET.r, -WAVE_SHEET.h / 2);
+    if (!i) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.45; ctx.drawImage(sheet, -WAVE_SHEET.r, -WAVE_SHEET.h / 2); }
+    ctx.restore();
+  }
+}
+
+/**
+ * A rent in space from one point to another, `half` px to each side where it gapes most (`peak`, 0 … 1 along it): its ragged edges, the stars
+ * in it, the splits that run off it into the space around.
+ */
+function rentBetween(from, to, half, peak) {
+  const long = Math.hypot(to.x - from.x, to.y - from.y), ang = Math.atan2(to.y - from.y, to.x - from.x), count = Math.max(14, Math.round(long / 7));
+  const nodes = Array.from({ length: count + 1 }, (_, i) => {
+    const u = i / count, gape = half * (u < peak ? u / peak : (1 - u) / (1 - peak)) ** 0.9;
+    return { d: u * long, up: gape * (0.35 + 0.9 * Math.random()), down: gape * (0.35 + 0.9 * Math.random()) };
+  });
+  const stars = Array.from({ length: Math.round(long / 6) }, () => ({ at: 1 + Math.random() * (count - 2), v: (Math.random() - 0.5) * 1.6, r: 0.6 + Math.random() * 1.1 }));
+  const rent = { from, ang, long, half, nodes, stars, splits: [], open: 0, heat: 0, age: 0 };
+  rent.splits = Array.from({ length: Math.round(long / 22) }, () => {
+    const node = nodes[1 + Math.floor(Math.random() * (count - 1))], side = Math.random() < 0.5 ? -1 : 1, lean = (Math.random() - 0.5) * 1.4, reach = half * (0.5 + Math.random() * 1.1);
+    const bend = lean + (Math.random() - 0.5) * 1.2, x = node.d + Math.sin(lean) * reach * 0.5, y = (side < 0 ? node.up : node.down) + Math.cos(lean) * reach * 0.5;
+    return [[node.d, (side < 0 ? node.up : node.down) * side], [x, y * side], [x + Math.sin(bend) * reach * 0.5, (y + Math.cos(bend) * reach * 0.5) * side]].map(([d, v]) => pointOf(rent, d, v));
+  });
+  return rent;
+}
+
+/** The point d px along a rent and v px to its side. */
+const pointOf = ({ from, ang }, d, v) => [from.x + Math.cos(ang) * d - Math.sin(ang) * v, from.y + Math.sin(ang) * d + Math.cos(ang) * v];
+
+/** The rent's shape, `open` of the way out and `rim` px wider, but at its two points. */
+function edgeOf(rent, open, rim = 0) {
+  const path = new Path2D(), side = (n, gape) => pointOf(rent, n.d, gape + Math.sign(gape) * rim * Math.min(1, n.d / 25, (rent.long - n.d) / 25));
+  for (const n of rent.nodes) path.lineTo(...side(n, -n.up * open));
+  for (let i = rent.nodes.length - 1; i >= 0; i--) path.lineTo(...side(rent.nodes[i], rent.nodes[i].down * open));
+  path.closePath();
+  return path;
+}
+
+/** Rents in space, those that cross one another as one: splits running off them, a burning rim, the void with its stars; white hot as they slam shut. */
+function drawRents(ctx, rents, s) {
+  const open = rents.filter(rent => rent.open > 0.01);
+  const fill = (rgb, a, share, rim) => { ctx.fillStyle = rgba(rgb, a); for (const rent of open) ctx.fill(edgeOf(rent, rent.open * share, rim * s)); };
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = rgba(SPACE_PINK, 0.5); ctx.lineWidth = 3 * s;
-  ctx.beginPath(); ctx.moveTo(from.x + (to.x - from.x) * Math.max(0, e - 0.35), from.y + (to.y - from.y) * Math.max(0, e - 0.35)); ctx.lineTo(x, y); ctx.stroke();
-  glow(ctx, x, y, r * 1.6, SPACE_PINK, 0.5);
-  ctx.translate(x, y); ctx.rotate(ang);
-  ctx.beginPath(); ctx.arc(0, 0, r, -1.25, 1.25); ctx.arc(-r * 0.35, 0, r * 0.9, 1.1, -1.1, true); ctx.closePath();
-  ctx.fillStyle = rgba(SPACE_PALE, 0.95); ctx.fill();
-  ctx.strokeStyle = rgba(SPACE_PINK, 1); ctx.lineWidth = 1.5 * s; ctx.stroke();
+  fill(SPACE_MAGENTA, 0.14, 1, 9); fill(SPACE_MAGENTA, 0.3, 1, 5);
+  ctx.strokeStyle = rgba(SPACE_PALE, 0.9); ctx.lineWidth = 0.8 * s;
+  for (const rent of open) for (const split of rent.splits) { ctx.beginPath(); for (const point of split) ctx.lineTo(...point); ctx.stroke(); }
+  fill(SPACE_PINK, 1, 1, 2); fill(SPACE_WHITE, 1, 1, 1.1); fill(VOID_VIOLET, 1, 1, 0); fill(VOID_DEEP, 1, 0.6, 0);
+  ctx.fillStyle = rgba(SPACE_WHITE, 0.95);
+  for (const rent of open) for (const star of rent.stars) { const n = rent.nodes[Math.round(star.at)]; ctx.fillRect(...pointOf(rent, n.d, star.v * Math.min(n.up, n.down) * rent.open), star.r * s, star.r * s); }
+  if (open[0]?.heat > 0) fill(SPACE_WHITE, open[0].heat, 1, 0);
   ctx.restore();
+}
+
+/** One side of space slips along the rent. */
+function slipAlong(ctx, rent) {
+  if (!(rent.open > 0.01)) return;
+  const slip = 7 * Math.min(1, rent.open);
+  shiftSpace(ctx, cx => { for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; cx.lineTo(...pointOf(rent, rent.long * (0.5 - 0.5 * Math.cos(a)), Math.sin(a) * rent.half * 2.6)); } }, Math.cos(rent.ang) * slip, Math.sin(rent.ang) * slip);
 }
 
 /** A cut through space: first a flash of a line, then the two sides slip along it and it opens on the void, stars in it. */

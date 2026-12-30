@@ -2,6 +2,7 @@
 // small tears flicker around it. The first two hits each open a tear across the target, and a big one opens 9 frames after the
 // second. The next hit snaps them all shut with a burst; a miss or the end of the move snaps them without one. A snapped tear
 // leaves a thin seam that fades out.
+// Palkia's Origin Forme has a Spacial Rend of its own (src/offline/js/origin-moves.js, drawnFlat): its 2D drawing is shown instead.
 
 import { V as vec3, easeOut, clamp01 } from '/view3d/moves/kit.js';
 // Pink, its light and hot (near white) tints, dark purple, the near black of the void, deep purple; PALETTE is
@@ -122,11 +123,13 @@ function drawTear(kit, tear, open, seed, frame, seam = 0) {
 }
 // The move's hooks (see moves/index.js: use is the move in progress, with user f, target t, data, seed, age, live). The move's
 // own 2D particles and lights are hidden.
-const SPACIAL_REND = {
+const drawnFlat = (user) => !!user?.lastMove?.drawnFlat,
+  SPACIAL_REND = {
     hideLights: () => true,
-    hideParticles: () => true,
-    keep: () => false,
+    hideParticles: (particle) => !drawnFlat(particle.own),
+    keep: (visual) => drawnFlat(visual.own),
     frame(use, kit) {
+      if (drawnFlat(use.f)) return;
       const data = use.data,
         user = use.f,
         target = use.t,
@@ -205,6 +208,7 @@ const SPACIAL_REND = {
       }
     },
     hit(use, kit, hit) {
+      if (drawnFlat(use.f)) return;
       const data = use.data,
         target = hit.t || use.t,
         frame = kit.frame;
