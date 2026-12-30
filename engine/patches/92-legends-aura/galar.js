@@ -256,7 +256,7 @@ const PB_ETERNATUS_POWER = {
 const PB_ETERNAMAX_POWER = {
   from: new Set(['255,125,180', '238,93,172', '180,0,123', '255,182,213', '255,72,164']),
   behind(ctx, f, now, shown, glow) {
-    pbDrawAuraStorm(ctx, f, shown, { wide: 1.9, over: 1.35, cell: 2 });
+    pbDrawAuraStorm(ctx, f, shown, { wide: 1.01, over: 0.485, cell: 2 });
     pbAuraLight(ctx, f, shown.power, glow, [255, 30, 90], 0.65);
     pbDrawAuraRifts(ctx, f, shown);
     pbDrawAuraStrikes(ctx, f, now, shown, PB_RED_VOLTS.zap, false);

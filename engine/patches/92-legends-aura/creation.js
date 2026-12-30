@@ -177,36 +177,142 @@ function pbDrawAuraRays(ctx, f, { power: { k } }, rgb) {
   });
 }
 
-/** Arceus's Plates circle it: those behind it or, `isFront`, before it. `plates`: the colours of each, [light, middle, dark]. */
-function pbDrawAuraPlates(ctx, f, { power }, plates, isFront) {
-  const SHAPE = [0.5, 1, 1, 1, 0.8, 0.6, 0.4], // (coffin-shaped, as in its film)
-    { k } = power,
-    turned = pbAuraTurned(power, [0.004, 0.05], isFront),
-    px = pbWaterPixels(),
-    shades = {};
-  pbAtAuraMiddle(ctx, f, (tall) => {
-    const r = tall * pbLmLerp(0.62, 0.92, k);
-    for (const [n, [light, middle, dark]] of plates.entries()) {
-      const turn = (n / plates.length) * Math.PI * 2 + turned,
-        depth = Math.sin(turn);
-      if (depth > 0 !== isFront) continue;
-      const x = Math.round(Math.cos(turn) * r),
-        top = Math.round(depth * r * 0.3 + Math.sin(f.b.frame * 0.05 + n * 1.9) * 1.2) - 3,
-        half = 0.6 + 1.6 * Math.abs(depth); // (it shows its edge at either side)
-      Object.assign(shades, {
-        [`halo${n}`]: [light, 0.2],
-        [`dark${n}`]: [dark, 1],
-        [`middle${n}`]: [middle, 1],
-        [`light${n}`]: [light, 1],
-      });
-      for (const [row, share] of SHAPE.entries()) {
-        const w = Math.max(0, Math.round(half * share));
-        px.add(`halo${n}`, x - w - 1, top + row, 2 * w + 3);
-        px.add(`${row > 4 ? 'dark' : 'middle'}${n}`, x - w, top + row, 2 * w + 1);
-        if (row < 5) px.add(`light${n}`, x - w, top + row);
+/** How wide a Plate is, of its widest, from its foot (0) to its head (1): six-sided, a coffin's shape, as in Arceus's film. */
+const pbPlateWidth = (u) => (u < 0.68 ? pbLmLerp(0.42, 1, u / 0.68) : pbLmLerp(1, 0.66, (u - 0.68) / 0.32));
+
+/**
+ * Arceus's Plates. Ticks they take to come out and to go back in, and how long after a move they stay out; pixels a Plate is long and wide,
+ * the room for its glow, and how many pictures it has of the light that plays in it.
+ */
+const PB_PLATES = { out: 34, in: 28, stay: 100, long: 21, wide: 9, room: 4, phases: 3 };
+/** The mosaic inside every Plate from its head to its foot, as in the film; threads of white run through it. */
+const PB_PLATE_MOSAIC = [[60, 160, 240], [70, 200, 90], [255, 214, 60], [246, 60, 170], [124, 60, 226], [70, 190, 255]]; // prettier-ignore
+
+/** The Plates of `plates` side by side, foot down, a row for each phase of their light. The rim and the glow have the colour of its type. */
+function pbPlateSheet(plates) {
+  const { long, wide, room, phases } = PB_PLATES,
+    [w, h] = [wide + 2 * room, long + 2 * room],
+    canvas = Object.assign(document.createElement('canvas'), { width: w * plates.length, height: h * phases }),
+    ctx = canvas.getContext('2d'),
+    img = ctx.createImageData(canvas.width, canvas.height);
+  for (let y = 0; y < canvas.height; y++)
+    for (let x = 0; x < canvas.width; x++) {
+      const n = Math.floor(x / w),
+        phase = Math.floor(y / h),
+        [across, down] = [(x % w) - room - (wide - 1) / 2, (y % h) - room],
+        half = (wide / 2) * pbPlateWidth(Math.min(1, Math.max(0, 1 - down / (long - 1)))),
+        past = Math.max(Math.abs(across) - half, -down, down - long + 1) + 0.5, // how far outside its edge
+        [light] = plates[n];
+      if (past > room + 0.5) continue;
+      let colour = light,
+        alpha = 0.75 * (1 - (past - 0.5) / (room + 0.5));
+      if (past <= 0.5) {
+        const isRim = past > -0.5,
+          isThread = Math.abs(across - Math.sin(down * 0.6 + n + phase * 2.1) * (half - 1)) < 0.5,
+          at =
+            ((down + 0.5) / long) * PB_PLATE_MOSAIC.length +
+            1.6 * pbLmNoise(Math.floor((down + across) / 3) * 7.1 + Math.floor((down - across) / 3) * 13.7 + n * 31) -
+            0.8,
+          piece = PB_PLATE_MOSAIC[Math.min(PB_PLATE_MOSAIC.length - 1, Math.max(0, Math.floor(at)))];
+        colour =
+          isRim || isThread
+            ? light.map((part) => pbLmLerp(part, 255, isRim ? 0.4 : 0.8))
+            : piece.map((part, i) => pbLmLerp(part, light[i], 0.45));
+        alpha = 1;
       }
+      img.data.set([...colour, alpha * 255], (y * canvas.width + x) * 4);
     }
-    px.draw(ctx, shades, (f.alpha ?? 1) * pbLmLerp(0.5, 1, k));
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/**
+ * Fighter `f` as tall as it is drawn (its types have bodies of all heights), with its middle where the wheel round its belly is on the
+ * frame: what circles that keeps to it in every pose.
+ */
+function pbRoundWheel(f, { a, i: col, sx, sy }, { power, row, frame }) {
+  const tall = pbAsDrawn(f).bodyH,
+    foot = a.shad?.[row]?.[col]?.centroid || { x: a.w / 2, y: a.h * 0.75 },
+    boxes = frame.gems.map(([, , , box]) => box),
+    // (from the side only the near half of the wheel is one patch: its middle is a little ahead)
+    ahead = 2.5 * Math.sin((row * Math.PI) / 4),
+    at = boxes.length && [
+      (boxes.reduce((sum, [x]) => sum + x, 0) / boxes.length + ahead - foot.x) * sx,
+      (boxes.reduce((sum, [, y]) => sum + y, 0) / boxes.length - foot.y) * sy,
+    ];
+  if (at && power.isNew) power.wheelAt = at.map((part, i) => pbLmLerp(power.wheelAt?.[i] ?? part, part, 0.35));
+  const [x, y] = power.wheelAt || [0, -tall / 2];
+  return Object.create(f, { bodyH: { value: tall }, x: { value: f.x + x }, z: { value: f.z - y - tall / 2 } });
+}
+
+/**
+ * A tick of Arceus's Plates: power.platesOut, how far they have come out of it, 0 to 1 (they do as it is sent out and as it uses a move),
+ * and power.platesLook, the way it looks, eased as it turns: how far to the right and how far towards us. Its sheet has it a little
+ * turned to us even from the side, or their ring would be a line there.
+ */
+function pbPlatesStep(f, { power, row }) {
+  if (!power.isNew) return;
+  const { tick } = f.b,
+    [right, near] = [Math.sin((row * Math.PI) / 4), Math.cos((row * Math.PI) / 4)],
+    look = Math.abs(near) > 0.1 ? [right, near] : [right * 0.9, 0.44];
+  if (power.platesUntil === undefined || (f.action && f.actionIsMove)) power.platesUntil = tick + PB_PLATES.stay;
+  const step = tick < power.platesUntil && !f.fainted ? 1 / PB_PLATES.out : -1 / PB_PLATES.in;
+  power.platesOut = Math.min(1, Math.max(0, (power.platesOut || 0) + step));
+  power.platesLook = look.map((part, i) => pbLmLerp(power.platesLook?.[i] ?? part, part, 0.2));
+  pbAuraTurned(power, [0.006, 0.04], false);
+}
+
+/** A point of the ring of Plates, that stands square to the way it looks, as we see it from a little above: [x, y, how near it is]. */
+function pbPlateSpot([right, near], turn) {
+  const close = -Math.cos(turn) * right;
+  return [Math.cos(turn) * near, Math.sin(turn) * 0.96 + close * 0.28, close];
+}
+
+/**
+ * Arceus's Plates as in its film: an upright ring of them round its belly, turning, every foot towards it: the half of it that is behind
+ * the body or, `isFront`, the one before it. They come out of a ring of light round its belly that widens, and go back into its belly as
+ * that closes. `plates`: the colours of each, [light, middle, dark].
+ */
+function pbDrawAuraPlates(ctx, f, { power: { k, turned, platesOut: out, platesLook: look } }, plates, isFront) {
+  if (!out) return;
+  const { long, wide, room, phases } = PB_PLATES,
+    [w, h] = [wide + 2 * room, long + 2 * room],
+    sheet = (plates.sheet ??= pbPlateSheet(plates)),
+    eased = out * out * (3 - 2 * out),
+    // (its head is before the top of the ring, and the bottom before its belly, when it looks at us)
+    isHere = (turn, close) => close + 0.3 * Math.sin(turn) > 0 === isFront;
+  pbAtAuraMiddle(ctx, f, (tall) => {
+    const r = tall * pbLmLerp(0.2, pbLmLerp(0.68, 0.74, k), eased),
+      size = ((tall * 0.23) / long) * Math.min(1, 0.1 + 1.1 * eased); // (small as they leave it)
+    if (out < 1) {
+      const px = pbWaterPixels();
+      for (let i = 0; i < r * 8; i++) {
+        const turn = (i / (r * 8)) * Math.PI * 2,
+          [x, y, close] = pbPlateSpot(look, turn);
+        if (!isHere(turn, close)) continue;
+        for (const [shade, more] of [['glow', -2], ['glow', 2], ['ring', -1], ['ring', 1], ['glare', 0]]) px.add(shade, Math.round(x * (r + more)), Math.round(y * (r + more))); // prettier-ignore
+      }
+      px.draw(
+        ctx,
+        { glow: [[255, 214, 84], 0.45], ring: [[255, 232, 130], 0.9], glare: [[255, 255, 240], 1] },
+        (f.alpha ?? 1) * Math.min(1, 2 * (1 - eased)),
+      );
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = f.alpha ?? 1;
+    for (let n = 0; n < plates.length; n++) {
+      // they wind out of it and back into it
+      const turn = (n / plates.length) * Math.PI * 2 + turned - 2.2 * (1 - eased),
+        [x, y, close] = pbPlateSpot(look, turn),
+        large = size * (1 + 0.18 * close);
+      if (!isHere(turn, close)) continue;
+      ctx.save();
+      ctx.translate(x * r, y * r);
+      ctx.rotate(Math.atan2(y, x) + Math.PI / 2);
+      ctx.scale(large, large * Math.max(0.78, Math.hypot(x, y))); // shorter where it points at us or away
+      ctx.drawImage(sheet, n * w, (Math.floor(f.b.frame / 7 + n * 1.3) % phases) * h, w, h, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
   });
 }
 
@@ -434,14 +540,17 @@ const pbArceusLook = (colours, plates = PB_ARCEUS_PLATES, lit = true) => {
     glitter = pbAuraGlitter(light);
   return {
     from: new Set(colours),
-    behind(ctx, f, now, shown, glow) {
-      pbAuraLight(ctx, f, shown.power, glow, light, 0.4);
+    gems: { colours: new Set(colours), least: 25 }, // the wheel
+    behind(ctx, fighter, now, shown, glow) {
+      const f = pbRoundWheel(fighter, now, shown);
+      pbAuraLight(ctx, fighter, shown.power, glow, light, 0.4);
       pbDrawAuraRays(ctx, f, shown, light);
+      pbPlatesStep(f, shown);
       pbDrawAuraPlates(ctx, f, shown, plates, false);
     },
     before(ctx, f, now, shown) {
       if (lit) pbDrawAuraGleam(ctx, f, now, shown, middle);
-      pbDrawAuraPlates(ctx, f, shown, plates, true);
+      pbDrawAuraPlates(ctx, pbRoundWheel(f, now, shown), shown, plates, true);
     },
     sheds: (f, now, shown) =>
       pbAuraSheds(

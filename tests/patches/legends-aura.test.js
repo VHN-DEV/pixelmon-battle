@@ -22,7 +22,7 @@ const patch = new Function(
   ${read('92-legends-aura/paldea.js')}
   ${read('92-legends-aura/mythical.js')}
   ${read('92-legends-aura/unova.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_AURA_RAINBOW, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, melt: pbDrawAuraMelt, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -323,18 +323,74 @@ test('the diamond of Dialga and the pearls of Palkia are found on their sheets, 
   }
 });
 
-test('all 17 Plates circle Arceus, some behind it and the others before it', () => {
-  const ctx = drawingOn(),
-    f = { b: { tick: 9, frame: 9 }, x: 0, y: 0, z: 0, scale: 1, bodyH: 40 };
-  for (const turned of [0, 40, 90]) {
-    const seen = [false, true].map((isFront) => {
-      patch.plates(ctx, f, { power: { k: 1, vx: 0, vy: 0, turned } }, patch.PLATES, isFront);
-      return [...new Set(ctx.drawn.map(([, , , shade]) => shade).filter((shade) => shade.startsWith('middle')))];
+test('all 17 Plates stand in a ring round Arceus: an ellipse from the side, its far half behind the body', () => {
+  patch.PLATES.sheet = {}; // (their pictures need a canvas)
+  /** Where the Plates are, [behind, before] the body, `out` so far, on the sheet's `row`: [x, y] each. */
+  const ringOf = (row, out = 1, turned = 0) => {
+    const f = { b: { tick: 9, frame: 9 }, x: 0, y: 0, z: 0, scale: 1, bodyH: 40, action: {}, actionIsMove: true },
+      power = { k: 1, isNew: true };
+    patch.platesStep(f, { power, row });
+    Object.assign(power, { platesOut: out, turned });
+    return [false, true].map((isFront) => {
+      const at = [],
+        ctx = { ...drawingOn(), translate: (x, y) => at.push([x, y]), drawImage: () => at.push('Plate') };
+      patch.plates(ctx, f, { power, row }, patch.PLATES, isFront);
+      return at.filter((_, i) => at[i + 1] === 'Plate');
     });
-    assert.ok(seen[0].length > 5 && seen[1].length > 5);
-    assert.strictEqual(new Set(seen.flat()).size, 17);
-    assert.strictEqual(seen.flat().length, 17, 'none on both sides at once');
+  };
+  const reach = (spots, i) => Math.max(...spots.map((spot) => spot[i])) - Math.min(...spots.map((spot) => spot[i]));
+  for (let row = 0; row < 8; row++)
+    for (const turned of [0, 0.1, 2]) {
+      const [behind, before] = ringOf(row, 1, turned);
+      assert.strictEqual(behind.length + before.length, 17, `row ${row}`);
+      assert.ok(behind.length > 5 && before.length > 5, `row ${row}`);
+    }
+  const [front, side] = [0, 2].map((row) => ringOf(row));
+  assert.ok(Math.abs(reach(front.flat(), 0) / reach(front.flat(), 1) - 1) < 0.1, 'round from the front');
+  assert.ok(reach(side.flat(), 0) < 0.6 * reach(side.flat(), 1), 'narrow from the side');
+  // it looks to the right, a little towards us: the left of the ring is nearer, and so lower than the right
+  assert.ok(mean(side[1], 0) < 0 && mean(side[0], 0) > 0 && mean(side[1], 1) > mean(side[0], 1));
+  assert.ok(reach(ringOf(0, 0.1).flat(), 1) < 0.35 * reach(front.flat(), 1), 'close round its belly as they leave it');
+  assert.deepStrictEqual(ringOf(0, 0), [[], []]);
+});
+
+test("the Plates circle the wheel round Arceus's belly, not the middle between its head and its feet", () => {
+  const [w, h] = [48, 88],
+    { data, width } = readPng(path.join(root, 'public/assets/sprites/0493/Idle-Anim.png')),
+    now = { a: { w, h }, i: 0, sx: 2, sy: 2 },
+    f = { spec: { dex: '0493' }, x: 100, y: 200, z: 10 };
+  // where the wheel is on the first frame of each way it looks, px of the sheet
+  for (const [row, [x, y]] of [
+    [23.5, 28],
+    [21, 28],
+    [23, 30],
+    [24, 27],
+    [23.5, 26],
+  ].entries()) {
+    const px = new Uint8Array(w * h * 4);
+    for (let i = 0; i < h; i++) px.set(data.subarray((row * h + i) * width * 4, ((row * h + i) * width + w) * 4), i * w * 4);
+    const frame = { gems: patch.gems(px, w, h, patch.LOOKS['0493'].gems) },
+      at = patch.roundWheel(f, now, { power: { isNew: true }, row, frame });
+    assert.ok(Math.abs(at.x - (100 + (x - 24) * 2)) <= 3, `row ${row}`);
+    assert.ok(Math.abs(at.y - at.z - at.bodyH / 2 - (190 + (y - 66) * 2)) <= 3, `row ${row}`);
   }
+});
+
+test('the Plates come out as Arceus is sent out and as it uses a move, and go back in after', () => {
+  const f = { b: { tick: 0 } },
+    power = { k: 0 },
+    after = (ticks) => {
+      for (let i = 0; i < ticks; i++, f.b.tick++) patch.platesStep(f, { power: Object.assign(power, { isNew: true }), row: 0 });
+      return power.platesOut;
+    };
+  assert.ok(after(10) > 0.2 && after(40) === 1);
+  assert.strictEqual(after(100), 0);
+  Object.assign(f, { action: {}, actionIsMove: true });
+  assert.strictEqual(after(40), 1);
+  f.action = null;
+  assert.strictEqual(after(60), 1, 'they stay a while');
+  f.fainted = true;
+  assert.strictEqual(after(40), 0);
 });
 
 test("Zekrom's lightning leaps from all over it when its tail is out of sight, and strikes the ground in a move only", () => {

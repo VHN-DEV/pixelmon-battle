@@ -11,13 +11,14 @@ const PB_LIFE_GLITTER = PB_LIFE_COLOURS.map(pbAuraGlitter);
 
 /**
  * Grass and flowers spring up round its feet and go again as it walks on: those behind it or, `isFront`, before it.
- * @param {{ cell?: number, highest?: number }} [how] cell: their pixels, px of the arena; highest: how far over the ground it can be, px
+ * @param {{ cell?: number, highest?: number, wide?: number }} [how] cell: their pixels, px of the arena; highest: how far over the ground
+ *   it can be, px; wide: how far they spread, of the usual
  */
-function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, highest = 4 } = {}) {
+function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, highest = 4, wide = 1 } = {}) {
   if (f.z > highest) return;
   const [WIDE, DEEP] = [6, 3], // one plant to so many cells of the ground
     [midX, midY] = [f.x / CELL, f.y / CELL],
-    r = (f.bodyH * pbLmLerp(0.45, 1.35, k)) / CELL,
+    r = (f.bodyH * wide * pbLmLerp(0.45, 1.35, k)) / CELL,
     px = pbWaterPixels();
   for (let j = Math.floor((midY - r * 0.46) / DEEP); j <= (midY + r * 0.46) / DEEP; j++)
     for (let i = Math.floor((midX - r) / WIDE); i <= (midX + r) / WIDE; i++) {
@@ -79,19 +80,22 @@ const PB_AURA_LIFE = {
   shades: { edge: [[64, 214, 120], 0.55], core: [[226, 255, 214], 0.85] },
 };
 
+/** Round Xerneas, that is tall for its feet. */
+const PB_LIFE_FIELD = { wide: 0.48 };
+
 /** `gleam`: the light of its antlers. */
 const pbXerneasLook = (antlers, gleam) => ({
   from: new Set(antlers),
   gems: { colours: new Set(PB_XERNEAS_LIGHTS), least: 2 },
   behind(ctx, f, now, shown, glow) {
     pbAuraLight(ctx, f, shown.power, glow, [120, 240, 150], 0.4);
-    pbDrawAuraMeadow(ctx, f, shown, false);
+    pbDrawAuraMeadow(ctx, f, shown, false, PB_LIFE_FIELD);
     pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_LIFE, false);
   },
   before(ctx, f, now, shown, glow) {
     pbDrawAuraGleam(ctx, f, now, shown, gleam);
     pbDrawAuraLights(ctx, f, now, shown, glow);
-    pbDrawAuraMeadow(ctx, f, shown, true);
+    pbDrawAuraMeadow(ctx, f, shown, true, PB_LIFE_FIELD);
     pbDrawAuraWhirl(ctx, f, now, shown, PB_AURA_LIFE, true);
   },
   // lights rise from the ground all round it
@@ -99,7 +103,7 @@ const pbXerneasLook = (antlers, gleam) => ({
     pbAuraSheds(f, now, shown, 5, (at, u) => {
       const [u1, u2] = [3.7, 5.9].map((n) => pbLmNoise(f.b.tick * n));
       return {
-        ...{ x: f.x + (u1 - 0.5) * f.bodyH * 1.7, y: f.y - f.z + (u2 - 0.5) * f.bodyH * 0.5 - f.bodyH * 0.1 },
+        ...{ x: f.x + (u1 - 0.5) * f.bodyH * 0.8, y: f.y - f.z + (u2 - 0.5) * f.bodyH * 0.24 - f.bodyH * 0.05 },
         ...{ vx: (u - 0.5) * 0.2, vy: -0.35 - 0.3 * u, life: 60, size: 0.8 + 0.8 * u, shape: u > 0.6 ? 'star' : 'px' },
         ...{ stops: PB_LIFE_GLITTER[Math.floor(u1 * 97) % PB_LIFE_GLITTER.length], glow: 1.6 },
       };
