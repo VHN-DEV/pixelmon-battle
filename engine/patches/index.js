@@ -740,4 +740,10 @@ module.exports = [
     prelude: ['prelude.js', 'hammer-looks.js', 'fairy-wind.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('100-tinkaton-moves', file)),
     edits: [],
   },
+  {
+    name: '101-origin-pulse',
+    summary: "Kyogre's Origin Pulse fires broad beams of white and cyan light that widen as they go, as in the anime, where the engine drew thin lines, and its last wave leaves a crater under whom it strikes.",
+    prelude: [fileOf('101-origin-pulse', 'prelude.js')],
+    edits: require('./101-origin-pulse/edits'),
+  },
 ];

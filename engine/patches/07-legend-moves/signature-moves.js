@@ -196,13 +196,17 @@ const PB_GL_STOPS = {
 function* pbGlaciate(b, user, target, move, { glow }) {
   const rng = b.vrng, fx = b.fx;
   let facing = pbLmAngle(user, target);
-  const cone = { a: 0, len: 0, half: 0.42 }, patches = [];
+  const cone = { a: 0, len: 0, half: 0.42, reach: 230 }, patches = [];
+  // how far before its body its mouth is
+  const aheadOf = (mouth) => Math.min(cone.reach / 2, Math.abs(mouth.x - user.x) * Math.abs(Math.cos(facing)));
   const wind = b.visual({
     layer: 'top',
     draw: (ctx, t) => {
       if (cone.a <= 0.01) return;
-      const m = pbLmMouth(user, facing), dir = (a, d) => ({ x: m.x + Math.cos(a) * d, y: m.y + Math.sin(a) * d * 0.7 + d * 0.18 });
-      const l = dir(facing - cone.half, cone.len), r = dir(facing + cone.half, cone.len), far = dir(facing, cone.len);
+      // (it blows down from the mouth, however high that is, to the ground its foe stands on)
+      const m = pbLmMouth(user, facing), ahead = aheadOf(m), drop = Math.max(0.18, (user.y - m.y) / (cone.reach - ahead)), len = Math.max(1, cone.len - ahead);
+      const dir = (a, d) => ({ x: m.x + Math.cos(a) * d, y: m.y + Math.sin(a) * d * 0.7 + d * drop });
+      const l = dir(facing - cone.half, len), r = dir(facing + cone.half, len), far = dir(facing, len);
       const fill = ctx.createLinearGradient(m.x, m.y, far.x, far.y);
       fill.addColorStop(0, `rgba(230,250,255,${0.55 * cone.a})`);
       fill.addColorStop(1, `rgba(150,210,255,${0.08 * cone.a})`);
@@ -219,8 +223,8 @@ function* pbGlaciate(b, user, target, move, { glow }) {
       ctx.strokeStyle = `rgba(255,255,255,${0.7 * cone.a})`;
       ctx.lineWidth = 1;
       for (let i = 0; i < 12; i++) {
-        const along = ((t * 0.07 + i * 0.37) % 1) * cone.len, a = facing + (pbLmNoise(i * 3.1) - 0.5) * cone.half * 1.6;
-        const p = dir(a, along), q = dir(a, Math.min(cone.len, along + 14));
+        const along = ((t * 0.07 + i * 0.37) % 1) * len, a = facing + (pbLmNoise(i * 3.1) - 0.5) * cone.half * 1.6;
+        const p = dir(a, along), q = dir(a, Math.min(len, along + 14));
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(q.x, q.y);
@@ -282,7 +286,7 @@ function* pbGlaciate(b, user, target, move, { glow }) {
     user.freezeFrame = user.spec.shootPose ?? 2;
     b.sfx('dbj_wind_gust', 1, user.x, 0.8);
     b.sfx('freeze', 0.8, user.x, 0.9);
-    const reach = Math.min(230, pbLmDistance(user, target) + 40);
+    const reach = (cone.reach = Math.min(230, pbLmDistance(user, target) + 40));
     let dealt = 0, struck = false;
     for (let i = 0; i < 30; i++) {
       cone.a = Math.min(1, i / 4) * (i > 24 ? (30 - i) / 6 : 1);
@@ -290,7 +294,7 @@ function* pbGlaciate(b, user, target, move, { glow }) {
       const m = pbLmMouth(user, facing), lift = Math.max(0, user.y - m.y); // the mouth's height, for particles that fall
       for (let n = 0; n < 3; n++) {
         const a = facing + rng.range(-cone.half, cone.half), s = rng.range(4, 7);
-        fx.add({ x: m.x, y: m.y + lift, z: lift, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: -0.6, life: rng.int(16, 26), size: rng.range(1.2, 2), stops: n ? PB_GL_STOPS.snow : PB_GL_STOPS.shard, shape: n ? 'px' : 'streak', stretch: 2.4, glow: 1 });
+        fx.add({ x: m.x, y: m.y + lift, z: lift, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: -Math.max(0.6, (lift / (reach - aheadOf(m))) * s), life: rng.int(16, 26), size: rng.range(1.2, 2), stops: n ? PB_GL_STOPS.snow : PB_GL_STOPS.shard, shape: n ? 'px' : 'streak', stretch: 2.4, glow: 1 });
       }
       if (i % 2 === 0 && i < 24) {
         const d = cone.len * rng.range(0.25, 1), a = facing + rng.range(-cone.half, cone.half) * 0.8;
@@ -324,6 +328,8 @@ function* pbGlaciate(b, user, target, move, { glow }) {
 
 /* ----------------------------------------------------------------------------------------------------------- Diamond Storm */
 
+/** How many diamonds the storm is of: it fills the air round its foe, as Mega Diancie's does in the seventeenth film. */
+const PB_DS_GEMS = 46;
 const PB_DS_GEM = { light: '#ffe6f6', mid: '#ff9ed6', dark: '#c0508e', edge: '#6a1d4c' };
 const PB_DS_STOPS = { glitter: [[0, [255, 255, 255], 1], [0.4, [255, 210, 240], 1], [1, [255, 130, 200], 0]] };
 
@@ -361,7 +367,7 @@ function pbDsDiamond(ctx, x, y, s, spin, alpha) {
 
 function* pbDiamondStorm(b, user, target, move, { glow }) {
   const rng = b.vrng, fx = b.fx, gems = [];
-  for (let i = 0; i < 16; i++) gems.push({ a: (i / 16) * Math.PI * 2, r: rng.range(16, 26), h: rng.range(6, 30), s: rng.range(3.5, 6), spin: rng.range(0, 1), born: i * 1.2, x: 0, y: 0, z: 0, t: 0 });
+  for (let i = 0; i < PB_DS_GEMS; i++) gems.push({ a: i * 2.4, r: rng.range(14, 46), h: rng.range(4, 58), s: rng.range(3, 7.5), spin: rng.range(0, 1), born: (i / PB_DS_GEMS) * 19, x: 0, y: 0, z: 0, t: 0 });
   const state = { phase: 'form', storm: 0, center: { x: user.x, y: user.y } };
   const draw = (ctx, t) => {
     ctx.save();
@@ -371,10 +377,10 @@ function* pbDiamondStorm(b, user, target, move, { glow }) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = `rgba(255,200,235,${0.45 * state.storm})`;
       ctx.lineWidth = 1.2;
-      for (let i = 0; i < 4; i++) {
-        const r = 10 + i * 6;
+      for (let i = 0; i < 7; i++) {
+        const r = 12 + i * 6;
         ctx.beginPath();
-        ctx.ellipse(c.x, c.y - i * 8, r, r * 0.35, 0, t * 0.2 + i, t * 0.2 + i + Math.PI * 1.3);
+        ctx.ellipse(c.x, c.y - i * 9, r, r * 0.35, 0, t * 0.2 + i, t * 0.2 + i + Math.PI * 1.3);
         ctx.stroke();
       }
       ctx.globalCompositeOperation = 'source-over';
@@ -423,7 +429,7 @@ function* pbDiamondStorm(b, user, target, move, { glow }) {
         g.x = state.center.x + Math.cos(g.a) * r;
         g.y = state.center.y + Math.sin(g.a) * r * 0.4;
         g.z = g.h * (0.6 + 0.4 * Math.sin(g.a * 2));
-        if (i % 4 === 0) fx.add({ x: g.x, y: g.y, z: g.z, vx: -Math.sin(g.a), vy: Math.cos(g.a) * 0.4, life: 10, size: 1.4, size1: 0.3, stops: PB_DS_STOPS.glitter, shape: 'px', glow: 1.5 });
+        if (rng.chance(0.12)) fx.add({ x: g.x, y: g.y, z: g.z, vx: -Math.sin(g.a), vy: Math.cos(g.a) * 0.4, life: 10, size: 1.4, size1: 0.3, stops: PB_DS_STOPS.glitter, shape: 'px', glow: 1.5 });
       }
       if (!struck && k > 0.92) {
         struck = true;
@@ -431,10 +437,11 @@ function* pbDiamondStorm(b, user, target, move, { glow }) {
           dealt = b.hit(user, target, move, { frac: 1, kb: 3, kbAng: pbLmAngle(from, to), hitstop: 12, shake: 0.7, punch: 0.18, fx: 'rock' }) || 0;
           if (dealt > 0) {
             b.sfx('og11_glass_break', 0.8, target.x, 1.2);
-            b.flash([255, 225, 245], 0.18, 6);
+            b.flash([255, 225, 245], 0.24, 6);
+            for (let n = 0; n < 5; n++) b.decals.crack(target.x, target.y + 1, rng.range(12, 26), rng.range(0, Math.PI * 2));
             const at = pbLmBody(target);
-            for (let n = 0; n < 26; n++) {
-              const a = rng.range(0, Math.PI * 2), s = rng.range(1, 3.5);
+            for (let n = 0; n < 44; n++) {
+              const a = rng.range(0, Math.PI * 2), s = rng.range(1, 5.5);
               fx.add({ x: at.x, y: at.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, drag: 0.06, life: rng.int(14, 26), size: rng.range(1.5, 3), size1: 0, stops: PB_DS_STOPS.glitter, shape: n % 3 ? 'px' : 'star', glow: 2 });
             }
           }
@@ -463,46 +470,68 @@ function* pbDiamondStorm(b, user, target, move, { glow }) {
 const PB_VC_STOPS = {
   flame: [[0, [255, 255, 255], 1], [0.15, [255, 244, 160], 1], [0.4, [255, 170, 40], 1], [0.7, [255, 80, 20], 0.9], [1, [120, 20, 10], 0]],
   ember: [[0, [255, 250, 200], 1], [0.5, [255, 150, 40], 1], [1, [200, 40, 10], 0]],
+  // (many of these lie over one another, and their light adds up: no white in them)
+  trail: [[0, [255, 170, 50], 0.55], [0.4, [255, 100, 20], 0.45], [1, [130, 20, 10], 0]],
 };
 
-/** A V of flame round the head at `at`, facing the way it charges (`facing`): two flame wings sweeping back, licking upward. */
+/** The V's bands, outside in: [half its width as a share of an arm, colour, alpha]; one in the other, as they shine in the fourteenth film. */
+const PB_VC_BANDS = [
+  [0.21, [255, 110, 20], 0.55],
+  [0.16, [255, 190, 30], 1],
+  [0.105, [255, 252, 225], 1],
+  [0.05, [255, 222, 70], 1],
+];
+/** How far its arms lean out, like Victini's ears (radians), and how long they are: over its head, as it flies, and over the foe it bursts on. */
+const PB_VC_LEAN = 0.62;
+const PB_VC_ARM = { least: 20, flight: 1.7, blast: 105 };
+
+/** A V of fire standing on `at`, its arms `size` long, `k` its strength. */
 function pbVcDrawV(ctx, at, size, k, t, glow) {
   if (k <= 0.01) return;
-  const arm = size * k, thick = Math.min(1.4, size / 26);
+  const arm = size * Math.min(1, k) * (1 + 0.05 * Math.sin(t * 0.9)),
+    dx = Math.sin(PB_VC_LEAN), dy = -Math.cos(PB_VC_LEAN);
+  glow(ctx, at.x, at.y - arm * 0.5, arm * 1.25, [255, 140, 30], 0.6 * k);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  for (const side of [-1, 1]) {
-    // Its point on the forehead, each arm leaning out about 35 degrees like Victini's ears, flickering a little.
-    const lean = side * (0.62 + Math.sin(t * 0.45 + side) * 0.05);
-    const dx = Math.sin(lean), dy = -Math.cos(lean);
-    for (const [w, color, a] of [[7, [255, 110, 30], 0.55], [4, [255, 205, 70], 0.85], [1.6, [255, 255, 220], 1]]) {
-      ctx.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},${a * k})`;
-      ctx.lineWidth = w * thick;
-      ctx.beginPath();
-      ctx.moveTo(at.x, at.y);
-      // bowed slightly outwards, so the arms read as flames and not sticks
-      ctx.quadraticCurveTo(at.x + dx * arm * 0.5 + side * arm * 0.12, at.y + dy * arm * 0.5, at.x + dx * arm, at.y + dy * arm);
-      ctx.stroke();
+  ctx.translate(at.x, at.y - arm * 0.15);
+  for (const [half, color, a] of PB_VC_BANDS) {
+    const w = half * arm, tip = w / dx;
+    ctx.fillStyle = pbLmRgba(color, a * Math.min(1, k * 1.4));
+    ctx.beginPath();
+    ctx.moveTo(0, tip);
+    for (const side of [1, -1]) {
+      const end = [[0.88, w], [1.02 + half, 0], [0.8, -w]].map(([along, off]) => [side * (dx * along * arm - dy * off), dy * along * arm + dx * off]);
+      for (const [x, y] of side > 0 ? end : end.reverse()) ctx.lineTo(x, y);
+      if (side > 0) ctx.lineTo(0, -tip);
     }
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
-  glow(ctx, at.x, at.y - arm * 0.4, arm * 0.9, [255, 160, 40], 0.5 * k);
+}
+
+/** Fire licking up off the V's arms. */
+function pbVcLick(b, at, size, count) {
+  for (let n = 0; n < count; n++) {
+    const side = b.vrng.chance(0.5) ? 1 : -1, along = size * b.vrng.range(0.2, 1);
+    b.fx.add({ x: at.x + side * Math.sin(PB_VC_LEAN) * along, y: at.y - Math.cos(PB_VC_LEAN) * along, vx: side * 0.3, vy: -b.vrng.range(0.6, 1.6), life: b.vrng.int(9, 16), size: Math.min(6, size * b.vrng.range(0.08, 0.16)), size1: 0.6, stops: PB_VC_STOPS.flame, shape: 'glow' });
+  }
 }
 
 function* pbVCreate(b, user, target, move, { glow }) {
   const rng = b.vrng, fx = b.fx;
   let facing = pbLmAngle(user, target);
-  const flame = { v: 0, aura: 0 };
+  const least = Math.max(PB_VC_ARM.least, user.bodyH * 0.9);
+  const flame = { v: 0, aura: 0, arm: least, blast: 0, over: null };
   const head = () => pbLmMouth(user, facing);
   const vis = b.visual({
     layer: 'top',
     draw: (ctx, t) => {
       if (flame.aura > 0.01) {
         const at = pbLmBody(user);
-        glow(ctx, at.x, at.y, user.bodyH * 0.9, [255, 60, 30], 0.45 * flame.aura);
+        glow(ctx, at.x, at.y, flame.arm * 1.1, [255, 90, 20], 0.7 * flame.aura);
       }
-      pbVcDrawV(ctx, head(), Math.max(14, user.bodyH * 0.75), flame.v, t, glow);
+      pbVcDrawV(ctx, head(), flame.arm, flame.v, t, glow);
+      if (flame.over) pbVcDrawV(ctx, flame.over, PB_VC_ARM.blast, flame.blast, t, glow);
     },
   });
   user.melee = true;
@@ -527,6 +556,7 @@ function* pbVCreate(b, user, target, move, { glow }) {
       user.face(facing);
       user.sx = pbLmLerp(user.sx, 1.12, 0.3);
       user.sy = pbLmLerp(user.sy, 0.88, 0.3);
+      pbVcLick(b, head(), flame.arm, 2);
       if (i % 2 === 0) {
         const at = pbLmBody(user), a = rng.range(0, Math.PI * 2);
         fx.add({ x: at.x + Math.cos(a) * user.radius, y: at.y + Math.sin(a) * user.radius * 0.6, vy: -1, life: 14, size: 2.6, size1: 0.4, stops: PB_VC_STOPS.flame, shape: 'glow' });
@@ -547,8 +577,14 @@ function* pbVCreate(b, user, target, move, { glow }) {
       user.kvx *= 0.5;
       user.kvy *= 0.5;
       user.afterimage([255, 110, 40], 10);
+      flame.arm = pbLmLerp(flame.arm, least * PB_VC_ARM.flight, 0.2); // (the fire swells as it flies)
+      pbVcLick(b, head(), flame.arm, 3);
       const at = pbLmBody(user);
-      fx.add({ x: at.x - Math.cos(facing) * 6, y: at.y, vx: -Math.cos(facing) * 2, vy: -Math.sin(facing) * 1.4 - 0.5, life: 16, size: 4, size1: 1, stops: PB_VC_STOPS.flame, shape: 'glow' });
+      for (let n = 0; n < 4; n++) {
+        const off = rng.range(-0.35, 0.35) * flame.arm, back = rng.range(1, 3.5);
+        fx.add({ x: at.x - Math.cos(facing) * 6 - Math.sin(facing) * off, y: at.y + Math.cos(facing) * off, vx: -Math.cos(facing) * back, vy: -Math.sin(facing) * back * 0.7 - 0.4, life: rng.int(14, 24), size: rng.range(4, 8), size1: 1, stops: PB_VC_STOPS.trail, shape: 'glow' });
+      }
+      if (i % 3 === 0) b.decals.scorch(user.x, user.y + 1, 4);
       if (pbLmCanHit(target) && pbLmDistance(user, target) <= user.radius + target.radius + 6) {
         reached = true;
         break;
@@ -559,15 +595,18 @@ function* pbVCreate(b, user, target, move, { glow }) {
     // 4. A huge explosion of fire.
     if (reached) {
       dealt = b.hit(user, target, move, { frac: 1, kb: 6, kbAng: facing, hitstop: 16, shake: 1.2, punch: 0.3, fx: 'fire', launch: 2 }) || 0;
-      const at = pbLmBody(target);
       b.sfx('explosion', 1, target.x, 0.8);
       b.sfx('dbk_fire_burst', 1, target.x, 0.9);
       b.flash([255, 200, 120], 0.35, 8);
       b.shakeAdd(1);
-      fx.add({ x: target.x, y: target.y, life: 24, size: 8, size1: 70, stops: PB_VC_STOPS.flame, shape: 'ring', layer: 'ground', width: 4, add: true, squash: 0.5 });
-      for (let n = 0; n < 40; n++) {
-        const a = rng.range(0, Math.PI * 2), s = rng.range(1, 4.5);
-        fx.add({ x: at.x, y: at.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - 0.6, drag: 0.05, life: rng.int(18, 34), size: rng.range(3, 7), size1: 1, stops: PB_VC_STOPS.flame, shape: 'glow' });
+      // (a great V of fire stands over the foe, and the ground under it stays burnt and broken)
+      flame.over = { x: target.x, y: target.y };
+      b.decals.scorch(target.x, target.y, 24);
+      b.decals.crater(target.x, target.y, 14);
+      for (const reach of [70, 120]) fx.add({ x: target.x, y: target.y, life: 24, size: 8, size1: reach, stops: PB_VC_STOPS.flame, shape: 'ring', layer: 'ground', width: 4, add: true, squash: 0.5 });
+      for (let n = 0; n < 60; n++) {
+        const a = rng.range(0, Math.PI * 2), s = rng.range(1, 6.5);
+        fx.add({ x: target.x + Math.cos(a) * s * 7, y: target.y - 10 + Math.sin(a) * s * 4, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - 0.6, drag: 0.05, life: rng.int(18, 34), size: rng.range(3, 7), size1: 1, stops: PB_VC_STOPS.flame, shape: 'glow' });
       }
       for (let n = 0; n < 24; n++) {
         const a = rng.range(0, Math.PI * 2), s = rng.range(1.5, 4);
@@ -581,6 +620,10 @@ function* pbVCreate(b, user, target, move, { glow }) {
     for (let i = 0; i < 8; i++) {
       user.sx = pbLmLerp(user.sx, 1, 0.3);
       user.sy = pbLmLerp(user.sy, 1, 0.3);
+      if (flame.over) {
+        flame.blast = pbLmEaseOut((i + 1) / 5);
+        pbVcLick(b, flame.over, PB_VC_ARM.blast, 5);
+      }
       yield;
     }
     // Spending itself so lowers its Defense, Sp. Def and Speed.
@@ -589,7 +632,10 @@ function* pbVCreate(b, user, target, move, { glow }) {
       pbLmStage(b, user, 'spd', -1, 'SP. DEF');
       pbLmStage(b, user, 'spe', -1, 'SPEED');
     }
-    for (let i = 0; i < 8; i++) yield;
+    for (let i = 0; i < 8; i++) {
+      flame.blast = 1 - (i + 1) / 8;
+      yield;
+    }
   } finally {
     vis.dead = true;
     user.melee = false;

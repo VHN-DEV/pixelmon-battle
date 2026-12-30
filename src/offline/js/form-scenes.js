@@ -11,8 +11,8 @@
 // Depends on the engine's battle (visual, fx, sfx, flash, text, camFocus, pbMegaShot: the Mega Evolution's close-up, engine patch 49)
 // and fighter (play, face, draw, alpha, ghost, megaing, megaGlow, heatRgb, heatTint).
 import {
-  between, burstSparks, chestOf, crystalBursts, crystalShape, drawClock, drawCrystal, drawCut, drawGlobe, drawPearl, drawStilledWorld, easeOut, freezeParticles,
-  glow, globeOf, guarded, inflow, isOrigin, middleOf, pearlOf, REND_CUTS, rgba, spaceBursts, SPACE_SPECKS, sparkle, starsFor, TIME_SPECKS,
+  between, burstSparks, chestOf, crystalBursts, crystalCluster, drawClock, drawCluster, drawCut, drawGlobe, drawPearl, drawStilledWorld, easeOut, freezeParticles,
+  glow, globeOf, guarded, inflow, isOrigin, middleOf, pearlOf, REND_CUTS, rgba, shatterSmall, spaceBursts, SPACE_SPECKS, sparkle, starsFor, TIME_SPECKS,
 } from './origin-moves.js';
 
 const TAU = Math.PI * 2;
@@ -177,7 +177,6 @@ export function roarRings(b, f, rgb) {
 
 // (ticks: time runs back; the crystal closes over it; its body changes in there while the hands race to twelve; it roars; the clock fades)
 const DIALGA = { back: 30, grow: 22, change: 18, roar: 24, fade: 22 };
-const CRYSTAL_ROOM = 1.3;   // (the crystal against the body: room for the bigger form)
 const HANDS_LAST_TURNS = 3;
 const LIT = 0.86;           // (its body in the light of the change: its shape still shows)
 const CLOCK_OF_BODY = 1.12;  // (the clock's radius against the body: its hands show past it)
@@ -251,60 +250,6 @@ function* dialgaChanges(b, dialga, change, st, scene) {
   }
   scene.pullBack();
   for (let t = 1; t <= DIALGA.fade; t++) { st.dial = st.gem = 1 - t / DIALGA.fade; st.hand += 0.01; yield; }
-}
-
-/** The Adamant Crystal over the body, and small ones out of the ground round its foot, each leaning out. */
-function crystalCluster(f) {
-  const big = crystalShape({ x: f.x, y: f.y, z: 0, bodyH: (f.bodyH + f.z) * CRYSTAL_ROOM, radius: f.radius * CRYSTAL_ROOM });
-  const small = [-1.15, -0.8, -0.45, 0.4, 0.75, 1.1].map((side, i) => {
-    const h = f.bodyH * (0.34 + 0.3 * Math.random());
-    const cr = crystalShape({ x: 0, y: 0, z: 0, bodyH: h, radius: h * 0.16 });
-    return Object.assign(cr, { hwScale: 0.5, at: { x: f.x + side * big.hw, y: f.y + 4 + (i % 2) * 7 }, lean: side * 0.42, from: 0.15 + 0.08 * (i % 3) });
-  });
-  return [big, ...small];
-}
-
-function drawCluster(ctx, st, frame) {
-  st.crystals.forEach((cr, i) => {
-    const k = i ? between(st.grown, cr.from, cr.from + 0.5) : between(st.grown, 0.12, 1);
-    if (k <= 0) return;
-    ctx.save();
-    if (i) { ctx.translate(cr.at.x, cr.at.y); ctx.rotate(cr.lean); ctx.scale(cr.hwScale, 1); }
-    drawFacets(ctx, cr, k);
-    drawCrystal(ctx, cr, k, i ? 0 : st.crack, frame);
-    if (!i) glow(ctx, cr.x, cr.y - cr.h * 0.45, cr.h * 0.8, TIME_BLUE, 0.14 * st.light);   // (the light of the change)
-    ctx.restore();
-  });
-}
-
-/** A crystal's faces, each with its own share of the light, as cut stone has: grown from the ground up (k). */
-function drawFacets(ctx, cr, k) {
-  const { x, y, hw, h } = cr, shoulder = y - h * 0.74, foot = y - h * 0.1, crown = y - h * 0.82, base = y + hw * 0.05;
-  const ridge = 0.42 * hw, faces = [
-    [[70, 130, 255], 0.5, [x - hw, shoulder], [x - ridge, crown + h * 0.14], [x - ridge, base], [x - hw * 0.9, foot]],
-    [[130, 190, 255], 0.42, [x - ridge, crown + h * 0.14], [x + ridge, crown + h * 0.14], [x + ridge, base], [x, y + hw * 0.16], [x - ridge, base]],
-    [[28, 64, 190], 0.5, [x + hw, shoulder], [x + ridge, crown + h * 0.14], [x + ridge, base], [x + hw * 0.9, foot]],
-    [[190, 228, 255], 0.55, [x, y - h], [x - hw, shoulder], [x - ridge, crown + h * 0.14]],
-    [[120, 180, 255], 0.35, [x, y - h], [x - ridge, crown + h * 0.14], [x + ridge, crown + h * 0.14]],
-    [[60, 110, 235], 0.5, [x, y - h], [x + hw, shoulder], [x + ridge, crown + h * 0.14]],
-  ];
-  ctx.save();
-  ctx.beginPath(); ctx.rect(x - hw * 1.2, y + hw, hw * 2.4, -(h + hw * 1.2) * easeOut(k)); ctx.clip();
-  ctx.lineJoin = 'round';
-  for (const [rgb, a, ...corners] of faces) {
-    ctx.beginPath(); corners.forEach(p => ctx.lineTo(...p)); ctx.closePath();
-    ctx.fillStyle = rgba(rgb, a); ctx.fill();
-    ctx.strokeStyle = rgba([225, 242, 255], 0.55); ctx.lineWidth = Math.max(0.8, hw * 0.02); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-/** A small crystal breaks up where it stood. */
-function shatterSmall(b, cr) {
-  for (let i = 0; i < 5; i++) {
-    const a = -Math.PI * Math.random(), v = 1.5 + Math.random() * 2.5;
-    b.fx.add({ x: cr.at.x, y: cr.at.y - cr.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, grav: 0.14, rot: a, life: 26, size: 6, size1: 2, stops: TIME_SPECKS, shape: 'shard', add: false });
-  }
 }
 
 /** The gem on its chest, in either form (measured on their frames). */

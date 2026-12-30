@@ -165,7 +165,8 @@ const ROAR_SHOUT_TICKS = 18;      // (each ring of its roar spreads this long)
 const ORB_RADIUS_PX = 7;          // (at full charge, a 48 px tall Dialga; the orb grows with its body)
 const BEAM_HALF_WIDTH_PX = 11;
 const STILL_FADE_PX = 170;        // (from the clock's rim, where time is not stopped, to grey)
-const CRYSTAL_SHARDS = 18;
+const CRYSTAL_SHARDS = 18, CRYSTAL_PX_PER_SHARD = 4;   // (at least that many; a tall crystal breaks into more)
+const CRYSTAL_OF_DIALGA = 0.55;   // (its crystal closes over a body at least this much of its own height, whoever is in it)
 const CRYSTAL_MIN_HALF_WIDTH_PX = 16, CRYSTAL_MIN_HEIGHT_PX = 50;   // (a small foe's crystal still shows)
 const TIME_DEEP = [18, 36, 110], TIME_BLUE = [70, 130, 255], TIME_CYAN = [150, 215, 255], TIME_WHITE = [235, 248, 255];
 export const TIME_SPECKS = [[0, [255, 255, 255], 1], [0.4, TIME_CYAN, 1], [1, TIME_BLUE, 0]];
@@ -179,13 +180,16 @@ export function chestOf(f) {
 const clockOf = f => { const r = Math.max(30, f.bodyH * 0.78); return { x: f.x - Math.cos(f.ang) * f.radius * 0.35, y: f.y - r, r }; };
 
 function* roarOfTime(b, dialga, foe) {
-  const st = { dial: 0, hand: 0, grey: 0, gem: 0, orb: 0, beam: 0, len: 0, ang: 0, from: null, rings: [], shouts: [], seal: 0, crack: 0, crystal: null, gone: false };
+  const st = { dial: 0, hand: 0, grey: 0, gem: 0, orb: 0, beam: 0, len: 0, ang: 0, from: null, rings: [], shouts: [], grown: 0, crack: 0, light: 0, crystals: null, gone: false };
   const hold = { foe: null };
   const gone = () => st.gone;
   b.visual({ layer: 'depth', y: () => dialga.y - 0.9, update: gone, draw: ctx => drawClock(ctx, clockOf(dialga), st) });   // (less than 1 behind it: on its card, under it, in the 2.5D view)
   b.visual({ layer: 'depth', y: () => frontOf(dialga), update: gone, draw: (ctx, frame) => !dialga.hidden && drawTimeCharge(ctx, dialga, st, frame) });
   b.visual({ layer: 'top', update: gone, draw: ctx => drawStilledWorld(ctx, clockOf(dialga), st.grey) });
-  b.visual({ layer: 'top', update: gone, draw: (ctx, frame) => drawTimeBeam(ctx, st, dialga.bodyH / 48, frame) });
+  b.visual({ layer: 'top', update: gone, draw: (ctx, frame) => {
+    drawTimeBeam(ctx, st, dialga.bodyH / 48, frame);
+    if (st.crystals && !foe.hidden && b.pbIs3DView !== true && foe.bodyH < dialga.bodyH / 2) { ctx.save(); ctx.globalAlpha = 0.7; foe.draw(ctx, b.scratch); ctx.restore(); }   // (a small foe is seen through the crystal it is in)
+  } });
   const cleanup = () => {
     st.gone = true;
     hold.foe?.release();
@@ -226,9 +230,10 @@ function* roarScript(b, dialga, foe, move, st, hold) {
   const fxBefore = b.fx.list.length;
   b.hit(dialga, foe, move, { frac: 1, kb: 6, kbAng, launch: 3.2, hitstop: 16, shake: 1.2, punch: 0.34, fx: 'spark' });
   b.fx.list.length = Math.min(b.fx.list.length, fxBefore);   // (the crystal's own burst in place of the engine's)
-  crystalBursts(b, st.crystal, foe, s);
+  for (const [i, cr] of st.crystals.entries()) i ? shatterSmall(b, cr) : crystalBursts(b, cr, foe, s);
+  greatBlast(b, foe, sparkAt, Math.max(dialga.bodyH, foe.bodyH + foe.radius), s, { haze: TIME_BLUE, ring: TIME_CYAN, ray: TIME_WHITE });
   burstSparks(b, sparkAt, 24, TIME_SPECKS, 4);
-  st.seal = 0; st.crystal = null;
+  st.crystals = null;
   yield* roarFades(dialga, st);
 }
 
@@ -259,11 +264,11 @@ function* roarBeam(b, dialga, foe, st) {
 function* timeStops(b, dialga, foe, st, hold) {
   hold.foe = holdStill(b, foe);
   foe.play(foe.sp?.anims?.Hurt ? 'Hurt' : 'Idle'); foe.freezeFrame = 0;
-  st.crystal = crystalShape(foe);
+  st.crystals = crystalCluster({ x: foe.x, y: foe.y, z: foe.z, radius: foe.radius, bodyH: Math.max(foe.bodyH, dialga.bodyH * CRYSTAL_OF_DIALGA) });
   b.sfx('og11m_timestop', 1, foe.x, 1); b.sfx('og11mb_rot_freeze', 0.7, foe.x, 0.95); b.flash([200, 220, 255], 0.12, 4);
   b.loopStop(`rotO${dialga.side}`);
   for (let t = 0; t < ROAR.sealTicks; t++) {
-    st.seal = (t + 1) / ROAR.sealTicks; st.beam = 1 - st.seal * 0.5;
+    st.grown = (t + 1) / ROAR.sealTicks; st.beam = 1 - st.grown * 0.5;
     st.shouts = st.shouts.map(a => a + 1).filter(a => a < ROAR_SHOUT_TICKS);
     yield;
   }
@@ -302,7 +307,7 @@ function* roarFades(dialga, st) {
 }
 
 /** The crystal round a fighter: a long six-sided gem from the ground up, a little bigger than the body. */
-export function crystalShape(f) {
+function crystalShape(f) {
   const hw = Math.max(f.radius * 1.25, f.bodyH * 0.42, CRYSTAL_MIN_HALF_WIDTH_PX) + 6, h = Math.max(f.bodyH * 1.2 + 12, CRYSTAL_MIN_HEIGHT_PX), x = f.x, y = f.y - f.z + 3;
   const pts = [[x, y - h], [x + hw, y - h * 0.74], [x + hw * 0.9, y - h * 0.1], [x, y + hw * 0.16], [x - hw * 0.9, y - h * 0.1], [x - hw, y - h * 0.74]];
   const cracks = Array.from({ length: 7 }, (_, i) => {
@@ -419,11 +424,11 @@ function drawTimeBeam(ctx, st, s, frame) {
     ctx.beginPath(); ctx.arc(st.from.x, st.from.y, (6 + 90 * easeOut(k)) * s, st.ang - 0.9, st.ang + 0.9); ctx.stroke();
     ctx.restore();
   }
-  if (st.crystal && st.seal > 0.01) drawCrystal(ctx, st.crystal, st.seal, st.crack, frame);
+  if (st.crystals) drawCluster(ctx, st, frame);
 }
 
 /** The adamant crystal round the foe, grown from the ground up (k), cracking (crack). */
-export function drawCrystal(ctx, cr, k, crack, frame) {
+function drawCrystal(ctx, cr, k, crack, frame) {
   const outline = () => { ctx.beginPath(); cr.pts.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); };
   ctx.save();
   ctx.beginPath(); ctx.rect(cr.x - cr.hw - 4, cr.y + cr.hw, cr.hw * 2 + 8, -(cr.h + cr.hw * 1.2) * easeOut(k)); ctx.clip();
@@ -447,14 +452,71 @@ export function drawCrystal(ctx, cr, k, crack, frame) {
   ctx.restore();
 }
 
+const CRYSTAL_ROOM = 1.3;   // (the crystal against the body in it)
+/** The Adamant Crystal over a body, and small ones out of the ground round its foot, each leaning out (f: { x, y, z, bodyH, radius }). */
+export function crystalCluster(f) {
+  const big = crystalShape({ x: f.x, y: f.y, z: 0, bodyH: (f.bodyH + f.z) * CRYSTAL_ROOM, radius: f.radius * CRYSTAL_ROOM });
+  const small = [-1.15, -0.8, -0.45, 0.4, 0.75, 1.1].map((side, i) => {
+    const h = f.bodyH * (0.34 + 0.3 * Math.random());
+    const cr = crystalShape({ x: 0, y: 0, z: 0, bodyH: h, radius: h * 0.16 });
+    return Object.assign(cr, { hwScale: 0.5, at: { x: f.x + side * big.hw, y: f.y + 4 + (i % 2) * 7 }, lean: side * 0.42, from: 0.15 + 0.08 * (i % 3) });
+  });
+  return [big, ...small];
+}
+
+/** The crystals, grown so far (st.grown), the great one cracking (st.crack), the light of a change of form in it (st.light). */
+export function drawCluster(ctx, st, frame) {
+  st.crystals.forEach((cr, i) => {
+    const k = i ? between(st.grown, cr.from, cr.from + 0.5) : between(st.grown, 0.12, 1);
+    if (k <= 0) return;
+    ctx.save();
+    if (i) { ctx.translate(cr.at.x, cr.at.y); ctx.rotate(cr.lean); ctx.scale(cr.hwScale, 1); }
+    drawFacets(ctx, cr, k);
+    drawCrystal(ctx, cr, k, i ? 0 : st.crack, frame);
+    if (!i) glow(ctx, cr.x, cr.y - cr.h * 0.45, cr.h * 0.8, TIME_BLUE, 0.14 * st.light);   // (the light of the change)
+    ctx.restore();
+  });
+}
+
+/** A crystal's faces, each with its own share of the light, as cut stone has: grown from the ground up (k). */
+function drawFacets(ctx, cr, k) {
+  const { x, y, hw, h } = cr, shoulder = y - h * 0.74, foot = y - h * 0.1, crown = y - h * 0.82, base = y + hw * 0.05;
+  const ridge = 0.42 * hw, faces = [
+    [[70, 130, 255], 0.5, [x - hw, shoulder], [x - ridge, crown + h * 0.14], [x - ridge, base], [x - hw * 0.9, foot]],
+    [[130, 190, 255], 0.42, [x - ridge, crown + h * 0.14], [x + ridge, crown + h * 0.14], [x + ridge, base], [x, y + hw * 0.16], [x - ridge, base]],
+    [[28, 64, 190], 0.5, [x + hw, shoulder], [x + ridge, crown + h * 0.14], [x + ridge, base], [x + hw * 0.9, foot]],
+    [[190, 228, 255], 0.55, [x, y - h], [x - hw, shoulder], [x - ridge, crown + h * 0.14]],
+    [[120, 180, 255], 0.35, [x, y - h], [x - ridge, crown + h * 0.14], [x + ridge, crown + h * 0.14]],
+    [[60, 110, 235], 0.5, [x, y - h], [x + hw, shoulder], [x + ridge, crown + h * 0.14]],
+  ];
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x - hw * 1.2, y + hw, hw * 2.4, -(h + hw * 1.2) * easeOut(k)); ctx.clip();
+  ctx.lineJoin = 'round';
+  for (const [rgb, a, ...corners] of faces) {
+    ctx.beginPath(); corners.forEach(p => ctx.lineTo(...p)); ctx.closePath();
+    ctx.fillStyle = rgba(rgb, a); ctx.fill();
+    ctx.strokeStyle = rgba([225, 242, 255], 0.55); ctx.lineWidth = Math.max(0.8, hw * 0.02); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A small crystal breaks up where it stood. */
+export function shatterSmall(b, cr) {
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI * Math.random(), v = 1.5 + Math.random() * 2.5;
+    b.fx.add({ x: cr.at.x, y: cr.at.y - cr.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, grav: 0.14, rot: a, life: 26, size: 6, size1: 2, stops: TIME_SPECKS, shape: 'shard', add: false });
+  }
+}
+
 /** The crystal bursts: shards fly, a ring of light runs over the ground. */
 export function crystalBursts(b, cr, foe, s) {
   b.sfx('og11mb_rot_blast', 1, cr.x, 0.85); b.sfx('mf_b_boom', 0.8, cr.x, 0.8); b.sfx('og11_quake_sub', 0.7, cr.x);
   b.sfx('shatter', 0.6, cr.x, 0.9); b.sfx('skull_impact', 0.6, cr.x, 0.8);
   b.flash([190, 225, 255], 0.2, 7);
   b.decals.crater(foe.x, foe.y + 2, Math.round(10 + 4 * s));
-  const shards = Array.from({ length: CRYSTAL_SHARDS }, (_, i) => {
-    const a = i / CRYSTAL_SHARDS * TAU + Math.random() * 0.3, v = 2 + Math.random() * 2.5;
+  const count = Math.max(CRYSTAL_SHARDS, Math.round(cr.h / CRYSTAL_PX_PER_SHARD));
+  const shards = Array.from({ length: count }, (_, i) => {
+    const a = i / count * TAU + Math.random() * 0.3, v = 2 + Math.random() * 2.5;
     return { x: cr.x + Math.cos(a) * cr.hw * 0.6, y: cr.y - cr.h * 0.5 + Math.sin(a) * cr.h * 0.35, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 1.6, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.5, r: (3 + Math.random() * 4) * Math.min(2, Math.max(1, s)) };
   });
   flingBits(b, shards, 44, 0.16, (ctx, p, a) => {
@@ -622,13 +684,23 @@ function spaceSlamsShut(b, palkia, foe, c) {
   const s = palkia.bodyH / 48, size = Math.max(palkia.bodyH, foe.bodyH + foe.radius), ang = palkia.ang;
   spaceBursts(b, c, s, size * 0.08);
   b.flash([255, 225, 248], 0.34, 7);
+  greatBlast(b, foe, c, size, s, { haze: SPACE_MAGENTA, ring: SPACE_PINK, ray: SPACE_PALE });
+  for (let i = 0; i < 34; i++) {
+    const a = ang + (Math.random() - 0.5) * 0.9, v = size * (0.04 + Math.random() * 0.07);
+    b.fx.add({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.08, life: 14 + Math.floor(Math.random() * 12), size: 2 + Math.random() * 2, stops: SPACE_SPECKS, shape: 'streak', stretch: 4, glow: 1 });
+  }
+}
+
+const LIGHT_WHITE = [255, 255, 255];
+/** A blast `size` px wide, as large as the one that set it off: light and its rays over the foe, two rings along the ground, which it leaves broken. */
+function greatBlast(b, foe, c, size, s, { haze, ring, ray }) {
   const rays = Array.from({ length: 13 }, (_, i) => ({ a: (i + Math.random() * 0.7) / 13 * TAU, long: size * (0.45 + Math.random() * 0.5), half: size * (0.012 + Math.random() * 0.016) }));
   b.visual({
     layer: 'top', owner: 'arena', life: 20,
     draw: (ctx, frame, age) => {
       const k = age / 20, out = easeOut(k * 1.6);
-      glow(ctx, c.x, c.y, size * (0.35 + 0.55 * out), SPACE_MAGENTA, 0.9 * (1 - k)); glow(ctx, c.x, c.y, size * (0.2 + 0.25 * out), SPACE_WHITE, 1 - k * k);
-      for (const ray of rays) spindle(ctx, c, ray.a, ray.long * out * k * 0.9, ray.long * out, ray.half * (1 - k), SPACE_PALE, 1 - k);
+      glow(ctx, c.x, c.y, size * (0.35 + 0.55 * out), haze, 0.9 * (1 - k)); glow(ctx, c.x, c.y, size * (0.2 + 0.25 * out), LIGHT_WHITE, 1 - k * k);
+      for (const { a, long, half } of rays) spindle(ctx, c, a, long * out * k * 0.9, long * out, half * (1 - k), ray, 1 - k);
     },
   });
   for (const [life, reach, width] of [[14, 0.8, 7], [26, 1.25, 3]]) {
@@ -636,14 +708,10 @@ function spaceSlamsShut(b, palkia, foe, c) {
       layer: 'ground', owner: 'arena', life,
       draw: (ctx, frame, age) => {
         const k = age / life, r = size * reach * easeOut(k);
-        ctx.strokeStyle = rgba(width > 4 ? SPACE_WHITE : SPACE_PINK, 0.95 * (1 - k)); ctx.lineWidth = width * Math.min(2, s) * (1 - k);
+        ctx.strokeStyle = rgba(width > 4 ? LIGHT_WHITE : ring, 0.95 * (1 - k)); ctx.lineWidth = width * Math.min(2, s) * (1 - k);
         ctx.beginPath(); ctx.ellipse(foe.x, foe.y, r, r * 0.42, 0, 0, TAU); ctx.stroke();
       },
     });
-  }
-  for (let i = 0; i < 34; i++) {
-    const a = ang + (Math.random() - 0.5) * 0.9, v = size * (0.04 + Math.random() * 0.07);
-    b.fx.add({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.08, life: 14 + Math.floor(Math.random() * 12), size: 2 + Math.random() * 2, stops: SPACE_SPECKS, shape: 'streak', stretch: 4, glow: 1 });
   }
   b.decals.crater(foe.x, foe.y, Math.max(12, size * 0.16));
 }

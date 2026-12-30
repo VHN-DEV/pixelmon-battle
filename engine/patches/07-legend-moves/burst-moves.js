@@ -310,7 +310,9 @@ function* pbLandsWrath(b, user, target, move, { glow }) {
     return {
       foe,
       pts,
-      beams: Array.from({ length: 5 }, () => ({ dx: rng.range(-1, 1), dy: rng.range(-0.5, 0.5), h: rng.range(0.7, 1.2) })),
+      beams: Array.from({ length: 7 }, () => ({ dx: rng.range(-1.4, 1.4), dy: rng.range(-0.7, 0.7), h: rng.range(0.7, 1.2) })),
+      // the light that breaks out of the crack on its way to the foe, from `at` (0..1) of it
+      jets: pts.slice(2, n).map((p, i) => ({ ...p, at: (i + 2) / n, h: rng.range(0.35, 0.8), w: rng.range(0.6, 1.1) })),
     };
   });
   const ground = b.visual({
@@ -341,13 +343,19 @@ function* pbLandsWrath(b, user, target, move, { glow }) {
       }
       for (const crack of cracks) {
         const foe = crack.foe,
-          w = Math.max(8, foe.radius * 0.5);
+          w = Math.max(8, foe.radius * 0.5, user.radius * 0.35),
+          spread = Math.max(foe.radius, user.radius * 0.5),
+          tall = Math.max(foe.bodyH * 1.8, user.bodyH * 1.15);
+        for (const jet of crack.jets) {
+          const k = Math.min(1, Math.max(0, (state.grown - jet.at) * 5));
+          pbLwDrawPillar(ctx, jet.x, jet.y, tall * jet.h * k, w * jet.w, k * (1 - 0.6 * state.burst) * state.fade, glow);
+        }
         for (const beam of crack.beams)
           pbLwDrawPillar(
             ctx,
-            foe.x + beam.dx * foe.radius,
-            foe.y + beam.dy * foe.radius * 0.5,
-            foe.bodyH * 1.8 * beam.h * state.burst,
+            foe.x + beam.dx * spread,
+            foe.y + beam.dy * spread * 0.5,
+            tall * beam.h * state.burst,
             w,
             state.burst * state.fade,
             glow,
@@ -373,6 +381,7 @@ function* pbLandsWrath(b, user, target, move, { glow }) {
     user.play(pbLmPose(user, 'Attack', 'Idle'));
     for (let i = 0; i < 14; i++) {
       state.grown = pbLmEaseOut((i + 1) / 14);
+      b.dimT = 0.45;
       b.shakeAdd(0.05);
       if (i % 2 === 0)
         for (const crack of cracks) {
@@ -411,11 +420,18 @@ function* pbLandsWrath(b, user, target, move, { glow }) {
           launch: 2,
         }) || 0;
       if (crack.foe === target) dealt = hit;
-      pbLmSparks(b, pbLmBody(crack.foe), PB_LW_STOPS.cell, 20, [1.5, 4]);
+      pbLmSparks(b, pbLmBody(crack.foe), PB_LW_STOPS.cell, 40, [1.5, 6]);
+      // (the ground stays split)
+      crack.pts.slice(1).forEach((p, i) => {
+        const from = crack.pts[i];
+        b.decals.crack(from.x, from.y, pbLmDistance(from, p) * 1.2, pbLmAngle(from, p));
+      });
+      b.decals.crater(crack.foe.x, crack.foe.y, 13);
     }
     for (let i = 0; i < 22; i++) {
       state.burst = Math.min(1, (i + 1) / 4);
       state.k = Math.max(0, state.k - 0.06);
+      b.dimT = 0.45;
       yield;
     }
     if (!dealt) b.miss(target, move);
