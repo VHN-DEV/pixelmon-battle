@@ -803,7 +803,7 @@ module.exports = [
   {
     name: '111-snorlax-moves',
     summary: "Snorlax's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Body Slam always as a belly flop out of a leap, Rollout as a whirl, Yawn in pink bubbles, Rest in a ring of light, Swallow with a berry; Pulverizing Pancake, its Z-Move, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
-    prelude: ['prelude.js', 'body-looks.js', 'pancake.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('111-snorlax-moves', file)),
+    prelude: ['prelude.js', 'body-looks.js', 'pancake.js', 'punch-kick-snore.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('111-snorlax-moves', file)),
     edits: require('./111-snorlax-moves/edits'),
   },
   {

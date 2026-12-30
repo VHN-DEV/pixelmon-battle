@@ -14,6 +14,10 @@
 //   pancake.js, the move that is its own in the games and that the engine lacked, as in the anime
 //     Pulverizing Pancake  its eyes flash, golden fire flares up round it, it runs, leaps out of sight, and comes down out of the sky on
 //                     the target, larger and larger.
+//   punch-kick-snore.js, others it uses in the anime
+//     Mega Punch      a ball of dark, glittering energy with a golden rim grows round its fist (EP1229), it runs up and punches; new.
+//     Mega Kick       blue-white light gathers round its foot (Hitmonlee's in EP653), it runs up, leaps and kicks.
+//     Snore           asleep on its back it snores, and waves of air roll out of its mouth (EP822); new, and only while it sleeps.
 //   the engine's own playing, acted out in the sheet's poses (acted-looks.js)
 //     its other moves, but for High Horsepower, that the engine drew for Snorlax itself, for Belly Drum, whose spiral is drawn on the
 //     belly of the pose the engine has it in, and for Sleep Talk, that it does asleep.

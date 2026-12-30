@@ -2,9 +2,14 @@
 // (engine/build.js).
 module.exports = [
   {
-    // next to patch 106's holder of moves, the one of this patch's new move
+    // next to patch 106's holder of moves, the one of this patch's new moves
     find: 'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});',
     replace:
-      'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});pbAddSnorlaxMoves(ca,{glow:B,slam:D4,dust:Q0});',
+      'pbAddMeowscaradaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});pbAddSnorlaxMoves(ca,{glow:B,slam:D4,dust:Q0,clash:_0});',
+  },
+  {
+    // asleep: Snore beside Sleep Talk
+    find: 'let t=!e.action&&e.moves.find(o=>o.whileAsleep),n=e.opp;',
+    replace: 'let t=!e.action&&pbAsleepMove(a,e,s,LE0),n=e.opp;',
   },
 ];

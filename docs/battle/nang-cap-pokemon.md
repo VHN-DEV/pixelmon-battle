@@ -421,6 +421,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Chiêu mới: Pulverizing Pancake.** Hình Snorlax khổng lồ nhìn từ dưới lên ở Final Smash là cảnh của chiêu Z riêng của nó trong anime. Chiêu có trong bể chiêu của trang dựng đội, không nằm trong bốn chiêu mặc định. Sức mạnh 210 như trong game, hồi 21 giây: lâu hơn Giga Impact theo đúng tỉ lệ mạnh hơn.
 
+**Ba chiêu Snorlax dùng trong anime: Mega Punch, Mega Kick, Snore** (`punch-kick-snore.js`). Mega Punch và Snore engine chưa có; Mega Kick của engine vẽ hẳn thân và chân lò xo của Hitmonlee, nên Snorlax có bản riêng. Snore chỉ dùng được khi đang ngủ: lúc ngủ nó tự dùng khi đối thủ ở trong tầm (`pbAsleepMove` chọn giữa Snore và Sleep Talk). `set-defaults.js` tự thêm chiêu mới vào bể chiêu của loài nào từng dùng nó nhiều trong anime (ở đây là Slowbro với Mega Punch), nên chiêu mới phải khai tư thế thay thế trong `PB_MT_STAND_INS`; `tests/species/shared-moves.test.js` bắt lỗi nếu quên.
+
 **Hàng của sheet Snorlax không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), dãy Snorlax lớn gấp đôi nhìn thẳng ở Final Smash (chỉ có mặt trước, đứng cạnh hình nhỏ thì như phình to), tranh lớn đầu sheet, hình kiểu PMD chép kèm, và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.

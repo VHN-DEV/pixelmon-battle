@@ -185,9 +185,10 @@ function* pbSxPancake(b, user, target, move, helpers) {
 }
 
 /**
- * Adds the hidden species pbSnorlaxMoves, the holder of the move the engine lacked, to the species table (as pbLugiaMoves: patch 21).
+ * Adds the hidden species pbSnorlaxMoves, the holder of the moves the engine lacked, to the species table (as pbLugiaMoves: patch 21).
  * @param {object} table  the engine's species table
- * @param {{glow: Function, slam: Function, dust: Function}} helpers  the engine's soft glow, its heavy blow on the ground and its dust
+ * @param {{glow: Function, slam: Function, dust: Function, clash: Function}} helpers  the engine's soft glow, its heavy blow on the ground, its
+ *   dust, and two who strike at each other
  */
 function pbAddSnorlaxMoves(table, helpers) {
   const base = table.bisharp;
@@ -199,5 +200,12 @@ function pbAddSnorlaxMoves(table, helpers) {
       yield* pbSxPancake(b, user, target, this, helpers);
     },
   };
-  table.pbSnorlaxMoves = { ...base, moves: [pancake], locked: true, held: true, mega: undefined, megaAlt: undefined };
+  table.pbSnorlaxMoves = {
+    ...base,
+    moves: [pancake, ...pbSxNewMoves(helpers)],
+    locked: true,
+    held: true,
+    mega: undefined,
+    megaAlt: undefined,
+  };
 }
