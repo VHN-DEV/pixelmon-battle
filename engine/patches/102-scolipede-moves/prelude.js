@@ -27,6 +27,10 @@
 const PB_SC_FX = pbFxAtlas('scolipede-smash');
 const { visual: pbScVisual, burst: pbScBurst } = pbFxDrawnWith(PB_SC_FX);
 
+/** What the others who have Poison Tail (Seviper) play for the sheet's poses. */
+Object.assign(PB_MT_STAND_INS, { VenomTail: ['Swing', 'Attack'], VenomFlip: ['Swing', 'Attack'] });
+Object.assign(PB_MT_BLOWS, { VenomTail: 2, VenomFlip: 4 });
+
 /** Battle units a pixel of them, so that they are as large beside it as on the sheet (its poses are cut down as much: SCALE, scolipede-smash.js). */
 const pbScSize = (f) => f.scale * 0.9;
 /** How many times the sheet's size an effect is that has to cover fighter `f`, `px` pixels large on the sheet: no more than `most`. */

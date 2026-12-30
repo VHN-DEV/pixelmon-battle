@@ -23,15 +23,22 @@ function* pbScTailBlow(b, user, target, move, helpers, tail) {
         pbLmInflow(b, user.pt('rh'), tail.stops, { near: 8, far: 22 });
       },
       rush: (i) => {
-        pbZrHold(user, isFlip ? tail.flip : 'LeanRun', isFlip ? 0 : Math.floor(i / 3) % 3);
-        if (!isFlip) return;
+        if (!isFlip) {
+          if (user.sp.anims.LeanRun) pbZrHold(user, 'LeanRun', Math.floor(i / 3) % 3);
+          else if (user.anim !== 'Walk') {
+            user.freezeFrame = null;
+            user.play('Walk', { loop: true });
+          }
+          return;
+        }
+        pbZrHold(user, tail.flip, 0);
         // (it leaves the ground as it comes near)
         user.scripted = true;
         user.z = pbLmLerp(user.z, Math.max(8, target.z), 0.2);
       },
       trail: tail.trail,
       draw: (ctx, t, fx, { power }) => {
-        if (user.anim === 'LeanRun') return;
+        if (user.anim === 'LeanRun' || user.anim === 'Walk') return;
         const at = user.pt('rh');
         helpers.glow(ctx, at.x, at.y, 18 * size * power, tail.glow, 0.7);
         if (t % 14 < 8) pbDrawGlint(ctx, at.x, at.y, 11 * size * power, PB_STRIKE.steel);
