@@ -401,7 +401,7 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Hình mảng phẳng trên sheet phải tô thêm.** Bàn tay hồng của Fake Out trên sheet chỉ có một màu, phóng lên cạnh đối thủ thì trông thô. `purrloin-smash-fx.js` thêm viền sẫm, mặt sáng phía trên và mặt tối phía dưới.
 
-**Dùng lại chiêu của con khác.** Play Rough của Mawile (patch 71), Taunt của Gengar (patch 66), Fury Swipes của Zoroark (patch 93) nhận thêm một bảng tư thế (`PB_MW_ROMP`, `gloats`, `PB_ZR_SWIPES`); Charm và Attract lấy của Lopunny (patch 103). Con sau chỉ cần viết bảng của nó.
+**Dùng lại chiêu của con khác.** Play Rough của Mawile (patch 71), Taunt của Gengar (patch 66), Fury Swipes của Zoroark (patch 93) nhận thêm một bảng tư thế (`PB_MW_ROMP`, `gloats`, `PB_ZR_SWIPES`); Charm và Attract lấy của Lopunny (patch 103). Con sau chỉ cần viết bảng của nó. Loài không có tư thế của Zoroark (Meowth, Persian, Sneasel, …) dùng `PB_ZR_OTHERS_SWIPES`: cào ở dáng Attack, vết cào trắng.
 
 **Chiêu gọi bạn.** Assist của Purrloin gọi Meowth (cào, hệ Thường) hoặc Oshawott (nước, hệ Nước), mỗi con một nửa số lần, đúng hai con trên sheet. Thief chỉ lấy vật phẩm khi trận bật vật phẩm, và nhờ `pbAbSteals` của patch 107.
 

@@ -31,9 +31,9 @@ function swipesInPage(id, roll) {
   return { ...window.play(set, set.moves[0]), blows: blows.filter((damage) => damage > 0) };
 }
 
-// Runs inside the page (sent as source text): `id`, its user struck at the 20th tick (`isStruck`) and with the sprite of `guise`, if any.
-function poseInPage(id, isStruck, guise) {
-  const { b, user, foe, moves } = window.duel('zoroark', id), poses = new Set();
+// Runs inside the page (sent as source text): `id`, its user (`form`) struck at the 20th tick (`isStruck`) and with the sprite of `guise`, if any.
+function poseInPage(id, isStruck, guise, form = 'zoroark') {
+  const { b, user, foe, moves } = window.duel(form, id), poses = new Set();
   if (guise) user.sp = guise === 'foe' ? foe.sp : user.sp;
   Object.assign(foe, { maxHp: 1e5, hp: 1e5, x: user.x + 60, y: user.y });
   window.start(b, user, foe, moves[0]);
@@ -113,6 +113,18 @@ test("Zoroark's looks of its moves", { timeout: 600000 }, async (t) => {
         assert.ok(ended, `${id} ends`);
         assert.deepEqual(poses.filter((name) => name in POSES), [], id);
       }
+      assert.deepEqual(page.pageErrors, []);
+    });
+
+    await t.test('Fury Swipes of others (Meowth, Sneasel, ...) has its look for all, never standing in Idle', async () => {
+      const page = await chrome.newPage();
+      await page.goto(`${server.url}/manifest.json`);
+      await page.evaluate(`(${setUpDuels})(["meowth", "sneasel"], ["slowbro"])`);
+      for (const form of ['meowth', 'sneasel']) {
+        const { ended, damage, poses } = await page.evaluate(`(${poseInPage})("pbZoroarkMoves:Fury Swipes", false, null, "${form}")`);
+        assert.ok(ended && damage > 0, form);
+        assert.equal(poses.indexOf('Idle'), poses.length - 1, `${form} stands only when it is done: ${poses}`);
+      } // prettier-ignore
       assert.deepEqual(page.pageErrors, []);
     });
   } finally {

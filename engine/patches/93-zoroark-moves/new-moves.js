@@ -20,7 +20,7 @@ function pbAddZoroarkMoves(table, helpers) {
     melee: true,
     pbOwnSize: true, // (drawn to its user's size already: patch 39)
     *run(b, user, target) {
-      yield* pbZrFurySwipes(b, user, target, this, helpers);
+      yield* pbZrFurySwipes(b, user, target, this, helpers, user.sp?.anims?.BlinkFront ? PB_ZR_SWIPES : PB_ZR_OTHERS_SWIPES);
     },
   };
   table.pbZoroarkMoves = { ...base, moves: [furySwipes], locked: true, held: true, mega: undefined, megaAlt: undefined };
@@ -41,8 +41,18 @@ const PB_ZR_SWIPES = {
   trail: [150, 20, 60],
   ring: '#ff8a9a',
 };
+/** The same for those who have not its poses (Meowth, Persian, Sneasel, ...): they strike on their feet, and their claws leave white rakes, as in
+ *  the anime (Purrloin's: patch 110). */
+const PB_ZR_OTHERS_SWIPES = {
+  ...PB_ZR_SWIPES,
+  stands: (user) => pbZrHold(user, 'DiveRake', 2),
+  claws: (n) => PB_PL_FX.ready && PB_PL_FX.claw.white[n % 2],
+  stops: [[0, [255, 255, 255], 1], [0.5, [226, 232, 250], 1], [1, [160, 170, 210], 0]],
+  trail: [235, 235, 245],
+  ring: '#ffffff',
+}; // prettier-ignore
 
-function* pbZrFurySwipes(b, user, target, move, { slam, clash }, look = PB_ZR_SWIPES) {
+function* pbZrFurySwipes(b, user, target, move, { slam, clash }, look) {
   const k = user.scale, GATHER = 12, PASS = 6, REST = 4, RISE = 9, aim = { facing: pbLmAngle(user, target) }, height = user.z; // prettier-ignore
   const near = () => pbLmCanHit(target) && pbLmDistance(user, target) < user.radius + target.radius + 34;
   let count = pbZrSwipes(b.rng.range(0, 1)), landed = 0; // prettier-ignore
