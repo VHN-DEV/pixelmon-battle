@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton và Scolipede (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede và Lopunny (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowscarada, Snivy, Snorlax… Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -352,6 +352,22 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Phim thử thì Spikes và Toxic Spikes trượt.** Hai chiêu này chỉ dùng được khi đứng ở nửa sân của đối thủ ("GO TO THE FOE'S SIDE!"), phải dời cả hai con sang đó rồi mới quay.
 
 **Hàng của sheet Scolipede không dùng.** Stand, Walk và Crouch (engine và PMD đã có), hai vết chém của X-Scissor (chữ X của engine đầy hơn), hàng Poison Sting và Smart Strike (cùng dáng với `LowThrust`; engine không có hai chiêu này), tia sáng của Mega Scolipede và chính Mega Scolipede (trò chơi không có), cú húc lên trời (tia nổ che kín thân), dáng bẹp trong Taunt, khiên lục giác (giống hệt của Iron Valiant, dùng lại `pbIvProtect`), Venipede đi kèm, các dáng bị đốt, dính mực, buộc bóng, và các hàng vẽ lặp lại.
+
+**Bảng tư thế ghi theo tên động tác thật.** `pbZrActing` nhận danh sách (mỗi mục một lần engine đổi động tác) hoặc bảng theo tên. Tên phải là `user.anim` lúc chạy, không phải tên trong code: engine gọi 'Twirl' thì tên thật là 'Rotate', gọi 'Strike' thì là 'Attack'. Ghi sai tên thì con đó đứng nguyên một dáng. Ba trường hợp gặp ở Lopunny:
+
+- Chiêu cứ đặt lại Idle mỗi tick (Brutal Swing): dùng bảng theo tên, danh sách sẽ bị đếm lố.
+- Chiêu chỉ đổi động tác khi `user.anim` còn là tên cũ (Agility): không bao giờ đổi nữa, nên xếp cả chiêu vào một mục và chia theo tick.
+- Mirror Coat và Counter: luật xếp hạng tự cho đứng chờ, dáng riêng chỉ chạy sau khi đã đỡ được đòn. Không phải lỗi.
+
+**Chiêu đứng quay mặt ra trước thì xoay ngang.** Sheet chỉ có dáng nhìn ngang. Sunny Day của engine cho đứng quay mặt về người xem nên hiện hình PMD; thêm `pbLpTurns` ở tick 1 là xoay về phía đối thủ.
+
+**`dai-phim.js` chỉ quay cách diễn của engine.** Muốn xem hình riêng của con đó thì dùng `so-chieu.js`, hoặc cho nó mang chiêu đó trong đội rồi gọi chiêu trong `user.moves`.
+
+**Con có Mega mà sheet chỉ vẽ vài dáng Mega.** Sheet Lopunny có đúng hai dáng của Mega (chuỗi đá và thế thủ): cắt vào `0428ms`, dùng cho Close Combat, Double Kick và đòn thường. Chiêu khác của Mega vẫn diễn bằng hình sẵn có; hai chiêu trái tim mượn động tác `Appeal` của nó.
+
+**Chiêu cuối cùng trong bài kiểm tra là chiêu tự ngất.** Healing Wish làm Lopunny ngất, chiêu thử ngay sau đó bị báo là không kết thúc.
+
+**Hàng của hai sheet Lopunny không dùng.** Hai sheet vẽ cùng những dáng đó theo thứ tự khác, nên mọi dáng cắt từ sheet "my version", sheet kia chỉ lấy các trái tim. Bỏ: Stand, Walk và chạy chậm (PMD đã có), màn ra sân với Poké Ball và các bóng trắng, tranh lớn, bản đổi màu, hình Cinderace và Gardevoir đi kèm, đầu rời, lửa trên nắm tay (engine tự vẽ), và các hàng vẽ lặp lại.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

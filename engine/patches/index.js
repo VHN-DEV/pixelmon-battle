@@ -752,4 +752,10 @@ module.exports = [
     prelude: ['prelude.js', 'venom-looks.js', 'horn-looks.js', 'tail-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('102-scolipede-moves', file)),
     edits: require('./102-scolipede-moves/edits'),
   },
+  {
+    name: '103-lopunny-moves',
+    summary: "Lopunny's own looks, in the art and the poses of two Smash-style sheets, of moves it has: Charm, a heart blown off its paw, earth and air where it leaps off for Bounce, its foot flashing as it kicks; Attract, which it lacked, hearts that circle the foe until it falls in love; its other moves in the sheets' poses; and its close combat, its ears and its feet, as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'heart-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('103-lopunny-moves', file)),
+    edits: require('./103-lopunny-moves/edits'),
+  },
 ];

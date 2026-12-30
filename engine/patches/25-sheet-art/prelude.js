@@ -61,6 +61,8 @@ const PB_EXTRA_POSES = {
   1006: '1006s', // Iron Valiant: tools/sprites/iron-valiant-smash.js
   '0959': '0959s', // Tinkaton: tools/sprites/tinkaton-smash.js
   '0545': '0545s', // Scolipede: tools/sprites/scolipede-smash.js
+  '0428': '0428s', // Lopunny: tools/sprites/lopunny-smash.js
+  '0428m': '0428ms', // Mega Lopunny
   '0382-0001': '0382-0001s', // Primal Kyogre: tools/sprites/weather-trio-poses.js
   '0382p': '0382-0001s', // the engine's own, the same art
   '0383-0001': '0383-0001s', // Primal Groudon
