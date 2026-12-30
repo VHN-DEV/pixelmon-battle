@@ -5,8 +5,9 @@ const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 
-// Runs inside the page (sent as source text): the Pokémon goes into a 1v1 in 2.5D, then the view's button is pressed as often as it has views.
-async function fightInPage(pokemon) {
+// Runs inside the page (sent as source text): the Pokémon goes into a 1v1 in 2.5D on the arena `theme`, then the view's button is pressed as
+// often as it has views.
+async function fightInPage(pokemon, theme) {
   const until = async (ready) => {
     for (let waitedMs = 0; waitedMs < 90_000; waitedMs += 50) {
       const value = ready();
@@ -25,13 +26,23 @@ async function fightInPage(pokemon) {
   document.querySelector('#roster .card').click();
   const settings = [...document.querySelectorAll('.setuprow:not([hidden]) .setcap')].map((caption) => caption.textContent);
   await until(() => !$('findBtn').disabled);
+  const maps = [...(await import('/offline/js/map-data.js')).allMaps((await import('/engine.bundle.js')).ARENAS)].filter(
+    (map) => !map.field,
+  );
+  const { random } = Math;
+  Math.random = () => (maps.findIndex((map) => map.key === theme) + 0.5) / maps.length; // (where the wheel stops)
   $('findBtn').click();
   const wheel = await until(() => $('mapWheel'));
+  Math.random = random;
   await until(() => (wheel.click(), $('mapIntro')));
   document.querySelector('#mapIntro button.primary').click();
   const game = await until(() => window.__game);
   const { b, teams } = game;
   const views = [];
+  await until(() => b.pbIs3DView === 'cards' && b.phase === 'fight');
+  const { scene, screenOf, debug } = game.render, { pos, look } = debug(); // prettier-ignore
+  const seen = b.fighters.map(screenOf).map(({ x, y, behind }) => !behind && x > 0 && x < 1 && y > 0 && y < 1);
+  const fogged = (Math.hypot(...pos.map((at, i) => at - look[i])) - scene.fog.near) / (scene.fog.far - scene.fog.near);
   do {
     const shown = $('viewBtn').textContent;
     if (shown !== '2D') await until(() => game.in3d);
@@ -40,26 +51,28 @@ async function fightInPage(pokemon) {
     if (shown === '2.5D') await until(() => b.pbIs3DView === 'cards');
     $('viewBtn').click();
   } while ($('viewBtn').textContent !== views[0]);
-  return { settings, views, energy: b.pbUsesEnergy, botLevel: teams[1].level };
+  return { settings, views, seen, isClear: fogged < 0.1, energy: b.pbUsesEnergy, botLevel: teams[1].level };
 }
 
 test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
-  const fight = async (pokemon) => {
+  const fight = async (pokemon, theme) => {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/?debug=1`);
-    const result = await page.evaluate(`(${fightInPage})('${pokemon}')`);
+    const result = await page.evaluate(`(${fightInPage})('${pokemon}', '${theme}')`);
     assert.deepStrictEqual(page.pageErrors, []);
     await page.close();
     return result;
   };
   try {
-    const [withModel, without] = await Promise.all([fight('charizard'), fight('fearow')]);
+    const [withModel, without] = await Promise.all([fight('charizard', 'snowbelle'), fight('fearow', 'indigo')]);
     assert.deepStrictEqual(withModel.settings, ['Đội đối thủ', 'Góc nhìn', 'Vật phẩm bổ trợ', 'Chiêu ngẫu nhiên', 'Nhạc trận']);
     assert.deepStrictEqual([withModel.energy, withModel.botLevel], [true, 5]);
     assert.strictEqual(withModel.views[0], '2.5D');
     assert.deepStrictEqual(without.views, ['2.5D', '2D']);
+    // on a large arena, out in the snow or between the walls of a hall, both fighters are in the picture, and not lost in the fog
+    for (const { seen, isClear } of [withModel, without]) assert.deepStrictEqual([seen, isClear], [[true, true], true]);
   } finally {
     await chrome.close();
     server.stop();

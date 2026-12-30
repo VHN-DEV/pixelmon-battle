@@ -57,6 +57,7 @@ const supported = () => {
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
       toneMapped: false,
+      fog: false, // (its colour would be added where the picture is clear: a white floor)
       ...overrides,
     }),
   /** A canvas of width × height, rounded and at least 2 × 2. */
@@ -1150,7 +1151,8 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         camGoal.look.set(cam2d.x - (cam2d.ox || 0), lookHeight, cam2d.y - (cam2d.oy || 0) + lookHeight * 0.5),
         camGoal.pos.set(camGoal.look.x, lookHeight + Math.sin(fixedPitch) * distance, camGoal.look.z + Math.cos(fixedPitch) * distance),
         pullIntoRoom(camGoal.pos, camGoal.look),
-        (camGoal.fov = fov));
+        // (as much nearer as the walls keep it, so much wider it sees: a large arena is wider than the room is deep)
+        (camGoal.fov = (Math.atan((Math.tan((fov * Math.PI) / 360) * distance) / camGoal.pos.distanceTo(camGoal.look)) * 360) / Math.PI));
       return;
     }
     if (camState.mode === 'broadcast') {
@@ -1427,6 +1429,11 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       addsOffset = camState.mode === 'broadcast' ? 0 : 1;
     (camera.position.copy(camState.pos),
       addsOffset && ((camera.position.x += (cam2d.ox || 0) * 0.5), (camera.position.y += (cam2d.oy || 0) * 0.5)));
+    // The fog of the arenas is laid out for a camera 900 from the fight; on a large arena it stands further, and the fog as much further.
+    const fog = scene.fog,
+      [near, far] = (fog.laidOut ??= [fog.near, fog.far]),
+      further = Math.max(0, camera.position.distanceTo(camState.look) - 900);
+    ((fog.near = near + further), (fog.far = far + further));
     // (punch only opens this block: the wobble is scaled by shake alone, so a punch without shake moves nothing.)
     const jolt = measureShake();
     if ((shakenLook.copy(camState.look), jolt.shake > 0.005 || jolt.punch > 0.005)) {
