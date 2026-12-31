@@ -3532,16 +3532,19 @@ function drawVine(kit, from, to, lift, side, thickness, alpha, phase) {
   return points[7];
 }
 /**
- * Vine Whip. Before the first hit: a short vine curls up and forward from the user's chest, swaying. A hit: two vines from either side of
- * the chest (the second arching lower) lash down from above onto the contact over 4 frames and fade after 60% of 18 frames, trails at their
- * tips; they swap sides every hit. 3 frames on: a slash arc at the contact (mirrored on odd hits) with gouges, a ring sprite, a hitBurst
+ * Vine Whip. In the 2.5D view the vines are those of the 2D view, which curl, lash and draw back as thick as fits the user. In 3D: before the
+ * first hit a short vine curls up and forward from the user's chest, swaying. A hit: two vines from either side of the chest (the second
+ * arching lower) lash down from above onto the contact over 4 frames and fade after 60% of 18 frames, trails at their tips; they swap sides
+ * every hit. In both, 3 frames after a hit: a slash arc at the contact (mirrored on odd hits) with gouges, a ring sprite, a hitBurst
  * and a wood splash. A miss is missSlash.
  */
 const VINE_WHIP = {
     hideLights: () => true,
     hideParticles: isBigGlow,
+    keep: (visual, use) => use?.isFlat && !visual.life, // (what lives for a set time is a crack or leaves of the 2D view)
     frame(use, kit) {
-      if (!use.live || use.hits.length) return;
+      use.isFlat = kit.cards;
+      if (use.isFlat || !use.live || use.hits.length) return;
       const user = use.f,
         dir = aim(kit, use),
         side = perp(dir),
@@ -3576,7 +3579,7 @@ const VINE_WHIP = {
         contact = near(kit, user, target, dir),
         height = kit.H(target),
         radius = user.radius || 12;
-      (kit.spawn(18, (progress, age) => {
+      (kit.cards || kit.spawn(18, (progress, age) => {
         const lash = easeOut(Math.min(1, age / 4)),
           fade = progress > 0.6 ? 1 - (progress - 0.6) / 0.4 : 1;
         for (const sign of [1, -1]) {

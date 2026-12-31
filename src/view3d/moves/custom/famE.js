@@ -3805,6 +3805,22 @@ const FELL_ASLEEP = {
           shake(kit, 0.25, body)));
     },
   }),
+  // def, but in the 2.5D view a user with a look of its own of the move (engine patch 54) keeps what the 2D view draws of it.
+  flatIfOwn = (def) => ({
+    ...def,
+    ...Object.fromEntries(
+      ['start', 'frame', 'hit', 'miss', 'end'].map((hook) => [
+        hook,
+        (use, kit, hit) => {
+          use.isFlat ??= kit.cards && !!use.move.pbOwnSize;
+          use.isFlat || def[hook]?.(use, kit, hit);
+        },
+      ]),
+    ),
+    keep: (visual, use) => use?.isFlat,
+    hideParticles: (particle, use) => !use?.isFlat && !!def.hideParticles?.(particle, use),
+    hideLights: (light, use) => !use?.isFlat && !!def.hideLights?.(light, use),
+  }),
   // Builds an ice hit: shards, a flash on even hits, and when the last casing was more than freezeLife - 4 frames ago
   // (data.iceAt) an ice casing (encaseInIce) for freezeLife frames at freezeScale with a frost ring on the ground.
   freezeHitFor = (freezeLife, freezeScale) => (use, kit, hit, palette, body, scale, dir) => {
@@ -6373,8 +6389,8 @@ const bolt = (opts = {}) => ({
     }),
     // Overheat: a great cone of fire after up to 45 frames of flames licking up round the user (fireCone).
     Overheat: fireCone({}),
-    // Leaf Storm: a gale of leaves from the raised hand; hits slash the target (LEAF_STORM).
-    'Leaf Storm': LEAF_STORM,
+    // Leaf Storm: a gale of leaves from the raised hand; hits slash the target (LEAF_STORM). Snivy's line keeps its own whirl of leaves.
+    'Leaf Storm': flatIfOwn(LEAF_STORM),
     // Hex: a hex circle and ghost flames round the target; hits are bigger when it has a status condition (HEX).
     Hex: HEX,
     // Power Gem: a 7.5-wide beam of twisting gem strands from a raised hand or the face (gemDraw), with gems circling the start while

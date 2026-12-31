@@ -436,7 +436,13 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Snivy cũng tí hon như Eevee.** `pbSvSize` cho hiệu ứng cỡ của một Pokémon bình thường; dây leo, đuôi và chỗ hiệu ứng bám vào thân vẫn theo cỡ thân (`user.scale`).
 
-**Dây leo vẽ bằng nét, không cắt từ sheet.** Dây trên sheet dài cố định. `pbSvVineLine` và `pbSvDrawVine` (patch 113) vẽ dây từ vai tới đúng chỗ đối thủ đứng, cong và dày tuỳ ý, màu lấy theo thân (Shiny xanh lam hơn). Con khác có dây leo thì dùng lại hai hàm này.
+**Dây leo vẽ bằng nét, không cắt từ sheet.** Dây trên sheet dài cố định. `pbSvVineLine` và `pbSvDrawVine` (patch 113) vẽ dây từ vai tới đúng chỗ đối thủ đứng, cong và dày tuỳ ý, màu lấy theo thân (Shiny xanh lam hơn).
+
+**Con khác dùng lại Vine Whip của Snivy.** Servine, Serperior, dòng Bulbasaur (cả Mega Venusaur) và Chikorita đã dùng. Thêm một con thì thêm một dòng vào `PB_SV_VINES` (dây mọc từ chỗ nào trên thân, màu gì, tính bằng px của sprite) và một dòng `PB_OWN_LOOKS`, rồi quay đủ tám hướng. Con không có tư thế của sheet thì đứng Charge rồi Shoot. Vine Whip gốc còn có cú chống dây nhảy qua đòn bắn xa của đối thủ (`runVault`): bản riêng phải gọi lại nó bằng `plain()`, nếu không là mất; `tests/patches/shared-vines.test.js` thử cả cú này.
+
+**Leaf Storm bắn từ đuôi.** Servine và Serperior quay lưng lại, đuôi hướng về đối thủ như Snivy. Chỗ lá đuôi của từng hướng ghi trong `PB_SV_STORM_TAILS`.
+
+**Giữ hình 2D ở 2.5D.** Vine Whip của mọi loài và Leaf Storm có bản riêng thì khung 2.5D hiện đúng hình 2D, không dùng hiệu ứng 3D cũ (`keep` trong `famB.js`, `flatIfOwn` trong `famE.js`). Chiêu khác có bản riêng mà hiệu ứng 2.5D cũ trông lệch thì bọc bằng `flatIfOwn`.
 
 **Lá nhỏ thì dùng lá vẽ sẵn của engine.** Bốn chiếc lá cong trên sheet thu nhỏ lại trông như nút thắt. Lá sáng của anime vẽ bằng `pbMcDrawSliver` với màu `PB_MC_LEAF` (patch 106).
 

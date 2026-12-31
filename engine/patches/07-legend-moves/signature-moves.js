@@ -96,15 +96,17 @@ function pbLmOrbAtMouth(f, facing, r, raised = true) {
 }
 
 /** A line of text over a fighter, as the engine shows a stat change. */
-function pbLmSay(b, f, text, color) {
+function pbLmSay(b, f, text, color, lower = 0) {
   const at = pbLmBody(f);
-  b.text(at.x, at.y - 30, text, { kind: 'status', color, life: 50 });
+  b.text(at.x, at.y - 30 + lower, text, { kind: 'status', color, life: 50 });
 }
 
 /** Changes a stat by `by` stages and says so ("SPEED FELL!"), unless it could not change any more. */
 function pbLmStage(b, f, stat, by, label) {
   const before = f.stages?.[stat] || 0, after = b.changeStage(f, stat, by);
-  if (after !== before || !b.rk) pbLmSay(b, f, by > 0 ? `${label} ROSE${by > 2 ? ' DRASTICALLY' : by > 1 ? ' SHARPLY' : ''}!` : `${label}${by < -1 ? ' HARSHLY' : ''} FELL!`, by > 0 ? '#ffb070' : '#7aa8ff');
+  const isTurned = (after - before) * by < 0; // (by Contrary, which says so itself)
+  if (isTurned) by = -by;
+  if (after !== before || !b.rk) pbLmSay(b, f, by > 0 ? `${label} ROSE${by > 2 ? ' DRASTICALLY' : by > 1 ? ' SHARPLY' : ''}!` : `${label}${by < -1 ? ' HARSHLY' : ''} FELL!`, by > 0 ? '#ffb070' : '#7aa8ff', isTurned ? 20 : 0);
 }
 
 /** Heals a fighter by `amount`, as the engine's draining moves do. */

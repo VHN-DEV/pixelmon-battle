@@ -161,6 +161,35 @@ function pbSvDrawStorm(ctx, from, to, { near, far, size, t, alpha, gone = 0 }) {
   }
 }
 
+/**
+ * Those who throw the storm in a pose of their own, their back to the target as Snivy: the pose, its frames for Snivy's 2 to 5, and where the
+ * leaf of the tail is from its middle, in px, as it looks right, down right, down, ... `rises`: the frame of that pose in which it rears its
+ * head, for the one whose Sp. Atk the storm raises.
+ */
+const PB_SV_STORM_TAILS = {
+  '0496': { pose: 'Slice', frames: [4, 5, 6, 7], leaf: [[-13, 6], [-10, 0], [2, -16], [9, 0], [13, 6], [9, 8], [0, 10], [-9, 8]] }, // prettier-ignore
+  '0497': { pose: 'Shoot', frames: [6, 8, 9, 10], leaf: [[-18, -7], [-16, -19], [6, -23], [17, -19], [20, -6], [13, 6], [-4, 8], [-15, 6]], rises: 1 }, // prettier-ignore
+};
+/** Holds it in frame `n` (2 to 5) of throwing the storm the way `way` points. @returns where the leaf of its tail is */
+function pbSvThrowsStorm(f, n, way) {
+  const own = !f.sp?.anims?.TailSweep && PB_SV_STORM_TAILS[f.spec.dex.slice(0, 4)];
+  if (!own) return pbZrHold(f, 'TailSweep', n), f.pt('rh');
+  f.face(way + Math.PI);
+  f.ang = way; // (drawn from behind, but it looks at the target)
+  pbLsHold(f, own.pose, own.frames[n - 2]);
+  const { x, y } = f.pt('center'), [dx, dy] = own.leaf[(Math.round(way / (Math.PI / 4)) + 12) % 8]; // prettier-ignore
+  return { x: x + dx * f.scale, y: y + dy * f.scale };
+}
+
+/** Tick `i` of the `ticks` in which it gets its breath back. */
+function pbSvIsSpent(f, i, ticks) {
+  if (f.sp?.anims?.Ducks) return pbZrHold(f, 'Ducks', i < 4 || i > ticks - 5 ? 0 : 1);
+  const { pose, rises } = PB_SV_STORM_TAILS[f.spec.dex.slice(0, 4)] || {};
+  f.face(f.ang);
+  if (rises && i > 12 && i < 50) pbLsHold(f, pose, rises);
+  else pbTfRest(f);
+}
+
 function* pbSvLeafStorm(b, user, target, move, { beams }) {
   const GATHER = 40, FIRE = 50, FADE = 10, SPENT = 70, BLOWS = [8, 16, 24, 32, 40], size = pbSvSize(user), big = Math.max(0.8, user.bodyH / 24);
   const whirl = { on: 0 }, storm = { on: 0, gone: 0 };
@@ -208,8 +237,7 @@ function* pbSvLeafStorm(b, user, target, move, { beams }) {
     b.sfx('leaf', 0.35, user.x, 0.75);
     b.flash([200, 255, 170], 0.08, 3);
     for (let i = 0; i < FIRE; i++) {
-      pbZrHold(user, 'TailSweep', i < 3 ? 2 : BLOWS.some((tick) => i >= tick && i < tick + 4) ? 2 : 3);
-      from = user.pt('rh');
+      from = pbSvThrowsStorm(user, i < 3 || BLOWS.some((tick) => i >= tick && i < tick + 4) ? 2 : 3, i ? beam.ang : facing);
       const aim = pbLmCanHit(target) ? pbLmAngle(from, pbLmBody(target)) : beam.ang;
       Object.assign(beam, { x0: from.x, y0: from.y, ang: i ? beam.ang + Math.max(-0.04, Math.min(0.04, pbLmWrap(aim - beam.ang))) : aim, len: Math.min(beam.maxLen, beam.len + 24 * big) });
       if (pbLmCanHit(target)) beams.block(beam, target);
@@ -252,14 +280,14 @@ function* pbSvLeafStorm(b, user, target, move, { beams }) {
     if (!dealt && pbLmCanHit(target)) b.miss(target, move);
     beam.alive = false;
     for (let i = 0; i < FADE; i++) {
-      pbZrHold(user, 'TailSweep', i < 5 ? 4 : 5);
+      pbSvThrowsStorm(user, i < 5 ? 4 : 5, beam.ang);
       Object.assign(storm, { gone: pbLmEaseOut((i + 1) / FADE), on: 1 - i / (FADE * 1.6) });
       yield;
     }
     beam = null;
     // It is spent: it crouches and gets its breath back.
     for (let i = 0; i < SPENT; i++) {
-      pbZrHold(user, 'Ducks', i < 4 || i > SPENT - 5 ? 0 : 1);
+      pbSvIsSpent(user, i, SPENT);
       user.sy = 1 - 0.05 * (0.5 - 0.5 * Math.cos(i * 0.32));
       if (i === 16) {
         pbLmStage(b, user, 'spa', -2, 'SP. ATK');

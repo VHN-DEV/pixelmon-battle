@@ -37,13 +37,15 @@ function newMovesInPage() {
   return did;
 }
 
-// Runs inside the page (sent as source text): the user's Sp. Atk after the engine's Leaf Storm and after its own.
+// Runs inside the page (sent as source text): the user's Sp. Atk after the engine's Leaf Storm and after its own, and what is said of it.
 function leafStormInPage(key) {
   const id = window.poolOf(key).find(({ name }) => name === 'Leaf Storm').id;
   return [true, false].map((isOwn) => {
     const set = window.duel(key, id, { chance: true });
+    const said = [], { text } = set.b; // prettier-ignore
+    set.b.text = (x, y, words, ...rest) => (said.push(words), text.call(set.b, x, y, words, ...rest));
     window.play(set, isOwn ? set.moves[0] : window.engine.moveObj(id));
-    return set.user.stages.spa;
+    return [set.user.stages.spa, said.find((words) => words.startsWith('SP. ATK'))];
   });
 }
 
@@ -123,8 +125,12 @@ test("Snivy's looks of its moves", { timeout: 600000 }, async (t) => {
 
     await t.test('Leaf Storm takes two stages of Sp. Atk, and gives them to Serperior, whose ability is Contrary', async () => {
       const page = await duels('snivy', 'servine', 'serperior');
-      for (const [key, stage] of [['snivy', -2], ['servine', -2], ['serperior', 2]]) // prettier-ignore
-        assert.deepEqual(await page.evaluate(`(${leafStormInPage})("${key}")`), [stage, stage], key);
+      const told = { snivy: [-2, 'SP. ATK HARSHLY FELL!'], servine: [-2, 'SP. ATK HARSHLY FELL!'], serperior: [2, 'SP. ATK ROSE SHARPLY!'] };
+      for (const key in told) {
+        const [own, [engineStage]] = await page.evaluate(`(${leafStormInPage})("${key}")`);
+        assert.deepEqual(own, told[key], key);
+        assert.equal(engineStage, own[0], key); // (its words differ: of Serperior the engine says only that Contrary is at work)
+      }
     });
   } finally {
     server.stop();

@@ -13,36 +13,41 @@ function pbSvVineLine(from, tip, out, back) {
     return { x: w[0] * from.x + w[1] * a.x + w[2] * c.x + w[3] * tip.x, y: w[0] * from.y + w[1] * a.y + w[2] * c.y + w[3] * tip.y };
   });
 }
-/** Draws such a line `wide` across, thinner at its very end. */
-function pbSvDrawVine(ctx, line, wide, { edge, dark, light }) {
-  const last = line.length - 1;
-  for (const [colour, more, up] of [[edge, 2, 0], [dark, 0, 0], [light, -wide * 0.65, -wide * 0.22]]) {
+/** Draws such a line as a vine of fighter `f`, as thick as fits its size and thinner at its very end; in finer pixels for a small one. */
+function pbSvDrawVine(ctx, line, f) {
+  const { edge, dark, light } = pbSvVineColours(f), wide = Math.max(1.5, 2.2 * f.scale), px = f.scale < 0.8 ? 0.5 : 1, last = line.length - 1; // prettier-ignore
+  const snap = (v) => Math.round(v / px) * px;
+  for (const [colour, more, up] of [[edge, 2 * px, 0], [dark, 0, 0], [light, -wide * 0.65, -wide * 0.22]]) {
     ctx.fillStyle = pbLmRgba(colour, 1);
     line.forEach(({ x, y }, i) => {
-      const size = Math.max(1, Math.round(wide * Math.min(1, 0.45 + (last - i) / 7) + more));
-      ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2 + up), size, size);
+      const size = Math.max(px, snap(wide * Math.min(1, 0.45 + (last - i) / 7) + more));
+      ctx.fillRect(snap(x - size / 2), snap(y - size / 2 + up), size, size);
     });
   }
 }
 
-/** A point `far` along a vine curled up over its head, ready to lash: how it leaves its shoulder, where it ends, how it comes there. */
+const pbSvBetween = (a, c, u) => ({ x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) });
+/** A vine curled up over its head, ready to lash: how it leaves its shoulder, where it ends, how it comes there. */
 const pbSvCurl = (f, n, on, t) => {
-  const k = f.scale * on, side = pbSvSide(f), sway = 1.5 * Math.sin(t * 0.35 + n * 2);
+  const k = f.scale * on, side = pbSvSide(f), sway = 1.5 * Math.sin(t * 0.35 + n * 2), way = n ? 1 : -1; // prettier-ignore
+  // Seen from the side both lean the way it looks, from the front and from behind one to each side.
+  const u = Math.min(1, Math.abs(Math.cos(f.ang)) * 2), lies = (sideways, front) => pbSvBetween(front, sideways, u); // prettier-ignore
   return {
-    out: { x: -side * (9 - 13 * n) * k, y: -(24 - 5 * n) * k },
-    tip: { x: side * (10 + 9 * n + sway) * k, y: -(17 - 5 * n + sway) * k },
-    back: { x: side * (3 + 4 * n) * k, y: -13 * k },
+    out: lies({ x: -side * (9 - 13 * n) * k, y: -(24 - 5 * n) * k }, { x: way * k, y: -25 * k }),
+    tip: lies({ x: side * (10 + 9 * n + sway) * k, y: -(17 - 5 * n + sway) * k }, { x: way * (14 + sway) * k, y: -(17 + sway) * k }),
+    back: lies({ x: side * (3 + 4 * n) * k, y: -13 * k }, { x: way * 2 * k, y: -13 * k }),
   };
 };
-const pbSvBetween = (a, c, u) => ({ x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) });
+/** Where vine `n` leaves its body: PB_SV_VINES. */
 const pbSvShoulder = (f, n) => {
-  const { x, y } = f.pt('center');
-  return { x: x + pbSvSide(f) * (n ? 2 : -2) * f.scale, y: y - 3 * f.scale };
+  const { toHead = 0, back = 0, up = 0, apart } = pbSvVinesFrom(f), { x, y } = pbSvBetween(f.pt('center'), f.pt('head'), toHead); // prettier-ignore
+  const [cos, sin] = [Math.cos(f.ang), Math.sin(f.ang)], off = pbLmLerp(...apart, Math.abs(sin)) * (n ? 1 : -1) * pbSvSide(f); // prettier-ignore
+  return { x: x + (off - back * cos) * f.scale, y: y - (up + back * 0.6 * sin) * f.scale };
 };
 
 /**
  * Its two vines, drawn while `vines` lives: each {on: how far it has grown, u: how far it has come from over its head to `to`, bow: how
- * high it swings there}. What a lash leaves in the air is the way its end has come in the last ticks.
+ * low it swings there; up and down the screen it swings out to its own side instead}. What a lash leaves in the air is the way its end has come in the last ticks.
  */
 function pbSvVinesOf(b, user, vines) {
   return b.visual({
@@ -50,24 +55,29 @@ function pbSvVinesOf(b, user, vines) {
     pbFlame: false,
     draw: (ctx, t) => {
       if (user.hidden) return;
-      const colours = pbSvVineColours(user), wide = Math.max(2, 2.6 * user.scale);
       vines.forEach((vine, n) => {
         if (vine.on <= 0.05) return (vine.ways = []);
         const from = pbSvShoulder(user, n), curl = pbSvCurl(user, n, vine.on, t), over = { x: from.x + curl.tip.x, y: from.y + curl.tip.y }, { u, to = over, bow = 0 } = vine;
-        const swing = bow * Math.sin(Math.PI * Math.min(1, u)) , tip = pbSvBetween(over, to, u), far = { x: to.x - from.x, y: to.y - from.y };
-        tip.y += swing;
-        const out = pbSvBetween(curl.out, { x: far.x * 0.35, y: far.y * 0.35 + bow * 0.5 }, u), back = pbSvBetween(curl.back, { x: -far.x * 0.3, y: -far.y * 0.3 + bow * 0.35 }, u);
+        const upright = Math.sin(user.ang) ** 2, bx = (n ? 0.6 : -0.6) * Math.abs(bow) * upright, by = bow * (1 - 0.8 * upright), swing = Math.sin(Math.PI * Math.min(1, u)); // prettier-ignore
+        const tip = pbSvBetween(over, to, u), far = { x: to.x - from.x, y: to.y - from.y };
+        Object.assign(tip, { x: tip.x + bx * swing, y: tip.y + by * swing });
+        const out = pbSvBetween(curl.out, { x: far.x * 0.35 + bx * 0.5, y: far.y * 0.35 + by * 0.5 }, u), back = pbSvBetween(curl.back, { x: -far.x * 0.3 + bx * 0.35, y: -far.y * 0.3 + by * 0.35 }, u);
         const line = pbSvVineLine(from, tip, out, back);
         if (vine.ways.at(-1)?.t !== t) vine.ways.push({ t, line });
         vine.ways = vine.ways.filter((way) => t - way.t < 4);
         if (vine.isFast) {
           ctx.fillStyle = 'rgba(226,255,190,0.4)';
           ctx.beginPath();
-          for (const way of vine.ways) ctx.lineTo(way.line.at(-1).x, way.line.at(-1).y);
-          for (const way of [...vine.ways].reverse()) ctx.lineTo(way.line[Math.floor(way.line.length * 0.72)].x, way.line[Math.floor(way.line.length * 0.72)].y);
+          // (a crescent: it ends in a point where its end was first)
+          const at = (part) => vine.ways.map(({ line }, i) => line[Math.floor((line.length - 1) * (1 - (part * i) / Math.max(1, vine.ways.length - 1)))]);
+          for (const edge of [at(0), at(0.3).reverse()])
+            edge.forEach((p, i) => {
+              const q = pbSvBetween(p, edge[i + 1] || p, 0.5);
+              ctx.quadraticCurveTo(p.x, p.y, q.x, q.y);
+            });
           ctx.fill();
         }
-        pbSvDrawVine(ctx, line, wide, colours);
+        pbSvDrawVine(ctx, line, user);
       });
     },
   });
@@ -83,7 +93,24 @@ function pbSvCracks(b, at, k, isLast) {
   pbLmSparks(b, at, PB_DC_STOPS.leaf, isLast ? 10 : 6);
 }
 
-function* pbSvVineWhip(b, user, target, move) {
+/** Holds it in frame `n` of the pose its vines grow and lash in; without the sheet's it stands by as they draw back. */
+const pbSvVinePose = (f, n) => (n > 7 && !f.sp?.anims?.CrossesArms ? pbTfRest(f) : pbZrHold(f, 'CrossesArms', n));
+
+/** Draws the engine's vines `vines` ({side, tip, ctl, a}) as those of these looks, for one that has them (edits.js), leaning as it leans. */
+function pbSvDrawsVault(ctx, user, vines) {
+  if (!PB_OWN_LOOKS[(user.spec.dex || '').split('-')[0]]?.['Vine Whip']) return false;
+  vines.forEach(({ tip, ctl, a }, n) => {
+    if (a <= 0.05 || !tip) return;
+    const at = pbSvShoulder(user, n), feet = user.y - user.z, cos = Math.cos(user.tilt), sin = Math.sin(user.tilt); // prettier-ignore
+    const from = { x: user.x + (at.x - user.x) * cos - (at.y - feet) * sin, y: feet + (at.x - user.x) * sin + (at.y - feet) * cos }, bend = ctl || from;
+    pbSvDrawVine(ctx, pbSvVineLine(from, tip, { x: (bend.x - from.x) * 0.67, y: (bend.y - from.y) * 0.67 }, { x: (bend.x - tip.x) * 0.67, y: (bend.y - tip.y) * 0.67 }), user);
+  });
+  return true;
+}
+
+function* pbSvVineWhip(b, user, target, move, { plain, vaults }) {
+  // While the foe is in the middle of a shot most vault over it on their vines and strike from above: the engine's playing.
+  if (move.runVault && vaults(b, user, target)) return yield* plain();
   const GATHER = 14, OUT = 7, BACK = 5, END = 14, k = user.scale;
   const vines = [0, 1].map(() => ({ on: 0, u: 0, ways: [] })), visual = pbSvVinesOf(b, user, vines);
   let facing = pbLmAngle(user, target), dealt = 0;
@@ -93,7 +120,7 @@ function* pbSvVineWhip(b, user, target, move) {
     b.sfx('ab42ma_vw_out', 0.7, user.x);
     for (let i = 0; i < GATHER; i++) {
       turns();
-      pbZrHold(user, 'CrossesArms', Math.min(4, Math.floor(i / 3)));
+      pbSvVinePose(user, Math.min(4, Math.floor(i / 3)));
       for (const vine of vines) vine.on = pbLmChargeGrowth(i, GATHER - 2);
       yield;
     }
@@ -105,7 +132,7 @@ function* pbSvVineWhip(b, user, target, move) {
       b.sfx('ab42ma_vw_swish', 0.8, user.x, 1 + 0.1 * n);
       for (let i = 0; i < OUT; i++) {
         turns();
-        pbZrHold(user, 'CrossesArms', i < 2 ? 5 + n : 7);
+        pbSvVinePose(user, i < 2 ? 5 + n : 7);
         const to = pbLmCanHit(target) ? pbLmBody(target) : vine.to || { x: user.x + Math.cos(facing) * 80, y: user.y - 14 * k + Math.sin(facing) * 80 };
         vine.to = { x: to.x - Math.cos(facing) * target.radius * 0.3, y: to.y + (n ? 3 : -3) * k };
         vine.u = ((i + 1) / OUT) ** 1.7;
@@ -127,7 +154,7 @@ function* pbSvVineWhip(b, user, target, move) {
     }
     if (!dealt) b.miss(target, move);
     for (let i = 0; i < END; i++) {
-      pbZrHold(user, 'CrossesArms', i < 5 ? 8 : 9);
+      pbSvVinePose(user, i < 5 ? 8 : 9);
       for (const vine of vines) vine.on = 1 - (i + 1) / END;
       yield;
     }

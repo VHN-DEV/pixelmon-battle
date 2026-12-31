@@ -23,6 +23,9 @@
 //     its other moves, acted out in the sheet's poses.
 //
 // Between its moves it fights up close in the sheet's poses too (basic-attacks.js).
+//
+// Others share two of these looks, in poses of their own sheets: Servine and Serperior Vine Whip and Leaf Storm, Bulbasaur, Ivysaur, Venusaur
+// (Mega too) and Chikorita Vine Whip. Where the vines leave each body is in PB_SV_VINES, the leaf of the tail in PB_SV_STORM_TAILS.
 
 /** The sheet's effects. */
 const PB_SV_FX = pbFxAtlas('snivy-smash');
@@ -41,8 +44,28 @@ const pbSvTail = (f) => {
   return { x: x - pbSvSide(f) * 13 * f.scale, y: y + 2 * f.scale };
 };
 
-/** Its vines, the outline first: as green as its body (its shiny's are bluer). */
-const pbSvVineColours = (f) => (f.rkShiny ? { isThin: true, edge: [20, 62, 54], dark: [71, 151, 119], light: [150, 232, 196] } : { isThin: true, edge: [22, 66, 30], dark: [84, 172, 66], light: [176, 226, 124] });
+const PB_SV_GREEN = { edge: [22, 66, 30], dark: [84, 172, 66], light: [176, 226, 124] };
+const PB_SV_DEEP = { edge: [14, 48, 34], dark: [50, 136, 78], light: [136, 212, 130] };
+const PB_SV_TEAL = { edge: [20, 62, 54], dark: [71, 151, 119], light: [150, 232, 196] };
+/**
+ * Where the two vines of those with these looks leave the body, in px of its sprite: `toHead` of the way from its middle to its head, `back`
+ * behind that and `up` from it, and `apart` on both sides of it, seen from the side and from the front. Their colours are the anime's.
+ */
+const PB_SV_VINES = {
+  '0495': { up: 3, apart: [2, 2], colours: PB_SV_GREEN, shiny: PB_SV_TEAL }, // out of its shoulders
+  '0496': { toHead: 0.5, back: 1, apart: [2, 4], colours: PB_SV_GREEN, shiny: PB_SV_TEAL }, // from under its collar
+  '0497': { toHead: 0.55, back: 3, apart: [2.5, 6], colours: PB_SV_DEEP, shiny: PB_SV_TEAL },
+  '0001': { back: 4, up: 4.5, apart: [4, 5.5], colours: PB_SV_DEEP }, // from both sides of the bulb
+  '0002': { back: 2, up: 3, apart: [5, 7], colours: PB_SV_GREEN },
+  '0003': { apart: [7, 9], colours: PB_SV_DEEP }, // from beneath the flower
+  '0152': { toHead: 0.3, up: -1, apart: [2.5, 6], colours: PB_SV_GREEN }, // from the buds round its neck
+};
+const pbSvVinesFrom = (f) => PB_SV_VINES[f.spec.dex.slice(0, 4)];
+/** Its vines, the outline first. */
+const pbSvVineColours = (f) => {
+  const { colours, shiny = colours } = pbSvVinesFrom(f);
+  return { isThin: true, ...(f.rkShiny ? shiny : colours) };
+};
 
 /** Leaves of light carried round `at` and up, before what stands there or behind it (`isBehind`): `tall` high, `wide` out at the top, `long` each. */
 function pbSvDrawLeaves(ctx, at, { tall, wide, long, count, on }, t, isBehind) {
@@ -74,7 +97,8 @@ function pbSvLeaves(b, at, count, size, { way = null, far = 44, life = 32 } = {}
 }
 
 /** The poses new to a Pokémon without the sheet's (Servine has Leaf Tornado too). */
-Object.assign(PB_MT_STAND_INS, { WhirlsTail: ['Rotate', 'Charge'], LeapsTurn: ['Shoot', 'Idle'] });
+Object.assign(PB_MT_STAND_INS, { WhirlsTail: ['Rotate', 'Charge'], LeapsTurn: ['Shoot', 'Idle'], CrossesArms: ['Charge', 'Shoot'], TwirlsUp: ['Twirl', 'Rotate'], Pirouettes: ['Twirl', 'Rotate'] });
+Object.assign(PB_MT_BLOWS, { CrossesArms: 5 });
 
 /** Snivy's looks of moves, by the moves' names. */
 const PB_SV_LOOKS = {
@@ -89,3 +113,6 @@ const PB_SV_LOOKS = {
   Protect: (b, user, target, move, helpers) => pbIvProtect(b, user, target, move, helpers, 'GuardCoil'),
 };
 PB_OWN_LOOKS['0495'] = PB_SV_LOOKS;
+// Its evolutions share two of them, and the others whom the anime shows lashing with two such vines the first.
+PB_OWN_LOOKS['0496'] = PB_OWN_LOOKS['0497'] = { 'Vine Whip': pbSvVineWhip, 'Leaf Storm': pbSvLeafStorm };
+for (const dex of ['0001', '0002', '0003', '0003m3', '0152']) PB_OWN_LOOKS[dex] = { 'Vine Whip': pbSvVineWhip };
