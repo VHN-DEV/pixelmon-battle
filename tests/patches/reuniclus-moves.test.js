@@ -1,6 +1,6 @@
 // Reuniclus's looks of its moves (engine patch 117-reuniclus-moves) in the engine, in headless Chrome: they hit as hard and do the same as the
 // engine's; all but the two it does asleep are played in its sheet's poses; all of them end and leave it as it was, also when they are broken
-// off midway; Strength slams a foe it can lift on either side of it, and strikes one too large.
+// off midway; Strength slams a foe it can lift on either side of it, and strikes one too large. Solosis and Duosion share two of them.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -97,6 +97,27 @@ test("Reuniclus's looks of its moves", { timeout: 600000 }, async (t) => {
       assert.deepEqual(light.left, [0, 0]);
       assert.deepEqual(great.blows, [1]);
       assert.ok(great.poses.includes('TwinFists') && !great.poses.includes('SlamsRound'), `${great.poses}`);
+    });
+
+    await t.test('Solosis and Duosion share two of them, in anims of their own', async () => {
+      const page = await chrome.newPage(), names = ['Shadow Ball', 'Psybeam'], forms = ['solosis', 'duosion'];
+      await page.goto(`${server.url}/manifest.json`);
+      await page.evaluate(`(${setUpDuels})(${JSON.stringify(forms)}, ["slowbro"])`);
+      const played = await page.evaluate(`(${playAll})(${JSON.stringify(forms)}, ${JSON.stringify(forms)}, ${JSON.stringify(names)})`);
+      for (const form of forms) {
+        assert.deepEqual(played[form].missing, [], form);
+        for (const [name, { ended, own, state, left, poses, now, told }] of Object.entries(played[form].moves)) {
+          assert.ok(ended && own && poses.includes('Charge') && poses.includes('Shoot'), `${form}: ${name}: ${poses}`);
+          for (const after of [state, ...left]) assert.deepEqual(after, CLEAN, `${form}: ${name}`);
+          assert.deepEqual(told, now, `${form}: the pool tells what ${name} is`);
+        }
+        for (const [name, throws] of Object.entries(await page.evaluate(`(${compareLooks})("${form}", ${JSON.stringify(names)})`)))
+          for (const [{ damage, ...effects }, { damage: ownDamage, ...ownEffects }] of throws) {
+            assert.ok(Math.abs(damage - ownDamage) <= Math.max(4, damage * 0.03), `${form}: ${name}: ${ownDamage} of ${damage}`);
+            assert.deepEqual(ownEffects, effects, `${form}: ${name} does what the engine's does`);
+          }
+      }
+      assert.deepEqual(page.pageErrors, []);
     });
   } finally {
     server.stop();

@@ -21,6 +21,8 @@
 //     its other moves, acted out in the sheet's poses.
 //
 // Between its moves it fights up close in the sheet's poses too, and throws a foe it catches (basic-attacks.js).
+//
+// Solosis and Duosion have its Shadow Ball and its Psybeam, in the anims of their own sheets (PB_MT_STAND_INS, patch 54).
 
 /** The sheet's effects. */
 const PB_RC_FX = pbFxAtlas('reuniclus-smash');
@@ -28,6 +30,10 @@ const { visual: pbRcVisual, burst: pbRcBurst } = pbFxDrawnWith(PB_RC_FX);
 
 /** Battle units a pixel of them: as large as the engine's own effects would be from one its size (patch 39). */
 const pbRcSize = (f) => pbEffectScale(f.spec, {});
+
+// What Solosis and Duosion play instead of the sheet's poses, and the frame these let go on.
+Object.assign(PB_MT_STAND_INS, { HoldsOrb: ['Charge', 'Shoot'], TwinFists: ['Shoot', 'Attack'], Focuses: ['Charge', 'Shoot'], OpensMind: ['Shoot', 'Attack'] }); // prettier-ignore
+Object.assign(PB_MT_BLOWS, { TwinFists: 4, OpensMind: 0 });
 
 /** Its two fists: the sheet's poses mark them, the one it strikes with first. */
 const pbRcFists = (f) => [f.pt('rh'), f.pt('lh')];
@@ -55,3 +61,4 @@ const PB_RC_LOOKS = {
   'Fire Punch': pbRcFirePunch,
 };
 PB_OWN_LOOKS['0579'] = PB_RC_LOOKS;
+PB_OWN_LOOKS['0577'] = PB_OWN_LOOKS['0578'] = { 'Shadow Ball': pbRcSmallShadowBall, Psybeam: pbRcPsybeam };

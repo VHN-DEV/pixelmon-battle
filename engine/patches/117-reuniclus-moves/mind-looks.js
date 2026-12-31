@@ -12,7 +12,8 @@ const pbRcBefore = (user, radius) => (state) => pbLmOrbAtMouth(user, state.facin
 /** Both fists thrust out, and drawn in again. */
 const pbRcThrusts = (user, i) => pbMtHold(user, 'TwinFists', i < 12 ? 4 + Math.min(2, Math.floor(i / 3)) : 7);
 
-function* pbRcShadowBall(b, user, target, move, { glow }) {
+/** @param {number} [lowers]  how often it lowers the target's Sp. Def */
+function* pbRcShadowBall(b, user, target, move, { glow }, lowers = 0) {
   const k = pbRcSize(user),
     radius = 11 * k;
   let flown = 0;
@@ -47,9 +48,14 @@ function* pbRcShadowBall(b, user, target, move, { glow }) {
       pbLmBurst(b, target, { stops: PB_CH_STOPS.ghost, count: 26, ring: 54, flash: [96, 44, 170] });
       for (const [ring, life] of [[1.1, 14], [1.7, 20]]) b.fx.add({ x: at.x, y: at.y, life, size: 6, size1: ring * wide, stops: PB_CH_STOPS.ghost, shape: 'ring', width: 3 });
       b.sfx('ghost', 0.9, at.x, 0.7);
+      if (lowers && target.hp > 0 && b.rng.chance(lowers)) pbLmStage(b, target, 'spd', -1, 'SP. DEF');
     },
   }); // prettier-ignore
   pbTfRest(user);
+}
+/** Solosis's and Duosion's: the engine gives them the Shadow Ball of Meowstic, which lowers Sp. Def one time in five. */
+function* pbRcSmallShadowBall(b, user, target, move, helpers) {
+  yield* pbRcShadowBall(b, user, target, move, helpers, 0.2);
 }
 
 /* --------------------------------------------------------------------------------------------------------------- Psybeam */
@@ -351,5 +357,4 @@ function* pbRcReflect(b, user, target, move, helpers) {
 }
 
 // (what the 2.5D view draws of these itself is something else: another ball, a storm over the target, no pane)
-for (const look of [pbRcShadowBall, pbRcFocusBlast, pbRcPsybeam, pbRcThunder, pbRcFutureSight, pbRcLightScreen, pbRcReflect])
-  look.drawnFlat = true;
+for (const look of [pbRcShadowBall, pbRcSmallShadowBall, pbRcFocusBlast, pbRcPsybeam, pbRcThunder, pbRcFutureSight, pbRcLightScreen, pbRcReflect]) look.drawnFlat = true; // prettier-ignore
