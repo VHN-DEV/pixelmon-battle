@@ -18,7 +18,7 @@ import { makeHookRun } from '/adventure/hookrun.js'; // the area hooks (docs/adv
 import * as HOOKS from '/adventure/hooks.js';
 import { undone as threadUndone, unfinishedMaps } from '/adventure/secrets.js'; // the quiet signs (the post-game plan, part 3)
 import { CAPS, capMaps } from '/adventure/cap.js'; // (the members playtest: open up to Gym 3)
-import { STARTER_LINES, PARTY_MAX, addEarlyMoves, movesAt, relearnable } from '/adventure/data.js';
+import { STARTER_LINES, PARTY_MAX, addEarlyMoves, levelOf, movesAt, relearnable, xpForLevel } from '/adventure/data.js';
 import { advPoolFix } from '/adventure/legalfix.js'; // the adventure's legal moves (the server's own pools: see rosterP)
 import { tierOf, TIER_NAME } from '/adventure/rematch.js'; // every trainer, four rematch tiers (the post-game plan's r_rematch)
 import '/adventure/uiskin.js'; // (the one panel frame, the lime ring, the gold titles)
@@ -1048,8 +1048,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         );
       return;
     }
-    const steps = Math.max(0, (save.steps || 0) - boarded.steps),
-      estimatedLevel = boarded.mon.level + (steps > 0 ? 1 : 0);
+    const steps = Math.max(0, (save.steps || 0) - boarded.steps);
     await sayP(
       [
         `Ah, it's you! Your ${monName(boarded.mon)} is doing well.`,
@@ -1057,8 +1056,29 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       ],
       who,
     );
-    if (!(await yesNo(`Take back your ${monName(boarded.mon)}? It costs ₽${fees.base} plus ₽${fees.perLevel} for each level it gained.`)))
-      return sayP(["It's in good hands."], who);
+    // (a full party or too little money, told before the question: after a yes nothing seemed to happen. The fee is the server's sum:
+    //  advDaycare in adventure-offline.js)
+    if (save.party.length >= PARTY_MAX)
+      return sayP(
+        [
+          `But you already have six Pokémon with you, so there is no room for ${monName(boarded.mon)}.`,
+          "Put one in a box at a Pokémon Center's PC, then come back. I'll keep raising yours until then!",
+        ],
+        who,
+      );
+    const levelCap = save.levelCap || 100,
+      xp = Math.min((boarded.mon.xp ?? xpForLevel(boarded.mon.level)) + steps * fees.xpPerStep, xpForLevel(levelCap)),
+      level = Math.max(boarded.mon.level, Math.min(levelCap, levelOf(xp))),
+      fee = fees.base + fees.perLevel * (level - boarded.mon.level);
+    if (save.money < fee)
+      return sayP(
+        [
+          `Taking it back costs ₽${fee}, and you only have ₽${save.money}.`,
+          "Come back when you have enough. I'll take good care of it until then!",
+        ],
+        who,
+      );
+    if (!(await yesNo(`Take back your ${monName(boarded.mon)}? It costs ₽${fee}.`))) return sayP(["It's in good hands."], who);
     sendMsg({ t: 'advDaycare', op: 'take' });
     await waitSave();
     const back = save.party.find((mon) => mon.id === boarded.mon.id);
@@ -1072,8 +1092,6 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         who,
       );
     }
-    // (estimatedLevel is worked out but never shown)
-    void estimatedLevel;
   }
 
   const playTheme = () => {
@@ -2012,16 +2030,31 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     FIELD_TYPE = { surf: 'water', dive: 'water', fly: 'flying' };
   // has the badge of the gym with this number in the gyms' order
   const hasBadge = (order) => (save?.badges || []).some((id) => (world.GYMS?.[id]?.order || 0) === order);
-  const canField = (fieldMove) => {
+  // (itemAndBadgeOnly: whether or not a Pokémon of the right type is along)
+  const canField = (fieldMove, itemAndBadgeOnly) => {
     if (!save) return false;
     if (save.flags['field:' + fieldMove]) return true;
     if (!Object.keys(save.bag || {}).some((itemId) => world.ITEMS?.[itemId]?.field === fieldMove || FIELD_ITEM[fieldMove] === itemId))
       return false;
     if (FIELD_BADGE[fieldMove] && !hasBadge(FIELD_BADGE[fieldMove])) return false;
-    if (FIELD_TYPE[fieldMove] && !save.party.some((mon) => mon.hp > 0 && roster?.[mon.key]?.types?.includes(FIELD_TYPE[fieldMove])))
+    if (
+      FIELD_TYPE[fieldMove] &&
+      !itemAndBadgeOnly &&
+      !save.party.some((mon) => mon.hp > 0 && roster?.[mon.key]?.types?.includes(FIELD_TYPE[fieldMove]))
+    )
       return false;
     return true;
   };
+  // A Nuzlocke with no Flying-type left, in the party, the boxes or the Day-Care, and every area's one encounter spent, could never leave
+  // Mistral Heights: the Cloudway's edge, and the spire's jump after it, then let the player over on the small cloud the sky route draws for
+  // one without a Flying-type. The Sky Saddle and its badge are still needed, and flying to towns stays shut.
+  const isLentCloud = () =>
+    !!save?.nz &&
+    save.mode === 'nuzlocke' &&
+    canField('fly', true) &&
+    ![...save.party, ...(save.box || []), ...(save.daycare ? [save.daycare.mon] : [])].some((mon) =>
+      roster?.[mon.key]?.types?.includes('flying'),
+    );
   const isLockedDoor = (x, y) =>
     (map.objects || []).some(
       (mapObject) => mapObject.door != null && x === mapObject.x + mapObject.door && y === mapObject.y + mapObject.h - 1,
@@ -2503,7 +2536,8 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         return;
       } // (the road out of town: not without a Pokémon)
       // an edge that needs something: a field move (the Sky Saddle off Mistral's cliff) or badges (the Victory Road gate)
-      const isLacking = (link.needs && !canField(link.needs)) || (link.badges && (save.badges?.length || 0) < link.badges);
+      const onLentCloud = link.needs === 'fly' && !canField('fly') && isLentCloud(),
+        isLacking = (link.needs && !canField(link.needs) && !onLentCloud) || (link.badges && (save.badges?.length || 0) < link.badges);
       if (isLacking) {
         if (player.told !== edge) {
           player.told = edge;
@@ -2525,6 +2559,18 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
         }
         return;
       } // (the playtest's cap)
+      if (onLentCloud) {
+        busy = { kind: 'wait' };
+        sayP([
+          'No Flying-type travels with you any more...',
+          "The Sky Saddle stirs in the wind. A small cloud drifts up to the cliff's edge and waits.",
+          '{player} climbed onto the cloud!',
+        ]).then(() => {
+          busy = null;
+          goEdge(edge, link);
+        });
+        return;
+      }
       return goEdge(edge, link);
     }
     const fromX = player.x,
@@ -2620,7 +2666,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       const warp = map.warpAt(tile[0], tile[1]);
       if (
         warp &&
-        ((warp.needs && !canField(warp.needs)) ||
+        ((warp.needs && !canField(warp.needs) && !(warp.needs === 'fly' && isLentCloud())) ||
           (warp.badges && (save.badges?.length || 0) < warp.badges) ||
           beatenShut(warp) ||
           (warp.flag && !save.flags?.[warp.flag]))
@@ -7987,6 +8033,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
     goalLine.hidden = !goalText || !hintsOn() || (map?.indoor && !map.id.startsWith('lab'));
     // a Nuzlocke run's badge on the HUD (docs/adventure/NUZLOCKE.md)
     const nzBadge = $('advNz'); // (in the top-right column, under the party chips: it used to sit on top of them)
+    if (!nzBadge) return; // (gone from the page once: partyBox stopped here at every save, before it had drawn the party)
     const areas = Object.values(save?.nz?.areas || {});
     nzBadge.hidden = !save?.nz;
     nzBadge.innerHTML = save?.nz
