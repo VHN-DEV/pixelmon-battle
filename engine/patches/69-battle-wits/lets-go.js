@@ -183,6 +183,7 @@ const PB_LETS_GO = {
   'pbLugiaMoves:Brine': 35,
   'pbLugiaMoves:Tera Blast': 41,
   'pbMeowscaradaMoves:Tera Blast': 47,
+  'pbShadowLugiaMoves:Shadow Blast': 63,
   'pelipperNM:Hydro Pump': 37,
   'pheromosaJJ:Ice Beam': 0,
   'pikachuA:Electro Ball': 36,

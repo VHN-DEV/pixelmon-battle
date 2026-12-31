@@ -18,6 +18,24 @@ const ANIMS = ['Idle', 'Walk', 'Attack', 'Hop', 'Shoot', 'Swing', 'Charge'];
 /** Brings the sheet's large drawings of Lugia to the size of PMD Lugia: the gliding one is 97 px from tail to head, PMD's Hover 69. */
 const LARGE_SCALE = 0.7;
 
+/** The same for the Shadow Lugia sheet's: from the front the wings are 142 px from tip to tip, PMD's Hover 80. */
+const SKY_SCALE = 0.6;
+
+/** The eyes on the Shadow Lugia sheet, whose colours other parts have too: under keys of their own, to each look's. */
+const EYE_KEYS = { '16,16,16': '17,16,16', '233,241,245': '233,241,246', '168,200,216': '168,200,217', '21,175,199': '21,175,200' };
+const SKY_EYES = {
+  normal: [['17,16,16', [16, 16, 16]]],
+  shiny: [['17,16,16', [16, 16, 16]]],
+  shadow: [['17,16,16', [240, 132, 122]], ['233,241,246', [239, 46, 39]], ['168,200,217', [197, 27, 21]], ['21,175,200', [255, 167, 159]]],
+}; // prettier-ignore
+
+/** The colour of a pixel of that sheet, or nothing: the background, and the darting one's black blur mixed with it. */
+function skyColour(colour) {
+  const [r, g, b] = colour.split(',').map(Number), light = b / 255; // prettier-ignore
+  if (light > 0.12 && Math.abs(r - 145 * light) < 3 && Math.abs(g - 142 * light) < 3) return null;
+  return EYE_KEYS[colour] || colour;
+}
+
 /** The sheet's few body colours PMD Lugia lacks, to the nearest it has: the mouth, and the shades of the large flying poses. */
 const SAME_AS = {
   '144,64,0': '112,56,0',
@@ -51,4 +69,4 @@ function learnColours(look) {
   return colours;
 }
 
-module.exports = { LARGE_SCALE, learnColours };
+module.exports = { LARGE_SCALE, SKY_EYES, SKY_SCALE, learnColours, skyColour };

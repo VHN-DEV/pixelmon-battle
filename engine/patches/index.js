@@ -849,6 +849,12 @@ module.exports = [
     edits: require('./118-own-strength/edits'),
   },
   {
+    name: '119-shadow-lugia',
+    summary: "Shadow Lugia's own move, Shadow Blast (Pokemon XD): a cone of light with blades of darkness whirling round it; and both Lugias act out moves they share in the poses of XxAlexsmashxX's sheet, seen from the front.",
+    prelude: ['prelude.js', 'shadow-blast.js', 'acted-looks.js'].map((file) => fileOf('119-shadow-lugia', file)),
+    edits: require('./119-shadow-lugia/edits'),
+  },
+  {
     name: '120-salazzle-moves',
     summary: "Salazzle's and Salandit's own looks of moves they share with others, in the art of a Smash-style sheet: Toxic and Venoshock as Scolipede's (patch 102), Cross Poison in crescents of venom; and Venom Drench, which the engine lacked: a cloud that rains venom.",
     prelude: [fileOf('120-salazzle-moves', 'prelude.js')],

@@ -127,6 +127,9 @@ let SIZE = 3;
 const team = { mons: [], moves: {}, items: {}, shiny: {}, skin: {} };
 // what a team member fights as: its skin, if it wears one
 const worn = k => team.skin[k] || k;
+// The skins with a move of their own (Shadow Lugia's Shadow Blast), and whose moves a member picks from: such a skin's, else its Pokémon's
+const SKINS_WITH_MOVES = new Set(['lugiashadow']);
+const learner = k => (SKINS_WITH_MOVES.has(worn(k)) ? worn(k) : k);
 // The items that turn a Pokémon in battle, as in the anime: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), the
 // Dynamax Band (G-Max); Ash-Greninja's Battle Bond as one too. Whoever has one brings it by itself, all of them if it has several; in
 // battle a button turns the one out, once each. Only an item in its hand leaves it no stone, as in the games; the band is on its
@@ -367,13 +370,13 @@ const mapsFor = E => allMaps(E.ARENAS).filter(m => !m.field || (!wantsDepth() &&
 let editing = null, peeking = null, usage = {};
 /** Any moves a Pokémon can learn, as many as it brings, two of them attacks at least. @param {string} k @returns {string[]} move ids */
 function randomMoves(k) {
-  const { pool } = INFO[k], attacks = pick(pool.filter(m => moveCat(m) !== 'status'), 2);
+  const { pool } = INFO[learner(k)], attacks = pick(pool.filter(m => moveCat(m) !== 'status'), 2);
   return pick([...attacks, ...pick(pool.filter(m => !attacks.includes(m)), movesWanted(k) - attacks.length)], movesWanted(k)).map(m => m.id);
 }
 /** The moves it is known for in the anime: its most telling one and, where more than four are known, three of the others at random. */
 function knownMoves(k) {
-  const { animeMoves, defaults } = INFO[k];
-  return legalMoves(k, animeMoves ? [animeMoves[0], ...pick(animeMoves.slice(1), 3)] : defaults);   // (topped up to four: Magikarp knows two)
+  const { animeMoves, defaults } = INFO[learner(k)];
+  return legalMoves(learner(k), animeMoves ? [animeMoves[0], ...pick(animeMoves.slice(1), 3)] : defaults);   // (topped up to four: Magikarp knows two)
 }
 /** The moves a Pokémon comes with, yours or a bot's, as the switch "Chiêu ngẫu nhiên" has it. */
 const drawMoves = k => (set.randomMoves ? randomMoves : knownMoves)(k);
@@ -698,7 +701,7 @@ function detailSide(k, mine, tabs) {
 // order; a press on a move picks it or drops it. Searching, filtering and ordering draw the list again, not the dialog (the search
 // box keeps the keyboard)
 function drawMovesTab(k, body, mine) {
-  const p = INFO[k], mv = movesOf(k), want = movesWanted(k);
+  const p = INFO[learner(k)], mv = movesOf(k), want = movesWanted(k);
   if (mine) {
     const slots = el('div', 'mslots');
     for (let i = 0; i < want; i++) {
@@ -748,13 +751,13 @@ function drawMovesTab(k, body, mine) {
 
 // A move of the pool as the site shows it: its facts, and its Preview on a training dummy
 function moveCard(k, m, mine) {
-  const p = INFO[k], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
+  const p = INFO[learner(k)], mv = movesOf(k), want = movesWanted(k), on = mine && mv.includes(m.id), b = el('button', 'pmove' + (on ? ' on' : ''));
   b.style.setProperty('--tc', TC[m.type] || '#888');
   b.setAttribute('aria-pressed', String(on)); b.dataset.f = `move-${m.id}`;
   b.append(...moveFacts(m, engineLoaded?.isShot));
   const pv = el('span', 'pvbtn', '▶ Preview');
   pv.setAttribute('role', 'button'); pv.tabIndex = 0; pv.title = `Xem ${p.name} dùng ${m.name} lên dummy luyện tập`;
-  const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, k, m.id, m.name, m.cd); };
+  const go = e => { e.stopPropagation(); e.preventDefault(); preview(b, learner(k), m.id, m.name, m.cd); };
   pv.onclick = go; pv.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && go(e);
   b.append(pv);
   b.onclick = () => {
@@ -808,9 +811,16 @@ function drawArtTab(body, sub, opts) {
   };
   draw();
 }
-const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi`,
+/** Puts a skin on a member, or takes it off (null). One with a move of its own brings it, in place of the fourth; the others stay picked. */
+function wearSkin(k, skin) {
+  const moves = movesOf(k), before = learner(k);
+  if (skin) team.skin[k] = skin; else delete team.skin[k];
+  const now = learner(k);
+  if (now !== before) team.moves[k] = legalMoves(now, now === k ? moves : [...new Set([INFO[now].defaults[0], ...moves])].slice(0, movesWanted(k)));
+}
+const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${SKINS[k].filter(s => SKINS_WITH_MOVES.has(s)).map(s => `, riêng ${INFO[s].skin} có thêm ${moveName(INFO[s].defaults[0])}`).join('')}`,
   [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
-    pick: () => { s ? (team.skin[k] = s) : delete team.skin[k]; } })));
+    pick: () => wearSkin(k, s) })));
 const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
   FAM[BASE[k]].map(m => ({ key: m, art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })));
 

@@ -102,6 +102,8 @@ const MOVES = {
   psychUp: ['pbLugiaMoves:Psych Up', 'normal', 'status', 0, 600, 400, "Takes on the target's stat changes."],
   whirlwind: ['pbLugiaMoves:Whirlwind', 'normal', 'status', 0, 480, 200, 'Blows the target away: another of its team comes in.'],
   safeguard: ['pbLugiaMoves:Safeguard', 'normal', 'status', 0, 900, 400, 'A mystical veil keeps its side from status conditions and confusion for 12 s.'],
+  // Shadow Lugia's own (patch 119-shadow-lugia)
+  shadowBlast: ['pbShadowLugiaMoves:Shadow Blast', 'dark', 'phys', 80, 270, 300, 'A wicked blade of air, formed with a shadowy aura. High critical hit ratio.'],
   // Mewtwo's moves (patch 54-mewtwo-moves)
   psywave: ['pbMewtwoMoves:Psywave', 'psychic', 'spec', 0, 240, 190, "Sends a whirlwind of psychic power at the target. Takes 9 to 27% of the target's HP, by chance."],
   teleport: ['pbMewtwoMoves:Teleport', 'psychic', 'status', 0, 240, 400, 'Vanishes, out of reach of every attack, and comes back behind the target.'],
@@ -147,6 +149,7 @@ const GIVE = {
   mewtwo: ['psystrike', 'psywave', 'teleport', 'disable'], mewtwomegax: ['psywave', 'teleport', 'disable'], mewtwomegay: ['psystrike', 'psywave', 'teleport', 'disable'],
   lugia: ['aeroblast', 'teraBlast', 'brine', 'chillingWater', 'ominousWind', 'psychicNoise', 'gust', 'scaleShot', 'dive', 'punishment', 'secretPower',
     'bulldoze', 'skyDrop', 'telekinesis', 'psychUp', 'whirlwind', 'safeguard'],
+  lugiashadow: ['shadowBlast'],
   hooh: ['sacredFire'], entei: ['sacredFire'],
   latios: ['lusterPurge'], latiosmega: ['lusterPurge'],
   groudon: ['precipiceBlades'], groudonprimal: ['precipiceBlades'],

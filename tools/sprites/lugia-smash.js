@@ -2,7 +2,8 @@
 // XxAlexsmashxX's Smash-style sheet "Lugia - Sprite sheet - Credits desc" (deviantart.com/xxalexsmashxx; kept in docs/smash;
 // its credits point to the Pokémon Mystery Dungeon: Explorers of Time/Darkness sheet on The Spriters Resource). Lugia (0249) and
 // its Shadow skin (0249-0001) keep their PMD sheets for everything else; the engine adds these poses to them as it loads them
-// (engine patch 25-sheet-art). How to do the same for another Pokémon: docs/battle/nang-cap-pokemon.md.
+// (engine patch 25-sheet-art). Three poses more, seen from the front or darting, come from the same artist's "Shadow Lugia - Sprite sheet -
+// Credits desc" (engine patch 119-shadow-lugia), which draws both of them. How to do the same for another Pokémon: docs/battle/nang-cap-pokemon.md.
 //
 //   public/baked2/<dex>/<Pose>.png and its markers in public/baked2/<dex>.json, <dex>: 0249s and 0249-0001s
 //   public/baked2/shiny/0249s/<Pose>.png and public/baked2/shiny/0249s.json
@@ -17,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { ROOT, buildPose, cutPose, smashSheet, writeLooks } = require('./smash-poses');
-const { LARGE_SCALE, learnColours } = require('./lugia-smash-colours');
+const { LARGE_SCALE, SKY_EYES, SKY_SCALE, learnColours, skyColour } = require('./lugia-smash-colours');
 
 const PMD_DEX = '0249'; // the sheets the PMD rows come from
 /** What is written: the look (learnColours), the dex its sheets are kept under, whether as that dex's shiny. */
@@ -73,9 +74,15 @@ const GLIDE = {
   back: at(2592, [[2043, 2512, 112, 82], [2171, 2513, 114, 77], [2303, 2512, 112, 80], [2425, 2514, 109, 81], [2542, 2512, 114, 78], [2666, 2513, 112, 79]]),
 };
 const SPIRAL = at(2130, [[1608, 1997, 65, 132], [1690, 1995, 64, 132], [1761, 1997, 66, 132], [1843, 1997, 67, 133], [1916, 1995, 64, 134], [1985, 1997, 66, 133]]);
+// The Shadow Lugia sheet's (`sky`), out of the rows that draw Lugia itself: hovering, seen from the front, a whole wingbeat (without the frame at x 700, a stray mark on its wings); its wings
+// folded round it, crossed before its face, then flung open; and darting past.
+// They hang 10 px (6 as drawn) below the line they stand on in the sheet, as PMD Lugia's body does in the air: else it would leap up as it takes them.
+const FRONT_BEAT = at(831, [[46, 741, 142, 97], [197, 742, 118, 97], [325, 744, 104, 96], [438, 745, 114, 96], [560, 743, 132, 97], [856, 736, 160, 98], [1024, 737, 144, 98], [1179, 738, 130, 98], [1319, 739, 128, 98], [1455, 741, 138, 97]], { sky: true });
+const WINGS_BURST = at(964, [[44, 876, 160, 94], [213, 879, 69, 91], [292, 882, 61, 92], [362, 883, 60, 92], [428, 877, 158, 93], [594, 879, 140, 93], [744, 884, 118, 87], [870, 883, 118, 89], [997, 879, 152, 93]], { sky: true });
 /** Poses of a row of the sheet in another order, or some again. */
 const pick = (row, order) => (Array.isArray(row) ? order.map((i) => row[i]) : { ...row, boxes: order.map((i) => row.boxes[i]) });
 const pickBoth = ({ front, back }, order) => ({ front: pick(front, order), back: pick(back, order) });
+const DART = { front: at(813, [[1613, 764, 146, 49]], { left: true, sky: true }), back: pick(GLIDE.back, [0]) };
 
 // Each pose sheet the engine gets (buildPose in smash-poses.js; the basic attacks' hits are in patch 24). large: cut down to LARGE_SCALE,
 // PALE is the body's; fromAbove: seen from above; clean: the sparkles round the body are dropped (the moves draw their own).
@@ -106,11 +113,17 @@ const POSES = {
   FinalSmash: { ...FINAL_SMASH, ticks: [6, 8, 8, 8, 3, 3, 3], hit: 4, flying: true, large: true, clean: true },
   Spiral: { viewer: SPIRAL, ticks: [2, 2, 2, 2, 2, 2], large: true, fromAbove: true },
   Win: { viewer: WIN, ticks: [10, 12, 24, 30] },
+  // both Lugias' (patch 119-shadow-lugia)
+  FrontBeat: { viewer: FRONT_BEAT, ticks: [4, 3, 3, 3, 4, 4, 3, 3, 3, 3] },
+  WingsBurst: { viewer: WINGS_BURST, ticks: [6, 6, 10, 10, 2, 3, 5, 5, 8], hit: 5 },
+  DartFlight: { ...DART, ticks: [6], flying: true, large: true },
 };
 
 const img = smashSheet('lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllcj7b.png');
+const skyImg = smashSheet('shadow_lugia_sprite_sheet_credits_desc_by_xxalexsmashxx_dllck7e.png');
 const bodyColours = learnColours('normal'); // the colours of Lugia itself; any other is an effect's
 const isBody = (colour) => bodyColours.has(colour);
+const isAny = () => true; // (the sky poses are nothing but its body)
 
 /** The head's pixels: the front of the eye mask, or from behind and above the top of its half. */
 function head(px, w, h, { left, behind }) {
@@ -126,9 +139,29 @@ function head(px, w, h, { left, behind }) {
   return behind ? top : mask.filter(([x]) => x >= front - 6);
 }
 
+/** The mouth's pixels in a sky pose; in the darting one, the beak's. */
+const MOUTH = new Set(['129,68,101', '175,82,130', '91,49,71']);
+function skyHead(px, w, h, { left }) {
+  const body = [];
+  for (let i = 0; i < w * h; i++) if (px[i * 4 + 3]) body.push([i % w, Math.floor(i / w), px.subarray(i * 4, i * 4 + 3).join()]);
+  const front = Math.min(...body.map(([x]) => x));
+  return body.filter(([x, , colour]) => (left ? x <= front + 4 : MOUTH.has(colour)));
+}
+
+/** A front pose's box, wider and higher by what puts its mouth on the same spot of the grid it is made smaller by (5 px to 3): else
+ *  the face would come out a little different in every frame. */
+const GRID = 5, MOUTH_AT = [3, 1];
+function steady([x, y, w, h]) {
+  const colourAt = (i) => skyColour(skyImg.data.subarray(((y + Math.floor(i / w)) * skyImg.width + x + (i % w)) * 4).subarray(0, 3).join());
+  const mouth = Array.from({ length: w * h }, (_, i) => i).find((i) => MOUTH.has(colourAt(i)));
+  const pad = [mouth % w, Math.floor(mouth / w)].map((at, k) => (((MOUTH_AT[k] - at) % GRID) + GRID) % GRID);
+  return [x - pad[0], y - pad[1], w + pad[0], h + pad[1]];
+}
+
 /** The poses of a row of the sheet. */
 function poses(row, behind, { large, clean, fromAbove }) {
   const toColour = (colour) => (colour === BACKGROUND || GUST.has(colour) ? null : large && colour === PALE ? '248,248,248' : colour);
+  if (row.sky) return row.boxes.map((box) => cutPose({ img: skyImg, toColour: skyColour, isBody: isAny, head: skyHead }, row.left ? box : steady(box), { base: row.base, left: row.left, scale: SKY_SCALE }));
   const how = { base: row.base, left: row.left, behind: behind || (fromAbove && 'above'), clean, scale: large ? LARGE_SCALE : 1 };
   return (Array.isArray(row) ? row : row.boxes).map((box) => cutPose({ img, toColour, isBody, head }, box, how));
 }
@@ -141,5 +174,5 @@ function pmdSheet(anim) {
 
 const species = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/assets/sprites/anims.json'), 'utf8'))[PMD_DEX];
 const built = Object.entries(POSES).map(([name, spec]) => buildPose(name, spec, { poses, table: species.anims, pmdSheet, pmdMarkers: (anim) => PMD_MARKERS[anim] }));
-writeLooks(OUTPUTS.map(({ look, dex, shiny }) => ({ dex, shiny, built, colours: learnColours(look), species })));
+writeLooks(OUTPUTS.map(({ look, dex, shiny }) => ({ dex, shiny, built, colours: new Map([...learnColours(look), ...SKY_EYES[look]]), species })));
 console.log(built.map(({ name, w, h, durations }) => `${name} ${durations.length}x${w}x${h}`).join(', '));

@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp và Reuniclus (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus và Shadow Lugia (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -499,6 +499,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Solosis và Duosion dùng chung Shadow Ball và Psybeam của Reuniclus.** Chúng không có tư thế trên sheet, nên `PB_MT_STAND_INS` (patch 54) cho chúng dùng `Charge` và `Shoot` của chính mình. Shadow Ball của chúng trong engine là bản của Meowstic, giảm Sp. Def 20% số lần, bản của Reuniclus thì không: cùng tên chiêu nhưng phải so với đúng mã chiêu của từng con (test `compareLooks`).
 
 **Hàng của sheet Reuniclus không dùng.** Idle và Walk (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), dáng bám mép sàn, khung đang giữ đối thủ, quả cầu hồng và tấm kính hồng (Psychic của nó dùng viền xanh như anime, Light Screen và Reflect dùng tấm kính của Gardevoir), viên pha lê, tia sét xanh (tô lại vàng chanh cho Thunder và Thunder Punch), tranh lớn, khung ghi "failed", hình mẫu và bản đổi màu.
+
+**Sheet Shadow Lugia vẽ con thú nhìn thẳng từ phía trước, đang bay.** Sheet có hai hàng (vỗ cánh; khép cánh rồi bung ra), một dáng lao tới và một luồng sáng hình nón, vẽ cho cả Lugia thường. Khung nhìn trước không có 8 hướng, nên dùng một khung cho mọi hướng và chỉ dùng cho lúc gồng hay gọi gió, không dùng cho đòn đánh gần.
+
+**Căn các khung nhìn trước theo miệng.** Căn theo đỉnh mào thì sai, vì có khung cánh giơ cao hơn đầu. `steady` trong `lugia-smash.js` tìm miệng và đặt nó vào cùng một điểm ảnh của lưới, nhờ đó mặt giống hệt nhau ở mọi khung, đủ hai mắt đỏ. Sheet to hơn PMD nên thu 0,6 lần.
+
+**Shadow Blast bắn từ trên xuống.** Lugia bay lên tới khi đối thủ nằm dưới mỏ, nếu không thân nó che mất đối thủ đứng phía trên (`pbSlHeight`). Nón của sheet mở quá rộng và trắng kín, nên nón trong trận hẹp hơn, mép bị gió xé, nhạt dần về cuối để còn thấy đối thủ. Ai đứng trong phần trắng đều trúng.
+
+**Skin có chiêu riêng.** Shadow Lugia là skin của Lugia. Trang vốn lấy chiêu theo con gốc, nên chiêu của skin không tới tay người chơi. Thêm khoá của skin vào `SKINS_WITH_MOVES` trong `src/offline/js/main.js`, vào `tools/species/add-engine-moves.js` và `tools/species/anime-moves.js` (danh sách riêng, chiêu riêng đứng đầu).
 
 **Sheet của nhân vật không phải Pokémon: chỉ lấy hiệu ứng.** Mở sheet xem trước khi đề xuất. Nhân vật và cả sheet gốc không giữ lại; `docs/smash/da-them/salazzle_effects_by_xxalexsmashxx_dlld76f.png` chỉ còn các hiệu ứng, giữ nguyên màu. Salazzle và Salandit dùng chúng với thân PMD của mình (patch 120).
 

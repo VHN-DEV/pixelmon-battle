@@ -7,7 +7,7 @@
 //  2. tools/species/anime-usage.json: who used what in the whole anime (fetch-anime-usage.js), weighed by animeMovesOf.
 // A Pokémon neither knows keeps the four it has. An attack it is known for that the game has, but not in its pool, joins the pool.
 // A regional form goes by its own uses; a form of other types or of another way to attack (Mega Mewtwo X) keeps what it has; a skin
-// takes its base's. Run: node tools/species/set-defaults.js (a second run changes nothing).
+// takes its base's, unless it has a list of its own. Run: node tools/species/set-defaults.js (a second run changes nothing).
 // pickDefaults, the rule of before, still picks for Pokémon new to the game (new-species.js).
 'use strict';
 
@@ -184,15 +184,15 @@ function main() {
     if (entry.defaults.some((id) => !before.includes(nameOf(entry, id)))) changed++;
     if (process.argv.includes('--show')) console.log(`${entry.key}: ${before.join(', ')} => ${entry.defaults.map((id) => nameOf(entry, id)).join(', ')}${known.length > 4 ? ` | ${known.slice(4).join(', ')}` : ''}`);
   }
-  // A skin has its base's pool and moves
+  // A skin has its base's pool and moves, unless a list says what it is known for itself
   for (const skin of entries.filter((entry) => knownOf.has(entry.skinOf))) {
-    const base = byKey.get(skin.skinOf);
+    const base = byKey.get(skin.skinOf), known = lists[skin.key] || knownOf.get(skin.skinOf);
     for (const move of base.pool) if (!skin.pool.some((other) => other.name === move.name)) skin.pool.push({ ...move });
-    set(skin, [...new Set([...knownOf.get(skin.skinOf), ...base.defaults.map((id) => nameOf(base, id))])].slice(0, Math.max(4, knownOf.get(skin.skinOf).length)));
+    set(skin, [...new Set([...known, ...base.defaults.map((id) => nameOf(base, id))])].slice(0, Math.max(4, known.length)));
   }
 
   for (const [file, data] of files) fs.writeFileSync(file, JSON.stringify(data));
-  for (const key of Object.keys(lists)) if (!byKey.has(key)) missing.push(`${key}: no such Pokémon`);
+  for (const key of Object.keys(lists)) if (!entries.some((entry) => entry.key === key)) missing.push(`${key}: no such Pokémon`);
   console.log(`${knownOf.size} Pokémon by the anime, ${changed} with other default moves than before; ${given} moves given to pools`);
   console.log(`Listed moves not in the pool, skipped (${missing.length}):\n  ${missing.join('\n  ')}`);
 }
