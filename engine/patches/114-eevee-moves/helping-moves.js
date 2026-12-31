@@ -71,10 +71,11 @@ function* pbEvBabyDollEyes(b, user, target, move, { glow }) {
     b.fx.add({ x: target.x, y: pbLmBody(target).y, life: 22, size: 6, size1: 30 * k, stops: PB_EV_STOPS.rose, shape: 'ring', width: 2 });
     hearts.length = 2;
     for (let i = 0; i < HOLDS; i++) {
-      const head = target.pt('head'), size = Math.max(3.2, target.bodyH * 0.115), beat = 1 + 0.16 * Math.sin(i * 0.42); // prettier-ignore
+      // (from the side the head's point is the tip of its face: both eyes are behind it, and close together)
+      const head = target.pt('head'), size = Math.max(2.4, target.bodyH * 0.1), beat = 1 + 0.16 * Math.sin(i * 0.42), aside = Math.cos(target.ang); // prettier-ignore
       for (const [n, heart] of hearts.entries())
         Object.assign(heart, {
-          x: head.x + (n ? 1 : -1) * size,
+          x: head.x - aside * size + (n ? 1 : -1) * size * (1 - 0.45 * Math.abs(aside)),
           y: head.y - 1,
           size: size * beat,
           alpha: Math.min(1, (HOLDS - i) / 12),
