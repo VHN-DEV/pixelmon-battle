@@ -59,4 +59,6 @@ module.exports = [
     find: 'M%6===0&&a.sfx("flame_start",.3,e.x,1.1-M*.01),e.sx=T(e.sx,.92,.15)',
     replace: 'M%6===0&&pbOjIsArm(e)&&a.sfx("flame_start",.3,e.x,1.1-M*.01),e.sx=T(e.sx,.92,.15)',
   },
+  // ---- Water Gun: gSe, Buizel's, which most borrow: the float round its neck swells ----
+  { find: 'if(Bxs(x,e,l.sac),l.ball>.03)', replace: 'if(pbOjIsFloat(e)&&Bxs(x,e,l.sac),l.ball>.03)' },
 ];

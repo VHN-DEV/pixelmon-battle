@@ -1,17 +1,19 @@
-// Engine patch 112-own-jaws-and-arms: Crunch and Hammer Arm without a body part of the Pokémon the engine drew them for. Some 340 Pokémon bit
-// with Brute Bonnet's red cap and its green teeth, and out of the head of 66 grew Darmanitan's orange arm. Those two keep theirs; for
-// everybody else, after the anime:
+// Engine patch 112-own-jaws-and-arms: Crunch, Hammer Arm and Water Gun without a body part of the Pokémon the engine drew them for. Some 340
+// Pokémon bit with Brute Bonnet's red cap and its green teeth, out of the head of 66 grew Darmanitan's orange arm, and some 240 wore Buizel's
+// orange float as they gathered water. Those keep theirs (Floatzel too); for everybody else, after the anime:
 //   Crunch      its fangs flash, and jaws of dark energy, their edges glowing magenta, close on the target (Hydreigon's in EP1235,
 //               Krookodile's in EP1017).
 //   Hammer Arm  its own arm glows white, with a light-blue edge, and comes down on the target (Ursaring's in EP653, Golurk's in EP1127).
+//   Water Gun   just the ball of water before its mouth, and the jet.
 // The rules, the times and the poses are the engine's: only what it draws is another (edits.js).
 
 /** Dark wisps, in place of the spores that drift off Brute Bonnet: a particle's colours over its life. */
 const PB_OJ_WISPS = [[0, [150, 96, 214], 0], [0.12, [122, 70, 186], 0.6], [0.6, [64, 32, 110], 0.4], [1, [26, 12, 48], 0]]; // prettier-ignore
 
-/** Whether fighter `f` bites with Brute Bonnet's cap, or strikes with Darmanitan's arm: its own. */
+/** Whether fighter `f` bites with Brute Bonnet's cap, strikes with Darmanitan's arm, or has Buizel's float: its own. */
 const pbOjIsCap = (f) => pbFpIs(f, '0986');
 const pbOjIsArm = (f) => pbFpIs(f, '0555');
+const pbOjIsFloat = (f) => pbFpIs(f, '0418') || pbFpIs(f, '0419');
 
 /** The particles of the battle, `spores` of anybody but Brute Bonnet as dark wisps. */
 const pbOjParticles = (fx, user, spores) =>

@@ -57,6 +57,17 @@ test('their moves in these poses', { timeout: 600000 }, async (t) => {
       }));
     });
 
+    await t.test("they are there too for the engine's own Primal Reversion, in a battle without a Pokémon of species.json", async () => {
+      const page = await chrome.newPage();
+      await page.goto(`${server.url}/manifest.json`);
+      const poses = await page.evaluate(`import('/engine.bundle.js').then(async ({ loadRankedAssets, battleKeys }) => {
+        const { species } = await loadRankedAssets(battleKeys([{ mons: ['groudon', 'kyogre'] }]));
+        return ['0383p', '0382p'].map((dex) => Object.keys(species[dex].anims));
+      })`);
+      for (const [n, dex] of ['0383-0001s', '0382-0001s'].entries())
+        for (const pose in sheets[dex].anims) assert.ok(poses[n].includes(pose), `${dex}: ${pose}`);
+    });
+
     await t.test('Groudon goes on as before', async () => {
       const page = await duels('groudon'), { moves } = (await page.evaluate(`(${playAll})(["groudon"], [], ["Earthquake", "Metal Claw", "Flamethrower"])`)).groudon;
       for (const [name, { ended, state, poses }] of Object.entries(moves)) {

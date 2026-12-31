@@ -91,6 +91,11 @@ const PB_EXTRA_POSES = {
  * @param {string} [from]  the folder they are in, where not the normal ones'
  */
 async function pbWithExtraPoses(load, dex, tables, from) {
-  const extra = PB_EXTRA_POSES[dex], [own, more] = await Promise.all([load(dex, tables, from), tables[extra] && load(extra, tables, from)]);
+  // (YFa: the Adventure's tables, which the engine reads only for a battle with a Pokémon of species.json: Primal Kyogre's poses are there)
+  const extraPoses = async (extra) => {
+    const known = !extra || tables[extra] ? tables : await YFa();
+    return known[extra] && load(extra, known, from);
+  };
+  const [own, more] = await Promise.all([load(dex, tables, from), extraPoses(PB_EXTRA_POSES[dex])]);
   return more ? { ...own, anims: { ...more.anims, ...own.anims } } : own;
 }
