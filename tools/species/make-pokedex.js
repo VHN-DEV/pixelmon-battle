@@ -43,6 +43,9 @@ const TOLD_ITEMS = {
   Kingambit: "Leader's Crest",
 };
 
+/** Of the games to come, so not in Showdown yet: its height is official; its egg groups and share of males, not told, are its fellow first partners'. */
+const COMING = { gecqua: { height: 0.3, male: 0.875, eggs: ['Monster', 'Water 1'], line: [['Gecqua']] } };
+
 /** The line an entry is in, a stage each: all before it, itself, all it can become; and the items it takes, by the name of what evolves. */
 function lineOf(dex, entry) {
   const named = (names) => (names || []).map((name) => dex[idOf(name)]).filter((found) => found?.num > 0);
@@ -79,6 +82,10 @@ function makePokedex(dex, items) {
   const pokedex = {};
   for (const info of species) {
     if (!info?.key || info.skinOf || pokedex[info.key]) continue;
+    if (COMING[info.key]) {
+      pokedex[info.key] = COMING[info.key];
+      continue;
+    }
     const entry = entryOf(dex, info);
     pokedex[info.key] = { height: entry.heightm, male: maleShare(entry), eggs: entry.eggGroups, ...lineOf(dex, entry), ...stonesOf(dex, items, entry) };
   }

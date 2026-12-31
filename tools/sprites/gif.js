@@ -114,4 +114,78 @@ function readGif(file) {
   return { width, height, frames };
 }
 
-module.exports = { readGif };
+/** Writes a looping GIF: `frames` of `{ data (RGBA), ms }`, each a whole picture; at most 255 colours, a pixel is there or not. */
+function writeGif(file, { w, h, frames }) {
+  const colours = new Map();
+  const indexOf = (data, o) => {
+    if (!data[o + 3]) return 0;
+    const colour = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
+    if (!colours.has(colour)) colours.set(colour, colours.size + 1);
+    return colours.get(colour);
+  };
+  const pictures = frames.map(({ data }) => Array.from({ length: w * h }, (_, i) => indexOf(data, i * 4)));
+  if (colours.size > 255) throw new Error(`${file}: ${colours.size} colours, a GIF holds 255`);
+  const bits = Math.max(2, Math.ceil(Math.log2(colours.size + 1))),
+    table = new Uint8Array(3 << bits);
+  for (const [colour, i] of colours) table.set([colour >> 16, (colour >> 8) & 255, colour & 255], i * 3);
+  const word = (n) => [n & 255, n >> 8];
+  const parts = [
+    Buffer.from('GIF89a'),
+    [...word(w), ...word(h), 0xf0 | (bits - 1), 0, 0],
+    table,
+    [0x21, 0xff, 11],
+    Buffer.from('NETSCAPE2.0'),
+    [3, 1, 0, 0, 0],
+  ];
+  pictures.forEach((indices, n) => {
+    parts.push([0x21, 0xf9, 4, 0x09, ...word(Math.round(frames[n].ms / 10)), 0, 0], [0x2c, 0, 0, 0, 0, ...word(w), ...word(h), 0, bits]);
+    const bytes = lzw(indices, bits);
+    for (let o = 0; o < bytes.length; o += 255) parts.push([Math.min(255, bytes.length - o)], bytes.slice(o, o + 255));
+    parts.push([0]);
+  });
+  fs.writeFileSync(file, Buffer.concat([...parts, [0x3b]].map((part) => Buffer.from(part))));
+}
+
+function lzw(indices, bits) {
+  const clear = 1 << bits,
+    bytes = [];
+  let held = 0,
+    heldBits = 0,
+    size,
+    codes,
+    next;
+  const put = (code) => {
+    held |= code << heldBits;
+    for (heldBits += size; heldBits >= 8; heldBits -= 8, held >>>= 8) bytes.push(held & 255);
+  };
+  const restart = () => {
+    codes = new Map();
+    next = clear + 2;
+    size = bits + 1;
+  };
+  restart();
+  put(clear);
+  let run = indices[0];
+  for (const index of indices.slice(1)) {
+    const key = run * 4096 + index;
+    if (codes.has(key)) {
+      run = codes.get(key);
+      continue;
+    }
+    put(run);
+    if (next === 4096) {
+      put(clear);
+      restart();
+    } else {
+      if (next === 1 << size) size++;
+      codes.set(key, next++);
+    }
+    run = index;
+  }
+  put(run);
+  put(clear + 1);
+  if (heldBits) bytes.push(held & 255);
+  return bytes;
+}
+
+module.exports = { readGif, writeGif };

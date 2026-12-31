@@ -82,7 +82,7 @@ const usagePromise = fetch('/api/usage').then(r => r.json()).then(u => Object.fr
 // ---------- small helpers, same as app.js ----------
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
-const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
+const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea', 10: 'Winds & Waves' };
 /** What the Pokédex tells of a Pokémon; of a skin, its Pokémon's. */
 const dexOf = k => POKEDEX?.[k] || POKEDEX?.[INFO[k].skinOf];
 /** How well the bots fight: the highest of the engine's levels, 1 to 5. */

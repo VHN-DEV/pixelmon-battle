@@ -1281,5 +1281,6 @@
 "ogerpontealtera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
 "ogerponwellspringtera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
 "ogerponhearthflametera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
-"ogerponcornerstonetera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]}
+"ogerponcornerstonetera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
+"gecqua":{"height":0.3,"male":0.875,"eggs":["Monster","Water 1"],"line":[["Gecqua"]]}
 }
