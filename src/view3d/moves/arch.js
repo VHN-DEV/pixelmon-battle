@@ -1870,6 +1870,20 @@ function drawShot(kit, opts, pos, size, palette, rotation, dir, spin) {
       kit.voxels(shape, pos, size * 0.3, voxelRotation, palette[2], 0.8, true, 1.6));
   }
 }
+/** A move's def, but in the 2.5D view a user with a look of its own of the move (engine patch 54) keeps what the 2D view draws of it. */
+function flatIfOwn(def) {
+  const unlessFlat = (hook) => (use, kit, hit) => {
+    use.isFlat ??= kit.cards && !!use.move.pbOwnSize;
+    use.isFlat || def[hook]?.(use, kit, hit);
+  };
+  return {
+    ...def,
+    ...Object.fromEntries(['start', 'frame', 'hit', 'miss', 'end'].map((hook) => [hook, unlessFlat(hook)])),
+    keep: (visual, use) => !!use?.isFlat || !!def.keep?.(visual, use),
+    hideParticles: (particle, use) => !use?.isFlat && !!def.hideParticles?.(particle, use),
+    hideLights: (light, use) => !use?.isFlat && !!def.hideLights?.(light, use),
+  };
+}
 export {
   after,
   aim,
@@ -1882,6 +1896,7 @@ export {
   drawBeam,
   erupt,
   facing,
+  flatIfOwn,
   focus,
   impact,
   nova,

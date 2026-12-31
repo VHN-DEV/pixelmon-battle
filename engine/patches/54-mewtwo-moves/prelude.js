@@ -189,7 +189,7 @@ const PB_MT_LOOKS = {
   'Calm Mind': pbMtCalmMind,
 };
 
-/** Who has looks of its own of moves, by the number its sprite id starts with (a skin's and a Mega's too: 0150-…). */
+/** Who has looks of its own of moves, by its sprite id or the number that starts with (a skin's and a Mega's too: 0150-…). */
 const PB_OWN_LOOKS = { '0150': PB_MT_LOOKS };
 
 /**
@@ -200,7 +200,7 @@ const PB_OWN_LOOKS = { '0150': PB_MT_LOOKS };
  *   given them, and `plain`, the engine's own playing of its move.
  */
 function pbWithOwnLooks(dex, moves, helpers) {
-  const looks = PB_OWN_LOOKS[(dex || '').split('-')[0]];
+  const looks = PB_OWN_LOOKS[dex] || PB_OWN_LOOKS[(dex || '').split('-')[0]];
   if (!looks) return moves;
   return moves.map((move) => {
     const look = looks[move.name];

@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee và Snivy (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Meowth, Machamp… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy và Meowth (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Machamp, Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -445,7 +445,7 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Leaf Storm bắn từ đuôi.** Servine và Serperior quay lưng lại, đuôi hướng về đối thủ như Snivy. Chỗ lá đuôi của từng hướng ghi trong `PB_SV_STORM_TAILS`.
 
-**Giữ hình 2D ở 2.5D.** Vine Whip của mọi loài và Leaf Storm có bản riêng thì khung 2.5D hiện đúng hình 2D, không dùng hiệu ứng 3D cũ (`keep` trong `famB.js`, `flatIfOwn` trong `famE.js`). Chiêu khác có bản riêng mà hiệu ứng 2.5D cũ trông lệch thì bọc bằng `flatIfOwn`.
+**Giữ hình 2D ở 2.5D.** Vine Whip của mọi loài và Leaf Storm có bản riêng thì khung 2.5D hiện đúng hình 2D, không dùng hiệu ứng 3D cũ (`keep` trong `famB.js`, `flatIfOwn` trong `arch.js`). Chiêu khác có bản riêng mà hiệu ứng 2.5D cũ trông lệch thì bọc bằng `flatIfOwn`.
 
 **Lá nhỏ thì dùng lá vẽ sẵn của engine.** Bốn chiếc lá cong trên sheet thu nhỏ lại trông như nút thắt. Lá sáng của anime vẽ bằng `pbMcDrawSliver` với màu `PB_MC_LEAF` (patch 106).
 
@@ -454,6 +454,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Leaf Storm làm giảm Sp. Atk.** Bản của Serperior tăng Sp. Atk cho bất cứ ai dùng, vì viết cho đặc tính Contrary của nó. Giờ Snivy và Servine giảm hai bậc như thẻ chiêu ghi, Serperior vẫn tăng.
 
 **Hàng của sheet Snivy không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), bơi, bám mép sàn, các khung đang tóm đối thủ, khúc gỗ và ngôi sao, vòm xanh lam (Protect đã có của Iron Valiant), bốn chiếc lá cong, tranh lớn, bản đổi màu, và các hàng vẽ lặp lại hoặc lật ngược.
+
+**Meowth Kanto và Alola dùng chung một bộ tư thế.** Hai sheet vẽ cùng một thân, chỉ khác màu, nên `meowth-smash.js` cắt sheet Kanto rồi tô màu cho bản Alola. Riêng dáng quay lưng lúc khiêu khích (`TurnsAway`) lấy từ hàng Lose của sheet Alola. Meowth Galar và Gigantamax vẽ khác hẳn, nên giữ hiệu ứng cũ: `PB_OWN_LOOKS` tra mã đầy đủ (`0052-0002`) trước mã bốn số, và mục rỗng `{}` nghĩa là dùng bản chung.
+
+**Fling là khinh khí cầu của Team Rocket.** Final Smash trên sheet không hợp với chiêu nào có sẵn, nên thành chiêu mới: Meowth ngồi giỏ bay qua đầu đối thủ, ném ba quả bom. Khi con vật đứng trên một thứ đang bay thì phải đặt `user.vz = 0` mỗi tick, nếu không engine kéo nó xuống đất.
+
+**Hiệu ứng cao gắn vào thân bị tụt trong 2.5D.** Mỗi con vật là một tấm bìa đứng, hiệu ứng 2D quay theo camera, nên khinh khí cầu lệch khỏi Meowth. Vẽ nó bằng lớp `depth` ở `user.y - 0.5` thì nó nằm trên chính tấm bìa đó, sau lưng con vật. Phần phải che con vật (thành giỏ) vẽ thêm một lần ở `user.y + 0.5`.
+
+**Pay Day là năm đồng xu ném từng đồng một.** Đồng xu rơi thì nằm lại trên sân, ai đi qua thì nhặt. Trước đây thẻ chiêu của Meowth Kanto ghi sức mạnh 40, trong khi trận đấu dùng 85; `species.json` đã sửa cho khớp.
+
+**Tư thế của sheet biến mất trong trận không có Pokémon của Phiêu lưu.** Bảng tư thế thêm nằm trong `public/adventure/anims.json`, engine chỉ đọc bảng này khi trong trận có loài của `species.json`. `pbWithExtraPoses` (patch 25) giờ tự đọc nó. Test tư thế mới nên có một trận không có loài nào của Phiêu lưu.
+
+**Hàng của sheet Meowth không dùng.** Idle và Walk (PMD đã có), Intro với bóng trắng (trận đấu có cảnh ra sân riêng), Jessie và James ở Win (hai người đứng cạnh trong mọi trận thắng thì lạc chỗ), dáng đu mép sàn (sân đấu không có mép để đu), tranh lớn, các khung vẽ lặp lại và khúc đuôi rời ở bên phải.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

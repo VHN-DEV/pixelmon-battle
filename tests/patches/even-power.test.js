@@ -46,6 +46,7 @@ const OWN = [
   ['eevee', 'Hyper Beam', 0.12],
   ...['zoroark', 'meowscarada', 'purrloin'].map((key) => [key, 'Dark Pulse', TOLERANCE]),
   ...['corviknightM', 'absolNM'].map((key) => [key, 'Air Slash', TOLERANCE]),
+  ['meowth', 'Pay Day', 0.12], // (five coins for the engine's eight)
 ];
 // [a move of several blows, a heavy and a light foe]: every kind of it does the same, near and far, each blow of it; a step more for the
 // kinds with ten small blows, each rounded by itself. (Lava Plume is thrown where a foe is going, and Ribombee hovers to and fro.)
@@ -53,6 +54,7 @@ const EVERY_BLOW = [
   ['Air Slash', 'slowbro', 'ribombee'],
   ['Dark Pulse', 'slowbro', 'ribombee'],
   ['Lava Plume', 'slowbro', 'pikachu'],
+  ['Pay Day', 'slowbro', 'pikachu'],
 ];
 const EVERY_BLOW_TOLERANCE = 0.08;
 

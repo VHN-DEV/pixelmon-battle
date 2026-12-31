@@ -186,8 +186,8 @@ function buildPose(name, spec, { poses, table, pmdSheet, pmdMarkers }) {
 }
 
 /** A sprite of the Adventure's as buildPose takes it, and its line in the table of anims: { species, table, pmdSheet, pmdMarkers }. */
-function pmdSprite(dex) {
-  const species = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/adventure/anims.json'), 'utf8'))[dex];
+function pmdSprite(dex, table = 'public/adventure/anims.json') {
+  const species = JSON.parse(fs.readFileSync(path.join(ROOT, table), 'utf8'))[dex];
   const picture = (anim, kind) => readPng(path.join(ROOT, `public/assets/sprites/${dex}/${anim}-${kind}.png`));
   const markers = (anim, kind) => markerGrid(picture(anim, kind), species.anims[anim].w, species.anims[anim].h);
   return { species, table: species.anims, pmdSheet: (anim) => picture(anim, 'Anim'), pmdMarkers: (anim) => ({ offs: markers(anim, 'Offsets'), shad: markers(anim, 'Shadow') }) };
@@ -220,11 +220,11 @@ function beside({ durations, hit: blow }, count, hit) {
  * A frame `scale` times its size (less than 1), as a picture of its own with 1 px round it. The line round it is left out as it is made
  * smaller, or it would be there in some places and not in others, and drawn after, where the sheet has one.
  * @param {{w: number, h: number, scale: number, colourAt: (x: number, y: number) => ?string, isEdge: (x: number, y: number) => boolean,
- *          lineWeight: number}} frame
+ *          lineWeight: number, clearWeight?: number}} frame
  *   the colour ('r,g,b') a pixel of it is drawn in, or nothing (also where `isEdge`: that line's pixels); how much a pixel of a LINE
- *   within it counts
+ *   within it counts, and a clear one (less than 1: an arm 2 px thin is not lost)
  */
-function drawSmall({ w, h, scale, colourAt, isEdge, lineWeight }) {
+function drawSmall({ w, h, scale, colourAt, isEdge, lineWeight, clearWeight = 1 }) {
   const small = { w: Math.ceil(w * scale) + 2, h: Math.ceil(h * scale) + 2 }, data = new Uint8Array(small.w * small.h * 4);
   const put = (x, y, colour) => data.set([...colour.split(',').map(Number), 255], (y * small.w + x) * 4), covered = (cell, i) => Math.min((cell + 1) / scale, i + 1) - Math.max(cell / scale, i);
   for (let y = 0; y < small.h - 2; y++)
@@ -233,7 +233,7 @@ function drawSmall({ w, h, scale, colourAt, isEdge, lineWeight }) {
       for (let v = Math.floor(y / scale); v < Math.min(h, (y + 1) / scale); v++)
         for (let u = Math.floor(x / scale); u < Math.min(w, (x + 1) / scale); u++) {
           const colour = colourAt(u, v);
-          votes.set(colour, (votes.get(colour) || 0) + covered(x, u) * covered(y, v) * (colour === LINE ? lineWeight : 1));
+          votes.set(colour, (votes.get(colour) || 0) + covered(x, u) * covered(y, v) * (colour === LINE ? lineWeight : colour ? 1 : clearWeight));
         }
       const most = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
       if (most) put(x + 1, y + 1, most);

@@ -41,7 +41,7 @@
 
 import * as THREE from '/vendor/three/three.bundle.js';
 import { V as vec3, pal as paletteOf, easeOut, mixc as mixColor } from '/view3d/moves/kit.js';
-import { aim, show, roll, perp, after, segment, focus } from '/view3d/moves/arch.js';
+import { aim, show, roll, perp, after, segment, focus, flatIfOwn } from '/view3d/moves/arch.js';
 import { sizeOf, near, gather, beamNow, zig } from '/view3d/moves/custom/v2.js';
 // The world axes, white and a full turn (radians).
 const X_AXIS = new THREE.Vector3(1, 0, 0),
@@ -6119,7 +6119,7 @@ const CUSTOM = {
   Psyshock: PSYSHOCK,
   'Gear Grind': GEAR_GRIND,
   'Razor Leaf': RAZOR_LEAF,
-  'Pay Day': PAY_DAY,
+  'Pay Day': flatIfOwn(PAY_DAY),
   'Dragon Rage': DRAGON_RAGE,
   Metronome: METRONOME,
   'Sonic Boom': SONIC_BOOM,

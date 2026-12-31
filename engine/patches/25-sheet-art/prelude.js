@@ -69,6 +69,8 @@ const PB_EXTRA_POSES = {
   '0405-f': '0405s', // its female, the same art
   '0495': '0495s', // Snivy: tools/sprites/snivy-smash.js
   '0509': '0509s', // Purrloin: tools/sprites/purrloin-smash.js
+  '0052': '0052s', // Meowth: tools/sprites/meowth-smash.js
+  '0052-0001': '0052-0001s', // Alolan Meowth
   '0405-0001': '0405-0001s', // Altcolor Luxray
   '0405-0001-f': '0405-0001s',
   '0143': '0143s', // Snorlax: tools/sprites/snorlax-smash.js

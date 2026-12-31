@@ -24,7 +24,7 @@ const PB_SURE_THROWS = {
 };
 
 /** Moves whose blows come one after the other: the first ones pushed even a foe that stood still out of the way of the rest. */
-const PB_PUSH_LAST = new Set(['Air Slash', 'Dark Pulse', 'Lava Plume']);
+const PB_PUSH_LAST = new Set(['Air Slash', 'Dark Pulse', 'Lava Plume', 'Pay Day']);
 
 /**
  * What a blow does (b.hit's options, its share of the move's power in `frac`), with its push kept back for the last blow of the move.

@@ -26,7 +26,7 @@
 
 import * as THREE from '/vendor/three/three.bundle.js';
 import { V as vec3, pal as paletteOf, clamp01, easeOut, mixc as mixColor } from '/view3d/moves/kit.js';
-import { aim, facing, show, roll, perp, after } from '/view3d/moves/arch.js';
+import { aim, facing, show, roll, perp, after, flatIfOwn } from '/view3d/moves/arch.js';
 import { sizeOf, gather, beamNow } from '/view3d/moves/custom/v2.js';
 // The world axes (Z_AXIS is not used), white and a full turn (radians).
 const X_AXIS = new THREE.Vector3(1, 0, 0),
@@ -3804,22 +3804,6 @@ const FELL_ASLEEP = {
           }),
           shake(kit, 0.25, body)));
     },
-  }),
-  // def, but in the 2.5D view a user with a look of its own of the move (engine patch 54) keeps what the 2D view draws of it.
-  flatIfOwn = (def) => ({
-    ...def,
-    ...Object.fromEntries(
-      ['start', 'frame', 'hit', 'miss', 'end'].map((hook) => [
-        hook,
-        (use, kit, hit) => {
-          use.isFlat ??= kit.cards && !!use.move.pbOwnSize;
-          use.isFlat || def[hook]?.(use, kit, hit);
-        },
-      ]),
-    ),
-    keep: (visual, use) => use?.isFlat,
-    hideParticles: (particle, use) => !use?.isFlat && !!def.hideParticles?.(particle, use),
-    hideLights: (light, use) => !use?.isFlat && !!def.hideLights?.(light, use),
   }),
   // Builds an ice hit: shards, a flash on even hits, and when the last casing was more than freezeLife - 4 frames ago
   // (data.iceAt) an ice casing (encaseInIce) for freezeLife frames at freezeScale with a frost ring on the ground.

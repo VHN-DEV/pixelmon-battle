@@ -824,4 +824,10 @@ module.exports = [
     prelude: ['prelude.js', 'tail-looks.js', 'body-looks.js', 'last-moves.js', 'helping-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('114-eevee-moves', file)),
     edits: require('./114-eevee-moves/edits'),
   },
+  {
+    name: '115-meowth-moves',
+    summary: "Meowth's own looks, Kanto's and Alola's, in the art and the poses of two Smash-style sheets, of the moves it shares with others: Pay Day with coins it throws, Fury Swipes, Taunt, Night Slash and Shadow Claw in lines of light; Screech and Fling (three bombs out of Team Rocket's balloon), which the engine lacked; its other moves in the sheets' poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'tricks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('115-meowth-moves', file)),
+    edits: require('./115-meowth-moves/edits'),
+  },
 ];
