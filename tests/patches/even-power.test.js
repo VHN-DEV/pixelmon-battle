@@ -44,7 +44,17 @@ const OWN = [
   ['delphox', 'Expanding Force', TOLERANCE],
   ['chandelure', 'Hyper Beam', 0.12],
   ['eevee', 'Hyper Beam', 0.12],
+  ...['zoroark', 'meowscarada', 'purrloin'].map((key) => [key, 'Dark Pulse', TOLERANCE]),
+  ...['corviknightM', 'absolNM'].map((key) => [key, 'Air Slash', TOLERANCE]),
 ];
+// [a move of several blows, a heavy and a light foe]: every kind of it does the same, near and far, each blow of it; a step more for the
+// kinds with ten small blows, each rounded by itself. (Lava Plume is thrown where a foe is going, and Ribombee hovers to and fro.)
+const EVERY_BLOW = [
+  ['Air Slash', 'slowbro', 'ribombee'],
+  ['Dark Pulse', 'slowbro', 'ribombee'],
+  ['Lava Plume', 'slowbro', 'pikachu'],
+];
+const EVERY_BLOW_TOLERANCE = 0.08;
 
 // Runs inside the page (sent as source text): the damage of each kind, and the power of each blow of Graveler's and Golem's Rollout.
 function measureInPage(alike, cannons) {
@@ -117,6 +127,46 @@ function compareOwnInPage(own) {
     });
   });
 }
+
+// Runs inside the page: the damage of every kind of a move, on each foe, near and far, started as a battle starts it.
+async function strikeAllInPage(name, ...foes) {
+  const { duel, play } = window,
+    { INFO } = await import('/shared/roster.js');
+  window.start = (b, user, foe, move) => {
+    Object.assign(user, { lastMove: move, actionSerial: (user.actionSerial || 0) + 1, action: b.pbRunMove(user, move), actionIsMove: true });
+    user.lastUsed[move.name] = b.tick;
+  };
+  const kinds = [...new Set(Object.values(INFO).flatMap(({ pool = [] }) => pool.filter((move) => move.name === name).map(({ id }) => id)))];
+  return kinds.map((id) => ({
+    id,
+    damage: foes.map((foe) =>
+      [60, 175].map((apart) => {
+        const set = duel('mew', id, { foes: [foe], chance: false });
+        return play(set, set.moves[0], { apart }).damage;
+      }),
+    ),
+  }));
+}
+
+for (const [name, ...foes] of EVERY_BLOW)
+  test(`every blow of ${name} lands on a foe that stands still, near and far`, { timeout: 5 * 60_000 }, async (t) => {
+    const server = await startTestServer();
+    t.after(() => server.stop());
+    const chrome = await launchChrome();
+    t.after(() => chrome.close());
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    await page.evaluate(`(${setUpDuels})(["mew"], ["slowbro", "pikachu", "ribombee"])`);
+    const kinds = await page.evaluate(`(${strikeAllInPage})(${JSON.stringify([name, ...foes]).slice(1, -1)})`);
+    const whole = foes.map((foe, n) => Math.max(...kinds.flatMap(({ damage }) => damage[n])));
+    for (const { id, damage } of kinds)
+      damage.forEach((ofFoe, n) =>
+        ofFoe.forEach((dealt, far) =>
+          assert.ok(dealt > whole[n] * (1 - EVERY_BLOW_TOLERANCE), `${id} deals ${dealt} of ${whole[n]} to ${foes[n]} ${far ? 175 : 60} px away`),
+        ),
+      );
+    assert.deepStrictEqual(page.pageErrors, []);
+  });
 
 test('a look of its own is as strong as the move is for everybody, near and far', { timeout: 5 * 60_000 }, async (t) => {
   const server = await startTestServer();

@@ -279,7 +279,7 @@ function* pbTyLavaPlume(b, user, target, move, { glow, slam }) {
       yield;
     }
     // ... and burning ash bursts out of it all round.
-    const at = { x: user.x, y: user.y }, near = 50 + user.radius, isNear = pbLmCanHit(target) && target.z < 26 && pbLmDistance(at, target) - target.radius * 0.6 < near;
+    const at = { x: user.x, y: user.y }, near = 50 + user.radius, isNear = pbLmCanHit(target) && target.z < 90 && pbLmDistance(at, target) - target.radius * 0.6 < near;
     b.sfx('explosion', 0.9, user.x, 0.75);
     b.sfx('lm17pb_magma_land', 0.8, user.x, 0.9);
     b.flash([255, 140, 60], 0.16, 6);
@@ -315,7 +315,7 @@ function* pbTyLavaPlume(b, user, target, move, { glow, slam }) {
         b.fireAt(lump.to.x, lump.to.y, 10);
         b.sfx('vr44f_bomb', 0.7, lump.to.x, 1.1);
         b.shakeAdd(0.3);
-        if (pbLmCanHit(target) && target.z < 30 && pbLmDistance(lump.to, target) < target.radius + 14 * k) dealt += b.hit(user, target, move, { frac: parts[lump.n], kb: 1.2, kbAng: pbLmAngle(user, target), hitstop: 5, shake: 0.4, fx: 'fire', status: { s: 'brn', p: 0.1 } }) || 0;
+        if (pbLmCanHit(target) && target.z < 90 && pbLmDistance(lump.to, target) < target.radius + 14 * k) dealt += b.hit(user, target, move, { frac: parts[lump.n], kb: 1.2, kbAng: pbLmAngle(user, target), hitstop: 5, shake: 0.4, fx: 'fire', status: { s: 'brn', p: 0.1 } }) || 0;
       }
       yield;
     }

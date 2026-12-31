@@ -151,8 +151,7 @@ function pbZrDrawDark(ctx, at, r) {
   ctx.restore();
 }
 
-// (The engine sends five rings out all round, of which the last ones die down before they are far: it strikes 5 times from close by, 3 from
-// far off. These fly at the target, four, whatever its distance.)
+// (The engine sends five rings out all round, each a fifth of its power. These fly at the target, four, each a quarter.)
 function* pbZrDarkPulse(b, user, target, move, { glow }) {
   const k = pbZrSize(user), GATHER = 26, COUNT = 4, GAP = 11, SPEED = 5.4, RADIUS = 22 * k, FAR = move.range[1] + 60;
   const rings = [], charge = { power: 0 }, height = user.z;
@@ -193,7 +192,7 @@ function* pbZrDarkPulse(b, user, target, move, { glow }) {
       ring.isFlying = false;
       if (PB_ZR_FX.ready) pbFxBurst(b, PB_ZR_FX.pulse.ring.slice(3), { ...at }, { k: k * opened(ring.gone) * 1.15, ticks: 4, grow: 0.3 });
       if (!hits) continue;
-      dealt += b.hit(user, target, move, { frac: 0.22, kb: 2, kbAng: ring.way, hitstop: 5, shake: 0.45, fx: 'ghost', stream: true, flinch: 0.04 }) || 0;
+      dealt += b.hit(user, target, move, { frac: 0.25, kb: 2, kbAng: ring.way, hitstop: 5, shake: 0.45, fx: 'ghost', stream: true, flinch: 0.04 }) || 0;
       pbLmSparks(b, to, PB_ZR_STOPS.dark, 8, [1.4, 3.6]);
     }
   };

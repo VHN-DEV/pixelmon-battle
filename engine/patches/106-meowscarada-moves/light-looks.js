@@ -80,21 +80,23 @@ function* pbMcDarkPulse(b, user, target, move, { glow }) {
     }
     charge.isGathering = false;
     b.threat(user, target, 'proj', {});
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 64 || (i < 82 && rings.some(({ hasHit, age }) => !hasHit && age < 36)); i++) {
       const isAloft = i < COUNT * GAP;
       pbZrHold(user, isAloft ? 'ToeSpin' : 'CrossesArms', isAloft ? Math.floor(i / 4) % 3 : 2);
       user.z = pbLmLerp(user.z, height + (isAloft ? 6 : 0), 0.25);
       if (i % GAP === 0 && isAloft) {
-        rings.push({ ...middle(), r: 8, age: 0, turn: b.vrng.range(0, 3), hasHit: false });
+        // (as fast as it takes to be there in 32 ticks: patch 67)
+        const at = middle(), speed = Math.min(13, Math.max(SPEED, Math.hypot(target.x - at.x, (target.y - 8 - at.y) / 0.62) / 32)); // prettier-ignore
+        rings.push({ ...at, r: 8, speed, age: 0, turn: b.vrng.range(0, 3), hasHit: false });
         b.sfx('ghost', 0.6, user.x, 0.6 + (0.06 * i) / GAP);
         b.shakeAdd(0.2);
       }
       for (const ring of rings) {
         ring.age++;
-        ring.r += SPEED;
+        ring.r += ring.speed;
         if (ring.hasHit || target.hidden || Math.abs(Math.hypot(target.x - ring.x, (target.y - 8 - ring.y) / 0.62) - ring.r) >= 9) continue;
         ring.hasHit = true;
-        dealt += b.hit(user, target, move, { frac: 0.22, kb: 2, kbAng: pbLmAngle(ring, target), hitstop: 5, shake: 0.45, fx: 'ghost', stream: true, flinch: 0.04 }) || 0; // prettier-ignore
+        dealt += b.hit(user, target, move, { frac: 0.2, kb: 2, kbAng: pbLmAngle(ring, target), hitstop: 5, shake: 0.45, fx: 'ghost', stream: true, flinch: 0.04 }) || 0; // prettier-ignore
         pbLmSparks(b, pbLmBody(target), PB_MC_STOPS.night, 9, [1.4, 3.8]);
       }
       charge.power = Math.max(0, charge.power - 0.016);
