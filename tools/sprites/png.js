@@ -101,4 +101,4 @@ function writePng(file, { width, height, data }) {
   fs.writeFileSync(file, Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
 }
 
-module.exports = { readPng, writePng };
+module.exports = { readPng, writePng, chunk, SIGNATURE };

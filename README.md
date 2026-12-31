@@ -25,6 +25,7 @@ npm run apk        # build APK Android → android/app/build/outputs/apk/debug/a
 Bản web: https://vhn-dev.github.io/pixelmon-battle/. Mỗi lần push lên `main`, `.github/workflows/pages.yml` tự dựng lại và deploy (Settings → Pages → Source: GitHub Actions). GitHub Pages chỉ cho mỗi trang 1 GB, nên bản này:
 
 - bỏ sprite shiny (`baked2/shiny/`, `assets/cards/shiny/`, ~770 MB) và mô hình 3D (`models3d/`, ~221 MB): không có nút ✨, trận chỉ chạy 2D;
+- nén lại các tấm PNG (`scripts/shrink-pngs.js`), điểm ảnh giữ nguyên;
 - đưa mọi đường dẫn gốc (`/assets/…`) vào thư mục con `/pixelmon-battle/`, chỉ trong `_site/`; mã trong repo vẫn giữ đường dẫn gốc.
 
 ## Build APK
@@ -80,6 +81,7 @@ Cài lên điện thoại: chép file APK vào máy rồi mở. Nếu APK đư�
 │   ├── make-logo.js       Vẽ logo pixel 32×32 → public/branding/logo_160.png và icon app Android
 │   ├── animations-report.js  Liệt kê loài đủ / thiếu hoạt ảnh → docs/hoat-anh.md
 │   ├── import-pmd-variants.js  Nhập biến thể (đổi màu, giới tính…) từ SpriteCollab thành skin của loài đã có
+│   ├── shrink-pngs.js     Nén PNG của bản GitHub Pages, không đổi điểm ảnh
 │   └── build-pages.js     Dựng bản GitHub Pages → _site/
 ├── tests/                 Test tự động (npm test); tests/smoke.md là danh sách kiểm bằng tay
 ├── tools/                 Công cụ chạy tay: cắt sprite (sprites/), thêm loài và chiêu (species/), đồng bộ Adventure với web…

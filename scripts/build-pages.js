@@ -1,13 +1,13 @@
 // Builds the GitHub Pages site into _site/:
 // - dist/ (src/ minified) and public/, merged the way the dev server serves them;
-// - shiny sheets and 3D models are left out, because Pages allows 1 GB a site;
+// - shiny sheets and 3D models are left out and the PNGs packed tighter (shrink-pngs.js), because Pages allows 1 GB a site;
 // - every root path ("/assets/…", '/roster.js') is moved under the repository's folder (/pixelmon-battle/…),
 //   because a project site is served from a sub-folder. The source in the repository keeps its root paths.
 // Run: npm run pages  (BASE=/name/ for another folder; the GitHub workflow sets it from the repository's name)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site');
 const BASE = (process.env.BASE || '/pixelmon-battle/').replace(/\/?$/, '/');
-const LEAVE_OUT = ['baked2/shiny/', 'assets/cards/shiny/', 'models3d/'];   // 509 MB + 73 MB + 221 MB. Without them the builder shows no ✨ and no 3D (src/offline/js/main.js)
+const LEAVE_OUT = ['baked2/shiny/', 'assets/cards/shiny/', 'models3d/'];   // 691 MB + 75 MB + 221 MB. Without them the builder shows no ✨ and no 3D (src/offline/js/main.js)
 const LIMIT = 1024 ** 3;
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 
@@ -18,6 +18,8 @@ for (const layer of ['public', 'dist']) {
   const from = path.join(ROOT, layer);
   fs.cpSync(from, OUT, { recursive: true, filter: f => !LEAVE_OUT.some(x => `${path.relative(from, f).replace(/\\/g, '/')}/`.startsWith(x)) });
 }
+
+execFileSync(process.execPath, [path.join(__dirname, 'shrink-pngs.js'), OUT], { stdio: 'inherit' });   // (some 380 MB less, the same pixels)
 
 // no shiny sheets: an empty list, so nothing offers or asks for them (the engine draws the normal colours)
 const shinyFile = path.join(OUT, 'shiny.json');
