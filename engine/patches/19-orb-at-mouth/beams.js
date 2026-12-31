@@ -86,7 +86,7 @@ module.exports = [
     // r.cut is how much nearer the target the drawn jet starts, so its end stays on the target.
     find: 'let _=FG(e);r.mx=_.x,r.my=_.y;',
     replace:
-      'let _=FG(e),pbM=pbIsSpecies(e,279)?_:pbLmOrbAtMouth(e,e.ang,r.W*.85,!1);r.mx=pbM.x,r.my=pbM.y,r.cut=(pbM.x-_.x)*Math.cos(r.ang)+(pbM.y-_.y)*Math.sin(r.ang);',
+      'let _=FG(e),pbM=pbIsSpecies(e,279)?_:pbLmOrbAtMouth(e,e.ang,Math.min(5,r.W*.85),!1);r.mx=pbM.x,r.my=pbM.y,r.cut=(pbM.x-_.x)*Math.cos(r.ang)+(pbM.y-_.y)*Math.sin(r.ang);',
   },
   {
     find: 'if(r.jet<=.02||r.len<3)return;let I=Math.cos(r.ang),R=Math.sin(r.ang),H=r.len,',

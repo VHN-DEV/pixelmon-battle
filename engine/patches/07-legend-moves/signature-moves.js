@@ -85,7 +85,9 @@ function pbLmOrbAtMouth(f, facing, r, raised = true) {
   const len = Math.hypot(ax, ay) || 1;
   ax /= len;
   ay /= len;
-  const tip = pbLmHeadTip(f, { x: ax, y: ay }) || head;
+  // (one that stands and looks at us has its belly and its feet on the way down from its mouth, not a snout)
+  const stands = f.dir === 0 && f.anim_('Idle').offs?.[0]?.[0], isOverBody = !raised && stands && stands.head?.y < stands.center?.y;
+  const tip = (!isOverBody && pbLmHeadTip(f, { x: ax, y: ay })) || head;
   // The way the tip points, leaning towards the searched way; a tip on the head point itself keeps the searched way.
   const ux = tip.x - head.x, uy = tip.y - head.y, ul = Math.hypot(ux, uy);
   let dx = raised && ul > 2 ? ux / ul + ax : ax, dy = raised && ul > 2 ? uy / ul + ay : ay;

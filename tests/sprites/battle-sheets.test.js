@@ -82,6 +82,33 @@ test("Lugia's large Smash poses are as large as it is flying (tools/sprites/lugi
     }
 });
 
+test("Jhony Ryu's Mega Gyarados and Mega Swampert have every animation, normal and shiny (tools/sprites/jhony-ryu-megas.js)", () => {
+  const siteTable = readJson('assets/sprites/anims.json');
+  for (const dex of ['0130m', '0260m'])
+    for (const shiny of ['', 'shiny/']) {
+      const markers = readJson(`baked2/${shiny}${dex}.json`);
+      for (const [key, { w, h, durations, copyOf }] of Object.entries(siteTable[dex].anims)) {
+        if (copyOf) continue;
+        const { width, height } = readPng(publicFile(`baked2/${shiny}${dex}`, `${key}.png`));
+        assert.deepStrictEqual([width / w, height / h], [durations.length, key === 'Sleep' ? 1 : 8], `${shiny}${dex} ${key}`);
+        const { offs } = markers[key];
+        assert.deepStrictEqual([offs[0].length, offs.length], [durations.length, height / h], `${shiny}${dex} ${key}: its markers`);
+        for (const { center, head, lh, rh } of offs.flat()) assert.ok(center && head && lh && rh, `${shiny}${dex} ${key}: a marker is missing`);
+      }
+    }
+});
+
+test('Mega Gyarados is blue, and red when shiny, in its sheets and its portraits', () => {
+  const isBlue = (...file) => {
+    const { data } = readPng(publicFile(...file));
+    let blue = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) blue += (data[i + 2] > data[i] + 60) - (data[i] > data[i + 1] + 80); // (its cream belly is neither)
+    return blue > 0;
+  };
+  assert.deepStrictEqual([isBlue('baked2/0130m/Idle.png'), isBlue('baked2/shiny/0130m/Idle.png')], [true, false]);
+  assert.deepStrictEqual([isBlue('assets/portraits/0130m_Normal.png'), isBlue('baked2/shiny/portraits/0130m_Normal.png')], [true, false]);
+});
+
 test('bakeSheet puts a line round the body and keeps it inside its frame', () => {
   const sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
   const paint = (x, y) => sheet.data.set([200, 0, 0, 255], (y * 8 + x) * 4);

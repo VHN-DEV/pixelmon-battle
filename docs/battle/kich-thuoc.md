@@ -61,7 +61,7 @@ Xem hình từng con đáng ngờ thì có 28 dạng lệch thật. Đã sửa h
 | Gyarados | 5,5 m | 4,15 m | 6,5 → 4,92 |
 | Houndstone | 1,8 m | 1,35 m | 2 → 1,51 |
 
-Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega Gyarados cao 5,9 m, biểu đồ 5,15 m, lệch 14% nên giữ nguyên.
+Con cái và các màu khác của Onix, Steelix, Gyarados theo cùng số. Mega Gyarados khi đó cao 5,9 m, biểu đồ 5,15 m, lệch 14% nên giữ nguyên; thân vẽ mới ngày 31/12/2026 đứng đúng 5,15 m.
 
 **Đợt 2 (24/12/2026).** Exeggutor Alola quá to. 19 dạng khác nhỏ hơn hình 3D quá 20% ở cả ba hướng nhìn trước, chếch và ngang (tính gộp cao và dài). Tauros Paldea Blaze và Aqua lệch ít hơn, thêm vào để bốn dạng Tauros cao bằng nhau. Tinkaton cũng được chỉnh lên đúng biểu đồ để không thấp hơn Tinkatuff.
 

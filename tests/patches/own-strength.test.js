@@ -101,13 +101,30 @@ function isGoneInPage(species, id, breakAt) {
   return { ...result, shape: [user.sx, user.sy].map((size) => +size.toFixed(1)) };
 }
 
+// Runs inside the page (sent as source text): how many lights shine over `species` while it gathers for the move `id`.
+function countLightsInPage(species, id) {
+  const { b, user, foe, moves } = window.duel(species, id), canvas = document.createElement('canvas').getContext('2d'); // prettier-ignore
+  window.start(b, user, foe, moves[0]);
+  for (let i = 0; i < 20; i++) b.step();
+  let lights = 0;
+  const { drawImage } = canvas;
+  canvas.drawImage = (...args) => {
+    if (canvas.globalCompositeOperation === 'lighter') lights++;
+    return drawImage.apply(canvas, args);
+  };
+  for (const visual of b.visuals) if (visual.layer === 'top') visual.draw(canvas, b.frame, visual.age ?? 0);
+  return lights;
+}
+
 test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out', { timeout: 300000 }, async (t) => {
   const server = await startTestServer(), chrome = await launchChrome(); // prettier-ignore
   try {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
     const everybody = [...new Set(Object.values(MOVES).flatMap(({ owner, users }) => [...(owner ? [owner] : []), ...users]))];
-    await page.evaluate(`(${setUpDuels})(${JSON.stringify([...everybody, 'pombon', 'gastly'])}, ["slowbro"])`);
+    await page.evaluate(
+      `(${setUpDuels})(${JSON.stringify([...everybody, 'pombon', 'gastly', 'swampertNM', 'gastrodonAP', 'tentacruelH'])}, ["slowbro"])`,
+    );
     const use = (...args) => page.evaluate(`(${useInPage})(...${JSON.stringify(args)})`);
 
     for (const [id, { owner, theirs, rim, users, isStatus, isEarly }] of Object.entries(MOVES)) {
@@ -136,6 +153,13 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
         assert.equal(sank, user === 'dugtrio', user);
         assert.ok(isSandy && ends > 90 && ends < 140, `${user}: ${ends} ticks`);
         assert.deepEqual(state, CLEAN, `${user} is left as it was`);
+      }
+    });
+
+    await t.test('Sludge Wave: only Tentacruel has gems on its head that light up', async () => {
+      for (const user of ['swampertNM', 'gastrodonAP', 'tentacruelH']) {
+        const lights = await page.evaluate(`(${countLightsInPage})("${user}", "tentacruelH:Sludge Wave")`);
+        assert.equal(lights > 0, user === 'tentacruelH', `${user}: ${lights}`);
       }
     });
 

@@ -1,4 +1,4 @@
-// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt, High Horsepower, Fake Out, Sandstorm and Lick without what belongs
+// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt, High Horsepower, Fake Out, Sandstorm, Sludge Wave and Lick without what belongs
 // to the Pokémon the engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head,
 // 70 looked through Inteleon's sight, 70 made Regice's ice grow out of the ground, 50 tore up Rillaboom's grass, 95 clapped with Ludicolo's
 // green hands, 420 sank into the ground for Dugtrio's three heads to raise a sandstorm and 50 melted into Gengar's shadow to lick. Those keep theirs, their families too; everybody
@@ -11,6 +11,7 @@
 //   Fake Out         hands of pale light, and no shining edge.
 //   Rain Dance       drops of water, not Goodra's violet slime (its Dragon Pulse, Bide and Horn Throw too): 830 Pokémon have it.
 //   Sandstorm        no light: the sand whirls up round them as they stand (sandstorm.js; Boldore's in EP745, Copperajah's in EP1291).
+//   Sludge Wave      no gems on the head: only Tentacruel and Tentacool have them (21 others use it).
 //   Lick             only Ghost types glide over as a shadow; the others run up to the foe on their feet, and can be struck on the way.
 // The rules and the times are the engine's, and the poses but in Sandstorm and Lick: only what it draws is another (edits.js). In 2.5D these moves
 // have effects of the view's own, with nothing borrowed in them; Sandstorm looks there as it does in 2D.
@@ -22,6 +23,7 @@ const pbOsHasIce = (f) => pbOsIsOf(f, '0378');
 const pbOsHasSight = (f) => pbOsIsOf(f, '0818');
 const pbOsHasLeaf = (f) => pbOsIsOf(f, '0152', '0153', '0154');
 const pbOsHasGrass = (f) => pbOsIsOf(f, '0810', '0811', '0812');
+const pbOsHasGems = (f) => pbOsIsOf(f, '0072', '0073');
 const pbOsHasGreenHands = (f) => pbOsIsOf(f, '0270', '0271', '0272');
 /** (Those of Alola have hair on their heads, which the engine's picture has not.) */
 const pbOsIsMole = (f) => ['0050', '0051'].includes(f.spec?.dex);

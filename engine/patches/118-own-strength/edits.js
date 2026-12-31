@@ -100,4 +100,6 @@ module.exports = [
     find: 'stops:[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]],shape:"pxball",add:!1})}',
     replace: 'stops:pbOsHasSlime(e)?[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]]:PB_OS_DROPS,shape:"pxball",add:!1})}',
   },
+  // ---- Sludge Wave: O8s, Tentacruel's: the two red gems on its head, which light up ----
+  { find: 'if(u.glow<=.02)return;let I=eW0(e);', replace: 'if(u.glow<=.02)return;let I=pbOsHasGems(e)?eW0(e):[];' },
 ];

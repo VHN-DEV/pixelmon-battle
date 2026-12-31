@@ -591,6 +591,16 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Tư thế thắng.** Engine cho con thắng nhảy hai lần ở tick 30 và 60 sau khi trận kết thúc. Loài có tư thế `Win` thì chạy tư thế đó một lần. Dải chữ "YOU WON!" che mất một phần thân, giống mọi Pokémon khác. Con thua vẫn dùng động tác ngã của engine.
 
+**Mega Gyarados và Mega Swampert thay cả thân (Jhony Ryu, 31/12/2026).** Ngoại lệ của nguyên tắc 2: hình cũ của web vẽ Gyarados cánh to quá khổ, còn Swampert cúi thấp và nắm đấm không bao giờ vung ra. Sheet vẽ đúng cỡ PMD, đủ năm hướng, nên `tools/sprites/jhony-ryu-megas.js` dựng mọi hoạt ảnh từ đó và dùng hết các khung. Bài học:
+- Viền đen của sheet phải bóc trước khi nướng, nếu không thân có hai lớp viền. Ánh sáng (cánh phát sáng của Mega Gyarados) thì không có viền.
+- `sink` và `stretch` của `posing.js` làm đứt nét râu mảnh một điểm ảnh. Thân có nét mảnh thì hạ cả hình xuống, không ép.
+- Sheet không có bản shiny. Mega Gyarados tô theo từng mảng liền nhau (sừng, bụng, miệng, râu), vì cùng một màu gốc ở hai chỗ thành hai màu shiny khác nhau.
+- Web lưu tấm thường và tấm shiny của Mega Gyarados ngược nhau rồi đảo lại lúc đánh, nên ảnh ở nút Mega và chân dung khi dựng đội hiện màu đỏ. Tệp đã đặt lại đúng chỗ, phần đảo đã bỏ. Lần sau lấy `0130m` từ web phải đổi chỗ hai tấm.
+
+**Loài ngẩng đầu cao mà nhìn thẳng ra màn hình.** Miệng nằm ngay ở điểm đầu, không phải phía trước nó: `pbLmOrbAtMouth` trước đây đặt quả cầu xuống bụng hoặc chân. Hydro Pump của Pelipper cho loài khác mượn cũng từng bắt đầu cách miệng một khoảng lớn dần theo cỡ thân.
+
+**Sheet Tyrantrum (Jhony Ryu) không dùng.** Nó vẽ lại từ chính hình PMD game đang có, không có dáng nào mới.
+
 ## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
 
 Tìm nguồn theo thứ tự này:
