@@ -17,7 +17,8 @@ const asShowdown = (id) =>
   id
     .replace(/altcolor|alternate|skytemple|lowpower|mask$|(?<=crowned)(sword|shield)$|rider$/g, '')
     .replace(/female$/, 'f')
-    .replace(/^tatsugirimega$/, 'tatsugiricurlymega');
+    .replace(/^tatsugirimega$/, 'tatsugiricurlymega')
+    .replace(/^meowsticmega$/, 'meowsticmmega');
 
 /** Showdown's entry for a species: its form's, else the plain Pokémon's. */
 function entryOf(dex, { key, name, num }) {

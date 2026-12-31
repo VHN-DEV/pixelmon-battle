@@ -54,8 +54,8 @@ var PB_FLIGHT_STYLES = new Map(
     // Rayquaza, Tynamo, Eelektrik, Eelektross, Giratina's Origin Forme, Therian Thundurus
     serpent: [384, 602, 603, 604, '0487o', '0487-0001', '0487-0003', '0642-0001'],
     // Bees and dragonflies: Beedrill, Scyther, Ledyba, Ledian, Yanma, Ninjask, Volbeat, Illumise, Vibrava, Combee, Vespiquen, Yanmega,
-    // Vikavolt, Cutiefly, Ribombee, Naganadel, Escavalier, Flapple
-    darter: [15, 123, 165, 166, 193, 291, 313, 314, 329, 415, 416, 469, 589, 738, 742, 743, 804, 841],
+    // Vikavolt, Cutiefly, Ribombee, Naganadel, Escavalier, Flapple, Mega Pinsir
+    darter: [15, 123, 165, 166, 193, 291, 313, 314, 329, 415, 416, 469, 589, 738, 742, 743, 804, 841, '0127-0001'],
     // Machines, magnets and stones: Magnemite, Magneton, Porygon, Unown, Porygon2, Lunatone, Solrock, Baltoy, Claydol, Glalie, Beldum,
     // Metang, Bronzor, Bronzong, Magnezone, Porygon-Z, Klink, Klang, Klinklang, Cryogonal, Minior, Cosmoem, Kartana, Sandy Shocks, Iron
     // Moth, Rotom in a machine, Carbink, Glimmet, Glimmora
@@ -95,8 +95,8 @@ var PB_FLIGHT_STYLES = new Map(
       '0479-0005',
     ],
     // Psychic power, solemn: Mewtwo, Deoxys, Cresselia, Sigilyph, Solosis, Duosion, Reuniclus, Diancie, Hoopa, Tapu Bulu, Tapu Fini,
-    // Necrozma, Calyrex, Rabsca
-    solemn: [150, 386, 488, 561, 577, 578, 579, 719, 720, 787, 788, 800, 898, 954],
+    // Necrozma, Calyrex, Rabsca, Mega Meowstic, Mega Malamar
+    solemn: [150, 386, 488, 561, 577, 578, 579, 719, 720, 787, 788, 800, 898, 954, '0678-0001', '0687-0001'],
     // Psychic power, playful: Mew, Celebi, Jirachi, Rotom, Uxie, Mesprit, Azelf, Shaymin's Sky Forme, Victini, Meloetta, Klefki, Tapu Koko,
     // Cosmog, Poipole, Flittle, Scream Tail
     playful: [151, 251, 385, 479, 480, 481, 482, 492, 494, 648, 707, 785, 789, 803, 955, 985],

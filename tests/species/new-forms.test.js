@@ -1,5 +1,5 @@
 // The forms added on 2026-12-22 (tools/species/new-species.js) that a table elsewhere must know, or they fail to load, stay as small as
-// their species, or never change form: each Totem Pokémon (engine patch 42-new-forms) and the two fused Necrozma (Ultra Burst).
+// their species, or never change form: each Totem Pokémon and second Mega (engine patch 42-new-forms), the two fused Necrozma (Ultra Burst).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -23,6 +23,13 @@ test('every Totem Pokémon is drawn with the sheets of its species, and larger',
     assert.strictEqual(PB_TOTEMS[dex], speciesOf(skinOf).dex, key);
     assert.ok(PB_SIZE[dex][0] > PB_SIZE[PB_TOTEMS[dex]][0], `${key}: ${PB_SIZE[dex][0]} m`);
   }
+});
+
+test('the engine loads the second Mega of every Pokémon that has one', () => {
+  const { PB_SECOND_MEGAS } = vm.runInNewContext(`var PB_DEX_DIR = {}; ${read('engine/patches/42-new-forms/prelude.js')}; ({ PB_SECOND_MEGAS })`);
+  const entries = Object.values(species).filter((mon) => mon.altMegaOf);
+  assert.deepStrictEqual({ ...PB_SECOND_MEGAS }, Object.fromEntries(entries.map((mon) => [mon.altMegaOf, mon.key])));
+  for (const { key, altMegaOf } of entries) assert.ok(speciesOf(altMegaOf).mega, `${key}: the first Mega of ${altMegaOf}`);
 });
 
 test('Ultra Burst starts from Necrozma fused with either of the two', () => {

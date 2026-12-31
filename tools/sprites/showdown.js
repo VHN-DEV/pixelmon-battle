@@ -16,7 +16,7 @@ const { PUBLIC, makeAnimations } = require('./posing');
 /**
  * By Showdown's name: dex, the game's id for it (SpriteCollab's number for the form); mouth, where it is on the first frame of the front
  * sprite and of the back one (moves come out there), px, read off the picture; like: its back is another's; noBack: Showdown's back is
- * its front, turned round.
+ * its front, turned round; half: drawn far larger than the others, it is made half as large (its mouth is read off that).
  */
 const SPRITES = {
   simisear: {
@@ -385,6 +385,159 @@ const SPRITES = {
       [62, 41],
     ],
   },
+  'victreebel-mega': {
+    dex: '0071-0001',
+    mouth: [
+      [44, 62],
+      [39, 57],
+    ],
+  },
+  'starmie-mega': {
+    dex: '0121-0001',
+    mouth: [
+      [36, 39],
+      [36, 40],
+    ],
+  },
+  'pinsir-mega': {
+    dex: '0127-0001',
+    mouth: [
+      [59, 73],
+      [62, 54],
+    ],
+  },
+  'meganium-mega': {
+    dex: '0154-0001',
+    mouth: [
+      [31, 34],
+      [66, 16],
+    ],
+  },
+  'feraligatr-mega': {
+    dex: '0160-0001',
+    mouth: [
+      [37, 100],
+      [60, 88],
+    ],
+  },
+  'heracross-mega': {
+    dex: '0214-0001',
+    mouth: [
+      [52, 78],
+      [56, 58],
+    ],
+  },
+  'garchomp-mega': {
+    dex: '0445-0001',
+    mouth: [
+      [50, 17],
+      [118, 22],
+    ],
+  },
+  'lucario-megaz': {
+    dex: '0448-0002',
+    mouth: [
+      [50, 32],
+      [57, 28],
+    ],
+  },
+  'heatran-mega': {
+    dex: '0485-0001',
+    mouth: [
+      [79, 75],
+      [72, 55],
+    ],
+  },
+  'emboar-mega': {
+    dex: '0500-0001',
+    mouth: [
+      [20, 47],
+      [29, 27],
+    ],
+    half: true,
+  },
+  'audino-mega': {
+    dex: '0531-0001',
+    mouth: [
+      [26, 46],
+      [44, 42],
+    ],
+  },
+  'scolipede-mega': {
+    dex: '0545-0001',
+    mouth: [
+      [45, 41],
+      [60, 38],
+    ],
+    half: true,
+  },
+  'chandelure-mega': {
+    dex: '0609-0001',
+    mouth: [
+      [51, 70],
+      [48, 67],
+    ],
+    half: true,
+  },
+  'golurk-mega': {
+    dex: '0623-0001',
+    mouth: [
+      [31, 27],
+      [41, 28],
+    ],
+    half: true,
+  },
+  'chesnaught-mega': {
+    dex: '0652-0001',
+    mouth: [
+      [63, 45],
+      [70, 35],
+    ],
+  },
+  'pyroar-mega': {
+    dex: '0668-0001',
+    mouth: [
+      [54, 75],
+      [78, 62],
+    ],
+  },
+  'meowstic-mmega': {
+    dex: '0678-0001',
+    mouth: [
+      [61, 54],
+      [73, 47],
+    ],
+  },
+  'malamar-mega': {
+    dex: '0687-0001',
+    mouth: [
+      [87, 53],
+      [62, 43],
+    ],
+  },
+  'scovillain-mega': {
+    dex: '0952-0001',
+    mouth: [
+      [17, 36],
+      [86, 43],
+    ],
+  },
+  'glimmora-mega': {
+    dex: '0970-0001',
+    mouth: [
+      [39, 41],
+      [44, 41],
+    ],
+    half: true,
+  },
+  'baxcalibur-mega': {
+    dex: '0998-0001',
+    mouth: [
+      [27, 53],
+      [60, 50],
+    ],
+    half: true,
+  },
   'necrozma-duskmane': {
     dex: '0800-0001',
     mouth: [
@@ -418,6 +571,30 @@ function readSprite(folder, side, id) {
   if (!fs.existsSync(`${file}.png`)) return null;
   const { width, height, data } = readPng(`${file}.png`);
   return { width, height, frames: [{ data, ms: 100 }] };
+}
+
+/** A sprite at half its size: of each 2 x 2 px the colour most of them have, the darkest of equals (or the outline breaks up). */
+function halved({ width, height, frames }) {
+  const w = Math.ceil(width / 2),
+    h = Math.ceil(height / 2);
+  const small = ({ data, ms }) => {
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const votes = new Map();
+        for (let i = 0; i < 4; i++) {
+          const px = x * 2 + (i & 1),
+            py = y * 2 + (i >> 1),
+            at = (py * width + px) * 4,
+            colour = px < width && py < height && data[at + 3] ? data.subarray(at, at + 4) : [255, 255, 255, 0],
+            vote = votes.get(colour.join()) || { colour, times: 0, light: colour[0] + colour[1] + colour[2] };
+          votes.set(colour.join(), { ...vote, times: vote.times + 1 });
+        }
+        out.set([...votes.values()].sort((a, b) => b.times - a.times || a.light - b.light)[0].colour, (y * w + x) * 4);
+      }
+    return { data: out, ms };
+  };
+  return { width: w, height: h, frames: frames.map(small) };
 }
 
 /**
@@ -603,8 +780,8 @@ function commonShadow() {
 }
 
 function make(folder, id) {
-  const { dex, mouth, noBack } = SPRITES[id],
-    read = (from) => readSprite(folder, from, id);
+  const { dex, mouth, noBack, half } = SPRITES[id],
+    read = (from) => (half ? halved(readSprite(folder, from, id)) : readSprite(folder, from, id));
   writeSheets(id, {
     dex,
     mouth,

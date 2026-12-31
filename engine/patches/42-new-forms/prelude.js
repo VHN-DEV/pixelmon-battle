@@ -19,3 +19,28 @@ Object.assign(PB_DEX_DIR, PB_TOTEMS); // (patch 03: the folder a sprite id's pla
 
 /** @returns {string} the sprite id whose sheets a sprite id is drawn with */
 const pbSheetsOf = (dex) => PB_TOTEMS[dex] || dex;
+
+// Garchomp and Lucario have one Mega in the engine; the other is an entry of public/adventure/species.json (altMegaOf: whose it is). It
+// becomes their second stone, form 'alt', as Mega Absol Z is Absol's. src/offline/js/main.js does the same with the page's own roster.
+
+/** By the first letters of a Pokémon's key, its skins' too: the entry of its second Mega. */
+const PB_SECOND_MEGAS = { garchomp: 'garchompmega', lucario: 'lucariomegaz' };
+const PB_ALT_MEGA_FIELDS = ['dex', 'types', 'stats', 'ability', 'abilityDesc', 'weight', 'faces', 'idleH', 'idleVis'];
+
+/** The Pokémon a battle loads, and the second Megas of those that have one (shiny, marked with a *, if they are). */
+function pbWithSecondMegas(keys) {
+  const megas = keys.flatMap((key) => {
+    const owner = Object.keys(PB_SECOND_MEGAS).find((name) => key.startsWith(name));
+    return owner ? [PB_SECOND_MEGAS[owner] + (key.endsWith('*') ? '*' : '')] : [];
+  });
+  return [...keys, ...megas];
+}
+
+/** Tells `ranked`, the engine's roster, of the second Megas, as species.json comes in. @returns {Record<string, object>} species */
+function pbGiveSecondMegas(species, ranked) {
+  for (const mega of Object.values(species).filter(({ altMegaOf }) => ranked[altMegaOf])) {
+    const told = PB_ALT_MEGA_FIELDS.map((field) => [`altMega${field[0].toUpperCase()}${field.slice(1)}`, mega[field]]);
+    Object.assign(ranked[mega.altMegaOf], { altMega: mega.key, ...Object.fromEntries(told) });
+  }
+  return species;
+}

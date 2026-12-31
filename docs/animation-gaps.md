@@ -95,14 +95,17 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 | Thêm ngày 30/12/2026 | Oranguru (0765), Zarude (0893), Squawkabilly (0931), Maschiff (0942), Mabosstiff (0943), Shroodle (0944), Brambleghast (0947), Toedscruel (0949), Klawf (0950), Rabsca (0954), Flamigo (0973), Okidogi (1014), Iron Boulder (1022), Iron Crown (1023) |
 | Thêm ngày 22/12/2026 | Simisear (0514), Blitzle (0522), Tirtouga (0564), Shelmet (0616), Trumbeak (0732), Gumshoos (0735), Shiinotic (0756), Mr. Rime (0866), Wo-Chien (1001), Chien-Pao (1002) |
 | Mega | Beedrill, Salamence |
+| Mega, thêm ngày 31/12/2026 | Victreebel (0071-0001), Starmie (0121-0001), Pinsir (0127-0001), Meganium (0154-0001), Feraligatr (0160-0001), Heracross (0214-0001), Garchomp (0445-0001), Lucario Z (0448-0002), Heatran (0485-0001), Emboar (0500-0001), Audino (0531-0001), Scolipede (0545-0001), Chandelure (0609-0001), Golurk (0623-0001), Chesnaught (0652-0001), Pyroar (0668-0001), Meowstic (0678-0001), Malamar (0687-0001), Scovillain (0952-0001), Glimmora (0970-0001), Baxcalibur (0998-0001) |
 | Dạng khác | Necrozma Dusk Mane và Dawn Wings, Calyrex Ice Rider, 8 Pikachu đội mũ |
 | Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Copperajah, Duraludon |
 
 - **Đã có hình thật (30/12/2026):** Throh, Mega Ampharos và Grimmsnarl Gigantamax, từ các tấm trong `docs/pmd-tai-ve` (`tools/sprites/fan-sheets.js`). Tấm của Mega Ampharos chỉ vẽ mặt trước, lưng và ngang, nên lúc đi chéo nó vẫn dùng hình ngang.
 - **Mega Pidgeot:** hình của web đủ tám hướng và đủ hoạt ảnh, nhưng chỉ là Pidgeot nhỏ tô màu Mega: mào còn ngắn, chưa có dải lông dài quá lưng. Mega Staraptor và Mega Barbaracle cũng lấy của web và đúng hình Mega.
+- **Mega Emboar, Scolipede, Chandelure, Golurk, Glimmora, Baxcalibur:** hình của Showdown to gấp đôi các hình khác, nên `showdown.js` thu còn một nửa (`half`); nét của chúng vì thế thô hơn một chút.
+- **Mega Meowstic:** Showdown vẽ con đực và con cái riêng, nhưng gần như giống hệt; game dùng hình con đực cho cả hai.
 - **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
 - **Flamigo:** hình chỉ vẽ nó đứng một chân, nên tạm cho nó đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`).
-- **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal.
+- **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.
 - **Nơi tải hình thật:** [can-tai-pmd.txt](can-tai-pmd.txt) có link những tấm đã tìm thấy, và tên những con chưa thấy ở đâu.
 
 **Khi có hình thật:** chép các tấm vào `public/assets/sprites/<dex>/` và `public/baked2/shiny/<dex>/`, sửa mục của nó trong `public/adventure/anims.json` (dạng Gigantamax thì cả trong `public/assets/sprites/anims.json`), bỏ nó khỏi `SPRITES` trong `tools/sprites/showdown.js`, rồi đo lại chiều cao trong `engine/patches/02-mon-size/heights.js`.

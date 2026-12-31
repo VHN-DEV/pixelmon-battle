@@ -30,7 +30,9 @@ async function compareCards() {
     const spec = window.fighting[tableKey(key)];
     compare(key, card.stats, card.weight * ({ 'Light Metal': 0.5, 'Heavy Metal': 2 }[card.ability] || 1), spec);
     const { megaStats, megaWeight, altMegaStats, altMegaWeight } = card.megaStats ? card : cards[card.skinOf] || card;
-    for (const [form, stats, weight] of [[spec?.mega, megaStats, megaWeight], [spec?.megaAlt, altMegaStats, altMegaWeight]]) {
+    // (the second Mega of Garchomp and of Lucario is an entry of its own)
+    const second = Object.values(adventure).find(({ altMegaOf }) => altMegaOf === (card.skinOf || key));
+    for (const [form, stats, weight] of [[spec?.mega, megaStats, megaWeight], [spec?.megaAlt, altMegaStats || second?.stats, altMegaWeight || second?.weight]]) {
       if (form) megas++, compare(`${key}'s ${form}`, stats, weight, window.fighting[form]);
     }
   }

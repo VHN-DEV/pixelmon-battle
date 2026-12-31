@@ -38,6 +38,7 @@ const BY_KEY = {
   lycanrocM: 'lycanroc-midnight',
   gastrodonAP: 'gastrodon-east',
   minior: 'minior-meteor',
+  meowsticmega: 'meowstic-mmega',
   miniorred: 'minior',
   maushold: 'maushold-four',
   mausholdthree: 'maushold',

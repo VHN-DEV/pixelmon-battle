@@ -65,6 +65,11 @@ const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozma
   'meloettapirouette', 'darmanitanzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
+// the second Mega of a Pokémon the engine has one of (Garchomp, Lucario) is its other stone, as Mega Absol Z is Absol's (the engine's side: patch 42)
+for (const p of Object.values(ADV || {})) if (p.altMegaOf) {
+  const told = ['dex', 'types', 'stats', 'ability', 'abilityDesc', 'weight', 'faces', 'idleH', 'idleVis'].map(field => [`altMega${field[0].toUpperCase()}${field.slice(1)}`, p[field]]);
+  Object.assign(INFO[p.altMegaOf], { altMega: p.key, altMegaLabel: p.name.match(/\((.+)\)/)[1], ...Object.fromEntries(told) });
+}
 // a skin turns into what its Pokémon turns into (the engine's side: patch 03, pbSkinStones)
 for (const [k, skins] of Object.entries(SKINS)) for (const s of skins) for (const [field, value] of Object.entries(INFO[k])) if (/^(mega|altMega|gmax|bond)/.test(field)) INFO[s][field] = value;
 const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));

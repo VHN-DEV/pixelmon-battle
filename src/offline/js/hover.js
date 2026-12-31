@@ -23,8 +23,9 @@ const FLOATERS = new Set([
   12, 15, 49, 269, 313, 314, 329, 742, 743, 873, 589, 841,
 ]);
 
-/** Single forms that float when the species' other forms stand: Giratina's Origin Forme, Meloetta's Aria Forme. */
-const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648']);
+/** Single forms that float when the species' other forms stand: Giratina's Origin Forme, Meloetta's Aria Forme, Mega Meowstic and Mega
+ *  Malamar, whose legs and tentacles hang in the air. */
+const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648', '0678-0001', '0687-0001']);
 
 /** Single forms that stand when the species' other forms float: Mega Mewtwo X, all muscle, which "can sprint a hundred meters in two
  *  seconds flat" (Pokédex), and Shadow Mewtwo's; Calyrex on Glastrier, the Ice Rider. */

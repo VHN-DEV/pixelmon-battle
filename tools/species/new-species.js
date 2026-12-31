@@ -53,12 +53,34 @@ const SPECIES = {
   ironboulder: { from: 'terrakion' },
   ironcrown: { from: 'virizion', over: 12 },
 };
-/** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has. */
+/** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has; isSecond: a Mega of
+ *  one the engine already has another of (engine patch 42-new-forms). */
 const FORMS = {
   'beedrill-mega': { base: 'beedrill', form: 'Mega', over: 12 },
   'pidgeot-mega': { base: 'pidgeot', form: 'Mega' },
   'staraptor-mega': { base: 'staraptor', form: 'Mega' },
   'barbaracle-mega': { base: 'barbaracle', form: 'Mega' },
+  'victreebel-mega': { base: 'victreebel', form: 'Mega' },
+  'starmie-mega': { base: 'starmie', form: 'Mega' },
+  'pinsir-mega': { base: 'pinsir', form: 'Mega' },
+  'meganium-mega': { base: 'meganium', form: 'Mega' },
+  'feraligatr-mega': { base: 'feraligatrD', key: 'feraligatrmega', form: 'Mega', over: 68 },
+  'heracross-mega': { base: 'heracross', form: 'Mega', over: 35 },
+  'garchomp-mega': { base: 'garchomp', form: 'Mega', isSecond: true },
+  'heatran-mega': { base: 'heatran', form: 'Mega' },
+  'emboar-mega': { base: 'emboar', form: 'Mega', over: 16 },
+  'audino-mega': { base: 'audino', form: 'Mega' },
+  'scolipede-mega': { base: 'scolipede', form: 'Mega' },
+  'chandelure-mega': { base: 'chandelure', form: 'Mega' },
+  'golurk-mega': { base: 'golurk', form: 'Mega' },
+  'chesnaught-mega': { base: 'chesnaughtM8N', key: 'chesnaughtmega', form: 'Mega' },
+  'pyroar-mega': { base: 'pyroar', form: 'Mega' },
+  'malamar-mega': { base: 'malamar', form: 'Mega' },
+  'scovillain-mega': { base: 'scovillain', form: 'Mega' },
+  'glimmora-mega': { base: 'glimmora', form: 'Mega' },
+  'baxcalibur-mega': { base: 'baxcalibur', form: 'Mega', over: 38 },
+  'meowstic-mmega': { base: 'meowstic', form: 'Mega' },
+  'lucario-megaz': { base: 'lucario', form: 'Mega Z', isSecond: true },
   'ampharos-mega': { base: 'ampharos', form: 'Mega' },
   'scizor-mega': { base: 'scizorJJ', key: 'scizormega', form: 'Mega' },
   'salamence-mega': { base: 'salamence', form: 'Mega', over: 5 },
@@ -216,7 +238,7 @@ function main(folder, ids) {
         .sort(byName);
     add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over, stands), from, pool });
   }
-  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over }] of wanted(FORMS)) {
+  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over, isSecond }] of wanted(FORMS)) {
     const parent = baseOf(base),
       extra = more.map((name) => moves[slug(name)]).filter((move) => move && !parent.pool.some((own) => own.name === move.name));
     add({
@@ -229,6 +251,7 @@ function main(folder, ids) {
       ...drawn(id, over),
       from: from || parent.from,
       pool: [...parent.pool, ...extra].sort(byName),
+      ...(isSecond ? { altMegaOf: base } : {}),
     });
   }
   for (const [id, { base, skin }] of wanted(SKINS)) {
