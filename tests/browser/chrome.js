@@ -1,5 +1,5 @@
 // Headless Chrome driven over the DevTools protocol, for the checks that need the real browser: the engine's golden runs and the
-// smoke screenshots (docs/restructure-plan.md, checks 4.3 and 4.5). Uses the installed Chrome (CHROME_PATH to pick another) and
+// smoke screenshots (tests/golden, tests/smoke). Uses the installed Chrome (CHROME_PATH to pick another) and
 // Node's own WebSocket, so no Puppeteer / Playwright download.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');

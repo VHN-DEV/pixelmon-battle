@@ -1,4 +1,4 @@
-// Screenshots of the game's pages, for the before / after comparison of each restructure step (docs/restructure-plan.md, check 4.5).
+// Screenshots of the game's pages, for the before / after comparison of a large change (tests/smoke.md).
 // Run: node tests/smoke/capture.js <output folder> [--dist]     e.g. before a step into shots/before, after it into shots/after;
 // --dist shoots the build (run npm run build first) instead of src/
 // Each page is shot once its `ready` expression holds in the page (at most READY_TIMEOUT_MS) and SETTLE_MS more have passed;

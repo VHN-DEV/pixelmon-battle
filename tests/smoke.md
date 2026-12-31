@@ -1,6 +1,6 @@
 # Smoke test
 
-Kiểm bằng tay sau mỗi bước của [kế hoạch tái cấu trúc](../docs/restructure-plan.md) (phép kiểm 4.5). Đây là lớp cuối: bắt những gì
+Kiểm bằng tay sau mỗi thay đổi lớn. Đây là lớp cuối: bắt những gì
 máy không thấy, gồm hình vẽ, âm thanh và cảm giác điều khiển. Phần máy kiểm được thì đã nằm trong `npm test`.
 
 ## Ảnh chụp trước/sau

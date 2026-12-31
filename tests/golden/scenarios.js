@@ -1,4 +1,4 @@
-// The fixed battles the engine's golden runs replay (docs/restructure-plan.md, check 4.3). Every team is a bot, so the engine plays
+// The fixed battles the engine's golden runs replay. Every team is a bot, so the engine plays
 // both sides by itself; same seed, same teams, same arena → the same battle, tick by tick. Species are named, not drawn from the
 // roster, so adding species to the roster never changes these battles. Changing this file means recording a new baseline.
 //

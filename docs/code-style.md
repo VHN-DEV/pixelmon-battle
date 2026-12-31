@@ -36,8 +36,7 @@ Ghi chú trong code viết bằng **tiếng Anh**, khớp với tên biến và 
 
 ## Tổ chức code
 
-Trong giai đoạn 1–4 của [kế hoạch tái cấu trúc](restructure-plan.md), code cũ chỉ được đổi tên, thêm ghi chú và tách file, để giữ tính năng 100%.
-Các quy tắc dưới đây áp dụng cho code cũ từ giai đoạn 5, và áp dụng ngay cho mọi code mới.
+Các quy tắc dưới đây áp dụng cho mọi code mới, và cho code cũ khi một tính năng hay lần sửa lỗi đụng tới nó.
 
 - **Một hàm chỉ làm một việc.** Hàm dài khoảng 60 dòng trở lên thì tách các bước con thành hàm riêng có tên.
 - **Logic lặp lại từ 2 nơi trở lên thì gom vào một hàm dùng chung.** Không tạo abstraction cho thứ chỉ dùng một lần.

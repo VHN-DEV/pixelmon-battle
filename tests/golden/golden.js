@@ -1,4 +1,4 @@
-// The engine's golden runs (docs/restructure-plan.md, check 4.3): play every scenario of scenarios.js in headless Chrome, on the
+// The engine's golden runs: play every scenario of scenarios.js in headless Chrome, on the
 // engine the dev server serves, and fold the engine's own stateHash (frame, tick, every mon's HP, x, y, fainted) after every tick.
 // Any change that keeps the engine's behaviour gives back exactly the recorded checkpoints.
 //
