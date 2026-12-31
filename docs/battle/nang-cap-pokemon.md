@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus và Shadow Lugia (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia và Gecqua (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -507,6 +507,20 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Shadow Blast bắn từ trên xuống.** Lugia bay lên tới khi đối thủ nằm dưới mỏ, nếu không thân nó che mất đối thủ đứng phía trên (`pbSlHeight`). Nón của sheet mở quá rộng và trắng kín, nên nón trong trận hẹp hơn, mép bị gió xé, nhạt dần về cuối để còn thấy đối thủ. Ai đứng trong phần trắng đều trúng.
 
 **Skin có chiêu riêng.** Shadow Lugia là skin của Lugia. Trang vốn lấy chiêu theo con gốc, nên chiêu của skin không tới tay người chơi. Thêm khoá của skin vào `SKINS_WITH_MOVES` trong `src/offline/js/main.js`, vào `tools/species/add-engine-moves.js` và `tools/species/anime-moves.js` (danh sách riêng, chiêu riêng đứng đầu).
+
+**Loài chưa có trong game, chỉ có sheet Smash (Gecqua).** Sheet vẽ con vật từ một phía. `tools/sprites/gecqua.js` dựng các hướng còn lại từ chính những hình đó, nên thân, chân dung và ảnh thẻ đều từ một sheet. Loài thêm bằng `tools/species/gecqua.js`; số 1032, chỉ số, danh sách chiêu, nhóm trứng và màu shiny là tạm, thay khi game ra (2027). Chính thức chỉ có tên, hệ Nước, Torrent, 0,3 m, 4,3 kg và mô tả: bắn những quả cầu nước nảy từ đuôi, khôn khéo và hay ra vẻ.
+
+**Con rất nhỏ thì hiệu ứng rời thân phải to hơn thân.** Gecqua cao 0,3 m, vẽ nước đúng tỉ lệ thân thì không nhìn thấy. `pbGqSize` lấy cỡ hiệu ứng của engine (`pbEffectScale`, không nhỏ hơn 0,7), còn tư thế giữ cỡ thân.
+
+**Nước của sheet Gecqua: lấy bọt, sóng, cột nước, xoáy; không lấy tia.** Tia nước trên sheet là sọc xanh đậm xen xanh nhạt, đặt cạnh nước của game thì giống dây thừng; tia của Final Smash thì mỏng như cây gậy. Water Gun và Hydro Pump dùng `pbBlDrawJet` của Blastoise. Hydro Cannon dùng quả cầu và đầu tia của sheet, ở giữa là luồng nước `pbWaterStream` tô theo màu của sheet.
+
+**Vòng xoáy giữ đối thủ vẽ bằng hình riêng.** `rkWhirlTrap` nhận một hàm vẽ. Whirlpool của Gecqua đưa hàm của mình vào, nếu không thì sau khi xoáy của sheet tan sẽ hiện thêm cái phễu của engine, khác màu và to hơn.
+
+**Cú đẩy lùi có thể làm engine tự mất đòn cuối.** Hydro Pump của engine đánh năm lần. Nếu cú đầu chí mạng thì đối thủ văng khỏi tia và engine chỉ trúng bốn lần. Tia bắn từ trên xuống của Gecqua vẫn trúng đủ năm (`APART` trong test).
+
+**Mượn chiêu thì mượn cả thứ của chủ nó: Rain Dance.** Bản nhiều con dùng nhất là của Goodra, mỗi lần dùng đều rơi nhớt tím. Từ nay chỉ Goomy, Sliggoo và Goodra rơi nhớt, các con khác rơi giọt nước (patch 118).
+
+**Hàng của sheet Gecqua không dùng.** Lửa của Pombon và lá của Browt (hiệu ứng của hai con khác), tấm kính hồng (Light Screen không có trong danh sách chiêu tạm), viền Telekinesis, Intro với Poké Ball (trận đấu có cảnh ra sân riêng), tia nước sọc và thân tia Final Smash (xem trên).
 
 **Sheet của nhân vật không phải Pokémon: chỉ lấy hiệu ứng.** Mở sheet xem trước khi đề xuất. Nhân vật và cả sheet gốc không giữ lại; `docs/smash/da-them/salazzle_effects_by_xxalexsmashxx_dlld76f.png` chỉ còn các hiệu ứng, giữ nguyên màu. Salazzle và Salandit dùng chúng với thân PMD của mình (patch 120).
 

@@ -860,4 +860,10 @@ module.exports = [
     prelude: [fileOf('120-salazzle-moves', 'prelude.js')],
     edits: require('./120-salazzle-moves/edits'),
   },
+  {
+    name: '121-gecqua-moves',
+    summary: "Gecqua's own looks of the moves it has, in the effects and poses of XxAlexsmashxX's Smash-style sheet: Water Pulse as a springy ball off its tail, jets from its mouth, the wave of its Aqua Jet; and its basic attacks. No move of its own yet: its games come out in 2027.",
+    prelude: ['prelude.js', 'water-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('121-gecqua-moves', file)),
+    edits: [],
+  },
 ];

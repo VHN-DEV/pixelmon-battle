@@ -530,10 +530,11 @@ function* pbBlWhirlpool(b, user, target, move) {
 
 /* ---------------------------------------------------------------------------------------------------------- Water Pledge */
 
-/** Water breaking out of the ground at `at`, `size` times as large as the sheet draws it against Blastoise, and falling back. */
-function pbBlGeyser(b, at, size) {
+/** Water breaking out of the ground at `at`, `size` times as large as the sheet draws it against Blastoise, and falling back; `visual`: what
+ *  draws with the atlas of its geyser (pbFxDrawnWith), if it is not Blastoise's (Gecqua, patch 121). */
+function pbBlGeyser(b, at, size, visual = pbBlVisual) {
   const RISES = 14, LIFE = 26;
-  pbBlVisual(b, {
+  visual(b, {
     layer: 'depth',
     owner: 'arena',
     life: LIFE,
@@ -545,14 +546,15 @@ function pbBlGeyser(b, at, size) {
   b.wet(at.x, at.y + 1, 12 * size);
 }
 
-function* pbBlWaterPledge(b, user, target, move) {
-  const k = user.scale, STEPS = 6;
+/** `size`: how large its effects are; `holds(n)` puts it in the pose of its fist's way down (0 to 5); `visual`: as pbBlGeyser's. */
+function* pbBlWaterPledge(b, user, target, move, helpers, { size: k = user.scale, holds = (n) => pbMtHold(user, 'SlamDown', n), visual } = {}) {
+  const STEPS = 6;
   try {
     let facing = pbLmAngle(user, target);
     b.sfx('water_charge', 0.8, user.x, 0.8);
     for (let i = 0; i < 26; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbMtHold(user, 'SlamDown', i < 10 ? 0 : i < 20 ? 1 : 2 + Math.floor((i - 20) / 3));
+      holds(i < 10 ? 0 : i < 20 ? 1 : 2 + Math.floor((i - 20) / 3));
       pbLmInflow(b, pbTfMiddle(user), PB_BL_STOPS.water, { near: 14, far: 34 });
       yield;
     }
@@ -562,18 +564,18 @@ function* pbBlWaterPledge(b, user, target, move) {
     b.shakeAdd(0.5);
     const from = { x: user.x + Math.cos(facing) * user.radius, y: user.y + Math.sin(facing) * user.radius * 0.6 };
     b.decals.crack(from.x, from.y + 1, 12 * k, 3);
-    pbBlGeyser(b, from, k * 0.3);
+    pbBlGeyser(b, from, k * 0.3, visual);
     // they run over to where it stands by now, each a little larger
     let at = from;
     for (let n = 1; n <= STEPS; n++) {
       const u = n / (STEPS + 1);
       for (let i = 0; i < 5; i++) {
-        pbMtHold(user, 'SlamDown', n < 3 ? 4 : 5);
+        holds(n < 3 ? 4 : 5);
         yield;
       }
       const to = pbLmCanHit(target) ? target : at;
       at = { x: pbLmLerp(from.x, to.x, u) + (n % 2 ? 3 : -3), y: pbLmLerp(from.y, to.y, u) + 2 };
-      pbBlGeyser(b, at, k * (0.3 + 0.03 * n));
+      pbBlGeyser(b, at, k * (0.3 + 0.03 * n), visual);
       b.sfx('splash', 0.4, at.x, 0.8 + 0.05 * n);
       b.shakeAdd(0.12);
     }
@@ -583,7 +585,7 @@ function* pbBlWaterPledge(b, user, target, move) {
     else {
       // the greatest is as high as the target; round a large one there are three, or their pixels would show
       const high = Math.max(k * 0.8, (target.bodyH * 1.7) / 63);
-      for (const [side, size] of high > 1.1 ? [[-0.8, 0.95], [0.8, 0.95], [0, 1.2]] : [[0, high]]) pbBlGeyser(b, { x: target.x + side * target.radius, y: target.y + 3 }, size); // prettier-ignore
+      for (const [side, size] of high > 1.1 ? [[-0.8, 0.95], [0.8, 0.95], [0, 1.2]] : [[0, high]]) pbBlGeyser(b, { x: target.x + side * target.radius, y: target.y + 3 }, size, visual); // prettier-ignore
       b.sfx('rb9_water_whoomp', 1, target.x, 0.8);
       const dealt = b.hit(user, target, move, { frac: 1, kb: 0.6, kbAng: facing, hitstop: 12, shake: 0.9, punch: 0.2, fx: 'water' });
       if (dealt > 0) {

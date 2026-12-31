@@ -8,6 +8,7 @@
 //   High Horsepower  orange, Rillaboom too (Mudsdale's in EP1047, Rillaboom's in EP1211), and the ground it breaks is earth.
 //   Headbutt         nothing at all: just its head.
 //   Fake Out         hands of pale light, and no shining edge.
+//   Rain Dance       drops of water, not Goodra's violet slime (its Dragon Pulse, Bide and Horn Throw too): 830 Pokémon have it.
 // The rules, the times and the poses are the engine's: only what it draws is another (edits.js). In 2.5D these moves have effects of the
 // view's own, with nothing borrowed in them.
 
@@ -19,6 +20,7 @@ const pbOsHasSight = (f) => pbOsIsOf(f, '0818');
 const pbOsHasLeaf = (f) => pbOsIsOf(f, '0152', '0153', '0154');
 const pbOsHasGrass = (f) => pbOsIsOf(f, '0810', '0811', '0812');
 const pbOsHasGreenHands = (f) => pbOsIsOf(f, '0270', '0271', '0272');
+const pbOsHasSlime = (f) => pbOsIsOf(f, '0704', '0705', '0706');
 
 /** The lights: rim: the colour of its edge; glow: what streams up behind it, coolest first (none: nothing does), `lick` times as far as aside. */
 const PB_OS_LIGHTS = {
@@ -33,6 +35,7 @@ const PB_OS_STONE = ['#14100c', '#463e36', '#6e6458', '#988c7a', '#c6bba4'];
 const PB_OS_EARTH = { ink: '#160e08', lo: '#3a2814', mid: '#6b4a2a', top: '#8a6238', hi: '#b48a56' };
 /** The hands that clap in Fake Out, in place of Ludicolo's green ones: of pale light, from the outline to the shine. */
 const PB_OS_HANDS = ['#5c5470', '#b8b0cc', '#e4deee', '#ffffff', '#ffffff'];
+const PB_OS_DROPS = [[0, [240, 250, 255], 1], [0.6, [120, 190, 245], 1], [1, [50, 110, 190], 0]]; // prettier-ignore
 const PB_OS_CLODS = { ink: '#160e08', dark: '#3c2a16', mid: '#5e4426', lit: '#80603a', hi: '#b08a58', rim: 'rgba(230,200,150,0.45)' };
 
 /** A slab of stone that has broken out of the ground at (x, y), as the engine's crystal: `angle`: the way it leans, `out`: how far it is up (0..1). */

@@ -75,4 +75,9 @@ module.exports = [
   },
   // ---- Fake Out: Fk5, Ludicolo's: its two green hands ----
   { find: 'x,o.a,1-o.shut*.4)', replace: 'x,o.a,1-o.shut*.4,pbOsHasGreenHands(e)?mvs:PB_OS_HANDS)' },
+  // ---- Rain Dance, Dragon Pulse, Bide, Horn Throw: Goodra's: the slime it shakes off ----
+  {
+    find: 'stops:[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]],shape:"pxball",add:!1})}',
+    replace: 'stops:pbOsHasSlime(e)?[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]]:PB_OS_DROPS,shape:"pxball",add:!1})}',
+  },
 ];
