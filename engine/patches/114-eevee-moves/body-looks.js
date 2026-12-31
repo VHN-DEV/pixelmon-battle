@@ -62,13 +62,13 @@ function pbEvComesUp(b, user) {
 
 /* ------------------------------------------------------------------------------------------------------------ Hyper Beam */
 
-/** Its ball of rose light, of radius r. */
-function pbEvDrawBall(ctx, p, r, glow, t) {
-  glow(ctx, p.x, p.y, r * 2.8, PB_EV_ROSE, 0.6);
+/** Its ball of light, of radius r: rose, or in other colours (the glow round it, then from its rim to its core). */
+function pbEvDrawBall(ctx, p, r, glow, t, [halo, rim, body, core] = [PB_EV_ROSE, '#ff5ca0', '#ffb8dc', '#fff2fa']) {
+  glow(ctx, p.x, p.y, r * 2.8, halo, 0.6);
   for (const [part, colour] of [
-    [1, '#ff5ca0'],
-    [0.86, '#ffb8dc'],
-    [0.72 + 0.05 * Math.sin(t * 0.7), '#fff2fa'],
+    [1, rim],
+    [0.86, body],
+    [0.72 + 0.05 * Math.sin(t * 0.7), core],
   ]) {
     // prettier-ignore
     ctx.fillStyle = colour;

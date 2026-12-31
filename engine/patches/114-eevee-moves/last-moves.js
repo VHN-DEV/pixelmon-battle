@@ -274,7 +274,8 @@ function* pbEvLastResort(b, user, target, move, { glow, slam }) {
 /**
  * Adds the hidden species pbEeveeMoves, the holder of the moves the engine lacked, to the species table (as pbLugiaMoves: patch 21).
  * @param {object} table  the engine's species table
- * @param {{glow: Function, slam: Function}} helpers  the engine's soft glow and its heavy blow on the ground
+ * @param {{glow: Function, slam: Function, multiplier: Function, colours: Object<string, number[]>, tidy: Function}} helpers  the engine's soft
+ *   glow and its heavy blow on the ground, how effective a type is on others, the types' colours, and what puts right a user whose move is over
  */
 function pbAddEeveeMoves(table, helpers) {
   const base = table.bisharp;
@@ -295,5 +296,12 @@ function pbAddEeveeMoves(table, helpers) {
       yield* pbEvLastResort(b, user, target, this, helpers);
     },
   };
-  table.pbEeveeMoves = { ...base, moves: [evoboost, lastResort], locked: true, held: true, mega: undefined, megaAlt: undefined };
+  table.pbEeveeMoves = {
+    ...base,
+    moves: [evoboost, lastResort, ...pbEvHelpingMoves(helpers)],
+    locked: true,
+    held: true,
+    mega: undefined,
+    megaAlt: undefined,
+  };
 }

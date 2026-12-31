@@ -16,6 +16,10 @@
 //   the moves the engine lacked, both from the anime (last-moves.js)
 //     Extreme Evoboost  its eight evolutions stand round it, each in its own light, and lend it their power.
 //     Last Resort     a golden star grows, many times as large as it is, and it strikes that at the target with its tail.
+//   three more it lacked, from the anime (helping-moves.js)
+//     Baby-Doll Eyes  it sits up and looks at the target with big shining eyes; that gets hearts in its own, and its Attack falls.
+//     Helping Hand    it claps its paws twice, and golden light goes over to its partner, whose next move is half as strong again.
+//     Copycat         light in the colour of the move's type closes round it, and it uses the target's last move.
 //   the engine's own playing, acted out in the sheet's poses (acted-looks.js)
 //     its other moves.
 //

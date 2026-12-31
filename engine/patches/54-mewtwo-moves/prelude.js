@@ -94,7 +94,8 @@ const { visual: pbMtVisual, burst: pbMtBurst } = pbFxDrawnWith(PB_MT_FX);
  * held drawn back, and then held out, or it is played up to the blow and to its end (`isPlayed`); a shot is fired again and again.
  */
 function pbMtStandIn(f, pose, n, isPlayed = false) {
-  const names = PB_MT_STAND_INS[pose], hasStruck = n >= PB_MT_BLOWS[pose];
+  // (a pose of another sheet's: somebody copies the move of who has it)
+  const names = PB_MT_STAND_INS[pose] || ['Attack'], hasStruck = n >= PB_MT_BLOWS[pose];
   const own = hasStruck && names[0] === 'Charge' ? pbLmPose(f, 'Shoot', ...names) : pbLmPose(f, ...names);
   const { durations, hit, rush } = f.anim_(own), isNew = f.anim !== own;
   if (isNew) f.play(own, { loop: true });
@@ -208,6 +209,7 @@ function pbWithOwnLooks(dex, moves, helpers) {
     const own = {
       ...move,
       rkSafe: false,
+      pbCommon: move, // (as everybody else plays it: for who copies it)
       pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
       pbLetsGo: PB_LETS_GO[`${dex.slice(0, 4)}:${move.name}`] ?? move.pbLetsGo, // (69-battle-wits)
       pbTint: look.pbTint ?? move.pbTint, // (the colours of its effect in the 2.5D and 3D views, if not theirs: view3d/moves/space.js, patch 95)

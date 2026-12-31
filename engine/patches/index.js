@@ -808,7 +808,7 @@ module.exports = [
   },
   {
     name: '112-own-jaws-and-arms',
-    summary: "Crunch and Hammer Arm without a body part of the Pokémon the engine drew them for: jaws of dark energy with magenta edges instead of Brute Bonnet's red cap, the user's own arm in white light instead of Darmanitan's orange one.",
+    summary: "Crunch, Hammer Arm and Water Gun without a body part of the Pokémon the engine drew them for: jaws of dark energy with magenta edges instead of Brute Bonnet's red cap, the user's own arm in white light instead of Darmanitan's orange one, no float of Buizel's round the neck.",
     prelude: [fileOf('112-own-jaws-and-arms', 'prelude.js')],
     edits: require('./112-own-jaws-and-arms/edits'),
   },
@@ -820,8 +820,8 @@ module.exports = [
   },
   {
     name: '114-eevee-moves',
-    summary: "Eevee's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Swift off its tail, Refresh, Take Down in a comet of light, Hyper Beam, Reflect, rocks round it in Dig; Extreme Evoboost and Last Resort, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
-    prelude: ['prelude.js', 'tail-looks.js', 'body-looks.js', 'last-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('114-eevee-moves', file)),
+    summary: "Eevee's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Swift off its tail, Refresh, Take Down in a comet of light, Hyper Beam, Reflect, rocks round it in Dig; Extreme Evoboost, Last Resort, Baby-Doll Eyes, Helping Hand and Copycat, which the engine lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'tail-looks.js', 'body-looks.js', 'last-moves.js', 'helping-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('114-eevee-moves', file)),
     edits: require('./114-eevee-moves/edits'),
   },
 ];
