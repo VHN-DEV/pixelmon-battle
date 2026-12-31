@@ -60,7 +60,7 @@ Aromatisse, Toucannon, Copperajah, Dolliv, Grafaiai, Toedscool, Iron Treads; Meg
 (chỉ có một ảnh đứng yên) và Dawn Wings; Calyrex Ice Rider; các dạng Gigantamax khác; Pikachu đội mũ.
 Chưa tìm hết DeviantArt: trang ngừng trả kết quả tìm kiếm sau khoảng 1.000 mục.
 
-5. TÌM LẠI NGÀY 31/12/2026: NGUỒN CÒN PHẢI XIN PHÉP
+5. TÌM LẠI NGÀY 31/12/2026: NGUỒN CÒN PHẢI XIN PHÉP (đã nhắn xin tất cả, 31/12/2026; đang chờ trả lời, trừ HUY MAI đã đồng ý)
    DeviantArt không cho máy đọc trang, nên điều kiện dùng dưới đây phần lớn lấy từ kết quả tìm kiếm: hãy mở trang xem lại trước khi nhắn.
    Tấm overworld có 4 hướng, mỗi hướng 4 khung, không có đánh. Người dùng thấy nhiều con quá chibi (31/12/2026): không thay hàng loạt,
    chỉ chọn từng con còn giữ đúng dáng.
@@ -70,7 +70,8 @@ Mega của Legends Z-A - toxicoke [không ghi]
   https://www.deviantart.com/toxicoke/art/Legends-ZA-Main-Sprites-1339197037
 Mega - KingOfThe-X-Roads [không ghi]
   https://www.deviantart.com/kingofthe-x-roads/art/Mega-Pokemon-Sprites-25-50-880074756
-Hình của Pokémon Quetzal (Tenma), nằm trong bản HnS-Legends của HUY MAI [không ghi]
+HnS-Legends của HUY MAI [ĐÃ ĐỒNG Ý]: kho chỉ có ảnh chụp màn hình, không có tệp hình, phải xin tấm PNG gốc. Trang ghi hình đi bốn hướng của
+nhiều Mega là của Pokémon Quetzal (Tenma), nên cần hỏi thêm Tenma; tư thế đánh lấy từ SpriteCollab
   https://github.com/HuyMai0509/HnS-Legends
 
 b) Tấm overworld 4 hướng
