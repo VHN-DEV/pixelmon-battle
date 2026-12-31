@@ -110,6 +110,13 @@ function pbCmDrawCoils(ctx, f, colors, squeeze, alpha, front, t) {
 const pbCmCoilColors = (f) =>
   f.types?.includes('grass') ? { dark: [46, 120, 52], light: [130, 210, 100] } : { dark: [150, 120, 70], light: [236, 214, 160] };
 
+/** Holds `target` by the engine's Sand Tomb trap: no switching; 1/32 of its HP every 180 ticks, four times; it ends when `user` leaves.
+ *  @returns {object|null} the trap, or null for one that is held already or cannot be hit */
+function pbCmHold(b, user, target) {
+  if (!pbLmCanHit(target) || target.rkTrap || target.trapYTB || target.trap31) return null;
+  return (target.rkTrap = { kind: 'sand', by: user, until: b.tick + 180 * 4 + 2, next: b.tick + 180, left: 4 });
+}
+
 /** `reaches` (aim): what brings its coils to the target, and says whether it got there, instead of it running up (Snivy's vines, patch 113). */
 function* pbBind(b, user, target, move, { glow }, { colors = pbCmCoilColors(user), reaches = null } = {}) {
   const coil = { k: 0, squeeze: 0, on: null };
@@ -155,9 +162,8 @@ function* pbBind(b, user, target, move, { glow }, { colors = pbCmCoilColors(user
       target.sx = target.sy = 1;
       if (pbLmCanHit(target))
         dealt = b.hit(user, target, move, { frac: 1, kb: 0.5, kbAng: aim.facing, hitstop: 8, shake: 0.4, punch: 0.1 }) || 0;
-      // Bound: the engine's Sand Tomb trap (no switching; 1/32 of its HP every 180 ticks, four times; it ends when the binder leaves)
-      if (dealt > 0 && pbLmCanHit(target) && !target.rkTrap && !target.trapYTB && !target.trap31) {
-        const trap = (target.rkTrap = { kind: 'sand', by: user, until: b.tick + 180 * 4 + 2, next: b.tick + 180, left: 4 });
+      const trap = dealt > 0 && pbCmHold(b, user, target);
+      if (trap) {
         pbLmSay(b, target, `${target.name} WAS SQUEEZED BY ${user.name}!`, '#e0c080');
         pbCmBoundCoils(b, target, colors, trap);
       }

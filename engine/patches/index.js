@@ -112,10 +112,10 @@ module.exports = [
   {
     // Common moves the engine lacks, after the anime, held by a hidden species, pbCommonMoves, that move pools name
     // ("pbCommonMoves:Bind"): Growth, Sweet Kiss, Play Nice (prelude.js); Bind, Vise Grip, Rock Throw, Hidden Power and its typed
-    // versions, Fairy Wind, Echoed Voice, Struggle Bug, Stored Power (attack-moves.js). Uses patch 07's helpers (pbLm*).
+    // versions, Fairy Wind, Echoed Voice, Struggle Bug, Stored Power (attack-moves.js); Snap Trap (snap-trap.js). Uses patch 07's helpers (pbLm*).
     name: '11-common-moves',
     summary: 'Common moves the engine lacks (Bind, Growth, Hidden Power, Fairy Wind, Sweet Kiss, ...), held by pbCommonMoves.',
-    prelude: [fileOf('11-common-moves', 'prelude.js'), fileOf('11-common-moves', 'attack-moves.js')],
+    prelude: [fileOf('11-common-moves', 'prelude.js'), fileOf('11-common-moves', 'attack-moves.js'), fileOf('11-common-moves', 'snap-trap.js')],
     edits: require('./11-common-moves/edits'),
   },
   {

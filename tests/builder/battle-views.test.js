@@ -43,6 +43,21 @@ async function fightInPage(pokemon, theme) {
   const { scene, screenOf, debug } = game.render, { pos, look } = debug(); // prettier-ignore
   const seen = b.fighters.map(screenOf).map(({ x, y, behind }) => !behind && x > 0 && x < 1 && y > 0 && y < 1);
   const fogged = (Math.hypot(...pos.map((at, i) => at - look[i])) - scene.fog.near) / (scene.fog.far - scene.fog.near);
+  // An effect just behind one of two that stand in a row: whose card is it drawn on?
+  const [mine, foe] = b.fighters;
+  const isOnItsCard = await new Promise((done) => {
+    const effect = b.visual({
+      layer: 'depth',
+      y: () => (foe.y = mine.y) - 0.5,
+      draw(context) {
+        context.fillRect(foe.x - 2, foe.y - 9, 4, 4);
+        if (!(context instanceof CanvasRenderingContext2D) || context.canvas.width < 100) return; // (only recorded, on none or a tiny canvas)
+        const { a, e } = context.getTransform();
+        effect.dead = true;
+        done(Math.abs((context.canvas.width / 2 - e) / a - foe.x) < 1);
+      },
+    });
+  });
   do {
     const shown = $('viewBtn').textContent;
     if (shown !== '2D') await until(() => game.in3d);
@@ -51,7 +66,7 @@ async function fightInPage(pokemon, theme) {
     if (shown === '2.5D') await until(() => b.pbIs3DView === 'cards');
     $('viewBtn').click();
   } while ($('viewBtn').textContent !== views[0]);
-  return { settings, views, seen, isClear: fogged < 0.1, energy: b.pbUsesEnergy, botLevel: teams[1].level };
+  return { settings, views, seen, isClear: fogged < 0.1, isOnItsCard, energy: b.pbUsesEnergy, botLevel: teams[1].level };
 }
 
 test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000 }, async () => {
@@ -71,6 +86,7 @@ test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000
     assert.deepStrictEqual([withModel.energy, withModel.botLevel], [true, 5]);
     assert.strictEqual(withModel.views[0], '2.5D');
     assert.deepStrictEqual(without.views, ['2.5D', '2D']);
+    assert.deepStrictEqual([withModel.isOnItsCard, without.isOnItsCard], [true, true]);
     // on a large arena, out in the snow or between the walls of a hall, both fighters are in the picture, and not lost in the fog
     for (const { seen, isClear } of [withModel, without]) assert.deepStrictEqual([seen, isClear], [[true, true], true]);
   } finally {

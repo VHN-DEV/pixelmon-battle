@@ -71,6 +71,7 @@ const MOVES = {
   heartSwap: ['pbLegendMoves:Heart Swap', 'psychic', 'status', 0, 600, 260, "Swaps its stat changes with the target's."],
   // common moves (patch 11-common-moves)
   bind: ['pbCommonMoves:Bind', 'normal', 'phys', 15, 480, 120, 'Coils round the target and squeezes. It is bound: it cannot switch out and loses a little HP every 3 s.'],
+  snapTrap: ['pbCommonMoves:Snap Trap', 'grass', 'phys', 35, 480, 180, 'A steel trap comes up under the target and snaps shut on it. It is caught: it cannot switch out and loses a little HP every 3 s.'],
   growth: ['pbCommonMoves:Growth', 'normal', 'status', 0, 600, 320, 'Its body grows. Raises Attack and Sp. Atk (sharply in harsh sunlight).'],
   hiddenPower: ['pbCommonMoves:Hidden Power', 'normal', 'spec', 60, 180, 200, 'Orbs of light circle it, then fly at the target together.'],
   fairyWind: ['pbCommonMoves:Fairy Wind', 'fairy', 'spec', 40, 120, 160, 'Stirs up a fairy wind and strikes the target with it.'],
@@ -199,6 +200,7 @@ const GIVE = {
   ralts: ['confusion', 'disarmingVoice'], kirlia: ['confusion', 'disarmingVoice'],
   // (Wrap: who uses it in the anime)
   ekans: ['wrap'], arbok: ['wrap'], lickitung: ['wrap'], lickilicky: ['wrap'], seviper: ['wrap'],
+  stunfiskgalar: ['snapTrap'],
   stonjourner: ['rockThrow'],
   indeedee: ['playNice', 'storedPower'], indeedeefemale: ['playNice', 'storedPower'], indeedeealternatefemale: ['playNice', 'storedPower'],
 };

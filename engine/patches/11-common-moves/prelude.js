@@ -7,7 +7,7 @@
 //   Play Nice     status  it beams at the target and friendly sparkles drift over; the target's Attack -1. Never misses, goes
 //                         through Protect.
 //   Bind, Vise Grip, Rock Throw, Hidden Power (and its typed versions), Fairy Wind, Echoed Voice, Struggle Bug, Stored Power: the
-//   attacks, in attack-moves.js.
+//   attacks, in attack-moves.js. Snap Trap, in snap-trap.js.
 //
 // Shared with patch 07 (its prelude comes first): pbLmBody, pbLmAngle, pbLmStage, pbLmSay, pbLmPose, pbLmCanHit, pbHsDrawHeart, ...
 
@@ -66,8 +66,8 @@ const pbCmStops = (rgb) => [
 /**
  * Adds the hidden species pbCommonMoves, the holder of this patch's moves, to the species table.
  * @param {object} table the engine's species table
- * @param {{glow: Function, confuse: (b: object, f: object) => boolean}} helpers the engine's soft glow, and its confusion (it says
- *        so, and is false when the fighter is confused already)
+ * @param {{glow: Function, confuse: (b: object, f: object) => boolean, dust: Function}} helpers the engine's soft glow, its confusion (it
+ *        says so, and is false when the fighter is confused already), and the dust or splash of the floor: dust(b, x, y, count, size)
  */
 function pbAddCommonMoves(table, helpers) {
   const base = table.bisharp;
@@ -89,6 +89,17 @@ function pbAddCommonMoves(table, helpers) {
     ],
     ['Play Nice', 'normal', 'status', 0, [30, 220], 360, pbPlayNice, { utility: pbPlayNiceWorth }],
     ['Bind', 'normal', 'phys', 15, [20, 120], 480, pbBind, { utility: (user, target) => (target.rkTrap || target.trapYTB ? 0 : 50) }],
+    // (range, wait and hold as the engine's Sand Tomb; windup: the computer reckons with it when it sees one coming, patch 69)
+    [
+      'Snap Trap',
+      'grass',
+      'phys',
+      35,
+      [30, 180],
+      480,
+      pbSnapTrap,
+      { pbOwnSize: true, windup: PB_SNAP.at.rises, utility: (user, target) => (target.rkTrap || target.trapYTB ? 0 : 50) },
+    ],
     ['Vise Grip', 'normal', 'phys', 55, [20, 120], 150, pbViseGrip],
     ['Rock Throw', 'rock', 'phys', 50, [30, 200], 160, pbRockThrow, ORB],
     ['Hidden Power', 'normal', 'spec', 60, [30, 200], 180, pbHiddenPower, ORB],

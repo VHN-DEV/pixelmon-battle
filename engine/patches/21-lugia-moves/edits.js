@@ -3,8 +3,8 @@
 // rules. Each find must occur exactly once (engine/build.js).
 module.exports = [
   {
-    find: 'pbAddCommonMoves(ca,{glow:B,confuse:lt});',
-    replace: 'pbAddCommonMoves(ca,{glow:B,confuse:lt});pbAddLugiaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});',
+    find: 'pbAddCommonMoves(ca,{glow:B,confuse:lt,dust:Q0});',
+    replace: 'pbAddCommonMoves(ca,{glow:B,confuse:lt,dust:Q0});pbAddLugiaMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5}});',
   },
   {
     // bs, a status condition given: not under Safeguard (its own, Rest's, is)

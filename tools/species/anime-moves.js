@@ -116,6 +116,7 @@ module.exports = {
   dwebble: ['X-Scissor', 'Shell Smash', 'Rock Wrecker', 'Rock Slide'],
   crustle: ['X-Scissor', 'Rock Wrecker', 'Shell Smash', 'Rock Slide'],
   stunfisk: ['Mud Shot', 'Discharge', 'Muddy Water', 'Bide'],
+  stunfiskgalar: ['Snap Trap', 'Earthquake', 'Metal Claw', 'Foul Play'], // (no uses known of it; its own move, then its types')
   fennekin: ['Ember', 'Flamethrower', 'Scratch', 'Hidden Power', 'Fire Spin', 'Psychic'],
   braixen: ['Flamethrower', 'Fire Blast', 'Psychic', 'Hidden Power'],
   pancham: ['Arm Thrust', 'Stone Edge', 'Dark Pulse', 'Leer'],

@@ -800,6 +800,12 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   }
   // Whether the sheet showed effects last frame (true at first, so the first frame clears it).
   let hasSheetVisuals = true;
+  /** Of fighters that stand in one row, the one an effect is drawn nearest to. */
+  const nearestTo = (visual, fighters) => {
+    const { box } = visualCards.rec.record((context) => visual.draw(context, battle.frame, visual.age)),
+      far = (fighter) => (box ? Math.abs((box[0] + box[2]) / 2 - fighter.x) : 0);
+    return fighters.reduce((nearest, fighter) => (far(fighter) < far(nearest) ? fighter : nearest));
+  };
   // The 3D move layer's filters (none with the stand-in). cardDrawnVisuals: the effects drawn on a fighter's card this frame.
   const skipVisual = moves3d.skipVisual || null,
     skipParticle = moves3d.skipParticle || null,
@@ -1618,14 +1624,15 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     for (const visual of battle.visuals) {
       if (visual.layer !== 'depth' || !visual.draw || typeof visual.y != 'function') continue;
       const visualY = visual.y(),
-        owner = battle.fighters.find(
+        inFront = battle.fighters.filter(
           (fighter) =>
             fighter &&
             !fighter.hidden &&
             fighter.y - visualY > 0 &&
             fighter.y - visualY <= 1 &&
             (mons.get(fighter)?.isCard || !mons.get(fighter)?.model),
-        );
+        ),
+        owner = inFront.length > 1 ? nearestTo(visual, inFront) : inFront[0];
       owner && (cardDrawnVisuals.add(visual), (cardVisuals.get(owner) || cardVisuals.set(owner, []).get(owner)).push(visual));
     }
     for (const fighter of battle.fighters) {
