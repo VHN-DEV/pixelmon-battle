@@ -3,9 +3,12 @@
 // four-step ramp, lit from the top left, inked round the outside. Families share a body (the balls, the sprays, the vials, the
 // stones, the TM discs) and differ in colour and mark, so a pocket reads at a glance.
 //   itemPixels(id, item) -> { w, h, data } (plain arithmetic: it also runs in Node); itemCanvas(id, item) for the page.
+// This copy shows the games' own picture of an item (public/assets/items, the battles' too: tools/sprites/item-icons.js) and keeps the
+// drawings for the items only this Adventure has.
 //   item: the item's row in world.js ITEMS (its kind picks a stand-in for an item with no drawing of its own).
 export const ITEM_SIZE = 16;
-import { circle, ell, poly, any, all, not, bar, box, ngon, ring, star4, render, renderBig } from './pixart.js'; // (the shapes and the hand: shared with the badges)
+import { itemIconURL } from '../shared/itemicons.js';
+import { circle, ell, poly, any, all, not, bar, box, ngon, ring, star4, renderBig } from './pixart.js'; // (the shapes and the hand: shared with the badges)
 // (the pictures are square)
 const SIDE = ITEM_SIZE;
 // a ramp: [glint, light, mid, dark]
@@ -676,22 +679,37 @@ export const ITEM_IDS = Object.keys(DESIGNS);
 
 // pictures already drawn, by id and move type
 const pictureCache = {};
-/** An item's picture, { w, h, data } (16 x 16 RGBA); type: a TM's move type, for its colour. */
+/** An item's drawing at the size of the games' pictures, { w, h, data } (24 x 24 RGBA); type: a TM's move type, for its colour. */
 export function itemPixels(id, item, type) {
   const key = id + '|' + (type || '');
   if (pictureCache[key]) return pictureCache[key];
-  return (pictureCache[key] = render(DESIGNS[id] || standIn(id, item, type), SIDE, SIDE, RAMPS, 1));
+  return (pictureCache[key] = itemPixelsBig(id, item, type, PICTURE_SIDE / SIDE));
 }
-// an item on a canvas (16 x 16; the page scales it by a whole number)
+const PICTURE_SIDE = 24;
+const gamePictures = {};
+/** The games' picture of an item, loaded or loading; an item they do not have never loads. */
+function gamePicture(id, type) {
+  const url = itemIconURL(/^tm_/.test(id) ? `tm ${type || TM_TYPE[id]}` : id);
+  return (gamePictures[url] ||= Object.assign(new Image(), { src: url }));
+}
+// an item on a canvas (24 x 24; the page scales it by a whole number): the games' picture of it once that is here, else its drawing
 export function itemCanvas(id, item, type) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIDE;
-  const pixels = itemPixels(id, item, type);
-  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.data), SIDE, SIDE), 0, 0);
+  const canvas = document.createElement('canvas'),
+    picture = gamePicture(id, type);
+  canvas.width = canvas.height = PICTURE_SIDE;
+  const show = () => {
+    const ctx = canvas.getContext('2d');
+    if (picture.naturalWidth) ctx.drawImage(picture, 0, 0);
+    else ctx.putImageData(new ImageData(new Uint8ClampedArray(itemPixels(id, item, type).data), PICTURE_SIDE, PICTURE_SIDE), 0, 0);
+  };
+  if (picture.complete) show();
+  else for (const event of ['load', 'error']) picture.addEventListener(event, show, { once: true });
   return canvas;
 }
-// an item as a hero picture: three times the grain (for its own moment, web/adventure/ow.js itemScene)
-export function itemCanvasBig(id, item, type, S = 3) {
+// an item as a hero picture: the games', else its drawing at three times the grain (for its own moment, web/adventure/ow.js itemScene)
+export async function itemCanvasBig(id, item, type, S = 3) {
+  const picture = gamePicture(id, type);
+  if (await picture.decode().then(() => true, () => false)) return itemCanvas(id, item, type);
   const pixels = renderBig(DESIGNS[id] || standIn(id, item, type), SIDE, SIDE, RAMPS, 1, S),
     canvas = document.createElement('canvas');
   canvas.width = pixels.w;

@@ -55,7 +55,7 @@ html #detail button.dtab { display: inline-flex; align-items: center; gap: 6px; 
   font: italic 800 16px/1 var(--display, sans-serif); text-transform: uppercase; letter-spacing: .03em; }
 #detail .dtab i { padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.1); font: 700 12px/1 var(--mono, monospace); font-style: normal; }
 #detail .dtab.short i { background: var(--bad); color: #fff; }
-#detail .dtab img { width: 20px; height: 20px; }
+#detail .dtab img { width: 24px; height: 24px; }
 html #detail button.dtab[aria-selected=true] { background: var(--sel, var(--accent)); color: var(--selink, #1a1400); }
 #detail .dbody { grid-area: body; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); }
 /* moves: the picked ones, then the search, order and categories staying on top as the pool scrolls under them */
@@ -119,7 +119,7 @@ html #detail button.poketurn::before { content: none; }
 #detail .pokehead .pokename { font-size: min(14px, (var(--cw) - 84px) / var(--n)); text-shadow: 0 2px 0 rgba(0,0,0,.6); }
 #detail .pokehead .pokenum { font-size: 11px; opacity: .85; }
 #detail .pokepanel { box-sizing: border-box; min-width: 0; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.065); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-#detail .pokechart { position: relative; flex: 1 1 196px; min-height: 176px; padding: 4px; background: rgba(9,11,24,.62); }
+#detail .pokechart { position: relative; flex: 1 1 196px; min-height: 156px; padding: 4px; background: rgba(9,11,24,.62); }
 #detail .stathex { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
 .stathex .ring { fill: rgba(255,255,255,.045); stroke: rgba(255,255,255,.2); stroke-width: 1; }   /* (one in the other: lighter towards the middle) */
 .stathex .spoke { stroke: var(--stat); stroke-opacity: .55; stroke-width: 1.5; }
@@ -137,12 +137,24 @@ html #detail button.poketurn::before { content: none; }
 #detail .male { color: #7ab8ff; } #detail .female { color: #ff9ac4; }
 #detail .pokerow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; }
 #detail .pokeline .pokerow { justify-content: center; gap: 4px; flex-wrap: nowrap; }
-#detail .pokeline i { flex: none; font: 800 18px/1 system-ui, sans-serif; opacity: .6; }
-#detail .pokeline span { flex: 0 1 84px; min-width: 0; display: grid; justify-items: center; gap: 3px; }
-#detail .pokeline :is(img, canvas) { width: 100%; max-width: 36px; aspect-ratio: 1; border-radius: 9px; background: rgba(0,0,0,.35); image-rendering: pixelated; }
+#detail .pokestage { min-width: 0; display: grid; gap: 4px; }
+#detail .pokestep { min-width: 0; display: flex; align-items: flex-start; gap: 4px; }
+/* (what turns one into the next, and the arrow; a first stage has none) */
+#detail .pokeline i { flex: none; display: flex; align-items: center; height: var(--face); font: 800 18px/1 system-ui, sans-serif; }
+#detail .pokeline i::after { content: '›'; opacity: .6; }
+#detail .pokestage:first-child i { display: none; }
+#detail .pokeline i img { width: 24px; height: 24px; image-rendering: pixelated; }
+#detail .pokestage:has(i img) i { min-width: 31px; justify-content: flex-end; }   /* (in line with those that take no item) */
+#detail .pokeline { --face: 36px; }
+#detail .pokestage:has(> :nth-child(2)) { --face: 28px; gap: 2px; }
+/* (branches start beside the label: the first stages stand lower) */
+#detail .pokeline:has(.pokestage > :nth-child(2)) .pokerow { margin-top: -10px; }
+#detail .pokeline span { flex: 0 1 auto; min-width: 0; display: grid; justify-items: center; gap: 3px; }
+#detail .pokeline span :is(img, canvas) { width: var(--face); max-width: 100%; aspect-ratio: 1; border-radius: 9px; background: rgba(0,0,0,.35); image-rendering: pixelated; }
 #detail .pokeline .own :is(img, canvas) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, #fff); }
 #detail .pokeline small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
-#detail .pokeline .pokerow:has(span:nth-of-type(6)) small { display: none; }   /* (Eevee and its eight: the portraits alone) */
+#detail .pokestage:has(> :nth-child(3)) { --face: 26px; } #detail .pokestage:has(> :nth-child(3)) small { display: none; }   /* (many: the portraits alone) */
+#detail .pokestage:has(> :nth-child(5)) { grid-template-columns: repeat(3, auto); gap: 4px 8px; }   /* (Eevee's eight) */
 #detail .pokeweak span { display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 #detail .pokeweak .worst { color: #ffb0a0; }
 #detail .pokeweak img { width: 22px; height: 22px; }

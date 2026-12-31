@@ -8747,7 +8747,7 @@ export function createAdventureUI({ $, show, sendMsg, toast, me, trainers, linkD
       busy = { kind: 'wait' };
       await playMoment({
         host: momentHost(),
-        art: itemCanvasBig(id, item),
+        art: await itemCanvasBig(id, item),
         kick: 'KEY ITEM',
         name: item.name || id,
         label: `${item.name || id} received`,
@@ -10518,8 +10518,8 @@ function addStyle() {
   .hl-heal-mon.full { background: #13203a; box-shadow: inset 0 0 0 2px #3fd06a, inset 0 2px 0 rgba(0,0,0,.45); }
   #adventure.hl-healing .hl-tr { visibility: hidden; }   /* (the Nuzlocke pill too: the heal panel lay over it. Round 4) */
   @media (max-height: 520px), (max-width: 700px) { .hl-heal { gap: 5px; padding: 7px; top: 19%; } .hl-heal-mon { width: 48px; padding: 5px 4px 6px; gap: 4px; } .hl-heal-mon canvas { width: 32px; height: 32px; } .hl-heal-mon b { display: none; } }
-  .hl-got-pic { width: 64px; height: 64px; padding: 6px; border-radius: 10px; background: #10142a; box-shadow: inset 0 2px 0 rgba(0,0,0,.45); }
-  .hl-got-pic canvas { display: block; width: 64px; height: 64px; image-rendering: pixelated; }
+  .hl-got-pic { width: 72px; height: 72px; padding: 6px; border-radius: 10px; background: #10142a; box-shadow: inset 0 2px 0 rgba(0,0,0,.45); }
+  .hl-got-pic canvas { display: block; width: 72px; height: 72px; image-rendering: pixelated; }
   .hl-got-tx { display: flex; flex-direction: column; gap: 2px; } .hl-got-tx b { font-weight: 900; font-size: 22px; } .hl-got-tx span { font-weight: 800; font-size: 14px; color: #8f98b8; }
   @media (max-height: 520px) { .hl-got { padding: 6px 14px 6px 6px; gap: 10px; } .hl-got-pic { width: 48px; height: 48px; padding: 4px; } .hl-got-pic canvas { width: 48px; height: 48px; } .hl-got-tx b { font-size: 18px; } .hl-got-tx span { font-size: 12px; } }
   .hl-text i { position: absolute; right: 16px; bottom: 8px; font-style: normal; font-size: 14px; color: #ffd24a; animation: advBob 0.8s infinite; }

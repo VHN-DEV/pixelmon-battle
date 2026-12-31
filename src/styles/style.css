@@ -161,9 +161,9 @@ button.google { background: #fff; border-color: #dadce0; color: #1f1f1f; font-we
 .team li .lead { color: var(--accent); font-size: 11px; }
 /* held items (web/helditems.js): the icon on a team card, the picker in the move editor, the battle bench and HUD */
 .team li > button { position: relative; }
-.team li img.helditem, .card img.helditem { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; image-rendering: auto; filter: drop-shadow(0 1px 1px #000a); }
-img.helditem, img.itemicon { width: 20px; height: 20px; vertical-align: middle; }
-.pvmon { position: relative; } .pvmon img.helditem { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; }
+.team li img.helditem, .card img.helditem { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; image-rendering: auto; filter: drop-shadow(0 1px 1px #000a); }
+img.helditem, img.itemicon { width: 24px; height: 24px; vertical-align: middle; }
+.pvmon { position: relative; } .pvmon img.helditem { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; }
 .bench .mon { position: relative; } .bench .mon img.helditem { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; image-rendering: auto; }
 img.helditem.gone { opacity: .3; filter: grayscale(1); }
 .enditems { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin: 6px 0 2px; font-size: 12px; color: #c4cbe4; } .enditem.mine { color: var(--text); }

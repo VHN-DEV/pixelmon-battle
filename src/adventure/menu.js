@@ -2740,7 +2740,7 @@ function addStyle() {
   .hl-menu .am-stars { display: flex; gap: 8px; justify-content: center; font-size: 28px; line-height: 1; color: #353b5c; margin-top: 4px; }
   .hl-menu .am-star.on { color: #ffd24a; text-shadow: 0 2px 0 #8a5a10; }
   .hl-menu .am-held { flex: none; width: 20px; height: 20px; margin-left: 6px; image-rendering: pixelated; vertical-align: middle; }   /* (a held item by the level) */
-  .hl-menu .am-ipic { flex: none; width: 32px; height: 32px; margin: -4px 0; image-rendering: pixelated; }   /* (16 x 16 art, twice its size) */
+  .hl-menu .am-ipic { flex: none; width: 24px; height: 24px; margin: 0 4px; image-rendering: pixelated; }   /* (24 x 24 art at its size) */
   .hl-menu .am-irow .am-iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hl-menu .am-icount, .hl-menu .am-price { font-weight: 900; color: #cfd4ea; white-space: nowrap; }
   .hl-menu .am-price { color: #ffe27a; }

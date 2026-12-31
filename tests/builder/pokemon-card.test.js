@@ -1,13 +1,14 @@
 // The Pokémon's card in its detail screen (main.js pokemonCard), in headless Chrome: a press turns it over to the hexagon of its base
-// stats, a colour each, its facts, the line it evolves in and what it is weak to; everything on it has room on every screen.
+// stats, a colour each, its facts, the line it evolves in with the items that takes and what it is weak to; everything on it has room on
+// every screen.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 
 const SCREENS = { computer: [1400, 900, false], upright: [390, 844, true], 'small and upright': [360, 640, true], sideways: [844, 390, true], 'small and sideways': [667, 375, true] };
-// The most weak spots, the longest name, a stat off the chart, the most evolutions
-const HARD = ['Abomasnow', 'Ogerpon (Hearthflame Mask)', 'Blissey', 'Eevee'];
+// The most weak spots, the longest name, a stat off the chart, the most evolutions, the longest line with two Megas, three branches
+const HARD = ['Abomasnow', 'Ogerpon (Hearthflame Mask)', 'Blissey', 'Eevee', 'Charizard', 'Applin'];
 
 // Both run inside the page (sent as source text)
 /** Opens the Pokémon's detail and turns its card over: what its two sides show. */
@@ -37,14 +38,17 @@ async function readCard(name) {
   const { INFO } = await import('/shared/roster.js'), mon = Object.values(INFO).find((info) => info.name === name);
   const front = !$('.pokefront').inert && $('.pokeback').inert;
   $('[data-f=turn]').click();
-  await until(() => $('.pokeweak img'));
+  await until(() => $('.pokeweak img') && all('.pokeline img').every((img) => img.complete));
   return {
     turnsOver: front && $('.pokefront').inert && !$('.pokeback').inert && $('[data-f=turn]').getAttribute('aria-pressed') === 'true',
     avatar: !!$('#detail .dhead > :is(img, canvas)'),
     stats: mon?.stats,
     shown: Object.fromEntries(all('.stathex text').map((text) => [text.firstChild.data.trim(), Number(text.querySelector('.value').textContent)])),
     colours: new Set(all('.stathex .slice').map((slice) => getComputedStyle(slice).fill)).size,
-    line: all('.pokeline span').map((stage) => stage.textContent + (stage.querySelector('img, canvas') ? '' : ' without a portrait')),
+    line: all('.pokestep').map((step) => {
+      const item = step.querySelector('i img'), stage = step.querySelector('span');
+      return (item ? `${item.naturalWidth ? '' : 'no picture of '}${item.alt} › ` : '') + stage.textContent + (stage.querySelector('img, canvas') ? '' : ' without a portrait');
+    }),
     weak: all('.pokeweak span').map((chip) => chip.title + chip.textContent),
   };
 }
@@ -70,7 +74,7 @@ test('the card turns over to the stats, the facts and the weak spots of its Pok�
       turnsOver: true,
       avatar: true,
       colours: 6,
-      line: ['Riolu', 'Lucario'],
+      line: ['Riolu', 'Lucario', 'Lucarionite › Mega', 'Lucarionite Z › Mega Z'],
       weak: ['fire×2', 'fighting×2', 'ground×2'],
     });
     for (const name of HARD) {

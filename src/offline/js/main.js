@@ -82,6 +82,8 @@ const usagePromise = fetch('/api/usage').then(r => r.json()).then(u => Object.fr
 const el = (tag, cls = '', text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const typeChip = t => { const s = el('span', 'type' + (LIGHT.has(t) ? ' light' : ''), t); s.style.setProperty('--tc', TC[t]); return s; };
 const GEN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'], REGION = { 1: 'Kanto', 2: 'Johto', 3: 'Hoenn', 4: 'Sinnoh', 5: 'Unova', 6: 'Kalos', 7: 'Alola', 8: 'Galar', 9: 'Paldea' };
+/** What the Pokédex tells of a Pokémon; of a skin, its Pokémon's. */
+const dexOf = k => POKEDEX?.[k] || POKEDEX?.[INFO[k].skinOf];
 /** How well the bots fight: the highest of the engine's levels, 1 to 5. */
 const BOT_LEVEL = 5;
 // (Mega Garchomp Z, Mega Absol Z: the site's roster calls them just Mega)
@@ -138,8 +140,11 @@ const STONE_ART = {
 /** The forms their trainer's own gear turns a Pokémon into, not something in its hand. */
 const WORN = new Set(['gmax']);
 const stoneURL = art => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">${STONE_ART[art]}</svg>`)}`;
-// a Silvally Memory: a disc in its type's colour
-const memURL = c => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1.3"><circle cx="12" cy="12" r="8.5" fill="${c}" stroke="#1d1d28"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="#1d1d28"/><path d="M7.5 8.5a6 6 0 0 1 3.5-2.6" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`)}`;
+/** The picture of what turns a Pokémon into a form of stones(k): its own stone, else the sign of that kind. */
+const stonePicture = (k, s) => {
+  const item = WORN.has(s.form) ? 'Dynamax Band' : dexOf(k)?.stones?.[s.into];
+  return item ? itemIconURL(item) : stoneURL(s.art);
+};
 // 'Mega X' → Mega Charizard X, as the games name them (Zygarde (10): Mega Zygarde)
 const megaName = (p, label) => /^Mega\b/.test(label) ? `Mega ${p.name.replace(/ \(.*/, '')}${label.slice(4)}` : `${label} ${p.name}`;
 // a Pokémon's stones: { form, art, act (the button's word in battle), label (the form's short name), into (what it turns into) }
@@ -390,7 +395,7 @@ function drawBuilder() {
       if (i === 0) b.append(el('div', 'lead', 'Lead'));
       if (team.shiny[k] && hasShiny(worn(k))) { const t = el('span', 'shinytag', '✨'); t.title = 'Shiny'; b.append(t); }
       if (heldItem(k)) { const img = new Image(); img.src = itemIconURL(team.items[k]); img.className = 'helditem'; img.title = H.HELD[team.items[k]].name; b.append(img); }
-      if (stonesOf(k).length) { const img = new Image(); img.src = stoneURL(stonesOf(k)[0].art); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(k)}`; b.append(img); }
+      if (stonesOf(k).length) { const img = new Image(); img.src = stonePicture(k, stonesOf(k)[0]); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(k)}`; b.append(img); }
       if (short) { const ml = el('div', 'mlist'); ml.append(el('span', 'missing', `thiếu ${movesWanted(k) - mv.length} chiêu`)); b.append(ml); }   // (its moves: in its detail)
       b.onclick = () => openDetail(k);
       li.append(b, removeX(INFO[k].name, () => removeMon(k)));
@@ -590,7 +595,7 @@ function pokemonCard(k, look, shiny) {
 // The back: the hexagon of its base stats, those it fights with (engine patch 105); beside or under it its facts, the line it evolves in
 // and the types it is weak to
 function cardBack(k) {
-  const p = INFO[k], dex = POKEDEX?.[k] || POKEDEX?.[p.skinOf], num = n => n.toLocaleString('vi-VN');
+  const p = INFO[k], dex = dexOf(k), num = n => n.toLocaleString('vi-VN');
   const chart = el('div', 'pokepanel pokechart'), side = el('div', 'pokeside'), facts = el('dl', 'pokefacts');
   const fact = (label, ...value) => { const row = el('div', 'pokepanel'), dd = el('dd'); dd.append(...value); row.append(el('dt', '', label), dd); facts.append(row); };
   const section = (label, cls, ...content) => { const part = el('div', `pokepanel ${cls}`), row = el('div', 'pokerow'); row.append(...content); part.append(el('div', 'pokelabel', label), row); side.append(part); return row; };
@@ -603,7 +608,8 @@ function cardBack(k) {
   fact('Ability', p.ability || 'Không có');
   if (dex) fact('Nhóm trứng', dex.eggs[0] === 'Undiscovered' ? 'Không có' : dex.eggs.join(', '));
   side.append(facts);
-  if (dex?.line.length > 1) section('Tiến hoá', 'pokeline', ...dex.line.flatMap((stage, i) => [...i ? [el('i', '', '›')] : [], ...stage.map(name => stageOf(name, k))]));
+  const stages = lineOf(k);
+  if (stages.length > 1) section('Tiến hoá', 'pokeline', ...stages);
   // (by the engine's own chart, once it has loaded)
   const weak = section('Yếu trước', 'pokeweak');
   enginePromise.then(E => weak.append(...weaknesses(E, p).map(([type, times]) => {
@@ -622,11 +628,32 @@ function genderOf(male) {
   const least = Math.min(male, 1 - male);
   return [sign('male', '♂'), ` ${male / least} : ${(1 - male) / least} `, sign('female', '♀')];
 }
-/** One of the line a Pokémon evolves in: its portrait and name, or its name alone when the game does not have it. */
-function stageOf(name, k) {
-  const m = ALL.find(x => INFO[x].name === name), stage = el('span', BASE[m] && BASE[m] === BASE[k] ? 'own' : '');
-  stage.title = name; if (m) stage.append(portrait(m)); stage.append(el('small', '', name.replace(/ \(.*/, '')));
-  return stage;
+/**
+ * The line a Pokémon evolves in, a column a stage: each that a stage can become under the other, after what turns it into that. Its own Mega
+ * Evolutions and Primal Reversion come right after it.
+ */
+function lineOf(k) {
+  const { line = [[INFO[k].name]], needs = {}, stones: megaStones = {} } = dexOf(k) || {}, byName = name => ALL.find(x => INFO[x].name === name), isOwn = m => !!m && BASE[m] === BASE[k];
+  // (Raichu and Raichu (Alola) side by side: the second just "Alola")
+  const short = (name, stage) => { const [, plain, form] = name.match(/^(.+?)(?: \((.+)\))?$/); return form && stage.includes(plain) ? form : plain; };
+  const stages = line.map(stage => stage.map(name => { const m = byName(name); return stepOf(name, short(name, stage), m && portrait(m), needs[name], isOwn(m)); }));
+  const next = Math.max(0, line.findIndex(stage => stage.some(name => isOwn(byName(name))))) + 1;
+  for (const s of megasOf(k)) (stages[next] ||= []).push(stepOf(s.into, s.label, megaPortrait(k, s), megaStones[s.into]));
+  return stages.map(steps => { const stage = el('div', 'pokestage'); stage.append(...steps); return stage; });
+}
+/** What a Pokémon turns into by a stone, an orb or (Rayquaza) Dragon Ascent, as stones(k) tells of it. */
+const megasOf = k => [...stones(k).filter(s => !WORN.has(s.form) && s.art !== 'bond'), ...canDragonAscentMega(k) ? [{ form: DRAGON_ASCENT_STONE, label: 'Mega', into: 'Mega Rayquaza' }] : []];
+function megaPortrait(k, { form }) {
+  if (isPmdStone(form)) return portrait(form.slice(4));
+  const img = new Image(); img.alt = ''; img.src = `/assets/portraits/${form ? INFO[k].altMegaDex : INFO[k].megaDex}_Normal.png`; return img;
+}
+/** One of the line: the item it takes to become it, if any, and the arrow to it; its portrait and name, or its name alone when the game does not have it. */
+function stepOf(name, label, face, item, isOwn) {
+  const step = el('div', 'pokestep'), arrow = el('i'), stage = el('span', isOwn ? 'own' : '');
+  if (item) { const img = new Image(); img.src = itemIconURL(item); img.alt = arrow.title = item; arrow.append(img); arrow.onclick = e => { e.stopPropagation(); toast(`${name}: cần ${item}`); }; }
+  stage.title = name; if (face) stage.append(face); stage.append(el('small', '', label));
+  step.append(arrow, stage);
+  return step;
 }
 /** The types whose moves hurt a Pokémon more, the worst first. @returns {[type: string, times: number][]} */
 const weaknesses = (E, { types, ability }) => Object.keys(TC).map(type => [type, E.effOn({ type, cat: 'phys', power: 1 }, { types, spec: { levitate: ability === 'Levitate' } })])
@@ -815,7 +842,7 @@ function heldPick(k) {
   if (silv) for (const m of FAM.silvally.slice(1)) {
     const on = m === k, b = el('button', 'heldbtn stonebtn' + (on ? ' on' : ''));
     b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.title = memText(m);
-    const img = new Image(); img.src = memURL(TC[INFO[m].types[0]]); img.alt = '';
+    const img = new Image(); img.src = itemIconURL(`${INFO[m].types[0]} memory`); img.alt = '';
     b.append(img, el('span', '', memName(m)));
     b.onmouseenter = b.onfocus = () => { note.textContent = memText(m); };
     b.onclick = () => { swapMon(k, on ? 'silvally' : m); if (!on) delete team.items[m]; drawBuilder(); };
@@ -1915,7 +1942,7 @@ function buildBench(g) {
     if (g.b.pbUsesEnergy) { const energy = el('div', 'hp energy'); energy.append(el('i')); hp.after(energy); }   // (the bench fills up twice as fast)
     if (t.items?.[i]) { const img = new Image(); img.src = itemIconURL(t.items[i]); img.className = 'helditem'; img.title = H.HELD[t.items[i]].name; b.append(img); }
     const base = INFO[k].skinOf || k, gm = [...t.gimmicks || [], ...t.pmdStones || []].find(m => m.mon === i), s = gm && stonesOf(base)[0];
-    if (s) { const img = new Image(); img.src = stoneURL(s.art); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(base)}`; b.append(img); }
+    if (s) { const img = new Image(); img.src = stonePicture(base, s); img.className = 'helditem'; img.title = `Trong trận hoá ${stoneForms(base)}`; b.append(img); }
     b.setAttribute('aria-label', b.title = `Đổi sang ${INFO[k].name}`);
     onPress(b, () => { g.wantSwitch = g.wantSwitch === i ? null : i; });
     return b;
