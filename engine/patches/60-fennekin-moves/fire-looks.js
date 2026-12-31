@@ -97,6 +97,13 @@ function* pbFkFireBlast(b, user, target, move, { glow }, look = PB_FK_BLAST) {
   }
 }
 
+/** Pombon's: it leans back for breath, and throws itself forward. */
+const PB_POMBON_BLAST = {
+  ...PB_FK_BLAST,
+  gathers: (user, i) => pbLsHold(user, 'Shoot', i < 8 ? 1 : 2),
+  throws: (user, i) => pbLsHold(user, 'Shoot', Math.min(9, 3 + Math.floor(i / 3))),
+};
+
 /* ---------------------------------------------------------------------------------------------------------- Flame Charge */
 
 /** The fire that breaks out of the target, `e` battle units a sheet pixel, as it is run into the way `facing` points. */
@@ -179,6 +186,12 @@ const PB_FK_EMBERS = {
   spits: (user, i) => pbLsHold(user, 'FlameBreath', i !== null && i < 9 ? 4 + (Math.floor(i / 3) % 4) : 3),
   mouth: (user) => pbLmMouth(user, user.ang),
   drawBall: (ctx, t, { ember }, { at, way }, e) => pbFxPieceAt(ctx, pbFxFrame(ember.ball, t, 2), at, e, pbFxToward(way)),
+};
+/** Pombon's: a nod for each puff. */
+const PB_POMBON_EMBERS = {
+  ...PB_FK_EMBERS,
+  gathers: (user, i) => pbLsHold(user, 'Shoot', i < 4 ? 1 : 2),
+  spits: (user, i) => pbLsHold(user, 'Shoot', i !== null && i < 9 ? 4 + (Math.floor(i / 3) % 3) : 8),
 };
 
 function* pbFkEmber(b, user, target, move, helpers, look = PB_FK_EMBERS) {

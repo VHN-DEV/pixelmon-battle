@@ -1,6 +1,6 @@
 // Fennekin's looks of its moves (engine patch 60-fennekin-moves) in the engine, in headless Chrome: they hit as hard and do the same as the
 // engine's, on it and on nobody else; they are played in the sheet's poses, also those that only act out the engine's own playing; and all
-// of them end and leave Fennekin as it was, also when they are broken off midway.
+// of them end and leave Fennekin as it was, also when they are broken off midway. Pombon has two of them, in poses of its own.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -31,7 +31,7 @@ test("Fennekin's looks of its moves", { timeout: 600000 }, async (t) => {
   const duels = async () => {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
-    await page.evaluate(`(${setUpDuels})(["fennekin", "arcanine"], ["slowbro"])`);
+    await page.evaluate(`(${setUpDuels})(["fennekin", "arcanine", "pombon"], ["slowbro"])`);
     return page;
   };
   try {
@@ -63,6 +63,16 @@ test("Fennekin's looks of its moves", { timeout: 600000 }, async (t) => {
           assert.deepEqual(ownEffects, effects, what);
         });
       assert.equal(await page.evaluate(`!!window.duel('arcanine', 'arcanineAG:Fire Spin').moves[0].pbOwnSize`), false, 'others keep the look they had');
+    });
+
+    await t.test('Pombon breathes and spits the same fire in its own poses', async () => {
+      const page = await duels(), names = ['Fire Blast', 'Ember'];
+      const { missing, moves } = (await page.evaluate(`(${playAll})(["pombon"], ["pombon"], ${JSON.stringify(names)})`)).pombon;
+      assert.deepEqual([missing, page.pageErrors], [[], []]);
+      for (const [name, { ended, own, state, left, damage, poses }] of Object.entries(moves)) {
+        assert.ok(ended && own && damage > 0 && poses.includes('Shoot'), `${name}: ${damage} damage, ${poses}`);
+        for (const after of [state, ...left]) assert.deepEqual(after, CLEAN, `${name} leaves it as it was`);
+      }
     });
   } finally {
     server.stop();

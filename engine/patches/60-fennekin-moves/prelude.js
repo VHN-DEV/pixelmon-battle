@@ -63,3 +63,9 @@ const PB_FK_LOOKS = {
   'Iron Tail': pbFkIronTail,
 };
 PB_OWN_LOOKS['0653'] = PB_FK_LOOKS;
+// Pombon's too are the small sun that opens into a star (XxAlexsmashxX's sheet of Gecqua draws it doing so) and the golden sparks, in its poses.
+PB_OWN_LOOKS['1029'] = {
+  'Fire Blast': (b, user, target, move, helpers) => pbFkFireBlast(b, user, target, move, helpers, PB_POMBON_BLAST),
+  Ember: (b, user, target, move, helpers) => pbFkEmber(b, user, target, move, helpers, PB_POMBON_EMBERS),
+};
+for (const look of [pbFkFireBlast, pbFkEmber, ...Object.values(PB_OWN_LOOKS['1029'])]) look.drawnFlat = true; // (the 2.5D view would show its own fire)

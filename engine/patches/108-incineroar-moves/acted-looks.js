@@ -60,7 +60,7 @@ const PB_INC_ACTS = {
   Crunch: [PB_INC_CROUCHES, { 0: ['LungeGrab', 0, 0] }, { 0: ['LungeGrab', 1, 1] }, { 0: ['LungeGrab', 2, 5, 12] }],
   'Fire Fang': [PB_INC_CROUCHES, { 0: ['LungeGrab', 1, 1] }, { 0: ['LungeGrab', 2, 3, 12], 24: ['LungeGrab', 4, 5, 6] }],
   'Leech Life': [PB_INC_RUNS, { 0: ['LungeGrab', 1, 1] }, { 0: ['LungeGrab', 2, 3, 9, true] }, { 0: ['LungeGrab', 3, 5, 7] }],
-  Lick: [{ 0: ['DaresIt', 0, 1, 7] }, null, { 0: ['LungeGrab', 0, 1, 4] }, { 0: ['LungeGrab', 2, 5, 8] }],
+  Lick: { Charge: { 0: ['DaresIt', 0, 1, 6] }, Walk: PB_INC_RUNS, Attack: { 0: ['LungeGrab', 1, 5, 4] } },
   // the fire of its belt
   'Fire Blast': [PB_INC_BELT_LIGHTS, { 0: ['BeltBlast', 0, 0], 9: ['BeltBlast', 1, 3, 9] }],
   'Fire Spin': [PB_INC_BELT_LIGHTS, { 0: ['BeltWinds', 0, 0], 3: ['BeltBlast', 1, 2, 7, true] }],

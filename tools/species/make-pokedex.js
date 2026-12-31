@@ -43,8 +43,12 @@ const TOLD_ITEMS = {
   Kingambit: "Leader's Crest",
 };
 
-/** Of the games to come, so not in Showdown yet: its height is official; its egg groups and share of males, not told, are its fellow first partners'. */
-const COMING = { gecqua: { height: 0.3, male: 0.875, eggs: ['Monster', 'Water 1'], line: [['Gecqua']] } };
+/** Of the games to come, so not in Showdown yet: their heights are official; their egg groups and share of males, not told, are their fellow first partners'. */
+const COMING = {
+  browt: { height: 0.3, male: 0.875, eggs: ['Field', 'Grass'], line: [['Browt']] },
+  pombon: { height: 0.4, male: 0.875, eggs: ['Field'], line: [['Pombon']] },
+  gecqua: { height: 0.3, male: 0.875, eggs: ['Monster', 'Water 1'], line: [['Gecqua']] },
+};
 
 /** The line an entry is in, a stage each: all before it, itself, all it can become; and the items it takes, by the name of what evolves. */
 function lineOf(dex, entry) {

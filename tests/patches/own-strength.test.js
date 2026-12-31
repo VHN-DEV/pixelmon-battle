@@ -1,8 +1,8 @@
 // Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to another Pokémon (engine patch
 // 118-own-strength) in the engine, in headless Chrome: only Poliwrath's belly has its swirl, only Inteleon looks through a sight, only
 // Meganium drops leaves, only Rillaboom tears up grass and only Ludicolo claps green hands, and nobody else calls up Regice's ice;
-// everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did. And
-// only Dugtrio and Diglett go into the ground for Sandstorm.
+// everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did. Only
+// Dugtrio and Diglett go into the ground for Sandstorm, and only Ghost types become a shadow for Lick.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -83,20 +83,22 @@ function useInPage(species, id, breakAt) {
   return { ends, damage: 1e5 - foe.hp, state, rims: [...rims], lastRim, colours: all, early: first, moved, stray };
 }
 
-// Runs inside the page (sent as source text): `species` uses Sandstorm; whether it was in the ground meanwhile, or could not be struck.
-function raiseSandInPage(species) {
+// Runs inside the page (sent as source text): `species` uses the move `id`; whether it was in the ground meanwhile, or could not be struck.
+function isGoneInPage(species, id, breakAt) {
   const set = window.duel(species, window.poolOf(species)[0].id), { b, user } = set; // prettier-ignore
   let ends = 0, sank = false; // prettier-ignore
-  const { state } = (() => {
+  const { state, damage } = (() => {
     const { step } = b;
     b.step = function () {
       step.call(this);
       ends++;
       sank ||= user.sink > 0 || !!user.ghost;
     };
-    return window.play(set, window.engine.moveObj('dugtrio:Sandstorm'));
+    return window.play(set, window.engine.moveObj(id), { breakAt });
   })();
-  return { ends, state, sank, isSandy: !!b.sand11 };
+  const result = { ends, state, damage, sank, isSandy: !!b.sand11 };
+  for (let i = 0; i < 40; i++) b.step();
+  return { ...result, shape: [user.sx, user.sy].map((size) => +size.toFixed(1)) };
 }
 
 test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out', { timeout: 300000 }, async (t) => {
@@ -105,7 +107,7 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
     const everybody = [...new Set(Object.values(MOVES).flatMap(({ owner, users }) => [...(owner ? [owner] : []), ...users]))];
-    await page.evaluate(`(${setUpDuels})(${JSON.stringify(everybody)}, ["slowbro"])`);
+    await page.evaluate(`(${setUpDuels})(${JSON.stringify([...everybody, 'pombon', 'gastly'])}, ["slowbro"])`);
     const use = (...args) => page.evaluate(`(${useInPage})(...${JSON.stringify(args)})`);
 
     for (const [id, { owner, theirs, rim, users, isStatus, isEarly }] of Object.entries(MOVES)) {
@@ -130,10 +132,21 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
 
     await t.test('Sandstorm: only the moles sink into the ground for it', async () => {
       for (const user of ['pikachu', 'wailord', 'salamence', 'dugtrio']) {
-        const { ends, state, sank, isSandy } = await page.evaluate(`(${raiseSandInPage})("${user}")`);
+        const { ends, state, sank, isSandy } = await page.evaluate(`(${isGoneInPage})("${user}", "dugtrio:Sandstorm")`);
         assert.equal(sank, user === 'dugtrio', user);
         assert.ok(isSandy && ends > 90 && ends < 140, `${user}: ${ends} ticks`);
         assert.deepEqual(state, CLEAN, `${user} is left as it was`);
+      }
+    });
+
+    await t.test('Lick: only Ghost types glide over as a shadow', async () => {
+      for (const user of ['pombon', 'pikachu', 'wailord', 'gastly']) {
+        const { ends, state, damage, sank } = await page.evaluate(`(${isGoneInPage})("${user}", "gengar:Lick")`);
+        assert.equal(sank, user === 'gastly', user);
+        assert.ok(damage > 0 && ends > 30 && ends < 90, `${user}: ${ends} ticks, ${damage} damage`);
+        assert.deepEqual(state, CLEAN, `${user} is left as it was`);
+        const broken = await page.evaluate(`(${isGoneInPage})("${user}", "gengar:Lick", 7)`);
+        assert.deepEqual([broken.state, broken.shape], [CLEAN, [1, 1]], `${user}, broken off, is left as it was`);
       }
     });
     assert.deepEqual(page.pageErrors, []);

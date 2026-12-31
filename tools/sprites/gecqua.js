@@ -1,5 +1,5 @@
 // Builds Gecqua's sheets, all of them, from XxAlexsmashxX's Smash-style sheet "Gecqua" (art by FelixBl0bDev and XxAlexsmashxX;
-// deviantart.com/xxalexsmashxx; kept in docs/smash). SpriteCollab has no Gecqua yet (checked 2026-12-31), and the four-way walking sheet
+// deviantart.com/xxalexsmashxx; kept in docs/smash). SpriteCollab has only its portraits (0000/0015), and the four-way walking sheet
 // there is (TobalCR's) is drawn half as fine, so its eight directions come out of this one sheet, in one hand:
 //   right, down-right  the sheet's own drawings, which show it from the side and a little from the front; left: mirrored
 //   down               the sheet's drawings from the front, or its head from the front on a body from the front

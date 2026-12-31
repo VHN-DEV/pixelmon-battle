@@ -516,7 +516,11 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Cho con khác học chiêu có tư thế riêng.** Submission, Low Sweep, Vital Throw dùng tư thế của sheet Machamp. Con không có tư thế đó lấy động tác gần nhất trong bộ hình của nó: khai trong `PB_MT_STAND_INS`, và khung ra đòn trong `PB_MT_BLOWS`. Không khai thì nó lặp mãi động tác Attack.
 
-**Loài chưa có trong game, chỉ có sheet Smash (Gecqua).** Sheet vẽ con vật từ một phía. `tools/sprites/gecqua.js` dựng các hướng còn lại từ chính những hình đó, nên thân, chân dung và ảnh thẻ đều từ một sheet. Loài thêm bằng `tools/species/gecqua.js`; số 1032, chỉ số, danh sách chiêu, nhóm trứng và màu shiny là tạm, thay khi game ra (2027). Chính thức chỉ có tên, hệ Nước, Torrent, 0,3 m, 4,3 kg và mô tả: bắn những quả cầu nước nảy từ đuôi, khôn khéo và hay ra vẻ.
+**Loài chưa có trong game, chỉ có sheet Smash (Gecqua).** Sheet vẽ con vật từ một phía. `tools/sprites/gecqua.js` dựng các hướng còn lại từ chính những hình đó, nên thân và ảnh thẻ đều từ một sheet. Loài thêm bằng `tools/species/winds-waves.js`; số 1032, chỉ số, danh sách chiêu, nhóm trứng và màu shiny là tạm, thay khi game ra (2027). Chính thức chỉ có tên, hệ Nước, Torrent, 0,3 m, 4,3 kg và mô tả: bắn những quả cầu nước nảy từ đuôi, khôn khéo và hay ra vẻ.
+
+**SpriteCollab để loài chưa ra mắt dưới số 0000.** Tìm theo tên trong `tracker.json`, đừng tìm theo số: Browt là `0000/0013`, Pombon `0000/0014`, Gecqua `0000/0015`. Pombon có Idle và Rotate đủ tám hướng, cả ba có chân dung. `tools/sprites/winds-waves.js` dựng phần còn thiếu của Browt và Pombon.
+
+**Mượn hiệu ứng của loài khác thì phải khai tư thế.** `pbLsHold` không làm gì khi con dùng chiêu không có tư thế đó, nên nó đứng yên suốt chiêu. Pombon dùng Fire Blast và Ember của Fennekin với tư thế `Shoot` (`PB_POMBON_BLAST`, `PB_POMBON_EMBERS`).
 
 **Con rất nhỏ thì hiệu ứng rời thân phải to hơn thân.** Gecqua cao 0,3 m, vẽ nước đúng tỉ lệ thân thì không nhìn thấy. `pbGqSize` lấy cỡ hiệu ứng của engine (`pbEffectScale`, không nhỏ hơn 0,7), còn tư thế giữ cỡ thân.
 

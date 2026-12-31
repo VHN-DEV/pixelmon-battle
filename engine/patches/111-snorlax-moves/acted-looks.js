@@ -31,7 +31,7 @@ const PB_SX_ACTS = {
   // its jaws
   Bite: [PB_SX_CROUCHES, { 0: ['ShoulderRun', 1, 4, 3, true], 15: ['Grabs', 0, 1, 5], 26: ['Gulps', 0, 3, 5] }],
   Crunch: [PB_SX_BRACES, PB_SX_SHOULDERS, PB_SX_SHOULDERS, { 0: ['ShoulderRun', 1, 4, 3, true], 15: ['Grabs', 0, 1, 5], 26: ['Gulps', 0, 3, 8] }],
-  Lick: [PB_SX_BRACES, PB_SX_BRACES, PB_SX_ROARS, PB_SX_ROARS],
+  Lick: { Charge: PB_SX_BRACES, Walk: PB_SX_RUNS, Attack: PB_SX_ROARS },
   // its head, its shoulder and its belly
   'Body Press': [PB_SX_CROUCHES, PB_SX_CROUCHES, { 0: ['LeapsHigh', 0, 1, 6] }, { 0: ['BellyFlop', 1, 3, 7], 22: ['BellyFlop', 4, 4] }, { 0: ['BellyFlop', 4, 5, 10], 20: ['GetsUp', 0, 1, 7] }],
   'Double-Edge': [PB_SX_CROUCHES, { 0: ['ShoulderRun', 1, 4, 2], 7: ['BellyBump', 2, 4, 8] }, { 0: ['Winces', 0, 1, 6] }, PB_SX_GETS_UP],

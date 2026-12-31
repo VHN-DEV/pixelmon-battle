@@ -84,6 +84,17 @@ module.exports = [
   // (the 2.5D view shows this drawing too, not a sandstorm of its own: view3d/moves/index.js)
   { find: 'var Yc5={name:"Sandstorm",', replace: 'var Yc5={drawnFlat:!0,name:"Sandstorm",' },
   { find: 'let l=[0,1,2].map(o=>{let r=s.ph+o*t0/3;', replace: 'let l=(pbOsIsOf(e,"0050")?[0]:[0,1,2]).map(o=>{let r=s.ph+o*t0/3;' },
+  // ---- Lick: T8e, Gengar's: it melts into a shadow with red eyes, that glides to the foe and rises before it ----
+  {
+    find: 'a.sfx("ghost",.8,e.x,1.2),e.ghost=!0;for(let f=0;f<16;f++)e.alpha=1-f/16,e.sy=1-f/22,',
+    replace: 'if(pbOsIsGhostly(e)){a.sfx("ghost",.8,e.x,1.2),e.ghost=!0;for(let f=0;f<16;f++)e.alpha=1-f/16,e.sy=1-f/22,',
+  },
+  {
+    find: 'e.alpha=1,e.sy=1,a.sfx("ghost",.6,e.x,1.6);let i=l==="double"?2:1',
+    replace: 'e.alpha=1,e.sy=1,a.sfx("ghost",.6,e.x,1.6)}else yield*pbOsRunsUp(a,e,s,Q0);let i=l==="double"?2:1',
+  },
+  // (and the 2.5D view shows this drawing: its own had no tongue as it struck)
+  { find: 'T8e={name:"Lick",', replace: 'T8e={drawnFlat:!0,name:"Lick",' },
   // ---- Rain Dance, Dragon Pulse, Bide, Horn Throw: Goodra's: the slime it shakes off ----
   {
     find: 'stops:[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]],shape:"pxball",add:!1})}',

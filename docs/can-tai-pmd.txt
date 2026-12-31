@@ -62,7 +62,7 @@ Chưa tìm hết DeviantArt: trang ngừng trả kết quả tìm kiếm sau kho
 
 5. TÌM LẠI NGÀY 31/12/2026
    ĐÃ ĐỒNG Ý (31/12/2026), điều kiện là ghi công họ vào một tệp trong dự án (docs/ghi-cong.md) nếu có dùng: toxicoke, KingOfThe-X-Roads, HUY MAI,
-   lasse00, Larryturbo, LucasSchmPhotography. Chưa hỏi: TobalCR (Browt, Pombon) và Tenma (hình của Pokémon Quetzal).
+   lasse00, Larryturbo, LucasSchmPhotography. Chưa hỏi: TobalCR (thân của Browt, đang dùng), BluebirdDxD (ảnh thẻ của Browt và Pombon, đang dùng) và Tenma (hình của Pokémon Quetzal).
    DeviantArt không cho máy đọc trang, nên điều kiện dùng dưới đây phần lớn lấy từ kết quả tìm kiếm: hãy mở trang xem lại trước khi nhắn.
    Tấm overworld có 4 hướng, mỗi hướng 4 khung, không có đánh. Người dùng thấy nhiều con quá chibi (31/12/2026): không thay hàng loạt,
    chỉ chọn từng con còn giữ đúng dáng. Đã xem riêng Blitzle, Trumbeak, Mabosstiff, Iron Boulder, Flamigo, Oinkologne cái: vẫn chibi,
@@ -87,13 +87,14 @@ Mega - Larryturbo [không ghi]; bản shiny ở link thứ hai
   https://www.deviantart.com/larryturbo/art/Mega-Evolution-Pokemon-Overworld-Sprites-809876921
   https://www.deviantart.com/larryturbo/art/Shiny-Mega-Evolution-Pokemon-Overworld-Sprites-809877118
 Browt, Pombon (thế hệ 10) - TobalCR [trang khác của tác giả ghi: không kiếm tiền, phải ghi công; hai trang này chưa thấy ghi]
+  Đã có trong game từ 31/12/2026: thân Browt là hình này; Pombon lấy hình tám hướng của SpriteCollab (0000/0014), đẹp hơn.
   https://www.deviantart.com/tobalcr/art/BROWT-POKEMON-OVERWORLD-SPRITE-1303877519
   https://www.deviantart.com/tobalcr/art/POMBO-POKEMON-OVERWORLD-SPRITE-1303893901
 
 c) Bộ gom sẵn, cho dùng nếu ghi công từng hoạ sĩ
 Gen 9 Resource Pack (Caruban): gần đủ mọi con đang dùng hình tạm, cả shiny
   https://eeveeexpo.com/resources/1101/
-Bộ của Willøw: Mega, 19 dạng Gigantamax đang dùng hình tạm, Browt, Pombon, Gecqua (đã có trong game từ 31/12/2026, thân dựng từ sheet Smash)
+Bộ của Willøw: Mega, 19 dạng Gigantamax đang dùng hình tạm, Browt, Pombon, Gecqua (cả ba đã có trong game từ 31/12/2026)
   https://eeveeexpo.com/resources/1475/
 
 d) Zygarde Core và Cell (game chưa có, trong anime là Squishy; SpriteCollab chỉ có ảnh chân dung 0718-0003, 0718-0004)

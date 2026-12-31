@@ -70,6 +70,7 @@ const PB_RUNNERS = {
   767: 1.2, // Wimpod too
   115: 1.1, // Kangaskhan "is swift on its feet"
   676: 1.1, // Furfrou, trimmed
+  1026: 1.1, // Browt "runs about energetically"
   51: 1.1, // Dugtrio burrows at over 60 mph
   79: 0.8, // Slowpoke: "incredibly slow"
   769: 0.8, // Sandygast's prey gets away
