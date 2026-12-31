@@ -88,13 +88,13 @@ test("White Kyurem's tubes lie under its wings and whites, on its back over the 
       const px = new Uint8ClampedArray(row.flat());
       return row.map((_, n) => pbTbHidden(px, n * 4, row.length, at, under));
     },
-    normal = [[0, 0, 0, 0], [144, 136, 120, 255], [48, 48, 40, 255], [0, 0, 0, 255], [176, 200, 184, 255], [232, 232, 248, 255]],
-    shiny = [[0, 0, 0, 0], [99, 115, 99, 255], [46, 40, 48, 255], [0, 0, 0, 255], [138, 192, 237, 255], [232, 232, 248, 255]];
+    normal = [[0, 0, 0, 0], [144, 148, 155, 255], [46, 48, 54, 255], [0, 0, 0, 255], [178, 222, 238, 255], [232, 232, 248, 255]],
+    shiny = [[0, 0, 0, 0], [99, 115, 99, 255], [46, 40, 48, 255], [0, 0, 0, 255], [199, 215, 243, 255], [232, 232, 248, 255]];
   for (const row of [normal, shiny]) {
     assert.deepStrictEqual(hidden(row, 'back'), [false, false, false, true, true, true]);
     assert.deepStrictEqual(hidden(row, 'behind'), [false, true, true, true, true, true]);
   }
-  assert.deepStrictEqual(hidden(normal, undefined), [false, false, false, false, false, true]); // Black Kyurem's: under its whites alone
+  assert.deepStrictEqual(hidden(normal, undefined), [false, false, false, false, true, true]); // Black Kyurem's: under its whites and ice alone
 });
 
 test('no specks of a tube: pieces smaller than the least kept are dropped', () => {
