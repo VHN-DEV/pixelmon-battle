@@ -1,7 +1,7 @@
 // Engine patch 89-gardevoir-moves: Gardevoir's basic attacks, the close combat its sheet draws (when it strikes, dashes in and dodges: patch
-// 24-basic-attacks): its palms, that spark violet or green, and burst into light, its arms, that leave arcs of violet light or a star of
-// gold, its hair, kicks out of its gown, its gown itself, spinning like a top, its heels, and a burst of stars. It dodges as a white shape that is gone and comes back beside it (the sheet's
-// Teleport), and glides in.
+// 24-basic-attacks): its palms, that spark violet or green, and burst into light, its arms, that leave arcs of violet light, one of fire, or a
+// star of gold, its hair, kicks out of its gown and over on its hands, its gown itself, spinning like a top, its heels, and a burst of stars. It
+// dodges as a white shape that is gone and comes back beside it (the sheet's Teleport), and glides in.
 
 /** The sheet's light beside it as it strikes: Absol's (patch 86), with this sheet's effects. */
 const pbGvShows = (pose, frame, name, how) => (b, f) => pbAbShows(pose, frame, name, { ...how, visual: pbGvVisual })(b, f);
@@ -14,6 +14,7 @@ const PB_GV_STRIKES = [
   { anim: 'StarPoint', type: 'fairy', cat: 'spec', power: 40, hits: [[4, 1, 2.8]], push: true, starts: pbGvShows('StarPoint', 4, 'star.burst', { dx: 48, dy: 28 }), fx: 'dark', sfx: 'twinkle' },
   { anim: 'KneelPush', type: 'psychic', power: 40, hits: [[2, 1, 1.8]], starts: pbGvShows('KneelPush', 2, 'palm.spark', { dx: 36, dy: 16 }) },
   { anim: 'ArmSweep', type: 'normal', power: 40, hits: [[1, 1, 2]], starts: pbGvShows('ArmSweep', 1, 'palm.arc', { dx: 26, dy: 36, ticks: 6 }) },
+  { anim: 'ArmSweep', type: 'fire', cat: 'spec', power: 40, hits: [[1, 1, 2]], starts: pbGvShows('ArmSweep', 1, 'palm.fire', { dx: 26, dy: 32, ticks: 4, k: 1.3 }), fx: 'fire' },
   { anim: 'AirSlashDown', type: 'normal', power: 40, hits: [[1, 1, 2]], starts: pbGvShows('AirSlashDown', 1, 'palm.arc', { dx: 24, dy: 40, ticks: 6 }) },
   { anim: 'OverSweep', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true, starts: pbGvShows('OverSweep', 1, 'palm.up', { dx: 10, dy: 52, ticks: 7 }) },
   { anim: 'AirSweep', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true, starts: pbGvShows('AirSweep', 1, 'palm.up', { dx: 10, dy: 54, ticks: 7 }) },
@@ -24,6 +25,7 @@ const PB_GV_STRIKES = [
   { anim: 'BackWhip', type: 'normal', power: 40, hits: [[1, 1, 2.2]] },
   { anim: 'DropKick', type: 'normal', power: 40, hits: [[5, 1, 2.8]], push: true },
   { anim: 'FlipKick', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true },
+  { anim: 'Handspring', type: 'normal', power: 40, hits: [[3, 1, 2.2]], up: true },
   { anim: 'KickCombo', type: 'normal', power: 40, hits: [[2, 0.4, 0.5], [7, 0.6, 2.6]] },
   { anim: 'GownWhirl', type: 'fairy', power: 40, hits: [[1, 1, 2.2]] },
   { anim: 'HeelStomp', type: 'normal', power: 40, hits: [[1, 1, 2.4]] },

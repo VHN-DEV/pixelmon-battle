@@ -1,6 +1,6 @@
-// Builds the poses Gardevoir has for its basic attacks and its own looks of moves (engine patch 89-gardevoir-moves) from four
-// Smash-style sheets kept in docs/smash: XxAlexsmashxX's two (deviantart.com/xxalexsmashxx) and PurpleShadow738's two, "my versions" and "WIP
-// 2", drawn after them (deviantart.com/purpleshadow738). Gardevoir (0282) and Mega Gardevoir (0282m) keep their PMD sheets for everything
+// Builds the poses Gardevoir has for its basic attacks and its own looks of moves (engine patch 89-gardevoir-moves) from five
+// Smash-style sheets kept in docs/smash: XxAlexsmashxX's two (deviantart.com/xxalexsmashxx) and PurpleShadow738's three, "my versions", "WIP
+// 2" and "WIP 3", drawn after them (deviantart.com/purpleshadow738). Gardevoir (0282) and Mega Gardevoir (0282m) keep their PMD sheets for everything
 // else; the engine adds these poses to them as it loads them (engine patch 25-sheet-art). The Mega is drawn in its wide gown on
 // XxAlexsmashxX's second sheet. How to do the same for another Pokémon: docs/battle/nang-cap-pokemon.md.
 //
@@ -116,6 +116,9 @@ const LAST = { sheet: 'last' };
 const KICKS = row(null, [[2, 705, 34, 47], [38, 707, 38, 44], [79, 706, 41, 45], [125, 704, 39, 47], [165, 703, 35, 49], [208, 702, 35, 50], [246, 707, 39, 45], [289, 711, 56, 42], [4, 768, 55, 39], [64, 767, 55, 39], [129, 761, 42, 45], [174, 761, 44, 43], [224, 764, 42, 41], [268, 760, 41, 45]], LAST); // one kick high up, and one round
 const WHIRL = row(null, [[6, 649, 35, 47], [53, 648, 42, 48], [106, 648, 39, 48], [152, 647, 40, 51], [199, 648, 44, 43], [251, 647, 40, 49], [294, 647, 40, 49]], LAST); // its gown whirls
 
+// and "WIP 3", which has all of that and one row more
+const SPRING = row(1261, [[558, 1209, 40, 52], [647, 1223, 34, 38], [690, 1210, 41, 51], [737, 1209, 38, 52], [788, 1227, 39, 36], [834, 1216, 36, 41], [913, 1219, 38, 45], [957, 1218, 38, 49], [1001, 1217, 35, 51]], { sheet: 'third' }); // it goes over on its hands
+
 // Each pose sheet the engine gets (buildPose in smash-poses.js); `pmd`: the PMD sprite's anim its rows not drawn on the sheet show, its
 // blow on the pose's. The basic attacks' hits are in patch 89.
 const POSES = {
@@ -140,6 +143,7 @@ const POSES = {
   FlipKick: { side: off(4, FLIP), ticks: [4, 3, 3, 3, 3, 5], hit: 2, pmd: 'Hop' },
   KickCombo: { side: KICKS, ticks: [3, 2, 4, 3, 2, 3, 2, 4, 3, 3, 2, 3, 3, 3], hit: 2, pmd: 'Swing' },
   GownWhirl: { side: off(3, WHIRL), ticks: [4, 3, 3, 3, 3, 3, 3], hit: 1, pmd: 'Rotate' },
+  Handspring: { side: SPRING, ticks: [3, 3, 3, 4, 3, 3, 4, 3, 3], hit: 3, pmd: 'Hop' },
   HeelStomp: { side: off(5, STOMP), ticks: [4, 6, 5], hit: 1, pmd: 'Hop' },
   LowPunch: { side: LOW_PUNCH, ticks: [4, 4, 3, 6, 5], hit: 2, pmd: 'Attack' },
   UpSwipe: { side: ARM_UP, ticks: [4, 3, 4, 4, 4], hit: 1, pmd: 'Attack' },
@@ -207,6 +211,7 @@ const SHEETS = {
   new: smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dkvul3e.png'),
   mine: smashSheet('gardevoir_sprite_sheet_my_versions_by_purpleshadow738_dhk6i0l.png'),
   last: smashSheet('gardevoir_wip_2_by_purpleshadow738_dhwu5or.png'),
+  third: smashSheet('gardevoir_wip3_by_purpleshadow738_divw2av.png'),
 };
 const at = (img, x, y) => img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3).join();
 const BACKGROUND = 'none', AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // prettier-ignore

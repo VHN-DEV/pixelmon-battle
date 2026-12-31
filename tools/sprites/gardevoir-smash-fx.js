@@ -1,4 +1,4 @@
-// Cuts the effects of Gardevoir's own looks of moves out of XxAlexsmashxX's two sheets "Gardevoir" and PurpleShadow738's "My versions" (kept
+// Cuts the effects of Gardevoir's own looks of moves out of XxAlexsmashxX's two sheets "Gardevoir" and PurpleShadow738's "My versions" and "v5.0" (kept
 // in docs/smash; see gardevoir-smash.js, which cuts its poses) into an atlas for engine patch 89-gardevoir-moves, in the colours the anime
 // gives them where the sheets' are not theirs. From the first sheet:
 //   moon      the orb between its hands (orb), the full moon behind it (full), and the ring the orb leaves (ring: Moonblast)
@@ -26,6 +26,8 @@
 //   disc      discs of light that flicker, then shrink into a ring (mind, gold: Expanding Force, Dazzling Gleam, basic attacks)
 //   palm      a green sparkle over its palm (green: a basic attack)
 //   cross     light that breaks out crosswise (burst: a basic attack)
+// and from "v5.0":
+//   palm      the arc of fire its arm leaves (fire: a basic attack)
 // Left out: see docs/battle/nang-cap-pokemon.md, chapter 8.
 //
 //   public/assets/fx/gardevoir-smash.png and public/assets/fx/gardevoir-smash.json
@@ -37,6 +39,7 @@ const { smashSheet } = require('./smash-poses');
 const FIRST = smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dgspbkv.png');
 const SECOND = smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dkvul3e.png');
 const MINE = smashSheet('gardevoir_sprite_sheet_my_versions_by_purpleshadow738_dhk6i0l.png');
+const FIFTH = smashSheet('gardevoir_sprite_sheet_v5_0_by_purpleshadow738_dh3pxmb.png');
 const at = (img, x, y) => img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3).join();
 
 // The colours of each effect on the sheet, each to what it is drawn in: whatever has another colour there is not the effect's.
@@ -69,6 +72,7 @@ const LINE = same('0,198,231', '90,255,255', '223,255,255');
 const MIND_DISC = { '160,43,96': '170,50,190', '192,64,136': '214,84,222', '232,96,200': '246,140,246', '248,184,248': '255,206,255', '255,255,255': '255,255,255', '248,248,248': '255,255,255', '136,192,248': '246,140,246', '128,144,216': '214,84,222', '192,224,248': '255,206,255' }; // (crimson)
 const GOLD_DISC = { '160,43,96': '250,176,60', '192,64,136': '255,204,90', '232,96,200': '255,230,130', '248,184,248': '255,246,190', '255,255,255': '255,255,255', '248,248,248': '255,255,255', '136,192,248': '255,230,130', '128,144,216': '255,204,90', '192,224,248': '255,246,190' };
 const GREEN_SPARK = same('226,250,233', '57,213,102', '53,173,139');
+const FIRE_ARC = { ...same('248,136,8', '248,216,0'), '208,32,0': '250,92,20' }; // (its end: too dark for the arenas)
 const CROSS = same('142,24,61', '185,53,126', '229,85,194', '247,177,247', '177,134,220', '117,134,212', '101,85,177', '248,248,248', '254,254,254');
 /** The great star alone, without the small ones round it: what hangs together with its middle. */
 const inStar = (() => {
@@ -126,6 +130,7 @@ const PIECES = {
     arc: each([[106, 997, 33, 14]], middle, VIOLET),
     tip: each([[178, 1015, 6, 14]], middle, VIOLET),
     green: held([[560, 2351, 14, 14, 566.5, 2358.5], [600, 2349, 19, 19, 609.5, 2358.5], [641, 2349, 21, 20, 651.5, 2358.5], [685, 2349, 20, 20, 694.5, 2358.5]], GREEN_SPARK, MINE),
+    fire: held([[129, 375, 10, 15, 134, 382.5], [184, 373, 11, 16, 192, 381], [241, 373, 10, 15, 249, 381]], FIRE_ARC, FIFTH),
   },
   pane: { rose: each(PANES, middle, ROSE_PANE, SECOND), gold: each(PANES, middle, GOLD_PANE, SECOND) },
   fist: {
