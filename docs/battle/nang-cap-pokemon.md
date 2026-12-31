@@ -637,6 +637,8 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Dáng chờ của Counter và Mirror Coat nằm ở patch 124.** Bảng diễn của từng con chỉ bắt đầu khi nó đã trúng đòn; lúc chờ là hàm `vTt` của engine. Sheet mới có dáng thủ thì thêm một dòng vào `PB_WS_OWN`, loài không có sheet thì thêm khung hình PMD vào `PB_WS_STANCES`. Hai chiêu phải chờ giống hệt nhau, cả dáng lẫn ánh sáng: engine chỉ báo "Stance" để đối thủ không đoán được là chiêu nào. Vì thế hai chiêu mang `drawnFlat`: góc 2.5D từng vẽ dấu X cam cho Counter và tấm gương cho Mirror Coat, vừa che dáng vừa lộ chiêu.
 
+**Metal Burst cũng chờ bằng dáng thủ đó (patch 124).** Chiêu này tự chờ trong `run` của nó, không qua `vTt`, và giữ dáng cùng viền bạc cho tới khi bắn trả. Loài nào thêm Metal Burst vào kho chiêu thì phải có một dòng trong `PB_WS_OWN` hoặc `PB_WS_STANCES`; `tests/patches/waiting-stance.test.js` kiểm tra việc đó. Hai thanh kiếm bắt chéo của engine che mất những con nhỏ và anime không có, nên `metal-burst.js` thay bằng khối thép ánh lam như Archaludon trong EP1355: khiên vỡ thành khối thép, gom thành quả cầu sáng trước người (Bastiodon, EP577), rồi bắn ra.
+
 **Hypno dùng lại hiệu ứng của nhiều con khác, chỉ thay dáng và hình (patch 125).** Hypnosis của Gengar, Confusion, Telekinesis, Shadow Ball và tấm kính của Gardevoir, Psybeam, Expanding Force và Dazzling Gleam của Delphox, Psycho Cut và Disable của Mewtwo, ba cú đấm nguyên tố của Reuniclus nhận thêm một bảng `look` (dáng, hình, màu). Chép cả hàm sang patch mới thì lần sau sửa luật phải sửa hai chỗ.
 
 **Con lắc của Hypno có điểm mốc riêng.** `coin` trong `public/baked2/0097s.json` là chỗ con lắc, tìm theo màu thép của nó. Vòng tròn của Hypnosis đi ra từ đó, không phải từ mắt.

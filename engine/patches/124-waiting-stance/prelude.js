@@ -1,11 +1,13 @@
-// Engine patch 124-waiting-stance: how a Pokémon stands while it waits to be struck, for Counter and Mirror Coat (the engine's vTt). It waited
-// in the pose it gathers power in (Charge), whoever it was. Now each waits in a guard of its own: Squirtle and Golem draw into their shells,
-// Sandslash and Donphan roll up, Poliwrath, Hitmonchan and Hariyama hold their fists or palms up, Graveler covers its face, Mr. Mime
-// leans on its wall of air, Wobbuffet salutes; those with poses from a Smash-style sheet take their guard there. Who is not listed
-// gathers in a pose that is a guard already: crouched on four legs, claws crossed (Weavile), pillars planted (Conkeldurr).
+// Engine patch 124-waiting-stance: how a Pokémon stands while it waits to be struck, for Counter and Mirror Coat (the engine's vTt), and for
+// Metal Burst. It waited in the pose it gathers power in (Charge), whoever it was. Now each waits in a guard of its own: Squirtle and Golem
+// draw into their shells, Sandslash and Donphan roll up, Poliwrath, Hitmonchan and Hariyama hold their fists or palms up, Graveler covers
+// its face, Mr. Mime leans on its wall of air, Wobbuffet salutes, Bisharp holds its blade before its face, Archaludon plants itself with its
+// arms spread, as in the anime (EP1355); those with poses from a Smash-style sheet take their guard there. Who is not listed gathers in a pose
+// that is a guard already: crouched on four legs, claws crossed (Weavile), pillars planted (Conkeldurr).
 //
-// Its edge shines silver, coming and going, as Glaceon's did in Mirror Coat (EP548). It is the same light and the same pose for both moves:
-// the engine calls out only "Stance", so that the foe cannot tell which of the two it is. The rules and the times are the engine's.
+// Its edge shines silver, coming and going, as Glaceon's did in Mirror Coat (EP548). It is the same light and the same pose for Counter and
+// Mirror Coat: the engine calls out only "Stance", so that the foe cannot tell which of the two it is. Metal Burst, which shows itself by the
+// shields and blades the engine draws round it, keeps the guard and the light until it strikes back. The rules and the times are the engine's.
 
 /** The pose of its own sheet (tools/sprites, <dex>s) one waits in, by its number: the pose, its frame, or the first and the last. */
 const PB_WS_OWN = {
@@ -24,11 +26,11 @@ const PB_WS_STANCES = {
   '0181': ['Attack', 2], '0186': ['Attack', 6], '0195': ['Swing', 0], '0202': ['Double', 0], '0212': ['Attack', 9], '0215': ['Attack', 2],
   '0225': ['Attack', 3], '0227': ['Attack', 5], '0227m': ['Attack', 2], '0232': ['Withdraw', 5], '0248': ['Attack', 0],
   '0248m': ['Attack', 0], '0260': ['Attack', 8], '0272': ['Attack', 3], '0277': ['Attack', 0], '0286': ['Attack', 3],
-  '0289': ['Double', 0], '0295': ['Attack', 3], '0297': ['Strike', 4], '0302': ['Swing', 0], '0306': ['Attack', 2], '0306m': ['Attack', 2],
+  '0289': ['Double', 0], '0295': ['Attack', 3], '0297': ['Strike', 4], '0302': ['Swing', 0], '0305': ['Attack', 2], '0306': ['Attack', 2], '0306m': ['Attack', 2],
   '0311': ['Attack', 3], '0312': ['Attack', 3], '0342': ['Swing', 0], '0356': ['Punch', 1], '0454': ['Attack', 5],
   '0464': ['Attack', 0], '0468': ['Attack', 2], '0477': ['Attack', 0], '0497': ['Attack', 0], '0534': ['Attack', 4], '0553': ['Attack', 0],
-  '0560': ['Attack', 1], '0612': ['Attack', 2], '0612s': ['Attack', 2], '0745m': ['Attack', 0], '0815': ['Double', 0], '0862': ['Swing', 0],
-  '0865': ['Swing', 0], '0884': ['Attack', 0], '0982': ['Attack', 3],
+  '0560': ['Attack', 1], '0589': ['Attack', 0], '0612': ['Attack', 2], '0612s': ['Attack', 2], '0625': ['Shoot', 0], '0745m': ['Attack', 0], '0815': ['Double', 0], '0862': ['Swing', 0],
+  '0865': ['Swing', 0], '0884': ['Attack', 0], '0968': ['Attack', 0], '0982': ['Attack', 3], '0983': ['Attack', 2], '1018': ['Attack', 1],
 }; // prettier-ignore
 
 /** Its light: silver. */
@@ -40,11 +42,11 @@ function pbWsStanceOf({ sp }) {
   return own && sp.anims[own[0]] ? own : PB_WS_STANCES[sp.dex] || PB_WS_STANCES[sp.dex.split('-')[0]];
 }
 
-/** Fighter `user` begins to wait: the light comes, and goes when the wait is over. */
-function pbWsBegins(b, user) {
+/** Fighter `user` begins to wait: the light comes, and goes when `waits` says no more. */
+function pbWsBegins(b, user, waits = () => user.rkStance) {
   const { tick } = b;
   if (!pbWsStanceOf(user)) user.play(user.sp.anims.Charge ? 'Charge' : 'Idle', { loop: true });
-  pbOsShines(b, user, PB_WS_SILVER, () => (user.rkStance ? 0.5 + 0.5 * Math.sin((b.tick - tick) * 0.14) : 0));
+  pbOsShines(b, user, PB_WS_SILVER, () => (waits() ? 0.5 + 0.5 * Math.sin((b.tick - tick) * 0.14) : 0));
 }
 
 /** Holds it there, a tick at a time. */

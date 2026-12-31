@@ -880,8 +880,8 @@ module.exports = [
   },
   {
     name: '124-waiting-stance',
-    summary: "A Pokémon that waits to be struck, in Counter and Mirror Coat, stands in a guard of its own, its edge shining silver: in its shell, rolled up, its fists or palms up, its arms crossed. Until now everybody waited in the pose it gathers power in.",
-    prelude: [fileOf('124-waiting-stance', 'prelude.js')],
+    summary: "A Pokémon that waits to be struck, in Counter, Mirror Coat and Metal Burst, stands in a guard of its own, its edge shining silver: in its shell, rolled up, its fists or palms up, its arms crossed. Until now everybody waited in the pose it gathers power in. Metal Burst throws back lumps of steel in a blue glow, as in the anime, and no longer hides its user behind two swords.",
+    prelude: ['prelude.js', 'metal-burst.js'].map((file) => fileOf('124-waiting-stance', file)),
     edits: require('./124-waiting-stance/edits'),
   },
   {

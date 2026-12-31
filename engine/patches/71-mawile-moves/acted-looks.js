@@ -68,7 +68,7 @@ const PB_MW_ACTS = {
   'Fake Tears': [{ 0: ['Weep', 0, 2, 7, true] }, PB_MW_GIGGLES],
   'Iron Defense': [PB_MW_GUARDS],
   'Magnet Rise': [{ 0: ['LowStance', 0, 1, 7], 14: ['Bound', 1, 3, 9, true] }],
-  'Metal Burst': [PB_MW_GUARDS],
+  'Metal Burst': [PB_MW_GUARDS, PB_MW_SPITS, PB_MW_SHUTS],
   'Pain Split': [{ 0: ['Wince', 0, 1, 7] }, { 0: ['JawGape', 1, 2, 14] }],
   Protect: [PB_MW_GUARDS],
   Sing: [{ 0: ['Win', 0, 3, 9, true] }],

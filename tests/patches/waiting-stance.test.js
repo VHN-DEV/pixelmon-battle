@@ -1,5 +1,5 @@
-// How a Pokémon waits to be struck in Counter and Mirror Coat (engine patch 124-waiting-stance): every pose named for it is in its sheet; and in
-// the engine, in headless Chrome: each waits in its own guard, in the same one for both moves, its edge shining silver on and off, until it
+// How a Pokémon waits to be struck in Counter, Mirror Coat and Metal Burst (engine patch 124-waiting-stance): every pose named for it is in its
+// sheet, everybody with Metal Burst has one; and in the engine, in headless Chrome: each waits in its own guard, in the same one for both moves, its edge shining silver on and off, until it
 // is struck and strikes back; broken off, nothing of it is left.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -25,8 +25,16 @@ test('every guard is a pose of its sheet', () => {
   }
 });
 
-// Runs inside the page (sent as source text): `species` waits with the move `id`; struck by a tackle after 60 ticks (by none: broken off then).
-function waitInPage(species, id, isStruck) {
+test('everybody with Metal Burst has a guard', () => {
+  const holders = Object.values(readJson('public/roster.json'))
+    .flat()
+    .filter(({ pool }) => pool?.some(({ name }) => name === 'Metal Burst'));
+  assert.ok(holders.length >= 13);
+  for (const { key, dex } of holders) assert.ok(own[dex] || stances[dex], `${key} (${dex}) has none`);
+});
+
+// Runs inside the page (sent as source text): `species` waits with the move `id`; struck by a tackle after `after` ticks (by none: broken off then).
+function waitInPage(species, id, isStruck, after = 60) {
   const set = window.duel(species, id), { b, user, foe, moves } = set, rims = new Set(), poses = new Set(); // prettier-ignore
   const { afterimage } = user;
   let lit = 0;
@@ -37,7 +45,7 @@ function waitInPage(species, id, isStruck) {
   Object.assign(user, { x: foe.x - 60, y: foe.y, maxHp: 1e5, hp: 1e5 });
   Object.assign(foe, { maxHp: 1e5, hp: 1e5 });
   window.start(b, user, foe, moves[0]);
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < after; i++) {
     b.step();
     if (i) poses.add(`${user.anim} ${user.freezeFrame}`);
   }
@@ -57,7 +65,9 @@ test('it waits in its guard, silver, and strikes back', { timeout: 300000 }, asy
   try {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
-    await page.evaluate(`(${setUpDuels})(["squirtle", "wobbuffet", "machamp", "graveler", "weavile", "milotic"], ["slowbro"])`);
+    await page.evaluate(
+      `(${setUpDuels})(["squirtle", "wobbuffet", "machamp", "graveler", "weavile", "milotic", "bisharp", "mawile", "archaludon"], ["slowbro"])`,
+    );
     const wait = (...args) => page.evaluate(`(${waitInPage})(...${JSON.stringify(args)})`);
 
     const GUARDS = {
@@ -83,11 +93,25 @@ test('it waits in its guard, silver, and strikes back', { timeout: 300000 }, asy
       [counter.poses, counter.rims, counter.lit],
       'the foe cannot tell the two moves apart',
     );
+
+    // Metal Burst waits by itself (no Stance is called out), struck or not; Mawile lowers its jaw and opens it to strike back
+    for (const [species, pose] of [['bisharp', 'Shoot 0'], ['archaludon', 'Attack 1'], ['mawile', 'JawGuard 2']]) {
+      const struck = await wait(species, 'bisharp:Metal Burst', true, 25), broken = await wait(species, 'bisharp:Metal Burst', false, 25);
+      assert.deepEqual([struck.poses.at(-1), struck.rims], [pose, ['226,234,246']], species);
+      assert.ok(struck.hurt > 0 && struck.returned > struck.hurt, `${species} is struck (${struck.hurt}) and gives back more (${struck.returned})`);
+      assert.deepEqual([struck.ended, struck.state], [true, CLEAN], `${species} is left as it was`);
+      assert.deepEqual([broken.ended, broken.state, broken.returned], [true, CLEAN, 0], `${species}, broken off`);
+    } // prettier-ignore
+
     // nor in the 2.5D view, which would draw a cross for the one and a mirror for the other
     const flat = await page.evaluate(
       `window.poolOf("wobbuffet").filter(({ name }) => ['Counter', 'Mirror Coat'].includes(name)).map(({ id }) => window.engine.moveObj(id).drawnFlat)`,
     );
     assert.deepEqual(flat, [true, true]);
+    assert.ok(
+      await page.evaluate(`window.engine.moveObj('bisharp:Metal Burst').drawnFlat`),
+      "Metal Burst's steel is drawn in that view too",
+    );
     assert.deepEqual(page.pageErrors, []);
   } finally {
     server.stop();
