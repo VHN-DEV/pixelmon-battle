@@ -17,7 +17,7 @@
 //   shadow    a ball of night (ball: Shadow Ball), its body as a shadow that sinks into the ground (sinks) and rises (rises: Shadow Sneak)
 //   gold      a star of five points (five), and one that breaks into its points (breaks: Swift, a basic attack)
 //   gap       a great black hole (open: Future Sight)
-//   spark     a ball of lightning in its hand and the bolt that writhes out of it, right (run: Charge Beam)
+//   spark     a ball of lightning (ball) and the bolt that writhes out of it, right (run: Charge Beam)
 //   note      notes in three colours (blue, red, green: Disarming Voice)
 //   gleam     a ring of light with spikes that comes apart (ring: Dazzling Gleam)
 //   wave      flowers of its mind, one in the other, that open and fade (flower: Confusion)
@@ -143,7 +143,7 @@ const PIECES = {
     breaks: held([[386, 226, 94, 126, 437, 285], [483, 226, 100, 126, 537, 285], [588, 226, 112, 126, 648, 285], [704, 226, 110, 126, 758, 285]], GOLD_STAR, SECOND),
   },
   gap: { open: each([[18, 437, 144, 144], [171, 438, 142, 142], [324, 439, 140, 140], [477, 440, 138, 138]], middle, everyColour('155,103,194', '101,49,130'), SECOND, 0.5) },
-  spark: { run: held([[357, 603, 37, 25, 369, 614.5], [405, 600, 53, 28, 418.5, 612.5], [466, 598, 89, 30, 478.5, 612], [569, 597, 116, 31, 582.5, 613], [694, 599, 116, 29, 706.5, 613], [819, 603, 117, 25, 831.5, 615.5]], SPARK, SECOND) },
+  spark: { ball: held([[357, 603, 24, 25, 369, 614.5]], SPARK, SECOND), run: held([[357, 603, 37, 25, 369, 614.5], [405, 600, 53, 28, 418.5, 612.5], [466, 598, 89, 30, 478.5, 612], [569, 597, 116, 31, 582.5, 613], [694, 599, 116, 29, 706.5, 613], [819, 603, 117, 25, 831.5, 615.5]], SPARK, SECOND) },
   note: Object.fromEntries(Object.entries(NOTES).map(([colour, colours], n) => [colour, each([[[576, 679], [589, 680], [604, 680]][n].concat(11, 14)], middle, colours, SECOND)])),
   gleam: { ring: held([[480, 800, 64, 60, 513, 831], [624, 776, 97, 98, 671, 829], [779, 772, 105, 109, 830, 829], [937, 770, 110, 111, 991, 829]], GLEAM, SECOND) },
   wave: { flower: held([[395, 960, 30, 44], [434, 950, 54, 64], [496, 950, 50, 64], [554, 950, 54, 64], [622, 950, 58, 64], [695, 948, 63, 68], [775, 946, 66, 72]].map((box, n) => [...box, [410, 460, 520.5, 581, 650, 726, 807][n], 982]), WAVE, SECOND) },

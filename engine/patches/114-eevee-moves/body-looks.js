@@ -180,7 +180,17 @@ function pbEvDrawPane(ctx, at, way, high, { open, shut, flash }, t) {
   ctx.stroke();
 }
 
-function* pbEvReflect(b, user, target, move, { glow, screen }) {
+/** What of Reflect is Eevee's (Gardevoir's, and its Light Screen: patch 89): which screen it is, its pose at tick i, the pane, its light, and what is said. */
+const PB_EV_REFLECT = {
+  kind: 'reflect',
+  poses: (user, i) => pbZrHold(user, 'RearsUp', Math.min(2, Math.floor(i / 5))),
+  drawPane: pbEvDrawPane,
+  light: [255, 150, 206],
+  stops: PB_EV_STOPS.rose,
+  says: ['REFLECT RAISED PHYSICAL DEFENSE!', '#ffc8e2'],
+};
+
+function* pbEvReflect(b, user, target, move, { glow, screen }, look = PB_EV_REFLECT) {
   const SET = 28, STANDS = 34, pane = { open: 0, shut: 0, flash: 0 }, way = pbLmAngle(user, target), high = Math.max(28, user.bodyH * 1.9); // prettier-ignore
   const foot = () => ({ x: user.x + Math.cos(way) * (user.radius + 9), y: user.y + Math.sin(way) * (user.radius + 5) + 1 });
   const visual = b.visual({
@@ -194,27 +204,27 @@ function* pbEvReflect(b, user, target, move, { glow, screen }) {
         at.x,
         at.y - high * 0.5 * pane.open,
         high * (0.7 + 0.4 * pane.flash),
-        [255, 150, 206],
+        look.light,
         (0.3 + 0.2 * pane.flash) * (1 - pane.shut),
       );
-      pbEvDrawPane(ctx, at, way, high, pane, t);
+      look.drawPane(ctx, at, way, high, pane, t);
     },
   });
   try {
     user.face(way);
     b.sfx('psy_loop', 0.45, user.x, 1.1);
     for (let i = 0; i < STANDS + 8; i++) {
-      pbZrHold(user, 'RearsUp', Math.min(2, Math.floor(i / 5)));
+      look.poses(user, i);
       const at = foot();
-      if (i < 16) pbLmInflow(b, { x: at.x, y: at.y - high * 0.4 }, PB_EV_STOPS.rose, { near: 14, far: 34, size: [1.2, 2.4] });
+      if (i < 16) pbLmInflow(b, { x: at.x, y: at.y - high * 0.4 }, look.stops, { near: 14, far: 34, size: [1.2, 2.4] });
       if (i === 12) b.sfx('dbme_reflect_set', 1, user.x);
       pane.open = pbLmEaseOut(Math.max(0, Math.min(1, (i - 9) / 11)));
       if (i === SET) {
         // it stands: it guards the whole side
         pane.flash = 1;
-        screen(b, user, 'reflect');
-        pbLmSay(b, user, 'REFLECT RAISED PHYSICAL DEFENSE!', '#ffc8e2');
-        pbLmSparks(b, { x: at.x, y: at.y - high * 0.5 }, PB_EV_STOPS.rose, 18, [1.5, 4]);
+        screen(b, user, look.kind);
+        pbLmSay(b, user, ...look.says);
+        pbLmSparks(b, { x: at.x, y: at.y - high * 0.5 }, look.stops, 18, [1.5, 4]);
         b.sfx('shell_hit', 0.4, user.x, 1);
       }
       pane.flash *= 0.88;

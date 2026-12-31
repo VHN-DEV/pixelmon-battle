@@ -1,6 +1,6 @@
 // Gardevoir's looks of its moves (engine patch 89-gardevoir-moves) in the engine, in headless Chrome: they hit as hard and do the same as
 // the engine's, on it and on nobody else; they are played in the sheet's poses, also those that only act out the engine's own playing; and
-// all of them end and leave Gardevoir as it was, also when they are broken off midway. So does Mega Gardevoir, in the five poses it has and
+// all of them end and leave Gardevoir as it was, also when they are broken off midway. So does Mega Gardevoir, in the poses it has and in
 // its own sheets' anims.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -12,10 +12,13 @@ const { startTestServer } = require('../browser/test-server');
 
 const sheets = require('../../public/assets/sprites/anims.json'), { anims } = sheets['0282s'], { Idle, ...megaOwn } = sheets['0282m'].anims;
 const megaAnims = { ...megaOwn, ...sheets['0282ms'].anims };
-const DRAWN = ['Moonblast', 'Psyshock', 'Magical Leaf', 'Psybeam', 'Fire Punch', 'Ice Punch', 'Thunder Punch', 'Hypnosis', 'Future Sight', 'Dazzling Gleam', 'Thunderbolt', 'Taunt'];
-const NO_BLOW = ['Hypnosis', 'Future Sight', 'Taunt']; // (Future Sight's falls later)
+const DRAWN = ['Moonblast', 'Psyshock', 'Magical Leaf', 'Psybeam', 'Fire Punch', 'Ice Punch', 'Thunder Punch', 'Hypnosis', 'Future Sight', 'Dazzling Gleam', 'Thunderbolt', 'Taunt',
+  'Shadow Ball', 'Shadow Sneak', 'Light Screen', 'Reflect', 'Swift', 'Charge Beam', 'Confusion', 'Disarming Voice', 'Disable', 'Telekinesis', 'Teleport'];
+const NO_BLOW = ['Hypnosis', 'Future Sight', 'Taunt', 'Light Screen', 'Reflect', 'Disable', 'Telekinesis', 'Teleport']; // (Future Sight's falls later)
 /** The engine has two versions of it, 1 and 12% paralysis or 1.1 and 20%, and the dice pick: this is as strong as they are together. */
 const APART = { 'Thunder Punch': 0.06 };
+/** It is gone meanwhile: only its picture is in the poses, as it goes and comes back. */
+const UNSEEN = ['Teleport'];
 /** It faints as it ends. */
 const LAST = ['Healing Wish'];
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/89-gardevoir-moves/acted-looks.js'), 'utf8');
@@ -68,13 +71,13 @@ test("Gardevoir's looks of its moves", { timeout: 600000 }, async (t) => {
     for (const [name, { ended, state, left, poses: played, damage }] of Object.entries(moves)) {
       assert.ok(ended, `${name} ends`);
       if (!LAST.includes(name)) for (const after of [state, ...left]) assert.deepEqual(after, CLEAN, `${name} leaves it as it was`);
-      assert.ok(played.some((pose) => pose in poses), `${name}: ${played}`);
+      if (!UNSEEN.includes(name)) assert.ok(played.some((pose) => pose in poses), `${name}: ${played}`);
       if (DRAWN.includes(name)) assert.equal(damage > 0, !NO_BLOW.includes(name), `${name}: ${damage} damage`);
     }
   };
   try {
     await t.test('each is played to its end in its own poses, and leaves it as it was', async () => {
-      await Promise.all([DRAWN, ...parts(ACTED, 3)].map(async (names) => {
+      await Promise.all([...parts(DRAWN, 2), ...parts(ACTED, 3)].map(async (names) => {
         const page = await duels(), { missing, moves } = (await page.evaluate(`(${playAll})(["gardevoir"], ["gardevoir"], ${JSON.stringify(names)})`)).gardevoir;
         assert.deepEqual(page.pageErrors, []);
         assert.deepEqual(missing, [], 'it can learn them all');
@@ -95,6 +98,8 @@ test("Gardevoir's looks of its moves", { timeout: 600000 }, async (t) => {
           assert.deepEqual(ownEffects, effects, what);
         });
       assert.equal(await page.evaluate(`!!window.duel('espeon', 'gardevoirM8:Psyshock').moves[0].pbOwnSize`), false, 'others keep the look they had');
+      const in25D = (key) => `import('/view3d/moves/index.js').then(({ Moves3D }) => !!Moves3D.prototype.defOf.call({ K: { cards: true }, env: {} }, 'Shadow Ball', { lastMove: window.duel('${key}', 'espeon:Shadow Ball').moves[0] }))`;
+      assert.deepEqual([await page.evaluate(in25D('gardevoir')), await page.evaluate(in25D('espeon'))], [false, true], "the 2.5D view shows Gardevoir's drawing, and its own effect for others");
     });
 
     await t.test('and so does Mega Gardevoir, in the poses it has', async () => {

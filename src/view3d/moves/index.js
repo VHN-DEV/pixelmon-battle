@@ -66,11 +66,16 @@ class Moves3D {
       )),
       (this.skipParticle = (particle) =>
         !!(particle.mv && this.defOf(particle.mv, particle.own)?.hideParticles?.(particle, this.byF.get(particle.own)))),
-      (this.skipLight = (light) => !!(light.mv && this.defOf(light.mv)?.hideLights?.(light, this.byF.get(light.own)))),
+      (this.skipLight = (light) => !!(light.mv && this.defOf(light.mv, light.own)?.hideLights?.(light, this.byF.get(light.own)))),
       (this.skipGround = (visual) => !!(visual.mv && this.defOf(visual.mv, visual.own)?.hideGround?.(visual))));
   }
-  /** The def of a move name in the table env.blocks picks, or null. Some callers pass the owner as well; it is not used. */
-  defOf(name) {
+  /**
+   * The def of a move name in the table env.blocks picks, or null: none for a look of its `user`'s own that the 2.5D view shows as
+   * the 2D view does (drawnFlat).
+   */
+  defOf(name, user) {
+    const move = user?.lastMove;
+    if (this.K.cards && move?.drawnFlat && move.name === name) return null;
     return (this.env.blocks ? MOVES3D : MOVES3D_V2)[name] || null;
   }
   /** Logs an error thrown by a def with console.warn, once per move name. */
@@ -118,7 +123,7 @@ class Moves3D {
       // A move with a def started: make its use. The target is the fighter's opp, else the first fighter of another side, else
       // the fighter itself. seed is (id + 1) × 7919, as serial has already moved on.
       if (usingMove && !this.byF.has(fighter)) {
-        const def = this.defOf(fighter.lastMove.name);
+        const def = this.defOf(fighter.lastMove.name, fighter);
         if (!def) continue;
         // The use every hook gets: f the user, t the target, data the def's own state; age, live, away, beam, hits, missed,
         // ended and endAge are filled in as the move goes on.

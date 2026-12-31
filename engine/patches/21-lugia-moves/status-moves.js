@@ -7,12 +7,23 @@ const PB_TK = { height: 46, ticks: 90 };
 
 const pbTelekinesisWorth = (user, target) => (target.sub || target.stagger > 0 || target.pbLifted ? 0 : 50);
 
-/** The target rises and hangs helpless, the sheet's flares turning under it, then drops. It outlives the move, so it can be struck. */
-function pbLsLift(b, user, target) {
+/** What holds the target up, `alpha` strong: flares turning under it, the sheet's. */
+const PB_LS_LIFTS = {
+  visual: pbLsVisual,
+  draw: (ctx, { sphere }, target, k, t, alpha) => {
+    const at = pbLmBody(target);
+    sphere.flare.forEach((flare, i) =>
+      pbFxPieceAt(ctx, flare, { x: at.x, y: at.y + target.bodyH * (0.5 - i * 0.35) + 2 * Math.sin(t * 0.2 + i) }, k * (0.55 + 0.08 * Math.sin(t * 0.3 + i * 2)), { alpha }),
+    );
+  },
+};
+
+/** The target rises and hangs helpless, then drops, what holds it drawn round it (`look`: another Pokémon's, patch 89). It outlives the move, so it can be struck. */
+function pbLsLift(b, user, target, look = PB_LS_LIFTS) {
   const k = user.scale, { height, ticks } = PB_TK;
   target.pbLifted = true;
   pbLmSay(b, target, `${target.name} WAS HURLED INTO THE AIR!`, '#ffb0f0');
-  pbLsVisual(b, {
+  look.visual(b, {
     layer: 'depth',
     y: () => target.y - 1,
     owner: 'arena',
@@ -26,12 +37,7 @@ function pbLsLift(b, user, target) {
       }
       return over;
     },
-    draw: (ctx, t, age, fx) => {
-      const at = pbLmBody(target), alpha = Math.min(1, age / 8, (ticks - age) / 10);
-      fx.sphere.flare.forEach((flare, i) =>
-        pbFxPieceAt(ctx, flare, { x: at.x, y: at.y + target.bodyH * (0.5 - i * 0.35) + 2 * Math.sin(t * 0.2 + i) }, k * (0.55 + 0.08 * Math.sin(t * 0.3 + i * 2)), { alpha }),
-      );
-    },
+    draw: (ctx, t, age, fx) => look.draw(ctx, fx, target, k, t, Math.min(1, age / 8, (ticks - age) / 10)),
   });
 }
 

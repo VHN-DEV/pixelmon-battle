@@ -321,6 +321,7 @@ const PB_GV_FIRE_FIST = {
     b.flash([255, 230, 180], 0.25, 6);
     b.decals.scorch(target.x, target.y, 7);
     pbLmBurst(b, target, { stops: PB_FIRE_EMBERS, count: 26, ring: 46, speed: [1.2, 4] });
+    pbGvBurst(b, 'fist.fire', pbLmBody(target), { k: pbGvCovers(user, target, 24, 1.8), ticks: 5, grow: 0.5 });
   },
 }; // prettier-ignore
 function* pbGvFirePunch(b, user, target, move, helpers) {
@@ -355,6 +356,7 @@ const PB_GV_THUNDER_FIST = {
   hit: { frac: 1.05, kb: 4.4, hitstop: 11, shake: 0.85, punch: 0.18, fx: 'elec', status: { s: 'par', p: 0.16 } },
   draw: (ctx, hand, k, t) => pbMtDrawCrackle(ctx, hand, 14 * k, t, k, PB_MT_BOLTS.yellow),
   lands(b, user, target, k) {
+    pbGvBurst(b, 'fist.thunder', pbLmBody(target), { k: pbGvCovers(user, target, 24, 1.8), ticks: 5, grow: 0.5 });
     b.sfx('zap', 1, target.x);
     b.sfx('thunder', 0.5, target.x, 1.4);
     pbGvStrikes(b, target, Math.max(k, (target.bodyH * 1.5) / 77));

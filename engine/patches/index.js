@@ -670,8 +670,8 @@ module.exports = [
   },
   {
     name: '89-gardevoir-moves',
-    summary: "Gardevoir's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others (Moonblast, Psyshock, Magical Leaf, Psybeam, Hypnosis, Future Sight, ...), and its close combat as basic attacks (patch 24).",
-    prelude: ['prelude.js', 'cast-looks.js', 'mind-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('89-gardevoir-moves', file)),
+    summary: "Gardevoir's own looks, in the art and the poses of four Smash-style sheets, of the moves it shares with others (Moonblast, Psyshock, Magical Leaf, Shadow Ball, Hypnosis, Future Sight, Disarming Voice, ...), and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'cast-looks.js', 'night-looks.js', 'light-looks.js', 'mind-looks.js', 'learned-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('89-gardevoir-moves', file)),
     edits: [],
   },
   {

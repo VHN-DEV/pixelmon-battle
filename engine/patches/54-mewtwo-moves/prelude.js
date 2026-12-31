@@ -213,6 +213,7 @@ function pbWithOwnLooks(dex, moves, helpers) {
       pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
       pbLetsGo: PB_LETS_GO[`${dex.slice(0, 4)}:${move.name}`] ?? move.pbLetsGo, // (69-battle-wits)
       pbTint: look.pbTint ?? move.pbTint, // (the colours of its effect in the 2.5D and 3D views, if not theirs: view3d/moves/space.js, patch 95)
+      drawnFlat: look.drawnFlat, // (the 2.5D view shows this drawing, not its own effect of the move: view3d/moves/index.js)
       pbEngineBeam: look.pbEngineBeam ?? move.pbEngineBeam, // (it fires a beam of the engine's, that can clash: patch 07)
       *run(b, user, target) {
         yield* look(b, user, target, this, { ...helpers, plain: () => rkOrig.call(this, b, user, target) });

@@ -3,28 +3,42 @@
 
 /* ----------------------------------------------------------------------------------------------------------------- Swift */
 
-function* pbEvSwift(b, user, target, move, { glow }) {
+/** What of Swift is Eevee's (Gardevoir's: patch 89): where the stars come from, its poses, for tick i of winding up and of throwing them (the last leaves
+ *  at tick `last`); a star's face, half turned and its edge, and how it is drawn as it flies. */
+const PB_EV_SWIFT = {
+  visual: pbEvVisual,
+  from: pbEvTail,
+  winds: (user, i) => pbZrHold(user, 'TailSwing', Math.min(4, Math.floor(i / 3))),
+  throws(user, i, last) {
+    if (i <= last + 10) pbZrHold(user, 'TailRound', 2 + (Math.floor(i / 2) % 12));
+    else if (i === last + 11) pbTfRest(user);
+  },
+  sides: ({ star }) => [star.spin[0], ...star.fly],
+  flies: (star) => pbFxToward(star.way),
+};
+
+function* pbEvSwift(b, user, target, move, { glow }, look = PB_EV_SWIFT) {
   const WINDS = 14, COUNT = 5, GAP = 3, OUT = 150, rng = b.vrng, k = pbEvShotSize(user), stars = [], tail = { light: 0 }; // prettier-ignore
   const TUMBLES = [0, 1, 2, 1]; // the star's face, half turned, its edge, half turned
-  const visual = pbEvVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
-    draw: (ctx, t, age, { star }) => {
+    draw: (ctx, t, age, fx) => {
+      const sides = look.sides(fx);
       if (tail.light > 0.05 && !user.hidden) {
-        const at = pbEvTail(user);
+        const at = look.from(user);
         glow(ctx, at.x, at.y, 13 * k * tail.light, PB_EV_GOLD, 0.7 * tail.light);
       }
       for (const it of stars) {
         if (it.isDone) continue;
-        const sides = [star.spin[0], ...star.fly];
         it.trail.forEach((p, n) => {
           const left = 1 - n / 9;
           glow(ctx, p.x, p.y, 13 * k * left, PB_EV_GOLD, 0.4 * left);
           // (smaller and smaller stars behind it)
-          if (n % 2) pbFxPieceAt(ctx, star.spin[0], p, k * it.size * 0.6 * left, { angle: n + it.n, alpha: 0.75 * left });
+          if (n % 2) pbFxPieceAt(ctx, sides[0], p, k * it.size * 0.6 * left, { angle: n + it.n, alpha: 0.75 * left });
         });
         glow(ctx, it.x, it.y, 26 * k, PB_EV_GOLD, 0.6);
-        pbFxPieceAt(ctx, sides[TUMBLES[Math.floor(it.age / 3) % 4]], it, k * it.size, pbFxToward(it.way));
+        pbFxPieceAt(ctx, sides[TUMBLES[Math.floor(it.age / 3) % 4]], it, k * it.size, look.flies(it));
       }
     },
   });
@@ -32,9 +46,9 @@ function* pbEvSwift(b, user, target, move, { glow }) {
     b.sfx('twinkle', 0.7, user.x);
     for (let i = 0; i < WINDS; i++) {
       user.face(pbLmAngle(user, target));
-      pbZrHold(user, 'TailSwing', Math.min(4, Math.floor(i / 3)));
+      look.winds(user, i);
       tail.light = pbLmChargeGrowth(i, WINDS);
-      pbLmInflow(b, pbEvTail(user), PB_EV_STOPS.gold, { near: 8, far: 18, size: [1, 2], shape: i % 3 ? 'px' : 'star' });
+      pbLmInflow(b, look.from(user), PB_EV_STOPS.gold, { near: 8, far: 18, size: [1, 2], shape: i % 3 ? 'px' : 'star' });
       yield;
     }
     b.threat(user, target, 'shot');
@@ -42,13 +56,12 @@ function* pbEvSwift(b, user, target, move, { glow }) {
     b.sfx('whirl', 0.4, user.x, 1.4);
     const last = 3 + (COUNT - 1) * GAP;
     for (let i = 0; i < OUT && (i <= last || stars.some((it) => !it.isDone)); i++) {
-      if (i <= last + 10) pbZrHold(user, 'TailRound', 2 + (Math.floor(i / 2) % 12));
-      else if (i === last + 11) pbTfRest(user);
+      look.throws(user, i, last);
       tail.light = Math.max(0, 1 - i / last);
       const n = (i - 3) / GAP;
       if (n >= 0 && n < COUNT && n % 1 === 0) {
         const way = pbLmAngle(user, target) + (n - (COUNT - 1) / 2) * 0.45;
-        stars.push({ n, ...pbEvTail(user), way, speed: 4.4, age: 0, size: n === COUNT - 1 ? 1.3 : 1, trail: [], isDone: false });
+        stars.push({ n, ...look.from(user), way, speed: 4.4, age: 0, size: n === COUNT - 1 ? 1.3 : 1, trail: [], isDone: false });
         b.sfx('blade', 0.35, user.x, 1.6 + n * 0.05);
       }
       for (const it of stars) {

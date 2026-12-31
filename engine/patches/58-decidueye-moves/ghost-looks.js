@@ -150,11 +150,28 @@ function pbDcPinShadow(b, user, target, k) {
 
 /* ---------------------------------------------------------------------------------------------------------- Shadow Sneak */
 
-function* pbDcShadowSneak(b, user, target, move) {
+/** What of Shadow Sneak is Decidueye's (Gardevoir's: patch 89): its poses, for tick i of sinking into its shadow and of coming back out of it; what looks
+ *  out of the shadow as it runs; how it rises over the target's, in frame `n`, `tall` (0..1) out of the ground (nothing: in its pose, its shape black in a
+ *  rim of ghostly light); what bursts there; its sounds: sinking in, running off, rising, coming back. */
+const PB_DC_SNEAK = {
+  visual: pbDcVisual,
+  sinks: (user, i) => pbLsHold(user, 'ShadowSink', Math.min(2, Math.floor(i / 5))),
+  comesBack: (user, i) => pbLsHold(user, i < 12 ? 'ShadowSink' : 'CloakGuard', i < 12 ? 2 - Math.floor(i / 4) : 0),
+  drawFace(ctx, fx, shade, k) {
+    // the eyes under its hood
+    ctx.fillStyle = '#ff4a30';
+    for (const side of [-1, 1]) ctx.fillRect(Math.round(shade.x + side * 3 * k - 1), Math.round(shade.y - 1), 2, 1);
+  },
+  rises: null,
+  bursts: (b, target, k) => pbDcBurst(b, 'dark.ring', pbLmBody(target), { k: k * PB_DC_FINE * 1.4, ticks: 2, grow: 0.4 }),
+  sfx: ['nm3x_deci_hood', 'nm3x_deci_slip', 'nm3x_deci_creak', 'nm3x_deci_slip', 'nm3x_deci_spike'],
+};
+
+function* pbDcShadowSneak(b, user, target, move, helpers, look = PB_DC_SNEAK) {
   const k = user.scale, SPEED = 7.5 * k, shade = { x: user.x, y: user.y, on: 0, swell: 0, trail: [] }; // its shadow on the ground
-  const visual = pbDcVisual(b, {
+  const visual = look.visual(b, {
     layer: 'ground',
-    draw: (ctx) => {
+    draw: (ctx, t, age, fx) => {
       if (shade.on < 0.03) return;
       const pool = (at, size, colour) => {
         ctx.fillStyle = colour;
@@ -166,9 +183,7 @@ function* pbDcShadowSneak(b, user, target, move) {
       shade.trail.forEach((at, i) => pool(at, size * (0.3 + (0.6 * i) / shade.trail.length), pbLmRgba(PB_DC_NIGHT, 0.5)));
       pool(shade, size + 1.5, 'rgba(136,76,224,0.9)');
       pool(shade, size, pbLmRgba(PB_DC_NIGHT, 0.96));
-      // the eyes under its hood
-      ctx.fillStyle = '#ff4a30';
-      for (const side of [-1, 1]) ctx.fillRect(Math.round(shade.x + side * 3 * k - 1), Math.round(shade.y - 1), 2, 1);
+      look.drawFace(ctx, fx, shade, k);
     },
   });
   /** Its shadow runs towards `to` until it is there. */
@@ -186,8 +201,9 @@ function* pbDcShadowSneak(b, user, target, move) {
   /** Its shape over its shadow, black in a rim of ghostly light: the frame `n` it rises in, `tall` (0..1) out of the ground. An after-image
    *  of the target's, not its own: those are drawn right behind the one they belong to. */
   const rises = (n, tall) => {
-    pbLsHold(user, 'ShadowRise', n);
     Object.assign(shade, { x: target.x, y: target.y - 1 });
+    if (look.rises) return look.rises(user, target, n, tall);
+    pbLsHold(user, 'ShadowRise', n);
     const size = Math.max(1, (0.85 * target.bodyH) / user.bodyH) * 1.1 * k;
     const shape = { a: user.anim_('ShadowRise'), i: n, r: user.dir, x: target.x, y: target.y - 2, z: 0, sx: size, sy: size * tall, tilt: 0, hold: true, tintA: 1, alpha0: 1 };
     for (const dx of [-1.2, 1.2]) target.afterimage(PB_DC_GHOST, 2, { ...shape, x: shape.x + dx, y: shape.y - 1 });
@@ -196,12 +212,12 @@ function* pbDcShadowSneak(b, user, target, move) {
   try {
     // It sinks into its shadow...
     user.face(pbLmAngle(user, target));
-    b.sfx('nm3x_deci_hood', 0.7, user.x, 0.95);
+    b.sfx(look.sfx[0], 0.7, user.x, 0.95);
     for (let i = 0; i < 16; i++) {
-      pbLsHold(user, 'ShadowSink', Math.min(2, Math.floor(i / 5)));
+      look.sinks(user, i);
       shade.on = pbLmChargeGrowth(i, 16);
       b.dimT = Math.max(b.dimT || 0, 0.22 * shade.on);
-      if (i === 6) b.sfx('nm3x_deci_slip', 0.8, user.x);
+      if (i === 6) b.sfx(look.sfx[1], 0.8, user.x);
       yield;
     }
     Object.assign(user, { alpha: 0, underground: true, undergroundMissShown: 0 });
@@ -213,7 +229,7 @@ function* pbDcShadowSneak(b, user, target, move) {
       const isCut = !!target.action && !target.melee && target.actionIsMove !== false;
       if (isCut) b.abort(target);
       Object.assign(shade, { x: target.x, y: target.y - 1 });
-      b.sfx('nm3x_deci_creak', 0.5, target.x, 1.3);
+      b.sfx(look.sfx[2], 0.5, target.x, 1.3);
       for (let i = 0; i < 8; i++) {
         shade.swell = (i + 1) / 8;
         if (i > 2) rises(i < 6 ? 0 : 1, (i - 1) / 7);
@@ -222,10 +238,10 @@ function* pbDcShadowSneak(b, user, target, move) {
       const dealt = b.hit(user, target, move, { frac: 1, kb: 0.6, kbAng: -Math.PI / 2, hitstop: 13, shake: 0.8, punch: 0.2, fx: 'ghost', burst: false, impact: true, light: 0.3, launch: 2.8 }) || 0;
       if (!dealt) b.miss(target, move);
       else {
-        b.sfx('nm3x_deci_spike', 1, target.x);
+        b.sfx(look.sfx[4], 1, target.x);
         b.flash([200, 180, 255], 0.09, 3);
         pbLmBurst(b, target, { stops: PB_DC_STOPS.ghost, count: 20, ring: 36, shape: 'px', size: [1.2, 2.4] });
-        pbDcBurst(b, 'dark.ring', pbLmBody(target), { k: k * PB_DC_FINE * 1.4, ticks: 2, grow: 0.4 });
+        look.bursts(b, target, k);
         if (isCut && !target.fainted) {
           pbLmSay(b, target, 'CUT OFF!', '#c8a8ff');
           target.stagger = Math.max(target.stagger || 0, 20);
@@ -241,9 +257,9 @@ function* pbDcShadowSneak(b, user, target, move) {
     yield* run(user, 30, SPEED * 1.2);
     Object.assign(shade, { x: user.x, y: user.y });
     Object.assign(user, { alpha: 1, underground: false });
-    b.sfx('nm3x_deci_slip', 0.35, user.x, 1.5);
+    b.sfx(look.sfx[3], 0.35, user.x, 1.5);
     for (let i = 0; i < 18; i++) {
-      pbLsHold(user, i < 12 ? 'ShadowSink' : 'CloakGuard', i < 12 ? 2 - Math.floor(i / 4) : 0);
+      look.comesBack(user, i);
       shade.on = Math.max(0, 1 - (i + 1) / 14);
       yield;
     }

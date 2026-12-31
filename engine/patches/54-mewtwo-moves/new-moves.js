@@ -142,19 +142,20 @@ function pbMtBehind(b, user, target) {
   return spots.find((spot) => pbLmDistance(spot, target) > gap - 12) || spots[0];
 }
 
-function* pbTeleport(b, user, target) {
+/** (blink: how it goes and comes back, Mewtwo's or another Pokémon's: patch 89) */
+function* pbTeleport(b, user, target, move, helpers, blink = pbMtBlink) {
   try {
     // It closes to a point of light, and nothing can hit it...
     pbMtEyes(b, user);
     for (let i = 0; i < 4; i++) yield;
-    pbMtBlink(b, user, false);
+    blink(b, user, false);
     Object.assign(user, { alpha: 0, underground: true, ghost: true, undergroundMissShown: 0 });
     for (let i = 0; i < 14; i++) yield;
     // ...and is back behind the target.
     const spot = pbMtBehind(b, user, target);
     Object.assign(user, { ...spot, kvx: 0, kvy: 0 });
     user.face(pbLmAngle(user, target));
-    pbMtBlink(b, user, true);
+    blink(b, user, true);
     for (let i = 0; i < 8; i++) yield;
     Object.assign(user, { alpha: 1, underground: false, ghost: false });
     pbLmSparks(b, pbLmBody(user), PB_MT_STOPS.pink, 12, [1, 3]);
@@ -178,28 +179,41 @@ const pbDisableWorth = (user, target) => {
   return !move || target.pbDisabled?.until > target.b.tick ? 0 : move.cat === 'status' ? 35 : Math.min(75, 20 + move.power * 0.5);
 };
 
-function* pbDisable(b, user, target, move, { glow }) {
-  const k = pbMtScale(user), RED = [255, 40, 70], stops = [[0, [255, 255, 255], 1], [0.35, [255, 110, 130], 1], [1, [200, 0, 50], 0]], stare = { on: 0, beam: 0 };
+/** What of Disable is Mewtwo's (Gardevoir's: patch 89): its light, its pose for tick i of its eyes lighting up and of holding the target, what runs
+ *  from its eyes to the target, what closes round it, and the colour of what is said. */
+const PB_MT_DISABLE = {
+  visual: pbMtVisual,
+  light: [255, 40, 70],
+  stops: [[0, [255, 255, 255], 1], [0.35, [255, 110, 130], 1], [1, [200, 0, 50], 0]],
+  glares: (user, i) => pbMtHold(user, 'RedStare', i < 8 ? 0 : 1),
+  holds: (user, i) => pbMtHold(user, 'RedStare', i < 18 ? 2 + (Math.floor(i / 5) % 3) : 5),
+  drawBeam: (ctx, fx, from, to, t, k) => pbMtDrawBolt(ctx, from, to, t, k * 0.7, 5, false, ['#a00028', '#ff3c5a', '#ffe0e6']),
+  closes: (b, target, k) => pbMtRing(b, target, k * 1.2, { closing: true }),
+  says: '#ff8a9a',
+}; // prettier-ignore
+
+function* pbDisable(b, user, target, move, { glow }, look = PB_MT_DISABLE) {
+  const k = pbMtScale(user), { light: LIGHT, stops } = look, stare = { on: 0, beam: 0 };
   const eyes = () => {
     const head = user.pt('head');
     return { x: head.x + Math.cos(user.ang) * 4 * k, y: head.y + 3 * k };
   };
-  const vis = pbMtVisual(b, {
+  const vis = look.visual(b, {
     layer: 'top',
-    draw: (ctx, t) => {
+    draw: (ctx, t, age, fx) => {
       if (user.hidden || stare.on <= 0.02) return;
       const at = eyes();
-      glow(ctx, at.x, at.y, 14 * k * stare.on, RED, 0.8);
-      if (stare.beam > 0 && !target.hidden) pbMtDrawBolt(ctx, at, pbLmBody(target), t, k * 0.7, 5, false, ['#a00028', '#ff3c5a', '#ffe0e6']);
+      glow(ctx, at.x, at.y, 14 * k * stare.on, LIGHT, 0.8);
+      if (stare.beam > 0 && !target.hidden) look.drawBeam(ctx, fx, at, pbLmBody(target), t, k);
     },
   });
   try {
-    // Its eyes glow red...
+    // Its eyes light up...
     pbMtEyes(b, user);
     b.sfx('psychic', 0.6, user.x, 0.6);
     user.face(pbLmAngle(user, target));
     for (let i = 0; i < 22; i++) {
-      pbMtHold(user, 'RedStare', i < 8 ? 0 : 1);
+      look.glares(user, i);
       stare.on = pbLmChargeGrowth(i, 22);
       if (i % 2 === 0) pbLmInflow(b, eyes(), stops, { near: 8, far: 22 });
       b.dimT = 0.3 * Math.min(1, i / 10);
@@ -210,16 +224,16 @@ function* pbDisable(b, user, target, move, { glow }) {
     b.sfx('zap', 0.6, user.x, 0.7);
     if (taken) {
       target.pbDisabled = { name: taken.name, until: b.tick + PB_DISABLE_TICKS };
-      pbLmSay(b, target, `${taken.name.toUpperCase()} WAS DISABLED!`, '#ff8a9a');
+      pbLmSay(b, target, `${taken.name.toUpperCase()} WAS DISABLED!`, look.says);
       b.sfx('d18th_psy_grip', 0.8, target.x, 0.8);
-      pbMtRing(b, target, k * 1.2, { closing: true });
+      look.closes(b, target, k);
       pbLmSparks(b, pbLmBody(target), stops, 14);
     } else b.miss(target, move);
     for (let i = 0; i < 26; i++) {
-      pbMtHold(user, 'RedStare', i < 18 ? 2 + (Math.floor(i / 5) % 3) : 5);
+      look.holds(user, i);
       stare.beam = i < 8 ? 1 : 0;
       stare.on = Math.min(1, (26 - i) / 10);
-      if (taken && i < 20) pbMtRim(target, RED);
+      if (taken && i < 20) pbMtRim(target, LIGHT);
       b.dimT = 0.3 * Math.min(1, (26 - i) / 12);
       yield;
     }

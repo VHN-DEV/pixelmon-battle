@@ -213,13 +213,13 @@ function pbAbEye(b, of, opens, glow, look, more) {
   });
 }
 
-/** It opens over the foe shortly before what it saw comes true, and flares as it does. */
+/** It opens over the foe shortly before what it saw comes true, and flares as it does (drawOmen: what opens there, if it is another thing). */
 function pbAbOmen(b, strike, glow, look) {
   const OPENS = 44, FLARES = 8;
   pbAbEye(b, () => b.fighters.find((f) => f && f.side === strike.side && pbLmCanHit(f)), () => {
     const left = strike.at - b.tick;
     return left > OPENS ? 0 : left > FLARES ? Math.min(1, (OPENS - left) / 20) : 1.2;
-  }, glow, look, { owner: 'arena', update: () => strike.done || b.tick > strike.at + 6 }); // prettier-ignore
+  }, glow, { ...look, draw: look.drawOmen || look.draw }, { owner: 'arena', update: () => strike.done || b.tick > strike.at + 6 }); // prettier-ignore
 }
 
 function* pbAbFutureSight(b, user, target, move, { glow, foresee }, look = PB_AB_SIGHT) {
