@@ -52,7 +52,7 @@ Bergmite, Klefki, Komala, Torracat cũng có link (Medyne) nhưng mỗi trang ch
 Còn thiếu sau khi tìm lại (30/12/2026): Determined của Quilladin; Determined và Pain của Arrokuda. SpriteCollab cũng chưa có. Trận đấu dùng mặt thường thay.
 
 
-4. TÌM MÀ KHÔNG THẤY TẤM PMD NÀO (xem cả mục 5, tìm lại ngày 31/12/2026)
+4. TÌM MÀ KHÔNG THẤY TẤM PMD NÀO (tìm ngày 30/12/2026; tám con trong danh sách này đã thấy ngày 31/12/2026, xem mục 5e; Mega Pinsir xem mục 5g)
 
 Cả 14 loài mới: Oranguru, Zarude, Squawkabilly, Maschiff, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi,
 Iron Boulder, Iron Crown. Và: Simisear, Blitzle, Tirtouga, Shelmet, Trumbeak, Gumshoos, Shiinotic, Mr. Rime, Wo-Chien, Chien-Pao, Ting-Lu,
@@ -93,7 +93,7 @@ Browt, Pombon (thế hệ 10) - TobalCR [trang khác của tác giả ghi: khôn
 c) Bộ gom sẵn, cho dùng nếu ghi công từng hoạ sĩ
 Gen 9 Resource Pack (Caruban): gần đủ mọi con đang dùng hình tạm, cả shiny
   https://eeveeexpo.com/resources/1101/
-Bộ của Willøw: Mega, 19 dạng Gigantamax đang dùng hình tạm, Browt, Pombon, Gecqua
+Bộ của Willøw: Mega, 19 dạng Gigantamax đang dùng hình tạm, Browt, Pombon, Gecqua (đã có trong game từ 31/12/2026, thân dựng từ sheet Smash)
   https://eeveeexpo.com/resources/1475/
 
 d) Zygarde Core và Cell (game chưa có, trong anime là Squishy; SpriteCollab chỉ có ảnh chân dung 0718-0003, 0718-0004)
@@ -106,5 +106,35 @@ e) Đang chờ duyệt trên SpriteCollab (đúng kiểu PMD, tám hướng). Kh
 (xem lại 31/12/2026), tệp chỉ có trong bài gửi trên Discord của PMDCollab: Brambleghast (0947), Mega Mewtwo X (0150-0001),
 Furfrou Heart (0676-0001)
   https://sprites.pmdcollab.org
+
+f) Hình PMD thật, tìm thấy ngày 31/12/2026 trong hai game khác (CHƯA ĐƯA VÀO GAME, chờ người dùng chọn)
+Simisear (butchcats), Blitzle (Pokejavi, PowerCristal), Tirtouga (Pokejavi, Soulja), Shelmet (Pokejavi), Squawkabilly xanh lá (Pokejavi, pi),
+Mabosstiff (Gust, DavKriz), Flamigo (pi), Okidogi (JaiFain): đứng, đi, đánh, nhảy, đau, ngủ, có shiny. Bản mod Vivid Worlds lấy từ Discord của
+PMDCollab trước khi vào kho SpriteCollab; tệp THIRD_PARTY_NOTICES.md của nó ghi tên tác giả và CC BY-NC 4.0 [phi thương mại, phải ghi công].
+Mod chỉ giữ bốn hướng chính (dưới, phải, trên, trái), không có hướng chéo; tệp gốc đủ tám hướng phải lấy ở Discord của PMDCollab.
+Bộ shiny của mod có thể do mod tự tô (nhật ký của nó: "39 species had none"), nên phải so với màu shiny thật.
+  https://github.com/poooooby/wilds-of-hoenn/releases (tệp vivid-worlds-v2.4.7.zip, assets/pmd/index.json và assets/atlas/pmd_*.json)
+Okidogi đủ tám hướng, chỉ màu thường, trong Pokémon Auto Chess (bảng ghi công của game đó để trống tên người vẽ)
+  https://github.com/keldaanCommunity/pokemonAutoChess/blob/master/app/public/src/assets/pokemons/1014.png
+
+g) Có link nhưng phải tự mở trang (DeviantArt chặn máy, 403)
+Mega Pinsir "(pmd) sprites" - academico95 [chưa đọc điều kiện, chưa thấy tấm]
+  https://www.deviantart.com/academico95/art/Mega-Pinsir-pmd-sprites-559315587
+Danh sách hoạ sĩ nhận vẽ hình PMD theo đặt hàng, cho những con chưa ai vẽ
+  https://hacknews.pmdcollab.org/old/comm_list.html
+
+h) Kho hình trận của PokeRogue: trước, lưng và shiny, vẽ tay, nhiều con có chuyển động [CC BY-NC-SA 4.0: phi thương mại, ghi công từng hoạ sĩ,
+hình sửa lại phải để cùng giấy phép] (CHƯA ĐƯA VÀO GAME, chờ người dùng chọn)
+  https://github.com/pagefaultgames/pokerogue-assets (nhánh beta, images/pokemon; Stunfisk Galar là số 4618)
+  https://github.com/pagefaultgames/pokerogue/blob/beta/CREDITS.md
+Đẹp hơn hình tạm đang dùng: Ogerpon Tera (cả bốn), Zarude, Zarude Dada, Squawkabilly xanh dương, vàng, trắng, Maschiff, Toedscruel, Klawf, Rabsca,
+Oranguru, Shroodle, Iron Boulder, Iron Crown, Wo-Chien, Chien-Pao, Stunfisk Galar; Mega Pinsir, Heracross, Garchomp, Audino; Oinkologne cái,
+Gimmighoul rương, Terapagos Stellar, Furfrou, Dudunsparce ba khúc, Calyrex Shadow Rider, Necrozma Dusk Mane và Dawn Wings.
+Giống hệt hình đang dùng, không cần thay: Trumbeak, Gumshoos, Shiinotic, Mr. Rime, Mega Beedrill, Mega Salamence, Calyrex Ice Rider,
+gần hết các Gigantamax.
+
+Không có gì mới: pmd-online, PokeTower, pokesurvivor, pokemon-td, DumpAsset của PMDO (đều dùng SpriteCollab, thiếu đúng những con game thiếu);
+PMD Hero's Curse (hình túi đồ, chỉ cho dùng trong game của họ). Không đọc được: spriters-resource.com (403), PMD Shift trên fandom (402),
+diễn đàn PMU (không kết nối được).
 
 Không thấy tấm 4 hướng nào: Mega Meganium, Emboar, Scolipede, Chandelure, Golurk, Chesnaught, Pyroar, Meowstic, Scovillain, Glimmora, Baxcalibur.

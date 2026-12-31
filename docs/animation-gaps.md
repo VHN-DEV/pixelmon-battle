@@ -88,7 +88,7 @@ Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'
 
 ## F. Đang dùng hình tạm: chỉ có mặt trước và lưng
 
-Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
+Lúc dựng chưa thấy bản PMD nào của các con này (31/12/2026 đã thấy của Simisear, Blitzle, Tirtouga, Shelmet, Squawkabilly, Mabosstiff, Flamigo và Okidogi, chưa đưa vào game: `docs/can-tai-pmd.txt` mục 5f), nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
 
 | Nhóm | Pokémon |
 |---|---|
@@ -112,6 +112,7 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 - **Sinistea, Polteageist Antique và Poltchageist, Sinistcha đồ thật:** có trong mục trang phục, dùng luôn hình của con thường, vì chỉ khác một dấu nhỏ dưới đáy, trong trận không thấy được.
 - **Mega Meowstic:** Showdown có tệp riêng cho con đực và con cái, nhưng hai hình giống nhau từng điểm ảnh; game dùng một hình cho cả hai.
 - **Magearna:** hình của web (0801s và Mega 0801ms) mang màu shiny, bạc toàn thân. Từ 31/12/2026 thẻ chính mang màu thật (0801, hình tám hướng của SpriteCollab) và hoá Mega vàng đỏ của DoveKyle (0801-0002, chỉ có mặt trước và lưng); bản bạc thành skin Silver (`magearnasilver`), giữ Mega bạc tám hướng của web. Trận trong Phiêu lưu chạy engine gốc của web nên ở đó Magearna vẫn màu bạc.
+- **Gecqua (1032):** không phải hình hai mặt, nhưng cũng là hình tạm: tám hướng và 23 hoạt ảnh dựng từ một sheet Smash chỉ vẽ nhìn nghiêng (`tools/sprites/gecqua.js`). Thay bằng bản PMD khi có người vẽ; màu shiny cũng chờ bản chính thức (2027).
 - **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
 - **Flamigo:** hình chỉ vẽ nó đứng một chân, nên tạm cho nó đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`).
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.
