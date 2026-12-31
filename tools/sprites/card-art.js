@@ -30,6 +30,7 @@ const FORM_NAMES = {
   crownedsword: 'crowned',
   crownedshield: 'crowned',
   icerider: 'ice',
+  shadowrider: 'shadow',
   sand: 'sandy',
   savannah: 'savanna',
 };

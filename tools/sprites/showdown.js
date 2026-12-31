@@ -559,6 +559,62 @@ const SPRITES = {
       [46, 22],
     ],
   },
+  'calyrex-shadow': {
+    dex: '0898-0002',
+    mouth: [
+      [38, 29],
+      [70, 29],
+    ],
+  },
+  'darmanitan-galarzen': {
+    dex: '0555-0003',
+    mouth: [
+      [48, 107],
+      [61, 84],
+    ],
+  },
+  gimmighoul: {
+    dex: '0999',
+    mouth: [
+      [34, 50],
+      [29, 50],
+    ],
+  },
+  'oinkologne-f': {
+    dex: '0916-f',
+    mouth: [
+      [18, 39],
+      [67, 38],
+    ],
+  },
+  'squawkabilly-blue': {
+    dex: '0931-0001',
+    mouth: [
+      [53, 41],
+      [65, 45],
+    ],
+  },
+  'squawkabilly-yellow': {
+    dex: '0931-0002',
+    mouth: [
+      [53, 41],
+      [65, 45],
+    ],
+  },
+  'squawkabilly-white': {
+    dex: '0931-0003',
+    mouth: [
+      [53, 41],
+      [65, 45],
+    ],
+  },
+  'terapagos-stellar': {
+    dex: '1024-0002',
+    mouth: [
+      [47, 56],
+      [48, 56],
+    ],
+  },
 };
 const MOST_FRAMES = 16; // in the idle loop: a sheet is that many frames wide and 8 rows high
 const LOOP_MS = [700, 2600]; // a loop between these, or the sheets get too large

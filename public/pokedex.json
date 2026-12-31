@@ -1266,5 +1266,15 @@
 "glimmoramega":{"height":2.8,"male":0.5,"eggs":["Mineral"],"line":[["Glimmet"],["Glimmora"]],"stones":{"Mega Glimmora":"Glimmoranite"}},
 "baxcaliburmega":{"height":2.1,"male":0.5,"eggs":["Dragon","Mineral"],"line":[["Frigibax"],["Arctibax"],["Baxcalibur"]],"stones":{"Mega Baxcalibur":"Baxcalibrite"}},
 "meowsticmega":{"height":0.8,"male":1,"eggs":["Field"],"line":[["Espurr"],["Meowstic"]],"stones":{"Mega Meowstic":"Meowsticite"}},
-"lucariomegaz":{"height":1.3,"male":0.875,"eggs":["Field","Human-Like"],"line":[["Riolu"],["Lucario"]],"stones":{"Mega Lucario":"Lucarionite","Mega Lucario Z":"Lucarionite Z"}}
+"lucariomegaz":{"height":1.3,"male":0.875,"eggs":["Field","Human-Like"],"line":[["Riolu"],["Lucario"]],"stones":{"Mega Lucario":"Lucarionite","Mega Lucario Z":"Lucarionite Z"}},
+"gimmighoul":{"height":0.3,"male":null,"eggs":["Undiscovered"],"line":[["Gimmighoul"],["Gholdengo"]],"needs":{"Gholdengo":"Gimmighoul Coin"}},
+"calyrexshadowrider":{"height":2.4,"male":null,"eggs":["Undiscovered"],"line":[["Calyrex"]]},
+"darmanitangalarzen":{"height":1.7,"male":0.5,"eggs":["Field"],"line":[["Darumaka"],["Darmanitan"]]},
+"terapagosstellar":{"height":1.7,"male":0.5,"eggs":["Undiscovered"],"line":[["Terapagos"]]},
+"oinkolognefemale":{"height":1,"male":0,"eggs":["Field"],"line":[["Lechonk"],["Oinkologne"]]},
+"squawkabillyyellow":{"height":0.6,"male":0.5,"eggs":["Flying"],"line":[["Squawkabilly"]]},
+"squawkabillywhite":{"height":0.6,"male":0.5,"eggs":["Flying"],"line":[["Squawkabilly"]]},
+"gourgeistsmall":{"height":0.7,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]},
+"gourgeistlarge":{"height":1.1,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]},
+"gourgeistsuper":{"height":1.7,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]}
 }

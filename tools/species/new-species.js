@@ -52,9 +52,11 @@ const SPECIES = {
   okidogi: { from: 'pangoro', over: 15 },
   ironboulder: { from: 'terrakion' },
   ironcrown: { from: 'virizion', over: 12 },
+  gimmighoul: { from: 'mimikyu' },
 };
-/** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has; isSecond: a Mega of
- *  one the engine already has another of (engine patch 42-new-forms). */
+/** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has; first: those its default set
+ *  starts with; ability: the hidden one, where only that sets it apart; isSecond: a Mega of one the engine already has another of (engine
+ *  patch 42-new-forms). */
 const FORMS = {
   'beedrill-mega': { base: 'beedrill', form: 'Mega', over: 12 },
   'pidgeot-mega': { base: 'pidgeot', form: 'Mega' },
@@ -94,14 +96,29 @@ const FORMS = {
     from: 'gogoat',
     moves: ['Icicle Crash', 'Icicle Spear', 'High Horsepower', 'Close Combat', 'Blizzard'],
   },
+  'calyrex-shadow': {
+    base: 'calyrex',
+    form: 'Shadow Rider',
+    from: 'gogoat',
+    moves: ['Shadow Ball', 'Hex', 'Phantom Force', 'Night Shade', 'Dark Pulse', 'Nasty Plot', 'Confuse Ray', 'Will-O-Wisp', 'Pain Split', 'Double Kick'],
+    first: ['Shadow Ball', 'Psychic', 'Dark Pulse'],
+  },
+  'darmanitan-galarzen': { base: 'darmanitangalar', key: 'darmanitangalarzen', form: 'Galar Zen' },
+  'terapagos-stellar': { base: 'terapagos', form: 'Stellar' },
+  'oinkologne-f': { base: 'oinkologne', form: 'Female' },
+  'squawkabilly-yellow': { base: 'squawkabilly', form: 'Yellow', ability: 'Sheer Force' },
+  'squawkabilly-white': { base: 'squawkabilly', form: 'White', ability: 'Sheer Force' },
 };
 /** The same Pokémon looking different (Pikachu's caps): base, its key; skin, the look's name. */
-const SKINS = Object.fromEntries(
-  ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
-    `pikachu-${cap.toLowerCase()}`,
-    { base: 'pikachu', skin: `${cap} Cap` },
-  ]),
-);
+const SKINS = {
+  ...Object.fromEntries(
+    ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
+      `pikachu-${cap.toLowerCase()}`,
+      { base: 'pikachu', skin: `${cap} Cap` },
+    ]),
+  ),
+  'squawkabilly-blue': { base: 'squawkabilly', skin: 'Blue' },
+};
 /** Alola's Totem Pokémon: their species, larger (Showdown's height of each). Their sheets are its own: engine patch 42-new-forms. */
 const TOTEMS = [
   'raticatealola',
@@ -115,11 +132,15 @@ const TOTEMS = [
   'mimikyu',
   'kommooM',
 ];
-/** Forms that look exactly as their species, with stats or an ability of their own. */
+/** Forms that look exactly as their species, with stats or an ability of their own; dex: the sprite id of one of another size, whose
+ *  sheets are its species' (engine patch 42-new-forms, as for the Totem Pokémon). */
 const LOOKALIKES = {
   pikachustarter: { base: 'pikachu', form: 'Starter' },
   eeveestarter: { base: 'eevee', form: 'Starter' },
   rockruffdusk: { base: 'rockruff', form: 'Own Tempo' },
+  gourgeistsmall: { base: 'gourgeist', form: 'Small', dex: '0711-0001' },
+  gourgeistlarge: { base: 'gourgeist', form: 'Large', dex: '0711-0002' },
+  gourgeistsuper: { base: 'gourgeist', form: 'Super', dex: '0711-0003' },
 };
 
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -167,7 +188,8 @@ function main(folder, ids) {
     anims = read(path.join(PUBLIC, 'adventure/anims.json'));
   const heights = [],
     sizes = require('vm').runInNewContext(`${fs.readFileSync(HEIGHTS_FILE, 'utf8')};PB_SIZE`),
-    mine = [];
+    mine = [],
+    startsWith = {}; // by key: the moves its default set starts with
 
   // every move by name, as most Pokémon have it (the engine has several of some, one a fighter's own); one of our own that a single
   // species has is acted in poses only that one's sheets have (Scolipede's Poison Tail): nobody else gets it
@@ -238,21 +260,23 @@ function main(folder, ids) {
         .sort(byName);
     add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over, stands), from, pool });
   }
-  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], over, isSecond }] of wanted(FORMS)) {
+  for (const [id, { base, form, key = slug(base + form), from, moves: more = [], first, ability, over, isSecond }] of wanted(FORMS)) {
     const parent = baseOf(base),
       extra = more.map((name) => moves[slug(name)]).filter((move) => move && !parent.pool.some((own) => own.name === move.name));
     add({
       key,
-      name: `${parent.name} (${form})`,
+      name: `${parent.name.replace(/ \(.+/, '')} (${form})`,
       num: parent.num,
       gen: parent.gen,
       ...facts(dexData[slug(id)]),
+      ...(ability && { ability }),
       nfe: false,
       ...drawn(id, over),
       from: from || parent.from,
       pool: [...parent.pool, ...extra].sort(byName),
       ...(isSecond ? { altMegaOf: base } : {}),
     });
+    startsWith[key] = first;
   }
   for (const [id, { base, skin }] of wanted(SKINS)) {
     const parent = baseOf(base);
@@ -276,13 +300,16 @@ function main(folder, ids) {
     shiny.dex[dex] = { how: 'sprite', from: parent.dex, faces: [] };
     add({ ...parent, key: `${base}totem`, dex, faces: [], weight: dexData[id].weightkg, skinOf: base, skin: 'Totem' });
   }
-  for (const [id, { base, form }] of wanted(LOOKALIKES)) {
+  for (const [id, { base, form, dex }] of wanted(LOOKALIKES)) {
     const parent = baseOf(base);
-    add({ ...parent, key: id, name: `${parent.name} (${form})`, ...facts(dexData[id]), nfe: parent.nfe });
+    add({ ...parent, key: id, name: `${parent.name} (${form})`, ...facts(dexData[id]), nfe: parent.nfe, ...(dex && { dex, faces: [] }) });
+    if (!dex) continue;
+    heights.push([dex, `[${dexData[id].heightm}, ${sizes[parent.dex][1]}],`]);
+    shiny.dex[dex] = { how: 'sprite', from: parent.dex, faces: [] };
   }
 
   const rarity = moveRarity([...Object.values(roster), ...Object.values(species).filter((entry) => !entry.skinOf)]);
-  for (const key of mine) if (!species[key].skinOf) species[key].defaults = pickDefaults(species[key], rarity);
+  for (const key of mine) if (!species[key].skinOf) species[key].defaults = pickDefaults(species[key], rarity, startsWith[key]);
   for (const key of mine)
     if (species[key].skinOf && mine.includes(species[key].skinOf)) species[key].defaults = species[species[key].skinOf].defaults;
   fs.writeFileSync(SPECIES_FILE, JSON.stringify(species));

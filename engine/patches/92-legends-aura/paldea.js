@@ -213,4 +213,5 @@ Object.assign(PB_AURA_LOOKS, {
   '1008-0001': PB_MIRAIDON_POWER,
   1024: pbTeraLook(false),
   '1024-0001': pbTeraLook(true),
+  '1024-0002': pbTeraLook(true),
 });

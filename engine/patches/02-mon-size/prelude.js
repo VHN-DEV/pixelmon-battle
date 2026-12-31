@@ -58,9 +58,10 @@ function pbFit(fighter, species) {
   species.radius && (fighter.radius = Math.min(PB_WIDEST_RADIUS, Math.max(4, species.radius * factor)));
   species.bodyH && (fighter.bodyH = Math.max(7, species.bodyH * factor));
   // a species of the Adventure borrows the body of another one of its type, now and then one that ends at its knees (Xerneas, Fairy
-  // Arceus): what strikes it or shines on it would be down there. It gets the body most have for their height
+  // Arceus) or its chest (Galarian Zen Darmanitan): what strikes it or shines on it would be down there, and its health bar across its
+  // face. It gets the body most have for their height
   let drawn = size[1] * fighter.scale;
-  if (species.rkAdventure && fighter.bodyH < 0.5 * drawn) fighter.bodyH = 0.77 * drawn;
+  if (species.rkAdventure && fighter.bodyH < 0.6 * drawn) fighter.bodyH = 0.77 * drawn;
   return fighter;
 }
 

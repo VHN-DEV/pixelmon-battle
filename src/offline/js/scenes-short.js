@@ -6,7 +6,8 @@
 //  - Rotom: all white light, it takes the outline of the appliance, and that turns into its new form;
 //  - Castform: it shines sky blue, streaks of light running round it;
 //  - Oricorio: it sips a flower's nectar, and the new colour spreads from its breast over a fan of rays;
-//  - Darmanitan: a blaze of white and violet rays, and it sits there, a stone daruma; out of fire on its way back;
+//  - Darmanitan: a blaze of white and violet rays, and it sits there, a stone daruma; out of fire on its way back; Galar's bursts into
+//    flame, a snowman, and is cold again on its way back;
 //  - Eiscue: its block of ice breaks to pieces, or freezes again out of snow (the games; the anime does not show it);
 //  - Minior: its stone shell bursts, the core shining, or the stones come back to it;
 //  - Cherrim: in a pink glow its petals open, or close;
@@ -156,10 +157,10 @@ export function oricorioScene(b, f, change, into) {
 }
 
 export function darmanitanScene(b, f, change, into, typeColors, label) {
-  const zen = label === 'Zen', ice = into.types.includes('ice');
+  const isGalar = into.types.includes('ice'), snowman = isGalar && into.types.includes('fire'), zen = label === 'Zen', ice = isGalar && !snowman;
   const flames = ice ? [[120, 200, 255], [220, 246, 255]] : [[255, 120, 30], [255, 200, 70], [240, 70, 20]], colors = zen ? [[196, 150, 255], [150, 200, 255], [255, 170, 230]] : flames;
   return changeInLight(b, f, change, {
-    ticks: { light: 9, turn: 10, fade: 16 }, peak: 1, base: zen ? [250, 244, 255] : ice ? [230, 246, 255] : [255, 234, 180], flow: [...colors, WHITE], halo: colors[0],
+    ticks: { light: 9, turn: 10, fade: 16 }, peak: 1, base: zen ? [250, 244, 255] : isGalar ? [230, 246, 255] : [255, 234, 180], flow: [...colors, WHITE], halo: colors[0],
     sounds: { light: [zen ? ['mf_implode', 0.6, 1.2] : ['flame_start', 0.8, 1]], fade: [zen ? ['og11ma_lock', 0.8, 0.7] : ['cry_darmanitan', 0.9, 1], [zen ? 'psychic' : 'dbk_fire_burst', 0.5, 1]] },
     back(ctx, st, frame) {
       const at = st.at(), k = swell(between(through(st), 0, 0.85));

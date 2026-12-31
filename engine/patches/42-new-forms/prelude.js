@@ -1,9 +1,14 @@
-// Engine patch 42-new-forms: what the forms added on 2026-12-22 need of the engine, above all Alola's Totem Pokémon, each its species as Alola's trials show it: the same Pokémon, larger. They are
-// skins of public/adventure/species.json with a sprite id of their own (their species' with -t), for their height in 02-mon-size;
-// their sheets, plain and shiny, are their species'. tools/species/new-species.js adds them (its TOTEMS): one more there needs its line here.
+// Engine patch 42-new-forms: what the forms added since 2026-12-22 need of the engine, above all those that are their species in another
+// size: Alola's Totem Pokémon, each its species as Alola's trials show it, larger, and Gourgeist, which comes in four sizes. They are
+// entries of public/adventure/species.json with a sprite id of their own (a Totem's: its species' with -t), for their height in 02-mon-size;
+// their sheets, plain and shiny, are their species'. tools/species/new-species.js adds them (its TOTEMS, and the dex of its LOOKALIKES): one
+// more there needs its line here.
 
-/** A Totem Pokémon's sprite id -> its species'. */
-var PB_TOTEMS = {
+/** The sprite id of a Pokémon in another size -> its species'. */
+var PB_RESIZED = {
+  '0711-0001': '0711s', // Gourgeist (Small)
+  '0711-0002': '0711s', // Gourgeist (Large)
+  '0711-0003': '0711s', // Gourgeist (Super)
   '0020-0001-t': '0020-0001', // Raticate (Alola)
   '0105-0001-t': '0105-0001', // Marowak (Alola)
   '0735-t': '0735', // Gumshoos
@@ -15,10 +20,10 @@ var PB_TOTEMS = {
   '0778-t': '0778', // Mimikyu
   '0784-t': '0784', // Kommo-o
 };
-Object.assign(PB_DEX_DIR, PB_TOTEMS); // (patch 03: the folder a sprite id's plain sheets and portraits are in)
+Object.assign(PB_DEX_DIR, PB_RESIZED); // (patch 03: the folder a sprite id's plain sheets and portraits are in)
 
 /** @returns {string} the sprite id whose sheets a sprite id is drawn with */
-const pbSheetsOf = (dex) => PB_TOTEMS[dex] || dex;
+const pbSheetsOf = (dex) => PB_RESIZED[dex] || dex;
 
 // Garchomp and Lucario have one Mega in the engine; the other is an entry of public/adventure/species.json (altMegaOf: whose it is). It
 // becomes their second stone, form 'alt', as Mega Absol Z is Absol's. src/offline/js/main.js does the same with the page's own roster.

@@ -24,12 +24,12 @@ const FLOATERS = new Set([
 ]);
 
 /** Single forms that float when the species' other forms stand: Giratina's Origin Forme, Meloetta's Aria Forme, Mega Meowstic and Mega
- *  Malamar, whose legs and tentacles hang in the air. */
-const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648', '0678-0001', '0687-0001']);
+ *  Malamar, whose legs and tentacles hang in the air, and Terapagos's Stellar Form, on a world of crystal. */
+const FLOATING_FORMS = new Set(['0487o', '0487-0001', '0487-0003', '0648', '0678-0001', '0687-0001', '1024-0002']);
 
 /** Single forms that stand when the species' other forms float: Mega Mewtwo X, all muscle, which "can sprint a hundred meters in two
- *  seconds flat" (Pokédex), and Shadow Mewtwo's; Calyrex on Glastrier, the Ice Rider. */
-const STANDING_FORMS = new Set(['0150-0001', '0150-0004', '0898-0001']);
+ *  seconds flat" (Pokédex), and Shadow Mewtwo's; Calyrex on Glastrier and on Spectrier. */
+const STANDING_FORMS = new Set(['0150-0001', '0150-0004', '0898-0001', '0898-0002']);
 
 /** How high they float, px (the engine's own floaters: Mew 10, Castform 10, Claydol 8), and for a big one the share of its body that
  *  shows it is off the ground (Giratina's Origin Forme, Eternatus; a flier's is 0.4: engine patch 31-flight). */

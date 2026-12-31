@@ -32,7 +32,8 @@
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
 //                     tears space open too, red lightning over all of it
 //   Calyrex           fields bloom under it as it floats over them, its crown shines green as it uses its power; on Glastrier the cold sinks
-//                     off the horse and the ground freezes, in a move lances of ice stand in a fan behind them
+//                     off the horse and the ground freezes, in a move lances of ice stand in a fan behind them; on Spectrier
+//                     dark flames blow back off the horse's mane, tail and hooves
 //   Koraidon          shafts of sunlight on it, its ancient pulse beats in its red and runs out over the ground; a wheel of fire in a move
 //   Miraidon          hexagons of light rise round it, its engines leave jets as it runs; in a move lightning runs over the ground and a wheel
 //                     of violet and yellow energy spins behind it

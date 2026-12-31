@@ -109,8 +109,8 @@ var PB_FLIGHT_STYLES = new Map(
     // Doublade, Aegislash, Phantump, Sinistea, Polteageist, Dreepy, Flutter Mane, Poltchageist, Sinistcha, Pecharunt
     ghost: [93, 200, 292, 353, 355, 429, 477, 478, 491, 562, 608, 609, 679, 680, 681, 708, 854, 855, 885, 987, 1012, 1013, 1025],
     // Giants without wings: Dialga, Palkia, Giratina, Arceus, Black and White Kyurem, Solgaleo, Eternatus, Regidrago, Dusk Mane Necrozma,
-    // Therian Landorus and Enamorus
-    giant: [483, 484, 487, 493, 646, 791, 890, 895, '0800-0001', '0645-0001', '0905-0001'],
+    // Therian Landorus and Enamorus, Stellar Terapagos
+    giant: [483, 484, 487, 493, 646, 791, 890, 895, '0800-0001', '0645-0001', '0905-0001', '1024-0002'],
     // Tornadus, Thundurus, Landorus, Enamorus
     cloudRider: [641, 642, 645, 905],
   }).flatMap(([style, who]) => who.map((id) => [id, style])),

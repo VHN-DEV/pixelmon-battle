@@ -3,7 +3,7 @@ import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_R
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/offline/js/weather.js';
 import { installDayNight, timeSetterOf } from '/offline/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
-import { TERA_DESC, installTera, stellarSpec } from '/offline/js/tera.js';
+import { TERA_DESC, installTera } from '/offline/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
 import { floats, installHover } from '/offline/js/hover.js';
@@ -61,8 +61,8 @@ addGmaxForms(INFO);
  * Forms a Pokémon only takes in a battle, by its mechanic (SIGS), and Xerneas's outside one: nobody brings one, they are in no list of
  * forms or skins to pick.
  */
-const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozmaultra', 'zygardecomplete', 'zygardecompleteskytemple', 'aegislashblade', 'palafinhero', 'zaciancrownedsword', 'zamazentacrownedshield', 'terapagosterastal',
-  'meloettapirouette', 'darmanitanzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
+const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozmaultra', 'zygardecomplete', 'zygardecompleteskytemple', 'aegislashblade', 'palafinhero', 'zaciancrownedsword', 'zamazentacrownedshield', 'terapagosterastal', 'terapagosstellar',
+  'meloettapirouette', 'darmanitanzen', 'darmanitangalarzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
 // the second Mega of a Pokémon the engine has one of (Garchomp, Lucario) is its other stone, as Mega Absol Z is Absol's (the engine's side: patch 42)
@@ -183,10 +183,10 @@ const botStones = mons => mons.flatMap((k, mon) => asGimmick(stones(k).map(s => 
 // its form where form-moves.js says so, HP kept
 // in proportion, a short wait between changes). FORM_BASE: the label of a form whose name has none in brackets
 const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rotom', 'rotomheat', 'rotomwash', 'rotomfrost', 'rotomfan', 'rotommow'],
-  ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
+  ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['darmanitangalar', 'darmanitangalarzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal', 'terapagosstellar'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute'],
   ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield'], ['eternatus', 'eternatuseternamax'], ['xerneas', 'xerneasneutral']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
@@ -269,7 +269,7 @@ const SIGS = {
   castform: { name: 'Forecast', auto: true, cd: 60, when: 'theo thời tiết', pick: forecast, scene: castformScene, cols: ['#ffffff', '#ffb040', '#5aa8ff', '#c8f0ff'],
     desc: 'Forecast: Castform tự đổi dạng theo thời tiết như trong anime: nắng thành Sunny (Fire), mưa thành Rainy (Water), mưa đá thành Snowy (Ice), hết thời tiết lại Normal. Cần có người gọi thời tiết (Sunny Day, Rain Dance, Hail, Drought, Drizzle…).' },
   darmanitan: { name: 'Zen Mode', auto: true, cd: 60, when: 'máu < 50%', pick: zenMode, scene: darmanitanScene, cols: ['#ff5a2a', '#ffd04a', '#7ac8ff'],
-    desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Tự động.' },
+    desc: 'Zen Mode: máu xuống dưới 50% thì Darmanitan ngồi thiền hoá Zen Mode (Fire/Psychic, Sp. Atk 140), máu lên lại trên 50% thì về Standard. Darmanitan Galar thì hoá người tuyết bốc lửa (Ice/Fire, Atk 160, Spe 135). Tự động.' },
   oricorio: { name: 'Nectar', cd: 360, pick: multitype, forms: anyOther, scene: oricorioScene, cols: ['#e8402a', '#ffe04a', '#ff8ac8', '#a070e0'],
     desc: "Oricorio hút mật hoa để đổi điệu nhảy và hệ như trong anime: Baile (Fire), Pom-Pom (Electric), Pa'u (Psychic), Sensu (Ghost). Bạn chọn điệu, gợi ý là điệu có hệ chịu tốt nhất chiêu của đối thủ. Hồi 6 giây. Dancer: ai trên sân dùng chiêu nhảy (Swords Dance, Dragon Dance, Quiver Dance, Fiery Dance, Petal Dance, Feather Dance) thì Oricorio nhảy theo ngay." },
   landorus: { name: 'Reveal Glass', cd: 420, pick: other, botPick: shift, scene: forceScene, cols: ['#e0a050', '#ff6a3a', '#8a5a3a'],
@@ -1346,7 +1346,6 @@ async function startBattle() {
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.eternatus) fm.specs[1] = eternamaxSpec(fm.specs[1]); });
-    t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.terapagos && fm.specs[1]) { fm.specs.push(stellarSpec(fm.specs[1])); fm.labels.push('Stellar'); } });
     t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
       const ft = fighters?.[i], fm = ft && g.forms.get(ft);
       if (fm?.sig !== SIGS.minior) return;
@@ -1846,7 +1845,7 @@ function resolute(b, f, fm) { return fm.done || f.hp / f.maxHp >= .5 ? -1 : fm.l
 // Forecast: the form of the weather out
 function forecast(b, f, fm) { return fm.labels.indexOf({ sun: 'Sunny', rain: 'Rainy', hail: 'Snowy' }[weatherOf(b)] || 'Normal'); }
 // Zen Mode: below half its HP Zen, above it Standard
-function zenMode(b, f, fm) { return fm.labels.indexOf(f.hp / f.maxHp < .5 ? 'Zen' : 'Standard'); }
+function zenMode(b, f, fm) { return f.hp / f.maxHp < .5 ? 1 : 0; }
 // Zero to Hero: Hero once it is back out of its ball
 function zeroToHero(b, f, fm) { return fm.away ? fm.labels.indexOf('Hero') : -1; }
 // Ice Face: Noice once its ice took a hit (broke: b.hit, set up with the battle); in hail a new one freezes

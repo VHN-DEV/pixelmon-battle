@@ -362,6 +362,21 @@ const PB_ICE_RIDER_POWER = {
   sheds: (f, now, shown) => pbAuraSnow(f, now, shown, 6),
 };
 
+/** On Spectrier: the dark flames of its mane, its tail and its hooves blow back over it, and burn high in a move. */
+const PB_SHADOW_RIDER_POWER = {
+  from: new Set(['96,81,186', '97,81,185', '86,74,152', '89,75,166', '207,185,248', '206,185,246']),
+  gleams: PB_CALYREX_GREEN,
+  behind(ctx, f, now, shown, glow) {
+    pbAuraLight(ctx, f, shown.power, glow, [130, 84, 236], 0.45);
+    pbDrawAuraStream(ctx, f, now, shown, PB_AURA_SHADOW, { up: -1, wind: 0.6, length: [14, 34], hot: [0.6, 1], pace: 0.8, sway: 5 });
+  },
+  before(ctx, f, now, shown, glow) {
+    pbDrawAuraBud(ctx, f, now, shown, glow, 0.36);
+  },
+  sheds: (f, now, shown) =>
+    pbAuraSheds(f, now, shown, 6, (at, u) => ({ ...pbCrystal(shown.power, at, u), vy: -0.3 - 0.3 * u, stops: PB_AURA_GLOOM })),
+};
+
 Object.assign(PB_AURA_LOOKS, {
   '0888': pbWealdLook([96, 164, 236], [96, 224, 236]),
   '0888-0001': PB_CROWNED_ZACIAN_POWER,
@@ -371,4 +386,5 @@ Object.assign(PB_AURA_LOOKS, {
   '0890-0001': PB_ETERNAMAX_POWER,
   '0898': PB_CALYREX_POWER,
   '0898-0001': PB_ICE_RIDER_POWER,
+  '0898-0002': PB_SHADOW_RIDER_POWER,
 });
