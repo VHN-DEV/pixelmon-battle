@@ -54,6 +54,7 @@ const SPECIES = {
   ironboulder: { from: 'terrakion' },
   ironcrown: { from: 'virizion', over: 12 },
   gimmighoul: { from: 'mimikyu' },
+  stunfiskgalar: { from: 'dugtrio', stands: 0.45 }, // (0.7 m long)
 };
 /** Forms that fight as themselves: base, the game's key of their species; moves: those only the form has; first: those its default set
  *  starts with; ability: the hidden one, where only that sets it apart; isSecond: a Mega of one the engine already has another of (engine
@@ -282,7 +283,17 @@ function main(folder, ids) {
         .map((move) => moves[move])
         .filter(Boolean)
         .sort(byName);
-    add({ key: id, name, num, gen: generation(num), ...facts(dexData[id]), ...drawn(id, over, stands), from, pool });
+    // (a region's own form is a card of its own, "Stunfisk (Galar)")
+    add({
+      key: id,
+      name: name.replace(/-(Galar)$/, ' ($1)'),
+      num,
+      gen: generation(num),
+      ...facts(dexData[id]),
+      ...drawn(id, over, stands),
+      from,
+      pool,
+    });
   }
   for (const [id, { base, form, key = slug(base + form), from, moves: more = [], first, ability, over, isSecond }] of wanted(FORMS)) {
     const parent = baseOf(base),

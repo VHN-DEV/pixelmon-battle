@@ -13,6 +13,7 @@ function pbAbTick(b) {
       if (ability) pbAbComesOut(b, f, ability);
     }
     pbAbFeelsWind(b, f, ability);
+    pbAbMimics(b, f, ability);
     if (!b.rkKoFreeze && f.rkOnField > 0 && f.rkOnField % PB_AB_TURN === 0) pbAbTurnEnds(b, f, ability);
     if (f.pbAbCud && b.tick >= f.pbAbCud.at) pbAbChewsAgain(b, f);
   }
@@ -116,6 +117,19 @@ function pbAbFeelsWind(b, f, ability) {
     if (ability === 'Wind Power') pbAbCharges(b, f);
   }
   f.pbAbInWind = isBlowing;
+}
+
+/** What Mimicry turns into on each terrain: its type, and the colour it is told in. */
+const PB_AB_MIMICS = { electric: ['electric', '#ffe14a'], grassy: ['grass', '#8ae07a'], misty: ['fairy', '#ffb8e8'], psychic: ['psychic', '#ff9ae0'] }; // prettier-ignore
+
+/** Mimicry: of the type of the terrain it stands on; off it, or without the ability, of its own again. */
+function pbAbMimics(b, f, ability) {
+  const [type, color] = (ability === 'Mimicry' && PB_AB_MIMICS[pbAbEngine.terrainAt(b, f.x, f.y)]) || [];
+  if (type === f.pbAbMimicked) return;
+  f.pbAbOwnTypes ||= f.types;
+  f.types = type ? [type] : f.pbAbOwnTypes;
+  f.pbAbMimicked = type;
+  if (type) pbAbSay(b, f, `Mimicry: ${type}`, color);
 }
 
 function pbAbCharges(b, f) {

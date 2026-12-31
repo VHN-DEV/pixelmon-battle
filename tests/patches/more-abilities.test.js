@@ -327,6 +327,14 @@ async function tryAbilities() {
       );
   }
   attempt(() => {
+    const mimic = fight({ mine: 'Mimicry', theirs: 'Grassy Surge' }), own = mimic.a.types.join(); // prettier-ignore
+    mimic.step(160);
+    Object.assign(mimic.a, { x: mimic.b.rkTerrains[0].x, y: mimic.b.rkTerrains[0].y });
+    mimic.step(1);
+    is('Mimicry', 'its type on the grass', mimic.a.types.join(), 'grass');
+    mimic.b.rkTerrains[0].until = mimic.b.tick;
+    mimic.step(2);
+    is('Mimicry', 'its type afterwards', mimic.a.types.join(), own);
     const syrup = fight({ mine: 'Supersweet Syrup' });
     is('Supersweet Syrup', 'evasiveness', syrup.foe.stages.eva, -1);
     const doubles = fight({ isDouble: true });

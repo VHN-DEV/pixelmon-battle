@@ -21,7 +21,7 @@
 const PB_ABILITIES = new Set([
   ...['Sweet Veil', 'Own Tempo', 'Magma Armor', 'Leaf Guard', 'Comatose', 'Thermal Exchange', 'Aroma Veil', 'Good as Gold', 'Overcoat', 'Dazzling', 'Damp', 'Keen Eye', 'Illuminate', "Mind's Eye", 'Suction Cups', 'Telepathy', 'Wind Rider', 'Sand Veil', 'Snow Cloak', 'Tangled Feet', 'Rock Head', 'Magnet Pull', 'Run Away', 'Simple'],
   ...['Rivalry', 'Neuroforce', 'Punk Rock', 'Stakeout', 'Merciless', 'Compound Eyes', 'Victory Star', 'Dark Aura', 'Aura Break', 'Sword of Ruin', 'Beads of Ruin', 'Tablets of Ruin', 'Vessel of Ruin', 'Tera Shell', 'Friend Guard', 'Battery', 'Power Spot', 'Plus', 'Minus', 'Parental Bond', 'Unseen Fist', 'Quick Draw', 'Mycelium Might'],
-  ...['Psychic Surge', 'Grassy Surge', 'Misty Surge', 'Hadron Engine', 'Supersweet Syrup', 'Curious Medicine', 'Hospitality', 'Receiver', 'Forewarn', 'Shed Skin', 'Hydration', 'Healer', 'Bad Dreams', 'Ice Body', 'Honey Gather', 'Ball Fetch'],
+  ...['Psychic Surge', 'Grassy Surge', 'Misty Surge', 'Hadron Engine', 'Supersweet Syrup', 'Curious Medicine', 'Hospitality', 'Receiver', 'Forewarn', 'Shed Skin', 'Hydration', 'Healer', 'Bad Dreams', 'Ice Body', 'Honey Gather', 'Ball Fetch', 'Mimicry'],
   ...['Frisk', 'Unnerve', 'Pickup', 'Gluttony', 'Ripen', 'Cheek Pouch', 'Cud Chew', 'Sticky Hold', 'Magician'],
   ...['Aftermath', 'Innards Out', 'Anger Shell', 'Water Compaction', 'Cotton Down', 'Seed Sower', 'Wind Power', 'Lingering Aroma', 'Wandering Spirit', 'Liquid Ooze', 'Corrosion', 'Poison Puppeteer', 'As One'],
   ...['Dragonize', 'Fire Mane', 'Aura Guard', 'Spicy Spray', 'Mega Sol', 'Teraform Zero'],

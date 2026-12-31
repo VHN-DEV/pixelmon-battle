@@ -97,7 +97,7 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 | Mega | Beedrill, Salamence |
 | Mega, thêm ngày 31/12/2026 | Victreebel (0071-0001), Starmie (0121-0001), Pinsir (0127-0001), Meganium (0154-0001), Feraligatr (0160-0001), Heracross (0214-0001), Garchomp (0445-0001), Lucario Z (0448-0002), Heatran (0485-0001), Emboar (0500-0001), Audino (0531-0001), Scolipede (0545-0001), Chandelure (0609-0001), Golurk (0623-0001), Chesnaught (0652-0001), Pyroar (0668-0001), Meowstic (0678-0001), Malamar (0687-0001), Scovillain (0952-0001), Glimmora (0970-0001), Baxcalibur (0998-0001) |
 | Dạng khác | Necrozma Dusk Mane và Dawn Wings, Calyrex Ice Rider, 8 Pikachu đội mũ |
-| Dạng khác, thêm ngày 31/12/2026 | Darmanitan Galar Zen (0555-0003), Calyrex Shadow Rider (0898-0002), Oinkologne cái (0916-f), Squawkabilly xanh dương, vàng, trắng (0931-0001, -0002, -0003), Gimmighoul rương (0999), Terapagos Stellar (1024-0002) |
+| Dạng khác, thêm ngày 31/12/2026 | Darmanitan Galar Zen (0555-0003), Calyrex Shadow Rider (0898-0002), Oinkologne cái (0916-f), Squawkabilly xanh dương, vàng, trắng (0931-0001, -0002, -0003), Gimmighoul rương (0999), Terapagos Stellar (1024-0002), Stunfisk Galar (0618-0001) |
 | Skin, thêm ngày 31/12/2026 | Pikachu Rock Star, Belle, Pop Star, PhD (0025-0002 đến 0025-0005), Furfrou Heart, Star, Diamond, Debutante, Matron, Dandy, La Reine, Pharaoh (0676-0001 đến 0676-0007, 0676-0009), Zarude Dada (0893-0001), Dudunsparce ba khúc (0982-0001) |
 | Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Copperajah, Duraludon |
 

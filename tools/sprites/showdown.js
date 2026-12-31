@@ -580,6 +580,13 @@ const SPRITES = {
       [29, 50],
     ],
   },
+  stunfiskgalar: {
+    dex: '0618-0001',
+    mouth: [
+      [30, 48],
+      [6, 14],
+    ],
+  },
   'oinkologne-f': {
     dex: '0916-f',
     mouth: [
