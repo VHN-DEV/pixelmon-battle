@@ -6,7 +6,7 @@
 
 /** The winds, by the games' own list. A move that strikes blows as hard as its power (PB_GALE.full); the others so hard, 0..1. */
 const PB_WINDS = new Map([
-  ...'Aeroblast,Air Cutter,Blizzard,Fairy Wind,Gust,Heat Wave,Hurricane,Icy Wind,Max Airstream,Ominous Wind,Petal Blizzard,Razor Wind,Shadow Storm,Silver Wind,Twister'
+  ...'Aeroblast,Air Cutter,Blizzard,Fairy Wind,Gust,Heat Wave,Hurricane,Icy Wind,Max Airstream,Ominous Wind,Petal Blizzard,Razor Wind,Shadow Storm,Silver Wind,Twister,Wildbolt Storm'
     .split(',')
     .map((name) => [name, null]),
   ['Defog', 0.8],

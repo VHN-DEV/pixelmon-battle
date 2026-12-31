@@ -25,7 +25,7 @@ const POOL_SHAPE = 'rgba(4, 12, 40, 0.9)';
 /** What is done in no move stays down. */
 const DEEP = Object.freeze({ isOut: false, isFire: false });
 /** The moves that come down out of the sky, or shoot up into it: once they have gathered they are over the water, and strike down through it. */
-const FROM_SKY = new Set(['Thunder', 'Draco Meteor', 'Rock Slide', 'Rock Tomb', 'Icicle Crash', 'Water Spout']);
+const FROM_SKY = new Set(['Thunder', 'Wildbolt Storm', 'Draco Meteor', 'Rock Slide', 'Rock Tomb', 'Icicle Crash', 'Water Spout']);
 /** The windup of a move that names none, ticks. */
 const WINDUP = 34;
 /** Fire goes out under the water, and what comes of it is boiling water: from the end of its windup that shoots so far a tick, px; every so many ticks

@@ -137,6 +137,10 @@ const MOVES = {
   slam: ['onix:Slam', 'normal', 'phys', 80, 300, 240, 'No additional effect.'],
   // Salandit's and Salazzle's (patch 120-salazzle-moves)
   venomDrench: ['pbSalazzleMoves:Venom Drench', 'poison', 'status', 0, 480, 200, 'A violet cloud rains venom on the target. If it is poisoned, its Attack, Sp. Atk and Speed fall; if not, the move fails.'],
+  // Electric Pokémon's (patch 123-thunder-moves)
+  thunderCage: ['pbThunderMoves:Thunder Cage', 'electric', 'spec', 80, 300, 210, 'Shuts the target in a cage of sparking electricity. It is trapped: it cannot switch out and loses a little HP every 3 s.'],
+  wildboltStorm: ['pbThunderMoves:Wildbolt Storm', 'electric', 'spec', 100, 380, 220, 'A thunderous storm round the target: lightning strikes every foe in it four times. 20% chance to paralyze.'],
+  eerieImpulse: ['pbThunderMoves:Eerie Impulse', 'electric', 'status', 0, 480, 200, "Waves of electricity from its body harshly lower the target's Sp. Atk."],
   // Ralts's and Kirlia's: Gardevoir's (patch 89-gardevoir-moves)
   confusion: ['advRalts:Confusion', 'psychic', 'spec', 50, 130, 180, 'Twists the target with a psychic force. 10% chance to confuse.'],
   disarmingVoice: ['advRalts:Disarming Voice', 'fairy', 'spec', 40, 120, 200, "Sings a charming song that reaches the target's heart. Never misses."],
@@ -210,6 +214,10 @@ const GIVE = {
   snivy: ['leafTornado', 'wrap', 'energyBall', 'grassKnot', 'grassPledge', 'ironTail', 'slam', 'attract', 'taunt', 'protect'], servine: ['leafTornado'],
   ralts: ['confusion', 'disarmingVoice'], kirlia: ['confusion', 'disarmingVoice'],
   salandit: ['venomDrench'], salazzle: ['venomDrench'],
+  regieleki: ['thunderCage'], thundurus: ['wildboltStorm'], thundurustherian: ['wildboltStorm'],
+  // (Eerie Impulse: who learns it by level or from its parents in the games; Electrode, Lanturn and Ampharos are in public/roster.json too)
+  voltorb: ['eerieImpulse'], electrode: ['eerieImpulse'], mareep: ['eerieImpulse'], flaaffy: ['eerieImpulse'], ampharosmega: ['eerieImpulse'],
+  lanturnaltcolor: ['eerieImpulse'],
   // (Wrap: who uses it in the anime)
   ekans: ['wrap'], arbok: ['wrap'], lickitung: ['wrap'], lickilicky: ['wrap'], seviper: ['wrap'],
   stunfiskgalar: ['snapTrap'],

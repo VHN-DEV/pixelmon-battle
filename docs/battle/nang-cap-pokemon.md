@@ -552,6 +552,10 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Phần của sheet đó không dùng.** Xoáy lửa vàng (đáy phẳng, nhọn, kém ngọn lửa mềm của Fire Spin), vòm gai đỏ (Burning Jealousy đang đẹp hơn), tia vàng và các quả cầu vàng (Hyper Beam đang đẹp hơn), viên đạn độc hồng (Venoshock của Scolipede cùng loại), mũi tên xanh, chùm sét tím, dấu tát, cùng toàn bộ thân nhân vật.
 
+**Sheet Dazzi: hiệu ứng thành chiêu mới.** Dazzi cũng là một Pal, nên chỉ giữ `docs/smash/da-them/dazzi_effects_by_xxalexsmashxx_dguztx7.png`. Không chiêu cũ nào hợp hơn với các hình này, nên chúng thành ba chiêu engine chưa có (patch 123): Thunder Cage của Regieleki, Wildbolt Storm của Thundurus, Eerie Impulse cho các con hệ Điện học được nó. Không dùng: quả cầu sét, sao sét và vòng xanh (đã có trong atlas của Luxray, Zeraora, Pikachu), cuộn Tesla (đạo cụ), luồng khí (không phải điện).
+
+**Vật vẽ ở lớp `depth` bị tối đi cùng sân (`dimT`).** Song trước của Thunder Cage nằm ở lớp `top` để sáng đủ; song sau ở `depth`, tối hơn, nên cái lồng có chiều sâu.
+
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 
 **Tác dụng phụ bị tính hai lần, hoặc mất.** Engine tự gây tác dụng phụ của một số chiêu (bảng `eHt`); chiêu tự gây thì phải có `rkOwnSecondary`. Cùng tên Shadow Ball nhưng bản của Typhlosion không giảm Sp. Def, bản của Hisui có: xem chiêu gốc của từng con trước khi viết chung.

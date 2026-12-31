@@ -872,4 +872,10 @@ module.exports = [
     prelude: ['prelude.js', 'leaf-looks.js', 'sun-looks.js', 'dragon-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('122-sceptile-moves', file)),
     edits: [],
   },
+  {
+    name: '123-thunder-moves',
+    summary: "Three moves of Electric Pokémon that the engine lacked, in the lightning of a Smash-style sheet: Thunder Cage, Regieleki's own, that shuts its target in a net of lightning; Wildbolt Storm, Thundurus's own, a dark whirlwind the lightning strikes into; Eerie Impulse, waves of electricity that lower the target's Sp. Atk by two stages.",
+    prelude: [fileOf('123-thunder-moves', 'prelude.js')],
+    edits: require('./123-thunder-moves/edits'),
+  },
 ];
