@@ -247,65 +247,81 @@ function* pbSvWrap(b, user, target, move, helpers) {
 
 /* ------------------------------------------------------------------------------------------------------------ Leech Seed */
 
-/** The engine's playing, its sounds, times and rules; but the seed, what grips the target and what comes back are the sheet's. */
-const pbSvLeechActs = pbZrActing([{ 0: ['CrossesArms', 0, 4, 4], 19: ['HoldsOut', 0, 0], 22: ['HoldsOut', 1, 5, 8], 46: ['CrossesArms', 1, 4, 5, true] }], undefined, '');
-function* pbSvLeechSeed(b, user, target, move, helpers) {
-  const FLIES = 20, GRIPS = 32, DRAINS = 46, ENDS = 85, FADES = 10, PULL = 13, k = pbSvSize(user), { visual } = b; // prettier-ignore
-  const run = pbSvLeechActs(b, user, target, move, helpers);
-  let i = -1, from = null, isFirst = true, isSeeded = false;
-  const grip = (ctx, { tangle }, n, alpha = 1) =>
-    pbLmCanHit(target) && pbFxPieceAt(ctx, tangle[n], { x: target.x, y: target.y - target.z + 2 }, pbSvCovers(user, target, 46, 0.45), { alpha });
-  const drawSeed = (ctx, t) => {
-    if (!PB_SV_FX.ready || i < 0) return;
-    const { seed, ball } = PB_SV_FX;
-    if (i < FLIES) {
-      const { x, y } = user.pt('rh');
-      if (!user.hidden) pbFxPieceAt(ctx, pbFxFrame(seed.turns, t, 4), { x: x + pbSvSide(user) * 2 * k, y: y - 1 }, k * 0.8 * Math.min(1, (i + 1) / 10));
-    } else if (i < GRIPS) {
-      const u = (i - FLIES + 1) / (GRIPS - FLIES), to = pbLmBody(target);
-      if (from) pbFxPieceAt(ctx, pbFxFrame(seed.turns, t, 2), { x: pbLmLerp(from.x, to.x, u), y: pbLmLerp(from.y, target.y - target.z, u) - 26 * k * Math.sin(Math.PI * u) }, k * 1.25);
-    } else {
-      // it bursts open at the target's feet, and grows up round it;
-      const grown = i - GRIPS, goes = isSeeded ? 0 : Math.max(0, i - ENDS) / FADES;
-      if (grown < 4) pbFxPieceAt(ctx, pbFxOnce(seed.opens, grown / 4), { x: target.x, y: target.y - target.z - 4 * k }, k * 1.3);
-      else grip(ctx, seed, grown < 7 ? 0 : grown < 10 ? 1 : 2, 1 - goes);
-      // what it takes goes back to Snivy, three times.
-      if (i < DRAINS || user.hidden || !pbLmCanHit(target)) return;
-      const a = pbLmBody(target), c = pbLmBody(user);
-      for (let n = 0; n < 9; n++) {
-        const u = (i - DRAINS - Math.floor(n / 3) * PULL - (n % 3) * 3) / (PULL + 3);
-        if (u <= 0 || u >= 1) continue;
-        const side = (n % 3) - 1, at = { x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) + (side * 9 - 6) * k * Math.sin(Math.PI * u) };
-        helpers.glow(ctx, at.x, at.y, 9 * k, [140, 240, 110], 0.4);
-        pbFxPieceAt(ctx, ball.grows[side ? 0 : 1], at, k * (side ? 0.8 : 0.6));
-      }
-    }
-  };
-  try {
-    for (;;) {
-      b.visual = (effect) => {
-        // the first thing that it shows is the seed and all it does, the lasting one the vines that stay on the target
-        const { life } = effect;
-        if (isFirst && effect.draw) effect.draw = drawSeed;
-        else if (effect.draw && effect.owner === 'arena' && life >= 100) {
-          isSeeded = true;
-          effect.draw = (ctx, t, age) => PB_SV_FX.ready && i >= ENDS && grip(ctx, PB_SV_FX.seed, age < life - 60 ? 1 : 0, Math.min(1, (life - age) / 30));
+/**
+ * Snivy's seed: `acts`, its poses in the engine's playing; `fx`, the atlas of what draws: the seed at `at` (flies; `t` ticks turned over), it
+ * bursting open at the target's feet (opens), and what grips the target, `grown` ticks after that (grips).
+ */
+const PB_SV_SEEDS = {
+  acts: [{ 0: ['CrossesArms', 0, 4, 4], 19: ['HoldsOut', 0, 0], 22: ['HoldsOut', 1, 5, 8], 46: ['CrossesArms', 1, 4, 5, true] }],
+  fx: PB_SV_FX,
+  flies: (ctx, { seed }, at, k, t) => pbFxPieceAt(ctx, pbFxFrame(seed.turns, t, 2), at, k),
+  opens: (ctx, { seed }, at, k, u) => pbFxPieceAt(ctx, pbFxOnce(seed.opens, u), at, k),
+  grips: (ctx, { seed: { tangle } }, user, target, grown, alpha) =>
+    pbFxPieceAt(ctx, tangle[grown < 7 ? 0 : grown < 10 ? 1 : 2], { x: target.x, y: target.y - target.z + 2 }, pbSvCovers(user, target, 46, 0.45), { alpha }),
+}; // prettier-ignore
+
+/** The engine's playing of Leech Seed, its sounds, times and rules; but the seed, what grips the target and what comes back are as `look` has them. */
+const pbSvSeeding = ({ acts, fx, flies, opens, grips }) => {
+  const acting = pbZrActing(acts, undefined, '');
+  function* leech(b, user, target, move, helpers) {
+    const FLIES = 20, GRIPS = 32, DRAINS = 46, ENDS = 85, FADES = 10, PULL = 13, k = pbSvSize(user), { visual } = b; // prettier-ignore
+    const run = acting(b, user, target, move, helpers);
+    let i = -1, from = null, isFirst = true, isSeeded = false;
+    const grip = (ctx, grown, alpha = 1) => pbLmCanHit(target) && grips(ctx, fx, user, target, grown, alpha);
+    const drawSeed = (ctx, t) => {
+      if (!PB_SV_FX.ready || !fx.ready || i < 0) return;
+      const { ball } = PB_SV_FX;
+      if (i < FLIES) {
+        const { x, y } = user.pt('rh');
+        if (!user.hidden) flies(ctx, fx, { x: x + pbSvSide(user) * 2 * k, y: y - 1 }, k * 0.8 * Math.min(1, (i + 1) / 10), t / 2);
+      } else if (i < GRIPS) {
+        const u = (i - FLIES + 1) / (GRIPS - FLIES), to = pbLmBody(target);
+        if (from) flies(ctx, fx, { x: pbLmLerp(from.x, to.x, u), y: pbLmLerp(from.y, target.y - target.z, u) - 26 * k * Math.sin(Math.PI * u) }, k * 1.25, t);
+      } else {
+        // it bursts open at the target's feet, and grows up round it;
+        const grown = i - GRIPS, goes = isSeeded ? 0 : Math.max(0, i - ENDS) / FADES;
+        if (grown < 4) opens(ctx, fx, { x: target.x, y: target.y - target.z - 4 * k }, k * 1.3, grown / 4);
+        else grip(ctx, grown, 1 - goes);
+        // what it takes goes back to Snivy, three times.
+        if (i < DRAINS || user.hidden || !pbLmCanHit(target)) return;
+        const a = pbLmBody(target), c = pbLmBody(user);
+        for (let n = 0; n < 9; n++) {
+          const u = (i - DRAINS - Math.floor(n / 3) * PULL - (n % 3) * 3) / (PULL + 3);
+          if (u <= 0 || u >= 1) continue;
+          const side = (n % 3) - 1, at = { x: pbLmLerp(a.x, c.x, u), y: pbLmLerp(a.y, c.y, u) + (side * 9 - 6) * k * Math.sin(Math.PI * u) };
+          helpers.glow(ctx, at.x, at.y, 9 * k, [140, 240, 110], 0.4);
+          pbFxPieceAt(ctx, ball.grows[side ? 0 : 1], at, k * (side ? 0.8 : 0.6));
         }
-        isFirst &&= !effect.draw;
-        return visual.call(b, effect);
-      };
-      let done;
-      try {
-        ({ done } = run.next());
-      } finally {
-        b.visual = visual;
       }
-      if (done) return;
-      if (++i === FLIES) from = user.pt('rh');
-      yield;
+    };
+    try {
+      for (;;) {
+        b.visual = (effect) => {
+          // the first thing that it shows is the seed and all it does, the lasting one the vines that stay on the target
+          const { life } = effect;
+          if (isFirst && effect.draw) effect.draw = drawSeed;
+          else if (effect.draw && effect.owner === 'arena' && life >= 100) {
+            isSeeded = true;
+            effect.draw = (ctx, t, age) => fx.ready && i >= ENDS && grip(ctx, age < life - 60 ? 9 : 6, Math.min(1, (life - age) / 30));
+          }
+          isFirst &&= !effect.draw;
+          return visual.call(b, effect);
+        };
+        let done;
+        try {
+          ({ done } = run.next());
+        } finally {
+          b.visual = visual;
+        }
+        if (done) return;
+        if (++i === FLIES) from = user.pt('rh');
+        yield;
+      }
+    } finally {
+      run.return();
     }
-  } finally {
-    run.return();
   }
-}
-pbSvLeechSeed.pbOwnSize = false; // (the engine's playing)
+  leech.pbOwnSize = false; // (the engine's playing)
+  return leech;
+};
+PB_SV_LOOKS['Leech Seed'] = pbSvSeeding(PB_SV_SEEDS);

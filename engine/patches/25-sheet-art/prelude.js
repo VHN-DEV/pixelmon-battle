@@ -68,6 +68,9 @@ const PB_EXTRA_POSES = {
   '0405': '0405s', // Luxray: tools/sprites/luxray-smash.js
   '0405-f': '0405s', // its female, the same art
   '0495': '0495s', // Snivy: tools/sprites/snivy-smash.js
+  '0254': '0254s', // Sceptile: tools/sprites/sceptile-smash.js
+  '0254m': '0254ms', // Mega Sceptile
+  '0254-0001': '0254ms', // Mega Sceptile out of the Adventure's species: the same art
   '0509': '0509s', // Purrloin: tools/sprites/purrloin-smash.js
   '0052': '0052s', // Meowth: tools/sprites/meowth-smash.js
   '0052-0001': '0052-0001s', // Alolan Meowth

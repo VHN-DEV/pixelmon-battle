@@ -866,4 +866,10 @@ module.exports = [
     prelude: ['prelude.js', 'water-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('121-gecqua-moves', file)),
     edits: [],
   },
+  {
+    name: '122-sceptile-moves',
+    summary: "Sceptile's own looks, in the art and the poses of a sheet in the style of Super Smash Flash 2, of moves it shares with others: Leaf Blade (Mega Sceptile's with two blades), Trailblaze, Solar Blade, Leech Seed, and Dragon Pulse as a dragon of light; its other moves acted out in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'leaf-looks.js', 'sun-looks.js', 'dragon-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('122-sceptile-moves', file)),
+    edits: [],
+  },
 ];

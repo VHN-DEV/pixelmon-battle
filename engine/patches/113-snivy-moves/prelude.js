@@ -93,8 +93,8 @@ function pbSvDrawLeaves(ctx, at, { tall, wide, long, count, on }, t, isBehind) {
   }
 }
 
-/** Such leaves flung out from `at`, on all sides or the way `way` points: they slow down, turning over, and sink. */
-function pbSvLeaves(b, at, count, size, { way = null, far = 44, life = 32 } = {}) {
+/** Such leaves flung out from `at`, on all sides or the way `way` points, `near` it at first: they slow down, turning over, and sink; `long`: how many times as long. */
+function pbSvLeaves(b, at, count, size, { way = null, near = 0, far = 44, life = 32, long = 1 } = {}) {
   const seed = b.tick * 7;
   b.visual({
     layer: 'top',
@@ -104,9 +104,9 @@ function pbSvLeaves(b, at, count, size, { way = null, far = 44, life = 32 } = {}
     draw: (ctx, t, age) => {
       const u = age / life;
       for (let n = seed; n < seed + count; n++) {
-        const a = way === null ? pbLmNoise(n) * Math.PI * 2 : way + (pbLmNoise(n) - 0.5) * 1.6, r = far * size * (0.35 + 0.65 * pbLmNoise(n + 0.3)) * pbLmEaseOut(u);
+        const a = way === null ? pbLmNoise(n) * Math.PI * 2 : way + (pbLmNoise(n) - 0.5) * 1.6, r = size * (0.35 + 0.65 * pbLmNoise(n + 0.3)) * pbLmLerp(near, far, pbLmEaseOut(u));
         const spot = { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r * 0.7 + 16 * size * u * u };
-        pbMcDrawSliver(ctx, spot, a + (pbLmNoise(n + 0.6) - 0.5) * 0.4 * age, size * (8 + 5 * pbLmNoise(n + 0.9)), PB_MC_LEAF, 3 * (1 - u));
+        pbMcDrawSliver(ctx, spot, a + (pbLmNoise(n + 0.6) - 0.5) * 0.4 * age, size * long * (8 + 5 * pbLmNoise(n + 0.9)), PB_MC_LEAF, 3 * (1 - u));
       }
     },
   });
@@ -119,7 +119,6 @@ Object.assign(PB_MT_BLOWS, { CrossesArms: 5 });
 /** Snivy's looks of moves, by the moves' names. */
 const PB_SV_LOOKS = {
   'Vine Whip': pbSvVineWhip,
-  'Leech Seed': pbSvLeechSeed,
   'Leaf Blade': pbSvLeafBlade,
   'Leaf Storm': pbSvLeafStorm,
   'Energy Ball': pbSvEnergyBall,

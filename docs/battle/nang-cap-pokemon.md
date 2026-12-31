@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia và Gecqua (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia, Gecqua và Sceptile (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -529,6 +529,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Mượn chiêu thì mượn cả thứ của chủ nó: Rain Dance.** Bản nhiều con dùng nhất là của Goodra, mỗi lần dùng đều rơi nhớt tím. Từ nay chỉ Goomy, Sliggoo và Goodra rơi nhớt, các con khác rơi giọt nước (patch 118).
 
 **Hàng của sheet Gecqua không dùng.** Lửa của Pombon và lá của Browt (hiệu ứng của hai con khác), tấm kính hồng (Light Screen không có trong danh sách chiêu tạm), viền Telekinesis, Intro với Poké Ball (trận đấu có cảnh ra sân riêng), tia nước sọc và thân tia Final Smash (xem trên).
+
+**Hai loài chung một cách vẽ, khác hình hạt (Leech Seed của Snivy và Sceptile).** Đừng chép hàm. Đưa phần khác nhau vào một bảng (`PB_SV_SEEDS`: hình hạt, đường bay, mầm mọc) rồi cho một hàm tạo chiêu từ bảng đó (`pbSvSeeding`). Bảng mới không được nhắc tới một `const` nằm ở file nạp sau, nếu không cả engine không chạy.
+
+**Chiêu xông qua đối thủ (Leaf Blade của Sceptile).** Trong anime nó chém rồi dừng lại phía sau đối thủ, quay lưng. Vết chém phải nằm ở chỗ đối thủ, không đi theo người chém, và chỗ dừng phải còn trong sàn (gần tường thì dừng sớm).
+
+**Chiêu của web phát lại cùng một dáng ở mỗi nhịp.** Danh sách dáng theo thứ tự (`[...]`) sẽ chạy hết ngay trong vài nhịp đầu. Với những chiêu đó (Brutal Swing, Rock Tomb) ghi dáng theo tên: `{ Idle: ..., Walk: ... }`. Ngược lại, có chiêu không phát lại dáng nào (Agility): ghi hết vào một mục, theo nhịp.
+
+**Thứ bay theo vòng cung (con rồng của Dragon Pulse).** Quả cầu của `pbLmChargedOrb` vẫn chạy thẳng trên đất, nên né, tường và va chiêu giữ nguyên; chỉ hình vẽ được nâng lên. Ném dọc màn hình thì hạ vòng cung xuống còn một phần ba, vì vòng cao làm con rồng quay đầu giữa đường. Sheet vẽ con rồng ở năm góc: chọn hình gần hướng bay nhất rồi mới xoay phần còn lại.
+
+**Mega dùng chung chiêu với dạng thường.** Mega Sceptile chỉ có dáng riêng cho Leaf Blade (hai lưỡi). Các chiêu còn lại nó dùng chung bảng của Sceptile và diễn bằng dáng của chính nó (`PB_MT_STAND_INS`).
+
+**Hàng của hai sheet Sceptile không dùng.** Stance và Move (PMD đã có), Intro với bóng trắng (trận đấu có cảnh ra sân riêng), dáng treo trên cành, khung xương và Game & Watch, các hàng của Kirby, cúp thưởng, bóng trắng của Mega (cảnh tiến hoá Mega có riêng), phông nền Mega Rayquaza, tranh lớn, hàng Especial trên không (trùng dáng với hàng dưới đất) và các khung bị ném đã nhoè.
 
 **Sheet của nhân vật không phải Pokémon: chỉ lấy hiệu ứng.** Mở sheet xem trước khi đề xuất. Nhân vật và cả sheet gốc không giữ lại; `docs/smash/da-them/salazzle_effects_by_xxalexsmashxx_dlld76f.png` chỉ còn các hiệu ứng, giữ nguyên màu. Salazzle và Salandit dùng chúng với thân PMD của mình (patch 120).
 
