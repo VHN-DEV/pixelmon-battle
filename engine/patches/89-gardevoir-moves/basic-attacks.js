@@ -1,6 +1,6 @@
 // Engine patch 89-gardevoir-moves: Gardevoir's basic attacks, the close combat its sheet draws (when it strikes, dashes in and dodges: patch
-// 24-basic-attacks): its palms, that spark violet, its arms, that leave arcs of violet light, a kick out of its gown, its gown itself,
-// spinning like a top, its heels, and a burst of stars. It dodges as a white shape that is gone and comes back beside it (the sheet's
+// 24-basic-attacks): its palms, that spark violet or green, and burst into light, its arms, that leave arcs of violet light or a star of
+// gold, its hair, kicks out of its gown, its gown itself, spinning like a top, its heels, and a burst of stars. It dodges as a white shape that is gone and comes back beside it (the sheet's
 // Teleport), and glides in.
 
 /** The sheet's light beside it as it strikes: Absol's (patch 86), with this sheet's effects. */
@@ -18,12 +18,29 @@ const PB_GV_STRIKES = [
   { anim: 'OverSweep', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true, starts: pbGvShows('OverSweep', 1, 'palm.up', { dx: 10, dy: 52, ticks: 7 }) },
   { anim: 'AirSweep', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true, starts: pbGvShows('AirSweep', 1, 'palm.up', { dx: 10, dy: 54, ticks: 7 }) },
   { anim: 'GownKick', type: 'normal', power: 40, hits: [[2, 1, 2.6]], push: true },
-  { anim: 'HeelDrop', type: 'normal', power: 40, hits: [[1, 1, 2.2]] },
+  { anim: 'HeelDrop', type: 'ice', power: 40, hits: [[1, 1, 2.2]], starts: pbGvShows('HeelDrop', 1, 'frost.sparkle', { dx: 26, dy: 10, k: 1.6 }), fx: 'ice' },
   { anim: 'GownSpin', type: 'fairy', power: 40, hits: [[3, 0.25, 0.3], [5, 0.25, 0.3], [7, 0.5, 2.6]] },
+  { anim: 'HairWhip', type: 'normal', power: 40, hits: [[1, 1, 2.2]] },
+  { anim: 'BackWhip', type: 'normal', power: 40, hits: [[1, 1, 2.2]] },
+  { anim: 'DropKick', type: 'normal', power: 40, hits: [[5, 1, 2.8]], push: true },
+  { anim: 'FlipKick', type: 'normal', power: 40, hits: [[2, 1, 2.2]], up: true },
+  { anim: 'KickCombo', type: 'normal', power: 40, hits: [[2, 0.4, 0.5], [7, 0.6, 2.6]] },
+  { anim: 'GownWhirl', type: 'fairy', power: 40, hits: [[1, 1, 2.2]] },
+  { anim: 'HeelStomp', type: 'normal', power: 40, hits: [[1, 1, 2.4]] },
+  { anim: 'LowPunch', type: 'psychic', power: 40, hits: [[2, 1, 2]], starts: pbGvShows('LowPunch', 2, 'palm.spark', { dx: 38, dy: 24 }) },
+  { anim: 'UpSwipe', type: 'normal', power: 40, hits: [[1, 1, 2.2]], up: true, starts: pbGvShows('UpSwipe', 1, 'palm.up', { dx: 14, dy: 50, ticks: 7 }) },
+  { anim: 'StarPalm', type: 'fairy', cat: 'spec', power: 40, hits: [[3, 1, 2.2]], starts: pbGvShows('StarPalm', 3, 'palm.green', { dx: 38, dy: 36, k: 1.3 }), fx: 'dark', sfx: 'twinkle' },
+  { anim: 'CrossSweep', type: 'fairy', cat: 'spec', power: 40, hits: [[3, 1, 2.8]], push: true, starts: pbGvShows('CrossSweep', 3, 'gold.breaks', { dx: 48, dy: 30, k: 0.6 }), fx: 'dark', sfx: 'twinkle' },
+  { anim: 'TwinBlast', type: 'psychic', cat: 'spec', power: 40, hits: [[4, 1, 2.8]], push: true, starts: pbGvShows('TwinBlast', 3, 'disc.mind', { dx: 32, dy: 30, ticks: 2 }), fx: 'dark', sfx: 'm8b_psy_burst' },
+  { anim: 'BurstLift', type: 'psychic', cat: 'spec', power: 40, hits: [[5, 1, 2.8]], push: true, starts: pbGvShows('BurstLift', 4, 'cross.burst', { dx: 0, dy: 30, k: 1.5, ticks: 2, behind: true }), fx: 'dark', sfx: 'm8b_psy_burst' },
 ]; // prettier-ignore
-/** Mega Gardevoir's: a palm of the sheet's, and its own sheets' blows. */
+/** Mega Gardevoir's: palms, an arm and a burst of the sheets', and its own sheets' blows. */
 const PB_GV_MEGA_STRIKES = [
   { anim: 'HookPunch', type: 'psychic', cat: 'spec', power: 40, hits: [[3, 1, 2.8]], push: true, starts: pbGvShows('HookPunch', 3, 'palm.spark', { dx: 40, dy: 27, k: 1.2 }), fx: 'dark', sfx: 'm8b_psy_hit' },
+  { anim: 'StarPalm', type: 'fairy', cat: 'spec', power: 40, hits: [[3, 1, 2.2]], starts: pbGvShows('StarPalm', 3, 'palm.green', { dx: 38, dy: 36, k: 1.3 }), fx: 'dark', sfx: 'twinkle' },
+  { anim: 'ArmSweep', type: 'normal', power: 40, hits: [[1, 1, 2]], starts: pbGvShows('ArmSweep', 1, 'palm.arc', { dx: 26, dy: 36, ticks: 6 }) },
+  { anim: 'CrossSweep', type: 'fairy', cat: 'spec', power: 40, hits: [[3, 1, 2.8]], push: true, starts: pbGvShows('CrossSweep', 3, 'gold.breaks', { dx: 48, dy: 30, k: 0.6 }), fx: 'dark', sfx: 'twinkle' },
+  { anim: 'BurstLift', type: 'psychic', cat: 'spec', power: 40, hits: [[5, 1, 2.8]], push: true, starts: pbGvShows('BurstLift', 4, 'cross.burst', { dx: 0, dy: 30, k: 1.5, ticks: 2, behind: true }), fx: 'dark', sfx: 'm8b_psy_burst' },
   { anim: 'Attack', type: 'normal', power: 40, hits: [[3, 1, 2]] },
   { anim: 'Swing', type: 'fairy', power: 40, hits: [[5, 1, 2.6]] },
 ]; // prettier-ignore
