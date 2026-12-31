@@ -626,6 +626,16 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Hàng của sheet Hypno không dùng.** Stand và Walk (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), hàng Grab và Taunt (trùng khung với hàng khác), lửa dưới chân lúc dậm xuống (không chiêu nào của nó có lửa ở chân), quầng tím và cam trên thân lúc Dazzling Gleam (vẽ lại bằng đĩa sáng riêng), hình mẫu của các Pokémon khác, tranh lớn, các phần rời và bản đổi màu. Vệt cam của Low Kick tô lại vàng nhạt, vì đó không phải chiêu lửa.
 
+**Thử thu nhỏ tư thế trước khi quyết định lấy cả tư thế.** Sheet Floragato của Fizzno1998 vẽ dáng cao 91 px, thu về cỡ PMD thì cứng và mờ hơn chính hình PMD, mà hình PMD đã có sẵn cú quất bông hoa trên dây (`Strike`). Vì vậy chỉ lấy hiệu ứng (patch 127), thân và tư thế giữ nguyên.
+
+**Chiêu chỉ khác hình viên đạn thì để engine diễn.** Seed Bomb của Floragato vẫn là bốn quả ném của engine, cùng đường bay và cùng cách tính trúng. Bản vá chỉ đổi hình quả đạn thành bông hoa trên dây và hình nổ thành vòng hồng (`pbFlDrawBomb`, `pbFlBlooms`), nên sát thương bằng nhau mà không phải canh lại.
+
+**Leafage: hai dòng, hai cách.** Trong anime Sprigatito phun một luồng lá loe dần, Rowlet xoay tròn rồi tung những chiếc lá to từ hai bên. Engine chỉ có bản một chiếc lá của Rowlet ở phần Phiêu lưu (`advRowlet:Leafage`). Ai khác học Leafage thì thêm vào `GIVE` trong `add-engine-moves.js`, sẽ dùng bản một chiếc lá đó.
+
+**Con rất nhỏ thì hiệu ứng cần cỡ tối thiểu.** Sprigatito và Rowlet có `scale` dưới 0,45, nhân theo `scale` thì lá chỉ còn vài px. `pbFlSize` không xuống dưới 0,5.
+
+**Hình của sheet Floragato không dùng.** Vòng dây leo và cánh hoa của Petal Dance (Petal Blizzard của engine dày và rõ hơn nhiều, Floragato cũng không học Petal Dance), lá quay trên đầu khi choáng (game có hình choáng chung), chân dung, và mọi tư thế.
+
 ## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
 
 Tìm nguồn theo thứ tự này:

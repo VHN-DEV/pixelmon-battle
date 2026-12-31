@@ -64,6 +64,7 @@ module.exports = {
   goomy: ['Bubble', 'Dragon Breath', 'Bide', 'Tackle', 'Water Gun', 'Water Pulse'],
   sliggoo: ['Dragon Pulse', 'Water Pulse', 'Bide', 'Rain Dance'],
   noibat: ['Supersonic', 'Air Slash', 'Gust', 'Tackle'],
+  sprigatito: ['Leafage', 'Scratch', 'Quick Attack', 'Magical Leaf'],
   rowlet: ['Leafage', 'Razor Leaf', 'Peck', 'Brave Bird', 'Tackle'],
   litten: ['Ember', 'Fire Fang', 'Flamethrower', 'Scratch', 'Bite', 'Fake Out'],
   torracat: ['Fire Fang', 'Flamethrower', 'Flame Charge', 'Darkest Lariat', 'Crunch', 'Double Kick'],

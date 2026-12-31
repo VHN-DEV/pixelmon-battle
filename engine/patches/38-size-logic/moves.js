@@ -9,7 +9,7 @@ const PB_SHOTS = new Set([
   ...['Air Cutter', 'Air Slash', 'Ancient Power', 'Aura Sphere', 'Aurora Beam', 'Bubble Beam', 'Bullet Seed', 'Charge Beam', 'Dark Pulse'],
   ...['Dragon Breath', 'Dragon Pulse', 'Dragon Rage', 'Ember', 'Energy Ball', 'Eruption', 'Extrasensory', 'Fairy Wind', 'Fickle Beam'],
   ...['Fire Blast', 'Flamethrower', 'Flash Cannon', 'Focus Blast', 'Freeze-Dry', 'Gunk Shot', 'Hydro Pump', 'Hydro Steam', 'Hyper Beam'],
-  ...['Ice Beam', 'Icicle Spear', 'Icy Wind', 'Infernal Parade', 'Leaf Storm', 'Light of Ruin', 'Moonblast', 'Mud Bomb', 'Mud Shot'],
+  ...['Ice Beam', 'Icicle Spear', 'Icy Wind', 'Infernal Parade', 'Leaf Storm', 'Leafage', 'Light of Ruin', 'Moonblast', 'Mud Bomb', 'Mud Shot'],
   ...[
     'Mystical Fire',
     'Pin Missile',

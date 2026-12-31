@@ -890,4 +890,10 @@ module.exports = [
     prelude: ['prelude.js', 'mind-looks.js', 'blow-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('125-hypno-moves', file)),
     edits: [],
   },
+  {
+    name: '127-floragato-moves',
+    summary: "Floragato's flower on its vine, in the art of a sheet by Fizzno1998: the bomb of its Seed Bomb and its basic attacks; and leaves as in the anime: Leafage, a stream of them for Sprigatito's line and large ones from both sides for Rowlet's, and Magical Leaf, a ribbon of light for Sprigatito and Floragato.",
+    prelude: ['prelude.js', 'leaf-looks.js', 'flower-looks.js'].map((file) => fileOf('127-floragato-moves', file)),
+    edits: require('./127-floragato-moves/edits'),
+  },
 ];

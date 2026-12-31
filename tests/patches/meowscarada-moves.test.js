@@ -14,7 +14,7 @@ const POSES = require('../../public/assets/sprites/anims.json')['0908s'].anims;
 const POOL = require('../../public/roster.json')
   .find(({ key }) => key === 'meowscarada')
   .pool.map(({ name }) => name);
-const SHOTS = ['Flower Trick', 'Magical Leaf', 'Petal Blizzard', 'Dark Pulse'];
+const SHOTS = ['Flower Trick', 'Magical Leaf', 'Leafage', 'Petal Blizzard', 'Dark Pulse']; // (Leafage: its line's, patch 127)
 const DRAWN = [...SHOTS, 'Foul Play', 'Thunder Punch', 'Night Slash', 'Quick Attack'];
 /** The one the engine lacked. */
 const NEW = 'Tera Blast';

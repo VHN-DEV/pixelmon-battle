@@ -141,6 +141,8 @@ const MOVES = {
   thunderCage: ['pbThunderMoves:Thunder Cage', 'electric', 'spec', 80, 300, 210, 'Shuts the target in a cage of sparking electricity. It is trapped: it cannot switch out and loses a little HP every 3 s.'],
   wildboltStorm: ['pbThunderMoves:Wildbolt Storm', 'electric', 'spec', 100, 380, 220, 'A thunderous storm round the target: lightning strikes every foe in it four times. 20% chance to paralyze.'],
   eerieImpulse: ['pbThunderMoves:Eerie Impulse', 'electric', 'status', 0, 480, 200, "Waves of electricity from its body harshly lower the target's Sp. Atk."],
+  // Sprigatito's and Rowlet's lines' (their looks: patch 127-floragato-moves)
+  leafage: ['advRowlet:Leafage', 'grass', 'phys', 40, 110, 180, 'Sends leaves flying at the target.'],
   // Ralts's and Kirlia's: Gardevoir's (patch 89-gardevoir-moves)
   confusion: ['advRalts:Confusion', 'psychic', 'spec', 50, 130, 180, 'Twists the target with a psychic force. 10% chance to confuse.'],
   disarmingVoice: ['advRalts:Disarming Voice', 'fairy', 'spec', 40, 120, 200, "Sings a charming song that reaches the target's heart. Never misses."],
@@ -212,6 +214,7 @@ const GIVE = {
   scolipede: ['poisonTail'],
   purrloin: ['furySwipes', 'sandAttack', 'attract', 'thief', 'assist'],
   snivy: ['leafTornado', 'wrap', 'energyBall', 'grassKnot', 'grassPledge', 'ironTail', 'slam', 'attract', 'taunt', 'protect'], servine: ['leafTornado'],
+  sprigatito: ['leafage'], floragato: ['leafage'], meowscarada: ['leafage'], rowlet: ['leafage'], dartrix: ['leafage'], // (Meowscarada and Decidueye are in public/roster.json too)
   ralts: ['confusion', 'disarmingVoice'], kirlia: ['confusion', 'disarmingVoice'],
   salandit: ['venomDrench'], salazzle: ['venomDrench'],
   regieleki: ['thunderCage'], thundurus: ['wildboltStorm'], thundurustherian: ['wildboltStorm'],

@@ -32,7 +32,7 @@ async function setUpDuels(mons, foes) {
    *   those it was in up in the air), and its pose at the first blow: its frame, and the one it strikes on
    */
   window.play = ({ b, user, foe }, move, { breakAt, apart = 90 } = {}) => {
-    Object.assign(foe, { maxHp: 1e5, hp: 1e5, status: null, frozen: 0, confusedT: 0, kvx: 0, kvy: 0, x: (b.bounds.minX + b.bounds.maxX) / 2 + (apart - 90) / 2, y: (b.bounds.minY + b.bounds.maxY) / 2 });
+    Object.assign(foe, { maxHp: 1e5, hp: 1e5, status: null, frozen: 0, confusedT: 0, kvx: 0, kvy: 0, mvx: 0, mvy: 0, x: (b.bounds.minX + b.bounds.maxX) / 2 + (apart - 90) / 2, y: (b.bounds.minY + b.bounds.maxY) / 2 });
     Object.assign(user, { x: foe.x - apart, y: foe.y, kvx: 0, kvy: 0 });
     user.face(0);
     foe.face(Math.PI);
