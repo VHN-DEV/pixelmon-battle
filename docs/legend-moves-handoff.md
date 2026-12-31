@@ -34,7 +34,7 @@ Patch `09-water-moves` (cùng commit): Whirlpool là lốc xoáy nước pixel, 
 
 - **Mọi chiêu ở bảng mục 2 đã xong** (patch 07, file riêng theo nhóm: `charge-and-fire.js`, `beam-moves.js`, `orb-moves.js`,
   `strike-moves.js`, `burst-moves.js`, `support-moves.js`, `hoopa-moves.js`), đã nối vào pool và bộ chiêu mặc định. Fleur Cannon
-  (magearnaP, magearnaoriginal) và Spectral Thief (marshadowalternate) thì pool đã có sẵn từ trước, không cần nối.
+  (magearnasilver, magearnaoriginal) và Spectral Thief (marshadowalternate) thì pool đã có sẵn từ trước, không cần nối.
 - **Giằng co**: hai tia (patch 04, kéo dài tới ~2,5 s), cầu với cầu và cầu với tia (patch 10-orb-clash: đứng lại đẩy nhau ~2 s,
   ngang sức thì cùng nổ, chênh thì bên mạnh lấn qua).
 - **11 chiêu thường mục 2b**: patch mới `engine/patches/11-common-moves/` (holder ẩn `pbCommonMoves`). Klawf vẫn chưa có trong game
@@ -72,7 +72,7 @@ Tất cả đã có trong `tools/species/anime-moves.js`, nên khi chiêu tồn 
 
 | Chiêu | Holder trong engine | Pokémon trong species.json |
 |---|---|---|
-| Fleur Cannon | `magearna:Fleur Cannon` | magearnaP, magearnaoriginal |
+| Fleur Cannon | `magearna:Fleur Cannon` | magearnasilver, magearnaoriginal |
 | Spectral Thief | `marshadow:Spectral Thief` | marshadowalternate |
 | Crush Grip | `regigigasRG:Crush Grip` | regigigas |
 

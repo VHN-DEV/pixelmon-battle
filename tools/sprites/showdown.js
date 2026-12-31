@@ -4,25 +4,27 @@
 // battle animations out of its frames. The sprites are free to use, not for profit, with credit to the project (README.md).
 // Mega Chandelure, Mega Meganium and Brambleghast are Ghasty001's, better drawn than Showdown's, whose are made out of 3D models:
 // github.com/Ghasty001/Animated_sprites_by_Ghasty001 (CHANDELURE_Mega, MEGANIUM_Mega, in
-// FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (README.md). The other Megas of Legends: Z-A, those of Magearna in its
-// Original Color and Lucario (Z) too, are stills by DoveKyle (Kyle Dovey), as PokeAPI has them before it fits them into 96 x 96
+// FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (README.md). The other Megas of Legends: Z-A, both of Magearna's and that
+// of Lucario (Z) too, are stills by DoveKyle (Kyle Dovey), as PokeAPI has them before it fits them into 96 x 96
 // px (github.com/PokeAPI/sprites/pull/236, za_megas.zip: mega_front/<PokeAPI's number>.png and so on), free to use with credit (README.md).
 //
 // Run from the repository root: node tools/sprites/showdown.js <folder> [id ...]
 //   folder: <folder>/{front,back,front-shiny,back-shiny}/<id>.gif or .png
-// It writes the sheets and the entry in public/adventure/anims.json; the Pokémon themselves: tools/species/new-species.js.
+// It writes the sheets and the entry in public/adventure/anims.json (isRanked: in public/assets/sprites/anims.json too); the Pokémon
+// themselves: tools/species/new-species.js.
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { readGif } = require('./gif');
-const { readMarkers, addToAnimData } = require('./sheets');
+const { readMarkers, addToAnimData, editJsonEntry, writeJsonEntry } = require('./sheets');
 const { PUBLIC, makeAnimations } = require('./posing');
 
 /**
  * By Showdown's name: dex, the game's id for it (SpriteCollab's number for the form); mouth, where it is on the first frame of the front
  * sprite and of the back one (moves come out there), px, read off the picture; like: its back is another's; noBack: Showdown's back is
  * its front, turned round; backTimes: its back is drawn smaller than its front, it is made so many times as large (so is its mouth's place
- * there).
+ * there); isRanked: a Pokémon of public/roster.json turns into it, so its table goes in the engine's own list as well (a battle of such
+ * Pokémon alone loads no other).
  */
 const SPRITES = {
   simisear: {
@@ -644,6 +646,14 @@ const SPRITES = {
       [64, 28],
     ],
   },
+  'magearna-mega': {
+    dex: '0801-0002',
+    isRanked: true,
+    mouth: [
+      [43, 27],
+      [42, 24],
+    ],
+  },
   'magearna-originalmega': {
     dex: '0801-0003',
     mouth: [
@@ -998,11 +1008,12 @@ function commonShadow() {
 }
 
 function make(folder, id) {
-  const { dex, mouth, noBack, backTimes } = SPRITES[id],
+  const { dex, mouth, noBack, backTimes, isRanked } = SPRITES[id],
     read = (from) => readSprite(folder, from, id),
     readBack = (from) => (backTimes ? enlarged(read(from), backTimes) : read(from));
   writeSheets(id, {
     dex,
+    isRanked,
     mouth: backTimes ? [mouth[0], mouth[1].map((px) => Math.round(px * backTimes))] : mouth,
     front: read('front'),
     frontShiny: read('front-shiny'),
@@ -1014,11 +1025,11 @@ function make(folder, id) {
  * Writes a Pokémon's sheets, their AnimData.xml and their table in anims.json out of its front and back sprites (as readSprite gives
  * them; back: null where there is none).
  * @param {string} id  its name, for the log
- * @param {{ dex: string, mouth: number[][], front: object, frontShiny?: object, back?: object, backShiny?: object, only?: string[] }} look
- *   dex, mouth: as in SPRITES; front.areSteps: its frames are the 8 of its walk (posing.js); only: just these of its animations, the others
- *   stay as they are
+ * @param {{ dex: string, mouth: number[][], front: object, frontShiny?: object, back?: object, backShiny?: object, only?: string[],
+ *   isRanked?: boolean }} look  dex, mouth, isRanked: as in SPRITES; front.areSteps: its frames are the 8 of its walk (posing.js); only: just
+ *   these of its animations, the others stay as they are
  */
-function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, backShiny, only }) {
+function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, backShiny, only, isRanked }) {
   const front = side(sprite, frontShiny, mouth[0]),
     back = backs && side(backs, backShiny, mouth[1], front.drawn.length);
   // front sprites look down to the left, back ones up to the right (rows: down, then on to the right, round to down-left)
@@ -1043,10 +1054,11 @@ function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, b
       `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${Math.min(2, shadowSize)}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
     );
   for (const [name, anim] of Object.entries(anims)) addToAnimData(file, name, anim);
-  const table = path.join(PUBLIC, 'adventure/anims.json'),
-    all = JSON.parse(fs.readFileSync(table, 'utf8'));
-  all[dex] = only ? { ...all[dex], anims: { ...all[dex].anims, ...anims } } : { shadowSize, anims };
-  fs.writeFileSync(table, JSON.stringify(all));
+  for (const name of ['adventure/anims.json', ...(isRanked ? ['assets/sprites/anims.json'] : [])]) {
+    const table = path.join(PUBLIC, name);
+    if (only) editJsonEntry(table, dex, (entry) => Object.assign(entry.anims, anims));
+    else writeJsonEntry(table, dex, { shadowSize, anims });
+  }
   console.log(`${id} ${dex}: ${size} px tall, ${count} frames of ${ticks} ticks, shadow ${shadowSize}${back ? '' : ', no back'}`);
 }
 

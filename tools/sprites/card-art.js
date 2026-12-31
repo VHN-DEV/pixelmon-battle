@@ -113,6 +113,7 @@ async function findSprites() {
     return urls;
   };
   const [normal, shiny] = await Promise.all([listed('gen5ani'), listed('gen5ani-shiny')]);
+  normal.set('magearna-silver', shiny.get('magearna')); // (its skin in the colours of the shiny one)
   return { normal, shiny };
 }
 
