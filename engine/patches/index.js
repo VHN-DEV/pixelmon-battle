@@ -891,6 +891,12 @@ module.exports = [
     edits: [],
   },
   {
+    name: '126-genesect-moves',
+    summary: "Genesect's own looks of moves it shares with others, in the art and the poses of XxAlexsmashxX's Smash-style sheet: Techno Blast in the colours the film gives it with each Drive, Energy Ball and Flash Cannon out of its cannon; its other moves acted out in the sheet's poses, folded up as it flies; its close combat as basic attacks (patch 24); and Magnet Bomb, which the engine lacked, for all that learn it.",
+    prelude: ['prelude.js', 'cannon-looks.js', 'magnet-bomb.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('126-genesect-moves', file)),
+    edits: require('./126-genesect-moves/edits'),
+  },
+  {
     name: '127-floragato-moves',
     summary: "Floragato's flower on its vine, in the art of a sheet by Fizzno1998: the bomb of its Seed Bomb and its basic attacks; and leaves as in the anime: Leafage, a stream of them for Sprigatito's line and large ones from both sides for Rowlet's, and Magical Leaf, a ribbon of light for Sprigatito and Floragato.",
     prelude: ['prelude.js', 'leaf-looks.js', 'flower-looks.js'].map((file) => fileOf('127-floragato-moves', file)),

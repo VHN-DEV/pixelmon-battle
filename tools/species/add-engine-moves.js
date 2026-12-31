@@ -141,6 +141,8 @@ const MOVES = {
   thunderCage: ['pbThunderMoves:Thunder Cage', 'electric', 'spec', 80, 300, 210, 'Shuts the target in a cage of sparking electricity. It is trapped: it cannot switch out and loses a little HP every 3 s.'],
   wildboltStorm: ['pbThunderMoves:Wildbolt Storm', 'electric', 'spec', 100, 380, 220, 'A thunderous storm round the target: lightning strikes every foe in it four times. 20% chance to paralyze.'],
   eerieImpulse: ['pbThunderMoves:Eerie Impulse', 'electric', 'status', 0, 480, 200, "Waves of electricity from its body harshly lower the target's Sp. Atk."],
+  // Genesect's, and others' that learn it by level (patch 126-genesect-moves)
+  magnetBomb: ['pbGenesectMoves:Magnet Bomb', 'steel', 'phys', 60, 150, 200, 'Steel bombs stick to the target, draw together and go off. Never misses.'],
   // Sprigatito's and Rowlet's lines' (their looks: patch 127-floragato-moves)
   leafage: ['advRowlet:Leafage', 'grass', 'phys', 40, 110, 180, 'Sends leaves flying at the target.'],
   // Ralts's and Kirlia's: Gardevoir's (patch 89-gardevoir-moves)
@@ -173,7 +175,8 @@ const GIVE = {
   arceus: ['judgment'], arceusdragon: ['judgmentDragon'], arceusghost: ['judgmentGhost'],
   reshiram: ['blueFlare', 'fusionFlare'], kyuremwhite: ['fusionFlare'], kyuremwhiteskytemple: ['fusionFlare'],
   zekrom: ['boltStrike', 'fusionBolt'], kyuremblack: ['fusionBolt'], kyuremblackskytemple: ['fusionBolt'],
-  genesect: ['technoBlast'],
+  genesect: ['technoBlast', 'magnetBomb'],
+  magnemite: ['magnetBomb'], magnetonaltcolor: ['magnetBomb'], probopass: ['magnetBomb'], // (Magneton, Magnezone and Probopass are in public/roster.json too)
   zeraora: ['plasmaFists', 'furySwipes'], zeraoramega: ['plasmaFists', 'furySwipes'],
   sirfetchd: ['meteorAssault'],
   silvally: ['multiAttack'],

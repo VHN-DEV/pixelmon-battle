@@ -87,6 +87,11 @@ const PB_EXTRA_POSES = {
   '0383p': '0383-0001s',
   '0579': '0579s', // Reuniclus: tools/sprites/reuniclus-smash.js
   '0097': '0097s', // Hypno: tools/sprites/hypno-smash.js
+  '0649': '0649s', // Genesect: tools/sprites/genesect-smash.js
+  '0649-0001': '0649-0001s', // with the Douse Drive
+  '0649-0002': '0649-0002s', // with the Shock Drive
+  '0649-0003': '0649-0003s', // with the Burn Drive
+  '0649-0004': '0649-0004s', // with the Chill Drive
 };
 
 /**

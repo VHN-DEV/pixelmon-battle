@@ -1,7 +1,7 @@
 // The short changes of form made in light (form-light.js), those that come often or by themselves: the battle goes on round them.
 // Each as in the anime:
 //  - Deoxys: the crystal of its chest flares, a blue line of light across it, and its limbs flow into their new shape;
-//  - Genesect: a Drive slides into the cannon on its back, which lights up in the Drive's colour ("Genesect and the Legend Awakened");
+//  - Genesect: bent over, it lets a Drive slide into the cannon on its back, which lights up in the Drive's colour ("Genesect and the Legend Awakened");
 //  - Meloetta: it spins in streaks of pink, yellow and green, and a burst of rays shows its other dress ("Black & White", Relic Song);
 //  - Rotom: all white light, it takes the outline of the appliance, and that turns into its new form;
 //  - Castform: it shines sky blue, streaks of light running round it;
@@ -16,12 +16,12 @@
 //  - Xerneas: the lights of its antlers come on in all their colours (at once too).
 // Used by main.js (SIGS: scene, shows).
 import { between, easeOut, glow, middleOf, rgba, sparkle } from './origin-moves.js';
-import { drawBolt, drawRays, puff, smooth, uneven } from './form-scenes.js';
+import { drawBolt, drawRays, pose, puff, smooth, uneven } from './form-scenes.js';
 import { changeInLight, drawBlaze, drawBlown, drawBroken, drawFlare, drawPetal, drawSwirl, drawnBox, rgbOf, roomOf, sideOf, sparksOut } from './form-light.js';
 import { driveType } from './drive.js';
 
 const TAU = Math.PI * 2;
-const WHITE = [255, 255, 255], INK = [40, 36, 52];
+const WHITE = [255, 255, 255];
 /** Out of nothing, there, and gone again (t: 0 … 1). */
 const swell = t => Math.sin(Math.PI * Math.max(0, Math.min(1, t)));
 /** How far the whole change is, its light and all (0 … 1). */
@@ -48,25 +48,45 @@ export function deoxysScene(b, f, change) {
 }
 
 const CANNON = [-0.3, 0.88];   // (where it is on its body: on its back, behind its head)
+/** The Drives as its sheet draws them (tools/sprites/genesect-smash-fx.js), in the file its moves' effects come in; empty until it is there. */
+let drives = null;
+async function loadDrives() {
+  drives = {};
+  const image = new Image();
+  image.src = '/assets/fx/genesect-smash.png';
+  try {
+    const { drive } = await (await fetch('/assets/fx/genesect-smash.json')).json();
+    await image.decode();
+    drives = { image, drive };
+  } catch { /* its light only */ }
+}
+const DRIVE_PICTURE = { water: 'douse', electric: 'shock', fire: 'burn', ice: 'chill' };
 export function genesectScene(b, f, change, into, typeColors) {
-  const type = driveType(into), rgb = type ? rgbOf(typeColors[type]) : [226, 110, 255];   // (none: the Drive comes out, the cannon's own violet)
+  const type = driveType(into), had = driveType(f.spec), rgb = type ? rgbOf(typeColors[type]) : [226, 110, 255];   // (none: the one it had comes out, the cannon's own violet)
   return changeInLight(b, f, change, {
-    ticks: { come: 16, light: 6, turn: 6, fade: 16 }, peak: 0.3, base: rgb, flow: [rgb, WHITE], halo: rgb,
+    ticks: { come: 20, light: 6, turn: 6, fade: 16 }, peak: 0.3, base: rgb, flow: [rgb, WHITE], halo: rgb,
     sounds: { come: [['og11ma_star_launch', 0.4, 1.7]], light: [['og11ma_lock', 0.9, 1.3]], turn: [['elec_charge', 0.5, 1.3]] },
     front(ctx, st, frame) {
       const at = st.on(...CANNON), { h } = st, near = type ? smooth(between(st.come, 0, 0.9)) : 1 - smooth(st.come), side = sideOf(f), lit = swell(between(through(st), 0, 1) ** 0.6);
       if (st.come < 1) {
-        const x = at.x - side * h * 1.3 * (1 - near), y = at.y - h * 0.7 * (1 - near), w = h * 0.13, a = Math.atan2(at.y - y, at.x - x) || 0;
+        const x = at.x - side * h * 1.3 * (1 - near), y = at.y - h * 0.7 * (1 - near), w = h * 0.13;
         for (let i = 1; i < 7; i++) glow(ctx, x - side * h * 0.06 * i * (1 - near), y - h * 0.032 * i * (1 - near), w * (1.2 - i * 0.14), rgb, 0.6 * (1 - i / 7));
-        ctx.save(); ctx.translate(x, y); ctx.rotate(a);   // (the Drive: a small steel cassette, its window in its colour)
-        for (const [w1, h1, c] of [[1, 0.62, INK], [0.84, 0.46, [214, 220, 232]], [0.5, 0.26, rgb]]) { ctx.fillStyle = rgba(c, 1); ctx.fillRect(-w * w1, -w * h1, w * 2 * w1, w * 2 * h1); }
-        ctx.fillStyle = rgba(WHITE, 0.8); ctx.fillRect(-w * 0.4, -w * 0.2, w * 0.5, w * 0.12);
-        ctx.restore();
+        if (!drives) loadDrives();
+        const picture = drives.drive?.[DRIVE_PICTURE[type || had]]?.[0];
+        if (picture) {
+          const [sx, sy, sw, sh, px, py] = picture, k = w * 2 / sw;
+          ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(drives.image, sx, sy, sw, sh, -px, -py, sw, sh);
+          ctx.restore();
+        }
       }
       glow(ctx, at.x, at.y, h * 0.62 * lit, rgb, lit); glow(ctx, at.x, at.y, h * 0.27 * lit, WHITE, lit); glow(ctx, at.x, at.y, h * 0.2 * lit, WHITE, lit);
       if (lit > 0.05) for (let i = 0; i < 3; i++) { const a = uneven(i + Math.floor(frame / 3)) * TAU; drawBolt(ctx, at, { x: at.x + Math.cos(a) * h * 0.42, y: at.y + Math.sin(a) * h * 0.34 }, rgb, h * 0.012, i + frame, lit * 0.8); }
     },
-    on: { fade(st, t) { if (t === 1) sparksOut(b, st.on(...CANNON), rgb, 16, 3); } },
+    on: {
+      come(st, t) { if (t === 1) pose(f, ['LoadsDrive', 'Charge']); },
+      fade(st, t) { if (t === 1) sparksOut(b, st.on(...CANNON), rgb, 16, 3); },
+    },
   });
 }
 

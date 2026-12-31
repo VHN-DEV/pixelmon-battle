@@ -2,7 +2,7 @@
 // braixen-smash.js, delphox-smash.js, decidueye-smash.js, blastoise-smash.js, chandelure-smash.js, blaziken-smash.js, garchomp-smash.js,
 // gengar-smash.js, mawile-smash.js, absol-smash.js, corviknight-smash.js, gardevoir-smash.js, typhlosion-smash.js,
 // zoroark-smash.js, zeraora-smash.js, lucario-smash.js, iron-valiant-smash.js, tinkaton-smash.js, scolipede-smash.js, lopunny-smash.js, meowscarada-smash.js,
-// incineroar-smash.js, luxray-smash.js, purrloin-smash.js, snorlax-smash.js, eevee-smash.js, snivy-smash.js, meowth-smash.js, machamp-smash.js, reuniclus-smash.js, sceptile-smash.js, hypno-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
+// incineroar-smash.js, luxray-smash.js, purrloin-smash.js, snorlax-smash.js, eevee-smash.js, snivy-smash.js, meowth-smash.js, machamp-smash.js, reuniclus-smash.js, sceptile-smash.js, hypno-smash.js, genesect-smash.js), and those from Jhony Ryu's (weather-trio-poses.js), beside the sprite they join:
 // the same colours, the same size in every frame, the feet on the same ground, so that the Pokémon neither swells, shrinks nor drops as
 // it goes from one to the other.
 const test = require('node:test');
@@ -44,10 +44,11 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Snorlax, seen from its narrow side in Idle, spreads its arms wide, and leaps as high as the third number.
 // Snivy's vines reach out long, it curls up as it turns over, its tail before it, and leaps as high as the third number.
 // Hypno, hunched and narrow in Idle, throws out its arms and a leg as its heel comes down, and curls up into a ball as it rolls.
+// Genesect folds up to fly, its cannon over it, crouches as low as that to spin, and leaps as high as the third number.
 // Sceptile rolls up into a ball round its thick tail, is a blur as it dodges, and leaps as high as the third number.
 // Machamp, seen from its narrow side in Idle, spreads its four arms wide, rolls up into a ball, and leaps as high as the third number.
 // Primal Groudon's tail and Primal Kyogre's fins lie before their shadow, in PMD's Idle too.
-const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_MEOWTH = [0.6, 1.8, 14], SIZES_MACHAMP = [0.28, 1.8, 14], SIZES_REUNICLUS = [0.45, 2.2, 15], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.55, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14], SIZES_PURRLOIN = [0.48, 1.5, 21], SIZES_EEVEE = [0.5, 1.6, 12], SIZES_SNORLAX = [0.6, 1.95, 19], SIZES_SNIVY = [0.45, 1.65, 23], SIZES_SCEPTILE = [0.48, 1.75, 14], SIZES_HYPNO = [0.45, 2.05, 14]; // prettier-ignore
+const SIZES = [0.7, 1.45], SIZES_GENESECT = [0.6, 1.45, 11], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_MEOWTH = [0.6, 1.8, 14], SIZES_MACHAMP = [0.28, 1.8, 14], SIZES_REUNICLUS = [0.45, 2.2, 15], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.55, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14], SIZES_PURRLOIN = [0.48, 1.5, 21], SIZES_EEVEE = [0.5, 1.6, 12], SIZES_SNORLAX = [0.6, 1.95, 19], SIZES_SNIVY = [0.45, 1.65, 23], SIZES_SCEPTILE = [0.48, 1.75, 14], SIZES_HYPNO = [0.45, 2.05, 14]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
@@ -163,6 +164,9 @@ const LOOKS = [
   ['shiny Reuniclus', '0579', 'baked2/shiny/0579s', SIZES_REUNICLUS],
   ['Hypno', '0097', 'baked2/0097s', SIZES_HYPNO],
   ['shiny Hypno', '0097', 'baked2/shiny/0097s', SIZES_HYPNO],
+  ['Genesect', '0649', 'baked2/0649s', SIZES_GENESECT],
+  ['shiny Genesect', '0649', 'baked2/shiny/0649s', SIZES_GENESECT],
+  ...['Douse', 'Shock', 'Burn', 'Chill'].map((drive, n) => [`Genesect with the ${drive} Drive`, `0649-000${n + 1}`, `baked2/0649-000${n + 1}s`, SIZES_GENESECT]),
   ['Snivy', '0495', 'baked2/0495s', SIZES_SNIVY],
   ['shiny Snivy', '0495', 'baked2/shiny/0495s', SIZES_SNIVY],
   ['Sceptile', '0254', 'baked2/0254s', SIZES_SCEPTILE],

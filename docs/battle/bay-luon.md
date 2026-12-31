@@ -145,7 +145,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 
 | Pokémon | Đang để | Điều cần biết |
 |---|---|---|
-| Genesect | Đi bộ | Chỉ bay ở dạng gập người High-Speed Flight; game chưa có hình đó. Có hình thì cho dạng đó bay |
+| Genesect | Đi bộ | Chỉ bay ở dạng gập người High-Speed Flight. Từ patch 126 game có hình đó: nó gập người bay sát đất khi lao vào, khi đuổi theo đối thủ và trong các chiêu lao tới |
 | Zygarde Complete | Đi bộ | Chưa thấy nguồn chính thức cho bay |
 | Musharna, Elgyem, Beheeyem, Orbeetle, Vanillite, Vanilluxe, Drampa | Đi bộ | Chỉ có hình dáng, và một câu Pokédex tả Beheeyem "trôi trên ruộng lúa mì" |
 | Metagross, Gengar, Jigglypuff, Probopass | Đi bộ; bay qua mặt nước | SV ghi "Fly", nhưng sheet của Metagross và Gengar vẽ bước chân. Có sheet lơ lửng thì xét lại |

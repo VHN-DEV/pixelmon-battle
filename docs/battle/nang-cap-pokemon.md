@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia, Gecqua, Sceptile và Hypno (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia, Gecqua, Sceptile, Hypno và Genesect (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -617,6 +617,7 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 - Buzzwole, Diancie, Golisopod, Guzzlord, Mega Aggron, Pheromosa, Zygarde (OldSoulja): ba hoặc bốn hướng, một hai khung mỗi động tác. Game đã có đủ tám hướng.
 - Các dạng Kyurem, Reshiram, Raikou shiny (PowerCristal), Reshiram và Zekrom (nonamepaperarchive): ít khung hơn bộ game đang có, Reshiram trong game còn có lửa Overdrive. Hàng Transformation (Kyurem hợp thể) cũng không cần, game có cảnh riêng dựng theo phim (`src/offline/js/scene-kyurem.js`).
 - Mega Rayquaza (tệp `d9902ob…`): trong game thân vẽ sống theo anime (patch 84).
+- Genesect shiny (PowerCristal): mỗi động tác một đến ba khung, game đã có đủ bộ PMD cho cả bản shiny; tư thế ra chiêu lấy từ sheet Smash (patch 126).
 - Mewtwo (Scott910), Lucario (TheHunterDrake): hai con này đã có đủ tư thế từ sheet Smash. Tấm Lucario cao khoảng 160 px, thu nhỏ thì nhòe.
 
 **Mega Mewtwo X thay cả thân (Jhony Ryu, 31/12/2026).** Thân cũ dựng từ hình trận của Showdown, chỉ có mặt trước và lưng. Sheet mới có bốn dáng, mỗi dáng năm hướng: đứng, thở, sải chân dang tay, thủ hai nắm đấm. `tools/sprites/mewtwo-x-body.js` dựng từ đó mọi hoạt ảnh trận và 19 tư thế ra chiêu, cho bản thường, shiny và Shadow. Bài học:
@@ -649,6 +650,16 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 **Con rất nhỏ thì hiệu ứng cần cỡ tối thiểu.** Sprigatito và Rowlet có `scale` dưới 0,45, nhân theo `scale` thì lá chỉ còn vài px. `pbFlSize` không xuống dưới 0,5.
 
 **Hình của sheet Floragato không dùng.** Vòng dây leo và cánh hoa của Petal Dance (Petal Blizzard của engine dày và rõ hơn nhiều, Floragato cũng không học Petal Dance), lá quay trên đầu khi choáng (game có hình choáng chung), chân dung, và mọi tư thế.
+
+**Genesect: chiêu ra từ khẩu pháo (patch 126).** `cannon` trong `public/baked2/0649s.json` là miệng pháo trên lưng, có riêng cho từng khung của các tư thế bắn. Các chiêu mượn của engine tìm miệng qua điểm `head`, nên trong những tư thế đó `head` cũng đặt ở miệng pháo; tư thế bắn từ tay (`AimsClaws`, Signal Beam) thì đặt ở móng.
+
+**Techno Blast theo phim, mỗi Drive một màu.** Sheet chỉ vẽ tia xanh lá. Phim "Genesect and the Legend Awakened" cho thấy tia tím hồng lõi sẫm khi không có Drive, kèm các vòng tròn chạy dọc tia. Tia của bốn Drive tô lại từ cùng một hình (`BEAMS` trong `genesect-smash-fx.js`). Lửa của Burn Drive thêm bằng `pbTfPuffs` cho mềm, không vẽ nhọn.
+
+**Bảng `PB_OWN_LOOKS` phải ghi thẳng `PB_OWN_LOOKS['0649']`.** `lets-go-probe.js` tìm loài bằng chữ trong mã, viết bằng vòng lặp thì nó không thấy. Còn `chup-chieu.js` gọi chiêu theo mã (`genesectJJ:Techno Blast`) thì ra bản gốc của engine; muốn chụp hình riêng của loài phải gọi theo tên (`Techno Blast`).
+
+**Magnet Bomb là chiêu mới** (`magnet-bomb.js`, `GIVE` trong `add-engine-moves.js`): thép, vật lý, 60, không bao giờ trượt. Genesect, Magnemite, Magneton, Magnezone và Probopass học được. Quả cầu vẽ xanh dương như của Magnezone trong anime.
+
+**Hàng của sheet Genesect không dùng.** Đứng, đi và chạy (PMD đã có), thanh chọn Drive và chân dung, Final Smash (cùng tia với Techno Blast), bộ đồ Mewtwo, con Genesect đỏ đứng cạnh trong tư thế thắng thứ hai. Rest và Sleep Talk giữ dáng ngủ của PMD.
 
 ## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
 
