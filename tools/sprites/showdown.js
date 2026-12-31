@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readPng } = require('./png');
 const { readGif } = require('./gif');
-const { readMarkers, addToAnimData, editJsonEntry, writeJsonEntry } = require('./sheets');
+const { readMarkers, addToAnimData, writeJsonEntry } = require('./sheets');
 const { PUBLIC, makeAnimations } = require('./posing');
 
 /**
@@ -157,13 +157,6 @@ const SPRITES = {
     mouth: [
       [27, 32],
       [74, 25],
-    ],
-  },
-  'mewtwo-megax': {
-    dex: '0150-0001',
-    mouth: [
-      [24, 23],
-      [54, 25],
     ],
   },
   'meowth-gmax': {
@@ -948,7 +941,6 @@ function side(sprite, shinySprite, spot, count) {
       ground: at(ground),
       looks: { normal: look(frames[i]), ...(shiny ? { shiny: look(shiny.frames[i]) } : {}) },
       marks: Object.fromEntries(Object.entries(marks).map(([key, p]) => [key, at(p)])),
-      isStep: sprite.areSteps,
     };
   };
   return { body, ms, drawn: chosen.map((i) => still(i, false)), turned: chosen.map((i) => still(i, true)) };
@@ -1009,11 +1001,10 @@ function make(folder, id) {
  * Writes a Pokémon's sheets, their AnimData.xml and their table in anims.json out of its front and back sprites (as readSprite gives
  * them; back: null where there is none).
  * @param {string} id  its name, for the log
- * @param {{ dex: string, mouth: number[][], front: object, frontShiny?: object, back?: object, backShiny?: object, only?: string[],
- *   isRanked?: boolean }} look  dex, mouth, isRanked: as in SPRITES; front.areSteps: its frames are the 8 of its walk (posing.js); only: just
- *   these of its animations, the others stay as they are
+ * @param {{ dex: string, mouth: number[][], front: object, frontShiny?: object, back?: object, backShiny?: object,
+ *   isRanked?: boolean }} look  dex, mouth, isRanked: as in SPRITES
  */
-function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, backShiny, only, isRanked }) {
+function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, backShiny, isRanked }) {
   const front = side(sprite, frontShiny, mouth[0]),
     back = backs && side(backs, backShiny, mouth[1], front.drawn.length);
   // front sprites look down to the left, back ones up to the right (rows: down, then on to the right, round to down-left)
@@ -1027,26 +1018,21 @@ function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, b
     size,
     shadow: commonShadow(),
     loop: count > 1 ? { durations: Array(count).fill(ticks) } : null,
-    only,
   });
   // (the engine's shadow: 6 + 3 x shadowSize px to each side)
   const shadowSize = Math.max(0, Math.round((feet.wide * 0.42 - 6) / 3)),
     file = path.join(PUBLIC, 'assets/sprites', dex, 'AnimData.xml');
-  if (!only)
-    fs.writeFileSync(
-      file,
-      `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${Math.min(2, shadowSize)}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
-    );
+  fs.writeFileSync(
+    file,
+    `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${Math.min(2, shadowSize)}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
+  );
   for (const [name, anim] of Object.entries(anims)) addToAnimData(file, name, anim);
-  for (const name of ['adventure/anims.json', ...(isRanked ? ['assets/sprites/anims.json'] : [])]) {
-    const table = path.join(PUBLIC, name);
-    if (only) editJsonEntry(table, dex, (entry) => Object.assign(entry.anims, anims));
-    else writeJsonEntry(table, dex, { shadowSize, anims });
-  }
+  for (const name of ['adventure/anims.json', ...(isRanked ? ['assets/sprites/anims.json'] : [])])
+    writeJsonEntry(path.join(PUBLIC, name), dex, { shadowSize, anims });
   console.log(`${id} ${dex}: ${size} px tall, ${count} frames of ${ticks} ticks, shadow ${shadowSize}${back ? '' : ', no back'}`);
 }
 
-module.exports = { SPRITES, readSprite, coloursOf, shinyOf, commonShadow, writeSheets };
+module.exports = { SPRITES, readSprite, coloursOf, shinyOf, commonShadow };
 if (require.main === module) {
   const [folder, ...ids] = process.argv.slice(2);
   for (const id of ids.length ? ids : Object.keys(SPRITES)) make(folder, id);

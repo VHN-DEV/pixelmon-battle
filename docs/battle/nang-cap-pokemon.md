@@ -605,6 +605,13 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Sheet Tyrantrum (Jhony Ryu) không dùng.** Nó vẽ lại từ chính hình PMD game đang có, không có dáng nào mới.
 
+**Mega Mewtwo X thay cả thân (Jhony Ryu, 31/12/2026).** Thân cũ dựng từ hình trận của Showdown, chỉ có mặt trước và lưng. Sheet mới có bốn dáng, mỗi dáng năm hướng: đứng, thở, sải chân dang tay, thủ hai nắm đấm. `tools/sprites/mewtwo-x-body.js` dựng từ đó mọi hoạt ảnh trận và 19 tư thế ra chiêu, cho bản thường, shiny và Shadow. Bài học:
+- Sheet không có bước đi. Bước đi là chân của dáng sải ghép dưới thân đang đứng; nhìn từ trước hoặc sau lưng thì lật chân để có bước thứ hai.
+- Tư thế ra chiêu dựng bằng chính các hình của thân thì nằm luôn trong bảng của `0150-0001`, không cần dex đuôi `s` và không cần dòng trong `PB_EXTRA_POSES`.
+- Hàng Mega Mewtwo X trên sheet Shadow Mewtwo (XxAlexsmashxX) không còn dùng. Nó vẽ to gấp đôi thân mới, thu về đúng cỡ thì mặt và tay nhoè thành mảng.
+
+**Mega Mewtwo Y trên cùng sheet không dùng.** Hình chính thức trong Pokémon HOME có vòng tròn trên đỉnh đầu. Hình PMD game đang có vẽ vòng đó, sheet thì không, nên thay vào là nó mất vòng.
+
 **Dáng chờ của Counter và Mirror Coat nằm ở patch 124.** Bảng diễn của từng con chỉ bắt đầu khi nó đã trúng đòn; lúc chờ là hàm `vTt` của engine. Sheet mới có dáng thủ thì thêm một dòng vào `PB_WS_OWN`, loài không có sheet thì thêm khung hình PMD vào `PB_WS_STANCES`. Hai chiêu phải chờ giống hệt nhau, cả dáng lẫn ánh sáng: engine chỉ báo "Stance" để đối thủ không đoán được là chiêu nào. Vì thế hai chiêu mang `drawnFlat`: góc 2.5D từng vẽ dấu X cam cho Counter và tấm gương cho Mirror Coat, vừa che dáng vừa lộ chiêu.
 
 **Hypno dùng lại hiệu ứng của nhiều con khác, chỉ thay dáng và hình (patch 125).** Hypnosis của Gengar, Confusion, Telekinesis, Shadow Ball và tấm kính của Gardevoir, Psybeam, Expanding Force và Dazzling Gleam của Delphox, Psycho Cut và Disable của Mewtwo, ba cú đấm nguyên tố của Reuniclus nhận thêm một bảng `look` (dáng, hình, màu). Chép cả hàm sang patch mới thì lần sau sửa luật phải sửa hai chỗ.

@@ -27,6 +27,7 @@ function pngSize(...parts) {
 }
 
 const made = [
+  ['0150-0001', 'Mega Mewtwo X'], // (mewtwo-x-body.js, the poses of its moves with them)
   ...Object.keys(DRAWN).map((dex) => [dex, dex]),
   ...Object.entries({ ...SPRITES, ...FAN_SHEETS, ...VIVID_SHEETS, ...SITE_SHEETS }).map(([name, { dex }]) => [dex, name]),
 ];

@@ -16,7 +16,7 @@ const publicFile = (...parts) => path.join(__dirname, '../../public', ...parts);
 const readJson = (...parts) => JSON.parse(fs.readFileSync(publicFile(...parts), 'utf8'));
 const table = { ...readJson('assets/sprites/anims.json'), ...readJson('adventure/anims.json') };
 const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the sprite's own frames, but for those facing the viewer (ArmsOpen)
-// How many times Idle's pixels a frame may have: Mega Mewtwo X goes down on all fours to gather its power, Y's long tail streams behind it;
+// How many times Idle's pixels a frame may have: Mega Mewtwo Y's long tail streams behind it;
 // Talonflame spreads both wings at the viewer, and in one frame they are the blur of a blow; Pikachu curls up into a ball, and leaps, its
 // feet as high as the third number; Fennekin, turning round, is seen from its narrow front and back, and its tail of steel is not in Idle's colours;
 // Braixen stands with its arms folded and its stick in its tail, and holds the stick out, its tail spread, as it rides on it;
@@ -47,14 +47,11 @@ const SIDE_ROWS = [1, 2, 6, 7]; // drawn from the sheets; the others are the spr
 // Sceptile rolls up into a ball round its thick tail, is a blur as it dodges, and leaps as high as the third number.
 // Machamp, seen from its narrow side in Idle, spreads its four arms wide, rolls up into a ball, and leaps as high as the third number.
 // Primal Groudon's tail and Primal Kyogre's fins lie before their shadow, in PMD's Idle too.
-const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_MEOWTH = [0.6, 1.8, 14], SIZES_MACHAMP = [0.28, 1.8, 14], SIZES_REUNICLUS = [0.45, 2.2, 15], SIZES_X = [0.5, 1.1], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.55, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14], SIZES_PURRLOIN = [0.48, 1.5, 21], SIZES_EEVEE = [0.5, 1.6, 12], SIZES_SNORLAX = [0.6, 1.95, 19], SIZES_SNIVY = [0.45, 1.65, 23], SIZES_SCEPTILE = [0.48, 1.75, 14], SIZES_HYPNO = [0.45, 2.05, 14]; // prettier-ignore
+const SIZES = [0.7, 1.45], SIZES_GROUDON = [0.7, 1.45, 11, -10], SIZES_KYOGRE = [0.7, 1.45, 11, -18], SIZES_MEOWTH = [0.6, 1.8, 14], SIZES_MACHAMP = [0.28, 1.8, 14], SIZES_REUNICLUS = [0.45, 2.2, 15], SIZES_Y = [0.9, 1.5], SIZES_BIRD = [0.45, 2.1], SIZES_PIKACHU = [0.55, 1.45, 14], SIZES_FENNEKIN = [0.45, 1.45], SIZES_BRAIXEN = [0.7, 1.95], SIZES_DECIDUEYE = [0.4, 2.6], SIZES_BLASTOISE = [0.55, 1.45], SIZES_CHANDELURE = [0.3, 1.7, 17, -30], SIZES_BLAZIKEN = [0.45, 1.6], SIZES_DELPHOX = [0.6, 1.9], SIZES_GARCHOMP = [0.65, 1.8], SIZES_GENGAR = [0.65, 1.95, 17], SIZES_MAWILE = [0.65, 1.45], SIZES_ABSOL = [0.65, 1.6], SIZES_CORVIKNIGHT = [0.55, 2.6], SIZES_GARDEVOIR = [0.6, 1.55, 13], SIZES_TYPHLOSION = [0.6, 1.8, 13], SIZES_ZOROARK = [0.5, 1.5, 13], SIZES_ZERAORA = [0.5, 1.5, 13], SIZES_LUCARIO = [0.5, 1.5, 13], SIZES_IRON_VALIANT = [0.5, 1.5, 13], SIZES_TINKATON = [0.55, 1.45, 21, -27], SIZES_SCOLIPEDE = [0.5, 1.7, 30], SIZES_LOPUNNY = [0.3, 1.9, 14], SIZES_MEOWSCARADA = [0.5, 1.6, 14], SIZES_INCINEROAR = [0.5, 1.8, 19], SIZES_LUXRAY = [0.45, 1.6, 14], SIZES_PURRLOIN = [0.48, 1.5, 21], SIZES_EEVEE = [0.5, 1.6, 12], SIZES_SNORLAX = [0.6, 1.95, 19], SIZES_SNIVY = [0.45, 1.65, 23], SIZES_SCEPTILE = [0.48, 1.75, 14], SIZES_HYPNO = [0.45, 2.05, 14]; // prettier-ignore
 const LOOKS = [
   ['Mewtwo', '0150', 'baked2/0150s', SIZES],
   ['shiny Mewtwo', '0150', 'baked2/shiny/0150s', SIZES],
   ['Shadow Mewtwo', '0150-0003', 'baked2/0150-0003s', SIZES],
-  ['Mega Mewtwo X', '0150-0001', 'baked2/0150-0001s', SIZES_X],
-  ['shiny Mega Mewtwo X', '0150-0001', 'baked2/shiny/0150-0001s', SIZES_X],
-  ['Shadow Mega Mewtwo X', '0150-0004', 'baked2/0150-0004s', SIZES_X],
   ['Mega Mewtwo Y', '0150-0002', 'baked2/0150-0002s', SIZES_Y],
   ['shiny Mega Mewtwo Y', '0150-0002', 'baked2/shiny/0150-0002s', SIZES_Y],
   ['Shadow Mega Mewtwo Y', '0150-0008', 'baked2/0150-0008s', SIZES_Y],

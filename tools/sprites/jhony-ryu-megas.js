@@ -275,7 +275,7 @@ function mirrored({ w, h, looks, ground, marks }) {
     w,
     h,
     ground: flip(ground),
-    looks: { normal: turned(looks.normal), shiny: turned(looks.shiny) },
+    looks: Object.fromEntries(Object.entries(looks).map(([look, px]) => [look, turned(px)])),
     marks: Object.fromEntries(Object.entries(marks).map(([key, spot]) => [key, flip(spot)])),
   };
 }
@@ -339,4 +339,5 @@ function make(dex) {
   console.log(`${dex}: ${Object.entries(anims).map(([name, { w, h, durations }]) => `${name} ${durations.length}x${w}x${h}`).join(', ')}`); // prettier-ignore
 }
 
-for (const dex of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(MEGAS)) make(dex);
+module.exports = { mirrored };
+if (require.main === module) for (const dex of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(MEGAS)) make(dex);
