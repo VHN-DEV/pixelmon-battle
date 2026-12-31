@@ -1,6 +1,6 @@
 // Engine patch 96-brawlers: some Pokémon fight with their bodies between their moves, as they do in the anime.
 //
-// Eleven that are known for it, and have no Smash-style sheet, get basic attacks (patch 24-basic-attacks: when they strike and dash in) in
+// Ten that are known for it, and have no Smash-style sheet, get basic attacks (patch 24-basic-attacks: when they strike and dash in) in
 // the poses of their own sprites: their fists, feet, horn, tail or arm blades. In the sprites the blow is the frame its white or yellow arc
 // is drawn in, a little after the one the engine takes for it. When two that have basic attacks meet, they fight hand to hand: bout.js.
 
@@ -11,12 +11,6 @@ const PB_BW_STRIKES = {
     { anim: 'Strike', type: 'fighting', power: 40, hits: [[5, 1, 2.2]] },
     { anim: 'MultiStrike', type: 'fighting', power: 40, hits: [[5, 0.5, 0.6], [9, 0.5, 2.2]] },
     { anim: 'Swing', type: 'normal', power: 30, hits: [[5, 1, 2.6]], push: true },
-  ],
-  '0068': [
-    // Machamp
-    { anim: 'Punch', type: 'fighting', power: 40, hits: [[4, 1, 2.6]] },
-    { anim: 'Kick', type: 'fighting', power: 40, hits: [[4, 1, 3]], push: true },
-    { anim: 'Swing', type: 'normal', power: 40, hits: [[5, 1, 2.6]] },
   ],
   '0106': [
     // Hitmonlee

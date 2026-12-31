@@ -71,6 +71,7 @@ const PB_EXTRA_POSES = {
   '0509': '0509s', // Purrloin: tools/sprites/purrloin-smash.js
   '0052': '0052s', // Meowth: tools/sprites/meowth-smash.js
   '0052-0001': '0052-0001s', // Alolan Meowth
+  '0068': '0068s', // Machamp: tools/sprites/machamp-smash.js
   '0405-0001': '0405-0001s', // Altcolor Luxray
   '0405-0001-f': '0405-0001s',
   '0143': '0143s', // Snorlax: tools/sprites/snorlax-smash.js

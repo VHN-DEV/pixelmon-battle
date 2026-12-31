@@ -102,10 +102,10 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
         const { b, user, foe, alone, run } = await battleOn('stevencave'), rock = alone('rock'), worn = [];
         while (rock.alive) rock.struck(0, 60), worn.push(rock.worn);
         const quenched = async (heat) => { const set = await battleOn('stevencave', 'blastoise', ['Hydro Pump']), thing = set.alone('rock'); thing.heat = heat; thing.warm('water', 30); return thing.worn; };
-        const after = async (key, name) => { const set = await battleOn('stevencave', key, [name]), thing = set.alone('rock'); set.use(name); return thing.worn; };
-        return { worn, pieces: b.pbDebris.pieces.length, byType: [await after('machamp', 'Mach Punch'), await after('pidgeot', 'Air Slash')], hot: await quenched(80), cold: await quenched(0) };`);
+        const after = async (type) => { const set = await battleOn('stevencave'), thing = set.alone('rock'); set.b.hit(set.user, set.foe, { name: 'Strike', type, cat: 'phys', power: 40 }, { frac: 1, kb: 0, kbAng: 0 }); return thing.worn; };
+        return { worn, pieces: b.pbDebris.pieces.length, byType: [await after('fighting'), await after('flying')], hot: await quenched(80), cold: await quenched(0) };`);
       assert.ok(worn.length >= 2 && worn[0] > 0 && worn[0] < 1, String(worn));
-      assert.ok(byType[0] / 40 > (byType[1] / 75) * 2, `Mach Punch over Air Slash, each for its power: ${byType}`);
+      assert.ok(byType[1] > 0 && Math.abs(byType[0] / byType[1] - 4) < 1e-6, `a Fighting blow over a Flying one: ${byType}`);
       assert.ok(hot > 0.5 && cold === 0, `${hot}, ${cold}`);
     });
 

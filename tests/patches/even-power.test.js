@@ -46,6 +46,7 @@ const OWN = [
   ['eevee', 'Hyper Beam', 0.12],
   ...['zoroark', 'meowscarada', 'purrloin'].map((key) => [key, 'Dark Pulse', TOLERANCE]),
   ...['corviknightM', 'absolNM'].map((key) => [key, 'Air Slash', TOLERANCE]),
+  ...['Close Combat', 'Superpower', 'Smack Down'].map((name) => ['machamp', name, TOLERANCE]),
   ['meowth', 'Pay Day', 0.12], // (five coins for the engine's eight)
 ];
 // [a move of several blows, a heavy and a light foe]: every kind of it does the same, near and far, each blow of it; a step more for the

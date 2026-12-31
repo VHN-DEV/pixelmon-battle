@@ -830,4 +830,10 @@ module.exports = [
     prelude: ['prelude.js', 'tricks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('115-meowth-moves', file)),
     edits: require('./115-meowth-moves/edits'),
   },
+  {
+    name: '116-machamp-moves',
+    summary: "Machamp's own looks, in the art and the poses of two Smash-style sheets, of the moves it shares with others: Karate Chop, Cross Chop, Dynamic Punch, the fire, ice and thunder punches, Close Combat, Focus Energy, Superpower and Smack Down; Submission, Low Sweep and Vital Throw, which the engine lacked; its other moves in the sheets' poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'fist-looks.js', 'strength-looks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('116-machamp-moves', file)),
+    edits: require('./116-machamp-moves/edits'),
+  },
 ];

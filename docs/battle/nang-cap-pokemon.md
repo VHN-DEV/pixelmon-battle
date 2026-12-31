@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy và Meowth (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Machamp, Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth và Machamp (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -469,6 +469,22 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Tư thế của sheet biến mất trong trận không có Pokémon của Phiêu lưu.** Bảng tư thế thêm nằm trong `public/adventure/anims.json`, engine chỉ đọc bảng này khi trong trận có loài của `species.json`. `pbWithExtraPoses` (patch 25) giờ tự đọc nó. Test tư thế mới nên có một trận không có loài nào của Phiêu lưu.
 
 **Hàng của sheet Meowth không dùng.** Idle và Walk (PMD đã có), Intro với bóng trắng (trận đấu có cảnh ra sân riêng), Jessie và James ở Win (hai người đứng cạnh trong mọi trận thắng thì lạc chỗ), dáng đu mép sàn (sân đấu không có mép để đu), tranh lớn, các khung vẽ lặp lại và khúc đuôi rời ở bên phải.
+
+**Machamp có hai sheet, cùng một thân.** `machamp-smash.js` cắt cả "Machamp" lẫn "Machamp - New movements" với một tỉ lệ. Ba dáng vẽ lệch cỡ có số riêng (`by`): thủ thế và ăn mừng thu nhỏ 0,8 lần, cuộn tròn phóng 1,3 lần vì trên sheet quả bóng chỉ cao bằng một phần ba thân. Gigantamax Machamp (`0068g`) không có trên sheet, nên giữ nguyên.
+
+**Vệt trắng của cú đánh dính liền với thân.** Nắm đấm phát sáng và vệt gió vẽ chạm vào tay, tách theo màu thì mất cả bàn tay. `air` ghi ô chữ nhật chứa vệt gió của từng khung, `lit` đổi viền sáng quanh tay thành nét viền của thân.
+
+**Đối thủ được nâng phải nằm trên tay.** Chiều cao thân (`bodyH`) đo theo dáng đứng của PMD, thấp hơn đôi tay giơ lên của sheet. `pbMhReach` cho chỗ hai bàn tay; Vital Throw, Seismic Toss và cú chụp rồi ném đều dùng nó. Seismic Toss của engine treo đối thủ dưới chân, nên `pbMhSeismicToss` đặt lại vị trí sau mỗi tick. Con nặng hơn 200 kg thì theo luật của engine: Machamp gồng mà không nhấc nổi.
+
+**Đổi `user.anim` giữa lúc diễn thì bảng diễn nhảy bước.** Bảng đếm lần đổi tư thế của engine. Muốn hai cách diễn khác nhau thì viết hai bảng và chọn từ đầu, đừng giữ tư thế khác đè lên.
+
+**Danh sách theo tên tư thế chỉ bước tiếp khi tư thế đổi.** Bullet Punch phát lại `Punch` tám lần liền, nên phải viết danh sách theo thứ tự, không theo tên.
+
+**Chiêu hay trượt phải trượt đúng cách của engine.** Cross Chop trượt 20%, và No Guard (đặc tính của Machamp) nhận ra lần gieo đó qua đúng con số `b.rng.chance(0.8)`. Hiệu ứng riêng phải gọi y như vậy.
+
+**Ba chiêu mới của Machamp: Submission, Low Sweep, Vital Throw.** Hai chiêu đầu lấy từ cú lăn và cú quét chân trên sheet, Vital Throw từ dáng nhấc rồi ném. Chúng chỉ nằm trong danh sách chọn chiêu, không phải chiêu mặc định.
+
+**Hàng của sheet Machamp không dùng.** Stand và Idle (PMD đã có), Intro với chớp trắng (trận đấu có cảnh ra sân riêng), dáng bám mép sàn, khung đang giữ Lucario, tranh lớn, các phần rời và bản đổi màu, hàng Dash Attack (trùng khung với một đòn khác), cú đá ra sau (hình lật của cú đá nhảy), lửa xanh nhọn của Final Smash (vẽ lại bằng ánh sáng mềm), hình nắm tay màu cam, và thân đỏ (lấy tư thế ở bản xám; Superpower chỉ làm thân ửng đỏ một lúc). Darkest Lariat giữ dáng xoay của PMD, vì sheet không vẽ Machamp quay tròn.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

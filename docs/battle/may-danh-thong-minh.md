@@ -192,13 +192,13 @@ Mỗi lần cân thế trận, máy có nhận ra hay không là theo cấp (`PB
 
 Ngoài chiêu, một số Pokémon đánh bằng tay chân, sừng, đuôi như trong anime. Mẫu là [tập 29](https://www.serebii.net/anime/epiguide/indigo/029.shtml), giải đấu của các Pokémon hệ Giác đấu: Primeape đỡ hết cú đá này tới cú đá khác của Hitmonlee rồi đánh trả, Machop tóm chân Primeape, quay vòng và ném đi.
 
-**Ai đánh được.** Mười một con mới, dùng tư thế trong sprite của chính nó: Primeape, Machamp, Hitmonlee, Hitmonchan, Hitmontop, Heracross, Sceptile, Infernape, Lucario, Greninja, Hawlucha, cùng Mega, con cái và màu khác của chúng. Mỗi con có ba đòn (`PB_BW_STRIKES`). Những con đã có đòn cơ bản từ trước (`24-basic-attacks`: Blaziken, Mewtwo, Pikachu, Garchomp, ...) cũng giao đấu được, cả Incineroar, có đòn theo sheet từ patch 108. Giữa hai chiêu, chúng đấm đá đối thủ bất kỳ như luật đòn cơ bản đã có.
+**Ai đánh được.** Mười con mới, dùng tư thế trong sprite của chính nó: Primeape, Hitmonlee, Hitmonchan, Hitmontop, Heracross, Sceptile, Infernape, Lucario, Greninja, Hawlucha, cùng Mega, con cái và màu khác của chúng. Mỗi con có ba đòn (`PB_BW_STRIKES`). Những con đã có đòn cơ bản từ trước (`24-basic-attacks`: Blaziken, Mewtwo, Pikachu, Garchomp, ...) cũng giao đấu được, cả Incineroar và Machamp, có đòn theo sheet từ patch 108 và 116. Giữa hai chiêu, chúng đấm đá đối thủ bất kỳ như luật đòn cơ bản đã có.
 
 **Giao đấu tay đôi** (`bout.js`). Khi cả hai con đều có đòn cơ bản và cách nhau không quá 150 px, thỉnh thoảng cả hai cùng quyết định giao đấu:
 
 1. Cả hai không ra chiêu mới. Rảnh tay là lao vào nhau.
 2. Thay phiên đánh 3 đến 5 đòn. Bên kia giơ tay đỡ, hoặc cũng đánh ra và hai nắm đấm chạm nhau (35%). Các đòn này không mất máu.
-3. Đòn cuối lọt qua. Hoặc bên kia chụp được (60%, hiện chữ "CAUGHT!"), quay vòng rồi ném đi. Chỉ Primeape, Machamp, Heracross, Lucario, Hawlucha, Incineroar biết chụp, và chỉ chụp được con to không quá 1,5 lần mình. Incineroar không quay vòng mà nhấc bổng đối thủ rồi ngửa người quật ra sau (`throws` trong đòn cơ bản của nó), miễn là sau lưng còn 80 px sân trống.
+3. Đòn cuối lọt qua. Hoặc bên kia chụp được (60%, hiện chữ "CAUGHT!"), quay vòng rồi ném đi. Chỉ Primeape, Machamp, Heracross, Lucario, Hawlucha, Incineroar biết chụp, và chỉ chụp được con to không quá 1,5 lần mình. Incineroar không quay vòng mà nhấc bổng đối thủ rồi ngửa người quật ra sau, Machamp nâng đối thủ qua đầu rồi ném ra sau lưng (`throws` trong đòn cơ bản của nó), miễn là sau lưng còn 80 px sân trống. Close Combat kiểu túm rồi quật cũng bị chụp như mọi đòn khác.
 
 **Gạt cầu và chụp đòn** (`parries.js`). Hai cách trả lời đòn mới, xếp cạnh né, thủ và giằng co trong bảng ở mục 3:
 

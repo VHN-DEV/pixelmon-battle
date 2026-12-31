@@ -61,17 +61,17 @@ function bodyWays(dex, move, { from = '0057', wide = 10, airborne = false, ...am
 test('one that fights with its body stops what is not too much for it', () => {
   const ball = { name: 'Shadow Ball', ball: true, power: 80 },
     blow = { name: 'Close Combat', contact: true, power: 120 };
-  assert.deepEqual(bodyWays('0068', ball), ['swat']);
-  assert.deepEqual(bodyWays('0068', { ...ball, power: 130 }), [], 'a ball that is too strong');
-  assert.deepEqual(bodyWays('0068', { ...ball, beam: true }), [], 'a beam');
-  assert.deepEqual(bodyWays('0068', ball, { ready: 90 }), [], 'it has just guarded');
-  assert.deepEqual(bodyWays('0068', blow), ['catch']);
+  assert.deepEqual(bodyWays('0214', ball), ['swat']);
+  assert.deepEqual(bodyWays('0214', { ...ball, power: 130 }), [], 'a ball that is too strong');
+  assert.deepEqual(bodyWays('0214', { ...ball, beam: true }), [], 'a beam');
+  assert.deepEqual(bodyWays('0214', ball, { ready: 90 }), [], 'it has just guarded');
+  assert.deepEqual(bodyWays('0214', blow), ['catch']);
   assert.deepEqual(bodyWays('0107', blow), [], 'one that does not grapple');
-  assert.deepEqual(bodyWays('0068', { ...blow, name: 'Fly' }), [], 'one that comes from above');
-  assert.deepEqual(bodyWays('0068', blow, { ghost: true }), [], 'a ghost');
-  assert.deepEqual(bodyWays('0068', blow, { wide: 20 }), [], 'one much wider than itself');
-  assert.deepEqual(bodyWays('0068', blow, { airborne: true }), [], 'it is in the air itself');
-  assert.deepEqual(bodyWays('0068', { ...blow, name: 'Vine Whip' }, { gap: 150 }), [], 'vines from afar');
+  assert.deepEqual(bodyWays('0214', { ...blow, name: 'Fly' }), [], 'one that comes from above');
+  assert.deepEqual(bodyWays('0214', blow, { ghost: true }), [], 'a ghost');
+  assert.deepEqual(bodyWays('0214', blow, { wide: 20 }), [], 'one much wider than itself');
+  assert.deepEqual(bodyWays('0214', blow, { airborne: true }), [], 'it is in the air itself');
+  assert.deepEqual(bodyWays('0214', { ...blow, name: 'Vine Whip' }, { gap: 150 }), [], 'vines from afar');
 });
 
 test('a ball that comes sooner than reckoned is swatted all the same, wherever its user is', () => {

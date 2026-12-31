@@ -29,6 +29,7 @@ import {
   cone,
   sound,
   shots,
+  flatIfOwn,
 } from '/view3d/moves/arch.js';
 // Palettes of ARCH_MOVES. Blue: Sacred Sword, Force Palm, Aura Sphere.
 const BLUE_COLORS = [
@@ -1618,4 +1619,8 @@ const ARCH_MOVES = {
     famGMoves,
     rendMoves,
   );
+// Those whose own look (engine patches 54 and later) shows what no def here does, Machamp's crescent, cross and comet first of all: in the
+// 2.5D view it stays as the 2D view draws it.
+for (const name of ['Close Combat', 'Cross Chop', 'Dynamic Punch', 'Focus Energy', 'Karate Chop', 'Smack Down', 'Superpower'])
+  MOVES3D_V2[name] = flatIfOwn(MOVES3D_V2[name]);
 export { MOVES3D, MOVES3D_V2 };
