@@ -23,7 +23,7 @@ test('every ability on a card is told, and does something in battle', () => {
     ...Object.keys(literal(read('src/offline/js/weather.js'), 'export const WEATHER_ABILITY_TEXT = ', '};')),
     // (the game's own mechanics)
     ...['Multitype', 'RKS System', 'Commander', 'Color Change', 'Gulp Missile', 'Flower Gift', 'Shields Down', 'Hunger Switch'],
-    ...['Wimp Out', 'Ice Face', 'Dancer', 'Power Construct', 'Tera Shift', 'Zero to Hero', 'Zen Mode'],
+    ...['Wimp Out', 'Ice Face', 'Dancer', 'Power Construct', 'Tera Shift', 'Embody Aspect', 'Zero to Hero', 'Zen Mode'],
   ]);
   const told = {
     ...literal(read('src/shared/abilities.js'), 'ABILITIES = ', '},'),

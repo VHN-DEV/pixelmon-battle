@@ -62,15 +62,17 @@ test("a skin goes into the battle as it is and turns into its own Mega, else its
       evolve('mewtwo', 'mewtwoshadow', 'Mega Mewtwo Y'),
       evolve('mewtwo', 'mewtwoarmored', 'Mega Mewtwo X'),
     ]);
-    const [charizard, pikachu] = await Promise.all([
+    const [charizard, pikachu, magearna] = await Promise.all([
       evolve('charizard', 'charizardaltcolor', 'Mega Charizard Y'),
       evolve('pikachu', 'pikachuhoenncap', 'G-Max Pikachu'),
+      evolve('magearna', 'magearnaoriginal'),
     ]);
     assert.deepStrictEqual(shadowX, ['0150-0003', '0150-0004']);
     assert.deepStrictEqual(shadowY, ['0150-0003', '0150-0008']);
     assert.deepStrictEqual(armored, ['0150-0006', '0150-0001'], 'no Mega Evolution of its own: the plain one');
     assert.deepStrictEqual(charizard, ['0006-0004', '0006y'], 'a Mega Evolution the engine runs');
     assert.deepStrictEqual(pikachu, ['0025-0009', '0025-0001']);
+    assert.deepStrictEqual(magearna, ['0801-0001', '0801-0003'], 'a Mega Evolution the engine runs, in the colours of the skin');
   } finally {
     await chrome.close();
     server.stop();

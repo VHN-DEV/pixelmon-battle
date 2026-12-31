@@ -412,7 +412,8 @@ function drawShell(ctx, at, r, { grown, color, apart }, colors, frame) {
 }
 export function terapagosScene(b, f, change, into, typeColors) {
   const stellar = /STELLAR/.test(into.name), all = Object.values(typeColors).map(rgbOf), reach = stellar ? 1.35 : 1.1;
-  const colors = stellar ? all : [[110, 226, 255], [120, 160, 255], [255, 150, 220], [150, 255, 226], [255, 240, 160]];
+  const mask = /^OGERPON/.test(into.name) && rgbOf(typeColors[into.types[0]]);   // (the colour of the type its mask gives it)
+  const colors = stellar ? all : mask ? [0, 0.25, 0.5, 0.75, 0.12].map(white => mask.map(v => v + (255 - v) * white)) : [[110, 226, 255], [120, 160, 255], [255, 150, 220], [150, 255, 226], [255, 240, 160]];
   return changeInLight(b, f, change, {
     ticks: { come: 28, light: 10, turn: 18, fade: 26 }, waits: true, dark: 0.6, peak: 1, ends: ['RearUp', 'Charge', 'Idle'],
     base: [236, 254, 255], flow: [...colors.slice(0, 6), WHITE], halo: [130, 236, 255],

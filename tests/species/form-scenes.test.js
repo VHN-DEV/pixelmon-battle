@@ -28,6 +28,7 @@ const SCENES = [
   ['scenes-legends.js', 'keldeoScene', 'KELDEO', 'KELDEO (RESOLUTE)', [70, 110]],
   ['scenes-legends.js', 'palafinScene', 'PALAFIN', 'PALAFIN (HERO)', [60, 100]],
   ['scenes-legends.js', 'terapagosScene', 'TERAPAGOS (TERASTAL)', 'TERAPAGOS (STELLAR)', [60, 100]],
+  ['scenes-legends.js', 'terapagosScene', 'OGERPON (WELLSPRING)', 'OGERPON (WELLSPRING TERA)', [60, 100]],
 ];
 // the short ones, by the new form's label: no longer than the lights they took the place of, more or less
 const SHORT = [

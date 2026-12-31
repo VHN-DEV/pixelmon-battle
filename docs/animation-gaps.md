@@ -97,7 +97,7 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 | Mega | Beedrill, Salamence |
 | Mega, thêm ngày 31/12/2026 | Victreebel (0071-0001), Starmie (0121-0001), Pinsir (0127-0001), Meganium (0154-0001), Feraligatr (0160-0001), Heracross (0214-0001), Garchomp (0445-0001), Lucario Z (0448-0002), Heatran (0485-0001), Emboar (0500-0001), Audino (0531-0001), Scolipede (0545-0001), Chandelure (0609-0001), Golurk (0623-0001), Chesnaught (0652-0001), Pyroar (0668-0001), Meowstic (0678-0001), Malamar (0687-0001), Scovillain (0952-0001), Glimmora (0970-0001), Baxcalibur (0998-0001) |
 | Dạng khác | Necrozma Dusk Mane và Dawn Wings, Calyrex Ice Rider, 8 Pikachu đội mũ |
-| Dạng khác, thêm ngày 31/12/2026 | Darmanitan Galar Zen (0555-0003), Calyrex Shadow Rider (0898-0002), Oinkologne cái (0916-f), Squawkabilly xanh dương, vàng, trắng (0931-0001, -0002, -0003), Gimmighoul rương (0999), Terapagos Stellar (1024-0002), Stunfisk Galar (0618-0001) |
+| Dạng khác, thêm ngày 31/12/2026 | Darmanitan Galar Zen (0555-0003), Calyrex Shadow Rider (0898-0002), Oinkologne cái (0916-f), Squawkabilly xanh dương, vàng, trắng (0931-0001, -0002, -0003), Gimmighoul rương (0999), Terapagos Stellar (1024-0002), Stunfisk Galar (0618-0001), Ogerpon Tera: Teal, Wellspring, Hearthflame, Cornerstone (1017-0008 đến 1017-0011), Mega của Magearna màu gốc (0801-0003) |
 | Skin, thêm ngày 31/12/2026 | Pikachu Rock Star, Belle, Pop Star, PhD (0025-0002 đến 0025-0005), Furfrou Heart, Star, Diamond, Debutante, Matron, Dandy, La Reine, Pharaoh (0676-0001 đến 0676-0007, 0676-0009), Zarude Dada (0893-0001), Dudunsparce ba khúc (0982-0001) |
 | Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Copperajah, Duraludon |
 
@@ -108,8 +108,10 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 - **Terapagos Stellar:** hình động của Showdown thu nhỏ thì vỡ nét, nên dùng ảnh đứng yên; nó lơ lửng nên không bị đứng im.
 - **Gourgeist Small, Large, Super (0711-0001, -0002, -0003):** dùng luôn hình tám hướng của Gourgeist, chỉ khác kích thước (`PB_RESIZED` trong `engine/patches/42-new-forms/prelude.js`), nên không phải hình tạm.
 - **Cramorant ngậm cá, ngậm Pikachu:** không dựng hình tạm, vì con mồi đã được vẽ vào mỏ trên hình tám hướng thật của nó (`src/offline/js/gulp-missile.js`).
-- **Chưa làm:** Sinistea, Polteageist Antique và Poltchageist, Sinistcha đồ thật: chỉ khác một dấu nhỏ dưới đáy, trong trận không thấy được.
-- **Mega Meowstic:** Showdown vẽ con đực và con cái riêng, nhưng gần như giống hệt; game dùng hình con đực cho cả hai.
+- **Mega Tatsugiri Stretchy và Droopy (0978-0004, 0978-0005):** không phải hình tạm, là hình tám hướng của Mega Curly tô lại màu (`tools/sprites/tatsugiri-megas.js`).
+- **Sinistea, Polteageist Antique và Poltchageist, Sinistcha đồ thật:** có trong mục trang phục, dùng luôn hình của con thường, vì chỉ khác một dấu nhỏ dưới đáy, trong trận không thấy được.
+- **Mega Meowstic:** Showdown có tệp riêng cho con đực và con cái, nhưng hai hình giống nhau từng điểm ảnh; game dùng một hình cho cả hai.
+- **Mega Magearna (0801ms, hình của web):** đang mang màu shiny (bạc toàn thân); màu thường trong Pokémon HOME là vàng, đỏ với bánh răng sẫm. Chưa sửa.
 - **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
 - **Flamigo:** hình chỉ vẽ nó đứng một chân, nên tạm cho nó đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`).
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.

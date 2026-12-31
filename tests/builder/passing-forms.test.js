@@ -72,6 +72,7 @@ const BATTLE_FORMS = {
   zacian: ['zaciancrownedsword'],
   zamazenta: ['zamazentacrownedshield'],
   terapagos: ['terapagosterastal', 'terapagosstellar'],
+  ogerpon: ['ogerpontealtera', 'ogerponwellspringtera', 'ogerponhearthflametera', 'ogerponcornerstonetera'],
   meloetta: ['meloettapirouette'],
   darmanitan: ['darmanitanzen'],
   'darmanitan (galar)': ['darmanitangalarzen'],

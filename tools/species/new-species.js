@@ -118,11 +118,17 @@ const FORMS = {
   },
   'darmanitan-galarzen': { base: 'darmanitangalar', key: 'darmanitangalarzen', form: 'Galar Zen' },
   'terapagos-stellar': { base: 'terapagos', form: 'Stellar' },
+  // (Terastallized, with each of its masks; main.js SIGS.ogerpon)
+  'ogerpon-tealtera': { base: 'ogerpon', form: 'Teal Tera' },
+  'ogerpon-wellspringtera': { base: 'ogerponwellspring', form: 'Wellspring Tera', key: 'ogerponwellspringtera' },
+  'ogerpon-hearthflametera': { base: 'ogerponhearthflame', form: 'Hearthflame Tera', key: 'ogerponhearthflametera' },
+  'ogerpon-cornerstonetera': { base: 'ogerponcornerstone', form: 'Cornerstone Tera', key: 'ogerponcornerstonetera' },
   'oinkologne-f': { base: 'oinkologne', form: 'Female' },
   'squawkabilly-yellow': { base: 'squawkabilly', form: 'Yellow', ability: 'Sheer Force' },
   'squawkabilly-white': { base: 'squawkabilly', form: 'White', ability: 'Sheer Force' },
 };
-/** The same Pokémon looking different (Pikachu's caps, Furfrou's trims): base, its key; skin, the look's name. */
+/** The same Pokémon looking different (Pikachu's caps, Furfrou's trims): base, its key; skin, the look's name; dex: the sprite id of one
+ *  whose sheets are its base's in other colours; isAlike: nothing but a mark under its foot is different, it is drawn as its base. */
 const SKINS = {
   ...Object.fromEntries(
     ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
@@ -143,7 +149,16 @@ const SKINS = {
   'squawkabilly-blue': { base: 'squawkabilly', skin: 'Blue' },
   'zarude-dada': { base: 'zarude', skin: 'Dada' },
   'dudunsparce-threesegment': { base: 'dudunsparce', skin: 'Three-Segment', stands: 2.7 }, // (4.5 m long: its head as large as the other's)
+  // (a Mega wears the look its Pokémon wore, by the name of their skins: main.js inSkin; tools/sprites/tatsugiri-megas.js draws these)
+  'tatsugiri-stretchymega': { base: 'tatsugirimega', skin: 'Stretchy', dex: '0978-0004' },
+  'tatsugiri-droopymega': { base: 'tatsugirimega', skin: 'Droopy', dex: '0978-0005' },
+  'sinistea-antique': { base: 'sinistea', skin: 'Antique', isAlike: true },
+  'polteageist-antique': { base: 'polteageist', skin: 'Antique', isAlike: true },
+  'poltchageist-artisan': { base: 'poltchageist', skin: 'Artisan', isAlike: true },
+  'sinistcha-masterpiece': { base: 'sinistcha', skin: 'Masterpiece', isAlike: true },
 };
+/** A skin's own look of the Mega the engine gives its Pokémon: the skin's key, by Showdown's name of that Mega. */
+const MEGA_LOOKS = { 'magearna-originalmega': 'magearnaoriginal' };
 /** Alola's Totem Pokémon: their species, larger (Showdown's height of each). Their sheets are its own: engine patch 42-new-forms. */
 const TOTEMS = [
   'raticatealola',
@@ -270,6 +285,12 @@ function main(folder, ids) {
       shiny.dex[dex] = { how: 'sprite + portrait', from: 'play.pokemonshowdown.com', faces: faces(dex, true) };
     return { dex, faces: faces(dex), idleH: h, idleVis: tall, icon: { file: `assets/sprites/${dex}/Idle-Anim.png`, w, h } };
   };
+  /** What a base's sheets in other colours give an entry: the base's size. */
+  const recoloured = (dex, parent) => {
+    heights.push([dex, `[${sizes[parent.dex].join(', ')}],`]);
+    shiny.dex[dex] = { how: 'sprite + portrait', from: parent.dex, faces: faces(dex, true) };
+    return { dex, faces: faces(dex), icon: { ...parent.icon, file: `assets/sprites/${dex}/Idle-Anim.png` } };
+  };
   /** A species' entry without what belongs to the Adventure or to its own forms. */
   const baseOf = (key) => {
     const { evolvesTo, evolveLevel, evolveItem, evolveHow, catchRate, legend, credit, gmax, bond, altMega, ...base } =
@@ -313,9 +334,14 @@ function main(folder, ids) {
     });
     startsWith[key] = first;
   }
-  for (const [id, { base, skin, over, stands }] of wanted(SKINS)) {
-    const parent = baseOf(base);
-    add({ ...parent, key: base + slug(skin), ...drawn(id, over, stands), skinOf: base, skin });
+  for (const [id, { base, skin, over, stands, dex, isAlike }] of wanted(SKINS)) {
+    const parent = baseOf(base),
+      look = isAlike ? {} : dex ? recoloured(dex, parent) : drawn(id, over, stands);
+    add({ ...parent, key: base + slug(skin), ...look, skinOf: base, skin });
+  }
+  for (const [id, skin] of wanted(MEGA_LOOKS)) {
+    const { dex, faces: megaFaces, idleH, idleVis } = drawn(id);
+    Object.assign(species[skin], { megaDex: dex, megaFaces, megaIdleH: idleH, megaIdleVis: idleVis });
   }
   for (const base of TOTEMS.filter((key) => !ids.length || ids.includes(key))) {
     const parent = baseOf(base),

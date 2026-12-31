@@ -619,6 +619,41 @@ const SPRITES = {
       [65, 45],
     ],
   },
+  'ogerpon-tealtera': {
+    dex: '1017-0008',
+    mouth: [
+      [43, 37],
+      [62, 28],
+    ],
+  },
+  'ogerpon-wellspringtera': {
+    dex: '1017-0009',
+    mouth: [
+      [41, 38],
+      [64, 28],
+    ],
+  },
+  'ogerpon-hearthflametera': {
+    dex: '1017-0010',
+    mouth: [
+      [41, 42],
+      [64, 28],
+    ],
+  },
+  'ogerpon-cornerstonetera': {
+    dex: '1017-0011',
+    mouth: [
+      [41, 43],
+      [64, 28],
+    ],
+  },
+  'magearna-originalmega': {
+    dex: '0801-0003',
+    mouth: [
+      [66, 42],
+      [63, 44],
+    ],
+  },
   'terapagos-stellar': {
     dex: '1024-0002',
     mouth: [

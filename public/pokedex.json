@@ -1277,5 +1277,9 @@
 "gourgeistsmall":{"height":0.7,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]},
 "gourgeistlarge":{"height":1.1,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]},
 "gourgeistsuper":{"height":1.7,"male":0.5,"eggs":["Amorphous"],"line":[["Pumpkaboo"],["Gourgeist"]]},
-"stunfiskgalar":{"height":0.7,"male":0.5,"eggs":["Water 1","Amorphous"],"line":[["Stunfisk"]]}
+"stunfiskgalar":{"height":0.7,"male":0.5,"eggs":["Water 1","Amorphous"],"line":[["Stunfisk"]]},
+"ogerpontealtera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
+"ogerponwellspringtera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
+"ogerponhearthflametera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]},
+"ogerponcornerstonetera":{"height":1.2,"male":0,"eggs":["Undiscovered"],"line":[["Ogerpon"]]}
 }

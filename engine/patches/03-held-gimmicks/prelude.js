@@ -188,14 +188,21 @@ function pbSeat(seat, list, battle, fighterIndex) {
 }
 
 /**
- * Gives a skin (adventure/species.json: a look of a Pokémon, skinOf) what its Pokémon turns into: its Megas and its Gigantamax.
+ * Gives a skin (adventure/species.json: a look of a Pokémon, skinOf) what its Pokémon turns into: its Megas and its Gigantamax. What
+ * its entry has of its own stays; sheets of its own for the Mega (Magearna in its Original Color, megaDex) make it a Mega of its own.
  * @param {string} key  the skin's
  * @param {object} skin  its entry; gets the fields
  * @param {Record<string, object>} pokemon  the engine's roster, by key
  * @param {Record<string, string>} giants  Pokémon → the key of its Gigantamax; gets the skin
+ * @param {Record<string, object>} specs  what the engine fights with, by key; gets that Mega
  */
-function pbSkinStones(key, skin, pokemon, giants) {
-  for (const [field, value] of Object.entries(pokemon[skin.skinOf] || {})) if (/^(mega|altMega|bond)/.test(field)) skin[field] = value;
+function pbSkinStones(key, skin, pokemon, giants, specs) {
+  const mega = pokemon[skin.skinOf]?.mega;
+  if (mega && specs[mega] && skin.megaDex && skin.megaDex !== pokemon[skin.skinOf].megaDex) {
+    skin.mega = `${key}Mega`;
+    specs[skin.mega] = { ...specs[mega], dex: skin.megaDex };
+  }
+  for (const [field, value] of Object.entries(pokemon[skin.skinOf] || {})) if (/^(mega|altMega|bond)/.test(field)) skin[field] ??= value;
   if (giants[skin.skinOf]) giants[key] = giants[skin.skinOf];
 }
 

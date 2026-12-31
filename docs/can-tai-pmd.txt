@@ -52,10 +52,52 @@ Bergmite, Klefki, Komala, Torracat cũng có link (Medyne) nhưng mỗi trang ch
 Còn thiếu sau khi tìm lại (30/12/2026): Determined của Quilladin; Determined và Pain của Arrokuda. SpriteCollab cũng chưa có. Trận đấu dùng mặt thường thay.
 
 
-4. TÌM MÀ KHÔNG THẤY TẤM PMD NÀO
+4. TÌM MÀ KHÔNG THẤY TẤM PMD NÀO (xem cả mục 5, tìm lại ngày 31/12/2026)
 
 Cả 14 loài mới: Oranguru, Zarude, Squawkabilly, Maschiff, Mabosstiff, Shroodle, Brambleghast, Toedscruel, Klawf, Rabsca, Flamigo, Okidogi,
 Iron Boulder, Iron Crown. Và: Simisear, Blitzle, Tirtouga, Shelmet, Trumbeak, Gumshoos, Shiinotic, Mr. Rime, Wo-Chien, Chien-Pao, Ting-Lu,
 Aromatisse, Toucannon, Copperajah, Dolliv, Grafaiai, Toedscool, Iron Treads; Mega Beedrill, Salamence, Chimecho, Scrafty; Necrozma Dusk Mane
 (chỉ có một ảnh đứng yên) và Dawn Wings; Calyrex Ice Rider; các dạng Gigantamax khác; Pikachu đội mũ.
 Chưa tìm hết DeviantArt: trang ngừng trả kết quả tìm kiếm sau khoảng 1.000 mục.
+
+5. TÌM LẠI NGÀY 31/12/2026: NGUỒN CÒN PHẢI XIN PHÉP
+   DeviantArt không cho máy đọc trang, nên điều kiện dùng dưới đây phần lớn lấy từ kết quả tìm kiếm: hãy mở trang xem lại trước khi nhắn.
+   Tấm overworld có 4 hướng, mỗi hướng 4 khung, không có đánh. Người dùng thấy nhiều con quá chibi (31/12/2026): không thay hàng loạt,
+   chỉ chọn từng con còn giữ đúng dáng.
+
+a) Hình trận trước và lưng (không chibi), đẹp hơn hình tạm đang dùng
+Mega của Legends Z-A - toxicoke [không ghi]
+  https://www.deviantart.com/toxicoke/art/Legends-ZA-Main-Sprites-1339197037
+Mega - KingOfThe-X-Roads [không ghi]
+  https://www.deviantart.com/kingofthe-x-roads/art/Mega-Pokemon-Sprites-25-50-880074756
+Hình của Pokémon Quetzal (Tenma), nằm trong bản HnS-Legends của HUY MAI [không ghi]
+  https://github.com/HuyMai0509/HnS-Legends
+
+b) Tấm overworld 4 hướng
+Gigantamax - lasse00 [không ghi]; bản shiny ở link thứ hai
+  https://www.deviantart.com/lasse00/art/Hgss-Gmax-Pokemon-Overworld-Sprites-912208991
+  https://www.deviantart.com/lasse00/art/hgss-gmax-pokemon-overworld-sprites-Shiny-912209192
+Mega - Larryturbo [không ghi]; bản shiny ở link thứ hai
+  https://www.deviantart.com/larryturbo/art/Mega-Evolution-Pokemon-Overworld-Sprites-809876921
+  https://www.deviantart.com/larryturbo/art/Shiny-Mega-Evolution-Pokemon-Overworld-Sprites-809877118
+Browt, Pombon (thế hệ 10) - TobalCR [trang khác của tác giả ghi: không kiếm tiền, phải ghi công; hai trang này chưa thấy ghi]
+  https://www.deviantart.com/tobalcr/art/BROWT-POKEMON-OVERWORLD-SPRITE-1303877519
+  https://www.deviantart.com/tobalcr/art/POMBO-POKEMON-OVERWORLD-SPRITE-1303893901
+
+c) Bộ gom sẵn, cho dùng nếu ghi công từng hoạ sĩ
+Gen 9 Resource Pack (Caruban): gần đủ mọi con đang dùng hình tạm, cả shiny
+  https://eeveeexpo.com/resources/1101/
+Bộ của Willøw: Mega, 19 dạng Gigantamax đang dùng hình tạm, Browt, Pombon, Gecqua
+  https://eeveeexpo.com/resources/1475/
+
+d) Zygarde Core và Cell (game chưa có, trong anime là Squishy; SpriteCollab chỉ có ảnh chân dung 0718-0003, 0718-0004)
+Core, Cell, 10 %, Complete - conyjams [dùng tự do nếu ghi công]
+  https://www.deviantart.com/conyjams/art/Zygarde-Sprite-583923019
+Core - LucasSchmPhotography [phải hỏi trước]
+  https://www.deviantart.com/lucasschmphotography/art/Zygarde-Core-Sprite-582441982
+
+e) Đang chờ duyệt trên SpriteCollab (đúng kiểu PMD, tám hướng), hỏi trên Discord của PMDCollab: Brambleghast (0947), Mega Mewtwo X (0150-0001),
+Furfrou Heart (0676-0001)
+  https://sprites.pmdcollab.org
+
+Không thấy tấm 4 hướng nào: Mega Meganium, Emboar, Scolipede, Chandelure, Golurk, Chesnaught, Pyroar, Meowstic, Scovillain, Glimmora, Baxcalibur.

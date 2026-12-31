@@ -10,9 +10,9 @@
 const DONDOZO_DEX = '0977';
 const TATSUGIRI_DEX = /^0978/;
 
-/** Stat stages Commander gives Dondozo, and the one more each Tatsugiri form adds (by dex; Curly, the plain one, and its Mega: Attack). */
+/** Stat stages Commander gives Dondozo, and the one more each Tatsugiri form adds (by dex, its Mega's too; Curly, the plain one: Attack). */
 const COMMAND_STAGES = 2;
-const FORM_STAT = { '0978-0001': 'spe', '0978-0002': 'def' };
+const FORM_STAT = { '0978-0001': 'spe', '0978-0004': 'spe', '0978-0002': 'def', '0978-0005': 'def' };
 const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const STAT_NAME = { atk: 'ATTACK', def: 'DEFENSE', spe: 'SPEED' };
 const IN_MOUTH_SCALE = 1.6;   // (Tatsugiri is 0.3 m tall: drawn a little larger in Dondozo's mouth, to be seen)

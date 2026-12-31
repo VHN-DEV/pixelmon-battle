@@ -3,7 +3,7 @@ import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_R
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/offline/js/weather.js';
 import { installDayNight, timeSetterOf } from '/offline/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
-import { TERA_DESC, installTera } from '/offline/js/tera.js';
+import { OGERPON_TERA_DESC, TERA_DESC, installTera, ogerponTeraSpec } from '/offline/js/tera.js';
 import { COLOR_CHANGE_DESC, installColorChange } from '/offline/js/color-change.js';
 import { CORE_KEYS, SHIELDS_DOWN_DESC, installShieldsDown, meteorSpec } from '/offline/js/shields-down.js';
 import { floats, installHover } from '/offline/js/hover.js';
@@ -62,6 +62,7 @@ addGmaxForms(INFO);
  * forms or skins to pick.
  */
 const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozmaultra', 'zygardecomplete', 'zygardecompleteskytemple', 'aegislashblade', 'palafinhero', 'zaciancrownedsword', 'zamazentacrownedshield', 'terapagosterastal', 'terapagosstellar',
+  'ogerpontealtera', 'ogerponwellspringtera', 'ogerponhearthflametera', 'ogerponcornerstonetera',
   'meloettapirouette', 'darmanitanzen', 'darmanitangalarzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
 const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
@@ -70,8 +71,8 @@ for (const p of Object.values(ADV || {})) if (p.altMegaOf) {
   const told = ['dex', 'types', 'stats', 'ability', 'abilityDesc', 'weight', 'faces', 'idleH', 'idleVis'].map(field => [`altMega${field[0].toUpperCase()}${field.slice(1)}`, p[field]]);
   Object.assign(INFO[p.altMegaOf], { altMega: p.key, altMegaLabel: p.name.match(/\((.+)\)/)[1], ...Object.fromEntries(told) });
 }
-// a skin turns into what its Pokémon turns into (the engine's side: patch 03, pbSkinStones)
-for (const [k, skins] of Object.entries(SKINS)) for (const s of skins) for (const [field, value] of Object.entries(INFO[k])) if (/^(mega|altMega|gmax|bond)/.test(field)) INFO[s][field] = value;
+// a skin turns into what its Pokémon turns into, in its own look where it has one (the engine's side: patch 03, pbSkinStones)
+for (const [k, skins] of Object.entries(SKINS)) for (const s of skins) for (const [field, value] of Object.entries(INFO[k])) if (/^(mega|altMega|gmax|bond)/.test(field)) INFO[s][field] ??= value;
 const own = ks => ks.map(k => (INFO[k]?.adv ? ['ownmoves'] : []));
 // shiny: the dexes /shiny.json has sheets for (the site's, and the demo's copy adds the pmd-sprites ones)
 const SHINY = new Set(Object.entries(SHJ?.dex || {}).filter(([, v]) => v.how !== 'none').map(([d]) => d)), hasShiny = k => SHINY.has(INFO[k]?.dex);   // (an adventure species fights with the moves picked, as in the adventure)
@@ -186,7 +187,9 @@ const FORMS = [['deoxys', 'deoxysattack', 'deoxysdefense', 'deoxysspeed'], ['rot
   ['meloetta', 'meloettapirouette'], ['darmanitan', 'darmanitanzen'], ['darmanitangalar', 'darmanitangalarzen'], ['castform', 'castformsunny', 'castformrainy', 'castformsnowy'],
   ['oricorio', 'oricoriopompom', 'oricoriopau', 'oricoriosensu'], ['shaymin', 'shayminsky'], ['landorus', 'landorustherian'], ['enamorus', 'enamorustherian'], ['tornadus', 'tornadustherian'], ['thundurus', 'thundurustherian'],
   ['dialga', 'dialgaorigin'], ['palkia', 'palkiaorigin'], ['giratina', 'giratinaorigin'], ['hoopa', 'hoopaunbound'], ['palafin', 'palafinhero'], ['eiscue', 'eiscuenoice'], ['zygarde10', 'zygarde', 'zygardecomplete'],
-  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal', 'terapagosstellar'], ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
+  ['kyurem', 'kyuremblack', 'kyuremwhite'], ['necrozmaduskmane', 'necrozmaultra'], ['necrozmadawnwings', 'necrozmaultra'], ['necrozma', 'necrozmaultra'], ['terapagos', 'terapagosterastal', 'terapagosstellar'], ['ogerpon', 'ogerpontealtera'], ['ogerponwellspring', 'ogerponwellspringtera'], ['ogerponwellspringmask', 'ogerponwellspringtera'],
+  ['ogerponhearthflame', 'ogerponhearthflametera'], ['ogerponhearthflamemask', 'ogerponhearthflametera'], ['ogerponcornerstone', 'ogerponcornerstonetera'], ['ogerponcornerstonemask', 'ogerponcornerstonetera'],
+  ['morpeko', 'morpekohangry'], ['cherrim', 'cherrimsunshine'],
   ['genesect', 'genesectdouse', 'genesectshock', 'genesectburn', 'genesectchill'], ['keldeo', 'keldeoresolute'],
   ['zacian', 'zaciancrownedsword'], ['zamazenta', 'zamazentacrownedshield'], ['eternatus', 'eternatuseternamax'], ['xerneas', 'xerneasneutral']];   // (Aegislash: the engine's own Stance Change, SIGS)
 const FORM_BASE = { meloetta: 'Aria', aegislash: 'Shield', darmanitan: 'Standard', oricorio: 'Baile', shaymin: 'Land', landorus: 'Incarnate', enamorus: 'Incarnate', tornadus: 'Incarnate', thundurus: 'Incarnate',
@@ -285,6 +288,7 @@ const SIGS = {
   eiscue: { name: 'Ice Face', auto: true, when: 'đỡ đòn vật lý đầu', pick: iceFace, scene: eiscueScene, cols: ['#c8f0ff', '#ffffff', '#5a9ae8'],
     desc: 'Ice Face: khối băng trên đầu Eiscue đỡ trọn đòn vật lý đầu tiên rồi vỡ, Eiscue thành Noice Face (nhanh hơn, chịu đòn kém hơn); mưa đá đông băng lại. Tự động.' },
   terapagos: { name: 'Terastallize', onEntry: teraShift, final: 2, pick: teraPick, scene: terapagosScene, cols: ['#ff7896', '#ffdc5a', '#6ed2ff', '#aa78ff', '#ffffff'], desc: TERA_DESC },
+  ogerpon: { name: 'Terastallize', once: true, pick: powerUp, scene: terapagosScene, cols: ['#6adc78', '#50a0ff', '#ff6e3c', '#beb496', '#ffffff'], desc: OGERPON_TERA_DESC },
   smeargle: { name: 'Sketch', solo: true, act: sketch, cd: 360, pick: sketchPick, botPick: sketchBotPick, cols: ['#ff5a5a', '#ffd23a', '#5ac85a', '#4a8cf0', '#c070f0'],
     desc: 'Sketch: Smeargle vẽ lại chiêu đối thủ vừa dùng thành chiêu của mình đến hết trận (thay chiêu yếu nhất), như trong anime. Bấm khi đối thủ vừa tung chiêu Smeargle chưa có. Hồi 6 giây.' },
   ditto: { name: 'Transform', solo: true, copy: true, onEntry: transformInto, cd: 300, pick: transformInto, scene: dittoScene, cols: ['#c8a0f0', '#f0e0ff', '#8a62c8'],
@@ -1338,14 +1342,14 @@ async function startBattle() {
       // Cudgel of the mask's type)
       if (ft && /^ogerpon/.test(k)) { ft.spec = withFormTypedMoves(ft.spec); ft.moves = ft.spec.moves; }
       if (!f || !ft) return;
-      // (Arceus, Silvally: Judgment, Multi-Attack of their Plate's, Memory's type; Origin Dialga and Palkia in either Forme: their signature
+      // (Arceus, Silvally, Ogerpon: Judgment, Multi-Attack, Ivy Cudgel of their Plate's, Memory's, mask's type; Origin Dialga and Palkia in either Forme: their signature
       // move drawn their own way)
-      const plate = s => withOriginMoves(/^(arceus|silvally)/.test(k) ? withFormTypedMoves(s) : s);
+      const plate = s => withOriginMoves(/^(arceus|silvally|ogerpon)/.test(k) ? withFormTypedMoves(s) : s);
       const specs = f.map(x => plate(x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, formMoves(t.moves[i], INFO[k], INFO[x]), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }));
       if (specs[f.indexOf(k)] !== ft.spec) { ft.spec = specs[f.indexOf(k)]; ft.moves = ft.spec.moves; }   // (it comes out holding a Plate already)
       if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
-    t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.eternatus) fm.specs[1] = eternamaxSpec(fm.specs[1]); });
+    t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.eternatus) fm.specs[1] = eternamaxSpec(fm.specs[1]); if (fm?.sig === SIGS.ogerpon) fm.specs[1] = ogerponTeraSpec(fm.specs[1]); });
     t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
       const ft = fighters?.[i], fm = ft && g.forms.get(ft);
       if (fm?.sig !== SIGS.minior) return;
