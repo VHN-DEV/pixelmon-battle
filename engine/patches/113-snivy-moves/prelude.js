@@ -24,8 +24,9 @@
 //
 // Between its moves it fights up close in the sheet's poses too (basic-attacks.js).
 //
-// Others share two of these looks, in poses of their own sheets: Servine and Serperior Vine Whip and Leaf Storm, Bulbasaur, Ivysaur, Venusaur
-// (Mega too) and Chikorita Vine Whip. Where the vines leave each body is in PB_SV_VINES, the leaf of the tail in PB_SV_STORM_TAILS.
+// Others share two of these looks, in poses of their own sheets: Servine and Serperior Vine Whip and Leaf Storm, the lines of Bulbasaur
+// (Mega Venusaur too), Chikorita, Bellsprout and Tangela Vine Whip. Where the vines leave each body is in PB_SV_VINES, the leaf of the tail
+// in PB_SV_STORM_TAILS.
 
 /** The sheet's effects. */
 const PB_SV_FX = pbFxAtlas('snivy-smash');
@@ -49,7 +50,9 @@ const PB_SV_DEEP = { edge: [14, 48, 34], dark: [50, 136, 78], light: [136, 212, 
 const PB_SV_TEAL = { edge: [20, 62, 54], dark: [71, 151, 119], light: [150, 232, 196] };
 /**
  * Where the two vines of those with these looks leave the body, in px of its sprite: `toHead` of the way from its middle to its head, `back`
- * behind that and `up` from it, and `apart` on both sides of it, seen from the side and from the front. Their colours are the anime's.
+ * behind that and `up` from it, and `apart` on both sides of it, seen from the side and from the front. Their colours are the anime's;
+ * without any they are those of its body. `throws`: the frames of its Shoot in which it throws back its head and then forward, for those
+ * who else would do so only as the vines are on their way. `fine`: how many pixels of its picture, a finer one, make one of these.
  */
 const PB_SV_VINES = {
   '0495': { up: 3, apart: [2, 2], colours: PB_SV_GREEN, shiny: PB_SV_TEAL }, // out of its shoulders
@@ -59,11 +62,24 @@ const PB_SV_VINES = {
   '0002': { back: 2, up: 3, apart: [5, 7], colours: PB_SV_GREEN },
   '0003': { apart: [7, 9], colours: PB_SV_DEEP }, // from beneath the flower
   '0152': { toHead: 0.3, up: -1, apart: [2.5, 6], colours: PB_SV_GREEN }, // from the buds round its neck
+  '0153': { toHead: 0.35, up: 3, apart: [2.5, 6], colours: PB_SV_GREEN, throws: [1, 2, 4] },
+  '0154': { toHead: 0.4, up: 2, apart: [3, 8], colours: PB_SV_GREEN, throws: [1, 2, 4] }, // from beneath the flower
+  '0154-0001': { up: -3, apart: [9, 9], colours: PB_SV_GREEN, throws: [1, 2, 4], fine: 3.2 }, // (Mega)
+  '0069': { apart: [1, 3], colours: PB_SV_GREEN }, // from where its leaves grow
+  '0070': { back: 2, up: 2, apart: [2.5, 6], colours: PB_SV_GREEN },
+  '0071': { apart: [3, 6], colours: PB_SV_GREEN },
+  '0071-0001': { up: -2, apart: [7.5, 7.5], colours: PB_SV_GREEN, fine: 2.7 }, // (Mega)
+  '0114': { up: 5, apart: [5, 8] }, // two of those it is covered with
+  '0465': { up: 11, apart: [6, 9] },
 };
-const pbSvVinesFrom = (f) => PB_SV_VINES[f.spec.dex.slice(0, 4)];
+const pbSvVinesFrom = (f) => PB_SV_VINES[f.spec.dex] || PB_SV_VINES[f.spec.dex.slice(0, 4)];
+/** Battle units a pixel of its vines is large. */
+const pbSvVineScale = (f) => f.scale * (pbSvVinesFrom(f).fine || 1);
+/** Which side its front vine is on; it stays there while it looks up or down, or the two would change places as it turns past that. */
+const pbSvVineSide = (f) => (f.pbVineSide = !f.pbVineSide || Math.abs(Math.cos(f.ang)) > 0.25 ? pbSvSide(f) : f.pbVineSide);
 /** Its vines, the outline first. */
 const pbSvVineColours = (f) => {
-  const { colours, shiny = colours } = pbSvVinesFrom(f);
+  const { colours = pbBodyShades(f), shiny = colours } = pbSvVinesFrom(f);
   return { isThin: true, ...(f.rkShiny ? shiny : colours) };
 };
 
@@ -115,4 +131,4 @@ const PB_SV_LOOKS = {
 PB_OWN_LOOKS['0495'] = PB_SV_LOOKS;
 // Its evolutions share two of them, and the others whom the anime shows lashing with two such vines the first.
 PB_OWN_LOOKS['0496'] = PB_OWN_LOOKS['0497'] = { 'Vine Whip': pbSvVineWhip, 'Leaf Storm': pbSvLeafStorm };
-for (const dex of ['0001', '0002', '0003', '0003m3', '0152']) PB_OWN_LOOKS[dex] = { 'Vine Whip': pbSvVineWhip };
+for (const dex of ['0001', '0002', '0003', '0003m3', '0152', '0153', '0154', '0069', '0070', '0071', '0114', '0465']) PB_OWN_LOOKS[dex] = { 'Vine Whip': pbSvVineWhip };

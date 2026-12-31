@@ -7,7 +7,11 @@ const { setUpDuels, playAll, compareLooks, CLEAN } = require('../browser/duels')
 const { startTestServer } = require('../browser/test-server');
 
 const LINE = ['Vine Whip', 'Leaf Storm'], VINES = ['Vine Whip']; // prettier-ignore
-const SHARED = { servine: LINE, serperior: LINE, bulbasaur: VINES, ivysaur: VINES, venusaur: VINES, chikorita: VINES, venusauralternate: VINES };
+// prettier-ignore
+const SHARED = {
+  servine: LINE, serperior: LINE, bulbasaur: VINES, ivysaur: VINES, venusaur: VINES, venusauralternate: VINES, chikorita: VINES, bayleef: VINES,
+  meganium: VINES, meganiummega: VINES, bellsprout: VINES, weepinbell: VINES, victreebel: VINES, victreebelmega: VINES, tangela: VINES, tangrowth: VINES,
+};
 
 // Runs inside the page (sent as source text): Vine Whip against a foe in the middle of a shot, the engine's and its own: how high its user went, and what it did.
 function vaultsInPage(key) {
@@ -23,7 +27,7 @@ function vaultsInPage(key) {
   });
 }
 
-test("Snivy's looks on those who share them", { timeout: 300000 }, async (t) => {
+test("Snivy's looks on those who share them", { timeout: 900000 }, async (t) => {
   const server = await startTestServer(),
     chrome = await launchChrome();
   /** What `check(page, key)` finds of each of `keys`, in three pages of their own. */
