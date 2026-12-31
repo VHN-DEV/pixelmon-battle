@@ -16,6 +16,8 @@ const PB_LETS_GO = {
   '0384:Flamethrower': 25,
   '0448:Aura Sphere': 53,
   '0571:Flamethrower': 25,
+  '0579:Focus Blast': 42,
+  '0579:Psybeam': 31,
   '0609:Shadow Ball': 38,
   '0654:Psybeam': 33,
   '0655:Psybeam': 31,

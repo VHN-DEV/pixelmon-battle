@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth và Machamp (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp và Reuniclus (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet ở đây: Reuniclus… (Tấm `gecqua_…` là Gecqua, Pokémon khởi đầu hệ Nước của Pokémon Winds/Waves, không phải Greninja.) Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -485,6 +485,18 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 **Ba chiêu mới của Machamp: Submission, Low Sweep, Vital Throw.** Hai chiêu đầu lấy từ cú lăn và cú quét chân trên sheet, Vital Throw từ dáng nhấc rồi ném. Chúng chỉ nằm trong danh sách chọn chiêu, không phải chiêu mặc định.
 
 **Hàng của sheet Machamp không dùng.** Stand và Idle (PMD đã có), Intro với chớp trắng (trận đấu có cảnh ra sân riêng), dáng bám mép sàn, khung đang giữ Lucario, tranh lớn, các phần rời và bản đổi màu, hàng Dash Attack (trùng khung với một đòn khác), cú đá ra sau (hình lật của cú đá nhảy), lửa xanh nhọn của Final Smash (vẽ lại bằng ánh sáng mềm), hình nắm tay màu cam, và thân đỏ (lấy tư thế ở bản xám; Superpower chỉ làm thân ửng đỏ một lúc). Darkest Lariat giữ dáng xoay của PMD, vì sheet không vẽ Machamp quay tròn.
+
+**Reuniclus lơ lửng, tay là thạch.** `FLOATS` giữ mọi tư thế cao hơn mặt đất 4 px như hình PMD. Hàng nhìn ngang của PMD chỉ vẽ một tay, sheet vẽ cả hai tay dang ra, nên số điểm ảnh gấp đôi mà thân vẫn cùng cỡ: so đầu và thân, đừng so tổng điểm ảnh.
+
+**Điểm đầu của Reuniclus nằm ở miệng.** Quả cầu của Shadow Ball và Focus Blast lớn dần trước miệng. Trên sheet, nắm đấm cầm quả cầu ở sau lưng và trên đầu, nên chỉ lấy quả cầu, không lấy chỗ đặt.
+
+**Nắm đấm đang lấy đà khác nắm đấm đánh.** `low` trong `reuniclus-smash.js` đánh dấu nắm đấm thấp nhất, chỗ sét hoặc hơi lạnh tụ lại. Vệt sét sau nắm đấm phải nằm dọc cánh tay: nhìn ngang thì nằm ngang, các hướng khác thì theo hướng mặt. Tính theo đường từ thân tới tay thì vệt bị nghiêng.
+
+**Strength đập đối thủ xuống hai bên.** Con cao hơn 2,4 lần Reuniclus (`PB_RC_LIFTS`) thì không nhấc nổi, nên nó đấm bằng cả hai tay. Hai cách mạnh bằng nhau.
+
+**Xem hiệu ứng riêng bằng công cụ nào.** `dai-phim.js` chạy thẳng chiêu gốc trong danh sách nên chỉ thấy hình cũ. `so-chieu.js` cho cả cũ lẫn mới.
+
+**Hàng của sheet Reuniclus không dùng.** Idle và Walk (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), dáng bám mép sàn, khung đang giữ đối thủ, quả cầu hồng và tấm kính hồng (Psychic của nó dùng viền xanh như anime, Light Screen và Reflect dùng tấm kính của Gardevoir), viên pha lê, tia sét xanh (tô lại vàng chanh cho Thunder và Thunder Punch), tranh lớn, khung ghi "failed", hình mẫu và bản đổi màu.
 
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 

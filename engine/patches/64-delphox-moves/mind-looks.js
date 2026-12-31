@@ -16,7 +16,7 @@ function* pbDxPsyshock(b, user, target, move, helpers) {
 /* --------------------------------------------------------------------------------------------------------------- Psybeam */
 
 /** What of Psybeam is Delphox's (Gardevoir's: patch 89): where it gathers and leaves it, its poses, for tick i of gathering and as it fires, and the
- *  sheet's beam: a `ball`, and a `body` of light, `size` times as large. */
+ *  sheet's beam: a `ball`, and a `body` of light, `size` times as large; or its own drawing of it, `drawn`: options of pbLmChargedBeam. */
 const PB_DX_BEAM = {
   from: pbDxTip,
   gathers: (user, i) => (i < 24 ? pbDxPlay(user, 'StickRaise', i, 0, 3) : pbDxPlay(user, 'StickAim', i - 24, 0, 2, 2)),
@@ -74,6 +74,7 @@ function* pbDxPsybeam(b, user, target, move, helpers, look = PB_DX_BEAM) {
       pbLmBurst(b, target, { stops: PB_FK_STOPS.violet, count: 18, ring: 40 });
       if (b.rng.chance(0.1) && pbLmCanHit(target)) confuse(b, target); // (as the engine's)
     },
+    ...look.drawn,
   });
 }
 

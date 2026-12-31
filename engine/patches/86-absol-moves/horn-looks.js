@@ -189,7 +189,8 @@ function* pbAbFireBlast(b, user, target, move, helpers) {
 /* ---------------------------------------------------------------------------------------------------------- Future Sight */
 
 /** What of Future Sight is Absol's (Gardevoir's: patch 89): its pose at tick i, what it gathers, and what opens over a fighter, the light round it
- *  and what it is, `open` wide (0 shut, 1 wide open, over 1: it flares), at tick t. */
+ *  and what it is, `open` wide (0 shut, 1 wide open, over 1: it flares), at tick t; `omen` (b, strike, glow): what comes over the foe instead of
+ *  another one (Reuniclus's: patch 117). */
 const PB_AB_SIGHT = {
   visual: pbAbVisual,
   sees: (user, i) => pbGgPlay(user, 'SitProud', i, 0, 3, 6),
@@ -241,7 +242,7 @@ function* pbAbFutureSight(b, user, target, move, { glow, foresee }, look = PB_AB
     // It has seen it.
     b.sfx('m8b_psy_burst', 0.6, user.x, 0.8);
     foresee(b, user, target.side, move);
-    pbAbOmen(b, b.futures[b.futures.length - 1], glow, look);
+    (look.omen || pbAbOmen)(b, b.futures[b.futures.length - 1], glow, look);
     pbLmSay(b, user, `${user.name} FORESAW AN ATTACK!`, '#ffa0e8');
     for (let i = 0; i < 20; i++) {
       eye.open = 1.2;

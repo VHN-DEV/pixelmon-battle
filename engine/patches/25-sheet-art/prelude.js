@@ -84,6 +84,7 @@ const PB_EXTRA_POSES = {
   '0382p': '0382-0001s', // the engine's own, the same art
   '0383-0001': '0383-0001s', // Primal Groudon
   '0383p': '0383-0001s',
+  '0579': '0579s', // Reuniclus: tools/sprites/reuniclus-smash.js
 };
 
 /**

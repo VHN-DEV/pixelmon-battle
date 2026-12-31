@@ -837,6 +837,12 @@ module.exports = [
     edits: require('./116-machamp-moves/edits'),
   },
   {
+    name: '117-reuniclus-moves',
+    summary: "Reuniclus's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Shadow Ball and Psybeam as in the anime, Psychic, a golden Focus Blast that it punches away, Thunder that strikes into it first, Future Sight closing round the foe, Strength slamming it on either side, Dizzy Punch, its loaded fist in Thunder, Ice and Fire Punch; its other moves acted out in the sheet's poses, and its close combat, with a slam for a foe it catches (patches 54 and 24)",
+    prelude: ['prelude.js', 'mind-looks.js', 'fist-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('117-reuniclus-moves', file)),
+    edits: [],
+  },
+  {
     name: '118-own-strength',
     summary: "Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass): everybody else stands in light, its edge shining, as in the anime.",
     prelude: [fileOf('118-own-strength', 'prelude.js')],

@@ -282,17 +282,25 @@ function* pbGvPsybeam(b, user, target, move, helpers) {
 
 /* --------------------------------------------------------------------------------------------------------------- Punches */
 
+/** Its poses of a punch (Reuniclus's: patch 117): for tick i of gathering its power and of rushing in; and the pose of the punch itself, the frame it
+ *  starts from and the one it lands with. */
+const PB_GV_SWINGS = {
+  winds: (user, i) => pbGgPlay(user, 'HookPunch', i, 0, 1, 8),
+  runs: (user, i) => pbGgPlay(user, 'GlideRun', i, 0, 1, 4, true),
+  blow: ['HookPunch', 1, 3],
+};
+
 /** A punch with its fist alight: `fist` says what burns there, and what it leaves on the target. */
-function* pbGvPunch(b, user, target, move, helpers, fist) {
+function* pbGvPunch(b, user, target, move, helpers, fist, { winds, runs, blow: [pose, from, lands] } = PB_GV_SWINGS) {
   const k = pbGvSize(user);
   yield* pbMtCloseIn(b, user, target, move, helpers, {
     gather: 20,
     stand: (i) => {
       if (i === 0) for (const [name, vol, pitch] of fist.gatherSfx) b.sfx(name, vol, user.x, pitch);
-      pbGgPlay(user, 'HookPunch', i, 0, 1, 8);
+      winds(user, i);
       pbLmInflow(b, pbMtHand(user), fist.stops, { near: 9, far: 22, size: [1, 2] });
     },
-    rush: (i) => pbGgPlay(user, 'GlideRun', i, 0, 1, 4, true),
+    rush: (i) => runs(user, i),
     trail: fist.light,
     draw: (ctx, t, fx, { power, facing }) => {
       const hand = pbMtHand(user);
@@ -300,7 +308,8 @@ function* pbGvPunch(b, user, target, move, helpers, fist) {
       fist.draw(ctx, hand, k * power, t, user, facing);
     },
     *strike(land, { facing }) {
-      yield* pbMtPlay(user, 'HookPunch', { 1: () => b.sfx('whirl', 0.6, user.x, 1.1), 3: () => land(fist.hit) > 0 && fist.lands(b, user, target, k, facing) }, { from: 1 });
+      b.sfx('whirl', 0.6, user.x, 1.1);
+      yield* pbMtPlay(user, pose, { [lands]: () => land(fist.hit) > 0 && fist.lands(b, user, target, k, facing) }, { from });
     },
   });
 }

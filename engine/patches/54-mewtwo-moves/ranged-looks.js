@@ -61,16 +61,20 @@ function* pbMtShadowBall(b, user, target, move, { glow }) {
 /** How high it lifts the target, and for how many ticks it squeezes it there. */
 const PB_MT_PSYCHIC = { height: 34, ticks: 50 };
 
-function* pbMtPsychic(b, user, target, move, { glow }) {
+/** What of Psychic is Mewtwo's (Reuniclus's: patch 117): its pose `n` (0 to 2 it reaches out, 3 and 4 in turn it holds the target, 5 it slams it
+ *  down), and its hand, where its power gathers; left out, the power gathers in its body. */
+const PB_MT_GRIP = { poses: (user, n) => pbMtHold(user, 'MindGrip', n), hand: (user) => pbMtHand(user) };
+
+function* pbMtPsychic(b, user, target, move, { glow }, look = PB_MT_GRIP) {
   const k = pbMtScale(user), rng = b.vrng, grip = { star: -1, light: 0 };
   let facing = pbLmAngle(user, target), held = false, dealt = 0;
   const vis = pbMtVisual(b, {
     layer: 'top',
     draw: (ctx, t, age, fx) => {
       if (user.hidden) return;
-      const hand = pbMtHand(user);
-      if (grip.light > 0) glow(ctx, hand.x, hand.y, 15 * k * grip.light, PB_MT_GLOW.cyan, 0.6 * grip.light);
-      if (grip.star >= 0 && grip.star < 15) pbFxPieceAt(ctx, pbFxOnce(fx.star.eight, grip.star / 15), hand, k);
+      const hand = look.hand?.(user);
+      if (hand && grip.light > 0) glow(ctx, hand.x, hand.y, 15 * k * grip.light, PB_MT_GLOW.cyan, 0.6 * grip.light);
+      if (hand && grip.star >= 0 && grip.star < 15) pbFxPieceAt(ctx, pbFxOnce(fx.star.eight, grip.star / 15), hand, k);
       if (held && !target.hidden) glow(ctx, pbLmBody(target).x, pbLmBody(target).y, target.bodyH * 0.9, PB_MT_GLOW.cyan, 0.35 + 0.1 * Math.sin(t * 0.4));
     },
   });
@@ -80,10 +84,10 @@ function* pbMtPsychic(b, user, target, move, { glow }) {
     pbMtEyes(b, user);
     b.sfx('lg13r3d_psy_gather', 0.6, user.x);
     for (let i = 0; i < 22; i++) {
-      pbMtHold(user, 'MindGrip', Math.min(2, Math.floor(i / 5)));
+      look.poses(user, Math.min(2, Math.floor(i / 5)));
       facing = pbLmTurnTo(user, target, facing, 0.25);
       grip.light = pbLmChargeGrowth(i, 22);
-      pbLmInflow(b, pbMtHand(user), PB_MT_STOPS.cyan, { near: 8, far: 22 });
+      pbLmInflow(b, (look.hand || pbLmBody)(user), PB_MT_STOPS.cyan, { near: 8, far: 22 });
       b.dimT = 0.25 * Math.min(1, i / 10);
       yield;
     }
@@ -100,7 +104,7 @@ function* pbMtPsychic(b, user, target, move, { glow }) {
     b.sfx('dbk_psy_lift', 0.7, target.x);
     const { height, ticks } = PB_MT_PSYCHIC, at = { x: target.x, y: target.y };
     for (let i = 0; i < ticks && pbLmCanHit(target); i++) {
-      pbMtHold(user, 'MindGrip', 3 + (Math.floor(i / 5) % 2));
+      look.poses(user, 3 + (Math.floor(i / 5) % 2));
       grip.star = i;
       const shake = i > 22 ? Math.sin(i * 1.9) * 1.6 : 0; // it is squeezed
       pbLsCarry(b, target, at.x + shake, at.y, height * pbLmEaseOut(Math.min(1, (i + 1) / 20)) + 1.5 * Math.sin(i * 0.25));
@@ -113,7 +117,7 @@ function* pbMtPsychic(b, user, target, move, { glow }) {
       yield;
     }
     // A sweep of its hand slams it down.
-    pbMtHold(user, 'MindGrip', 5);
+    look.poses(user, 5);
     b.sfx('dbvb_psy_shove', 0.8, user.x, 0.95);
     for (let i = 1; i <= 6 && pbLmCanHit(target); i++) {
       pbLsCarry(b, target, at.x, at.y, height * (1 - (i / 6) ** 2));
@@ -609,6 +613,10 @@ function* pbMtFutureSight(b, user, target, move, { glow, foresee }) {
 // The storm's other clouds, which gather from both sides round the first: [sheet pixels beside it, above it, ticks after it].
 const PB_MT_STORM_BANK = [[-46, 2, 13], [45, 4, 16], [-24, 8, 5], [25, 7, 9]]; // prettier-ignore
 
+/** Whether Thunder strikes `target`: 7 times in 10, always in the rain (the engine's rule). */
+const pbMtThunderHits = (b, user, target) =>
+  b.weather?.kind === 'rain' || (b.weather?.kind === 'split' && b.weatherAt?.(target.x, target.y) === 'rain') || (b.rk && user.lockOnYT === target && b.tick <= (user.lockOnYTUntil ?? -1)) || b.rng.chance(0.7);
+
 /**
  * @param {object} [helpers]
  * @param {{gather: Function, strike: Function, rest: Function, at: Function}} [act]  who calls it: its pose each tick (from 0) as the storm
@@ -621,8 +629,7 @@ function* pbMtThunder(b, user, target, move, helpers, act = {
   rest: (i) => pbMtHold(user, 'CallDown', i < 12 ? 3 : 4),
   at: () => pbMtHand(user),
 }) {
-  const rng = b.vrng, rains = b.weather?.kind === 'rain' || (b.weather?.kind === 'split' && b.weatherAt?.(target.x, target.y) === 'rain');
-  const isSure = rains || (b.rk && user.lockOnYT === target && b.tick <= (user.lockOnYTUntil ?? -1)) || b.rng.chance(0.7);
+  const rng = b.vrng, isSure = pbMtThunderHits(b, user, target);
   // The cloud hangs well over the target, however tall it is (it is drawn 150 sheet pixels up).
   const k = Math.max(pbMtScale(user), (target.z + target.bodyH * 1.4 + 26) / 150), storm = { x: target.x, y: target.y, part: 'cloud', since: 0 };
   const facing = pbLmAngle(user, target), stops = act.stops ?? PB_MT_STOPS.bolt, fx = act.fx ?? 'elec';
