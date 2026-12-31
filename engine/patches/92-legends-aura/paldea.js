@@ -183,8 +183,8 @@ const PB_TERA_CELLS = { many: [-2, 5], hasCore: false };
 const PB_TERA_GLITTER = pbAuraGlitter([110, 240, 220]);
 /** It glows of itself, and cells of its light rise round it; in a move rays of it shine out. `isTera`: the Terastal Form. */
 const pbTeraLook = (isTera) => ({
-  // the crystal of its shell and the stars on its feet
-  from: new Set(['127,231,167', '95,191,223', '247,239,159']),
+  // the crystal of its shell and the stars on its feet; of the Stellar Form, the green light and the crystal it streams from
+  from: new Set(['127,231,167', '95,191,223', '247,239,159', '115,241,178', '46,196,186', '121,255,246']),
   behind(ctx, f, now, shown, glow) {
     const surge = pbAuraSurge(shown.power.k);
     pbAuraLight(ctx, f, shown.power, glow, [90, 230, 230], isTera ? 0.6 : 0.45);

@@ -88,7 +88,7 @@ Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'
 
 ## F. Đang dùng hình tạm: chỉ có mặt trước và lưng
 
-Chưa thấy bản PMD nào của các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
+Chưa thấy bản PMD nào của các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (39 con và dạng: từ 31/12/2026 là hình vẽ tay của [PokéRogue](https://github.com/pagefaultgames/pokerogue-assets), danh sách trong [can-tai-pmd.txt](can-tai-pmd.txt) mục 5h; Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
 
 | Nhóm | Pokémon |
 |---|---|
@@ -106,7 +106,8 @@ Chưa thấy bản PMD nào của các con này, nên `tools/sprites/showdown.js
 - **Mega Pidgeot:** hình của web đủ tám hướng và đủ hoạt ảnh, nhưng chỉ là Pidgeot nhỏ tô màu Mega: mào còn ngắn, chưa có dải lông dài quá lưng. Mega Staraptor và Mega Barbaracle cũng lấy của web và đúng hình Mega.
 - **17 Mega của DoveKyle** (Victreebel, Starmie, Feraligatr, Lucario Z, Heatran, Emboar, Scolipede, Golurk, Chesnaught, Pyroar, Meowstic, Malamar, Magearna, Magearna màu gốc, Scovillain, Glimmora, Baxcalibur): mỗi mặt chỉ có một ảnh đứng yên, nên lúc đứng chúng chỉ nhún nhẹ theo nhịp thở do `tools/sprites/posing.js` dựng. Bộ này còn 32 Mega khác của Legends Z-A, game đã có hình tám hướng của chúng. Tệp số 10309 là Mega Garchomp Z, không phải Mega Garchomp (0445-0001).
 - **Mega Meganium:** Ghasty001 vẽ lưng nhỏ hơn mặt trước, nên `showdown.js` phóng lưng lên 1,4 lần (`backTimes`) để nó không co lại khi quay đi.
-- **Terapagos Stellar:** hình động của Showdown thu nhỏ thì vỡ nét, nên dùng ảnh đứng yên; nó lơ lửng nên không bị đứng im.
+- **39 hình của PokéRogue:** có chuyển động là Zarude, Maschiff, Toedscruel, Oranguru, Shroodle, Dudunsparce ba khúc, Calyrex Shadow Rider, Necrozma Dusk Mane và Dawn Wings, và mặt trước của Mega Garchomp; các con còn lại chỉ có ảnh đứng yên, nên lúc đứng nhún nhẹ theo nhịp thở do `tools/sprites/posing.js` dựng. Wo-Chien (cả hai mặt) và Oinkologne cái (mặt trước) được vẽ quay ngược chiều, `showdown.js` lật lại (`mirrored`). Mặt trước của Toedscruel shiny và mặt sau của Mega Pinsir shiny có chỗ hoạ sĩ chưa tô, `showdown.js` tô theo mặt kia (`unpainted`).
+- **Squawkabilly xanh dương, vàng, trắng:** hình chỉ vẽ nó đứng khép cánh, nên tạm cho đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`), còn con xanh lá có hình thật thì bay.
 - **Gourgeist Small, Large, Super (0711-0001, -0002, -0003):** dùng luôn hình tám hướng của Gourgeist, chỉ khác kích thước (`PB_RESIZED` trong `engine/patches/42-new-forms/prelude.js`), nên không phải hình tạm.
 - **Cramorant ngậm cá, ngậm Pikachu:** không dựng hình tạm, vì con mồi đã được vẽ vào mỏ trên hình tám hướng thật của nó (`src/offline/js/gulp-missile.js`).
 - **Mega Tatsugiri Stretchy và Droopy (0978-0004, 0978-0005):** không phải hình tạm, là hình tám hướng của Mega Curly tô lại màu (`tools/sprites/tatsugiri-megas.js`).
@@ -115,7 +116,6 @@ Chưa thấy bản PMD nào của các con này, nên `tools/sprites/showdown.js
 - **Magearna:** hình của web (0801s và Mega 0801ms) mang màu shiny, bạc toàn thân. Từ 31/12/2026 thẻ chính mang màu thật (0801, hình tám hướng của SpriteCollab) và hoá Mega vàng đỏ của DoveKyle (0801-0002, chỉ có mặt trước và lưng); bản bạc thành skin Silver (`magearnasilver`), giữ Mega bạc tám hướng của web. Trận trong Phiêu lưu chạy engine gốc của web nên ở đó Magearna vẫn màu bạc.
 - **Gecqua (1032):** không phải hình hai mặt, nhưng cũng là hình tạm: tám hướng và 23 hoạt ảnh dựng từ một sheet Smash chỉ vẽ nhìn nghiêng (`tools/sprites/gecqua.js`). Thay bằng bản PMD khi có người vẽ; màu shiny cũng chờ bản chính thức (2027).
 - **Browt (1026), Pombon (1029):** SpriteCollab giữ chúng dưới số `0000` (`0000/0013`, `0000/0014`). Pombon có Idle và Rotate thật; Browt mới có chân dung, thân lấy tấm đi bốn hướng của TobalCR. Mọi hoạt ảnh đánh dựng bằng `tools/sprites/winds-waves.js`, chân dung mới có Normal, màu shiny là màu tạm.
-- **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.
 - **Nơi tải hình thật:** [can-tai-pmd.txt](can-tai-pmd.txt) có link những tấm đã tìm thấy, và tên những con chưa thấy ở đâu.
 

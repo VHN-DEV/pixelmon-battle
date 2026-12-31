@@ -7,9 +7,12 @@
 // FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (docs/ghi-cong.md). The other Megas of Legends: Z-A, both of Magearna's and that
 // of Lucario (Z) too, are stills by DoveKyle (Kyle Dovey), as PokeAPI has them before it fits them into 96 x 96
 // px (github.com/PokeAPI/sprites/pull/236, za_megas.zip: mega_front/<PokeAPI's number>.png and so on), free to use with credit (docs/ghi-cong.md).
+// Another 39 (Zarude, Wo-Chien, Ogerpon's Tera forms...) are PokeRogue's, drawn by hand where Showdown's are made out of 3D models:
+// github.com/pagefaultgames/pokerogue-assets, branch beta, images/pokemon/{,back/,shiny/,back/shiny/}<number>[-<form>].png and .json,
+// CC BY-NC-SA 4.0; docs/ghi-cong.md lists them, docs/ghi-cong-pokerogue.md the artists.
 //
 // Run from the repository root: node tools/sprites/showdown.js <folder> [id ...]
-//   folder: <folder>/{front,back,front-shiny,back-shiny}/<id>.gif or .png
+//   folder: <folder>/{front,back,front-shiny,back-shiny}/<id>.gif or .png (.png and .json: an atlas of several frames)
 // It writes the sheets and the entry in public/adventure/anims.json (isRanked: in public/assets/sprites/anims.json too); the Pokémon
 // themselves: tools/species/new-species.js.
 const fs = require('node:fs');
@@ -21,10 +24,11 @@ const { PUBLIC, makeAnimations } = require('./posing');
 
 /**
  * By Showdown's name: dex, the game's id for it (SpriteCollab's number for the form); mouth, where it is on the first frame of the front
- * sprite and of the back one (moves come out there), px, read off the picture; like: its back is another's; noBack: Showdown's back is
- * its front, turned round; backTimes: its back is drawn smaller than its front, it is made so many times as large (so is its mouth's place
- * there); isRanked: a Pokémon of public/roster.json turns into it, so its table goes in the engine's own list as well (a battle of such
- * Pokémon alone loads no other).
+ * sprite and of the back one (moves come out there), px, read off the picture; mirrored: the sides drawn the other way round than all
+ * others (front: looking down to the right, back: up to the left), they are turned round first, and their mouth's place is told on the
+ * turned one; unpainted: the side whose shiny sprite still has parts in their normal colours; backTimes: its back is drawn smaller than
+ * its front, it is made so many times as large (so is its mouth's place there); isRanked: a Pokémon of public/roster.json turns into
+ * it, so its table goes in the engine's own list as well (a battle of such Pokémon alone loads no other).
  */
 const SPRITES = {
   trumbeak: {
@@ -55,34 +59,47 @@ const SPRITES = {
       [40, 16],
     ],
   },
-  wochien: { dex: '1001', mouth: [[24, 52]], noBack: true },
-  chienpao: { dex: '1002', mouth: [[76, 44]], noBack: true },
+  wochien: {
+    dex: '1001',
+    mouth: [
+      [20, 27],
+      [50, 22],
+    ],
+    mirrored: ['front', 'back'],
+  },
+  chienpao: {
+    dex: '1002',
+    mouth: [
+      [13, 16],
+      [70, 14],
+    ],
+  },
   oranguru: {
     dex: '0765',
     mouth: [
-      [21, 33],
-      [66, 17],
+      [25, 38],
+      [57, 20],
     ],
   },
   zarude: {
     dex: '0893',
     mouth: [
-      [49, 34],
-      [80, 18],
+      [30, 26],
+      [62, 20],
     ],
   },
   maschiff: {
     dex: '0942',
     mouth: [
-      [22, 32],
-      [76, 27],
+      [10, 29],
+      [53, 22],
     ],
   },
   shroodle: {
     dex: '0944',
     mouth: [
-      [8, 34],
-      [44, 32],
+      [2, 27],
+      [27, 21],
     ],
   },
   brambleghast: {
@@ -95,36 +112,37 @@ const SPRITES = {
   toedscruel: {
     dex: '0949',
     mouth: [
-      [30, 38],
-      [49, 38],
+      [32, 38],
+      [40, 42],
     ],
+    unpainted: 'front',
   },
   klawf: {
     dex: '0950',
     mouth: [
-      [53, 31],
-      [92, 25],
+      [30, 18],
+      [36, 6],
     ],
   },
   rabsca: {
     dex: '0954',
     mouth: [
-      [35, 91],
-      [44, 86],
+      [23, 58],
+      [24, 56],
     ],
   },
   ironboulder: {
     dex: '1022',
     mouth: [
-      [23, 51],
-      [62, 41],
+      [15, 37],
+      [80, 42],
     ],
   },
   ironcrown: {
     dex: '1023',
     mouth: [
-      [30, 28],
-      [69, 38],
+      [7, 22],
+      [69, 24],
     ],
   },
   'beedrill-mega': {
@@ -354,9 +372,10 @@ const SPRITES = {
   'pinsir-mega': {
     dex: '0127-0001',
     mouth: [
-      [59, 73],
-      [62, 54],
+      [39, 40],
+      [49, 27],
     ],
+    unpainted: 'back',
   },
   'meganium-mega': {
     dex: '0154-0001',
@@ -376,15 +395,15 @@ const SPRITES = {
   'heracross-mega': {
     dex: '0214-0001',
     mouth: [
-      [52, 78],
-      [56, 58],
+      [35, 50],
+      [50, 43],
     ],
   },
   'garchomp-mega': {
     dex: '0445-0001',
     mouth: [
-      [50, 17],
-      [118, 22],
+      [46, 16],
+      [55, 18],
     ],
   },
   'lucario-megaz': {
@@ -411,8 +430,8 @@ const SPRITES = {
   'audino-mega': {
     dex: '0531-0001',
     mouth: [
-      [26, 46],
-      [44, 42],
+      [18, 29],
+      [25, 28],
     ],
   },
   'scolipede-mega': {
@@ -488,15 +507,15 @@ const SPRITES = {
   'necrozma-duskmane': {
     dex: '0800-0001',
     mouth: [
-      [24, 44],
-      [96, 43],
+      [27, 38],
+      [89, 36],
     ],
   },
   'necrozma-dawnwings': {
     dex: '0800-0002',
     mouth: [
-      [59, 37],
-      [50, 30],
+      [57, 24],
+      [34, 20],
     ],
   },
   'calyrex-ice': {
@@ -509,8 +528,8 @@ const SPRITES = {
   'calyrex-shadow': {
     dex: '0898-0002',
     mouth: [
-      [38, 29],
-      [70, 29],
+      [5, 33],
+      [79, 31],
     ],
   },
   'darmanitan-galarzen': {
@@ -523,71 +542,72 @@ const SPRITES = {
   gimmighoul: {
     dex: '0999',
     mouth: [
-      [34, 50],
-      [29, 50],
+      [17, 34],
+      [20, 30],
     ],
   },
   stunfiskgalar: {
     dex: '0618-0001',
     mouth: [
-      [30, 48],
-      [6, 14],
+      [21, 24],
+      [35, 25],
     ],
   },
   'oinkologne-f': {
     dex: '0916-f',
     mouth: [
-      [18, 39],
-      [67, 38],
+      [10, 37],
+      [42, 22],
     ],
+    mirrored: ['front'],
   },
   'squawkabilly-blue': {
     dex: '0931-0001',
     mouth: [
-      [53, 41],
-      [65, 45],
+      [36, 41],
+      [67, 38],
     ],
   },
   'squawkabilly-yellow': {
     dex: '0931-0002',
     mouth: [
-      [53, 41],
-      [65, 45],
+      [36, 41],
+      [67, 38],
     ],
   },
   'squawkabilly-white': {
     dex: '0931-0003',
     mouth: [
-      [53, 41],
-      [65, 45],
+      [36, 41],
+      [67, 38],
     ],
   },
   'ogerpon-tealtera': {
     dex: '1017-0008',
     mouth: [
-      [43, 37],
-      [62, 28],
+      [31, 53],
+      [58, 46],
     ],
   },
   'ogerpon-wellspringtera': {
     dex: '1017-0009',
     mouth: [
-      [41, 38],
-      [64, 28],
+      [32, 59],
+      [57, 45],
     ],
   },
   'ogerpon-hearthflametera': {
     dex: '1017-0010',
     mouth: [
-      [41, 42],
-      [64, 28],
+      [32, 60],
+      [60, 50],
     ],
   },
   'ogerpon-cornerstonetera': {
     dex: '1017-0011',
     mouth: [
-      [41, 43],
-      [64, 28],
+      [40, 55],
+      [58, 46],
     ],
   },
   'magearna-mega': {
@@ -608,8 +628,8 @@ const SPRITES = {
   'terapagos-stellar': {
     dex: '1024-0002',
     mouth: [
-      [47, 56],
-      [48, 56],
+      [27, 64],
+      [77, 47],
     ],
   },
   'pikachu-rockstar': {
@@ -643,71 +663,71 @@ const SPRITES = {
   'furfrou-heart': {
     dex: '0676-0001',
     mouth: [
-      [7, 30],
-      [51, 30],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-star': {
     dex: '0676-0002',
     mouth: [
-      [7, 31],
-      [52, 31],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-diamond': {
     dex: '0676-0003',
     mouth: [
-      [6, 32],
-      [51, 32],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-debutante': {
     dex: '0676-0004',
     mouth: [
-      [15, 24],
-      [49, 20],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-matron': {
     dex: '0676-0005',
     mouth: [
-      [8, 20],
-      [48, 22],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-dandy': {
     dex: '0676-0006',
     mouth: [
-      [13, 24],
-      [42, 27],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-lareine': {
     dex: '0676-0007',
     mouth: [
-      [7, 24],
-      [47, 24],
+      [27, 37],
+      [69, 37],
     ],
   },
   'furfrou-pharaoh': {
     dex: '0676-0009',
     mouth: [
-      [7, 29],
-      [48, 28],
+      [27, 37],
+      [69, 37],
     ],
   },
   'zarude-dada': {
     dex: '0893-0001',
     mouth: [
-      [45, 29],
-      [82, 18],
+      [31, 22],
+      [62, 18],
     ],
   },
   'dudunsparce-threesegment': {
     dex: '0982-0001',
     mouth: [
-      [12, 66],
-      [105, 78],
+      [8, 52],
+      [86, 20],
     ],
   },
 };
@@ -715,10 +735,28 @@ const MOST_FRAMES = 16; // in the idle loop: a sheet is that many frames wide an
 const LOOP_MS = [700, 2600]; // a loop between these, or the sheets get too large
 const TICKS = 60 / 1000; // the engine's, a millisecond
 
+/** The frames of a TexturePacker atlas, <file>.png and .json, in the order of their names. PokeRogue shows ten a second. */
+function readAtlas(file) {
+  const sheet = readPng(`${file}.png`),
+    atlas = JSON.parse(fs.readFileSync(`${file}.json`, 'utf8')),
+    parts = (atlas.textures ? atlas.textures[0] : atlas).frames.sort((a, b) => (a.filename < b.filename ? -1 : 1)),
+    { w: width, h: height } = parts[0].sourceSize;
+  const frames = parts.map(({ frame, spriteSourceSize: place }) => {
+    const data = new Uint8Array(width * height * 4);
+    for (let y = 0; y < frame.h; y++) {
+      const from = ((frame.y + y) * sheet.width + frame.x) * 4;
+      data.set(sheet.data.subarray(from, from + frame.w * 4), ((place.y + y) * width + place.x) * 4);
+    }
+    return { data, ms: 100 };
+  });
+  return { width, height, frames };
+}
+
 /** A sprite's frames, { width, height, frames: { data, ms }[] }, whichever file there is of it. */
 function readSprite(folder, side, id) {
   const file = path.join(folder, side, id);
   if (fs.existsSync(`${file}.gif`)) return readGif(`${file}.gif`);
+  if (fs.existsSync(`${file}.json`)) return readAtlas(file);
   if (!fs.existsSync(`${file}.png`)) return null;
   const { width, height, data } = readPng(`${file}.png`);
   return { width, height, frames: [{ data, ms: 100 }] };
@@ -768,7 +806,7 @@ function coloursOf(sprite, shiny) {
   const { width: w, height: h } = sprite,
     one = sprite.frames[0].data,
     other = shiny.frames[0].data,
-    shift = lieOver(sprite, one, shiny, other);
+    shift = lieOver(sprite, one, shiny, other, Math.max(20, Math.abs(shiny.width - w), Math.abs(shiny.height - h)));
   const at = (x, y) => (x < 0 || y < 0 || x >= shiny.width || y >= shiny.height ? -1 : (y * shiny.width + x) * 4);
   const votes = new Map();
   for (let y = 0; y < h; y++)
@@ -951,17 +989,40 @@ function commonShadow() {
   return found;
 }
 
+/** A side's shiny sprite whose artist left some parts in their normal colours: those turn to what they do on the other side. */
+function painted(sprite, shiny, other, otherShiny) {
+  const turnsTo = new Map(coloursOf(other, otherShiny).map(([from, to]) => [from.join(), to]));
+  const frames = shiny.frames.map(({ data, ms }, n) => {
+    const normal = sprite.frames[n].data,
+      out = Uint8Array.from(data);
+    for (let i = 0; i < out.length; i += 4) {
+      const colour = out.subarray(i, i + 3).join();
+      if (out[i + 3] && colour === normal.subarray(i, i + 3).join()) out.set(turnsTo.get(colour) || [], i);
+    }
+    return { data: out, ms };
+  });
+  return { ...shiny, frames };
+}
+
 function make(folder, id) {
-  const { dex, mouth, noBack, backTimes, isRanked } = SPRITES[id],
-    read = (from) => readSprite(folder, from, id),
+  const { dex, mouth, mirrored = [], unpainted, backTimes, isRanked } = SPRITES[id],
+    read = (from) => {
+      const sprite = readSprite(folder, from, id);
+      if (!mirrored.includes(from.replace('-shiny', ''))) return sprite;
+      const { width: w, height: h, frames } = sprite;
+      return { ...sprite, frames: frames.map((frame) => ({ ...frame, ...turned(frame, w, h) })) };
+    },
     readBack = (from) => (backTimes ? enlarged(read(from), backTimes) : read(from));
+  const sides = { front: read('front'), frontShiny: read('front-shiny'), back: readBack('back'), backShiny: readBack('back-shiny') };
+  if (unpainted) {
+    const other = unpainted === 'front' ? 'back' : 'front';
+    sides[`${unpainted}Shiny`] = painted(sides[unpainted], sides[`${unpainted}Shiny`], sides[other], sides[`${other}Shiny`]);
+  }
   writeSheets(id, {
     dex,
     isRanked,
     mouth: backTimes ? [mouth[0], mouth[1].map((px) => Math.round(px * backTimes))] : mouth,
-    front: read('front'),
-    frontShiny: read('front-shiny'),
-    ...(noBack ? {} : { back: readBack('back'), backShiny: readBack('back-shiny') }),
+    ...sides,
   });
 }
 

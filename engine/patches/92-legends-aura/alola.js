@@ -184,7 +184,7 @@ const PB_NECROZMA_POWER = {
 /** Black light, that has an edge of the light it was. */
 const pbBlackLight = (edge, glow) => pbAuraShades([[edge, 0.3], [glow, 0.6], [[30, 26, 40], 0.75], [[14, 12, 22], 0.85], [[6, 5, 12], 0.9], [[44, 38, 60], 0.9]]); // prettier-ignore
 /** Its black armour on the two, normal and shiny. */
-const PB_NECROZMA_ARMOUR = new Set(['43,50,51', '66,74,80', '27,32,33', '25,28,76', '38,42,111', '10,11,36', '65,72,190']);
+const PB_NECROZMA_ARMOUR = new Set(['41,50,51', '67,75,81', '27,32,33', '25,28,76', '38,42,111', '10,11,36', '65,72,190']);
 /** Necrozma on the one whose light it takes. `eclipse`: what is behind it; `black`: the light it burns with; `light`: the other's, on it and round it. */
 const pbTakerLook = (eclipse, black, light) => ({
   from: PB_NECROZMA_ARMOUR,

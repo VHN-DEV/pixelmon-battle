@@ -64,11 +64,13 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...['0888-0001', '0889-0001', '0890'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.1, 0.3]),
       ['0890-0001', skin('0890-0001'), 0.1, 0.3],
       ...['0898', '0898-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.15, 0.4]),
+      ['0898-0002', [...skin('0898-0002'), 'public/baked2/shiny/0898-0002'], 0.1, 0.35],
       ['1007', skin('1007'), 0.1, 0.25], // (no shiny sheet of it yet)
       ['1008-0001', [...skin('1008-0001'), 'public/baked2/shiny/1008-0001'], 0.01, 0.2],
       ...[['0385', [...skin('0385'), 'public/baked2/shiny/0385'], 0.03, 0.12], ['0385-0001', skin('0385-0001'), 0.03, 0.12], ['0385-0003', skin('0385-0003'), 0.01, 0.25]], // prettier-ignore
       ...[['0494', [...skin('0494'), 'public/baked2/shiny/0494'], 0.15, 0.3], ['0721', baked('0721'), 0.025, 0.06]], // prettier-ignore
       ...[['1024', [...skin('1024'), 'public/baked2/shiny/1024'], 0.1, 0.3], ['1024-0001', skin('1024-0001'), 0.35, 0.45]], // prettier-ignore
+      ['1024-0002', [...skin('1024-0002'), 'public/baked2/shiny/1024-0002'], 0.08, 0.3],
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
     const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));

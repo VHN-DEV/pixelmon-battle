@@ -362,13 +362,16 @@ const PB_ICE_RIDER_POWER = {
   sheds: (f, now, shown) => pbAuraSnow(f, now, shown, 6),
 };
 
+/** The shiny one's mane is red, and so it burns. */
+const PB_AURA_RED_SHADOW = pbAuraShades([[[28, 6, 18], 0.4], [[74, 14, 44], 0.65], [[134, 34, 78], 0.75], [[200, 66, 116], 0.8], [[240, 122, 164], 0.85], [[255, 198, 218], 0.9]]); // prettier-ignore
 /** On Spectrier: the dark flames of its mane, its tail and its hooves blow back over it, and burn high in a move. */
 const PB_SHADOW_RIDER_POWER = {
-  from: new Set(['96,81,186', '97,81,185', '86,74,152', '89,75,166', '207,185,248', '206,185,246']),
+  from: new Set(['124,91,207', '135,118,228', '217,164,227', '208,90,130', '184,98,179']),
   gleams: PB_CALYREX_GREEN,
   behind(ctx, f, now, shown, glow) {
-    pbAuraLight(ctx, f, shown.power, glow, [130, 84, 236], 0.45);
-    pbDrawAuraStream(ctx, f, now, shown, PB_AURA_SHADOW, { up: -1, wind: 0.6, length: [14, 34], hot: [0.6, 1], pace: 0.8, sway: 5 });
+    pbAuraLight(ctx, f, shown.power, glow, f.rkShiny ? [226, 84, 140] : [130, 84, 236], 0.45);
+    const shades = f.rkShiny ? PB_AURA_RED_SHADOW : PB_AURA_SHADOW;
+    pbDrawAuraStream(ctx, f, now, shown, shades, { up: -1, wind: 0.6, length: [14, 34], hot: [0.6, 1], pace: 0.8, sway: 5 });
   },
   before(ctx, f, now, shown, glow) {
     pbDrawAuraBud(ctx, f, now, shown, glow, 0.36);
