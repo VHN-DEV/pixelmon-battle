@@ -147,8 +147,17 @@ function pbMtHand(f) {
 
 /** A rim of light round fighter `f` for this tick: its shape in the colour `rgb`, a pixel of it out on each side. */
 function pbMtRim(f, rgb) {
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) f.afterimage(rgb, 2, { x: f.x + dx * f.scale, y: f.y + dy * f.scale, alpha0: 0.95, tintA: 1, hold: true });
+  for (const rim of [[-1, 0], [1, 0], [0, -1], [0, 1]]) f.afterimage(rgb, 2, { rim, alpha0: 0.95, tintA: 1, hold: true });
 }
+
+/** Fighter `f`'s afterimages as they are drawn. A rim takes the pose `f` has now: when a blow holds the picture still, the pose
+ *  of the tick before would stand beside the body as a flat shape. */
+const pbMtTrail = (f) =>
+  f.trail.map((image) => {
+    if (!image.rim) return image;
+    const now = io(f);
+    return { ...image, ...now, x: now.x + image.rim[0] * f.scale, y: now.y + image.rim[1] * f.scale };
+  });
 
 /** One of the sheet's psychic rings round fighter `f`, opening and breaking up; `closing`: the other way, squeezing it. */
 function pbMtRing(b, f, k, { closing = false, ticks = 3, alpha = 1 } = {}) {

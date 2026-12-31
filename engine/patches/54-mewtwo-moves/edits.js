@@ -2,6 +2,11 @@
 // the edit is applied (engine/build.js).
 module.exports = [
   {
+    // a rim of light (pbMtRim) is drawn in the pose of the moment
+    find: 'if(this.hidden||this.skyHide)return;for(let f of this.trail)rv1(',
+    replace: 'if(this.hidden||this.skyHide)return;for(let f of pbMtTrail(this))rv1(',
+  },
+  {
     // $Ga, the ranked species builder: a species with looks of its own (PB_OWN_LOOKS) has them on its moves (Eee seals a move in the
     // ranked rules)
     find: 'S5e[a]&&(d.moves=d.moves.map(m=>lTt(a,m))),',

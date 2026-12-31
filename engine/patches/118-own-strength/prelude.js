@@ -1,0 +1,81 @@
+// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to the Pokémon the
+// engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head, 70 looked through
+// Inteleon's sight, 70 made Regice's ice grow out of the ground and 50 tore up Rillaboom's grass. Those keep theirs, their families too;
+// everybody else stands in light, its edge shining, as in the anime:
+//   Strength         pale (Machoke's in EP592).
+//   Superpower       red, instead of tongues of flame (Bewear's in EP1057, Timburr's in EP694), and it is stone that breaks out of the ground.
+//   Focus Energy     blue and white (Marowak's in EP075, Cranidos's in EP484).
+//   High Horsepower  orange, Rillaboom too (Mudsdale's in EP1047, Rillaboom's in EP1211), and the ground it breaks is earth.
+//   Headbutt         nothing at all: just its head.
+// The rules, the times and the poses are the engine's: only what it draws is another (edits.js). In 2.5D these moves have effects of the
+// view's own, with nothing borrowed in them.
+
+/** Whether fighter `f` is of the family that has it: the belly's swirl, the ice, the sniper's sight, the leaf on its head, the grass. */
+const pbOsIsOf = (f, ...family) => family.some((dex) => pbFpIs(f, dex));
+const pbOsHasSwirl = (f) => pbOsIsOf(f, '0060', '0061', '0062', '0186');
+const pbOsHasIce = (f) => pbOsIsOf(f, '0378');
+const pbOsHasSight = (f) => pbOsIsOf(f, '0818');
+const pbOsHasLeaf = (f) => pbOsIsOf(f, '0152', '0153', '0154');
+const pbOsHasGrass = (f) => pbOsIsOf(f, '0810', '0811', '0812');
+
+/** The lights: rim: the colour of its edge; glow: what streams up behind it, coolest first (none: nothing does), `lick` times as far as aside. */
+const PB_OS_LIGHTS = {
+  pale: { rim: [255, 238, 206] },
+  red: { rim: [255, 92, 60], lick: 1.6, glow: [[[150, 20, 14], 0.3], [[214, 44, 24], 0.5], [[255, 92, 44], 0.62], [[255, 150, 84], 0.7], [[255, 206, 150], 0.8], [[255, 244, 226], 0.85]] },
+  blue: { rim: [186, 228, 255], lick: 1.05, glow: PB_MH_BLUE_LIGHT },
+  orange: { rim: [255, 158, 58], lick: 1.6, glow: [[[176, 70, 12], 0.3], [[232, 110, 22], 0.45], [[255, 150, 46], 0.58], [[255, 190, 92], 0.68], [[255, 224, 156], 0.78], [[255, 248, 228], 0.85]] },
+}; // prettier-ignore
+
+/** Stone and earth, in place of the ice and the grass: the engine's crystal and its clods in these colours, from the outline to the light. */
+const PB_OS_STONE = ['#14100c', '#463e36', '#6e6458', '#988c7a', '#c6bba4'];
+const PB_OS_EARTH = { ink: '#160e08', lo: '#3a2814', mid: '#6b4a2a', top: '#8a6238', hi: '#b48a56' };
+const PB_OS_CLODS = { ink: '#160e08', dark: '#3c2a16', mid: '#5e4426', lit: '#80603a', hi: '#b08a58', rim: 'rgba(230,200,150,0.45)' };
+
+/** A slab of stone that has broken out of the ground at (x, y), as the engine's crystal: `angle`: the way it leans, `out`: how far it is up (0..1). */
+function pbOsSlab(ctx, x, y, angle, long, wide, out, alpha, [ink, dark, mid, lit, light]) {
+  if (out <= 0.02 || alpha <= 0.02) return;
+  const high = long * out * 0.85, w = wide * 1.7; // prettier-ignore
+  const fill = (colour, ...corners) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    for (const [up, aside] of corners) ctx.lineTo(up * high, aside * w);
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalAlpha = alpha;
+  fill(ink, [-0.06, -1.16], [0.7, -1.14], [1.05, -0.52], [0.98, 0.06], [1.1, 0.42], [0.62, 1.14], [-0.06, 1.16]);
+  fill(mid, [0, -1], [0.68, -0.98], [0.98, -0.46], [0.9, 0.04], [1.02, 0.4], [0.6, 0.98], [0, 1]);
+  fill(lit, [0, -1], [0.68, -0.98], [0.98, -0.46], [0.6, -0.4], [0, -0.52]);
+  fill(dark, [0, 0.36], [0.5, 0.3], [1.02, 0.4], [0.6, 0.98], [0, 1]);
+  fill(light, [0.68, -0.98], [0.98, -0.46], [0.86, -0.42], [0.62, -0.78]);
+  fill(ink, [0.86, 0.02], [0.44, -0.12], [0.3, 0.1], [0.4, -0.02]);
+  ctx.restore();
+}
+
+/**
+ * Fighter `user` stands in light until its move is over; then the light goes out.
+ * @param {() => number} powerOf  how strong it is to be now (0..1)
+ */
+function pbOsShines(b, user, { rim, glow, lick }, powerOf) {
+  const { action } = user;
+  let power = 0;
+  const visual = b.visual({
+    layer: 'depth',
+    y: () => user.y - 0.8,
+    update: () => {
+      const isOver = user.action !== action;
+      power += Math.max(-0.08, Math.min(0.08, (isOver ? 0 : Math.min(1, powerOf())) - power));
+      if (power > 0.35 && !user.hidden) pbMtRim(user, rim);
+      if (isOver && power <= 0.02) visual.dead = true;
+    },
+    draw: (ctx, t) => {
+      if (!glow || power <= 0.02 || user.hidden) return;
+      const high = user.bodyH, wide = Math.max(user.radius * 1.15, high * 0.34); // prettier-ignore
+      const heatAt = (dx, dy) => 1.5 * pbFireHeat(dx, dy > 0 ? Math.max(0, dy - high * 0.3) : Math.min(0, dy + high * 0.4), wide, PB_FIRE_UP, lick);
+      const { x, y } = user.pt('center'); // (its sprite may leap by itself)
+      pbDrawFire(ctx, x, y, heatAt, Math.max(high * 1.4, wide * 1.8), t, PB_FIRE_UP, 1.6 * user.scale, 1 - power, glow);
+    },
+  });
+} // prettier-ignore

@@ -836,4 +836,10 @@ module.exports = [
     prelude: ['prelude.js', 'fist-looks.js', 'strength-looks.js', 'new-moves.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('116-machamp-moves', file)),
     edits: require('./116-machamp-moves/edits'),
   },
+  {
+    name: '118-own-strength',
+    summary: "Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass): everybody else stands in light, its edge shining, as in the anime.",
+    prelude: [fileOf('118-own-strength', 'prelude.js')],
+    edits: require('./118-own-strength/edits'),
+  },
 ];
