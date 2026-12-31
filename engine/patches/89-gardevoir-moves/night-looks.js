@@ -12,7 +12,15 @@ const pbGvBeforeHands = (user, radius) => (state) => {
 const PB_GV_NIGHT = [146, 84, 240];
 const PB_GV_NIGHT_BOLTS = ['#5a22b4', '#b478ff', '#f4e8ff'];
 
-function* pbGvShadowBall(b, user, target, move, { glow }) {
+/** What of Shadow Ball is Gardevoir's (Hypno's: patch 125): its poses, for tick i of gathering and as it throws (`n` ticks ago), and its ball,
+ *  frames 22 px wide on the sheet. */
+const PB_GV_ORB = {
+  gathers: (user, i) => pbGgPlay(user, 'ShadowThrow', i, 0, 1, 14),
+  throws: (user, n) => pbMtHold(user, 'ShadowThrow', n < 10 ? 2 : 3),
+  ball: () => PB_GV_FX.ready && PB_GV_FX.shadow.ball,
+};
+
+function* pbGvShadowBall(b, user, target, move, { glow }, look = PB_GV_ORB) {
   const k = pbGvSize(user), radius = 11 * k, GATHER = 34;
   let flown = 0;
   yield* pbLmChargedOrb(b, user, target, move, glow, {
@@ -25,21 +33,22 @@ function* pbGvShadowBall(b, user, target, move, { glow }) {
     hit: { frac: 1, kb: 3.2, hitstop: 13, shake: 0.9, punch: 0.2, fx: 'ghost', burst: false, impact: true },
     gatherSfx: [['ghost', 0.8, 0.8]],
     fireSfx: [['ghost', 0.7, 1.3], ['wave', 0.5, 0.8]],
-    onGather: (i) => pbGgPlay(user, 'ShadowThrow', i, 0, 1, 14),
-    hold: (f) => pbMtHold(f, 'ShadowThrow', 2),
+    onGather: (i) => look.gathers(user, i),
+    hold: () => look.throws(user, 0),
     onFly(p) {
-      if (flown++ < 18) pbMtHold(user, 'ShadowThrow', flown < 10 ? 2 : 3);
+      if (flown++ < 18) look.throws(user, flown);
       pbLmInflow(b, p, PB_CH_STOPS.ghost, { near: 1, far: 7, life: 14, size: [1.6, 3.2] });
     },
     drawOrb(ctx, p, r, t) {
-      if (r < 0.6 || !PB_GV_FX.ready) return;
+      const ball = look.ball();
+      if (r < 0.6 || !ball) return;
       glow(ctx, p.x, p.y, r * 2.8, PB_GV_NIGHT, 0.85);
-      pbFxPieceAt(ctx, pbFxFrame(PB_GV_FX.shadow.ball, t, 4), p, r / 11, { angle: t * 0.12 });
+      pbFxPieceAt(ctx, pbFxFrame(ball, t, 4), p, r / 11, { angle: t * 0.12 });
       pbMtDrawCrackle(ctx, p, r * 1.7, t, k * 0.8, PB_GV_NIGHT_BOLTS);
     },
     onHit(dealt, at) {
       const wide = Math.max(target.bodyH, target.radius * 2);
-      pbGvBurst(b, 'shadow.ball', at, { k: k * 1.1, ticks: 3, grow: 0.7 });
+      if (look.ball()) pbFxBurst(b, look.ball(), at, { k: k * 1.1, ticks: 3, grow: 0.7 });
       pbLmBurst(b, target, { stops: PB_CH_STOPS.ghost, count: 26, ring: 54, flash: [96, 44, 170] });
       for (const [ring, life] of [[1.1, 14], [1.7, 20]]) b.fx.add({ x: at.x, y: at.y, life, size: 6, size1: ring * wide, stops: PB_CH_STOPS.ghost, shape: 'ring', width: 3 });
       b.sfx('ghost', 0.9, at.x, 0.7);

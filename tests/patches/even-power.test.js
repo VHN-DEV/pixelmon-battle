@@ -42,6 +42,7 @@ const TOLERANCE = 0.05; // (each blow is rounded by itself)
 const OWN = [
   ['mewtwo', 'Expanding Force', TOLERANCE],
   ['delphox', 'Expanding Force', TOLERANCE],
+  ['hypno', 'Expanding Force', TOLERANCE],
   ['chandelure', 'Hyper Beam', 0.12],
   ['eevee', 'Hyper Beam', 0.12],
   ...['zoroark', 'meowscarada', 'purrloin'].map((key) => [key, 'Dark Pulse', TOLERANCE]),

@@ -126,12 +126,13 @@ function* pbRcDizzyPunch(b, user, target, move, helpers) {
 /** Its arm shoots out as long as it is tall, its fist loaded low behind it before. */
 const PB_RC_SWINGS = { winds: (user, i) => pbGgPlay(user, 'LoadsFist', i, 0, 3, 5), runs: pbRcRuns, blow: ['RocketFist', 0, 0] };
 
-/** Lightning (`yellow`) or cold (`blue`) round its fist, that jets back along its arm as the fist flies. */
-const pbRcJet = (kind) => (ctx, hand, k, t, user, facing) => {
-  if (!PB_RC_FX.ready || k <= 0.05) return;
-  const [ball, long, small] = PB_RC_FX.fist[kind], isLeft = Math.cos(facing) < 0;
+/** Lightning (`yellow`) or cold (`blue`) round its fist, that jets back along its arm as the fist flies, in the pose `blow` (Hypno's, out of
+ *  its own `fx`: patch 125). */
+const pbRcJet = (kind, fx = PB_RC_FX, blow = 'RocketFist') => (ctx, hand, k, t, user, facing) => {
+  if (!fx.ready || k <= 0.05) return;
+  const [ball, long, small] = fx.fist[kind], isLeft = Math.cos(facing) < 0;
   pbFxPieceAt(ctx, ball, hand, k * (0.9 + 0.15 * Math.sin(t * 0.8)), { angle: t * 0.5 });
-  if (user.anim !== 'RocketFist') return;
+  if (user.anim !== blow) return;
   const way = Math.abs(Math.cos(facing)) < 0.3 ? facing : isLeft ? Math.PI : 0; // (from the side its arm is drawn level)
   const jet = Math.floor(t / 3) % 2 ? long : small, back = (jet.w / 2 - 8) * k * 0.8;
   pbFxPieceAt(ctx, jet, { x: hand.x - Math.cos(way) * back, y: hand.y - Math.sin(way) * back - 2 * k }, k * 0.8, { angle: isLeft ? way + Math.PI : way, flip: isLeft });

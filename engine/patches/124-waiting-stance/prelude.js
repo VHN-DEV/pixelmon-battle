@@ -9,7 +9,7 @@
 
 /** The pose of its own sheet (tools/sprites, <dex>s) one waits in, by its number: the pose, its frame, or the first and the last. */
 const PB_WS_OWN = {
-  '0009': ['GuardBack', 0], '0025': ['Brace', 0], '0068': ['GuardArms', 0], '0094': ['ShadeGuard', 0, 1], '0143': ['Guards', 0, 1],
+  '0009': ['GuardBack', 0], '0025': ['Brace', 0], '0068': ['GuardArms', 0], '0094': ['ShadeGuard', 0, 1], '0097': ['GuardsFace', 0], '0143': ['Guards', 0, 1],
   '0157': ['GuardStand', 2], '0254': ['GuardArms', 0, 1], '0257': ['GuardUp', 3], '0303': ['JawGuard', 2], '0359': ['LowStalk', 1],
   '0428': ['ReadyStance', 0, 5], '0448': ['GuardUp', 0, 1], '0571': ['GuardArms', 1],
 }; // prettier-ignore
@@ -19,7 +19,7 @@ const PB_WS_STANCES = {
   '0006': ['Attack', 4], '0006x': ['Attack', 5], '0006y': ['Attack', 4], '0007': ['Withdraw', 0], '0009m': ['Withdraw', 0],
   '0028': ['Withdraw', 0], '0028a': ['Withdraw', 0], '0031': ['Attack', 0],
   '0034': ['Double', 0], '0036': ['Withdraw', 3], '0062': ['Swing', 0], '0065': ['Attack', 2], '0067': ['Swing', 0], '0075': ['Attack', 0],
-  '0076': ['Withdraw', 0], '0097': ['Punch', 2], '0106': ['Withdraw', 0], '0107': ['Attack', 3], '0112': ['Attack', 3], '0122': ['Swing', 0],
+  '0076': ['Withdraw', 0], '0106': ['Withdraw', 0], '0107': ['Attack', 3], '0112': ['Attack', 3], '0122': ['Swing', 0],
   '0123': ['Double', 0], '0124': ['Attack', 2], '0125': ['Attack', 2], '0126': ['Attack', 2], '0145ga': ['Attack', 3], '0160': ['Attack', 0],
   '0181': ['Attack', 2], '0186': ['Attack', 6], '0195': ['Swing', 0], '0202': ['Double', 0], '0212': ['Attack', 9], '0215': ['Attack', 2],
   '0225': ['Attack', 3], '0227': ['Attack', 5], '0227m': ['Attack', 2], '0232': ['Withdraw', 5], '0248': ['Attack', 0],

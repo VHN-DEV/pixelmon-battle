@@ -1,6 +1,6 @@
 # Nâng cấp một Pokémon bằng sheet trong docs/smash
 
-Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia, Gecqua và Sceptile (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
+Cách đã làm với Lugia, Mewtwo, Talonflame, Pikachu, Fennekin, Decidueye, Blaziken, Braixen, Blastoise, Chandelure, Delphox, Garchomp, Gengar, Mawile, Absol, Corviknight, Gardevoir, Typhlosion, Zoroark, Zeraora, Lucario, Iron Valiant, Tinkaton, Scolipede, Lopunny, Meowscarada, Incineroar, Luxray, Purrloin, Snorlax, Eevee, Snivy, Meowth, Machamp, Reuniclus, Shadow Lugia, Gecqua, Sceptile và Hypno (tháng 12/2026), viết lại để làm tiếp cho các Pokémon khác có sheet. Những sheet còn thiếu có link trong `docs/smash/can-tai.txt`.
 
 Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa vào game, `chua-them/` là những tấm chưa làm. Các công cụ nằm trong `docs/smash/tools/`.
 
@@ -606,6 +606,18 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 **Sheet Tyrantrum (Jhony Ryu) không dùng.** Nó vẽ lại từ chính hình PMD game đang có, không có dáng nào mới.
 
 **Dáng chờ của Counter và Mirror Coat nằm ở patch 124.** Bảng diễn của từng con chỉ bắt đầu khi nó đã trúng đòn; lúc chờ là hàm `vTt` của engine. Sheet mới có dáng thủ thì thêm một dòng vào `PB_WS_OWN`, loài không có sheet thì thêm khung hình PMD vào `PB_WS_STANCES`. Hai chiêu phải chờ giống hệt nhau, cả dáng lẫn ánh sáng: engine chỉ báo "Stance" để đối thủ không đoán được là chiêu nào. Vì thế hai chiêu mang `drawnFlat`: góc 2.5D từng vẽ dấu X cam cho Counter và tấm gương cho Mirror Coat, vừa che dáng vừa lộ chiêu.
+
+**Hypno dùng lại hiệu ứng của nhiều con khác, chỉ thay dáng và hình (patch 125).** Hypnosis của Gengar, Confusion, Telekinesis, Shadow Ball và tấm kính của Gardevoir, Psybeam, Expanding Force và Dazzling Gleam của Delphox, Psycho Cut và Disable của Mewtwo, ba cú đấm nguyên tố của Reuniclus nhận thêm một bảng `look` (dáng, hình, màu). Chép cả hàm sang patch mới thì lần sau sửa luật phải sửa hai chỗ.
+
+**Con lắc của Hypno có điểm mốc riêng.** `coin` trong `public/baked2/0097s.json` là chỗ con lắc, tìm theo màu thép của nó. Vòng tròn của Hypnosis đi ra từ đó, không phải từ mắt.
+
+**Ánh sáng tụ ở nắm đấm phải nằm ở nắm đấm đang thu về.** Điểm tay mặc định là chỗ vươn xa nhất, nên lúc lấy đà nó rơi vào con lắc hoặc bàn chân. Khung lấy đà cần `at: [x, y]` chỉ đúng nắm đấm. Hoa của Telekinesis cũng vậy: tụ ở tay chìa ra trước, không tụ khi hai tay giơ cạnh mặt.
+
+**Seismic Toss có hai kết cục.** Đối thủ nhẹ thì bị nhấc bay lên, nặng quá thì engine cho người dùng kéo mãi không nổi. Cả hai chạy cùng một dáng, nên dáng phải hợp cả hai: tay chìa ra giữ, không phải dáng treo giữa không trung. Xem ảnh với cả Snorlax lẫn Pikachu.
+
+**Sheet Hypno vẽ sẵn nhiều chiêu có tên.** Hypnosis, Confusion, Psycho Cut, Zen Headbutt, Headbutt, Low Kick, Dazzling Gleam, Shadow Ball, Psybeam và Telekinesis được ghi tên ngay trên sheet. Confusion, Disable và Telekinesis nó chưa có nên thêm vào danh sách chọn chiêu, không phải chiêu mặc định. Psychic, Calm Mind, Focus Punch và Poison Gas web đã vẽ riêng cho Hypno, giữ nguyên.
+
+**Hàng của sheet Hypno không dùng.** Stand và Walk (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), hàng Grab và Taunt (trùng khung với hàng khác), lửa dưới chân lúc dậm xuống (không chiêu nào của nó có lửa ở chân), quầng tím và cam trên thân lúc Dazzling Gleam (vẽ lại bằng đĩa sáng riêng), hình mẫu của các Pokémon khác, tranh lớn, các phần rời và bản đổi màu. Vệt cam của Low Kick tô lại vàng nhạt, vì đó không phải chiêu lửa.
 
 ## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
 

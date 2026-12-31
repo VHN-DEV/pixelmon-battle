@@ -88,6 +88,7 @@ const PB_EXTRA_POSES = {
   '0383-0001': '0383-0001s', // Primal Groudon
   '0383p': '0383-0001s',
   '0579': '0579s', // Reuniclus: tools/sprites/reuniclus-smash.js
+  '0097': '0097s', // Hypno: tools/sprites/hypno-smash.js
 };
 
 /**

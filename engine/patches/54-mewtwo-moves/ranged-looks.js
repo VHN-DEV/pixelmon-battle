@@ -279,26 +279,37 @@ const PB_MT_CUTS = [
   { frame: 5, at: 32, arcs: ['pinkArc', 'violetArc'], frac: 0.44 },
 ];
 
-function* pbMtPsychoCut(b, user, target, move, { glow }) {
+/** What of Psycho Cut is Mewtwo's (Hypno's: patch 125): its cuts; its poses, as it gathers its power and `i` ticks into the cuts, the one at `now` made
+ *  last; and what grows in its hands, `on` (0..1) of it there, `now` the crescents of the last cut; and a crescent as it flies. */
+const PB_MT_CUTTER = {
+  visual: pbMtVisual,
+  cuts: PB_MT_CUTS,
+  gathers: (user) => pbMtHold(user, 'BladeDance', 0),
+  dances: (user, i, now) => pbMtHold(user, 'BladeDance', i > 40 ? 6 : now.frame),
+  drawHands(ctx, fx, user, { on, now }, facing, k, glow) {
+    // both while it stands with its arms crossed; then the one it cuts with, in the hand the poses mark
+    const hand = pbMtHand(user), other = { x: 2 * pbLmBody(user).x - hand.x, y: hand.y };
+    for (const blade of now || ['pinkArc', 'violetArc']) {
+      const colour = blade === 'pinkArc' ? 'pink' : 'violet', at = now || colour === 'pink' ? hand : other;
+      glow(ctx, at.x, at.y, 13 * k * on, PB_MT_GLOW[colour], 0.5);
+      pbFxPieceAt(ctx, fx.blade[colour][0], at, k * 1.3 * on, { flip: Math.cos(facing) < 0 });
+    }
+  },
+  drawCut(ctx, fx, cut, arc, how, k) {
+    const { flip, angle } = pbFxToward(cut.way, arc === 'violetArc');
+    pbFxPieceAt(ctx, fx.blade[arc][0], cut, k * cut.size, { ...how, flip, angle: angle + how.angle });
+  },
+}; // prettier-ignore
+
+function* pbMtPsychoCut(b, user, target, move, { glow }, look = PB_MT_CUTTER) {
   const k = pbMtScale(user), rng = b.vrng, blades = { on: 0, now: null }, flying = [];
   let facing = pbLmAngle(user, target), dealt = 0, landed = 0;
-  const vis = pbMtVisual(b, {
+  const vis = look.visual(b, {
     layer: 'top',
     draw: (ctx, t, age, fx) => {
-      if (blades.on > 0.02 && !user.hidden) {
-        // both while it stands with its arms crossed; then the one it cuts with, in the hand the poses mark
-        const hand = pbMtHand(user), other = { x: 2 * pbLmBody(user).x - hand.x, y: hand.y };
-        for (const blade of blades.now || ['pinkArc', 'violetArc']) {
-          const colour = blade === 'pinkArc' ? 'pink' : 'violet', at = blades.now || colour === 'pink' ? hand : other;
-          glow(ctx, at.x, at.y, 13 * k * blades.on, PB_MT_GLOW[colour], 0.5);
-          pbFxPieceAt(ctx, fx.blade[colour][0], at, k * 1.3 * blades.on, { flip: Math.cos(facing) < 0 });
-        }
-      }
+      if (blades.on > 0.02 && !user.hidden) look.drawHands(ctx, fx, user, blades, facing, k, glow);
       for (const cut of flying)
-        for (const arc of cut.arcs) {
-          const lean = cut.arcs.length > 1 ? (arc === 'pinkArc' ? 0.6 : -0.6) : cut.lean, { flip, angle } = pbFxToward(cut.way, arc === 'violetArc');
-          pbFxPieceAt(ctx, fx.blade[arc][0], cut, k * cut.size, { flip, angle: angle + lean, alpha: cut.alpha });
-        }
+        for (const arc of cut.arcs) look.drawCut(ctx, fx, cut, arc, { angle: cut.arcs.length > 1 ? (arc === 'pinkArc' ? 0.6 : -0.6) : cut.lean, alpha: cut.alpha }, k);
     },
   });
   try {
@@ -306,7 +317,7 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
     b.sfx('psychic', 0.7, user.x, 1.2);
     b.sfx('blade', 0.6, user.x, 0.8);
     for (let i = 0; i < 24; i++) {
-      pbMtHold(user, 'BladeDance', 0);
+      look.gathers(user, i);
       facing = pbLmTurnTo(user, target, facing, 0.25);
       blades.on = pbLmChargeGrowth(i, 24);
       pbLmInflow(b, pbLmBody(user), i % 2 ? PB_MT_STOPS.psychic : PB_MT_STOPS.pink, { near: 14, far: 34 });
@@ -316,11 +327,11 @@ function* pbMtPsychoCut(b, user, target, move, { glow }) {
     // ...and it dances, a crescent of light flying off each cut.
     b.threat(user, target, 'proj');
     for (let i = 0; i < 100 && (i < 46 || flying.length); i++) {
-      const now = PB_MT_CUTS.filter((cut) => cut.at <= i).pop();
-      if (i < 46) pbMtHold(user, 'BladeDance', i > 40 ? 6 : now.frame);
+      const now = look.cuts.filter((cut) => cut.at <= i).pop();
+      if (i < 46) look.dances(user, i, now);
       blades.now = now.arcs;
       if (i >= 46) blades.on = Math.max(0, blades.on - 0.12);
-      for (const cut of PB_MT_CUTS)
+      for (const cut of look.cuts)
         if (cut.at === i) {
           const from = pbLmBody(user), last = cut.arcs.length > 1;
           facing = pbLmTurnTo(user, target, facing, 1);

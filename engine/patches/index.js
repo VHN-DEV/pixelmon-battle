@@ -884,4 +884,10 @@ module.exports = [
     prelude: [fileOf('124-waiting-stance', 'prelude.js')],
     edits: require('./124-waiting-stance/edits'),
   },
+  {
+    name: '125-hypno-moves',
+    summary: "Hypno's own looks of moves it shares with others, in the art and the poses of XxAlexsmashxX's Smash-style sheet: Hypnosis in rings out of its pendulum, Expanding Force as a lotus of light, Psycho Cut off the edge of its hand, its mind whirling round its head in Zen Headbutt; its other moves acted out in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    prelude: ['prelude.js', 'mind-looks.js', 'blow-looks.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('125-hypno-moves', file)),
+    edits: [],
+  },
 ];

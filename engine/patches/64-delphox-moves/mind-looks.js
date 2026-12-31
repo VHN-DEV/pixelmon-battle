@@ -80,27 +80,39 @@ function* pbDxPsybeam(b, user, target, move, helpers, look = PB_DX_BEAM) {
 
 /* ------------------------------------------------------------------------------------------------------- Expanding Force */
 
-function* pbDxExpandingForce(b, user, target, move, { glow }) {
+/** What of Expanding Force is Delphox's (Hypno's: patch 125): its poses, for tick i of gathering its power and of letting it out; where the small light
+ *  grows, and its look, `size` (0..1) of it there; and what opens on the target, `on` ticks after it was let out: `at` the target's middle,
+ *  `size` times the sheet's, over the `ground` there. */
+const PB_DX_FORCE = {
+  visual: pbDxVisual,
+  gathers: (user, i) => pbDxPlay(user, 'StickRaise', i, 0, 3),
+  points: (user, i) => pbDxPlay(user, 'StickAim', i, 0, 2),
+  over: (user, e) => ({ x: pbDxTip(user).x, y: pbDxTip(user).y - 5 * e }),
+  drawSmall: (ctx, { mandala: { opening } }, at, e, size, alpha) => pbFxPieceAt(ctx, opening[size < 0.6 ? 0 : 1], at, e * 0.6 * size, { alpha }),
+  drawGreat: (ctx, { mandala: { opening } }, at, size, on, ticks) => pbFxPieceAt(ctx, opening[Math.min(5, Math.floor(on / ticks))], at, size * (1 + 0.012 * on)),
+}; // prettier-ignore
+
+function* pbDxExpandingForce(b, user, target, move, { glow }, look = PB_DX_FORCE) {
   const e = pbFkSize(user), GATHER = 28, OPENS = 9, TICKS = 5, isWide = !!move.rkExpand; // (on Psychic Terrain it reaches further: the engine's rule)
-  const small = { size: 0, alpha: 1 }, great = { since: null, x: 0, y: 0 };
+  const small = { size: 0, alpha: 1 }, great = { since: null, x: 0, y: 0, ground: 0 };
   let facing = pbLmAngle(user, target), dealt = 0, size = Math.max(1, target.bodyH / 40) * e * (isWide ? 1.7 : 1.25);
   let last = null;
   /** Over the raised stick; where that was, once it has come down. */
-  const over = () => (great.since === null ? (last = { x: pbDxTip(user).x, y: pbDxTip(user).y - 5 * e }) : last);
-  const visual = pbDxVisual(b, {
+  const over = () => (great.since === null ? (last = look.over(user, e)) : last);
+  const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
-    draw: (ctx, t, age, { mandala: { opening } }) => {
+    draw: (ctx, t, age, fx) => {
       if (small.size > 0.02 && !user.hidden) {
         const at = over();
         glow(ctx, at.x, at.y, 34 * e * small.size, PB_FK_VIOLET, 0.5 * small.alpha);
-        pbFxPieceAt(ctx, opening[small.size < 0.6 ? 0 : 1], at, e * 0.6 * small.size, { alpha: small.alpha });
+        look.drawSmall(ctx, fx, at, e, small.size, small.alpha);
       }
       if (great.since === null) return;
-      const on = b.tick - great.since, n = Math.min(5, Math.floor(on / TICKS));
+      const on = b.tick - great.since;
       if (on >= 6 * TICKS) return;
       glow(ctx, great.x, great.y, 60 * size, PB_FK_VIOLET, 0.55 * (1 - on / (6 * TICKS)));
-      pbFxPieceAt(ctx, opening[n], great, size * (1 + 0.012 * on));
+      look.drawGreat(ctx, fx, great, size, on, TICKS);
     },
   });
   try {
@@ -108,7 +120,7 @@ function* pbDxExpandingForce(b, user, target, move, { glow }) {
     b.sfx('dbk_psy_lift', 0.6, user.x);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbDxPlay(user, 'StickRaise', i, 0, 3);
+      look.gathers(user, i);
       small.size = pbLmChargeGrowth(i, GATHER);
       pbMtRim(user, PB_FK_VIOLET);
       pbLmInflow(b, over(), PB_FK_STOPS.violet, { near: 18, far: 42 });
@@ -125,9 +137,9 @@ function* pbDxExpandingForce(b, user, target, move, { glow }) {
       size = e; // (and it opens before the target)
       Object.assign(at, { x: user.x + Math.cos(facing) * 70, y: user.y + Math.sin(facing) * 70 - 10 });
     }
-    Object.assign(great, at, { since: b.tick });
+    Object.assign(great, at, { since: b.tick, ground: reaches ? target.y : at.y + 10 });
     for (let i = 0; i < 6 * TICKS; i++) {
-      if (i < 16) pbDxPlay(user, 'StickAim', i, 0, 2);
+      if (i < 16) look.points(user, i);
       else if (i === 24) pbTfRest(user);
       small.alpha = Math.max(0, 1 - i / 5);
       if (small.alpha === 0) small.size = 0;

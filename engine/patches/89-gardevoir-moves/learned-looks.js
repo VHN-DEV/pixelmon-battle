@@ -4,11 +4,18 @@
 
 /* ------------------------------------------------------------------------------------------------------------- Confusion */
 
+/** What of Confusion is Gardevoir's (Hypno's: patch 125): the sheet with the flowers, and its poses, for tick i of gathering and of the flowers opening. */
+const PB_GV_FLOWERS = {
+  visual: pbGvVisual,
+  gathers: (user, i) => pbGgPlay(user, 'CrossSweep', i, 0, 2, 7),
+  opens: (user, i) => pbMtHold(user, 'CrossSweep', i < 4 ? 3 : i < 22 ? 4 : i < 28 ? 5 : 6),
+};
+
 /** It sweeps both arms, and flowers of its mind open on the target, one in the other, that turn it round. */
-function* pbGvConfusion(b, user, target, move, { glow, confuse }) {
+function* pbGvConfusion(b, user, target, move, { glow, confuse }, look = PB_GV_FLOWERS) {
   const k = pbGvSize(user), GATHER = 20, OPENS = 34, STRIKES = 20, flowers = [];
   let isHeld = false, facing = pbLmAngle(user, target), light = 0;
-  const visual = pbGvVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
     draw: (ctx, t, age, { wave }) => {
@@ -30,7 +37,7 @@ function* pbGvConfusion(b, user, target, move, { glow, confuse }) {
     b.sfx('psychic', 0.5, user.x, 1.3);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.25);
-      pbGgPlay(user, 'CrossSweep', i, 0, 2, 7);
+      look.gathers(user, i);
       light = pbLmChargeGrowth(i, GATHER);
       pbLmInflow(b, pbMtHand(user), PB_GV_STOPS.mind, { near: 10, far: 26, size: [1.2, 2.4] });
       yield;
@@ -39,7 +46,7 @@ function* pbGvConfusion(b, user, target, move, { glow, confuse }) {
     b.sfx('m8b_psy_launch', 0.6, user.x, 1.2);
     isHeld = pbMtInReach(user, target, move.range);
     for (let i = 0; i < OPENS; i++) {
-      pbMtHold(user, 'CrossSweep', i < 4 ? 3 : i < 22 ? 4 : i < 28 ? 5 : 6);
+      look.opens(user, i);
       light = Math.max(0, 1 - i / 6);
       if (i % 8 === 0 && i < 24) {
         const at = isHeld ? pbLmBody(target) : { x: user.x + Math.cos(facing) * move.range[1], y: user.y + Math.sin(facing) * move.range[1] - 12 };
@@ -189,17 +196,26 @@ const PB_GV_LIFTS = {
   },
 };
 
+/** What of Telekinesis is Gardevoir's (Hypno's: patch 125): its poses, for tick i of reaching out and of holding the target up, and the light in its hand,
+ *  `on` 0..1 there. */
+const PB_GV_HOLDS_UP = {
+  visual: pbGvVisual,
+  reaches: (user, i) => pbGgPlay(user, 'MindHold', i, 0, 2, 10),
+  holds: (user, i) => pbMtHold(user, 'MindHold', i < 16 ? 3 + (Math.floor(i / 4) % 3) : 6),
+  drawLight: (ctx, { disc }, hand, k, t, on) => pbFxPieceAt(ctx, pbFxFrame(disc.mind.slice(0, 7), t, 3), hand, k * 0.34 * on),
+};
+
 /** It reaches out, its eyes shining, takes hold of the target from where it stands, and lifts its arm. */
-function* pbGvTelekinesis(b, user, target, move, { glow }) {
+function* pbGvTelekinesis(b, user, target, move, { glow }, look = PB_GV_HOLDS_UP) {
   const k = pbGvSize(user), GATHER = 30, light = { on: 0 };
   let facing = pbLmAngle(user, target);
-  const visual = pbGvVisual(b, {
+  const visual = look.visual(b, {
     layer: 'top',
-    draw: (ctx, t, age, { disc }) => {
+    draw: (ctx, t, age, fx) => {
       if (user.hidden || light.on < 0.03) return;
       const hand = pbMtHand(user);
       glow(ctx, hand.x, hand.y, 22 * k * light.on, PB_FK_VIOLET, 0.8);
-      pbFxPieceAt(ctx, pbFxFrame(disc.mind.slice(0, 7), t, 3), hand, k * 0.34 * light.on);
+      look.drawLight(ctx, fx, hand, k, t, light.on);
     },
   });
   try {
@@ -207,7 +223,7 @@ function* pbGvTelekinesis(b, user, target, move, { glow }) {
     b.sfx('psy_loop', 0.6, user.x);
     for (let i = 0; i < GATHER; i++) {
       facing = pbLmTurnTo(user, target, facing, 0.2);
-      pbGgPlay(user, 'MindHold', i, 0, 2, 10);
+      look.reaches(user, i);
       light.on = pbLmChargeGrowth(i, GATHER);
       pbLmInflow(b, pbMtHand(user), PB_GV_STOPS.mind, { near: 10, far: 28, size: [1.2, 2.4] });
       if (i > 12 && i % 3 === 0 && pbLmCanHit(target)) pbMtRim(target, [240, 150, 250]);
@@ -215,7 +231,7 @@ function* pbGvTelekinesis(b, user, target, move, { glow }) {
       yield;
     }
     b.sfx('m8b_psy_launch', 0.8, user.x);
-    pbMtHold(user, 'MindHold', 3);
+    look.holds(user, 0);
     for (let i = 0; i < 4; i++) yield;
     if (!pbLmCanHit(target) || target.protecting || target.sub) b.miss(target, move);
     else {
@@ -224,7 +240,7 @@ function* pbGvTelekinesis(b, user, target, move, { glow }) {
       pbLsLift(b, user, target, PB_GV_LIFTS);
     }
     for (let i = 0; i < 22; i++) {
-      pbMtHold(user, 'MindHold', i < 16 ? 3 + (Math.floor(i / 4) % 3) : 6);
+      look.holds(user, i);
       light.on = Math.max(0, 1 - i / 20);
       yield;
     }

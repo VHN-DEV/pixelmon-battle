@@ -7,7 +7,7 @@ const pbGgEyesFlash = (b, user) => pbGgBurst(b, 'glint.eye', user.pt('head'), { 
 /* -------------------------------------------------------------------------------------------------------------- Hypnosis */
 
 /** What of Hypnosis is Gengar's (Gardevoir's: patch 89): its pose at tick i of staring, the light in its eyes, and its rings, `u` (0..1) of the
- *  way from its eyes to being as large as the target: what they are, and how large. */
+ *  way from its eyes to being as large as the target: what they are, and how large. (Hypno's come out of its pendulum, `from`: patch 125.) */
 const PB_GG_STARE = {
   visual: pbGgVisual,
   stares: (user, i) => pbGgPlay(user, 'Entrance', i, 0, 3, 7, true),
@@ -19,11 +19,12 @@ const PB_GG_STARE = {
 function* pbGgHypnosis(b, user, target, move, { glow, inflict }, look = PB_GG_STARE) {
   const k = pbGgSize(user), STARES = 84, SPEED = 2.8, isTrue = b.rng.chance(0.6), waves = [], eyes = { on: 0 };
   let facing = pbLmAngle(user, target), isOver = false;
+  const from = () => look.from?.(user) ?? user.pt('head');
   const visual = look.visual(b, {
     layer: 'top',
     owner: 'arena',
     draw: (ctx, t, age, fx) => {
-      if (eyes.on > 0.02 && !user.hidden) glow(ctx, user.pt('head').x, user.pt('head').y - 3 * k, 15 * k * eyes.on, look.eyes, 0.6 + 0.2 * Math.sin(t * 0.4));
+      if (eyes.on > 0.02 && !user.hidden) glow(ctx, from().x, from().y - (look.from ? 0 : 3 * k), 15 * k * eyes.on, look.eyes, 0.6 + 0.2 * Math.sin(t * 0.4));
       for (const { x, y, way, since, past } of waves) {
         // pink as it leaves its eyes, blue by the time it is there, and as large as the target
         const u = Math.min(1, (b.tick - since) / 26), size = look.size(k, target, u), gone = Math.min(1, past ? (b.tick - past) / 12 : Math.max(0, (b.tick - since - 60) / 20));
@@ -42,7 +43,7 @@ function* pbGgHypnosis(b, user, target, move, { glow, inflict }, look = PB_GG_ST
       look.stares(user, i);
       eyes.on = Math.min(1, eyes.on + 0.12);
       if (i > 6 && i < 58 && i % 7 === 0) {
-        waves.push({ ...user.pt('head'), way: pbLmAngle(user, target) + (isTrue ? 0 : 0.7), since: b.tick });
+        waves.push({ ...from(), way: pbLmAngle(user, target) + (isTrue ? 0 : 0.7), since: b.tick });
         b.sfx('twinkle', 0.15, user.x, 0.6);
       }
       for (const wave of waves) {

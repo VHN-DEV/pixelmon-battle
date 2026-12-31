@@ -3,10 +3,11 @@
 
 /* ------------------------------------------------------------------------------------------------- Light Screen, Reflect */
 
-/** Draws the sheet's pane `part` (rose, gold) standing before it at a slant, as the way it faces; `open` 0..1 how far it has risen, `shut` faded. */
-const pbGvDrawPane = (part) => (ctx, at, way, high, { open, shut, flash }, t) => {
-  if (!PB_GV_FX.ready || open <= 0) return;
-  const side = Math.cos(way) < 0 ? -1 : 1, wide = high * 0.62, panes = PB_GV_FX.pane[part], piece = flash > 0.75 ? panes[3] : panes[Math.floor(t / 5) % 3];
+/** Draws the pane `part` (rose, gold) of the sheet, or of another `fx` (Hypno's: patch 125), standing before it at a slant, as the way it faces;
+ *  `open` 0..1 how far it has risen, `shut` faded. */
+const pbGvDrawPane = (part, fx = PB_GV_FX) => (ctx, at, way, high, { open, shut, flash }, t) => {
+  if (!fx.ready || open <= 0) return;
+  const side = Math.cos(way) < 0 ? -1 : 1, wide = high * 0.62, panes = fx.pane[part], piece = flash > 0.75 ? panes[3] : panes[Math.floor(t / 5) % 3];
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.transform(wide / piece.w, -0.3 * side * (wide / piece.w), 0, (high * open) / piece.h, 0, 0);
