@@ -18,7 +18,7 @@ const path = require('node:path');
 const { readPng, writePng } = require('./png');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SOURCE_DIR = 'C:/Users/Asus/Downloads/PowerCristal - PMD custom sprites';
+const SOURCE_DIR = path.join(ROOT, 'docs', 'PowerCristal - PMD custom sprites');
 const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, 'powercristal.json'), 'utf8'));
 const GAME_ROWS = ['Down', 'DownRight', 'Right', 'UpRight', 'Up', 'UpLeft', 'Left', 'DownLeft'];
 const MIRROR = { Down: 'Down', Up: 'Up', Left: 'Right', Right: 'Left', DownLeft: 'DownRight', DownRight: 'DownLeft', UpLeft: 'UpRight', UpRight: 'UpLeft' };
