@@ -68,7 +68,7 @@ const PB_SV_VINES = {
   '0069': { apart: [1, 3], colours: PB_SV_GREEN }, // from where its leaves grow
   '0070': { back: 2, up: 2, apart: [2.5, 6], colours: PB_SV_GREEN },
   '0071': { apart: [3, 6], colours: PB_SV_GREEN },
-  '0071-0001': { up: -2, apart: [7.5, 7.5], colours: PB_SV_GREEN, fine: 2.7 }, // (Mega)
+  '0071-0001': { up: -2, apart: [7.5, 7.5], colours: PB_SV_GREEN, fine: 2.1 }, // (Mega)
   '0114': { up: 5, apart: [5, 8] }, // two of those it is covered with
   '0465': { up: 11, apart: [6, 9] },
 };

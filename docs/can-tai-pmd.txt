@@ -60,12 +60,16 @@ Aromatisse, Toucannon, Copperajah, Dolliv, Grafaiai, Toedscool, Iron Treads; Meg
 (chỉ có một ảnh đứng yên) và Dawn Wings; Calyrex Ice Rider; các dạng Gigantamax khác; Pikachu đội mũ.
 Chưa tìm hết DeviantArt: trang ngừng trả kết quả tìm kiếm sau khoảng 1.000 mục.
 
-5. TÌM LẠI NGÀY 31/12/2026: NGUỒN CÒN PHẢI XIN PHÉP (đã nhắn xin tất cả, 31/12/2026; đang chờ trả lời, trừ HUY MAI đã đồng ý)
+5. TÌM LẠI NGÀY 31/12/2026
+   ĐÃ ĐỒNG Ý (31/12/2026), điều kiện là ghi công họ vào một tệp trong dự án (README.md) nếu có dùng: toxicoke, KingOfThe-X-Roads, HUY MAI,
+   lasse00, Larryturbo, LucasSchmPhotography. Chưa hỏi: TobalCR (Browt, Pombon) và Tenma (hình của Pokémon Quetzal).
    DeviantArt không cho máy đọc trang, nên điều kiện dùng dưới đây phần lớn lấy từ kết quả tìm kiếm: hãy mở trang xem lại trước khi nhắn.
    Tấm overworld có 4 hướng, mỗi hướng 4 khung, không có đánh. Người dùng thấy nhiều con quá chibi (31/12/2026): không thay hàng loạt,
    chỉ chọn từng con còn giữ đúng dáng.
 
 a) Hình trận trước và lưng (không chibi), đẹp hơn hình tạm đang dùng
+Mega của Legends Z-A, đủ trước, lưng, shiny - DoveKyle [dùng tự do, phải ghi công]: ĐÃ ĐƯA VÀO GAME 16 CON
+  https://github.com/PokeAPI/sprites/pull/236
 Mega của Legends Z-A - toxicoke [không ghi]
   https://www.deviantart.com/toxicoke/art/Legends-ZA-Main-Sprites-1339197037
 Mega - KingOfThe-X-Roads [không ghi]
