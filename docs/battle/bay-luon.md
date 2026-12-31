@@ -48,7 +48,6 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 | Doduo, Dodrio, Natu, Archen, Vullaby, Zapdos Galar | Không biết bay hoặc chưa biết bay (Pokédex); Doduo và Zapdos Galar phải đứng trên phao ở SV |
 | Farfetch'd, Delibird, Hawlucha | Không được dự Sky Battle ở X và Y; đánh bằng cọng hành, bao quà, đòn vật |
 | Gyarados | Bơi |
-| Flamigo | SV cho nó bay, nhưng hình đang dùng tạm chỉ vẽ nó đứng một chân, cánh khép. Có hình nó bay thì bỏ khỏi `PB_GROUNDED` và cho vào một kiểu ở `31-flight/styles.js` |
 | Silvally (Flying) | Chỉ đổi hệ nhờ đĩa nhớ |
 
 ## 5. Độ cao, bóng, tư thế
@@ -129,7 +128,7 @@ Con lớn không vỗ cánh liên tục. Nó vỗ **hai nhịp chậm, lướt, 
 
 | Cách bay | Pokémon | Căn cứ |
 |---|---|---|
-| Vỗ ít, lướt nhiều | Lugia, Ho-Oh, Articuno, Zapdos, Moltres, Yveltal, Lunala; Charizard, Dragonite, Salamence, Altaria, Aerodactyl, Archeops, Noivern, Hydreigon, Iron Jugulis, Roaring Moon; Pidgeotto, Pidgeot, Fearow, Noctowl, Swellow, Wingull, Pelipper, Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Swanna, Rowlet, Dartrix, Xatu, Cramorant, Braviary, Mandibuzz, Talonflame, Corviknight, Kilowattrel, Bombirdier, Skarmory, Togetic, Togekiss, Fezandipiti; Gligar, Gliscor, Mantine, Emolga | Pokédex: Gliscor bay vòng quanh trái đất mà không vỗ cánh lần nào, Aerodactyl dang cánh lướt, Wingull và Altaria nương luồng khí, Rowlet lướt không tiếng động, Togetic ít vỗ cánh, Emolga dang màng lướt đi, Lugia chỉ khẽ vỗ cánh đã thổi bay nhà. Các con còn lại xếp theo cỡ, như chim thật |
+| Vỗ ít, lướt nhiều | Lugia, Ho-Oh, Articuno, Zapdos, Moltres, Yveltal, Lunala; Charizard, Dragonite, Salamence, Altaria, Aerodactyl, Archeops, Noivern, Hydreigon, Iron Jugulis, Roaring Moon; Pidgeotto, Pidgeot, Fearow, Noctowl, Swellow, Wingull, Pelipper, Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Swanna, Rowlet, Dartrix, Xatu, Cramorant, Braviary, Mandibuzz, Talonflame, Corviknight, Kilowattrel, Bombirdier, Flamigo, Skarmory, Togetic, Togekiss, Fezandipiti; Gligar, Gliscor, Mantine, Emolga | Pokédex: Gliscor bay vòng quanh trái đất mà không vỗ cánh lần nào, Aerodactyl dang cánh lướt, Wingull và Altaria nương luồng khí, Rowlet lướt không tiếng động, Togetic ít vỗ cánh, Emolga dang màng lướt đi, Lugia chỉ khẽ vỗ cánh đã thổi bay nhà. Các con còn lại xếp theo cỡ, như chim thật |
 | Vỗ liên tục | Butterfree, Beautifly, Masquerain, Ninjask, Yanma, Volcarona, Vivillon, Zubat, Golbat, Crobat, Woobat, Noibat, Flygon, Tropius; chim nhỏ như Pidgey, Spearow, Hoothoot, Taillow, Starly, Murkrow, Chatot, Oricorio | Pokédex: Spearow phải vỗ cánh ngắn thật nhanh mới ở được trên không, Tropius vỗ lá để bay, Flygon vỗ cánh tung cát |
 | Không vỗ cánh | Latias, Latios, Dialga, Palkia, Giratina, Arceus, Solgaleo, Kyurem, Rayquaza, bốn vị thần mây, Drifblim, Minior | Không có cánh, hoặc sheet không vẽ vỗ cánh |
 

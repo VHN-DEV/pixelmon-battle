@@ -88,12 +88,12 @@ Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'
 
 ## F. Đang dùng hình tạm: chỉ có mặt trước và lưng
 
-Lúc dựng chưa thấy bản PMD nào của các con này (31/12/2026 đã thấy của Simisear, Blitzle, Tirtouga, Shelmet, Squawkabilly, Mabosstiff, Flamigo và Okidogi, chưa đưa vào game: `docs/can-tai-pmd.txt` mục 5f), nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
+Chưa thấy bản PMD nào của các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn; 16 Mega của Legends Z-A: từ 31/12/2026 là hình vẽ tay của [DoveKyle](https://github.com/PokeAPI/sprites/pull/236)). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
 
 | Nhóm | Pokémon |
 |---|---|
-| Thêm ngày 30/12/2026 | Oranguru (0765), Zarude (0893), Squawkabilly (0931), Maschiff (0942), Mabosstiff (0943), Shroodle (0944), Brambleghast (0947), Toedscruel (0949), Klawf (0950), Rabsca (0954), Flamigo (0973), Okidogi (1014), Iron Boulder (1022), Iron Crown (1023) |
-| Thêm ngày 22/12/2026 | Simisear (0514), Blitzle (0522), Tirtouga (0564), Shelmet (0616), Trumbeak (0732), Gumshoos (0735), Shiinotic (0756), Mr. Rime (0866), Wo-Chien (1001), Chien-Pao (1002) |
+| Thêm ngày 30/12/2026 | Oranguru (0765), Zarude (0893), Maschiff (0942), Shroodle (0944), Brambleghast (0947), Toedscruel (0949), Klawf (0950), Rabsca (0954), Iron Boulder (1022), Iron Crown (1023) |
+| Thêm ngày 22/12/2026 | Trumbeak (0732), Gumshoos (0735), Shiinotic (0756), Mr. Rime (0866), Wo-Chien (1001), Chien-Pao (1002) |
 | Mega | Beedrill, Salamence |
 | Mega, thêm ngày 31/12/2026 | Victreebel (0071-0001), Starmie (0121-0001), Pinsir (0127-0001), Meganium (0154-0001), Feraligatr (0160-0001), Heracross (0214-0001), Garchomp (0445-0001), Lucario Z (0448-0002), Heatran (0485-0001), Emboar (0500-0001), Audino (0531-0001), Scolipede (0545-0001), Chandelure (0609-0001), Golurk (0623-0001), Chesnaught (0652-0001), Pyroar (0668-0001), Meowstic (0678-0001), Malamar (0687-0001), Scovillain (0952-0001), Glimmora (0970-0001), Baxcalibur (0998-0001) |
 | Dạng khác | Necrozma Dusk Mane và Dawn Wings, Calyrex Ice Rider, 8 Pikachu đội mũ |
@@ -102,6 +102,7 @@ Lúc dựng chưa thấy bản PMD nào của các con này (31/12/2026 đã th�
 | Gigantamax | Pikachu, Meowth, Eevee, Kingler, Garbodor, Melmetal, Rillaboom, Cinderace, Inteleon, Corviknight, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Sandaconda, Hatterene, Copperajah, Duraludon |
 
 - **Đã có hình thật (30/12/2026):** Throh, Mega Ampharos và Grimmsnarl Gigantamax, từ các tấm trong `docs/pmd-tai-ve` (`tools/sprites/fan-sheets.js`). Tấm của Mega Ampharos chỉ vẽ mặt trước, lưng và ngang, nên lúc đi chéo nó vẫn dùng hình ngang.
+- **Đã có hình thật (31/12/2026):** Simisear, Blitzle, Tirtouga, Shelmet, Squawkabilly xanh lá, Mabosstiff, Flamigo và Okidogi, tìm thấy trong hai game khác (`tools/sprites/vivid-worlds.js`, nguồn: [can-tai-pmd.txt](can-tai-pmd.txt) mục 5f). Trừ Okidogi, chúng chỉ có bốn hướng chính, nên lúc đi chéo dùng hình ngang. Shoot, Charge, Swing, Double và Rotate (Okidogi: trừ Shoot) chưa ai vẽ, dựng từ hình của chính nó. Flamigo giờ bay trong trận.
 - **Mega Pidgeot:** hình của web đủ tám hướng và đủ hoạt ảnh, nhưng chỉ là Pidgeot nhỏ tô màu Mega: mào còn ngắn, chưa có dải lông dài quá lưng. Mega Staraptor và Mega Barbaracle cũng lấy của web và đúng hình Mega.
 - **17 Mega của DoveKyle** (Victreebel, Starmie, Feraligatr, Lucario Z, Heatran, Emboar, Scolipede, Golurk, Chesnaught, Pyroar, Meowstic, Malamar, Magearna, Magearna màu gốc, Scovillain, Glimmora, Baxcalibur): mỗi mặt chỉ có một ảnh đứng yên, nên lúc đứng chúng chỉ nhún nhẹ theo nhịp thở do `tools/sprites/posing.js` dựng. Bộ này còn 32 Mega khác của Legends Z-A, game đã có hình tám hướng của chúng. Tệp số 10309 là Mega Garchomp Z, không phải Mega Garchomp (0445-0001).
 - **Mega Meganium:** Ghasty001 vẽ lưng nhỏ hơn mặt trước, nên `showdown.js` phóng lưng lên 1,4 lần (`backTimes`) để nó không co lại khi quay đi.
@@ -114,7 +115,6 @@ Lúc dựng chưa thấy bản PMD nào của các con này (31/12/2026 đã th�
 - **Magearna:** hình của web (0801s và Mega 0801ms) mang màu shiny, bạc toàn thân. Từ 31/12/2026 thẻ chính mang màu thật (0801, hình tám hướng của SpriteCollab) và hoá Mega vàng đỏ của DoveKyle (0801-0002, chỉ có mặt trước và lưng); bản bạc thành skin Silver (`magearnasilver`), giữ Mega bạc tám hướng của web. Trận trong Phiêu lưu chạy engine gốc của web nên ở đó Magearna vẫn màu bạc.
 - **Gecqua (1032):** không phải hình hai mặt, nhưng cũng là hình tạm: tám hướng và 23 hoạt ảnh dựng từ một sheet Smash chỉ vẽ nhìn nghiêng (`tools/sprites/gecqua.js`). Thay bằng bản PMD khi có người vẽ; màu shiny cũng chờ bản chính thức (2027).
 - **Iron Boulder, Iron Crown:** Showdown chỉ có ảnh đứng yên, nên lúc đứng chúng không nhúc nhích.
-- **Flamigo:** hình chỉ vẽ nó đứng một chân, nên tạm cho nó đi bộ (`PB_GROUNDED` trong `engine/patches/31-flight/prelude.js`).
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.
 - **Nơi tải hình thật:** [can-tai-pmd.txt](can-tai-pmd.txt) có link những tấm đã tìm thấy, và tên những con chưa thấy ở đâu.
 

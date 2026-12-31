@@ -84,7 +84,7 @@ Không đứng yên, không trượt ngang. Rẽ thì nghiêng thân; đổi đ�
 | Kiểu | Loài |
 |---|---|
 | 1. Chim săn, rồng có cánh (26) | Charizard, Pidgeotto, Pidgeot, Fearow, Aerodactyl, Dragonite, Skarmory, Swellow, Flygon, Salamence, Staravia, Staraptor, Honchkrow, Tranquill, Unfezant, Archeops, Braviary (cả Hisui), Mandibuzz, Hydreigon, Tornadus Therian, Talonflame, Noivern, Corviknight, Kilowattrel, Bombirdier, Iron Jugulis |
-| 2. Lướt êm (16) | Noctowl, Togetic, Togekiss, Xatu, Gligar, Gliscor, Wingull, Pelipper, Altaria (cả Mega), Tropius, Swanna, Emolga, Rowlet, Dartrix, Cramorant, Fezandipiti |
+| 2. Lướt êm (17) | Noctowl, Togetic, Togekiss, Xatu, Gligar, Gliscor, Wingull, Pelipper, Altaria (cả Mega), Tropius, Swanna, Emolga, Rowlet, Dartrix, Cramorant, Flamigo, Fezandipiti |
 | 3. Chim nhỏ (21) | Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek, Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Squawkabilly, Wattrel |
 | 4. Chim thần (10) | Articuno, Zapdos, Moltres (cả Articuno và Moltres Galar), Lugia, Ho-Oh, Yveltal, Lunala, Necrozma Dawn Wings, Reshiram, Zekrom |
 | 5. Phản lực (7) | Latias, Latios (cả Mega), Mega Salamence, Drakloak, Dragapult, Celesteela, Roaring Moon |

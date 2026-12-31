@@ -1,5 +1,5 @@
 // Minimal PNG reading and writing for the sprite tools, on Node's own zlib (the project has no image library).
-// Reads 8-bit RGB / RGBA and indexed PNGs (1, 2, 4 or 8 bits, with tRNS), not interlaced: what the PMD sprite sheets use.
+// Reads 8-bit grey, RGB / RGBA and indexed PNGs (1, 2, 4 or 8 bits, with tRNS), not interlaced: what the PMD sprite sheets use.
 // Writes 8-bit RGBA.
 const fs = require('node:fs');
 const zlib = require('node:zlib');
@@ -24,7 +24,7 @@ function readPng(file) {
     at += 12 + len;
   }
   if (interlace) throw new Error(`${file}: interlaced PNGs are not supported`);
-  const channels = { 2: 3, 3: 1, 6: 4 }[colorType];
+  const channels = { 0: 1, 2: 3, 3: 1, 6: 4 }[colorType];
   if (!channels || (colorType !== 3 && depth !== 8)) throw new Error(`${file}: colour type ${colorType} / depth ${depth} not supported`);
   const raw = zlib.inflateSync(Buffer.concat(idat));
   const bitsPerPixel = channels * depth, stride = Math.ceil((width * bitsPerPixel) / 8), step = Math.max(1, bitsPerPixel >> 3);
@@ -39,7 +39,7 @@ function readPng(file) {
         for (let c = 0; c < 3; c++) data[o + c] = palette[index * 3 + c];
         data[o + 3] = alphas && index < alphas.length ? alphas[index] : 255;
       } else {
-        for (let c = 0; c < 3; c++) data[o + c] = row[x * channels + c];
+        for (let c = 0; c < 3; c++) data[o + c] = row[x * channels + (channels > 1 ? c : 0)];
         data[o + 3] = channels === 4 ? row[x * 4 + 3] : 255;
       }
     }

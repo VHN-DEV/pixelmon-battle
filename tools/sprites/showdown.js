@@ -27,34 +27,6 @@ const { PUBLIC, makeAnimations } = require('./posing');
  * Pokémon alone loads no other).
  */
 const SPRITES = {
-  simisear: {
-    dex: '0514',
-    mouth: [
-      [30, 24],
-      [45, 20],
-    ],
-  },
-  blitzle: {
-    dex: '0522',
-    mouth: [
-      [8, 29],
-      [42, 29],
-    ],
-  },
-  tirtouga: {
-    dex: '0564',
-    mouth: [
-      [23, 36],
-      [42, 16],
-    ],
-  },
-  shelmet: {
-    dex: '0616',
-    mouth: [
-      [15, 22],
-      [42, 21],
-    ],
-  },
   trumbeak: {
     dex: '0732',
     mouth: [
@@ -99,25 +71,11 @@ const SPRITES = {
       [80, 18],
     ],
   },
-  squawkabilly: {
-    dex: '0931',
-    mouth: [
-      [53, 41],
-      [65, 45],
-    ],
-  },
   maschiff: {
     dex: '0942',
     mouth: [
       [22, 32],
       [76, 27],
-    ],
-  },
-  mabosstiff: {
-    dex: '0943',
-    mouth: [
-      [21, 30],
-      [97, 28],
     ],
   },
   shroodle: {
@@ -153,20 +111,6 @@ const SPRITES = {
     mouth: [
       [35, 91],
       [44, 86],
-    ],
-  },
-  flamigo: {
-    dex: '0973',
-    mouth: [
-      [5, 13],
-      [31, 15],
-    ],
-  },
-  okidogi: {
-    dex: '1014',
-    mouth: [
-      [52, 43],
-      [67, 28],
     ],
   },
   ironboulder: {

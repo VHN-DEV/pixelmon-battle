@@ -1,4 +1,4 @@
-// The battle animations made by tools/sprites/idle-only.js, showdown.js, fan-sheets.js and site-sheets.js: every species of theirs has all of them,
+// The battle animations made by tools/sprites/idle-only.js, showdown.js, fan-sheets.js, vivid-worlds.js and site-sheets.js: every species of theirs has all of them,
 // normal and shiny, with a frame for every duration and the four markers of every frame. One missing shiny sheet is enough for a shiny
 // to fight in its normal colours; one missing marker, for a move to leave from the wrong place.
 // (Only the size of each picture is read, not its pixels: 55 species in a few seconds. battle-sheets.test.js reads a few whole.)
@@ -9,6 +9,7 @@ const path = require('node:path');
 const { DRAWN } = require('../../tools/sprites/idle-only.js');
 const { SPRITES, shinyOf } = require('../../tools/sprites/showdown.js');
 const { FAN_SHEETS } = require('../../tools/sprites/fan-sheets.js');
+const { VIVID_SHEETS } = require('../../tools/sprites/vivid-worlds.js');
 const { SITE_SHEETS } = require('../../tools/sprites/site-sheets.js');
 
 const publicFile = (...parts) => path.join(__dirname, '../../public', ...parts);
@@ -27,7 +28,7 @@ function pngSize(...parts) {
 
 const made = [
   ...Object.keys(DRAWN).map((dex) => [dex, dex]),
-  ...Object.entries({ ...SPRITES, ...FAN_SHEETS, ...SITE_SHEETS }).map(([name, { dex }]) => [dex, name]),
+  ...Object.entries({ ...SPRITES, ...FAN_SHEETS, ...VIVID_SHEETS, ...SITE_SHEETS }).map(([name, { dex }]) => [dex, name]),
 ];
 for (const [dex, name] of made)
   test(`${name} has every battle animation, normal and shiny`, () => {

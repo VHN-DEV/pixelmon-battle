@@ -107,12 +107,12 @@ e) Đang chờ duyệt trên SpriteCollab (đúng kiểu PMD, tám hướng). Kh
 Furfrou Heart (0676-0001)
   https://sprites.pmdcollab.org
 
-f) Hình PMD thật, tìm thấy ngày 31/12/2026 trong hai game khác (CHƯA ĐƯA VÀO GAME, chờ người dùng chọn)
+f) Hình PMD thật, tìm thấy ngày 31/12/2026 trong hai game khác (ĐÃ ĐƯA VÀO GAME cùng ngày bằng tools/sprites/vivid-worlds.js)
 Simisear (butchcats), Blitzle (Pokejavi, PowerCristal), Tirtouga (Pokejavi, Soulja), Shelmet (Pokejavi), Squawkabilly xanh lá (Pokejavi, pi),
 Mabosstiff (Gust, DavKriz), Flamigo (pi), Okidogi (JaiFain): đứng, đi, đánh, nhảy, đau, ngủ, có shiny. Bản mod Vivid Worlds lấy từ Discord của
 PMDCollab trước khi vào kho SpriteCollab; tệp THIRD_PARTY_NOTICES.md của nó ghi tên tác giả và CC BY-NC 4.0 [phi thương mại, phải ghi công].
-Mod chỉ giữ bốn hướng chính (dưới, phải, trên, trái), không có hướng chéo; tệp gốc đủ tám hướng phải lấy ở Discord của PMDCollab.
-Bộ shiny của mod có thể do mod tự tô (nhật ký của nó: "39 species had none"), nên phải so với màu shiny thật.
+Mod chỉ giữ bốn hướng chính (dưới, phải, trên, trái), nên lúc đi chéo game dùng hình ngang; tệp gốc đủ tám hướng phải lấy ở Discord của
+PMDCollab, có thì thay tiếp. Màu shiny của mod đã so, đúng với màu shiny thật ở cả tám con.
   https://github.com/poooooby/wilds-of-hoenn/releases (tệp vivid-worlds-v2.4.7.zip, assets/pmd/index.json và assets/atlas/pmd_*.json)
 Okidogi đủ tám hướng, chỉ màu thường, trong Pokémon Auto Chess (bảng ghi công của game đó để trống tên người vẽ)
   https://github.com/keldaanCommunity/pokemonAutoChess/blob/master/app/public/src/assets/pokemons/1014.png

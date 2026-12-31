@@ -38,8 +38,8 @@ var PB_FLIGHT_STYLES = new Map(
       '0641-0001',
     ],
     // Noctowl, Togetic, Xatu, Gligar, Wingull, Pelipper, Altaria, Tropius, Togekiss, Gliscor, Swanna, Emolga, Rowlet, Dartrix, Cramorant,
-    // Fezandipiti
-    glider: [164, 176, 178, 207, 278, 279, 334, 357, 468, 472, 581, 587, 722, 723, 845, 1016],
+    // Flamigo, Fezandipiti
+    glider: [164, 176, 178, 207, 278, 279, 334, 357, 468, 472, 581, 587, 722, 723, 845, 973, 1016],
     // Pidgey, Spearow, Hoothoot, Murkrow, Taillow, Swablu, Starly, Chatot, Pidove, Ducklett, Rufflet, Fletchling, Fletchinder, Pikipek,
     // Trumbeak, Toucannon, Oricorio, Rookidee, Corvisquire, Squawkabilly, Wattrel
     smallBird: [16, 21, 163, 198, 276, 333, 396, 441, 519, 580, 627, 661, 662, 731, 732, 733, 741, 821, 822, 931, 940],

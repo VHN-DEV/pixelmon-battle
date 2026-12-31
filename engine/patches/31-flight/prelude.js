@@ -14,7 +14,6 @@ var PB_GROUNDED = new Set([
   84, 85, 177, 566, 629, '0145ga', // cannot fly (field-fit.js's FLIGHTLESS): Doduo, Dodrio, Natu, Archen, Vullaby, Galarian Zapdos
   83, 225, 701, // kept out of Sky Battles, they fight with a leek, a sack, wrestling holds: Farfetch'd, Delibird, Hawlucha
   130, // Gyarados swims
-  973, // Flamigo flies, but the only drawings there are of it stand on one leg, wings folded: until there is one of it flying
   773, // Silvally: only its memory disc is Flying-type
 ]);
 
@@ -77,7 +76,7 @@ var PB_WINGBEATS = new Map(
   [
     // Aerodactyl, Articuno, Zapdos, Moltres, Noctowl, Lugia, Wingull, Altaria, Archeops, Hisuian Braviary, Mandibuzz, Noivern, Lunala
     [[1, 2, 3, 0], 142, 144, 145, 146, 164, 249, 278, 334, 567, '0628-0001', 630, 715, 792, '0149m'],
-    [[1, 2, 3, 4, 5, 0], 226, 717, '0334m', '0334-0001'], // Mantine, Yveltal, Mega Altaria
+    [[1, 2, 3, 4, 5, 0], 226, 717, 973, '0334m', '0334-0001'], // Mantine, Yveltal, Flamigo, Mega Altaria
     [[1, 2, 3, 4, 5, 6, 7, 8, 9, 0], 382], // Kyogre: its fins
     [[0, 1, 2, 3, 4], 6, 250], // Charizard, Ho-Oh
     [[0, 1], 17, 18, 277, 581, 587, 663], // Pidgeotto, Pidgeot, Swellow, Swanna, Emolga, Talonflame
