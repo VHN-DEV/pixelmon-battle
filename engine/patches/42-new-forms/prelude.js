@@ -16,6 +16,7 @@ var PB_RESIZED = {
   '0743-t': '0743', // Ribombee
   '0752-t': '0752', // Araquanid
   '0754-t': '0754', // Lurantis
+  '0758-t': '0758', // Salazzle
   '0777-t': '0777', // Togedemaru
   '0778-t': '0778', // Mimikyu
   '0784-t': '0784', // Kommo-o

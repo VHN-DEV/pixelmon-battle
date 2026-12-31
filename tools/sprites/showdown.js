@@ -615,6 +615,104 @@ const SPRITES = {
       [48, 56],
     ],
   },
+  'pikachu-rockstar': {
+    dex: '0025-0002',
+    mouth: [
+      [19, 33],
+      [60, 32],
+    ],
+  },
+  'pikachu-belle': {
+    dex: '0025-0003',
+    mouth: [
+      [13, 34],
+      [52, 33],
+    ],
+  },
+  'pikachu-popstar': {
+    dex: '0025-0004',
+    mouth: [
+      [22, 32],
+      [68, 32],
+    ],
+  },
+  'pikachu-phd': {
+    dex: '0025-0005',
+    mouth: [
+      [19, 33],
+      [65, 33],
+    ],
+  },
+  'furfrou-heart': {
+    dex: '0676-0001',
+    mouth: [
+      [7, 30],
+      [51, 30],
+    ],
+  },
+  'furfrou-star': {
+    dex: '0676-0002',
+    mouth: [
+      [7, 31],
+      [52, 31],
+    ],
+  },
+  'furfrou-diamond': {
+    dex: '0676-0003',
+    mouth: [
+      [6, 32],
+      [51, 32],
+    ],
+  },
+  'furfrou-debutante': {
+    dex: '0676-0004',
+    mouth: [
+      [15, 24],
+      [49, 20],
+    ],
+  },
+  'furfrou-matron': {
+    dex: '0676-0005',
+    mouth: [
+      [8, 20],
+      [48, 22],
+    ],
+  },
+  'furfrou-dandy': {
+    dex: '0676-0006',
+    mouth: [
+      [13, 24],
+      [42, 27],
+    ],
+  },
+  'furfrou-lareine': {
+    dex: '0676-0007',
+    mouth: [
+      [7, 24],
+      [47, 24],
+    ],
+  },
+  'furfrou-pharaoh': {
+    dex: '0676-0009',
+    mouth: [
+      [7, 29],
+      [48, 28],
+    ],
+  },
+  'zarude-dada': {
+    dex: '0893-0001',
+    mouth: [
+      [45, 29],
+      [82, 18],
+    ],
+  },
+  'dudunsparce-threesegment': {
+    dex: '0982-0001',
+    mouth: [
+      [12, 66],
+      [105, 78],
+    ],
+  },
 };
 const MOST_FRAMES = 16; // in the idle loop: a sheet is that many frames wide and 8 rows high
 const LOOP_MS = [700, 2600]; // a loop between these, or the sheets get too large
@@ -654,14 +752,11 @@ function halved({ width, height, frames }) {
 }
 
 /**
- * What a sprite's colours turn to when it is shiny, [normal, shiny][], each [r, g, b]: read off where the first frames of the two looks
- * lie best over each other (Showdown cuts a few of them otherwise).
+ * Where a shiny sprite's frame `other` lies best over the normal sprite's frame `one`, no more than FAR px off: { dx, dy, apart },
+ * `apart` the number of pixels only one of the two has.
  */
-function coloursOf(sprite, shiny) {
-  const { width: w, height: h } = sprite,
-    one = sprite.frames[0].data,
-    other = shiny.frames[0].data,
-    FAR = 20;
+function lieOver(sprite, one, shiny, other, FAR = 20) {
+  const { width: w, height: h } = sprite;
   const at = (x, y) => (x < 0 || y < 0 || x >= shiny.width || y >= shiny.height ? -1 : (y * shiny.width + x) * 4);
   let shift = null,
     least = Infinity;
@@ -671,8 +766,21 @@ function coloursOf(sprite, shiny) {
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++)
           if (one[(y * w + x) * 4 + 3] > 0 !== (at(x + dx, y + dy) >= 0 && other[at(x + dx, y + dy) + 3] > 0)) apart++;
-      if (apart < least) ((least = apart), (shift = { dx, dy }));
+      if (apart < least) ((least = apart), (shift = { dx, dy, apart }));
     }
+  return shift;
+}
+
+/**
+ * What a sprite's colours turn to when it is shiny, [normal, shiny][], each [r, g, b]: read off where the first frames of the two looks
+ * lie best over each other (Showdown cuts a few of them otherwise).
+ */
+function coloursOf(sprite, shiny) {
+  const { width: w, height: h } = sprite,
+    one = sprite.frames[0].data,
+    other = shiny.frames[0].data,
+    shift = lieOver(sprite, one, shiny, other);
+  const at = (x, y) => (x < 0 || y < 0 || x >= shiny.width || y >= shiny.height ? -1 : (y * shiny.width + x) * 4);
   const votes = new Map();
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
@@ -687,10 +795,29 @@ function coloursOf(sprite, shiny) {
   return [...votes].map(([from, all]) => [from, [...all].sort((a, b) => b[1] - a[1])[0][0]].map((rgb) => rgb.split(',').map(Number)));
 }
 
-/** A shiny sprite frame for frame with the normal one. Where Showdown's is not (or is a still), the normal frames in its colours. */
+/**
+ * A shiny sprite frame for frame with the normal one. Where Showdown's is cut otherwise, for each normal frame the shiny one that lies
+ * best over it; where it is a still, the normal frames in its colours.
+ */
 function shinyOf(sprite, shiny) {
   if (!shiny || (shiny.width === sprite.width && shiny.height === sprite.height && shiny.frames.length === sprite.frames.length))
     return shiny;
+  if (shiny.frames.length > 1) {
+    const { width: w, height: h } = sprite,
+      far = Math.max(4, Math.abs(shiny.width - w), Math.abs(shiny.height - h));
+    const frames = sprite.frames.map(({ data, ms }) => {
+      const over = shiny.frames.map((frame) => ({ frame, ...lieOver(sprite, data, shiny, frame.data, far) })),
+        { frame, dx, dy } = over.sort((a, b) => a.apart - b.apart)[0],
+        out = new Uint8Array(data.length);
+      for (let y = Math.max(0, -dy); y < Math.min(h, shiny.height - dy); y++)
+        for (let x = Math.max(0, -dx); x < Math.min(w, shiny.width - dx); x++) {
+          const from = ((y + dy) * shiny.width + x + dx) * 4;
+          out.set(frame.data.subarray(from, from + 4), (y * w + x) * 4);
+        }
+      return { data: out, ms };
+    });
+    return { ...sprite, frames };
+  }
   const turnsTo = new Map(coloursOf(sprite, shiny).map(([from, to]) => [from.join(), to]));
   const frames = sprite.frames.map(({ data, ms }) => {
     const out = Uint8Array.from(data);
@@ -887,7 +1014,7 @@ function writeSheets(id, { dex, mouth, front: sprite, frontShiny, back: backs, b
   console.log(`${id} ${dex}: ${size} px tall, ${count} frames of ${ticks} ticks, shadow ${shadowSize}${back ? '' : ', no back'}`);
 }
 
-module.exports = { SPRITES, readSprite, coloursOf, commonShadow, writeSheets };
+module.exports = { SPRITES, readSprite, coloursOf, shinyOf, commonShadow, writeSheets };
 if (require.main === module) {
   const [folder, ...ids] = process.argv.slice(2);
   for (const id of ids.length ? ids : Object.keys(SPRITES)) make(folder, id);

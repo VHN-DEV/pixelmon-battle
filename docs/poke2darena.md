@@ -34,7 +34,7 @@ Ngày 30/12/2026 thêm nốt 14 loài mà họ cũng không có, nên game đủ
 | Mega | 6 | Beedrill, Ampharos, Scizor, Salamence, Abomasnow, Mewtwo X |
 | G-Max | 10 | Meowth, Eevee, Garbodor, Cinderace, Orbeetle, Drednaw, Coalossal, Flapple, Appletun, Hatterene (từ 2026-12-25 hoá khổng lồ ngay trong trận, không còn là skin) |
 | Pikachu | 9 | Mũ Original, Hoenn, Sinnoh, Unova, Kalos, Alola, Partner, World; bản Starter |
-| Totem | 10 | Raticate Alola, Marowak Alola, Gumshoos, Vikavolt, Ribombee, Araquanid, Lurantis, Togedemaru, Mimikyu, Kommo-o |
+| Totem | 10 | Raticate Alola, Marowak Alola, Gumshoos, Vikavolt, Ribombee, Araquanid, Lurantis, Togedemaru, Mimikyu, Kommo-o (Salazzle thêm sau, 2026-12-31) |
 | Khác | 5 | Necrozma Dusk Mane, Necrozma Dawn Wings, Calyrex Ice Rider, Rockruff Dusk, Eevee Starter |
 
 ### Nguồn ảnh

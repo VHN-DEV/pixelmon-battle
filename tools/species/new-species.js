@@ -20,6 +20,7 @@ const SPECIES_FILE = path.join(PUBLIC, 'adventure', 'species.json');
 const SHINY_FILE = path.join(PUBLIC, 'shiny.json');
 const HEIGHTS_FILE = path.join(__dirname, '..', '..', 'engine', 'patches', '02-mon-size', 'heights.js');
 const FACES = ['Normal', 'Determined', 'Pain'];
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // from: the ranked fighter (public/roster.json) whose build and voice the engine gives it, as every species.json Pokémon has.
 // over: px its idle sprite shows over its head (wings, an arm, spikes), which are no part of a Pokédex height.
@@ -100,7 +101,18 @@ const FORMS = {
     base: 'calyrex',
     form: 'Shadow Rider',
     from: 'gogoat',
-    moves: ['Shadow Ball', 'Hex', 'Phantom Force', 'Night Shade', 'Dark Pulse', 'Nasty Plot', 'Confuse Ray', 'Will-O-Wisp', 'Pain Split', 'Double Kick'],
+    moves: [
+      'Shadow Ball',
+      'Hex',
+      'Phantom Force',
+      'Night Shade',
+      'Dark Pulse',
+      'Nasty Plot',
+      'Confuse Ray',
+      'Will-O-Wisp',
+      'Pain Split',
+      'Double Kick',
+    ],
     first: ['Shadow Ball', 'Psychic', 'Dark Pulse'],
   },
   'darmanitan-galarzen': { base: 'darmanitangalar', key: 'darmanitangalarzen', form: 'Galar Zen' },
@@ -109,7 +121,7 @@ const FORMS = {
   'squawkabilly-yellow': { base: 'squawkabilly', form: 'Yellow', ability: 'Sheer Force' },
   'squawkabilly-white': { base: 'squawkabilly', form: 'White', ability: 'Sheer Force' },
 };
-/** The same Pokémon looking different (Pikachu's caps): base, its key; skin, the look's name. */
+/** The same Pokémon looking different (Pikachu's caps, Furfrou's trims): base, its key; skin, the look's name. */
 const SKINS = {
   ...Object.fromEntries(
     ['Original', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Partner', 'World'].map((cap) => [
@@ -117,7 +129,19 @@ const SKINS = {
       { base: 'pikachu', skin: `${cap} Cap` },
     ]),
   ),
+  'pikachu-rockstar': { base: 'pikachu', skin: 'Rock Star', over: 14 },
+  'pikachu-belle': { base: 'pikachu', skin: 'Belle', over: 13 },
+  'pikachu-popstar': { base: 'pikachu', skin: 'Pop Star', over: 13 },
+  'pikachu-phd': { base: 'pikachu', skin: 'PhD', over: 9 },
+  ...Object.fromEntries(
+    ['Heart', 'Star', 'Diamond', 'Debutante', 'Matron', 'Dandy', 'La Reine', 'Pharaoh'].map((trim) => [
+      `furfrou-${slug(trim)}`,
+      { base: 'furfrou', skin: trim },
+    ]),
+  ),
   'squawkabilly-blue': { base: 'squawkabilly', skin: 'Blue' },
+  'zarude-dada': { base: 'zarude', skin: 'Dada' },
+  'dudunsparce-threesegment': { base: 'dudunsparce', skin: 'Three-Segment', stands: 2.7 }, // (4.5 m long: its head as large as the other's)
 };
 /** Alola's Totem Pokémon: their species, larger (Showdown's height of each). Their sheets are its own: engine patch 42-new-forms. */
 const TOTEMS = [
@@ -131,6 +155,7 @@ const TOTEMS = [
   'togedemaru',
   'mimikyu',
   'kommooM',
+  'salazzle',
 ];
 /** Forms that look exactly as their species, with stats or an ability of their own; dex: the sprite id of one of another size, whose
  *  sheets are its species' (engine patch 42-new-forms, as for the Totem Pokémon). */
@@ -143,7 +168,6 @@ const LOOKALIKES = {
   gourgeistsuper: { base: 'gourgeist', form: 'Super', dex: '0711-0003' },
 };
 
-const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const generation = (num) => [151, 251, 386, 493, 649, 721, 809, 905, 1025].findIndex((last) => num <= last) + 1;
 
 /** The first frame of a front sheet: its height in px, and the size of its frame. */
@@ -237,7 +261,7 @@ function main(folder, ids) {
   const drawn = (id, over = 0, stands) => {
     const { dex } = SPRITES[id] || SITE_SHEETS[id],
       { w, h, tall } = idleOf(dex, anims),
-      { heightm } = dexData[slug(id)];
+      { heightm } = dexData[slug(id)] || dexData[id.split('-')[0]]; // (a trim of Furfrou's has no entry)
     // (its height is its head's: over it, the sprite shows more)
     const note = stands ? ` // stands ${stands} m` : over ? ` // ${heightm} m to its head` : '';
     heights.push([dex, `[${+(((stands || heightm) * tall) / (tall - over)).toFixed(2)}, ${tall}],${note}`]);
@@ -278,9 +302,9 @@ function main(folder, ids) {
     });
     startsWith[key] = first;
   }
-  for (const [id, { base, skin }] of wanted(SKINS)) {
+  for (const [id, { base, skin, over, stands }] of wanted(SKINS)) {
     const parent = baseOf(base);
-    add({ ...parent, key: base + slug(skin), ...drawn(id), skinOf: base, skin });
+    add({ ...parent, key: base + slug(skin), ...drawn(id, over, stands), skinOf: base, skin });
   }
   for (const base of TOTEMS.filter((key) => !ids.length || ids.includes(key))) {
     const parent = baseOf(base),

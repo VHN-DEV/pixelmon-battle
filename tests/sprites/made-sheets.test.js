@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DRAWN } = require('../../tools/sprites/idle-only.js');
-const { SPRITES } = require('../../tools/sprites/showdown.js');
+const { SPRITES, shinyOf } = require('../../tools/sprites/showdown.js');
 const { FAN_SHEETS } = require('../../tools/sprites/fan-sheets.js');
 const { SITE_SHEETS } = require('../../tools/sprites/site-sheets.js');
 
@@ -53,3 +53,22 @@ for (const [dex, name] of made)
       for (const { center, head, lh, rh } of offs.flat()) assert.ok(center && head && lh && rh, `${key}: a marker is missing`);
     }
   });
+
+test('a shiny sprite cut otherwise lies over the normal one, frame for frame, in its own colours', () => {
+  // one white thing whose two halves turn to two colours: no table of colours can tell them apart
+  const drawing = (width, left, tops, colours) => ({
+    width,
+    height: 6,
+    frames: tops.map((top) => {
+      const data = new Uint8Array(width * 6 * 4);
+      for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) data.set([...colours[x >> 1], 255], ((top + y) * width + left + x) * 4);
+      return { data, ms: 30 };
+    }),
+  });
+  const WHITE = [250, 250, 250],
+    DARK = [60, 50, 70],
+    PINK = [240, 140, 180];
+  const normal = drawing(6, 1, [0, 1, 2], [WHITE, WHITE]),
+    shiny = shinyOf(normal, drawing(9, 3, [2, 0, 1, 2], [DARK, PINK]));
+  assert.deepStrictEqual(shiny, drawing(6, 1, [0, 1, 2], [DARK, PINK]));
+});
