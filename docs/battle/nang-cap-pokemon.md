@@ -610,7 +610,7 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 **Những sheet còn nằm trong `chua-them/` và vì sao (xem ngày 31/12/2026).** Mỗi tấm đã đặt cạnh hình game đang có (Idle, Walk, Attack). Không tấm nào hơn, nên để yên, khỏi xem lại:
 
 - Moltres Galar và Zapdos Galar (Jhony Ryu): hình trong game cùng một bộ này: `Charge` và `Hurt` trùng khung ATAQUE và DAÑADO, cả kích thước.
-- Kyurem, Necrozma Ultra, Eternatus, Eternamax (Jhony Ryu): hai hoặc ba khung đi, khung đánh chỉ khác khung đi vài pixel. Bộ trong game đủ động tác hơn, Eternamax vẽ lớn hơn nhiều.
+- Kyurem, Eternatus, Eternamax (Jhony Ryu): hai hoặc ba khung đi, khung đánh chỉ khác khung đi vài pixel. Bộ trong game đủ động tác hơn, Eternamax vẽ lớn hơn nhiều. Riêng Kyurem: dáng đứng gần trùng hình PMD, thân ngả xanh và cánh ngả tím, trong khi hình chính thức là xám và lam nhạt.
 - Charizard và Centiskorch Gigantamax (Jhony Ryu): vẽ cỡ PMD, còn dạng Gigantamax trong game đứng to gấp mấy lần. Phóng to thì vỡ hình.
 - Mega Sharpedo (Jhony Ryu): khác nét vẽ với bộ đang dùng, ghép riêng khung há miệng vào thì đầu nhảy hình.
 - Kyogre (Jhony Ryu) và Primal Groudon, Primal Kyogre (lolw3e932): Kyogre nguyên thủy đã có tư thế từ sheet khác (patch 90), hai tấm kia là hình đi bốn hướng.
@@ -626,6 +626,12 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 - Hàng Mega Mewtwo X trên sheet Shadow Mewtwo (XxAlexsmashxX) không còn dùng. Nó vẽ to gấp đôi thân mới, thu về đúng cỡ thì mặt và tay nhoè thành mảng.
 
 **Mega Mewtwo Y trên cùng sheet không dùng.** Hình chính thức trong Pokémon HOME có vòng tròn trên đỉnh đầu. Hình PMD game đang có vẽ vòng đó, sheet thì không, nên thay vào là nó mất vòng.
+
+**Ultra Necrozma thay cả thân (Jhony Ryu, 31/12/2026).** Hình PMD màu nâu, cánh nhỏ. Hình chính thức trắng và vàng chói, đôi cánh trên lớn và có ngón, ngực là khối tinh thể. Sheet giống hình chính thức hơn hẳn nhưng chỉ có một dáng, còn hình PMD biết ngửa đầu và cụp cánh. Vì thế `tools/sprites/jhony-ryu-megas.js` xoay đôi cánh quanh khớp vai để có dáng thật khi ra đòn: vung cánh lên lúc lấy đà, quạt xuống lúc đánh, rũ xuống lúc trúng đòn, và đập chậm khi bay. Bài học:
+- Đường khoanh cánh (`ULTRA_WINGS`) phải rộng hơn cánh một, hai điểm ảnh ở phía trống. Khoanh sát thì viền sáng sót lại, lơ lửng thành vệt.
+- Phía sau cánh không có hình vẽ, nên cánh nào che đuôi thì để yên (cánh dưới khi nhìn ngang).
+- Khung ATAQUE của sheet thay viền đen bằng viền ánh sáng. Khung đó dùng cho mọi đòn, và không nướng viền đen quanh nó (`hasHalo`). Engine tự kẻ viền đen cho loài trong `public/adventure/anims.json`, trừ khi có sẵn bản nướng trong `public/baked2/<dex>`; vì vậy Ultra Necrozma có cả hai.
+- Cảnh Ultra Burst (`src/offline/js/scene-necrozma.js`) kết thúc bằng tư thế `Roar` mới, thân còn đang phát sáng.
 
 **Dáng chờ của Counter và Mirror Coat nằm ở patch 124.** Bảng diễn của từng con chỉ bắt đầu khi nó đã trúng đòn; lúc chờ là hàm `vTt` của engine. Sheet mới có dáng thủ thì thêm một dòng vào `PB_WS_OWN`, loài không có sheet thì thêm khung hình PMD vào `PB_WS_STANCES`. Hai chiêu phải chờ giống hệt nhau, cả dáng lẫn ánh sáng: engine chỉ báo "Stance" để đối thủ không đoán được là chiêu nào. Vì thế hai chiêu mang `drawnFlat`: góc 2.5D từng vẽ dấu X cam cho Counter và tấm gương cho Mirror Coat, vừa che dáng vừa lộ chiêu.
 

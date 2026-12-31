@@ -80,7 +80,7 @@ function* bursts(b, necrozma, change, st, scene, body) {
   burstSparks(b, middleOf(necrozma), 46, GOLD_SPECKS, 7);
   for (let t = 1; t <= BURST.blaze; t++) { st.blaze = easeOut(t / 5); st.glint = between(t, 2, BURST.blaze); darken(b, DARK * (1 - 0.4 * t / BURST.blaze)); yield; }
   necrozma.freezeFrame = null;
-  pose(necrozma, ['SpAttack', 'Attack', 'Idle'], { holdFrom: 6, holdTo: 8 });
+  pose(necrozma, ['Roar', 'Attack', 'Idle'], { holdFrom: 6, holdTo: 8 });
   b.sfx?.('mf4_dragon_roar', 0.9, necrozma.x, 1.2); b.sfx?.('og11m_choir', 0.7, necrozma.x, 1);
   nameIt(b, necrozma);
   roarRings(b, necrozma, GOLD);

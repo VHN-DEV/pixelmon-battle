@@ -82,9 +82,9 @@ test("Lugia's large Smash poses are as large as it is flying (tools/sprites/lugi
     }
 });
 
-test("Jhony Ryu's Mega Gyarados and Mega Swampert have every animation, normal and shiny (tools/sprites/jhony-ryu-megas.js)", () => {
-  const siteTable = readJson('assets/sprites/anims.json');
-  for (const dex of ['0130m', '0260m'])
+test("Jhony Ryu's Mega Gyarados, Mega Swampert and Ultra Necrozma have every animation, normal and shiny (tools/sprites/jhony-ryu-megas.js)", () => {
+  const siteTable = { ...table, ...readJson('assets/sprites/anims.json') };
+  for (const dex of ['0130m', '0260m', '0800-0003'])
     for (const shiny of ['', 'shiny/']) {
       const markers = readJson(`baked2/${shiny}${dex}.json`);
       for (const [key, { w, h, durations, copyOf }] of Object.entries(siteTable[dex].anims)) {

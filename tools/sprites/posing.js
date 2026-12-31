@@ -379,4 +379,4 @@ function makeAnimations(dex, stills, { size, shadow, loop, skip = [], only, anim
   return table;
 }
 
-module.exports = { PUBLIC, ROWS, makeAnimations, battlePoses, enlarge };
+module.exports = { PUBLIC, ROWS, makeAnimations, battlePoses, enlarge, strike };

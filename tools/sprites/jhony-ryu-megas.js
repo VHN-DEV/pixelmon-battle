@@ -1,23 +1,24 @@
-// Mega Gyarados (0130m) and Mega Swampert (0260m) out of Jhony Ryu's sheets of them (deviantart.com/jhony-rex; kept in docs/smash/da-them).
-// The site's own sheets showed Gyarados with large wings, its colours the wrong way round (red, and blue when shiny), and a Swampert that
-// crouched, whose fists never struck.
+// Mega Gyarados (0130m), Mega Swampert (0260m) and Ultra Necrozma (0800-0003) out of Jhony Ryu's sheets of them (deviantart.com/jhony-rex;
+// kept in docs/smash/da-them). The site's own sheets showed Gyarados with large wings, its colours the wrong way round (red, and blue when
+// shiny), and a Swampert that crouched, whose fists never struck; PMD's Ultra Necrozma is brown, its wings small, where it shines white and gold.
 //
 //   the sheets with their markers: public/baked2/<dex>, shiny: public/baked2/shiny/<dex>; the table: public/assets/sprites/anims.json
+//   (Ultra Necrozma, a species of the Adventure's list: public/adventure/anims.json, and SpriteCollab's files in public/assets/sprites/<dex>)
 //
-// Jhony Ryu's are drawn in PMD's size, each pixel 4 x 4, in five directions (the ones facing left are mirrored): three drawings of it on its
-// way, one of a blow, one of it being hurt, and two of it asleep. posing.js makes the animations out of them. There are no shiny ones: their
-// colours here are those of the official pictures.
+// Jhony Ryu's are drawn in PMD's size, each pixel 4 x 4, in five directions (the ones facing left are mirrored): two or three drawings of it
+// on its way, one of a blow, one of it being hurt, and two of it asleep. posing.js makes the animations out of them. There are no shiny ones:
+// their colours here are those of the official pictures.
 //
-// Run from the repository root: node tools/sprites/jhony-ryu-megas.js [0130m] [0260m]
+// Run from the repository root: node tools/sprites/jhony-ryu-megas.js [0130m] [0260m] [0800-0003]
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
-const { bakeSheet, markerGrid, editJsonEntry } = require('./sheets');
-const { PUBLIC, makeAnimations, battlePoses } = require('./posing');
+const { bakeSheet, markerGrid, editJsonEntry, writeJsonEntry, addToAnimData } = require('./sheets');
+const { PUBLIC, makeAnimations, battlePoses, strike } = require('./posing');
 const { commonShadow } = require('./showdown');
 
 const PIXEL = 4;
-const PANEL = new Set(['65,82,63', '78,99,75', '19,32,22']); // what the drawings stand on
+const PANEL = new Set(['65,82,63', '78,99,75', '19,32,22', '68,120,67']); // what the drawings stand on, and its captions
 const AROUND = [
   [1, 0],
   [-1, 0],
@@ -26,10 +27,18 @@ const AROUND = [
 ];
 /** The drawings of a direction, by number: on its way (0-3), of a blow, being hurt, and asleep, the last two the same on every row. */
 const [BLOW, REEL, REST] = [4, 5, 6];
+/** Those of Ultra Necrozma with its wings turned (its flaps, below): in the air, blazing, and hurt. */
+const [WINGS_UP, WINGS_DOWN, FLUNG, SWEPT, LIMP] = [8, 9, 10, 11, 12];
 
 /** Shows a drawing from one frame of an animation to another; more: what else changes in their poses. */
 function show(drawing, animation, from, to, more = {}) {
   for (let i = from; i <= to; i++) Object.assign(animation.poses[i], { still: drawing }, more);
+}
+
+/** For one that floats: it has no legs to sink into, and nothing presses it flat: it goes down whole. */
+function afloat(poses) {
+  for (const pose of Object.values(poses).flatMap((animation) => animation.poses))
+    Object.assign(pose, { up: (pose.up || 0) - (pose.sink || 0), sink: 0, stretch: 1 });
 }
 
 /* ------------------------------------------------------------------------------------------------- Mega Gyarados */
@@ -122,9 +131,7 @@ const GYARADOS = {
   }, // prettier-ignore
   /** Its wings are light while it strikes. */
   animations(poses) {
-    // it has no legs to sink into, and in the air nothing presses it flat: it goes down whole
-    for (const pose of Object.values(poses).flatMap((animation) => animation.poses))
-      Object.assign(pose, { up: (pose.up || 0) - (pose.sink || 0), sink: 0, stretch: 1 });
+    afloat(poses);
     show(BLOW, poses.Attack, 2, 5);
     show(BLOW, poses.Strike, 3, 6);
     show(BLOW, poses.Swing, 2, 6);
@@ -212,9 +219,117 @@ const SWAMPERT = {
   },
 };
 
+/* ------------------------------------------------------------------------------------------------- Ultra Necrozma */
+
+// its gold, and the light round it as it strikes, in the pale steel of the shiny one
+const ULTRA_SHINY = {
+  '255,251,102': [204, 229, 251], '240,231,117': [190, 214, 238], '255,206,36': [160, 190, 224], '255,205,34': [160, 190, 224],
+  '223,185,68': [150, 177, 208], '208,160,0': [131, 160, 194], '185,153,23': [122, 149, 182], '185,139,0': [114, 141, 174],
+  '113,85,0': [74, 97, 129], '99,83,29': [66, 90, 126],
+}; // prettier-ignore
+
+// Its wings on the drawings, for each direction: the joint they turn round, a line round them, and the hand their claws are. The lower ones
+// (no hand) turn half as far; those with the tail behind them stay as they are, for there is nothing drawn there.
+const flip = ([x, y]) => [82 - x, y]; // (from the front and the back it is the same on either side)
+const across = ({ joint, around, hand }) => ({ joint: flip(joint), around: around.map(flip), hand: hand && 'lh' });
+const UPPER = { joint: [30, 24], hand: 'rh', around: [[-3, 5], [12, 5], [25, 8], [27, 20], [31, 23], [31, 25], [27, 26], [24, 32], [17, 32], [7, 22], [-3, 20]] }; // prettier-ignore
+const LOWER = { joint: [26, 40], around: [[8, 26], [13, 29], [20, 32], [23, 38], [27, 38], [27, 44], [16, 49], [8, 44], [4, 52], [-3, 52], [-3, 40]] }; // prettier-ignore
+const ULTRA_WINGS = [
+  [UPPER, across(UPPER), LOWER, across(LOWER)],
+  [
+    { joint: [30, 23], hand: 'rh', around: [[-3, 5], [12, 4], [25, 8], [26, 19], [31, 22], [31, 24], [27, 26], [25, 29], [18, 30], [9, 28], [7, 21], [-3, 20]] },
+    { joint: [50, 21], hand: 'lh', around: [[53, 9], [54, 5], [60, 5], [71, 1], [75, 1], [75, 14], [64, 20], [57, 29], [51, 24], [48, 22], [48, 20], [52, 18]] },
+    { joint: [25, 40], around: [[8, 26], [15, 29], [20, 34], [26, 38], [26, 42], [22, 42], [17, 47], [8, 44], [4, 52], [-3, 52], [-3, 40]] },
+    { joint: [52, 36], around: [[55, 27], [59, 24], [64, 21], [69, 24], [75, 36], [75, 48], [68, 46], [60, 43], [51, 40], [51, 35], [56, 33]] },
+  ],
+  [{ joint: [32, 22], hand: 'rh', around: [[10, 1], [24, 3], [28, 4], [30, 7], [31, 11], [31, 20], [33, 22], [31, 26], [27, 28], [21, 23], [10, 14]] }],
+  [
+    { joint: [19, 22], hand: 'lh', around: [[-1, 3], [10, 3], [17, 6], [19, 6], [21, 10], [21, 22], [19, 22], [18, 27], [15, 27], [12, 23], [-1, 18]] },
+    { joint: [42, 22], hand: 'rh', around: [[48, 9], [50, 6], [55, 7], [68, 3], [73, 4], [73, 18], [60, 27], [51, 32], [43, 27], [40, 23], [40, 21], [45, 21]] },
+    { joint: [46, 38], around: [[54, 29], [60, 24], [66, 27], [74, 38], [74, 50], [66, 46], [56, 46], [45, 41], [45, 37], [54, 34]] },
+  ],
+  [
+    { joint: [20, 22], hand: 'lh', around: [[-3, 5], [12, 5], [25, 9], [25, 15], [22, 22], [18, 23], [17, 28], [13, 28], [7, 22], [-3, 20]] },
+    { ...across(UPPER), hand: 'rh' }, LOWER, across(LOWER),
+  ],
+]; // prettier-ignore
+
+const ULTRA_NECROZMA = {
+  sheet: 'necrozma_final_by_jhony_rex_dn96y8p.png',
+  species: 'necrozmaultra', // (of the Adventure: public/adventure/species.json)
+  tall: 50,
+  shadowSize: 2,
+  light: new Set(['99,83,29']),
+  hasHalo: true, // (as it blazes)
+  shinyColours: ({ cells }) => new Map([...cells.entries()].map(([i, colour]) => [i, ULTRA_SHINY[colour]])),
+  // its wings up, and beating down
+  steps: [
+    [[11, 87, 83, 66], [15, 155, 73, 66], [25, 223, 50, 64], [23, 289, 72, 67], [11, 362, 83, 66]],
+    [[103, 87, 83, 64], [107, 155, 73, 64], [117, 223, 50, 62], [115, 289, 72, 65], [103, 362, 83, 64]],
+  ], // prettier-ignore
+  loop: [0, 0, 1, 1],
+  // the spot on the ground it floats over, its mouth (from behind: its crown), its chest, and the claws of its upper wings
+  marks: [
+    { ground: [41, 63], head: [41, 19], center: [41, 31], lh: [62, 14], rh: [20, 14] },
+    { ground: [38, 63], head: [42, 19], center: [39, 31], lh: [55, 10], rh: [20, 13] },
+    { ground: [32, 61], head: [46, 16], center: [37, 30], lh: [30, 10], rh: [27, 12] },
+    { ground: [32, 64], head: [33, 14], center: [34, 31], lh: [18, 12], rh: [51, 12] },
+    { ground: [41, 63], head: [41, 14], center: [42, 31], lh: [20, 14], rh: [63, 14] },
+  ],
+  blow: { boxes: [[201, 49, 83, 66], [288, 49, 72, 66], [371, 51, 50, 64], [226, 122, 72, 67], [318, 121, 83, 66]] }, // prettier-ignore
+  hurt: { boxes: [[201, 212, 83, 67], [287, 212, 73, 66], [362, 214, 50, 64], [226, 283, 72, 67], [317, 282, 83, 67]] }, // prettier-ignore
+  asleep: {
+    boxes: [[317, 375, 60, 57], [248, 374, 60, 58]],
+    marks: { ground: [35, 54], head: [42, 18], center: [40, 27], lh: [52, 32], rh: [24, 30] },
+  }, // prettier-ignore
+  wings: ULTRA_WINGS,
+  // a drawing, and how far its wings are turned up on it, degrees
+  flaps: [[0, 9], [2, -11], [BLOW, 24], [BLOW, -34], [REEL, -20]], // prettier-ignore
+  /** It floats on a slow beat of its wings. In all it does it blazes, the line round it turned to light: its wings fly up, and come down. */
+  animations(poses) {
+    const beat = [WINGS_UP, 0, WINGS_DOWN, 2];
+    Object.values(poses).forEach(({ poses: all }) => all.forEach((pose) => (pose.still = 0)));
+    afloat(poses);
+    show(BLOW, poses.Attack, 1, 7);
+    show(FLUNG, poses.Attack, 1, 2);
+    show(SWEPT, poses.Attack, 3, 5);
+    show(BLOW, poses.Strike, 1, 7);
+    show(FLUNG, poses.Strike, 2, 3);
+    show(SWEPT, poses.Strike, 4, 6);
+    show(BLOW, poses.Swing, 1, 7);
+    show(SWEPT, poses.Swing, 3, 6);
+    show(BLOW, poses.Double, 1, 14);
+    for (const from of [1, 7]) (show(FLUNG, poses.Double, from, from + 1), show(SWEPT, poses.Double, from + 2, from + 5));
+    show(FLUNG, poses.Shoot, 1, 2);
+    show(SWEPT, poses.Shoot, 3, 6);
+    show(BLOW, poses.Shoot, 7, 8);
+    show(FLUNG, poses.Charge, 0, 9);
+    show(REEL, poses.Hurt, 0, 0);
+    show(LIMP, poses.Hurt, 1, 1);
+    show(WINGS_DOWN, poses.Hop, 1, 4);
+    show(WINGS_UP, poses.Hop, 5, 8);
+    poses.Walk.poses.forEach((pose, i) => (pose.still = beat[i >> 1])); // one beat in the time of two steps
+    poses.Idle = { durations: [12, 9, 12, 9], poses: [-1, 0, 1, 0].map((up, i) => ({ still: beat[i], up })) };
+    // it rises with its head thrown back, its wings high, and hangs there trembling
+    const risen = [5, 9, 11, 12, 12, 12, 12, 11, 9].map((up, i) => ({ still: FLUNG, lean: -10 - (i % 2), up }));
+    poses.RearUp.poses = [{ up: -1 }, { still: SWEPT, lean: 3, up: -2 }, ...risen, { still: BLOW, up: 4 }];
+    poses.Roar = {
+      durations: Array(14).fill(2),
+      hit: 4,
+      ret: 11,
+      poses: [0, -5, -9, -4, 5, 7, 6, 7, 6, 7, 6, 5, 2, 0].map((lean, i) => ({
+        still: !lean ? 0 : lean < 0 ? SWEPT : i < 12 ? FLUNG : BLOW,
+        lean,
+        up: lean < 0 ? 1 : 2,
+        ahead: i > 3 && i < 12 ? 3 + (i % 2) : 0,
+      })),
+    };
+  },
+};
+
 /* ------------------------------------------------------------------------------------------------- The sheets */
 
-const MEGAS = { '0130m': GYARADOS, '0260m': SWAMPERT };
+const MEGAS = { '0130m': GYARADOS, '0260m': SWAMPERT, '0800-0003': ULTRA_NECROZMA };
 const REAR_UP = { durations: [2, 6, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], hit: 3, ret: 7, poses: [] };
 
 /** A drawing's pixels, 'r,g,b' by place, null where the panel shows; without the black line round it, which the bake draws again. */
@@ -263,6 +378,45 @@ function still({ shinyColours }, drawing, told, marks, isSeenFromBehind) {
   return { w, h, looks, ground: at(ground), marks: Object.fromEntries(Object.entries(spots).map(([key, spot]) => [key, at(spot)])) };
 }
 
+/** Whether a place lies within a line round some of them. */
+const isWithin = (around, x, y) =>
+  around.reduce((isIn, [x1, y1], i) => {
+    const [x2, y2] = around[(i || around.length) - 1];
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !isIn : isIn;
+  }, false);
+
+/** A drawing with its wings turned up round their joints, degrees; wings and ground: as told on the first drawing. */
+function flapped({ w, h, looks, ground, marks }, wings, [gx, gy], degrees, isSeenFromBehind) {
+  const PAD = 24, // (room for them)
+    [dx, dy] = [ground.x - gx, ground.y - gy],
+    out = { w: w + 2 * PAD, h: h + 2 * PAD, looks: {}, marks: { ...marks } },
+    body = looks.normal.slice(),
+    layers = [];
+  for (const { joint, around, hand } of wings) {
+    const wing = new Uint8Array(w * h * 4),
+      at = { x: joint[0] + dx, y: joint[1] + dy };
+    for (let i = 0; i < w * h; i++) {
+      if (!body[i * 4 + 3] || !isWithin(around, (i % w) - dx + 0.5, Math.floor(i / w) - dy + 0.5)) continue;
+      wing.set(body.subarray(i * 4, i * 4 + 4), i * 4);
+      body.fill(0, i * 4, i * 4 + 4);
+    }
+    const isLeft = around[0][0] < joint[0],
+      lean = (isLeft ? degrees : -degrees) * (hand ? 1 : 0.5);
+    const turned = strike({ w, h, looks: { normal: wing }, ground: at, marks: hand ? { [hand]: marks[hand] } : {} }, { lean }, 2);
+    layers.push(turned.pixels.map(({ x, y, from }) => [x + at.x, y + at.y, from]));
+    for (const [key, spot] of Object.entries(turned.marks)) out.marks[key] = { x: spot.x + at.x, y: spot.y + at.y };
+  }
+  // (seen from the front they are behind it)
+  const rest = Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w), i]).filter(([, , i]) => body[i * 4 + 3]),
+    order = isSeenFromBehind ? [rest, ...layers] : [...layers, rest];
+  for (const [look, px] of Object.entries(looks)) {
+    const drawn = (out.looks[look] = new Uint8Array(out.w * out.h * 4));
+    for (const [x, y, from] of order.flat()) drawn.set(px.subarray(from * 4, from * 4 + 4), ((y + PAD) * out.w + x + PAD) * 4);
+  }
+  const padded = ({ x, y }) => ({ x: x + PAD, y: y + PAD });
+  return { ...out, ground: padded(ground), marks: Object.fromEntries(Object.entries(out.marks).map(([key, spot]) => [key, padded(spot)])) };
+}
+
 /** The same seen from its other side. */
 function mirrored({ w, h, looks, ground, marks }) {
   const flip = ({ x, y }) => ({ x: w - 1 - x, y }),
@@ -291,17 +445,21 @@ function stillsOf(mon) {
       const drawing = cut(sheet, boxes[row]);
       return still(mon, drawing, own ? drawing : first, own ? own[row] : marks, row > 2);
     });
-    return [...mon.loop.map((step) => steps[step]), blow, hurt, ...asleep];
+    const drawings = [...mon.loop.map((step) => steps[step]), blow, hurt, ...asleep];
+    const flaps = (mon.flaps || []).map(([number, degrees]) => flapped(drawings[number], mon.wings[row], marks.ground, degrees, row > 1));
+    return [...drawings, ...flaps];
   });
   return [0, 1, 2, 3, 4, -3, -2, -1].map((row) => (row < 0 ? rows[-row].map(mirrored) : rows[row]));
 }
 
-/** A baked sheet without the line where it only goes round light. */
-function unlined(baked, { width, height, data }, light) {
+const NEAR = Array.from({ length: 25 }, (_, i) => [(i % 5) - 2, Math.floor(i / 5) - 2]);
+/** A baked sheet without the line where it only goes round light; for one with light all round it (hasHalo), where light is near at all. */
+function unlined(baked, { width, height, data }, { light, hasHalo }) {
   for (let i = 0; i < width * height; i++) {
     if (data[i * 4 + 3] || !baked.data[i * 4 + 3]) continue;
-    const beside = AROUND.map(([dx, dy]) => (i + dy * width + dx) * 4).filter((at) => data[at + 3]);
-    if (beside.every((at) => light.has(data.subarray(at, at + 3).join()))) baked.data.fill(0, i * 4, i * 4 + 4);
+    const beside = (hasHalo ? NEAR : AROUND).map(([dx, dy]) => (i + dy * width + dx) * 4).filter((at) => data[at + 3]);
+    const lit = beside.filter((at) => light.has(data.subarray(at, at + 3).join()));
+    if (hasHalo ? lit.length : lit.length === beside.length) baked.data.fill(0, i * 4, i * 4 + 4);
   }
   return baked;
 }
@@ -325,17 +483,31 @@ function make(dex) {
     const read = (kind) => readPng(path.join(drawn, `${name}-${kind}.png`)),
       body = read('Anim'),
       shiny = path.join(PUBLIC, 'baked2/shiny', dex, `${name}.png`);
-    writePng(path.join(baked, `${name}.png`), unlined(bakeSheet(body, w, h), body, mon.light));
-    writePng(shiny, unlined(readPng(shiny), body, mon.light));
+    writePng(path.join(baked, `${name}.png`), unlined(bakeSheet(body, w, h), body, mon));
+    writePng(shiny, unlined(readPng(shiny), body, mon));
     markers[name] = { offs: markerGrid(read('Offsets'), w, h), shad: markerGrid(read('Shadow'), w, h) };
   }
   fs.writeFileSync(`${baked}.json`, JSON.stringify(markers));
-  fs.rmSync(drawn, { recursive: true });
   anims.Rumble = { ...anims.RearUp, copyOf: 'RearUp' };
-  editJsonEntry(path.join(PUBLIC, 'assets/sprites/anims.json'), dex, (entry) => {
-    entry.shadowSize = mon.shadowSize;
-    entry.anims = anims;
-  });
+  if (mon.species) {
+    const file = path.join(drawn, 'AnimData.xml');
+    fs.writeFileSync(
+      file,
+      `<?xml version="1.0" ?>\n<AnimData>\n\t<ShadowSize>${mon.shadowSize}</ShadowSize>\n\t<Anims>\n\t</Anims>\n</AnimData>\n`,
+    );
+    for (const [name, anim] of Object.entries(anims)) addToAnimData(file, name, anim);
+    writeJsonEntry(path.join(PUBLIC, 'adventure/anims.json'), dex, { shadowSize: mon.shadowSize, anims });
+    const { w, h } = anims.Idle; // (its picture in the menu is cut out of that sheet)
+    editJsonEntry(path.join(PUBLIC, 'adventure/species.json'), mon.species, (entry) => {
+      Object.assign(entry, { idleH: h, icon: { ...entry.icon, w, h } });
+    });
+  } else {
+    fs.rmSync(drawn, { recursive: true });
+    editJsonEntry(path.join(PUBLIC, 'assets/sprites/anims.json'), dex, (entry) => {
+      entry.shadowSize = mon.shadowSize;
+      entry.anims = anims;
+    });
+  }
   console.log(`${dex}: ${Object.entries(anims).map(([name, { w, h, durations }]) => `${name} ${durations.length}x${w}x${h}`).join(', ')}`); // prettier-ignore
 }
 
