@@ -75,6 +75,15 @@ module.exports = [
   },
   // ---- Fake Out: Fk5, Ludicolo's: its two green hands ----
   { find: 'x,o.a,1-o.shut*.4)', replace: 'x,o.a,1-o.shut*.4,pbOsHasGreenHands(e)?mvs:PB_OS_HANDS)' },
+  // ---- Sandstorm: Yc5, Dugtrio's: it sinks into the ground, and its three heads whirl the sand up; of Diglett's there is one ----
+  {
+    find: '*run(a,e,s){let t=a.vrng,n=a.fx,l=AA1(e),o={k:0,x:e.x,y:e.y,burst:0},',
+    replace:
+      '*run(a,e,s){if(!pbOsIsMole(e))return void(yield*pbOsSandstorm(a,e,{dust:Q0,sandWave:wss}));let t=a.vrng,n=a.fx,l=AA1(e),o={k:0,x:e.x,y:e.y,burst:0},',
+  },
+  // (the 2.5D view shows this drawing too, not a sandstorm of its own: view3d/moves/index.js)
+  { find: 'var Yc5={name:"Sandstorm",', replace: 'var Yc5={drawnFlat:!0,name:"Sandstorm",' },
+  { find: 'let l=[0,1,2].map(o=>{let r=s.ph+o*t0/3;', replace: 'let l=(pbOsIsOf(e,"0050")?[0]:[0,1,2]).map(o=>{let r=s.ph+o*t0/3;' },
   // ---- Rain Dance, Dragon Pulse, Bide, Horn Throw: Goodra's: the slime it shakes off ----
   {
     find: 'stops:[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]],shape:"pxball",add:!1})}',

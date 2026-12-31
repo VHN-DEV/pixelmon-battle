@@ -169,12 +169,17 @@ const PB_LS_STORM = { air: [[104, 146, 196], 0.28], haze: [[206, 228, 246], 0.13
  * @param {{rise: number, alpha: number}} storm  rise: 0..1, how high it stands by now
  * @param {number} height  in the storm's own pixels, `half` its half width at the top
  */
-function pbLsDrawStorm(ctx, storm, height, half, t, isFront) {
+function pbLsDrawStorm(ctx, storm, height, half, t, isFront, shades) {
   const px = pbWaterPixels(), high = height * storm.rise, GUSTS = 56;
   const wide = (v) => half * (0.2 + 0.8 * v ** 1.3) * (0.5 + 0.5 * storm.rise), sway = (v) => Math.sin(t * 0.13 + v * 3) * 3 * v;
   for (let row = 0; row < high; row++) {
     const v = row / high, r = wide(v) * 0.94;
     px.add(isFront ? 'haze' : 'air', Math.round(sway(v) - r), -row, Math.round(2 * r));
+  }
+  // (its mouth, seen from above: the far half of a round)
+  for (let row = 1, deep = wide(1) * 0.28; !isFront && row < deep; row++) {
+    const r = wide(1) * 0.94 * Math.sqrt(1 - (row / deep) ** 2);
+    px.add('air', Math.round(sway(1) - r), -Math.ceil(high) - row + 1, Math.round(2 * r));
   }
   for (let n = 0; n < GUSTS; n++) {
     // (those at the top are the longest: they make its rim)
@@ -188,7 +193,25 @@ function pbLsDrawStorm(ctx, storm, height, half, t, isFront) {
       if (n % 3 && u > 0.08 && u < 0.7) px.add(1, Math.round(sway(v) + Math.cos(a) * r), Math.round(y) + 1);
     }
   }
-  px.draw(ctx, PB_LS_STORM, storm.alpha);
+  px.draw(ctx, shades, storm.alpha);
+}
+
+/** Puts the whirlwind `storm` ({ x, y, rise, wide, alpha }) up, half of it behind who stands in it: `half` wide, in pixels `k` large. Returns its visuals. */
+function pbLsRaiseStorm(b, storm, height, half, k, shades = PB_LS_STORM) {
+  return [false, true].map((isFront) =>
+    b.visual({
+      layer: 'depth',
+      owner: 'arena',
+      y: () => storm.y + (isFront ? 1.5 : -1.5),
+      draw: (ctx, t) => {
+        ctx.save();
+        ctx.translate(storm.x, storm.y + 3);
+        ctx.scale(k, k);
+        pbLsDrawStorm(ctx, storm, height / k, (half * storm.wide) / k, t, isFront, shades);
+        ctx.restore();
+      },
+    }),
+  );
 }
 
 /** `holds`: puts it in quarter `n` (0..3) of a beat of its wings. */
@@ -196,16 +219,7 @@ function* pbLsHurricane(b, user, target, move, { glow, confuse }, holds = (n) =>
   const rng = b.vrng, k = user.scale * 0.65, GATHER = 34, BLOWS = 18, CARRIES = 64, CLOSES = 10;
   // (as high as it is itself, or as a larger target, and round all of that one, in pixels nearly as large as its own)
   const storm = { x: target.x, y: target.y, rise: 0, wide: 1, alpha: 1 }, height = Math.max(user.bodyH, target.bodyH) * 1.15, size = Math.max(height / 2.1, target.radius * 1.8);
-  const drawWall = (ctx, t, isFront) => {
-    ctx.save();
-    ctx.translate(storm.x, storm.y + 3);
-    ctx.scale(k, k);
-    pbLsDrawStorm(ctx, storm, height / k, (size * storm.wide) / k, t, isFront);
-    ctx.restore();
-  };
-  const visuals = [false, true].map((isFront) =>
-    pbLsVisual(b, { layer: 'depth', y: () => storm.y + (isFront ? 1.5 : -1.5), owner: 'arena', draw: (ctx, t) => drawWall(ctx, t, isFront) }),
-  );
+  const visuals = pbLsRaiseStorm(b, storm, height, size, k);
   visuals.push(b.visual({ layer: 'ground', owner: 'arena', draw: (ctx) => glow(ctx, storm.x, storm.y, size * 1.6 * storm.rise, [190, 225, 255], 0.35 * storm.alpha) }));
   /** It beats its wings, `ticks` a beat. */
   const beat = (i, ticks) => {

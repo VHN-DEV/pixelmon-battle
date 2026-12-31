@@ -19,6 +19,7 @@
 //     Submission     it grips the foe, rolls over and over with it, and slams it down; it hurts itself too.
 //     Low Sweep      it drops down and sweeps the foe's legs from under it, whose Speed falls.
 //     Vital Throw    it lets the foe come, seizes it, lifts it over its head and throws it behind it. It never misses.
+//     (Machop and Machoke have the three too, and Poliwrath Submission, in poses of their own sheets that come close: PB_MT_STAND_INS.)
 //   the engine's own playing, acted out in the sheets' poses (acted-looks.js)
 //     its other moves; the air it pushes before it as it charges; Focus Punch with a blue arc.
 //
@@ -32,6 +33,10 @@ const { visual: pbMhVisual, burst: pbMhBurst } = pbFxDrawnWith(PB_MH_FX);
 const pbMhSize = (f) => f.scale * 0.62;
 /** How many times the sheet's size what is `size` px large there is to be, to cover fighter `f`: no more than three times. */
 const pbMhCovers = (user, f, size) => Math.min(3, Math.max(pbMhSize(user), (Math.max(f.bodyH, f.radius * 2) * 1.1) / size));
+
+/** What stands in for its poses on others that have its new moves: Machop, Machoke, Poliwrath (pbMtStandIn, patch 54). */
+Object.assign(PB_MT_STAND_INS, { GuardArms: ['Idle'], Sprints: ['Walk'], SeizesIt: ['Strike', 'Punch', 'Attack'], RollsUp: ['Hurt', 'Idle'], ThrowsOver: ['Strike', 'Punch', 'Attack'], LowSpin: ['Kick', 'Swing', 'Attack'], Hoists: ['Charge'], ThrowsDown: ['Swing', 'Attack'] }); // prettier-ignore
+Object.assign(PB_MT_BLOWS, { SeizesIt: 2, ThrowsOver: 4, LowSpin: 1, ThrowsDown: 1 });
 
 /** The fist it strikes with: the sheets' poses mark it. */
 const pbMhFist = (f) => f.pt('rh');

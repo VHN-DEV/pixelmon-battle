@@ -1,5 +1,6 @@
-// A skin with a move of its own brings it, in the builder in headless Chrome: Shadow Lugia's Shadow Blast is among Lugia's moves while it wears
-// the look, in place of the fourth, and gone when it takes it off; the other moves stay picked. Any other look leaves the moves alone.
+// A skin with moves of its own brings the first, in the builder in headless Chrome: Shadow Lugia's Shadow Blast is among Lugia's moves while it
+// wears the look, in place of the fourth, and gone when it takes it off; the other moves stay picked, and there is one more to pick from, Shadow
+// Storm. Any other look leaves the moves alone.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -62,7 +63,7 @@ test('Shadow Lugia brings Shadow Blast; another look changes no move', { timeout
     const [shadow, plain] = await Promise.all([wear('Lugia', 'lugiashadow'), wear('Blastoise', 'blastoisealtcolor')]);
     const own = 'Shadow Blast';
     assert.ok(!shadow.before.picked.includes(own));
-    assert.deepStrictEqual(shadow.worn, { picked: [own, ...shadow.before.picked.slice(0, 3)], pool: shadow.before.pool + 1 });
+    assert.deepStrictEqual(shadow.worn, { picked: [own, ...shadow.before.picked.slice(0, 3)], pool: shadow.before.pool + 2 });
     assert.strictEqual(shadow.after.pool, shadow.before.pool);
     assert.deepStrictEqual(shadow.after.picked.slice(0, 3), shadow.before.picked.slice(0, 3));
     assert.ok(shadow.after.picked.length === 4 && !shadow.after.picked.includes(own));

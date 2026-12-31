@@ -102,6 +102,18 @@ function* pbMtLightScreen(b, user, target, move, helpers) {
 
 /* --------------------------------------------------------------------------------------------------------------- Recover */
 
+/** Half of fighter `f`'s health is back. Returns the middle of its body. */
+function pbMtHeal(b, f) {
+  const healed = Math.min(f.maxHp - f.hp, Math.round(f.maxHp * 0.5)), at = f.pt('center');
+  f.hp += healed;
+  f.hpChip = f.hp;
+  b.heals = (b.heals || 0) + 1;
+  b.text(at.x, at.y - 20, `+${healed}`, { kind: 'dmg', big: true, life: 50, color: '#7aff8a' });
+  b.text(at.x, at.y - 40, 'HP RESTORED!', { kind: 'status', color: '#9aff9a', life: 60 });
+  b.sfx('heal', 0.9, f.x);
+  return at;
+}
+
 const PB_MT_HEAL = { rgb: [130, 255, 190], stops: [[0, [255, 255, 255], 1], [0.4, [150, 255, 200], 1], [1, [40, 200, 140], 0]] };
 
 function* pbMtRecover(b, user, target, move, { glow }) {
@@ -131,13 +143,7 @@ function* pbMtRecover(b, user, target, move, { glow }) {
       }
       if (i === 34) {
         // ...and half of its health is back.
-        const healed = Math.min(user.maxHp - user.hp, Math.round(user.maxHp * 0.5)), at = user.pt('center');
-        user.hp += healed;
-        user.hpChip = user.hp;
-        b.heals = (b.heals || 0) + 1;
-        b.text(at.x, at.y - 20, `+${healed}`, { kind: 'dmg', big: true, life: 50, color: '#7aff8a' });
-        b.text(at.x, at.y - 40, 'HP RESTORED!', { kind: 'status', color: '#9aff9a', life: 60 });
-        b.sfx('heal', 0.9, user.x);
+        const at = pbMtHeal(b, user);
         pbMtBurst(b, 'star.eight', at, { k: k * 2, ticks: 5, grow: 0.3 });
         pbLmBurst(b, user, { stops: PB_MT_HEAL.stops, count: 18, ring: 46, speed: [0.8, 2.4] });
       }

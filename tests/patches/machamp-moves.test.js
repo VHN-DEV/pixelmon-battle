@@ -1,7 +1,7 @@
 // Machamp's looks of its moves (engine patch 116-machamp-moves) in the engine, in headless Chrome: they hit as hard and do the same as the
 // engine's; all but two are played in its sheets' poses; all of them end and leave it as it was, also when they are broken
 // off midway. And the three moves the engine lacked: Submission, Low Sweep and Vital Throw. (How it throws a foe it has caught:
-// brawlers.test.js.)
+// brawlers.test.js.) Machoke and Machop have these three too, in the poses of their own sheets.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -24,13 +24,13 @@ const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/116-ma
 const ACTS = new Function('PB_MH_LOOKS', 'pbZrActing', `${source}; return PB_MH_ACTS;`)({}, () => {});
 const parts = (names, count) => Array.from({ length: count }, (_, part) => names.filter((_, n) => n % count === part));
 
-// Runs inside the page (sent as source text): each new move from near and far, on a foe of its own size and on a giant: what it does to both.
-function newInPage(names) {
+// Runs inside the page (sent as source text): each new move of `by` from near and far, on a foe of its size and on a giant: what it does to both.
+function newInPage(by, names) {
   const { duel, start, poolOf } = window;
   return names.map((name) =>
     ['slowbro', 'wailord'].flatMap((rival) =>
       [60, 120, 180].map((apart) => {
-        const { b, user, foe, moves } = duel('machamp', poolOf('machamp').find((move) => move.name === name).id, { foes: [rival] });
+        const { b, user, foe, moves } = duel(by, poolOf(by).find((move) => move.name === name).id, { foes: [rival] }), poses = new Set();
         Object.assign(foe, { maxHp: 1e5, hp: 1e5, x: user.x + apart, y: user.y });
         user.hp = user.maxHp = 1e5;
         let blows = 0,
@@ -39,11 +39,12 @@ function newInPage(names) {
         for (let i = 0; user.action && i < 400; i++) {
           b.step();
           if (foe.hp < hp) blows++;
+          if (user.action) poses.add(user.anim);
           hp = foe.hp;
         }
         for (let i = 0; i < 60; i++) b.step();
         const { tilt, hidden, ghost, z } = foe;
-        return { ended: !user.action, blows, recoil: (1e5 - user.hp) / (1e5 - foe.hp), speed: foe.stages?.spe || 0, isDown: z < 1, tilt, hidden: !!hidden, ghost: !!ghost };
+        return { ended: !user.action, blows, recoil: (1e5 - user.hp) / (1e5 - foe.hp), speed: foe.stages?.spe || 0, isDown: z < 1, tilt, hidden: !!hidden, ghost: !!ghost, left: [user.tilt || 0, user.z < 1, !!user.ghost, !!user.melee, user.freezeFrame ?? null], poses: poses.size };
       }),
     ),
   );
@@ -80,7 +81,7 @@ test("Machamp's looks of its moves", { timeout: 600000 }, async (t) => {
   const duels = async () => {
     const page = await chrome.newPage();
     await page.goto(`${server.url}/manifest.json`);
-    await page.evaluate(`(${setUpDuels})(["machamp"], ["slowbro", "wailord"])`);
+    await page.evaluate(`(${setUpDuels})(["machamp", "machoke", "machop"], ["slowbro", "wailord"])`);
     return page;
   };
   const playsThem = async (names) => {
@@ -137,15 +138,21 @@ test("Machamp's looks of its moves", { timeout: 600000 }, async (t) => {
     });
 
     await t.test('the three new ones strike near and far, small and giant, and let go of the foe', async () => {
-      const [sweep, roll, toss] = await (await duels()).evaluate(`(${newInPage})(${JSON.stringify(NEW)})`);
-      for (const { ended, isDown, tilt, hidden, ghost } of [...sweep, ...roll, ...toss])
-        assert.deepEqual([ended, isDown, tilt, hidden, ghost], [true, true, 0, false, false]);
-      for (const { blows, speed } of sweep) assert.deepEqual([blows, speed], [1, -1]);
-      for (const { blows, recoil } of roll) {
-        assert.equal(blows, 1);
-        assert.ok(Math.abs(recoil - 0.25) < 0.01, `${recoil} of the damage`);
+      const page = await duels();
+      for (const by of ['machamp', 'machoke', 'machop']) {
+        const [sweep, roll, toss] = await page.evaluate(`(${newInPage})('${by}', ${JSON.stringify(NEW)})`);
+        for (const { ended, isDown, tilt, hidden, ghost, left, poses } of [...sweep, ...roll, ...toss]) {
+          assert.deepEqual([ended, isDown, tilt, hidden, ghost], [true, true, 0, false, false], by);
+          assert.deepEqual(left, [0, true, false, false, null], `${by} is left as it was`);
+          assert.ok(poses > 1, `${by} acts it out, in ${poses} poses`);
+        }
+        for (const { blows, speed } of sweep) assert.deepEqual([blows, speed], [1, -1], by);
+        for (const { blows, recoil } of roll) {
+          assert.equal(blows, 1, by);
+          assert.ok(Math.abs(recoil - 0.25) < 0.01, `${by}: ${recoil} of the damage`);
+        }
+        for (const { blows, recoil } of toss) assert.deepEqual([blows, recoil], [1, 0], by);
       }
-      for (const { blows, recoil } of toss) assert.deepEqual([blows, recoil], [1, 0]);
     });
   } finally {
     server.stop();

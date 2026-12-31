@@ -1,5 +1,13 @@
 // Engine patch 116-machamp-moves: the moves the engine lacked, all of which Machamp learns in the games (what each shows: prelude.js).
 
+/** Holds it at frame `n` of a pose of the sheets; others in the pose that stands in for it, their arm or leg all the way out from the blow on. */
+function pbMhHold(f, pose, n) {
+  pbZrHold(f, pose, n);
+  if (f.sp?.anims?.[pose] || !(n >= PB_MT_BLOWS[pose])) return;
+  const { ret, durations } = f.anim_(f.anim);
+  if (ret) f.freezeFrame = Math.min(ret + 1, durations.length - 1);
+}
+
 /** Whether it can take this foe off the ground: nothing much larger than itself. */
 const pbMhLifts = (user, foe) => foe.radius <= user.radius * 1.9 && foe.bodyH <= user.bodyH * 2.4;
 
@@ -31,7 +39,7 @@ function* pbMhSubmission(b, user, target, move, { clash, dust }) {
   try {
     for (let i = 0; i < 12; i++) {
       state.facing = pbLmTurnTo(user, target, state.facing, 0.3);
-      pbZrHold(user, 'SeizesIt', i < 6 ? 0 : 1);
+      pbMhHold(user, 'SeizesIt', i < 6 ? 0 : 1);
       yield;
     }
     if (!(yield* pbMhSeizes(b, user, target, move, state, 26))) b.miss(target, move);
@@ -40,7 +48,7 @@ function* pbMhSubmission(b, user, target, move, { clash, dust }) {
       // It has it in its grip, and over they go, now the one on top, now the other...
       const { facing } = state, side = Math.cos(facing) < 0 ? -1 : 1, lifts = pbMhLifts(user, target), apart = (user.radius + target.radius) * 0.5, middle = { x: (user.x + target.x) / 2, y: (user.y + target.y) / 2 }; // prettier-ignore
       for (let i = 0; i < 6; i++) {
-        pbZrHold(user, 'SeizesIt', 2);
+        pbMhHold(user, 'SeizesIt', 2);
         yield;
       }
       if (lifts && target.action) b.abort(target);
@@ -49,8 +57,9 @@ function* pbMhSubmission(b, user, target, move, { clash, dust }) {
         const u = i / ROLLS, turn = side * TURNS * 2 * Math.PI * u, high = Math.max(user.bodyH, target.bodyH) * 0.3; // prettier-ignore
         middle.x = Math.min(b.bounds.maxX, Math.max(b.bounds.minX, middle.x + side * 1.9 * k));
         const at = (a) => ({ x: middle.x + Math.cos(a) * apart, z: high * (1 + Math.sin(a)) * 0.8 }), mine = at(turn + (side < 0 ? 0 : Math.PI)), its = at(turn + (side < 0 ? Math.PI : 0)); // prettier-ignore
-        pbZrHold(user, 'RollsUp', Math.floor(i / 2) % 4);
+        pbMhHold(user, 'RollsUp', Math.floor(i / 2) % 4);
         Object.assign(user, { x: mine.x, y: middle.y + 0.5, z: mine.z, vz: 0 });
+        if (!user.sp?.anims?.RollsUp) user.tilt = turn + Math.PI; // (not curled up, as Machamp's sheets have it, it turns over as it is)
         if (lifts) pbMhCarries(b, target, its.x, middle.y, its.z, turn);
         if (i % 3 === 0) dust(b, middle.x, middle.y + 1, 2, 0.9);
         if (i % 10 === 4) {
@@ -60,7 +69,7 @@ function* pbMhSubmission(b, user, target, move, { clash, dust }) {
         yield;
       }
       // ... until it comes out on top, and slams the foe into the ground.
-      Object.assign(user, { z: 0, ghost: false });
+      Object.assign(user, { z: 0, tilt: 0, ghost: false });
       if (lifts) pbMhCarries(b, target, middle.x + side * apart * 1.6, middle.y, 0);
       user.face(side < 0 ? Math.PI : 0);
       b.sfx('nm3mach_slam', 1, target.x, 1);
@@ -73,14 +82,14 @@ function* pbMhSubmission(b, user, target, move, { clash, dust }) {
         pbTfRecoil(b, user, dealt, 4);
       }
       for (let i = 0; i < 26; i++) {
-        pbZrHold(user, 'ThrowsOver', i < 12 ? 4 : i < 19 ? 5 : 6);
+        pbMhHold(user, 'ThrowsOver', i < 12 ? 4 : i < 19 ? 5 : 6);
         yield;
       }
     }
     pbTfRest(user);
   } finally {
     target.tilt = 0;
-    Object.assign(user, { melee: false, ghost: false, z: 0, freezeFrame: null });
+    Object.assign(user, { melee: false, ghost: false, z: 0, tilt: 0, freezeFrame: null });
   }
 } // prettier-ignore
 
@@ -90,8 +99,8 @@ function* pbMhLowSweep(b, user, target, move, helpers) {
   const k = user.scale, sweep = { age: -1, facing: 0 }; // prettier-ignore
   yield* pbMtCloseIn(b, user, target, move, helpers, {
     gather: 10,
-    stand: () => pbZrHold(user, 'LowSpin', 0),
-    rush: (i) => (i < 6 ? pbMhRuns(user, i) : pbZrHold(user, 'LowSpin', 0)),
+    stand: () => pbMhHold(user, 'LowSpin', 0),
+    rush: (i) => (i < 6 ? pbMhRuns(user, i) : pbMhHold(user, 'LowSpin', 0)),
     trail: [220, 224, 232],
     // the arc its leg draws, flat over the ground
     draw: (ctx) => {
@@ -122,7 +131,7 @@ function* pbMhLowSweep(b, user, target, move, helpers) {
       for (let i = 0; i < 22; i++) {
         state.power = 1;
         sweep.age = i;
-        pbZrHold(user, 'LowSpin', i < 14 ? 1 : 3);
+        pbMhHold(user, 'LowSpin', i < 14 ? 1 : 3);
         if (i % 3 === 0 && i < 10) helpers.dust(b, user.x + Math.cos(state.facing) * 20 * k, user.y + 1, 2, 0.9);
         if (i === 4 && land({ frac: 1, kb: 1.2, hitstop: 9, shake: 0.6, punch: 0.14, fx: 'spark', impact: true, burst: false }) > 0) {
           b.sfx('og11_thud', 0.8, target.x, 0.95);
@@ -147,7 +156,7 @@ function* pbMhVitalThrow(b, user, target, move, { dust }) {
     // It stands and lets the foe come...
     for (let i = 0; i < WAITS; i++) {
       state.facing = pbLmTurnTo(user, target, state.facing, 0.3);
-      pbZrHold(user, 'GuardArms', 0);
+      pbMhHold(user, 'GuardArms', 0);
       if (i > 12 && pbLmCanHit(target) && pbLmDistance(user, target) < user.radius + target.radius + 14) break;
       yield;
     }
@@ -157,7 +166,7 @@ function* pbMhVitalThrow(b, user, target, move, { dust }) {
     user.ghost = true;
     if (lifts && target.action) b.abort(target);
     for (let i = 0; i < 8; i++) {
-      pbZrHold(user, 'SeizesIt', 1 + Math.floor(i / 3));
+      pbMhHold(user, 'SeizesIt', 1 + Math.floor(i / 3));
       if (lifts) pbMhCarries(b, target, target.x, target.y, target.z);
       yield;
     }
@@ -165,13 +174,13 @@ function* pbMhVitalThrow(b, user, target, move, { dust }) {
     b.sfx('nm3mach_swell', 0.9, user.x, 0.9);
     for (let i = 1; i <= LIFTS + HOLDS && pbLmCanHit(target); i++) {
       const u = pbNyEase(Math.min(1, i / LIFTS)), sways = i > LIFTS ? Math.sin(i) * 0.6 : 0; // prettier-ignore
-      pbZrHold(user, 'Hoists', i < 4 ? 0 : i < 9 ? 1 : 2);
+      pbMhHold(user, 'Hoists', i < 4 ? 0 : i < 9 ? 1 : 2);
       if (lifts) pbMhCarries(b, target, pbLmLerp(from.x, user.x, u), pbLmLerp(from.y, user.y + 0.5, u), pbLmLerp(from.z, high, u) + sways, -side * 1.4 * u);
       yield;
     }
     // ... and throws it down behind it.
     b.sfx('nm3mach_throw', 1, user.x, 1);
-    pbZrHold(user, 'ThrowsDown', 0);
+    pbMhHold(user, 'ThrowsDown', 0);
     const apart = user.radius + target.radius + 14 * k, room = side > 0 ? user.x - b.bounds.minX : b.bounds.maxX - user.x, back = room > apart ? -side : side; // prettier-ignore
     for (let i = 1; i <= THROWS && pbLmCanHit(target); i++) {
       const u = i / THROWS;
@@ -189,7 +198,7 @@ function* pbMhVitalThrow(b, user, target, move, { dust }) {
       dust(b, target.x, target.y, 12, 1.5);
     }
     for (let i = 0; i < 24; i++) {
-      pbZrHold(user, 'ThrowsDown', i < 9 ? 1 : i < 16 ? 2 : 3);
+      pbMhHold(user, 'ThrowsDown', i < 9 ? 1 : i < 16 ? 2 : 3);
       yield;
     }
     pbTfRest(user);

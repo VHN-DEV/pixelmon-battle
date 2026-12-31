@@ -1,7 +1,8 @@
 // Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to another Pokémon (engine patch
 // 118-own-strength) in the engine, in headless Chrome: only Poliwrath's belly has its swirl, only Inteleon looks through a sight, only
 // Meganium drops leaves, only Rillaboom tears up grass and only Ludicolo claps green hands, and nobody else calls up Regice's ice;
-// everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did.
+// everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did. And
+// only Dugtrio and Diglett go into the ground for Sandstorm.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -44,10 +45,15 @@ function useInPage(species, id, breakAt) {
   // The edge as a body draws it: what is put into the canvas it is tinted on is the frame the body shows.
   const drawn = [], tinted = { width: 0, height: 0, getContext: () => ({ clearRect() {}, fillRect() {}, drawImage: (sheet, x, y) => drawn.push([x, y]) }) }; // prettier-ignore
   const plain = new Proxy(canvas, {
-    get: (to, name) => (name === 'drawImage' ? () => {} : typeof to[name] === 'function' ? to[name].bind(to) : to[name]),
+    get: (to, name) =>
+      name === 'drawImage'
+        ? () => turns.add(to.getTransform().b.toFixed(3))
+        : typeof to[name] === 'function'
+          ? to[name].bind(to)
+          : to[name],
     set: (to, name, value) => Reflect.set(to, name, value),
   });
-  let ends = 0, moved = 0, stray = 0; // prettier-ignore
+  let ends = 0, moved = 0, stray = 0, turns = new Set(); // prettier-ignore
   while (ticks < 400 && (user.action || ticks < ends + 40)) {
     if (ticks === breakAt) b.abort(user);
     b.step();
@@ -58,8 +64,12 @@ function useInPage(species, id, breakAt) {
     if (!edges.length || edges.length < user.trail.length || user.flashT > 0) continue;
     if (edges.some(({ a, i }) => a !== pose || i !== user.frameIndex())) moved++;
     drawn.length = 0;
+    turns.clear();
+    const { pbPose } = user;
+    user.pbPose = { turn: 0.3 }; // (leaning, as in the air: its edge leans with it)
     user.draw(plain, tinted);
-    if (drawn.length < edges.length || drawn.some((at) => `${at}` !== `${shown}`)) stray++;
+    user.pbPose = pbPose;
+    if (turns.size > 1 || drawn.length < edges.length || drawn.some((at) => `${at}` !== `${shown}`)) stray++;
   }
   const state = {
     alpha: user.alpha ?? 1,
@@ -71,6 +81,22 @@ function useInPage(species, id, breakAt) {
   };
   const [all, first] = [colours, early].map((seen) => [...seen].filter((colour) => typeof colour === 'string'));
   return { ends, damage: 1e5 - foe.hp, state, rims: [...rims], lastRim, colours: all, early: first, moved, stray };
+}
+
+// Runs inside the page (sent as source text): `species` uses Sandstorm; whether it was in the ground meanwhile, or could not be struck.
+function raiseSandInPage(species) {
+  const set = window.duel(species, window.poolOf(species)[0].id), { b, user } = set; // prettier-ignore
+  let ends = 0, sank = false; // prettier-ignore
+  const { state } = (() => {
+    const { step } = b;
+    b.step = function () {
+      step.call(this);
+      ends++;
+      sank ||= user.sink > 0 || !!user.ghost;
+    };
+    return window.play(set, window.engine.moveObj('dugtrio:Sandstorm'));
+  })();
+  return { ends, state, sank, isSandy: !!b.sand11 };
 }
 
 test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out', { timeout: 300000 }, async (t) => {
@@ -101,6 +127,15 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
         assert.ok(ends <= 31 && lastRim < 45, `broken off, its light goes out: ${lastRim}`);
       });
     }
+
+    await t.test('Sandstorm: only the moles sink into the ground for it', async () => {
+      for (const user of ['pikachu', 'wailord', 'salamence', 'dugtrio']) {
+        const { ends, state, sank, isSandy } = await page.evaluate(`(${raiseSandInPage})("${user}")`);
+        assert.equal(sank, user === 'dugtrio', user);
+        assert.ok(isSandy && ends > 90 && ends < 140, `${user}: ${ends} ticks`);
+        assert.deepEqual(state, CLEAN, `${user} is left as it was`);
+      }
+    });
     assert.deepEqual(page.pageErrors, []);
   } finally {
     server.stop();

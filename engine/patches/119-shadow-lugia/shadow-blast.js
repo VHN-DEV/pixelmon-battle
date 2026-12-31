@@ -232,7 +232,7 @@ function* pbShadowBlast(b, user, target, move, helpers) {
 } // prettier-ignore
 
 /**
- * Adds the hidden species pbShadowLugiaMoves, the holder of the move, to the species table (as pbLugiaMoves: patch 21).
+ * Adds the hidden species pbShadowLugiaMoves, the holder of both its moves, to the species table (as pbLugiaMoves: patch 21).
  * @param {object} table  the engine's species table
  * @param {{glow: Function, beams: object, dust: Function}} helpers  the engine's soft glow, beam functions and dust
  */
@@ -246,5 +246,11 @@ function pbAddShadowLugiaMoves(table, helpers) {
       yield* pbShadowBlast(b, user, target, this, helpers);
     },
   };
-  table.pbShadowLugiaMoves = { ...base, moves: [shadowBlast], locked: true, held: true, mega: undefined, megaAlt: undefined };
+  const shadowStorm = {
+    ...{ name: 'Shadow Storm', type: 'dark', cat: 'spec', power: 95, range: [60, 260], cooldown: 330, pbOwnSize: true },
+    *run(b, user, target) {
+      yield* pbShadowStorm(b, user, target, this, helpers);
+    },
+  };
+  table.pbShadowLugiaMoves = { ...base, moves: [shadowBlast, shadowStorm], locked: true, held: true, mega: undefined, megaAlt: undefined };
 }

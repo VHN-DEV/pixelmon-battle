@@ -508,6 +508,14 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Skin có chiêu riêng.** Shadow Lugia là skin của Lugia. Trang vốn lấy chiêu theo con gốc, nên chiêu của skin không tới tay người chơi. Thêm khoá của skin vào `SKINS_WITH_MOVES` trong `src/offline/js/main.js`, vào `tools/species/add-engine-moves.js` và `tools/species/anime-moves.js` (danh sách riêng, chiêu riêng đứng đầu).
 
+**Chiêu mượn cả thân của chủ.** Sandstorm của engine vẽ cho Dugtrio: 420 loài dùng nó đều chìm xuống đất và ba đầu Dugtrio trồi lên. Trong anime con dùng chiêu đứng yên, cát cuộn quanh nó, nên bản 118 vẽ lại cho mọi con trừ Diglett và Dugtrio. Khi sửa một chiêu cho con đang nâng cấp, hãy xem ai khác dùng chung bản đó.
+
+**Góc 2.5D có hiệu ứng riêng cho nhiều chiêu.** Đặt `drawnFlat = true` trên hàm vẽ (hoặc trên chiêu của engine) thì 2.5D dùng đúng hình 2D mới. Nếu quên, 2.5D vẫn vẽ hiệu ứng cũ của nó chồng lên.
+
+**Viền sáng khi bay nghiêng.** `pbMtRim` từng vẽ viền trước khi nghiêng thân, nên con đang bay có viền lệch hẳn ra ngoài. Từ 2026-12-31 viền nghiêng theo thân.
+
+**Cho con khác học chiêu có tư thế riêng.** Submission, Low Sweep, Vital Throw dùng tư thế của sheet Machamp. Con không có tư thế đó lấy động tác gần nhất trong bộ hình của nó: khai trong `PB_MT_STAND_INS`, và khung ra đòn trong `PB_MT_BLOWS`. Không khai thì nó lặp mãi động tác Attack.
+
 **Loài chưa có trong game, chỉ có sheet Smash (Gecqua).** Sheet vẽ con vật từ một phía. `tools/sprites/gecqua.js` dựng các hướng còn lại từ chính những hình đó, nên thân, chân dung và ảnh thẻ đều từ một sheet. Loài thêm bằng `tools/species/gecqua.js`; số 1032, chỉ số, danh sách chiêu, nhóm trứng và màu shiny là tạm, thay khi game ra (2027). Chính thức chỉ có tên, hệ Nước, Torrent, 0,3 m, 4,3 kg và mô tả: bắn những quả cầu nước nảy từ đuôi, khôn khéo và hay ra vẻ.
 
 **Con rất nhỏ thì hiệu ứng rời thân phải to hơn thân.** Gecqua cao 0,3 m, vẽ nước đúng tỉ lệ thân thì không nhìn thấy. `pbGqSize` lấy cỡ hiệu ứng của engine (`pbEffectScale`, không nhỏ hơn 0,7), còn tư thế giữ cỡ thân.

@@ -149,7 +149,7 @@ module.exports = {
   mewtwo: ['Psystrike', 'Psychic', 'Shadow Ball', 'Aura Sphere', 'Barrier'],
   mew: ['Psychic', 'Shadow Ball', 'Transform', 'Ancient Power'],
   lugia: ['Aeroblast', 'Hydro Pump', 'Psychic', 'Extrasensory', 'Air Slash'],
-  lugiashadow: ['Shadow Blast', 'Aeroblast', 'Hydro Pump', 'Psychic', 'Extrasensory', 'Air Slash'], // (not in the anime: its own move of Pokemon XD, then Lugia's)
+  lugiashadow: ['Shadow Blast', 'Shadow Storm', 'Aeroblast', 'Hydro Pump', 'Psychic', 'Extrasensory', 'Air Slash'], // (not in the anime: its own moves of Pokemon XD, then Lugia's)
   hooh: ['Sacred Fire', 'Fire Blast', 'Brave Bird', 'Extrasensory', 'Flamethrower'],
   entei: ['Flamethrower', 'Fire Blast', 'Fire Spin', 'Crunch', 'Sacred Fire'],
   unown: ['Hidden Power', 'Psychic', 'Future Sight', 'Freezing Glare'],   // (Spell of the Unown)

@@ -18,7 +18,6 @@ const PB_SL_ACTS = {
   Protect: [PB_SL_FOLDS],
   'Light Screen': [{ ...PB_SL_FOLDS, 34: ['WingsBurst', 5, 7, 5], 52: ['WingsBurst', 8, 8] }],
   'Calm Mind': [PB_SL_FOLDS, PB_SL_FLINGS],
-  Recover: [PB_SL_FOLDS, PB_SL_FLINGS],
   // and flung open, glaring
   'Scary Face': [PB_SL_FOLDS, PB_SL_FLINGS],
   // flying into the target

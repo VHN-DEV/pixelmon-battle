@@ -1,4 +1,4 @@
-// Shadow Lugia's Shadow Blast, and the moves both Lugias act out in the poses of the Shadow Lugia sheet (engine patch 119-shadow-lugia), in
+// Shadow Lugia's Shadow Blast and Shadow Storm, the Recover of both Lugias, and the moves both Lugias act out in the poses of the Shadow Lugia sheet (engine patch 119-shadow-lugia), in
 // the engine, in headless Chrome. (How a player gets the move: tests/builder/skin-moves.test.js.)
 const test = require('node:test');
 const assert = require('node:assert');
@@ -41,6 +41,30 @@ function blastInPage(shots) {
   });
 } // prettier-ignore
 
+// Runs inside the page (sent as source text): Shadow Storm at a foe `apart` px away, another one of its side standing `aside` px from that.
+function stormInPage(shots) {
+  const { duel, start } = window;
+  return shots.map(([rival, apart, aside]) => {
+    const { b, user, foe, moves } = duel('lugiashadow', 'pbShadowLugiaMoves:Shadow Storm', { foes: [rival] }),
+      other = duel('lugiashadow', 'pbShadowLugiaMoves:Shadow Storm', { foes: ['slowbro'] }).foe,
+      { bounds } = b,
+      [x, y] = [(bounds.minX + bounds.maxX) / 2, bounds.minY + 40];
+    Object.assign(user, { x: x - apart / 2, y });
+    Object.assign(foe, { maxHp: 1e5, hp: 1e5, x: x + apart / 2, y });
+    Object.assign(other, { b, maxHp: 1e5, hp: 1e5, x: foe.x, y: y + aside });
+    b.fighters.push(other);
+    start(b, user, foe, moves[0]);
+    let highest = 0;
+    for (let i = 0; user.action && i < 400; i++) {
+      b.step();
+      highest = Math.max(highest, foe.z);
+    }
+    const ended = !user.action;
+    for (let i = 0; i < 90; i++) b.step();
+    return { ended, damage: 1e5 - foe.hp, beside: 1e5 - other.hp, highest, isDown: foe.z < 25, isWide: !!b.camWide, held: user.freezeFrame ?? null };
+  });
+} // prettier-ignore
+
 test('the parts of poses that act out a move are there on both Lugias', () => {
   for (const dex of ['0249s', '0249-0001s'])
     for (const [name, moveActs] of Object.entries(ACTS))
@@ -70,8 +94,8 @@ test("Shadow Lugia's moves", { timeout: 600000 }, async (t) => {
       t.test('each is played to its end in the poses of the sheet, and leaves it as it was', () =>
         Promise.all(
           [
-            ['lugia', Object.keys(ACTS)],
-            ['lugiashadow', ['Shadow Blast', ...Object.keys(ACTS)]],
+            ['lugia', ['Recover', ...Object.keys(ACTS)]],
+            ['lugiashadow', ['Shadow Blast', 'Shadow Storm', 'Recover', ...Object.keys(ACTS)]],
           ].map(async ([form, names]) => {
             const page = await duels(),
               { missing, moves } = (await page.evaluate(`(${playAll})(["${form}"], ["${form}"], ${JSON.stringify(names)})`))[form];
@@ -99,6 +123,26 @@ test("Shadow Lugia's moves", { timeout: 600000 }, async (t) => {
             assert.ok(Math.abs(gained - ownGained) <= 4, `${name}: its own HP ${ownGained}, not ${gained}`);
             assert.deepEqual(ownEffects, effects, name);
           }
+      }),
+
+      t.test('Recover heals as much as before', async () => {
+        const { Recover } = await (await duels()).evaluate(`(${compareLooks})("lugia", ["Recover"])`);
+        for (const [{ gained, ...effects }, { gained: ownGained, ...ownEffects }] of Recover) {
+          assert.ok(gained > 0 && gained === ownGained, `${ownGained}, not ${gained}`);
+          assert.deepEqual(ownEffects, effects);
+        }
+      }),
+
+      t.test('Shadow Storm whirls up every foe it runs into, and puts them down again', async () => {
+        const shots = [['slowbro', 60, 20], ['ribombee', 180, 20], ['wailord', 240, 300]], page = await duels(); // prettier-ignore
+        const results = await page.evaluate(`(${stormInPage})(${JSON.stringify(shots)})`);
+        assert.deepEqual(page.pageErrors, []);
+        results.forEach(({ ended, damage, beside, highest, isDown, isWide, held }, n) => {
+          const what = `${shots[n]}: ${JSON.stringify(results[n])}`;
+          assert.ok(ended && damage > 0 && highest > 15 && isDown, what);
+          assert.equal(beside > 0, shots[n][2] < 100, what);
+          assert.deepEqual([isWide, held], [false, null], what);
+        });
       }),
 
       t.test('Shadow Blast strikes near and far, all round, small and giant, and comes back down', async () => {

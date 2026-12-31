@@ -4,8 +4,10 @@ module.exports = [
   {
     // a rim of light (pbMtRim) is drawn in the pose of the moment
     find: 'if(this.hidden||this.skyHide)return;for(let f of this.trail)rv1(',
-    replace: 'if(this.hidden||this.skyHide)return;for(let f of pbMtTrail(this))rv1(',
+    replace: 'if(this.hidden||this.skyHide)return;let pbTrail=pbIsRim=>{for(let f of pbMtTrail(this,pbIsRim))rv1(',
   },
+  // (the rim leans with the body in the air, patch 31; what it leaves behind stays as it was)
+  { find: '1-f.t/f.life));pbLeanInto(this,e);', replace: '1-f.t/f.life))};pbTrail(!1);pbLeanInto(this,e);pbTrail(!0);' },
   {
     // $Ga, the ranked species builder: a species with looks of its own (PB_OWN_LOOKS) has them on its moves (Eee seals a move in the
     // ranked rules)

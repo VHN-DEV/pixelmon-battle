@@ -127,7 +127,7 @@ let SIZE = 3;
 const team = { mons: [], moves: {}, items: {}, shiny: {}, skin: {} };
 // what a team member fights as: its skin, if it wears one
 const worn = k => team.skin[k] || k;
-// The skins with a move of their own (Shadow Lugia's Shadow Blast), and whose moves a member picks from: such a skin's, else its Pokémon's
+// The skins with moves of their own (Shadow Lugia's Shadow Blast and Shadow Storm), and whose moves a member picks from: such a skin's, else its Pokémon's
 const SKINS_WITH_MOVES = new Set(['lugiashadow']);
 const learner = k => (SKINS_WITH_MOVES.has(worn(k)) ? worn(k) : k);
 // The items that turn a Pokémon in battle, as in the anime: a Mega Stone (Mega Evolution), the Red / Blue Orb (Primal Reversion), the
@@ -818,7 +818,7 @@ function wearSkin(k, skin) {
   const now = learner(k);
   if (now !== before) team.moves[k] = legalMoves(now, now === k ? moves : [...new Set([INFO[now].defaults[0], ...moves])].slice(0, movesWanted(k)));
 }
-const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${SKINS[k].filter(s => SKINS_WITH_MOVES.has(s)).map(s => `, riêng ${INFO[s].skin} có thêm ${moveName(INFO[s].defaults[0])}`).join('')}`,
+const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${SKINS[k].filter(s => SKINS_WITH_MOVES.has(s)).map(s => `, riêng ${INFO[s].skin} có thêm ${INFO[s].pool.filter(m => !INFO[k].pool.some(o => o.id === m.id)).map(m => m.name).join(", ")}`).join('')}`,
   [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
     pick: () => wearSkin(k, s) })));
 const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,

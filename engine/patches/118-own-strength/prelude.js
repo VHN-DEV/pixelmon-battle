@@ -1,7 +1,8 @@
-// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to the
-// Pokémon the engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head, 70 looked
-// through Inteleon's sight, 70 made Regice's ice grow out of the ground, 50 tore up Rillaboom's grass and 95 clapped with Ludicolo's green
-// hands. Those keep theirs, their families too; everybody else stands in light, its edge shining, as in the anime:
+// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt, High Horsepower, Fake Out and Sandstorm without what belongs
+// to the Pokémon the engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head,
+// 70 looked through Inteleon's sight, 70 made Regice's ice grow out of the ground, 50 tore up Rillaboom's grass, 95 clapped with Ludicolo's
+// green hands and 420 sank into the ground for Dugtrio's three heads to raise a sandstorm. Those keep theirs, their families too; everybody
+// else stands in light, its edge shining, as in the anime:
 //   Strength         pale (Machoke's in EP592).
 //   Superpower       red, instead of tongues of flame (Bewear's in EP1057, Timburr's in EP694), and it is stone that breaks out of the ground.
 //   Focus Energy     blue and white (Marowak's in EP075, Cranidos's in EP484).
@@ -9,8 +10,9 @@
 //   Headbutt         nothing at all: just its head.
 //   Fake Out         hands of pale light, and no shining edge.
 //   Rain Dance       drops of water, not Goodra's violet slime (its Dragon Pulse, Bide and Horn Throw too): 830 Pokémon have it.
-// The rules, the times and the poses are the engine's: only what it draws is another (edits.js). In 2.5D these moves have effects of the
-// view's own, with nothing borrowed in them.
+//   Sandstorm        no light: the sand whirls up round them as they stand (sandstorm.js; Boldore's in EP745, Copperajah's in EP1291).
+// The rules and the times are the engine's, and the poses but in Sandstorm: only what it draws is another (edits.js). In 2.5D these moves
+// have effects of the view's own, with nothing borrowed in them; Sandstorm looks there as it does in 2D.
 
 /** Whether fighter `f` is of the family that has it: the belly's swirl, the ice, the sniper's sight, the leaf on its head, the grass, the hands. */
 const pbOsIsOf = (f, ...family) => family.some((dex) => pbFpIs(f, dex));
@@ -20,6 +22,8 @@ const pbOsHasSight = (f) => pbOsIsOf(f, '0818');
 const pbOsHasLeaf = (f) => pbOsIsOf(f, '0152', '0153', '0154');
 const pbOsHasGrass = (f) => pbOsIsOf(f, '0810', '0811', '0812');
 const pbOsHasGreenHands = (f) => pbOsIsOf(f, '0270', '0271', '0272');
+/** (Those of Alola have hair on their heads, which the engine's picture has not.) */
+const pbOsIsMole = (f) => ['0050', '0051'].includes(f.spec?.dex);
 const pbOsHasSlime = (f) => pbOsIsOf(f, '0704', '0705', '0706');
 
 /** The lights: rim: the colour of its edge; glow: what streams up behind it, coolest first (none: nothing does), `lick` times as far as aside. */

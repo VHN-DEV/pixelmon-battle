@@ -104,6 +104,11 @@ const MOVES = {
   safeguard: ['pbLugiaMoves:Safeguard', 'normal', 'status', 0, 900, 400, 'A mystical veil keeps its side from status conditions and confusion for 12 s.'],
   // Shadow Lugia's own (patch 119-shadow-lugia)
   shadowBlast: ['pbShadowLugiaMoves:Shadow Blast', 'dark', 'phys', 80, 270, 300, 'A wicked blade of air, formed with a shadowy aura. High critical hit ratio.'],
+  shadowStorm: ['pbShadowLugiaMoves:Shadow Storm', 'dark', 'spec', 95, 330, 260, 'Whips up a vicious tornado with a shadowy aura. It rolls over the arena and whirls up every foe in its way.'],
+  // Machamp's (patch 116-machamp-moves)
+  submission: ['pbMachampMoves:Submission', 'fighting', 'phys', 80, 210, 115, 'Grips the target, rolls over and over with it and slams it down. The user takes 1/4 recoil.'],
+  lowSweep: ['pbMachampMoves:Low Sweep', 'fighting', 'phys', 65, 180, 115, "Drops down and sweeps the target's legs from under it. Lowers the target's Speed."],
+  vitalThrow: ['pbMachampMoves:Vital Throw', 'fighting', 'phys', 70, 200, 115, 'Lets the target come, seizes it and throws it down behind itself. Slow to start; never misses.'],
   // Mewtwo's moves (patch 54-mewtwo-moves)
   psywave: ['pbMewtwoMoves:Psywave', 'psychic', 'spec', 0, 240, 190, "Sends a whirlwind of psychic power at the target. Takes 9 to 27% of the target's HP, by chance."],
   teleport: ['pbMewtwoMoves:Teleport', 'psychic', 'status', 0, 240, 400, 'Vanishes, out of reach of every attack, and comes back behind the target.'],
@@ -149,7 +154,8 @@ const GIVE = {
   mewtwo: ['psystrike', 'psywave', 'teleport', 'disable'], mewtwomegax: ['psywave', 'teleport', 'disable'], mewtwomegay: ['psystrike', 'psywave', 'teleport', 'disable'],
   lugia: ['aeroblast', 'teraBlast', 'brine', 'chillingWater', 'ominousWind', 'psychicNoise', 'gust', 'scaleShot', 'dive', 'punishment', 'secretPower',
     'bulldoze', 'skyDrop', 'telekinesis', 'psychUp', 'whirlwind', 'safeguard'],
-  lugiashadow: ['shadowBlast'],
+  lugiashadow: ['shadowBlast', 'shadowStorm'],
+  machop: ['submission', 'lowSweep', 'vitalThrow'], machokealtcolor: ['submission', 'lowSweep', 'vitalThrow'], // (Machoke itself is in public/roster.json)
   hooh: ['sacredFire'], entei: ['sacredFire'],
   latios: ['lusterPurge'], latiosmega: ['lusterPurge'],
   groudon: ['precipiceBlades'], groudonprimal: ['precipiceBlades'],

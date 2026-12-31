@@ -150,11 +150,11 @@ function pbMtRim(f, rgb) {
   for (const rim of [[-1, 0], [1, 0], [0, -1], [0, 1]]) f.afterimage(rgb, 2, { rim, alpha0: 0.95, tintA: 1, hold: true });
 }
 
-/** Fighter `f`'s afterimages as they are drawn. A rim takes the pose `f` has now: when a blow holds the picture still, the pose
- *  of the tick before would stand beside the body as a flat shape. */
-const pbMtTrail = (f) =>
-  f.trail.map((image) => {
-    if (!image.rim) return image;
+/** Fighter `f`'s afterimages as they are drawn, its rim's (`isRim`) or the others. A rim takes the pose `f` has now: when a blow holds the
+ *  picture still, the pose of the tick before would stand beside the body as a flat shape. */
+const pbMtTrail = (f, isRim) =>
+  f.trail.filter(({ rim }) => !rim !== isRim).map((image) => {
+    if (!isRim) return image;
     const now = io(f);
     return { ...image, ...now, x: now.x + image.rim[0] * f.scale, y: now.y + image.rim[1] * f.scale };
   });
@@ -222,7 +222,7 @@ function pbWithOwnLooks(dex, moves, helpers) {
       pbOwnSize: look.pbOwnSize ?? true, // (drawn to its user's size already: patch 39)
       pbLetsGo: PB_LETS_GO[`${dex.slice(0, 4)}:${move.name}`] ?? move.pbLetsGo, // (69-battle-wits)
       pbTint: look.pbTint ?? move.pbTint, // (the colours of its effect in the 2.5D and 3D views, if not theirs: view3d/moves/space.js, patch 95)
-      drawnFlat: look.drawnFlat, // (the 2.5D view shows this drawing, not its own effect of the move: view3d/moves/index.js)
+      drawnFlat: look.drawnFlat ?? move.drawnFlat, // (the 2.5D view shows this drawing, not its own effect of the move: view3d/moves/index.js)
       pbEngineBeam: look.pbEngineBeam ?? move.pbEngineBeam, // (it fires a beam of the engine's, that can clash: patch 07)
       *run(b, user, target) {
         yield* look(b, user, target, this, { ...helpers, plain: () => rkOrig.call(this, b, user, target) });

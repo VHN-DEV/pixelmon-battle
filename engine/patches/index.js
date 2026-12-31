@@ -844,14 +844,14 @@ module.exports = [
   },
   {
     name: '118-own-strength',
-    summary: "Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass, Ludicolo's hands): everybody else stands in light, its edge shining, as in the anime.",
-    prelude: [fileOf('118-own-strength', 'prelude.js')],
+    summary: "Strength, Superpower, Focus Energy, Headbutt, High Horsepower, Fake Out and Sandstorm without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass, Ludicolo's hands, Dugtrio's heads): everybody else stands in light, its edge shining, or in the whirling sand, as in the anime.",
+    prelude: [fileOf('118-own-strength', 'prelude.js'), fileOf('118-own-strength', 'sandstorm.js')],
     edits: require('./118-own-strength/edits'),
   },
   {
     name: '119-shadow-lugia',
-    summary: "Shadow Lugia's own move, Shadow Blast (Pokemon XD): a cone of light with blades of darkness whirling round it; and both Lugias act out moves they share in the poses of XxAlexsmashxX's sheet, seen from the front.",
-    prelude: ['prelude.js', 'shadow-blast.js', 'acted-looks.js'].map((file) => fileOf('119-shadow-lugia', file)),
+    summary: "Shadow Lugia's own moves (Pokemon XD): Shadow Blast, a cone of light with blades of darkness whirling round it, and Shadow Storm, a dark tornado that rolls over the arena; and both Lugias light up in Recover and act out moves they share in the poses of XxAlexsmashxX's sheet, seen from the front.",
+    prelude: ['prelude.js', 'shadow-blast.js', 'shadow-storm.js', 'recover.js', 'acted-looks.js'].map((file) => fileOf('119-shadow-lugia', file)),
     edits: require('./119-shadow-lugia/edits'),
   },
   {
