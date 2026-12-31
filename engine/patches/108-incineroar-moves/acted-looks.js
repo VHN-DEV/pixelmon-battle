@@ -50,6 +50,7 @@ const PB_INC_ACTS = {
   'Blaze Kick': [PB_INC_CROUCHES, PB_INC_TURNS, { 0: ['SpunKick', 0, 0] }, { 0: ['SpunKick', 1, 4, 5] }, { 0: ['SquatsLow', 0, 0] }],
   'Double Kick': [PB_INC_RUNS, PB_INC_RUNS, { 0: ['KneeKick', 1, 5, 3], 24: ['HeelKick', 1, 3, 6] }, { 0: ['ArmsHigh', 1, 2, 6] }],
   'Low Kick': [{ 0: ['LowSweep', 0, 0] }, { 0: ['LowSweep', 1, 1], 3: ['LowSweep', 2, 6, 7] }],
+  'Mega Kick': { Charge: { 0: ['SquatsLow', 0, 2, 11] }, Walk: PB_INC_RUNS, FlyingKick: { 0: ['FlyingKick', 0, 1, 4], 8: ['FlyingKick', 2, 7, 5] } },
   'U-turn': [PB_INC_CROUCHES, { 0: ['FlyingKick', 1, 2, 5] }, { 0: ['FlyingKick', 3, 3], 8: ['TurnsOver', 0, 5, 3, true] }],
   Trailblaze: [PB_INC_CROUCHES, PB_INC_RUNS, { 0: ['LungeGrab', 2, 4, 6] }],
   // its head and its jaws
@@ -65,6 +66,7 @@ const PB_INC_ACTS = {
   'Fire Blast': [PB_INC_BELT_LIGHTS, { 0: ['BeltBlast', 0, 0], 9: ['BeltBlast', 1, 3, 9] }],
   'Fire Spin': [PB_INC_BELT_LIGHTS, { 0: ['BeltWinds', 0, 0], 3: ['BeltBlast', 1, 2, 7, true] }],
   Flamethrower: [{ 0: ['BeltWinds', 0, 1, 6, true], 22: ['BeltBlast', 0, 0], 26: ['BeltBlast', 1, 2, 6, true] }],
+  'Scorching Sands': [{ 0: ['SquatsLow', 0, 2, 8] }, { 0: ['RoarsLoud', 0, 1, 3], 6: ['RoarsLoud', 2, 4, 6, true] }],
   'Heat Wave': [PB_INC_BELT_LIGHTS, PB_INC_BELT_FIRES, PB_INC_BELT_FIRES, PB_INC_BELT_FIRES],
   Overheat: [PB_INC_BELT_LIGHTS, { 0: ['BeltBlast', 0, 0], 16: ['BeltBlast', 1, 2, 6, true] }],
   'Will-O-Wisp': [PB_INC_BELT_LIGHTS],

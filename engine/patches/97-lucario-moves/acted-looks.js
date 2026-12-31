@@ -68,6 +68,7 @@ const PB_LC_ACTS = {
   'Body Slam': [{ 0: ['LeapHigh', 0, 1, 4], 8: ['Somersault', 0, 5, 4], 32: ['KipUp', 6, 6], 41: ['LandLow', 1, 8, 4] }],
   'Extreme Speed': [{ 0: ['KipUp', 6, 6] }, { 0: ['FlipKick', 2, 3, 6] }, { 0: ['KipUp', 6, 6], 10: ['TuckedTurn', 0, 4, 2] }, { 0: ['FlipKick', 2, 3, 6] }, { 0: ['KipUp', 6, 6], 10: ['TuckedTurn', 0, 4, 2] }], // (three times, or five)
   Facade: [PB_LC_RUNS, { 0: ['FlipKick', 0, 1, 5] }, { 0: ['FlipKick', 2, 8, 4] }],
+  'Mega Kick': { Charge: { 0: ['BraceLow', 1, 3, 11] }, Walk: PB_LC_RUNS, Strike: { 0: ['FlipKick', 0, 1, 4], 8: ['FlipKick', 2, 8, 5] } },
   'Giga Impact': [{ 0: ['SensorsUp', 0, 7, 6] }, { 0: ['KipUp', 6, 6], 14: ['LandLow', 1, 4, 5] }, { 0: ['LandLow', 4, 8, 8] }],
   Headbutt: { Hop: [PB_LC_CROUCHES, { 0: ['KipUp', 6, 9, 5] }], Attack: { 0: ['LowRun', 0, 7, 1, true] } },
   'Quick Attack': [{ 0: ['LowRun', 0, 7, 1, true], 14: ['CreepPalm', 2, 4, 6] }],

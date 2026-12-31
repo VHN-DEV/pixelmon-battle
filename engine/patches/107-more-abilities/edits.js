@@ -53,7 +53,7 @@ module.exports = [
   { find: 'z=k?{...d,power:', replace: 'z=k&&Ko(a)!=="Unseen Fist"?{...d,power:' },
   { find: 'pbGxIgnoresAbility(a))&&a!==e', replace: 'pbGxIgnoresAbility(a)||pbAbIsUnimpeded(a))&&a!==e' },
   // each step of a move (l: the move as it plays, r: the engine's notes of this use)
-  { find: 'try{c=l.next()}catch(d)', replace: 'try{c=l.next(),!c.done&&pbAbDrawsQuick(s,t,a,r)&&(c=l.next())}catch(d)' },
+  { find: 'try{d=l.next()}catch(y)', replace: 'try{d=l.next(),!d.done&&pbAbDrawsQuick(s,t,a,r)&&(d=l.next())}catch(y)' },
 
   // on-the-field.js
   { find: '(KRt(a),YRt(a),', replace: '(KRt(a),YRt(a),pbAbTick(a),' },

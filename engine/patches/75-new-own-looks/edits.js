@@ -3,7 +3,6 @@
 // - Dragon Tail of Druddigon and Arbok did not drag the foe out, though it has the 12 s cooldown of the one that does (prelude.js).
 // - Pin Missile of Beedrill, Drapion and Chesnaught struck with its whole power, 75, in each of its 2 to 5 volleys, Beedrill's twice a
 //   volley. Three volleys are the whole of it now (the engine's table of rkPerUse, as in patch 67-even-power).
-// - Freeze-Dry of Cryogonal counted Water's weakness itself, on top of the ranked battle (as three others in patch 67-even-power).
 // - Iron Tail of Aggron and Rapid Spin of Cryogonal had their Defense drop and Speed raise twice: from the ranked battle and by themselves.
 // - Heat Wave of Ninetales: its nine rings of fire were lit again as they faded, so none went out, they filled the whole arena, and
 //   Ninetales stood still for 2 s after the last had struck.
@@ -36,10 +35,6 @@ module.exports = [
   {
     find: 'raikou:{Extrasensory:.34}};',
     replace: 'raikou:{Extrasensory:.34},beedrill:{"Pin Missile":6},rkW2drapionAP:{"Pin Missile":3},rkW2chesnaughtM8N:{"Pin Missile":3}};',
-  },
-  {
-    find: '{frac:M,kb:0,heavy:i,fx:"ice",C:ow',
-    replace: '{frac:a.rk?1:M,kb:0,heavy:i,fx:"ice",C:ow',
   },
   {
     find: 'h&&F(s)&&a.rng.chance(.3)&&ua(a,s,"def",-1,"DEFENSE"),yield*Y0(e,6)}finally{i.dead=!0,f?.end(),w1(e)}',

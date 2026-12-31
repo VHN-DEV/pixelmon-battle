@@ -32,6 +32,7 @@ const PB_LP_ACTS = {
   'High Jump Kick': [PB_LP_RUNS, { 0: ['SkipsUp', 0, 1, 2], 4: ['SkipsUp', 1, 3, 4] }, { 0: ['FlyingHeel', 1, 5, 5] }],
   'Iron Tail': [PB_LP_CROUCHES, { 0: ['LightRun', 0, 3, 2, true], 12: ['TurnKick', 0, 1, 4], 20: ['TurnKick', 2, 7, 5] }],
   'Low Kick': [{ 0: ['LowHeel', 0, 2, 4] }, { 0: ['LowHeel', 2, 2], 3: ['LowHeel', 3, 7, 6] }],
+  'Mega Kick': { Charge: { 0: ['ReadyStance', 0, 5, 6, true] }, Walk: PB_LP_RUNS, Attack: { 0: ['FlyingHeel', 0, 0], 5: ['FlyingHeel', 1, 3, 8], 29: ['FlyingHeel', 4, 5, 6] } },
   'Quick Attack': [{ 0: ['LightRun', 0, 3, 2, true], 18: ['FlyingHeel', 1, 5, 3] }, { 0: ['LightRun', 0, 0], 2: ['FlyingHeel', 1, 3, 4] }, { 0: ['LightRun', 2, 2], 2: ['LowHeel', 3, 5, 4] }, { 0: ['LightRun', 0, 0], 2: ['HighSide', 3, 7, 4] }], // (once, or three times)
   Retaliate: [{ 0: ['Startled', 0, 1, 8] }, PB_LP_RUNS, { 0: ['TurnKick', 1, 1], 3: ['TurnKick', 2, 3, 4] }, { 0: ['BackEars', 1, 1], 3: ['BackEars', 2, 6, 6] }],
   'Triple Axel': { Hop: [PB_LP_CROUCHES, { 0: ['AxeWheel', 5, 5], 4: ['AxeWheel', 6, 9, 7] }], Rotate: { 0: ['TwirlKick', 0, 7, 2, true] } },

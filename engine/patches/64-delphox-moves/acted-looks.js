@@ -34,6 +34,7 @@ const PB_DX_ACTS = {
   'Psychic Terrain': [{ 0: ['StickPlant', 0, 2, 7] }, { 0: ['StickPlant', 3, 4, 10] }],
   'Rain Dance': [{ 0: ['StickWheel', 0, 6, 3, true] }, { 0: ['StickRaise', 1, 3, 3] }],
   Reflect: [{ 0: ['MindGuard', 0, 1, 10, true] }],
+  'Scorching Sands': [{ 0: ['StickDraw', 0, 2, 8] }, { 0: ['StickRaise', 0, 3, 3], 12: ['StickRaise', 3, 4, 10, true] }],
   'Shadow Ball': [{ 0: ['StickDraw', 0, 2, 3] }, null, { 0: ['StickRaise', 0, 3, 3] }, { 0: ['StickChop', 2, 5, 4] }],
   'Shock Wave': [{ 0: ['RobeOpen', 0, 0], 8: ['RobeOpen', 1, 1] }],
   'Signal Beam': [{ 0: ['StickRaise', 0, 3, 5] }, { 0: ['StickAim', 0, 2, 2] }],

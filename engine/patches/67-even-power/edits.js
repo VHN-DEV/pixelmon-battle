@@ -1,8 +1,8 @@
 // Engine patch 67-even-power: moves of the ranked pools that did not deal the damage their power says.
 //
 // - Freeze-Dry counts four times on a Water type (super effective, instead of resisted). The ranked battle sees to that in b.hit, for
-//   every Freeze-Dry; three kinds of it (Glalie's, Lapras's and Alolan Ninetales's) did so themselves as well, and hit 16 times as hard.
-//   Glalie's powerFor stays: it is only what the computer weighs the move by, and that counts it once.
+//   every Freeze-Dry; Lapras's and Alolan Ninetales's kinds did so themselves as well, and hit 16 times as hard. (Glalie's and
+//   Cryogonal's do too, and the engine of 2027-01-01 leaves those two to it: rkFDOwn.)
 // - Rollout: Golem's kind has a gentler climb in ranked battles, 30 to 120. Graveler's (Geodude and Nosepass have it too) still climbed
 //   to 480.
 // - A move whose blows add up to less than its whole power has that sum in the engine's table of rkPerUse, which b.hit divides by. These
@@ -36,7 +36,6 @@
 module.exports = [
   { find: '{...M,power:nNa}:M,iNa(M,k))', replace: '{...M,power:nNa}:M,pbPushesLast(x,m,M,iNa(M,k)))' },
   { find: '{...f,power:nNa}:f,iNa(f,u))', replace: '{...f,power:nNa}:f,pbPushesLast(i,h,f,iNa(f,u)))' },
-  { find: 'p={...n,power:n.power*tr1(s)}', replace: 'p={...n,power:n.power*(a.rk?1:tr1(s))}' },
   { find: '{frac:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"', replace: '{frac:a.rk?1:m,kb:1.2,kbAng:J(e,s),hitstop:r?20:18,fx:"ice"' },
   { find: '{frac:x,kb:1.6,kbAng:J(e,s),fx:"ice",heavy:o', replace: '{frac:a.rk?1:x,kb:1.6,kbAng:J(e,s),fx:"ice",heavy:o' },
   { find: 'let m=30*s0(2,x),M=(3.2+.8*x)', replace: 'let m=a.rk?[30,50,70,90,120][x]:30*s0(2,x),M=(3.2+.8*x)' },

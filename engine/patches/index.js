@@ -585,7 +585,7 @@ module.exports = [
   },
   {
     name: '75-new-own-looks',
-    summary: "The site's newest looks of old moves (its releases w2 to w4) keep the rules of the move: Dragon Tail drags the foe out, Pin Missile, Freeze-Dry, Iron Tail and Rapid Spin count once, Sandslash's Rollout climbs as Golem's, Ninetales's Heat Wave ends with its last ring, and none misses by dice where the move does not.",
+    summary: "The site's newest looks of old moves (its releases w2 to w4) keep the rules of the move: Dragon Tail drags the foe out, Pin Missile, Iron Tail and Rapid Spin count once, Sandslash's Rollout climbs as Golem's, Ninetales's Heat Wave ends with its last ring, and none misses by dice where the move does not.",
     prelude: [fileOf('75-new-own-looks', 'prelude.js')],
     edits: require('./75-new-own-looks/edits'),
   },
@@ -802,7 +802,7 @@ module.exports = [
   },
   {
     name: '111-snorlax-moves',
-    summary: "Snorlax's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Body Slam always as a belly flop out of a leap, Rollout as a whirl, Yawn in pink bubbles, Rest in a ring of light, Swallow with a berry; Pulverizing Pancake, its Z-Move, Mega Punch, Mega Kick and Snore, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
+    summary: "Snorlax's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Body Slam always as a belly flop out of a leap, Rollout as a whirl, Yawn in pink bubbles, Rest in a ring of light, Swallow with a berry; Pulverizing Pancake, its Z-Move, Mega Punch, Mega Kick (all others who can learn it have the same kick) and Snore, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
     prelude: ['prelude.js', 'body-looks.js', 'pancake.js', 'punch-kick-snore.js', 'acted-looks.js', 'basic-attacks.js'].map((file) => fileOf('111-snorlax-moves', file)),
     edits: require('./111-snorlax-moves/edits'),
   },

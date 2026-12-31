@@ -38,6 +38,7 @@ const PB_MW_ACTS = {
   'Double-Edge': [{ 0: ['LowStance', 0, 1, 8], 18: ['JawRoll', 0, 2, 4] }, { 0: ['JawRoll', 3, 3], 5: ['JawRoll', 4, 6, 7] }],
   'Giga Impact': [{ 0: ['LowStance', 0, 1, 8], 16: ['Whirling', 0, 3, 2, true] }, { 0: ['JawRoll', 3, 6, 5] }, PB_MW_IS_SPENT],
   Facade: [PB_MW_RUNS, { 0: ['JawSnap', 1, 3, 3], 9: ['JawSnap', 4, 4] }, { 0: ['JawSnap', 4, 5, 5], 10: ['Bound', 2, 4, 5] }],
+  'Mega Kick': { Charge: { 0: ['LowStance', 0, 1, 14] }, Walk: PB_MW_RUNS, Attack: { 0: ['Bound', 0, 1, 4], 8: ['Bound', 2, 4, 9] } },
   Headbutt: [PB_MW_CROUCHES, PB_MW_CROUCHES, PB_MW_RUNS, { 0: ['LowRam', 0, 2, 4] }, { 0: ['LowRam', 2, 3, 7], 14: ['Bound', 3, 4, 5] }],
   // what they shoot, spit and breathe
   'Charge Beam': [{ 0: ['JawCannon', 0, 1, 2] }, { 0: ['JawCannon', 2, 3, 4], 8: ['JawCannon', 4, 4] }, PB_MW_SPITS, PB_MW_SPITS, PB_MW_SHUTS],

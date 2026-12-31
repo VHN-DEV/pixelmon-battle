@@ -4,9 +4,9 @@
 const PB_SX_STREAKS = [[0, [255, 255, 240], 1], [0.4, [255, 236, 150], 1], [1, [232, 180, 60], 0]]; // prettier-ignore
 const PB_SX_BLUES = [[0, [255, 255, 255], 1], [0.4, [170, 226, 255], 1], [1, [70, 150, 240], 0]]; // prettier-ignore
 
-/** What the others who have Mega Punch (Slowbro) play for the sheet's poses. */
-Object.assign(PB_MT_STAND_INS, { LongPush: ['Punch', 'Strike', 'Attack'], ShoulderRun: ['Walk', 'Idle'] });
-Object.assign(PB_MT_BLOWS, { LongPush: 2 });
+/** What the others who have Mega Punch (Slowbro) or Mega Kick play for the sheet's poses. */
+Object.assign(PB_MT_STAND_INS, { LongPush: ['Punch', 'Strike', 'Attack'], ShoulderRun: ['Walk', 'Idle'], SitsDown: ['Charge', 'Idle'], FlyingKick: ['Kick', 'Strike', 'Attack'] }); // prettier-ignore
+Object.assign(PB_MT_BLOWS, { LongPush: 2, FlyingKick: 1 });
 
 /** Runs at `target`, in the ticks it has for it, until it is `near` px from its body. */
 function* pbSxRunsUp(b, user, target, facing, ticks, near) {
@@ -185,20 +185,24 @@ function* pbSxMegaPunch(b, user, target, move, helpers) {
   }
 }
 
-/** Mega Kick: blue-white light gathers round its foot, it runs up, leaps and kicks with all its weight behind it. */
-function* pbSxMegaKick(b, user, target, move, helpers) {
-  const GATHER = 34, FLIES = 10, LOW = user.bodyH * 0.38, k = user.scale, { glow, slam } = helpers, goes = b.demo || b.rng.chance(0.75), trail = []; // prettier-ignore
+/**
+ * Mega Kick: blue-white light gathers round its foot, it runs up, leaps and kicks with all its weight behind it.
+ * @param {{leap: number, foot: number, light: number}} [how]  how far it goes up as it kicks and how high its foot is drawn then, in its own
+ *   heights (the sheet has Snorlax kick high up in the air already), and how large the light on it is
+ */
+function* pbSxMegaKick(b, user, target, move, helpers, how = { leap: -0.38, foot: 0.92, light: 1 }) {
+  const GATHER = 34, FLIES = 10, LEAP = user.bodyH * how.leap, stood = user.z, k = user.scale, { glow, slam } = helpers, goes = b.demo || b.rng.chance(0.75), trail = []; // prettier-ignore
   let facing = pbLmAngle(user, target), power = 0, kicks = 0, fades = 1; // prettier-ignore
   /** Its foot: on the ground before it, and ahead of it, as high as the pose has it, as it kicks. */
   const foot = () => {
     const ahead = user.bodyH * pbLmLerp(0.2, 0.68, kicks);
-    return { x: user.x + Math.cos(facing) * ahead, y: user.y + Math.sin(facing) * ahead * 0.6 - user.z - user.bodyH * pbLmLerp(0.06, 0.92, kicks) }; // prettier-ignore
+    return { x: user.x + Math.cos(facing) * ahead, y: user.y + Math.sin(facing) * ahead * 0.6 - user.z - user.bodyH * pbLmLerp(0.06, how.foot, kicks) }; // prettier-ignore
   };
   const light = b.visual({
     layer: 'top',
     draw: (ctx, t) => {
       if (user.hidden || power < 0.03) return;
-      const at = foot(), r = 8.5 * k * power; // prettier-ignore
+      const at = foot(), r = 8.5 * k * power * how.light; // prettier-ignore
       // the white it leaves behind it, flowing back round the foot
       trail.forEach((past, n) => glow(ctx, past.x, past.y, r * (1 + n * 0.22), [150, 214, 255], (0.5 * fades * (n + 1)) / trail.length));
       glow(ctx, at.x, at.y, r * 3, [110, 190, 255], 0.65 * fades);
@@ -241,7 +245,7 @@ function* pbSxMegaKick(b, user, target, move, helpers) {
     for (let i = 1; i <= FLIES; i++) {
       const gap = pbLmDistance(user, target) - user.radius - target.radius - 6 * k;
       kicks = Math.min(1, i / 5);
-      user.z = -LOW * kicks; // (the sheet has it kick high up in the air)
+      user.z = stood + LEAP * kicks;
       if (pbLmCanHit(target) && gap > 0) pbLmStep(b, user, pbLmAngle(user, target), Math.min(gap, 5));
       pbZrHold(user, 'FlyingKick', i < 4 ? 0 : 1);
       trail.push(foot());
@@ -264,7 +268,7 @@ function* pbSxMegaKick(b, user, target, move, helpers) {
     }
     for (let i = 0; i < 24; i++) {
       pbZrHold(user, 'FlyingKick', i < 8 ? 2 : 3);
-      if (i > 8) user.z = Math.min(0, user.z + LOW / 12);
+      if (i > 8) user.z = stood + LEAP * Math.max(0, 1 - (i - 8) / 12);
       fades = Math.max(0, 1 - i / 10);
       if (i % 2) trail.shift();
       if (i === 8) user.melee = user.ghost = false;
@@ -273,8 +277,17 @@ function* pbSxMegaKick(b, user, target, move, helpers) {
     pbTfRest(user);
   } finally {
     light.dead = true;
-    Object.assign(user, { melee: false, ghost: false, freezeFrame: null, z: 0 });
+    Object.assign(user, { melee: false, ghost: false, freezeFrame: null, z: stood });
   }
+}
+
+/** The Mega Kick that all others have: the engine's is Hitmonlee's, whose springy leg reaches the foe from afar, and theirs struck the air. */
+function pbSxKickForOthers(table, helpers) {
+  const kick = table.rkW3.moves.find(({ name }) => name === 'Mega Kick');
+  kick.pbOwnSize = true;
+  kick.run = function* run(b, user, target) {
+    yield* pbSxMegaKick(b, user, target, this, helpers, { leap: 0.25, foot: 0.36, light: 0.65 });
+  };
 }
 
 /** Snore, that works only while it sleeps: on its back it draws its breath and snores three times, and waves of air roll out to the target. */

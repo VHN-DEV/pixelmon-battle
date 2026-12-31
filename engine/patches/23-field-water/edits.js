@@ -27,7 +27,7 @@ module.exports = [
   {
     // Every move, whoever uses it and whichever look it has, runs through this wrapper (Eee), after the rules that can stop it. (pbRun:
     // patch 04-beam-clash.)
-    find: ':s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n),o=s.rk',
-    replace: ':s.pbMoveRun?s.pbMoveRun(a,t,n,()=>s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n)):s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n),o=s.rk',
+    find: ':s.rk&&t?pbRun(s,t,SHt$n6(s,t,n,a),a,e,this):e.call(this,s,t,n),o=s.rk',
+    replace: ':s.pbMoveRun?s.pbMoveRun(a,t,n,()=>s.rk&&t?pbRun(s,t,SHt$n6(s,t,n,a),a,e,this):e.call(this,s,t,n)):s.rk&&t?pbRun(s,t,SHt$n6(s,t,n,a),a,e,this):e.call(this,s,t,n),o=s.rk',
   },
 ];

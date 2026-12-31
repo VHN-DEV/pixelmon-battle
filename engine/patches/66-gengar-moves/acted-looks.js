@@ -22,6 +22,7 @@ const PB_GG_ACTS = {
   Payback: { Charge: { 0: ['Glower', 0, 2, 6] }, Hop: [{ 0: ['ShadeGlide', 0, 5, 1] }, { 0: ['Vault', 6, 9, 3] }], Attack: { 0: ['ShadeHook', 1, 1], 6: ['ShadeHook', 2, 5, 5] } },
   // its claws
   'Knock Off': [{ 0: ['ClawRake', 0, 1, 6] }, PB_GG_GLIDES, { 0: ['ClawRake', 2, 6, 3] }],
+  'Mega Kick': { Charge: { 0: ['LowCrouch', 0, 1, 12] }, Walk: PB_GG_GLIDES, Strike: { 0: ['RollKick', 1, 2, 4], 8: ['RollKick', 3, 6, 6] } },
   // its head, its feet, all of it
   'Body Slam': [{ 0: ['LowCrouch', 0, 1, 5], 10: ['Vault', 1, 5, 6], 38: ['StarDrop', 3, 7, 6], 68: ['LowCrouch', 1, 2, 5] }],
   'Double-Edge': [{ 0: ['LowCrouch', 0, 2, 8], 24: ['HeadRoll', 1, 2, 3] }, { 0: ['HeadRoll', 2, 3, 3], 6: ['HeadRoll', 3, 8, 5] }],

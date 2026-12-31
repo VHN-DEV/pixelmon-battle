@@ -43,6 +43,7 @@ const PB_GV_ACTS = {
   Headbutt: [PB_GV_GLIDES, PB_GV_GLIDES, PB_GV_GLIDES, { 0: ['GlidePush', 1, 2, 4] }, { 0: ['GownLeap', 4, 7, 5] }],
   'Zen Headbutt': [{ 0: ['MindGaze', 0, 2, 9] }, { 0: ['GlidePush', 0, 2, 5] }],
   Facade: [PB_GV_GLIDES, { 0: ['GownKick', 0, 5, 2] }, PB_GV_GLIDES],
+  'Mega Kick': { Charge: { 0: ['Poise', 0, 2, 11] }, Walk: PB_GV_GLIDES, Strike: { 0: ['DropKick', 3, 4, 4], 8: ['DropKick', 5, 7, 5], 26: ['DropKick', 8, 10, 6] } },
   'Knock Off': [{ 0: ['OverSweep', 0, 0] }, PB_GV_GLIDES, { 0: ['ArmSweep', 0, 3, 4] }],
   'Body Slam': { Walk: PB_GV_GLIDES, Attack: { 0: ['GownLeap', 1, 7, 6] } },
   'Double-Edge': [{ 0: ['LongStep', 0, 1, 7], 14: ['GlideRun', 0, 1, 3, true] }, { 0: ['GlidePush', 0, 2, 6] }],

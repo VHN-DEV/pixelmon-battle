@@ -35,8 +35,9 @@ module.exports = [
     replace: ':3,glow:1})}if(h){let f=this.rk?-Math.PI/2:l+Math.PI/2*(Math.cos(l)',
   },
   {
-    find: '()=>e.call(this,s,t,n)):e.call(this,s,t,n),o=s.r',
-    replace: '()=>e.call(this,s,t,n)):s.rk&&t?pbRun(s,t,n,a,e,this):e.call(this,s,t,n),o=s.r',
+    // (SHt$n6: with Magic Bounce the target of a trap such as Spikes is one on the user's own side)
+    find: '()=>e.call(this,s,t,n)):e.call(this,s,t,s.rk?SHt$n6(s,t,n,a):n),o=s.r',
+    replace: '()=>e.call(this,s,t,n)):s.rk&&t?pbRun(s,t,SHt$n6(s,t,n,a),a,e,this):e.call(this,s,t,n),o=s.r',
   },
   {
     find: 'unction*(){}())}}{let a=di.prototype.hit;di.prot',

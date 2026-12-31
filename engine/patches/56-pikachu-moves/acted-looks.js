@@ -25,6 +25,7 @@ const PB_PK_ACTS = {
   // blows
   Headbutt: [{ 0: ['HeadJab', 0, 0] }, PB_PK_RUNS, null, { 0: ['HeadJab', 0, 1, 3] }, { 0: ['HeadJab', 2, 7, 3] }],
   'Double Kick': [PB_PK_RUNS, null, { 0: ['MuleKick', 2, 8, 2], 23: ['MuleKick', 1, 8, 2], 42: ['MuleKick', 9, 11, 4] }],
+  'Mega Kick': { Charge: PB_PK_BRACES, Walk: PB_PK_RUNS, Attack: { 0: ['MuleKick', 1, 3, 3], 9: ['MuleKick', 4, 11, 5] } },
   'Knock Off': [{ 0: ['FlatSpin', 0, 1, 6] }, PB_PK_RUNS, { 0: ['FlatSpin', 1, 10, 2] }],
   'Rock Smash': [{ 0: ['TailSmash', 0, 2, 6] }, { 0: ['TailSmash', 3, 6, 1] }, { 0: ['TailSmash', 7, 11, 3] }, { 0: ['TailSmash', 12, 15, 4] }],
   'Brick Break': [PB_PK_RUNS, PB_PK_WINDS_UP, { 0: ['LeanToss', 5, 6, 1] }, { 0: ['LeanToss', 7, 11, 5] }],

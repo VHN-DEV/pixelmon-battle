@@ -16,6 +16,7 @@ const PB_HY_ACTS = {
   'Knock Off': [{ 0: ['CoinSwing', 0, 0] }, PB_HY_RUNS, { 0: ['CoinSwing', 2, 5, 4] }],
   Endeavor: [{ 0: ['Reels', 0, 2, 5] }, { 0: ['CoinJab', 1, 1] }, { 0: ['CoinJab', 2, 3, 4] }, { 0: ['LongJab', 1, 1] }, { 0: ['Reels', 0, 2, 6, true] }, PB_HY_RUNS, { 0: ['LongJab', 0, 0] }, { 0: ['LongJab', 1, 3, 5] }],
   'Low Kick': [{ 0: ['Crouches', 0, 0] }, { 0: ['LowSweep', 0, 0], 4: ['LowSweep', 1, 3, 6] }],
+  'Mega Kick': { Charge: PB_HY_CROUCHES, Walk: PB_HY_RUNS, Attack: { 0: ['BackKick', 0, 0], 7: ['BackKick', 1, 5, 6] } },
   'Foul Play': [PB_HY_IS_BORED, PB_HY_RUNS, { 0: ['LowSweep', 0, 0], 3: ['LowSweep', 1, 3, 5] }, { 0: ['LeapsUp', 1, 4, 3] }],
   'Seismic Toss': [{ 0: ['LongJab', 0, 1, 5] }, { 0: ['LongJab', 1, 1] }, { 0: ['LongJab', 1, 1] }, { 0: ['HeelDrop', 0, 1, 4], 9: ['HeelDrop', 2, 3, 5] }, { 0: ['Hangs', 1, 3, 5] }],
   // its head and its body

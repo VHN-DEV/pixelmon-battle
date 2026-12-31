@@ -22,6 +22,7 @@ const PB_MH_ACTS = {
   'Throat Chop': [{ 0: ['HandChop', 0, 1, 9] }, PB_MH_RUNS, { 0: ['HandChop', 2, 2], 3: ['HandChop', 3, 5, 7] }],
   // its feet
   'Low Kick': [{ 0: ['LowSpin', 0, 0] }, { 0: ['LowSpin', 0, 0], 3: ['LowSpin', 1, 3, 9] }],
+  'Mega Kick': { Charge: PB_MH_BRACES, Walk: PB_MH_RUNS, Kick: { 0: ['HopKick', 0, 1, 4], 8: ['HopKick', 2, 2] } },
   'Stomping Tantrum': [{ 0: ['FootStamp', 0, 3, 3, true] }, { 0: ['PoundsGround', 2, 4, 8] }],
   // its whole weight
   'Body Slam': [{ 0: ['LeapsUp', 0, 2, 7], 21: ['CrossLeap', 0, 0], 31: ['DiveSlam', 2, 2], 41: ['DiveSlam', 3, 4, 10], 62: ['ReadyArms', 0, 1, 6] }],

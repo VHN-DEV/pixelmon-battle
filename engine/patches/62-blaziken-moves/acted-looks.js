@@ -14,6 +14,7 @@ const PB_BZ_ACTS = {
   'High Jump Kick': [PB_BZ_CROUCHES, PB_BZ_LEAPS, { 0: ['SideKick', 1, 2, 1] }, { 0: ['SideKick', 3, 5, 3], 14: ['BicycleKick', 1, 6, 3] }, PB_BZ_STANDS_UP],
   'Double Kick': { Walk: PB_BZ_SPRINTS, Attack: { 0: ['SideKick', 1, 5, 2], 13: ['RisingKick', 1, 6, 2] }, Charge: PB_BZ_STANDS_UP },
   'Low Kick': [{ 0: ['LegSweep', 0, 0] }, { 0: ['LegSweep', 1, 6, 4] }],
+  'Mega Kick': { Charge: PB_BZ_CHARGES, Walk: PB_BZ_SPRINTS, Kick: { 0: ['DiveKick', 2, 2], 6: ['SideKick', 2, 6, 6] } },
   Bounce: [{ 0: ['Vault', 0, 1, 6] }, { 0: ['Vault', 2, 7, 4], 30: ['DiveKick', 2, 4, 4] }],
   'Knock Off': { Charge: [PB_BZ_CROUCHES, PB_BZ_STANDS_UP], Swing: { 0: ['RisingKick', 0, 1, 2] }, Kick: PB_BZ_RISING_KICKS },
   Acrobatics: [PB_BZ_CROUCHES, PB_BZ_TURNS_OVER, null, PB_BZ_SIDE_KICKS, PB_BZ_TURNS_OVER, PB_BZ_RISING_KICKS, PB_BZ_TURNS_OVER, { 0: ['AxeKick', 2, 3, 3] }, PB_BZ_TURNS_OVER],
@@ -65,6 +66,7 @@ const PB_BZ_ACTS = {
   // fire, light and what it throws
   'Fire Blast': [PB_BZ_CHARGES, { 0: ['FistRaise', 2, 2] }],
   Flamethrower: [{ 0: ['FistsCharge', 2, 5, 6], 22: ['FistRaise', 1, 2, 7, true] }],
+  'Scorching Sands': [{ 0: ['FistsCharge', 2, 5, 7] }, { 0: ['FistRaise', 1, 2, 7, true] }],
   Overheat: [PB_BZ_CHARGES, PB_BZ_LEANS_IN, PB_BZ_IS_SPENT],
   'Heat Wave': [PB_BZ_CHARGES, { 0: ['RisingKick', 1, 6, 4] }, { 0: ['LegSweep', 1, 6, 4] }, { 0: ['RisingKick', 1, 6, 4], 28: ['Landing', 0, 3, 6] }],
   'Solar Beam': [PB_BZ_CHARGES, PB_BZ_LEANS_IN],

@@ -32,7 +32,7 @@ function counterInPage() {
 
 test('the parts of poses that act out a move are there', () => {
   for (const [name, acts] of Object.entries(ACTS))
-    for (const act of acts) {
+    for (const act of Object.values(acts).flat()) {
       if (!act) continue;
       assert.ok(0 in act, `${name}: something to do from the start`);
       for (const [pose, first, last] of Object.values(act)) assert.ok(first <= last && last < anims[pose]?.durations.length, `${name}: ${pose} ${first}-${last}`);

@@ -31,6 +31,7 @@ const PB_BL_ACTS = {
   // blows
   Tackle: [PB_BL_CROUCHES, { 0: ['BellyLeap', 0, 2, 3] }, { 0: ['BellyLeap', 3, 5, 6] }],
   'Take Down': [PB_BL_CROUCHES, PB_BL_RAMS, null, { 0: ['BellyLeap', 1, 3, 3] }],
+  'Mega Kick': { Charge: { 0: ['TensedUp', 0, 2, 9] }, Walk: PB_BL_RAMS, Attack: { 0: ['DropKick', 0, 1, 4], 8: ['DropKick', 2, 5, 6] } },
   'Double-Edge': [{ 0: ['SkullRam', 0, 1, 12] }, { 0: ['SkullRam', 2, 3, 3, true], 10: ['BellyLeap', 1, 5, 4] }],
   'Giga Impact': [{ 0: ['SkullRam', 0, 1, 16] }, { 0: ['SkullRam', 2, 3, 3, true], 9: ['SkullRam', 4, 5, 8] }],
   Facade: [{ 0: ['TensedUp', 0, 2, 7] }, { 0: ['BellyLeap', 0, 2, 3] }, { 0: ['BellyLeap', 3, 5, 5] }],

@@ -58,6 +58,7 @@ const PB_GC_ACTS = {
   'Draco Meteor': [{ 0: ['Bellow', 0, 3, 11], 44: ['Bellow', 4, 7, 5, true], 100: ['BladesUp', 0, 2, 6], 150: ['BladesUp', 3, 4, 8] }],
   'Power Gem': [{ 0: ['BladesUp', 0, 2, 9] }, { 0: ['BladesUp', 3, 4, 6], 12: ['Bellow', 4, 7, 5, true] }],
   'Mud Shot': [{ 0: ['Bellow', 2, 3, 3] }, PB_GC_BREATHES, { 0: ['Bellow', 8, 9, 8] }],
+  'Scorching Sands': [{ 0: ['BladesUp', 0, 2, 8] }, PB_GC_CLAWS_DOWN],
   Toxic: [{ 0: ['Bellow', 0, 3, 5] }, { 0: ['Bellow', 4, 9, 7] }],
   // the water and the wind
   Surf: [{ 0: ['QuakeStomp', 0, 2, 8], 24: ['BladesUp', 0, 2, 9] }, { 0: ['BladesUp', 3, 4, 6], 24: ['FinGuard', 0, 1, 8, true] }],

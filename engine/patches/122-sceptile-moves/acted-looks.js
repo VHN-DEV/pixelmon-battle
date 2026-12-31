@@ -39,6 +39,7 @@ const PB_SQ_ACTS = {
   'Dragon Tail': [PB_SQ_SPRINTS, { 0: ['TailRound', 0, 0] }, { 0: ['TailRound', 0, 0], 2: ['TailRound', 1, 4, 5] }],
   'Iron Tail': [PB_SQ_DUCKS, PB_SQ_LEAPS, { 0: ['TailUp', 0, 1, 4] }, { 0: ['TailUp', 2, 3, 10], 20: ['Lands', 0, 1, 6] }],
   'Low Kick': [{ 0: ['FootLow', 0, 0] }, { 0: ['FootLow', 0, 0], 3: ['FootLow', 1, 2, 12] }],
+  'Mega Kick': { SitsDown: { 0: ['SquaresUp', 0, 3, 9] }, Walk: PB_SQ_SPRINTS, Strike: { 0: ['FlyKick', 0, 0], 7: ['FlyKick', 1, 3, 9] } },
   Slam: [{ 0: ['Ducks', 0, 1, 10] }, { 0: ['LeapsUp', 0, 2, 4], 12: ['TailUp', 1, 1], 21: ['TailUp', 2, 3, 12], 45: ['Lands', 0, 1, 8] }],
   // its whole weight
   Agility: [{ 0: ['SquaresUp', 0, 3, 3], 14: ['Sprints', 0, 5, 1, true] }],

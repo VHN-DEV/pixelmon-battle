@@ -18,7 +18,8 @@ const DRAWN = [
 const APART = { 'Ice Beam': 0.09, 'Water Spout': 0.3 };
 const source = fs.readFileSync(path.join(__dirname, '../../engine/patches/59-blastoise-moves/acted-looks.js'), 'utf8');
 const ACTS = new Function('PB_BL_LOOKS', 'pbPkActing', 'pbBlHasPoses', `${source}; return PB_BL_ACTS;`)({}, () => () => {});
-const ACTED = Object.keys(ACTS).filter((name) => !['Counter', 'Mirror Coat'].includes(name)); // (these wait for a blow: below)
+/** Without those that wait for a blow (below); Fake Out first, as it works only just after Blastoise has come out. */
+const ACTED = ['Fake Out', ...Object.keys(ACTS).filter((name) => !['Fake Out', 'Counter', 'Mirror Coat'].includes(name))];
 
 // Runs inside the page (sent as source text): Counter or Mirror Coat (`id`), the foe striking it while it waits.
 function counterInPage(id, cat) {
@@ -56,7 +57,7 @@ async function megaInPage(names) {
 
 test('the parts of poses that act out a move are there', () => {
   for (const [name, acts] of Object.entries(ACTS))
-    for (const act of acts) {
+    for (const act of Object.values(acts).flat()) {
       if (!act) continue;
       assert.ok(0 in act, `${name}: something to do from the start`);
       for (const [pose, first, last] of Object.values(act)) assert.ok(first <= last && last < anims[pose]?.durations.length, `${name}: ${pose} ${first}-${last}`);

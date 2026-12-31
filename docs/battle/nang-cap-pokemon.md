@@ -430,6 +430,8 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Ba chiêu Snorlax dùng trong anime: Mega Punch, Mega Kick, Snore** (`punch-kick-snore.js`). Mega Punch và Snore engine chưa có; Mega Kick của engine vẽ hẳn thân và chân lò xo của Hitmonlee, nên Snorlax có bản riêng. Snore chỉ dùng được khi đang ngủ: lúc ngủ nó tự dùng khi đối thủ ở trong tầm (`pbAsleepMove` chọn giữa Snore và Sleep Talk). `set-defaults.js` tự thêm chiêu mới vào bể chiêu của loài nào từng dùng nó nhiều trong anime (ở đây là Slowbro với Mega Punch), nên chiêu mới phải khai tư thế thay thế trong `PB_MT_STAND_INS`; `tests/species/shared-moves.test.js` bắt lỗi nếu quên.
 
+**Khi trang cho nhiều loài thêm một chiêu** (01/01/2027: Mega Kick và Scorching Sands, id `rkW3:…`), con nào đã nâng cấp cũng cần một dòng cho chiêu đó trong bảng tư thế của nó, không thì nó đứng dáng PMD. Mega Kick của các loài khác dùng bản của Snorlax (`pbSxKickForOthers`), vì bản của trang giữ cú đá chân lò xo của Hitmonlee nên đá hụt. Chiêu này giữ tư thế từng tick, nên bảng phải ghi theo tên động tác (`Charge`, `Walk`, cú đá), không ghi theo danh sách.
+
 **Hàng của sheet Snorlax không dùng.** Màn ra sân với Poké Ball và bóng trắng (trận đấu có cảnh ra sân riêng), Stand và Walk (PMD đã có), dãy Snorlax lớn gấp đôi nhìn thẳng ở Final Smash (chỉ có mặt trước, đứng cạnh hình nhỏ thì như phình to), tranh lớn đầu sheet, hình kiểu PMD chép kèm, và các hàng vẽ lặp lại.
 
 **Con vật rất nhỏ.** Eevee cao 0,3 m nên hiệu ứng theo cỡ thân thì gần như không thấy. Thứ dính vào thân dùng `pbEvSize` (theo thân), thứ rời thân bay đi dùng `pbEvShotSize` (không nhỏ hơn cỡ của một con bình thường).

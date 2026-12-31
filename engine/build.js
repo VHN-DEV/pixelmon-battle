@@ -1,6 +1,6 @@
 // Builds the engine the game loads at /engine.bundle.js: the PB Ranked engine as it ships (pb-ranked/engine.bundle.js, never edited
 // by hand) with Pixelmon Battle's patches (patches/index.js): their preludes on top, then the engine's own code with their edits.
-// pb-ranked/engine.bundle.js is the site's engine of 2026-12-22 with its minified names put back to those of the version the patches
+// pb-ranked/engine.bundle.js is the site's engine of 2027-01-01 with its minified names put back to those of the version the patches
 // were first written against wherever the code is the same (tools/engine-update/align-names.js): the same code, renamed one to one.
 // Used by scripts/dev-server.js (built when /engine.bundle.js is asked for) and scripts/build.js (written to dist/).
 const fs = require('node:fs');
@@ -8,7 +8,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 
 const ORIGINAL = path.join(__dirname, 'pb-ranked', 'engine.bundle.js');
-const ORIGINAL_SHA256 = 'd4ee0edfc7d528aa83816a80bc624cdfab91a81ccc398a1561c8333fd52e31b3'; // with LF line ends
+const ORIGINAL_SHA256 = '19153a6e4f3365ebbda84e23b3c3f6f3070efb9fec6c92ed80ce13c4e525675c'; // with LF line ends
 const PATCHES_DIR = path.join(__dirname, 'patches');
 
 const readText = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); // git may check files out with CRLF

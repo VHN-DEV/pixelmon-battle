@@ -22,6 +22,7 @@ const PB_ZR_ACTS = {
   'Brick Break': [PB_ZR_RUNS, { 0: ['SlowRise', 0, 2, 6] }, { 0: ['DiveRake', 1, 1] }, { 0: ['DiveRake', 2, 3, 6], 14: ['LyingDown', 2, 2] }],
   'Foul Play': [{ 0: ['Haughty', 0, 5, 7] }, PB_ZR_RUNS, { 0: ['RoundKick', 1, 5, 3] }, { 0: ['SlySteps', 3, 4, 6] }],
   'Low Kick': [{ 0: ['SlideKick', 0, 0] }, { 0: ['SlideKick', 0, 2, 4] }],
+  'Mega Kick': { Charge: { 0: ['NightCall', 0, 2, 11] }, Walk: PB_ZR_RUNS, Attack: { 0: ['RoundKick', 0, 1, 4], 8: ['RoundKick', 2, 6, 5] } },
   Retaliate: [PB_ZR_DRAWS_BACK, PB_ZR_RUNS, { 0: ['PalmJab', 0, 2, 3] }, { 0: ['RoundKick', 1, 5, 3] }],
   'Rock Smash': { Swing: { 0: ['LungeRake', 0, 0], 22: ['PalmJab', 1, 2, 6] } },
   // all of it
