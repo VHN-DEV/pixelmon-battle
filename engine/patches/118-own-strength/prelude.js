@@ -9,6 +9,7 @@
 //   High Horsepower  orange, Rillaboom too (Mudsdale's in EP1047, Rillaboom's in EP1211), and the ground it breaks is earth.
 //   Headbutt         nothing at all: just its head.
 //   Fake Out         hands of pale light, and no shining edge.
+//   Dynamic Punch    their own fist in its ball of light: 260 Pokémon struck with Golurk's blue one.
 //   Rain Dance       drops of water, not Goodra's violet slime (its Dragon Pulse, Bide and Horn Throw too): 830 Pokémon have it.
 //   Sandstorm        no light: the sand whirls up round them as they stand (sandstorm.js; Boldore's in EP745, Copperajah's in EP1291).
 //   Sludge Wave      no gems on the head: only Tentacruel and Tentacool have them (21 others use it).
@@ -28,6 +29,7 @@ const pbOsHasGreenHands = (f) => pbOsIsOf(f, '0270', '0271', '0272');
 /** (Those of Alola have hair on their heads, which the engine's picture has not.) */
 const pbOsIsMole = (f) => ['0050', '0051'].includes(f.spec?.dex);
 const pbOsIsGhostly = (f) => f.spec.types.includes('ghost');
+const pbOsHasStoneFist = (f) => pbOsIsOf(f, '0622', '0623');
 const pbOsHasSlime = (f) => pbOsIsOf(f, '0704', '0705', '0706');
 
 /** The lights: rim: the colour of its edge; glow: what streams up behind it, coolest first (none: nothing does), `lick` times as far as aside. */

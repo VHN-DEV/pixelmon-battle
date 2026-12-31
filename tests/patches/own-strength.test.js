@@ -2,7 +2,8 @@
 // 118-own-strength) in the engine, in headless Chrome: only Poliwrath's belly has its swirl, only Inteleon looks through a sight, only
 // Meganium drops leaves, only Rillaboom tears up grass and only Ludicolo claps green hands, and nobody else calls up Regice's ice;
 // everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did. Only
-// Dugtrio and Diglett go into the ground for Sandstorm, and only Ghost types become a shadow for Lick.
+// Dugtrio and Diglett go into the ground for Sandstorm, and only Ghost types become a shadow for Lick, and only Golett and Golurk
+// strike with a fist of stone in Dynamic Punch.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -116,6 +117,21 @@ function countLightsInPage(species, id) {
   return lights;
 }
 
+// Runs inside the page (sent as source text): on how many ticks of Dynamic Punch the engine's picture of Golurk's fist is drawn, and the damage.
+function countStoneFistsInPage(species) {
+  const { b, user, foe, moves } = window.duel(species, 'golurk:Dynamic Punch', { chance: true }), canvas = document.createElement('canvas').getContext('2d'); // prettier-ignore
+  Object.assign(foe, { maxHp: 1e5, hp: 1e5, x: (b.bounds.minX + b.bounds.maxX) / 2 + 45, y: (b.bounds.minY + b.bounds.maxY) / 2 });
+  Object.assign(user, { x: foe.x - 90, y: foe.y });
+  let fists = 0;
+  canvas.drawImage = (picture, x, y) => void (x === -20 && y === -15 && fists++);
+  window.start(b, user, foe, moves[0]);
+  for (let i = 0; i < 200 && user.action; i++) {
+    b.step();
+    for (const visual of b.visuals) if (visual.layer === 'top') visual.draw(canvas, b.frame, visual.age ?? 0);
+  }
+  return { fists, damage: 1e5 - foe.hp };
+}
+
 test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out', { timeout: 300000 }, async (t) => {
   const server = await startTestServer(), chrome = await launchChrome(); // prettier-ignore
   try {
@@ -123,7 +139,7 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
     await page.goto(`${server.url}/manifest.json`);
     const everybody = [...new Set(Object.values(MOVES).flatMap(({ owner, users }) => [...(owner ? [owner] : []), ...users]))];
     await page.evaluate(
-      `(${setUpDuels})(${JSON.stringify([...everybody, 'pombon', 'gastly', 'swampertNM', 'gastrodonAP', 'tentacruelH'])}, ["slowbro"])`,
+      `(${setUpDuels})(${JSON.stringify([...everybody, 'pombon', 'gastly', 'swampertNM', 'gastrodonAP', 'tentacruelH', 'golett', 'golurk', 'machoke'])}, ["slowbro"])`,
     );
     const use = (...args) => page.evaluate(`(${useInPage})(...${JSON.stringify(args)})`);
 
@@ -160,6 +176,14 @@ test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out
       for (const user of ['swampertNM', 'gastrodonAP', 'tentacruelH']) {
         const lights = await page.evaluate(`(${countLightsInPage})("${user}", "tentacruelH:Sludge Wave")`);
         assert.equal(lights > 0, user === 'tentacruelH', `${user}: ${lights}`);
+      }
+    });
+
+    await t.test('Dynamic Punch: only Golett and Golurk strike with a fist of stone', async () => {
+      for (const user of ['machoke', 'golett', 'golurk']) {
+        const { fists, damage } = await page.evaluate(`(${countStoneFistsInPage})("${user}")`);
+        assert.equal(fists > 0, user !== 'machoke', `${user}: ${fists}`);
+        assert.ok(damage > 0, user);
       }
     });
 

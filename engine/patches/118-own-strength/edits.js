@@ -95,6 +95,11 @@ module.exports = [
   },
   // (and the 2.5D view shows this drawing: its own had no tongue as it struck)
   { find: 'T8e={name:"Lick",', replace: 'T8e={drawnFlat:!0,name:"Lick",' },
+  // ---- Dynamic Punch: t8e, Golurk's: its blue fist, as large as they are; theirs is the ball of light that gathered ----
+  {
+    find: 'mR1(M,l.fist.x,l.fist.y,l.fist.ang,l.fist.s,"golurk",1,l.fist.sq||1)',
+    replace: 'pbOsHasStoneFist(e)&&mR1(M,l.fist.x,l.fist.y,l.fist.ang,l.fist.s,"golurk",1,l.fist.sq||1)',
+  },
   // ---- Rain Dance, Dragon Pulse, Bide, Horn Throw: Goodra's: the slime it shakes off ----
   {
     find: 'stops:[[0,[236,210,255],1],[.6,[176,130,220],1],[1,[120,80,170],0]],shape:"pxball",add:!1})}',
