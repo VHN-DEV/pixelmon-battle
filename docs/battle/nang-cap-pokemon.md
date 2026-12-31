@@ -500,6 +500,12 @@ Cờ của chiêu: tia cần `beam: true, pbEngineBeam: true` để giằng co �
 
 **Hàng của sheet Reuniclus không dùng.** Idle và Walk (PMD đã có), Intro với Poké Ball (trận đấu có cảnh ra sân riêng), dáng bám mép sàn, khung đang giữ đối thủ, quả cầu hồng và tấm kính hồng (Psychic của nó dùng viền xanh như anime, Light Screen và Reflect dùng tấm kính của Gardevoir), viên pha lê, tia sét xanh (tô lại vàng chanh cho Thunder và Thunder Punch), tranh lớn, khung ghi "failed", hình mẫu và bản đổi màu.
 
+**Sheet của nhân vật không phải Pokémon: chỉ lấy hiệu ứng.** Mở sheet xem trước khi đề xuất. Nhân vật và cả sheet gốc không giữ lại; `docs/smash/da-them/salazzle_effects_by_xxalexsmashxx_dlld76f.png` chỉ còn các hiệu ứng, giữ nguyên màu. Salazzle và Salandit dùng chúng với thân PMD của mình (patch 120).
+
+**So hiệu ứng với các atlas đã có trước khi cắt.** Các sheet của XxAlexsmashxX dùng lại hình của nhau: bông độc và mạch phun trong sheet này đúng là của Scolipede, nên Toxic và Venoshock chỉ mượn `pbScToxic`, `pbScVenoshock` và khai `Spits` trong `PB_MT_STAND_INS`.
+
+**Phần của sheet đó không dùng.** Xoáy lửa vàng (đáy phẳng, nhọn, kém ngọn lửa mềm của Fire Spin), vòm gai đỏ (Burning Jealousy đang đẹp hơn), tia vàng và các quả cầu vàng (Hyper Beam đang đẹp hơn), viên đạn độc hồng (Venoshock của Scolipede cùng loại), mũi tên xanh, chùm sét tím, dấu tát, cùng toàn bộ thân nhân vật.
+
 **Đá rơi phải đuổi theo đích.** Đòn đầu của Eruption đẩy lùi đối thủ, nên đá ngắm từ lúc bắn lên thì rơi vào chỗ trống và chiêu yếu đi. Đá theo đích trong 70% đầu của đường bay, sau đó mới rơi thẳng.
 
 **Tác dụng phụ bị tính hai lần, hoặc mất.** Engine tự gây tác dụng phụ của một số chiêu (bảng `eHt`); chiêu tự gây thì phải có `rkOwnSecondary`. Cùng tên Shadow Ball nhưng bản của Typhlosion không giảm Sp. Def, bản của Hisui có: xem chiêu gốc của từng con trước khi viết chung.

@@ -1,7 +1,7 @@
-// Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to another Pokémon (engine patch 118-own-strength) in
-// the engine, in headless Chrome: only Poliwrath's belly has its swirl, only Inteleon looks through a sight, only Meganium drops leaves and
-// only Rillaboom tears up grass, and nobody else calls up Regice's ice; everybody else's edge shines, but in Headbutt, and goes out after
-// the move, broken off too; the moves do what they did.
+// Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to another Pokémon (engine patch
+// 118-own-strength) in the engine, in headless Chrome: only Poliwrath's belly has its swirl, only Inteleon looks through a sight, only
+// Meganium drops leaves, only Rillaboom tears up grass and only Ludicolo claps green hands, and nobody else calls up Regice's ice;
+// everybody else's edge shines, but in Headbutt and Fake Out, and goes out after the move, broken off too; the moves do what they did.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -17,6 +17,7 @@ const MOVES = {
   'regiceAT:Superpower': { theirs: /^#(8aa6ff|c03a10)$/, rim: [255, 92, 60], users: ['machoke', 'sirfetchd', 'tyranitar'] },
   'inteleonM8:Focus Energy': { owner: 'inteleonM8', theirs: /^#(0a3a62|1878b8)$/, rim: [186, 228, 255], users: ['raticate', 'beedrill', 'salamence'], isStatus: true },
   'bayleefAG:Headbutt': { owner: 'meganium', theirs: /^#4e9a2a$/, users: ['pikachu', 'wailord', 'rhydon'] },
+  'ludicoloNM:Fake Out': { owner: 'ludicoloNM', theirs: /^#(3a9a2a|7ad25a)$/, users: ['salazzle', 'kangaskhan', 'hitmonlee'] },
   'rillaboomL:High Horsepower': { owner: 'rillaboomL', theirs: /^#(447a2c|5a9a3a)$/, rim: [255, 158, 58], users: ['dugtrio', 'onix', 'tauros'] },
 }; // prettier-ignore
 
@@ -72,7 +73,7 @@ function useInPage(species, id, breakAt) {
   return { ends, damage: 1e5 - foe.hp, state, rims: [...rims], lastRim, colours: all, early: first, moved, stray };
 }
 
-test('Strength, Superpower, Focus Energy, Headbutt and High Horsepower', { timeout: 300000 }, async (t) => {
+test('Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out', { timeout: 300000 }, async (t) => {
   const server = await startTestServer(), chrome = await launchChrome(); // prettier-ignore
   try {
     const page = await chrome.newPage();

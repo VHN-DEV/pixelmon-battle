@@ -128,6 +128,8 @@ const MOVES = {
   grassKnot: ['raichu:Grass Knot', 'grass', 'spec', 80, 192, 200, 'Snares the target with grass and trips it. The heavier the target, the stronger: 20 power, up to 120 at 200 kg.'],
   grassPledge: ['pbDecidueyeMoves:Grass Pledge', 'grass', 'spec', 80, 300, 200, 'Strikes the ground: pillars of light run over to the target, and the greatest rises under it.'],
   slam: ['onix:Slam', 'normal', 'phys', 80, 300, 240, 'No additional effect.'],
+  // Salandit's and Salazzle's (patch 120-salazzle-moves)
+  venomDrench: ['pbSalazzleMoves:Venom Drench', 'poison', 'status', 0, 480, 200, 'A violet cloud rains venom on the target. If it is poisoned, its Attack, Sp. Atk and Speed fall; if not, the move fails.'],
   // Ralts's and Kirlia's: Gardevoir's (patch 89-gardevoir-moves)
   confusion: ['advRalts:Confusion', 'psychic', 'spec', 50, 130, 180, 'Twists the target with a psychic force. 10% chance to confuse.'],
   disarmingVoice: ['advRalts:Disarming Voice', 'fairy', 'spec', 40, 120, 200, "Sings a charming song that reaches the target's heart. Never misses."],
@@ -198,6 +200,7 @@ const GIVE = {
   purrloin: ['furySwipes', 'sandAttack', 'attract', 'thief', 'assist'],
   snivy: ['leafTornado', 'wrap', 'energyBall', 'grassKnot', 'grassPledge', 'ironTail', 'slam', 'attract', 'taunt', 'protect'], servine: ['leafTornado'],
   ralts: ['confusion', 'disarmingVoice'], kirlia: ['confusion', 'disarmingVoice'],
+  salandit: ['venomDrench'], salazzle: ['venomDrench'],
   // (Wrap: who uses it in the anime)
   ekans: ['wrap'], arbok: ['wrap'], lickitung: ['wrap'], lickilicky: ['wrap'], seviper: ['wrap'],
   stunfiskgalar: ['snapTrap'],

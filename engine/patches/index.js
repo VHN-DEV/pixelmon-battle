@@ -844,8 +844,14 @@ module.exports = [
   },
   {
     name: '118-own-strength',
-    summary: "Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass): everybody else stands in light, its edge shining, as in the anime.",
+    summary: "Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to the Pokémon the engine drew them for (Poliwrath's swirl, Regice's ice, Inteleon's sight, Bayleef's leaves, Rillaboom's grass, Ludicolo's hands): everybody else stands in light, its edge shining, as in the anime.",
     prelude: [fileOf('118-own-strength', 'prelude.js')],
     edits: require('./118-own-strength/edits'),
+  },
+  {
+    name: '120-salazzle-moves',
+    summary: "Salazzle's and Salandit's own looks of moves they share with others, in the art of a Smash-style sheet: Toxic and Venoshock as Scolipede's (patch 102), Cross Poison in crescents of venom; and Venom Drench, which the engine lacked: a cloud that rains venom.",
+    prelude: [fileOf('120-salazzle-moves', 'prelude.js')],
+    edits: require('./120-salazzle-moves/edits'),
   },
 ];

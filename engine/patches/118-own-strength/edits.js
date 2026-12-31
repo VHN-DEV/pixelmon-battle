@@ -73,4 +73,6 @@ module.exports = [
     find: '{s:.6+.35*t,z:2,P:K_,ang:n.clodAng,spread:n.clodSpread}',
     replace: '{s:.6+.35*t,z:2,P:n.pbClods||K_,ang:n.clodAng,spread:n.clodSpread}',
   },
+  // ---- Fake Out: Fk5, Ludicolo's: its two green hands ----
+  { find: 'x,o.a,1-o.shut*.4)', replace: 'x,o.a,1-o.shut*.4,pbOsHasGreenHands(e)?mvs:PB_OS_HANDS)' },
 ];

@@ -6,7 +6,7 @@
 // have defs of their own.
 // Who uses it: moves/table.js merges CUSTOM into both MOVES3D and MOVES3D_V2 (after custom/v2.js, v2b.js, famA.js, famB.js and famC.js,
 // before famE–famG), and no file merged later defines these moves again, so all 32 defs are the ones moves/index.js plays in the game.
-// famH.js imports hurl, volley, fireBall, moonBall, focusBall, puffBall, needleAt, crystalAt, leafAt, rockAt, bladeAt, dartAt and seedAt.
+// famH.js imports hurl, volley, fireBall, moonBall, focusBall, sludgeBall, needleAt, crystalAt, leafAt, rockAt, bladeAt, dartAt and seedAt.
 // The other exports (blast, fanAmmo, leafBall, noGlare, pop, ring (ringAmmo here), scar, shards, sparkBall, starAt and waterBall) are
 // imported by no file.
 // How a hurl move looks: before the move's 2D projectile shows, a ball grows at the user's hand, mouth or another part, with a charge
@@ -6141,7 +6141,7 @@ export {
   needleAt,
   noGlare,
   pop,
-  puffBall,
+  sludgeBall,
   ringAmmo as ring,
   rockAt,
   scar,

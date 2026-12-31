@@ -41,7 +41,7 @@ import {
   fireBall,
   moonBall,
   focusBall,
-  puffBall,
+  sludgeBall,
   needleAt,
   crystalAt,
   leafAt,
@@ -672,12 +672,12 @@ const faceWaves = (colors, extra = {}) =>
       kick: 0.3,
       body: moonBall,
     }),
-    // Venoshock: Pollen Puff's yellow puffs (puffBall draws in its own colours); poison colours the rest.
+    // Venoshock: Sludge Bomb's ball of poison.
     Venoshock: hurl({
       colors: POISON_COLORS,
       r: 9.5,
       burst: 1.3,
-      body: puffBall,
+      body: sludgeBall,
     }),
     // Present: Focus Blast's ball (focusBall) in red; its shell and every other slash stay Focus Blast's blue.
     Present: hurl({

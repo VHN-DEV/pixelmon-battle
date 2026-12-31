@@ -1,22 +1,24 @@
-// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt and High Horsepower without what belongs to the Pokémon the
-// engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head, 70 looked through
-// Inteleon's sight, 70 made Regice's ice grow out of the ground and 50 tore up Rillaboom's grass. Those keep theirs, their families too;
-// everybody else stands in light, its edge shining, as in the anime:
+// Engine patch 118-own-strength: Strength, Superpower, Focus Energy, Headbutt, High Horsepower and Fake Out without what belongs to the
+// Pokémon the engine drew them for. Some 150 Pokémon had Poliwrath's swirl on the belly, 180 dropped the leaves of Bayleef's head, 70 looked
+// through Inteleon's sight, 70 made Regice's ice grow out of the ground, 50 tore up Rillaboom's grass and 95 clapped with Ludicolo's green
+// hands. Those keep theirs, their families too; everybody else stands in light, its edge shining, as in the anime:
 //   Strength         pale (Machoke's in EP592).
 //   Superpower       red, instead of tongues of flame (Bewear's in EP1057, Timburr's in EP694), and it is stone that breaks out of the ground.
 //   Focus Energy     blue and white (Marowak's in EP075, Cranidos's in EP484).
 //   High Horsepower  orange, Rillaboom too (Mudsdale's in EP1047, Rillaboom's in EP1211), and the ground it breaks is earth.
 //   Headbutt         nothing at all: just its head.
+//   Fake Out         hands of pale light, and no shining edge.
 // The rules, the times and the poses are the engine's: only what it draws is another (edits.js). In 2.5D these moves have effects of the
 // view's own, with nothing borrowed in them.
 
-/** Whether fighter `f` is of the family that has it: the belly's swirl, the ice, the sniper's sight, the leaf on its head, the grass. */
+/** Whether fighter `f` is of the family that has it: the belly's swirl, the ice, the sniper's sight, the leaf on its head, the grass, the hands. */
 const pbOsIsOf = (f, ...family) => family.some((dex) => pbFpIs(f, dex));
 const pbOsHasSwirl = (f) => pbOsIsOf(f, '0060', '0061', '0062', '0186');
 const pbOsHasIce = (f) => pbOsIsOf(f, '0378');
 const pbOsHasSight = (f) => pbOsIsOf(f, '0818');
 const pbOsHasLeaf = (f) => pbOsIsOf(f, '0152', '0153', '0154');
 const pbOsHasGrass = (f) => pbOsIsOf(f, '0810', '0811', '0812');
+const pbOsHasGreenHands = (f) => pbOsIsOf(f, '0270', '0271', '0272');
 
 /** The lights: rim: the colour of its edge; glow: what streams up behind it, coolest first (none: nothing does), `lick` times as far as aside. */
 const PB_OS_LIGHTS = {
@@ -29,6 +31,8 @@ const PB_OS_LIGHTS = {
 /** Stone and earth, in place of the ice and the grass: the engine's crystal and its clods in these colours, from the outline to the light. */
 const PB_OS_STONE = ['#14100c', '#463e36', '#6e6458', '#988c7a', '#c6bba4'];
 const PB_OS_EARTH = { ink: '#160e08', lo: '#3a2814', mid: '#6b4a2a', top: '#8a6238', hi: '#b48a56' };
+/** The hands that clap in Fake Out, in place of Ludicolo's green ones: of pale light, from the outline to the shine. */
+const PB_OS_HANDS = ['#5c5470', '#b8b0cc', '#e4deee', '#ffffff', '#ffffff'];
 const PB_OS_CLODS = { ink: '#160e08', dark: '#3c2a16', mid: '#5e4426', lit: '#80603a', hi: '#b08a58', rim: 'rgba(230,200,150,0.45)' };
 
 /** A slab of stone that has broken out of the ground at (x, y), as the engine's crystal: `angle`: the way it leans, `out`: how far it is up (0..1). */
