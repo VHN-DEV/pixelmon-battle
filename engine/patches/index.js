@@ -707,7 +707,7 @@ module.exports = [
   {
     name: '95-zeraora-moves',
     summary: "Zeraora's own looks, in the art and the poses of a Smash-style sheet, of the moves it shares with others: Plasma Fists as in the 21st film, Thunder, Discharge, Volt Switch and the rest of its lightning, white with an edge of light blue; Fury Swipes, which it lacked; its other moves in the sheet's poses; and its close combat as basic attacks (patch 24).",
-    prelude: ['prelude.js', 'fist-looks.js', 'bolt-looks.js', 'acted-looks.js', 'blue-ink.js', 'aura.js', 'basic-attacks.js'].map((file) => fileOf('95-zeraora-moves', file)),
+    prelude: ['prelude.js', 'fist-looks.js', 'bolt-looks.js', 'acted-looks.js', 'recolour.js', 'blue-ink.js', 'aura.js', 'basic-attacks.js'].map((file) => fileOf('95-zeraora-moves', file)),
     edits: require('./95-zeraora-moves/edits'),
   },
   {
@@ -895,5 +895,11 @@ module.exports = [
     summary: "Floragato's flower on its vine, in the art of a sheet by Fizzno1998: the bomb of its Seed Bomb and its basic attacks; and leaves as in the anime: Leafage, a stream of them for Sprigatito's line and large ones from both sides for Rowlet's, and Magical Leaf, a ribbon of light for Sprigatito and Floragato.",
     prelude: ['prelude.js', 'leaf-looks.js', 'flower-looks.js'].map((file) => fileOf('127-floragato-moves', file)),
     edits: require('./127-floragato-moves/edits'),
+  },
+  {
+    name: '128-ivy-cudgel',
+    summary: "Ivy Cudgel in the colours of the mask Ogerpon wears, as its cudgel has in the games: blue with the Wellspring Mask, red and gold with the Hearthflame Mask, grey with the Cornerstone Mask, Terastallized or not. Until now it was green whatever the mask.",
+    prelude: [fileOf('128-ivy-cudgel', 'prelude.js')],
+    edits: require('./128-ivy-cudgel/edits'),
   },
 ];
