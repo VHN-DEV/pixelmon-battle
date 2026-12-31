@@ -88,7 +88,7 @@ Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'
 
 ## F. Đang dùng hình tạm: chỉ có mặt trước và lưng
 
-Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown. Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
+Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dựng đủ 11 hoạt ảnh từ hai hình của Pokémon Showdown (Mega Chandelure, Mega Meganium và Brambleghast: từ 31/12/2026 là hình của [Ghasty001](https://github.com/Ghasty001/Animated_sprites_by_Ghasty001), nét đẹp hơn). Chúng đánh được mọi chiêu, nhưng nhìn ngang hay chéo thì vẫn là mặt trước hoặc lưng. Có hình thật thì thay theo mục "Khi có hình thật" dưới đây.
 
 | Nhóm | Pokémon |
 |---|---|
@@ -103,7 +103,8 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 
 - **Đã có hình thật (30/12/2026):** Throh, Mega Ampharos và Grimmsnarl Gigantamax, từ các tấm trong `docs/pmd-tai-ve` (`tools/sprites/fan-sheets.js`). Tấm của Mega Ampharos chỉ vẽ mặt trước, lưng và ngang, nên lúc đi chéo nó vẫn dùng hình ngang.
 - **Mega Pidgeot:** hình của web đủ tám hướng và đủ hoạt ảnh, nhưng chỉ là Pidgeot nhỏ tô màu Mega: mào còn ngắn, chưa có dải lông dài quá lưng. Mega Staraptor và Mega Barbaracle cũng lấy của web và đúng hình Mega.
-- **Mega Emboar, Scolipede, Chandelure, Golurk, Glimmora, Baxcalibur:** hình của Showdown to gấp đôi các hình khác, nên `showdown.js` thu còn một nửa (`half`); nét của chúng vì thế thô hơn một chút.
+- **Mega Emboar, Scolipede, Golurk, Glimmora, Baxcalibur:** hình của Showdown to gấp đôi các hình khác, nên `showdown.js` thu còn một nửa (`half`); nét của chúng vì thế thô hơn một chút.
+- **Mega Meganium:** Ghasty001 vẽ lưng nhỏ hơn mặt trước, nên `showdown.js` phóng lưng lên 1,4 lần (`backTimes`) để nó không co lại khi quay đi.
 - **Terapagos Stellar:** hình động của Showdown thu nhỏ thì vỡ nét, nên dùng ảnh đứng yên; nó lơ lửng nên không bị đứng im.
 - **Gourgeist Small, Large, Super (0711-0001, -0002, -0003):** dùng luôn hình tám hướng của Gourgeist, chỉ khác kích thước (`PB_RESIZED` trong `engine/patches/42-new-forms/prelude.js`), nên không phải hình tạm.
 - **Cramorant ngậm cá, ngậm Pikachu:** không dựng hình tạm, vì con mồi đã được vẽ vào mỏ trên hình tám hướng thật của nó (`src/offline/js/gulp-missile.js`).
@@ -114,4 +115,4 @@ Chưa ai vẽ bản PMD cho các con này, nên `tools/sprites/showdown.js` dự
 - **Ảnh chân dung:** Oranguru, Zarude, Iron Crown đủ ba biểu cảm; Flamigo thiếu Determined; mười con còn lại của ngày 30/12 mới có Normal. Trong 21 Mega của ngày 31/12 chỉ Audino đủ ba biểu cảm, các con kia mới có Normal.
 - **Nơi tải hình thật:** [can-tai-pmd.txt](can-tai-pmd.txt) có link những tấm đã tìm thấy, và tên những con chưa thấy ở đâu.
 
-**Khi có hình thật:** chép các tấm vào `public/assets/sprites/<dex>/` và `public/baked2/shiny/<dex>/`, sửa mục của nó trong `public/adventure/anims.json` (dạng Gigantamax thì cả trong `public/assets/sprites/anims.json`), bỏ nó khỏi `SPRITES` trong `tools/sprites/showdown.js`, rồi đo lại chiều cao trong `engine/patches/02-mon-size/heights.js`.
+**Khi có hình thật:** chép các tấm vào `public/assets/sprites/<dex>/` và `public/baked2/shiny/<dex>/`, sửa mục của nó trong `public/adventure/anims.json` (dạng Gigantamax thì cả trong `public/assets/sprites/anims.json`) và `idleH`, `idleVis`, `icon` trong `public/adventure/species.json` (menu Phiêu lưu cắt hình theo đó), bỏ nó khỏi `SPRITES` trong `tools/sprites/showdown.js`, rồi đo lại chiều cao trong `engine/patches/02-mon-size/heights.js`.

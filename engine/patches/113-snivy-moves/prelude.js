@@ -64,7 +64,7 @@ const PB_SV_VINES = {
   '0152': { toHead: 0.3, up: -1, apart: [2.5, 6], colours: PB_SV_GREEN }, // from the buds round its neck
   '0153': { toHead: 0.35, up: 3, apart: [2.5, 6], colours: PB_SV_GREEN, throws: [1, 2, 4] },
   '0154': { toHead: 0.4, up: 2, apart: [3, 8], colours: PB_SV_GREEN, throws: [1, 2, 4] }, // from beneath the flower
-  '0154-0001': { up: -3, apart: [9, 9], colours: PB_SV_GREEN, throws: [1, 2, 4], fine: 3.2 }, // (Mega)
+  '0154-0001': { up: -3, apart: [9, 9], colours: PB_SV_GREEN, throws: [1, 2, 4], fine: 2.8 }, // (Mega)
   '0069': { apart: [1, 3], colours: PB_SV_GREEN }, // from where its leaves grow
   '0070': { back: 2, up: 2, apart: [2.5, 6], colours: PB_SV_GREEN },
   '0071': { apart: [3, 6], colours: PB_SV_GREEN },

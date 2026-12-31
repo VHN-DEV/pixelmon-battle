@@ -37,6 +37,18 @@ test('every form, Mega and adventure species has its real height', () => {
   );
 });
 
+test("the Adventure's menu cuts each species' picture out of a sheet it has, one frame of it", () => {
+  const anims = JSON.parse(read('public/adventure/anims.json'));
+  const wrong = adventure.filter(({ dex, icon }) => {
+    const sheet = icon && Object.values(anims[dex]?.anims || {}).find(({ file }) => file === path.basename(icon.file));
+    return icon && (!fs.existsSync(path.join(ROOT, 'public', icon.file)) || (sheet && (sheet.w !== icon.w || sheet.h !== icon.h)));
+  });
+  assert.deepStrictEqual(
+    wrong.map((mon) => `${mon.key} ${JSON.stringify(mon.icon)}`),
+    [],
+  );
+});
+
 test('a female is as tall as the male', () => {
   const females = adventure.filter((mon) => mon.key.endsWith('female') && PB_SIZE[mon.dex.replace(/-f$/, '')]);
   assert.ok(females.length > 80, 'some to check');

@@ -2,6 +2,9 @@
 // back sprites of the Smogon Sprite Project, as Pokémon Showdown serves them (play.pokemonshowdown.com/sprites: gen5ani, gen5ani-back,
 // their -shiny folders, and gen5-back's stills for those with no animated back; the 14 species of 2026-12-30: ani, ani-back). Their idle loop is kept as drawn; posing.js makes the
 // battle animations out of its frames. The sprites are free to use, not for profit, with credit to the project (README.md).
+// Mega Chandelure, Mega Meganium and Brambleghast are Ghasty001's, better drawn than Showdown's, whose are made out of 3D models:
+// github.com/Ghasty001/Animated_sprites_by_Ghasty001 (CHANDELURE_Mega, MEGANIUM_Mega, in
+// FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (README.md).
 //
 // Run from the repository root: node tools/sprites/showdown.js <folder> [id ...]
 //   folder: <folder>/{front,back,front-shiny,back-shiny}/<id>.gif or .png
@@ -16,7 +19,8 @@ const { PUBLIC, makeAnimations } = require('./posing');
 /**
  * By Showdown's name: dex, the game's id for it (SpriteCollab's number for the form); mouth, where it is on the first frame of the front
  * sprite and of the back one (moves come out there), px, read off the picture; like: its back is another's; noBack: Showdown's back is
- * its front, turned round; half: drawn far larger than the others, it is made half as large (its mouth is read off that).
+ * its front, turned round; half: drawn far larger than the others, it is made half as large (its mouth is read off that); backTimes: its
+ * back is drawn smaller than its front, it is made so many times as large (so is its mouth's place there).
  */
 const SPRITES = {
   simisear: {
@@ -122,8 +126,8 @@ const SPRITES = {
   brambleghast: {
     dex: '0947',
     mouth: [
-      [37, 47],
-      [47, 45],
+      [43, 56],
+      [50, 46],
     ],
   },
   toedscruel: {
@@ -409,9 +413,10 @@ const SPRITES = {
   'meganium-mega': {
     dex: '0154-0001',
     mouth: [
-      [31, 34],
-      [66, 16],
+      [31, 33],
+      [76, 37],
     ],
+    backTimes: 1.4,
   },
   'feraligatr-mega': {
     dex: '0160-0001',
@@ -474,10 +479,9 @@ const SPRITES = {
   'chandelure-mega': {
     dex: '0609-0001',
     mouth: [
-      [51, 70],
-      [48, 67],
+      [53, 56],
+      [55, 59],
     ],
-    half: true,
   },
   'golurk-mega': {
     dex: '0623-0001',
@@ -758,6 +762,22 @@ function halved({ width, height, frames }) {
   return { width: w, height: h, frames: frames.map(small) };
 }
 
+/** A sprite `times` as large, its colours as they are. */
+function enlarged({ width, height, frames }, times) {
+  const w = Math.round(width * times),
+    h = Math.round(height * times);
+  const large = ({ data, ms }) => {
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const from = (Math.floor((y * height) / h) * width + Math.floor((x * width) / w)) * 4;
+        out.set(data.subarray(from, from + 4), (y * w + x) * 4);
+      }
+    return { data: out, ms };
+  };
+  return { width: w, height: h, frames: frames.map(large) };
+}
+
 /**
  * Where a shiny sprite's frame `other` lies best over the normal sprite's frame `one`, no more than FAR px off: { dx, dy, apart },
  * `apart` the number of pixels only one of the two has.
@@ -970,14 +990,15 @@ function commonShadow() {
 }
 
 function make(folder, id) {
-  const { dex, mouth, noBack, half } = SPRITES[id],
-    read = (from) => (half ? halved(readSprite(folder, from, id)) : readSprite(folder, from, id));
+  const { dex, mouth, noBack, half, backTimes } = SPRITES[id],
+    read = (from) => (half ? halved(readSprite(folder, from, id)) : readSprite(folder, from, id)),
+    readBack = (from) => (backTimes ? enlarged(read(from), backTimes) : read(from));
   writeSheets(id, {
     dex,
-    mouth,
+    mouth: backTimes ? [mouth[0], mouth[1].map((px) => Math.round(px * backTimes))] : mouth,
     front: read('front'),
     frontShiny: read('front-shiny'),
-    ...(noBack ? {} : { back: read('back'), backShiny: read('back-shiny') }),
+    ...(noBack ? {} : { back: readBack('back'), backShiny: readBack('back-shiny') }),
   });
 }
 
