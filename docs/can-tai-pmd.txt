@@ -109,7 +109,7 @@ Furfrou Heart (0676-0001)
   https://sprites.pmdcollab.org
 
 f) Hình PMD thật, tìm thấy ngày 31/12/2026 trong hai game khác (ĐÃ ĐƯA VÀO GAME cùng ngày bằng tools/sprites/vivid-worlds.js)
-Simisear (butchcats), Blitzle (Pokejavi, PowerCristal), Tirtouga (Pokejavi, Soulja), Shelmet (Pokejavi), Squawkabilly xanh lá (Pokejavi, pi),
+Simisear (butchcats), Blitzle (Pokejavi, PowerCristal), Tirtouga (Pokejavi, Soulja), Shelmet (Pokejavi), Squawkabilly (Pokejavi, pi; ba màu kia tô lại từ con xanh lá),
 Mabosstiff (Gust, DavKriz), Flamigo (pi), Okidogi (JaiFain): đứng, đi, đánh, nhảy, đau, ngủ, có shiny. Bản mod Vivid Worlds lấy từ Discord của
 PMDCollab trước khi vào kho SpriteCollab; tệp THIRD_PARTY_NOTICES.md của nó ghi tên tác giả và CC BY-NC 4.0 [phi thương mại, phải ghi công].
 Mod chỉ giữ bốn hướng chính (dưới, phải, trên, trái), nên lúc đi chéo game dùng hình ngang; tệp gốc đủ tám hướng phải lấy ở Discord của
@@ -125,10 +125,10 @@ Danh sách hoạ sĩ nhận vẽ hình PMD theo đặt hàng, cho những con ch
   https://hacknews.pmdcollab.org/old/comm_list.html
 
 h) Kho hình trận của PokeRogue: trước, lưng và shiny, vẽ tay, nhiều con có chuyển động [CC BY-NC-SA 4.0: phi thương mại, ghi công từng hoạ sĩ,
-hình sửa lại phải để cùng giấy phép] (39 con và dạng dưới đây ĐÃ ĐƯA VÀO GAME ngày 31/12/2026 bằng tools/sprites/showdown.js, vẫn là hình tạm)
+hình sửa lại phải để cùng giấy phép] (36 con và dạng dưới đây ĐÃ ĐƯA VÀO GAME ngày 31/12/2026 bằng tools/sprites/showdown.js, vẫn là hình tạm)
   https://github.com/pagefaultgames/pokerogue-assets (nhánh beta, images/pokemon; Stunfisk Galar là số 4618)
   https://github.com/pagefaultgames/pokerogue/blob/beta/CREDITS.md
-Đang dùng: Ogerpon Tera (cả bốn), Zarude, Zarude Dada, Squawkabilly xanh dương, vàng, trắng, Maschiff, Toedscruel, Klawf, Rabsca,
+Đang dùng: Ogerpon Tera (cả bốn), Zarude, Zarude Dada, Maschiff, Toedscruel, Klawf, Rabsca,
 Oranguru, Shroodle, Iron Boulder, Iron Crown, Wo-Chien, Chien-Pao, Stunfisk Galar; Mega Pinsir, Heracross, Garchomp, Audino; Oinkologne cái,
 Gimmighoul rương, Terapagos Stellar, Furfrou, Dudunsparce ba khúc, Calyrex Shadow Rider, Necrozma Dusk Mane và Dawn Wings.
 Giống hệt hình của Showdown đang dùng, không cần thay: Trumbeak, Gumshoos, Shiinotic, Mr. Rime, Mega Beedrill, Mega Salamence, Calyrex Ice Rider,

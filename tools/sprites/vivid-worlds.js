@@ -6,11 +6,13 @@
 //     Shoot of its own; its shiny colours are those of the first.
 // Neither has the markers of SpriteCollab's sheets: the mouths are read off the standing drawings and looked for in the others.
 // The blow is Attack's; the animations nobody drew (Shoot, Charge, Swing, Double, Rotate) posing.js makes out of the drawings.
+// The mod's Squawkabilly is the green one: the blue, the yellow and the white are its finished sheets in their own colours (PLUMAGES), so
+// they are made after it, and need neither folder (put - for both).
 //
 // Run from the repository root: node tools/sprites/vivid-worlds.js <Vivid Worlds, unpacked> <folder with Auto Chess's 1014.png, .json> [name ...]
 const fs = require('node:fs');
 const path = require('node:path');
-const { readPng } = require('./png');
+const { readPng, writePng } = require('./png');
 const { addToAnimData, editJsonEntry } = require('./sheets');
 const { PUBLIC, makeAnimations } = require('./posing');
 const { commonShadow } = require('./showdown');
@@ -236,6 +238,40 @@ const SHEETS = {
     // (its 13th drawing is its 5th again, but for the chain on the wrong side in two directions: the 5th is shown)
     shoot: { frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 4], durations: [2, 2, 2, 6, 2, 2, 2, 2, 2, 2, 2, 2, 2], hit: 3, ret: 5 },
     shadow: 2,
+  },
+};
+
+/** The green Squawkabilly's feathers: lit, brightest, in the shade. All else (crest, beak, feet, white parts) is the same on all four. */
+const GREEN = [
+  [88, 157, 47],
+  [100, 218, 44],
+  [44, 74, 32],
+];
+/** Those of the others, in the same order, after PokeRogue's drawings of them. Shiny ones keep their feathers (only crest, beak and feet change). */
+const PLUMAGES = {
+  squawkabillyblue: {
+    dex: '0931-0001',
+    feathers: [
+      [52, 89, 152],
+      [44, 129, 218],
+      [32, 51, 74],
+    ],
+  },
+  squawkabillyyellow: {
+    dex: '0931-0002',
+    feathers: [
+      [169, 148, 35],
+      [223, 236, 26],
+      [79, 67, 27],
+    ],
+  },
+  squawkabillywhite: {
+    dex: '0931-0003',
+    feathers: [
+      [137, 145, 145],
+      [193, 202, 202],
+      [91, 94, 94],
+    ],
   },
 };
 
@@ -472,8 +508,39 @@ function make(name, vividWorlds, autoChess) {
   console.log(`${name} ${dex}: ${size} px tall, ${Object.keys(anims).length} animations`);
 }
 
-module.exports = { VIVID_SHEETS: SHEETS };
+/** Makes a plumage out of the green Squawkabilly's sheets: its feathers in other colours, the rest of the files as they are. */
+function recolour(name) {
+  const { dex, feathers } = PLUMAGES[name],
+    green = SHEETS.squawkabilly.dex,
+    turnsTo = new Map(GREEN.map((colour, i) => [colour.join(), feathers[i]]));
+  for (const folder of ['assets/sprites', 'baked2/shiny']) {
+    const from = path.join(PUBLIC, folder, green),
+      to = path.join(PUBLIC, folder, dex);
+    fs.rmSync(to, { recursive: true, force: true });
+    fs.cpSync(from, to, { recursive: true });
+    for (const file of fs.readdirSync(to)) {
+      if (!file.endsWith('.png') || /-(Offsets|Shadow)\.png$/.test(file)) continue;
+      const sheet = readPng(path.join(to, file));
+      for (let i = 0; i < sheet.data.length; i += 4) {
+        const colour = turnsTo.get(sheet.data.subarray(i, i + 3).join());
+        if (colour) sheet.data.set(colour, i);
+      }
+      writePng(path.join(to, file), sheet);
+    }
+  }
+  fs.copyFileSync(path.join(PUBLIC, 'baked2/shiny', `${green}.json`), path.join(PUBLIC, 'baked2/shiny', `${dex}.json`));
+
+  const table = path.join(PUBLIC, 'adventure/anims.json'),
+    { idleH, idleVis, icon } = parse(path.join(PUBLIC, 'adventure/species.json')).squawkabilly;
+  editJsonEntry(table, dex, (entry) => Object.assign(entry, parse(table)[green]));
+  tellSpecies(name, { w: icon.w, h: idleH }, idleVis);
+  console.log(`${name} ${dex}: ${green} recoloured`);
+}
+
+module.exports = { VIVID_SHEETS: { ...SHEETS, ...PLUMAGES } };
 if (require.main === module) {
   const [vividWorlds, autoChess, ...names] = process.argv.slice(2);
-  for (const name of names.length ? names : Object.keys(SHEETS)) make(name, vividWorlds, autoChess);
+  for (const name of names.length ? names : Object.keys({ ...SHEETS, ...PLUMAGES }))
+    if (PLUMAGES[name]) recolour(name);
+    else make(name, vividWorlds, autoChess);
 }

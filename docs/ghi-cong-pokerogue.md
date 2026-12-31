@@ -1,6 +1,6 @@
 # Ghi công: hình lấy từ PokéRogue
 
-39 bộ hình trong `public/assets/sprites` và `public/baked2/shiny` (danh sách ở [ghi-cong.md](ghi-cong.md)) dựng từ hình trước và hình lưng của [PokéRogue](https://github.com/pagefaultgames/pokerogue-assets), © Pagefault Games và các hoạ sĩ, giấy phép [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Các tấm dựng từ đó (thêm tư thế, lật chiều, tô nốt màu shiny) cũng theo giấy phép này.
+36 bộ hình trong `public/assets/sprites` và `public/baked2/shiny` (danh sách ở [ghi-cong.md](ghi-cong.md)) dựng từ hình trước và hình lưng của [PokéRogue](https://github.com/pagefaultgames/pokerogue-assets), © Pagefault Games và các hoạ sĩ, giấy phép [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Các tấm dựng từ đó (thêm tư thế, lật chiều, tô nốt màu shiny) cũng theo giấy phép này.
 
 PokéRogue không ghi trong kho ai vẽ con nào, chỉ có danh sách chung và một trang wiki (<https://wiki.pokerogue.net/credits:credits>, chặn máy đọc). Dưới đây là tên trong các mục về hình Pokémon của [CREDITS.md](https://github.com/pagefaultgames/pokerogue/blob/beta/CREDITS.md), chép ngày 31/12/2026, viết y như bản gốc.
 

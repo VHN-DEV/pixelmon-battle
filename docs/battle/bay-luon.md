@@ -48,7 +48,6 @@ Nguồn chính là Scarlet và Violet (**SV**): game cho thấy từng con bay, 
 | Doduo, Dodrio, Natu, Archen, Vullaby, Zapdos Galar | Không biết bay hoặc chưa biết bay (Pokédex); Doduo và Zapdos Galar phải đứng trên phao ở SV |
 | Farfetch'd, Delibird, Hawlucha | Không được dự Sky Battle ở X và Y; đánh bằng cọng hành, bao quà, đòn vật |
 | Gyarados | Bơi |
-| Squawkabilly xanh dương, vàng, trắng | Con xanh lá bay (SV), nhưng hình đang dùng tạm của ba màu này chỉ vẽ nó đứng khép cánh. Có hình nó bay thì bỏ khỏi `PB_GROUNDED` |
 | Silvally (Flying) | Chỉ đổi hệ nhờ đĩa nhớ |
 
 ## 5. Độ cao, bóng, tư thế

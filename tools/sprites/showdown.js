@@ -7,7 +7,7 @@
 // FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (docs/ghi-cong.md). The other Megas of Legends: Z-A, both of Magearna's and that
 // of Lucario (Z) too, are stills by DoveKyle (Kyle Dovey), as PokeAPI has them before it fits them into 96 x 96
 // px (github.com/PokeAPI/sprites/pull/236, za_megas.zip: mega_front/<PokeAPI's number>.png and so on), free to use with credit (docs/ghi-cong.md).
-// Another 39 (Zarude, Wo-Chien, Ogerpon's Tera forms...) are PokeRogue's, drawn by hand where Showdown's are made out of 3D models:
+// Another 36 (Zarude, Wo-Chien, Ogerpon's Tera forms...) are PokeRogue's, drawn by hand where Showdown's are made out of 3D models:
 // github.com/pagefaultgames/pokerogue-assets, branch beta, images/pokemon/{,back/,shiny/,back/shiny/}<number>[-<form>].png and .json,
 // CC BY-NC-SA 4.0; docs/ghi-cong.md lists them, docs/ghi-cong-pokerogue.md the artists.
 //
@@ -560,27 +560,6 @@ const SPRITES = {
       [42, 22],
     ],
     mirrored: ['front'],
-  },
-  'squawkabilly-blue': {
-    dex: '0931-0001',
-    mouth: [
-      [36, 41],
-      [67, 38],
-    ],
-  },
-  'squawkabilly-yellow': {
-    dex: '0931-0002',
-    mouth: [
-      [36, 41],
-      [67, 38],
-    ],
-  },
-  'squawkabilly-white': {
-    dex: '0931-0003',
-    mouth: [
-      [36, 41],
-      [67, 38],
-    ],
   },
   'ogerpon-tealtera': {
     dex: '1017-0008',
