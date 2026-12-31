@@ -1,14 +1,14 @@
-// Builds the poses Gardevoir has for its basic attacks and its own looks of moves (engine patch 89-gardevoir-moves) from XxAlexsmashxX's
-// Smash-style sheet "Gardevoir" (deviantart.com/xxalexsmashxx; kept in docs/smash). Gardevoir (0282) and Mega Gardevoir (0282m) keep their
-// PMD sheets for everything else; the engine adds these poses to them as it loads them (engine patch 25-sheet-art). The Mega is on the sheet
-// in its Final Smash only, white-armed: it throws and casts beams there. How to do the same for another Pokémon:
-// docs/battle/nang-cap-pokemon.md.
+// Builds the poses Gardevoir has for its basic attacks and its own looks of moves (engine patch 89-gardevoir-moves) from four
+// Smash-style sheets kept in docs/smash: XxAlexsmashxX's two (deviantart.com/xxalexsmashxx) and PurpleShadow738's two, "my versions" and "WIP
+// 2", drawn after them (deviantart.com/purpleshadow738). Gardevoir (0282) and Mega Gardevoir (0282m) keep their PMD sheets for everything
+// else; the engine adds these poses to them as it loads them (engine patch 25-sheet-art). The Mega is drawn in its wide gown on
+// XxAlexsmashxX's second sheet. How to do the same for another Pokémon: docs/battle/nang-cap-pokemon.md.
 //
 //   public/baked2/<dex>/<Pose>.png and its markers in public/baked2/<dex>.json, <dex>: 0282s and 0282ms (Mega); the same in
 //   public/baked2/shiny
 //   the poses' tables: public/assets/sprites/anims.json
 //
-// How the poses are laid out and baked: smash-poses.js. The sheet draws Gardevoir nearly twice as large as PMD, in a green of its own: every
+// How the poses are laid out and baked: smash-poses.js. The sheets draw Gardevoir nearly twice as large as PMD, in a green of its own: every
 // pose is cut down by one SCALE (the Mega by its own), so that it neither swells nor shrinks as it goes from one to the other
 // (tests/sprites/smash-poses.test.js), and takes PMD's colours. What its hands leave in the air stays in the poses; the arcs, the orbs, the
 // leaves and the bolts are cut out by gardevoir-smash-fx.js. The head marker is at its mouth, the hand markers at the hand it casts with.
@@ -16,7 +16,7 @@
 // Run from the repository root: node tools/sprites/gardevoir-smash.js   (it writes all of the above again each time)
 const { bakedSprite, beside, buildPose, cutPose, drawSmall, smashSheet, smearOf, trunk, writeLooks } = require('./smash-poses');
 
-const SCALE = 0.55, MEGA_SCALE = 0.62; // prettier-ignore
+const SCALE = 0.55, MEGA_SCALE = 0.6; // prettier-ignore
 /** How much a pixel of a line within the body counts as the frame is made smaller. */
 const LINE_WEIGHT = 0.5;
 const TABLE = 'public/assets/sprites/anims.json';
@@ -28,23 +28,27 @@ const COLOURS = {
   '0,0,0': BLACK, '8,8,8': BLACK, '28,38,20': BLACK, '32,32,32': BLACK,
   '239,239,255': WHITE, '247,247,255': WHITE, '248,248,248': WHITE, '252,252,252': WHITE, '255,255,255': WHITE, '197,206,222': PALE, '182,182,182': PALE, '165,181,206': SHADE, '165,181,207': SHADE, '154,154,175': SHADE, '132,148,181': SHADE, '123,141,181': DARK,
   [HIGHLIGHT]: LIGHT, [LEAF]: GREEN, '115,189,115': GREEN, '131,183,149': GREEN, '49,123,67': DEEP, '49,123,74': DEEP,
+  // (the later sheets': their lines are dark green)
+  '5,66,58': BLACK, '6,84,73': BLACK, '57,58,81': BLACK, '242,242,249': WHITE, '205,205,230': PALE, '197,197,219': PALE, '177,179,224': PALE, '132,138,168': SHADE, '151,156,178': SHADE, '159,161,202': SHADE, '121,117,173': SHADE, '123,139,180': DARK,
+  '188,255,155': LIGHT, '139,230,139': GREEN, '97,187,143': GREEN, '96,186,144': GREEN, '51,124,104': DEEP,
+  '206,70,122': RED, '175,42,115': RED, '178,42,99': RED, '178,60,105': RED, '119,28,78': RED, '255,123,147': PINK, '255,173,180': PINK,
   '213,74,115': RED, '215,75,115': RED, '237,84,88': RED, '131,41,74': RED, '133,41,75': RED, '165,30,27': RED, '255,123,148': PINK, '255,123,149': PINK, '254,135,152': PINK,
 }; // prettier-ignore
 /** What is not PMD's: its eyes as its mind reaches out, violet or blue. */
-const GAZE = { '102,0,102': '176,40,214', '153,0,153': '176,40,214', '0,255,255': '70,226,255' };
+const GAZE = { '102,0,102': '176,40,214', '153,0,153': '176,40,214', '0,255,255': '70,226,255', '0,198,231': '70,226,255', '90,255,255': '70,226,255', '223,255,255': '70,226,255' };
 /** The colours that lie beside the red of an open eye. */
-const EYE_WHITE = new Set(['248,248,248', '182,182,182', '252,252,252', '154,154,175']);
-const EYES = new Set(['213,74,115', '131,41,74', '215,75,115', '133,41,75', '237,84,88', '165,30,27']);
+const EYE_WHITE = new Set(['248,248,248', '182,182,182', '252,252,252', '154,154,175', '159,161,202']);
+const EYES = new Set(['213,74,115', '131,41,74', '215,75,115', '133,41,75', '237,84,88', '165,30,27', '175,42,115', '178,60,105']);
 /** It gone but for its shape, as it teleports: not outlined. */
 const SHAPE = { '234,235,224': '252,250,255' };
 /** What its arms and its hair leave in the air, one shade off their own colours, so that it is not taken for its body. */
-const BLUR = { '141,231,141': '143,255,104', '115,189,115': '95,199,56', '49,123,67': '39,135,1', '49,123,74': '39,135,1', [HIGHLIGHT]: '143,255,104' };
+const BLUR = { '141,231,141': '143,255,104', '115,189,115': '95,199,56', '49,123,67': '39,135,1', '49,123,74': '39,135,1', [HIGHLIGHT]: '143,255,104', '139,230,139': '143,255,104', '188,255,155': '143,255,104', '97,187,143': '95,199,56', '51,124,104': '39,135,1', '205,205,230': '215,223,224', '239,239,255': '254,254,255' };
 /** What PMD's colours are in its shiny sheets, plain and Mega. */
 const greens = (light, green, deep) => ({ [LIGHT]: light, [GREEN]: green, [DEEP]: deep, '143,255,104': light, '95,199,56': green, '39,135,1': deep });
 const SHINY = new Map(Object.entries({ ...greens([182, 222, 246], [126, 164, 202], [71, 98, 122]), [SHADE]: [181, 175, 187], [DARK]: [139, 135, 143], [RED]: [186, 108, 49], [PINK]: [255, 155, 79], [PALE]: [222, 222, 232] })); // prettier-ignore
 const SHINY_MEGA = new Map(Object.entries({ ...greens([137, 228, 255], [80, 191, 237], [18, 132, 185]), [WHITE]: [80, 80, 80], [PALE]: [66, 66, 66], [SHADE]: [53, 53, 53], [DARK]: [37, 37, 37], [RED]: [222, 84, 23], [PINK]: [255, 143, 94] })); // prettier-ignore
 
-// The poses, [x, y, w, h] on the sheet, under the sheet's own headings. `base`: the y of the ground under a row, or null: each frame's own
+// The poses, [x, y, w, h] on the sheet, under the sheet's own headings. `sheet`: which one (SHEETS), the first unless it says so; `base`: the y of the ground under a row, or null: each frame's own
 // lowest pixel; `smear`: the colours a swing leaves in the air there; `isGazing`: its eyes shine (GAZE).
 const row = (base, boxes, more) => boxes.map(([x, y, w, h]) => ({ base: base ?? y + h, box: [x, y, w, h], ...more }));
 const pick = (frames, order) => order.map((i) => frames[i]);
@@ -78,14 +82,39 @@ const BOW = row(2364, [[21, 2314, 38, 50], [62, 2314, 38, 50]]); // "Win"
 const FOLDED = row(2364, [[257, 2314, 34, 50], [299, 2314, 34, 50], [341, 2314, 34, 50], [383, 2314, 34, 50]]); // "Lose"
 const FISTS = row(2470, [[20, 2416, 34, 54]]); // "Final Smash", under the Mega Stone
 const CURTSY = row(857, [[1379, 814, 26, 43], [1409, 814, 27, 43], [1442, 816, 27, 41], [1475, 817, 27, 40]]); // on the right, from the top
-const SPIN = blurred(row(913, [[626, 873, 27, 40], [658, 870, 25, 43], [691, 870, 28, 43], [726, 879, 85, 34], [823, 879, 78, 34], [912, 879, 86, 34], [1010, 879, 85, 34], [1106, 879, 78, 34], [1197, 879, 86, 34], [1291, 870, 60, 43], [1368, 870, 32, 43], [1475, 870, 29, 43]]), [3, 4, 5, 6, 7, 8, 9], Object.keys(BLUR)); // under it
+const SPIN = blurred(row(913, [[626, 873, 27, 40], [658, 870, 25, 43], [691, 870, 28, 43], [726, 879, 85, 34], [823, 879, 78, 34], [912, 879, 86, 34], [1010, 879, 85, 34], [1106, 879, 78, 34], [1197, 879, 86, 34], [1291, 870, 60, 43], [1368, 870, 32, 43], [1475, 870, 29, 43]]), [3, 4, 5, 6, 7, 8, 9], [...ARM, '49,123,67', '49,123,74', HIGHLIGHT]); // under it
 const LEAVES = blurred(row(977, [[1259, 934, 25, 43], [1294, 934, 25, 43], [1330, 934, 25, 43]]), [1]); // under it
 const AIR_POINT = row(null, [[1417, 993, 37, 56], [1458, 993, 44, 56]]);
 const PUNCH = blurred(row(1164, [[1362, 1119, 31, 45], [1405, 1121, 28, 43], [1439, 1121, 30, 43], [1473, 1121, 28, 43]]), [2]);
 const MIND = blurred(row(1410, [[1123, 1367, 25, 43], [1151, 1365, 27, 45], [1190, 1367, 28, 43], [1224, 1367, 30, 43], [1258, 1367, 28, 43]], { isGazing: true }), [3]); // beside the black holes
-const MEGA = { scale: MEGA_SCALE };
-const MEGA_THROW = blurred(row(2470, [[130, 2425, 27, 45], [162, 2427, 32, 43], [197, 2427, 34, 43], [236, 2427, 28, 43], [270, 2427, 29, 43], [303, 2427, 25, 43]], MEGA), [2]); // "Final Smash"
-const MEGA_CAST = row(2470, [[333, 2427, 28, 43], [365, 2427, 25, 43], [397, 2428, 23, 42], [426, 2427, 28, 43], [459, 2427, 28, 43], [491, 2427, 25, 43]], MEGA);
+// XxAlexsmashxX's second sheet, from the top
+const NEW = { sheet: 'new' }, LONG_ARM = ['139,230,139', '97,187,143', '51,124,104']; // (its arm, a blur)
+const DARK_TWIRL = row(null, [[27, 152, 29, 48], [58, 155, 31, 45], [95, 154, 29, 46], [127, 152, 27, 48], [159, 156, 38, 44], [201, 150, 37, 51], [243, 150, 36, 51], [595, 150, 41, 49]], NEW); // it turns, its arms spread, it is a shadow (gardevoir-smash-fx.js), and it is back
+const CROSS = row(280, [[23, 237, 38, 43], [73, 236, 37, 44], [120, 237, 37, 43], [176, 236, 38, 44], [227, 236, 37, 43], [278, 236, 38, 43], [327, 234, 37, 46]], NEW); // beside the golden star; "Confusion" has the same drawings
+const LOW_PUNCH = blurred(row(349, [[174, 301, 33, 47], [220, 300, 22, 49], [247, 302, 39, 46], [290, 303, 39, 46], [339, 301, 28, 49]], NEW), [2], LONG_ARM); // under it
+const MEGA = { ...NEW, scale: MEGA_SCALE }; // the Mega, over the "black hole"
+const MEGA_THROW = row(420, [[25, 373, 30, 47], [64, 373, 30, 47], [101, 372, 30, 48], [142, 372, 30, 48], [186, 373, 35, 47], [234, 373, 33, 47], [280, 373, 33, 47], [326, 373, 30, 47]], MEGA);
+const MEGA_CAST = row(421, [[385, 374, 33, 47], [428, 374, 30, 47], [467, 374, 37, 47], [514, 374, 34, 47]], MEGA);
+const SHADOW_THROW = row(650, [[27, 602, 34, 48], [70, 603, 33, 46], [110, 602, 40, 48], [157, 603, 31, 48]], NEW); // "Shadow Ball"
+const SINGING = row(721, [[22, 674, 37, 46], [63, 677, 37, 43], [104, 678, 36, 41], [144, 677, 37, 43], [185, 674, 37, 46], [227, 673, 36, 47], [264, 672, 35, 49], [300, 672, 36, 48], [336, 673, 35, 48], [374, 674, 35, 47], [411, 674, 35, 48], [447, 674, 36, 47], [483, 674, 34, 48], [523, 674, 36, 48]], NEW); // "Disarming Voice"
+const GLARE = blurred(row(790, [[22, 742, 31, 48], [56, 742, 31, 48], [91, 742, 31, 48], [125, 745, 42, 44], [169, 746, 38, 43]], { ...NEW, isGazing: true }), [3], LONG_ARM); // "Disable": its eyes flash
+const GLEAM = row(null, [[20, 803, 36, 56], [58, 812, 41, 48], [422, 809, 41, 48]], NEW); // "Dazzling Gleam", before the ball of light and after
+const HOLDING = blurred(row(922, [[21, 876, 30, 46], [57, 874, 38, 48], [100, 874, 36, 48], [143, 875, 37, 47], [191, 875, 37, 47], [237, 875, 37, 47], [284, 875, 36, 47]], NEW), [3], LONG_ARM); // "Telekinesis"
+// PurpleShadow738's "my versions"
+const MINE = { sheet: 'mine' };
+const HAIR = blurred(row(444, [[27, 399, 38, 45], [82, 401, 51, 43], [142, 404, 50, 40], [196, 406, 42, 38], [247, 404, 38, 41]], MINE), [1, 2], LONG_ARM); // "Attacks": it whirls its hair and its arm forward...
+const BACK_HAIR = blurred(row(446, [[298, 404, 37, 41], [340, 395, 43, 51], [382, 395, 43, 51], [426, 397, 31, 50], [466, 403, 38, 43]], MINE), [0, 1, 2], LONG_ARM); // ... and once more, its back turned
+const DROP_KICK = blurred(row(null, [[410, 737, 38, 44], [451, 737, 38, 44], [497, 736, 40, 45], [541, 730, 39, 52], [586, 734, 40, 49], [632, 743, 56, 34], [692, 743, 56, 34], [753, 744, 56, 34], [814, 735, 40, 45], [861, 737, 39, 43], [914, 734, 40, 46]], MINE), [4, 5, 6], ['205,205,230', '239,239,255']); // "(Tilt)", the second row
+const FLIP = blurred(row(null, [[26, 983, 39, 46], [69, 978, 48, 51], [124, 977, 50, 53], [184, 976, 49, 49], [241, 981, 53, 43], [306, 1166, 38, 53]], MINE), [1, 2, 3, 4], ['205,205,230', '239,239,255']); // "Up + A", and how it lands in the air
+const UPLIFT = [...row(1296, [[27, 1252, 37, 43], [73, 1252, 38, 43], [123, 1249, 36, 46], [177, 1248, 31, 48], [177, 1248, 31, 48]], MINE), ...row(1354, [[415, 1305, 40, 45], [584, 1311, 37, 43], [625, 1308, 37, 46]], MINE)]; // "Down + A", without the ball of light round it
+const STOMP = row(null, [[20, 1464, 46, 49], [77, 1459, 42, 55], [125, 1459, 43, 55]], MINE); // its "(Aerial)"
+const BOTH_HANDS = row(null, [[184, 1983, 38, 43], [234, 1980, 36, 46], [277, 1978, 31, 48], [317, 1979, 33, 48], [390, 1977, 42, 55], [390, 1977, 42, 55], [912, 1978, 43, 56], [970, 1991, 39, 43], [1023, 1988, 40, 46]], MINE); // under "Damage"
+const PALM_STAR = row(2396, [[418, 2349, 36, 47], [455, 2348, 37, 48], [490, 2347, 34, 49], [527, 2347, 42, 49], [570, 2347, 42, 49], [656, 2347, 42, 49]], MINE); // "Grab", the second row
+const ARM_UP = blurred(row(2397, [[750, 2350, 39, 47], [790, 2347, 38, 50], [831, 2348, 40, 49], [872, 2350, 38, 47], [913, 2350, 38, 47]], MINE), [1, 2], LONG_ARM); // behind it
+// PurpleShadow738's "WIP 2"
+const LAST = { sheet: 'last' };
+const KICKS = row(null, [[2, 705, 34, 47], [38, 707, 38, 44], [79, 706, 41, 45], [125, 704, 39, 47], [165, 703, 35, 49], [208, 702, 35, 50], [246, 707, 39, 45], [289, 711, 56, 42], [4, 768, 55, 39], [64, 767, 55, 39], [129, 761, 42, 45], [174, 761, 44, 43], [224, 764, 42, 41], [268, 760, 41, 45]], LAST); // one kick high up, and one round
+const WHIRL = row(null, [[6, 649, 35, 47], [53, 648, 42, 48], [106, 648, 39, 48], [152, 647, 40, 51], [199, 648, 44, 43], [251, 647, 40, 49], [294, 647, 40, 49]], LAST); // its gown whirls
 
 // Each pose sheet the engine gets (buildPose in smash-poses.js); `pmd`: the PMD sprite's anim its rows not drawn on the sheet show, its
 // blow on the pose's. The basic attacks' hits are in patch 89.
@@ -105,7 +134,26 @@ const POSES = {
   FadeOut: { side: pick(SHAPES, [0, 1, 2, 3]), ticks: [2, 2, 2, 3], pmd: 'Charge' },
   FadeIn: { side: pick(SHAPES, [4, 5, 6, 7]), ticks: [3, 2, 2, 2], pmd: 'Charge' },
   GlideRun: { side: off(2, RUN), ticks: [5, 5], pmd: 'Walk' },
+  HairWhip: { side: HAIR, ticks: [4, 3, 3, 4, 4], hit: 1, pmd: 'Attack' },
+  BackWhip: { side: BACK_HAIR, ticks: [4, 3, 3, 4, 4], hit: 1, pmd: 'Rotate' },
+  DropKick: { side: DROP_KICK, ticks: [2, 2, 3, 3, 2, 4, 3, 3, 3, 3, 3], hit: 5, pmd: 'Swing' },
+  FlipKick: { side: off(4, FLIP), ticks: [4, 3, 3, 3, 3, 5], hit: 2, pmd: 'Hop' },
+  KickCombo: { side: KICKS, ticks: [3, 2, 4, 3, 2, 3, 2, 4, 3, 3, 2, 3, 3, 3], hit: 2, pmd: 'Swing' },
+  GownWhirl: { side: off(3, WHIRL), ticks: [4, 3, 3, 3, 3, 3, 3], hit: 1, pmd: 'Rotate' },
+  HeelStomp: { side: off(5, STOMP), ticks: [4, 6, 5], hit: 1, pmd: 'Hop' },
+  LowPunch: { side: LOW_PUNCH, ticks: [4, 4, 3, 6, 5], hit: 2, pmd: 'Attack' },
+  UpSwipe: { side: ARM_UP, ticks: [4, 3, 4, 4, 4], hit: 1, pmd: 'Attack' },
+  StarPalm: { side: PALM_STAR, ticks: [4, 3, 4, 4, 5, 4], hit: 3, pmd: 'Attack' },
+  TwinBlast: { side: BOTH_HANDS, ticks: [4, 3, 3, 3, 6, 6, 4, 4, 3], hit: 4, pmd: 'Charge' },
   // its own looks of moves
+  CrossSweep: { side: CROSS, ticks: [4, 4, 4, 3, 5, 5, 4], hit: 3, pmd: 'Attack' },
+  ShadowThrow: { side: SHADOW_THROW, ticks: [6, 6, 8, 6], hit: 2, pmd: 'Shoot' },
+  DarkTwirl: { side: DARK_TWIRL, ticks: [3, 3, 3, 3, 3, 4, 4, 5], pmd: 'Rotate' },
+  Sings: { side: SINGING, ticks: Array(14).fill(5), pmd: 'Charge' },
+  Glares: { side: GLARE, ticks: [5, 5, 5, 4, 8], hit: 3, pmd: 'Charge' },
+  GleamLeap: { side: GLEAM, ticks: [6, 8, 8], hit: 1, pmd: 'Hop' },
+  MindHold: { side: HOLDING, ticks: [5, 5, 5, 3, 6, 6, 6], hit: 3, pmd: 'Shoot' },
+  BurstLift: { side: UPLIFT, ticks: [5, 5, 5, 5, 5, 6, 5, 5], hit: 5, pmd: 'Charge' },
   StarPoint: { side: pick(ARMS, [0, 1, 2, 3, 4, 5, 6]), ticks: [3, 4, 4, 5, 3, 6, 5], hit: 4, pmd: 'Charge' },
   OrbThrow: { side: THROW, ticks: [5, 5, 3, 6, 6, 5], hit: 3, pmd: 'Shoot' },
   BeamCast: { side: CAST, ticks: [5, 5, 4, 6, 6, 5], hit: 3, pmd: 'Shoot' },
@@ -130,23 +178,43 @@ const POSES = {
   Win: { side: pick(BOW, [0, 1, 1]), ticks: [16, 30, 60] },
 }; // prettier-ignore
 /** Mega Gardevoir's: under the same names as many frames, that strike on the same one. */
-const MEGA_POSES = {
-  OrbThrow: { side: pick(MEGA_THROW, [0, 1, 2, 3, 3, 4]), ticks: POSES.OrbThrow.ticks, hit: 3, pmd: 'Shoot' },
-  BeamCast: { side: MEGA_CAST, ticks: POSES.BeamCast.ticks, hit: 3, pmd: 'Shoot' },
-  HookPunch: { side: pick(MEGA_THROW, [0, 1, 2, 3]), ticks: POSES.HookPunch.ticks, hit: 3, pmd: 'Attack' },
-  LeafThrow: { side: [MEGA_CAST[1], MEGA_CAST[2], MEGA_CAST[5]], ticks: POSES.LeafThrow.ticks, hit: 1, pmd: 'Attack' },
-  ArmsWide: { side: [...pick(MEGA_CAST, [0, 0, 1, 2]), ...pick(MEGA_THROW, [4, 4, 5, 5])], ticks: POSES.ArmsWide.ticks, hit: 4, pmd: 'Charge' },
-}; // prettier-ignore
+const mega = (name, side) => [name, { side, ticks: POSES[name].ticks, hit: POSES[name].hit, pmd: POSES[name].pmd }];
+const MEGA_POSES = Object.fromEntries([
+  mega('ArmSweep', pick(MEGA_THROW, [3, 4, 6, 7])),
+  mega('StarPalm', pick(MEGA_CAST, [0, 1, 1, 2, 2, 3])),
+  mega('StarPoint', pick(MEGA_CAST, [0, 0, 1, 1, 2, 2, 3])),
+  mega('OrbThrow', pick(MEGA_THROW, [1, 2, 4, 5, 6, 7])),
+  mega('BeamCast', pick(MEGA_CAST, [0, 0, 1, 2, 2, 3])),
+  mega('MindGaze', pick(MEGA_THROW, [0, 1, 1, 1])),
+  mega('MindThrow', pick(MEGA_THROW, [1, 2, 3, 4, 5])),
+  mega('LeafThrow', pick(MEGA_THROW, [2, 4, 7])),
+  mega('HookPunch', pick(MEGA_THROW, [1, 2, 4, 5])),
+  mega('ArmsWide', pick(MEGA_CAST, [0, 3, 1, 1, 2, 2, 3, 0])),
+  mega('GuardArm', pick(MEGA_THROW, [1, 3, 3])),
+  mega('Poise', pick(MEGA_CAST, [0, 3, 3])),
+  mega('FoldedArms', pick(MEGA_THROW, [1, 1, 1, 1])),
+  mega('CrossSweep', pick(MEGA_THROW, [1, 2, 3, 4, 5, 6, 7])),
+  mega('ShadowThrow', pick(MEGA_THROW, [2, 3, 5, 7])),
+  mega('Sings', pick(MEGA_CAST, [0, 0, 3, 3, 1, 1, 3, 3, 0, 0, 3, 3, 2, 2])),
+  mega('Glares', pick(MEGA_CAST, [0, 3, 1, 2, 2])),
+  mega('MindHold', pick(MEGA_THROW, [1, 2, 3, 4, 5, 6, 7])),
+  mega('BurstLift', [...pick(MEGA_CAST, [0, 3, 3, 1, 1, 1]), ...pick(MEGA_CAST, [3, 0])]),
+]); // prettier-ignore
 
 const numbers = (colour) => colour.split(',').map(Number);
-const img = smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dgspbkv.png');
-const at = (x, y) => img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3).join();
-const BACKGROUND = at(0, 0), AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // prettier-ignore
+const SHEETS = {
+  first: smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dgspbkv.png'),
+  new: smashSheet('gardevoir_sprite_sheet_credits_desc_by_xxalexsmashxx_dkvul3e.png'),
+  mine: smashSheet('gardevoir_sprite_sheet_my_versions_by_purpleshadow738_dhk6i0l.png'),
+  last: smashSheet('gardevoir_wip_2_by_purpleshadow738_dhwu5or.png'),
+};
+const at = (img, x, y) => img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3).join();
+const BACKGROUND = 'none', AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // prettier-ignore
 const KNOWN = { ...COLOURS, ...SHAPE }, KNOWN_GAZING = { ...KNOWN, ...GAZE }; // prettier-ignore
 
 /** The pixels of a frame that hang together with its largest drawing, as 'r,g,b' of the sheet; null: the others, the background, the effects. */
-function cutOut([x0, y0, w, h], known, isLoose) {
-  const px = Array.from({ length: w * h }, (_, i) => at(x0 + (i % w), y0 + Math.floor(i / w))).map((colour) => (known[colour] ? colour : null)); // prettier-ignore
+function cutOut(img, [x0, y0, w, h], known, isLoose) {
+  const px = Array.from({ length: w * h }, (_, i) => at(img, x0 + (i % w), y0 + Math.floor(i / w))).map((colour) => (known[colour] ? colour : null)); // prettier-ignore
   if (isLoose) return px;
   const left = new Set(px.keys().filter((i) => px[i]));
   let largest = [];
@@ -168,22 +236,24 @@ function eyesOf(px, w, h) {
     const [x, y] = [i % w, Math.floor(i / w)];
     if (isEye(i) && !found.some((eye) => Math.abs(eye.x - x) < 5 && Math.abs(eye.y - y) < 7)) found.push({ x, y, colour: GAZE[px[i]] || RED });
   }
+  // (one that looks aside shows its white alone)
+  if (!found.length) for (let i = 0; i < w * h; i++) if (px[i] === '248,248,248' && px[i - 1] === '57,58,81') return [{ x: i % w, y: Math.floor(i / w), colour: RED }];
   return found;
 }
 
 /** A frame PMD's size and in its colours, as a picture of its own with 1 px round it (drawSmall); its eyes and the light on its hair there. */
-function drawing({ box, scale = SCALE, smear, isGazing }) {
-  const [x0, y0, w, h] = box, known = isGazing ? KNOWN_GAZING : KNOWN, px = cutOut(box, known, Boolean(smear));
+function drawing({ sheet = 'first', box, scale = SCALE, smear, isGazing }) {
+  const [x0, y0, w, h] = box, known = isGazing ? KNOWN_GAZING : KNOWN, px = cutOut(SHEETS[sheet], box, known, Boolean(smear));
   const get = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? px[y * w + x] : null);
   const blur = smear ? smearOf({ box, smear }, (x, y) => get(x - x0, y - y0) || BACKGROUND, BACKGROUND) : new Set();
   const isEdge = (x, y) => known[get(x, y)] === BLACK && AROUND.some(([dx, dy]) => !get(x + dx, y + dy));
   // the light on its hair spreads a little, as in PMD's
-  const isLit = (x, y) => get(x, y) === LEAF && [0, 1, 2, 3].some((dy) => [-2, -1, 0, 1, 2].some((dx) => get(x + dx, y + dy) === HIGHLIGHT || get(x + dx, y - dy) === HIGHLIGHT));
+  const isLit = (x, y) => (get(x, y) === LEAF || get(x, y) === '139,230,139') && [0, 1, 2, 3].some((dy) => [-2, -1, 0, 1, 2].some((dx) => get(x + dx, y + dy) === HIGHLIGHT || get(x + dx, y - dy) === HIGHLIGHT));
   const colourAt = (x, y) => (!get(x, y) || isEdge(x, y) ? null : blur.has(`${x0 + x},${y0 + y}`) ? BLUR[get(x, y)] : isLit(x, y) ? LIGHT : known[get(x, y)]);
   const small = drawSmall({ w, h, scale, colourAt, isEdge, lineWeight: LINE_WEIGHT }), toSmall = (v) => Math.floor((v + 0.5) * scale) + 1;
   const eyes = eyesOf(px, w, h).map(({ x, y, colour }) => ({ x: toSmall(x), y: toSmall(y), colour }));
   for (const { x, y, colour } of eyes) for (const down of [0, 1]) small.data.set([...numbers(colour), 255], ((y + down) * small.width + x) * 4);
-  const light = [...px.keys()].filter((i) => px[i] === HIGHLIGHT), mean = (of) => light.reduce((sum, i) => sum + of(i), 0) / light.length;
+  const light = [...px.keys()].filter((i) => px[i] === HIGHLIGHT || px[i] === '188,255,155'), mean = (of) => light.reduce((sum, i) => sum + of(i), 0) / light.length;
   return { small, eyes, hair: light.length ? { x: toSmall(mean((i) => i % w)), y: toSmall(mean((i) => Math.floor(i / w))) } : null };
 }
 
@@ -212,6 +282,6 @@ const build = (poses, { species, table, pmdSheet, pmdMarkers }) => {
     return buildPose(name, { ...spec, pmd }, look);
   });
 };
-const plain = bakedSprite('0282', TABLE), mega = bakedSprite('0282m', TABLE), built = build(POSES, plain), megaBuilt = build(MEGA_POSES, mega); // prettier-ignore
-writeLooks([{ dex: '0282s', built, species: plain.species }, { dex: '0282s', shiny: true, built, colours: SHINY, species: plain.species }, { dex: '0282ms', built: megaBuilt, species: mega.species }, { dex: '0282ms', shiny: true, built: megaBuilt, colours: SHINY_MEGA, species: mega.species }], TABLE); // prettier-ignore
+const plain = bakedSprite('0282', TABLE), gowned = bakedSprite('0282m', TABLE), built = build(POSES, plain), megaBuilt = build(MEGA_POSES, gowned); // prettier-ignore
+writeLooks([{ dex: '0282s', built, species: plain.species }, { dex: '0282s', shiny: true, built, colours: SHINY, species: plain.species }, { dex: '0282ms', built: megaBuilt, species: gowned.species }, { dex: '0282ms', shiny: true, built: megaBuilt, colours: SHINY_MEGA, species: gowned.species }], TABLE); // prettier-ignore
 console.log(built.map(({ name, w, h, durations }) => `${name} ${durations.length}x${w}x${h}`).join(', '));
