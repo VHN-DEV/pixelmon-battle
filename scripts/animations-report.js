@@ -1,4 +1,4 @@
-// Writes the "Hoạt ảnh của các loài" section of README.md: which species have all the battle animations the engine uses,
+// Writes docs/hoat-anh.md: which species have all the battle animations the engine uses,
 // and which lack some (most of the ones added from pmd-sprites). Run after adding sheets: npm run animations
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -24,12 +24,12 @@ const GROUPS = ['Web: đấu hạng', 'Web: Adventure', 'pmd-sprites: loài', 'p
 const byName = (a, b) => a.name.localeCompare(b.name);
 
 const md = [
-  '## Hoạt ảnh của các loài',
+  '# Hoạt ảnh của các loài',
   '',
-  `> Phần này do \`npm run animations\` sinh ra (${new Date().toISOString().slice(0, 10)}), đừng sửa tay.`,
+  `> File này do \`npm run animations\` sinh ra (${new Date().toISOString().slice(0, 10)}), đừng sửa tay.`,
   '',
   `Khi đánh, engine dùng 11 hoạt ảnh: ${CORE.map(a => `\`${a}\``).join(', ')}. Loài thiếu hoạt ảnh nào thì game dùng tạm hoạt ảnh khác (vd. \`Attack\` thay cho \`Shoot\`), nên vẫn đánh được nhưng động tác ít đa dạng hơn.`,
-  'Loài không có mô hình 3D thì trận có nó chỉ chạy 2D. "Web" là các loài có sẵn trên web; "pmd-sprites" là các loài, dạng và skin bổ sung từ `docs/pmd-sprites`.',
+  'Loài không có mô hình 3D thì trận có nó chỉ chạy 2D. "Web" là các loài có sẵn trên web; "pmd-sprites" là các loài, dạng và skin game này bổ sung, phần lớn từ PMD SpriteCollab.',
   '',
   '| Nhóm | Số bộ hình | Đủ 11 hoạt ảnh | Thiếu | Có mô hình 3D |',
   '|---|---:|---:|---:|---:|',
@@ -51,9 +51,5 @@ const md = [
   }),
 ].join('\n');
 
-const START = '<!-- animations:start -->', END = '<!-- animations:end -->', file = path.join(ROOT, 'README.md');
-let readme = fs.readFileSync(file, 'utf8');
-const block = `${START}\n${md}\n${END}`;
-readme = readme.includes(START) ? readme.slice(0, readme.indexOf(START)) + block + readme.slice(readme.indexOf(END) + END.length) : `${readme.trimEnd()}\n\n${block}\n`;
-fs.writeFileSync(file, readme);
+fs.writeFileSync(path.join(ROOT, 'docs', 'hoat-anh.md'), md);
 console.log(GROUPS.map(g => `${g}: ${rows.filter(x => x.group === g).length}`).join(', '));

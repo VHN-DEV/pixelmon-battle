@@ -1,12 +1,12 @@
 // Pokémon and forms nobody has drawn Pokémon Mystery Dungeon sprites of (SpriteCollab, checked 2026-12-22), from the animated front and
 // back sprites of the Smogon Sprite Project, as Pokémon Showdown serves them (play.pokemonshowdown.com/sprites: gen5ani, gen5ani-back,
 // their -shiny folders, and gen5-back's stills for those with no animated back; the 14 species of 2026-12-30: ani, ani-back). Their idle loop is kept as drawn; posing.js makes the
-// battle animations out of its frames. The sprites are free to use, not for profit, with credit to the project (README.md).
+// battle animations out of its frames. The sprites are free to use, not for profit, with credit to the project (docs/ghi-cong.md).
 // Mega Chandelure, Mega Meganium and Brambleghast are Ghasty001's, better drawn than Showdown's, whose are made out of 3D models:
 // github.com/Ghasty001/Animated_sprites_by_Ghasty001 (CHANDELURE_Mega, MEGANIUM_Mega, in
-// FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (README.md). The other Megas of Legends: Z-A, both of Magearna's and that
+// FRONT_SHINY MEGANIUM_1, BRAMBLEGHAST), free to use with credit (docs/ghi-cong.md). The other Megas of Legends: Z-A, both of Magearna's and that
 // of Lucario (Z) too, are stills by DoveKyle (Kyle Dovey), as PokeAPI has them before it fits them into 96 x 96
-// px (github.com/PokeAPI/sprites/pull/236, za_megas.zip: mega_front/<PokeAPI's number>.png and so on), free to use with credit (README.md).
+// px (github.com/PokeAPI/sprites/pull/236, za_megas.zip: mega_front/<PokeAPI's number>.png and so on), free to use with credit (docs/ghi-cong.md).
 //
 // Run from the repository root: node tools/sprites/showdown.js <folder> [id ...]
 //   folder: <folder>/{front,back,front-shiny,back-shiny}/<id>.gif or .png

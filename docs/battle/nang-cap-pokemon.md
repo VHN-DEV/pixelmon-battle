@@ -23,7 +23,7 @@ Các sheet nằm trong `docs/smash/`: `da-them/` là những tấm đã đưa v�
 | 3 | Cắt hiệu ứng thành atlas (mục 5) | Xem ảnh atlas, không dính viền và chữ |
 | 4 | Đòn đánh thường (mục 6) | `tests/patches/basic-attacks.test.js` |
 | 5 | Hiệu ứng riêng và chiêu mới (mục 7) | Test kiểu `tests/patches/mewtwo-moves.test.js`, ảnh cũ và mới của từng chiêu (`so-chieu.js`) |
-| 6 | Ghi nguồn trong README, chuyển sheet từ `chua-them/` sang `da-them/`, chạy `npm test`, commit | Tất cả test qua |
+| 6 | Ghi nguồn trong `docs/ghi-cong.md`, chuyển sheet từ `chua-them/` sang `da-them/`, chạy `npm test`, commit | Tất cả test qua |
 
 Công cụ có sẵn (chạy từ thư mục gốc của dự án, cách dùng ghi ở đầu mỗi file):
 
@@ -603,5 +603,5 @@ Lỗi đã gặp:
 - [ ] Đã xem vài chiêu trong 2.5D.
 - [ ] `dau-thu.js`: chiêu nào cũng được máy dùng, không có lỗi trang, tỉ lệ thắng không lệch hẳn.
 - [ ] Có test cho chiêu mới, và `npm test` qua hết.
-- [ ] README đã ghi tác giả và nguồn của sheet.
+- [ ] `docs/ghi-cong.md` đã ghi tác giả và nguồn của sheet.
 - [ ] Đã bổ sung vào mục 8 những lỗi mới gặp.

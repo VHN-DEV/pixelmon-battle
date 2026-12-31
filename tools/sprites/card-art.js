@@ -1,6 +1,6 @@
 // The battle cards' pictures (src/offline/js/main.js cardArt): the animated Gen 5 sprites, front view, one a Pokémon's dex, as
 // public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
-// Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (README.md credits both).
+// Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (docs/ghi-cong.md credits both).
 // A look nobody has drawn (most skins) gets no file: its card keeps the idle picture. The run lists those. The Gigantamax forms a card offers
 // are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
 //

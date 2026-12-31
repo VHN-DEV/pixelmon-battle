@@ -1,5 +1,5 @@
 // Eight Pokémon somebody has drawn Pokémon Mystery Dungeon sprites of, not in SpriteCollab yet (2026-12-31). Two other fan games
-// have them from its Discord server, free to use, not for profit, with credit to their artists (README.md):
+// have them from its Discord server, free to use, not for profit, with credit to their artists (docs/ghi-cong.md):
 //   Vivid Worlds (github.com/poooooby/wilds-of-hoenn, release v2.4.7): Idle, Walk, Attack, Hop, Hurt and Sleep, normal and shiny, from
 //     the front, the back and the two sides; on the ways between those a Pokémon is seen from its side (as Mega Ampharos is);
 //   Pokémon Auto Chess (github.com/keldaanCommunity/pokemonAutoChess, app/public/src/assets/pokemons): Okidogi from all eight sides, with a

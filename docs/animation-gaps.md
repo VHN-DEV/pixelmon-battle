@@ -30,9 +30,9 @@ Game chỉ có tư thế đứng yên, trong khi SpriteCollab đã có đủ b�
 
 ## B. Bổ sung được từ kho PowerCristal
 
-Kho nằm ở `C:\Users\Asus\Downloads\PowerCristal - PMD custom sprites`.
+Kho nằm ở `docs/PowerCristal - PMD custom sprites`.
 
-> Giấy phép "No License": tác giả giữ toàn quyền. Nên xin phép tác giả trước khi phát hành công khai, và ghi công trong README (như Tornadus/Thundurus Therian).
+> Giấy phép "No License": tác giả giữ toàn quyền. Nên xin phép tác giả trước khi phát hành công khai, và ghi công trong [ghi-cong.md](ghi-cong.md) (như Tornadus/Thundurus Therian).
 
 - **Stunfisk (0618) — đã làm 2026-12-15:** có Idle, Walk, Attack, Shoot, Hurt, Sleep cắt từ tấm PowerCristal (giữ Rotate của SpriteCollab).
 - **Pokémon mới — đã làm 2026-12-15:** Amoonguss (0591), Bouffalant (0626), Crustle (0558), Frillish (0592, bản xanh), Zebstrika (0523). SpriteCollab chưa có hình nào của 5 con này. Công cụ cắt: `tools/sprites/powercristal.js` (kế hoạch cắt trong `powercristal.json`). Frillish hồng (cái) còn trong tấm, chưa dùng.
