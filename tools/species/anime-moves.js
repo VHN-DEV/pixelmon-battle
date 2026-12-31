@@ -80,6 +80,7 @@ module.exports = {
   // ---- friends' and rivals' Pokémon
   staryu: ['Water Gun', 'Swift', 'Rapid Spin', 'Tackle'],
   psyduck: ['Confusion', 'Psybeam', 'Water Gun', 'Disable', 'Scratch'],
+  gardevoir: ['Moonblast', 'Psychic', 'Dazzling Gleam', 'Teleport', 'Reflect', 'Shadow Ball', 'Thunderbolt', 'Magical Leaf'],
   golduck: ['Confusion', 'Psychic', 'Hydro Pump', 'Water Gun', 'Fury Swipes'],
   togepi: ['Metronome', 'Yawn', 'Charm', 'Sweet Kiss'],
   togetic: ['Metronome', 'Magical Leaf', 'Fly', 'Sweet Kiss'],

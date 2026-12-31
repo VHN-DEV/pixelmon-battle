@@ -4714,12 +4714,13 @@ const sprout = (kit, pos, scale, life = 40) =>
   // Swift: gold stars (starAt) from the hand or mouth with long trails and a glow pool; while none fly, five stars circle in front of the
   // part. A hit: a small pop, a ring of seven stars facing the camera and star shards. The first hit also sends a ground ring out and, for
   // 70 frames, nine small stars falling around the target from above its head while they circle it.
+  SWIFT_RING = ringAmmo(starAt, 5, 6, 13),
   SWIFT = volley({
     colors: SWIFT_COLORS,
     r: 8.5,
     draw: starAt,
     src: ['hand', 'mouth'],
-    ammo: ringAmmo(starAt, 5, 6, 13),
+    ammo: (use, ...how) => use.hits.length || SWIFT_RING(use, ...how), // (all its stars have left when the first strikes)
     tw: 0.5,
     tl: 14,
     glowF: 0.1,

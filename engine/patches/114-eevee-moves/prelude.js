@@ -53,4 +53,5 @@ const PB_EV_LOOKS = {
   'Hyper Beam': pbEvHyperBeam,
   Reflect: pbEvReflect,
 };
+pbEvSwift.drawnFlat = true; // (the 2.5D view's own stars were still round it when these had struck)
 PB_OWN_LOOKS['0133'] = PB_EV_LOOKS;

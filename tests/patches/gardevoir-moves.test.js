@@ -112,6 +112,24 @@ test("Gardevoir's looks of its moves", { timeout: 600000 }, async (t) => {
         for (const [name, { own }] of Object.entries(moves)) assert.equal(own, DRAWN.includes(name), `${name} is its own`);
       }));
     });
+
+    await t.test('Ralts and Kirlia share two of them, in anims of their own', async () => {
+      const page = await chrome.newPage(), names = ['Confusion', 'Disarming Voice'], forms = ['ralts', 'kirlia'];
+      await page.goto(`${server.url}/manifest.json`);
+      await page.evaluate(`(${setUpDuels})(${JSON.stringify(forms)}, ["slowbro"])`);
+      const played = await page.evaluate(`(${playAll})(${JSON.stringify(forms)}, ${JSON.stringify(forms)}, ${JSON.stringify(names)})`);
+      for (const form of forms) {
+        assert.deepEqual(played[form].missing, [], form);
+        for (const [name, { ended, own, state, left, poses, now, told }] of Object.entries(played[form].moves)) {
+          assert.ok(ended && own && poses.some((pose) => pose !== 'Idle'), `${form}: ${name}: ${poses}`);
+          for (const after of [state, ...left]) assert.deepEqual(after, CLEAN, `${form}: ${name}`);
+          assert.deepEqual(told, now, `${form}: the pool tells what ${name} is`);
+        }
+        for (const [name, throws] of Object.entries(await page.evaluate(`(${compareLooks})("${form}", ${JSON.stringify(names)})`)))
+          for (const [engine, own] of throws) assert.deepEqual(own, engine, `${form}: ${name} does what the engine's does`);
+      }
+      assert.deepEqual(page.pageErrors, []);
+    });
   } finally {
     server.stop();
     await chrome.close();

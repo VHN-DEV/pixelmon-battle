@@ -34,6 +34,8 @@
 // Its other moves (acted-looks.js) are the engine's own playing, acted out in the sheet's poses. Mystical Fire, which the site drew for it,
 // stays as it is but for the poses.
 //
+// Ralts and Kirlia have the looks of Confusion and Disarming Voice too.
+//
 // Mega Gardevoir has nineteen of the poses in its own gown, and its own sheets' anims stand in for the others (PB_MT_STAND_INS); of the acted
 // moves it plays those those nineteen are enough for.
 
@@ -107,6 +109,8 @@ const PB_GV_LOOKS = {
   Telekinesis: pbGvTelekinesis,
   Teleport: pbGvTeleport,
 };
-// (the 2.5D view's own effects of these kept another time than their blows, or showed something else)
+// (the 2.5D view's own effects of these show something else than the sheets do: no pane, no globe, one star at a time)
 for (const name of ['Shadow Ball', 'Shadow Sneak', 'Light Screen', 'Reflect', 'Swift', 'Charge Beam', 'Dazzling Gleam', 'Future Sight']) PB_GV_LOOKS[name].drawnFlat = true;
 PB_OWN_LOOKS['0282'] = PB_OWN_LOOKS['0282m'] = PB_GV_LOOKS;
+// Ralts and Kirlia, in the anims of their own sheets
+PB_OWN_LOOKS['0280'] = PB_OWN_LOOKS['0281'] = { Confusion: pbGvConfusion, 'Disarming Voice': pbGvDisarmingVoice };
