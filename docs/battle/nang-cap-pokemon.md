@@ -605,6 +605,8 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Sheet Tyrantrum (Jhony Ryu) không dùng.** Nó vẽ lại từ chính hình PMD game đang có, không có dáng nào mới.
 
+**Dáng chờ của Counter và Mirror Coat nằm ở patch 124.** Bảng diễn của từng con chỉ bắt đầu khi nó đã trúng đòn; lúc chờ là hàm `vTt` của engine. Sheet mới có dáng thủ thì thêm một dòng vào `PB_WS_OWN`, loài không có sheet thì thêm khung hình PMD vào `PB_WS_STANCES`. Hai chiêu phải chờ giống hệt nhau, cả dáng lẫn ánh sáng: engine chỉ báo "Stance" để đối thủ không đoán được là chiêu nào. Vì thế hai chiêu mang `drawnFlat`: góc 2.5D từng vẽ dấu X cam cho Counter và tấm gương cho Mirror Coat, vừa che dáng vừa lộ chiêu.
+
 ## 9. Khi chỉ thiếu hoạt ảnh, không có sheet để cắt
 
 Tìm nguồn theo thứ tự này:

@@ -10,7 +10,7 @@ const PB_GG_HOLDS_BALL = { 0: ['BallToss', 0, 1, 6], 12: ['BallToss', 2, 6, 5, t
 const PB_GG_ACTS = {
   // its fists
   'Brick Break': [PB_GG_GLIDES, { 0: ['EarSlam', 0, 1, 9] }, { 0: ['EarSlam', 2, 2] }, { 0: ['EarSlam', 3, 5, 8] }],
-  Counter: [PB_GG_GUARDS, PB_GG_GLIDES, { 0: ['ShadeJab', 0, 2, 2] }, { 0: ['ShadeJab', 2, 5, 4] }], // (once hit: until then it waits as the engine has it)
+  Counter: [PB_GG_GUARDS, PB_GG_GLIDES, { 0: ['ShadeJab', 0, 2, 2] }, { 0: ['ShadeJab', 2, 5, 4] }], // (once hit: until then it waits in its guard, patch 124)
   'Drain Punch': [{ 0: ['ShadeHook', 0, 1, 9] }, PB_GG_GLIDES, { 0: ['ShadeHook', 2, 3, 14], 28: ['ShadeHook', 4, 5, 6], 40: ['Cackle', 0, 3, 5, true] }],
   'Dynamic Punch': [{ 0: ['ShadeJab', 0, 1, 10], 20: ['ShadeJab', 1, 2, 8] }, PB_GG_GLIDES, { 0: ['ShadeJab', 2, 2], 3: ['ShadeJab', 3, 5, 6] }],
   'Fire Punch': [{ 0: ['ShadeHook', 0, 1, 14], 28: ['ShadeHook', 2, 5, 7] }],

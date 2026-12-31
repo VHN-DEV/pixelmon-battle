@@ -126,7 +126,7 @@ PB_ZR_LOOKS['Rain Dance'] = pbZrAs(
 
 /* --------------------------------------------------------------------------------------------------------------- Counter */
 
-/** (Once hit: until then it waits as the engine has it.) */
+/** (Once hit: until then it waits in its guard, patch 124.) */
 function* pbZrCounter(b, user, target, move, { plain }) {
   let isDoll = false;
   let was = null;

@@ -42,7 +42,7 @@ const PB_BZ_ACTS = {
   'Rock Smash': [PB_BZ_DRAWS_BACK, PB_BZ_DRAWS_BACK, { 0: ['HandChop', 2, 3, 2] }, PB_BZ_CHOPS],
   'Brick Break': [PB_BZ_SPRINTS, { 0: ['HandChop', 0, 1, 9] }, { 0: ['HandChop', 2, 2] }, { 0: ['HandChop', 3, 6, 5] }],
   Revenge: { Swing: [{ 0: ['GuardUp', 0, 3, 3] }, PB_BZ_STANDS_UP], Walk: PB_BZ_SPRINTS, Kick: { 0: ['SplitKick', 0, 2, 2] }, Attack: { 0: ['SplitKick', 3, 8, 4] } },
-  Counter: [PB_BZ_BRACES, PB_BZ_SPRINTS, { 0: ['StraightPunch', 0, 2, 2] }, PB_BZ_PUNCHES], // (once hit: until then it waits as the engine has it)
+  Counter: [PB_BZ_BRACES, PB_BZ_SPRINTS, { 0: ['StraightPunch', 0, 2, 2] }, PB_BZ_PUNCHES], // (once hit: until then it waits in its guard, patch 124)
   Superpower: [PB_BZ_CHARGES, PB_BZ_LEAPS, PB_BZ_AXES, PB_BZ_IS_SPENT],
   'Seismic Toss': [{ 0: ['Clinch', 0, 1, 3] }, { 0: ['Clinch', 2, 5, 2] }, { 0: ['Vault', 2, 7, 4], 26: ['FistRaise', 3, 5, 6, true] }, { 0: ['FistRaise', 5, 7, 4] }, PB_BZ_STANDS_UP],
   Strength: [{ 0: ['FistsCharge', 2, 5, 3] }, PB_BZ_SPRINTS, { 0: ['Clinch', 0, 5, 2] }, { 0: ['FistRaise', 0, 5, 5] }, { 0: ['FistRaise', 5, 7, 5], 15: ['StraightPunch', 5, 10, 4] }, PB_BZ_STANDS_UP],

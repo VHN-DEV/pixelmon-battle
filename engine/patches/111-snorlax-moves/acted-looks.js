@@ -90,7 +90,7 @@ const PB_SX_ACTS = {
   Whirlpool: [{ 0: ['Cheers', 0, 0] }, { 0: ['Cheers', 1, 4, 3] }, { 0: ['Cheers', 1, 4, 6, true] }],
   // no blow
   Charm: [{ 0: ['LeansBack', 0, 1, 6, true] }, { 0: ['Nods', 0, 4, 6] }],
-  Counter: { Charge: PB_SX_GUARDS, Walk: PB_SX_SHOULDERS, Hop: PB_SX_SHOULDERS, Attack: PB_SX_BELLY, Swing: PB_SX_BELLY }, // (once hit: until then it waits as the engine has it)
+  Counter: { Charge: PB_SX_GUARDS, Walk: PB_SX_SHOULDERS, Hop: PB_SX_SHOULDERS, Attack: PB_SX_BELLY, Swing: PB_SX_BELLY }, // (once hit: until then it waits in its guard, patch 124)
   Curse: [{ 0: ['Rages', 0, 0] }, { 0: ['Stamp', 0, 5, 7] }],
   'Double Team': [PB_SX_RUNS],
   Encore: [PB_SX_CHEERS],

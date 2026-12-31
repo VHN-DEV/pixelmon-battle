@@ -30,7 +30,7 @@ const PB_PK_ACTS = {
   'Brick Break': [PB_PK_RUNS, PB_PK_WINDS_UP, { 0: ['LeanToss', 5, 6, 1] }, { 0: ['LeanToss', 7, 11, 5] }],
   'Dynamic Punch': [{ 0: ['LeanToss', 0, 4, 7] }, PB_PK_RUNS, { 0: ['LeanToss', 5, 11, 2] }],
   'Focus Punch': [{ 0: ['LeanToss', 0, 4, 9] }, PB_PK_RUNS, { 0: ['LeanToss', 5, 11, 2] }],
-  Counter: [{ 0: ['Brace', 0, 0], 22: ['LeanToss', 0, 4, 6] }, PB_PK_RUNS, { 0: ['LeanToss', 5, 6, 2] }, { 0: ['LeanToss', 7, 11, 4] }], // (once hit: until then it waits as the engine has it)
+  Counter: [{ 0: ['Brace', 0, 0], 22: ['LeanToss', 0, 4, 6] }, PB_PK_RUNS, { 0: ['LeanToss', 5, 6, 2] }, { 0: ['LeanToss', 7, 11, 4] }], // (once hit: until then it waits in its guard, patch 124)
   Feint: [PB_PK_RUNS, { 0: ['SideHop', 0, 4, 2] }, { 0: ['HeadJab', 0, 7, 2] }],
   'Fake Out': [PB_PK_RUNS, { 0: ['Clap', 0, 3, 3] }, { 0: ['Clap', 4, 4] }, { 0: ['RollAway', 0, 7, 2] }, { 0: ['Clap', 0, 4, 2] }],
   Slam: [{ 0: ['TailFlip', 0, 0] }, { 0: ['TailFlip', 1, 3, 7], 22: ['TailFlip', 4, 8, 4] }],

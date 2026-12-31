@@ -878,4 +878,10 @@ module.exports = [
     prelude: [fileOf('123-thunder-moves', 'prelude.js')],
     edits: require('./123-thunder-moves/edits'),
   },
+  {
+    name: '124-waiting-stance',
+    summary: "A Pokémon that waits to be struck, in Counter and Mirror Coat, stands in a guard of its own, its edge shining silver: in its shell, rolled up, its fists or palms up, its arms crossed. Until now everybody waited in the pose it gathers power in.",
+    prelude: [fileOf('124-waiting-stance', 'prelude.js')],
+    edits: require('./124-waiting-stance/edits'),
+  },
 ];

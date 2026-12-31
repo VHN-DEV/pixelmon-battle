@@ -49,7 +49,7 @@ const PB_BL_ACTS = {
   'Dynamic Punch': [{ 0: ['PunchOut', 0, 1, 18] }, null, { 0: ['PunchOut', 1, 4, 3] }],
   'Focus Punch': [{ 0: ['PunchOut', 0, 1, 23] }, { 0: ['BigLeap', 3, 4, 3] }, { 0: ['PunchOut', 1, 4, 4] }, { 0: ['TensedUp', 3, 4, 7] }],
   'Focus Blast': [{ 0: ['TensedUp', 0, 2, 6] }, { 0: ['PunchOut', 1, 4, 4] }],
-  Counter: [PB_BL_GUARDS, PB_BL_RAMS, { 0: ['PunchOut', 0, 1, 2] }, PB_BL_PUNCHES], // (once hit: until then it waits as the engine has it)
+  Counter: [PB_BL_GUARDS, PB_BL_RAMS, { 0: ['PunchOut', 0, 1, 2] }, PB_BL_PUNCHES], // (once hit: until then it waits in its guard, patch 124)
   'Mirror Coat': [PB_BL_GUARDS, { 0: ['TensedUp', 2, 4, 6] }],
   'Iron Tail': [{ 0: ['BackSweep', 0, 0] }, { 0: ['BackSweep', 0, 0], 7: ['BigLeap', 1, 4, 3], 17: ['BackSweep', 2, 5, 4] }],
   'Dragon Tail': [null, { 0: ['BackSweep', 0, 1, 4] }, { 0: ['BackSweep', 2, 5, 4] }],
