@@ -2414,10 +2414,15 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
                     for (const material of Array.isArray(node.material) ? node.material : [node.material])
                       material.transparent || ((material.transparent = true), (material.needsUpdate = true));
                 });
-            (warmScene.updateMatrixWorld(true), isDisposed || (await renderer.compileAsync(warmScene, camera, scene)));
+            (warmScene.updateMatrixWorld(true), isDisposed || (renderer.compile(warmScene, camera, scene), await shadersReady()));
           })
           .then(warmEffects)
           .catch((error) => console.warn('[3d] warm-up:', error));
+  /** Waits until the shaders asked for are compiled, or the view is gone (three.js's compileAsync fails when it goes meanwhile). */
+  async function shadersReady() {
+    const { programs } = renderer.info;
+    while (!isDisposed && !programs.every((program) => program.isReady())) await new Promise((resolve) => setTimeout(resolve, 20));
+  }
   /**
    * Sets the scene up (the floor, its arena and the fighters' cards: a frame that is not drawn) and compiles the shaders of all the
    * effects. Each would otherwise stop the battle for up to half a second when its effect is first seen.
@@ -2426,9 +2431,9 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     if (isDisposed) return;
     const { noDraw } = view;
     ((view.noDraw = true), view(), (view.noDraw = noDraw), renderer.compile(scene, camera), vfx.compileGlow(scene, camera));
-    const { programs } = renderer.info;
-    while (!programs.every((program) => program.isReady())) await new Promise((resolve) => setTimeout(resolve, 20));
-    for (const program of programs) (program.getUniforms(), program.getAttributes()); // (asked for at the first use: a wait for the graphics card)
+    await shadersReady();
+    if (isDisposed) return;
+    for (const program of renderer.info.programs) (program.getUniforms(), program.getAttributes()); // (asked for at the first use: a wait for the graphics card)
   }
   // Set by dispose(): view() and the late async work (the backdrop, the warm-up's compile) then do nothing.
   let isDisposed = false;

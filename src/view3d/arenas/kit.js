@@ -576,7 +576,7 @@ const SHAPE_TEXTURE = {
     shadow: () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     dome: () => liftToGround(new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1)),
     rock: () => {
-      const geometry = jitter(new THREE.DodecahedronGeometry(0.5, 1), 0.3, 11).toNonIndexed();
+      const geometry = jitter(new THREE.DodecahedronGeometry(0.5, 1), 0.3, 11);
       return (geometry.computeVertexNormals(), liftToGround(geometry));
     },
     crag: () => {
