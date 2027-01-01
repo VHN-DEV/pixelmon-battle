@@ -921,4 +921,10 @@ module.exports = [
     prelude: [fileOf('130-let-sheets-go', 'prelude.js')],
     edits: require('./130-let-sheets-go/edits'),
   },
+  {
+    name: '131-quick-arenas',
+    summary: 'The three arenas that took four to seven times as long to draw as the others, the Distortion World, the Temple of Sinnoh and Sootopolis City, take a fraction of it: what is out of the picture is left out, and their water and the rift are drawn in a cheaper way, looking as they did.',
+    prelude: [fileOf('131-quick-arenas', 'prelude.js')],
+    edits: require('./131-quick-arenas/edits'),
+  },
 ];
