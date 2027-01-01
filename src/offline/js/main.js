@@ -1492,6 +1492,7 @@ const fitMon = k => ({ types: INFO[k].types, dex: INFO[k].dex, flies: INFO[k].ab
 // drawn, pictures and all; turned, once every card has, with the screen, which stays until the battle shows
 const REVEAL_FLIP_MS = 800;   // (a card's turn: main.css #reveal .rcard.open .rin, rflip .8s)
 const REVEAL_FIRST_MS = 1080, REVEAL_STEP_MS = 330;   // (when the first card turns, after the deal; the time between two)
+const REVEAL_COLUMNS = [1, 2, 3, 2, 3, 3, 4, 4, 3];   // (how many cards stand side by side, for one place a team up to nine)
 function revealTeams(teams) {
   const mine = t => onMySide(teams, t);
   const box = el('div'), stat = el('div', 'rstat', 'Đang lật thẻ…');
@@ -1517,14 +1518,15 @@ function revealTeams(teams) {
     });
     return { wrap, row, cards };
   });
-  // the grids: 3 across, full rows, the same number of places on both sides (six at least, nine at most), an empty card where a
-  // team has no Pokémon. Both sides stacked on an upright screen, side by side on a wide one; the card size comes from the rows that have to fit
-  const places = Math.max(6, ...sides.map(s => Math.ceil(s.cards.length / 3) * 3));
-  for (const s of sides) for (let i = s.cards.length; i < places; i++) {
+  // both sides have as many places as the larger team has cards, an empty card where the other has no Pokémon; fewer than a row are in its
+  // middle. Both sides stacked on an upright screen, side by side on a wide one; the cards are as large as their rows and columns leave room
+  const places = Math.max(...sides.map(s => s.cards.length)), columns = REVEAL_COLUMNS[places - 1];
+  for (const { row, cards } of sides) for (let i = 0, before = Math.max(0, columns - cards.length) >> 1; i < places - cards.length; i++) {
     const e = el('div', 'rcard rempty'), inner = el('div', 'rin');
-    e.style.setProperty('--d', s.cards.at(-1)?.style.getPropertyValue('--d') || '0s'); inner.append(el('div', 'rface rback')); e.append(inner); s.row.append(e);
+    e.style.setProperty('--d', cards.at(-1)?.style.getPropertyValue('--d') || '0s'); inner.append(el('div', 'rface rback')); e.append(inner);
+    if (i < before) row.prepend(e); else row.append(e);
   }
-  box.style.cssText = `--rows:${(places / 3) * 2};--lrows:${places / 3}`;
+  box.style.cssText = `--cols:${columns};--rows:${Math.ceil(places / columns)}`;
   box.append(sides[0].wrap, el('div', 'vsmark', 'VS'), sides[1].wrap, stat); document.body.append(box); box.focus();
   const order = [];
   for (let i = 0; i < Math.max(sides[0].cards.length, sides[1].cards.length); i++) for (const s of sides) if (s.cards[i]) order.push(s.cards[i]);
