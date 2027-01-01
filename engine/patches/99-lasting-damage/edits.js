@@ -13,7 +13,11 @@ module.exports = [
       'r=l[o+3]/255,i=n+r*(1-n);for(let h=0;h<3;h++)l[o+h]=(t[h]*n+l[o+h]*r*(1-n))/i;l[o+3]=i*255,this.dirty=!0}',
     replace:
       'px(e,s,t,n,l=pbMarkLasts(t)){if(e=Math.round(e),s=Math.round(s),e<0||s<0||e>=this.W||s>=this.H||n<=0)return;' +
-      'pbLayMark(this,(s*this.W+e)*4,t,n,l),this.dirty=!0}',
+      'pbLayMark(this,(s*this.W+e)*4,t,n,l)}',
+  },
+  {
+    find: 'flush(){this.dirty&&(this.g.putImageData(this.img,0,0),this.dirty=!1)}',
+    replace: 'flush(){this.dirty&&(pbPaintMarks(this),this.dirty=!1)}',
   },
   {
     find:

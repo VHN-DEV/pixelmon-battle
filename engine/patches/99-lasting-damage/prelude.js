@@ -5,6 +5,8 @@
 // - many arenas also stamp marks of their own, and wiped them off again: all but the last twenty, or after nine seconds in the crystal cave,
 //   or under new snow. They no longer do: edits.js.
 // And where the ground breaks only for show (the spikes of Precipice Blades, a heavy blow in an arena that stamps no marks), a mark is left.
+// Every new mark, and every half second of fading for a minute after one that goes, had the picture of all marks painted anew, 5 MB in a
+// large arena. Now only the box goes that the change lies in: decals.dirty is that box, or true for all of the floor.
 
 /** Soot, soil and stone, by a mark's colour: warm, and darker than light is. */
 const pbMarkLasts = ([r, g, b]) => r >= g && r >= b && r < 180;
@@ -19,33 +21,58 @@ function pbBlendMark(data, at, colour, alpha) {
   data[at + 3] = has * 255;
 }
 
-/** A pixel of a mark: in what is seen (decals.img), and, if it lasts, in what the rest fades back to (decals.pbKept). */
+/** A box of the floor, {left, top, right, bottom} in px, grown by another: a new one if there was none, true (all of the floor) stays. */
+function pbGrowBox(box, left, top, right, bottom) {
+  if (box === true) return true;
+  if (!box) return { left, top, right, bottom };
+  if (left < box.left) box.left = left;
+  if (top < box.top) box.top = top;
+  if (right > box.right) box.right = right;
+  if (bottom > box.bottom) box.bottom = bottom;
+  return box;
+}
+
+/** Paints the marks that have changed (decals.flush). */
+function pbPaintMarks({ g, img, dirty }) {
+  if (dirty === true) g.putImageData(img, 0, 0);
+  else g.putImageData(img, 0, 0, dirty.left, dirty.top, dirty.right - dirty.left, dirty.bottom - dirty.top);
+}
+
+/** A pixel of a mark: in what is seen (decals.img), and, if it lasts, in what the rest fades back to (decals.pbKept); decals.pbFading is
+ *  the box of those that go. */
 function pbLayMark(decals, at, colour, alpha, lasts) {
-  const { data } = decals.img,
+  const x = (at / 4) % decals.W,
+    y = (at / 4 - x) / decals.W,
+    { data } = decals.img,
     kept = (decals.pbKept ||= decals.g.createImageData(decals.W, decals.H)).data;
   if (!data[at + 3]) kept[at + 3] = 0; // (wiped off since: the floor there is another one now)
   pbBlendMark(data, at, colour, alpha);
-  if (lasts) pbBlendMark(kept, at, colour, alpha);
-  else decals.pbFades = PB_MARK_FADES;
+  decals.dirty = pbGrowBox(decals.dirty, x, y, x + 1, y + 1);
+  if (lasts) return pbBlendMark(kept, at, colour, alpha);
+  decals.pbFades = PB_MARK_FADES;
+  decals.pbFading = pbGrowBox(decals.pbFading, x, y, x + 1, y + 1);
 }
 
 /** Fades what does not last: `keeps` is what is left of it. */
 function pbFadeMarks(decals, keeps) {
   if (!(decals.pbFades > 0)) return;
   decals.pbFades--;
-  const { data } = decals.img,
+  const { left, top, right, bottom } = decals.pbFading,
+    { data } = decals.img,
     kept = decals.pbKept.data,
     seen = new Uint32Array(data.buffer),
     stays = new Uint32Array(kept.buffer);
-  for (let i = 0; i < seen.length; i++) {
-    if (seen[i] === stays[i]) continue;
-    const at = 4 * i;
-    if (!data[at + 3]) continue;
-    // (cut off, not rounded: it always gets a little nearer)
-    if (kept[at + 3]) for (let n = at; n < at + 4; n++) data[n] = kept[n] + Math.trunc((data[n] - kept[n]) * keeps);
-    else data[at + 3] = Math.trunc(data[at + 3] * keeps);
-  }
-  decals.dirty = true;
+  for (let y = top; y < bottom; y++)
+    for (let i = y * decals.W + left; i < y * decals.W + right; i++) {
+      if (seen[i] === stays[i]) continue;
+      const at = 4 * i;
+      if (!data[at + 3]) continue;
+      // (cut off, not rounded: it always gets a little nearer)
+      if (kept[at + 3]) for (let n = at; n < at + 4; n++) data[n] = kept[n] + Math.trunc((data[n] - kept[n]) * keeps);
+      else data[at + 3] = Math.trunc(data[at + 3] * keeps);
+    }
+  decals.dirty = pbGrowBox(decals.dirty, left, top, right, bottom);
+  if (!decals.pbFades) decals.pbFading = null;
 }
 
 /** The crystal cave keeps a picture of each of its marks and draws them all in every frame: the older ones go onto one together. */
