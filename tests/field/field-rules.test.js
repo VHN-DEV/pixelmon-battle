@@ -164,6 +164,69 @@ test('the water surface: a drop sends a ring out, the shore stops it, and it cal
   assert.ok(highest(0, 140) < 0.05, 'calm again');
 });
 
+test('the water surface, shore by shore: every cell is pulled by the liquid beside it and by nothing else, also after the shore has changed', async () => {
+  const { WaveSurface } = await load('field-waves.js');
+  const waves = new WaveSurface(120, 90), { columns, rows } = waves, plain = { level: new Float32Array(columns * rows), speed: new Float32Array(columns * rows) };
+  const isLake = (x, y) => Math.sin(x * 0.11) + Math.cos(y * 0.13 + x * 0.05) < 0.7, isSmaller = (x, y) => isLake(x, y) && x + y < 130, all = { x0: 0, y0: 0, x1: 120, y1: 90 };
+  // the same wave, worked out cell by cell as it is written down in step()'s description
+  const tickPlainly = () => {
+    const { level, speed } = plain, { open } = waves;
+    const pull = (i, j) => (open[j] ? level[j] - level[i] : 0);
+    for (let i = columns; i < level.length - columns; i++) if (open[i]) speed[i] = (speed[i] + 0.34 * (pull(i, i - 1) + pull(i, i + 1)) + 0.085 * (pull(i, i - columns) + pull(i, i + columns))) * 0.982;
+    for (let i = 0; i < level.length; i++) if (open[i]) level[i] = (level[i] + speed[i]) * 0.996;
+  };
+  waves.setBasin(all, isLake);
+  for (const [tick, basin] of [[0, null], [40, isSmaller], [80, isLake]]) {
+    if (basin) waves.setBasin(all, basin);
+    waves.press(30 + tick / 2, 40, 16, 3);
+    plain.level.set(waves.level); plain.speed.set(waves.speed);
+    for (let i = 0; i < 40; i++) { waves.step(); tickPlainly(); }
+    const off = plain.level.reduce((most, h, i) => Math.max(most, Math.abs(h - waves.level[i])), 0), high = plain.level.reduce((most, h) => Math.max(most, Math.abs(h)), 0);
+    assert.ok(high > 0.1 && off < 1e-4, `from tick ${tick}: ${off} off, waves of ${high}`);
+  }
+});
+
+test('the water surface runs where the picture shows it: there as if all of it did, beyond it is still, also where the picture has gone on', async () => {
+  const { WaveSurface, shownOn } = await load('field-waves.js');
+  const all = { x0: 0, y0: 0, x1: 900, y1: 600 }, make = () => { const waves = new WaveSurface(900, 600); waves.setBasin(all, () => true); return waves; };
+  // (a canvas of 400 x 200 over the floor from 250, 200 on, twice as large; and one that shows more than the floor)
+  const canvasAt = (x0, y0, zoom, width, height) => ({ canvas: { width, height }, getTransform: () => ({ inverse: () => ({ transformPoint: ({ x, y }) => ({ x: x0 + x / zoom, y: y0 + y / zoom }) }) }) });
+  const picture = shownOn(canvasAt(250, 200, 2, 400, 200), 900, 600);
+  assert.deepStrictEqual(picture, { x0: 250, y0: 200, x1: 450, y1: 300 });
+  assert.deepStrictEqual(shownOn(canvasAt(-130, -130, 1, 1160, 860), 900, 600), all);
+  const whole = make(), part = make(), isIn = (waves, i, { x0, y0, x1, y1 }, beyond) => {
+    const column = i % waves.columns, x = (column - 0.5) * waves.cell, y = ((i - column) / waves.columns - 0.5) * waves.cell;
+    return x > x0 - beyond && x < x1 + beyond && y > y0 - beyond && y < y1 + beyond;
+  };
+  const off = box => whole.level.reduce((most, h, i) => (isIn(whole, i, box, 0) ? Math.max(most, Math.abs(h - part.level[i])) : most), 0);
+  const isStillBeyond = box => part.level.every((h, i) => h === 0 && part.speed[i] === 0 || isIn(part, i, box, 100));
+  part.watch(picture);
+  for (let tick = 0; tick < 200; tick++) {
+    if (tick % 25 === 0) for (const waves of [whole, part]) { waves.drop(280 + tick, 210 + tick / 3, 20, 5); waves.press(800, 500, 30, 5); }
+    whole.step(); part.step();
+  }
+  assert.ok(off(picture) < 0.1 && isStillBeyond(picture), `${off(picture)} off in the picture`);
+  const next = { x0: 400, y0: 250, x1: 600, y1: 350 };
+  part.watch(next);
+  assert.ok(isStillBeyond(next) && part.level.some(h => h), 'what the picture has left is still, what it still shows is not');
+});
+
+test('the water surface is drawn a part a frame, and shown once it is whole: the surface of one moment', async t => {
+  const { SurfaceView, WaveSurface } = await load('field-waves.js'), had = globalThis.document, all = { x0: 0, y0: 0, x1: 300, y1: 200 };
+  t.after(() => { globalThis.document = had; });
+  // (a canvas that keeps what was last put on it, and how often)
+  globalThis.document = { createElement: () => { const canvas = { puts: 0, getContext: () => ({ createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }), putImageData(image) { canvas.shown = Buffer.from(image.data); canvas.puts++; } }) }; return canvas; } };
+  const make = () => { const waves = new WaveSurface(300, 200), view = new SurfaceView(waves, 300, 200, 'water'); waves.setBasin(all, (x, y) => x + y > 90); view.measureShore((x, y) => x + y > 90, all); return view; };
+  const draw = (view, frame) => { view.draw({ drawImage() {} }, frame, all); return view.canvas; };
+  const view = make(), first = draw(view, 9);
+  assert.ok(first.puts === 1 && first.shown.equals(draw(make(), 9).shown), 'the first picture is whole');
+  draw(view, 10); draw(view, 10);
+  assert.ok(view.pass && first.puts === 1, 'the next one is under way');
+  assert.ok(draw(view, 11).puts === 2 && first.shown.equals(draw(make(), 10).shown) && !first.shown.equals(draw(make(), 11).shown), 'then shown, as the surface was when it was begun');
+  assert.ok(draw(view, 14).puts === 3, 'fewer pictures than frames: more of it in each');
+  assert.ok(draw(view, 3).puts === 4 && first.shown.equals(draw(make(), 3).shown), 'another battle, or the picture goes beyond what is drawn: all of it at once');
+});
+
 test('a heavy blow on a picture arena: whole planks go to the sea, rock and ice break to what is under them; the floor remembers how it was laid', async () => {
   const { BREAK, GROUND, FieldGrid } = await load('field-grid.js');
   for (const [ground, how, under] of [[GROUND.WOOD, BREAK.PLANKS, GROUND.WATER], [GROUND.LAND, BREAK.ROCK, GROUND.LAVA], [GROUND.ICE, BREAK.ICE, GROUND.WATER]]) {

@@ -5,7 +5,8 @@
 // (particles and marks); the engine's own falling rocks and burrow mouths ask it through b.pbWater (engine patch 23-field-water).
 import { GROUND, isLiquid } from '/offline/js/field-grid.js';
 import { DROPS, splashAt } from '/offline/js/field-swim.js';
-import { SurfaceView, WaveSurface } from '/offline/js/field-waves.js';
+import { SurfaceAway } from '/offline/js/field-waves-away.js';
+import { shownOn } from '/offline/js/field-waves.js';
 
 /** Lava is thick: its waves run slowly and die soon. */
 const LAVA_WAVES = { damping: 0.93, pull: 0.3 };
@@ -62,8 +63,8 @@ export class FieldLiquid {
   /** A still surface for the floor as it is: at the start, and when the arena has turned. */
   layOut() {
     const { width, height } = this.grid;
-    this.waves = this.pool ? this.pool.makeWaves() : new WaveSurface(width, height, this.medium === 'lava' ? LAVA_WAVES : {});
-    this.view = this.pool ? this.pool.makeView(this.waves) : new SurfaceView(this.waves, width, height, this.look);
+    this.waves = this.pool ? this.pool.makeWaves() : new SurfaceAway(width, height, this.medium === 'lava' ? LAVA_WAVES : {}, this.look);
+    this.view = this.pool ? this.pool.makeView(this.waves) : this.waves;
     this.refresh({ x0: 0, y0: 0, x1: width, y1: height });
   }
 
@@ -80,7 +81,10 @@ export class FieldLiquid {
   }
 
   draw(context, frame) {
-    if (this.exists) this.view.draw(context, frame);
+    if (!this.exists) return;
+    const picture = shownOn(context, this.grid.width, this.grid.height);
+    this.waves.watch(picture);
+    this.view.draw(context, frame, picture);
   }
 
   /** How high the surface lifts a swimmer at a point, px. */

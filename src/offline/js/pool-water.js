@@ -156,11 +156,11 @@ export class PoolSurface {
   /** The waves as lines: broken strokes of white along their crests, blue beside them, dark in their troughs. Drawn again only where they
    *  are, and were the last time: the floor is big. */
   lineRipples() {
-    const { waves, grid } = this, { pixels, context, image } = this.ripples, { columns, rows, cell } = waves, light = waves.light(), { width, height } = this.ripples;
+    const { waves, grid } = this, { pixels, context, image } = this.ripples, { columns, cell, seen } = waves, light = waves.light(), { width, height } = this.ripples;
     const last = this.rippled, box = { x0: width, y0: height, x1: 0, y1: 0 };
     if (last) for (let y = last.y0; y < last.y1; y++) pixels.fill(0, y * width + last.x0, y * width + last.x1);
-    for (let row = 1; row < rows - 2; row++)
-      for (let column = 1, i = row * columns + 1; column < columns - 2; column++, i++) {
+    for (let row = seen.r0; row < seen.r1; row++)
+      for (let column = seen.c0, i = row * columns + column; column < seen.c1; column++, i++) {
         const a = light[i], b = light[i + 1], c = light[i + columns], d = light[i + columns + 1];
         const most = Math.max(a, b, c, d);
         if (most < RIPPLE.glint && Math.min(a, b, c, d) > RIPPLE.trough) continue;
