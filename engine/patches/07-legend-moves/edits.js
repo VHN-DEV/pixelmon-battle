@@ -57,7 +57,12 @@ module.exports = [
     find: 'this.visuals=[],this.lights=[]',
     replace: 'this.pbDrawRing=pbDrawRing,this.visuals=[],this.lights=[]',
   },
-  // Hyperspace Fury goes through the rings and Glacial Lance is hurled: they make no contact, as in the games (the engine's list of
+  // Hyperspace Fury goes through the rings, and the others are shot or hurled: they make no contact, as in the games (the engine's list of
   // physical moves that do not).
-  { find: 'sRt=new Set(["Aqua Cutter",', replace: 'sRt=new Set(["Aqua Cutter","Hyperspace Fury","Glacial Lance",' },
+  {
+    find: 'sRt=new Set(["Aqua Cutter",',
+    replace:
+      'sRt=new Set(["Aqua Cutter","Hyperspace Fury","Glacial Lance","Attack Order","Diamond Storm","Fling","Flower Trick",' +
+      '"Freeze Shock","Land\'s Wrath","Leafage","Sacred Fire",',
+  },
 ];
