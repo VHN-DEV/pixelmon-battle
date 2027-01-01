@@ -1,4 +1,5 @@
 import * as THREE from '/vendor/three/three.bundle.js';
+import { Patches } from '/view3d/patches.js';
 import { createRecorder } from '/view3d/recorder.js';
 // Battle effects (visuals) are drawn with the canvas 2D API. Here they are recorded once per frame through a proxy context
 // that tracks the area they paint, drawn into a texture atlas, and shown in the 3D view as cards that face the camera, at the
@@ -64,7 +65,7 @@ class VisualCards {
       (texture.minFilter = THREE.LinearFilter),
       (texture.magFilter = THREE.LinearFilter),
       (texture.colorSpace = THREE.NoColorSpace),
-      (texture.flipY = false));
+      (this.patches = new Patches(env.renderer, texture)));
     const plane = new THREE.PlaneGeometry(1, 1),
       geometry = (this.g = new THREE.InstancedBufferGeometry());
     ((geometry.index = plane.index), geometry.setAttribute('position', plane.attributes.position), (this.a = {}));
@@ -123,11 +124,11 @@ class VisualCards {
         .map((entry) => entry.v);
     for (const visual of battle.visuals) visual.layer === 'top' && visual.draw && !skip?.(visual) && visuals.push(visual);
     this.wide.length = 0;
+    this.patches.begin();
     let count = 0,
       atlasX = 0,
       atlasY = 0,
-      rowHeight = 0,
-      cleared = false;
+      rowHeight = 0;
     for (const visual of visuals) {
       const recording = this.rec.record((recorderContext) => visual.draw(recorderContext, battle.frame, visual.age));
       if (!recording.box && !recording.unknown) continue;
@@ -159,7 +160,7 @@ class VisualCards {
         (recording.box && Math.max(width, height) > 200 && this.kind.set(visual, 'wide'), this.wide.push(recording));
         continue;
       }
-      (cleared || (context.setTransform(1, 0, 0, 1, 0, 0), context.clearRect(0, 0, atlasWidth, atlasHeight), (cleared = true)),
+      (this.patches.mark(atlasX, atlasY, atlasX + cellWidth, atlasY + cellHeight),
         context.save(),
         context.beginPath(),
         context.rect(atlasX, atlasY, cellWidth, cellHeight),
@@ -182,10 +183,8 @@ class VisualCards {
         (atlasX += cellWidth),
         (rowHeight = Math.max(rowHeight, cellHeight)));
     }
-    if (count) {
-      for (const name in this.a) this.a[name].needsUpdate = true;
-      this.tex.needsUpdate = true;
-    }
+    if (count) for (const name in this.a) this.a[name].needsUpdate = true;
+    this.patches.send();
     return ((this.g.instanceCount = count), (this.mesh.visible = count > 0), (this.n = count), this.wide);
   }
 }

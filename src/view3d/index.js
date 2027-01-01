@@ -18,6 +18,8 @@ import { CUT, setCut, setCentre, rngOf } from '/view3d/arenas/kit.js';
 import { Fx3D } from '/view3d/fx3d.js';
 import { Vfx, CELL } from '/view3d/vfx.js';
 import { VisualCards, replay } from '/view3d/cards.js';
+import { Patches } from '/view3d/patches.js';
+import { watchDrawing } from '/view3d/recorder.js';
 import { Moves3D } from '/view3d/moves/index.js';
 import { hitWeight } from '/view3d/moves/kit.js';
 import { Trainer3D, TRAINER_LOOK } from '/view3d/trainers.js';
@@ -72,6 +74,7 @@ const supported = () => {
       new THREE.MeshBasicMaterial({
         map: texture,
         transparent: true,
+        forceSinglePass: true, // (flat: three.js draws what is clear twice, its back first, and works out its shader anew each time)
         depthWrite: false,
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
@@ -82,6 +85,11 @@ const supported = () => {
       }),
       DECODE_SRGB,
     ),
+  /**
+   * The same texture with its first row sent to the graphics card first, and shown the right way up: how a part of a picture that goes
+   * up the other way round is counted is not the same everywhere.
+   */
+  standUpright = (texture) => ((texture.flipY = false), texture.repeat.set(1, -1), texture.offset.set(0, 1), texture),
   /** A canvas of width × height, rounded and at least 2 × 2. */
   makeCanvas = (width, height) => {
     const canvas = document.createElement('canvas');
@@ -167,7 +175,7 @@ async function make3DView(hudCanvas, battleArg, engine, opts = {}) {
   // The floor: the 2D ground (with floorPad around it) painted on groundCanvas, shown on a flat mesh.
   const groundCanvas = makeCanvas(floorWidth + floorPad * 2, floorDepth + floorPad * 2),
     groundContext = groundCanvas.getContext('2d'),
-    groundTexture = makeCanvasTexture(groundCanvas, hasPixelFloor),
+    groundTexture = standUpright(makeCanvasTexture(groundCanvas, hasPixelFloor)),
     /** Adds a flat width × depth plane at height, centred on the origin (callers move it), and returns its mesh. */
     addFlatPlane = (width, depth, material, height, renderOrder) => {
       const geometry = new THREE.PlaneGeometry(width, depth);
@@ -277,6 +285,23 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   let floorDrawnFrame = -99,
     isFloorSetUp = false,
     arena = null;
+  /** Battle frames from one painting of the floor to the next, and so many strips it goes to the graphics card in, one a frame: all of it
+   *  at once, 15 MB, held up every sixth picture. */
+  const FLOOR_FRAMES = 6,
+    /** What is shown of the ground canvas: all of it, or the floor and its arena's margins. */
+    shownFloor = new THREE.Box2(new THREE.Vector2(), new THREE.Vector2(groundCanvas.width, groundCanvas.height));
+  let sentStrips = FLOOR_FRAMES;
+  /** Sends the strips of the painted floor that have not gone yet, up to this many. */
+  function sendFloor(strips) {
+    if (strips <= sentStrips) return;
+    const { min, max } = shownFloor,
+      top = (strip) => Math.round(min.y + ((max.y - min.y) * strip) / FLOOR_FRAMES),
+      box = new THREE.Box2(new THREE.Vector2(min.x, top(sentStrips)), new THREE.Vector2(max.x, top(strips)));
+    // (its smaller copies, for the distance, are made once, when all of it is there)
+    groundTexture.generateMipmaps = hasPixelFloor && strips === FLOOR_FRAMES;
+    renderer.copyTextureToTexture(groundTexture, groundTexture, box, box.min);
+    ((groundTexture.generateMipmaps = hasPixelFloor), (sentStrips = strips));
+  }
   /** Copies the arena's patches on the floor texture: each [x, y, width, height, dx, dy] rectangle from dx, dy away. */
   function redrawFloorPatches() {
     for (const [x, y, width, height, dx, dy] of arena?.patch || [])
@@ -352,6 +377,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             transparent: true,
             alphaTest: 0.02,
             side: THREE.DoubleSide,
+            forceSinglePass: true,
           }),
         );
         ((wallMesh.rotation.x = -0.22),
@@ -398,6 +424,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
                 transparent: true,
                 alphaTest: 0.5,
                 side: THREE.DoubleSide,
+                forceSinglePass: true,
               }),
           ),
           addTree = (x, z) => {
@@ -425,25 +452,23 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   }
   /**
    * Repaints the floor texture from the 2D ground (bridge.floor, without the crowd; through the arena's floorWrap when
-   * it has one) at most every 6 battle frames, then its patches. The first time it also sets up the floor: the surface kind, then
+   * it has one) at most every FLOOR_FRAMES battle frames, then its patches. The first time it also sets up the floor: the surface kind, then
    * the 3D arena of the theme, if there is one and it builds; else the ground plane, sky and fog take the floor's edge colours and an
    * Asterra battle gets its backdrop.
    */
   function updateFloor() {
-    if (battle.frame - floorDrawnFrame < 6 && battle.frame >= floorDrawnFrame) return;
-    ((floorDrawnFrame = battle.frame), groundContext.setTransform(1, 0, 0, 1, floorPad, floorPad));
+    const age = battle.frame - floorDrawnFrame,
+      isStillNew = age >= 0 && age < FLOOR_FRAMES;
+    sendFloor(isStillNew ? age : FLOOR_FRAMES);
+    if (isStillNew) return;
+    ((floorDrawnFrame = battle.frame), (sentStrips = 0), groundContext.setTransform(1, 0, 0, 1, floorPad, floorPad));
     const drawFloor = () =>
       bridge.floor(groundContext, {
         soft: !hasPixelFloor,
         noCrowd: true,
       });
-    if (
-      (arena?.floorWrap ? arena.floorWrap(drawFloor, battle) : drawFloor(),
-      redrawFloorPatches(),
-      (groundTexture.needsUpdate = true),
-      !isFloorSetUp)
-    ) {
-      ((isFloorSetUp = true), groundContext.setTransform(1, 0, 0, 1, 0, 0));
+    if ((arena?.floorWrap ? arena.floorWrap(drawFloor, battle) : drawFloor(), redrawFloorPatches(), !isFloorSetUp)) {
+      ((isFloorSetUp = true), (groundTexture.needsUpdate = true), groundContext.setTransform(1, 0, 0, 1, 0, 0));
       // Its colours are read from a copy: a canvas that is read back leaves the graphics card for good, and the texture's upload then
       // takes 50 ms each time.
       const groundCopy = makeCanvas(groundCanvas.width, groundCanvas.height).getContext('2d', { willReadFrequently: true }),
@@ -490,8 +515,10 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             coveredDepth = floorDepth + north + south;
           (floorMesh.scale.set(coveredWidth / groundWidth, 1, coveredDepth / groundDepth),
             floorMesh.position.set((floorWidth + east - west) / 2, 0, (floorDepth + south - north) / 2),
-            groundTexture.repeat.set(coveredWidth / groundWidth, coveredDepth / groundDepth),
-            groundTexture.offset.set((floorPad - west) / groundWidth, (floorPad - south) / groundDepth),
+            groundTexture.repeat.set(coveredWidth / groundWidth, -coveredDepth / groundDepth),
+            groundTexture.offset.set((floorPad - west) / groundWidth, 1 - (floorPad - south) / groundDepth),
+            shownFloor.min.set(floorPad - west, floorPad - north),
+            shownFloor.max.set(floorPad + floorWidth + east, floorPad + floorDepth + south),
             (groundPlane.visible = false),
             (scene.background = new THREE.Color(arena.fog?.[0] ?? 13625083)),
             (scene.fog = new THREE.Fog(arena.fog?.[0] ?? 13625083, arena.fog?.[1] ?? 1200, arena.fog?.[2] ?? 4e3)));
@@ -529,32 +556,29 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   const FLOOR_FX_MARGIN = 130,
     floorFxScale = isLite ? 1 : 2,
     floorFxCanvas = makeCanvas((floorWidth + FLOOR_FX_MARGIN * 2) * floorFxScale, (floorDepth + FLOOR_FX_MARGIN * 2) * floorFxScale),
-    floorFxContext = floorFxCanvas.getContext('2d'),
-    floorFxTexture = makeCanvasTexture(floorFxCanvas);
-  // Whether something was painted on it in this frame, and in the one before: most of the time there is nothing, and its clearing and
-  // upload (28 MB) are spared.
-  let isFloorFxPainted = false,
-    hadFloorFx = false;
-  for (const name of ['fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'putImageData'])
-    floorFxContext[name] = (...args) => ((isFloorFxPainted = true), CanvasRenderingContext2D.prototype[name].apply(floorFxContext, args));
-  addFlatPlane(
-    floorWidth + FLOOR_FX_MARGIN * 2,
-    floorDepth + FLOOR_FX_MARGIN * 2,
-    makePremultipliedMaterial(floorFxTexture),
-    0.2,
-    3,
-  ).position.set(floorWidth / 2, 0.2, floorDepth / 2);
+    floorFxTexture = makeCanvasTexture(floorFxCanvas),
+    floorFxPatches = new Patches(renderer, standUpright(floorFxTexture)),
+    floorFxContext = watchDrawing(
+      floorFxCanvas.getContext('2d'),
+      (box, make) => (box ? floorFxPatches.mark(...box) : floorFxPatches.markAll(), make()),
+    ),
+    floorFxMesh = addFlatPlane(
+      floorWidth + FLOOR_FX_MARGIN * 2,
+      floorDepth + FLOOR_FX_MARGIN * 2,
+      makePremultipliedMaterial(floorFxTexture),
+      0.2,
+      3,
+    );
+  floorFxMesh.position.set(floorWidth / 2, 0.2, floorDepth / 2);
   /** Repaints the floor effects layer, leaving out the ground visuals a 3D move replaces (moves3d.skipGround). */
   function drawFloorFx() {
-    if (isFloorFxPainted)
-      (floorFxContext.setTransform(1, 0, 0, 1, 0, 0), floorFxContext.clearRect(0, 0, floorFxCanvas.width, floorFxCanvas.height));
-    ((hadFloorFx = isFloorFxPainted),
-      (isFloorFxPainted = false),
-      floorFxContext.setTransform(floorFxScale, 0, 0, floorFxScale, FLOOR_FX_MARGIN * floorFxScale, FLOOR_FX_MARGIN * floorFxScale),
-      bridge.floorFx(floorFxContext, {
-        skip: moves3d.skipGround,
-      }));
-    if (isFloorFxPainted || hadFloorFx) floorFxTexture.needsUpdate = true;
+    floorFxPatches.begin();
+    floorFxContext.setTransform(floorFxScale, 0, 0, floorFxScale, FLOOR_FX_MARGIN * floorFxScale, FLOOR_FX_MARGIN * floorFxScale);
+    bridge.floorFx(floorFxContext, {
+      skip: moves3d.skipGround,
+    });
+    floorFxPatches.send();
+    floorFxMesh.visible = !floorFxPatches.isBlank;
   }
   // The ground line: the fighters' feet ({x, y}, sorted by x, set each frame in updateScene). In 2D, what is drawn above the fighters
   // (a smaller y) is in the air, so a board point north of the line is lifted by how far north it is, up to maxLift (90, or more
@@ -591,6 +615,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     sheetCanvas = makeCanvas((floorWidth + SHEET_SIDES * 2) * sheetScale, (floorDepth + SHEET_BACK + SHEET_FRONT) * sheetScale),
     sheetContext = sheetCanvas.getContext('2d'),
     sheetTexture = makeCanvasTexture(sheetCanvas),
+    sheetPatches = new Patches(renderer, standUpright(sheetTexture)),
     sheetGeometry = new THREE.BufferGeometry(),
     sheetPositions = new Float32Array((SHEET_COLUMNS + 1) * (SHEET_ROWS + 1) * 3),
     sheetUvs = new Float32Array((SHEET_COLUMNS + 1) * (SHEET_ROWS + 1) * 2),
@@ -624,8 +649,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   ((sheetMesh.frustumCulled = false), (sheetMesh.renderOrder = 20), scene.add(sheetMesh));
   /**
    * Drapes the sheet over this frame's ground line (0.4 above it) and repaints it: visualCards.collect draws the cards of this
-   * frame's effects and returns those that stay flat, which are replayed on the sheet. The texture is uploaded when there are some,
-   * or were last frame (to clear it); the sheet is hidden when there are none.
+   * frame's effects and returns those that stay flat, which are replayed on the sheet; it is hidden when there are none.
    */
   function updateSheet() {
     for (let row = 0; row <= SHEET_ROWS; row++)
@@ -636,16 +660,21 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
           lift = liftAt(x, y);
         ((sheetPositions[offset] = x), (sheetPositions[offset + 1] = lift + 0.4), (sheetPositions[offset + 2] = y + lift));
       }
-    ((sheetGeometry.attributes.position.needsUpdate = true),
-      sheetContext.setTransform(1, 0, 0, 1, 0, 0),
-      sheetContext.clearRect(0, 0, sheetCanvas.width, sheetCanvas.height));
-    const flatVisuals = visualCards.collect(skipSheetVisual);
-    if (flatVisuals.length || hasSheetVisuals) {
-      for (const visual of flatVisuals)
-        replay(sheetContext, visual.ops, [sheetScale, 0, 0, sheetScale, SHEET_SIDES * sheetScale, SHEET_BACK * sheetScale]);
-      sheetTexture.needsUpdate = true;
+    sheetGeometry.attributes.position.needsUpdate = true;
+    sheetPatches.begin();
+    for (const { ops, boxes, unknown } of visualCards.collect(skipSheetVisual)) {
+      if (unknown) sheetPatches.markAll();
+      for (let i = 0; i < boxes.length; i += 4)
+        sheetPatches.mark(
+          (boxes[i] + SHEET_SIDES) * sheetScale,
+          (boxes[i + 1] + SHEET_BACK) * sheetScale,
+          (boxes[i + 2] + SHEET_SIDES) * sheetScale,
+          (boxes[i + 3] + SHEET_BACK) * sheetScale,
+        );
+      replay(sheetContext, ops, [sheetScale, 0, 0, sheetScale, SHEET_SIDES * sheetScale, SHEET_BACK * sheetScale]);
     }
-    ((hasSheetVisuals = flatVisuals.length > 0), (sheetMesh.visible = hasSheetVisuals));
+    sheetPatches.send();
+    sheetMesh.visible = !sheetPatches.isBlank;
   }
   /**
    * A card: an upright width × height plane (faceCamera turns it) with a canvas at 3 pixels per unit (2 in the lite view). Its
@@ -728,6 +757,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       groundLine: (x) => groundLineAt(x),
       fighters: () => fightersOnField().filter((fighter) => !fighter.fainted),
       lite: isLite,
+      renderer,
     }),
     /** A board point in 3D, written to out: lifted by liftAt and placed on the ground line (z = y + lift); visualCards' lift3 too. */
     lift3 = (x, y, out) => {
@@ -842,8 +872,6 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       weatherMaterial.color.setHex(style.rgb),
       (weatherMaterial.opacity = style.a * strength));
   }
-  // Whether the sheet showed effects last frame (true at first, so the first frame clears it).
-  let hasSheetVisuals = true;
   /** Of fighters that stand in one row, the one an effect is drawn nearest to. */
   const nearestTo = (visual, fighters) => {
     const { box } = visualCards.rec.record((context) => visual.draw(context, battle.frame, visual.age)),
@@ -1987,6 +2015,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
+            forceSinglePass: true,
             fog: false,
             opacity: 0.5,
           }),
