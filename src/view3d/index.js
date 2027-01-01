@@ -1712,6 +1712,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         owner = inFront.length > 1 ? nearestTo(visual, inFront) : inFront[0];
       owner && (cardDrawnVisuals.add(visual), (cardVisuals.get(owner) || cardVisuals.set(owner, []).get(owner)).push(visual));
     }
+    const ink = impactNow()?.ink;
     for (const fighter of battle.fighters) {
       if (!fighter) continue;
       present.add(fighter);
@@ -1745,7 +1746,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         }
         (card || fighterCards.set(fighter, (card = makeCard(cardWidth, cardHeight, Math.max(16, Math.ceil((fighter.bodyH || 30) * 0.6))))),
           (card.mesh.visible = true));
-        const visuals = cardVisuals.get(fighter);
+        const visuals = !ink && cardVisuals.get(fighter);
         card.draw(fighter.x, fighter.y, (context) => {
           if (visuals)
             for (const visual of visuals) {
@@ -1755,7 +1756,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
               } catch {}
               context.restore();
             }
-          bridge.card(context, fighter);
+          bridge.card(context, fighter, ink);
         });
       } else card && (card.mesh.visible = false);
     }
@@ -2299,30 +2300,36 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       color: 855058,
       fog: false,
     }),
-    /** The impact showing this frame, with dark (an odd frame of it: a dark background), or null. */
+    /** The impact showing this frame, with dark (an odd frame of it: a dark background) and ink (the fighters' red, green, blue), or null. */
     impactNow = () => {
       const impact = battle.impact;
-      return impact && battle.frame >= impact.f && battle.frame - impact.f < 4 && opts.impact !== false
-        ? {
-            ...impact,
-            dark: (battle.frame - impact.f) % 2 === 1,
-          }
-        : null;
+      if (!impact || battle.frame < impact.f || battle.frame - impact.f >= 4 || opts.impact === false) return null;
+      const dark = (battle.frame - impact.f) % 2 === 1;
+      return { ...impact, dark, ink: dark ? [246, 241, 230] : [13, 12, 18] };
     };
-  /** Draws the scene as an impact frame: only the Mons' models, in one flat colour, over the other colour; then puts it all back. */
+  /**
+   * Draws the scene as an impact frame: only the fighters, in one flat colour, over the other colour; then puts it all back. The models get
+   * that colour here, the cards were drawn in it (updateScene).
+   */
   function renderImpactFrame(impact) {
-    const visibility = new Map(),
-      background = scene.background,
-      fog = scene.fog,
-      fighterRoots = new Set([...mons.values()].map((mon) => mon.root));
-    for (const child of scene.children) (visibility.set(child, child.visible), fighterRoots.has(child) || (child.visible = false));
-    ((scene.background = impact.dark ? IMPACT_DARK : IMPACT_LIGHT),
-      (scene.fog = null),
-      impactMaterial.color.copy(impact.dark ? IMPACT_LIGHT : IMPACT_DARK),
-      (scene.overrideMaterial = impactMaterial));
+    const visibility = new Map(scene.children.map((child) => [child, child.visible])),
+      { background, fog } = scene,
+      showOnly = (shown) => {
+        for (const [child, visible] of visibility) child.visible = visible && shown.includes(child);
+      };
+    scene.fog = null;
     try {
+      showOnly([...mons.values()].map((mon) => mon.root));
+      scene.background = impact.dark ? IMPACT_DARK : IMPACT_LIGHT;
+      impactMaterial.color.copy(impact.dark ? IMPACT_LIGHT : IMPACT_DARK);
+      scene.overrideMaterial = impactMaterial;
+      renderer.render(scene, camera);
+      showOnly([...fighterCards.values()].map((card) => card.mesh));
+      scene.background = scene.overrideMaterial = null;
+      renderer.autoClear = false;
       renderer.render(scene, camera);
     } finally {
+      renderer.autoClear = true;
       ((scene.overrideMaterial = null), (scene.background = background), (scene.fog = fog));
       for (const [child, visible] of visibility) child.visible = visible;
     }

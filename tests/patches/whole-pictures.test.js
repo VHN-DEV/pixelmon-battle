@@ -7,10 +7,11 @@ const { launchChrome } = require('../browser/chrome');
 const { startTestServer } = require('../browser/test-server');
 const { setUpDuels } = require('../browser/duels');
 
-/** Moves that failed, and who used them: Wailord's Surf by a small Pokémon, Smack Down by a giant. */
+/** Moves that failed, and who used them: Wailord's Surf by a small Pokémon, Smack Down and Sludge Bomb by a giant. */
 const FAILED = [
   ['mew', 'wailord:Surf', 12],
   ['wailord', 'rkMoves1127:Smack Down', 40],
+  ['wailord', 'accelgorJJ:Sludge Bomb', 60],
 ];
 /** Most calls of a kind in one picture: the screen drawn on itself was up to 91 and 55 times, a wave 18,700 rectangles. */
 const LIGHT = [

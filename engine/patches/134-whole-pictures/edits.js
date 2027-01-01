@@ -9,4 +9,15 @@ module.exports = [
     find: 'h.ellipse(r.x,r.y+1,o*(1-r.h/160),o*.4*(1-r.h/160),0,0,oc)',
     replace: 'h.ellipse(r.x,r.y+1,o*Math.max(0,1-r.h/160),o*.4*Math.max(0,1-r.h/160),0,0,oc)',
   },
+  // Sludge Bomb of Accelgor and Beedrill, used by a giant: the same with the ball's shadow, nothing from 67 px on
+  {
+    find: 'p.ellipse(x.gx,x.gy,x.r*(.6+.4*(1-x.z/40)),x.r*.3,0,0,q)',
+    replace: 'p.ellipse(x.gx,x.gy,x.r*Math.max(0,.6+.4*(1-x.z/40)),x.r*.3,0,0,q)',
+  },
+  // makeBridge3D, a fighter's card in the 2.5D view: in one flat colour (its third argument) for the picture of a heavy blow, as drawImpact has it in 2D
+  {
+    find: 'card(r,i){o(r,()=>i.draw(r,s.scratch))}',
+    replace:
+      'card(r,i,h){o(r,()=>{if(!h)return i.draw(r,s.scratch);let f=io(i);rv1(r,s.scratch,f.a,f.i,i.dir,i.x,i.y,i.z,i.sx*i.scale,i.sy*i.scale,i.tilt,h,1,1)})}',
+  },
 ];
