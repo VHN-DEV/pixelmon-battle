@@ -78,6 +78,21 @@ function readCards() {
   ]);
   return { sides, crowded };
 }
+/** Waits until the cards leave; whether the battle's picture is there in that very frame, not a black screen. */
+function seeCardsLeave() {
+  return new Promise((done) => {
+    const look = () => {
+      const pixel = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+      pixel.drawImage(document.querySelector('#c'), 0, 0, 1, 1);
+      done([...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3)].some((light) => light > 0));
+    };
+    new MutationObserver((changes, watch) => {
+      if (document.querySelector('#reveal')) return;
+      watch.disconnect();
+      requestAnimationFrame(look);
+    }).observe(document.body, { childList: true });
+  });
+}
 
 test('both sides have as many places as the larger team, with room on every screen', { timeout: 240_000 }, async () => {
   const server = await startTestServer();
@@ -100,4 +115,16 @@ test('both sides have as many places as the larger team, with room on every scre
     await chrome.close();
     server.stop();
   }
+});
+
+test('the battle is there as soon as the cards leave', { timeout: 120_000 }, async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const chrome = await launchChrome();
+  t.after(() => chrome.close());
+  const page = await chrome.newPage();
+  await page.goto(server.url);
+  await page.evaluate(`(${deal})(1, 1)`);
+  assert.ok(await page.evaluate(`(${seeCardsLeave})()`));
+  assert.deepStrictEqual(page.pageErrors, []);
 });

@@ -1447,6 +1447,7 @@ async function startBattle() {
   setManual(false);
   buildBench(g);
   await makeRender(g);
+  requestAnimationFrame(() => { g.render(); drawControls(g); });   // (the first picture, still behind the cards: it can take a second, the screen black meanwhile)
   (await turned).remove();
   g.audio.startMusic();
   const ticksOf = battleClock(), isPaintingSlow = paintingWatch();
