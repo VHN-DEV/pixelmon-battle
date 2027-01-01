@@ -2,7 +2,7 @@
 // public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
 // Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (docs/ghi-cong.md credits both).
 // One that nobody has drawn moving gets Showdown's still picture in that style, <dex>.png; a look nobody has drawn at all (most skins) gets no
-// file: its card keeps the idle picture. The run lists those. The Gigantamax forms a card offers
+// file: its card keeps the idle picture. The run lists those; skin-cards.js recolours some out of their Pokémon's picture. The Gigantamax forms a card offers
 // are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
 //
 // Run from the repository root: node tools/sprites/card-art.js      (fetches only the files not there yet)
