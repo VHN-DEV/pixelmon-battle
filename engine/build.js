@@ -50,13 +50,17 @@ function buildEngine(patches = loadPatches()) {
   return `${preludes.join('\n')}\n${code}`;
 }
 
-/** Newest modification time of the files the engine is built from, for callers that keep a built copy. */
-function engineInputsChangedAt() {
+/** Tells the state of the files the engine is built from (their sizes and times of change), for callers that keep a built copy. */
+function engineInputs() {
   const walk = (dir) =>
     fs
       .readdirSync(dir, { withFileTypes: true })
       .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-  return Math.max(...[ORIGINAL, __filename, ...walk(PATCHES_DIR)].map((file) => fs.statSync(file).mtimeMs));
+  const states = [ORIGINAL, __filename, ...walk(PATCHES_DIR)].map((file) => {
+    const { size, mtimeMs } = fs.statSync(file);
+    return `${file} ${size} ${mtimeMs}`;
+  });
+  return createHash('sha256').update(states.join('\n')).digest('hex');
 }
 
-module.exports = { buildEngine, loadPatches, engineInputsChangedAt };
+module.exports = { buildEngine, loadPatches, engineInputs };

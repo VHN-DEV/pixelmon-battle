@@ -174,7 +174,8 @@ async function launchChrome({ width = 1280, height = 800 } = {}) {
 
   return {
     async newPage() {
-      const { targetId } = await connection.send('Target.createTarget', { url: 'about:blank' });
+      // (a window of its own: of the tabs of one window Chrome draws only the one in front, the others stand still)
+      const { targetId } = await connection.send('Target.createTarget', { url: 'about:blank', newWindow: true });
       const { sessionId } = await connection.send('Target.attachToTarget', { targetId, flatten: true });
       const page = new BrowserPage(connection, targetId, sessionId);
       await Promise.all([page.send('Page.enable'), page.send('Runtime.enable')]);
