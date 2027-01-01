@@ -2285,7 +2285,7 @@ function awardCard(g, x, title) {
   card.style.setProperty('--tc', TC[p.types[0]]);
   pills.append(el('span', '', `${num(x.dealt)} sát thương`), el('span', '', `${x.kos} hạ gục`));
   const t = g.teams[x.ti];
-  card.append(el('div', 'tag', `★ ${title} ★`), bodyArt(x.k, 128, !!t.shiny?.[t.mons.indexOf(x.k)]), el('div', 'nm', p.name), el('div', 'who', t.name), pills);
+  card.append(el('div', 'tag', `★ ${title} ★`), cardArt(x.k, !!t.shiny?.[t.mons.indexOf(x.k)]), el('div', 'nm', p.name), el('div', 'who', t.name), pills);
   return card;
 }
 function showResult(won) {

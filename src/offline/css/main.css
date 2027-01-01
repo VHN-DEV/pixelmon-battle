@@ -490,7 +490,7 @@ html #mapIntro button.mapcard:focus-visible { box-shadow: inset 0 0 0 3px var(--
 #stats .mvp.svp { border-color: #d4dcf2; box-shadow: 0 0 22px rgba(205,218,255,.35), inset 0 0 18px rgba(255,255,255,.12); }
 #stats .mvp .tag { font: 16px/1 Pixel, monospace; color: #ffd23a; text-shadow: 2px 0 #3a2200, -2px 0 #3a2200, 0 2px #3a2200, 0 -2px #3a2200, 0 4px 0 #241500; }
 #stats .mvp.svp .tag { color: #eef2ff; text-shadow: 2px 0 #222a44, -2px 0 #222a44, 0 2px #222a44, 0 -2px #222a44, 0 4px 0 #151a2c; }
-#stats .mvp canvas { width: min(62%, 150px); aspect-ratio: 1; image-rendering: pixelated; filter: drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+#stats .mvp > :is(canvas, img) { width: min(62%, 150px); aspect-ratio: 1; object-fit: contain; object-position: bottom; image-rendering: pixelated; filter: drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
 #stats .mvp .nm { font: 12px/1.2 Pixel, monospace; color: #fff; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 2px 0 #000; }
 #stats .mvp .who { font: 700 12px/1 system-ui, 'Segoe UI', Roboto, sans-serif; opacity: .85; }
 #stats .mvp .pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
