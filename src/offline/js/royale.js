@@ -123,11 +123,12 @@ const SCALE = Q.get('scale') ? +Q.get('scale') : drawScale, render = makeView($(
 // The canvas takes the screen's shape, as the other battles' (main.js fitCanvas); your Pokémon stays in the middle. A phone upright shows more
 // around it, or its sides would be too near to see a foe coming
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)'), UPRIGHT_ZOOM = .75;
+let isEmpty = true;   // (another size empties the canvas)
 function fitCanvas() {
   const { clientWidth: width, clientHeight: height } = $('stage'), landscape = !PHONE_UPRIGHT.matches, W = landscape ? 1920 : 1080, H = Math.round(W * height / width);
   b.rkL = { ...b.rkL, landscape, W, H };   // (another object: the engine copies a battle's layout when it is not the one it knows)
   const canvas = $('c'), size = { width: Math.round(W * SCALE), height: Math.round(H * SCALE) };
-  if (canvas.width !== size.width || canvas.height !== size.height) Object.assign(canvas, size);
+  if (canvas.width !== size.width || canvas.height !== size.height) { Object.assign(canvas, size); isEmpty = true; }
   placeControls($('battle'), { width, height, canvasW: W });
 }
 const follow = b.updateCamera;
@@ -334,6 +335,7 @@ $('again').onclick = () => location.reload();
 // the clock: 60 frames a second, whatever the screen's refresh rate (catching up at most 4 frames at a time)
 let last = performance.now(), acc = 0, behindDraw = false;
 const MAX_BEHIND = 250;   // ms of game time a slow phone may owe before the rest is let go
+const SLACK = .5;   // ms: this near a step is one (pace.js tells why)
 function frame(now) {
   acc += Math.min(100, now - last); last = now;
   let n = 0;
@@ -347,11 +349,13 @@ function frame(now) {
     // (a phone that falls behind: more steps in this frame - up to 20, within ~30 ms - rather than the match slowing down; the
     // picture is drawn every other frame while it catches up. Only a backlog past MAX_BEHIND is dropped: then it slows down.)
     const dt = 1000 / 60 / SPEED, until = performance.now() + 30;
-    while (acc >= dt && !R.over && (n < 4 * SPEED || (n < 20 * SPEED && performance.now() < until))) { if (solo && queued.length) for (const i of queued) solo.log.push({ at: b.frame, ...i }); stepRanked(b, queued); beginOurMega(); queued = []; acc -= dt; n++; }
+    while (acc >= dt - SLACK && !R.over && (n < 4 * SPEED || (n < 20 * SPEED && performance.now() < until))) { if (solo && queued.length) for (const i of queued) solo.log.push({ at: b.frame, ...i }); stepRanked(b, queued); beginOurMega(); queued = []; acc -= dt; n++; }
     if (acc > MAX_BEHIND) acc = MAX_BEHIND;
+    if (Math.abs(acc) < SLACK) acc = 0;
     behindDraw = acc >= 2 * dt && !behindDraw;   // (behind: skip every other drawing)
   }
-  if (behindDraw) { /* (catching up: this frame's drawing skipped) */ } else if (!net || net.upTo - b.frame < 600) render();
+  // (catching up: this frame's drawing skipped; nor is there any when nothing has moved, on a screen quicker than the battle)
+  if (!behindDraw && (n || isEmpty) && (!net || net.upTo - b.frame < 600)) { render(); isEmpty = false; }
   if (b.frame % 6 === 0 || n) hud();
   requestAnimationFrame(frame);
 }

@@ -1148,6 +1148,14 @@ class Vfx {
       (renderer.autoClear = autoClear),
       renderer.setClearColor(clearColor, clearAlpha));
   }
+  /** Compiles the glow layer's shaders as glow() needs them: for its own target, and without the lights, which are not on that layer. */
+  compileGlow(scene, camera) {
+    if (!this.glowOn) return;
+    const { mask } = camera.layers;
+    (camera.layers.set(1), this.renderer.setRenderTarget(this.rt[0]));
+    for (const object of scene.children) object.layers.isEnabled(1) && this.renderer.compile(object, camera, scene);
+    (this.renderer.setRenderTarget(null), (camera.layers.mask = mask));
+  }
   /** The number of queued effects. */
   count() {
     return this.batches.reduce((sum, batch) => sum + batch.n, 0) + this.ribbons.map.size + this.ribbonsSolid.map.size;

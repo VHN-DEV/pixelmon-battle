@@ -11,13 +11,14 @@ const pickRandom = (list, count) => {
 };
 /**
  * Starts the backdrop on a canvas. engine: the PB Ranked engine's module (battles, assets, roster, arenas). isActive(): whether to
- * play now. pickScene(): an optional { arena, team } to show instead of a random battle. Returns { stop() }.
+ * play now. pickScene(): an optional { arena, team } to show instead of a random battle. Returns { stop(), forget() }.
  */
 function startBackdrop(canvas, engine, { active: isActive, trainers, scene: pickScene = () => null }) {
   const connection = navigator.connection;
   if (connection?.saveData || /(^|-)2g|3g/.test(connection?.effectiveType || ''))
     return {
       stop() {},
+      forget() {},
     };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches,
     monPool = pickRandom(engine.ROSTER, 2);
@@ -153,6 +154,11 @@ function startBackdrop(canvas, engine, { active: isActive, trainers, scene: pick
     {
       stop: () => {
         ((isOff = true), canvas.classList.remove('on'));
+      },
+      /** Lets go of the battle shown, its sheets too; the next one begins when it is to play again. */
+      forget: () => {
+        battle = draw = null;
+        if (!reducedMotion) canvas.classList.remove('on');
       },
     }
   );

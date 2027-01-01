@@ -909,4 +909,16 @@ module.exports = [
     prelude: [fileOf('128-ivy-cudgel', 'prelude.js')],
     edits: require('./128-ivy-cudgel/edits'),
   },
+  {
+    name: '129-sharp-views',
+    summary: "A battle's picture may have any number of pixels: the canvas is given the screen's own, so nothing is stretched and every pixel is sharp, on a phone with many as on a small window. What takes a piece of the screen and puts it back (Trick Room, Light of Ruin, the scenes of Dialga and Palkia) takes the right one at every size.",
+    prelude: [fileOf('129-sharp-views', 'prelude.js')],
+    edits: require('./129-sharp-views/edits'),
+  },
+  {
+    name: '130-let-sheets-go',
+    summary: 'The sheets of Pokémon that no battle needs any more are let go of when the page sets up the next one: they stayed for good, more with every battle.',
+    prelude: [fileOf('130-let-sheets-go', 'prelude.js')],
+    edits: require('./130-let-sheets-go/edits'),
+  },
 ];

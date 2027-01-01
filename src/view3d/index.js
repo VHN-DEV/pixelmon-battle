@@ -35,31 +35,53 @@ const supported = () => {
     }
     return webglAvailable;
   },
-  /** A texture of a canvas: sRGB, premultiplied alpha, no mipmaps; nearest filtering up close when isPixelated. */
-  makeCanvasTexture = (canvas, isPixelated) => {
+  /**
+   * A texture of a canvas: premultiplied alpha, and mipmaps when isPixelArt (for sharpPixels). It keeps the canvas's sRGB values, for a
+   * material with DECODE_SRGB: the copy of a canvas into an sRGB texture goes through the processor on Windows (80 ms for the floor
+   * effects, each frame).
+   */
+  makeCanvasTexture = (canvas, isPixelArt = false) => {
     const texture = new THREE.CanvasTexture(canvas);
     return (
-      (texture.colorSpace = THREE.SRGBColorSpace),
       (texture.premultiplyAlpha = true),
-      (texture.generateMipmaps = false),
-      (texture.minFilter = THREE.LinearFilter),
-      (texture.magFilter = isPixelated ? THREE.NearestFilter : THREE.LinearFilter),
+      (texture.generateMipmaps = isPixelArt),
+      (texture.minFilter = isPixelArt ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter),
       texture
     );
   },
-  /** An unlit, transparent material for a premultiplied texture (blend One, OneMinusSrcAlpha), no depth writes; overrides go last. */
+  /**
+   * For onBeforeCompile of a material with DECODE_SRGB: its map's pixels keep sharp edges however large they are shown, each edge one
+   * pixel of the screen wide, and run together where they are smaller than those, instead of flickering.
+   */
+  sharpPixels = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `vec2 mapSize = vec2(textureSize(map, 0)), texel = vMapUv * mapSize, dx = dFdx(texel), dy = dFdy(texel), edge = floor(texel + 0.5);
+      texel = edge + clamp((texel - edge) / max(vec2(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), 1e-4), -0.5, 0.5);
+      diffuseColor *= sRGBTransferEOTF(textureGrad(map, texel / mapSize, dx * 0.5 / mapSize, dy * 0.5 / mapSize));`, // (half: the next smaller mipmap only past two pixels in one)
+    );
+  },
+  /** three.js's own switch for a texture whose sRGB values the shader turns linear (it has it for videos). */
+  DECODE_SRGB = { defines: { DECODE_VIDEO_TEXTURE: '' } },
+  /**
+   * An unlit, transparent material for a premultiplied texture of makeCanvasTexture (blend One, OneMinusSrcAlpha), no depth writes;
+   * overrides go last.
+   */
   makePremultipliedMaterial = (texture, overrides = {}) =>
-    new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      toneMapped: false,
-      fog: false, // (its colour would be added where the picture is clear: a white floor)
-      ...overrides,
-    }),
+    Object.assign(
+      new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        toneMapped: false,
+        fog: false, // (its colour would be added where the picture is clear: a white floor)
+        ...overrides,
+      }),
+      DECODE_SRGB,
+    ),
   /** A canvas of width × height, rounded and at least 2 × 2. */
   makeCanvas = (width, height) => {
     const canvas = document.createElement('canvas');
@@ -67,15 +89,16 @@ const supported = () => {
   };
 /**
  * Builds the 3D view of a battle under its 2D canvas.
- * @param hudCanvas the battle's 2D canvas: resized to the layout (times scale), marked over3d and drawn with the HUD each frame; the
+ * @param hudCanvas the battle's 2D canvas: resized to the picture's size, marked over3d and drawn with the HUD each frame; the
  *   WebGL canvas (class c3d) is inserted just before it in the page
  * @param battleArg the 2D battle (fighters, teams, frame, tick, the W × H floor, visuals, rkHits, cam…)
  * @param engine the engine module: makeBridge3D, and FALINKS_TROOPS and troopPos for Falinks' troopers
  * @param opts the 2D view's options (the bridge reads viewer, plates, bannerText, winner and trainerHead, which this view sets) and:
  *   cardsOnly (no models, every fighter a card); toon, shiny3d, skin3d, trainerLook ('sprite' or 'blocks') and motion (the looks, each
  *   from the URL when unset: notoon, noshiny3d, skin3d, trainerblocks, nomotion); scale (below 1: the lite view, smaller and with fewer
- *   effects); camera ('broadcast', else 'chase'); viewer() (the side the chase camera follows; 0 when unset or below 0); floorPixels (true:
- *   a pixelated floor without the surface shader); floorSurf (the floor surface, else by theme); glow and thru (for Vfx; thru false
+ *   effects); across (the picture's width in pixels, the layout's times scale when unset); camera ('broadcast', else 'chase'); viewer()
+ *   (the side the chase camera follows; 0 when unset or below 0); floorPixels (the floor's pixels sharp, as in 2D, without the surface
+ *   shader: with cardsOnly unless false); floorSurf (the floor surface, else by theme); glow and thru (for Vfx; thru false
  *   also hides the models' see-through copies); moves3d (false: no 3D moves; 'blocks': the old table); trainers3d (false: trainers as
  *   cards); hitboxes (debug rings); and false to turn off veil (effects thinning over fighters), cut (seeing fighters through walls),
  *   spread, camFade, reveal (the Mega close-up), impact (impact frames), hud and warm (the warm-up). Debug and tuning: camOld (the
@@ -101,19 +124,22 @@ async function make3DView(hudCanvas, battleArg, engine, opts = {}) {
     { PAD: floorPad, L: layout } = bridge;
   await loadManifest();
   const isLite = (opts.scale || 1) < 1,
-    scale = isLite ? opts.scale : 1;
+    scale = opts.across ? opts.across / layout.W : isLite ? opts.scale : 1,
+    hasPixelFloor = opts.floorPixels ?? !!opts.cardsOnly;
   ((hudCanvas.width = Math.round(layout.W * scale)), (hudCanvas.height = Math.round(layout.H * scale)));
-  // The HUD code draws in layout pixels. Below scale 1 the context's own setTransform and resetTransform are replaced by ones that
-  // scale every transform; the delete first drops those left by an earlier view on the same canvas.
-  const hudContext = hudCanvas.getContext('2d');
-  (delete hudContext.setTransform, delete hudContext.resetTransform);
-  const setHudTransform = CanvasRenderingContext2D.prototype.setTransform.bind(hudContext);
-  scale < 1 &&
-    ((hudContext.setTransform = (matrixOrScaleX, skewY, skewX, scaleY, translateX, translateY) =>
+  // The HUD code draws in layout pixels: the context's own setTransform and resetTransform are replaced by ones that scale every
+  // transform (pbFineness tells the engine how much: its patch 129).
+  const hudContext = hudCanvas.getContext('2d'),
+    setHudTransform = CanvasRenderingContext2D.prototype.setTransform.bind(hudContext),
+    scaledTransform = (matrixOrScaleX, skewY, skewX, scaleY, translateX, translateY) =>
       typeof matrixOrScaleX == 'object'
         ? setHudTransform(matrixOrScaleX)
-        : setHudTransform(matrixOrScaleX * scale, skewY * scale, skewX * scale, scaleY * scale, translateX * scale, translateY * scale)),
-    (hudContext.resetTransform = () => setHudTransform(scale, 0, 0, scale, 0, 0)));
+        : setHudTransform(matrixOrScaleX * scale, skewY * scale, skewX * scale, scaleY * scale, translateX * scale, translateY * scale);
+  Object.assign(hudContext, {
+    pbFineness: scale,
+    setTransform: scaledTransform,
+    resetTransform: () => setHudTransform(scale, 0, 0, scale, 0, 0),
+  });
   // The WebGL canvas goes just before the 2D one; style.css stretches it over the stage (c3d) and keeps the 2D one on top (over3d).
   const glCanvas = document.createElement('canvas');
   ((glCanvas.className = 'c3d'),
@@ -140,7 +166,7 @@ async function make3DView(hudCanvas, battleArg, engine, opts = {}) {
   // The floor: the 2D ground (with floorPad around it) painted on groundCanvas, shown on a flat mesh.
   const groundCanvas = makeCanvas(floorWidth + floorPad * 2, floorDepth + floorPad * 2),
     groundContext = groundCanvas.getContext('2d'),
-    groundTexture = makeCanvasTexture(groundCanvas, opts.floorPixels === true),
+    groundTexture = makeCanvasTexture(groundCanvas, hasPixelFloor),
     /** Adds a flat width × depth plane at height, centred on the origin (callers move it), and returns its mesh. */
     addFlatPlane = (width, depth, material, height, renderOrder) => {
       const geometry = new THREE.PlaneGeometry(width, depth);
@@ -148,17 +174,21 @@ async function make3DView(hudCanvas, battleArg, engine, opts = {}) {
       const mesh = new THREE.Mesh(geometry, material);
       return ((mesh.position.y = height), (mesh.renderOrder = renderOrder), scene.add(mesh), mesh);
     },
-    floorMaterial = new THREE.MeshBasicMaterial({
-      map: groundTexture,
-      toneMapped: false,
-    }),
+    floorMaterial = Object.assign(
+      new THREE.MeshBasicMaterial({
+        map: groundTexture,
+        toneMapped: false,
+      }),
+      DECODE_SRGB,
+    ),
     // The surface kind for the floor shader (uSurf): 0 plain, 1 ice, 2 stone, 3 grass, 4 polished. Set once in updateFloor.
     floorSurface = {
       value: 0,
     };
   // The surface shader: fine and broad value noise darkens and lightens the floor texture in world space; ice adds streaks and a
   // shine at grazing angles, stone seams and pits, grass blades and tufts, polished floors a grazing shine.
-  opts.floorPixels !== true &&
+  if (hasPixelFloor) ((floorMaterial.onBeforeCompile = sharpPixels), (groundTexture.anisotropy = 8));
+  else
     ((floorMaterial.onBeforeCompile = (shader) => {
       ((shader.uniforms.uSurf = floorSurface),
         (shader.vertexShader =
@@ -200,7 +230,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         }`,
           )));
     }),
-    (floorMaterial.customProgramCacheKey = () => 'floorSurf'));
+      (floorMaterial.customProgramCacheKey = () => 'floorSurf'));
   // The floor surface by arena theme (see floorSurface); other themes are plain.
   const FLOOR_SURFACE_BY_THEME = {
       mtsilver: 1,
@@ -393,7 +423,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     }
   }
   /**
-   * Repaints the floor texture from the 2D ground (bridge.floor, softened and without the crowd; through the arena's floorWrap when
+   * Repaints the floor texture from the 2D ground (bridge.floor, without the crowd; through the arena's floorWrap when
    * it has one) at most every 6 battle frames, then its patches. The first time it also sets up the floor: the surface kind, then
    * the 3D arena of the theme, if there is one and it builds; else the ground plane, sky and fog take the floor's edge colours and an
    * Asterra battle gets its backdrop.
@@ -403,7 +433,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     ((floorDrawnFrame = battle.frame), groundContext.setTransform(1, 0, 0, 1, floorPad, floorPad));
     const drawFloor = () =>
       bridge.floor(groundContext, {
-        soft: true,
+        soft: !hasPixelFloor,
         noCrowd: true,
       });
     if (
@@ -413,8 +443,12 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       !isFloorSetUp)
     ) {
       ((isFloorSetUp = true), groundContext.setTransform(1, 0, 0, 1, 0, 0));
-      const asterraKey = battle.cerulean?.rkAsterra || null,
+      // Its colours are read from a copy: a canvas that is read back leaves the graphics card for good, and the texture's upload then
+      // takes 50 ms each time.
+      const groundCopy = makeCanvas(groundCanvas.width, groundCanvas.height).getContext('2d', { willReadFrequently: true }),
+        asterraKey = battle.cerulean?.rkAsterra || null,
         buildArena = asterraKey ? null : ARENAS3D[battle.theme];
+      groundCopy.drawImage(groundCanvas, 0, 0);
       if (((floorSurface.value = opts.floorSurf ?? FLOOR_SURFACE_BY_THEME[battle.theme] ?? 0), buildArena))
         try {
           // The arena gets the average colour of a ring 12 px outside the floor (2 × 2 pixels every 18 px) and a seed made from the
@@ -424,7 +458,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
             blue = 0,
             samples = 0;
           const sample = (x, y) => {
-            const pixel = groundContext.getImageData(Math.round(x + floorPad), Math.round(y + floorPad), 2, 2).data;
+            const pixel = groundCopy.getImageData(Math.round(x + floorPad), Math.round(y + floorPad), 2, 2).data;
             ((red += pixel[0]), (green += pixel[1]), (blue += pixel[2]), samples++);
           };
           for (let x = -12; x <= floorWidth + 12; x += 18) (sample(x, -12), sample(x, floorDepth + 12));
@@ -479,7 +513,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
           [groundCanvas.width >> 1, 4],
           [groundCanvas.width >> 1, groundCanvas.height - 5],
         ]) {
-          const pixel = groundContext.getImageData(x, y, 1, 1).data;
+          const pixel = groundCopy.getImageData(x, y, 1, 1).data;
           ((red += pixel[0]), (green += pixel[1]), (blue += pixel[2]), samples++);
         }
         (groundPlane.material.color.setRGB(red / samples / 255, green / samples / 255, blue / samples / 255, THREE.SRGBColorSpace),
@@ -496,6 +530,12 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
     floorFxCanvas = makeCanvas((floorWidth + FLOOR_FX_MARGIN * 2) * floorFxScale, (floorDepth + FLOOR_FX_MARGIN * 2) * floorFxScale),
     floorFxContext = floorFxCanvas.getContext('2d'),
     floorFxTexture = makeCanvasTexture(floorFxCanvas);
+  // Whether something was painted on it in this frame, and in the one before: most of the time there is nothing, and its clearing and
+  // upload (28 MB) are spared.
+  let isFloorFxPainted = false,
+    hadFloorFx = false;
+  for (const name of ['fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'putImageData'])
+    floorFxContext[name] = (...args) => ((isFloorFxPainted = true), CanvasRenderingContext2D.prototype[name].apply(floorFxContext, args));
   addFlatPlane(
     floorWidth + FLOOR_FX_MARGIN * 2,
     floorDepth + FLOOR_FX_MARGIN * 2,
@@ -505,13 +545,15 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   ).position.set(floorWidth / 2, 0.2, floorDepth / 2);
   /** Repaints the floor effects layer, leaving out the ground visuals a 3D move replaces (moves3d.skipGround). */
   function drawFloorFx() {
-    (floorFxContext.setTransform(1, 0, 0, 1, 0, 0),
-      floorFxContext.clearRect(0, 0, floorFxCanvas.width, floorFxCanvas.height),
+    if (isFloorFxPainted)
+      (floorFxContext.setTransform(1, 0, 0, 1, 0, 0), floorFxContext.clearRect(0, 0, floorFxCanvas.width, floorFxCanvas.height));
+    ((hadFloorFx = isFloorFxPainted),
+      (isFloorFxPainted = false),
       floorFxContext.setTransform(floorFxScale, 0, 0, floorFxScale, FLOOR_FX_MARGIN * floorFxScale, FLOOR_FX_MARGIN * floorFxScale),
       bridge.floorFx(floorFxContext, {
         skip: moves3d.skipGround,
-      }),
-      (floorFxTexture.needsUpdate = true));
+      }));
+    if (isFloorFxPainted || hadFloorFx) floorFxTexture.needsUpdate = true;
   }
   // The ground line: the fighters' feet ({x, y}, sorted by x, set each frame in updateScene). In 2D, what is drawn above the fighters
   // (a smaller y) is in the air, so a board point north of the line is lifted by how far north it is, up to maxLift (90, or more
@@ -629,6 +671,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
       // What is drawn below the feet lies on the ground in front of them, as in 2D: at its depth, or the floor would hide it.
       mesh.material.onBeforeCompile = (shader) => {
+        sharpPixels(shader);
         shader.vertexShader = shader.vertexShader.replace(
           '#include <project_vertex>',
           `#include <project_vertex>
@@ -2331,7 +2374,20 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
                 });
             (warmScene.updateMatrixWorld(true), isDisposed || (await renderer.compileAsync(warmScene, camera, scene)));
           })
+          .then(warmEffects)
           .catch((error) => console.warn('[3d] warm-up:', error));
+  /**
+   * Sets the scene up (the floor, its arena and the fighters' cards: a frame that is not drawn) and compiles the shaders of all the
+   * effects. Each would otherwise stop the battle for up to half a second when its effect is first seen.
+   */
+  async function warmEffects() {
+    if (isDisposed) return;
+    const { noDraw } = view;
+    ((view.noDraw = true), view(), (view.noDraw = noDraw), renderer.compile(scene, camera), vfx.compileGlow(scene, camera));
+    const { programs } = renderer.info;
+    while (!programs.every((program) => program.isReady())) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (const program of programs) (program.getUniforms(), program.getAttributes()); // (asked for at the first use: a wait for the graphics card)
+  }
   // Set by dispose(): view() and the late async work (the backdrop, the warm-up's compile) then do nothing.
   let isDisposed = false;
   // Frame pacing: lastFrame and lastTime are the battle frame and clock at the last call; pendingMs the time not yet stepped.
@@ -2417,8 +2473,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         glCanvas.remove(),
         (stillCanvas = null),
         hudCanvas.classList.remove('over3d'),
-        delete hudContext.setTransform,
-        delete hudContext.resetTransform,
+        hudContext.setTransform === scaledTransform && (delete hudContext.setTransform, delete hudContext.resetTransform), // (not those of a later view)
         scene.traverse((object) => {
           object.geometry?.dispose?.();
           const materials = object.material;

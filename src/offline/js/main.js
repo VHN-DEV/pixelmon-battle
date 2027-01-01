@@ -26,6 +26,7 @@ import { FLOWER_GIFT_DESC, installFlowerGift } from '/offline/js/flower-gift.js'
 import { FORM_MOVES_TEXT, changesMovesWithForm, formMoves, withFormTypedMoves, withNihilLight } from '/offline/js/form-moves.js';
 import { DISTORTION_WORLD, DISTORTION_WORLD_ARENA, installDistortionWorld } from '/offline/js/distortion-world.js';
 import { withOriginMoves } from '/offline/js/origin-moves.js';
+import { battleClock, paintingWatch } from '/offline/js/pace.js';
 import { ballFor } from '/offline/js/ball-choice.js';
 import { dialgaScene, palkiaScene } from '/offline/js/form-scenes.js';
 import { arceusScene } from '/offline/js/scene-arceus.js';
@@ -1257,7 +1258,8 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => A.unlock
 
 usagePromise.then(u => { usage = u; drawRoster(); });
 // the live bot battle behind the menus, as on the site
-enginePromise.then(E => import('/shared/backdrop.js').then(({ startBackdrop }) => startBackdrop($('backdrop'), E, { active: () => !game && !['mapWheel', 'mapIntro', 'reveal'].some($), trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
+let backdrop = null;
+enginePromise.then(E => import('/shared/backdrop.js').then(({ startBackdrop }) => backdrop = startBackdrop($('backdrop'), E, { active: () => !game && !['mapWheel', 'mapIntro', 'reveal'].some($), trainers: TRAINERS.map(t => t.key) }))).catch(() => {});
 drawSettings();
 drawBuilder();
 // the bars' heights for main.css: the list's search sticks under the top bar; on a wide screen the two columns end above the bottom one
@@ -1271,6 +1273,7 @@ $('findBtn').onclick = () => startBattle().catch(e => { console.error(e); toast(
 let game = null, v3 = null;
 function showBuilder() {
   game?.audio?.stop(); game?.render?.dispose?.(); game = null; $('stats')?.remove(); $('pick')?.remove();
+  $('moves').replaceChildren(); $('bench').replaceChildren();   // (their buttons hold the battle left, with all its pictures)
   document.body.dataset.screen = 'builder';
   document.body.classList.remove('fullstage', 'manualon'); toggleMenu(false);
   $('battle').hidden = true; $('builder').hidden = false;
@@ -1351,6 +1354,8 @@ async function startBattle() {
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
   const { shown, turned } = revealTeams(teams);
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
+  backdrop?.forget();
+  E.letSheetsGo();   // (the pictures of the battles before this one: kept, a phone's memory is full after a few)
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
   b.pbUsesEnergy = true;   // (all of a Pokémon's moves are paid from one pool, ENERGY in the battle's header: engine patch 74-energy)
   b.pbNoItems = !set.items;   // (engine patch 52-no-items; the bots bring no other item)
@@ -1444,12 +1449,15 @@ async function startBattle() {
   await makeRender(g);
   (await turned).remove();
   g.audio.startMusic();
-  let last = performance.now(), acc = 0;
+  const ticksOf = battleClock(), isPaintingSlow = paintingWatch();
+  let last = performance.now();
   const loop = now => {
     if (game !== g) return;
-    acc += Math.min(250, now - last) * 60 / 1000; last = now;
-    if (g.pick) acc = 0;   // (the battle waits while you pick your next Pokémon)
-    for (; acc >= 1; acc--) {
+    requestAnimationFrame(loop);   // (asked for first: a picture that fails does not stop the battle)
+    const lasted = now - last, began = performance.now(), ticks = g.pick ? 0 : ticksOf(lasted);   // (the battle waits while you pick your next Pokémon)
+    last = now;
+    if (!ticks && !g.pick) return;   // (a screen quicker than the battle: nothing has moved since the last picture)
+    for (let n = 0; n < ticks; n++) {
       turnWithPhone(g);
       takeOverPartner(g);
       if (g.forms.size && !b.done) formTick(g);
@@ -1462,9 +1470,9 @@ async function startBattle() {
     g.render();
     drawControls(g);
     shakeOnHits(b.fighters[seatOf(g)]);
+    if (isPaintingSlow(lasted, performance.now() - began) && finest > 1) { finest = 1; fitCanvas(g); if (g.in3d) makeRender(g); }
     const out = fmt === 'ffa' && !b.done && b.royale?.out?.includes(0);   // (Free-for-all: your last fighter down, the others play on)
     if ((b.done && g.post > 150 || out) && $('result').hidden) showResult(b.done && won(g));
-    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }
@@ -1586,9 +1594,11 @@ const FFA_GROWTH_2D = .5;
 // a phone held upright: a battle started on one is fought on the arena's upright layout (you at the bottom, the foe at the top)
 const PHONE_UPRIGHT = matchMedia('(orientation: portrait) and (max-width: 700px)');
 // The 2D canvas takes the stage's shape, the whole screen's, so no empty band is left beside the battle; the camera frames the Pokémon
-// on any shape, clear of the controls (engine patch 26, pbCovered).
+// on any shape, clear of the controls (engine patch 26, pbCovered). It has the screen's own pixels, so that nothing is stretched and blurred
+// (engine patch 129); finest: at most so many for each px of the engine's layout (2560 across), 1 on a device too slow for that (pace.js)
+let finest = 4 / 3;
 function fitCanvas(g) {
-  const { clientWidth: width, clientHeight: height } = $('stage'), layout = g.b.rkL;
+  const { width, height } = $('stage').getBoundingClientRect(), layout = g.b.rkL;
   if (!width) return;
   if (g.fmt === 'ffa') layout.landscape = !PHONE_UPRIGHT.matches;   // (its arena is square, only the header turns)
   if (document.body.classList.contains('flatview')) {
@@ -1596,7 +1606,8 @@ function fitCanvas(g) {
     layout.H = Math.round(layout.W * height / width);
     g.E.inArena(g.b);   // (the engine keeps a copy of the battle's layout: LAYOUT)
     Object.assign(g.E.LAYOUT, { W: layout.W, H: layout.H, landscape: layout.landscape });
-    if ($('c').width !== layout.W || $('c').height !== layout.H) Object.assign($('c'), { width: layout.W, height: layout.H });
+    const canvas = $('c'), across = Math.round(Math.min(width * devicePixelRatio, layout.W * finest)), down = Math.round(across * height / width);
+    if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
   }
   g.b.pbCovered = placeControls($('battle'), { width, height, canvasW: layout.W });
 }
@@ -1648,7 +1659,8 @@ async function makeRender(g) {
   try {
     const V = await (v3 ||= import('/view3d/index.js'));
     if (!V.supported()) { toast(`Trình duyệt này không hỗ trợ ${VIEWS[view]}, dùng 2D.`); return; }
-    const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: view === 'chase' ? 'chase' : 'broadcast', cardsOnly: view === 'cards' });
+    const r3 = await V.make3DView($('c'), g.b, g.E, { ...opts, camera: view === 'chase' ? 'chase' : 'broadcast', cardsOnly: view === 'cards', across: $('c').width });
+    if (view === 'cards') await r3.ready();   // (its shaders compiled: each stops the picture when it is first used)
     if (game !== g || g.tok !== tok) return r3.dispose();
     g.render = r3;
     g.in3d = true;

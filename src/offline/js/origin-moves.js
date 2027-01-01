@@ -383,7 +383,7 @@ export function drawStilledWorld(ctx, clock, k) {
   const w = Math.ceil(ctx.canvas.width / SHADE_SCALE), h = Math.ceil(ctx.canvas.height / SHADE_SCALE), sheet = shadeSheet ||= document.createElement('canvas');
   if (sheet.width !== w || sheet.height !== h) Object.assign(sheet, { width: w, height: h });
   const shade = sheet.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(new DOMMatrix());   // in the canvas's own px (numbers would be the layout's: engine patch 129)
   ctx.imageSmoothingEnabled = true;
   for (const [op, rgb, a] of [['saturation', [128, 128, 128], k], ['source-over', [40, 70, 150], 0.22 * k]]) {
     const g = shade.createRadialGradient(x, y, r0, x, y, r1);

@@ -55,8 +55,11 @@ async function pbPrepareSheet(worker, folder, name, w, h) {
     worker.postMessage({ files, w, h }, [port2]);
   });
   if (!made) return null;
-  const { png, ...markers } = made;
-  return { sheet: cNa(await NJ(URL.createObjectURL(png))), ...markers };
+  const { png, ...markers } = made,
+    url = URL.createObjectURL(png),
+    sheet = cNa(await NJ(url));
+  URL.revokeObjectURL(url);
+  return { sheet, ...markers };
 }
 
 /**

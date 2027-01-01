@@ -236,7 +236,7 @@ class FieldMarks {
     inner.drawImage(mask, 0, 0);
     inner.restore();
     context.save();
-    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.setTransform(new DOMMatrix());   // in the canvas's own px (numbers would be the layout's: engine patch 129)
     context.drawImage(layer, x, y, w, h, x, y, w, h);
     context.restore();
   }
