@@ -8,8 +8,8 @@ const { startTestServer } = require('../browser/test-server');
 const { buildEngine, loadPatches } = require('../../engine/build');
 
 const QUICK_PATCHES = ['44-quick-sheets', '47-quick-arenas', '50-quick-crowd'];
-// one of the stadium's kind, one of the newer kind, and the two with an edit of their own
-const ARENAS = ['cerulean', 'snowbelle', 'silverconf', 'mastery54'];
+// one of the stadium's kind, one of the newer kind, and those with an edit of their own
+const ARENAS = ['cerulean', 'snowbelle', 'silverconf', 'mastery54', 'belltower', 'snowpyramid'];
 
 // Runs inside the page (sent as source text). Names what differs between the two engines, and how the sheets were prepared.
 async function compareInPage(arenas) {
@@ -107,8 +107,10 @@ async function compareInPage(arenas) {
     const made = [];
     for (const engine of [quick, plain]) {
       await Promise.all([engine.loadRankedAssets(['pikachu']), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
-      const battle = engine.createBattle(await engine.loadRankedAssets([]), 7, teams, arena),
-        found = layersOf(battle);
+      const battle = engine.createBattle(await engine.loadRankedAssets([]), 7, teams, arena);
+      // (one that paints itself in its first picture)
+      if (battle[arena]?.built === false) engine.makeView(document.createElement('canvas'), battle, { viewer: () => -1 })();
+      const found = layersOf(battle);
       if (battle.silverconf) {
         const { data, ...rest } = crowdOf(battle);
         found.set('the crowd', data);
