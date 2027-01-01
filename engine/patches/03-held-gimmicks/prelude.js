@@ -1,6 +1,7 @@
 // Engine patch 03-held-gimmicks: each Pokémon has its own Mega Stone, Orb or Gigantamax, used once.
 //
-// Of those that can Gigantamax only one a trainer does so, once a battle, as in the anime and the games.
+// Of those that can Gigantamax only one a trainer does so, once a battle, as in the anime and the games; your partner in Doubles, which
+// the computer commands, leaves that to you (pbLeavesBand).
 // A team brings gimmicks: [{ kind: 'mega', mon, form }] (team.gimmick, the engine's old single one, still works). In singles a
 // side's gimmick, megaDone and wantMega become those of the Pokémon it has out (pbSide); in battles of places (Doubles, Tag team) a
 // seat's gimmick is the one held by the Pokémon it has out (pbSeat). Kyogre and Groudon are not in roster.json, so not in the
@@ -102,11 +103,29 @@ function pbFormScore(battle, spec, foe) {
   return spec.rkGmax ? score * PB_GIANT_SHARE : score;
 }
 
-/** A bot's Pokémon is about to turn: into the one of its forms (pbGimmicks: form, others) that does best on `foe`. */
-function pbPickForm(battle, item, mon, foe) {
-  if (!item.others?.length || !foe) return;
+/**
+ * Battles of places: whether the one in this seat, your partner, leaves your Dynamax Band to another of your team that can still Gigantamax:
+ * which one does so is for you to choose.
+ * @param {{ bot: boolean, player: { bot: boolean, gimmick: object[] } }} seat  bot: the computer commands it; gimmick: its trainer's (pbOneBand)
+ * @param {object} mon  the fighter in it
+ */
+const pbLeavesBand = (seat, mon) =>
+  seat.bot &&
+  !seat.player.bot &&
+  seat.player.gimmick.some(
+    (item) => item.mon !== mon && !item.mon.fainted && !item.done && [item.form, ...(item.others || [])].includes('gmax'),
+  );
+
+/**
+ * The computer's Pokémon is about to turn: into the one of its forms (pbGimmicks: form, others) that does best on `foe`.
+ * @param {object} [seat]  its seat, in a battle of places
+ * @returns {boolean} whether there is one it may turn into
+ */
+function pbPickForm(battle, item, mon, foe, seat) {
+  const isBandLeft = !!seat && pbLeavesBand(seat, mon);
+  if (!item.others?.length || !foe) return !(isBandLeft && item.form === 'gmax');
   const { mega, megaAlt, gmaxForm } = item.pbPlain,
-    keys = { '': mega, alt: megaAlt, gmax: item.isBandGone ? undefined : gmaxForm },
+    keys = { '': mega, alt: megaAlt, gmax: item.isBandGone || isBandLeft ? undefined : gmaxForm },
     score = (form) => pbFormScore(battle, battle.speciesTable[keys[form]], foe),
     forms = [item.form || '', ...item.others].filter((form) => battle.speciesTable[keys[form]]);
   if (forms.length)
@@ -115,6 +134,7 @@ function pbPickForm(battle, item, mon, foe) {
       mon,
       forms.reduce((best, form) => (score(form) > score(best) ? form : best)),
     );
+  return forms.length > 0;
 }
 
 /**

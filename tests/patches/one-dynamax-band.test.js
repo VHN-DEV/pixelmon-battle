@@ -1,5 +1,6 @@
 // Engine patch 03-held-gimmicks: a trainer has one Dynamax Band, so only one of its team Gigantamaxes in a battle, whoever else could; Mega
-// Stones and Orbs are each their holder's own. Which of its forms a bot's Pokémon takes goes by the foe.
+// Stones and Orbs are each their holder's own. Which of its forms a bot's Pokémon takes goes by the foe. Your partner in Doubles leaves
+// the band to you.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -108,4 +109,26 @@ test("a bot's Pokémon turns into the form that does best on its foe, into its G
   assert.strictEqual(pick(foeOf('grass'), ['alt', 'gmax']), 'G');
   assert.strictEqual(pick(foeOf('grass'), ['alt', 'gmax'], true), 'Y', 'another has worn the band');
   assert.strictEqual(pick(foeOf('grass'), undefined), undefined, 'the only form it has stays as it is');
+});
+
+test('the partner the computer commands leaves the band to you, while another of yours could wear it', () => {
+  const spec = { types: ['fire'], moves: [], base: { atk: 100, def: 100, spa: 100, spd: 100, spe: 100 } },
+    battle = { typeEff: () => 1, speciesTable: { X: spec, G: { ...spec, base: { ...spec.base, spe: 900 } } } },
+    foe = { spec, types: spec.types, moves: [] };
+  /** What a partner with these forms turns into, null for nothing; lead: your Pokémon beside it; bot: its trainer is the computer too. */
+  const turnsInto = (forms, lead, bot = false) => {
+    const mon = { spec: {} },
+      [form, ...others] = forms,
+      gimmick = pbOneBand([
+        { mon, form, others, pbPlain: { mega: 'X', gmaxForm: 'G' } },
+        { mon: lead, form: '', others: lead.forms },
+      ]);
+    return pbPickForm(battle, gimmick[0], mon, foe, { bot: true, player: { bot, gimmick } }) ? mon.spec.mega || form : null;
+  };
+  const giant = { forms: ['gmax'] };
+  assert.strictEqual(turnsInto(['gmax'], giant), null);
+  assert.strictEqual(turnsInto(['gmax', ''], giant), 'X', 'its Mega Stone is its own');
+  assert.strictEqual(turnsInto(['gmax', ''], giant, true), 'G', "a foe's partner does as it likes");
+  assert.strictEqual(turnsInto(['gmax'], { ...giant, fainted: true }), 'gmax');
+  assert.strictEqual(turnsInto(['gmax'], { forms: ['alt'] }), 'gmax', 'nobody else could wear it');
 });
