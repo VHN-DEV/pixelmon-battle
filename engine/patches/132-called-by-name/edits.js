@@ -25,5 +25,11 @@ module.exports = [
   },
   { find: '`${e.trainer} IS OUT OF POK\\xC9MON!`', replace: '`${pbIsYours(e)?"YOU ARE":`${e.trainer} IS`} OUT OF POK\\xC9MON!`' },
   { find: "AROUND ${l.trainer}'S SIDE!`", replace: 'AROUND ${pbWhose(l)} SIDE!`' },
+  // Rubik has no letter for the middle of BẠN, which the browser then took from a font with serifs: a file with that one letter, made of Rubik's own A and dot
+  {
+    find: '["Rubik","url(assets/fonts/Rubik.ttf)",{weight:"300 900"}]]',
+    replace:
+      '["Rubik","url(assets/fonts/Rubik.ttf)",{weight:"300 900"}],["Rubik","url(assets/fonts/RubikVietnamese.woff2)",{weight:"300 900",unicodeRange:"U+1EA0"}]]',
+  },
   { find: 'export{pbLetSheetsGo as letSheetsGo,', replace: 'export{pbCalledName as calledName,pbLetSheetsGo as letSheetsGo,' },
 ];
