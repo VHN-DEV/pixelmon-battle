@@ -14,6 +14,9 @@ const source = [
   '49-mega-evolution/prelude.js',
   '49-mega-evolution/rayquaza.js',
   '49-mega-evolution/primal.js',
+  '68-lively-hp-bar/prelude.js',
+  '72-battle-header/prelude.js',
+  '132-called-by-name/prelude.js',
 ]
   .map((file) => fs.readFileSync(path.join(patches, file), 'utf8'))
   .join('\n');

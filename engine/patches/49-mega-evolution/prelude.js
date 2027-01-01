@@ -484,7 +484,6 @@ function pbDrawMeteorLights(ctx, at, reach, t, alpha) {
   sheets[1].draw(ctx, PB_MEGA_GOLD, alpha);
 }
 
-const pbMegaName = (f) => f.name[0] + f.name.slice(1).toLowerCase();
 const pbMegaFaceFoe = (f) => f.opp && f.face(Math.atan2(f.opp.y - f.y, f.opp.x - f.x));
 
 /** Draws f's sprite again, over the dark: draw(its frame), leaning as it does in the air (patch 31), so that it lies right on the first. */
@@ -608,7 +607,7 @@ function* pbMegaEvolution(b, team, f, form, { glow, middle, callOut, settle, dra
   const { tr } = team,
     { answer, link, light, reveal, shape } = PB_MEGA_TICKS,
     rng = b.vrng,
-    name = pbMegaName(f),
+    name = pbCalledName(f),
     look = /^RAYQUAZA/.test(form.name) ? PB_MEGA_LOOK_RAYQUAZA : PB_MEGA_LOOK,
     title = form.name.replace(/^(.+) \((MEGA)( \w+)?\)$/i, '$2 $1$3'), // the page's forms: RAYQUAZA (MEGA)
     facing = team.side ? -1 : 1,

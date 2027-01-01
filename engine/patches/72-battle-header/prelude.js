@@ -98,8 +98,8 @@ function pbHeadChip(ctx, chip, x, y, height) {
   pbHeadText(ctx, text, x + size * (dot ? 1.4 : 0.45), y + height / 2 + size * 0.36, { size, weight, color });
 }
 
-/** MR. MIME -> Mr. Mime (the engine's names are in capitals); a nickname stays as it was given. */
-const pbHeadName = ({ rkNick, name }) => rkNick || name.toLowerCase().replace(/(^|[\s-])\(?\S/g, (letter) => letter.toUpperCase());
+/** MR. MIME -> Mr. Mime, KOMMO-O -> Kommo-o (the engine's names are in capitals); a nickname stays as it was given. */
+const pbHeadName = ({ rkNick, name }) => rkNick || name.toLowerCase().replace(/(^|[\s-](?!o\b))\(?\S/g, (letter) => letter.toUpperCase());
 
 /** The share of its energy a fighter has; where there is none, of its moves' recharging that is behind it: 1 when every move is ready. */
 function pbHeadEnergy(battle, fighter) {

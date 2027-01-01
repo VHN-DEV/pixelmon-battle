@@ -929,4 +929,10 @@ module.exports = [
     prelude: [fileOf('131-quick-arenas', 'prelude.js')],
     edits: require('./131-quick-arenas/edits'),
   },
+  {
+    name: '132-called-by-name',
+    summary: "The trainers call their Pokémon by their names, Mr. Mime, Ho-Oh, Zapdos, where the engine made Mr. mime, Ho-oh and Zygarde (mega) of them, and the battle's texts say YOUR LAST POKÉMON of yours.",
+    prelude: [fileOf('132-called-by-name', 'prelude.js')],
+    edits: require('./132-called-by-name/edits'),
+  },
 ];

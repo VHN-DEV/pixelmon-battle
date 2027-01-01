@@ -62,8 +62,8 @@ test('hits are counted from one action to the next', () => {
 });
 
 test('names are written as names, nicknames as given', () => {
-  const names = ['TORRACAT', 'MR. MIME', "FARFETCH'D", 'PORYGON-Z'].map((name) => pbHeadName({ name }));
-  assert.deepStrictEqual(names, ['Torracat', 'Mr. Mime', "Farfetch'd", 'Porygon-Z']);
+  const names = ['TORRACAT', 'MR. MIME', "FARFETCH'D", 'PORYGON-Z', 'HO-OH', 'KOMMO-O'].map((name) => pbHeadName({ name }));
+  assert.deepStrictEqual(names, ['Torracat', 'Mr. Mime', "Farfetch'd", 'Porygon-Z', 'Ho-Oh', 'Kommo-o']);
   assert.strictEqual(pbHeadName({ name: 'PIKACHU', rkNick: 'pika PI' }), 'pika PI');
 });
 

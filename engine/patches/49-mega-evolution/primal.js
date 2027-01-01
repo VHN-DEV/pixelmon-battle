@@ -286,7 +286,7 @@ function* pbPrimalReversion(b, team, f, form, { glow, callOut, settle, drawSprit
   const { light, gem, dark, reveal, change } = PB_PRIMAL_TICKS,
     look = PB_PRIMAL_LOOKS[form.name.replace(/^PRIMAL /, '')],
     rng = b.vrng,
-    name = pbMegaName(f),
+    name = pbCalledName(f),
     oldHeight = f.bodyH;
   let part = 'light',
     now = 0, // ticks into the part
