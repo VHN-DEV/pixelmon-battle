@@ -54,7 +54,7 @@ function pbTurnMarks(old, next, upright) {
   };
   next.pbKept = turned(old.pbKept || old.img);   // (what stays of them: patch 99)
   next.img = turned(old.img);
-  next.pbFades = old.pbFades;
+  Object.assign(next, { pbFades: old.pbFades, pbFading: old.pbFades > 0 ? { left: 0, top: 0, right: W, bottom: H } : null });
 }
 
 /**
