@@ -250,8 +250,9 @@ test('one thumb steers while the other uses a move, held down for its details, d
     // dragged it shows on the floor where it would go, and goes there; brought back to where it was it is not used
     const drag = async (...spots) => {
       await page.evaluate(`(() => {
-        const [mine] = window.__game.b.fighters;
-        for (const name in mine.lastUsed) mine.lastUsed[name] = -1e9; // (nothing recharges)
+        const { b } = window.__game, [mine] = b.fighters;
+        for (const name in mine.lastUsed) mine.lastUsed[name] = -1e9; // (nothing recharges,
+        b.pbUsesEnergy = false; // nor waits for energy: the button is drawn again with every picture)
         asked.length = 0;
         document.querySelector('#moves .move').setAttribute('aria-disabled', 'false');
       })()`);

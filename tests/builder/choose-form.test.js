@@ -68,7 +68,7 @@ async function chooseInPage(format, name, form) {
   return { names, stats, fit, drawn, waited, closed, stayed, dexes };
 }
 
-test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 300_000 }, async () => {
+test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 600_000 }, async () => {
   const server = await startTestServer();
   const chrome = await launchChrome();
   const choose = async (...args) => {
@@ -81,13 +81,12 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
   };
   const CHARIZARD = ['Mega Charizard X', 'Mega Charizard Y', 'G-Max Charizard'];
   try {
-    const [other, band, plate, fused, forme] = await Promise.all([
-      choose('1v1', 'Charizard', 'Mega Charizard Y'),
-      choose('Doubles', 'Charizard', 'G-Max Charizard'),
-      choose('1v1', 'Arceus', 'Fire'),
-      choose('1v1', 'Kyurem', 'White'),
-      choose('1v1', 'Deoxys', 'Speed'),
-    ]);
+    // one after the other: five battles drawn at once are more than a busy computer keeps up with
+    const other = await choose('1v1', 'Charizard', 'Mega Charizard Y'),
+      band = await choose('Doubles', 'Charizard', 'G-Max Charizard'),
+      plate = await choose('1v1', 'Arceus', 'Fire'),
+      fused = await choose('1v1', 'Kyurem', 'White'),
+      forme = await choose('1v1', 'Deoxys', 'Speed');
     for (const { fit, drawn, waited, closed, stayed } of [other, band, plate, fused, forme])
       assert.deepStrictEqual({ fit, drawn, waited, closed, stayed }, { fit: true, drawn: true, waited: true, closed: true, stayed: true });
     assert.deepStrictEqual([other.names, other.dexes], [CHARIZARD, ['0006', '0006y']]);
