@@ -342,7 +342,7 @@ html[data-look] select:disabled { opacity: .6; cursor: default; }
 html[data-look] select option { background: var(--panel, #16181f); color: var(--text, #f2efe8); }
 html[data-look] ::-webkit-scrollbar { width: 10px; height: 10px; }
 html[data-look] ::-webkit-scrollbar-track, html[data-look] ::-webkit-scrollbar-corner { background: var(--bg, #0b0c10); }
-html[data-look] ::-webkit-scrollbar-thumb { background: var(--line, #2c303b); border: 2px solid var(--bg, #0b0c10); }
+html[data-look] ::-webkit-scrollbar-thumb { background: var(--line, #2c303b); border: 2px solid var(--bg, #0b0c10); min-height: 44px; min-width: 44px; }
 html[data-look] ::-webkit-scrollbar-thumb:hover { background: var(--muted, #8f94a1); }
 html[data-look] ::-webkit-scrollbar-thumb:active { background: var(--sel, #d6f531); }
 @supports (-moz-appearance: none) { html[data-look] { scrollbar-width: thin; scrollbar-color: var(--line, #2c303b) var(--bg, #0b0c10); } }

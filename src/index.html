@@ -52,7 +52,7 @@
     <div class="bright">
       <div class="rostertop">
         <div class="row rosterhead"><h2><span class="rtitle">Pokémon</span> <span class="muted" id="rosterCount"></span></h2>
-          <input id="search" type="search" placeholder="Tìm tên, hệ, chiêu: dragon flying, ice shard" autocomplete="off" aria-label="Tìm Pokémon">
+          <input id="search" type="search" placeholder="Tên, hệ, chiêu" title="Gõ được nhiều từ cùng lúc: dragon flying, ice shard" autocomplete="off" aria-label="Tìm Pokémon">
           <select id="sort" aria-label="Sắp xếp"></select>
           <button id="filterBtn" class="ghost small filterbtn" aria-expanded="false" aria-controls="filters">Bộ lọc<span id="filterCount" class="badgecount" hidden></span></button></div>
         <div id="filters" class="filterbox" hidden>
@@ -66,7 +66,7 @@
 
     <div class="actionbar">
       <span id="teamStatus" class="status"></span>
-      <button id="findBtn" class="primary big">Vào trận</button>
+      <button id="findBtn" class="primary big" disabled>Đang tải…</button>
     </div>
   </section>
 

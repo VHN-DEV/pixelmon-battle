@@ -569,7 +569,7 @@ html[data-look] #roster .card .badge { font-size: 9px; letter-spacing: .03em; }
   body[data-screen=builder] > main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
   #builder:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; padding-bottom: var(--act, 80px); }
   #builder .bcols { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(300px, 36%, 430px) minmax(0, 1fr); gap: 16px; }
-  #builder :is(.bleft, #roster) { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 4px 12px 0; }
+  #builder :is(.bleft, #roster) { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 4px 12px 0; }
   #builder .bright { min-height: 0; display: flex; flex-direction: column; }
   #builder #roster { flex: 1; margin-top: 8px; }
   #builder .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -596,7 +596,7 @@ html #filters .seg { flex-wrap: wrap; }
   .setbox { margin-bottom: 6px; } .setbox > summary { min-height: 36px; padding-block: 3px; }
   #builder .teamhead h2 { margin: 0; font-size: 18px; }
 }
-#roster .card :is(.newtag, .tiertag) { font-size: 8.5px; padding: 0 4px; }
+#roster .card :is(.newtag, .tiertag) { font-size: 8.5px; padding: 0 4px; clip-path: none; }   /* (a slant would cut letters this small) */
 #roster .card .num { font-size: 9.5px; }
 @media (min-width: 760px) and (max-height: 500px) {
   #roster .card { padding-top: 20px; }
