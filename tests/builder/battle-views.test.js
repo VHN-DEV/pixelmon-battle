@@ -95,6 +95,46 @@ test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000
   }
 });
 
+// Runs inside the page: where the two sides of each of two giants are across their 2.5D picture, 0 to 1, one at each end of the arena
+async function giantsInPage(mons) {
+  const engine = await import('/engine.bundle.js');
+  const { make3DView } = await import('/view3d/index.js');
+  const arena = engine.ARENAS[0].key;
+  const teams = mons.map((mon, i) => ({ name: mon, trainer: ['red', 'blue'][i], mons: [mon], gimmick: null, bot: true, level: 3 }));
+  await Promise.all([engine.loadRankedAssets(engine.battleKeys(teams)), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
+  const b = engine.createBattle(await engine.loadRankedAssets([]), 1, teams, arena);
+  b.pbSmartCam = true;
+  const canvas = document.body.appendChild(document.createElement('canvas'));
+  const view = await make3DView(canvas, b, engine, { cardsOnly: true, camera: 'broadcast', across: 480 });
+  while (b.phase !== 'fight') engine.stepRanked(b, []);
+  for (const fighter of b.fighters) fighter.think = () => {};
+  for (let i = 0; i < 240; i++) {
+    b.fighters.forEach((fighter, side) => {
+      if (fighter.action) b.abort(fighter);
+      Object.assign(fighter, { x: side ? b.bounds.maxX : b.bounds.minX, y: (b.bounds.minY + b.bounds.maxY) / 2, z: 0 });
+    });
+    engine.stepRanked(b, []);
+    if (i > 120) view(); // (its camera takes a second to follow)
+  }
+  // (of the largest ones, the longest reach about as far to a side as they are high: half of that is body for certain)
+  const sideAt = (fighter, part) => Object.create(fighter, { x: { value: fighter.x + part * fighter.bodyH } });
+  return b.fighters.map((fighter) => [-0.5, 0.5].map((part) => view.screenOf(sideAt(fighter, part)).x));
+}
+
+test('giants at both ends of the arena are whole in the 2.5D picture', { timeout: 120_000 }, async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const chrome = await launchChrome();
+  t.after(() => chrome.close());
+  const page = await chrome.newPage();
+  await page.goto(`${server.url}/manifest.json`);
+  const sides = await page.evaluate(`(${giantsInPage})(['wailord', 'eternatus'])`);
+  assert.ok(
+    sides.flat().every((at) => at > 0 && at < 1),
+    JSON.stringify(sides),
+  );
+});
+
 // Runs inside the page: the size of a battle's 2.5D picture, 1400 px wide, when another battle (the one behind the menus) is made while it loads
 async function sizeInPage() {
   const engine = await import('/engine.bundle.js');

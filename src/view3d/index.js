@@ -1043,8 +1043,8 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
   // keeps: spread (how far the chase camera widens when the fighters overlap, 1 to 2.4), yaw and yawT (the broadcast camera's turn
   // and its target), ysgn (the old camera's turn direction), occ (the overlap, 0 to 1), sgn (the side of the fighters' line the
   // chase camera stands on), D and Dt (the broadcast distance and its target), eff (the chase camera's eased gap between the
-  // fighters), mode ('chase' or 'broadcast'), set (placed once), dir (the chase direction, from me toward foe) and, once seen, me and
-  // foe (the last pair, used while one is missing).
+  // fighters), up (how high up tall ones the fixed broadcast camera looks, eased), mode ('chase' or 'broadcast'), set (placed once), dir
+  // (the chase direction, from me toward foe) and, once seen, me and foe (the last pair, used while one is missing).
   const camState = {
       spread: 1,
       yaw: 0,
@@ -1055,6 +1055,7 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       D: 0,
       Dt: 0,
       eff: null,
+      up: 0,
       mode: opts.camera === 'broadcast' ? 'broadcast' : 'chase',
       pos: new THREE.Vector3(),
       look: new THREE.Vector3(),
@@ -1196,9 +1197,13 @@ vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
         fov = fixedFov,
         halfWidthPerDistance = (Math.tan((fov * Math.PI) / 360) * layout.W) / layout.H,
         distance = viewWidth / 2 / halfWidthPerDistance,
-        lookHeight = 18;
+        // How far the 2D camera is up the bodies of tall ones, or after one in the air: that much height over the ground where they stand.
+        // Taken for ground behind them, it had giants stand nearer than the look point, half of them past the picture's sides.
+        up = Math.max(0, Math.min(...fighters.map((fighter) => fighter.y)) - cam2d.y);
+      camState.up += ((fighters.length ? up : 0) - camState.up) * 0.08;
+      const lookHeight = Math.max(18, camState.up);
       ((camState.yaw = camState.yawT = 0),
-        camGoal.look.set(cam2d.x - (cam2d.ox || 0), lookHeight, cam2d.y - (cam2d.oy || 0) + lookHeight * 0.5),
+        camGoal.look.set(cam2d.x - (cam2d.ox || 0), lookHeight, cam2d.y - (cam2d.oy || 0) + camState.up + 9),
         camGoal.pos.set(camGoal.look.x, lookHeight + Math.sin(fixedPitch) * distance, camGoal.look.z + Math.cos(fixedPitch) * distance),
         pullIntoRoom(camGoal.pos, camGoal.look),
         // (as much nearer as the walls keep it, so much wider it sees: a large arena is wider than the room is deep)
