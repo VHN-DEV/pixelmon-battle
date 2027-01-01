@@ -794,6 +794,8 @@ function moveCard(k, m, mine) {
 // (Alcremie's 64 skins). opts [{ key, art, label, on, shiny, pick }]
 const ART_SEARCH_FROM = 13, PAGE_BUTTONS_UPTO = 7;
 function drawArtTab(body, sub, opts) {
+  // (a small phone held sideways has the pages beside the search: as few as leave that its room)
+  const buttonsUpTo = innerHeight <= 500 && innerWidth < 760 ? 4 : PAGE_BUTTONS_UPTO;
   const top = el('div', 'arttop'), grid = el('div', 'artgrid'), pager = el('nav', 'pager');
   body.classList.add('artbody'); pager.setAttribute('aria-label', 'Trang');
   top.append(el('span', 'muted small artsub', sub));
@@ -812,7 +814,7 @@ function drawArtTab(body, sub, opts) {
     grid.replaceChildren(...shown.slice(detail.page * size, (detail.page + 1) * size).map(o => {
       const b = el('button', 'flat');
       b.type = 'button'; b.title = o.label; b.dataset.f = `art-${o.key}`; b.setAttribute('aria-pressed', String(o.on));
-      b.append(bodyArt(o.art, 64, o.shiny), el('span', '', o.label));
+      b.append(cardArt(o.art, o.shiny), el('span', '', o.label));
       b.onclick = () => { o.pick(); drawBuilder(); };
       return b;
     }), ...shown.length ? [] : [el('p', 'muted small', 'Không có kiểu nào khớp.')]);
@@ -825,7 +827,7 @@ function drawArtTab(body, sub, opts) {
     };
     pager.hidden = pages < 2;
     pager.replaceChildren(page('‹', detail.page - 1, 'Trang trước'),
-      ...pages <= PAGE_BUTTONS_UPTO ? Array.from({ length: pages }, (_, i) => page(String(i + 1), i, `Trang ${i + 1}`)) : [el('span', 'muted small', `${detail.page + 1} / ${pages}`)],
+      ...pages <= buttonsUpTo ? Array.from({ length: pages }, (_, i) => page(String(i + 1), i, `Trang ${i + 1}`)) : [el('span', 'muted small', `${detail.page + 1} / ${pages}`)],
       page('›', detail.page + 1, 'Trang sau'));
   };
   draw();
@@ -1547,19 +1549,19 @@ function revealTeams(teams) {
   };
 }
 const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
-// a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js), else a still one in that style; the
+// a card's picture, and a form's or skin's to pick: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js), else a still one in that style; the
 // figure it fights as (below) for a look without either, and for who asks for less motion
 function cardArt(k, shiny) {
-  if (LESS_MOTION.matches) return bodyArt(k, 96, shiny);
+  if (LESS_MOTION.matches) return bodyArt(k, shiny);
   const img = new Image();
   const file = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}`;
-  img.alt = ''; img.onerror = () => { img.onerror = () => img.replaceWith(bodyArt(k, 96, shiny)); img.src = `${file}.png`; };
+  img.alt = ''; img.onerror = () => { img.onerror = () => img.replaceWith(bodyArt(k, shiny)); img.src = `${file}.png`; };
   img.src = `${file}.gif`;
   return img;
 }
 // a still picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
-function bodyArt(k, size = 96, shiny = false) {
-  const p = INFO[k];
+function bodyArt(k, shiny = false) {
+  const p = INFO[k], size = 96;
   if (!p.icon) return portrait(k);
   const c = el('canvas'), img = new Image();
   c.width = c.height = size;

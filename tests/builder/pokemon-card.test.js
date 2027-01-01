@@ -76,6 +76,7 @@ async function walkThroughDetails() {
   $('#search').dispatchEvent(new Event('input'));
   $('#roster .card .infobtn').click();
   $('[data-f=tab-forms]').click();
+  seen.formPictures = [...document.querySelectorAll('.artgrid button')].map((form) => form.querySelector('img')?.getAttribute('src'));
   seen.forms = [...document.querySelectorAll('.artgrid button')].map((form) => press(`[data-f=${form.dataset.f}]`));
   seen.added = press('.addbtn');
   seen.changed = press('.artgrid button');
@@ -116,6 +117,7 @@ test('the card turns over to the stats, the facts and the weak spots of its PokÃ
       megaCard: 'ThÃ´ng tin, 70, 145, 88, 112, 70, 140, 1,3 m, 57,5 kg, Ability: Adaptability, Mega Lucario',
       back: 'Lucario, in the team, turned',
       closed: true,
+      formPictures: ['0745m', '0745', '0745-0002'].map((dex) => `/assets/cards/${dex}.gif`),
       forms: ['Lycanroc', 'Lycanroc (Midday)', 'Lycanroc (Dusk)'].map((form) => `${form}, looked at`),
       added: 'Lycanroc (Dusk), in the team',
       changed: 'Lycanroc, in the team',
