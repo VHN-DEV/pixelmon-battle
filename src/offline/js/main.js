@@ -1995,6 +1995,10 @@ function openCards(g, title, cols, cards) {
   box.id = 'pick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
   box.style.cssText = `--cols:${cols};--rows:${Math.ceil(cards.length / cols)}`;
   row.append(...cards); box.append(el('h2', '', title), row);
+  // (a touch that began on a battle button makes its click once it is lifted, on what lies there by then: these cards. Not a pick, nor a press beside them)
+  let isPressed = false;
+  box.addEventListener('pointerdown', () => { isPressed = true; });
+  box.addEventListener('click', e => { if (e.detail && !isPressed) e.stopImmediatePropagation(); }, true);
   $('pick')?.remove(); document.body.append(box); g.pick = box;
   row.querySelector('.pcard:not(:disabled)')?.focus();
   return box;

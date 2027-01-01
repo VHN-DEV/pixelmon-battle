@@ -1,5 +1,6 @@
 // The round button that changes form, in headless Chrome: a Pokémon with several forms shows them on cards with their moving pictures
-// and the stats they change, while the battle waits, and turns into the one picked; Esc closes them with nothing done.
+// and the stats they change, while the battle waits, and turns into the one picked; Esc closes them with nothing done. A finger's tap
+// opens them too: the click it makes once lifted falls on the cards, and neither picks one nor closes them.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -52,10 +53,19 @@ async function chooseInPage(format, name, form) {
     drawn = await until(() => cards.every((card) => card.querySelector('canvas') || card.querySelector('img')?.naturalWidth));
   cards[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   const closed = !$('pick') && mon.spec.dex === dexes[0];
-  await open();
-  [...document.querySelectorAll('#pick .pcard')].find((card) => card.querySelector('b').textContent === form).click();
+  const point = (on, type) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1 }));
+  const lateClick = (on) => on.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  await until(() => $('megaBtn').getAttribute('aria-disabled') === 'false');
+  for (const type of ['pointerdown', 'pointerup']) point($('megaBtn'), type);
+  const tapped = $('pick');
+  lateClick(tapped.querySelector('.pcard'));
+  lateClick(tapped);
+  const stayed = $('pick') === tapped && mon.spec.dex === dexes[0];
+  const picked = [...tapped.querySelectorAll('.pcard')].find((card) => card.querySelector('b').textContent === form);
+  for (const type of ['pointerdown', 'pointerup']) point(picked, type);
+  lateClick(picked);
   dexes.push(await until(() => mon.spec.dex !== dexes[0] && mon.spec.dex));
-  return { names, stats, fit, drawn, waited, closed, dexes };
+  return { names, stats, fit, drawn, waited, closed, stayed, dexes };
 }
 
 test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 300_000 }, async () => {
@@ -71,14 +81,15 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
   };
   const CHARIZARD = ['Mega Charizard X', 'Mega Charizard Y', 'G-Max Charizard'];
   try {
-    const [other, band, plate, fused] = await Promise.all([
+    const [other, band, plate, fused, forme] = await Promise.all([
       choose('1v1', 'Charizard', 'Mega Charizard Y'),
       choose('Doubles', 'Charizard', 'G-Max Charizard'),
       choose('1v1', 'Arceus', 'Fire'),
       choose('1v1', 'Kyurem', 'White'),
+      choose('1v1', 'Deoxys', 'Speed'),
     ]);
-    for (const { fit, drawn, waited, closed } of [other, band, plate, fused])
-      assert.deepStrictEqual({ fit, drawn, waited, closed }, { fit: true, drawn: true, waited: true, closed: true });
+    for (const { fit, drawn, waited, closed, stayed } of [other, band, plate, fused, forme])
+      assert.deepStrictEqual({ fit, drawn, waited, closed, stayed }, { fit: true, drawn: true, waited: true, closed: true, stayed: true });
     assert.deepStrictEqual([other.names, other.dexes], [CHARIZARD, ['0006', '0006y']]);
     assert.deepStrictEqual([band.names, band.dexes], [CHARIZARD, ['0006', '0006g']]);
     assert.deepStrictEqual(other.stats, ['Atk +46 Def +33 SpA +21', 'SpA +50 SpD +30 Atk +20', 'HP +50%']);
@@ -90,6 +101,7 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
     assert.strictEqual(plate.dexes[0], '0493');
     assert.notStrictEqual(plate.dexes[1], '0493');
     assert.deepStrictEqual(fused.names, ['Black', 'White']);
+    assert.deepStrictEqual(forme.names, ['Attack', 'Defense', 'Speed']);
   } finally {
     await chrome.close();
     server.stop();
