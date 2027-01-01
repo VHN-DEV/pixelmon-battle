@@ -42,4 +42,9 @@ module.exports = [
     find: 'let r=O(e),i=r.y-e.bodyH*.66-18,h=e.radius*.19',
     replace: 'if(e.spec.dex==="0861-0001")return;let r=O(e),i=r.y-e.bodyH*.66-18,h=e.radius*.19',
   },
+  // The storm over a G-Max Move hangs at the top of the 2D picture, painted on the ground: seen in depth it lay there as a red strip.
+  {
+    find: 'h=U(Math.min(1,o*1.25));for(let f=0;f<3;f++){let u=l.w/(6+f*2)',
+    replace: 'h=U(Math.min(1,o*1.25));if(a.pbIs3DView)return;for(let f=0;f<3;f++){let u=l.w/(6+f*2)',
+  },
 ];
