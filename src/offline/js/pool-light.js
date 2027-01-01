@@ -2,9 +2,9 @@
 // glows with it, where the Pokémon takes shape (pool-entry.js, pool-leap.js). White with blue edges, as that of the engine's send-outs (patch 37).
 
 /** The light: how long it takes to reach the water, ticks, and to go out again; how wide it is at the ball and at the water, px; its strokes, widest first. */
-const BEAM = { down: 6, lasts: 16, out: 10, atBall: 2.5, atWater: 9, strokes: [[2.6, 'rgba(72, 156, 255, 0.25)'], [1.5, 'rgba(96, 172, 255, 0.45)'], [0.8, 'rgba(150, 208, 255, 0.8)'], [0.32, 'rgba(255, 255, 255, 0.95)']] };
+const BEAM = { down: 6, lasts: 16, out: 10, atBall: 2.5, atWater: 9, strokes: [[2.6, 'rgba(64, 176, 255, 0.25)'], [1.5, 'rgba(92, 192, 255, 0.45)'], [0.8, 'rgba(150, 226, 255, 0.8)'], [0.32, 'rgba(255, 255, 255, 0.95)']] };
 /** The glow in the water: how fast it spreads, ticks; and how long it takes to go out. */
-const GLOW = { spreads: 14, out: 16, inner: 'rgba(255, 255, 255, 0.9)', middle: 'rgba(150, 208, 255, 0.65)', outer: 'rgba(72, 156, 255, 0)' };
+const GLOW = { spreads: 14, out: 16, inner: 'rgba(255, 255, 255, 0.9)', middle: 'rgba(150, 226, 255, 0.65)', outer: 'rgba(64, 176, 255, 0)' };
 /** Rings of light that run out over the water: one every so many ticks, how many, and how long each runs. */
 const RINGS = { every: 6, count: 3, life: 20, reach: 1.7, colour: '214, 238, 255' };
 /** The floor is seen at a slant: what lies on the water is this much shorter up and down. */

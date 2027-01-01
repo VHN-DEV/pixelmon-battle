@@ -4,10 +4,11 @@
 // The page asks for it (b.pbSendOutShow, src/offline/js/main.js); without it the opening stays the engine's (both sides at once).
 //
 // Every send-out, in the show and in the middle of the battle, looks as in the anime: the trainer throws the ball, it opens in the air
-// above the spot, on the trainer's side, its mouth to the Pokémon (poke-ball.js), a beam of white light, blue at its edges, runs out of it,
-// the Pokémon takes shape in that light at the beam's end, the light flares up and breaks into glints, which leaves the Pokémon in its
-// colours, and the ball shuts and flies back to the trainer's hand. (Red is the light that calls it back: patch 08.) In the battle this is
-// only looks: the engine's own ticks, after which the Pokémon may act, stay as they are.
+// above the spot, on the trainer's side, its mouth to the Pokémon (poke-ball.js), rays shoot from it, white and blue energy (patch 08's
+// pbPlasmaBody) runs out and swells into a ball at the spot; that bursts into shards and leaves the Pokémon as a shape of the same energy,
+// which flares up and breaks into glints: there it stands in its colours, and the ball shuts and flies back to the trainer's hand.
+// (Red is the energy that calls it back: patch 08.) Laid beside the anime's own: Greninja's (XY), Gengar's and Lucario's (Journeys), the
+// ball's rays from Pokémon Origins. In the battle this is only looks: the engine's own ticks, after which the Pokémon may act, stay as they are.
 //
 // A page's field may choose the spot of each send-out, in the show or later: b.pbBeforeSendOut(team, mon) sets team.spawn for it; and how
 // the Pokémon comes out there: mon.pbEntry(ball), a generator stepped each tick from the ball's opening on. It yields 'out' when the
@@ -32,11 +33,18 @@ const PB_SEND_OUT = {
   nameOut: 12, // and fading at the end of the close-up
 };
 /** The light a Pokémon comes out of its ball in, white with blue edges, [r, g, b]: the glow round it, its body, its white-hot core. */
-const PB_SEND_OUT_LIGHT = { glow: [72, 156, 255], body: [150, 208, 255], core: [255, 255, 255] };
+const PB_SEND_OUT_LIGHT = { glow: [64, 176, 255], body: [150, 226, 255], core: [255, 255, 255] };
+/** The energy it comes out as (patch 08's PB_PLASMA). */
+const PB_PLASMA_BLUE = { shades: [[255, 255, 255], [222, 248, 255], [160, 232, 255], [128, 180, 252]], rim: [255, 255, 255], glow: [40, 132, 255] }; // prettier-ignore
+/**
+ * The ball of energy, ticks from the Poké Ball's opening on: it swells; it bursts. size: beside the Pokémon's; what flies off: how
+ * many bows and blades of it, and how long they are seen, ticks.
+ */
+const PB_SEND_OUT_SPHERE = { swells: [8, 15], bursts: 17, size: 1.1, bows: 6, blades: 10, fly: 15 };
 /** The Pokémon's shape in that light, as shares of PB_SEND_OUT.appear: it has grown to its size; it flares up; the light has left it. */
 const PB_SEND_OUT_SHAPE = { grown: 0.35, flares: 0.5, own: 0.9 };
 /** The glints that fly off as the light breaks: how many, how long one lasts, ticks, and how far they fly and how big they are beside the Pokémon's size. */
-const PB_SEND_OUT_GLINTS = { count: 12, life: 16, reach: 1.15, size: 0.13 };
+const PB_SEND_OUT_GLINTS = { count: 18, life: 16, reach: 1.15, size: 0.12 };
 /** The close-up: how much of the battle area's width the Pokémon takes at most, the room kept above it (under the HP plates, patch
  * 26's edge) and above the name, canvas px; and the closest the camera goes (canvas px for one px of the arena), so a small Pokémon
  * is not blown up into blocks. */
@@ -44,20 +52,12 @@ const PB_SEND_OUT_FILL = { w: 0.7, top: 20, aboveName: 64, zoom: 12 };
 /** How far past the arena's edges the close-up may look, arena px: the engine paints 360 there, and nothing after. */
 const PB_SEND_OUT_PAST_EDGE = { side: 340, top: 340, bottom: 340 };
 /**
- * The beam, ticks from the ball's opening on: its head leaves the ball and reaches the Pokémon, its tail leaves the ball and follows; its
- * strokes, widest first: how wide beside the ball's radius, colour and strength; and how far it bends to the side, arena px.
+ * The energy on its way, ticks from the ball's opening on: its head leaves the ball and reaches the Pokémon, its tail leaves the ball and
+ * follows; how thick it is beside the ball's radius; and how far it bends to the side, arena px.
  */
-const PB_SEND_OUT_BEAM = {
-  head: [3, 9],
-  tail: [20, 26],
-  strokes: [
-    [1.7, PB_SEND_OUT_LIGHT.glow, 0.2],
-    [1, PB_SEND_OUT_LIGHT.glow, 0.45],
-    [0.66, PB_SEND_OUT_LIGHT.body, 0.95],
-    [0.36, PB_SEND_OUT_LIGHT.core, 1],
-  ],
-  bend: 1.7,
-};
+const PB_SEND_OUT_BEAM = { head: [3, 9], tail: [12, 17], thick: 0.42, bend: 3.5 };
+/** The rays that shoot from the ball as it opens: how many, how long they last, ticks, and how long they are beside its radius. */
+const PB_SEND_OUT_RAYS = { count: 9, life: 11, long: 5.5 };
 /** The ball: its radius in the trainer's hand, and when it opens, by the Pokémon's height, within limits; arena px. */
 const PB_SEND_OUT_BALL = { inHand: 2.6, perHeight: 0.18, least: 3.4, most: 7.5 };
 /** Where the ball opens: so far from the Pokémon's side, and above its head, at most so far from its spot, arena px. */
@@ -185,7 +185,7 @@ function pbSendOutBallPath(ball, from, to, k, mon) {
   ball.radius = inHand + (Math.min(most, Math.max(least, mon.bodyH * perHeight)) - inHand) * k;
 }
 
-/** The beam as a line from the ball to the Pokémon: it bends to and fro in short straight pieces, and is still at both ends. */
+/** The energy's way from the ball to the Pokémon as a line of points: it waves, and is still at both ends. */
 function pbSendOutBeamPath(from, to, age) {
   const { head, tail, bend } = PB_SEND_OUT_BEAM,
     part = ([start, end]) => pbRecallClamp((age - start) / (end - start));
@@ -195,10 +195,10 @@ function pbSendOutBeamPath(from, to, age) {
     dy = to.y - from.y,
     length = Math.hypot(dx, dy) || 1,
     points = [];
-  for (let i = 0; i <= 10; i++) {
-    const k = gone + (reach - gone) * (i / 10),
-      way = Math.sin(k * 11 + age * 0.4) + 0.5 * Math.sin(k * 23 - age * 0.5),
-      side = Math.min(bend, length * 0.04) * Math.sin(Math.PI * k) * way;
+  const steps = Math.ceil(length * (reach - gone));
+  for (let i = 0; i <= steps; i++) {
+    const k = gone + (reach - gone) * (steps ? i / steps : 1),
+      side = Math.min(bend, length * 0.08) * Math.sin(Math.PI * k) * Math.sin(k * 8 - age * 0.6);
     points.push({ x: from.x + dx * k - (dy / length) * side, y: from.y + dy * k + (dx / length) * side });
   }
   return points;
@@ -237,6 +237,108 @@ function pbDrawSendOutSparks(ctx, mon, age) {
   }
 }
 
+/** How far the energy that leaves the ball reaches round the Pokémon's middle, arena px. */
+const pbSendOutReach = (mon) => PB_SEND_OUT_SPHERE.size * Math.max(mon.bodyH * 0.55, mon.radius * 1.2);
+
+/** The energy out of the open ball's mouth, and the ball of it at the spot, until that has burst. */
+function pbDrawSendOutEnergy(ctx, mon, mouth, radius, age) {
+  const { swells, bursts } = PB_SEND_OUT_SPHERE,
+    { head, tail, thick } = PB_SEND_OUT_BEAM,
+    part = ([start, end]) => pbRecallClamp((age - start) / (end - start));
+  const middle = { x: mon.x, y: mon.y - mon.z - mon.bodyH * 0.5 },
+    reach = pbSendOutReach(mon) * pbRecallEaseOut(part(swells)),
+    lumps = [{ ...middle, r: reach * 0.86 }];
+  if (age <= head[0] || age >= bursts) return;
+  for (let i = 0; i < 11; i++) {
+    const turn = (i / 11) * Math.PI * 2 + age * 0.09; // (its edge boils)
+    lumps.push({
+      x: middle.x + Math.cos(turn) * reach * 0.72,
+      y: middle.y + Math.sin(turn) * reach * 0.72,
+      r: reach * (0.25 + 0.06 * Math.sin(i * 2.4 + age * 0.8)),
+    });
+  }
+  if (age < tail[1])
+    for (const [i, at] of pbSendOutBeamPath(mouth, middle, age).entries())
+      lumps.push({ ...at, r: radius * thick * (1 + 0.3 * Math.sin(i * 0.25 - age * 1.3)) });
+  pbPlasmaBody(ctx, lumps, PB_PLASMA_BLUE, age, mon.scale, pbPlasmaFine(mon));
+}
+
+/** The ball of energy bursts: a flash, and bows and blades of it fly off all round. since: ticks since it began. */
+function pbDrawSendOutBurst(ctx, mon, since) {
+  const { bows, blades, fly } = PB_SEND_OUT_SPHERE,
+    reach = pbSendOutReach(mon),
+    k = (since + 1) / (fly + 1),
+    out = pbRecallEaseOut(k),
+    piece = (draw) => {
+      ctx.beginPath();
+      draw();
+      for (const [line, rgb, alpha] of [
+        [5, PB_PLASMA_BLUE.glow, 0.3],
+        [1.8, PB_PLASMA_BLUE.rim, 1],
+      ]) {
+        // prettier-ignore
+        ctx.lineWidth = line * pbPlasmaFine(mon);
+        ctx.strokeStyle = pbRecallRgba(rgb, alpha);
+        ctx.stroke();
+      }
+      ctx.fillStyle = pbRecallRgba(PB_SEND_OUT_LIGHT.body, 1);
+      ctx.fill();
+    };
+  if (since < 0 || k >= 1) return;
+  ctx.save();
+  ctx.translate(mon.x, mon.y - mon.z - mon.bodyH * 0.5);
+  pbRecallHalo(ctx, 0, 0, reach * 1.5, PB_SEND_OUT_LIGHT.core, 1.6 * pbRecallClamp(1 - since / 6));
+  ctx.globalAlpha = Math.min(1, 2 * (1 - k));
+  for (let i = 0; i < bows; i++) {
+    const far = reach * (0.95 + (0.25 + 0.2 * Math.sin(i * 4)) * out),
+      from = i * 2.4 + 0.5 * out, // (the golden angle: all round, in no order; and they turn a little)
+      wide = (0.9 + 0.35 * Math.sin(i * 3)) * (1 - 0.6 * k),
+      to = from + wide;
+    piece(() => {
+      const inner = (far * (1 - 0.2 * (1 - k))) / Math.cos(wide / 2); // (pointed at both ends, thickest in the middle)
+      ctx.arc(0, 0, far, from, to);
+      ctx.quadraticCurveTo(
+        Math.cos(from + wide / 2) * inner,
+        Math.sin(from + wide / 2) * inner,
+        Math.cos(from) * far,
+        Math.sin(from) * far,
+      );
+    });
+  }
+  for (let i = 0; i < blades; i++) {
+    const turn = ((i + 0.45 * Math.sin(i * 5)) / blades) * Math.PI * 2,
+      near = reach * (0.9 + (0.65 + 0.35 * Math.sin(i * 3)) * out),
+      long = reach * (0.75 + 0.35 * Math.sin(i * 7)) * (1 - 0.6 * k),
+      wide = reach * 0.07 * (1 - 0.7 * k),
+      at = (along, across) => [Math.cos(turn) * along - Math.sin(turn) * across, Math.sin(turn) * along + Math.cos(turn) * across];
+    piece(() => {
+      ctx.moveTo(...at(near, 0));
+      for (const [along, across] of [[0.3, -wide], [1, 0], [0.3, wide]]) ctx.lineTo(...at(near + long * along, across)); // prettier-ignore
+      ctx.closePath();
+    });
+  }
+  ctx.restore();
+}
+
+/** Thin rays shoot from the ball's mouth as it opens. */
+function pbDrawSendOutRays(ctx, { x, y }, radius, age) {
+  const { count, life, long } = PB_SEND_OUT_RAYS,
+    k = age / life;
+  if (k >= 1) return;
+  for (let i = 0; i < count; i++) {
+    const turn = i * 2.4 + 0.5,
+      end = radius * long * (0.55 + 0.45 * Math.sin(i * 3.7)) * Math.sin((Math.PI / 2) * Math.min(1, k * 2.5)),
+      start = end * pbRecallClamp(k * 1.6 - 0.6),
+      wide = radius * 0.16 * (1 - k);
+    ctx.fillStyle = pbRecallRgba(i % 3 ? PB_SEND_OUT_LIGHT.core : PB_SEND_OUT_LIGHT.body, 1.5 * (1 - k));
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(turn) * start - Math.sin(turn) * wide, y + Math.sin(turn) * start + Math.cos(turn) * wide);
+    ctx.lineTo(x + Math.cos(turn) * end, y + Math.sin(turn) * end);
+    ctx.lineTo(x + Math.cos(turn) * start + Math.sin(turn) * wide, y + Math.sin(turn) * start - Math.cos(turn) * wide);
+    ctx.fill();
+  }
+}
+
 /** The light breaks: a flare over the shape, and glints, four-pointed stars, that fly off it. since: ticks since it began. */
 function pbDrawSendOutFlare(ctx, mon, since) {
   const { count, life, reach, size } = PB_SEND_OUT_GLINTS,
@@ -250,7 +352,7 @@ function pbDrawSendOutFlare(ctx, mon, since) {
     if (k <= 0 || k >= 1) continue;
     const angle = i * 2.4, // (the golden angle: evenly round it, in no order)
       far = body * (0.45 + (reach - 0.3 * (i % 3) - 0.45) * pbRecallEaseOut(k)),
-      point = Math.max(2, body * size * 2 * (i % 2 ? 0.7 : 1)) * Math.sin(Math.PI * Math.min(1, k * 1.3 + 0.1)),
+      point = Math.max(1, body * size * 2 * (i % 2 ? 0.7 : 1)) * Math.sin(Math.PI * Math.min(1, k * 1.3 + 0.1)),
       [atX, atY] = [x + Math.cos(angle) * far, y + Math.sin(angle) * far - body * 0.2 * k];
     if (point <= 0) continue;
     pbRecallHalo(ctx, atX, atY, point * 1.2, PB_SEND_OUT_LIGHT.glow, 1 - k);
@@ -266,7 +368,8 @@ function pbDrawSendOutFlare(ctx, mon, since) {
 }
 
 /**
- * The Pokémon comes out of the open ball: a beam of light from the ball's mouth to it, in which it takes shape (pbSendOutLook), and which breaks.
+ * The Pokémon comes out of the open ball: energy runs from the ball's mouth to the spot and bursts there, and leaves it as a shape of that
+ * energy (pbSendOutLook), which breaks.
  * @param {object} b the battle
  * @param {object} mon  placed on its spot, just shown
  * @param {{ x: number, y: number, z: number, rot: number, radius: number }} ball  the open ball
@@ -283,18 +386,9 @@ function pbSendOutAppear(b, mon, ball) {
     owner: 'arena',
     life,
     draw: (ctx, frame, age) => {
-      const size = mon.pbAppearLook?.[2] ?? 1,
-        [start, end] = PB_SEND_OUT_BEAM.head,
-        gone = PB_SEND_OUT_BEAM.tail[1];
+      const gone = PB_SEND_OUT_BEAM.tail[1];
       ctx.save();
-      ctx.lineCap = ctx.lineJoin = 'round';
-      if (age > start && age < gone) {
-        const points = pbSendOutBeamPath(mouth, { x: mon.x, y: mon.y - mon.z - mon.bodyH * 0.5 * size }, age);
-        const fade = pbRecallClamp((gone - age) / 4); // (the last of it goes out in the shape)
-        for (const [wide, rgb, alpha] of PB_SEND_OUT_BEAM.strokes)
-          pbRecallStroke(ctx, points, radius * wide, pbRecallRgba(rgb, alpha * fade));
-        if (age < end + 4) pbRecallHalo(ctx, points[10].x, points[10].y, radius * 1.6, PB_SEND_OUT_LIGHT.core, 1); // (its head, and where it lands)
-      }
+      pbDrawSendOutRays(ctx, mouth, radius, age);
       // the light in the ball's mouth: a flash as it opens, then as long as the beam runs
       pbRecallHalo(ctx, mouth.x, mouth.y, radius * 2.2, PB_SEND_OUT_LIGHT.core, 1.3 * Math.sin(Math.PI * pbRecallClamp(age / 8)));
       pbRecallHalo(
@@ -306,6 +400,8 @@ function pbSendOutAppear(b, mon, ball) {
         1.3 * pbRecallClamp((gone - age) / 6) * pbRecallClamp(age / 6),
       );
       if (mon.hidden || mon.recallT > 0) return ctx.restore();
+      pbDrawSendOutEnergy(ctx, mon, mouth, radius, age);
+      pbDrawSendOutBurst(ctx, mon, age - PB_SEND_OUT_SPHERE.bursts);
       if (mon.pbAppearLook) pbDrawSendOutSparks(ctx, mon, age);
       const since = age - PB_SEND_OUT.opens - PB_SEND_OUT_SHAPE.flares * PB_SEND_OUT.appear;
       if (since > -4) pbDrawSendOutFlare(ctx, mon, since);
@@ -363,20 +459,17 @@ function* pbSendOutEntry(mon, ball, shown) {
   for (let step = entry.next(); !step.done || !shown.dead; step = step.done ? step : entry.next()) yield step.value;
 }
 
-/**
- * The light on a Pokémon coming out, as the engine's tint [r, g, b] (the 3D view's too), painted over its shape (patch 08's pbPaint):
- * white, and blue towards its edges.
- */
+/** The light on a Pokémon coming out, as the engine's tint [r, g, b] (the 3D view's too): energy, boiling in white and blue, over its shape (patch 08's pbPaint). */
 function pbSendOutTint(mon) {
-  const { body, core } = PB_SEND_OUT_LIGHT,
-    light = [...body];
+  const light = [...PB_SEND_OUT_LIGHT.body];
   light.pbGlow = [30, 118, 255]; // (deeper than the glow on the ground, so that its edge shows)
-  light.pbPaint = (ctx, feet, strength) => {
-    const middle = feet.y - (mon.bodyH * 0.5) / mon.scale,
-      shade = ctx.createRadialGradient(feet.x, middle, 0, feet.x, middle, (Math.max(mon.bodyH * 0.5, mon.radius) * 1.3) / mon.scale);
-    shade.addColorStop(0.5, pbRecallRgba(core, strength));
-    shade.addColorStop(1, pbRecallRgba(pbMix3(core, body, 0.7), strength));
-    return shade;
+  light.pbPaint = (ctx, feet, strength, w, h) => {
+    ctx.save();
+    ctx.globalAlpha = strength;
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    pbPlasmaFill(ctx, PB_PLASMA_BLUE, PB_SEND_OUT.opens + PB_SEND_OUT.appear - mon.pbAppearT);
+    ctx.restore();
   };
   return light;
 }
