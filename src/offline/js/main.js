@@ -1497,8 +1497,8 @@ const REVEAL_FIRST_MS = 1080, REVEAL_STEP_MS = 330;   // (when the first card tu
 const REVEAL_COLUMNS = [1, 2, 3, 2, 3, 3, 4, 4, 3];   // (how many cards stand side by side, for one place a team up to nine)
 function revealTeams(teams) {
   const mine = t => onMySide(teams, t);
-  const box = el('div'), stat = el('div', 'rstat', 'Đang lật thẻ…');
-  box.id = 'reveal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Hai đội'); box.tabIndex = -1; stat.setAttribute('aria-live', 'polite');
+  const box = el('div');
+  box.id = 'reveal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Hai đội'); box.tabIndex = -1;
   box.append(el('div', 'rline'));
   for (let i = 0; i < 16; i++) { const s = el('i', 'spark'); s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;--t:${3 + Math.random() * 3}s;--d:${-Math.random() * 6}s`; box.append(s); }
   const sides = [teams.filter(mine), teams.filter(t => !mine(t))].map((ts, side) => {
@@ -1529,7 +1529,8 @@ function revealTeams(teams) {
     if (i < before) row.prepend(e); else row.append(e);
   }
   box.style.cssText = `--cols:${columns};--rows:${Math.ceil(places / columns)}`;
-  box.append(sides[0].wrap, el('div', 'vsmark', 'VS'), sides[1].wrap, stat); document.body.append(box); box.focus();
+  // (one line of text for all of it: on a phone the page stands still for seconds after the last card has turned, while the arena is painted)
+  box.append(sides[0].wrap, el('div', 'vsmark', 'VS'), sides[1].wrap, el('div', 'rstat', 'Đang vào trận…')); document.body.append(box); box.focus();
   const order = [];
   for (let i = 0; i < Math.max(sides[0].cards.length, sides[1].cards.length); i++) for (const s of sides) if (s.cards[i]) order.push(s.cards[i]);
   // Each card is given the time it turns at (--at) from the start, not turned by a timer: setting up the battle can hold the page up for
@@ -1544,7 +1545,7 @@ function revealTeams(teams) {
       // (as the last card turns, or a click turns the rest: held only for the flip, REVEAL_FLIP_MS, then the battle)
       const end = () => {
         const now = performance.now() - dealtAt;
-        clearTimeout(timer); box.onclick = box.onkeydown = null; turnBy(now); box.classList.add('done'); stat.textContent = 'Đội hình đã lộ diện!';
+        clearTimeout(timer); box.onclick = box.onkeydown = null; turnBy(now); box.classList.add('done');
         setTimeout(() => done(box), Math.min(now, lastAt) + REVEAL_FLIP_MS + 100 - now);
       };
       const timer = setTimeout(end, lastAt);
@@ -2382,4 +2383,5 @@ addEventListener('keydown', e => {
   else if (e.code === 'Space' && game.manual) { send({ kind: 'dodge' }); e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (held.delete(e.code)) keySteer(); });
+addEventListener('blur', () => { if (held.size) { held.clear(); keySteer(); } });   // (a key let go in another window is never told of: it would walk on)
 const restStick = addStick($('stage'), $('stick'), { isManual: () => !!game?.manual, steer });
