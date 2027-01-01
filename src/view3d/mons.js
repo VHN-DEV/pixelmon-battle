@@ -721,7 +721,9 @@ class Mon {
       sink = fighter.sink || 0,
       altitude = Math.max(0, fighter.z || 0);
     this.shadow.position.set(fighter.x, 0.3, fighter.y);
-    const shadowSize = radius * 1.05 * Math.max(0.45, 1 - altitude / 220);
+    // (it grows with one coming out of its ball, and goes with one called back: engine patches 37 and 08)
+    const lightSize = fighter.recallT > 0 ? fighter.recallT / 22 : (fighter.pbAppearLook?.[2] ?? 1),
+      shadowSize = radius * 1.05 * Math.max(0.45, 1 - altitude / 220) * lightSize;
     if (
       (this.shadow.scale.set(shadowSize, shadowSize, 1),
       (this.shadow.material.opacity = 0.34 * Math.max(0.3, 1 - altitude / 260) * (fighter.alpha ?? 1)),
@@ -775,10 +777,10 @@ class Mon {
     const settleX = wobble.k * 0.6 * (meanX - fighter.x),
       settleZ = wobble.k * 0.6 * (meanY - fighter.y);
     // being recalled (engine patch 08-recall-beam): as the 2D sprite, red light shrinking to the middle of its body; or coming out of
-    // its ball in the send-out show (engine patch 37, pbAppearLook: [colour, red, size]), red light growing to its size
+    // its ball in the send-out show (engine patch 37, pbAppearLook: [colour, strength, size]), light of that colour growing to its size
     const appear = fighter.recallT > 0 ? null : fighter.pbAppearLook,
       recallSize = fighter.recallT > 0 ? clamp01(fighter.recallT / 22) : appear ? appear[2] : 1,
-      recallRed = fighter.recallT > 0 ? (fighter.pbRecallTint ?? 0.85) : appear ? appear[1] : 0;
+      recallLit = fighter.recallT > 0 ? (fighter.pbRecallTint ?? 0.85) : appear ? appear[1] : 0;
     this.root.position.set(
       fighter.x + this.offX + settleX,
       altitude - sink - (fighter.fainted ? 0 : (SINK[String(this.dex)] || 0) * this.fit.scale.y) + (1 - recallSize) * height * 0.5,
@@ -936,26 +938,27 @@ class Mon {
       for (const copy of this.thru) copy.visible = show;
     }
     this.uFlick && this.uFlick.value.set(0.92 + 0.1 * Math.sin(frame * 0.83) + 0.06 * Math.sin(frame * 2.1 + 1), -frame * 0.012);
-    // recalled: its colour goes to the red of the recall light (the 2D sprite's [255, 70, 60]), which also lights it; its flames go out
-    const RECALL_RED = [1, 0.18, 0.15],
-      toRed = (value, channel) => value + (RECALL_RED[channel] - value) * recallRed;
+    // recalled: its colour goes to the red of the recall light (the 2D sprite's [255, 70, 60]), which also lights it; its flames go out.
+    // Coming out of its ball: the same in the light of the ball
+    const RECALL_LIGHT = appear ? appear[0].map((value) => value / 255) : [1, 0.18, 0.15],
+      toLight = (value, channel) => value + (RECALL_LIGHT[channel] - value) * recallLit;
     for (const entry of this.mats) {
-      const opacity = entry.opacity * alpha * (entry.color || entry.emissive ? 1 : 1 - recallRed);
+      const opacity = entry.opacity * alpha * (entry.color || entry.emissive ? 1 : 1 - recallLit);
       ((entry.m.transparent = entry.transparent || opacity < 0.99), (entry.m.opacity = opacity));
       const bright = entry.color ? Math.max(entry.color.r, entry.color.g, entry.color.b) : 0.5,
         glow = flash * (1 - 0.75 * bright * bright);
       entry.emissive
         ? (entry.m.emissive.setRGB(
-            entry.emissive.r + glow * flashR + tintR + RECALL_RED[0] * 0.45 * recallRed,
-            entry.emissive.g + glow * flashG + tintG + RECALL_RED[1] * 0.45 * recallRed,
-            entry.emissive.b + glow * flashB + tintB + RECALL_RED[2] * 0.45 * recallRed,
+            entry.emissive.r + glow * flashR + tintR + RECALL_LIGHT[0] * 0.45 * recallLit,
+            entry.emissive.g + glow * flashG + tintG + RECALL_LIGHT[1] * 0.45 * recallLit,
+            entry.emissive.b + glow * flashB + tintB + RECALL_LIGHT[2] * 0.45 * recallLit,
           ),
-          entry.color && entry.m.color.setRGB(toRed(entry.color.r, 0), toRed(entry.color.g, 1), toRed(entry.color.b, 2)))
+          entry.color && entry.m.color.setRGB(toLight(entry.color.r, 0), toLight(entry.color.g, 1), toLight(entry.color.b, 2)))
         : entry.color &&
           entry.m.color.setRGB(
-            toRed(entry.color.r * (1 + glow * flashR), 0),
-            toRed(entry.color.g * (1 + glow * flashG), 1),
-            toRed(entry.color.b * (1 + glow * flashB), 2),
+            toLight(entry.color.r * (1 + glow * flashR), 0),
+            toLight(entry.color.g * (1 + glow * flashG), 1),
+            toLight(entry.color.b * (1 + glow * flashB), 2),
           );
     }
     if (this.thruPairs?.length && this.thru[0]?.visible)

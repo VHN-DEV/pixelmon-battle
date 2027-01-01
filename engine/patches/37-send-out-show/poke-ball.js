@@ -1,5 +1,5 @@
 // The Poké Ball of a send-out (engine patch 37-send-out-show, prelude.js): a round, glossy ball that spins as it flies, and opens on the
-// hinge at its back, its mouth towards the Pokémon and full of red light, as in the anime. The engine's own was a flat disc of 7 px
+// hinge at its back, its mouth towards the Pokémon and full of white light, as in the anime. The engine's own was a flat disc of 7 px
 // whose lower half slid down a little to show it open.
 //
 // It is two half spheres looked at from a little in front of the hinge, worked out ray by ray (pbPokeBallPixels) and kept as pictures
@@ -13,8 +13,8 @@ const PB_BALL_SHAPE = { swing: 0.47, facing: 1.08, facingOpen: 0.08, leanOpen: 0
 /** Its parts, as shares of its radius: the dark band along the edge of each half, the button; and the dark ring round the button (a cosine). */
 const PB_BALL_PARTS = { band: 0.09, button: 0.2, ring: 0.945 };
 /** The colours of the light inside it [r, g, b]: at the bottom of a half, and at its edge. Those outside are its kind's (ball-kinds.js). */
-const PB_BALL_INSIDE = { deep: [255, 158, 96], lip: [150, 16, 12] };
-/** How much of its red light an open ball's outside catches, most at the front. */
+const PB_BALL_INSIDE = { deep: [255, 255, 255], lip: [74, 140, 226] };
+/** How much of its light an open ball's outside catches, most at the front. */
 const PB_BALL_SHINE = 0.4;
 /** The light falls on it from the upper left, in front (x right, y down, z to the viewer; length 1). */
 const PB_BALL_LIGHT = [-0.42, -0.66, 0.62];
@@ -106,7 +106,7 @@ function pbPokeBallPixels(angle, isFlipped, lid, kind, { radius, rays } = PB_BAL
       const side = pbDot(at, across);
       for (const [markRgb, isOn] of marks) if (isOn(side, met.way * height, forward)) rgb = markRgb;
     }
-    return pbMix3(pbBallLit(rgb, at), PB_SEND_OUT_RED, PB_BALL_SHINE * Math.min(1, lid) * Math.max(0, forward));
+    return pbMix3(pbBallLit(rgb, at), PB_SEND_OUT_LIGHT.glow, PB_BALL_SHINE * Math.min(1, lid) * Math.max(0, forward));
   };
 
   for (let row = 0; row < size; row++)
@@ -163,7 +163,7 @@ function pbPokeBallStep(ball) {
 }
 
 /**
- * Draws the ball, in the red glow of its light while it is open.
+ * Draws the ball, in the glow of its light while it is open.
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, z: number, rot: number, isFlipped?: boolean, lid?: number, radius?: number }} ball  arena px
  * @param {string} kind  a key of PB_BALL_KINDS
@@ -172,7 +172,7 @@ function pbDrawPokeBall(ctx, { x, y, z, rot, isFlipped = false, lid = 0, radius 
   const half = radius * PB_BALL_REACH;
   ctx.save();
   ctx.imageSmoothingEnabled = true; // (a round, smooth ball at any zoom)
-  pbRecallHalo(ctx, x, y - z, radius * 2.9, PB_SEND_OUT_RED, 1.15 * Math.min(1, lid));
+  pbRecallHalo(ctx, x, y - z, radius * 2.9, PB_SEND_OUT_LIGHT.glow, 1.15 * Math.min(1, lid));
   ctx.drawImage(pbPokeBallPicture(rot, isFlipped, Math.min(1.1, lid), kind), x - half, y - z - half, half * 2, half * 2);
   ctx.restore();
 }

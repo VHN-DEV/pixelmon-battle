@@ -4,16 +4,17 @@
 // The page asks for it (b.pbSendOutShow, src/offline/js/main.js); without it the opening stays the engine's (both sides at once).
 //
 // Every send-out, in the show and in the middle of the battle, looks as in the anime: the trainer throws the ball, it opens in the air
-// above the spot, on the trainer's side, its mouth to the Pokémon (poke-ball.js), a red beam runs out of it, the Pokémon takes shape in
-// red light at the beam's end before its colours come back, and the ball shuts and flies back to the trainer's hand. In the battle this
-// is only looks: the engine's own ticks, after which the Pokémon may act, stay as they are.
+// above the spot, on the trainer's side, its mouth to the Pokémon (poke-ball.js), a beam of white light, blue at its edges, runs out of it,
+// the Pokémon takes shape in that light at the beam's end, the light flares up and breaks into glints, which leaves the Pokémon in its
+// colours, and the ball shuts and flies back to the trainer's hand. (Red is the light that calls it back: patch 08.) In the battle this is
+// only looks: the engine's own ticks, after which the Pokémon may act, stay as they are.
 //
 // A page's field may choose the spot of each send-out, in the show or later: b.pbBeforeSendOut(team, mon) sets team.spawn for it; and how
 // the Pokémon comes out there: mon.pbEntry(ball), a generator stepped each tick from the ball's opening on. It yields 'out' when the
-// engine is to set the Pokémon on its spot, and ends when it has come out; the ball opens low over the spot then, with the red light, and
+// engine is to set the Pokémon on its spot, and ends when it has come out; the ball opens low over the spot then, and
 // flies back meanwhile. mon.pbEntryView, a box of the arena ({ x0, y0, x1, y1 }), is what the camera shows as long as it is set; one left
 // for the close-up goes when that ends.
-// The 3D view reads the same state (b.pbSendOut, fighter.pbAppearLook) for its own close-up and red shape (src/view3d).
+// The 3D view reads the same state (b.pbSendOut, fighter.pbAppearLook) for its own close-up and shape of light (src/view3d).
 //
 // How: at tick 50 the engine gives each team a generator that sends its lead out (team.ctl, stepped by Jxe). pbSendOutBegin starts
 // the show; pbSendOutHeld keeps a team's generator waiting until its side's turn; pbSendOutStep moves the show on. The fight's start
@@ -22,16 +23,20 @@
 /** The show's timings, in ticks (60 a second), and its order. */
 const PB_SEND_OUT = {
   sidesInOrder: [1, 0], // the foe's side first, then the player's, as the games have it
-  opens: 9, // the ball opening and its beam running out, before the red shape shows
-  appear: 34, // the red shape growing, then its colours coming back
+  opens: 9, // the ball opening and its beam running out, before the shape of light shows
+  appear: 34, // the shape of light growing, then its colours showing (PB_SEND_OUT_SHAPE)
   hold: 70, // the close-up with the name, once the Pokémon is out and its entry (abilities) is over
   out: 40, // the camera pulling back over the field
   count: 40, // each of 3, 2, 1
   nameIn: 10, // the name popping in
   nameOut: 12, // and fading at the end of the close-up
 };
-/** The red of a Pokémon coming out of its ball, of the beam and of the glow round them. */
-const PB_SEND_OUT_RED = [255, 46, 38];
+/** The light a Pokémon comes out of its ball in, white with blue edges, [r, g, b]: the glow round it, its body, its white-hot core. */
+const PB_SEND_OUT_LIGHT = { glow: [72, 156, 255], body: [150, 208, 255], core: [255, 255, 255] };
+/** The Pokémon's shape in that light, as shares of PB_SEND_OUT.appear: it has grown to its size; it flares up; the light has left it. */
+const PB_SEND_OUT_SHAPE = { grown: 0.35, flares: 0.5, own: 0.9 };
+/** The glints that fly off as the light breaks: how many, how long one lasts, ticks, and how far they fly and how big they are beside the Pokémon's size. */
+const PB_SEND_OUT_GLINTS = { count: 12, life: 16, reach: 1.15, size: 0.13 };
 /** The close-up: how much of the battle area's width the Pokémon takes at most, the room kept above it (under the HP plates, patch
  * 26's edge) and above the name, canvas px; and the closest the camera goes (canvas px for one px of the arena), so a small Pokémon
  * is not blown up into blocks. */
@@ -46,10 +51,10 @@ const PB_SEND_OUT_BEAM = {
   head: [3, 9],
   tail: [20, 26],
   strokes: [
-    [1.5, PB_SEND_OUT_RED, 0.14],
-    [0.8, PB_SEND_OUT_RED, 0.3],
-    [0.5, [255, 48, 40], 0.97],
-    [0.26, [255, 66, 54], 0.9],
+    [1.7, PB_SEND_OUT_LIGHT.glow, 0.2],
+    [1, PB_SEND_OUT_LIGHT.glow, 0.45],
+    [0.66, PB_SEND_OUT_LIGHT.body, 0.95],
+    [0.36, PB_SEND_OUT_LIGHT.core, 1],
   ],
   bend: 1.7,
 };
@@ -57,7 +62,7 @@ const PB_SEND_OUT_BEAM = {
 const PB_SEND_OUT_BALL = { inHand: 2.6, perHeight: 0.18, least: 3.4, most: 7.5 };
 /** Where the ball opens: so far from the Pokémon's side, and above its head, at most so far from its spot, arena px. */
 const PB_SEND_OUT_OPENS_AT = { beside: 11, above: 13, mostOut: 58, mostUp: 190 };
-/** The sparks that rise round the red shape: how many, how long one takes, ticks, and how high they go beside the Pokémon's height. */
+/** The sparks that rise round the shape of light: how many, how long one takes, ticks, and how high they go beside the Pokémon's height. */
 const PB_SEND_OUT_SPARKS = { count: 14, life: 22, rise: 0.7 };
 /** Where the name stands, as a share of the battle area's height from its top. */
 const PB_SEND_OUT_NAME_AT = 0.84;
@@ -199,23 +204,23 @@ function pbSendOutBeamPath(from, to, age) {
   return points;
 }
 
-/** How strong the red light on a Pokémon coming out is, 0 to 1: it comes with the shape, and goes as the colours come back. */
-const pbSendOutLight = ([, red, size]) => red * Math.min(1, size * 2);
+/** How strong the light on a Pokémon coming out is, 0 to 1: it comes with the shape, and goes as the colours show. */
+const pbSendOutLight = ([, light, size]) => light * Math.min(1, size * 2);
 
-/** The glow of the red shape, on the ground and round its body. */
+/** The glow of the shape of light, on the ground and round its body. */
 function pbDrawSendOutGlow(ctx, mon) {
   const light = pbSendOutLight(mon.pbAppearLook),
     size = mon.pbAppearLook[2],
     reach = (Math.max(mon.radius * 2, mon.bodyH * 0.95) + 8) * (0.4 + 0.6 * size);
-  pbRecallHalo(ctx, mon.x, mon.y - mon.z - mon.bodyH * 0.5 * size, reach, PB_SEND_OUT_RED, 0.95 * light);
+  pbRecallHalo(ctx, mon.x, mon.y - mon.z - mon.bodyH * 0.5 * size, reach, PB_SEND_OUT_LIGHT.glow, 1.2 * light);
   ctx.save();
   ctx.translate(mon.x, mon.y);
   ctx.scale(1, 0.42);
-  pbRecallHalo(ctx, 0, 0, reach, PB_SEND_OUT_RED, 0.95 * light);
+  pbRecallHalo(ctx, 0, 0, reach, PB_SEND_OUT_LIGHT.glow, 1.1 * light);
   ctx.restore();
 }
 
-/** Short upright sparks of the red light, rising round the shape. */
+/** Short upright sparks of the light, rising round the shape. */
 function pbDrawSendOutSparks(ctx, mon, age) {
   const { count, life, rise } = PB_SEND_OUT_SPARKS,
     light = pbSendOutLight(mon.pbAppearLook),
@@ -227,13 +232,41 @@ function pbDrawSendOutSparks(ctx, mon, age) {
       place = (Math.floor(at) * 0.37 + i * 0.7548) % 1; // (another place each time it rises)
     const x = mon.x + (place * 2 - 1) * wide,
       y = mon.y - mon.z - mon.bodyH * (((i * 0.5698) % 1) * 0.6 + k * rise);
-    ctx.fillStyle = pbRecallRgba([238, 34, 52], 0.95 * light * Math.sin(Math.PI * k));
+    ctx.fillStyle = pbRecallRgba(i % 2 ? PB_SEND_OUT_LIGHT.core : PB_SEND_OUT_LIGHT.body, 0.95 * light * Math.sin(Math.PI * k));
     ctx.fillRect(x - long * 0.15, y - long, long * 0.3, long);
   }
 }
 
+/** The light breaks: a flare over the shape, and glints, four-pointed stars, that fly off it. since: ticks since it began. */
+function pbDrawSendOutFlare(ctx, mon, since) {
+  const { count, life, reach, size } = PB_SEND_OUT_GLINTS,
+    x = mon.x,
+    y = mon.y - mon.z - mon.bodyH * 0.5,
+    body = Math.max(mon.bodyH * 0.6, mon.radius),
+    flare = Math.sin(Math.PI * pbRecallClamp((since + 4) / 12));
+  pbRecallHalo(ctx, x, y, body * (1.3 + 0.05 * since), PB_SEND_OUT_LIGHT.core, 0.75 * flare);
+  for (let i = 0; i < count; i++) {
+    const k = (since - (i % 4) * 1.5) / life;
+    if (k <= 0 || k >= 1) continue;
+    const angle = i * 2.4, // (the golden angle: evenly round it, in no order)
+      far = body * (0.45 + (reach - 0.3 * (i % 3) - 0.45) * pbRecallEaseOut(k)),
+      point = Math.max(2, body * size * 2 * (i % 2 ? 0.7 : 1)) * Math.sin(Math.PI * Math.min(1, k * 1.3 + 0.1)),
+      [atX, atY] = [x + Math.cos(angle) * far, y + Math.sin(angle) * far - body * 0.2 * k];
+    if (point <= 0) continue;
+    pbRecallHalo(ctx, atX, atY, point * 1.2, PB_SEND_OUT_LIGHT.glow, 1 - k);
+    ctx.fillStyle = pbRecallRgba(PB_SEND_OUT_LIGHT.core, 1.4 * (1 - k));
+    ctx.beginPath();
+    for (let corner = 0; corner < 8; corner++) {
+      const out = corner % 2 ? point * 0.18 : point,
+        turn = (corner * Math.PI) / 4;
+      ctx.lineTo(atX + Math.cos(turn) * out, atY + Math.sin(turn) * out);
+    }
+    ctx.fill();
+  }
+}
+
 /**
- * The Pokémon comes out of the open ball: a red beam from the ball's mouth to it, and it takes shape in red (pbSendOutLook) in a red glow.
+ * The Pokémon comes out of the open ball: a beam of light from the ball's mouth to it, in which it takes shape (pbSendOutLook), and which breaks.
  * @param {object} b the battle
  * @param {object} mon  placed on its spot, just shown
  * @param {{ x: number, y: number, z: number, rot: number, radius: number }} ball  the open ball
@@ -257,13 +290,25 @@ function pbSendOutAppear(b, mon, ball) {
       ctx.lineCap = ctx.lineJoin = 'round';
       if (age > start && age < gone) {
         const points = pbSendOutBeamPath(mouth, { x: mon.x, y: mon.y - mon.z - mon.bodyH * 0.5 * size }, age);
-        for (const [wide, rgb, alpha] of PB_SEND_OUT_BEAM.strokes) pbRecallStroke(ctx, points, radius * wide, pbRecallRgba(rgb, alpha));
-        if (age < end + 4) pbRecallHalo(ctx, points[10].x, points[10].y, radius * 1.6, PB_SEND_OUT_RED, 1); // (its head, and where it lands)
+        const fade = pbRecallClamp((gone - age) / 4); // (the last of it goes out in the shape)
+        for (const [wide, rgb, alpha] of PB_SEND_OUT_BEAM.strokes)
+          pbRecallStroke(ctx, points, radius * wide, pbRecallRgba(rgb, alpha * fade));
+        if (age < end + 4) pbRecallHalo(ctx, points[10].x, points[10].y, radius * 1.6, PB_SEND_OUT_LIGHT.core, 1); // (its head, and where it lands)
       }
-      // the light in the ball's mouth: white-hot as it opens, then red as long as the beam runs
-      pbRecallHalo(ctx, mouth.x, mouth.y, radius * 1.4, [255, 226, 206], 1.1 * Math.sin(Math.PI * pbRecallClamp(age / 8)));
-      pbRecallHalo(ctx, mouth.x, mouth.y, radius * 1.15, PB_SEND_OUT_RED, 1.3 * pbRecallClamp((gone - age) / 6) * pbRecallClamp(age / 6));
-      if (mon.pbAppearLook && !mon.hidden) pbDrawSendOutSparks(ctx, mon, age);
+      // the light in the ball's mouth: a flash as it opens, then as long as the beam runs
+      pbRecallHalo(ctx, mouth.x, mouth.y, radius * 2.2, PB_SEND_OUT_LIGHT.core, 1.3 * Math.sin(Math.PI * pbRecallClamp(age / 8)));
+      pbRecallHalo(
+        ctx,
+        mouth.x,
+        mouth.y,
+        radius * 1.15,
+        PB_SEND_OUT_LIGHT.core,
+        1.3 * pbRecallClamp((gone - age) / 6) * pbRecallClamp(age / 6),
+      );
+      if (mon.hidden || mon.recallT > 0) return ctx.restore();
+      if (mon.pbAppearLook) pbDrawSendOutSparks(ctx, mon, age);
+      const since = age - PB_SEND_OUT.opens - PB_SEND_OUT_SHAPE.flares * PB_SEND_OUT.appear;
+      if (since > -4) pbDrawSendOutFlare(ctx, mon, since);
       ctx.restore();
     },
   });
@@ -319,16 +364,36 @@ function* pbSendOutEntry(mon, ball, shown) {
 }
 
 /**
- * How a Pokémon coming out is drawn (the engine's tint, its strength and the size): nothing yet while the ball opens, then a red shape
- * growing to its size, then its colours coming back.
+ * The light on a Pokémon coming out, as the engine's tint [r, g, b] (the 3D view's too), painted over its shape (patch 08's pbPaint):
+ * white, and blue towards its edges.
+ */
+function pbSendOutTint(mon) {
+  const { body, core } = PB_SEND_OUT_LIGHT,
+    light = [...body];
+  light.pbGlow = [30, 118, 255]; // (deeper than the glow on the ground, so that its edge shows)
+  light.pbPaint = (ctx, feet, strength) => {
+    const middle = feet.y - (mon.bodyH * 0.5) / mon.scale,
+      shade = ctx.createRadialGradient(feet.x, middle, 0, feet.x, middle, (Math.max(mon.bodyH * 0.5, mon.radius) * 1.3) / mon.scale);
+    shade.addColorStop(0.5, pbRecallRgba(core, strength));
+    shade.addColorStop(1, pbRecallRgba(pbMix3(core, body, 0.7), strength));
+    return shade;
+  };
+  return light;
+}
+
+/**
+ * How a Pokémon coming out is drawn (the engine's tint, its strength and the size): nothing yet while the ball opens, then a shape of
+ * light growing to its size, then, as the light breaks, its colours.
  * @param {object} mon  with pbAppearT, ticks left of it
  * @returns {[number[], number, number]}
  */
 function pbSendOutLook(mon) {
   const done = Math.max(0, 1 - mon.pbAppearT / PB_SEND_OUT.appear);
-  const grow = Math.min(1, done / 0.35),
-    red = done < 0.55 ? 1 : Math.max(0, 1 - (done - 0.55) / 0.45);
-  return [PB_SEND_OUT_RED, 0.86 * red, Math.max(0.001, 1 - (1 - grow) ** 3)]; // (its outline stays a darker red)
+  const { grown, flares, own } = PB_SEND_OUT_SHAPE,
+    grow = Math.min(1, done / grown),
+    light = 1 - pbRecallSmooth(pbRecallClamp((done - flares) / (own - flares)));
+  const size = (1 - (1 - grow) ** 3) * (1 - PB_RECALL_LIT_SMALLER * light);
+  return [pbSendOutTint(mon), 0.96 * light, Math.max(0.001, size)]; // (its outline stays a little darker)
 }
 
 /** Counts a Pokémon's coming out down, each tick. */

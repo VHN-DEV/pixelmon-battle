@@ -1,10 +1,10 @@
 // How Lugia comes out on the water arena, after the second film (its way up out of the sea to Articuno, Zapdos and Moltres) and Pokémon
-// Journeys (the twist of water it throws off), drawn anew here: its ball's red light goes down into the water, its shape swims off under
+// Journeys (the twist of water it throws off), drawn anew here: its ball's light goes down into the water, its shape swims off under
 // the surface, sweeps its wings back and rolls, rings of water winding round it; a funnel opens where it is coming up, and a twisted column
 // of water breaks out of that; high up in it Lugia throws its wings open, and the column is torn to pieces.
 // One of the entries of pool-entry.js: the engine steps it, and the battle stands still meanwhile (engine patches 37 and 48).
 import { deepAt, roomBeside } from '/offline/js/pool-plan.js';
-import { redLight } from '/offline/js/pool-light.js';
+import { ballLight } from '/offline/js/pool-light.js';
 import { PIXEL } from '/offline/js/pool-pixels.js';
 import { WaterTwist } from '/offline/js/pool-twist.js';
 import { PoolWhirl } from '/offline/js/pool-whirl.js';
@@ -14,8 +14,8 @@ const SLANT = 0.62;
 const BODY_SLANT = 0.74;
 /** Its times, ticks from the ball's opening on. */
 const TIMES = {
-  shape: [5, 18],     // its shape grows in the red light
-  own: [14, 28],      // the red leaves it
+  shape: [5, 18],     // its shape grows in the light
+  own: [14, 28],      // the light leaves it
   off: 22,            // it swims off
   spins: [36, 54],    // it begins to roll, and the water round it with it
   whirls: [72, 92],   // the water turns where it is coming up: a funnel opens
@@ -33,8 +33,8 @@ const TIMES = {
  *  beside its height, tried in so many ways. How clear of the platforms it keeps, beside its height, and how far from the deep water's edge,
  *  px. It had better come home swimming away from you, by so much. */
 const ROUND = { own: 0.4, radius: 0.82, ways: 16, clear: 0.34, margin: 46, looks: 24, upward: 3 };
-/** Its shape down there: how big it is drawn, near the surface and deep down; its colours: red, then those of the water over it. */
-const SHAPE = { near: 0.95, deep: 0.84, red: [255, 66, 50, 0.92], water: [20, 84, 168, 0.46] };
+/** Its shape down there: how big it is drawn, near the surface and deep down; its colours: the light's, then those of the water over it. */
+const SHAPE = { near: 0.95, deep: 0.84, light: [226, 243, 255, 0.95], water: [20, 84, 168, 0.46] };
 /** The water that turns round it there, beside its height: from so far before its middle, how long, and half how wide; how long its nose is,
  *  and how much of its width is left at its tail; behind its middle, streaks: from where on, and from which part of the length on they thin
  *  out; round it, rings: how many, over which part of the length, how flat they are seen, how wide, px. */
@@ -131,7 +131,7 @@ export class LugiaLeap {
     const drawSunk = context => { this.drawSunk(context); return this.time < TIMES.breaks && !this.isOver; };
     b.pbFieldHolds = true;
     pool.field.breakIce(x, y, this.half);
-    redLight(pool, ball, tall * 0.85, TIMES.own[1]);
+    ballLight(pool, ball, tall * 0.85, TIMES.own[1]);
     sunk.add(drawSunk);
     this.look(this.round.x, this.round.y, this.round.radius + tall * 0.1, this.round.radius * SLANT);
     while (this.time < TIMES.breaks) { this.swim(); yield; this.time++; }
@@ -229,7 +229,7 @@ export class LugiaLeap {
     };
     drawDrill(drill.back);
     if (shown > 0.02) {
-      const own = between(TIMES.own, time), tint = SHAPE.red.map((value, i) => value + (SHAPE.water[i] - value) * own);
+      const own = between(TIMES.own, time), tint = SHAPE.light.map((value, i) => value + (SHAPE.water[i] - value) * own);
       const isSpread = time < TIMES.off + 2, { name, under, row } = isSpread ? SPREAD : SWEPT, roll = Math.cos(Math.max(0, time - TIMES.spins[0]) * ROLL.turns * TURN);
       const frame = isSpread ? SPREAD.frames[Math.floor(time / SPREAD.ticks) % SPREAD.frames.length] : roll < 0 ? SWEPT.belly : SWEPT.back, narrow = isSpread ? 1 : (1 - (1 - ROLL.folded) * spinning) * (ROLL.narrow + (1 - ROLL.narrow) * Math.abs(roll));
       this.drawPose(context, name, frame, row, x, y, { under, turn, narrow, slant: BODY_SLANT, scale: (0.3 + 0.7 * grown) * (SHAPE.near + (SHAPE.deep - SHAPE.near) * deep) * (1 - 0.5 * sinks), tint, alpha: Math.min(1, shown * 1.3) });

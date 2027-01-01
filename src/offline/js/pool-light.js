@@ -1,25 +1,25 @@
-// The red light of a Poké Ball that opens over the water arena's pool: it falls straight down into the water, spreads there, and the water
-// glows with it, where the Pokémon takes shape (pool-entry.js, pool-leap.js). Its red is that of the engine's send-outs (patch 37).
+// The light of a Poké Ball that opens over the water arena's pool: it falls straight down into the water, spreads there, and the water
+// glows with it, where the Pokémon takes shape (pool-entry.js, pool-leap.js). White with blue edges, as that of the engine's send-outs (patch 37).
 
 /** The light: how long it takes to reach the water, ticks, and to go out again; how wide it is at the ball and at the water, px; its strokes, widest first. */
-const BEAM = { down: 6, lasts: 16, out: 10, atBall: 2.5, atWater: 9, strokes: [[2.6, 'rgba(255, 64, 48, 0.2)'], [1.5, 'rgba(255, 72, 50, 0.45)'], [0.8, 'rgba(255, 128, 104, 0.75)'], [0.32, 'rgba(255, 236, 228, 0.95)']] };
+const BEAM = { down: 6, lasts: 16, out: 10, atBall: 2.5, atWater: 9, strokes: [[2.6, 'rgba(72, 156, 255, 0.25)'], [1.5, 'rgba(96, 172, 255, 0.45)'], [0.8, 'rgba(150, 208, 255, 0.8)'], [0.32, 'rgba(255, 255, 255, 0.95)']] };
 /** The glow in the water: how fast it spreads, ticks; and how long it takes to go out. */
-const GLOW = { spreads: 14, out: 16, inner: 'rgba(255, 150, 120, 0.85)', middle: 'rgba(255, 62, 46, 0.6)', outer: 'rgba(255, 40, 40, 0)' };
+const GLOW = { spreads: 14, out: 16, inner: 'rgba(255, 255, 255, 0.9)', middle: 'rgba(150, 208, 255, 0.65)', outer: 'rgba(72, 156, 255, 0)' };
 /** Rings of light that run out over the water: one every so many ticks, how many, and how long each runs. */
-const RINGS = { every: 6, count: 3, life: 20, reach: 1.7, colour: '255, 170, 150' };
+const RINGS = { every: 6, count: 3, life: 20, reach: 1.7, colour: '214, 238, 255' };
 /** The floor is seen at a slant: what lies on the water is this much shorter up and down. */
 const SLANT = 0.62;
 
 const clamp01 = value => Math.min(1, Math.max(0, value));
 
 /**
- * The red light of an open ball falls into the water under it.
+ * The light of an open ball falls into the water under it.
  * @param {import('/offline/js/pool.js').PoolArena} pool
  * @param {{ x: number, y: number, z: number }} ball where it has opened
  * @param {number} reach how far the water glows round the place, px
  * @param {number} ticks how long
  */
-export function redLight(pool, { x, y, z }, reach, ticks) {
+export function ballLight(pool, { x, y, z }, reach, ticks) {
   const { b, splashes, sunk } = pool, bornAt = b.tick, top = y - z;
   splashes.visual({ layer: 'top', owner: 'arena', life: BEAM.lasts + BEAM.out, draw: (context, frame, age) => drawBeam(context, x, top, y, age) });
   sunk.add(context => { const age = b.tick - bornAt; drawGlow(context, x, y, reach, age, ticks); return age < ticks; });

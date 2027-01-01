@@ -31,12 +31,12 @@ module.exports = [
     replace: 'c=a.visual({layer:"top",owner:"arena",draw:d=>pbDrawPokeBall(d,h,pbBallKindOf(e,s))});',
   },
   // it opens there, and from then on goes its own way, back to the trainer's hand; in place of the engine's white burst, ring and stars
-  // the only light is the red of the ball
+  // the only light is the ball's own (pbSendOutAppear)
   {
     find: 'l.anim="idle",h.open=!0,h.z=6,a.sfx("twinkle",.6,i.x,.9),a.sfx("land",.5,i.x,1.4),et(a,"spark",i.x,i.y-10,1.4),a.fx.add({x:i.x,y:i.y,life:20,size:4,size1:34,stops:v0.white,shape:"ring",layer:"ground",width:2.5});for(let d=0;d<12;d++){let y=o.range(0,Math.PI*2),p=o.range(.8,2.4);a.fx.add({x:i.x,y:i.y-12,vx:Math.cos(y)*p,vy:Math.sin(y)*p,drag:.06,life:o.int(14,24),size:o.range(1.5,3),size1:0,stops:v0.spark,shape:"star",rot:y,glow:1.5})}if(a.addLight(i.x,i.y-12,40,[255,255,255],.9,10),s.spec.giant)',
     replace: 'l.anim="idle",pbSendOutBallOpens(e,h,c),a.sfx("twinkle",.6,i.x,.9),a.sfx("land",.5,i.x,1.4);if(s.spec.giant)',
   },
-  // the red beam and the red shape, in place of the white pop; or its own way out (mon.pbEntry): until it is out, here, and the rest below
+  // the beam and the shape of light, in place of the white pop; or its own way out (mon.pbEntry): until it is out, here, and the rest below
   {
     find: 'yield*p6s(a,e,s,i);return}s.x=i.x,s.y=i.y,s.z=0,s.vz=0,s.kvx=s.kvy=0,s.mvx=s.mvy=0,s.hidden=!1,s.appearT=16,',
     replace:
@@ -47,7 +47,7 @@ module.exports = [
     find: 'yield*D00(n.fast?5:8),c.dead=!0,ed5(a,e,s)',
     replace: 'yield*(pbEntry??D00(pbSendOutOn(a)?PB_SEND_OUT.opens+PB_SEND_OUT.appear:n.fast?5:8)),ed5(a,e,s)',
   },
-  // ---- the fighter: its red shape, unless it is called back meanwhile (patch 08) ----
+  // ---- the fighter: its shape of light, unless it is called back meanwhile (patch 08) ----
   {
     find: 'this.appearT>0?(n=[255,255,255],l=this.appearT/16,o=1-this.appearT/16*.8):',
     replace:
@@ -62,10 +62,10 @@ module.exports = [
     find: 'return a.call(this);this.appearT>0&&this.appearT--,this.flashT=',
     replace: 'return a.call(this);this.appearT>0&&this.appearT--,pbSendOutLookStep(this),this.flashT=',
   },
-  // its shadow grows with it
+  // its shadow grows with it, and goes with it when it is called back
   {
     find: 'let s=(6+3*this.sp.shadowSize)*this.scale,t=pbShadowShare(this);',
-    replace: 'let s=(6+3*this.sp.shadowSize)*this.scale*(this.pbAppearLook?.[2]??1),t=pbShadowShare(this);',
+    replace: 'let s=(6+3*this.sp.shadowSize)*this.scale*(this.recallT>0?this.recallT/22:this.pbAppearLook?.[2]??1),t=pbShadowShare(this);',
   },
   // ---- the camera and the overlay ----
   {

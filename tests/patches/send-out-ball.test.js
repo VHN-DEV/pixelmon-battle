@@ -85,6 +85,12 @@ test('it opens, shuts again and is in the hand when the Pokémon has its own col
 
   const looks = [];
   for (let left = PB_SEND_OUT.opens + PB_SEND_OUT.appear; left > 0; left--) looks.push(pbSendOutLook({ pbAppearT: left }));
+  const [[r, , blue]] = looks.at(-1);
+  assert.ok(blue === 255 && r < blue, 'white light, blue at its edges (red is what calls it back)');
+  assert.ok(
+    looks.every(([, light, size]) => light < 0.9 || size <= 0.95),
+    'its aura and flames wait for its own colours',
+  );
   assert.ok(
     looks.slice(0, PB_SEND_OUT.opens).every(([, , size]) => size < 0.01),
     'nothing of it before the beam is there',
