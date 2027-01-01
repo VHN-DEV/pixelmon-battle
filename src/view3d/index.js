@@ -123,6 +123,7 @@ async function make3DView(hudCanvas, battleArg, engine, opts = {}) {
     bridge = engine.makeBridge3D(battle, opts),
     { PAD: floorPad, L: layout } = bridge;
   await loadManifest();
+  engine.inArena?.(battle); // (layout is the engine's own, of the battle it dealt with last: another one may have been made meanwhile)
   const isLite = (opts.scale || 1) < 1,
     scale = opts.across ? opts.across / layout.W : isLite ? opts.scale : 1,
     hasPixelFloor = opts.floorPixels ?? !!opts.cardsOnly;

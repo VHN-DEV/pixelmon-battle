@@ -94,3 +94,31 @@ test('a battle in 2.5D, with energy and the bot at its best', { timeout: 300_000
     server.stop();
   }
 });
+
+// Runs inside the page: the size of a battle's 2.5D picture, 1400 px wide, when another battle (the one behind the menus) is made while it loads
+async function sizeInPage() {
+  const engine = await import('/engine.bundle.js');
+  const { make3DView } = await import('/view3d/index.js');
+  const arena = engine.ARENAS[0].key;
+  const teams = ['red', 'blue'].map((trainer) => ({ name: trainer, trainer, mons: ['pikachu'], gimmick: null, bot: true, level: 3 }));
+  await Promise.all([engine.loadRankedAssets(engine.battleKeys(teams)), engine.loadTrainers(['red', 'blue']), engine.loadArena(arena)]);
+  const assets = await engine.loadRankedAssets([]);
+  const [own, other] = [1, 2].map((seed) => engine.createBattle(assets, seed, teams, arena));
+  Object.assign(own.rkL, { W: 1920, H: 1234 });
+  engine.inArena(own);
+  const canvas = document.body.appendChild(document.createElement('canvas'));
+  const loading = make3DView(canvas, own, engine, { cardsOnly: true, across: 1400 });
+  engine.inArena(other);
+  (await loading).dispose();
+  return [canvas.width, canvas.height];
+}
+
+test('a 2.5D picture has the shape of its own battle, not of one made while it loads', { timeout: 120_000 }, async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const chrome = await launchChrome();
+  t.after(() => chrome.close());
+  const page = await chrome.newPage();
+  await page.goto(`${server.url}/manifest.json`);
+  assert.deepStrictEqual(await page.evaluate(`(${sizeInPage})()`), [1400, 900]);
+});

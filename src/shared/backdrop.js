@@ -93,9 +93,14 @@ function startBackdrop(canvas, engine, { active: isActive, trainers, scene: pick
         level: 3,
       }));
     try {
+      await Promise.all([engine.loadRankedAssets(allSpecies), engine.loadTrainers(trainerPair), engine.loadArena(arena)]);
+      const assets = await engine.loadRankedAssets([]);
+      if (!isActive()) {
+        isStarting = false; // (the menus have gone while it loaded)
+        return;
+      }
       if (
-        (await Promise.all([engine.loadRankedAssets(allSpecies), engine.loadTrainers(trainerPair), engine.loadArena(arena)]),
-        (battle = engine.createBattle(await engine.loadRankedAssets([]), 1 + Math.floor(Math.random() * 2 ** 30), sides, arena)),
+        ((battle = engine.createBattle(assets, 1 + Math.floor(Math.random() * 2 ** 30), sides, arena)),
         (draw = engine.makeView(canvas, battle, {
           hud: false,
         })),
