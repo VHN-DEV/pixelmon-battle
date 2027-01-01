@@ -27,7 +27,10 @@ const patch = new Function(
   ${read('92-legends-aura/eon.js')}
   ${read('92-legends-aura/forces.js')}
   ${read('92-legends-aura/tapu.js')}
-  return { whirlwind: pbDrawAuraWhirlwind, thundercloud: pbDrawAuraThundercloud, GRAIN: PB_LANDORUS_GRAIN, terrain: pbDrawAuraTerrain, magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/ruin.js')}
+  ${read('92-legends-aura/kitakami.js')}
+  ${read('92-legends-aura/paradox.js')}
+  return { ruin: pbDrawAuraRuin, seal: pbDrawAuraSeal, chain: pbDrawAuraChain, grid: pbDrawAuraGrid, whirlwind: pbDrawAuraWhirlwind, thundercloud: pbDrawAuraThundercloud, GRAIN: PB_LANDORUS_GRAIN, terrain: pbDrawAuraTerrain, magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -80,6 +83,11 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ['0485-0002', skin('0485-0002'), 0.02, 0.05],
       ...['0491-0002', '0491-0003', '0491-0004'].map((dex) => [dex, skin(dex), 0.06, 0.65]),
       ...[['0642', [...skin('0642'), 'public/baked2/shiny/0642'], 0.1, 0.25], ['0642-0001', skin('0642-0001'), 0.1, 0.35]], // prettier-ignore
+      ...['1017-0002', '1017-0010'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.14, 0.45]),
+      ...[['1017-0006', skin('1017-0006'), 0.3, 0.4], ['1009', baked('1009'), 0.2, 0.35], ['1020', baked('1020'), 0.16, 0.3], ['1021', baked('1021'), 0.04, 0.2]], // prettier-ignore
+      // (Iron Leaves asleep, seen from above, shows none of its lights)
+      ['1010', [...skin('1010'), 'public/baked2/shiny/1010'], 0.05, 0.2, /^(?!EventSleep|Float|Laying)/],
+      ...['1022', '1023'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.08, 0.25]),
       // (Latias and Latios: where light breaks in their down, all of them but the outlines)
       ...EONS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.45, 0.75]),
     ];
@@ -757,6 +765,33 @@ test('the terrain of a Tapu lies under it also as it floats, further round it in
   assert.ok(cells(0.5, { z: 8 }) > 300 && cells(1) > 2 * cells(0.5) && !cells(1, { b: { floor: null } }));
 });
 
+const widthOf = (cells) => cells.reduce((sum, [, , w]) => sum + w, 0);
+test('black tongues lick up round a Treasure of Ruin, higher in a move, on the rim of a seal that is there in a move only', () => {
+  const tongues = (k, more) => [false, true].map((isFront) => groundOf(patch.ruin, k, more, 1, isFront)),
+    [rest, move] = [tongues(0.5).flat(), tongues(1)];
+  assert.ok(rest.length && move[0].length && move[1].length && widthOf(move.flat()) > 4 * widthOf(rest));
+  const seal = (k, more) => groundOf(patch.seal, k, more, 1),
+    // (the seal is drawn in cells of 2 px, the tongues in pixels of the sheet, from its feet)
+    rim = Math.max(...seal(1).map(([x]) => Math.abs(x * 2 - 400))),
+    feet = Math.max(...move.flat().map(([x]) => Math.abs(x) * 3));
+  assert.ok(Math.abs(rim - feet) < 40, `${rim} ${feet}`);
+  assert.ok(seal(1).length > 50 && !seal(0.5).length && !seal(1, { b: { floor: null } }).length);
+});
+
+test('a few links of its chain are round Pecharunt at rest, two whole rings of them in a move, half of them behind it', () => {
+  const links = (k) => [false, true].map((isFront) => groundOf(patch.chain, k, {}, isFront).length),
+    [rest, move] = [links(0.5), links(1)];
+  assert.ok(rest[0] + rest[1] > 0 && move[0] + move[1] > 3 * (rest[0] + rest[1]));
+  assert.ok(Math.abs(move[0] - move[1]) < 0.2 * move[0], `${move}`);
+});
+
+test('a ring of the grid under an Iron one runs out at rest, all of it is lit in a move; none in the air or on water', () => {
+  const grid = (k, more) => groundOf(patch.grid, k, more, [[255, 0, 0], [255, 200, 200]]), // prettier-ignore
+    shades = (k) => new Set(grid(k).map(([, , , shade]) => shade));
+  assert.ok(grid(0.5).length && !shades(0.5).has('faint') && shades(1).has('faint') && widthOf(grid(1)) > 2 * widthOf(grid(0.5)));
+  assert.strictEqual(grid(1, { z: 40 }).length + grid(1, { b: { floor: null } }).length, 0);
+});
+
 test('a shiny one has the look of its own colours', () => {
   const lookOf = (name) => ({ behind: () => name, before: () => name, sheds: () => name }),
     look = patch.byShine(lookOf('own'), lookOf('shiny')),
@@ -767,61 +802,66 @@ test('a shiny one has the look of its own colours', () => {
 
 test('who has it', () => {
   const birds = ['0144', '0144-0003', '0145', '0145-0003', '0146', '0146-0003', '0146ga'];
-  assert.deepStrictEqual(Object.keys(patch.LOOKS).sort(), [
-    ...birds,
-    ...['0150', '0150-0001', '0150-0002', '0150-0003', '0150-0004', '0150-0006', '0150-0007', '0150-0008', '0151', '0151-0001'],
-    '0243',
-    '0244',
-    '0244-0002',
-    '0245',
-    '0245-0002',
-    '0249',
-    '0249-0001',
-    '0250',
-    '0250-0001',
-    '0251',
-    ...EONS,
-    '0382',
-    '0382-0001',
-    '0382-0002',
-    '0382p',
-    '0383',
-    '0383-0001',
-    '0383p',
-    '0384',
-    '0384-0001',
-    '0384-0002',
-    '0384m',
-    ...['0385', '0385-0001', '0385-0003', '0386', '0386-0001', '0386-0002', '0386-0003'],
-    ...['0386-0004', '0386-0005', '0386-0006', '0386-0007'],
-    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001'],
-    ...['0485', '0485-0001', '0485-0002', '0486', '0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
-    ...['0488', '0491', '0491-0002', '0491-0003', '0491-0004'],
-    ...ARCEUS,
-    '0493-0019',
-    ...['0494', '0638', '0639', '0640', '0641', '0641-0001', '0642', '0642-0001'],
-    ...['0643', '0643-0001', '0644', '0645', '0645-0001', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
-    ...['0646-0101', '0646-0102', '0646-0103', '0647', '0647-0001', '0648', '0648-0001'],
-    ...['0716', '0716-0001', '0717', ...ZYGARDE, '0719', '0719-0001', '0720', '0720-0001', '0721'],
-    ...[
-      '0785',
-      '0786',
-      '0787',
-      '0788',
-      '0791',
-      '0792',
-      '0800',
-      '0800-0001',
-      '0800-0002',
-      '0800-0003',
-      '0801',
-      '0801-0001',
-      '0801-0002',
-      '0801-0003',
-      '0801ms',
-      '0801s',
-    ],
-    ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
-    ...['0898', '0898-0001', '0898-0002', '0905', '0905-0001', '1007', '1008-0001', '1024', '1024-0001', '1024-0002'],
-  ]);
+  assert.deepStrictEqual(
+    Object.keys(patch.LOOKS).sort(),
+    [
+      ...birds,
+      ...['0150', '0150-0001', '0150-0002', '0150-0003', '0150-0004', '0150-0006', '0150-0007', '0150-0008', '0151', '0151-0001'],
+      '0243',
+      '0244',
+      '0244-0002',
+      '0245',
+      '0245-0002',
+      '0249',
+      '0249-0001',
+      '0250',
+      '0250-0001',
+      '0251',
+      ...EONS,
+      '0382',
+      '0382-0001',
+      '0382-0002',
+      '0382p',
+      '0383',
+      '0383-0001',
+      '0383p',
+      '0384',
+      '0384-0001',
+      '0384-0002',
+      '0384m',
+      ...['0385', '0385-0001', '0385-0003', '0386', '0386-0001', '0386-0002', '0386-0003'],
+      ...['0386-0004', '0386-0005', '0386-0006', '0386-0007'],
+      ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001'],
+      ...['0485', '0485-0001', '0485-0002', '0486', '0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
+      ...['0488', '0491', '0491-0002', '0491-0003', '0491-0004'],
+      ...ARCEUS,
+      '0493-0019',
+      ...['0494', '0638', '0639', '0640', '0641', '0641-0001', '0642', '0642-0001'],
+      ...['0643', '0643-0001', '0644', '0645', '0645-0001', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
+      ...['0646-0101', '0646-0102', '0646-0103', '0647', '0647-0001', '0648', '0648-0001'],
+      ...['0716', '0716-0001', '0717', ...ZYGARDE, '0719', '0719-0001', '0720', '0720-0001', '0721'],
+      ...[
+        '0785',
+        '0786',
+        '0787',
+        '0788',
+        '0791',
+        '0792',
+        '0800',
+        '0800-0001',
+        '0800-0002',
+        '0800-0003',
+        '0801',
+        '0801-0001',
+        '0801-0002',
+        '0801-0003',
+        '0801ms',
+        '0801s',
+      ],
+      ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
+      ...['0898', '0898-0001', '0898-0002', '0905', '0905-0001', '1007', '1008-0001', '1024', '1024-0001', '1024-0002'],
+      ...['1001', '1002', '1003', '1003-0001', '1004', '1009', '1010', '1020', '1021', '1022', '1023', '1025', '1017'],
+      ...Array.from({ length: 11 }, (_, i) => `1017-${String(i + 1).padStart(4, '0')}`), // every mask, as it is worn and in its Terastal form
+    ].sort(),
+  );
 });

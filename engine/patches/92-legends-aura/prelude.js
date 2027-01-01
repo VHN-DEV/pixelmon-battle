@@ -38,6 +38,15 @@
 //   Enamorus          petals and hearts on a spring wind, flowers under it, pink and white, round the shiny one coral
 //   Tapu Koko, Lele, Bulu, Fini   the light of their terrains on the ground under them, and lightning; scales that glow in all colours;
 //                     leaves and a meadow; mist, water and bubbles
+//   Wo-Chien, Chien-Pao, Ting-Lu, Chi-Yu   black tongues with a crimson rim lick up round them, in a move on the rim of a seal of red light;
+//                     the plants round Wo-Chien wither and their life flows to it, snow sinks off Chien-Pao, the ground splits under Ting-Lu,
+//                     Chi-Yu burns
+//   Ogerpon           leaves circle it, and its mask's power is round it: a green wind, water, fire or stones; jewels in its Terastal form
+//   Pecharunt         a poisonous light burns off it, its chain winds round it, in a move two whole rings of it
+//   Walking Wake, Gouging Fire, Raging Bolt   Koraidon's ancient pulse runs out from under them, in a move the sun shines on them; an aurora
+//                     off the crest, water and steam; smoke and fire off the mane; lightning out of the cloud round the head
+//   Iron Leaves, Iron Boulder, Iron Crown   their lights shine and dim over a grid of light, pink, gold and cyan; in a move a blade of light
+//                     grows out of their brows
 //   Zacian, Zamazenta mist of the Slumbering Weald round their feet, winds of it in a move; with the sword or the shield a sheen slides over
 //                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
@@ -77,6 +86,7 @@
 //   mythical.js  Mew, Mewtwo, Celebi, Jirachi, Deoxys, Diancie, Hoopa, Volcanion and Magearna      unova.js  Victini, Meloetta and the Swords of Justice
 //   sinnoh.js  Heatran, Cresselia and Darkrai      eon.js  Latias and Latios
 //   forces.js  Tornadus, Thundurus, Landorus and Enamorus      tapu.js  Tapu Koko, Lele, Bulu and Fini
+//   ruin.js  the Treasures of Ruin      kitakami.js  Ogerpon and Pecharunt      paradox.js  the legendary Paradox Pokémon
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [
