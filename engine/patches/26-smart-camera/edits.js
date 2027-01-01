@@ -40,4 +40,19 @@ module.exports = [
     find: 'H=I-(S-s.cy)/A;if(this.camSnap)e.x=R,e.y=H;',
     replace: 'H=I-(S-s.cy)/A;if(this.pbSmartCam&&m&&([R,H]=pbCameraKeepIn(this,s,A,R,H)),this.camSnap)e.x=R,e.y=H;',
   },
+  {
+    find: 'e.imageSmoothingEnabled=!1,e.drawImage(this.ground,-t1,-t1),this.decals.flush()',
+    replace: 'e.imageSmoothingEnabled=!1,pbPaintPast(e,this.ground,t1,s,t),e.drawImage(this.ground,-t1,-t1),this.decals.flush()',
+  },
+  // A shot a move widens (battle.camWide) narrows again when the move is broken off or cut short. Some moves (Draco Meteor, Thunder, Water
+  // Spout) do not say whose it is, and it stayed to the end of the battle.
+  {
+    find: '||this.camWide.owner===e)&&(this.camWide=null)',
+    replace: '||(this.camWide.owner||e)===e)&&(this.camWide=null)',
+  },
+  {
+    // (a move that went on without its user, its shot already on the way)
+    find: 'u){AHt(n.of,n.act);for(let y of n.vis)',
+    replace: 'u){l.action||(a.camWide?.owner||l)!==l||(a.camWide=null);AHt(n.of,n.act);for(let y of n.vis)',
+  },
 ];

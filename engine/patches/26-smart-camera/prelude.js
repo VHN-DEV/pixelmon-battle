@@ -44,9 +44,33 @@ function pbCameraNearest({ W, H }, arena, shown, { share, block }) {
 
 /**
  * How far past the arena's edges a shot may show, arena px: every arena is painted 360 px further (the engine's t1), less the margin the
- * camera leaves round a Pokémon; beyond that the canvas is black.
+ * camera leaves round a Pokémon; beyond that there is only its mirror image (pbPaintPast).
  */
 var PB_CAMERA_PAINTED = 330;
+
+/**
+ * Paints past the arena's ground where the shot takes in more: the whole arena on a phone's tall canvas, the square one of a Free-for-all.
+ * It is the ground once more, mirrored at its edge, so rock goes on as rock and sea as sea; it was black there.
+ * @param {CanvasRenderingContext2D} ctx  drawing in arena px
+ * @param {HTMLCanvasElement} ground  what is painted; its top left corner lies at (-margin, -margin)
+ * @param {number} margin
+ * @param {{ x: number, y: number, z: number, vzf?: number }} cam  the camera: where it looks, canvas px for one px of the arena
+ * @param {{ x: number, y: number, w: number, h: number, cx: number, cy: number }} view  the canvas it fills, and its middle
+ */
+function pbPaintPast(ctx, ground, margin, { x, y, z, vzf }, view) {
+  const zoom = z * (vzf || 1), left = 1 - margin, top = 1 - margin; // (a px inside its edge: no seam shows)
+  const right = ground.width - margin - 1, bottom = ground.height - margin - 1;
+  const mirrored = (sx, sy, tx, ty) => {
+    ctx.save();
+    ctx.transform(sx, 0, 0, sy, tx, ty);
+    ctx.drawImage(ground, -margin, -margin);
+    ctx.restore();
+  };
+  if (y + (view.y + view.h - view.cy) / zoom > bottom) mirrored(1, -1, 0, 2 * bottom);
+  if (y - (view.cy - view.y) / zoom < top) mirrored(1, -1, 0, 2 * top);
+  if (x + (view.x + view.w - view.cx) / zoom > right) mirrored(-1, 1, 2 * right, 0);
+  if (x - (view.cx - view.x) / zoom < left) mirrored(-1, 1, 2 * left, 0);
+}
 
 /**
  * The canvas's edges the Pokémon are kept clear of, px: PB_CAMERA_EDGES, and what the page's own buttons lie over (battle.pbCovered, set by

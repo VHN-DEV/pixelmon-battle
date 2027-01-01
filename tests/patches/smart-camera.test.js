@@ -4,12 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { launchChrome } = require('../browser/chrome');
+const { startTestServer } = require('../browser/test-server');
+const { setUpDuels } = require('../browser/duels');
 
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
-const { pbArenaLayout, pbCameraSettings, pbCameraExtras, pbCameraKeepIn, PB_CAMERA_CLOSEST, PB_CAMERA_NEAREST } = new Function(
+const { pbArenaLayout, pbCameraSettings, pbCameraExtras, pbCameraKeepIn, pbPaintPast, PB_CAMERA_CLOSEST, PB_CAMERA_NEAREST } = new Function(
   ['02-mon-size/heights.js', '02-mon-size/prelude.js', '26-smart-camera/prelude.js'].map(read).join('\n') +
-    '; return { pbArenaLayout, pbCameraSettings, pbCameraExtras, pbCameraKeepIn, PB_CAMERA_CLOSEST, PB_CAMERA_NEAREST };',
+    '; return { pbArenaLayout, pbCameraSettings, pbCameraExtras, pbCameraKeepIn, pbPaintPast, PB_CAMERA_CLOSEST, PB_CAMERA_NEAREST };',
 )();
 
 const LAYOUT = { worldW: 480, worldH: 240 };
@@ -67,4 +70,51 @@ test("the Pokémon are kept clear of the page's own buttons, as far as the arena
   assert.deepEqual([above.x1, above.y1], [1080 - 40, 2337 - 487], 'upright: above the moves');
   const giant = safe(SIDEWAYS, { w: 537, h: 400 }, 1, WAILORD);
   assert.ok(giant.x1 > beside.x1 && 1920 - giant.x1 + WAILORD.bodyH <= 360, 'from far off the shot would show black past what is painted');
+});
+
+test('where the shot takes in more than is painted, the ground goes on as its mirror image', () => {
+  const ground = { width: 1000, height: 1000 }, view = { x: 0, y: 0, w: 400, h: 800, cx: 200, cy: 400 }; // (painted from -360 to 640)
+  const painted = (z) => {
+    const mirrors = [];
+    pbPaintPast({ save() {}, restore() {}, drawImage() {}, transform: (...matrix) => mirrors.push(matrix) }, ground, 360, { x: 140, y: 140, z }, view);
+    return mirrors;
+  };
+  assert.deepEqual(painted(1), [], 'a shot that stays over what is painted');
+  const [below, above, ...more] = painted(0.5); // (from y = -660 to 940)
+  const rowSeen = ([, , , sy, , ty], y) => (y - ty) / sy; // (the row of the ground that lies there)
+  assert.deepEqual([rowSeen(below, 640), rowSeen(below, 700), rowSeen(above, -360), rowSeen(above, -400)], [638, 578, -358, -318]);
+  assert.equal(more.length, 0, 'nothing at the sides, which are painted');
+  assert.equal(painted(0.3).length, 4);
+});
+
+/** Runs in the page: the shot while the move is under way, after it is broken off, and after its user faints. */
+function widenedInPage(form, id) {
+  const { engine, duel, start } = window, steps = (b, n) => { for (let i = 0; i < n; i++) engine.stepRanked(b, []); };
+  const halfway = () => {
+    const set = duel(form, id, { chance: true }), { b, user, foe, moves } = set;
+    start(b, user, foe, moves[0]);
+    for (let i = 0; i < 400 && !b.camWide; i++) steps(b, 1);
+    return { ...set, isWide: !!b.camWide };
+  };
+  const broken = halfway(), fainted = halfway();
+  broken.b.abort(broken.user);
+  steps(broken.b, 200);
+  Object.assign(fainted.user, { hp: 0 });
+  fainted.b.down(fainted.foe, fainted.user);
+  steps(fainted.b, 200);
+  return [broken.isWide, !!broken.b.camWide, !!fainted.b.camWide];
+}
+
+test('a shot widened for a move narrows when the move is broken off, or its user faints', { timeout: 120_000 }, async () => {
+  const server = await startTestServer(), chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    await page.evaluate(`(${setUpDuels})(['salamence', 'raikou'], ['slowbro'])`);
+    for (const [form, id] of [['salamence', 'salamence:Draco Meteor'], ['raikou', 'raikou:Thunder']])
+      assert.deepEqual(await page.evaluate(`(${widenedInPage})('${form}', '${id}')`), [true, false, false], id);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
 });
