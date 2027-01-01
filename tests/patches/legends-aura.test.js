@@ -9,7 +9,7 @@ const { readPng } = require('../../tools/sprites/png');
 const root = path.join(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(root, 'engine/patches', file), 'utf8');
 const patch = new Function(
-  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, pbLmDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbHeightPx = (metres) => (36 * metres) / 1.7, pbDrawnMetres = () => 4, pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
+  `const pbLmNoise = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }, pbLmLerp = (a, b, u) => a + (b - a) * u, pbLmDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y), PB_PK_STOPS = [], PB_PK_LIGHT = [], PB_WATER = {}, PB_TURBINES = { '0644': {} }, pbTbRelaxed = (f) => !!f.isResting, pbTurbineSheets = () => ({}), pbFloorAt = (b) => b.floor ?? null, pbHeightPx = (metres) => (36 * metres) / 1.7, pbDrawnMetres = () => 4, pbLsDrawStorm = (ctx, storm, height, half) => (ctx.whirls ||= []).push([height, half, storm.alpha]), pbTbPixelBolt = (ctx, f, points) => (ctx.struck ||= []).push(points), pbWaterPixels = () => ({ list: [], add(shade, x, y, w = 1) { this.list.push([x, y, w, shade]); }, draw(ctx) { ctx.drawn = this.list; } });
   ${read('33-fire-blast/prelude.js')}
   ${read('92-legends-aura/prelude.js')}
   ${read('92-legends-aura/drawing.js')}
@@ -25,7 +25,9 @@ const patch = new Function(
   ${read('92-legends-aura/rainbow.js')}
   ${read('92-legends-aura/sinnoh.js')}
   ${read('92-legends-aura/eon.js')}
-  return { magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/forces.js')}
+  ${read('92-legends-aura/tapu.js')}
+  return { whirlwind: pbDrawAuraWhirlwind, thundercloud: pbDrawAuraThundercloud, GRAIN: PB_LANDORUS_GRAIN, terrain: pbDrawAuraTerrain, magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -77,6 +79,7 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0485', 0.02, 0.05], ['0485-0001', 0.3, 0.4], ['0488', 0.07, 0.3], ['0491', 0.05, 0.6]].map(([dex, ...share]) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], ...share]), // prettier-ignore
       ['0485-0002', skin('0485-0002'), 0.02, 0.05],
       ...['0491-0002', '0491-0003', '0491-0004'].map((dex) => [dex, skin(dex), 0.06, 0.65]),
+      ...[['0642', [...skin('0642'), 'public/baked2/shiny/0642'], 0.1, 0.25], ['0642-0001', skin('0642-0001'), 0.1, 0.35]], // prettier-ignore
       // (Latias and Latios: where light breaks in their down, all of them but the outlines)
       ...EONS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.45, 0.75]),
     ];
@@ -728,6 +731,32 @@ test('the shadow of Darkrai lies under it also as it floats, far round it in a m
   assert.ok(Math.max(...last) < 0.4 * Math.max(...rows.values()), `${last} of ${Math.max(...rows.values())}`);
 });
 
+test('a whirlwind stands under Tornadus from the ground to its cloud, round all of it in a move, none of it where there is no ground', () => {
+  const whirlOf = (k, more = {}) => {
+    const ctx = { ...drawingOn(), whirls: [] },
+      f = { b: { frame: 9, floor: {}, ...more.b }, x: 400, y: 300, z: more.z ?? 60, scale: 2, bodyH: 40 };
+    patch.whirlwind(ctx, f, { power: { k } }, {}, false);
+    return ctx.whirls[0];
+  };
+  const [[low, slim, faint], [high, wide, strong]] = [whirlOf(0.5), whirlOf(1)];
+  assert.ok(low * 2 > 60 && low * 2 < 80 && high * 2 > 90 && wide > slim && strong > faint, `${low} ${high}`);
+  assert.ok(whirlOf(0.5, { z: 0 })[0] < 10 && !whirlOf(1, { b: { floor: null } }));
+});
+
+test('a thundercloud hangs over Thundurus in a move only; grain with ears grows under Landorus, and no flowers', () => {
+  const cloud = groundOf(patch.thundercloud, 1, {}, [186, 176, 250], 0.9);
+  assert.ok(cloud.length && !groundOf(patch.thundercloud, 0.5, {}, [186, 176, 250], 0.9).length);
+  assert.ok(Math.max(...cloud.map(([, y]) => y)) < -(200 / 3) * 0.5, 'above its head');
+  const grain = groundOf(patch.meadow, 1, { z: 40 }, true, patch.GRAIN).map(([, , , shade]) => shade);
+  assert.ok(grain.includes('ear') && grain.includes('husk') && !grain.includes('heart'));
+});
+
+test('the terrain of a Tapu lies under it also as it floats, further round it in a move, none of it where there is no ground', () => {
+  const cells = (k, more) =>
+    groundOf((ctx, f, shown) => patch.terrain(ctx, f, shown, [[0, 0, 0], [0, 0, 0], [0, 0, 0]]), k, more).reduce((sum, [, , w]) => sum + w, 0); // prettier-ignore
+  assert.ok(cells(0.5, { z: 8 }) > 300 && cells(1) > 2 * cells(0.5) && !cells(1, { b: { floor: null } }));
+});
+
 test('a shiny one has the look of its own colours', () => {
   const lookOf = (name) => ({ behind: () => name, before: () => name, sheds: () => name }),
     look = patch.byShine(lookOf('own'), lookOf('shiny')),
@@ -770,12 +799,29 @@ test('who has it', () => {
     ...['0488', '0491', '0491-0002', '0491-0003', '0491-0004'],
     ...ARCEUS,
     '0493-0019',
-    ...['0494', '0638', '0639', '0640'],
-    ...['0643', '0643-0001', '0644', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
+    ...['0494', '0638', '0639', '0640', '0641', '0641-0001', '0642', '0642-0001'],
+    ...['0643', '0643-0001', '0644', '0645', '0645-0001', '0646', '0646-0001', '0646-0002', '0646-0006', '0646-0007'],
     ...['0646-0101', '0646-0102', '0646-0103', '0647', '0647-0001', '0648', '0648-0001'],
     ...['0716', '0716-0001', '0717', ...ZYGARDE, '0719', '0719-0001', '0720', '0720-0001', '0721'],
-    ...['0791', '0792', '0800', '0800-0001', '0800-0002', '0800-0003', '0801', '0801-0001', '0801-0002', '0801-0003', '0801ms', '0801s'],
+    ...[
+      '0785',
+      '0786',
+      '0787',
+      '0788',
+      '0791',
+      '0792',
+      '0800',
+      '0800-0001',
+      '0800-0002',
+      '0800-0003',
+      '0801',
+      '0801-0001',
+      '0801-0002',
+      '0801-0003',
+      '0801ms',
+      '0801s',
+    ],
     ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
-    ...['0898', '0898-0001', '0898-0002', '1007', '1008-0001', '1024', '1024-0001', '1024-0002'],
+    ...['0898', '0898-0001', '0898-0002', '0905', '0905-0001', '1007', '1008-0001', '1024', '1024-0001', '1024-0002'],
   ]);
 });

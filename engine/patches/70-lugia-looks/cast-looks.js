@@ -166,11 +166,11 @@ const PB_LS_STORM = { air: [[104, 146, 196], 0.28], haze: [[206, 228, 246], 0.13
 
 /**
  * One half of the storm, the one behind the target or (`isFront`) the one before it: gusts whirling round in a funnel, at all heights.
- * @param {{rise: number, alpha: number}} storm  rise: 0..1, how high it stands by now
+ * @param {{rise: number, alpha: number, gusts?: number}} storm  rise: 0..1, how high it stands by now; gusts: so many, 56 unless given
  * @param {number} height  in the storm's own pixels, `half` its half width at the top
  */
 function pbLsDrawStorm(ctx, storm, height, half, t, isFront, shades) {
-  const px = pbWaterPixels(), high = height * storm.rise, GUSTS = 56;
+  const px = pbWaterPixels(), high = height * storm.rise, GUSTS = storm.gusts ?? 56;
   const wide = (v) => half * (0.2 + 0.8 * v ** 1.3) * (0.5 + 0.5 * storm.rise), sway = (v) => Math.sin(t * 0.13 + v * 3) * 3 * v;
   for (let row = 0; row < high; row++) {
     const v = row / high, r = wide(v) * 0.94;

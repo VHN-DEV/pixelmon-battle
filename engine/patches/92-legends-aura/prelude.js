@@ -32,6 +32,12 @@
 //   Darkrai           shadow streams off it, and its shadow spreads on the ground under it, far round it in a move; Mega Darkrai covers the sun
 //   Latias, Latios    light breaks in their down, a rainbow sliding over it, and lies along the way they flew; in a move their minds' power
 //                     shines round them, red and blue, violet round their Megas
+//   Tornadus          a whirlwind stands under it, round all of it in a move
+//   Thundurus         lightning leaps from the balls of its tail, in a move into the ground, out of a thundercloud over its head
+//   Landorus          grain springs up under it, golden glitter falls; in a move sand whirls round it and rocks rise
+//   Enamorus          petals and hearts on a spring wind, flowers under it, pink and white, round the shiny one coral
+//   Tapu Koko, Lele, Bulu, Fini   the light of their terrains on the ground under them, and lightning; scales that glow in all colours;
+//                     leaves and a meadow; mist, water and bubbles
 //   Zacian, Zamazenta mist of the Slumbering Weald round their feet, winds of it in a move; with the sword or the shield a sheen slides over
 //                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
@@ -70,6 +76,7 @@
 //   galar.js  Zacian, Zamazenta, Eternatus and Calyrex      paldea.js  Koraidon, Miraidon and Terapagos
 //   mythical.js  Mew, Mewtwo, Celebi, Jirachi, Deoxys, Diancie, Hoopa, Volcanion and Magearna      unova.js  Victini, Meloetta and the Swords of Justice
 //   sinnoh.js  Heatran, Cresselia and Darkrai      eon.js  Latias and Latios
+//   forces.js  Tornadus, Thundurus, Landorus and Enamorus      tapu.js  Tapu Koko, Lele, Bulu and Fini
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

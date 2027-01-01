@@ -178,17 +178,19 @@ const PB_TERRAKION_POWER = {
   sheds: (f, now, shown) => pbAuraDust(f, now, shown, 5),
 };
 
+/** Leaves on the wind round it (pbDrawAuraPieces). */
+const pbAuraLeaves = (light, mid, dark) => ({
+  pictures: [
+    ['   ll', ' llm ', 'lmmd ', 'md   '],
+    ['ll   ', ' mll ', ' dmml', '   dm'],
+    [' l ', 'lmd', 'lmd', ' d '],
+  ],
+  shades: { l: [light, 1], m: [mid, 1], d: [dark, 1] },
+  ...{ many: [0, 10], wide: [0.65, 1.1], high: [-0.45, 0.45], fast: [0.016, 0.08] },
+});
 /** Virizion: leaves dance round it on a light wind. */
 const pbLeafLook = (light, mid, dark) => {
-  const leaves = {
-      pictures: [
-        ['   ll', ' llm ', 'lmmd ', 'md   '],
-        ['ll   ', ' mll ', ' dmml', '   dm'],
-        [' l ', 'lmd', 'lmd', ' d '],
-      ],
-      shades: { l: [light, 1], m: [mid, 1], d: [dark, 1] },
-      ...{ many: [0, 10], wide: [0.65, 1.1], high: [-0.45, 0.45], fast: [0.016, 0.08] },
-    },
+  const leaves = pbAuraLeaves(light, mid, dark),
     wind = {
       ...PB_AURA_WIND,
       ...{ many: [-2, 5], wide: [0.55, 0.75], climbs: 12 },
@@ -212,6 +214,16 @@ const pbLeafLook = (light, mid, dark) => {
   };
 };
 
+/** Drops of water fly off it. */
+const pbAuraSprays = (f, now, shown) =>
+  pbAuraSheds(
+    f,
+    now,
+    shown,
+    5,
+    (at, u) => ({ ...pbCrystal(shown.power, at, u), size: 1 + 0.8 * u, shape: 'px', stops: PB_AURA_SPRAY }),
+    'outline',
+  );
 /** Keldeo: spray flies about it, in a move the water it runs on leaps up round it, and its blade is of gold. `strength`: how much water. */
 const pbColtLook = (water) => ({
   behind(ctx, f, now, shown, glow) {
@@ -226,15 +238,7 @@ const pbColtLook = (water) => ({
     pbDrawAuraWhirl(ctx, f, now, shown, water, true);
     pbDrawAuraBlade(ctx, f, now, shown, PB_KELDEO_BLADE);
   },
-  sheds: (f, now, shown) =>
-    pbAuraSheds(
-      f,
-      now,
-      shown,
-      5,
-      (at, u) => ({ ...pbCrystal(shown.power, at, u), size: 1 + 0.8 * u, shape: 'px', stops: PB_AURA_SPRAY }),
-      'outline',
-    ),
+  sheds: pbAuraSprays,
 });
 const PB_KELDEO_BLADE = { rgb: [255, 206, 66], long: 1.6 };
 const PB_COLT_WATER = { ...PB_AURA_WATER, many: [-1, 4], thick: [2, 5], wide: [0.55, 0.7] };

@@ -60,9 +60,11 @@ function pbDrawAuraStrikes(ctx, f, now, { power: { k }, row, frame }, { light },
     if (u1 > 0.6) continue;
     const from = pbAuraSpot(now, row, pbAuraPick(frame.outline, u2)),
       to = { x: from.x + (from.x - f.x) * 0.5 + (u3 - 0.5) * f.bodyH * 0.3, y: f.y + (isFront ? 1 : -1) * f.bodyH * (0.06 + 0.12 * u3) },
-      legs = Math.max(4, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / (f.bodyH * 0.09))),
+      far = Math.hypot(to.x - from.x, to.y - from.y),
+      leg = Math.max(f.bodyH * 0.09, far / 12), // (longer off one that flies high)
+      legs = Math.max(4, Math.round(far / leg)),
       points = Array.from({ length: legs + 1 }, (_, i) => {
-        const stray = i % legs ? (i % 2 ? 1 : -1) * (0.3 + pbLmNoise(beat + i * 7 + Math.floor(f.b.tick / 3) * 3)) * f.bodyH * 0.05 : 0;
+        const stray = i % legs ? (i % 2 ? 1 : -1) * (0.3 + pbLmNoise(beat + i * 7 + Math.floor(f.b.tick / 3) * 3)) * leg * 0.56 : 0;
         return { x: pbLmLerp(from.x, to.x, i / legs) + stray, y: pbLmLerp(from.y, to.y, i / legs) };
       });
     pbTbPixelBolt(ctx, f, points, light, seen * (f.alpha ?? 1));

@@ -11,10 +11,11 @@ const PB_LIFE_GLITTER = PB_LIFE_COLOURS.map(pbAuraGlitter);
 
 /**
  * Grass and flowers spring up round its feet and go again as it walks on: those behind it or, `isFront`, before it.
- * @param {{ cell?: number, highest?: number, wide?: number }} [how] cell: their pixels, px of the arena; highest: how far over the ground
- *   it can be, px; wide: how far they spread, of the usual
+ * @param {{ cell?: number, highest?: number, wide?: number, ears?: boolean, shades?: object }} [how] cell: their pixels, px of the arena;
+ *   highest: how far over the ground it can be, px; wide: how far they spread, of the usual; ears: grain in place of flowers; shades: those
+ *   that differ from the usual
  */
-function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, highest = 4, wide = 1 } = {}) {
+function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, highest = 4, wide = 1, ears, shades: others } = {}) {
   if (f.z > highest) return;
   const [WIDE, DEEP] = [6, 3], // one plant to so many cells of the ground
     [midX, midY] = [f.x / CELL, f.y / CELL],
@@ -25,10 +26,10 @@ function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, h
       const [u1, u2, u3, u4] = [1, 2, 3, 4].map((n) => pbLmNoise(i * 12.7 + j * 31.1 + n * 17)),
         [x, y] = [Math.round((i + u1) * WIDE), Math.round((j + u2) * DEEP)],
         grown = Math.min(1, 2.5 * (1 - Math.hypot((x - midX) / r, (y - midY) / (r * 0.46)))),
-        isFlower = u3 < 0.4 && grown > 0.5;
+        isFlower = u3 < (ears ? 0.7 : 0.4) && grown > 0.5;
       if (grown < 0.1 || u3 > 0.9 || y > midY !== isFront || !pbFloorAt(f.b, x * CELL, y * CELL)) continue;
       const sways = Math.round(1.2 * Math.sin(f.b.frame * 0.04 + x * 0.2)),
-        high = Math.round((isFlower ? 4 + 3 * u4 : 2 + 2 * u4) * grown);
+        high = Math.round((isFlower ? (ears ? 6 : 4) + 3 * u4 : 2 + 2 * u4) * grown);
       // a tuft: a blade in the middle, one to either side bent outwards
       for (let up = 0; up < high; up++) px.add(up < 2 ? 'root' : 'leaf', x + (up > high / 2 ? sways : 0), y - up);
       for (const [side, long] of [
@@ -40,6 +41,12 @@ function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, h
       if (!isFlower) continue;
       const petal = `petal${Math.floor(u4 * PB_LIFE_COLOURS.length)}`,
         [flowerX, flowerY] = [x + sways, y - high];
+      if (ears) {
+        for (const [dx, dy] of [[0, -3], [-1, -2], [1, -1], [-1, 0], [1, 1]]) px.add('husk', flowerX + dx, flowerY + dy); // prettier-ignore
+        px.add('ear', flowerX, flowerY - 2, 1);
+        for (const dy of [-1, 0, 1]) px.add('ear', flowerX, flowerY + dy);
+        continue;
+      }
       px.add('edge', flowerX - 2, flowerY, 5);
       for (const dy of [-1, 1]) px.add('edge', flowerX - 1, flowerY + dy, 3);
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) px.add(petal, flowerX + dx, flowerY + dy); // prettier-ignore
@@ -49,6 +56,7 @@ function pbDrawAuraMeadow(ctx, f, { power: { k } }, isFront, { cell: CELL = 3, h
     ...{ root: [[30, 92, 46], 0.95], leaf: [[58, 150, 60], 1], blade: [[120, 208, 84], 1], edge: [[40, 60, 60], 0.45] },
     ...Object.fromEntries(PB_LIFE_COLOURS.map((rgb, i) => [`petal${i}`, [rgb, 1]])),
     heart: [[255, 214, 70], 1],
+    ...others,
   };
   ctx.save();
   ctx.scale(CELL, CELL);
