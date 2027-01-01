@@ -139,7 +139,7 @@ test('The Mega button of Battle Royale evolves your Pokémon at once, whatever t
       });
       await page.send('Page.navigate', { url: `${server.url}/royale.html?n=4` });
       assert.deepStrictEqual(await page.evaluate(`(${megaEvolveInPage})(${JSON.stringify(form)})`), {
-        ...{ isShown: true, words: `${form ? 'Choose a form for' : 'Mega Evolve'} ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
+        ...{ isShown: true, words: `${form ? 'Chọn dạng cho' : 'Mega Evolve'} ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
         ...{ row: form ? team.gimmicks[0].labels : [], wordsAfter: form ? `${form} ✓` : 'Mega Evolved ✓', isDone: true },
       });
       assert.deepStrictEqual(page.pageErrors, []);
