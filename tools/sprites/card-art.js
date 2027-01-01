@@ -1,7 +1,8 @@
 // The battle cards' pictures (src/offline/js/main.js cardArt): the animated Gen 5 sprites, front view, one a Pokémon's dex, as
 // public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
 // Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (docs/ghi-cong.md credits both).
-// A look nobody has drawn (most skins) gets no file: its card keeps the idle picture. The run lists those. The Gigantamax forms a card offers
+// One that nobody has drawn moving gets Showdown's still picture in that style, <dex>.png; a look nobody has drawn at all (most skins) gets no
+// file: its card keeps the idle picture. The run lists those. The Gigantamax forms a card offers
 // are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
 //
 // Run from the repository root: node tools/sprites/card-art.js      (fetches only the files not there yet)
@@ -40,6 +41,9 @@ const BY_KEY = {
   gastrodonAP: 'gastrodon-east',
   minior: 'minior-meteor',
   meowsticmega: 'meowstic-mmega',
+  tatsugirimega: 'tatsugiri-curlymega',
+  tatsugirimegastretchy: 'tatsugiri-stretchymega',
+  tatsugirimegadroopy: 'tatsugiri-droopymega',
   miniorred: 'minior',
   maushold: 'maushold-four',
   mausholdthree: 'maushold',
@@ -47,23 +51,14 @@ const BY_KEY = {
   basculinblue: 'basculin-bluestriped',
   basculinwhite: 'basculin-whitestriped',
 };
-/** The forms the engine turns a Pokémon into in battle (its Mega Stones, the Dynamax Band), by their dex, for the cards that offer them. */
+/** The forms the engine turns a Pokémon into in battle that megasOf does not name, by their dex, for the cards that offer them. */
 const BATTLE_FORMS = {
-  '0003m3': 'venusaur-mega',
   '0003g': 'venusaur-gmax',
-  '0006x': 'charizard-megax',
-  '0006y': 'charizard-megay',
   '0006g': 'charizard-gmax',
-  '0009m': 'blastoise-mega',
   '0009g': 'blastoise-gmax',
-  '0026x': 'raichu-megax',
-  '0026y': 'raichu-megay',
-  '0094m': 'gengar-mega',
   '0094g': 'gengar-gmax',
-  '0359m': 'absol-mega',
-  '0359z': 'absol-megaz',
   '0658a': 'greninja-ash',
-  '0658m': 'greninja-mega',
+  '0801ms': 'magearna-silvermega',
 };
 /** Their shiny files have the normal colours, unlike the game's shinies: not taken, so the card shows the game's own shiny picture. */
 const NOT_SHINY = new Set([
@@ -96,13 +91,21 @@ function spriteName({ key, name, skinOf }) {
   return form ? `${base}-${form}` : base;
 }
 
+/** The Mega Evolutions the engine has for a Pokémon of the roster: [dex, Showdown's name] of each. Its X, Y and Z end their dex. */
+function megasOf({ name, bond, megaLabel, megaDex, altMegaDex }) {
+  const form = `${toId(name.replace(/ \(.*/, ''))}-${megaLabel === 'Primal' ? 'primal' : 'mega'}`;
+  return [!bond && megaDex, altMegaDex]
+    .filter((dex) => dex && !BATTLE_FORMS[dex])
+    .map((dex) => [dex, `${form}${/[xyz]$/.exec(dex) || ''}`]);
+}
+
 async function get(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return response;
 }
 
-/** Where each sprite is: Showdown's name -> URL, normal and shiny. */
+/** Where each sprite is: Showdown's name -> URL, normal and shiny; and the still ones. */
 async function findSprites() {
   const index = await (await get(POKEAPI_INDEX)).json();
   const listed = async (folder) => {
@@ -113,8 +116,15 @@ async function findSprites() {
     return urls;
   };
   const [normal, shiny] = await Promise.all([listed('gen5ani'), listed('gen5ani-shiny')]);
-  normal.set('magearna-silver', shiny.get('magearna')); // (its skin in the colours of the shiny one)
-  return { normal, shiny };
+  const stillOnes = async (folder) => {
+    const page = await (await get(`${SHOWDOWN}${folder}/`)).text();
+    return new Map([...page.matchAll(/href="\.\/([a-z0-9-]+)\.png"/g)].map(([, name]) => [name, `${SHOWDOWN}${folder}/${name}.png`]));
+  };
+  const [still, stillShiny] = await Promise.all([stillOnes('gen5'), stillOnes('gen5-shiny')]);
+  // (its skin in the colours of the shiny one)
+  normal.set('magearna-silver', shiny.get('magearna'));
+  normal.set('magearna-silvermega', shiny.get('magearna-mega'));
+  return { normal, shiny, still, stillShiny };
 }
 
 /** Every Pokémon of the game, forms and skins too, the first of each dex. */
@@ -131,16 +141,23 @@ async function main() {
   const shinyDex = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'shiny.json'), 'utf8')).dex;
   const jobs = [];
   const without = [];
-  const looks = [...readPokemon().map((pokemon) => [pokemon.dex, spriteName(pokemon), pokemon.key]), ...Object.entries(BATTLE_FORMS)];
+  const all = readPokemon();
+  const looks = [
+    ...all.map((pokemon) => [pokemon.dex, spriteName(pokemon), pokemon.key]),
+    ...all.flatMap(megasOf),
+    ...Object.entries(BATTLE_FORMS),
+  ];
   for (const [dex, name, key = name] of looks) {
     if (BATTLE_FORMS[dex]?.endsWith('-gmax')) {
       jobs.push([`${SHOWDOWN}gen5/${name}.png`, `${dex}.png`], [`${SHOWDOWN}gen5-shiny/${name}.png`, `shiny/${dex}.png`]);
       continue;
     }
-    if (!sprites.normal.has(name)) without.push(key);
-    else jobs.push([sprites.normal.get(name), `${dex}.gif`]);
-    if (sprites.shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[dex]?.how ?? 'none') !== 'none')
-      jobs.push([sprites.shiny.get(name), `shiny/${dex}.gif`]);
+    const moves = sprites.normal.has(name);
+    const [normal, shiny, type] = moves ? [sprites.normal, sprites.shiny, 'gif'] : [sprites.still, sprites.stillShiny, 'png'];
+    if (!normal.has(name)) without.push(key);
+    else jobs.push([normal.get(name), `${dex}.${type}`]);
+    if (shiny.has(name) && !NOT_SHINY.has(name) && (shinyDex[dex]?.how ?? 'none') !== 'none')
+      jobs.push([shiny.get(name), `shiny/${dex}.${type}`]);
   }
   fs.mkdirSync(path.join(CARDS, 'shiny'), { recursive: true });
   const wanted = jobs.filter(([, file]) => !fs.existsSync(path.join(CARDS, file)));

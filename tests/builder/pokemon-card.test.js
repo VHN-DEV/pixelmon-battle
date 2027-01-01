@@ -1,7 +1,7 @@
 // The Pokémon's card in its detail screen (main.js pokemonCard), in headless Chrome: a press turns it over to the hexagon of its base
 // stats, a colour each, its facts, the line it evolves in with the items that takes and what it is weak to; everything on it has room on
-// every screen. A press on another Pokémon of that line opens its detail, and on a form of one only looked at, that form's;
-// a member changes into it.
+// every screen. A press on another of that line opens its detail, a Mega Evolution's too, and on a form of one only looked at, that
+// form's; a member changes into it.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -61,8 +61,14 @@ async function walkThroughDetails() {
   const seen = {
     riolu: press('.pokeline [data-f=line-riolu]'),
     lucario: press('.pokeline [data-f=line-lucario]'),
-    mega: press('.pokestage:last-child .pokestep:last-child .linemon'),
+    megaZ: press('.pokestage:last-child .pokestep:last-child .linemon'),
+    mega: press('.pokestage:last-child .pokestep:first-child .linemon'),
   };
+  while (!$('.pokeart canvas') && !$('.pokeart img')?.naturalWidth) await new Promise((done) => setTimeout(done, 20));
+  seen.picture = $('.pokeart img')?.getAttribute('src'); // (not the figure it fights as, which is a canvas)
+  const texts = (selector) => [...document.querySelectorAll(selector)].map((part) => part.textContent);
+  seen.megaCard = [texts('#detail [role=tab]'), texts('.stathex .value'), texts('.pokefacts dd').slice(0, 2), texts('.abil b'), $('.linemon.own').title].flat().join(', ');
+  seen.back = press('[data-f=ofbtn]');
   history.back();
   await new Promise((done) => addEventListener('popstate', done, { once: true }));
   seen.closed = $('#detail').hidden;
@@ -104,7 +110,11 @@ test('the card turns over to the stats, the facts and the weak spots of its Pok�
     assert.deepStrictEqual(await page.evaluate(`(${walkThroughDetails})()`), {
       riolu: 'Riolu, looked at, turned',
       lucario: 'Lucario, in the team, turned',
-      mega: 'Lucario, in the team, turned',
+      megaZ: 'Mega Lucario Z, looked at, turned',
+      mega: 'Mega Lucario, looked at, turned',
+      picture: '/assets/cards/0448m.gif',
+      megaCard: 'Thông tin, 70, 145, 88, 112, 70, 140, 1,3 m, 57,5 kg, Ability: Adaptability, Mega Lucario',
+      back: 'Lucario, in the team, turned',
       closed: true,
       forms: ['Lycanroc', 'Lycanroc (Midday)', 'Lycanroc (Dusk)'].map((form) => `${form}, looked at`),
       added: 'Lycanroc (Dusk), in the team',

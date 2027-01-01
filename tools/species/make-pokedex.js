@@ -1,6 +1,7 @@
 // Writes public/pokedex.json: what the back of a Pokémon's card tells of it (main.js pokemonCard) and the game's own data lacks. By species
 // key: { height (m), male (its share of males; null: genderless), eggs (egg groups), line (its evolution line, the names of each stage),
-// needs (the item some of the line evolve with, by the name of what they become), stones (its Mega Stones and Orbs, by the form each gives) }.
+// needs (the item some of the line evolve with, by the name of what they become), stones (its Mega Stones and Orbs, by the form each gives),
+// megaHeights (m, by the same forms) }.
 // A skin has no entry, it is its Pokémon's. From the Pokédex and the items of a local Pokémon Showdown (MIT), whose folder is given.
 // Run: node tools/species/make-pokedex.js D:/Projects/pokemon
 'use strict';
@@ -66,17 +67,18 @@ function lineOf(dex, entry) {
   return { line: stages.map((stage) => [...new Set(stage.map(nameOf))]), ...(Object.keys(needs).length && { needs }) };
 }
 
-/** What a Pokémon's Mega Stones and Orbs turn it into, as the game names it (main.js stones), and with which: { "Mega Charizard X": "Charizardite X" }. */
+/** What a Pokémon's Mega Stones and Orbs turn it into, as the game names it (main.js stones), with which, and how tall: { "Mega Charizard X": "Charizardite X" }. */
 function stonesOf(dex, items, { num }) {
-  const forms = {};
+  const forms = {}, megaHeights = {};
+  const add = (into, item, { heightm }) => { forms[into] = item; megaHeights[into] = heightm; };
   for (const { name, megaStone, isPrimalOrb, itemUser } of Object.values(items)) {
-    if (isPrimalOrb && dex[idOf(itemUser[0])].num === num) forms[`Primal ${itemUser[0]}`] = name;
+    if (isPrimalOrb && dex[idOf(itemUser[0])].num === num) add(`Primal ${itemUser[0]}`, name, dex[idOf(`${itemUser[0]}primal`)]);
     for (const into of Object.values(megaStone || {})) {
       const mega = dex[idOf(into)];
-      if (mega?.num === num) forms[`Mega ${mega.baseSpecies}${/-[XYZ]$/.test(into) ? ` ${into.slice(-1)}` : ''}`] = name;
+      if (mega?.num === num) add(`Mega ${mega.baseSpecies}${/-[XYZ]$/.test(into) ? ` ${into.slice(-1)}` : ''}`, name, mega);
     }
   }
-  return Object.keys(forms).length ? { stones: forms } : {};
+  return Object.keys(forms).length ? { stones: forms, megaHeights } : {};
 }
 
 const maleShare = ({ gender, genderRatio }) => (gender === 'N' ? null : gender ? Number(gender === 'M') : (genderRatio?.M ?? 0.5));

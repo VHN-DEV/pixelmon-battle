@@ -537,8 +537,8 @@ function drawEditor() {
   if (!k) { dlg.replaceChildren(); detail.shown = ''; return; }
   const hasForms = FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally';   // (Silvally: its Memory, in the held items)
   const canHold = mine && (set.items || BASE[k] === 'silvally');   // (items switched off: a Memory only)
-  const tabs = ['info', 'moves', ...canHold ? ['held'] : [], ...hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : []];
-  if (!tabs.includes(detail.tab)) detail.tab = 'moves';
+  const tabs = INFO[k].megaOf ? ['info'] : ['info', 'moves', ...canHold ? ['held'] : [], ...hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : []];
+  if (!tabs.includes(detail.tab)) detail.tab = INFO[k].megaOf ? 'info' : 'moves';
   const box = el('div', 'dbox'), body = el('div', 'dbody');
   body.id = 'detailBody'; body.setAttribute('role', 'tabpanel');
   box.append(detailHead(k, mine), detailSide(k, mine, tabs), body);
@@ -604,15 +604,15 @@ function pokemonCard(k, look, shiny) {
 // The back: the hexagon of its base stats, those it fights with (engine patch 105); beside or under it its facts, the line it evolves in
 // and the types it is weak to
 function cardBack(k) {
-  const p = INFO[k], dex = dexOf(k), num = n => n.toLocaleString('vi-VN');
+  const p = INFO[k], of = p.megaOf || k, dex = dexOf(of), num = n => n.toLocaleString('vi-VN');
   const chart = el('div', 'pokepanel pokechart'), side = el('div', 'pokeside'), facts = el('dl', 'pokefacts');
   const fact = (label, ...value) => { const row = el('div', 'pokepanel'), dd = el('dd'); dd.append(...value); row.append(el('dt', '', label), dd); facts.append(row); };
   const section = (label, cls, ...content) => { const part = el('div', `pokepanel ${cls}`), row = el('div', 'pokerow'); row.append(...content); part.append(el('div', 'pokelabel', label), row); side.append(part); return row; };
   chart.innerHTML = statHexagon(p.stats);
   const total = el('div', 'poketotal'); total.append(el('span', 'pokelabel', 'Tổng'), el('b', '', String(Object.values(p.stats).reduce((a, b) => a + b, 0)))); chart.append(total);
-  if (dex) fact('Cao', `${num(dex.height)} m`);
+  if (dex) fact('Cao', `${num(p.height ?? dex.height)} m`);
   if (p.weight) fact('Nặng', `${num(p.weight)} kg`);
-  fact('Vùng', regionOf(k) || REGION[p.gen]);
+  fact('Vùng', regionOf(of) || REGION[p.gen]);
   if (dex) fact('Giới tính', ...genderOf(dex.male));
   fact('Ability', p.ability || 'Không có');
   if (dex) fact('Nhóm trứng', dex.eggs[0] === 'Undiscovered' ? 'Không có' : dex.eggs.join(', '));
@@ -639,26 +639,35 @@ function genderOf(male) {
 }
 /**
  * The line a Pokémon evolves in, a column a stage: each that a stage can become under the other, after what turns it into that. Its own Mega
- * Evolutions and Primal Reversion come right after it. A press on another Pokémon of the line opens its detail.
+ * Evolutions and Primal Reversion come right after it. A press on another of the line opens its detail.
+ * @param {string} k  species key, or a Mega Evolution's (megaKey): the line of its Pokémon
  */
 function lineOf(k) {
-  const { line = [[INFO[k].name]], needs = {}, stones: megaStones = {} } = dexOf(k) || {}, byName = name => ALL.find(x => INFO[x].name === name), isOwn = m => !!m && BASE[m] === BASE[k];
+  const of = INFO[k].megaOf || k, { line = [[INFO[of].name]], needs = {}, stones: megaStones = {} } = dexOf(of) || {}, byName = name => ALL.find(x => INFO[x].name === name), isOwn = m => !!m && BASE[m] === BASE[of];
   // (Raichu and Raichu (Alola) side by side: the second just "Alola")
   const short = (name, stage) => { const [, plain, form] = name.match(/^(.+?)(?: \((.+)\))?$/); return form && stage.includes(plain) ? form : plain; };
-  const stages = line.map(stage => stage.map(name => { const m = byName(name); return stepOf(name, short(name, stage), m && portrait(m), needs[name], isOwn(m), m); }));
+  const stages = line.map(stage => stage.map(name => { const m = byName(name); return stepOf(name, short(name, stage), m && portrait(m), needs[name], isOwn(m) && of === k, isOwn(m) ? of : m); }));
   const next = Math.max(0, line.findIndex(stage => stage.some(name => isOwn(byName(name))))) + 1;
-  for (const s of megasOf(k)) (stages[next] ||= []).push(stepOf(s.into, s.label, megaPortrait(k, s), megaStones[s.into]));
+  for (const s of megasOf(of)) { const mega = megaKey(of, s); (stages[next] ||= []).push(stepOf(s.into, s.label, portrait(mega), megaStones[s.into], mega === k, mega)); }
   return stages.map(steps => { const stage = el('div', 'pokestage'); stage.append(...steps); return stage; });
 }
 /** What a Pokémon turns into by a stone, an orb or (Rayquaza) Dragon Ascent, as stones(k) tells of it. */
 const megasOf = k => [...stones(k).filter(s => !WORN.has(s.form) && s.art !== 'bond'), ...canDragonAscentMega(k) ? [{ form: DRAGON_ASCENT_STONE, label: 'Mega', into: 'Mega Rayquaza' }] : []];
-function megaPortrait(k, { form }) {
-  if (isPmdStone(form)) return portrait(form.slice(4));
-  const img = new Image(); img.alt = ''; img.src = `/assets/portraits/${form ? INFO[k].altMegaDex : INFO[k].megaDex}_Normal.png`; return img;
+/**
+ * The key of what one of megasOf(k) turns it into: an entry of INFO made here for its detail alone, so no list and no team has it.
+ * megaOf: its Pokémon. Those the engine does not know (isPmdStone) are in INFO already.
+ */
+function megaKey(k, { form, into }) {
+  const p = INFO[k], key = `${k}>${form}`, pmd = isPmdStone(form) && form.slice(4), told = field => p[(form ? 'altMega' : 'mega') + field];
+  INFO[key] ||= {
+    ...pmd ? INFO[pmd] : { dex: told('Dex'), types: told('Types'), stats: told('Stats'), weight: told('Weight'), ability: told('Ability'), abilityDesc: told('AbilityDesc'), faces: told('Faces') },
+    key, name: into, num: p.num, gen: p.gen, megaOf: k, height: dexOf(k)?.megaHeights?.[into] ?? dexOf(pmd || k)?.height,
+  };
+  return key;
 }
 /**
  * One of the line: the item it takes to become it, if any, and the arrow to it; its portrait and name, or its name alone when the game does
- * not have it. key: its species key, if it has a detail of its own (a Mega Evolution has none: a press tells the item it takes).
+ * not have it. key: its species key, or megaKey's: a press opens its detail.
  */
 function stepOf(name, label, face, item, isOwn, key) {
   const opens = key && !isOwn, step = el('div', 'pokestep'), arrow = el('i'), stage = el(opens ? 'button' : 'span', opens ? 'flat linemon' : isOwn ? 'linemon own' : 'linemon');
@@ -674,7 +683,7 @@ const weaknesses = (E, { types, ability }) => Object.keys(TC).map(type => [type,
 
 // The tabs (down the left on a wide screen) and what can be done with the Pokémon: shiny, lead, out of the team; or into it
 function detailSide(k, mine, tabs) {
-  const side = el('div', 'dside'), bar = el('div', 'dtabs'), acts = el('div', 'dacts'), mv = movesOf(k), want = movesWanted(k);
+  const side = el('div', 'dside'), bar = el('div', 'dtabs'), acts = el('div', 'dacts'), mv = mine ? movesOf(k) : [], want = mine ? movesWanted(k) : 0, { megaOf } = INFO[k];
   bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', INFO[k].name);
   for (const t of tabs) {
     const n = t === 'moves' && mine ? `${mv.length}/${want}` : t === 'forms' ? FAM[BASE[k]].length : t === 'skins' ? SKINS[k].length + 1 : '';
@@ -695,7 +704,8 @@ function detailSide(k, mine, tabs) {
     }
     act('Cho dẫn đầu', 'leadbtn', () => { team.mons.splice(team.mons.indexOf(k), 1); team.mons.unshift(k); drawBuilder(); }).disabled = team.mons[0] === k;
     act('Bỏ khỏi đội', 'rmbtn', () => removeMon(k));
-  } else {
+  } else if (megaOf) act(`Xem ${INFO[megaOf].name}`, 'ofbtn', () => openDetail(megaOf));
+  else {
     const full = team.mons.length >= SIZE, add = act(full ? `Đội đã đủ (${SIZE}/${SIZE})` : 'Thêm vào đội', 'addbtn', () => addMon(k, add));
     if (!full) add.classList.replace('ghost', 'primary');
   }
@@ -847,6 +857,7 @@ function drawInfoTab(k, body, mine) {
   if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${SUMMONING_RINGS.name}`), el('span', '', SUMMONING_RINGS.desc)); abil.append(d); }
   const text = el('div', 'infotext'); body.append(text);
   text.append(abil, el('p', 'muted small', mine ? [stonesOf(k).length ? `Trong trận, nút tròn trên nút Guard hoá nó thành ${stoneForms(k)}, một lần mỗi trận.${p.mega ? ' Dạng Mega giữ nguyên các chiêu này.' : ''}` : '', FORM_OF[k] ? formsText(k) : ''].filter(Boolean).join(' ')
+    : p.megaOf ? `Dạng này chỉ có trong trận: ${INFO[p.megaOf].name} hoá thành nó một lần mỗi trận và giữ nguyên các chiêu đang mang.`
     : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: ${BASE[k] === 'silvally' ? 'thêm vào đội để chọn' : 'xem ở tab Dạng'}.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
@@ -1526,13 +1537,14 @@ function revealTeams(teams) {
   };
 }
 const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
-// a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js); the still one below for a look
-// without one, and for who asks for less motion
+// a battle card's picture: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js), else a still one in that style; the
+// figure it fights as (below) for a look without either, and for who asks for less motion
 function cardArt(k, shiny) {
   if (LESS_MOTION.matches) return bodyArt(k, 96, shiny);
   const img = new Image();
-  img.alt = ''; img.onerror = () => img.replaceWith(bodyArt(k, 96, shiny));
-  img.src = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}.gif`;
+  const file = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}`;
+  img.alt = ''; img.onerror = () => { img.onerror = () => img.replaceWith(bodyArt(k, 96, shiny)); img.src = `${file}.png`; };
+  img.src = `${file}.gif`;
   return img;
 }
 // a still picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
