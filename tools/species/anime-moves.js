@@ -179,6 +179,18 @@ module.exports = {
   kyuremblack: ['Fusion Bolt', 'Freeze Shock', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],
   kyuremwhite: ['Fusion Flare', 'Ice Burn', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],
   kyurem: ['Glaciate', 'Ice Beam', 'Dragon Pulse', 'Blizzard'],   // (fused, Blizzard turns into Fusion Bolt or Fusion Flare: form-moves.js)
+  tornadus: ['Bleakwind Storm', 'Hammer Arm', 'Air Slash', 'Hurricane'],   // (the storms of the four, and the other Tapu's Nature's Madness: the games')
+  tornadustherian: ['Bleakwind Storm', 'Hammer Arm', 'Air Slash', 'Hurricane'],
+  thundurus: ['Wildbolt Storm', 'Thunder', 'Focus Blast', 'Hammer Arm', 'Wild Charge'],
+  thundurustherian: ['Wildbolt Storm', 'Electro Ball', 'Acrobatics', 'Psychic', 'Rising Voltage'],
+  landorus: ['Sandsear Storm', 'Stone Edge', 'Extrasensory', 'Hyper Beam'],
+  landorustherian: ['Sandsear Storm', 'Earthquake', 'Fly', 'Stomping Tantrum', 'Brutal Swing'],
+  enamorus: ['Springtide Storm', 'Moonblast', 'Fly', 'Draining Kiss', 'Outrage'],
+  enamorustherian: ['Springtide Storm', 'Moonblast', 'Fly', 'Draining Kiss', 'Outrage'],
+  tapukoko: ["Nature's Madness", 'Discharge', 'Electric Terrain', 'Dazzling Gleam', 'Steel Wing'],
+  tapulele: ["Nature's Madness", 'Draining Kiss', 'Psychic Terrain', 'Dazzling Gleam', 'Psychic'],
+  tapubulu: ["Nature's Madness", 'Horn Leech', 'Wood Hammer', 'Grassy Terrain', 'Dazzling Gleam'],
+  tapufini: ["Nature's Madness", 'Hydro Pump', 'Misty Terrain', 'Moonblast', 'Water Pulse'],
   keldeo: ['Secret Sword', 'Sacred Sword', 'Hydro Pump', 'Aqua Jet', 'Aura Sphere'],
   keldeoresolute: ['Secret Sword', 'Sacred Sword', 'Hydro Pump', 'Aqua Jet', 'Aura Sphere'],
   genesect: ['Techno Blast', 'Signal Beam', 'Flash Cannon', 'U-turn'],

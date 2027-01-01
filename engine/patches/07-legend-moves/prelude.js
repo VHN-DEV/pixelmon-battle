@@ -370,7 +370,8 @@ function pbAddLegendMoves(table, helpers) {
   // engine's moves of that power have them. Flags: BEAM, a move that fires one of the engine's beams (so it clashes; its AI and
   // patch 04 treat it as a beam); ORB, one that hurls a projectile (the engine counts it as no contact and keeps its aim on the foe).
   const BEAM = { beam: true, pbEngineBeam: true },
-    ORB = { projectile: true };
+    ORB = { projectile: true },
+    OWN_SIZE = { pbOwnSize: true }; // (drawn to size already: patch 39)
   const moves = [
     ['Secret Sword', 'fighting', 'spec', 85, [20, 150], 260, pbSecretSword],
     ['Glaciate', 'ice', 'spec', 65, [40, 220], 300, pbGlaciate],
@@ -403,6 +404,10 @@ function pbAddLegendMoves(table, helpers) {
     ['Heart Swap', 'psychic', 'status', 0, [40, 260], 600, pbHeartSwap, { utility: pbHeartSwapWorth }],
     ['Magma Storm', 'fire', 'spec', 100, [40, 230], 420, pbMagmaStorm],
     ['Lunar Blessing', 'psychic', 'status', 0, [0, 400], 600, pbLunarBlessing, { utility: pbLunarBlessingWorth }],
+    ['Bleakwind Storm', 'flying', 'spec', 100, [40, 220], 380, pbForceStorm, OWN_SIZE],
+    ['Sandsear Storm', 'ground', 'spec', 100, [40, 220], 380, pbForceStorm, OWN_SIZE],
+    ['Springtide Storm', 'fairy', 'spec', 100, [40, 220], 380, pbForceStorm, OWN_SIZE],
+    ["Nature's Madness", 'fairy', 'spec', 0, [0, 220], 720, pbNaturesMadness, { ...OWN_SIZE, sureHit: true, utility: pbMadnessWorth }],
   ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,

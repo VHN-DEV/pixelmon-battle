@@ -133,12 +133,7 @@ const PB_LANDORUS_POWER = {
 /** Hearts and petals on a spring wind, flowers in their colours under it: `rgb`, paler and darker. */
 const pbSpringLook = (rgb, pale, dark) => {
   const petals = {
-      pictures: [
-        [' pp pp ', 'plppppp', 'pppppdp', ' pppdp ', '  pdp  ', '   p   '],
-        ['  ll', ' lpp', 'lpp ', 'pd  '],
-        [' ll ', 'lpp ', 'lppd', ' dd '],
-        ['ll  ', 'ppl ', ' ppl', '  dp'],
-      ],
+      pictures: PB_PETALS, // (its Springtide Storm's, patch 07)
       shades: { l: [pale, 1], p: [rgb, 1], d: [dark, 1] },
       ...{ many: [1, 12], wide: [0.6, 1.1], high: [-0.5, 0.5], fast: [0.01, 0.07] },
     },
