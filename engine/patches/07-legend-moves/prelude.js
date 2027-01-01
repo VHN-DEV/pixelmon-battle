@@ -360,8 +360,8 @@ function* pbNihilLight(b, user, target, move, { engine }) {
 /**
  * Adds pbLegendMoves, the hidden species that holds this patch's moves, to the engine's species table (as its Bya() adds rkMoves1127).
  * @param {object} table  the engine's species table
- * @param {{ glow: Function, beams: object, engine: { doomDesire: object, nihilLight: object } }} helpers  engine functions the moves draw and fire beams
- *        with, and engine moves to hold
+ * @param {{ glow: Function, beams: object, trap: Function, cure: Function, engine: { doomDesire: object, nihilLight: object } }} helpers  engine functions
+ *        the moves draw and fire beams with, hold a foe in a ring of fire (b, user, foe) and rid one of its status (b, f), and engine moves to hold
  */
 function pbAddLegendMoves(table, helpers) {
   const base = table.bisharp;
@@ -401,6 +401,8 @@ function pbAddLegendMoves(table, helpers) {
     ['Geomancy', 'fairy', 'status', 0, [40, 320], 900, pbGeomancy, { utility: pbLmBoostWorth('spa', 4) }],
     ['Tail Glow', 'bug', 'status', 0, [40, 320], 600, pbTailGlow, { utility: pbLmBoostWorth('spa', 3) }],
     ['Heart Swap', 'psychic', 'status', 0, [40, 260], 600, pbHeartSwap, { utility: pbHeartSwapWorth }],
+    ['Magma Storm', 'fire', 'spec', 100, [40, 230], 420, pbMagmaStorm],
+    ['Lunar Blessing', 'psychic', 'status', 0, [0, 400], 600, pbLunarBlessing, { utility: pbLunarBlessingWorth }],
   ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,

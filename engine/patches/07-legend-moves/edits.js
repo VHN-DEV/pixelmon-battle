@@ -2,12 +2,18 @@
 // adds pbLegendMoves, the holder of this patch's moves. Passed to it: B, the engine's soft glow; its beam functions (x5 makes a beam
 // in b.beams, m5 stops it on a fighter's body, V1 is its length as seen, l5 whether it reaches a fighter), so this patch's beams are
 // the engine's own and clash; Ela, its Doom Desire, a move no holder of its species table has (its Jirachi, jirachiEG, is not
-// there), held by pbLegendMoves as it is. Each find must occur exactly once (engine/build.js).
+// there), held by pbLegendMoves as it is; HMs, the ring of fire of its Fire Spin, and Jvt, which cures a
+// fighter. Each find must occur exactly once (engine/build.js).
 module.exports = [
   {
     find: 'Hya(ca);Bya(ca);',
     replace:
-      'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},engine:{doomDesire:Ela,nihilLight:Eie}});',
+      'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},trap:(...a)=>HMs(...a,Jze(a[1])),cure:Jvt,engine:{doomDesire:Ela,nihilLight:Eie}});',
+  },
+  {
+    // Lunar Blessing heals a quarter, four times a battle: as much as the engine's healing moves, half twice.
+    find: 'qw1={"Parting Shot":3}',
+    replace: 'qw1={"Parting Shot":3,"Lunar Blessing":4}',
   },
   {
     // Nihil Light is a finisher of the engine's finale: each blow takes a set part of the target's HP. As a move (pbShare: what its

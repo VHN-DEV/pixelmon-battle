@@ -69,6 +69,8 @@ const MOVES = {
   geomancy: ['pbLegendMoves:Geomancy', 'fairy', 'status', 0, 900, 320, 'Absorbs energy, then sharply raises its Sp. Atk, Sp. Def and Speed.'],
   tailGlow: ['pbLegendMoves:Tail Glow', 'bug', 'status', 0, 600, 320, 'Its tail flickers with light. Drastically raises its Sp. Atk.'],
   heartSwap: ['pbLegendMoves:Heart Swap', 'psychic', 'status', 0, 600, 260, "Swaps its stat changes with the target's."],
+  magmaStorm: ['pbLegendMoves:Magma Storm', 'fire', 'spec', 100, 420, 230, 'A maelstrom of fire bursts from its mouth and closes round the target, which burns on in it for a while.'],
+  lunarBlessing: ['pbLegendMoves:Lunar Blessing', 'psychic', 'status', 0, 600, 400, "The light of the crescent moon restores a quarter of its HP and its partner's, and cures them."],
   // common moves (patch 11-common-moves)
   bind: ['pbCommonMoves:Bind', 'normal', 'phys', 15, 480, 120, 'Coils round the target and squeezes. It is bound: it cannot switch out and loses a little HP every 3 s.'],
   snapTrap: ['pbCommonMoves:Snap Trap', 'grass', 'phys', 35, 480, 180, 'A steel trap comes up under the target and snaps shut on it. It is caught: it cannot switch out and loses a little HP every 3 s.'],
@@ -194,6 +196,8 @@ const GIVE = {
   eternatus: ['dynamaxCannon', 'eternabeam'], eternatuseternamax: ['dynamaxCannon', 'eternabeam'],
   necrozma: ['prismaticLaser', 'photonGeyser'], necrozmaultra: ['prismaticLaser', 'photonGeyser'],
   latias: ['mistBall'], latiasmega: ['mistBall'],
+  heatran: ['magmaStorm'], heatranmega: ['magmaStorm'],
+  cresselia: ['lunarBlessing'],
   deoxys: ['psychoBoost'], deoxysattack: ['psychoBoost'], deoxysdefense: ['psychoBoost'], deoxysspeed: ['psychoBoost'],
   deoxysattackaltcolor: ['psychoBoost'], deoxysdefensealtcolor: ['psychoBoost'], deoxysspeedaltcolor: ['psychoBoost'],
   jirachi: ['doomDesire'],

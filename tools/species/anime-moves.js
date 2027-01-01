@@ -165,6 +165,7 @@ module.exports = {
   groudon: ['Precipice Blades', 'Earthquake', 'Solar Beam', 'Fire Blast'],
   kyogre: ['Origin Pulse', 'Hydro Pump', 'Water Spout', 'Ice Beam'],
   manaphy: ['Heart Swap', 'Water Pulse', 'Bubble Beam', 'Tail Glow'],
+  cresselia: ['Psycho Cut', 'Lunar Blessing', 'Expanding Force', 'Psybeam'],   // (for its Lunar Dance; Moonlight would heal twice)
   darkrai: ['Dark Void', 'Dark Pulse', 'Shadow Ball', 'Double Team', 'Hypnosis'],
   dialga: ['Roar of Time', 'Flash Cannon', 'Aura Sphere', 'Dragon Pulse', 'Draco Meteor'],
   palkia: ['Spacial Rend', 'Aura Sphere', 'Hydro Pump', 'Dragon Pulse'],
