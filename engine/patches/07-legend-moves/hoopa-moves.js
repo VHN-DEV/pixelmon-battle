@@ -1,98 +1,33 @@
-// Patch 07-legend-moves: Hoopa's signature moves, both through its golden rings. Hyperspace Fury (Unbound): its rings fly off and
-// open round the target as portals; out of each, one after another, one of its fists strikes from every side, the last the hardest;
-// it lowers Hoopa's Defense. Hyperspace Hole: Hoopa opens a ring before it and one behind the target, reaches into the first and
-// its glowing fist comes out of the second to strike (in the movie Hoopa cannot pass through its own rings, only reach through
-// them). Neither misses (the moves' sureHit), and both break through Protect, as in the games. (Hoopa's summoning of legendaries
-// through its rings is a battle mechanic of the game's own, on its own button: src/offline/js/hyperspace-hole.js.)
+// Patch 07-legend-moves: Hoopa's signature moves, both through its golden rings (hoopa-rings.js), as in the film "Hoopa and the Clash of
+// Ages": what goes into a ring before it comes out of its twin by the target.
+//
+//   Hyperspace Fury  its rings fly off and open round the target, and others before its arms. The arms punch into those, one after another,
+//                    and out of the others from every side; then all six at once meet in the target, and hyperspace bursts there. It lowers
+//                    Hoopa's Defense.
+//   Hyperspace Hole  one arm, larger, its fist full of psychic power, comes out of a ring behind the target.
+//
+// Hoopa Unbound strikes with its own arms; round Hoopa Confined, or another that has the move, large ones take shape first. Neither move
+// misses (sureHit), and both break through Protect, as in the games. (Hoopa's summoning of legendaries through its rings is a battle
+// mechanic of the game's own, on its own button: src/offline/js/hyperspace-hole.js.)
 
-const PB_HF = { gold: [255, 207, 58], goldDark: [168, 116, 26], hole: [70, 20, 110], arm: [92, 54, 140], armDark: [40, 18, 70] };
-const PB_HF_STOPS = {
-  spark: [
-    [0, [255, 255, 255], 1],
-    [0.5, [220, 140, 255], 1],
-    [1, [110, 40, 180], 0],
-  ],
+const PB_HOOPA_STOPS = {
+  light: [[0, [255, 255, 255], 1], [0.35, [255, 150, 232], 1], [0.75, [224, 40, 170], 0.9], [1, [90, 10, 120], 0]], // prettier-ignore
+  gold: [[0, [255, 255, 230], 1], [0.5, [255, 214, 70], 1], [1, [200, 110, 10], 0]], // prettier-ignore
+  bolt: [[0, [255, 255, 255], 1], [0.4, [140, 206, 255], 1], [1, [60, 80, 220], 0]], // prettier-ignore
 };
+/** The burst of hyperspace, its middle last. */
+const PB_HOOPA_BURST = { smoke: [[64, 12, 96], 0.55], violet: [[138, 22, 146], 0.8], magenta: [[222, 40, 168], 0.9], pink: [[255, 126, 214], 0.95], core: [[255, 244, 252], 1] }; // prettier-ignore
+/** Ticks of a blow: the arm draws back, shoots through its rings into the target, stays in it, and goes back. */
+const PB_ARM_BLOW = { back: 4, in: 5, stays: 2, home: 7 };
 
-/** One of Hoopa's golden rings seen from the front, open as a portal (a dark swirl inside) when `open` > 0; `k` its size (0..1). */
-function pbHfDrawPortal(ctx, x, y, r, k, open, t, glow) {
-  if (k <= 0.01) return;
-  const rx = r * k,
-    ry = r * k * 0.9;
-  if (open > 0.01) {
-    ctx.save();
-    ctx.fillStyle = pbLmRgba(PB_HF.hole, 0.85 * open);
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // the swirl of hyperspace turning inside
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = pbLmRgba([255, 140, 230], 0.35 * open);
-    ctx.lineWidth = 1.5;
-    for (let n = 0; n < 3; n++) {
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx * (0.3 + n * 0.22), ry * (0.3 + n * 0.22), 0, t * 0.12 + n * 2, t * 0.12 + n * 2 + 2.2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.lineWidth = Math.max(2, r * 0.22 * k);
-  ctx.strokeStyle = pbLmRgba(PB_HF.goldDark, 1);
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = Math.max(1, r * 0.12 * k);
-  ctx.strokeStyle = pbLmRgba(PB_HF.gold, 1);
-  ctx.beginPath();
-  ctx.ellipse(x, y - 0.5, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-  glow(ctx, x, y, r * 1.3 * k, PB_HF.gold, 0.25 * k);
-}
-
-/** Hoopa's arm reaching out of a portal at `from` to its fist at `to`: a purple arm, a gold band at the wrist, a clenched fist. */
-function pbHfDrawArm(ctx, from, to, s, glow) {
-  const ang = pbLmAngle(from, to),
-    length = pbLmDistance(from, to);
-  if (length < 1) return;
-  ctx.save();
-  ctx.translate(from.x, from.y);
-  ctx.rotate(ang);
-  ctx.lineCap = 'round';
-  for (const [w, color] of [
-    [s * 0.85, PB_HF.armDark],
-    [s * 0.6, PB_HF.arm],
-  ]) {
-    ctx.strokeStyle = pbLmRgba(color, 1);
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(length - s * 0.4, 0);
-    ctx.stroke();
-  }
-  // the wrist's gold band
-  ctx.fillStyle = pbLmRgba(PB_HF.gold, 1);
-  ctx.fillRect(length - s * 0.75, -s * 0.48, s * 0.22, s * 0.96);
-  // the fist: a rounded block with knuckles at its front
-  ctx.fillStyle = pbLmRgba(PB_HF.armDark, 1);
-  ctx.beginPath();
-  ctx.ellipse(length, 0, s * 0.62, s * 0.58, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = pbLmRgba(PB_HF.arm, 1);
-  ctx.beginPath();
-  ctx.ellipse(length, 0, s * 0.5, s * 0.46, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = pbLmRgba(PB_HF.armDark, 1);
-  ctx.lineWidth = 1;
-  for (const k of [-0.25, 0, 0.25]) {
-    ctx.beginPath();
-    ctx.moveTo(length + s * 0.2, k * s);
-    ctx.lineTo(length + s * 0.48, k * s);
-    ctx.stroke();
-  }
-  ctx.restore();
-  glow(ctx, to.x, to.y, s * 1.2, [200, 120, 255], 0.35);
+/** How far out an arm is, `since` ticks into a blow that reaches `reach`. */
+function pbArmOut(since, reach, { back, in: shoots, stays, home } = PB_ARM_BLOW) {
+  const drawn = PB_ARM_RESTS - 6;
+  if (since < 0) return PB_ARM_RESTS;
+  if (since < back) return pbLmLerp(PB_ARM_RESTS, drawn, pbLmEaseOut((since + 1) / back));
+  if (since < back + shoots) return pbLmLerp(drawn, reach, ((since + 1 - back) / shoots) ** 1.6);
+  if (since < back + shoots + stays) return reach;
+  return pbLmLerp(reach, PB_ARM_RESTS, Math.min(1, (since + 1 - back - shoots - stays) / home) ** 0.8);
 }
 
 /** Breaks the target's Protect as a Hyperspace move does: the hit goes through and the shield ends at once (the engine's protectEnd12). */
@@ -103,198 +38,230 @@ function pbHfBreakProtect(b, target) {
   pbLmSay(b, target, 'PROTECTION BROKEN!', '#ffd86a');
 }
 
-function* pbHyperspaceFury(b, user, target, move, { glow }) {
-  const rng = b.vrng;
-  const aim = { facing: pbLmAngle(user, target) },
-    state = { rings: 0, portals: [] };
-  // its six rings orbiting it as it raises its arms
-  const own = b.visual({
+/** One of the arms lands: a star of light where its fist is, as large as the fist. */
+function pbArmLands(b, at, cell, isLast) {
+  const seed = b.vrng.range(0, 50);
+  b.visual({
     layer: 'top',
-    draw: (ctx, t) => {
-      if (user.hidden || state.rings <= 0.01) return;
-      const at = pbLmBody(user);
-      for (let i = 0; i < 6; i++) {
-        const a = t * 0.08 + (i * Math.PI) / 3;
-        pbHfDrawPortal(ctx, at.x + Math.cos(a) * user.radius * 1.4, at.y + Math.sin(a) * user.radius * 0.7, 6, state.rings, 0, t, glow);
-      }
+    life: 9,
+    draw(ctx, t, age) {
+      const px = pbWaterPixels();
+      pbAddStar(px, 0, 0, isLast ? 26 : 15, 9, (age + 2) / 11, seed);
+      ctx.save();
+      ctx.translate(Math.round(at.x), Math.round(at.y));
+      ctx.scale(cell, cell);
+      px.draw(ctx, { over: [[255, 90, 206], 0.5], under: [[126, 90, 255], 0.5], edge: [[255, 170, 236], 1], core: [[255, 255, 255], 1] }, 1 - age / 11); // prettier-ignore
+      ctx.restore();
     },
   });
-  // the portals round the target, each with the arm reaching out of it
-  const round = b.visual({
+  pbLmSparks(b, at, PB_HOOPA_STOPS.light, isLast ? 26 : 9, [2, isLast ? 7 : 5]);
+  pbLmSparks(b, at, PB_HOOPA_STOPS.bolt, isLast ? 14 : 4, [2, 6]);
+}
+
+/** Hyperspace bursts open in the target: a ball of its light that tears apart into clouds, over a floor that cracks. */
+function pbHyperspaceBursts(b, target, glow) {
+  const at = pbLmBody(target),
+    R = Math.max(40, target.bodyH * 0.75, target.radius * 1.5),
+    cell = Math.max(1.5, R / 34),
+    LIFE = 30;
+  if (target.z < 12) for (let n = 0; n < 3; n++) b.decals.crack(target.x, target.y, R * 0.9, (n * Math.PI * 2) / 3 + b.vrng.range(-0.4, 0.4)); // prettier-ignore
+  b.visual({
     layer: 'top',
-    draw: (ctx, t) => {
-      if (target.hidden) return;
-      const body = pbLmBody(target);
-      for (const p of state.portals) {
-        const at = { x: body.x + Math.cos(p.a) * p.r, y: body.y + Math.sin(p.a) * p.r * 0.6 };
-        pbHfDrawPortal(ctx, at.x, at.y, 11, p.k, p.k, t, glow);
-        if (p.reach > 0.01) pbHfDrawArm(ctx, at, { x: pbLmLerp(at.x, body.x, p.reach), y: pbLmLerp(at.y, body.y, p.reach) }, 11, glow);
-      }
+    life: LIFE,
+    draw(ctx, t, age) {
+      const k = (age + 1) / LIFE,
+        size = (R * pbLmEaseOut(Math.min(1, k * 2.2))) / cell,
+        px = pbWaterPixels(),
+        reach = Math.ceil(size * 1.15);
+      glow(ctx, at.x, at.y, R * 2.4, [255, 90, 200], 0.7 * (1 - k));
+      for (let y = -reach; y <= reach; y++)
+        for (let x = -reach; x <= reach; x++) {
+          const far = Math.hypot(x, y * 1.12) / size,
+            a = Math.atan2(y, x),
+            cloud = Math.sin(a * 5 + far * 4 - age * 0.16) * 0.1 + Math.sin(a * 9 - far * 7 + age * 0.1) * 0.08 + (pbLmNoise(x * 3.1 + y * 17.7) - 0.5) * 0.1, // prettier-ignore
+            // (it opens from its middle as it goes out)
+            heat = 1.12 - far + cloud - Math.max(0, k - 0.25) * (2.1 - 1.5 * far);
+          if (far > 1 + cloud * 1.6 || heat < 0.03) continue;
+          px.add(heat > 0.72 ? 'core' : heat > 0.5 ? 'pink' : heat > 0.3 ? 'magenta' : heat > 0.15 ? 'violet' : 'smoke', x, y);
+        }
+      ctx.save();
+      ctx.translate(Math.round(at.x), Math.round(at.y));
+      ctx.scale(cell, cell);
+      px.draw(ctx, PB_HOOPA_BURST, Math.min(1, 2.4 * (1 - k)));
+      ctx.restore();
     },
   });
-  let dealt = 0;
-  try {
-    // 1. It raises its arms; its six rings spin round it, then fly off.
-    user.face(aim.facing);
-    user.play(pbLmPose(user, 'Charge', 'Idle'), { loop: true, speed: 0.8 });
-    b.sfx('dbmb_ring_surge', 0.9, user.x);
-    for (let i = 0; i < 24; i++) {
-      state.rings = i < 18 ? Math.min(1, (i + 1) / 8) : Math.max(0, 1 - (i - 17) / 6);
-      b.dimT = 0.35 * Math.min(1, i / 10);
-      yield;
-    }
-    if (!pbLmCanHit(target)) return b.miss(target, move);
-    // 2. They open round the target as portals.
-    b.sfx('dbvb_teleport', 0.9, target.x);
-    b.sfx('eg53ma_it_ring', 0.8, target.x);
-    const start = rng.range(0, Math.PI * 2);
-    state.portals = Array.from({ length: 6 }, (_, i) => ({ a: start + (i * Math.PI) / 3, r: target.radius + 24, k: 0, reach: 0 }));
-    for (let i = 0; i < 14; i++) {
-      state.portals.forEach((p, n) => (p.k = Math.max(0, Math.min(1, (i - n * 1.5) / 5))));
-      yield;
-    }
-    // 3. Out of each portal in turn, a fist strikes; the sixth the hardest.
-    user.play(pbLmPose(user, 'Attack', 'Idle'), { loop: true });
-    const order = [0, 3, 1, 4, 2, 5];
-    for (let n = 0; n < 6; n++) {
-      const p = state.portals[order[n]],
-        last = n === 5;
-      for (let i = 0; i < 4; i++) {
-        p.reach = pbLmEaseOut((i + 1) / 4) * 0.8;
-        yield;
-      }
-      if (pbLmCanHit(target)) {
-        const body = pbLmBody(target),
-          from = { x: body.x + Math.cos(p.a) * p.r, y: body.y + Math.sin(p.a) * p.r * 0.6 };
-        pbHfBreakProtect(b, target);
-        const hit =
-          b.hit(user, target, move, {
-            frac: 1 / 6,
-            kb: last ? 5 : 0.6,
-            kbAng: pbLmAngle(from, body),
-            hitstop: last ? 14 : 4,
-            shake: last ? 1.1 : 0.35,
-            punch: last ? 0.25 : 0.06,
-            fx: 'dark',
-          }) || 0;
-        dealt += hit;
-        b.sfx(last ? 'hit_heavy' : 'hh39k_punch', last ? 1 : 0.7, target.x, last ? 0.85 : 1 + n * 0.05);
-        pbLmSparks(b, body, PB_HF_STOPS.spark, last ? 22 : 8);
-        if (last) b.flash([230, 200, 255], 0.3, 6);
-      }
-      for (let i = 0; i < 3; i++) {
-        p.reach = Math.max(0, p.reach - 0.27);
-        yield;
-      }
-      p.reach = 0;
-    }
-    if (!dealt) b.miss(target, move);
-    // 4. The portals close; the fury leaves Hoopa's guard down.
-    user.play('Idle', { loop: true });
-    for (let i = 0; i < 12; i++) {
-      for (const p of state.portals) p.k = Math.max(0, p.k - 0.09);
-      yield;
-    }
-    if (dealt > 0) pbLmStage(b, user, 'def', -1, 'DEFENSE');
-    for (let i = 0; i < 6; i++) yield;
-  } finally {
-    own.dead = true;
-    round.dead = true;
+  pbLmBurst(b, target, { stops: PB_HOOPA_STOPS.light, count: 26, speed: [2, 7], ring: R * 1.7, flash: [255, 196, 240] });
+  pbLmBurst(b, target, { stops: PB_HOOPA_STOPS.gold, count: 10, speed: [2, 5], ring: R * 1.1, shape: 'star' });
+}
+
+/** Golden dust and pink light run together into the arms that take shape round one that has none. */
+function pbArmsTakeShape(b, rig) {
+  for (const arm of rig.arms) {
+    const at = rig.nearOf(arm);
+    pbLmInflow(b, at, b.vrng.chance(0.5) ? PB_HOOPA_STOPS.gold : PB_HOOPA_STOPS.light, {
+      near: 10 * rig.cell,
+      far: 24 * rig.cell,
+      life: 10,
+    });
   }
 }
 
-/* ------------------------------------------------------------------------------------------------------- Hyperspace Hole */
-
-function* pbHyperspaceHole(b, user, target, move, { glow }) {
-  const r = Math.max(9, user.bodyH * 0.5), // a ring its arm reaches through
-    s = Math.max(6, user.bodyH * 0.3), // its arm's thickness
-    state = { here: null, there: null, reach: 0, glow: 0 };
-  const aim = () => pbLmAngle(user, target);
-  const vis = b.visual({
-    layer: 'top',
-    draw: (ctx, t) => {
-      const { here, there, reach } = state;
-      // the near side: its arm going into the ring before it (drawn under the ring, so its hand is gone inside)
-      if (here && reach > 0.01 && !user.hidden) pbHfDrawArm(ctx, pbLmBody(user), { x: here.x, y: here.y }, s, glow);
-      if (here) pbHfDrawPortal(ctx, here.x, here.y, r, here.k, here.k, t, glow);
-      if (!there) return;
-      pbHfDrawPortal(ctx, there.x, there.y, r, there.k, there.k, t, glow);
-      // the far side: its fist coming out of the ring behind the target, glowing with psychic power
-      if (reach > 0.01 && !target.hidden) {
-        const body = pbLmBody(target),
-          fist = { x: pbLmLerp(there.x, body.x, reach), y: pbLmLerp(there.y, body.y, reach) };
-        pbHfDrawArm(ctx, there, fist, s, glow);
-        glow(ctx, fist.x, fist.y, s * 2.2, [255, 120, 220], 0.55 * state.glow);
-      }
-    },
-  });
+function* pbHyperspaceFury(b, user, target, move, { glow }) {
+  const rig = pbArmsThroughRings(b, user, target, { many: 6 }, glow),
+    { arms } = rig,
+    GATHER = rig.isUnbound ? 16 : 28, // (the arms take shape first)
+    FLY = 12,
+    OPEN = 9,
+    APART = 7, // ticks from one blow to the next
+    JABS = 4,
+    { back, in: shoots, stays, home } = PB_ARM_BLOW;
   let dealt = 0;
+  const strike = (arm, share, isLast) => {
+    if (!pbLmCanHit(target)) return;
+    pbHfBreakProtect(b, target);
+    dealt +=
+      b.hit(user, target, move, {
+        frac: share,
+        kb: isLast ? 5 : 0.5,
+        kbAng: isLast ? pbLmAngle(user, target) : rig.farOf(arm).push,
+        hitstop: isLast ? 14 : 3,
+        shake: isLast ? 1.3 : 0.35,
+        punch: isLast ? 0.3 : 0.06,
+        fx: 'spark',
+      }) || 0;
+    b.sfx(isLast ? 'hit_heavy' : 'hh39k_punch', isLast ? 1 : 0.75, target.x, isLast ? 0.8 : 1 + arm.n * 0.05);
+    pbArmLands(b, isLast ? pbLmBody(target) : rig.fistOf(arm), rig.cell, isLast);
+  };
   try {
-    // 1. Hoopa opens a ring before it.
-    user.face(aim());
-    user.play(pbLmPose(user, 'Charge', 'Idle'), { loop: true });
-    b.sfx('eg53ma_it_ring', 0.9, user.x);
-    const at = pbLmBody(user);
-    state.here = { x: at.x + Math.cos(aim()) * (user.radius + r + 8), y: at.y, k: 0 };
-    for (let i = 0; i < 14; i++) {
-      state.here.k = pbLmEaseOut((i + 1) / 14);
-      b.dimT = 0.25 * ((i + 1) / 14);
+    // 1. Its arms come to their places; then its rings fly off to the target.
+    b.sfx('dbmb_ring_surge', 0.9, user.x);
+    for (let i = 0; i < GATHER + FLY; i++) {
+      rig.follow();
+      if (!rig.isUnbound && i < GATHER) pbArmsTakeShape(b, rig);
+      for (const arm of arms) {
+        if (!rig.isUnbound) arm.form = Math.max(0, Math.min(1, (i - arm.n * 2) / 16));
+        arm.hot = 0.5 * Math.min(1, i / GATHER);
+        arm.fly = Math.max(0, Math.min(1, (i - GATHER + 3 - arm.n * 0.6) / (FLY - 4)));
+      }
+      if (i === GATHER) b.sfx('hh39k_whoosh', 0.8, user.x, 1.2);
+      b.dimT = 0.4 * Math.min(1, i / 14);
       yield;
     }
     if (!pbLmCanHit(target)) return b.miss(target, move);
-    // 2. Another opens right behind the target.
-    const body = pbLmBody(target),
-      back = pbLmAngle(user, target);
-    state.there = { x: body.x + Math.cos(back) * (target.radius + r + 6), y: body.y, k: 0 };
-    b.threat(user, target, 'dash');
-    b.sfx('dbvb_teleport', 0.8, target.x);
-    for (let i = 0; i < 12; i++) {
-      state.there.k = pbLmEaseOut((i + 1) / 12);
+    // 2. They open round it, and others before the arms.
+    b.sfx('dbvb_teleport', 0.9, target.x);
+    b.sfx('eg53ma_it_ring', 0.8, user.x);
+    for (let i = 0; i < OPEN; i++) {
+      rig.follow();
+      for (const arm of arms) arm.ring = Math.min(1, (i + 1) / (OPEN - 2));
       yield;
     }
-    // 3. It reaches into the near ring, and its fist comes out of the far one at the target's back.
-    user.play(pbLmPose(user, 'Attack', 'Idle'), { loop: true });
-    b.sfx('hh39k_whoosh', 0.8, target.x);
-    for (let i = 0; i < 9; i++) {
-      state.reach = pbLmEaseOut((i + 1) / 9) * 0.85;
-      state.glow = Math.min(1, (i + 1) / 5);
-      yield;
-    }
-    if (pbLmCanHit(target)) {
-      const hitAt = pbLmBody(target);
-      pbHfBreakProtect(b, target);
-      dealt =
-        b.hit(user, target, move, {
-          frac: 1,
-          kb: 4,
-          kbAng: pbLmAngle(state.there, hitAt),
-          hitstop: 12,
-          shake: 0.8,
-          punch: 0.2,
-          fx: 'psychic',
-        }) || 0;
-      if (dealt) {
-        b.sfx('hh39e_psy_slam', 1, target.x);
-        pbLmSparks(b, hitAt, PB_HF_STOPS.spark, 18);
-        b.flash([255, 200, 240], 0.22, 6);
+    // 3. Blow upon blow, from one side and the other.
+    const JABBED = (JABS - 1) * APART + back + shoots + stays + home;
+    for (let i = 0; i < JABBED; i++) {
+      rig.follow();
+      b.dimT = 0.4;
+      for (const arm of arms.slice(0, JABS)) {
+        const since = i - arm.n * APART;
+        arm.out = pbArmOut(since, rig.reach(arm));
+        arm.hot = since >= 0 && since < back + shoots + stays ? 1 : 0.5;
+        if (since === back) b.sfx('hh39k_whoosh', 0.6, user.x, 1.2 + arm.n * 0.08);
+        if (since === back + shoots - 1) strike(arm, 0.11, false);
       }
+      yield;
+    }
+    // 4. All of them at once, and hyperspace bursts where they meet.
+    const LAST = { back: 9, in: 5, stays: 8, home: 8 };
+    b.sfx('dbmb_ring_surge', 1, user.x, 1.3);
+    for (let i = 0; i < LAST.back + LAST.in + LAST.stays + LAST.home; i++) {
+      rig.follow();
+      b.dimT = i < LAST.back + LAST.in ? 0.5 : 0.25;
+      for (const arm of arms) {
+        arm.out = pbArmOut(i, rig.reach(arm), LAST);
+        arm.hot = i < LAST.back + LAST.in + LAST.stays ? 1 : 0.5;
+        if (i < LAST.back) pbLmInflow(b, rig.nearOf(arm), PB_HOOPA_STOPS.light, { near: 6 * rig.cell, far: 18 * rig.cell, life: 8 });
+      }
+      if (i === LAST.back) b.sfx('hh39k_whoosh', 1, user.x, 0.9);
+      if (i === LAST.back + LAST.in - 1 && pbLmCanHit(target)) {
+        pbHyperspaceBursts(b, target, glow);
+        strike(arms[0], 1 - 0.11 * JABS, true);
+      }
+      yield;
     }
     if (!dealt) b.miss(target, move);
-    for (let i = 0; i < 8; i++) yield;
-    // 4. It pulls its arm back and both rings close.
-    user.play('Idle', { loop: true });
-    for (let i = 0; i < 8; i++) {
-      state.reach = Math.max(0, state.reach - 0.12);
-      state.glow = Math.max(0, state.glow - 0.15);
+    // 5. The rings close; the fury leaves Hoopa's guard down.
+    for (let i = 0; i < 12; i++) {
+      for (const arm of arms) {
+        arm.ring = Math.max(0, 1 - (i + 1) / 9);
+        arm.hot = 0;
+        if (!rig.isUnbound) arm.form = Math.max(0, 1 - (i + 1) / 10);
+      }
       yield;
     }
-    state.reach = 0;
+    if (dealt > 0) pbLmStage(b, user, 'def', -1, 'DEFENSE');
+  } finally {
+    rig.end();
+  }
+}
+
+function* pbHyperspaceHole(b, user, target, move, { glow }) {
+  const rig = pbArmsThroughRings(b, user, target, { many: 1, grows: 1.35, behind: true }, glow),
+    [arm] = rig.arms,
+    GATHER = rig.isUnbound ? 12 : 20,
+    OPEN = 12,
+    BLOW = { back: 8, in: 5, stays: 9, home: 9 };
+  let dealt = 0;
+  try {
+    // 1. A ring opens before it, and its twin behind the target.
+    b.sfx('eg53ma_it_ring', 0.9, user.x);
+    for (let i = 0; i < GATHER; i++) {
+      rig.follow();
+      if (!rig.isUnbound) {
+        pbArmsTakeShape(b, rig);
+        arm.form = Math.min(1, i / 14);
+      }
+      arm.hot = 0.5 * Math.min(1, i / GATHER);
+      b.dimT = 0.25 * Math.min(1, i / 10);
+      yield;
+    }
+    if (!pbLmCanHit(target)) return b.miss(target, move);
+    arm.fly = 1;
+    b.threat(user, target, 'dash');
+    b.sfx('dbvb_teleport', 0.8, target.x);
+    for (let i = 0; i < OPEN; i++) {
+      rig.follow();
+      arm.ring = Math.min(1, (i + 1) / (OPEN - 2));
+      yield;
+    }
+    // 2. The fist goes into the one, and out of the other into the target's back.
+    for (let i = 0; i < BLOW.back + BLOW.in + BLOW.stays + BLOW.home; i++) {
+      rig.follow();
+      b.dimT = 0.25;
+      arm.out = pbArmOut(i, rig.reach(arm), BLOW);
+      arm.hot = i < BLOW.back + BLOW.in + BLOW.stays ? 1 : 0.4;
+      if (i < BLOW.back) pbLmInflow(b, rig.nearOf(arm), PB_HOOPA_STOPS.light, { near: 6 * rig.cell, far: 20 * rig.cell, life: 8 });
+      if (i === BLOW.back) b.sfx('hh39k_whoosh', 0.9, user.x);
+      if (i === BLOW.back + BLOW.in - 1 && pbLmCanHit(target)) {
+        pbHfBreakProtect(b, target);
+        dealt = b.hit(user, target, move, { frac: 1, kb: 4, kbAng: rig.farOf(arm).push, hitstop: 12, shake: 0.9, punch: 0.2, fx: 'spark' }) || 0; // prettier-ignore
+        if (dealt) {
+          b.sfx('hh39e_psy_slam', 1, target.x);
+          pbArmLands(b, rig.fistOf(arm), rig.cell, true);
+          pbLmBurst(b, target, { stops: PB_HOOPA_STOPS.light, count: 14, ring: target.radius + 40, flash: [255, 200, 240] });
+        }
+      }
+      yield;
+    }
+    if (!dealt) b.miss(target, move);
+    // 3. Both rings close.
     for (let i = 0; i < 10; i++) {
-      state.here.k = state.there.k = 1 - (i + 1) / 10;
-      b.dimT = 0.25 * (1 - (i + 1) / 10);
+      arm.ring = Math.max(0, 1 - (i + 1) / 9);
+      arm.hot = 0;
+      if (!rig.isUnbound) arm.form = Math.max(0, 1 - (i + 1) / 9);
       yield;
     }
   } finally {
-    vis.dead = true;
+    rig.end();
   }
 }

@@ -76,6 +76,7 @@ module.exports = [
       fileOf('07-legend-moves', 'strike-moves.js'),
       fileOf('07-legend-moves', 'burst-moves.js'),
       fileOf('07-legend-moves', 'support-moves.js'),
+      fileOf('07-legend-moves', 'hoopa-rings.js'),
       fileOf('07-legend-moves', 'hoopa-moves.js'),
       fileOf('07-legend-moves', 'sinnoh-moves.js'),
       fileOf('07-legend-moves', 'storm-moves.js'),

@@ -245,6 +245,7 @@ const pbDiamondLook = (diamonds, every, bright) => ({
 
 /** Its golden rings circle it, those behind it or, `isFront`, before it; in a move they open, and in each is the way to somewhere else. `size`: half as wide, times its height. */
 function pbDrawAuraHoops(ctx, f, { power }, { many, size, wide }, isFront) {
+  if (f.pbHoopsAway) return; // (they are out round its target: patch 07, hoopa-rings.js)
   const { k } = power,
     turned = pbAuraTurned(power, [0.01, 0.045], isFront),
     open = pbAuraSurge(k);

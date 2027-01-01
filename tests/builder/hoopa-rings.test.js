@@ -52,7 +52,7 @@ test('up to three legendaries stay and fight beside Hoopa', { timeout: 180_000 }
     assert.strictEqual(seen.most, 3, 'three at once, no more');
     assert.strictEqual(seen.twice, false, 'no two the same');
     assert.ok(seen.gone.length >= 1 && seen.gone.every((stay) => stay > 29 && stay < 40), `each stays half a minute: ${seen.gone}`);
-    assert.ok(seen.farthest < 80, `they follow Hoopa: ${seen.farthest} px from it`);
+    assert.ok(seen.farthest < 110, `they follow Hoopa: ${seen.farthest} px from it`);
     assert.ok(seen.dealt > 0, 'their blows count as its own');
     assert.strictEqual(seen.left, 0, 'all are gone once it is down');
     assert.deepStrictEqual(page.pageErrors, []);

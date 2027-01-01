@@ -46,4 +46,9 @@ module.exports = [
     find: 'let A=(3+9*Math.min(1.3,r.orb))*Math.max(1,e.scale);B(P,r.ox,r.oy,A*5',
     replace: 'let A=(1+11*Math.min(1.3,r.orb))*Math.max(1,e.scale);B(P,r.ox,r.oy,A*5',
   },
+  {
+    // Hoopa's rings as its moves draw them (hoopa-rings.js), for the page's own mechanic (src/offline/js/hyperspace-hole.js).
+    find: 'this.visuals=[],this.lights=[]',
+    replace: 'this.pbDrawRing=pbDrawRing,this.visuals=[],this.lights=[]',
+  },
 ];
