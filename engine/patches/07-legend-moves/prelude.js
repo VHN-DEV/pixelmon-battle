@@ -415,6 +415,8 @@ function pbAddLegendMoves(table, helpers) {
     ['Tachyon Cutter', 'steel', 'spec', 50, [40, 220], 300, pbTachyonCutter, { ...OWN_SIZE, sureHit: true }],
     ['Mystical Power', 'psychic', 'spec', 70, [40, 240], 300, pbMysticalPower, { ...ORB, ...OWN_SIZE }],
     ['Jungle Healing', 'grass', 'status', 0, [0, 400], 600, pbJungleHealing, { ...OWN_SIZE, utility: pbLunarBlessingWorth }],
+    ['Glacial Lance', 'ice', 'phys', 120, [40, 240], 420, pbGlacialLance, { ...ORB, ...OWN_SIZE }],
+    ['Astral Barrage', 'ghost', 'spec', 120, [40, 240], 420, pbAstralBarrage, { ...ORB, ...OWN_SIZE }],
   ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,

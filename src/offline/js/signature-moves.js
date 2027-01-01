@@ -21,7 +21,7 @@ export const SIGNATURE_MOVES = {
   'Sunsteel Strike': [791], 'Moongeist Beam': [792], 'Prismatic Laser': [800], 'Photon Geyser': [800],
   'Fleur Cannon': [801], 'Spectral Thief': [802], 'Plasma Fists': [807], 'Double Iron Bash': [809],
   'Behemoth Blade': [888], 'Behemoth Bash': [889], 'Dynamax Cannon': [890], 'Eternabeam': [890],
-  'Mystical Power': [480, 481, 482], 'Wicked Blow': [892], 'Surging Strikes': [892], 'Jungle Healing': [893], 'Dragon Energy': [895],
+  'Mystical Power': [480, 481, 482], 'Wicked Blow': [892], 'Surging Strikes': [892], 'Jungle Healing': [893], 'Dragon Energy': [895], 'Glacial Lance': [898], 'Astral Barrage': [898],
   'Ruination': [1001, 1002, 1003, 1004], 'Hydro Steam': [1009], 'Psyblade': [1010], 'Burning Bulwark': [1020], 'Thunderclap': [1021],
   'Mighty Cleave': [1022], 'Tachyon Cutter': [1023], 'Malignant Chain': [1025],
   // the others' (Flying Press: Hawlucha's, and Pikachu Libre's special move)

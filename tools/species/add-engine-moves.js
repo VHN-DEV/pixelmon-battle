@@ -84,6 +84,8 @@ const MOVES = {
   wickedBlow: ['urshifuM:Wicked Blow', 'dark', 'phys', 80, 240, 120, 'Having mastered the Dark style, strikes with one fierce blow. Always a critical hit.'],
   surgingStrikes: ['pbLegendMoves:Surging Strikes', 'water', 'phys', 75, 240, 120, 'Having mastered the Water style, strikes with a flowing motion three times in a row. Always critical hits.'],
   jungleHealing: ['pbLegendMoves:Jungle Healing', 'grass', 'status', 0, 600, 400, "Becomes one with the jungle, which restores a quarter of its HP and its partner's, and cures them."],
+  glacialLance: ['pbLegendMoves:Glacial Lance', 'ice', 'phys', 120, 420, 240, 'Hurls a blizzard-cloaked icicle lance at the target. Who stands close by is hit too.'],
+  astralBarrage: ['pbLegendMoves:Astral Barrage', 'ghost', 'spec', 120, 420, 240, 'Sends a frightful amount of small ghosts at the target and who stands close by.'],
   lunarBlessing: ['pbLegendMoves:Lunar Blessing', 'psychic', 'status', 0, 600, 400, "The light of the crescent moon restores a quarter of its HP and its partner's, and cures them."],
   // common moves (patch 11-common-moves)
   bind: ['pbCommonMoves:Bind', 'normal', 'phys', 15, 480, 120, 'Coils round the target and squeezes. It is bound: it cannot switch out and loses a little HP every 3 s.'],
@@ -220,6 +222,7 @@ const GIVE = {
   tapukoko: ['naturesMadness'], tapulele: ['naturesMadness'], tapubulu: ['naturesMadness'], tapufini: ['naturesMadness'],
   uxie: ['mysticalPower'], mesprit: ['mysticalPower'], azelf: ['mysticalPower'],
   regidrago: ['dragonEnergy'], urshifu: ['wickedBlow'], urshifurapidstrike: ['surgingStrikes'], zarude: ['jungleHealing'],
+  calyrexicerider: ['glacialLance'], calyrexshadowrider: ['astralBarrage'],
   deoxys: ['psychoBoost'], deoxysattack: ['psychoBoost'], deoxysdefense: ['psychoBoost'], deoxysspeed: ['psychoBoost'],
   deoxysattackaltcolor: ['psychoBoost'], deoxysdefensealtcolor: ['psychoBoost'], deoxysspeedaltcolor: ['psychoBoost'],
   jirachi: ['doomDesire'],

@@ -66,6 +66,7 @@ const PB_ORB = {
  * @param {(ctx, t, state) => void} [o.under]  drawn before the orb (auras)
  * @param {(i, state) => void} [o.onGather]; {(p, state) => void} [o.onFly]  per tick of each phase
  * @param {(user) => void} [o.hold]  puts the user in its firing pose (pbLmHoldShot when left out)
+ * @param {boolean} [o.goesOn]  it is too heavy to turn round: once it is past the target it flies on
  * @param {number} [o.follow]  how many ticks after the shot it keeps that pose, even if the orb strikes sooner
  * @param {(dealt: number, at: {x, y}, state) => void} [o.onHit]
  * @returns {Generator<void, number>} the damage dealt
@@ -107,7 +108,8 @@ function* pbLmChargedOrb(b, user, target, move, glow, o) {
     for (let i = 0; i < maxTicks; i++, flown++) {
       if (pbLmCanHit(target)) {
         const to = pbLmBody(target);
-        heading += pbLmWrap(pbLmAngle(p, to) - heading) * 0.12;
+        const off = pbLmWrap(pbLmAngle(p, to) - heading);
+        if (!o.goesOn || Math.abs(off) < 1) heading += off * 0.12;
         if (pbLmDistance(p, to) <= target.radius + o.radius + o.speed) {
           dealt = b.hit(user, target, move, { ...o.hit, kbAng: heading }) || 0;
           if (dealt > 0) o.onHit?.(dealt, { ...p }, state);

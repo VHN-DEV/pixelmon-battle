@@ -215,6 +215,9 @@ module.exports = {
   urshifu: ['Wicked Blow', 'Close Combat', 'Dark Pulse', 'Focus Blast', 'Thunder Punch'],
   urshifurapidstrike: ['Surging Strikes', 'Close Combat', 'Liquidation', 'Superpower', 'Waterfall'],
   zarude: ['Jungle Healing', 'Dark Pulse', 'Energy Ball', 'Power Whip', 'Darkest Lariat'],
+  // (Calyrex's riders: the games')
+  calyrexicerider: ['Glacial Lance', 'Zen Headbutt', 'Icicle Crash', 'High Horsepower'],
+  calyrexshadowrider: ['Astral Barrage', 'Psychic', 'Shadow Ball', 'Dark Pulse'],
   // (the four Treasures of Ruin and Pecharunt: Pokémon Horizons; the moves of the three Iron ones are the games')
   wochien: ['Ruination', 'Energy Ball', 'Giga Drain', 'Foul Play'],
   chienpao: ['Ruination', 'Avalanche', 'Ice Fang', 'Icicle Crash'],
