@@ -35,10 +35,15 @@ async function winInPage() {
   const game = await until(() => window.__game);
   const { stepRanked } = await import('/engine.bundle.js');
   const [mine, foe] = game.b.teams.map((team) => team.mons[0]);
+  // both strike by the test's hand: who the foe is, is drawn, and some would do nothing to each other
+  const splash = { name: 'Splash', type: 'water', cat: 'spec', power: 40 };
   for (let step = 0; !game.b.done && step < 20_000; step++) {
     mine.hp = mine.maxHp;
-    if (game.b.phase === 'fight' && game.b.monStats && Object.values(game.b.monStats).filter((stats) => stats.dealt > 0).length > 1)
-      foe.hp = Math.min(foe.hp, 1);
+    foe.hp = mine.pbTally.dealt > 0 && foe.pbTally.dealt > 0 ? Math.min(foe.hp, 1) : foe.maxHp;
+    if (game.b.phase === 'fight') {
+      game.b.hit(foe, mine, splash, { frac: 1, kb: 0, kbAng: 0 });
+      game.b.hit(mine, foe, splash, { frac: 1, kb: 0, kbAng: 0 });
+    }
     stepRanked(game.b, []);
   }
   game.post = 151; // (the result, at once)

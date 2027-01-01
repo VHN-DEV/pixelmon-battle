@@ -935,4 +935,10 @@ module.exports = [
     prelude: [fileOf('132-called-by-name', 'prelude.js')],
     edits: require('./132-called-by-name/edits'),
   },
+  {
+    name: '133-own-tally',
+    summary: "What each Pokémon did in a battle is counted on the fighter itself, not by name: two of a species, or a regional form, have their own numbers on the board after it.",
+    prelude: [fileOf('133-own-tally', 'prelude.js')],
+    edits: require('./133-own-tally/edits'),
+  },
 ];

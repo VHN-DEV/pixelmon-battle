@@ -2274,17 +2274,9 @@ function showTag(tag, st, what) {
 }
 /** A trainer's Pokémon in the battle, in the order of its team. */
 const fightersOf = ({ b, multi }, ti) => (multi ? b.rk.players?.[ti]?.list : b.teams[ti]?.mons) || [];
-// After a battle: what each Pokémon did, by the engine's own count (b.monStats, by fighter name: a Mega or G-Max form fights under
-// a longer name, counted with its base), and the MVP: the most damage dealt, then the most knock-outs
-function battleStats(g) {
-  const S = g.b.monStats || {}, rows = [];
-  g.teams.forEach((t, ti) => t.mons.forEach(k => rows.push({ k, ti, base: INFO[k].name.toUpperCase(), dealt: 0, taken: 0, kos: 0, faints: 0 })));
-  for (const [name, v] of Object.entries(S)) {
-    const r = rows.find(r => r.base === name) || rows.filter(r => name.includes(r.base)).sort((a, b) => b.base.length - a.base.length)[0];
-    if (r) for (const f of ['dealt', 'taken', 'kos', 'faints']) r[f] += v[f] || 0;
-  }
-  return rows;
-}
+// After a battle: what each Pokémon did, counted on the fighter in whatever form it fights (engine patch 133-own-tally), and the MVP:
+// the most damage dealt, then the most knock-outs
+const battleStats = g => g.teams.flatMap((t, ti) => fightersOf(g, ti).map((f, i) => ({ k: t.mons[i], ti, ...f.pbTally })));
 /** Where battles have ENERGY: how often these trainers' Pokémon did each of its feats (counted by engine patch 74-energy). */
 function featsLine(g, trainers) {
   const line = el('div', 'feats'), mons = trainers.flatMap(ti => fightersOf(g, ti));
