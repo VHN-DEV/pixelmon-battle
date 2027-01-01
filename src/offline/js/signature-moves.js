@@ -21,6 +21,8 @@ export const SIGNATURE_MOVES = {
   'Sunsteel Strike': [791], 'Moongeist Beam': [792], 'Prismatic Laser': [800], 'Photon Geyser': [800],
   'Fleur Cannon': [801], 'Spectral Thief': [802], 'Plasma Fists': [807], 'Double Iron Bash': [809],
   'Behemoth Blade': [888], 'Behemoth Bash': [889], 'Dynamax Cannon': [890], 'Eternabeam': [890],
+  'Ruination': [1001, 1002, 1003, 1004], 'Hydro Steam': [1009], 'Psyblade': [1010], 'Burning Bulwark': [1020], 'Thunderclap': [1021],
+  'Mighty Cleave': [1022], 'Tachyon Cutter': [1023], 'Malignant Chain': [1025],
   // the others' (Flying Press: Hawlucha's, and Pikachu Libre's special move)
   'Volt Tackle': [172, 25, 26], 'Raging Bull': [128], 'Infernal Parade': [157], 'Triple Kick': [237],
   'Attack Order': [416], 'Defend Order': [416], 'Rock Wrecker': [464], 'Ceaseless Edge': [503], 'Bitter Malice': [570, 571],

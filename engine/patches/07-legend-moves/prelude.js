@@ -408,6 +408,11 @@ function pbAddLegendMoves(table, helpers) {
     ['Sandsear Storm', 'ground', 'spec', 100, [40, 220], 380, pbForceStorm, OWN_SIZE],
     ['Springtide Storm', 'fairy', 'spec', 100, [40, 220], 380, pbForceStorm, OWN_SIZE],
     ["Nature's Madness", 'fairy', 'spec', 0, [0, 220], 720, pbNaturesMadness, { ...OWN_SIZE, sureHit: true, utility: pbMadnessWorth }],
+    ['Ruination', 'dark', 'spec', 0, [0, 220], 720, pbRuination, { ...OWN_SIZE, sureHit: true, utility: pbMadnessWorth }],
+    ['Malignant Chain', 'poison', 'spec', 100, [30, 200], 300, pbMalignantChain, OWN_SIZE],
+    ['Psyblade', 'psychic', 'phys', 80, [20, 170], 260, pbBladeRun, OWN_SIZE],
+    ['Mighty Cleave', 'rock', 'phys', 95, [20, 170], 300, pbBladeRun, OWN_SIZE],
+    ['Tachyon Cutter', 'steel', 'spec', 50, [40, 220], 300, pbTachyonCutter, { ...OWN_SIZE, sureHit: true }],
   ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,

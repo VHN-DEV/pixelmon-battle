@@ -105,7 +105,33 @@ function compareLooks(form, names) {
   return results;
 }
 
+/**
+ * Move `id` used once by `mon` on `foe`, `apart` px away: how many blows landed, and what they did. chance: whether what has a chance comes
+ * about; leaps: px the foe leaps aside at tick `leapsAt`; guards: it guards, shielded: it uses Protect; terrain: what lies on the field.
+ */
+function useOnce({ mon, id, foe: foeKey = 'slowbro', apart = 120, chance = true, leaps = 0, leapsAt = 48, guards, shielded, terrain, hp = 1e5 }) {
+  const { b, user, foe, moves } = window.duel(mon, id, { foes: [foeKey], chance });
+  Object.assign(foe, { maxHp: 1e5, hp });
+  Object.assign(user, { x: foe.x - apart, y: foe.y });
+  if (terrain) (b.rkTerrains ||= []).push({ kind: terrain, x: user.x, y: user.y, r: 400, born: b.tick - 600, until: b.tick + 1e4 });
+  const own = b.hit;
+  let blows = 0;
+  b.hit = function (...a) {
+    const dealt = own.apply(this, a);
+    if (dealt) blows++;
+    return dealt;
+  };
+  window.start(b, user, foe, moves[0]);
+  for (let tick = 0; user.action && tick < 400; tick++) {
+    if (tick === leapsAt) foe.y += leaps;
+    if (guards) foe.guarding = true;
+    if (shielded && tick === 10) window.start(b, foe, user, window.engine.moveObj('weavile:Protect'));
+    b.step();
+  }
+  return { blows, damage: hp - foe.hp, stages: { ...foe.stages }, status: foe.status?.type ?? foe.status ?? null, isToxic: !!foe.toxic };
+}
+
 /** What a move leaves on its user once it has ended. */
 const CLEAN = { alpha: 1, sink: 0, freezeFrame: null, hidden: false, melee: false, tilt: 0 };
 
-module.exports = { setUpDuels, playAll, compareLooks, CLEAN };
+module.exports = { setUpDuels, playAll, compareLooks, useOnce, CLEAN };

@@ -100,7 +100,7 @@ function pbDrawAuraBlade(ctx, f, now, { power: { k }, row, frame }, { rgb, long 
   frame.brow ||= frame.outline.reduce((best, spot) => (rank(spot) > rank(best) ? spot : best));
   const at = pbAuraSpot(now, row, frame.brow),
     tall = f.bodyH / f.scale,
-    reach = tall * long * Math.min(1, grown * 1.3);
+    reach = tall * long * Math.min(1, grown * 1.3) * (f.pbBladeGrows ?? 1); // (patch 07, neon-blades.js)
   let [x, y] = [0, 1.5];
   for (let along = 0; along <= reach; along += STEP) {
     const u = along / reach,

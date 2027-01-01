@@ -17,6 +17,12 @@ const PB_MADNESS = {
 /** Worth it to the computer as Super Fang is: for what there is to take. */
 const pbMadnessWorth = (user, target) => (!target ? 0 : target.hp > target.maxHp * 0.6 ? 55 : target.hp > target.maxHp * 0.3 ? 25 : 5);
 
+/** The blow that takes half of the HP left, a good third of that through a Guard (as the engine's Super Fang). `how`: b.hit's options of the move's own. */
+function pbTakesHalf(b, user, target, move, how) {
+  const half = Math.floor(target.hp / 2) * (b.rk ? (globalThis.rkFixedGuard?.(b, target, user) ?? 1) : 1);
+  b.hit(user, target, move, { frac: 1, fixed: Math.max(1, Math.round(half)), sureHit: true, kb: 1.5, hitstop: 12, shake: 0.8, punch: 0.16, launch: 1.6, burst: false, ...how }); // prettier-ignore
+}
+
 /** A column of light shoots up out of the ground at `at`, `half` px to each side, `high` up. */
 function pbMadnessColumn(b, at, half, high, [light, core], glow) {
   const LIFE = 20;
@@ -128,8 +134,7 @@ function* pbNaturesMadness(b, user, target, move, { glow }) {
         const isIn = pbLmCanHit(target) && pbLmDistance(at, target) < wide + target.radius * 0.5;
         if (!isIn) b.miss(target, move);
         else {
-          const half = Math.floor(target.hp / 2) * (b.rk ? (globalThis.rkFixedGuard?.(b, target, user) ?? 1) : 1);
-          b.hit(user, target, move, { frac: 1, fixed: Math.max(1, Math.round(half)), sureHit: true, kb: 1.5, kbAng: facing, hitstop: 12, shake: 0.8, punch: 0.16, launch: 1.6, fx: 'psychic', burst: false }); // prettier-ignore
+          pbTakesHalf(b, user, target, move, { kbAng: facing, fx: 'psychic' });
           pbLmSparks(b, pbLmBody(target), PB_MADNESS.stars[0], 10);
           pbLmSparks(b, pbLmBody(target), PB_MADNESS.stars[1], 10);
         }

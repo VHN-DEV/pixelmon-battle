@@ -208,6 +208,15 @@ module.exports = {
   zamazenta: ['Behemoth Bash', 'Heavy Slam', 'Close Combat', 'Iron Head', 'Crunch'],
   meloetta: ['Relic Song', 'Psychic', 'Hyper Voice', 'Echoed Voice', 'Alluring Voice'],
   cosmog: ['Splash', 'Teleport'],
+  // (the four Treasures of Ruin and Pecharunt: Pokémon Horizons; the moves of the three Iron ones are the games')
+  wochien: ['Ruination', 'Energy Ball', 'Giga Drain', 'Foul Play'],
+  chienpao: ['Ruination', 'Avalanche', 'Ice Fang', 'Icicle Crash'],
+  tinglu: ['Ruination', 'Sand Tomb', 'Rock Slide', 'Stomping Tantrum'],
+  chiyu: ['Ruination', 'Fire Spin', 'Lava Plume', 'Flamethrower'],
+  pecharunt: ['Malignant Chain', 'Shadow Ball', 'Poltergeist', 'Sludge Bomb'],
+  ironleaves: ['Psyblade', 'Leaf Blade', 'Sacred Sword', 'Megahorn', 'Solar Blade'],
+  ironboulder: ['Mighty Cleave', 'Sacred Sword', 'Zen Headbutt', 'Stone Edge', 'Megahorn'],
+  ironcrown: ['Tachyon Cutter', 'Psyshock', 'Sacred Sword', 'Flash Cannon', 'Volt Switch'],
 
   // ---- Pokémon of public/roster.json: Ash's, his friends' and rivals', and those the uses alone would get wrong
   bulbasaur: ['Vine Whip', 'Razor Leaf', 'Solar Beam', 'Tackle', 'Leech Seed', 'Sleep Powder'],

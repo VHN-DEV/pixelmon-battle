@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
-const { setUpDuels, playAll, CLEAN } = require('../browser/duels');
+const { setUpDuels, playAll, useOnce, CLEAN } = require('../browser/duels');
 const { startTestServer } = require('../browser/test-server');
 
 const OWNERS = {
@@ -15,27 +15,6 @@ const OWNERS = {
 };
 const idOf = (name) => `pbLegendMoves:${name}`;
 
-// Runs inside the page (sent as source text): `id` used once by `mon` on `foe`; `chance`: whether what has a chance comes about.
-function useInPage({ mon, id, foe: foeKey = 'slowbro', apart = 120, chance = true, leaps = 0, guards = false, hp = 1e5 }) {
-  const { b, user, foe, moves } = window.duel(mon, id, { foes: [foeKey], chance });
-  Object.assign(foe, { maxHp: 1e5, hp });
-  Object.assign(user, { x: foe.x - apart, y: foe.y });
-  const blows = [],
-    own = b.hit;
-  b.hit = function (...a) {
-    const dealt = own.apply(this, a);
-    if (dealt) blows.push(a[2].name);
-    return dealt;
-  };
-  window.start(b, user, foe, moves[0]);
-  for (let tick = 0; user.action && tick < 400; tick++) {
-    if (tick === 48) foe.y += leaps; // (the field is open by then)
-    if (guards) foe.guarding = true;
-    b.step();
-  }
-  return { blows: blows.length, damage: hp - foe.hp, stages: { ...foe.stages }, status: foe.status?.type ?? foe.status ?? null };
-}
-
 test("the storms of the Forces of Nature and Nature's Madness", { timeout: 300000 }, async (t) => {
   const server = await startTestServer(),
     chrome = await launchChrome();
@@ -45,7 +24,7 @@ test("the storms of the Forces of Nature and Nature's Madness", { timeout: 30000
     await page.evaluate(`(${setUpDuels})(${JSON.stringify(mons)}, ${JSON.stringify(foes)})`);
     return page;
   };
-  const useOn = (page, how) => page.evaluate(`(${useInPage})(${JSON.stringify(how)})`);
+  const useOn = (page, how) => page.evaluate(`(${useOnce})(${JSON.stringify(how)})`);
   try {
     await t.test('they end, leave their user as it was, also broken off, and are what the card says', () => {
       const playAllOf = async ([name, forms]) => {
