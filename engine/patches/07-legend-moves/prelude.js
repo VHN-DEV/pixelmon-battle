@@ -360,7 +360,7 @@ function* pbNihilLight(b, user, target, move, { engine }) {
 /**
  * Adds pbLegendMoves, the hidden species that holds this patch's moves, to the engine's species table (as its Bya() adds rkMoves1127).
  * @param {object} table  the engine's species table
- * @param {{ glow: Function, beams: object, trap: Function, cure: Function, engine: { doomDesire: object, nihilLight: object } }} helpers  engine functions
+ * @param {{ glow: Function, beams: object, trap: Function, cure: Function, surgingStrikes: object, engine: { doomDesire: object, nihilLight: object } }} helpers  engine functions
  *        the moves draw and fire beams with, hold a foe in a ring of fire (b, user, foe) and rid one of its status (b, f), and engine moves to hold
  */
 function pbAddLegendMoves(table, helpers) {
@@ -413,6 +413,8 @@ function pbAddLegendMoves(table, helpers) {
     ['Psyblade', 'psychic', 'phys', 80, [20, 170], 260, pbBladeRun, OWN_SIZE],
     ['Mighty Cleave', 'rock', 'phys', 95, [20, 170], 300, pbBladeRun, OWN_SIZE],
     ['Tachyon Cutter', 'steel', 'spec', 50, [40, 220], 300, pbTachyonCutter, { ...OWN_SIZE, sureHit: true }],
+    ['Mystical Power', 'psychic', 'spec', 70, [40, 240], 300, pbMysticalPower, { ...ORB, ...OWN_SIZE }],
+    ['Jungle Healing', 'grass', 'status', 0, [0, 400], 600, pbJungleHealing, { ...OWN_SIZE, utility: pbLunarBlessingWorth }],
   ].map(([name, type, cat, power, range, cooldown, play, flags]) => ({
     name,
     type,
@@ -425,7 +427,20 @@ function pbAddLegendMoves(table, helpers) {
       yield* play(b, user, target, this, helpers);
     },
   }));
-  // The engine's own moves that no holder has, as they are (their animations are the engine's).
-  if (helpers.engine?.doomDesire) moves.push({ ...helpers.engine.doomDesire });
+  // The engine's own moves that no holder has, as they are (their animations are the engine's). Surging Strikes had its critical hits
+  // in its power (112): now it has the games' power, three blows of 25, and each is critical. It also left its user counted as striking.
+  const { surgingStrikes, engine } = helpers;
+  if (engine?.doomDesire) moves.push({ ...engine.doomDesire });
+  if (surgingStrikes)
+    moves.push({
+      ...{ ...surgingStrikes, power: 75, alwaysCrit: true },
+      *run(b, user, target) {
+        try {
+          yield* surgingStrikes.run.call(this, b, user, target);
+        } finally {
+          user.melee = false;
+        }
+      },
+    });
   table.pbLegendMoves = { ...base, name: 'Keldeo', moves, locked: true, held: true, mega: undefined, megaAlt: undefined };
 }

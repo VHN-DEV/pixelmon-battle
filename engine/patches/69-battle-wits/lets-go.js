@@ -212,6 +212,7 @@ const PB_LETS_GO = {
   'raichuAlola:Focus Blast': 68,
   'raikou:Shadow Ball': 38,
   'raticate:Ice Beam': 29,
+  'regidragoRG:Dragon Energy': 0,
   'registeelRG:Steel Beam': 0,
   'reshiram:Blue Flare': 41,
   'rkGengar:Shadow Ball': 32,

@@ -66,7 +66,7 @@ module.exports = [
     // Geomancy, Tail Glow, Heart Swap, Relic Song (support-moves.js); Hyperspace Hole and Fury (hoopa-moves.js). Also: the engine's
     // Luster Purge gathers its orb at Latios's mouth, and its Doom Desire joins the holder (edits.js).
     name: '07-legend-moves',
-    summary: "Legendaries' missing signature moves (Secret Sword, Glaciate, Diamond Storm, V-create, Magma Storm, Lunar Blessing, the storms of the Forces of Nature, Nature's Madness, Ruination, Malignant Chain, Psyblade, Mighty Cleave, Tachyon Cutter, ...), held by pbLegendMoves; Luster Purge's orb at the mouth.",
+    summary: "Legendaries' missing signature moves (Secret Sword, Glaciate, Diamond Storm, V-create, Magma Storm, Lunar Blessing, the storms of the Forces of Nature, Nature's Madness, Ruination, Malignant Chain, Psyblade, Mighty Cleave, Tachyon Cutter, Mystical Power, Jungle Healing, ...), held by pbLegendMoves; Luster Purge's orb at the mouth.",
     prelude: [
       fileOf('07-legend-moves', 'prelude.js'),
       fileOf('07-legend-moves', 'signature-moves.js'),
@@ -84,6 +84,8 @@ module.exports = [
       fileOf('07-legend-moves', 'ruin-moves.js'),
       fileOf('07-legend-moves', 'malignant-chain.js'),
       fileOf('07-legend-moves', 'neon-blades.js'),
+      fileOf('07-legend-moves', 'mystical-power.js'),
+      fileOf('07-legend-moves', 'jungle-healing.js'),
     ],
     edits: require('./07-legend-moves/edits'),
   },

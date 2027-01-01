@@ -274,6 +274,16 @@ function pbDrawLunarStreaks(ctx, { x, y }, r, high, t, k, isFront) {
 /** Whom it blesses: itself and who fights beside it. */
 const pbLunarBlessed = (b, user) => b.fighters.filter((f) => f === user || (f.side === user.side && pbLmCanHit(f)));
 
+/** `f` gets back a quarter of its HP and is cured. */
+function pbLmBlesses(b, f, cure) {
+  pbLmHeal(b, f, Math.min(f.maxHp - f.hp, Math.round(f.maxHp * PB_LUNAR.heals)));
+  if (!f.status && !(f.frozen > 0)) return;
+  const { confusedT } = f;
+  cure(b, f);
+  f.confusedT = confusedT; // (that is no status condition)
+  pbLmSay(b, f, `${f.name} IS WELL AGAIN!`, '#9af0e0', -10);
+}
+
 /** Worth it to the computer: for what it gives back, more if one of them is poisoned, burned or the like. */
 const pbLunarBlessingWorth = (user) =>
   pbLunarBlessed(user.b, user).reduce((worth, f) => {
@@ -332,13 +342,7 @@ function* pbLunarBlessing(b, user, target, move, { glow, cure }) {
     b.sfx('m8b_synth_heal', 0.9, user.x);
     b.fx.add({ x: user.x, y: user.y, life: 26, size: 8, size1: 90, stops: [[0, [214, 250, 255], 1], [0.4, [70, 214, 255], 0.8], [1, [206, 70, 255], 0]], shape: 'ring', layer: 'ground', width: 3, add: true, squash: 0.5 }); // prettier-ignore
     for (const f of pbLunarBlessed(b, user)) {
-      pbLmHeal(b, f, Math.min(f.maxHp - f.hp, Math.round(f.maxHp * PB_LUNAR.heals)));
-      if (f.status || f.frozen > 0) {
-        const { confusedT } = f;
-        cure(b, f);
-        f.confusedT = confusedT; // (that is no status condition)
-        pbLmSay(b, f, `${f.name} IS WELL AGAIN!`, '#9af0e0', -10);
-      }
+      pbLmBlesses(b, f, cure);
       for (let n = 0; n < 4; n++) moon(f);
       for (let n = 0; n < 14; n++)
         b.fx.add({

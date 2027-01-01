@@ -42,7 +42,7 @@ const SEND_OFF = { near: 100, far: 300, rest: 600 };
 const SEEN_TICKS = 10;
 /** What goes through rings, besides the engine's shots (patch 38: PB_SHOTS) and beams; and which of those does not: it falls from the sky, grips
  * from afar or is everywhere at once. */
-export const FLIES_TOO = new Set(['Armor Cannon', 'Diamond Storm', 'Dragon Darts', 'Electro Ball', 'Electro Shot', 'Flower Trick', 'Freezing Glare', 'Fusion Flare', 'Gust', 'Hidden Power', 'Ice Shard', 'Incinerate', 'Luster Purge', 'Magical Leaf', 'Magnet Bomb', 'Mist Ball', 'Ominous Wind', 'Overheat', 'Pollen Puff', 'Psycho Boost', 'Rock Throw', 'Shock Wave', 'Silver Wind', 'Smack Down', 'Snipe Shot', 'Sonic Boom', 'Tachyon Cutter', 'Venoshock', 'Water Shuriken', 'Weather Ball', 'Zap Cannon']);
+export const FLIES_TOO = new Set(['Armor Cannon', 'Diamond Storm', 'Dragon Darts', 'Electro Ball', 'Electro Shot', 'Flower Trick', 'Freezing Glare', 'Fusion Flare', 'Gust', 'Hidden Power', 'Ice Shard', 'Incinerate', 'Luster Purge', 'Magical Leaf', 'Magnet Bomb', 'Mist Ball', 'Mystical Power', 'Ominous Wind', 'Overheat', 'Pollen Puff', 'Psycho Boost', 'Rock Throw', 'Shock Wave', 'Silver Wind', 'Smack Down', 'Snipe Shot', 'Sonic Boom', 'Tachyon Cutter', 'Venoshock', 'Water Shuriken', 'Weather Ball', 'Zap Cannon']);
 const FLIES_NOT = new Set(['Doom Desire', 'Eruption', 'Extrasensory', 'Psychic', 'Roar of Time', 'Thunder', 'Water Spout']);
 /** How far past Hoopa what an attack draws still goes through the ring, px. */
 const PORTAL_ROOM = 110;

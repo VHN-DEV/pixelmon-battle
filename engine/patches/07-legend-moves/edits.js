@@ -8,12 +8,18 @@ module.exports = [
   {
     find: 'Hya(ca);Bya(ca);',
     replace:
-      'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},trap:(...a)=>HMs(...a,Jze(a[1])),cure:Jvt,engine:{doomDesire:Ela,nihilLight:Eie}});',
+      'Hya(ca);Bya(ca);pbAddLegendMoves(ca,{glow:B,beams:{make:x5,block:m5,visible:V1,touches:l5},trap:(...a)=>HMs(...a,Jze(a[1])),cure:Jvt,surgingStrikes:oxe,engine:{doomDesire:Ela,nihilLight:Eie}});',
   },
   {
-    // Lunar Blessing heals a quarter, four times a battle: as much as the engine's healing moves, half twice.
+    // Lunar Blessing and Jungle Healing heal a quarter, four times a battle: as much as the engine's healing moves, half twice.
     find: 'qw1={"Parting Shot":3}',
-    replace: 'qw1={"Parting Shot":3,"Lunar Blessing":4}',
+    replace: 'qw1={"Parting Shot":3,"Lunar Blessing":4,"Jungle Healing":4}',
+  },
+  {
+    // Dragon Energy (Regidrago) left a straight red strip on the ground under its beam, which looked like a second one: the ground is
+    // burnt where the beam strikes instead.
+    find: 'x.push({x:T(M,v,P),y:T(k,w,P)+3})}jqs(a,x,(2+2.5*r)*n)}',
+    replace: '}a.decals.scorch(v,w,(16+14*r)*n)}',
   },
   {
     // Nihil Light is a finisher of the engine's finale: each blow takes a set part of the target's HP. As a move (pbShare: what its
