@@ -2,8 +2,8 @@
 // public/assets/cards/<dex>.gif, and shiny/<dex>.gif for those the game has a shiny of. Black and White's own for generations 1-5, the
 // Smogon Sprite Project's in the same style after; from Pokémon Showdown, else from PokeAPI's set in that style (docs/ghi-cong.md credits both).
 // One that nobody has drawn moving gets Showdown's still picture in that style, <dex>.png; a look nobody has drawn at all (most skins) gets no
-// file: its card keeps the idle picture. The run lists those; skin-cards.js recolours some out of their Pokémon's picture. The Gigantamax forms a card offers
-// are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
+// file: the run lists those, and skin-cards.js, alcremie-cards.js and tandemaus-cards.js make them after it, out of their Pokémon's. The Gigantamax forms a
+// card offers are drawn in this style, by the same people, but do not move: <dex>.png, which form-art.js shows with movement of its own.
 //
 // Run from the repository root: node tools/sprites/card-art.js      (fetches only the files not there yet)
 const fs = require('node:fs');
@@ -48,6 +48,8 @@ const BY_KEY = {
   maushold: 'maushold-four',
   mausholdthree: 'maushold',
   wishiwashi: 'wishiwashi-school', // (it fights as the school: main.js SIGS.wishiwashi)
+  pichuspiky: 'pichu-spikyeared',
+  taurospaldea: 'tauros-paldeacombat',
   basculinblue: 'basculin-bluestriped',
   basculinwhite: 'basculin-whitestriped',
 };
@@ -176,7 +178,7 @@ async function main() {
   };
   await Promise.all(Array.from({ length: DOWNLOADS_AT_ONCE }, download));
   console.log(`${jobs.length} pictures wanted, ${failed.length} failed`, failed.slice(0, 10));
-  console.log(`${without.length} looks keep their idle picture: ${without.join(' ')}`);
+  console.log(`${without.length} looks nobody has drawn: ${without.join(' ')}`);
   if (failed.length) process.exitCode = 1;
 }
 
