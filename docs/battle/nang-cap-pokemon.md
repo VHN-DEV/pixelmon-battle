@@ -609,14 +609,19 @@ Chiêu mà thân đi theo đường vẽ sẵn thì mỗi tick đặt `f.pbRqTra
 
 **Sheet Tyrantrum (Jhony Ryu) không dùng.** Nó vẽ lại từ chính hình PMD game đang có, không có dáng nào mới.
 
-**Những sheet còn nằm trong `chua-them/` và vì sao (xem ngày 31/12/2026).** Mỗi tấm đã đặt cạnh hình game đang có (Idle, Walk, Attack). Không tấm nào hơn, nên để yên, khỏi xem lại:
+**Mega Sharpedo (Jhony Ryu) và Mega Aggron (OldSoulja) thay cả thân (01/01/2027).** Hai tấm này từng bị loại vì ít khung, vì lúc đó chỉ xét chuyện ghép thêm vào bộ cũ. Đặt cạnh hình chính thức thì bộ cũ sai hơn: Mega Sharpedo mõm cụt, không bao giờ há miệng, bản của màn phiêu lưu chỉ có 5 hoạt ảnh; Mega Aggron gần như là Aggron thường, không có mào, sừng vai và gai tay. Cả hai dựng theo cách của Mega Swampert, bằng `tools/sprites/jhony-ryu-megas.js` và `tools/sprites/oldsoulja-aggron.js`. Bài học:
+- Sheet ít khung vẫn đáng thay cả thân nếu dáng đúng hơn hẳn. So với hình chính thức, đừng chỉ đếm khung.
+- Sheet Mega Aggron không có hướng chéo. Hai khung đi lắc người của nó nghiêng đủ để làm hướng chéo.
+- Chiêu bắn tia dùng `Strike` và nhả tia ngay từ khung đầu. Nếu khung lấy đà chồm đứng lên thì tia phóng ra lúc đầu còn ngửa lên trời, nên `Strike` của Mega Aggron chỉ ngả người.
+- Đổi thân thì xem lại dáng chờ ở `PB_WS_STANCES` (patch 124): số khung cũ có thể trúng khung đang đánh.
+
+**Những sheet còn nằm trong `chua-them/` và vì sao (xem ngày 31/12/2026, xem lại 01/01/2027).** Tấm nào xấu hơn hoặc chỉ ngang hình game đang có thì bỏ qua:
 
 - Moltres Galar và Zapdos Galar (Jhony Ryu): hình trong game cùng một bộ này: `Charge` và `Hurt` trùng khung ATAQUE và DAÑADO, cả kích thước.
 - Kyurem, Eternatus, Eternamax (Jhony Ryu): hai hoặc ba khung đi, khung đánh chỉ khác khung đi vài pixel. Bộ trong game đủ động tác hơn, Eternamax vẽ lớn hơn nhiều. Riêng Kyurem: dáng đứng gần trùng hình PMD, thân ngả xanh và cánh ngả tím, trong khi hình chính thức là xám và lam nhạt.
 - Charizard và Centiskorch Gigantamax (Jhony Ryu): vẽ cỡ PMD, còn dạng Gigantamax trong game đứng to gấp mấy lần. Phóng to thì vỡ hình.
-- Mega Sharpedo (Jhony Ryu): khác nét vẽ với bộ đang dùng, ghép riêng khung há miệng vào thì đầu nhảy hình.
 - Kyogre (Jhony Ryu) và Primal Groudon, Primal Kyogre (lolw3e932): Kyogre nguyên thủy đã có tư thế từ sheet khác (patch 90), hai tấm kia là hình đi bốn hướng.
-- Buzzwole, Diancie, Golisopod, Guzzlord, Mega Aggron, Pheromosa, Zygarde (OldSoulja): ba hoặc bốn hướng, một hai khung mỗi động tác. Game đã có đủ tám hướng.
+- Buzzwole, Diancie, Golisopod, Guzzlord, Pheromosa, Zygarde (OldSoulja): ba hoặc bốn hướng, một hai khung mỗi động tác. Game đã có đủ tám hướng.
 - Các dạng Kyurem, Reshiram, Raikou shiny (PowerCristal), Reshiram và Zekrom (nonamepaperarchive): ít khung hơn bộ game đang có, Reshiram trong game còn có lửa Overdrive. Hàng Transformation (Kyurem hợp thể) cũng không cần, game có cảnh riêng dựng theo phim (`src/offline/js/scene-kyurem.js`).
 - Mega Rayquaza (tệp `d9902ob…`): trong game thân vẽ sống theo anime (patch 84).
 - Genesect shiny (PowerCristal): mỗi động tác một đến ba khung, game đã có đủ bộ PMD cho cả bản shiny; tư thế ra chiêu lấy từ sheet Smash (patch 126).

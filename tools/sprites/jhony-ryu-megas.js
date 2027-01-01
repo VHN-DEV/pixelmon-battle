@@ -1,6 +1,8 @@
-// Mega Gyarados (0130m), Mega Swampert (0260m) and Ultra Necrozma (0800-0003) out of Jhony Ryu's sheets of them (deviantart.com/jhony-rex;
+// Mega Gyarados (0130m), Mega Swampert (0260m), Mega Sharpedo (0319m, in the Adventure's list 0319-0001) and Ultra Necrozma (0800-0003) out of
+// Jhony Ryu's sheets of them (deviantart.com/jhony-rex;
 // kept in docs/smash/da-them). The site's own sheets showed Gyarados with large wings, its colours the wrong way round (red, and blue when
 // shiny), and a Swampert that crouched, whose fists never struck; PMD's Ultra Necrozma is brown, its wings small, where it shines white and gold.
+// Mega Sharpedo had five animations of eleven, a blunt snout, and never opened its jaws, though it is all bite (Strong Jaw).
 //
 //   the sheets with their markers: public/baked2/<dex>, shiny: public/baked2/shiny/<dex>; the table: public/assets/sprites/anims.json
 //   (Ultra Necrozma, a species of the Adventure's list: public/adventure/anims.json, and SpriteCollab's files in public/assets/sprites/<dex>)
@@ -9,7 +11,7 @@
 // on its way, one of a blow, one of it being hurt, and two of it asleep. posing.js makes the animations out of them. There are no shiny ones:
 // their colours here are those of the official pictures.
 //
-// Run from the repository root: node tools/sprites/jhony-ryu-megas.js [0130m] [0260m] [0800-0003]
+// Run from the repository root: node tools/sprites/jhony-ryu-megas.js [0130m] [0260m] [0319m] [0319-0001] [0800-0003]
 const fs = require('node:fs');
 const path = require('node:path');
 const { readPng, writePng } = require('./png');
@@ -17,8 +19,8 @@ const { bakeSheet, markerGrid, editJsonEntry, writeJsonEntry, addToAnimData } = 
 const { PUBLIC, makeAnimations, battlePoses, strike } = require('./posing');
 const { commonShadow } = require('./showdown');
 
-const PIXEL = 4;
-const PANEL = new Set(['65,82,63', '78,99,75', '19,32,22', '68,120,67']); // what the drawings stand on, and its captions
+const PIXEL = 4; // (Mega Sharpedo's: 1)
+const PANEL = new Set(['65,82,63', '78,99,75', '19,32,22', '68,120,67', '30,30,30', '104,104,104']); // what the drawings stand on, and its captions
 const AROUND = [
   [1, 0],
   [-1, 0],
@@ -219,6 +221,85 @@ const SWAMPERT = {
   },
 };
 
+/* ------------------------------------------------------------------------------------------------- Mega Sharpedo */
+
+const SHARPEDO_SHINY = {
+  '96,128,168': [229, 99, 188], '72,88,144': [174, 61, 163], '48,56,136': [120, 21, 128], '184,200,240': [238, 189, 221], // its skin, and its belly
+  '248,240,0': [248, 243, 0], '216,176,0': [226, 196, 0], '160,104,0': [182, 124, 0], // its markings
+}; // prettier-ignore
+
+const SHARPEDO = {
+  sheet: 'mega_sharpedo_sprite_by_jhony_rex_d8c5gjt.png',
+  pixel: 1,
+  tall: 30,
+  shadowSize: 1,
+  light: new Set(),
+  shinyColours: ({ cells }) => new Map([...cells.entries()].map(([i, colour]) => [i, SHARPEDO_SHINY[colour]])),
+  // its fins up, level and down; the ones from the side are drawn facing left
+  steps: [
+    [[42, 125, 31, 30], [13, 168, 27, 30, true], [9, 205, 29, 33, true], [13, 250, 27, 29, true], [11, 292, 31, 29]],
+    [[8, 126, 29, 30], [48, 167, 27, 30, true], [45, 204, 29, 33, true], [49, 249, 28, 29, true], [46, 291, 33, 29]],
+    [[77, 126, 29, 30], [81, 168, 27, 30, true], [80, 205, 29, 33, true], [82, 250, 28, 29, true], [82, 292, 31, 29]],
+  ], // prettier-ignore
+  loop: [0, 1, 2, 1],
+  // the spot it swims over, its mouth (from behind: the tip of its snout), its body's middle, and its fins
+  marks: [
+    { ground: [15, 27], head: [15, 25], center: [15, 13], lh: [27, 13], rh: [3, 13] },
+    { ground: [13, 27], head: [22, 25], center: [13, 13], lh: [23, 12], rh: [3, 18] },
+    { ground: [12, 30], head: [22, 21], center: [11, 19], lh: [8, 26], rh: [10, 30] },
+    { ground: [12, 27], head: [21, 10], center: [11, 14], lh: [2, 13], rh: [21, 21] },
+    { ground: [15, 27], head: [15, 4], center: [15, 15], lh: [3, 17], rh: [27, 17] },
+  ],
+  // its jaws wide open
+  blow: {
+    boxes: [[2, 336, 29, 32], [39, 338, 31, 30, true], [81, 336, 29, 33, true], [125, 340, 28, 29, true], [164, 343, 31, 24]],
+    marks: [
+      { ground: [14, 27], head: [14, 21], center: [14, 13], lh: [26, 20], rh: [2, 20] },
+      { ground: [12, 27], head: [20, 23], center: [13, 13], lh: [26, 14], rh: [3, 20] },
+      { ground: [12, 30], head: [21, 21], center: [11, 19], lh: [8, 26], rh: [10, 30] },
+      { ground: [12, 27], head: [23, 11], center: [12, 14], lh: [2, 13], rh: [22, 22] },
+      { ground: [15, 24], head: [15, 2], center: [15, 12], lh: [3, 20], rh: [27, 20] },
+    ],
+  }, // prettier-ignore
+  hurt: { boxes: [[2, 381, 29, 30], [39, 381, 28, 30, true], [79, 379, 29, 33, true], [124, 381, 27, 29, true], [165, 382, 31, 29]] }, // prettier-ignore
+  /** It swims in the air, and bites: its jaws open on the way, and shut on the foe. */
+  animations(poses) {
+    poses.Bite = {
+      durations: [2, 6, 1, 2, 4, 2, 2, 2, 2, 2, 2, 2],
+      rush: 1,
+      hit: 2,
+      ret: 5,
+      poses: [
+        {},
+        { lean: -9, ahead: -3 },
+        { lean: 4, ahead: 5, up: 1 },
+        { lean: 8, ahead: 8 },
+        { lean: 11, ahead: 9 },
+        ...[8, 6, 5, 3, 2, 1, 0].map((ahead) => ({ ahead })),
+      ],
+    };
+    afloat(poses);
+    show(BLOW, poses.Attack, 1, 3);
+    show(BLOW, poses.Bite, 1, 3);
+    show(BLOW, poses.Strike, 2, 4);
+    show(BLOW, poses.Double, 1, 4);
+    show(BLOW, poses.Double, 8, 11);
+    show(BLOW, poses.Shoot, 2, 7);
+    show(REEL, poses.Hurt, 0, 1);
+    poses.Sleep = {
+      durations: [30, 35],
+      rows: 1,
+      poses: [
+        { still: REEL, up: -1 },
+        { still: REEL, up: -2 },
+      ],
+    }; // (its eyes are shut)
+    poses.Idle = { durations: [16, 16, 16, 16], poses: [0, 1, 1, 0].map((up, still) => ({ still, up })) };
+    const roars = Array.from({ length: 9 }, (_, i) => ({ still: BLOW, lean: -8 - (i % 2), up: 2 }));
+    poses.RearUp.poses = [{ up: -1 }, { lean: 5, up: -2 }, ...roars, { up: 1 }];
+  },
+};
+
 /* ------------------------------------------------------------------------------------------------- Ultra Necrozma */
 
 // its gold, and the light round it as it strikes, in the pale steel of the shiny one
@@ -329,19 +410,36 @@ const ULTRA_NECROZMA = {
 
 /* ------------------------------------------------------------------------------------------------- The sheets */
 
-const MEGAS = { '0130m': GYARADOS, '0260m': SWAMPERT, '0800-0003': ULTRA_NECROZMA };
+const MEGAS = {
+  '0130m': GYARADOS,
+  '0260m': SWAMPERT,
+  '0319m': SHARPEDO,
+  '0319-0001': { ...SHARPEDO, species: 'sharpedomega' },
+  '0800-0003': ULTRA_NECROZMA,
+};
 const REAR_UP = { durations: [2, 6, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], hit: 3, ret: 7, poses: [] };
 
-/** A drawing's pixels, 'r,g,b' by place, null where the panel shows; without the black line round it, which the bake draws again. */
-function cut(sheet, [x0, y0, w, h]) {
+/**
+ * A drawing's pixels, 'r,g,b' by place, null where the panel shows; without the black line round it, which the bake draws again.
+ * isMirrored: drawn facing left. foot: [left, top, right, bottom] of one that is lifted off the ground. pixel: how large one is on the sheet.
+ */
+function cut(sheet, [x0, y0, w, h, isMirrored, foot], pixel = PIXEL) {
   const cells = Array.from({ length: w * h }, (_, i) => {
-    const at = ((y0 + Math.floor(i / w)) * PIXEL * sheet.width + (x0 + (i % w)) * PIXEL) * 4,
+    const x = isMirrored ? w - 1 - (i % w) : i % w,
+      at = ((y0 + Math.floor(i / w)) * pixel * sheet.width + (x0 + x) * pixel) * 4,
       colour = sheet.data.subarray(at, at + 3).join();
     return PANEL.has(colour) ? null : colour;
   });
   const isClear = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !cells[y * w + x];
   const isLine = (colour, x, y) => colour === '0,0,0' && AROUND.some(([dx, dy]) => isClear(x + dx, y + dy));
-  return { w, h, cells: cells.map((colour, i) => (isLine(colour, i % w, Math.floor(i / w)) ? null : colour)) };
+  const bare = cells.map((colour, i) => (isLine(colour, i % w, Math.floor(i / w)) ? null : colour));
+  if (foot) {
+    const isFoot = (i) => bare[i] && i % w >= foot[0] && i % w <= foot[2] && Math.floor(i / w) >= foot[1] && Math.floor(i / w) <= foot[3],
+      lifted = bare.map((colour, i) => (isFoot(i) ? null : colour));
+    bare.forEach((colour, i) => isFoot(i) && (lifted[i - 2 * w] = colour));
+    return { w, h, cells: lifted };
+  }
+  return { w, h, cells: bare };
 }
 
 /** How far a drawing has to be moved to lie over another: where most of their pixels are the same. */
@@ -436,18 +534,20 @@ function mirrored({ w, h, looks, ground, marks }) {
 
 /** Its drawings as posing.js takes them, [row][number]. */
 function stillsOf(mon) {
-  const sheet = readPng(path.join(__dirname, '../../docs/smash/da-them', mon.sheet));
-  const asleep = mon.asleep.boxes.map((box) => still(mon, cut(sheet, box), cut(sheet, mon.asleep.boxes[0]), mon.asleep.marks, false));
+  const sheet = readPng(path.join(__dirname, '../../docs/smash/da-them', mon.sheet)),
+    piece = (box) => cut(sheet, box, mon.pixel),
+    { boxes: beds, marks: bedMarks } = mon.asleep || { boxes: [] };
+  const asleep = beds.map((box) => still(mon, piece(box), piece(beds[0]), bedMarks, false));
   const rows = mon.marks.map((marks, row) => {
-    const first = cut(sheet, mon.steps[0][row]),
-      steps = mon.steps.map((boxes) => still(mon, cut(sheet, boxes[row]), first, marks, row > 2));
-    const [blow, hurt] = [mon.blow, mon.hurt].map(({ boxes, marks: own }) => {
-      const drawing = cut(sheet, boxes[row]);
+    const first = piece(mon.steps[0][row]),
+      steps = mon.steps.map((boxes) => still(mon, piece(boxes[row]), first, marks, row > 2));
+    const [blow, hurt, ...more] = [mon.blow, mon.hurt, ...(mon.windup ? [mon.windup] : [])].map(({ boxes, marks: own }) => {
+      const drawing = piece(boxes[row]);
       return still(mon, drawing, own ? drawing : first, own ? own[row] : marks, row > 2);
     });
     const drawings = [...mon.loop.map((step) => steps[step]), blow, hurt, ...asleep];
     const flaps = (mon.flaps || []).map(([number, degrees]) => flapped(drawings[number], mon.wings[row], marks.ground, degrees, row > 1));
-    return [...drawings, ...flaps];
+    return [...drawings, ...flaps, ...more];
   });
   return [0, 1, 2, 3, 4, -3, -2, -1].map((row) => (row < 0 ? rows[-row].map(mirrored) : rows[row]));
 }
@@ -464,12 +564,11 @@ function unlined(baked, { width, height, data }, { light, hasHalo }) {
   return baked;
 }
 
-function make(dex) {
-  const mon = MEGAS[dex],
-    animations = battlePoses(mon.tall, mon.loop.length);
+function make(dex, mon = MEGAS[dex]) {
+  const animations = battlePoses(mon.tall, mon.loop.length);
   animations.RearUp = { ...REAR_UP };
   mon.animations(animations);
-  animations.Sleep = { durations: [30, 35], rows: 1, poses: [{ still: REST }, { still: REST + 1 }] };
+  if (mon.asleep) animations.Sleep = { durations: [30, 35], rows: 1, poses: [{ still: REST }, { still: REST + 1 }] };
   const anims = makeAnimations(dex, stillsOf(mon), { size: mon.tall, shadow: commonShadow(), animations });
 
   // posing.js writes what SpriteCollab has: baked here as the site's own sheets were, but with no dark line round the light
@@ -488,7 +587,7 @@ function make(dex) {
     markers[name] = { offs: markerGrid(read('Offsets'), w, h), shad: markerGrid(read('Shadow'), w, h) };
   }
   fs.writeFileSync(`${baked}.json`, JSON.stringify(markers));
-  anims.Rumble = { ...anims.RearUp, copyOf: 'RearUp' };
+  for (const [name, copyOf] of Object.entries(mon.copies || { Rumble: 'RearUp' })) anims[name] = { ...anims[copyOf], copyOf };
   if (mon.species) {
     const file = path.join(drawn, 'AnimData.xml');
     fs.writeFileSync(
@@ -511,5 +610,5 @@ function make(dex) {
   console.log(`${dex}: ${Object.entries(anims).map(([name, { w, h, durations }]) => `${name} ${durations.length}x${w}x${h}`).join(', ')}`); // prettier-ignore
 }
 
-module.exports = { mirrored };
+module.exports = { mirrored, make, show, BLOW, REEL }; // (make: for oldsoulja-aggron.js too)
 if (require.main === module) for (const dex of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(MEGAS)) make(dex);

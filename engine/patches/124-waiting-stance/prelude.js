@@ -26,7 +26,7 @@ const PB_WS_STANCES = {
   '0181': ['Attack', 2], '0186': ['Attack', 6], '0195': ['Swing', 0], '0202': ['Double', 0], '0212': ['Attack', 9], '0215': ['Attack', 2],
   '0225': ['Attack', 3], '0227': ['Attack', 5], '0227m': ['Attack', 2], '0232': ['Withdraw', 5], '0248': ['Attack', 0],
   '0248m': ['Attack', 0], '0260': ['Attack', 8], '0272': ['Attack', 3], '0277': ['Attack', 0], '0286': ['Attack', 3],
-  '0289': ['Double', 0], '0295': ['Attack', 3], '0297': ['Strike', 4], '0302': ['Swing', 0], '0305': ['Attack', 2], '0306': ['Attack', 2], '0306m': ['Attack', 2],
+  '0289': ['Double', 0], '0295': ['Attack', 3], '0297': ['Strike', 4], '0302': ['Swing', 0], '0305': ['Attack', 2], '0306': ['Attack', 2], '0306m': ['Attack', 5],
   '0311': ['Attack', 3], '0312': ['Attack', 3], '0342': ['Swing', 0], '0356': ['Punch', 1], '0454': ['Attack', 5],
   '0464': ['Attack', 0], '0468': ['Attack', 2], '0477': ['Attack', 0], '0497': ['Attack', 0], '0534': ['Attack', 4], '0553': ['Attack', 0],
   '0560': ['Attack', 1], '0589': ['Attack', 0], '0612': ['Attack', 2], '0612s': ['Attack', 2], '0625': ['Shoot', 0], '0745m': ['Attack', 0], '0815': ['Double', 0], '0862': ['Swing', 0],

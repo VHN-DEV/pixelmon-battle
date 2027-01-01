@@ -84,7 +84,7 @@ Liepard có bản PowerCristal với 2 khung đứng yên, nhưng khác nét v�
 
 ## E. Lỗi nhỏ: chỉ thiếu bị đánh (Hurt) hoặc ngủ (Sleep)
 
-Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'd (0865), Stonjourner (0874), Arctovish (0883), Orthworm (0968, không có Hurt), Mega Slowbro (0080-0002, 0080-0004), Mega Sharpedo (0319-0001).
+Blastoise (0009, không có Sleep), Jellicent (0593, không có Hurt), Sirfetch'd (0865), Stonjourner (0874), Arctovish (0883), Orthworm (0968, không có Hurt), Mega Slowbro (0080-0002, 0080-0004).
 
 ## F. Đang dùng hình tạm: chỉ có mặt trước và lưng
 
