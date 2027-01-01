@@ -1549,15 +1549,15 @@ function revealTeams(teams) {
   };
 }
 const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
-// a card's picture, and a form's or skin's to pick: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js), else a still one in that style; the
-// figure it fights as (below) for a look without either, and for who asks for less motion
+// a card's picture, and a form's or skin's to pick: the animated Gen 5 sprite (public/assets/cards, tools/sprites/card-art.js), else a still
+// one in that style; only its first frame for who asks for less motion. A look without either has the figure it fights as (below)
 function cardArt(k, shiny) {
-  if (LESS_MOTION.matches) return bodyArt(k, shiny);
-  const img = new Image();
+  const img = new Image(), shown = LESS_MOTION.matches ? el('canvas') : img;
   const file = `/assets/cards/${shiny ? 'shiny/' : ''}${INFO[k].dex}`;
-  img.alt = ''; img.onerror = () => { img.onerror = () => img.replaceWith(bodyArt(k, shiny)); img.src = `${file}.png`; };
+  if (shown !== img) img.onload = () => { shown.width = img.naturalWidth; shown.height = img.naturalHeight; shown.getContext('2d').drawImage(img, 0, 0); };
+  img.alt = ''; img.onerror = () => { img.onerror = () => shown.replaceWith(bodyArt(k, shiny)); img.src = `${file}.png`; };
   img.src = `${file}.gif`;
-  return img;
+  return shown;
 }
 // a still picture: the first frame of its idle sheet, facing you, cropped to the Pokémon and enlarged in whole pixels
 function bodyArt(k, shiny = false) {
