@@ -1316,7 +1316,7 @@ async function startBattle() {
   const floor = !inDepth && fmt !== 'ffa' ? ARENA_FLOORS[arena] : null;   // (an arena painted as a picture: its floor answers moves as a field does)
   const bot = (i, picked, more) => {
     const mons = field ? leadForField(picked, field, fitMon) : picked;
-    return { name: trainers[i].name, trainer: trainers[i].key, mons, moves: mons.map(drawMoves), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: BOT_LEVEL, ...more };
+    return { name: trainers[i].name.replace(/ \(.*/, ''), trainer: trainers[i].key, mons, moves: mons.map(drawMoves), monBoons: own(mons), gimmick: null, gimmicks: botStones(mons), bot: true, level: BOT_LEVEL, ...more };
   };
   let foe = drawn[line.allies];
   // the map, and who goes out first on it; in Pick 4 both bring six and see the other's, four go in: you choose yours, the bot picks at random

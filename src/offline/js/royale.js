@@ -96,7 +96,7 @@ const pick3 = () => { const out = new Set(); while (out.size < 3) out.add(ROSTER
 let players;
 if (net) { players = net.m.teams; ME = net.m.me; N = players.length; }
 else if (solo) { players = solo.m.teams.map(t => ({ ...t })); ME = 0; N = players.length; }
-else { players = [{ name: 'Bạn', mons: mine, bot: false, trainer: 'red', gimmicks: myStones.filter(stone => !isOurStone(stone)), ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, ...demoT.items ? { items: demoT.items } : {} } : {} }]; const others = (await (await fetch('/trainers.json')).json()).filter(t => t.key !== 'red'); for (let i = 1; i < N; i++) { const [{ key, name }] = others.splice(Math.floor(rnd() * others.length), 1); players.push({ name, trainer: key, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); } for (const p of players.slice(1)) p.gimmicks = stonesOf(p.mons); }
+else { players = [{ name: 'Bạn', mons: mine, bot: false, trainer: 'red', gimmicks: myStones.filter(stone => !isOurStone(stone)), ...demoT ? { moves: demoT.moves, monBoons: demoT.monBoons, ...demoT.items ? { items: demoT.items } : {} } : {} }]; const others = (await (await fetch('/trainers.json')).json()).filter(t => t.key !== 'red'); for (let i = 1; i < N; i++) { const [{ key, name }] = others.splice(Math.floor(rnd() * others.length), 1); players.push({ name: name.replace(/ \(.*/, ''), trainer: key, mons: pick3(), bot: true, level: demoT?.level || 1 + Math.floor(rnd() * 5) }); } for (const p of players.slice(1)) p.gimmicks = stonesOf(p.mons); }
 const SIDE = ME % 2, SLOT = ME >> 1;   // (your seat: player i is side i % 2, slot i >> 1 - rk.js createRoyale)
 // (solo: where to land first, the Pokémon loading meanwhile; the landing goes in your team, as the server's check sets it)
 if (solo) { preload = loadMons(battleKeys(players)).catch(() => {}); const d = await pickDrop(solo.m.world, 15); players[0].drop = solo.drop = { x: Math.round(d.x), y: Math.round(d.y) }; }   // (whole numbers, as the server keeps it: half a pixel at the landing and the check plays a different match)
@@ -127,8 +127,21 @@ function fitCanvas() {
   if (canvas.width !== across || canvas.height !== down) { Object.assign(canvas, { width: across, height: down }); isEmpty = true; }
   placeControls($('battle'), { width, height, canvasW: W });
 }
+// The engine's camera follows the feet, as near to a giant as to a small one: a Gigantamax form was two legs. The middle of the body is in
+// the middle of the picture, and one that would fill it is seen from farther off.
 const follow = b.updateCamera;
-b.updateCamera = function () { follow.call(this); if (!b.rkL.landscape) this.cam.zoom = this.cam.z *= UPRIGHT_ZOOM; };
+let lift = 0, farther = 1;
+b.updateCamera = function () {
+  const { cam, rkL: { landscape, W, H } } = this, f = this.fighters[this.royaleOrder[R.me].fi];
+  cam.y += lift;
+  follow.call(this);
+  if (!landscape) cam.z *= UPRIGHT_ZOOM;
+  if (f && !f.hidden) {
+    lift += (f.bodyH / 2 + Math.min(f.z, 70) - lift) * .12;
+    farther += (Math.min(1, .5 * Math.min(W / Math.max(f.bodyH, f.radius * 3.4), H / f.bodyH) / cam.z) - farther) * .08;   // (half the picture at most)
+  }
+  cam.y -= lift; cam.zoom = cam.z *= farther;
+};
 $('battle').hidden = false;
 fitCanvas(); new ResizeObserver(fitCanvas).observe($('stage'));
 if (Q.has('nocull')) b.rkNoCull = true;

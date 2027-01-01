@@ -117,7 +117,11 @@ async function megaEvolveInPage(form) {
   while (!fighter().megaing && pictures++ < 120) await pictureDrawn();
   const isBegun = !!fighter().megaing;
   for (let i = 0; i < 600 && fighter().megaing; i++) stepRanked(battle, []);
+  for (let i = 0; i < 90; i++) stepRanked(battle, []); // (the camera comes to rest)
   await pictureDrawn();
+  const { y, z, bodyH } = fighter(),
+    { cam, rkL } = battle,
+    halfView = rkL.H / 2 / cam.zoom;
   return {
     ...asked,
     row: row.map((choice) => choice.querySelector('b').textContent),
@@ -125,6 +129,7 @@ async function megaEvolveInPage(form) {
     becomes: fighter().name,
     wordsAfter: button.textContent,
     isDone: button.disabled,
+    isWhole: y - z - bodyH > cam.y - halfView && y < cam.y + halfView,
   };
 }
 
@@ -140,7 +145,7 @@ test('The Mega button of Battle Royale evolves your Pokémon at once, whatever t
       await page.send('Page.navigate', { url: `${server.url}/royale.html?n=4` });
       assert.deepStrictEqual(await page.evaluate(`(${megaEvolveInPage})(${JSON.stringify(form)})`), {
         ...{ isShown: true, words: `${form ? 'Chọn dạng cho' : 'Mega Evolve'} ${team.mons[0].toUpperCase()}`, isBegun: true, becomes },
-        ...{ row: form ? team.gimmicks[0].labels : [], wordsAfter: form ? `${form} ✓` : 'Mega Evolved ✓', isDone: true },
+        ...{ row: form ? team.gimmicks[0].labels : [], wordsAfter: form ? `${form} ✓` : 'Mega Evolved ✓', isDone: true, isWhole: true },
       });
       assert.deepStrictEqual(page.pageErrors, []);
       await page.close();
