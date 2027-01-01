@@ -53,6 +53,8 @@ module.exports = [
     replace:
       'this.pbAppearLook&&!(this.recallT>0)?([n,l,o]=this.pbAppearLook):this.appearT>0?(n=[255,255,255],l=this.appearT/16,o=1-this.appearT/16*.8):',
   },
+  // (no afterimages of it meanwhile: they have its full size, so one that moves at once was seen before it had come out)
+  { find: '(f.alpha0??.5)*(f.hold', replace: '(this.pbAppearLook?0:f.alpha0??.5)*(f.hold' },
   {
     find: 'if(this.appearT>0&&this.appearT--,this.fainted&&!e.over)',
     replace: 'if(this.appearT>0&&this.appearT--,pbSendOutLookStep(this),this.fainted&&!e.over)',

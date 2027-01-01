@@ -31,4 +31,6 @@ module.exports = [
     find: 'p.fillStyle=`rgba(${u[0]},${u[1]},${u[2]},${c})`,p.fillRect(0,0,s.w,s.h),p.globalCompositeOperation="source-over",a.drawImage(e,0,0,s.w,s.h,-y.x,-y.y,s.w,s.h)}else',
     replace: 'u.pbPaint?u.pbPaint(p,y,c,s.w,s.h):(p.fillStyle=`rgba(${u[0]},${u[1]},${u[2]},${c})`,p.fillRect(0,0,s.w,s.h)),p.globalCompositeOperation="source-over",u.pbGlow&&pbRecallGlow(a,u.pbGlow,c),a.drawImage(e,0,0,s.w,s.h,-y.x,-y.y,s.w,s.h)}else',
   },
+  // the bar over who was hit a moment ago goes with it: it hung in the air where the Pokémon had been
+  { find: 'if(l<=0||t.hidden||t.fainted||t.hp<=0||e.done)continue;', replace: 'if(l<=0||t.hidden||t.recallT>0||t.fainted||t.hp<=0||e.done)continue;' },
 ];
