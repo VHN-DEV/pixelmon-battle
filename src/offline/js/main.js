@@ -64,8 +64,10 @@ addGmaxForms(INFO);
 const PASSING_FORMS = new Set(['eternatuseternamax', 'xerneasneutral', 'necrozmaultra', 'zygardecomplete', 'zygardecompleteskytemple', 'aegislashblade', 'palafinhero', 'zaciancrownedsword', 'zamazentacrownedshield', 'terapagosterastal', 'terapagosstellar',
   'ogerpontealtera', 'ogerponwellspringtera', 'ogerponhearthflametera', 'ogerponcornerstonetera',
   'meloettapirouette', 'darmanitanzen', 'darmanitangalarzen', 'eiscuenoice', 'castformsunny', 'castformrainy', 'castformsnowy', 'cherrimsunshine', 'morpekohangry']);
+/** Skins that are in no list either: not known from the anime, and nobody has drawn them for a card (tools/sprites/skin-cards.js). */
+const HIDDEN_SKINS = new Set(['sunkernbeta', 'probopassbeta', 'arceusbeta', 'applinnoapple', 'mausholdbaby']);
 // skins (pmd-sprites forms drawn differently, the same Pokémon in battle): by base species, picked per team member
-const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
+const SKINS = {}; for (const p of Object.values(ADV || {})) if (p.skinOf && INFO[p.skinOf] && !PASSING_FORMS.has(p.key) && !HIDDEN_SKINS.has(p.key)) (SKINS[p.skinOf] ||= []).push(p.key);
 // the second Mega of a Pokémon the engine has one of (Garchomp, Lucario) is its other stone, as Mega Absol Z is Absol's (the engine's side: patch 42)
 for (const p of Object.values(ADV || {})) if (p.altMegaOf) {
   const told = ['dex', 'types', 'stats', 'ability', 'abilityDesc', 'weight', 'faces', 'idleH', 'idleVis'].map(field => [`altMega${field[0].toUpperCase()}${field.slice(1)}`, p[field]]);

@@ -1,7 +1,8 @@
 // Card pictures (public/assets/cards/<dex>.gif) of the skins nobody has drawn for a card. Nearly all are their Pokémon's own drawing in other
 // colours: they get the Pokémon's animated picture (card-art.js) in the colours of the skin. Which colour becomes which is read off the two
 // battle sheets, alike pixel for pixel; the picture's own shades, a little different, change as those they match do. The sweets of Alcremie
-// are made by alcremie-cards.js, the two mice of Tandemaus by tandemaus-cards.js.
+// are made by alcremie-cards.js, the two mice of Tandemaus by tandemaus-cards.js, Mewtwo's cloak by mewtwo-cloak-card.js and the Drone Rotom
+// by drone-rotom-card.js; Mewtwo in armour is a picture by DarkwarePX (docs/ghi-cong.md).
 //
 // Run from the repository root: node tools/sprites/skin-cards.js [part of a skin's key]
 const fs = require('node:fs');
@@ -25,18 +26,8 @@ const SAME_LOOK = new Set(
     'kyuremclassic kyuremwhiteclassic kyuremblackclassic'
   ).split(' '),
 );
-/** Of another shape than their Pokémon, and no picture of them in this style is known: the only ones whose cards show the figure. */
-const OWN_SHAPE = new Set([
-  'mewtwoarmored',
-  'mewtwocloak',
-  'sunkernbeta',
-  'probopassbeta',
-  'rotomdrone',
-  'arceusbeta',
-  'applinnoapple',
-  'tandemausshirt',
-  'mausholdbaby',
-]);
+/** Of another shape than their Pokémon, and no picture of them in this style is known: the game does not offer them (HIDDEN_SKINS, main.js). */
+const OWN_SHAPE = new Set(['sunkernbeta', 'probopassbeta', 'arceusbeta', 'applinnoapple', 'mausholdbaby']);
 /** Colours of the picture for what the sheets do not have, which stay: the smoke of Torkoal. */
 const STAYS = { torkoalaltcolor: ['189,173,165', '239,222,214', '214,206,198'] };
 const ANIMS = ['Idle', 'Walk', 'Attack', 'Sleep'];

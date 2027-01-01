@@ -32,6 +32,27 @@ test('every skin has a picture for its card, and its shiny one', () => {
   );
 });
 
+test('the skins without a picture are those the game does not offer', () => {
+  const main = fs.readFileSync(path.join(__dirname, '../../src/offline/js/main.js'), 'utf8');
+  const [, hidden] = main.match(/HIDDEN_SKINS = new Set\(\[(.+?)\]\)/);
+  assert.deepStrictEqual(hidden.match(/\w+/g), [...OWN_SHAPE]);
+});
+
+test("Mewtwo's cloak is on every frame, and leaves its face free", () => {
+  const [cloaked, drawn] = [card('0150-0007'), card('0150')];
+  const isBrown = (data, i) => data[i * 4 + 3] && data[i * 4] > data[i * 4 + 2] * 1.5 && data[i * 4 + 1] > data[i * 4 + 2];
+  for (const [f, { data }] of cloaked.frames.entries()) {
+    const places = Array.from({ length: data.length / 4 }, (_, i) => i);
+    const browns = places.filter((i) => isBrown(data, i));
+    assert.ok(browns.length > 600, `frame ${f}: ${browns.length} pixels of cloak`);
+    const isFace = (i) => i % drawn.width < 34 && i < 18 * drawn.width;
+    assert.ok(
+      places.filter(isFace).every((i) => data[i * 4 + 1] === drawn.frames[f].data[i * 4 + 1]),
+      `frame ${f}: the face`,
+    );
+  }
+});
+
 test("a skin's picture moves as its Pokémon's does, in its own colours", () => {
   const pokemon = readPokemon();
   for (const key of ['dialgaprimal', 'mewtwoshadow', 'umbreonaltcolor', 'alcremierubycreamstarsweet']) {
