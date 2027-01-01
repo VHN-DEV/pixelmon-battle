@@ -12,13 +12,13 @@ const LESS_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
  * @returns {HTMLElement}
  */
 export function formArt(assets, spec, isShiny) {
-  const idle = () => idleArt((isShiny && assets.shiny?.[spec.dex] || assets.species[spec.dex]).anims.Idle);
-  if (LESS_MOTION.matches && !spec.rkGmax) return idle();
+  const sheets = isShiny && assets.shiny?.[spec.dex] || assets.species[spec.dex], idle = () => idleArt(sheets.anims.Idle);
+  if (LESS_MOTION.matches && !spec.rkGmax && sheets) return idle();
   const img = new Image(), art = spec.rkGmax ? document.createElement('span') : img;
   img.alt = ''; img.onerror = () => art.replaceWith(idle());
   img.src = `/assets/cards/${isShiny ? 'shiny/' : ''}${spec.dex}.${spec.rkGmax ? 'png' : 'gif'}`;
   if (art !== img) { art.className = 'giant'; art.append(img); }
-  return art;
+  return LESS_MOTION.matches && !spec.rkGmax ? stillOf(img) : art;   // (a form whose sheets load once it is picked)
 }
 
 export const STATS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
@@ -36,6 +36,13 @@ export function formStats(spec, now, most = 6) {
   row.className = 'formstats';
   row.append(...texts.slice(0, most).map(text => Object.assign(document.createElement('i'), { textContent: text, className: text.includes('−') ? 'less' : '' })));
   return row;
+}
+
+/** The first picture of a moving one. */
+function stillOf(img) {
+  const still = document.createElement('canvas');
+  img.onload = () => { still.width = img.naturalWidth; still.height = img.naturalHeight; still.getContext('2d').drawImage(img, 0, 0); };
+  return still;
 }
 
 /** An idle sheet of the engine's, its first row (facing you), cropped to the Pokémon and playing for as long as it is on the page. */

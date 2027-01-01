@@ -1305,7 +1305,9 @@ async function startBattle() {
   const formsAt = (t, i) => !t.gimmicks?.some(m => m.mon === i) && FORM_OF[t.mons[i]] || null;
   // (a shiny member's forms load in their shiny colours too: the engine's mark on a key)
   const alsoShiny = (t, i, keys) => t.shiny?.[i] ? [...keys, ...keys.map(x => x + E.SHINY_MARK)] : keys;
-  const otherForms = t => t.mons.flatMap((k, i) => alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || []));
+  // (Arceus and Silvally: 18 forms of a hundred files each, 20 s before the battle began. One loads when it is first asked for: formIsIn)
+  const loadsLate = forms => forms?.length > 6;
+  const otherForms = t => t.mons.flatMap((k, i) => loadsLate(formsAt(t, i)) ? [] : alsoShiny(t, i, formsAt(t, i)?.filter(x => x !== k) || []));
   // everyone's sheets load from here on, while the wheel spins and you pick who goes out first: they are ready before the cards have
   // turned. What fails is asked for again once the teams are set
   const early = [{ mons: team.mons.map(worn), shiny: team.mons.map(k => !!team.shiny[k] && hasShiny(worn(k))), gimmicks: stoneList(team.mons) }, ...drawn.map(mons => ({ mons }))];
@@ -1355,7 +1357,7 @@ async function startBattle() {
   const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
   const { shown, turned } = revealTeams(teams);
-  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
+  await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.meetSpecies(teams.flatMap(t => t.mons.flatMap((k, i) => loadsLate(formsAt(t, i)) ? formsAt(t, i) : []))), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
   backdrop?.forget();
   E.letSheetsGo();   // (the pictures of the battles before this one: kept, a phone's memory is full after a few)
   const b = E.createBattle(await E.loadRankedAssets([]), Math.random() * 2 ** 31 >>> 0, teams, arena);
@@ -1382,7 +1384,8 @@ async function startBattle() {
       const plate = s => withOriginMoves(/^(arceus|silvally|ogerpon)/.test(k) ? withFormTypedMoves(s) : s);
       const specs = f.map(x => plate(x === k ? ft.spec : { ...b.speciesTable[E.rankedKey(x, formMoves(t.moves[i], INFO[k], INFO[x]), ['ownmoves'])], mega: undefined, megaAlt: undefined, gmaxForm: undefined, bond: undefined }));
       if (specs[f.indexOf(k)] !== ft.spec) { ft.spec = specs[f.indexOf(k)]; ft.moves = ft.spec.moves; }   // (it comes out holding a Plate already)
-      if (specs.every(s => s?.dex && b.assets.species[s.dex])) g.forms.set(ft, { specs, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
+      const toLoad = loadsLate(f) ? f.map(x => x !== k && alsoShiny(t, i, [x])) : null;
+      if (specs.every(s => s?.dex && (toLoad || b.assets.species[s.dex]))) g.forms.set(ft, { specs, toLoad, labels: f.length > 1 ? f.map(formLabel) : [INFO[k].name], at: f.indexOf(k), home: f.indexOf(k), last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: sigOf(k) });
     });
     t.mons.forEach((k, i) => { const fm = fighters?.[i] && g.forms.get(fighters[i]); if (fm?.sig === SIGS.eternatus) fm.specs[1] = eternamaxSpec(fm.specs[1]); if (fm?.sig === SIGS.ogerpon) fm.specs[1] = ogerponTeraSpec(fm.specs[1]); });
     t.mons.forEach((k, i) => {   // (Minior: a Meteor to start, its Core the other form)
@@ -1715,9 +1718,17 @@ function formTick(g) {
     if (after) Object.assign(fm, { sig: after, want: null, done: false, last: -1e9, next: b.tick + 240 });   // (a bot looks at it 4 s later)
     if (fm.sig?.auto) { if (!fm.done && fm.want == null) { const to = fm.sig.pick(b, f, fm); if (to >= 0 && to !== fm.at) fm.want = to; } }   // (an ability's: by itself)
     else if (onItsOwn(g, f, fm.bot) && b.tick >= fm.next) (fm.sig ? botSig : botForm)(b, f, fm);
-    if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD)) continue;
+    if (fm.want == null || fm.done || f.hidden || f.action || f.megaing || b.cinematic || b.frame < b.fightStart || b.tick - fm.last < (fm.sig ? fm.sig.cd || 0 : FORM_CD) || !formIsIn(b, f, fm)) continue;
     fm.sig && (!fm.sig.quick || hasScene(fm)) ? useSig(b, f, fm) : changeForm(b, f, fm, fm.want);
   }
+}
+/** Whether the sheets of the form asked for are in. Those of Arceus and Silvally load now (startBattle: toLoad), and it takes that form once they are. */
+function formIsIn(b, f, fm) {
+  const to = fm.toLoad ? fm.choice ?? fm.sig.pick(b, f, fm) : -1, keys = fm.toLoad?.[to];
+  if (!keys) return true;
+  fm.choice = to;
+  fm.loading ||= game.E.loadRankedAssets(keys).then(() => { fm.toLoad[to] = null; }, () => { fm.want = fm.choice = null; }).then(() => { fm.loading = null; });
+  return false;
 }
 // A change of form shown as a scene (SIGS: scene): it takes the form at its own moment; cut short before that, formTick does.
 // Drawn on the 2D picture only, so not under the 3D view

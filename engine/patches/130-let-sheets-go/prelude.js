@@ -25,3 +25,6 @@ function pbLetSheetsGo() {
   }
   pbSheetsAsked.clear();
 }
+
+/** Has the engine know these Pokémon, so that what they fight with can be built, without loading their sheets. @param {string[]} keys */
+const pbMeetSpecies = async (keys) => WTt(keys, await qTt());

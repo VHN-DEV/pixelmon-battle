@@ -34,7 +34,8 @@ async function chooseInPage(format, name, form) {
   document.querySelector('#mapIntro button.primary').click();
   const { b } = await until(() => window.__game);
   const mon = b.fighters[0],
-    dexes = [mon.spec.dex];
+    dexes = [mon.spec.dex],
+    loaded = Object.keys(b.assets.species).filter((dex) => dex.startsWith(dexes[0])).length;
   const { stepRanked } = await import('/engine.bundle.js');
   while (b.phase !== 'fight') stepRanked(b, []); // (the entry, at once)
   for (const f of b.fighters) f.maxHp = f.hp = 1e6;
@@ -65,7 +66,7 @@ async function chooseInPage(format, name, form) {
   for (const type of ['pointerdown', 'pointerup']) point(picked, type);
   lateClick(picked);
   dexes.push(await until(() => mon.spec.dex !== dexes[0] && mon.spec.dex));
-  return { names, stats, fit, drawn, waited, closed, stayed, dexes };
+  return { names, stats, fit, drawn, waited, closed, stayed, dexes, loaded };
 }
 
 test('a press shows the forms on cards, and the one picked is the one taken', { timeout: 600_000 }, async () => {
@@ -99,6 +100,7 @@ test('a press shows the forms on cards, and the one picked is the one taken', { 
     );
     assert.strictEqual(plate.dexes[0], '0493');
     assert.notStrictEqual(plate.dexes[1], '0493');
+    assert.strictEqual(plate.loaded, 1, 'the 17 other types load once they are asked for');
     assert.deepStrictEqual(fused.names, ['Black', 'White']);
     assert.deepStrictEqual(forme.names, ['Attack', 'Defense', 'Speed']);
   } finally {

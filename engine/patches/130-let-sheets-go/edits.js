@@ -15,5 +15,5 @@ module.exports = [
     find: 'let t=URL.createObjectURL(s);try{e(cNa(await NJ(t)))}catch{e(a)}},"image/png")',
     replace: 'let t=URL.createObjectURL(s);try{e(cNa(await NJ(t)))}catch{e(a)}URL.revokeObjectURL(t)},"image/png")',
   },
-  { find: 'export{pbIsShot as isShot,', replace: 'export{pbLetSheetsGo as letSheetsGo,pbIsShot as isShot,' },
+  { find: 'export{pbIsShot as isShot,', replace: 'export{pbLetSheetsGo as letSheetsGo,pbMeetSpecies as meetSpecies,pbIsShot as isShot,' },
 ];
