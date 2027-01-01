@@ -46,6 +46,8 @@ test('a trainer is in the shot only while acting', () => {
   const acting = { ctl: {}, tr: { x: 14, y: 120 } }, idle = { ctl: null, tr: { x: 700, y: 120 } };
   assert.deepEqual(pbCameraExtras({ teams: [acting, idle] }).map((box) => box.x0), [-2]);
   assert.deepEqual(pbCameraExtras({ teams: [acting, idle], over: true }), [], 'the battle is over');
+  const called = { x: 50, y: 80, radius: 10, bodyH: 40 };
+  assert.deepEqual(pbCameraExtras({ teams: [idle], pbBeside: new Set([called]) }), [{ x0: 40, x1: 60, y0: 40, y1: 94 }], "one at Hoopa's side");
 });
 
 test('the shot stays over the arena, or over its middle when it shows more than all of it', () => {

@@ -4,27 +4,33 @@
 //  - rescue (Doubles, Tag team): an ally an attack is coming at drops through a ring and comes out of another behind Hoopa;
 //  - banish (Hoopa Unbound only, a while after it comes out, then once in a long while): a ring opens behind the foe and pulls it
 //    through, out of the battle for good, as Lugia is sent back to the sea in the movie (it counts as knocked out by Hoopa);
-//  - summon: a legendary picked at random comes through a ring and fights beside Hoopa for a while (SUMMON_STAY_TICKS, at most
-//    SUMMON_MOVES moves); each of its moves Hoopa sends into a ring before it and out of another behind the foe; then it backs into
-//    a ring and is gone. Under Hoopa's control it fights weaker than it does on its own (SUMMON_POWER).
+//  - summon: a legendary picked at random comes through a ring and fights beside Hoopa for a while (SUMMON_STAY_TICKS), up to three
+//    of them at once (POSTS), each at a post of its own round Hoopa, which it follows; each of its moves Hoopa sends into a ring
+//    before it and out of another behind the foe; then it backs into a ring and is gone. Under Hoopa's control it fights weaker than
+//    it does on its own (SUMMON_POWER).
 // Hoopa itself never goes through its rings: in the movie it cannot.
-// Used by main.js: the keys whose sprites a battle with Hoopa loads, ringPlan (the button's word, a bot's choice) and startRingUse on
-// a press. Depends on the engine's battle object (visual, fx, text, sfx, abort, threats, beams, hit, down; a move's own run, which
+// Used by main.js: the keys whose sprites a battle with Hoopa loads, and tickRings (what the button would do, and does once pressed;
+// a bot's choice). Depends on the engine's battle object (visual, fx, text, sfx, abort, threats, beams, hit, down; a move's own run, which
 // hits through b.hit) and on its fighter class, reached through Hoopa's own fighter since engine.bundle.js does not export it.
 
 /** The legendaries Hoopa Unbound calls through its rings in the movie (roster keys). */
 export const SUMMON_KEYS = ['groudon', 'kyogre', 'rayquaza', 'lugia', 'dialga', 'palkia', 'giratina', 'regigigas', 'latios', 'latias', 'kyurem', 'reshiram', 'zekrom'];
 
 /** A summoned legendary's Attack and Sp. Atk against its own: under Hoopa's control it is weaker. */
-export const SUMMON_POWER = 0.6;
-const SUMMON_STAY_TICKS = 600;   // (10 s; the engine runs 60 ticks a second)
-const SUMMON_MOVES = 3;
+const SUMMON_POWER = 0.4;
+const SUMMON_STAY_TICKS = 1800;   // (30 s; the engine runs 60 ticks a second)
+const SUMMON_PAUSE_TICKS = 240;   // (between two of its moves)
+/** Where the summoned stand, one each: how far on the side of Hoopa away from the foe, and down the screen. None right before Hoopa or the
+ * foe, which a giant would hide. */
+const POSTS = [[.1, -1.1], [1.2, -.3], [1, .6]];
+/** How many can be out at once. */
+export const MOST_SUMMONS = POSTS.length;
 
-/** Ticks the rings rest after each use, counted from its end (a summon's: once the legendary has gone back). */
-export const RING_REST_TICKS = { summon: 1500, redirect: 480, rescue: 600, banish: 1500 };
+/** Ticks the rings rest after each use, counted from its end (a summon's: once the legendary has stepped out). */
+const RING_REST_TICKS = { summon: 360, redirect: 480, rescue: 600, banish: 1500 };
 /** Banishing: not before Hoopa has been out this long, nor again before this long. */
 const BANISH_WAIT_TICKS = 2700;
-export const BANISH_REST_TICKS = 5400;
+const BANISH_REST_TICKS = 5400;
 const HOOPA_UNBOUND_DEX = '0720-0001';
 
 /** Each use's word on the button and over Hoopa. */
@@ -33,12 +39,12 @@ export const RING_USES = { summon: 'Triệu hồi', redirect: 'Đổi hướng �
 /** The mechanic's name and its description for the button and the team editor. */
 export const SUMMONING_RINGS = {
   name: 'Vòng triệu hồi',
-  desc: `Một nút, Hoopa tự dùng vòng vàng (cổng không gian) theo tình huống, như trong phim Hoopa and the Clash of Ages. Đòn tia hoặc cầu đang bay tới Hoopa: vòng nuốt đòn đó và trả ra từ vòng sau lưng kẻ tấn công. Đồng đội sắp trúng đòn (đấu đôi): kéo qua vòng về sau lưng Hoopa. Hoopa Unbound: trục xuất đối thủ qua vòng, đối thủ mất hẳn Pokémon đó (chỉ khi Hoopa đã ở trên sân ${BANISH_WAIT_TICKS / 60} giây, hồi ${BANISH_REST_TICKS / 60} giây). Còn lại: gọi một Pokémon huyền thoại ngẫu nhiên ở lại ${SUMMON_STAY_TICKS / 60} giây, đánh tối đa ${SUMMON_MOVES} chiêu; chiêu của nó đi vào một vòng nhỏ và ra từ vòng sau lưng đối thủ. Nó chỉ còn ${Math.round(SUMMON_POWER * 100)}% sức tấn công. Hồi ${RING_REST_TICKS.summon / 60} giây sau khi Pokémon được gọi rời đi, ${RING_REST_TICKS.redirect / 60}–${RING_REST_TICKS.rescue / 60} giây sau các cách khác. Hoopa không tự đi qua vòng được.`,
+  desc: `Một nút, Hoopa tự dùng vòng vàng (cổng không gian) theo tình huống, như trong phim Hoopa and the Clash of Ages. Đòn tia hoặc cầu đang bay tới Hoopa: vòng nuốt đòn đó và trả ra từ vòng sau lưng kẻ tấn công. Đồng đội sắp trúng đòn (đấu đôi): kéo qua vòng về sau lưng Hoopa. Hoopa Unbound: trục xuất đối thủ qua vòng, đối thủ mất hẳn Pokémon đó (chỉ khi Hoopa đã ở trên sân ${BANISH_WAIT_TICKS / 60} giây, hồi ${BANISH_REST_TICKS / 60} giây). Còn lại: gọi một Pokémon huyền thoại ngẫu nhiên ở lại đánh cùng Hoopa ${SUMMON_STAY_TICKS / 60} giây, tối đa ${MOST_SUMMONS} Pokémon cùng lúc; chiêu của nó đi vào một vòng nhỏ và ra từ vòng sau lưng đối thủ. Nó chỉ còn ${Math.round(SUMMON_POWER * 100)}% sức tấn công. Hồi ${RING_REST_TICKS.summon / 60} giây sau mỗi lần gọi, ${RING_REST_TICKS.redirect / 60}–${RING_REST_TICKS.banish / 60} giây sau các cách khác. Hoopa không tự đi qua vòng được.`,
 };
 
 const RING_OPEN_TICKS = 16;
 const MAX_ATTACK_TICKS = 300;   // (a move still running by then is cut short)
-const RING_DISTANCE_PX = 80;    // (from Hoopa, towards its foe)
+const POST_GAP_PX = 30;         // (between Hoopa and one at its post, besides their own sizes)
 const SUMMON_HP = 1e6;          // (a summon never faints: recoil from its move would count a knock-out for Hoopa's side)
 const RING_GOLD = '#ffcf3a', RING_GOLD_DARK = '#a8741a', RING_SHINE = '#fff6c8';
 /** The hole, from its middle to its rim: deep hyperspace, violet, a pink light at the rim. */
@@ -64,6 +70,35 @@ function hold(f, ticks, pose = 'Idle') {
 }
 
 /**
+ * One engine tick of a Hoopa's rings: what a press would do now (rg.plan: ringPlan), and a use asked for (your press, or a bot's: at
+ * once to turn an attack back, save an ally or banish; a summon once the rings are ready, at once at level 5 … 4 s later at 1) starts
+ * once Hoopa can act and the rings have rested. A summon's legendary: at random, not one out.
+ * @param {object} b the engine's battle
+ * @param {object} hoopa Hoopa's fighter
+ * @param {object} rg its rings' state (newRings)
+ * @param {{ summons: object[], foe: object, isOnItsOwn: boolean, typeColor: (type: string) => string }} opts summons: the legendaries it
+ *   can call (their specs, their sprites loaded); foe: the one it faces, or null; typeColor: a type's colour ('#rrggbb')
+ */
+export function tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn, typeColor }) {
+  rg.allies = rg.allies.filter(({ isGone }) => !isGone);
+  if (rg.use?.done) { rg.rest = RING_REST_TICKS[rg.use.kind]; rg.readyAt = b.tick + rg.rest; rg.use = null; }
+  if (hoopa.fainted || !b.fighters.includes(hoopa)) { rg.want = false; rg.plan = null; rg.outSince = null; return; }
+  if (b.frame < b.fightStart) return;
+  rg.outSince ??= b.tick;
+  const out = new Set([...b.fighters, ...rg.allies.map(({ ally }) => ally)].map(f => f?.spec?.dex));
+  const pool = rg.allies.length < MOST_SUMMONS ? summons.filter(({ dex }) => !out.has(dex)) : [];
+  rg.plan = rg.use ? null : ringPlan(b, hoopa, rg, foe, pool.length > 0);
+  if (isOnItsOwn) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
+  if (!rg.want || !rg.plan || hoopa.hidden || hoopa.action || hoopa.megaing || b.cinematic || b.tick < rg.readyAt) return;
+  if (rg.plan.use === 'banish') rg.banishAt = b.tick + BANISH_REST_TICKS;
+  rg.want = false;
+  rg.use = startRingUse(b, hoopa, rg, pool[Math.floor(Math.random() * pool.length)], typeColor);
+}
+
+/** A Hoopa's rings before the battle. @param {number} level a bot's (1-5) */
+export const newRings = level => ({ level, readyAt: 0, rest: 1, want: false, use: null, allies: [], plan: null, outSince: null, banishAt: 0 });
+
+/**
  * What Hoopa's rings would do now (the button shows it; a bot's press does it), or null.
  * @param {object} b the engine's battle
  * @param {object} hoopa Hoopa's fighter
@@ -72,7 +107,7 @@ function hold(f, ticks, pose = 'Idle') {
  * @param {boolean} canSummon whether there is a legendary to call
  * @returns {{ use: string, foe?: object, threat?: object, ally?: object } | null}
  */
-export function ringPlan(b, hoopa, rg, foe, canSummon) {
+function ringPlan(b, hoopa, rg, foe, canSummon) {
   const flying = t => t.kind === 'proj' ? Number.isFinite(t.obj?.x) : b.beams.some(bm => bm.owner === t.owner && bm.alive && !bm.hit);
   const live = t => (t.kind === 'proj' || t.kind === 'beam') && b.tick - t.t0 < 60 && t.owner && t.owner.side !== hoopa.side && t.owner.action && canStrike(t.owner) && t.owner.lastMove?.power > 0 && flying(t);
   const threat = b.threats.find(t => t.target === hoopa && live(t));
@@ -86,18 +121,14 @@ export function ringPlan(b, hoopa, rg, foe, canSummon) {
 }
 
 /**
- * Uses Hoopa's rings as `plan` says (ringPlan).
- * @param {object} b the engine's battle
- * @param {object} hoopa Hoopa's fighter
- * @param {object} plan what to do (ringPlan)
- * @param {{ spec?: object, typeColor: (type: string) => string }} opts spec: the legendary to call (a summon; its sprites loaded);
- *   typeColor: a type's colour ('#rrggbb')
- * @returns {{ kind: string, label: string, done: boolean }} the use, done once it is over
+ * Uses Hoopa's rings as their plan says (ringPlan). spec: the legendary to call, for a summon.
+ * @returns {{ kind: string, label: string, done: boolean }} the use, done once the rings are free again
  */
-export function startRingUse(b, hoopa, plan, { spec, typeColor }) {
+function startRingUse(b, hoopa, rg, spec, typeColor) {
+  const { plan } = rg;
   b.text?.(hoopa.x, hoopa.y - (hoopa.bodyH || 30) - 12, `${RING_USES[plan.use]}!`, { kind: 'status', color: '#ffe6a0', life: 50 });
   b.sfx?.('og11ma_glint', .6, hoopa.x, .6);
-  if (plan.use === 'summon') return startSummon(b, hoopa, plan.foe, spec, typeColor);
+  if (plan.use === 'summon') return startSummon(b, hoopa, rg, spec, typeColor);
   const use = { kind: plan.use, label: RING_USES[plan.use], done: false };
   const life = plan.use === 'redirect' ? redirect(b, hoopa, plan.threat, typeColor) : plan.use === 'rescue' ? rescue(b, hoopa, plan.ally) : banish(b, hoopa, plan.foe);
   b.visual({ layer: 'top', update: () => { if (b.done || b.over || life.next().done) { life.return(); use.done = true; } return use.done; }, draw: () => {} });
@@ -191,20 +222,22 @@ function streak(b, from, to, rgb, ticks = 8, count = 3, size = 16) {
 // ---------- summon ----------
 
 /**
- * Opens a ring and brings a legendary through it to fight beside Hoopa for a while.
- * @returns {{ kind: 'summon', label: string, ally: object, done: boolean }} the summon: its fighter, and whether it has gone back
+ * Opens a ring at a free post and brings a legendary through it to fight beside Hoopa for a while (one of rg.allies until it is gone).
+ * @returns {{ kind: 'summon', label: string, ally: object, post: number[], done: boolean, isBusy: boolean, isGone: boolean }} the
+ *   summon: its fighter; done: it is out and its ring closed; isBusy: with rings of its own open
  */
-function startSummon(b, hoopa, foe, spec, typeColor) {
-  const dir = foe.x >= hoopa.x ? 1 : -1;
-  const ally = summoned(b, hoopa, spec, foe);
-  const gate = addRing(b, Math.min(b.bounds.maxX - 40, Math.max(b.bounds.minX + 40, hoopa.x + dir * RING_DISTANCE_PX)), hoopa.y + 6, ringSize(ally), null, angleTo(hoopa, foe));
+function startSummon(b, hoopa, rg, spec, typeColor) {
+  const { foe } = rg.plan, ally = summoned(b, hoopa, spec, foe), post = POSTS.find(spot => !rg.allies.some(other => other.post === spot));
+  const at = postOf(b, hoopa, ally, post, foe), gate = addRing(b, at.x, at.y, ringSize(ally), null, angleTo(at, foe));
   Object.assign(ally, { x: gate.x, y: gate.y, alpha: 0 });
   ally.face(angleTo(ally, foe));
-  const summon = { kind: 'summon', label: ally.name, ally, done: false };
+  const summon = { kind: 'summon', label: ally.name, ally, post, done: false, isBusy: true, isGone: false };
+  rg.allies.push(summon);
+  (b.pbBeside ??= new Set()).add(ally);   // (the camera shows it too: engine patch 26)
   hoopa.face?.(angleTo(hoopa, gate));
   hold(hoopa, RING_OPEN_TICKS + 6, 'Charge');
-  const life = summonLife(b, hoopa, ally, spec, foe, gate, typeColor);
-  const finish = () => { life.return(); ally.hidden = true; gate.gone = true; summon.done = true; return true; };
+  const life = summonLife(b, hoopa, summon, spec, foe, gate, typeColor);
+  const finish = () => { life.return(); b.pbBeside.delete(ally); ally.hidden = true; gate.gone = summon.done = summon.isGone = true; return true; };
   // the legendary, drawn among the fighters wherever its moves take it
   b.visual({
     layer: 'depth', y: () => ally.y,
@@ -221,29 +254,48 @@ function startSummon(b, hoopa, foe, spec, typeColor) {
 /** A legendary's fighter on Hoopa's side, off the field (not one of b.fighters: its moves are run from here), weaker under Hoopa. */
 function summoned(b, hoopa, spec, foe) {
   const f = new hoopa.constructor(b, spec, hoopa.side);
-  Object.assign(f, { foe, hp: SUMMON_HP, maxHp: SUMMON_HP, hpShown: SUMMON_HP, hpChip: SUMMON_HP, think() {} });
+  Object.assign(f, { foe, hp: SUMMON_HP, maxHp: SUMMON_HP, hpShown: SUMMON_HP, hpChip: SUMMON_HP, pbTally: hoopa.pbTally, think() {} });   // (pbTally: what it does counts as Hoopa's on the board after the battle)
   f.st.atk *= SUMMON_POWER; f.st.spa *= SUMMON_POWER;
   return f;
 }
 
-// Its life: out of the ring, up to SUMMON_MOVES moves sent through rings while its time lasts, then back into a ring
-function* summonLife(b, hoopa, ally, spec, foe, gate, typeColor) {
+// Its life: out of the ring, a move sent through rings every now and then while its time lasts, by Hoopa's side between them (a foe down:
+// until the next one comes), then back into a ring
+function* summonLife(b, hoopa, summon, spec, foe, gate, typeColor) {
+  const { ally } = summon;
   for (let i = 1; i <= RING_OPEN_TICKS; i++) { gate.open = i / RING_OPEN_TICKS; yield; }
   appear(b, ally, gate);
+  for (let i = 1; i <= 12; i++) { gate.open = 1 - i / 12; yield; }   // (the ring it came through closes behind it)
+  gate.gone = summon.done = true;
   const until = b.tick + SUMMON_STAY_TICKS;
-  const target = () => canStrike(foe) && b.fighters.includes(foe) ? foe : (foe = b.fighters.find(x => x && x.side !== hoopa.side && canStrike(x)) || null);
-  for (let moves = 0, wait = 12; ;) {
-    gate.open = Math.max(0, gate.open - 1 / 12);   // (the ring it came through closes behind it)
-    const t = target();
-    if (!t || hoopa.fainted || !b.fighters.includes(hoopa) || moves >= SUMMON_MOVES || b.tick >= until) break;
-    if (wait > 0) { wait--; ally.face(angleTo(ally, t)); yield; continue; }
-    const move = readyMove(b, ally, t);
-    if (!move) { wait = 10; continue; }
-    yield* warpMove(b, hoopa, ally, spec, move, t, typeColor);
-    moves++; wait = 40;
+  for (let wait = 0; b.tick < until && !hoopa.fainted && b.fighters.includes(hoopa); wait--) {
+    if (!canStrike(foe) || !b.fighters.includes(foe)) foe = b.fighters.find(x => x && x.side !== hoopa.side && canStrike(x)) || foe;
+    const move = wait <= 0 && canStrike(foe) && !b.cinematic && readyMove(b, ally, foe);
+    summon.isBusy = !!move;
+    if (!move) { keepPost(b, hoopa, summon, foe); yield; continue; }
+    ally.mvx = ally.mvy = 0;
+    yield* warpMove(b, hoopa, ally, spec, move, foe, typeColor);
+    wait = SUMMON_PAUSE_TICKS;
   }
-  gate.gone = true;
-  yield* leave(b, ally, target());
+  summon.isBusy = true;
+  yield* leave(b, ally, foe);
+}
+
+/** The place on the floor of one of POSTS, for `ally`. */
+function postOf(b, hoopa, ally, [back, down], foe) {
+  const away = hoopa.radius + POST_GAP_PX + ally.radius * 1.4;
+  return inBounds(b, hoopa.x + (foe.x < hoopa.x ? away : -away) * back, hoopa.y + away * down);
+}
+
+// A tick between two of its moves: Hoopa gone from its side, it walks back to its post; there it faces the foe
+function keepPost(b, hoopa, summon, foe) {
+  const { ally } = summon, post = postOf(b, hoopa, ally, summon.post, foe), off = Math.hypot(post.x - ally.x, post.y - ally.y);
+  summon.isWalking = off > (summon.isWalking ? 6 : 50);
+  const pace = summon.isWalking ? Math.min(off, off > 200 ? 4 : 2.4) : 0, way = angleTo(ally, post);
+  ally.mvx = Math.cos(way) * pace; ally.mvy = Math.sin(way) * pace;
+  ally.x += ally.mvx; ally.y += ally.mvy;
+  ally.face(pace ? way : angleTo(ally, foe));
+  ally.moveAnim(pace > 0, .6 + pace * .5);
 }
 
 // The legendary steps out of the ring
@@ -281,7 +333,9 @@ function* warpMove(b, hoopa, ally, spec, move, foe, typeColor) {
     ally.lastUsed[move.name] = copy.lastUsed[move.name] = b.tick;
     Object.assign(copy, { lastMove: move, actionIsMove: true, actionSerial: (copy.actionSerial || 0) + 1, action: b.pbRunMove(copy, move) });
     for (let i = 0; i < MAX_ATTACK_TICKS && copy.action; i++) {
+      const shot = b.camWide;
       copy.update(); creditHoopa(b, copy, hoopa);
+      b.camWide = shot;   // (the shot stays on those who fight, whatever this move would show)
       if (!close) {
         const ball = b.threats.find(t => t.owner === copy && t.kind === 'proj' && Number.isFinite(t.obj?.r))?.obj;
         if (ball) near.size = far.size += (ballRingSize(ball.r) - far.size) * .25;   // (the rings fit the ball once it is out)

@@ -43,7 +43,7 @@ Patch `09-water-moves` (cùng commit): Whirlpool là lốc xoáy nước pixel, 
 - **Rayquaza**: Mega không cần đá nếu mang Dragon Ascent trong 4 chiêu (nút Mega riêng, `DRAGON_ASCENT_SIG`).
 - **Vòng triệu hồi của Hoopa** (`src/offline/js/hyperspace-hole.js`, nút "Vòng triệu hồi", tự chọn theo tình huống): đổi hướng đòn (cầu/tia
   đang bay tới Hoopa vào vòng trước nó, ra vòng sau lưng kẻ đánh), cứu đồng đội (đấu đôi), trục xuất (chỉ Hoopa Unbound, sau 45 s
-  trên sân, hồi 90 s; đối thủ mất hẳn Pokémon đó, tính như bị Hoopa hạ), triệu hồi (huyền thoại ở lại 10 s, tối đa 3 chiêu, chiêu
+  trên sân, hồi 90 s; đối thủ mất hẳn Pokémon đó, tính như bị Hoopa hạ), triệu hồi (từ 2027-01-01: huyền thoại ở lại 30 s, tới ba con cùng lúc, chiêu
   đi qua vòng nhỏ và ra vòng sau lưng đối thủ, lúc về lùi vào vòng mở dần rồi đóng). Hoopa không tự đi qua vòng của nó (như phim).
 - Golden test `singles-3v3` lệch từ tick 600 vì luật giằng co mới: phải ghi lại bằng `npm run golden:record` trong cùng commit.
 - Tất cả ở trên đã commit (`f9dc9d316`). Sau commit đó:

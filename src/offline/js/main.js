@@ -1,5 +1,5 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js (built from engine/).
-import { SUMMON_KEYS, RING_REST_TICKS, BANISH_REST_TICKS, RING_USES, SUMMONING_RINGS, ringPlan, startRingUse } from '/offline/js/hyperspace-hole.js';
+import { SUMMON_KEYS, MOST_SUMMONS, RING_USES, SUMMONING_RINGS, newRings, tickRings } from '/offline/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/offline/js/weather.js';
 import { installDayNight, timeSetterOf } from '/offline/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
@@ -1015,7 +1015,6 @@ function card(k) {
   c.append(el('span', 'num', `#${String(p.num).padStart(3, '0')}`), portrait(k), el('div', 'nm', p.name), types);
   const tier = usage[k]; if (tier && tier !== 'NU') c.append(el('span', `tiertag t-${tier}`, tier));
   if (k in NEW) c.append(el('span', 'newtag', 'NEW'));
-  if (p.adv) c.append(el('span', 'newtag', p.pmd ? 'PMD' : 'ADV'));
   const forms = FAM[BASE[k]]?.length || 1;
   if (SKINS[k] || forms > 1) c.append(el('span', 'skintag', [forms > 1 && `${forms} dạng`, SKINS[k] && `${SKINS[k].length} skin`].filter(Boolean).join(' · ')));
   if (canMega(k) || FORM_OF[k] || sigOf(k)) { const b = el('div', 'badge', [p.mega && (p.bond ? 'Bond' : megaLabel(p) === 'Primal' ? 'Primal' : 'Mega'), p.gmax && 'G-Max', !canMega(k) && (sigOf(k)?.name || 'Đổi dạng')].filter(Boolean).join(' · ')); b.title = [canMega(k) && badge(p), (FORM_OF[k] || sigOf(k)) && formsText(k)].filter(Boolean).join(' '); c.append(b); }
@@ -1087,6 +1086,7 @@ function teamProblem() {
 function drawStatus() {
   const why = teamProblem();
   $('teamStatus').textContent = why || 'Đội đã sẵn sàng';
+  $('findBtn').textContent = engineLoaded ? 'Vào trận' : 'Đang tải…';
   enginePromise.then(() => { $('findBtn').disabled = !!teamProblem(); }, () => { $('teamStatus').textContent = 'Không tải được engine'; });
   $('findBtn').disabled = true;
 }
@@ -1213,7 +1213,7 @@ function sizeSelect(t, name) {
   return sel;
 }
 let engineLoaded = null;   // (the arenas to pick from are the engine's own list)
-enginePromise.then(E => { engineLoaded = E; drawSettings(); }, () => {});
+enginePromise.then(E => { engineLoaded = E; drawSettings(); drawStatus(); }, () => {});
 /** Custom's row of settings: how many teams, how they split (one count changes the others: four teams at most), and the map. */
 function drawCustom() {
   const { custom } = set, counts = (id, from, to, now, change) => $(id).replaceChildren(...Array.from({ length: to - from + 1 }, (_, i) => {
@@ -1349,10 +1349,10 @@ async function startBattle() {
     return alsoShiny(t, i, ['minior', core]);
   }));
   const formKeys = teams.flatMap(t => [...otherForms(t), ...t.pmdStones.flatMap(m => alsoShiny(t, m.mon, [m.form, ...m.others || []].map(form => form.slice(4))))]).concat(miniorKeys);
-  teams.arenaForms = formKeys;   // (the arena has room for them: Primal Kyogre, Mega Rayquaza)
   // (a Hoopa in the battle: the legendaries its rings can call load too, not one already in a team)
-  const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   const summonKeys = teams.some(t => t.mons.some(isHoopa)) ? SUMMON_KEYS.filter(k => INFO[k] && !teams.some(t => t.mons.includes(k))) : [];
+  teams.arenaForms = [...formKeys, ...summonKeys];   // (the arena has room for them: Primal Kyogre, Mega Rayquaza, those Hoopa calls)
+  const preyKeys = teams.some(t => t.mons.some(k => /^cramorant/.test(k))) ? PREY_KEYS.filter(k => INFO[k]) : [];
   // the battle loads and is set up behind the cards while they turn over, so it starts as soon as the last one has
   const { shown, turned } = revealTeams(teams);
   await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys, ...summonKeys, ...preyKeys]), E.loadTrainers(teams.map(t => t.trainer)), E.loadArena(arena), shown]);
@@ -1365,10 +1365,8 @@ async function startBattle() {
   const g = game = { E, b, teams, fmt, multi: !!b.rk.doubles, spot: 0, partner: fmt === 'dbl', aim: {}, queue: [], manual: false, dir: 0, post: 0, turnWait: 0, movesKey: '', wantSwitch: null, forms: new Map(), rings: new Map() };
   if (g.partner) Object.assign(b.rk.seats[PARTNER_SEAT], { bot: true, level: BOT_LEVEL });   // (as good as the foe's)
   g.world = installDistortionWorld(b, { native: arena === DISTORTION_WORLD_ARENA, allowed: !field });   // (a field's rules hold its floor)
-  // Summoning rings: the legendaries Hoopa can call (key, spec), and each Hoopa's rings:
-  // fighter → { readyAt (the tick they may be used again), want, bot, level, use (the one going on), plan (what a press would do),
-  // lastKey (the last legendary called), outSince (the tick Hoopa came out), banishAt (the tick it may banish again) }
-  g.summons = summonKeys.map(k => ({ k, spec: b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])] })).filter(s => s.spec?.dex && b.assets.species[s.spec.dex]);
+  // Summoning rings: the legendaries Hoopa can call (their specs), and each Hoopa's rings (g.rings: fighter → newRings, and bot)
+  g.summons = summonKeys.map(k => b.speciesTable[E.rankedKey(k, legalMoves(k, []), own([k])[0])]).filter(s => s?.dex && b.assets.species[s.dex]);
   // each form's fighter spec, built as the engine builds a team's (rankedKey), with the member's moves:
   // fighter → { specs, labels, at, home (the form it came out in), last, want (the form asked for), bot, level, next (a bot's next look) }
   teams.forEach((t, ti) => {
@@ -1403,7 +1401,7 @@ async function startBattle() {
       const others = (m.others || []).map(form => form.slice(4)).filter(x => isLoaded(specOf(x)));
       if (isLoaded(spec)) g.forms.set(ft, { specs: [ft.spec, spec, ...others.map(specOf)], labels: [INFO[t.mons[m.mon]].name, ...[key, ...others].map(megaLabelOf)], at: 0, last: -1e9, want: null, bot: !!t.bot, level: t.level || 3, next: 0, sig: m.sig || MEGA_SIG });
     }
-    t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { readyAt: 0, want: false, bot: !!t.bot, level: t.level || 3, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 }); });
+    t.mons.forEach((k, i) => { if (isHoopa(k) && fighters?.[i] && g.summons.length) g.rings.set(fighters[i], { ...newRings(t.level || 3), bot: !!t.bot }); });
     t.mons.forEach((k, i) => { if (fighters?.[i]) { grantWeatherAbility(fighters[i].spec, INFO[k], b.speciesTable); grantSigAbility(fighters[i].spec, INFO[k].ability); } });   // (before the fight: the engine acts on a setter as it comes out)
   });
   // a shiny fighter shows shiny in the forms it takes here too (rkShinyDex: engine patch 06-shiny-forms; a copy's foes stay as they are)
@@ -1463,7 +1461,7 @@ async function startBattle() {
       turnWithPhone(g);
       takeOverPartner(g);
       if (g.forms.size && !b.done) formTick(g);
-      if (g.rings.size && !b.done) ringTick(g);
+      if (!b.done) for (const [f, rg] of g.rings) tickRings(b, f, rg, { summons: g.summons, foe: foeOf(b, f), isOnItsOwn: onItsOwn(g, f, rg.bot), typeColor: t => TC[t] || '#ffffff' });
       if (!b.done) { g.field?.tick(); g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
@@ -1628,10 +1626,11 @@ const TURN_WAIT_TICKS = 90, TURN_FADE_MS = 450;
 function turnWithPhone(g) {
   const { b } = g, busy = f => f && !f.hidden && (f.megaing || f.appearT > 0 || f.recallT > 0);
   if (b.rkL.landscape !== PHONE_UPRIGHT.matches || (g.in3d && showsModels(viewOf(g.teams)))) { g.turnWait = 0; return; }
-  if (b.over || b.cinematic || g.field?.isChanging || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use)) return;
+  if (b.over || b.cinematic || g.field?.isChanging || b.frame < b.fightStart || b.teams.some(t => t.ctl) || b.fighters.some(busy) || [...g.rings.values()].some(r => r.use || r.allies.some(s => s.isBusy))) return;
   if (b.fighters.some(f => f?.action) && ++g.turnWait < TURN_WAIT_TICKS) return;
   const turned = b.pbTurnArena();
   g.field?.turn(turned);
+  for (const { allies } of g.rings.values()) for (const { ally } of allies) Object.assign(ally, turned(ally));
   fitCanvas(g);
   b.updateCamera();
   if (g.in3d) makeRender(g);   // (2.5D: its arena is built once, for one shape)
@@ -1959,27 +1958,6 @@ function changeForm(b, f, fm, to) {
 const isHoopa = k => /^hoopa/.test(k);
 // the Hoopa out at your place: { f, rg }
 const ringHere = g => { const f = g.b.fighters[seatOf(g)], rg = f && g.rings.get(f); return rg && !f.fainted ? { f, rg } : null; };
-// Each tick: what a press would do now (ringPlan), and a use asked for (your press, or a bot's: at once to turn an attack back, save an
-// ally or banish; a summon once the rings are ready, at once at level 5 … 4 s later at 1) starts once Hoopa can act and the rings
-// have rested. A summon's legendary: at random, not one out, not the last one called
-function ringTick(g) {
-  const { b } = g;
-  for (const [f, rg] of g.rings) {
-    if (rg.use?.done) { rg.readyAt = b.tick + RING_REST_TICKS[rg.use.kind]; rg.use = null; }
-    if (f.fainted || !b.fighters.includes(f)) { rg.want = false; rg.plan = null; rg.outSince = null; continue; }
-    if (b.frame < b.fightStart) continue;
-    rg.outSince ??= b.tick;
-    const out = new Set(b.fighters.map(x => x?.spec?.dex)), pool = g.summons.filter(s => !out.has(s.spec.dex) && s.k !== rg.lastKey);
-    rg.plan = rg.use ? null : ringPlan(b, f, rg, foeOf(b, f), pool.length > 0);
-    if (onItsOwn(g, f, rg.bot)) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
-    if (!rg.want || !rg.plan || f.hidden || f.action || f.megaing || b.cinematic || b.tick < rg.readyAt) continue;
-    const summon = rg.plan.use === 'summon' && pick(pool, 1)[0];
-    if (summon) rg.lastKey = summon.k;
-    if (rg.plan.use === 'banish') rg.banishAt = b.tick + BANISH_REST_TICKS;
-    rg.want = false;
-    rg.use = startRingUse(b, f, rg.plan, { spec: summon?.spec, typeColor: t => TC[t] || '#ffffff' });
-  }
-}
 
 // bench buttons, as the site builds them
 function buildBench(g) {
@@ -2185,8 +2163,8 @@ function ringTurn(g) {
   const here = ringHere(g), { b } = g;
   if (!here) return null;
   const { rg } = here, { name, desc } = SUMMONING_RINGS, resting = rg.use ? 0 : Math.max(0, rg.readyAt - b.tick);
-  return { name, desc, forms: [], isWanted: rg.want, isReady: !b.done && !rg.use, wait: Math.min(1, resting / RING_REST_TICKS), note: resting ? `${Math.ceil(resting / 60)}s` : '',
-    text: rg.use ? `${name} · ${rg.use.label}` : rg.plan ? `${name} ▸ ${RING_USES[rg.plan.use]}` : name, press: () => { rg.want = !rg.want; } };
+  return { name, desc, forms: [], isWanted: rg.want, isReady: !b.done && !rg.use, wait: resting / rg.rest, note: resting ? `${Math.ceil(resting / 60)}s` : '',
+    text: rg.use ? `${name} · ${rg.use.label}` : rg.plan ? `${name} ▸ ${RING_USES[rg.plan.use]}` : rg.allies.length ? `${name} · ${rg.allies.length}/${MOST_SUMMONS}` : name, press: () => { rg.want = !rg.want; } };
 }
 /** @param {HTMLButtonElement} btn  @param {Turn | null} turn  null: the one out has none */
 function paintTurn(btn, turn) {
