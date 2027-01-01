@@ -37,10 +37,13 @@ const ENGINE = {
   pbIsElectric: ({ type }) => type === 'electric', // (57-elements)
   pbIsInLava: (f) => !!f.isInLava, // (92-legends-aura)
   pbIsShot: ({ name }) => name === 'Flamethrower', // (38-size-logic)
+  jw1: ({ cat }) => cat === 'phys',
+  pbPuddleAt: (b, x, y) => !!b.puddle?.(x, y), // (82-arena-things)
+  PB_SHOCK: { wet: 1.25 },
   pbWouldStruggle: (one, other) => one.name === 'Flamethrower' && other.name === 'Flamethrower', // (69-battle-wits)
 };
 const NAMES = `pbLetsFoeBegin, pbGainsRoom, PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
-  PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo`;
+  PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo, pbGoesRound`;
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 const move = (name, type, cat, range, more) => ({ name, type, cat, range, power: 90, cooldown: 200, ...more });
@@ -146,8 +149,91 @@ test('it breaks away with a dash from a foe that has come too near, but not from
   assert.equal(dash.name, 'dash-out');
   assert.ok(Math.cos(dash.ang) < 0, 'away from it');
   assert.equal(E.pbBreaksAway(one.b, one.f, one.foe), null, 'the dash has its wait');
+  const quick = duel({ speed: 1.5, st: { def: 40 } }, {}, 40);
+  E.pbStepsOf(quick.b, quick.f, quick.foe, null, 40);
+  assert.equal(quick.f.ai.pbWay.way.name, 'dart');
+  Object.assign(quick.f.ai, { plan: CRUNCH, nextAttack: 0 });
+  assert.equal(E.pbBreaksAway(quick.b, quick.f, quick.foe), null, 'its turn has come');
   Object.assign(one.f.ai, { dashReady: 0, plan: FLAMETHROWER, nextAttack: 0 });
-  assert.equal(E.pbBreaksAway(one.b, one.f, one.foe), null);
+  assert.equal(E.pbBreaksAway(one.b, one.f, one.foe)?.name, 'dash-out', 'one that fights from afar gets away first');
+});
+
+test('one that fights from afar keeps its distance also when it is winning, and one that does not stays at it', () => {
+  const MIGHTY = { spa: 800 };
+  assert.equal(duel({ moves: [FLAMETHROWER], st: MIGHTY }).way(), 'kite', 'not press');
+  assert.equal(duel({ moves: [FLAMETHROWER], st: MIGHTY }, { speed: 2 }).way(), 'duel', 'from one too fast to run from as well');
+  assert.equal(duel({ moves: [FLAMETHROWER, CRUNCH], st: { spa: 800, atk: 1600 } }).way(), 'press', 'its blows are its strength');
+  assert.equal(duel({ speed: 1.5, st: { def: 40, spd: 40 } }, { moves: [FLAMETHROWER] }).way(), 'close', 'no darting out of its reach');
+  assert.equal(duel({ lastUsed: { Crunch: 950 } }, { moves: [FLAMETHROWER] }).way(), 'close', 'nor while its blow is on its wait');
+  assert.equal(duel({ st: { atk: 800 } }, { moves: [FLAMETHROWER] }).way(), 'close');
+});
+
+test('one that fights from afar and cannot get away shoots at once, and does not wait for a foe that only comes nearer', () => {
+  const due = (its) => {
+    const one = duel({ moves: [FLAMETHROWER] }, its, 90);
+    Object.assign(one.f.ai, { mode: 'normal', plan: FLAMETHROWER, nextAttack: 1000 });
+    Object.assign(one.foe.ai, { nextAttack: 1020 });
+    E.pbStepsOf(one.b, one.f, one.foe, FLAMETHROWER, 90);
+    return one;
+  };
+  const gainsRoom = ({ b, f, foe }) => E.pbGainsRoom(b, f, foe),
+    lets = ({ b, f, foe }) => E.pbLetsFoeBegin(b, f, foe);
+  assert.equal(gainsRoom(due({})), true);
+  assert.equal(gainsRoom(due({ speed: 2 })), false);
+  assert.equal(lets(due({})), false);
+  assert.equal(lets(due({ moves: [FLAMETHROWER] })), true, 'beam against beam');
+});
+
+test('one that closes in runs to where its foe will be, fastest while that one is busy shooting', () => {
+  const one = duel({}, { moves: [FLAMETHROWER], mvx: 0, mvy: 2 }, 200),
+    step = () => E.pbStepsOf(one.b, one.f, one.foe, null, 200);
+  assert.ok(step().y > 0.2, 'ahead of it');
+  const { k } = step();
+  Object.assign(one.foe, { action: {}, actionIsMove: true });
+  assert.ok(step().k > k);
+});
+
+test('it goes round its foe to where it stands better: out of a corner, over water, away from a puddle', () => {
+  const round = (b, f, foe) => E.pbGoesRound(b, f, foe, 150),
+    spot = ({ f, foe }, turn) => {
+      const ang = Math.atan2(f.y - foe.y, f.x - foe.x) + turn;
+      return { x: foe.x + Math.cos(ang) * 150, y: foe.y + Math.sin(ang) * 150 };
+    };
+  const free = duel({}, {}, 150);
+  assert.ok(Math.abs(round(free.b, free.f, free.foe)) < 1e-9, 'well where it is');
+  const cornered = duel();
+  Object.assign(cornered.f, { x: 30, y: 30 });
+  Object.assign(cornered.foe, { x: 110, y: 110 });
+  const out = spot(cornered, round(cornered.b, cornered.f, cornered.foe));
+  assert.ok(Math.min(out.x, out.y) > 30 && Math.max(out.x, out.y) > 200, `out of the corner: ${out.x}, ${out.y}`);
+
+  // a lake to the north, where it is fast and its foe wades
+  const shore = duel({}, {}, 150);
+  shore.b.pbPaceAt = (one, x, y) => (y > 200 ? 1 : one === shore.f ? 1.25 : 0.5);
+  assert.ok(spot(shore, round(shore.b, shore.f, shore.foe)).y < 200);
+  shore.f.ai.pbPlace = null;
+  shore.b.pbPaceAt = (one, x, y) => (y > 200 ? 1 : 0);
+  assert.ok(spot(shore, round(shore.b, shore.f, shore.foe)).y > 200, 'not where it cannot stand');
+
+  // a puddle where it stands, and a foe with electricity
+  const BOLT = move('Thunderbolt', 'electric', 'spec', [40, 200]);
+  for (const [theirs, leaves] of [
+    [CRUNCH, false],
+    [BOLT, true],
+  ]) {
+    const wet = duel({}, { moves: [theirs] }, 150);
+    wet.b.puddle = (x, y) => Math.hypot(x - wet.f.x, y - wet.f.y) < 40;
+    assert.equal(Math.abs(round(wet.b, wet.f, wet.foe)) > 0.1, leaves);
+  }
+});
+
+test('with a foe all but down it likes a move that cannot miss, or a quick one', () => {
+  const tempts = (hp, more) => {
+    const { f, foe } = duel({}, { hp });
+    return E.pbWayTempts(f, foe, { ...CRUNCH, ...more });
+  };
+  assert.ok(tempts(3, { sureHit: true }) > tempts(3, { windup: 20 }) && tempts(3, { windup: 20 }) > tempts(3, {}));
+  assert.equal(tempts(60, { sureHit: true }), tempts(60, {}));
 });
 
 test('one about to shoot gets room first from a foe close by, for a moment, but a blow, an order and a helpless foe do not wait', () => {

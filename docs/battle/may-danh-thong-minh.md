@@ -105,9 +105,31 @@ Trước đây giữa hai đòn, Pokémon bốc thăm bước đi: vòng quanh, 
 | Thả diều     | Với xa hơn đối thủ, và không bị bỏ quá xa về tốc độ                     | Đứng ở chỗ chỉ mình đánh tới, đối thủ tiến thì lùi, bị áp quá sát thì lướt ra. Chuộng chiêu tầm xa        |
 | Áp sát       | Đối thủ với xa hơn                                                      | Chạy vào chỗ đối thủ khó đánh, đang bị bắn thì chạy ngoằn ngoèo                                           |
 | Đánh rồi rút | Nhanh hơn 1,35 lần mà không thắng thế, hoặc nhanh hơn 1,1 lần mà lép vế | Lao vào đánh rồi ra khỏi tầm. Chuộng chiêu ra đòn nhanh                                                   |
-| Ép sân       | Đang thắng thế, nhờ đòn mạnh hoặc thân dày                              | Dồn đối thủ, không nhường chỗ                                                                             |
+| Ép sân       | Đang thắng thế, nhờ đòn mạnh hoặc thân dày; con đánh xa thì không bao giờ | Dồn đối thủ, không nhường chỗ                                                                             |
 | Đấu tay đôi  | Ngang nhau                                                              | Vòng quanh ở tầm đánh tốt nhất của mình                                                                   |
 | Rút lui      | Hết chiêu, hoặc chỉ còn chiêu yếu mà chiêu mạnh sắp hồi (trong 90 nhịp) | Chạy giữ khoảng cách và để dành lượt cho chiêu mạnh. Chiêu mạnh còn lâu mới hồi thì đánh bằng thứ đang có |
+
+**Mỗi con một lối đánh theo bộ chiêu của nó** (01/01/2027; người dùng: Hoopa là con tấn công tầm xa, không cần áp sát; con đánh với nó phải biết cách áp sát). Con có từ 60% sức đánh nằm ở chiêu với xa từ 140 px là **con đánh xa** (`PB_WAYS.shooter`, `pbFightsFromAfar`), còn lại là **con đánh gần**. Nguyên nhân cũ: con đánh xa đang thắng thế thì chuyển sang "Ép sân" và tự chạy tới chỗ đối thủ.
+
+- **Con đánh xa** giữ khoảng cách cả khi đang thắng, lùi nhanh hơn, không lao vào đấm đá và không đợi con chỉ biết đánh gần ra chiêu trước. Bị áp sát thì lướt ra sớm hơn, xa hơn, về phía trống. Đối thủ nhanh tới mức không thoát được thì nó đứng lại đánh chứ không chạy vô ích.
+- **Con đánh gần** gặp con đánh xa thì luôn áp sát: chạy đón đầu chứ không chạy theo đuôi, và lao nhanh hơn lúc con kia đang bận bắn.
+- **Chọn chỗ đứng** (`pbGoesRound`): khoảng 20 nhịp một lần nó so các chỗ quanh đối thủ: còn bao nhiêu chỗ tới mép sân, mặt đất ở đó đi nhanh hay chậm (`pbPaceAt` trong `field.js`), vũng nước, lửa, bùn có lợi cho chiêu của ai. Chỗ khác tốt hơn rõ thì vòng qua đó, nhờ vậy không bị dồn vào góc.
+- **Kết liễu:** trong các chiêu thừa sức hạ đối thủ (gấp 1,5 lần HP nó còn) thì chuộng chiêu không thể trượt hoặc ra nhanh.
+- **Hoopa** còn có vòng để giữ khoảng cách: đối thủ áp sát mà không đang dở chiêu thì rơi qua vòng và hiện ra cách đó 300 px, không mất máu, 10 giây một lần (`sendOff` trong `src/offline/js/hyperspace-hole.js`).
+- **Đo được gì** (mỗi cặp 10 trận một chọi một, cấp 5, cùng hạt giống, trước → sau):
+
+| Cặp | Thắng | Khoảng cách giữa hai con (trung vị, px) | Thời gian sát nhau dưới 70 px |
+|---|---|---|---|
+| Alakazam – Machamp | 5–5 → 7–3 | 92 → 97 | 36% → 29% |
+| Blastoise – Snorlax | 2–8 → 6–4 | 95 → 88 | 34% → 37% |
+| Gengar – Scizor | 0–10 → 2–8 | 78 → 94 | 44% → 36% |
+| Gardevoir – Alakazam | 10–0 → 10–0 | 126 → 151 | 18% → 8% |
+| Charizard – Machamp | 3–7 → 4–6 | 82 → 91 | 44% → 41% |
+| Venusaur – Garchomp | 2–8 → 3–7 | 96 → 76 | 32% → 42% |
+| Hoopa Unbound – Garchomp | 7–3 → 6–4 | 161 → 160 | 8% → 9% |
+| Hoopa – Machamp (không dùng vòng) | 10–0 → 10–0 | 130 → 119 | 22% → 27% |
+
+  Khoảng cách không tăng ở mọi cặp vì con đánh gần cũng khôn lên. Chỉ cho một bên luật mới (56 trận): bên đánh xa thắng 27 khi chỉ nó có, 17 khi chỉ bên đánh gần có. Hoopa có vòng, 42 trận với 14 đối thủ: khoảng cách trung vị 101 → 113 px, sát nhau 29% → 26%.
 
 **Tính cả sân đấu** (25/12/2026): khi cân thế trận và chọn chiêu, máy tính mức sân cộng hay trừ cho từng hệ. Con kia đang ở dưới nước thì nó bớt dùng chiêu Lửa, trên cỏ thì chuộng chiêu Cỏ (`pbFieldTimes`, mức lấy từ `damageFactor` của `field.js`).
 
@@ -218,6 +240,6 @@ Thêm một con: thêm ba đòn vào `PB_BW_STRIKES`. Khung hình trúng đòn l
 
 ## 7. Kiểm tra
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, bước đi, lẩn trốn, phục kích và mất dấu. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/patches/brawlers.test.js`: khi nào giao đấu, chụp và ném, mất máu một lần. `tests/field/field-ambush.test.js`: đường bơi vòng.
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, con đánh xa và con đánh gần, chọn chỗ đứng, kết liễu, bước đi, lẩn trốn, phục kích và mất dấu. `tests/builder/hoopa-rings.test.js`: Hoopa đẩy đối thủ áp sát ra xa. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/patches/brawlers.test.js`: khi nào giao đấu, chụp và ném, mất máu một lần. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

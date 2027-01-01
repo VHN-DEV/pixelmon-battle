@@ -91,6 +91,11 @@ module.exports = [
     replace: 'a.statusLog.push({t:a.tick,side:e.side,s}),a.rk&&pbAbIsAfflicted(a,e,s),!0}',
   },
 
+  // These answered each blow of a move that strikes several times as one: five Attack stages for Lucario from one Hyperspace Fury.
+  { find: 'r==="Justified"&&t.type==="dark"&&', replace: 'r==="Justified"&&t.type==="dark"&&MRt(s,r,e,t)&&' },
+  { find: '["bug","dark","ghost"].includes(t.type)&&yw(', replace: '["bug","dark","ghost"].includes(t.type)&&MRt(s,r,e,t)&&yw(' },
+  { find: 'r==="Weak Armor"&&t.cat==="phys"&&(', replace: 'r==="Weak Armor"&&t.cat==="phys"&&MRt(s,r,e,t)&&(' },
+
   // Intrepid Sword and Dauntless Shield left a flag where the engine keeps notes of moves (MRt): a blow of somebody with Stench on Zacian or
   // Zamazenta broke off with an error.
   { find: 't==="Intrepid Sword"&&!s.rkOnce&&(s.rkOnce=!0,', replace: 't==="Intrepid Sword"&&!s.rkOnce&&(s.rkOnce={},' },

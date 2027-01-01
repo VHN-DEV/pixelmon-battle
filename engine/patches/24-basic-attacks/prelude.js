@@ -153,6 +153,7 @@ function pbBaMelee(b, f, gap, engine) {
     ai.pbRush = rng.chance(f.moves.filter((move) => !engine.ready(f, move)).length / f.moves.length);
   }
   if (next && !(ai.pbRush && b.tick < ai.nextAttack - PB_BA_RUSH_PAUSE)) return false;
+  if (ai.pbWay?.way?.shoots) return false; // (77-ways-of-fighting: one that fights from afar stays there)
   if (gap > PB_BA_RUSH_FROM || f.hp < f.maxHp * PB_BA_RUSH_MIN_HP || (foe.action && foe.actionIsMove)) return false;
   ai.pbRush = false;
   ai.pbStrikeReady = b.tick + rng.int(40, 80);

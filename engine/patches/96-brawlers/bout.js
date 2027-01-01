@@ -52,7 +52,12 @@ const pbIsFreeToBox = (b, f) =>
 /** Whether two that could box have made up their minds to: asked each time one of them thinks. */
 function pbWantsBout(b, two) {
   if (two.every(({ ai }) => b.tick < ai.pbBoutUntil)) return true;
-  if (!two.every((f) => pbBaOf(f) && !pbIsTold(b, f) && b.tick >= (f.ai.pbBoutReady || 0) && pbBoutPick(b, f, Infinity))) return false;
+  if (
+    !two.every(
+      (f) => pbBaOf(f) && !pbIsTold(b, f) && !f.ai.pbWay?.way?.shoots && b.tick >= (f.ai.pbBoutReady || 0) && pbBoutPick(b, f, Infinity),
+    )
+  )
+    return false;
   const wants = b.rng.chance(PB_BOUT.chance);
   for (const { ai } of two) {
     ai.pbBoutReady = b.tick + (wants ? b.rng.int(...PB_BOUT.rests) : PB_BOUT.asks);

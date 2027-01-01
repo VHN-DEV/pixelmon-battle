@@ -51,4 +51,6 @@ module.exports = [
     find: 'this.visuals=[],this.lights=[]',
     replace: 'this.pbDrawRing=pbDrawRing,this.visuals=[],this.lights=[]',
   },
+  // Hyperspace Fury goes through the rings: it makes no contact, as in the games (the engine's list of physical moves that do not).
+  { find: 'sRt=new Set(["Aqua Cutter",', replace: 'sRt=new Set(["Aqua Cutter","Hyperspace Fury",' },
 ];

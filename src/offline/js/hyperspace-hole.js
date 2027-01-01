@@ -2,6 +2,7 @@
 // of Ages". One button; the rings do what the moment needs (ringPlan), as Arceus's Multitype picks its type:
 //  - redirect: an attack flying at Hoopa goes into a ring before it and comes out of another at its user's back, onto its user;
 //  - rescue (Doubles, Tag team): an ally an attack is coming at drops through a ring and comes out of another behind Hoopa;
+//  - send off: a foe that has come close falls through a ring and comes out of another far away: Hoopa fights from afar;
 //  - banish (Hoopa Unbound only, a while after it comes out, then once in a long while): a ring opens behind the foe and pulls it
 //    through, out of the battle for good, as Lugia is sent back to the sea in the movie (it counts as knocked out by Hoopa);
 //  - summon: a legendary picked at random comes through a ring and fights beside Hoopa for a while (SUMMON_STAY_TICKS), up to three
@@ -27,19 +28,21 @@ const POSTS = [[.1, -1.1], [1.2, -.3], [1, .6]];
 export const MOST_SUMMONS = POSTS.length;
 
 /** Ticks the rings rest after each use, counted from its end (a summon's: once the legendary has stepped out). */
-const RING_REST_TICKS = { summon: 360, redirect: 480, rescue: 600, banish: 1500 };
+const RING_REST_TICKS = { summon: 360, redirect: 480, rescue: 600, sendOff: 120, banish: 1500 };
 /** Banishing: not before Hoopa has been out this long, nor again before this long. */
 const BANISH_WAIT_TICKS = 2700;
 const BANISH_REST_TICKS = 5400;
+/** Sending a foe off: one that is so near, px between their edges; how far from Hoopa it comes out; and not again before this long. */
+const SEND_OFF = { near: 100, far: 300, rest: 600 };
 const HOOPA_UNBOUND_DEX = '0720-0001';
 
 /** Each use's word on the button and over Hoopa. */
-export const RING_USES = { summon: 'Triệu hồi', redirect: 'Đổi hướng đòn', rescue: 'Cứu đồng đội', banish: 'Trục xuất' };
+export const RING_USES = { summon: 'Triệu hồi', redirect: 'Đổi hướng đòn', rescue: 'Cứu đồng đội', sendOff: 'Đẩy ra xa', banish: 'Trục xuất' };
 
 /** The mechanic's name and its description for the button and the team editor. */
 export const SUMMONING_RINGS = {
   name: 'Vòng triệu hồi',
-  desc: `Một nút, Hoopa tự dùng vòng vàng (cổng không gian) theo tình huống, như trong phim Hoopa and the Clash of Ages. Đòn tia hoặc cầu đang bay tới Hoopa: vòng nuốt đòn đó và trả ra từ vòng sau lưng kẻ tấn công. Đồng đội sắp trúng đòn (đấu đôi): kéo qua vòng về sau lưng Hoopa. Hoopa Unbound: trục xuất đối thủ qua vòng, đối thủ mất hẳn Pokémon đó (chỉ khi Hoopa đã ở trên sân ${BANISH_WAIT_TICKS / 60} giây, hồi ${BANISH_REST_TICKS / 60} giây). Còn lại: gọi một Pokémon huyền thoại ngẫu nhiên ở lại đánh cùng Hoopa ${SUMMON_STAY_TICKS / 60} giây, tối đa ${MOST_SUMMONS} Pokémon cùng lúc; chiêu của nó đi vào một vòng nhỏ và ra từ vòng sau lưng đối thủ. Nó chỉ còn ${Math.round(SUMMON_POWER * 100)}% sức tấn công. Hồi ${RING_REST_TICKS.summon / 60} giây sau mỗi lần gọi, ${RING_REST_TICKS.redirect / 60}–${RING_REST_TICKS.banish / 60} giây sau các cách khác. Hoopa không tự đi qua vòng được.`,
+  desc: `Một nút, Hoopa tự dùng vòng vàng (cổng không gian) theo tình huống, như trong phim Hoopa and the Clash of Ages. Đòn tia hoặc cầu đang bay tới Hoopa: vòng nuốt đòn đó và trả ra từ vòng sau lưng kẻ tấn công. Đồng đội sắp trúng đòn (đấu đôi): kéo qua vòng về sau lưng Hoopa. Đối thủ áp sát: rơi qua vòng rồi hiện ra ở chỗ xa, không mất máu (${SEND_OFF.rest / 60} giây một lần). Hoopa Unbound: trục xuất đối thủ qua vòng, đối thủ mất hẳn Pokémon đó (chỉ khi Hoopa đã ở trên sân ${BANISH_WAIT_TICKS / 60} giây, hồi ${BANISH_REST_TICKS / 60} giây). Còn lại: gọi một Pokémon huyền thoại ngẫu nhiên ở lại đánh cùng Hoopa ${SUMMON_STAY_TICKS / 60} giây, tối đa ${MOST_SUMMONS} Pokémon cùng lúc; chiêu của nó đi vào một vòng nhỏ và ra từ vòng sau lưng đối thủ. Nó chỉ còn ${Math.round(SUMMON_POWER * 100)}% sức tấn công. Hồi ${RING_REST_TICKS.summon / 60} giây sau mỗi lần gọi, ${RING_REST_TICKS.redirect / 60}–${RING_REST_TICKS.banish / 60} giây sau các cách khác. Hoopa không tự đi qua vòng được.`,
 };
 
 const RING_OPEN_TICKS = 16;
@@ -62,7 +65,7 @@ const moveRingSize = move => Math.min(30, Math.max(10, 8 + (move?.power || 60) *
 /** Ticks of nothing (a fighter held still while the rings work), as an action. */
 const holdFor = ticks => (function* () { for (let i = 0; i < ticks; i++) yield; })();
 function hold(f, ticks, pose = 'Idle') {
-  f.action = holdFor(ticks); f.actionSerial = (f.actionSerial || 0) + 1;
+  f.action = holdFor(ticks); f.actionIsMove = false; f.actionSerial = (f.actionSerial || 0) + 1;
   f.play?.(pose, { loop: true });   // (the engine plays Idle for a pose the sprite lacks)
 }
 
@@ -88,18 +91,19 @@ export function tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn, typeColor })
   if (isOnItsOwn) rg.want = !!rg.plan && b.tick >= rg.readyAt + (rg.plan.use === 'summon' ? 60 * (5 - rg.level) : 0);
   if (!rg.want || !rg.plan || hoopa.hidden || hoopa.action || hoopa.megaing || b.cinematic || b.tick < rg.readyAt) return;
   if (rg.plan.use === 'banish') rg.banishAt = b.tick + BANISH_REST_TICKS;
+  if (rg.plan.use === 'sendOff') rg.sendOffAt = b.tick + SEND_OFF.rest;
   rg.want = false;
   rg.use = startRingUse(b, hoopa, rg, pool[Math.floor(Math.random() * pool.length)], typeColor);
 }
 
 /** A Hoopa's rings before the battle. @param {number} level a bot's (1-5) */
-export const newRings = level => ({ level, readyAt: 0, rest: 1, want: false, use: null, allies: [], plan: null, outSince: null, banishAt: 0 });
+export const newRings = level => ({ level, readyAt: 0, rest: 1, want: false, use: null, allies: [], plan: null, outSince: null, banishAt: 0, sendOffAt: 0 });
 
 /**
  * What Hoopa's rings would do now (the button shows it; a bot's press does it), or null.
  * @param {object} b the engine's battle
  * @param {object} hoopa Hoopa's fighter
- * @param {object} rg its rings' state (outSince: the tick it came out; banishAt: when it may banish again)
+ * @param {object} rg its rings' state (outSince: the tick it came out; banishAt, sendOffAt: when it may banish or send a foe off again)
  * @param {object} foe the foe it faces, or null
  * @param {boolean} canSummon whether there is a legendary to call
  * @returns {{ use: string, foe?: object, threat?: object, ally?: object } | null}
@@ -114,6 +118,9 @@ function ringPlan(b, hoopa, rg, foe, canSummon) {
   if (!foe) return null;
   const banishable = hoopa.spec?.dex === HOOPA_UNBOUND_DEX && rg.outSince != null && b.tick - rg.outSince >= BANISH_WAIT_TICKS && b.tick >= (rg.banishAt ?? 0);
   if (banishable) return { use: 'banish', foe };
+  // (not out of the middle of a move of its own; and a legendary beside Hoopa goes first)
+  const isNear = canStrike(foe) && !(foe.action && foe.actionIsMove) && Math.hypot(foe.x - hoopa.x, foe.y - hoopa.y) - foe.radius - hoopa.radius < SEND_OFF.near;
+  if (isNear && b.tick >= rg.sendOffAt && (rg.allies.length || !canSummon)) return { use: 'sendOff', foe };
   return canSummon ? { use: 'summon', foe } : null;
 }
 
@@ -127,7 +134,7 @@ function startRingUse(b, hoopa, rg, spec, typeColor) {
   b.sfx?.('og11ma_glint', .6, hoopa.x, .6);
   if (plan.use === 'summon') return startSummon(b, hoopa, rg, spec, typeColor);
   const use = { kind: plan.use, label: RING_USES[plan.use], done: false };
-  const life = plan.use === 'redirect' ? redirect(b, hoopa, plan.threat, typeColor) : plan.use === 'rescue' ? rescue(b, hoopa, plan.ally) : banish(b, hoopa, plan.foe);
+  const life = { redirect: () => redirect(b, hoopa, plan.threat, typeColor), rescue: () => rescue(b, hoopa, plan.ally), sendOff: () => sendOff(b, hoopa, plan.foe), banish: () => banish(b, hoopa, plan.foe) }[plan.use]();
   b.visual({ layer: 'top', update: () => { if (b.done || b.over || life.next().done) { life.return(); use.done = true; } return use.done; }, draw: () => {} });
   return use;
 }
@@ -346,7 +353,7 @@ function creditHoopa(b, ally, hoopa) {
   }
 }
 
-// ---------- redirect, rescue, banish ----------
+// ---------- redirect, rescue, send off, banish ----------
 
 // An attack flying at Hoopa goes into a ring before it and comes out of another at its user's back, onto its user (the damage of its
 // move, from Hoopa); one that lands first, or a move cut short, is not caught
@@ -382,27 +389,46 @@ function* redirect(b, hoopa, threat, typeColor) {
   }
 }
 
-// An ally an attack is coming at drops through a ring at its feet (nothing can hit it meanwhile) and comes out of another behind Hoopa
+// An ally an attack is coming at goes through rings to Hoopa's back
 function* rescue(b, hoopa, ally) {
-  b.abort(ally); hold(ally, 50); hold(hoopa, 50, 'Charge');
-  const size = ringSize(ally), under = addRing(b, ally.x, ally.y - 1, size, null, angleTo(ally, hoopa));
+  hold(hoopa, 50, 'Charge');
+  yield* throughRings(b, hoopa, ally, () => {
+    const foe = b.fighters.find(x => x && x.side !== hoopa.side && canStrike(x)), away = foe ? angleTo(foe, hoopa) : 0;
+    return { ...inBounds(b, hoopa.x + Math.cos(away) * 70, hoopa.y + Math.sin(away) * 30), away };
+  });
+}
+
+// A foe that has come close goes through rings to where it is farthest from Hoopa
+function* sendOff(b, hoopa, foe) {
+  hold(hoopa, 24, 'Charge');
+  yield* throughRings(b, hoopa, foe, () => {
+    // (on its own side of Hoopa if there is room)
+    const spots = Array.from({ length: 16 }, (_, i) => angleTo(hoopa, foe) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8).map(away => ({ ...inBounds(b, hoopa.x + Math.cos(away) * SEND_OFF.far, hoopa.y + Math.sin(away) * SEND_OFF.far), away }));
+    const gapOf = spot => Math.hypot(spot.x - hoopa.x, spot.y - hoopa.y);
+    return spots.reduce((best, spot) => gapOf(spot) > gapOf(best) + 1 ? spot : best);
+  });
+}
+
+// A fighter drops through a ring at its feet (nothing can hit it meanwhile) and comes out of another at `placeOf()`, facing `away`
+function* throughRings(b, hoopa, f, placeOf) {
+  b.abort(f); hold(f, 50);
+  const size = ringSize(f), under = addRing(b, f.x, f.y - 1, size, null, angleTo(f, hoopa));
   let out = null;
   try {
     for (let i = 1; i <= 8; i++) { under.open = i / 8; yield; }
-    ally.underground = true;
-    for (let i = 1; i <= 10; i++) { ally.alpha = 1 - i / 10; ally.sx = ally.sy = 1 - .5 * i / 10; yield; }
+    f.underground = true;
+    for (let i = 1; i <= 10; i++) { f.alpha = 1 - i / 10; f.sx = f.sy = 1 - .5 * i / 10; yield; }
     for (let i = 1; i <= 6; i++) { under.open = 1 - i / 6; yield; }
-    const foe = b.fighters.find(x => x && x.side !== hoopa.side && canStrike(x)), away = foe ? angleTo(foe, hoopa) : 0;
-    const at = inBounds(b, hoopa.x + Math.cos(away) * 70, hoopa.y + Math.sin(away) * 30);
-    Object.assign(ally, at);
-    out = addRing(b, at.x, at.y - 1, size, null, away);
+    const { x, y, away } = placeOf();
+    Object.assign(f, { x, y });
+    out = addRing(b, x, y - 1, size, null, away);
     for (let i = 1; i <= 8; i++) { out.open = i / 8; yield; }
-    ally.underground = false;
-    for (let i = 1; i <= 10; i++) { ally.alpha = i / 10; ally.sx = ally.sy = .5 + .5 * i / 10; yield; }
+    f.underground = false;
+    for (let i = 1; i <= 10; i++) { f.alpha = i / 10; f.sx = f.sy = .5 + .5 * i / 10; yield; }
     for (let i = 1; i <= 8; i++) { out.open = 1 - i / 8; yield; }
   } finally {
     under.gone = true; if (out) out.gone = true;
-    ally.underground = false; ally.alpha = 1; ally.sx = ally.sy = 1;
+    f.underground = false; f.alpha = 1; f.sx = f.sy = 1;
   }
 }
 

@@ -1,6 +1,6 @@
 // Hoopa's summoning rings (src/offline/js/hyperspace-hole.js) in an engine's battle, in headless Chrome: the legendaries it calls stay
-// and fight beside it, three at once at most, no two the same, and go back in their turn, or all once Hoopa is down. And its button on the
-// page: a press calls one, then it counts down until the next.
+// and fight beside it, three at once at most, no two the same, and go back in their turn, or all once Hoopa is down. A foe that has come close is
+// sent off. And its button on the page: a press calls one, then it counts down until the next.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -55,6 +55,49 @@ test('up to three legendaries stay and fight beside Hoopa', { timeout: 180_000 }
     assert.ok(seen.farthest < 110, `they follow Hoopa: ${seen.farthest} px from it`);
     assert.ok(seen.dealt > 0, 'their blows count as its own');
     assert.strictEqual(seen.left, 0, 'all are gone once it is down');
+    assert.deepStrictEqual(page.pageErrors, []);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
+
+// Runs inside the page: a foe comes to Hoopa's side whenever it is free, `many` legendaries beside Hoopa already; what its rings do
+async function comesCloseInPage(called, many) {
+  const { newRings, tickRings } = await import('/offline/js/hyperspace-hole.js'),
+    { INFO } = await import('/shared/roster.js');
+  const { b, user: hoopa, foe } = window.duel('hoopa', ['psychic']);
+  const summons = called.map((key) => b.speciesTable[window.engine.rankedKey(key, INFO[key].defaults, ['ownmoves'])]),
+    rg = newRings(5),
+    hp = (foe.hp = foe.maxHp = 1e6),
+    uses = [];
+  rg.allies = Array.from({ length: many }, () => ({ ally: {}, isGone: false }));
+  for (let i = 0; i < 1500; i++) {
+    if (!rg.use) Object.assign(foe, { x: hoopa.x + 30, y: hoopa.y });
+    const before = rg.use;
+    tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn: true, typeColor: () => '#ffffff' });
+    if (before && !rg.use) uses.push({ kind: before.kind, at: b.tick, gap: Math.hypot(foe.x - hoopa.x, foe.y - hoopa.y) });
+    b.step();
+  }
+  return { uses, lost: hp - foe.hp };
+}
+
+test('a foe that comes close to Hoopa is sent off through its rings, unhurt, now and then', { timeout: 180_000 }, async () => {
+  const server = await startTestServer(),
+    chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    await page.evaluate(`(${setUpDuels})(${JSON.stringify(['hoopa', ...CALLED])}, ["slowbro"])`);
+    const comesClose = (many) => page.evaluate(`(${comesCloseInPage})(${JSON.stringify(CALLED)}, ${many})`);
+    const { uses, lost } = await comesClose(3);
+    assert.ok(
+      uses.length >= 2 && uses.every(({ kind, gap }) => kind === 'sendOff' && gap > 200),
+      `far away each time: ${JSON.stringify(uses)}`,
+    );
+    assert.ok(uses[1].at - uses[0].at >= 590, 'ten seconds between two');
+    assert.strictEqual(lost, 0);
+    assert.strictEqual((await comesClose(0)).uses[0].kind, 'summon', 'a first legendary beside Hoopa goes before it');
     assert.deepStrictEqual(page.pageErrors, []);
   } finally {
     await chrome.close();

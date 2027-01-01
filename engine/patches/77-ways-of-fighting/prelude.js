@@ -4,11 +4,16 @@
 // so (pbSizesUp): how far its ready moves reach and how far those of its foe, how fast each is, and who would fell whom first with what is
 // left of their HP, in which their power and their defence count. From that it takes a way (pbWayToFight):
 // - kite: it reaches further, so it stays where only it can strike, and backs off as the foe comes;
-// - close: the foe reaches further, so it runs in, zigzag under fire, to where that one cannot strike well;
+// - close: the foe reaches further, or fights from afar, so it runs in, to where that one will be, zigzag under fire and fastest while that
+//   one is busy shooting, and stays at it;
 // - dart: it is fast and would not win blow for blow, so it rushes in to strike and is out of reach again;
 // - press: it is winning, by its power or its thick skin, so it walks the foe down and gives no ground;
 // - duel: an even match, circling at its best distance;
 // - away: its strong moves are on their wait, so it runs and keeps out of reach until one is back.
+// What it can do at all tells what it is (pbFightsFromAfar): one that does most of its harm from afar never walks a foe down, also when it is
+// winning; it dashes off as soon as that one is near, and does not box with it (patches 24, 96).
+// Wherever it goes it looks for the better place round its foe (pbGoesRound): with room behind it, not in a corner; where it is fast and that
+// one slow; where its own attacks do more, and that one's less: water, grass, puddles.
 // One about to shoot (pbIsShot, 38-size-logic) with its foe close by gets some room first, by its steps or a dash (pbGainsRoom): so those who
 // fight from afar are seen to.
 // One whose turn has come while its foe is about to strike too often lets that one begin (pbLetsFoeBegin): while it is busy with a move of its
@@ -30,6 +35,8 @@ const PB_WAYS = {
   seesForPlayer: 0.8,
   /** One reaches further than the other from this difference on, battle units. */
   outreaches: 22,
+  /** One fights from afar if so much of all it can do to this foe it does without going there, with moves that reach so far, battle units. */
+  shooter: { share: 0.6, from: 140 },
   /** It keeps away from a foe that is at most so many times as fast; it darts if it is itself this much faster: when it would lose blow for
    *  blow, and in an even match. */
   escapes: 1.3,
@@ -44,12 +51,20 @@ const PB_WAYS = {
   saves: 90,
   /** So far beyond the foe's reach it is safe, battle units. */
   margin: 18,
-  /** How many times as fast as it walks: on its way in, back out of reach, and else. */
-  runs: { in: 1.3, out: 1.2, walks: 1 },
-  /** It breaks away with a dash from a foe nearer than this part of that one's reach, with this chance a tick. */
-  breaks: { near: 0.6, chance: 0.12 },
+  /** How many times as fast as it walks: on its way in, the same while its foe is busy shooting, back out of reach, the same for one that
+   *  fights from afar, and else. */
+  runs: { in: 1.3, rush: 1.6, out: 1.2, off: 1.4, walks: 1 },
+  /** It breaks away with a dash from a foe nearer than this part of that one's reach, with this chance a tick, so many ticks long. One that
+   *  fights from afar does so from this part of its own reach, sooner and further, and also before it strikes. */
+  breaks: { near: 0.6, chance: 0.12, lasts: 11, afar: { near: 0.5, chance: 0.5, lasts: 15 } },
+  /** One that closes in runs to where its foe will be, so many ticks ahead at most. */
+  leads: 40,
   /** One about to shoot gets away first from a foe nearer than this part of its range, for so many ticks at most. */
   room: { near: 0.7, lasts: 55 },
+  /** It looks round its foe for a better place, at the distance it wants, this often, ticks: so many places to each side, so far apart,
+   *  radians, and what the way to the next one costs. What a place is worth: px to the edges, up to `room` each way; how much faster it gets on
+   *  there than its foe; how much more its attacks do from there, and less those of its foe on it. */
+  places: { every: 20, sides: 6, apart: Math.PI / 8, costs: 12, room: 110, pace: 80, harm: 240 },
   /** How far ahead it looks for room when it chooses to which side to go, battle units, how much better the other side has to be, and how
    *  near an edge it goes. */
   looks: 70,
@@ -60,6 +75,8 @@ const PB_WAYS = {
   dives: { depth: 20, away: 160, near: 70, lasts: 40 },
   /** How many times as much one in danger likes a move of PB_HIDES. */
   hides: 1.7,
+  /** Of the moves that take so much more than the HP its foe has left, it likes one that cannot miss, or a quick one, so many times as much. */
+  finishes: { takes: 1.5, sure: 1.6, quick: 1.3 },
 };
 /** The ways of those that keep their distance. */
 const PB_KEEPS_AWAY = new Set(['kite', 'dart', 'away']);
@@ -108,23 +125,50 @@ function pbMightOf(f, foe) {
   return { reach: sum ? reach / sum : 60, best, isSpent: best < spent * PB_WAYS.weak, waits }; // (with nothing ready only its body is in the way)
 }
 
+/** Whether a move strikes from afar, without its user going there (jw1: the engine's, for those that touch). */
+const pbIsFromAfar = (move) => move?.power > 0 && !jw1(move) && move.range[1] >= PB_WAYS.shooter.from;
+
+/** Whether a Pokémon fights from afar, by all its attacks that hurt this foe, ready or not. */
+function pbFightsFromAfar(f, foe) {
+  let [all, afar] = [0, 0];
+  for (const move of f.pbMoves || f.moves) {
+    if (!(move.power > 0) || TI1(move, foe, f)) continue;
+    const takes = pbTakes(f, foe, move);
+    all += takes;
+    if (pbIsFromAfar(move)) afar += takes;
+  }
+  return afar > all * PB_WAYS.shooter.share;
+}
+
 const pbWalks = (f) =>
   (f.airborne ? f.style.airSpeed : f.style.speed) * globalThis.rkWalkK(f, f.airborne ? f.style.airSpeed : f.style.speed);
 
-/** The way that fits a Pokémon against this foe now: { name, reach: the foe's, own: its own, isInDanger: it would fall first }. */
+/** The way that fits a Pokémon against this foe now: { name, reach: the foe's, own: its own, isInDanger: it would fall first, shoots: it
+ *  fights from afar, isShotAt: its foe does, escapes: that one is not too fast for it to get away }. */
 function pbWayToFight(b, f, foe) {
   const { outreaches, escapes, darts, wins, loses, waits, saves } = PB_WAYS,
     mine = pbMightOf(f, foe),
     its = pbMightOf(foe, f),
     pace = pbWalks(f) / (pbWalks(foe) || 1),
     race = mine.best / (its.best || 0.001), // (above 1 the foe falls first)
-    way = (name) => ({ name, reach: its.reach, own: mine.best ? mine.reach : 90, isInDanger: race < loses });
+    [shoots, isShotAt] = [pbFightsFromAfar(f, foe), pbFightsFromAfar(foe, f)],
+    getsAway = pace * escapes > 1,
+    way = (name) => ({
+      name,
+      reach: its.reach,
+      own: mine.best ? mine.reach : 90,
+      isInDanger: race < loses,
+      shoots,
+      isShotAt,
+      escapes: getsAway,
+    });
+  if (!shoots && isShotAt) return way('close'); // (out of its reach it would only be shot at, whatever is ready)
   if (!mine.best || (mine.isSpent && race < wins && mine.waits <= saves)) return way(mine.waits > waits ? 'away' : 'duel');
   if (pbRunsToGather(b, foe)) return way('press'); // (83-gather-power: it is not to have the time for it)
-  if (mine.reach > its.reach + outreaches && pace * escapes > 1 && race < 3) return way('kite');
+  if (mine.reach > its.reach + outreaches && getsAway && (shoots || race < 3)) return way('kite');
   if (pace > (race < loses ? darts.losing : darts.even) && race < wins) return way('dart');
-  if (mine.reach < its.reach - outreaches) return way('close');
-  return way(race > wins ? 'press' : 'duel');
+  if (mine.reach < its.reach - outreaches && !shoots) return way('close');
+  return way(race > wins && !shoots ? 'press' : 'duel');
 }
 
 /** The way it goes now: it sizes the duel up again after a while, or as soon as its strong moves run out or come back. Null: the engine's
@@ -163,6 +207,53 @@ function pbRoomierSide(b, f, foe) {
   ai.pbSide ||= room(1) >= room(-1) ? 1 : -1;
   if (room(-ai.pbSide) > room(ai.pbSide) + turns) ai.pbSide = -ai.pbSide;
   return ai.pbSide;
+}
+
+/** What the attacks of one do to the other, each with its part of the whole. */
+function pbShares(f, foe) {
+  const each = (f.pbMoves || f.moves).filter((move) => move.power > 0 && !TI1(move, foe, f)).map((move) => [move, pbTakes(f, foe, move)]),
+    all = each.reduce((sum, [, takes]) => sum + takes, 0) || 1;
+  return each.map(([move, takes]) => [move, takes / all]);
+}
+
+/** What a place is worth to a Pokémon that fights its foe from there (PB_WAYS.places). mine, its: their pbShares. */
+function pbWorthOf(b, f, foe, mine, its, x, y) {
+  const { room, pace, harm } = PB_WAYS.places,
+    there = { b, x, y, z: f.z, types: f.types },
+    isWet = !(f.z > 2) && pbPuddleAt(b, x, y),
+    more = (shares, times) => shares.reduce((sum, [move, share]) => sum + share * (times(move) - 1), 0),
+    isHome = b.pbPaceAt ? b.pbPaceAt(f, x, y) - b.pbPaceAt(foe, x, y) : 0;
+  return (
+    Math.min(room, x, b.W - x) +
+    Math.min(room, y, b.H - y) +
+    isHome * pace +
+    more(mine, (move) => pbFieldTimes(there, foe, move)) * harm -
+    more(its, (move) => pbFieldTimes(foe, there, move) * (isWet && pbIsElectric(move) ? PB_SHOCK.wet : 1)) * harm
+  );
+}
+
+/** How far round its foe it has to go to stand better, radians, 0 where it stands well: for more room, and on ground that helps it. */
+function pbGoesRound(b, f, foe, far) {
+  const { every, sides, apart, costs } = PB_WAYS.places,
+    { edge } = PB_WAYS,
+    { ai } = f,
+    line = Math.atan2(f.y - foe.y, f.x - foe.x);
+  if (ai.pbPlace?.foe !== foe || b.tick >= ai.pbPlace.until) {
+    const [mine, its] = [pbShares(f, foe), pbShares(foe, f)];
+    let best = { worth: -Infinity };
+    for (let n = -sides; n <= sides; n++) {
+      const ang = line + n * apart,
+        [x, y] = [foe.x + Math.cos(ang) * far, foe.y + Math.sin(ang) * far],
+        [inX, inY] = [Math.max(edge, Math.min(b.W - edge, x)), Math.max(edge, Math.min(b.H - edge, y))], // (no place beyond the edge)
+        // (on the way it goes already, rather than to and fro)
+        cost = Math.abs(n) * costs * (n && Math.sign(n) === Math.sign(ai.pbPlace?.turn) ? 0.5 : 1),
+        worth = pbWorthOf(b, f, foe, mine, its, inX, inY) - Math.hypot(x - inX, y - inY) - cost;
+      if (worth > best.worth && !(b.pbPaceAt?.(f, inX, inY) === 0) && pbInRing(b, inX, inY) > 0) best = { worth, ang, turn: n };
+    }
+    ai.pbPlace = { foe, ang: best.ang ?? line, turn: best.turn, until: b.tick + every };
+  }
+  const turn = ai.pbPlace.ang - line;
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
 }
 
 /** How far a spot is inside the closing ring of a Battle Royale, below 0 outside it. */
@@ -227,8 +318,9 @@ function pbStepsOf(b, f, foe, plan, gap) {
     sprint = pbSprint(b, f, foe, gap, PB_KEEPS_AWAY.has(way?.name)); // (80-lively-pace)
   if (sprint) return sprint;
   if (!way) return null;
+  if (ai.tactic === 'hold') ai.tactic = 'approach'; // (the engine's step by lot would slow it down)
   const { dives } = PB_WAYS,
-    { name, reach, own } = way,
+    { name, reach, own, shoots } = way,
     [least, most] = plan?.range || [30, own],
     isDue = plan && b.tick >= f.ai.nextAttack - 12,
     safe = reach + margin,
@@ -247,24 +339,33 @@ function pbStepsOf(b, f, foe, plan, gap) {
   f.pbHides = !!deep; // (field.js: it dives there)
   if (hides && f.flying) f.flyT = Math.max(f.flyT, 30); // (else it comes down to rest its wings now and then: 31-flight)
   if (deep) return { x: (deep.x - f.x) / (deep.far || 1), y: (deep.y - f.y) / (deep.far || 1), k: runs.out };
-  const line = Math.atan2(foe.y - f.y, foe.x - f.x),
-    off = (gap - wants) / 25,
+  const off = (gap - wants) / 25,
     isIn = off > 0,
+    ahead = isIn && name === 'close' ? Math.min(PB_WAYS.leads, gap / (pbWalks(f) * runs.in || 1)) : 0,
+    line = Math.atan2(foe.y + (foe.mvy || 0) * ahead - f.y, foe.x + (foe.mvx || 0) * ahead - f.x),
     radial = Math.max(-1, Math.min(1, off)),
-    isUnderFire = foe.action && foe.actionIsMove && pbTargetOf(foe) === f && !foe.melee,
-    // on its way in under fire it runs zigzag, else it circles to the side with more room
-    side = isIn && isUnderFire ? Math.sign(Math.sin(b.tick * 0.16)) || 1 : -pbRoomierSide(b, f, foe),
-    across = isIn && isUnderFire ? 0.8 : circles * (1 - 0.6 * Math.abs(radial)),
+    isShooting = foe.action && foe.actionIsMove && !foe.melee,
+    isUnderFire = isShooting && pbTargetOf(foe) === f,
+    zigzags = isIn && isUnderFire,
+    round = zigzags || name === 'close' ? 0 : pbGoesRound(b, f, foe, wants),
+    isBetter = Math.abs(round) > PB_WAYS.places.apart / 2,
+    // on its way in under fire it runs zigzag, else it goes round to a better place, or circles to the side with more room
+    side = zigzags ? Math.sign(Math.sin(b.tick * 0.16)) || 1 : isBetter ? -Math.sign(round) : -pbRoomierSide(b, f, foe),
+    across = zigzags ? 0.8 : Math.max(isBetter ? Math.min(1, Math.abs(round)) : 0, circles * (1 - 0.6 * Math.abs(radial))),
     k =
       Math.abs(off) < 0.6
         ? runs.walks
         : isIn
-          ? isDue || name === 'close' || name === 'press'
-            ? runs.in
-            : runs.walks
+          ? name === 'close' && isShooting
+            ? runs.rush
+            : isDue || name === 'close' || name === 'press'
+              ? runs.in
+              : runs.walks
           : name === 'press'
             ? runs.walks * 0.7
-            : runs.out;
+            : shoots
+              ? runs.off
+              : runs.out;
   const x = Math.cos(line) * radial + Math.cos(line + Math.PI / 2) * side * across,
     y = Math.sin(line) * radial + Math.sin(line + Math.PI / 2) * side * across,
     ang = pbOpenWay(b, f, Math.atan2(y, x), -side),
@@ -308,7 +409,10 @@ function pbGainsRoom(b, f, foe) {
   const { ai } = f,
     { near, lasts } = PB_WAYS.room,
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null;
-  if (!way || way.name === 'close' || way.name === 'press' || ai.mode !== 'normal' || !pbIsShot(ai.plan) || pbIsTold(b, f)) return false;
+  if (!way || way.name === 'close' || way.name === 'press' || ai.mode !== 'normal' || !(way.shoots ? pbIsFromAfar : pbIsShot)(ai.plan))
+    return false;
+  if (pbIsTold(b, f)) return false;
+  if (!way.escapes && !pbIsInLava(f)) return false; // (that one would be at it again at once: it shoots)
   if (pbGap(f, foe) >= ai.plan.range[1] * near && !pbIsInLava(f)) return false; // (Groudon's lava, 92-legends-aura: out of it first)
   if (ai.pbRoom?.turn !== ai.nextAttack) ai.pbRoom = { turn: ai.nextAttack, until: b.tick + lasts };
   return b.tick < ai.pbRoom.until;
@@ -321,7 +425,9 @@ function pbGainsRoom(b, f, foe) {
 function pbLetsFoeBegin(b, f, foe) {
   const { ai } = f,
     { chance, forPlayer, lasts, nears } = PB_WAYS.lets,
-    seat = b.rk && xGa(b, f);
+    seat = b.rk && xGa(b, f),
+    way = ai.pbWay?.foe === foe ? ai.pbWay.way : null;
+  if (way?.shoots && !way.isShotAt) return false; // (that one would only come nearer)
   if (!seat || ai.mode !== 'normal' || b.tick < ai.nextAttack || pbIsTold(b, f)) return false;
   const turn = f.lastUsed[f.lastMove?.name];
   if (!ai.pbLets || ai.pbLets.turn !== turn)
@@ -343,25 +449,40 @@ function pbBreaksAway(b, f, foe) {
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null,
     seat = way && xGa(b, f),
     gainsRoom = way && ai.pbRoom?.turn === ai.nextAttack && b.tick < ai.pbRoom.until;
-  if (!(PB_KEEPS_AWAY.has(way?.name) || gainsRoom) || (seat?.wantMove && !seat.bot) || b.tick < ai.dashReady || pbIsLost(b, f, foe))
+  if (
+    !(PB_KEEPS_AWAY.has(way?.name) || way?.shoots || gainsRoom) ||
+    (seat?.wantMove && !seat.bot) ||
+    b.tick < ai.dashReady ||
+    pbIsLost(b, f, foe)
+  )
     return null;
-  const { near, chance } = PB_WAYS.breaks,
-    isDue = ai.plan && b.tick >= ai.nextAttack && !gainsRoom;
-  if (isDue || pbGap(f, foe) > way.reach * near || !b.rng.chance(chance)) return null;
+  const { near, chance, lasts, afar } = PB_WAYS.breaks,
+    isDue = ai.plan && b.tick >= ai.nextAttack && !gainsRoom && !way.shoots,
+    from = Math.max(way.reach * near, way.shoots ? way.own * afar.near : 0);
+  if (isDue || pbGap(f, foe) > from || !b.rng.chance(way.shoots ? afar.chance : chance)) return null;
   ai.dashReady = b.tick + b.rng.int(70, 140); // (the engine's wait for its dashes in and out)
-  const side = pbRoomierSide(b, f, foe);
-  return { name: 'dash-out', ang: pbOpenWay(b, f, Math.atan2(f.y - foe.y, f.x - foe.x) + (side * Math.PI) / 5, side), len: 11 };
+  const round = pbGoesRound(b, f, foe, way.shoots ? way.own * 0.8 : way.reach + PB_WAYS.margin),
+    side = Math.abs(round) > PB_WAYS.places.apart / 2 ? Math.sign(round) : pbRoomierSide(b, f, foe),
+    turn = side * Math.max(Math.PI / 5, Math.min(Math.PI / 2, Math.abs(round)));
+  return {
+    name: 'dash-out',
+    ang: pbOpenWay(b, f, Math.atan2(f.y - foe.y, f.x - foe.x) + turn, side),
+    len: way.shoots ? afar.lasts : lasts,
+  };
 }
 
 /** How many times as much it likes a move for its way of fighting and for the battle field (the engine's zI1). */
 function pbWayTempts(user, target, move) {
-  const { name, cat, range, windup } = move,
+  const { name, cat, range, windup, sureHit } = move,
     way = user.ai.pbWay?.foe === target && user.ai.pbWay.way;
   if (cat === 'status' || cat === 'stat') return 1;
-  const times = pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move); // (electricity in water: pbWetTempts)
+  const { takes, sure, quick } = PB_WAYS.finishes,
+    isQuick = (windup ?? 40) <= 30,
+    ends = pbTakes(user, target, move) < takes ? 1 : sureHit ? sure : isQuick ? quick : 1,
+    times = ends * (pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move)); // (electricity in water: pbWetTempts)
   if (!way) return times;
   if (way.isInDanger && PB_HIDES.has(name)) return PB_WAYS.hides * times;
   if (way.name === 'kite') return (range[1] >= way.reach ? 1.25 : 0.7) * times;
-  if (way.name === 'dart') return ((windup ?? 40) <= 30 ? 1.2 : 1) * times;
+  if (way.name === 'dart') return (isQuick ? 1.2 : 1) * times;
   return times;
 }

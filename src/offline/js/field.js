@@ -343,14 +343,19 @@ class BattleField {
     state.floundering = false;
     state.shore = null;
     if (f.action) return;
+    if (this.pool && kind === GROUND.WATER && traits.dives && !traits.runs) return this.pool.swimmers.swim(f, !!state.dive, traits.finned);
+    const change = this.paceChange(traits, kind);
+    if (change) { f.x += (f.mvx || 0) * change; f.y += (f.mvy || 0) * change; }
+  }
+
+  /** How much faster or slower a Pokémon goes on a ground, of its speed. */
+  paceChange(traits, kind) {
     const inWater = kind === GROUND.WATER;
-    if (this.pool && inWater && traits.dives && !traits.runs) return this.pool.swimmers.swim(f, !!state.dive, traits.finned);
-    const change = inWater && traits.runs ? RULES.runSpeedBonus
+    return inWater && traits.runs ? RULES.runSpeedBonus
       : inWater && traits.dives ? RULES.swimSpeedBonus
       : inWater && traits.swims ? -RULES.paddleSlowdown
       : inWater ? -RULES.wadeSlowdown
       : kind === GROUND.ICE && traits.skates ? RULES.swimSpeedBonus : 0;
-    if (change) { f.x += (f.mvx || 0) * change; f.y += (f.mvy || 0) * change; }
   }
 
   /** A flier that came down on water or lava (knocked out of the air) takes to the air again. */
@@ -764,6 +769,10 @@ class BattleField {
     b.pbHuntsBelow = f => this.huntsBelow(f);
     b.pbFindsDivers = findsDivers;
     b.pbFieldTimes = (f, foe, move) => this.damageFactor(f, foe, move);   // (the computer knows it: patch 77)
+    b.pbPaceAt = (f, x, y) => {   // (and how fast one gets on there, of its speed; 0: it cannot stand there)
+      const traits = traitsOf(f), kind = this.grid.gone ? GROUND.LAND : this.grid.at(x, y);
+      return traits.flies ? 1 : this.mayStand(f, traits, kind, x, y) ? 1 + this.paceChange(traits, kind) : 0;
+    };
     // One that comes at its foe from below (patch 77, ambush.js): its way there, staying below, the water over it, and out.
     b.pbWayRound = (f, foe, move, wants) => this.wayRound(f, foe, move, wants);
     b.pbStaysUnder = (f, ticks) => { const { dive } = this.stateOf(f); if (dive) Object.assign(dive, { owner: null, until: Math.max(dive.until, b.tick + ticks) }); };
