@@ -23,7 +23,9 @@ const patch = new Function(
   ${read('92-legends-aura/mythical.js')}
   ${read('92-legends-aura/unova.js')}
   ${read('92-legends-aura/rainbow.js')}
-  return { SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/sinnoh.js')}
+  ${read('92-legends-aura/eon.js')}
+  return { magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -36,6 +38,7 @@ function frameWith([x0, y0, wide, high], [r, g, b], w = 40, h = 60) {
 /** Arceus and its types: 0493-0001 to 0493-0018. */
 const ARCEUS = ['0493', ...Array.from({ length: 18 }, (_, i) => `0493-${String(i + 1).padStart(4, '0')}`)];
 
+const EONS = ['0380', '0380-0001', '0381', '0381-0001'];
 /** 50%, 10%, Complete, Mega, and the skins of the last two. */
 const ZYGARDE = ['0718', '0718-0001', '0718-0002', '0718-0005', '0718-0006', '0718-0007'];
 
@@ -71,9 +74,18 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       ...[['0494', [...skin('0494'), 'public/baked2/shiny/0494'], 0.15, 0.3], ['0721', baked('0721'), 0.025, 0.06]], // prettier-ignore
       ...[['1024', [...skin('1024'), 'public/baked2/shiny/1024'], 0.1, 0.3], ['1024-0001', skin('1024-0001'), 0.35, 0.45]], // prettier-ignore
       ['1024-0002', [...skin('1024-0002'), 'public/baked2/shiny/1024-0002'], 0.08, 0.3],
+      ...[['0485', 0.02, 0.05], ['0485-0001', 0.3, 0.4], ['0488', 0.07, 0.3], ['0491', 0.05, 0.6]].map(([dex, ...share]) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], ...share]), // prettier-ignore
+      ['0485-0002', skin('0485-0002'), 0.02, 0.05],
+      ...['0491-0002', '0491-0003', '0491-0004'].map((dex) => [dex, skin(dex), 0.06, 0.65]),
+      // (Latias and Latios: where light breaks in their down, all of them but the outlines)
+      ...EONS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.45, 0.75]),
     ];
   for (const [dex, folders, least, most, which = /./] of sheets) {
-    const colours = new Set([...patch.LOOKS[dex].from].map((colour) => colour.split(',').reduce((all, part) => all * 256 + +part, 0)));
+    const colours = new Set(
+      [...(patch.LOOKS[dex].from || patch.LOOKS[dex].gleams)].map((colour) =>
+        colour.split(',').reduce((all, part) => all * 256 + +part, 0),
+      ),
+    );
     for (const folder of folders) {
       const files = fs
         .readdirSync(path.join(root, folder))
@@ -687,6 +699,35 @@ test('the blade of a Sword of Justice grows out of its brow in a move only, forw
   assert.ok(right[0] > 10 && left[0] < -10 && bent[0] < right[0] - 5);
 });
 
+test('the ground melts under Heatran, a pool of magma in a move; none of it in the air or on water', () => {
+  const cells = (k, more) => groundOf(patch.magma, k, more, 3),
+    wide = (list) => list.reduce((sum, [, , w]) => sum + w, 0),
+    hot = (list) => wide(list.filter(([, , , shade]) => shade === 'gold' || shade === 'white')) / wide(list);
+  assert.ok(wide(cells(0.5)) > 100 && wide(cells(1)) > 1.5 * wide(cells(0.5)) && hot(cells(1)) > 1.5 * hot(cells(0.5)));
+  assert.strictEqual(wide(cells(1, { z: 40 })) + wide(cells(1, { b: { floor: null } })), 0);
+});
+
+test('the moon behind Cresselia is a crescent also in a move, open to the upper right', () => {
+  for (const k of [0.5, 1]) {
+    const px = groundOf(patch.crescent, k, {}, patch.MOON),
+      reach = (way) => Math.max(...px.map(([x, y, w]) => Math.max(way(x, y), way(x + w - 1, y))));
+    assert.ok(
+      px.every(([x, y, w]) => x > 0 || x + w < 0 || Math.abs(y) > 5),
+      'nothing where it floats',
+    );
+    assert.ok(reach((x, y) => -x + y) > 1.2 * reach((x, y) => x - y));
+  }
+});
+
+test('the shadow of Darkrai lies under it also as it floats, far round it in a move, its rim never cut off straight', () => {
+  const cells = (k, more) => groundOf(patch.shade, k, more, 2),
+    wide = (list) => list.reduce((sum, [, , w]) => sum + w, 0);
+  assert.ok(wide(cells(0.5, { z: 40 })) > 50 && wide(cells(1)) > 2.5 * wide(cells(0.5)) && !cells(1, { b: { floor: null } }).length);
+  const rows = cells(1).reduce((all, [, y, w]) => all.set(y, (all.get(y) || 0) + w), new Map()),
+    last = [Math.min(...rows.keys()), Math.max(...rows.keys())].map((y) => rows.get(y));
+  assert.ok(Math.max(...last) < 0.4 * Math.max(...rows.values()), `${last} of ${Math.max(...rows.values())}`);
+});
+
 test('a shiny one has the look of its own colours', () => {
   const lookOf = (name) => ({ behind: () => name, before: () => name, sheds: () => name }),
     look = patch.byShine(lookOf('own'), lookOf('shiny')),
@@ -710,6 +751,7 @@ test('who has it', () => {
     '0250',
     '0250-0001',
     '0251',
+    ...EONS,
     '0382',
     '0382-0001',
     '0382-0002',
@@ -723,8 +765,9 @@ test('who has it', () => {
     '0384m',
     ...['0385', '0385-0001', '0385-0003', '0386', '0386-0001', '0386-0002', '0386-0003'],
     ...['0386-0004', '0386-0005', '0386-0006', '0386-0007'],
-    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001', '0486'],
-    ...['0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
+    ...['0483', '0483-0001', '0483-0002', '0483-0003', '0483-0006', '0484', '0484-0001'],
+    ...['0485', '0485-0001', '0485-0002', '0486', '0487', '0487-0001', '0487-0002', '0487-0003', '0487o'],
+    ...['0488', '0491', '0491-0002', '0491-0003', '0491-0004'],
     ...ARCEUS,
     '0493-0019',
     ...['0494', '0638', '0639', '0640'],

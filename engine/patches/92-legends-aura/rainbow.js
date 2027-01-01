@@ -53,8 +53,8 @@ function pbRainbowStep(f, power) {
   path.length = Math.min(path.length, PB_RAINBOW.trail.ticks);
 }
 
-/** The way it has flown, no further back than the rainbow is long: points at least 3 px apart, each with the way across. */
-function pbRainbowWay(f, path) {
+/** The way it has flown, no further back than the rainbow is long (`trail`): points at least 3 px apart, each with the way across. */
+function pbRainbowWay(f, path, trail = PB_RAINBOW.trail) {
   const way = [];
   let far = 0;
   for (const at of path) {
@@ -62,7 +62,7 @@ function pbRainbowWay(f, path) {
       step = last ? pbLmDistance(last, at) : 0;
     if (last && step < 3) continue;
     far += step;
-    if (far > PB_RAINBOW.trail.long * f.bodyH) break;
+    if (far > trail.long * f.bodyH) break;
     way.push({ ...at, far });
   }
   return way.map((at, n) => {
@@ -75,10 +75,10 @@ function pbRainbowWay(f, path) {
 /** 0 to 1: how plain the rainbow along its way is. */
 const pbRainbowSeen = (f, way) => Math.min(1, (way.at(-1)?.far || 0) / f.bodyH);
 
-/** The rainbow along its way: painted small and shown large, so that its colours run into each other; fainter the further from it. */
-function pbDrawRainbowTrail(ctx, f, power) {
-  const { colours, trail } = PB_RAINBOW,
-    way = pbRainbowWay(f, power.path || []),
+/** The rainbow (or light of other `colours`) along its way: painted small and shown large, so that its colours run into each other; fainter the
+ *  further from it. */
+function pbDrawRainbowTrail(ctx, f, power, { colours, trail } = PB_RAINBOW) {
+  const way = pbRainbowWay(f, power.path || [], trail),
     far = way.at(-1)?.far || 0,
     seen = pbRainbowSeen(f, way);
   if (seen < 0.2) return;
@@ -97,7 +97,7 @@ function pbDrawRainbowTrail(ctx, f, power) {
   const upper = way.reduce((sum, { across }) => sum + across.y, 0) < 0 ? 1 : -1;
   colours.forEach((rgb, n) => {
     const light = small.createRadialGradient(way[0].x, way[0].y, 0, way[0].x, way[0].y, reach),
-      side = (share) => way.map((at) => pbRainbowEdge(f, at, far, upper * (0.5 - share)));
+      side = (share) => way.map((at) => pbRainbowEdge(f, at, far, upper * (0.5 - share), trail));
     for (const [at, alpha] of [[0, 1], [0.35, 0.8], [1, 0]]) light.addColorStop(at, `rgba(${rgb},${alpha})`); // prettier-ignore
     small.fillStyle = light;
     small.beginPath();
@@ -112,8 +112,8 @@ function pbDrawRainbowTrail(ctx, f, power) {
 }
 
 /** A point on the line that runs along its way so far to one side of it: `aside` -0.5 to 0.5 of the rainbow's width there. */
-function pbRainbowEdge(f, at, far, aside) {
-  const wide = f.bodyH * pbLmLerp(...PB_RAINBOW.trail.wide, at.far / far) * aside;
+function pbRainbowEdge(f, at, far, aside, trail) {
+  const wide = f.bodyH * pbLmLerp(...trail.wide, at.far / far) * aside;
   return { x: at.x + at.across.x * wide, y: at.y + at.across.y * wide };
 }
 

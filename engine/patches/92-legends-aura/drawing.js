@@ -369,8 +369,8 @@ function pbDrawAuraBolts(ctx, f, now, { power, row, frame }, glow, zap = PB_ZAP)
   });
 }
 
-/** The pixels its power starts at, or those of `frame.shine`, lit in `rgb`, `alpha` strong. */
-function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
+/** The pixels its power starts at, or those of `frame.shine`, in `rgb`: a picture as large as the frame. */
+function pbAuraLitPicture(frame, rgb) {
   if (frame.lit?.rgb !== `${rgb}`) {
     const { w, h, heat, shine = heat } = frame,
       canvas = Object.assign(document.createElement('canvas'), { width: w, height: h, rgb: `${rgb}` }),
@@ -384,10 +384,16 @@ function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
     canvas.getContext('2d').putImageData(image, 0, 0);
     frame.lit = canvas;
   }
+  return frame.lit;
+}
+
+/** They light up, `alpha` strong. */
+function pbLightAura(ctx, f, now, { row, frame }, rgb, alpha) {
+  const lit = pbAuraLitPicture(frame, rgb);
   pbOnSprite(ctx, now, row, () => {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = (f.alpha ?? 1) * alpha;
-    ctx.drawImage(frame.lit, -PB_AURA.pad, -PB_AURA.pad);
+    ctx.drawImage(lit, -PB_AURA.pad, -PB_AURA.pad);
   });
 }
 

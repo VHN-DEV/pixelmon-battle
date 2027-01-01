@@ -27,6 +27,11 @@
 //   Lunala            night falls round it, with stars and a moon that is a crescent at rest and full in a move; light flows to it
 //   Necrozma          it takes the light round it, which breaks into all colours in its crystals; black light burns off Dusk Mane and Dawn
 //                     Wings, a sun or a moon in eclipse behind them; Ultra Necrozma is all light
+//   Heatran           magma glows on it and smokes, the ground melts under its feet, into a pool of magma in a move; more round Mega Heatran
+//   Cresselia         the crescent moon stands behind it, a veil of light and glitter trails off its wings; the moon shines up in a move
+//   Darkrai           shadow streams off it, and its shadow spreads on the ground under it, far round it in a move; Mega Darkrai covers the sun
+//   Latias, Latios    light breaks in their down, a rainbow sliding over it, and lies along the way they flew; in a move their minds' power
+//                     shines round them, red and blue, violet round their Megas
 //   Zacian, Zamazenta mist of the Slumbering Weald round their feet, winds of it in a move; with the sword or the shield a sheen slides over
 //                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
@@ -64,6 +69,7 @@
 //   creation.js  Dialga, Palkia, Giratina, Arceus and Regigigas      tao.js  Reshiram, Zekrom and Kyurem      kalos.js  Xerneas, Yveltal and Zygarde      alola.js  Solgaleo, Lunala and Necrozma
 //   galar.js  Zacian, Zamazenta, Eternatus and Calyrex      paldea.js  Koraidon, Miraidon and Terapagos
 //   mythical.js  Mew, Mewtwo, Celebi, Jirachi, Deoxys, Diancie, Hoopa, Volcanion and Magearna      unova.js  Victini, Meloetta and the Swords of Justice
+//   sinnoh.js  Heatran, Cresselia and Darkrai      eon.js  Latias and Latios
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

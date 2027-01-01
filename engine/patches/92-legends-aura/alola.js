@@ -15,8 +15,9 @@ function pbAddAuraCells(px, size, w, h, shadeAt) {
   }
 }
 
-/** The corona of a sun behind it, its tongues licking out all round; in an eclipse the sun itself is black. `shades`: from its rim outwards, and `disc`, what it is filled with. */
-function pbDrawAuraCorona(ctx, f, { power: { k } }, { rim, inner, outer, tips, disc }) {
+/** The corona of a sun behind it, its tongues licking out all round; in an eclipse the sun itself is black. `shades`: from its rim outwards, and `disc`, what it is filled with; `cell`: px of
+ *  its sprite, if not those its height gives it. */
+function pbDrawAuraCorona(ctx, f, { power: { k } }, { rim, inner, outer, tips, disc, cell }) {
   const WAYS = 256,
     px = pbWaterPixels(),
     t = f.b.frame * 0.02;
@@ -36,7 +37,7 @@ function pbDrawAuraCorona(ctx, f, { power: { k } }, { rim, inner, outer, tips, d
       tongueAt = (turn) => tongues[Math.floor((turn / (Math.PI * 2) + 2) * WAYS) % WAYS],
       reach = r + Math.max(...tongues.map(({ long }) => long));
     // (the pixels of a tall sprite are small)
-    pbAddAuraCells(px, tall > 60 ? 2 : 1, reach, reach, (x, y) => {
+    pbAddAuraCells(px, cell ?? (tall > 60 ? 2 : 1), reach, reach, (x, y) => {
       const d = Math.hypot(x, y) - r;
       if (d < 0) return 'disc';
       if (d > reach - r) return null;
