@@ -500,11 +500,13 @@ const refocus = (root, f) => f && root.querySelector(`[data-f="${CSS.escape(f)}"
 // the history entry the dialog adds, this page load's own (a reload keeps an entry's state: an older one is not the dialog's)
 const DETAIL_ENTRY = `detail-${Math.random()}`;
 
+/** Turns the detail to a Pokémon, without drawing it. */
+const showDetailOf = k => { [editing, peeking] = team.mons.includes(k) ? [k, null] : [null, k]; };
 /** Opens the detail of a Pokémon: its editor when it is in the team, else a look at it. @param {string} k species key */
 function openDetail(k) {
   if (!editing && !peeking) { detail.opener = document.activeElement?.dataset?.f || ''; history.pushState({ detail: DETAIL_ENTRY }, ''); }
   if (k !== (editing || peeking)) Object.assign(detail, { q: '', artQ: '', page: null });
-  [editing, peeking] = team.mons.includes(k) ? [k, null] : [null, k];
+  showDetailOf(k);
   drawBuilder();
 }
 /** Closes the detail (✕, Esc, Back, a press outside it) and gives the focus back to what opened it. */
@@ -535,7 +537,7 @@ function drawEditor() {
   if (!k) { dlg.replaceChildren(); detail.shown = ''; return; }
   const hasForms = FAM[BASE[k]]?.length > 1 && BASE[k] !== 'silvally';   // (Silvally: its Memory, in the held items)
   const canHold = mine && (set.items || BASE[k] === 'silvally');   // (items switched off: a Memory only)
-  const tabs = ['info', 'moves', ...canHold ? ['held'] : [], ...mine && hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : []];
+  const tabs = ['info', 'moves', ...canHold ? ['held'] : [], ...hasForms ? ['forms'] : [], ...mine && SKINS[k] ? ['skins'] : []];
   if (!tabs.includes(detail.tab)) detail.tab = 'moves';
   const box = el('div', 'dbox'), body = el('div', 'dbody');
   body.id = 'detailBody'; body.setAttribute('role', 'tabpanel');
@@ -637,13 +639,13 @@ function genderOf(male) {
 }
 /**
  * The line a Pokémon evolves in, a column a stage: each that a stage can become under the other, after what turns it into that. Its own Mega
- * Evolutions and Primal Reversion come right after it.
+ * Evolutions and Primal Reversion come right after it. A press on another Pokémon of the line opens its detail.
  */
 function lineOf(k) {
   const { line = [[INFO[k].name]], needs = {}, stones: megaStones = {} } = dexOf(k) || {}, byName = name => ALL.find(x => INFO[x].name === name), isOwn = m => !!m && BASE[m] === BASE[k];
   // (Raichu and Raichu (Alola) side by side: the second just "Alola")
   const short = (name, stage) => { const [, plain, form] = name.match(/^(.+?)(?: \((.+)\))?$/); return form && stage.includes(plain) ? form : plain; };
-  const stages = line.map(stage => stage.map(name => { const m = byName(name); return stepOf(name, short(name, stage), m && portrait(m), needs[name], isOwn(m)); }));
+  const stages = line.map(stage => stage.map(name => { const m = byName(name); return stepOf(name, short(name, stage), m && portrait(m), needs[name], isOwn(m), m); }));
   const next = Math.max(0, line.findIndex(stage => stage.some(name => isOwn(byName(name))))) + 1;
   for (const s of megasOf(k)) (stages[next] ||= []).push(stepOf(s.into, s.label, megaPortrait(k, s), megaStones[s.into]));
   return stages.map(steps => { const stage = el('div', 'pokestage'); stage.append(...steps); return stage; });
@@ -654,10 +656,14 @@ function megaPortrait(k, { form }) {
   if (isPmdStone(form)) return portrait(form.slice(4));
   const img = new Image(); img.alt = ''; img.src = `/assets/portraits/${form ? INFO[k].altMegaDex : INFO[k].megaDex}_Normal.png`; return img;
 }
-/** One of the line: the item it takes to become it, if any, and the arrow to it; its portrait and name, or its name alone when the game does not have it. */
-function stepOf(name, label, face, item, isOwn) {
-  const step = el('div', 'pokestep'), arrow = el('i'), stage = el('span', isOwn ? 'own' : '');
-  if (item) { const img = new Image(); img.src = itemIconURL(item); img.alt = arrow.title = item; arrow.append(img); arrow.onclick = e => { e.stopPropagation(); toast(`${name}: cần ${item}`); }; }
+/**
+ * One of the line: the item it takes to become it, if any, and the arrow to it; its portrait and name, or its name alone when the game does
+ * not have it. key: its species key, if it has a detail of its own (a Mega Evolution has none: a press tells the item it takes).
+ */
+function stepOf(name, label, face, item, isOwn, key) {
+  const opens = key && !isOwn, step = el('div', 'pokestep'), arrow = el('i'), stage = el(opens ? 'button' : 'span', opens ? 'flat linemon' : isOwn ? 'linemon own' : 'linemon');
+  if (item) { const img = new Image(); img.src = itemIconURL(item); img.alt = arrow.title = item; arrow.append(img); step.onclick = e => { e.stopPropagation(); toast(`${name}: cần ${item}`); }; }
+  if (opens) { stage.type = 'button'; stage.dataset.f = `line-${key}`; stage.setAttribute('aria-label', `Xem ${name}`); stage.onclick = e => { e.stopPropagation(); openDetail(key); }; }
   stage.title = name; if (face) stage.append(face); stage.append(el('small', '', label));
   step.append(arrow, stage);
   return step;
@@ -821,8 +827,9 @@ function wearSkin(k, skin) {
 const drawSkinsTab = (k, body) => drawArtTab(body, `${SKINS[k].length + 1} kiểu · chiêu và chỉ số không đổi${SKINS[k].filter(s => SKINS_WITH_MOVES.has(s)).map(s => `, riêng ${INFO[s].skin} có thêm ${INFO[s].pool.filter(m => !INFO[k].pool.some(o => o.id === m.id)).map(m => m.name).join(", ")}`).join('')}`,
   [null, ...SKINS[k]].map(s => ({ key: s || 'base', art: s || k, label: s ? INFO[s].skin : 'Gốc', on: (team.skin[k] || null) === s, shiny: !!team.shiny[k] && hasShiny(s || k),
     pick: () => wearSkin(k, s) })));
-const drawFormsTab = (k, body) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
-  FAM[BASE[k]].map(m => ({ key: m, art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) swapMon(k, m); } })));
+// (a member changes into the form pressed; of one only looked at, that form is looked at)
+const drawFormsTab = (k, body, mine) => drawArtTab(body, `${FAM[BASE[k]].length} dạng · hệ, chỉ số và ability theo dạng`,
+  FAM[BASE[k]].map(m => ({ key: m, art: m, label: famLabel(m), on: m === k, shiny: !!team.shiny[k] && hasShiny(m), pick: () => { if (m !== k) mine ? swapMon(k, m) : showDetailOf(m); } })));
 
 // Info: abilities, the signature mechanics, and what carries over (Mega forms, form changes)
 function drawInfoTab(k, body, mine) {
@@ -840,7 +847,7 @@ function drawInfoTab(k, body, mine) {
   if (isHoopa(k)) { const d = el('div', 'abil'); d.append(el('b', '', `Cơ chế đặc trưng: ${SUMMONING_RINGS.name}`), el('span', '', SUMMONING_RINGS.desc)); abil.append(d); }
   const text = el('div', 'infotext'); body.append(text);
   text.append(abil, el('p', 'muted small', mine ? [stonesOf(k).length ? `Trong trận, nút tròn trên nút Guard hoá nó thành ${stoneForms(k)}, một lần mỗi trận.${p.mega ? ' Dạng Mega giữ nguyên các chiêu này.' : ''}` : '', FORM_OF[k] ? formsText(k) : ''].filter(Boolean).join(' ')
-    : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: thêm vào đội để chọn.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
+    : `Đang xem thử: ${p.name} chưa ở trong đội.${FAM[BASE[k]]?.length > 1 ? ` Có ${FAM[BASE[k]].length} dạng: ${BASE[k] === 'silvally' ? 'thêm vào đội để chọn' : 'xem ở tab Dạng'}.` : ''}${SKINS[k] ? ` Có ${SKINS[k].length} skin: thêm vào đội để chọn.` : ''}`));
 }
 
 // The site's held item grid (rules from helditems.js); Silvally's Memories first

@@ -1,6 +1,7 @@
 // The Pokémon's card in its detail screen (main.js pokemonCard), in headless Chrome: a press turns it over to the hexagon of its base
 // stats, a colour each, its facts, the line it evolves in with the items that takes and what it is weak to; everything on it has room on
-// every screen.
+// every screen. A press on another Pokémon of that line opens its detail, and on a form of one only looked at, that form's;
+// a member changes into it.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -46,11 +47,34 @@ async function readCard(name) {
     shown: Object.fromEntries(all('.stathex text').map((text) => [text.firstChild.data.trim(), Number(text.querySelector('.value').textContent)])),
     colours: new Set(all('.stathex .slice').map((slice) => getComputedStyle(slice).fill)).size,
     line: all('.pokestep').map((step) => {
-      const item = step.querySelector('i img'), stage = step.querySelector('span');
+      const item = step.querySelector('i img'), stage = step.querySelector('.linemon');
       return (item ? `${item.naturalWidth ? '' : 'no picture of '}${item.alt} › ` : '') + stage.textContent + (stage.querySelector('img, canvas') ? '' : ' without a portrait');
     }),
     weak: all('.pokeweak span').map((chip) => chip.title + chip.textContent),
   };
+}
+/** From Lucario's turned card through its line and back, then through the forms of a Lycanroc not in the team: what each press shows. */
+async function walkThroughDetails() {
+  const $ = (selector) => document.querySelector(selector);
+  const shown = () => `${$('#detailTitle').textContent}, ${$('.rmbtn') ? 'in the team' : 'looked at'}${$('.pokecard.turned') ? ', turned' : ''}`;
+  const press = (selector) => ($(selector).click(), shown());
+  const seen = {
+    riolu: press('.pokeline [data-f=line-riolu]'),
+    lucario: press('.pokeline [data-f=line-lucario]'),
+    mega: press('.pokestage:last-child .pokestep:last-child .linemon'),
+  };
+  history.back();
+  await new Promise((done) => addEventListener('popstate', done, { once: true }));
+  seen.closed = $('#detail').hidden;
+  $('#search').value = 'lycanroc';
+  $('#search').dispatchEvent(new Event('input'));
+  $('#roster .card .infobtn').click();
+  $('[data-f=tab-forms]').click();
+  seen.forms = [...document.querySelectorAll('.artgrid button')].map((form) => press(`[data-f=${form.dataset.f}]`));
+  seen.added = press('.addbtn');
+  seen.changed = press('.artgrid button');
+  seen.team = document.querySelectorAll('#team .rmx').length;
+  return seen;
 }
 /** What does not fit: text or pictures over the edge of the card's two sides, or of the screen. */
 function overflowing() {
@@ -76,6 +100,16 @@ test('the card turns over to the stats, the facts and the weak spots of its Pok�
       colours: 6,
       line: ['Riolu', 'Lucario', 'Lucarionite › Mega', 'Lucarionite Z › Mega Z'],
       weak: ['fire×2', 'fighting×2', 'ground×2'],
+    });
+    assert.deepStrictEqual(await page.evaluate(`(${walkThroughDetails})()`), {
+      riolu: 'Riolu, looked at, turned',
+      lucario: 'Lucario, in the team, turned',
+      mega: 'Lucario, in the team, turned',
+      closed: true,
+      forms: ['Lycanroc', 'Lycanroc (Midday)', 'Lycanroc (Dusk)'].map((form) => `${form}, looked at`),
+      added: 'Lycanroc (Dusk), in the team',
+      changed: 'Lycanroc, in the team',
+      team: 2,
     });
     for (const name of HARD) {
       await page.evaluate(`(${readCard})(${JSON.stringify(name)})`);

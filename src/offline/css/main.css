@@ -149,8 +149,12 @@ html #detail button.poketurn::before { content: none; }
 #detail .pokestage:has(> :nth-child(2)) { --face: 28px; gap: 2px; }
 /* (branches start beside the label: the first stages stand lower) */
 #detail .pokeline:has(.pokestage > :nth-child(2)) .pokerow { margin-top: -10px; }
-#detail .pokeline span { flex: 0 1 auto; min-width: 0; display: grid; justify-items: center; gap: 3px; }
-#detail .pokeline span :is(img, canvas) { width: var(--face); max-width: 100%; aspect-ratio: 1; border-radius: 9px; background: rgba(0,0,0,.35); image-rendering: pixelated; }
+#detail .pokeline .linemon { flex: 0 1 auto; min-width: 0; display: grid; justify-items: center; gap: 3px; }
+#detail .pokeline .linemon :is(img, canvas) { width: var(--face); max-width: 100%; aspect-ratio: 1; border-radius: 9px; background: rgba(0,0,0,.35); image-rendering: pixelated; }
+/* (the others open their own detail) */
+html #detail .pokeline button.linemon { min-height: 0; padding: 0; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
+html #detail .pokeline button.linemon::before { content: none; }
+#detail .pokeline button.linemon:is(:hover, :focus-visible) :is(img, canvas) { box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
 #detail .pokeline .own :is(img, canvas) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 45%, #fff); }
 #detail .pokeline small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
 #detail .pokestage:has(> :nth-child(3)) { --face: 26px; } #detail .pokestage:has(> :nth-child(3)) small { display: none; }   /* (many: the portraits alone) */
