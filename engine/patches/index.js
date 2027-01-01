@@ -953,4 +953,10 @@ module.exports = [
     prelude: [fileOf('134-whole-pictures', 'prelude.js')],
     edits: require('./134-whole-pictures/edits'),
   },
+  {
+    name: '135-regi-looks',
+    summary: "Fifteen moves of Regirock, Regice, Registeel, Regieleki, Regidrago and Regigigas in the looks the site drew for them, with the numbers they had: Regirock's Stone Edge, Earthquake, Ancient Power, Hammer Arm and Focus Punch in its own orange rock, Regieleki's Thunderbolt and Agility, Regidrago's Draco Meteor, Dragon Claw and Dragon Dance, ...",
+    prelude: [fileOf('135-regi-looks', 'prelude.js')],
+    edits: require('./135-regi-looks/edits'),
+  },
 ];

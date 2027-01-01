@@ -36,7 +36,9 @@ function jobs() {
   const species = [...JSON.parse(read('public/roster.json')), ...Object.values(JSON.parse(read('public/adventure/species.json')))].filter(
     (mon) => mon.pool,
   );
-  const shared = [...new Set(species.flatMap(({ pool }) => pool.filter(({ power }) => power > 0).map(({ id }) => id)))];
+  const regis = new Function(`${read('engine/patches/135-regi-looks/prelude.js')}\nreturn PB_REGI_LOOKS;`)();
+  const pools = species.flatMap(({ pool }) => pool.filter(({ power }) => power > 0).map(({ id }) => id));
+  const shared = [...new Set([...pools, ...Object.values(regis).flat()])];
   const looks = speciesWithLooks().flatMap((dex) => {
     const mon = species.find((one) => one.dex.startsWith(dex));
     return (mon?.pool || [])
