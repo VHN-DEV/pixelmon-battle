@@ -47,6 +47,15 @@
 //                     off the crest, water and steam; smoke and fire off the mane; lightning out of the cloud round the head
 //   Iron Leaves, Iron Boulder, Iron Crown   their lights shine and dim over a grid of light, pink, gold and cyan; in a move a blade of light
 //                     grows out of their brows
+//   Regirock, Regice, Registeel, Regieleki, Regidrago   the dots of their faces light up as they use their power: split ground, and stones like
+//                     those it is made of; icy mist, frost and pillars of ice; a sheen of steel, and flashes of light; bolts over it and a
+//                     track of light behind it as it runs; dragon energy, violet and crimson, and crystals of it
+//   Glastrier         its hooves and mask are cold, its breath freezes, in a move ice shoots up round it
+//   Spectrier         dark flames blow back off its mane and its tail, souls circle it in a move
+//   Urshifu           dark, red fury round the Single Strike Style, a long stream of water round the Rapid Strike Style
+//   Zarude            leaves and flowers of the jungle round it, in a move vines too, and the vines on its arms shine
+//   Uxie, Mesprit, Azelf   rings run out under them as over their lakes, their gems and the light of their minds shine, yellow, pink and blue;
+//                     in a move the lights of all three circle each of them
 //   Zacian, Zamazenta mist of the Slumbering Weald round their feet, winds of it in a move; with the sword or the shield a sheen slides over
 //                     their gold, and in a move swords of light circle Zacian, a shield of light shines behind Zamazenta
 //   Eternatus         a black storm with red light in it turns over its head, its core and its eyes glow, energy flows to it; Eternamax
@@ -87,6 +96,7 @@
 //   sinnoh.js  Heatran, Cresselia and Darkrai      eon.js  Latias and Latios
 //   forces.js  Tornadus, Thundurus, Landorus and Enamorus      tapu.js  Tapu Koko, Lele, Bulu and Fini
 //   ruin.js  the Treasures of Ruin      kitakami.js  Ogerpon and Pecharunt      paradox.js  the legendary Paradox Pokémon
+//   titans.js  the titans Regigigas made      crown.js  Glastrier, Spectrier, Urshifu and Zarude      lakes.js  Uxie, Mesprit and Azelf
 
 /** Flames' colours on the sheets: the normal one's, the shiny one's, the skin's. */
 const PB_MOLTRES_FLAMES = [

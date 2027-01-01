@@ -120,12 +120,11 @@ function pbDrawAuraFrost(ctx, f, { power }, cell) {
   });
 }
 
-/** In a move spikes of ice grow out of the ground round it: those behind it or, `isFront`, before it. */
-function pbDrawAuraSpikes(ctx, f, { power: { k } }, isFront) {
+/** In a move spikes of ice grow out of the ground round it: those behind it or, `isFront`, before it. CELL: their pixels, px of the arena. */
+function pbDrawAuraSpikes(ctx, f, { power: { k } }, isFront, CELL = 3) {
   const grown = pbAuraSurge(k);
   if (!grown || f.z > 4 || !pbFloorAt(f.b, f.x, f.y)) return;
-  const CELL = 3,
-    px = pbWaterPixels();
+  const px = pbWaterPixels();
   for (let n = 0; n < 22; n++) {
     const [u1, u2, u3] = [1, 2, 3].map((i) => pbLmNoise(n * 7.3 + i * 19)),
       turn = ((n + 0.9 * u1) / 22) * Math.PI * 2;

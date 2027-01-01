@@ -29,18 +29,26 @@ function readPng(file) {
   const raw = zlib.inflateSync(Buffer.concat(idat));
   const bitsPerPixel = channels * depth, stride = Math.ceil((width * bitsPerPixel) / 8), step = Math.max(1, bitsPerPixel >> 3);
   const rows = unfilter(raw, height, stride, step);
+  if (channels === 4) return { width, height, data: rows };
   const data = new Uint8Array(width * height * 4);
+  if (colorType === 3 && depth === 8) { // (most sheets: a whole pixel at a time)
+    const pixels = new Uint32Array(data.buffer), colours = new Uint8Array(256 * 4);
+    for (let n = 0; n < 256; n++) colours.set([palette[n * 3], palette[n * 3 + 1], palette[n * 3 + 2], alphas && n < alphas.length ? alphas[n] : 255], n * 4);
+    const pixelOf = new Uint32Array(colours.buffer);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = pixelOf[rows[i]];
+    return { width, height, data };
+  }
   for (let y = 0; y < height; y++) {
     const row = rows.subarray(y * stride, (y + 1) * stride);
     for (let x = 0; x < width; x++) {
       const o = (y * width + x) * 4;
       if (colorType === 3) {
-        const index = depth === 8 ? row[x] : (row[(x * depth) >> 3] >> (8 - depth - ((x * depth) & 7))) & ((1 << depth) - 1);
+        const index = (row[(x * depth) >> 3] >> (8 - depth - ((x * depth) & 7))) & ((1 << depth) - 1);
         for (let c = 0; c < 3; c++) data[o + c] = palette[index * 3 + c];
         data[o + 3] = alphas && index < alphas.length ? alphas[index] : 255;
       } else {
         for (let c = 0; c < 3; c++) data[o + c] = row[x * channels + (channels > 1 ? c : 0)];
-        data[o + 3] = channels === 4 ? row[x * 4 + 3] : 255;
+        data[o + 3] = 255;
       }
     }
   }
@@ -53,19 +61,18 @@ function unfilter(raw, height, stride, step) {
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
     if (filter > 4) throw new Error(`bad PNG filter ${filter}`);
-    const row = out.subarray(y * stride, (y + 1) * stride), up = y ? out.subarray((y - 1) * stride, y * stride) : null;
-    for (let i = 0; i < stride; i++) {
-      const a = i >= step ? row[i - step] : 0, b = up ? up[i] : 0, c = up && i >= step ? up[i - step] : 0;
-      let predictor = 0;
-      if (filter === 1) predictor = a;
-      else if (filter === 2) predictor = b;
-      else if (filter === 3) predictor = (a + b) >> 1;
-      else if (filter === 4) {
-        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        predictor = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    const at = y * stride, up = at - stride; // (each byte goes by those to its left, above it, and above that one)
+    out.set(src, at);
+    if (filter === 1) for (let i = step; i < stride; i++) out[at + i] += out[at + i - step];
+    else if (filter === 2) for (let i = 0; y && i < stride; i++) out[at + i] += out[up + i];
+    else if (filter === 3)
+      for (let i = 0; i < stride; i++) out[at + i] += ((i >= step ? out[at + i - step] : 0) + (y ? out[up + i] : 0)) >> 1;
+    else if (filter === 4)
+      for (let i = 0; i < stride; i++) {
+        const a = i >= step ? out[at + i - step] : 0, b = y ? out[up + i] : 0, c = y && i >= step ? out[up + i - step] : 0;
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        out[at + i] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
       }
-      row[i] = (src[i] + predictor) & 255;
-    }
   }
   return out;
 }

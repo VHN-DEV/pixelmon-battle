@@ -30,7 +30,10 @@ const patch = new Function(
   ${read('92-legends-aura/ruin.js')}
   ${read('92-legends-aura/kitakami.js')}
   ${read('92-legends-aura/paradox.js')}
-  return { ruin: pbDrawAuraRuin, seal: pbDrawAuraSeal, chain: pbDrawAuraChain, grid: pbDrawAuraGrid, whirlwind: pbDrawAuraWhirlwind, thundercloud: pbDrawAuraThundercloud, GRAIN: PB_LANDORUS_GRAIN, terrain: pbDrawAuraTerrain, magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
+  ${read('92-legends-aura/titans.js')}
+  ${read('92-legends-aura/crown.js')}
+  ${read('92-legends-aura/lakes.js')}
+  return { ripples: pbDrawAuraRipples, lakeLights: pbDrawLakeLights, breath: pbGlastrierBreath, ruin: pbDrawAuraRuin, seal: pbDrawAuraSeal, chain: pbDrawAuraChain, grid: pbDrawAuraGrid, whirlwind: pbDrawAuraWhirlwind, thundercloud: pbDrawAuraThundercloud, GRAIN: PB_LANDORUS_GRAIN, terrain: pbDrawAuraTerrain, magma: pbDrawAuraMagma, crescent: pbDrawAuraCrescent, MOON: PB_CRESCENT.moon, shade: pbDrawAuraShade, prism: pbDrawAuraPrism, SIZES: PB_AURA, LOOKS: PB_AURA_LOOKS, RAINBOW: PB_RAINBOW, rainbowStep: pbRainbowStep, rainbowWay: pbRainbowWay, rainbowSeen: pbRainbowSeen, rainbowTrail: pbDrawRainbowTrail, WIND: PB_AURA_WIND, WATER: PB_AURA_WATER, JET: PB_AURA_JET, whirl: pbDrawAuraWhirl, coil: pbDrawAuraCoil, sheds: pbAuraSheds, powerOf: pbAuraOf, starts: pbAuraStarts, gems: pbAuraGems, plates: pbDrawAuraPlates, platesStep: pbPlatesStep, roundWheel: pbRoundWheel, PLATES: PB_ARCEUS_PLATES, frost: pbDrawAuraFrost, spikes: pbDrawAuraSpikes, strikes: pbDrawAuraStrikes, charged: pbAuraCharged, meadow: pbDrawAuraMeadow, stone: pbDrawAuraStone, crackAt: pbCrackAt, comb: pbDrawAuraComb, cells: pbDrawAuraCells, GREEN: [PB_CELL_GREEN], corona: pbDrawAuraCorona, ECLIPSE: PB_BLACK_SUN, night: pbDrawAuraNight, moon: pbDrawAuraMoon, spectrum: pbDrawAuraSpectrum, mist: pbDrawAuraMist, swords: pbDrawAuraSwords, crest: pbDrawAuraCrest, SHIELD: PB_SHIELD_LIGHT, storm: pbDrawAuraStorm, asDrawn: pbAsDrawn, lances: pbDrawAuraLances, wheel: pbDrawAuraWheel, WHEELS: [PB_COLLISION_WHEEL, PB_DRIFT_WHEEL], pulse: pbDrawAuraPulse, PULSE: PB_PULSE, jets: pbDrawAuraJets, field: pbDrawAuraField, pieces: pbDrawAuraPieces, BUBBLES: PB_MEW_BUBBLES, cracks: pbDrawAuraCracks, curtain: pbDrawAuraCurtain, heart: pbDeoxysHeart, hoops: pbDrawAuraHoops, HOOPS: PB_HOOPA_HOOPS, victory: pbDrawAuraVictory, blade: pbDrawAuraBlade, byShine: pbByShine, warmth: pbAuraWarmth, paint: pbPaintAuraStream, flow: pbAuraFlow, bolts: pbAuraBolts, shades: pbAuraShades };`,
 )();
 
 /** A frame of `w` × `h` px, clear but for one block of `colour`. */
@@ -88,6 +91,11 @@ test('every sheet has the pixels the power starts at: normal, shiny and the skin
       // (Iron Leaves asleep, seen from above, shows none of its lights)
       ['1010', [...skin('1010'), 'public/baked2/shiny/1010'], 0.05, 0.2, /^(?!EventSleep|Float|Laying)/],
       ...['1022', '1023'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.08, 0.25]),
+      // (the titans: the dots of their faces, 1 px each)
+      ...['0377', '0378', '0379', '0894', '0895'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.001, 0.03]),
+      ...['0377-0001', '0378-0001', '0379-0001'].map((dex) => [dex, skin(dex), 0.001, 0.03]),
+      ...[['0896', skin('0896'), 0.2, 0.4], ['0897', [...skin('0897'), 'public/baked2/shiny/0897'], 0.2, 0.45]], // prettier-ignore
+      ...['0893', '0893-0001'].map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.05, 0.15]),
       // (Latias and Latios: where light breaks in their down, all of them but the outlines)
       ...EONS.map((dex) => [dex, [...skin(dex), `public/baked2/shiny/${dex}`], 0.45, 0.75]),
     ];
@@ -792,6 +800,66 @@ test('a ring of the grid under an Iron one runs out at rest, all of it is lit in
   assert.strictEqual(grid(1, { z: 40 }).length + grid(1, { b: { floor: null } }).length, 0);
 });
 
+test('the face of a titan is found on its sheets, seven dots or so, and the gems of the spirits of the lakes', () => {
+  const front = (folder) => {
+    const [file, xml] = [`Idle${fs.existsSync(path.join(root, folder, 'Idle.png')) ? '' : '-Anim'}.png`, 'AnimData.xml'],
+      dex = folder.split('/').at(-1),
+      text = fs.readFileSync(path.join(root, 'public/assets/sprites', dex, xml), 'utf8'),
+      [, w, h] = text.match(/<Name>Idle<\/Name>[^]*?<FrameWidth>(\d+)<\/FrameWidth>\s*<FrameHeight>(\d+)/).map(Number),
+      { data, width } = readPng(path.join(root, folder, file)),
+      px = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) px.set(data.subarray(y * width * 4, (y * width + w) * 4), y * w * 4);
+    return { px, w, h, look: patch.LOOKS[dex] };
+  };
+  for (const dex of ['0377', '0378', '0379', '0894', '0895', '0480', '0481', '0482'])
+    for (const folder of [`public/assets/sprites/${dex}`, `public/baked2/shiny/${dex}`]) {
+      const { px, w, h, look } = front(folder),
+        found = look.gems ? patch.gems(px, w, h, look.gems).length : patch.starts(px, w, h, look.gleams).heat.filter((warm) => warm === 1).length; // prettier-ignore
+      assert.ok(look.gems ? found >= 1 && found <= 5 : found >= 5 && found <= 24, `${folder}: ${found}`);
+    }
+});
+
+test('rings run out under a spirit of a lake, not where there is no ground; the lights of all three circle it in a move only', () => {
+  const drawn = (draw, k, more, ...rest) => {
+    const at = [],
+      names = ['beginPath', 'stroke', 'fill', 'lineTo', 'closePath'],
+      ctx = { ...drawingOn(), ...Object.fromEntries(names.map((name) => [name, () => {}])), arc: (...circle) => at.push(circle) };
+    draw(
+      ctx,
+      { b: { tick: 9, frame: 9, floor: {} }, x: 100, y: 100, z: 4, bodyH: 9, scale: 0.36, ...more },
+      { power: { k, turned: 1 } },
+      ...rest,
+    );
+    return at;
+  };
+  const widest = (k) => Math.max(...drawn(patch.ripples, k, {}, [255, 0, 0]).map(([, , r]) => r));
+  assert.ok(widest(0.5) > 9 && widest(1) > 2 * widest(0.5));
+  assert.strictEqual(drawn(patch.ripples, 1, { b: { frame: 9, floor: null } }, [255, 0, 0]).length, 0);
+  const lights = (k) => [false, true].flatMap((isFront) => drawn(patch.lakeLights, k, {}, () => {}, isFront));
+  assert.strictEqual(lights(0.5).length, 0);
+  assert.strictEqual(lights(1).length, 3 * 2, 'each has a white heart');
+  for (const [x, y] of lights(1)) assert.ok(Math.hypot(x - 100, y - 91.5) < 24);
+});
+
+test('Glastrier blows its cold breath out ahead of its muzzle, whichever way it looks, now and then', () => {
+  const frame = patch.starts(frameWith([5, 10, 30, 40], [255, 255, 255]), 40, 60);
+  for (const [ang, side] of [
+    [0, 1],
+    [Math.PI, -1],
+  ]) {
+    // prettier-ignore
+    const puffs = [];
+    let ticks = 0;
+    for (let tick = 0; tick < 220; tick++) {
+      const before = puffs.length;
+      patch.breath({ ang, b: { tick, fx: { add: (puff) => puffs.push(puff) } } }, { a: { w: 40, h: 60 }, sx: 1, sy: 1, x: 0, y: 0, z: 0 }, { row: side, frame: { ...frame }, power: { k: 0.5 } }); // prettier-ignore
+      if (puffs.length > before) ticks++;
+    }
+    assert.ok(ticks > 4 && ticks < 30, `${ticks}`);
+    for (const { x, vx } of puffs) assert.ok(x * side > 10 && vx * side > 0, `${x} ${vx}`);
+  }
+});
+
 test('a shiny one has the look of its own colours', () => {
   const lookOf = (name) => ({ behind: () => name, before: () => name, sheds: () => name }),
     look = patch.byShine(lookOf('own'), lookOf('shiny')),
@@ -861,6 +929,8 @@ test('who has it', () => {
       ...['0888', '0888-0001', '0889', '0889-0001', '0890', '0890-0001'],
       ...['0898', '0898-0001', '0898-0002', '0905', '0905-0001', '1007', '1008-0001', '1024', '1024-0001', '1024-0002'],
       ...['1001', '1002', '1003', '1003-0001', '1004', '1009', '1010', '1020', '1021', '1022', '1023', '1025', '1017'],
+      ...['0377', '0377-0001', '0378', '0378-0001', '0379', '0379-0001', '0480', '0481', '0482'],
+      ...['0892', '0892-0001', '0893', '0893-0001', '0894', '0895', '0896', '0897'],
       ...Array.from({ length: 11 }, (_, i) => `1017-${String(i + 1).padStart(4, '0')}`), // every mask, as it is worn and in its Terastal form
     ].sort(),
   );
