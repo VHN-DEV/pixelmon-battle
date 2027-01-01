@@ -75,6 +75,8 @@ const PB_WAYS = {
   dives: { depth: 20, away: 160, near: 70, lasts: 40 },
   /** How many times as much one in danger likes a move of PB_HIDES. */
   hides: 1.7,
+  /** How many times as much it likes an attack that this foe has sent back before and can send back again (Hoopa's rings). */
+  sentBack: 0.35,
   /** Of the moves that take so much more than the HP its foe has left, it likes one that cannot miss, or a quick one, so many times as much. */
   finishes: { takes: 1.5, sure: 1.6, quick: 1.3 },
 };
@@ -479,7 +481,8 @@ function pbWayTempts(user, target, move) {
   const { takes, sure, quick } = PB_WAYS.finishes,
     isQuick = (windup ?? 40) <= 30,
     ends = pbTakes(user, target, move) < takes ? 1 : sureHit ? sure : isQuick ? quick : 1,
-    times = ends * (pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move)); // (electricity in water: pbWetTempts)
+    back = way && target.pbSendsBack?.(move) ? PB_WAYS.sentBack : 1, // (src/offline/js/hyperspace-hole.js)
+    times = ends * back * (pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move)); // (electricity in water: pbWetTempts)
   if (!way) return times;
   if (way.isInDanger && PB_HIDES.has(name)) return PB_WAYS.hides * times;
   if (way.name === 'kite') return (range[1] >= way.reach ? 1.25 : 0.7) * times;

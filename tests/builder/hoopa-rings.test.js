@@ -1,6 +1,7 @@
 // Hoopa's summoning rings (src/offline/js/hyperspace-hole.js) in an engine's battle, in headless Chrome: the legendaries it calls stay
 // and fight beside it, three at once at most, no two the same, and go back in their turn, or all once Hoopa is down. A foe that has come close is
-// sent off. And its button on the page: a press calls one, then it counts down until the next.
+// sent off, and an attack that flies at Hoopa goes back to its user. And its button on the page: a press calls one, then it counts down until the
+// next.
 const test = require('node:test');
 const assert = require('node:assert');
 const { launchChrome } = require('../browser/chrome');
@@ -21,7 +22,7 @@ async function callInPage(called, seconds) {
     seen = { most: 0, twice: false, farthest: 0 };
   const tick = () => {
     for (const f of [hoopa, foe]) Object.assign(f, { maxHp: 1e6, hp: f.hp > 0 ? 1e6 : 0, status: null });
-    tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn: true, typeColor: () => '#ffffff' });
+    tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn: true, typeColor: () => '#ffffff', isShot: window.engine.isShot });
     b.step();
     const out = rg.allies.map(({ ally }) => ally);
     seen.most = Math.max(seen.most, out.length);
@@ -75,7 +76,7 @@ async function comesCloseInPage(called, many) {
   for (let i = 0; i < 1500; i++) {
     if (!rg.use) Object.assign(foe, { x: hoopa.x + 30, y: hoopa.y });
     const before = rg.use;
-    tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn: true, typeColor: () => '#ffffff' });
+    tickRings(b, hoopa, rg, { summons, foe, isOnItsOwn: true, typeColor: () => '#ffffff', isShot: window.engine.isShot });
     if (before && !rg.use) uses.push({ kind: before.kind, at: b.tick, gap: Math.hypot(foe.x - hoopa.x, foe.y - hoopa.y) });
     b.step();
   }
@@ -98,6 +99,96 @@ test('a foe that comes close to Hoopa is sent off through its rings, unhurt, now
     assert.ok(uses[1].at - uses[0].at >= 590, 'ten seconds between two');
     assert.strictEqual(lost, 0);
     assert.strictEqual((await comesClose(0)).uses[0].kind, 'summon', 'a first legendary beside Hoopa goes before it');
+    assert.deepStrictEqual(page.pageErrors, []);
+  } finally {
+    await chrome.close();
+    server.stop();
+  }
+});
+
+// Runs inside the page: `form` uses its move `name` on Hoopa, whose rings rest from a summon: at once, once more, and after eight seconds;
+// what each did to both, and what is left of it
+async function attackInPage(form, name) {
+  const { newRings, tickRings } = await import('/offline/js/hyperspace-hole.js');
+  const { id } = window.poolOf(form).find((move) => move.name === name),
+    { b, user, foe: hoopa, moves } = window.duel(form, [id], { foes: ['hoopa'], chance: true }),
+    rg = Object.assign(newRings(5), { readyAt: 1e9 }),
+    parts = () => [b.visual, b.hit, b.fireAt, b.fx.add, b.decals.scorch, b.decals.wet],
+    before = parts();
+  const tick = () => {
+    tickRings(b, hoopa, rg, { summons: [], foe: user, isOnItsOwn: true, typeColor: () => '#ffffff', isShot: window.engine.isShot });
+    b.step();
+  };
+  const suffers = (f) => ({
+    status: f.status?.k || null,
+    frozen: f.frozen > 0,
+    lowered: Object.values(f.stages || {}).some((stage) => stage < 0),
+  });
+  const strike = () => {
+    const at = { y: (b.bounds.minY + b.bounds.maxY) / 2, maxHp: 1e6, hp: 1e6, status: null, frozen: 0, kvx: 0, kvy: 0 };
+    for (const [f, side] of [
+      [user, -1],
+      [hoopa, 1],
+    ]) {
+      Object.assign(f, at, { x: (b.bounds.minX + b.bounds.maxX) / 2 + side * 80 });
+      for (const stat in f.stages) f.stages[stat] = 0;
+    }
+    user.face(0);
+    window.start(b, user, hoopa, moves[0]);
+    const seen = { use: null, blows: 0, isWary: !!hoopa.pbSendsBack?.(moves[0]) };
+    for (let ticks = 0, hp = 1e6; ticks < 400 && (user.action || rg.use || ticks < 90); ticks++) {
+      tick();
+      seen.use ||= rg.use?.kind || null;
+      if (user.hp < hp) seen.blows++;
+      hp = user.hp;
+    }
+    return {
+      ...seen,
+      hoopaLost: 1e6 - hoopa.hp,
+      user: suffers(user),
+      hoopa: suffers(hoopa),
+      isBusy: !!(hoopa.action || hoopa.pbParry || rg.use),
+    };
+  };
+  const first = strike(),
+    soon = strike();
+  while (b.tick < rg.redirectAt) tick();
+  tick();
+  return { first, soon, later: strike(), isAsBefore: parts().every((part, n) => part === before[n]) };
+}
+
+const SOUND = { status: null, frozen: false, lowered: false };
+
+test('an attack that flies at Hoopa goes back to its user, all of it, every eight seconds', { timeout: 180_000 }, async () => {
+  const server = await startTestServer(),
+    chrome = await launchChrome();
+  try {
+    const page = await chrome.newPage();
+    await page.goto(`${server.url}/manifest.json`);
+    await page.evaluate(`(${setUpDuels})(["charizard", "blastoise", "gardevoir", "pikachu"], ["hoopa"])`);
+    const attack = (form, name) => page.evaluate(`(${attackInPage})("${form}", "${name}")`);
+    // (a stream of fire, a beam, a ball; the ice and the lost Special Attack are for who sent them)
+    for (const [form, name, blows, suffers] of [
+      ['charizard', 'Flamethrower', 5, {}],
+      ['blastoise', 'Ice Beam', 3, { frozen: true }],
+      ['gardevoir', 'Moonblast', 1, { lowered: true }],
+    ]) {
+      const { first, soon, later, isAsBefore } = await attack(form, name);
+      assert.ok(first.use === 'redirect' && first.blows >= blows, `${name}: ${JSON.stringify(first)}`);
+      assert.ok(first.hoopaLost === 0 && !first.isBusy, `${name}: Hoopa is unhurt and free again`);
+      assert.deepStrictEqual(first.hoopa, SOUND);
+      for (const key in suffers) assert.strictEqual(first.user[key], true, `${name}: its user is ${key}`);
+      assert.ok(soon.use === null && soon.blows === 0 && soon.hoopaLost > 0, `${name}: not twice in a row: ${JSON.stringify(soon)}`);
+      assert.ok(!first.isWary && !soon.isWary && later.isWary, 'its foe knows by then');
+      assert.ok(later.use === 'redirect' && later.blows >= blows);
+      assert.ok(isAsBefore, 'the battle draws and strikes as before');
+    }
+    // (from the sky; and one that does nothing to a Ghost)
+    for (const [form, name] of [
+      ['pikachu', 'Thunder'],
+      ['charizard', 'Hyper Beam'],
+    ])
+      assert.strictEqual((await attack(form, name)).first.use, null, name);
     assert.deepStrictEqual(page.pageErrors, []);
   } finally {
     await chrome.close();

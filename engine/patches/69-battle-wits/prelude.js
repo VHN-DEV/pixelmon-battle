@@ -298,8 +298,9 @@ function pbWayOf(f, foe) {
   return read && read.action === foe.action && !read.done ? read.way?.name : undefined;
 }
 
-/** Whether it has an answer of its own to this foe's attack, so that its guard need not go up by itself. */
-const pbHasAnswer = (f, foe) => !!PB_ANSWERS[pbWayOf(f, foe)];
+/** Whether it has an answer of its own to this foe's attack (Hoopa's rings, which send it back: patch 96), so that its guard need not go up
+ *  by itself. */
+const pbHasAnswer = (f, foe) => !!PB_ANSWERS[pbWayOf(f, foe)] || (!!f.pbParry?.sendsBack && f.pbParry.action === foe.action);
 
 /** Whether it is wading through this foe's attack. */
 const pbWades = (f, foe) => pbWayOf(f, foe) === 'wade';

@@ -15,6 +15,11 @@ import { MoveSpace } from '/view3d/moves/space.js';
 import { MOVES3D, MOVES3D_V2 } from '/view3d/moves/table.js';
 // Frames a use stays after its end when its def sets no linger.
 const DEFAULT_LINGER = 150;
+/** Whether Hoopa's rings send this move of the fighter's back (hyperspace-hole.js): it is drawn as in 2D, which they cut in two. */
+function isSentBack(fighter, name) {
+  const back = fighter?.pbSentBack;
+  return !!back && back.name === name && (!fighter.action || fighter.action === back.action);
+}
 /**
  * The 3D move layer of one battle view.
  * this.b is the 2D battle; this.env the view's hooks (fx, vfx, lift3, anchor, recorder, blocks); this.K the Kit every def draws
@@ -47,6 +52,7 @@ class Moves3D {
     // Whether a 2D visual (or particle) belongs to the move its owner is using now, or to the move the owner ended less than 45
     // frames ago.
     const fromCurrentMove = (visual) => {
+      if (isSentBack(visual.own, visual.mv)) return false;
       const use = this.byF.get(visual.own);
       if (use && use.name === visual.mv) return true;
       const lastUse = this.lastUse.get(visual.own);
@@ -71,9 +77,10 @@ class Moves3D {
   }
   /**
    * The def of a move name in the table env.blocks picks, or null: none for a look of its `user`'s own that the 2.5D view shows as
-   * the 2D view does (drawnFlat).
+   * the 2D view does (drawnFlat), nor for one that is sent back.
    */
   defOf(name, user) {
+    if (isSentBack(user, name)) return null;
     const move = user?.lastMove;
     if (this.K.cards && move?.drawnFlat && move.name === name) return null;
     return (this.env.blocks ? MOVES3D : MOVES3D_V2)[name] || null;
@@ -107,7 +114,8 @@ class Moves3D {
           fighter.actionIsMove !== false &&
           fighter.lastMove &&
           (!fighter.hidden || (current?.def.away && current.action === fighter.action)) &&
-          !fighter.fainted
+          !fighter.fainted &&
+          !isSentBack(fighter, fighter.lastMove.name)
         );
       // The move stopped, or a new action took its place: end the current use.
       if (current && (!usingMove || current.action !== fighter.action)) {
@@ -149,9 +157,12 @@ class Moves3D {
         (this.byF.set(fighter, use), this.uses.push(use), this.hook(use, 'start'));
       }
     }
-    // Keep uses that are live, or ended less than their linger ago (and not in the future, should the frame go back).
+    // Keep uses that are live, or ended less than their linger ago (and not in the future, should the frame go back); not one that is
+    // sent back.
     this.uses = this.uses.filter(
-      (use) => use.ended == null || (frame - use.ended < (use.def.linger ?? DEFAULT_LINGER) && frame >= use.ended),
+      (use) =>
+        use.ended == null ||
+        (frame - use.ended < (use.def.linger ?? DEFAULT_LINGER) && frame >= use.ended && use.action !== use.f.pbSentBack?.action),
     );
     // New hits and misses (ids above hitSeen). Each goes to the hitting fighter's last kept use of the same move name, else to its
     // last kept use of any move. A hit dated more than one frame ahead is skipped, and as hitSeen has already passed it, for good.

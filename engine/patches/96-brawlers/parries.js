@@ -93,6 +93,12 @@ const PB_CRASHES = new Set(['High Jump Kick']);
 /** Whether this attack of its foe's is one it has stopped: it has not missed then, as the move itself takes it (miss), nor struck. */
 const pbHasStopped = (f, move) => !!f?.pbParry?.met && f.pbParry.action === f.pbParry.user.action && f.pbParry.move.name === move?.name;
 
+/**
+ * Whom what else an attack does comes upon (a stage lost, a status, ice, confusion): its own user, if f sends it back. (b.actor: the engine's,
+ * whose turn it is to act.)
+ */
+const pbSufferer = (b, f) => (f?.pbParry?.sendsBack && f.pbParry.user === b.actor && f.pbParry.action === b.actor.action ? b.actor : f);
+
 /** Whether a foe that strikes at it can be grabbed: it is there itself, on the ground or nearly, and close by. */
 const pbIsInReach = (f, user) => !user.hidden && !user.underground && user.z < 40 && pbGap(f, user) < PB_PARRY.grabs;
 

@@ -302,6 +302,15 @@ test('one that kites likes the moves that reach further than its foe', () => {
   assert.ok(E.pbWayTempts(f, foe, FLAMETHROWER) > E.pbWayTempts(f, foe, { ...CRUNCH, range: [20, 80] }));
 });
 
+test('it likes an attack less that its foe has sent back before', () => {
+  const { b, f, foe } = duel({ moves: [FLAMETHROWER, PSYCHIC] }),
+    tempts = (one) => (E.pbStepsOf(b, f, foe, null, 150), E.pbWayTempts(f, foe, one)),
+    before = [FLAMETHROWER, PSYCHIC].map(tempts);
+  foe.pbSendsBack = ({ name }) => name === 'Flamethrower'; // (Hoopa's rings)
+  assert.ok(tempts(FLAMETHROWER) < before[0] / 2);
+  assert.equal(tempts(PSYCHIC), before[1]);
+});
+
 test('it knows what the battle field does to its moves; electricity in water is weighed elsewhere', () => {
   const { b, f, foe } = duel({ moves: [FLAMETHROWER] }),
     before = E.pbWayTempts(f, foe, FLAMETHROWER);

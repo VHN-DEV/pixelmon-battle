@@ -2,6 +2,11 @@
 module.exports = [
   // (every species is in the table by now)
   { find: 'pbMarkFixedReach(bT),', replace: 'pbMarkFixedReach(bT),pbMarkLetsGo(bT),' },
+  // (for the page: Hoopa's rings, src/offline/js/hyperspace-hole.js)
+  {
+    find: 'di.prototype.pbRunMove=function(f,move)',
+    replace: 'di.prototype.pbAttackOn=function(f){return pbAttackOn(this,f)};di.prototype.pbRunMove=function(f,move)',
+  },
   // jue, the engine's thinking (a: the fighter, e: the battle, s: its foe): after the walls (patch 57), before its own answers.
   { find: 'let pbC=pbCoverPlan(e,a,s,zI1);', replace: 'let pbC=pbCoverPlan(e,a,s,zI1)||pbAnswer(e,a,zI1);' },
   { find: '{speed:PB_COVER.speed*xu0(a),len:pbC.len', replace: '{speed:(pbC.speed||PB_COVER.speed)*xu0(a),len:pbC.len' },

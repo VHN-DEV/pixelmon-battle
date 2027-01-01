@@ -2,10 +2,20 @@
 module.exports = [
   // jue, a fighter thinking in a battle: a bout goes before a basic attack of its own (patch 24-basic-attacks).
   { find: 'pbBaMelee(e,a,o,{act:_j', replace: 'pbBeginsBout(e,a)||pbBaMelee(e,a,o,{act:_j' },
-  // hit (e: the user, s: the target, t: the move, n: how): before a leap in the last moment (patch 69-battle-wits).
+  // hit (e: the user, s: the target, t: the move, n: how): before a leap in the last moment (patch 69-battle-wits). One that sends an attack
+  // back (Hoopa's rings, src/offline/js/hyperspace-hole.js) gives each of its blows to its user, and the damage that did to the move.
   {
     find: 'n.dry14||pbLeapAway(this,e,s,t);',
-    replace: 'if(!n.dry14&&pbMeetsBlow(this,e,s,t))return PB_CRASHES.has(t.name)?1:void 0;n.dry14||pbLeapAway(this,e,s,t);',
+    replace:
+      'if(!n.dry14&&s.pbParry?.sendsBack&&s.pbParry.action===e.action)return s.pbParry.sendsBack(t,n);if(!n.dry14&&pbMeetsBlow(this,e,s,t))return PB_CRASHES.has(t.name)?1:void 0;n.dry14||pbLeapAway(this,e,s,t);',
+  },
+  // what else an attack does, of one that is sent back (a: the battle, e: who suffers it; changeStage: this and a)
+  { find: 'function bs(a,e,s,t={}){', replace: 'function bs(a,e,s,t={}){e=pbSufferer(a,e);' },
+  { find: 'function lt(a,e){if(e.confusedT>0', replace: 'function lt(a,e){e=pbSufferer(a,e);if(e.confusedT>0' },
+  { find: 'freeze(e){if(e.frozen>0||', replace: 'freeze(e){e=pbSufferer(this,e);if(e.frozen>0||' },
+  {
+    find: 'di.prototype.changeStage=function(a,e,s){if(this.rk&&Gw1(this)',
+    replace: 'di.prototype.changeStage=function(a,e,s){a=pbSufferer(this,a);if(this.rk&&Gw1(this)',
   },
   // Close Combat of Infernape, which most Pokémon have, in the version that throws the foe (s): it grabs hold before it strikes, and is
   // caught as it does.

@@ -1,5 +1,5 @@
 // Runs on the game's own code: roster/items/audio/3D modules and engine.bundle.js (built from engine/).
-import { SUMMON_KEYS, MOST_SUMMONS, RING_USES, SUMMONING_RINGS, newRings, tickRings } from '/offline/js/hyperspace-hole.js';
+import { SUMMON_KEYS, MOST_SUMMONS, RING_USES, SUMMONING_RINGS, newRings, ringsAreReady, tickRings } from '/offline/js/hyperspace-hole.js';
 import { WEATHER_ABILITY_TEXT, grantWeatherAbility, installWeather, weatherOf } from '/offline/js/weather.js';
 import { installDayNight, timeSetterOf } from '/offline/js/day-night.js';
 import { COMMANDER_DESC, installCommander } from '/offline/js/commander.js';
@@ -1465,7 +1465,7 @@ async function startBattle() {
       turnWithPhone(g);
       takeOverPartner(g);
       if (g.forms.size && !b.done) formTick(g);
-      if (!b.done) for (const [f, rg] of g.rings) tickRings(b, f, rg, { summons: g.summons, foe: foeOf(b, f), isOnItsOwn: onItsOwn(g, f, rg.bot), typeColor: t => TC[t] || '#ffffff' });
+      if (!b.done) for (const [f, rg] of g.rings) tickRings(b, f, rg, { summons: g.summons, foe: foeOf(b, f), isOnItsOwn: onItsOwn(g, f, rg.bot), typeColor: t => TC[t] || '#ffffff', isShot: E.isShot });
       if (!b.done) { g.field?.tick(); g.weather.tick(); g.dayNight.tick(); g.commander.tick(); g.tera.tick(); g.colorChange.tick(); g.shieldsDown.tick(); g.dancer.tick(); g.gulp.tick(); g.hover.tick(); g.defense.tick(); g.cutIns.tick(); }
       if (!b.done) E.stepRanked(b, g.queue.splice(0).map(x => ({ ...x, at: b.frame, side: 0, ...g.multi ? { slot: x.slot ?? g.spot } : {} })));
       else if (g.post++ < 600) b.step(); // the KO animation keeps playing after the result, as on the site
@@ -2174,7 +2174,7 @@ function formTurn(g) {
 function ringTurn(g) {
   const here = ringHere(g), { b } = g;
   if (!here) return null;
-  const { rg } = here, { name, desc } = SUMMONING_RINGS, resting = rg.use ? 0 : Math.max(0, rg.readyAt - b.tick);
+  const { rg } = here, { name, desc } = SUMMONING_RINGS, resting = rg.use || ringsAreReady(b, rg) ? 0 : rg.readyAt - b.tick;
   return { name, desc, forms: [], isWanted: rg.want, isReady: !b.done && !rg.use, wait: resting / rg.rest, note: resting ? `${Math.ceil(resting / 60)}s` : '',
     text: rg.use ? `${name} · ${rg.use.label}` : rg.plan ? `${name} ▸ ${RING_USES[rg.plan.use]}` : rg.allies.length ? `${name} · ${rg.allies.length}/${MOST_SUMMONS}` : name, press: () => { rg.want = !rg.want; } };
 }
