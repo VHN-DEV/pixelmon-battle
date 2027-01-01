@@ -25,4 +25,46 @@ const READERS = [
   'l,o),h=i.getContext("2d");h.drawImage', // JRa
 ];
 
-module.exports = READERS.map((find) => ({ find, replace: find.replace('getContext("2d")', () => 'getContext("2d",{willReadFrequently:!0})') }));
+// And these read the whole sheet, up to 13 million pixels, from the graphics card at a move's first picture, to look at one frame of it: they
+// read that frame now. [what reads the sheet, what it goes over, the place of a pixel in the sheet, and in the frame]; `in the engine`: to1, F6s, R8s,
+// eHs, ZFs, tnt and ros.
+const HEAD =
+  'u=Math.cos(%[s]),c=Math.sin(%[s])*.8,d=-1e9;for(let y=Math.max(0,l.y-13);y<Math.min(e.h,l.y+14);y++)for(let p=Math.max(0,l.x-13);p<Math.min(e.w,l.x+14);p++){let g=';
+const ALL = 'i=[];for(let h=0;h<e.h;h++)for(let f=0;f<e.w;f++){let u=';
+const FRAME = 'e.sheet,t*e.w,s*e.h,e.w,e.h';
+const WHOLE_SHEETS = [
+  [
+    'S6s(n.sheet)',
+    'n.sheet,o*n.w,l*n.h,n.w,n.h',
+    ',g=p.data;for(let x=0;x<n.h;x++)for(let m=0;m<n.w;m++){let M=',
+    '((l*n.h+x)*p.width+o*n.w+m)*4',
+    '(x*p.width+m)*4',
+  ],
+  ['F6s(e.sheet)', FRAME, ',' + HEAD.replaceAll('%', 'k7e'), '((s*e.h+y)*f.width+t*e.w+p)*4', '(y*f.width+p)*4'],
+  ['R8s(e.sheet)', FRAME, ',' + ALL, '((s*e.h+h)*r.width+t*e.w+f)*4', '(h*r.width+f)*4'],
+  ['eHs(e.sheet)', FRAME, ',' + HEAD.replaceAll('%', 'GFe'), '((s*e.h+y)*f.width+t*e.w+p)*4', '(y*f.width+p)*4'],
+  ['ZFs(e.sheet)', FRAME, ',' + ALL, '((s*e.h+h)*r.width+t*e.w+f)*4', '(h*r.width+f)*4'],
+  [
+    'tnt(e.sheet)',
+    FRAME,
+    ',p=y.data;for(let g=0;g<e.h;g++)for(let x=0;x<e.w;x++){let m=',
+    '((s*e.h+g)*y.width+t*e.w+x)*4',
+    '(g*y.width+x)*4',
+  ],
+  [
+    'D4e.get(e.sheet);if(!r){let u=e.sheet.getContext?e.sheet:(()=>{let c=document.createElement("canvas");return c.width=e.sheet.width,c.height=e.sheet.height,' +
+      'c.getContext("2d").drawImage(e.sheet,0,0),c})();r=u.getContext("2d").getImageData(0,0,u.width,u.height),D4e.set(e.sheet,r)}',
+    FRAME,
+    'let i=e.offs?.[s]?.[t]?.head,h=[];for(let u=0;u<e.h;u++)for(let c=0;c<e.w;c++){let d=',
+    '((s*e.h+u)*r.width+t*e.w+c)*4',
+    '(u*r.width+c)*4',
+  ],
+];
+
+module.exports = [
+  ...READERS.map((find) => ({ find, replace: find.replace('getContext("2d")', () => 'getContext("2d",{willReadFrequently:!0})') })),
+  ...WHOLE_SHEETS.map(([read, frame, loop, inSheet, inFrame]) => ({
+    find: read + loop + inSheet,
+    replace: `pbReadPixels(${frame})${loop.startsWith('let') ? ';' : ''}${loop}${inFrame}`,
+  })),
+];

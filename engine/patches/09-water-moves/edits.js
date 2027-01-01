@@ -5,6 +5,10 @@
 const WAVE_SHAPE =
   'd=2.5,y=n.endAt==null?1:Math.max(0,1-(e.tick-n.endAt)/150);if(o.h<=.5&&y<=0)return;let p=o.riding&&s.ride!=null?s.ride:null,g=M=>{let k=o.h*(1-Math.pow(Math.abs(M)/h,6))*(.88+.07*Math.sin(M*.019+l*.05)+.05*Math.sin(M*.045+l*.11)+.025*Math.sin(M*.11-l*.17));return p==null?k:k+(i(M,l)-k)*Math.exp(-s0((M-p)/34,2))};a.save(),';
 
+// And up to the third spot, the list of the wave's columns: the foam on the water behind it.
+const WAVE_FOAM =
+  'let x=o.s-c+4,m=Math.max(n.s0,o.s-230);if(y>0&&x>m+4){a.fillStyle="#eaf7ff";for(let M=0;M<64;M++){let k=(G(M,3)-.5)*1.84*h,v=m+(G(M,7)*(x-m)+l*.5)%(x-m),w=r(k,v),S=4+8*G(M,11);a.globalAlpha=.6*y*((v-m)/(x-m))*(.4+.6*G(M,5)),a.fillRect(Math.round(w.x-S/2),Math.round(w.y),Math.round(S),1),a.fillRect(Math.round(w.x-S/4),Math.round(w.y+1),Math.round(S/2),1)}a.globalAlpha=1}if(o.h>.5){let M=o.lip,k=d+1.5,';
+
 module.exports = [
   {
     // Whirlpool draws its tornado (pbWhirlTornado) where it drew its flat whirlpool (Nw5).
@@ -45,11 +49,12 @@ module.exports = [
   { find: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));', replace: 'function xg(a,e,s,t,n=300){let l=Math.floor(a.vrng.range(0,999));if(a.pbFlood?.covers(e,s)||pbPuddleAt(a,e,s))return;n=pbPoolLasts(a,n);pbNotePool(a,e,s,t,n);' },
   // Lapras's wave, which is Surf's now too (BJs), and Pikachu's (TJs): as deep as pbSurfDepth says; not cut off 420 past the arena,
   // which is in view in a large one; and the foam of one that runs up the screen lies on its crest, not above it with a gap between. Behind a wall it is open (patch 57, walls.js).
+  // Only the columns in the picture are drawn (pbWaveColumns).
   ...['BJs', 'TJs'].map((name) => {
     const start = `function ${name}(a,e,s,t,n,l){let{w:o,pos:r,hAt:i,half:h,ux:f,uy:u}=t,`;
     return {
-      find: `${start}c=80,${WAVE_SHAPE}a.beginPath(),a.rect(-420,-420,e.W+840,e.H+840),a.clip();`,
-      replace: `${start}c=pbSurfDepth(o.h,u),${WAVE_SHAPE.replace('let k=o.h*', 'let k=o.h*pbLeeOf(o,M)*')}u=Math.max(0,u);`,
+      find: `${start}c=80,${WAVE_SHAPE}a.beginPath(),a.rect(-420,-420,e.W+840,e.H+840),a.clip();${WAVE_FOAM}v=[];`,
+      replace: `${start}c=pbSurfDepth(o.h,u),${WAVE_SHAPE.replace('let k=o.h*', 'let k=o.h*pbLeeOf(o,M)*')}u=Math.max(0,u);${WAVE_FOAM}v=pbWaveColumns(a,e);`,
     };
   }),
 ];

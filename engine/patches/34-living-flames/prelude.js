@@ -622,15 +622,24 @@ function pbFlameVisual(battle, ctx, layer, visual, wipe) {
 /** What burns of a particle's shapes that are drawn row by row: a disc, in one stroke. */
 const PB_FLAME_DISCS = new Set(['px', 'pxball', 'pxpuff']);
 
+/** Whether any of a particle may be in the picture (`seen`: pbInPicture). Many fly past its edges, and one alone is up to forty rectangles. */
+function pbMayBeSeen({ left, top, right, bottom }, p) {
+  const long = p.stretch ? Math.hypot(p.vx, p.vy - p.vz) * p.stretch : 0,
+    reach = Math.max(p.size, p.size1) * 1.3 * Math.max(2, p.glow || 0) + long + 4,
+    y = p.y - p.z;
+  return !(p.x + reach < left || p.x - reach > right || y + reach < top || y - reach > bottom);
+}
+
 /** Draws a layer's particles: a Fire move's are fuel too, its sparks and glows aside. */
 function pbFlameParticles(battle, ctx, layer, drawParticle) {
-  const brushes = new Set();
+  const brushes = new Set(),
+    seen = battle.pbIs3DView ? null : pbInPicture(ctx); // (patch 129)
   for (const p of battle.fx.list) {
     if (p.layer !== layer) continue;
     const size = p.size + (p.size1 - p.size) * (p.t / p.life),
       burns = p.pbFlame && PB_FLAME_COLORS[p.pbFlame] && p.shape !== 'glow' && (p.shape !== 'px' || size > PB_FLAME_SPARK);
     if (!burns) {
-      drawParticle(ctx, p);
+      if (!seen || pbMayBeSeen(seen, p)) drawParticle(ctx, p);
       continue;
     }
     const brush = pbFlameBrushFor(battle, ctx, layer, p.pbFlame);

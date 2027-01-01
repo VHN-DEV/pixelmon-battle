@@ -945,4 +945,10 @@ module.exports = [
     prelude: [fileOf('133-own-tally', 'prelude.js')],
     edits: require('./133-own-tally/edits'),
   },
+  {
+    name: '134-whole-pictures',
+    summary: "A drawing that fails spoils one picture, not the rest of the battle: each starts on a clean canvas. And the drawings that did fail no longer do: Wailord's Surf by a small Pokémon, Smack Down by a giant.",
+    prelude: [fileOf('134-whole-pictures', 'prelude.js')],
+    edits: require('./134-whole-pictures/edits'),
+  },
 ];

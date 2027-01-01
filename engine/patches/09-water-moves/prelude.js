@@ -196,6 +196,21 @@ const pbSurfLong = (height) => 2 * Math.min(1, 0.3 + height / 50);
 const pbSurfDepth = (height, uy) => (uy < 0 ? 0 : height * 0.45);
 
 /**
+ * The list the engine puts a wave's columns in, 2.5 px wide each (F: where one stands). By their numbers they are all there, foam and drops
+ * pick theirs so; a loop over the list (for … of) passes those in the picture only. A wave is up to 2700 px long, and every column is a dozen rectangles.
+ * @param {CanvasRenderingContext2D} ctx what the wave is drawn on
+ * @param {object} b the engine's battle
+ */
+function pbWaveColumns(ctx, b) {
+  const columns = [];
+  if (b.pbIs3DView) return columns;
+  const { left, right } = pbInPicture(ctx); // (patch 129)
+  // (a column's crest leans over, its foam stands out)
+  columns[Symbol.iterator] = () => columns.filter(({ F }) => F.x > left - 40 && F.x < right + 40).values();
+  return columns;
+}
+
+/**
  * Draws Surf's wave: the engine's draw callback for it, given its state.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} frame  the battle's frame count

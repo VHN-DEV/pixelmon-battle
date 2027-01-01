@@ -27,14 +27,24 @@ module.exports = [
   { find: 'p.drawImage(M,k.x,k.y,k.w,k.h,-k.w/2,-k.h/2,k.w,k.h)', replace: 'pbDrawScreen(p,p,k.x,k.y,k.w,k.h,-k.w/2,-k.h/2,k.w,k.h)' },
   { find: 'p.drawImage(k,v.x,v.y,v.w,v.h,v.x+E*P+R*P*.2,', replace: 'pbDrawScreen(p,p,v.x,v.y,v.w,v.h,v.x+E*P+R*P*.2,' },
   { find: 'p.drawImage(M,k.x,S,k.w,P,k.x+z,S,k.w,P)', replace: 'pbDrawScreen(p,p,k.x,S,k.w,P,k.x+z,S,k.w,P)' },
-  // the air that wavers: both looks of Trick Room
+  // the air that wavers: both looks of Trick Room, the whole screen in strips 12 px high
+  ...[
+    ['m3s', 'function M3s('],
+    ['_mt', 'var iCa='],
+  ].flatMap(([name, next]) => [
+    {
+      find: `function ${name}(a,e,s){if(e<.3)return;let t=ge(),n=a.canvas,`,
+      replace: `function ${name}(a,e,s){if(e<.3)return;let t=ge(),n=pbCopyScreen(a),`,
+    },
+    {
+      find: `r&&a.drawImage(n,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}${next}`,
+      replace: `r&&pbDrawScreen(a,n,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}${next}`,
+    },
+  ]),
+  // the heat over Torkoal's shell (Overheat), in strips as high as a pixel of the picture
   {
-    find: 'r&&a.drawImage(n,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}function M3s(',
-    replace: 'r&&pbDrawScreen(a,a,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}function M3s(',
-  },
-  {
-    find: 'r&&a.drawImage(n,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}var iCa=',
-    replace: 'r&&pbDrawScreen(a,a,t.x,o,t.w,l,t.x+r,o,t.w,l)}a.restore()}var iCa=',
+    find: 'i=a.canvas,h=Math.abs(r.a)||1,f=Math.round(r.a*(e-t/2)+r.e)',
+    replace: 'i=pbCopyScreen(a).canvas,h=Math.abs(r.a)||1,f=Math.round(r.a*(e-t/2)+r.e)',
   },
   // the rings of a shock that bend the whole picture
   { find: 'w.drawImage(f,m,k,M-m,v-k,0,0,M-m,v-k)', replace: 'pbDrawScreen(w,a,m,k,M-m,v-k,0,0,M-m,v-k)' },

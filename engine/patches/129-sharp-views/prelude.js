@@ -38,3 +38,33 @@ function pbDrawScreen(to, screen, x, y, w, h, ...place) {
   const fine = pbFineness(screen);
   to.drawImage(screen.canvas, x * fine, y * fine, w * fine, h * fine, ...place);
 }
+
+/**
+ * What part of the arena the picture shows that ctx draws, in px of the arena: { left, top, right, bottom }. Not in the 2.5D and 3D views, which
+ * draw the arena into recordings: their canvas does not tell what is seen.
+ */
+function pbInPicture(ctx) {
+  const { width, height } = ctx.canvas,
+    toArena = ctx.getTransform().inverse(),
+    corners = [0, width].flatMap((x) => [0, height].map((y) => toArena.transformPoint({ x, y }))),
+    xs = corners.map(({ x }) => x),
+    ys = corners.map(({ y }) => y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
+let pbScreenCopied = null;
+/**
+ * A copy of the screen as it is now, good until the next one is made: for what draws many parts of the screen back on it. Taken from the
+ * screen itself, each part would make the browser copy all of it again.
+ * @param {CanvasRenderingContext2D} screen the view's
+ * @returns {CanvasRenderingContext2D} to give pbDrawScreen as its screen
+ */
+function pbCopyScreen(screen) {
+  const { width, height } = screen.canvas,
+    copy = (pbScreenCopied ||= document.createElement('canvas').getContext('2d'));
+  if (copy.canvas.width !== width || copy.canvas.height !== height) Object.assign(copy.canvas, { width, height });
+  copy.globalCompositeOperation = 'copy';
+  copy.drawImage(screen.canvas, 0, 0);
+  copy.pbFineness = pbFineness(screen);
+  return copy;
+}
