@@ -20,8 +20,9 @@ module.exports = [
   { find: 'if(a.face(m0(a.ang,r,.22)),l.chain){', replace: 'if(pbWatches(e,a,s,r),l.chain){' },
   { find: 'function AI1(a,e){let s=a.b,t=a.ai;', replace: 'function AI1(a,e){let s=a.b,t=a.ai;pbTurnsTo(a,e);' },
   { find: 'let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)', replace: 'if(pbLooksAbout(e,a,s))return;let i=e.beams.find(L=>L.alive&&L.owner===s);if(i&&!i.answered)' },
-  // It does not strike at one under the water with a move that goes over it there; it gets room for a shot, and lets its foe begin.
-  { find: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&!pbWaitsForDiver(e,a,s)&&pbStrikesNow(e,a,s)&&!pbGainsRoom(e,a,s)&&!pbLetsFoeBegin(e,a,s)){' },
+  // It does not strike at one under the water with a move that goes over it there; it gets room for a shot, lets its foe begin, and steps
+  // out from behind a rock (57-elements, cover.js).
+  { find: 'if(u&&pbEnergyFor(e,a,u)>=1&&pbStrikesNow(e,a,s)){', replace: 'if(u&&pbEnergyFor(e,a,u)>=1&&!pbWaitsForDiver(e,a,s)&&pbStrikesNow(e,a,s)&&!pbGainsRoom(e,a,s)&&!pbLetsFoeBegin(e,a,s)&&!pbStepsOut(e,a,s)){' },
   // The player's Pokémon that waits for an order has no moves while the engine leads it (MIt): its steps go by those it knows.
   { find: 'e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i}', replace: 'e.pbMoves=i;e.moves=r?[r]:[];try{DNa(a,e,s,t)}finally{e.moves=i,e.pbMoves=null}' },
 ];

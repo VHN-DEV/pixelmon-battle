@@ -8,15 +8,17 @@
 //   ice melts, sinks down and leaves a puddle; more ice mends it; it floats on Surf
 //   a plant catches fire like a crate (57-elements, crates.js), from the side the fire came from; ice covers it with frost, and what is
 //   frozen shatters; wind bends it and tears its leaves off; a tree is felled away from the blow
-// They stop no moves. The rules are the same in every view.
+// Rocks, blocks of ice and trees stop what is shot straight at who stands behind them, if it is small enough to hide there, and wear by it as
+// by any blow (57-elements, walls.js); bushes and grass stop nothing. The rules are the same in every view.
 
 const PB_THINGS = {
-  /** half: how near its middle one can come, battle units; tough: the power of the blows it takes; wide: its shadow; isOwn: it keeps its heat itself. */
-  rock: { types: ['rock'], half: 13, high: 32, tough: 200, wide: 19, isOwn: true },
-  ice: { types: ['ice'], half: 12, high: 36, tough: 120, wide: 17, floats: true, isOwn: true },
+  /** half: how near its middle one can come, battle units; tough: the power of the blows it takes; wide: its shadow; isOwn: it keeps its heat
+   *  itself; covers: so far to each side it stops a shot. */
+  rock: { types: ['rock'], name: 'ROCK', half: 13, high: 32, tough: 200, wide: 19, covers: 16, isOwn: true },
+  ice: { types: ['ice'], name: 'ICE', half: 12, high: 36, tough: 120, wide: 17, covers: 14, floats: true, isOwn: true },
   /** Of plants: the heat that lights them, and the ticks they burn, as a crate's (PB_CRATE). */
-  tree: { types: ['grass'], half: 5, high: 64, tough: 150, wide: 21, isPlant: true, lights: 26, burns: 520 },
-  pine: { types: ['grass'], half: 5, high: 68, tough: 140, wide: 18, isPlant: true, lights: 22, burns: 460 },
+  tree: { types: ['grass'], name: 'TREE', half: 5, high: 64, tough: 150, wide: 21, covers: 10, isPlant: true, lights: 26, burns: 520 },
+  pine: { types: ['grass'], name: 'TREE', half: 5, high: 68, tough: 140, wide: 18, covers: 12, isPlant: true, lights: 22, burns: 460 },
   bush: { types: ['grass'], half: 9, high: 20, tough: 45, wide: 15, isPlant: true, lights: 16, burns: 230, isLow: true },
   /** loud: of its catching fire, where there are many. */
   grass: { types: ['grass'], half: 9, high: 13, tough: 22, wide: 0, isPlant: true, lights: 7, burns: 120, isLow: true, loud: 0.15 },
@@ -32,6 +34,10 @@ const PB_BLOWS = {
   impact: 0.04,
   thrown: 24,
   dashes: 40,
+  /** Who is this much taller than the thing, or so many battle units wider to each side than what it covers, cannot hide behind it. */
+  hides: { high: 1.25, wide: 6 },
+  /** A shot it stops wears it so many times as much as a blow beside it. */
+  stops: 1.6,
   /** One so many times as high as the thing walks it down. */
   tramples: 1.7,
   /** What is frozen, or hot and suddenly cooled, breaks so much more easily. */
@@ -86,6 +92,11 @@ class PbThing {
     return this.frost > 0.6;
   }
 
+  /** How many times as easily as usual it breaks. */
+  get frail() {
+    return this.isPlant && this.isFrozen ? PB_BLOWS.frozen : 1;
+  }
+
   /** The ink round its pieces. */
   get brokenEdge() {
     return this.isFrozen ? PB_FROST[1] : pbInks[this.look][this.kind === 'ice' ? 1 : 0];
@@ -105,7 +116,7 @@ class PbThing {
   struck(ang, power) {
     const { b, x, isPlant, tough } = this;
     if (!this.alive || power <= 0) return;
-    const share = (power * (isPlant && this.isFrozen ? PB_BLOWS.frozen : 1)) / tough;
+    const share = (power * this.frail) / tough;
     this.worn += share;
     this.swing(Math.min(1, 0.25 + share), ang);
     if (this.worn >= 1) return this.breakDown(ang, Math.min(1.5, 0.5 + share));
@@ -245,6 +256,46 @@ class PbThing {
       round = dx * (f.mvy || 0) - dy * (f.mvx || 0) < 0 ? -0.7 : 0.7;
     f.x += ((dx - dy * round) / far) * step;
     f.y += ((dy + dx * round) / far) * step * 0.75;
+  }
+
+  // ---- What it stops (57-elements, walls.js)
+
+  stands() {
+    return this.alive;
+  }
+
+  /** Where a shot from one Pokémon at another meets it, on the middle of its side (at its edge it would seem to strike who is behind it), or
+   *  null: past it, over it, or at one too large to hide behind it. */
+  between(user, target) {
+    const { x, y, half, high, covers } = this,
+      { hides } = PB_BLOWS;
+    if (!this.alive || target.z + target.bodyH > high * hides.high || target.radius > covers + hides.wide) return null;
+    const [dx, dy] = [target.x - user.x, (target.y - user.y) / 0.75],
+      far = Math.hypot(dx, dy) || 1,
+      k = ((x - user.x) * dx + ((y - user.y) / 0.75) * dy) / far ** 2,
+      [low, top] = [user.z + user.bodyH * 0.5, target.z + target.bodyH * 0.4],
+      z = low + (top - low) * k;
+    if (k <= 0 || k >= 1 || z > high * 0.85 || pbFarFromWay(this, user, target) > covers) return null;
+    return { wall: this, x: x - (dx / far) * half, y: y - (dy / far) * half * 0.75, z: Math.min(z, high * 0.5) };
+  }
+
+  /** How much of it a move, or part of one, wears away: 1 is the whole thing. */
+  shareOf(user, { type, power }, part = 1) {
+    return (PB_BLOWS.stops * part * power * this.b.typeEff(type, this.types) * this.frail) / this.tough;
+  }
+
+  /** Part of a shot strikes it. @returns {number} what of that goes on behind it, 0 to 1 */
+  take(user, move, part) {
+    const { b, name, x, y, high } = this,
+      share = this.shareOf(user, move, part),
+      rest = Math.max(0, 1 - (1 - this.worn) / (share || 1)),
+      use = pbUseOf(b, user);
+    if (this.toldOf !== use) b.text(x, y - high - 12, `THE ${name} TOOK THE HIT!`, { kind: 'status', color: '#e8c890', life: 60 });
+    this.toldOf = use;
+    this.lastTouch = { use, share, at: b.tick };
+    this.struckAt = b.tick; // (the move's own impact there is the same blow: jolted)
+    this.struck(Math.atan2(y - user.y, x - user.x), (share * this.tough) / this.frail);
+    return rest;
   }
 
   // ---- How it ends

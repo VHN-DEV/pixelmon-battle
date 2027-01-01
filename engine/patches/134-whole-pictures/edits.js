@@ -14,6 +14,8 @@ module.exports = [
     find: 'p.ellipse(x.gx,x.gy,x.r*(.6+.4*(1-x.z/40)),x.r*.3,0,0,q)',
     replace: 'p.ellipse(x.gx,x.gy,x.r*Math.max(0,.6+.4*(1-x.z/40)),x.r*.3,0,0,q)',
   },
+  // Gengar's own Shadow Ball: one that reached nobody still sent its six ghostly hands, from the corner of the arena to the target
+  { find: 'else a.miss(s,t)}else{if(o.hands++,F(s)){', replace: 'else a.miss(s,t),o.hands=-99}else{if(o.hands++,F(s)){' },
   // makeBridge3D, a fighter's card in the 2.5D view: in one flat colour (its third argument) for the picture of a heavy blow, as drawImpact has it in 2D
   {
     find: 'card(r,i){o(r,()=>i.draw(r,s.scratch))}',

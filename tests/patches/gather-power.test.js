@@ -22,6 +22,7 @@ const ENGINE = {
   pbIsTold: (b, f) => !f.seat.bot && !!(f.seat.wantMove || f.seat.manual || f.seat.holdFire),
   pbGap: () => 120,
   PB_WAYS: { fights: 600 },
+  pbIsBold: (b) => !!b.isLate, // (77-ways-of-fighting)
   O: (f) => ({ x: f.x, y: f.y }),
   pbCmTypeRgb: () => [255, 120, 0],
   pbCmLighten: (rgb) => rgb,
@@ -107,6 +108,7 @@ test('it fights on when it is not that badly off, has something as good ready, w
     'only one that fells its user is to come': ({ f }) => (f.moves[1].name = 'Explosion'),
     'it is asleep': ({ f }) => (f.status = 'slp'),
     'it seldom thinks of it': ({ f }) => (f.seat.level = 1),
+    'the time is nearly up and its side behind': ({ b }) => (b.isLate = true),
   };
   for (const [name, change] of Object.entries(cases)) {
     const set = losing();

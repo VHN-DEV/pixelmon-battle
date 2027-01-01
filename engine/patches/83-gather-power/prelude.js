@@ -47,7 +47,7 @@ function pbWantsToGather(b, f, foe) {
     share = f.hp / f.maxHp;
   if (b.phase !== 'fight' || f.pbHasGathered || share > low || foe.hp / foe.maxHp < share + behind) return;
   if (f.hidden || f.fainted || f.status === 'slp' || f.spec.soar || foe.hidden || foe.fainted) return;
-  if (pbIsTold(b, f) || b.tick < (f.ai.pbGatherAsks || 0) || pbGap(f, foe) > PB_WAYS.fights) return;
+  if (pbIsTold(b, f) || b.tick < (f.ai.pbGatherAsks || 0) || pbGap(f, foe) > PB_WAYS.fights || pbIsBold(b, f)) return;
   const best = pbStrongestOf(b, f, foe),
     { best: now } = pbMightOf(f, foe);
   if (!best || best.waits < waits[0] || best.waits > waits[1] || now >= 1 || now > best.takes * instead) return;

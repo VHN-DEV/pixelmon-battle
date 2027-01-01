@@ -6,6 +6,8 @@
 // (PbCargo asks pbMeetWalls; pbLeeOf). How much a wall takes decides: each move wears it by how strong it is beside the move that raised it, Fire
 // melts ice twice as fast and hardly wears stone, and what is left of the move that breaks it goes on. The wave that Ice has frozen
 // (patch 09, frozen-wave.js) stops them too, as long as it stands. The rules are the same in every view.
+// The rocks, blocks of ice and trees of the arenas (82-arena-things, things.js) stop more: whatever flies straight at its target
+// (pbFliesStraight), of any type, as the boulders of the Rock field do (field.js); only what never misses finds its way round them.
 
 const PB_WALL_MOVES = { 'Stone Edge': 'rock', 'Rock Tomb': 'rock', Avalanche: 'ice', 'Icicle Crash': 'ice' };
 
@@ -91,6 +93,23 @@ const pbFliesLow = ({ name, type, cat, power }) =>
   (cat === 'spec' || PB_THROWN.has(name)) &&
   !PB_ROUND_WALLS.has(name) &&
   !/\bMax /.test(name);
+
+/** Shots (pbIsShot, 38-size-logic) that come down on their target, well up round it or take hold of it, whatever stands between. */
+const PB_ROUND_THINGS = new Set([
+  ...['Ancient Power', 'Eruption', 'Extrasensory', 'Fairy Wind', 'Icy Wind', 'Infernal Parade', 'Leaf Storm', 'Psychic', 'Psystrike'],
+  ...['Seed Bomb', 'Thunder', 'Twister', 'Water Spout'],
+]);
+/** ... and balls and beams that are no such shots there. (A legend's own move is too great for a rock.) */
+const PB_STRAIGHT_TOO = new Set(['Electro Ball', 'Electro Shot', 'Meteor Beam', 'Snipe Shot', 'Zap Cannon']);
+/** Whether a move flies straight at its target, so that a rock in its way stops it. */
+const pbFliesStraight = (move) =>
+  move.power > 0 &&
+  !move.sureHit &&
+  (pbFliesLow(move) ||
+    ((pbIsShot(move) || !!move.beam || PB_STRAIGHT_TOO.has(move.name)) && !PB_ROUND_THINGS.has(move.name) && !/\bMax /.test(move.name)));
+
+/** What stands on the arena that one can hide behind: rocks, blocks of ice, trees. */
+const pbShelters = (b) => (b.props?.crates || []).filter((thing) => thing.alive && thing.covers);
 
 /** A name for this use of a move by a Pokémon. */
 const pbUseOf = (b, user) => `${b.fighters.indexOf(user)} ${user.actionSerial}`;
@@ -275,7 +294,7 @@ class PbWall {
       rest = Math.max(0, 1 - Math.max(0, this.left) / share),
       isFire = move.type === 'fire';
     this.tellOnce(user, `THE ${name} TOOK THE HIT!`);
-    this.touch = { use: pbUseOf(b, user), share, at: b.tick };
+    this.lastTouch = { use: pbUseOf(b, user), share, at: b.tick };
     if (isFire && kind === 'rock') this.heat = Math.min(1, this.heat + 0.5 * part + 0.1);
     for (let n = 0; n < 5; n++) {
       const stops = isFire && kind === 'rock' ? PB_EMBER : PB_WATER_STOPS[isFire ? 'steam' : 'foam'];
@@ -498,10 +517,12 @@ function pbRaiseWall(b, user, target, move) {
   (b.pbWalls ||= new PbWalls(b)).raise(kind, pbStrength(user, 100, move, t1s), spot, ang);
 }
 
-/** What stops a shot on its way: the nearest wall, or a wave that stands frozen; null if nothing does. */
-function pbCoverOf(b, user, target) {
-  const covers = (b.pbWalls?.walls || []).map((wall) => wall.between(user, target)).filter(Boolean);
-  for (const frost of b.pbWaves || []) {
+/** What stops a move on its way: the nearest wall, rock or tree, or a wave that stands frozen; null if nothing does. */
+function pbCoverOf(b, user, target, move) {
+  const isStopped = pbFliesLow(move) || move.name === 'Surf',
+    things = [...(isStopped ? b.pbWalls?.walls || [] : []), ...(pbFliesStraight(move) ? pbShelters(b) : [])],
+    covers = things.map((thing) => thing.between(user, target)).filter(Boolean);
+  for (const frost of (isStopped && b.pbWaves) || []) {
     if (!frost.S.ice || frost.wave.dead) continue;
     const [from, to] = [frost.placeOf(user.x, user.y).ahead, frost.placeOf(target.x, target.y).ahead],
       k = from / (from - to),
@@ -512,6 +533,17 @@ function pbCoverOf(b, user, target) {
   const farTo = ({ x, y }) => Math.hypot(x - user.x, y - user.y);
   return covers.sort((one, other) => farTo(one) - farTo(other))[0] || null;
 }
+/** What the engine calls the sparks of a type where a move strikes (et), if not by the type's own name. */
+const PB_SPARKS_OF = { electric: 'elec', flying: 'wind', grass: 'leaf' };
+/** Sparks where a shot bursts on a rock: many a move shows nothing by itself where it strikes nobody. A tick later, as it may take back those of
+ *  its blow. */
+function pbSparksAt(b, { x, y, z }, { type }, part) {
+  const update = () => {
+    et(b, PB_SPARKS_OF[type] || type, x, y - z, 0.6 + 0.5 * part);
+    return true;
+  };
+  b.visual({ layer: 'none', owner: 'arena', update });
+}
 /** (It breaks by itself soon: nothing wears it.) */
 const PB_ICE_WAVE_WALL = { take: () => 0 };
 
@@ -521,11 +553,12 @@ const PB_ICE_WAVE_WALL = { take: () => 0 };
  */
 function pbPastWalls(b, user, target, move, opts) {
   const real = target.pbReal ?? target,
-    cover = !opts?.dry14 && !user.melee && pbFliesLow(move) ? pbCoverOf(b, user, real) : null;
+    cover = !opts?.dry14 && !user.melee && move.name !== 'Surf' ? pbCoverOf(b, user, real, move) : null;
   if (!cover) return [real, opts];
   user.pbWalled = user.actionSerial;
   const part = opts?.frac ?? 1,
     rest = cover.wall.take(user, move, part, cover);
+  if (cover.wall.covers && !opts?.stream) pbSparksAt(b, cover, move, part);
   return rest > PB_WALL.least ? [real, { ...opts, frac: part * rest }] : null;
 }
 
@@ -540,13 +573,13 @@ function pbIsWalled(b, target) {
  * the shot meets the wall, and nothing the move does to it reaches the target.
  */
 function pbAimAt(b, user, target, move) {
-  if (!pbFliesLow(move) || !pbCoverOf(b, user, target)) return target;
+  if (move.name === 'Surf' || !pbCoverOf(b, user, target, move)) return target;
   let at = -1,
     wall = null;
   const covered = () => {
     if (at === b.tick) return wall;
     at = b.tick;
-    const cover = pbInSpace(b, 1, () => pbCoverOf(b, user, target), true);
+    const cover = pbInSpace(b, 1, () => pbCoverOf(b, user, target, move), true);
     wall = cover && {
       x: cover.x,
       y: cover.y,
@@ -624,6 +657,6 @@ const pbIsInLee = ({ lees }, along, across) =>
 /** How many times as much the computer likes a move for the walls in its way. (Surf's wave runs up or down the floor, whoever it is for.) */
 function pbWallTempts(user, target, move) {
   const { b, y, z, bodyH } = user,
-    from = move.name === 'Surf' ? { x: target.x, y, z, bodyH } : pbFliesLow(move) && user;
-  return from && pbCoverOf(b, from, target) ? 0.4 : 1;
+    from = move.name === 'Surf' ? { x: target.x, y, z, bodyH } : user;
+  return pbCoverOf(b, from, target, move) ? 0.4 : 1;
 }

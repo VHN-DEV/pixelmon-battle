@@ -181,6 +181,42 @@ test('things on the arenas', { timeout: 600000 }, async (t) => {
       assert.equal(giant.stands, false);
     });
 
+    await t.test('a rock, a block of ice and a tree take a shot for who stands behind them, until they break', async () => {
+      const shots = await inPage(`
+        const shoot = async (arena, kind, key, name, more = {}) => { const set = await battleOn(arena, key, [name]), { b, user, foe } = set, thing = set.alone(kind), texts = [], { text } = b;
+          b.text = function (x, y, said) { texts.push(said); return text.apply(this, arguments); };
+          Object.assign(thing, { x: b.W / 2 }, more.thing); Object.assign(foe, { x: b.W / 2 + 34, y: b.H / 2 }, more.foe); const was = foe.hp; set.use(name);
+          return { hurt: was - foe.hp, worn: thing.worn, stands: thing.alive, says: texts.filter((said) => /TOOK THE HIT/.test(said)) }; };
+        return { rock: await shoot('stevencave', 'rock', 'lapras', 'Ice Beam'), ball: await shoot('stevencave', 'rock', 'gengar', 'Shadow Ball'), electro: await shoot('stevencave', 'rock', 'pachirisu', 'Electro Ball'), flame: await shoot('stevencave', 'rock', 'arcanine', 'Flamethrower'),
+          tree: await shoot('route103', 'tree', 'gengar', 'Shadow Ball'), ice: await shoot('icefall', 'ice', 'gengar', 'Shadow Ball'),
+          sure: await shoot('stevencave', 'rock', 'lucario', 'Aura Sphere'), above: await shoot('stevencave', 'rock', 'jolteon', 'Thunder'),
+          tall: await shoot('stevencave', 'rock', 'gengar', 'Shadow Ball', { foe: { bodyH: 70 } }), beside: await shoot('stevencave', 'rock', 'gengar', 'Shadow Ball', { foe: { y: 120 } }),
+          cracked: await shoot('stevencave', 'rock', 'gengar', 'Shadow Ball', { thing: { worn: 0.9 } }) };`);
+      const told = JSON.stringify(shots);
+      for (const kind of ['rock', 'ball', 'electro', 'flame', 'tree', 'ice'])
+        assert.ok(shots[kind].hurt === 0 && shots[kind].worn > 0.1, `${kind}: ${told}`);
+      assert.deepEqual([shots.rock.says, shots.tree.says], [['THE ROCK TOOK THE HIT!'], ['THE TREE TOOK THE HIT!']]);
+      for (const past of ['sure', 'above', 'tall', 'beside'])
+        assert.ok(shots[past].hurt > 0 && !shots[past].says.length, `${past}: ${told}`);
+      assert.ok(
+        !shots.cracked.stands && shots.cracked.hurt > 0 && shots.cracked.hurt < shots.tall.hurt,
+        `what is left of it goes on: ${told}`,
+      );
+    });
+
+    await t.test('one that fights from afar waits for its turn behind a rock, and comes out to shoot', async () => {
+      const { behind, atShot, hurt } = await inPage(`
+        const { b, user, foe, alone, run } = await battleOn('stevencave', 'gengar', ['Shadow Ball'], 1), rock = alone('rock');
+        Object.assign(rock, { x: b.W / 2, y: b.H / 2 + 40 }); Object.assign(user, { x: b.W / 2 - 60, y: b.H / 2 }); Object.assign(foe, { x: b.W / 2 + 90, y: b.H / 2, ai: { ...foe.ai, nextAttack: 1e9 } });
+        foe.moves = [{ ...foe.moves[0], name: 'Thunderbolt', type: 'electric', cat: 'spec', power: 90, range: [40, 200], beam: null, sureHit: false }];
+        Object.assign(b.rk.sides[0], { bot: true, level: 6 }); delete user.think; user.ai.nextAttack = b.tick + 200;
+        const was = foe.hp; let behind = 0, atShot = null;
+        for (let n = 0; n < 400 && foe.hp === was; n++) { b.step(); if (user.action && user.actionIsMove) atShot ??= !!rock.between(user, foe); else behind += !!rock.between(foe, user); }
+        return { behind, atShot, hurt: was - foe.hp };`);
+      assert.ok(behind > 30, `behind it for ${behind} ticks`);
+      assert.ok(atShot === false && hurt > 0, `in the way of its own shot: ${atShot}, harm ${hurt}`);
+    });
+
     await t.test('a puddle boils off by as much as the fire is big, fills up again, freezes and thaws', async () => {
       const { full, small, big, dry, filled, frozen, thawed } = await inPage(`
         const lie = async () => { const set = await battleOn('forestclearing'), [puddle] = set.b.pbPuddles; for (const f of set.b.fighters) f.x = 20; set.b.props.crates = []; set.b.weather = null; const wet = () => { puddle.settle(0, puddle.since.length); let cells = 0; for (let y = -30; y <= 30; y++) for (let x = -60; x <= 60; x++) cells += puddle.holds(puddle.x + x, puddle.y + y); return cells; }; return { ...set, puddle, wet }; };

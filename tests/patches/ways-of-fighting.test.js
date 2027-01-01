@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = ['prelude.js', 'ambush.js']
+const source = ['prelude.js', 'ambush.js', 'bold.js']
   .map((file) => fs.readFileSync(path.join(__dirname, '../../engine/patches/77-ways-of-fighting', file), 'utf8'))
   .join('\n');
 globalThis.rkWalkK = () => 1;
@@ -40,10 +40,17 @@ const ENGINE = {
   jw1: ({ cat }) => cat === 'phys',
   pbPuddleAt: (b, x, y) => !!b.puddle?.(x, y), // (82-arena-things)
   PB_SHOCK: { wet: 1.25 },
+  O: ({ x, y }) => ({ x, y }),
+  // (57-elements: one rock, and the spot behind it)
+  PB_COVER: { speed: 4.8 },
+  pbShelters: (b) => (b.cover ? [{}] : []),
+  pbFliesStraight: ({ name }) => name === 'Flamethrower',
+  pbNearestCover: (b, f) => b.cover && { ...b.cover, far: Math.hypot(b.cover.x - f.x, b.cover.y - f.y) },
+  pbAsideOf: () => 0,
   pbWouldStruggle: (one, other) => one.name === 'Flamethrower' && other.name === 'Flamethrower', // (69-battle-wits)
 };
 const NAMES = `pbLetsFoeBegin, pbGainsRoom, PB_WAYS, pbWayToFight, pbStepsOf, pbLiesLow, pbWaitsForDiver, pbSwimsUnder, pbBreaksAway, pbWayTempts,
-  PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo, pbGoesRound`;
+  PB_BOLD, pbIsBold, pbTurnsBold, PB_AMBUSH, pbAmbush, pbWatches, pbLooksAbout, pbTurnsTo, pbGoesRound`;
 const E = new Function(...Object.keys(ENGINE), `${source}\nreturn { ${NAMES} };`)(...Object.values(ENGINE));
 
 const move = (name, type, cat, range, more) => ({ name, type, cat, range, power: 90, cooldown: 200, ...more });
@@ -547,4 +554,60 @@ test('a move begins toward the foe, unless that one is out of sight under the wa
   f.underground = false;
   E.pbTurnsTo(foe, CRUNCH);
   assert.ok(Math.cos(foe.ang) < -0.99);
+});
+
+test('one that fights from afar waits for its turn behind a rock, if its foe has a shot ready that the rock would stop', () => {
+  const steps = (mine = {}, its = {}, gap = 150, more = {}) => {
+    const one = duel({ moves: [FLAMETHROWER], ...mine }, { moves: [FLAMETHROWER], ...its }, gap);
+    Object.assign(one.b, { cover: { x: one.f.x, y: one.f.y + 60 } }, more);
+    return { ...one, to: E.pbStepsOf(one.b, one.f, one.foe, FLAMETHROWER, gap) };
+  };
+  const isThere = ({ to }) => Math.abs(to.x) < 1e-9 && to.y === 1;
+  const waits = steps();
+  assert.ok(isThere(waits), 'straight to it');
+  assert.equal(E.pbBreaksAway(waits.b, waits.f, waits.foe)?.ang, Math.PI / 2, 'with a dash');
+  waits.f.y += 60;
+  assert.ok(
+    Math.hypot(...Object.values(E.pbStepsOf(waits.b, waits.f, waits.foe, FLAMETHROWER, 150)).slice(0, 2)) < 1e-9,
+    'it stands still there',
+  );
+  assert.ok(!isThere(steps({ ai: { nextAttack: 1000, plan: FLAMETHROWER } })), 'its turn has come');
+  assert.ok(!isThere(steps({}, { moves: [CRUNCH] })), 'from blows a rock keeps nobody');
+  assert.ok(!isThere(steps({}, { lastUsed: { Flamethrower: 999 } })), 'that one cannot shoot for long');
+  assert.ok(!isThere(steps({}, {}, 60)), 'it is too close');
+  assert.ok(!isThere(steps({ moves: [CRUNCH] })), 'one that strikes with its body goes at its foe');
+});
+
+test('a side that is behind has nothing to lose when the time is nearly up', () => {
+  const late = (share, left = E.PB_BOLD.left - 60, more = {}) => {
+    const one = duel({ hp: share * 100, ...more }, {}, 150),
+      { b, f, foe } = one,
+      texts = [];
+    Object.assign(b, { frame: 0, rk: { limitFrame: left }, text: (x, y, text) => texts.push(text), glint() {} });
+    b.teams = [f, foe].map((mon, side) => ({ side, mons: [mon, { hp: 50, maxHp: 100 }, { fainted: true, hp: 0, maxHp: 100 }] }));
+    f.bodyH = 30;
+    return { ...one, texts };
+  };
+  const isBold = ({ b, f }) => E.pbIsBold(b, f);
+  const behind = late(0.6);
+  assert.ok(isBold(behind) && !E.pbIsBold(behind.b, behind.foe));
+  assert.ok(!isBold(late(0.95)), 'too little to matter');
+  assert.ok(!isBold(late(0.6, E.PB_BOLD.left + 60)), 'there is time');
+  const { b, f, foe, texts } = behind;
+  assert.equal(E.pbWayToFight(b, f, foe).name, 'press');
+  E.pbTurnsBold(b, f);
+  E.pbTurnsBold(b, f);
+  assert.deepEqual(texts, ['ALL OR NOTHING!'], 'once');
+  assert.equal(f.ai.nextAttack, b.tick + E.PB_BOLD.waits, 'in a hurry');
+  const likes = (power) => E.pbWayTempts(f, foe, { ...CRUNCH, power });
+  assert.ok(likes(120) > likes(80) && likes(80) > likes(40));
+  const told = late(0.6, 60, { seat: { bot: false, level: 3, wantMove: CRUNCH } });
+  E.pbTurnsBold(told.b, told.f);
+  assert.ok(!told.texts.length && told.f.ai.nextAttack === 1100, 'whom the player leads is left alone');
+  // a Free-for-all goes by its points
+  const ffa = late(1);
+  Object.assign(ffa.b, { royale: { pts: [120, 180, 90, 40] } });
+  Object.assign(ffa.f, { team14: { royale: 0 } });
+  Object.assign(ffa.foe, { team14: { royale: 1 } });
+  assert.ok(isBold(ffa) && !E.pbIsBold(ffa.b, ffa.foe));
 });

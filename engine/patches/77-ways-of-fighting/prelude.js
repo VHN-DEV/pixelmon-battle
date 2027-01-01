@@ -19,8 +19,10 @@
 // One whose turn has come while its foe is about to strike too often lets that one begin (pbLetsFoeBegin): while it is busy with a move of its
 // own it can neither leap aside, nor guard, nor meet a beam with a beam. It answers what comes (patch 69-battle-wits) and strikes back then.
 // Those that keep away or are in danger hide where they can: under deep water between two attacks, in the air as long as they fly, and with
-// the moves that take them into the ground, the air or the shadows. What comes at one meanwhile it answers as before (patch
-// 69-battle-wits), and walls draw it (patch 57-elements, cover.js).
+// the moves that take them into the ground, the air or the shadows; one that fights from afar waits for its turn behind a rock or a tree, if
+// its foe has a shot ready that this would stop (pbWaitsBehind), and steps out to strike (57-elements, cover.js). What comes at one meanwhile
+// it answers as before (patch 69-battle-wits), and walls draw it (cover.js).
+// One whose side would lose on points, with the time nearly up, risks something (bold.js).
 
 const PB_WAYS = {
   /** How often it lets its foe begin, by the level of its seat (1 to 6), and one that fights for the player; for how long at most, ticks; and
@@ -73,6 +75,11 @@ const PB_WAYS = {
   /** One that dives hides where the water is this deep all round, battle units, and looks for that so far away: when it goes away, else. It
    *  does so if its turn to strike is still so many ticks away. */
   dives: { depth: 20, away: 160, near: 70, lasts: 40 },
+  /** One that fights from afar makes for a rock or a tree no further off than this, battle units, whenever it cannot strike for so many
+   *  ticks yet (or lets its foe begin), and waits behind it, if its foe has a shot ready within `soon` ticks and is not nearer than `apart`:
+   *  a rock keeps nobody off. It dashes there over at least and at most so far. The spot may be so much further from that one than its own
+   *  shots reach. */
+  covers: { near: 220, lasts: 12, soon: 60, apart: 75, dashes: [18, 80], beyond: 1.35 },
   /** How many times as much one in danger likes a move of PB_HIDES. */
   hides: 1.7,
   /** How many times as much it likes an attack that this foe has sent back before and can send back again (Hoopa's rings). */
@@ -164,6 +171,7 @@ function pbWayToFight(b, f, foe) {
       isShotAt,
       escapes: getsAway,
     });
+  if (pbIsBold(b, f)) return way(shoots ? 'duel' : isShotAt || mine.reach < its.reach - outreaches ? 'close' : 'press'); // (no time to lose)
   if (!shoots && isShotAt) return way('close'); // (out of its reach it would only be shot at, whatever is ready)
   if (!mine.best || (mine.isSpent && race < wins && mine.waits <= saves)) return way(mine.waits > waits ? 'away' : 'duel');
   if (pbRunsToGather(b, foe)) return way('press'); // (83-gather-power: it is not to have the time for it)
@@ -177,6 +185,7 @@ function pbWayToFight(b, f, foe) {
  *  steps. One that goes away saves its turn for the strong move that is soon back. */
 function pbSizesUp(b, f, foe) {
   if (pbRunsToGather(b, f)) return pbGathersAway(b, f, foe); // (83-gather-power)
+  pbTurnsBold(b, f);
   const { ai } = f,
     seat = xGa(b, f),
     { isSpent, waits } = pbMightOf(f, foe);
@@ -294,6 +303,21 @@ function pbDeepSpot(b, f, foe, seeks) {
   return best;
 }
 
+/** The spot behind a rock or a tree where one that fights from afar waits for its turn, out of its foe's fire, or null: one not
+ *  much further from that one than its own shots reach. */
+function pbWaitsBehind(b, f, foe, { shoots }) {
+  const { near, lasts, soon, apart, beyond } = PB_WAYS.covers;
+  const { nextAttack, plan, pbLets } = f.ai,
+    waits = b.tick < nextAttack - lasts || !plan || pbReadyIn(f, plan) > lasts || pbLets?.at >= b.tick - 1;
+  if (!shoots || !waits || pbGap(f, foe) < apart || pbIsBold(b, f) || !pbShelters(b).length) return null;
+  const [move] = foe.moves
+      .filter((one) => pbFliesStraight(one) && !TI1(one, f, foe) && pbReadyIn(foe, one) <= soon)
+      .sort((one, other) => other.power - one.power),
+    spot = move && pbNearestCover(b, f, { user: foe, move }),
+    reach = Math.max(...(f.pbMoves || f.moves).map(({ power, range }) => (power > 0 ? range[1] : 0)));
+  return spot?.far <= near && Math.hypot(spot.x - foe.x, spot.y - foe.y) <= reach * beyond ? spot : null;
+}
+
 /**
  * Its steps between two attacks (the engine's jue), or null for the engine's own.
  * @param {object} b the engine's battle
@@ -316,6 +340,11 @@ function pbStepsOf(b, f, foe, plan, gap) {
     const from = Math.atan2(f.y - foe.y, f.x - foe.x); // (it sees the shape under the water, and keeps away from it)
     return { x: Math.cos(from), y: Math.sin(from), k: runs.walks };
   }
+  const aside = pbAsideOf(b, f, foe);
+  if (aside) {
+    const ang = pbOpenWay(b, f, Math.atan2(foe.y - f.y, foe.x - f.x) + (aside * Math.PI) / 2, aside);
+    return { x: Math.cos(ang), y: Math.sin(ang), k: runs.in };
+  }
   const way = pbSizesUp(b, f, foe),
     sprint = pbSprint(b, f, foe, gap, PB_KEEPS_AWAY.has(way?.name)); // (80-lively-pace)
   if (sprint) return sprint;
@@ -335,12 +364,16 @@ function pbStepsOf(b, f, foe, plan, gap) {
       duel: [isDue ? most * 0.85 : Math.max(most * 0.8, least + 10), 0.9],
       away: [safe + 30, 0.8],
     }[name],
-    hides = b.tick < f.ai.nextAttack - dives.lasts && (PB_KEEPS_AWAY.has(name) || way.isInDanger),
+    hides = b.tick < f.ai.nextAttack - dives.lasts && (PB_KEEPS_AWAY.has(name) || way.isInDanger) && !pbIsBold(b, f),
     isFound = foe.moves.some((move) => mu0(foe, move) && b.pbFindsDivers?.(move, f)), // (no hiding from that under the water)
     deep = hides && !isFound && pbDeepSpot(b, f, foe, name === 'away' ? dives.away : dives.near);
   f.pbHides = !!deep; // (field.js: it dives there)
   if (hides && f.flying) f.flyT = Math.max(f.flyT, 30); // (else it comes down to rest its wings now and then: 31-flight)
-  if (deep) return { x: (deep.x - f.x) / (deep.far || 1), y: (deep.y - f.y) / (deep.far || 1), k: runs.out };
+  const spot = deep || pbWaitsBehind(b, f, foe, way);
+  if (spot) {
+    const far = Math.max(spot.far, 6); // (slower over the last steps, and it stands still there)
+    return { x: (spot.x - f.x) / far, y: (spot.y - f.y) / far, k: runs.out };
+  }
   const off = (gap - wants) / 25,
     isIn = off > 0,
     ahead = isIn && name === 'close' ? Math.min(PB_WAYS.leads, gap / (pbWalks(f) * runs.in || 1)) : 0,
@@ -431,6 +464,7 @@ function pbLetsFoeBegin(b, f, foe) {
     way = ai.pbWay?.foe === foe ? ai.pbWay.way : null;
   if (way?.shoots && !way.isShotAt) return false; // (that one would only come nearer)
   if (!seat || ai.mode !== 'normal' || b.tick < ai.nextAttack || pbIsTold(b, f)) return false;
+  if (pbIsBold(b, f)) return false;
   const turn = f.lastUsed[f.lastMove?.name];
   if (!ai.pbLets || ai.pbLets.turn !== turn)
     ai.pbLets = { turn, until: b.rng.chance(pbSeatChance(b, f, chance, forPlayer)) ? b.tick + b.rng.int(...lasts) : 0 };
@@ -445,7 +479,8 @@ function pbLetsFoeBegin(b, f, foe) {
   return true;
 }
 
-/** One that keeps away, or gets room for its shot, dashes off when its foe has come too near: { name, ang, len }, or null. */
+/** One that keeps away, or gets room for its shot, dashes off when its foe has come too near, and behind the rock where it waits for its turn:
+ *  { name, ang, len }, or null. */
 function pbBreaksAway(b, f, foe) {
   const { ai } = f,
     way = b.rk && ai.pbWay?.foe === foe ? ai.pbWay.way : null,
@@ -455,12 +490,19 @@ function pbBreaksAway(b, f, foe) {
     !(PB_KEEPS_AWAY.has(way?.name) || way?.shoots || gainsRoom) ||
     (seat?.wantMove && !seat.bot) ||
     b.tick < ai.dashReady ||
-    pbIsLost(b, f, foe)
+    pbIsLost(b, f, foe) ||
+    pbIsBold(b, f)
   )
     return null;
   const { near, chance, lasts, afar } = PB_WAYS.breaks,
     isDue = ai.plan && b.tick >= ai.nextAttack && !gainsRoom && !way.shoots,
-    from = Math.max(way.reach * near, way.shoots ? way.own * afar.near : 0);
+    from = Math.max(way.reach * near, way.shoots ? way.own * afar.near : 0),
+    cover = pbWaitsBehind(b, f, foe, way),
+    [least, most] = PB_WAYS.covers.dashes;
+  if (cover?.far > least && cover.far < most) {
+    ai.dashReady = b.tick + b.rng.int(70, 140);
+    return { name: 'dash-out', ang: Math.atan2(cover.y - f.y, cover.x - f.x), len: Math.round(cover.far / (PB_COVER.speed * 0.67)) };
+  }
   if (isDue || pbGap(f, foe) > from || !b.rng.chance(way.shoots ? afar.chance : chance)) return null;
   ai.dashReady = b.tick + b.rng.int(70, 140); // (the engine's wait for its dashes in and out)
   const round = pbGoesRound(b, f, foe, way.shoots ? way.own * 0.8 : way.reach + PB_WAYS.margin),
@@ -482,7 +524,8 @@ function pbWayTempts(user, target, move) {
     isQuick = (windup ?? 40) <= 30,
     ends = pbTakes(user, target, move) < takes ? 1 : sureHit ? sure : isQuick ? quick : 1,
     back = way && target.pbSendsBack?.(move) ? PB_WAYS.sentBack : 1, // (src/offline/js/hyperspace-hole.js)
-    times = ends * back * (pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move)); // (electricity in water: pbWetTempts)
+    bold = pbIsBold(user.b, user) ? move.power / PB_BOLD.usual : 1,
+    times = ends * back * bold * (pbIsElectric(move) ? 1 : pbFieldTimes(user, target, move)); // (electricity in water: pbWetTempts)
   if (!way) return times;
   if (way.isInDanger && PB_HIDES.has(name)) return PB_WAYS.hides * times;
   if (way.name === 'kite') return (range[1] >= way.reach ? 1.25 : 0.7) * times;

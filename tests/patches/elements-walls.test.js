@@ -1,5 +1,5 @@
 // Walls of stone and ice (engine/patches/57-elements/walls.js) and how the computer uses them (cover.js): what raises one, what it stops and
-// for how long, how a wave parts round it, and when a Pokémon hides behind it and leaps out again.
+// for how long, how a wave parts round it, and when a Pokémon hides behind it and leaps out again. Rocks and trees: arena-things.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -25,6 +25,8 @@ const ENGINE = {
   t1s: null,
   Io: (type, types) => (type === 'fire' && types[0] === 'grass' ? 2 : 1),
   xGa: (_, f) => seats.get(f),
+  pbIsShot: ({ cat }) => cat === 'spec', // (38-size-logic)
+  pbIsTold: () => false, // (77-ways-of-fighting)
 };
 const NAMES =
   'PB_WALL, PB_ICE_WAVE_WALL, pbRaiseWall, pbPastWalls, pbAimAt, pbMeetWalls, pbLeeOf, pbIsInLee, pbIsWalled, pbWallTempts, pbCoverPlan, pbKeepNear, pbNeedsNoGuard';

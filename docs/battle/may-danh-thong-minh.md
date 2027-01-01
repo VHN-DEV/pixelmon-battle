@@ -182,6 +182,22 @@ Bị dồn tới mép sân thì nó lượn dọc mép chứ không đâm vào g
 - **Dưới nước** (sân nước): con biết lặn tìm chỗ nước sâu gần đó mà lặn, khi còn đủ lâu mới tới lượt mình. Đang lặn mà đối thủ ra chiêu thì nó bơi ngầm ra xa, chờ đòn qua mới trồi lên, không giơ khiên theo phản xạ để rồi lộ mình. Riêng động đất (Earthquake, Magnitude), Surf, Whirlpool và chiêu Điện đặc biệt vẫn đánh trúng dưới nước, nên nó không nằm yên, và không lặn để trốn khi đối thủ đang có sẵn chiêu như vậy. Ngược lại, thấy đối thủ ở dưới nước thì máy đổi sang chiêu đánh trúng được dưới đó; không có thì chờ con kia trồi lên rồi mới ra chiêu. Trước đây máy hay tự nhảy lên né đúng lúc đòn tới.
 - **Dưới đất, trên không, trong bóng tối:** lúc lép vế nó chuộng Dig, Fly, Bounce, Phantom Force, Shadow Force hơn 1,7 lần.
 - **Đang bay** thì không tự đáp xuống nghỉ cánh.
+- **Sau tảng đá, khối băng, cây** (01/01/2027, `pbWaitsBehind`, `57-elements/cover.js`; người dùng chọn): xem mục dưới.
+
+**Chờ hồi chiêu sau tảng đá và cây.** Con đánh xa chưa tới lượt (hoặc chiêu chưa hồi, chưa đủ năng lượng, hay đang đợi đối thủ ra chiêu trước) thì lướt hoặc chạy ra sau một vật gần đó, đứng yên ở đó, tới lượt thì bước ra bắn.
+
+- **Khi nào:** đối thủ có sẵn một chiêu bắn thẳng mà vật đó chặn được, và chưa tới gần hơn 75 px. Chỗ nấp cách không quá 220 px và không xa đối thủ hơn 1,35 lần tầm chiêu của mình, để bước ra là bắn được. Vật sắp vỡ, đang cháy, hoặc thấp hơn mình nhiều thì không nấp.
+- **Bước ra** (`pbStepsOut`): chính tảng đá đó cũng chặn chiêu của nó, nên nó bước sang bên trước, tối đa 45 nhịp. Đối thủ nấp thì nó cũng vòng qua như vậy để có đường bắn.
+- **Thấy chiêu đang bay tới** thì mọi con của máy, đánh xa hay đánh gần, đều biết chạy ra sau tảng đá, như đã biết chạy ra sau tường.
+- **Con đánh gần không chờ ở đó:** nó phải áp sát. Người chơi tự lái thì tự tìm chỗ nấp; đã ra lệnh thì Pokémon làm ngay.
+- **Đo được gì** (đấu 3 – 3, sân Steven's Cave và Forest Clearing): mỗi trận nấp 3 đến 6 lần, tảng đá và cây đỡ hộ 2 đến 3 đòn, trận dài như trước, không trận nào kẹt. Cho một bên biết nấp, bên kia không: 88 trận, bên biết nấp thắng 41. Vậy là đánh có bài bản hơn chứ không mạnh hơn: mỗi lần nấp đỡ được đòn nhưng cũng mất nhịp.
+
+**Đánh liều lúc sắp hết giờ** (01/01/2027, `77-ways-of-fighting/bold.js`; người dùng chọn). Hết giờ thì bên còn nhiều HP hơn thắng (Free-for-all: nhiều điểm hơn). Trong 45 giây cuối, bên đang thua từ 10% HP của một con trở lên không còn gì để mất:
+
+- Nó không chạy, không nấp, không câu giờ, không đợi đối thủ ra chiêu trước; ra đòn dày hơn (chờ nhiều nhất 20 nhịp) và chuộng chiêu mạnh nhất. Con đánh xa vẫn giữ tầm bắn, con đánh gần lao vào. Né và thủ vẫn như thường.
+- Lúc bắt đầu hiện chữ "ALL OR NOTHING!", mỗi bên một lần trong trận. Bên đó gỡ lại được thì thôi đánh liều.
+- Không mạnh hơn: chỉ đổi cách đánh. Pokémon người chơi đang ra lệnh thì không tự làm vậy. Battle Royale không có đồng hồ này nên không áp dụng.
+- **Đo được gì:** 40 trận bắt đầu ở 46 giây cuối, một bên còn 45% HP, bên kia 60%: bên đang thua gỡ được 15 trận khi biết đánh liều, 10 trận khi không, cùng hạt giống.
 
 **Phục kích từ dưới nước** (sân nước và hồ bơi, `77-ways-of-fighting/ambush.js`). Con biết lặn sắp tới lượt thì lặn xuống, bơi vòng qua chỗ nước sâu tới bên hông hoặc sau lưng đối thủ, nằm chờ ở đó, rồi lao lên ra chiêu:
 
@@ -242,6 +258,6 @@ Thêm một con: thêm ba đòn vào `PB_BW_STRIKES`. Khung hình trúng đòn l
 
 ## 7. Kiểm tra
 
-- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, con đánh xa và con đánh gần, chọn chỗ đứng, kết liễu, bước đi, lẩn trốn, phục kích và mất dấu. `tests/builder/hoopa-rings.test.js`: Hoopa đẩy đối thủ áp sát ra xa, trả chiêu bắn xa về cho người tung. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/patches/brawlers.test.js`: khi nào giao đấu, chụp và ném, mất máu một lần. `tests/field/field-ambush.test.js`: đường bơi vòng.
+- `tests/patches/battle-wits.test.js`: chọn cách nào, đúng lúc nào, và luật né. `tests/patches/teamwork.test.js`: chọn đối thủ, bao vây, ra đòn cùng lúc, dọn đường. `tests/patches/ways-of-fighting.test.js`: chọn lối đánh, con đánh xa và con đánh gần, chọn chỗ đứng, kết liễu, bước đi, lẩn trốn, chờ sau tảng đá, đánh liều cuối giờ, phục kích và mất dấu. `tests/patches/arena-things.test.js`: tảng đá, băng, cây chặn chiêu nào, và con đánh xa nấp rồi bước ra bắn. `tests/builder/hoopa-rings.test.js`: Hoopa đẩy đối thủ áp sát ra xa, trả chiêu bắn xa về cho người tung. `tests/patches/lively-pace.test.js`: tốc độ chạy và rượt đuổi. `tests/patches/gather-power.test.js`: khi nào câu giờ, chờ gì, khi nào thôi. `tests/patches/brawlers.test.js`: khi nào giao đấu, chụp và ném, mất máu một lần. `tests/field/field-ambush.test.js`: đường bơi vòng.
 - Cho máy tự đấu với chính nó rồi so với bản trước: tỉ lệ trúng, số lần giằng co, độ dài trận. Một cảnh dàn sẵn là chưa đủ.
 - Trận mẫu (`tests/golden`) đổi hết khi sửa phần này. Tắt phần này đi (`reads` về 0, bỏ luật né) mà khớp lại bản ghi cũ thì mới được ghi lại. Phối hợp chỉ được làm đổi các trận nhiều hơn hai con trên sân: Doubles, Tag team và Free-for-all.

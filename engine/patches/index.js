@@ -606,8 +606,8 @@ module.exports = [
   },
   {
     name: '77-ways-of-fighting',
-    summary: "Each Pokémon of the computer's fights in its own way, by its reach, speed, power and defence against this foe and the HP left: it kites, closes in, darts in and out, presses, duels, or runs and hides while its moves are on their wait. One that dives swims round its foe under the water and bursts out behind it.",
-    prelude: [fileOf('77-ways-of-fighting', 'prelude.js'), fileOf('77-ways-of-fighting', 'ambush.js')],
+    summary: "Each Pokémon of the computer's fights in its own way, by its reach, speed, power and defence against this foe and the HP left: it kites, closes in, darts in and out, presses, duels, or runs and hides while its moves are on their wait. One that dives swims round its foe under the water and bursts out behind it. One that fights from afar waits for its turn behind a rock or a tree. A side that is behind on points takes risks when the time is nearly up.",
+    prelude: ['prelude.js', 'ambush.js', 'bold.js'].map((file) => fileOf('77-ways-of-fighting', file)),
     edits: require('./77-ways-of-fighting/edits'),
   },
   {
